@@ -10,6 +10,12 @@ tags:
   - name: health
   - name: grid
     description: ORKIVA GRID command center data
+  - name: venues
+    description: Local venue sign-up, Screen Passport and availability
+  - name: buy
+    description: AED packages, fee breakdown and WhatsApp-style approval links
+  - name: trust
+    description: Signed proof-of-play, human approval of AI purchases and the audit chain
 paths:
   /healthz:
     get:
@@ -177,6 +183,425 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Activity"
+  /venues:
+    get:
+      operationId: listVenues
+      tags: [venues]
+      summary: List venues (and their screens) visible to the active organization
+      responses:
+        "200":
+          description: Venues
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VenueList" }
+    post:
+      operationId: createVenue
+      tags: [venues]
+      summary: Sign up a local venue (gym, café, clinic, coworking space and similar)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VenueInput" }
+      responses:
+        "201":
+          description: Venue submitted for review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Venue" }
+  /venues/{id}/review:
+    post:
+      operationId: reviewVenue
+      tags: [venues]
+      summary: Approve or reject a venue (ORKIVA staff)
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VenueReviewInput" }
+      responses:
+        "200":
+          description: Reviewed venue
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Venue" }
+  /venues/{id}/screens:
+    post:
+      operationId: addVenueScreen
+      tags: [venues]
+      summary: Add a screen with its Screen Passport details
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScreenInput" }
+      responses:
+        "201":
+          description: Screen added as a draft
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VenueScreen" }
+  /venue-screens/{id}/player-token:
+    post:
+      operationId: issuePlayerToken
+      tags: [venues]
+      summary: Issue (or rotate) the player token a screen uses to report plays
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The token is shown once
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlayerTokenIssued" }
+  /venue-screens/{id}/listing:
+    post:
+      operationId: setScreenListing
+      tags: [venues]
+      summary: List a screen for sale or pause it
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScreenListingInput" }
+      responses:
+        "200":
+          description: Updated screen
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VenueScreen" }
+  /venue-screens/{id}/availability:
+    get:
+      operationId: getScreenAvailability
+      tags: [venues]
+      summary: Weekly availability for the next weeks
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Availability
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScreenAvailability" }
+    put:
+      operationId: updateScreenAvailability
+      tags: [venues]
+      summary: Open or block weeks for a screen
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AvailabilityUpdateInput" }
+      responses:
+        "200":
+          description: Availability
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScreenAvailability" }
+  /public/local-screens:
+    get:
+      operationId: listLocalScreens
+      tags: [venues]
+      summary: Public list of approved local venue screens with AED weekly prices
+      parameters:
+        - name: area
+          in: query
+          required: false
+          schema: { type: string, maxLength: 80 }
+        - name: venueType
+          in: query
+          required: false
+          schema: { type: string, maxLength: 20 }
+      responses:
+        "200":
+          description: Listed screens
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocalScreenList" }
+  /buy/packages:
+    get:
+      operationId: listBuyPackages
+      tags: [buy]
+      summary: AED packages with the full fee breakdown for each
+      responses:
+        "200":
+          description: Package catalog
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BuyCatalog" }
+  /buy/quotes:
+    post:
+      operationId: createBuyQuote
+      tags: [buy]
+      summary: Price a package or a custom screen selection with bilingual creative
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QuoteInput" }
+      responses:
+        "201":
+          description: Quoted order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BuyOrder" }
+  /buy/orders:
+    get:
+      operationId: listBuyOrders
+      tags: [buy]
+      summary: Orders for the active organization
+      responses:
+        "200":
+          description: Orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/BuyOrder" }
+  /buy/orders/{id}:
+    get:
+      operationId: getBuyOrder
+      tags: [buy]
+      summary: Order with its approval links and recorded messages
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Order detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BuyOrderDetail" }
+  /buy/orders/{id}/approval-request:
+    post:
+      operationId: requestOrderApproval
+      tags: [buy]
+      summary: Create a WhatsApp-style approval link for the order
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalRequestInput" }
+      responses:
+        "201":
+          description: Approval link created and the message recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApprovalRequestResult" }
+  /buy/orders/{id}/approve:
+    post:
+      operationId: approveOrderInApp
+      tags: [buy]
+      summary: Approve the order in the app as the signed-in person
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Approved order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BuyOrder" }
+  /buy/orders/{id}/confirm:
+    post:
+      operationId: confirmBuyOrder
+      tags: [buy]
+      summary: Book the screens for an approved order
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Confirmed order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BuyOrder" }
+  /public/approvals/{token}:
+    get:
+      operationId: getPublicApproval
+      tags: [buy]
+      summary: What the approver sees when they open the link
+      parameters:
+        - $ref: "#/components/parameters/Token"
+      responses:
+        "200":
+          description: Approval request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicApproval" }
+  /public/approvals/{token}/decision:
+    post:
+      operationId: decidePublicApproval
+      tags: [buy]
+      summary: Approve or decline from the link (single use)
+      parameters:
+        - $ref: "#/components/parameters/Token"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionInput" }
+      responses:
+        "200":
+          description: Recorded decision
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicApproval" }
+  /trust/plays:
+    post:
+      operationId: recordPlay
+      tags: [trust]
+      summary: A screen's player reports a play and receives a signed receipt
+      description: Authenticated with the screen's player token in the X-Player-Token header.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlayInput" }
+      responses:
+        "201":
+          description: Signed receipt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlayReceipt" }
+  /trust/orders/{id}/proof:
+    get:
+      operationId: getOrderProof
+      tags: [trust]
+      summary: Signed receipts for an order, with chain checks per screen
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Proof summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderProof" }
+  /public/proof-of-play/receipts/{id}:
+    get:
+      operationId: getPublicReceipt
+      tags: [trust]
+      summary: Fetch a signed receipt by id
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Receipt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlayReceipt" }
+  /public/proof-of-play/verify:
+    post:
+      operationId: verifyReceipt
+      tags: [trust]
+      summary: Check that a receipt is genuine and unchanged
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlayReceipt" }
+      responses:
+        "200":
+          description: Verification result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReceiptVerification" }
+  /trust/ai-proposals:
+    get:
+      operationId: listAiProposals
+      tags: [trust]
+      summary: AI-recommended purchases for the active organization
+      responses:
+        "200":
+          description: Proposals
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AiProposal" }
+  /trust/ai-proposals/recommend:
+    post:
+      operationId: recommendAiPurchase
+      tags: [trust]
+      summary: Ask the AI recommender for a purchase; it can only propose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AiBriefInput" }
+      responses:
+        "201":
+          description: Proposal awaiting human approval
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiProposal" }
+  /trust/ai-proposals/{id}/decision:
+    post:
+      operationId: decideAiProposal
+      tags: [trust]
+      summary: A person approves or rejects an AI-recommended purchase
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AiDecisionInput" }
+      responses:
+        "200":
+          description: Decided proposal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiProposal" }
+  /trust/ai-proposals/{id}/execute:
+    post:
+      operationId: executeAiProposal
+      tags: [trust]
+      summary: Place the purchase; refused unless a person approved it
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Executed proposal and the booked order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiProposalExecution" }
+  /trust/audit:
+    get:
+      operationId: listTrustAudit
+      tags: [trust]
+      summary: Hash-chained audit entries for the active organization
+      parameters:
+        - name: resourceId
+          in: query
+          required: false
+          schema: { type: string, maxLength: 120 }
+      responses:
+        "200":
+          description: Audit entries, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AuditEntry" }
+  /trust/audit/verify:
+    get:
+      operationId: verifyTrustAudit
+      tags: [trust]
+      summary: Recompute the whole audit hash chain
+      responses:
+        "200":
+          description: Chain verification
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChainVerification" }
 components:
   parameters:
     Id:
@@ -185,6 +610,14 @@ components:
       required: true
       schema:
         type: string
+    Token:
+      name: token
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 20
+        maxLength: 100
   responses:
     NotFound:
       description: Not found
@@ -307,3 +740,532 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Activity" }
       required: [greeting, dateLabel, activeCampaigns, totalSpend, totalReach, evidenceRate, liveScreens, spendChange, reachChange, campaigns, recommendations, activity]
+    Localized:
+      type: object
+      properties:
+        en: { type: string }
+        ar: { type: string }
+      required: [en, ar]
+    VenueInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        nameAr: { type: string, maxLength: 120 }
+        venueType: { type: string, enum: [gym, cafe, clinic, coworking, salon, restaurant, retail, hotel, other] }
+        area: { type: string, minLength: 2, maxLength: 80 }
+        address: { type: string, minLength: 4, maxLength: 240 }
+        contactName: { type: string, minLength: 2, maxLength: 120 }
+        contactPhone: { type: string, minLength: 8, maxLength: 24 }
+        contactEmail: { type: string, maxLength: 254 }
+        preferredLanguage: { type: string, enum: [en, ar] }
+        weeklyVisitors: { type: number, minimum: 0, maximum: 10000000 }
+      required: [name, venueType, area, address, contactName, contactPhone, preferredLanguage, weeklyVisitors]
+    VenueReviewInput:
+      type: object
+      properties:
+        decision: { type: string, enum: [approve, reject] }
+        note: { type: string, maxLength: 500 }
+      required: [decision]
+    ScreenInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        placement: { type: string, minLength: 2, maxLength: 160 }
+        orientation: { type: string, enum: [landscape, portrait] }
+        resolution: { type: string, minLength: 7, maxLength: 20 }
+        sizeInches: { type: number, minimum: 10, maximum: 400 }
+        dailyImpressions: { type: number, minimum: 0, maximum: 5000000 }
+        operatingHours: { type: string, minLength: 3, maxLength: 120 }
+        audienceTags:
+          type: array
+          maxItems: 8
+          items: { type: string, minLength: 2, maxLength: 40 }
+        hasAudio: { type: boolean }
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        photoUrl: { type: string, maxLength: 500 }
+        weeklyPriceAed: { type: number, minimum: 0, maximum: 1000000 }
+      required: [name, placement, orientation, resolution, sizeInches, dailyImpressions, operatingHours, audienceTags, hasAudio, weeklyPriceAed]
+    ScreenListingInput:
+      type: object
+      properties:
+        action: { type: string, enum: [list, pause] }
+      required: [action]
+    PassportCheck:
+      type: object
+      properties:
+        key: { type: string }
+        label: { $ref: "#/components/schemas/Localized" }
+        passed: { type: boolean }
+        weight: { type: number }
+        requiredForListing: { type: boolean }
+      required: [key, label, passed, weight, requiredForListing]
+    ScreenPassport:
+      type: object
+      properties:
+        score: { type: number }
+        listable: { type: boolean }
+        blockers:
+          type: array
+          items: { type: string }
+        checks:
+          type: array
+          items: { $ref: "#/components/schemas/PassportCheck" }
+      required: [score, listable, blockers, checks]
+    VenueScreen:
+      type: object
+      properties:
+        id: { type: string }
+        venueId: { type: string }
+        name: { type: string }
+        placement: { type: string }
+        orientation: { type: string }
+        resolution: { type: string }
+        sizeInches: { type: number }
+        dailyImpressions: { type: number }
+        operatingHours: { type: string }
+        audienceTags:
+          type: array
+          items: { type: string }
+        hasAudio: { type: boolean }
+        latitude: { type: [number, "null"] }
+        longitude: { type: [number, "null"] }
+        photoUrl: { type: [string, "null"] }
+        weeklyPriceFils: { type: number }
+        status: { type: string, enum: [draft, listed, paused] }
+        playerConnected: { type: boolean }
+        passport: { $ref: "#/components/schemas/ScreenPassport" }
+        listedAt: { type: [string, "null"] }
+        createdAt: { type: string }
+      required: [id, venueId, name, placement, orientation, resolution, sizeInches, dailyImpressions, operatingHours, audienceTags, hasAudio, latitude, longitude, photoUrl, weeklyPriceFils, status, playerConnected, passport, listedAt, createdAt]
+    Venue:
+      type: object
+      properties:
+        id: { type: string }
+        organizationId: { type: string }
+        name: { type: string }
+        nameAr: { type: [string, "null"] }
+        venueType: { type: string }
+        area: { type: string }
+        address: { type: string }
+        contactName: { type: string }
+        contactPhoneMasked: { type: string }
+        preferredLanguage: { type: string, enum: [en, ar] }
+        weeklyVisitors: { type: number }
+        status: { type: string, enum: [pending_review, approved, rejected] }
+        reviewNote: { type: [string, "null"] }
+        reviewedAt: { type: [string, "null"] }
+        createdAt: { type: string }
+        screens:
+          type: array
+          items: { $ref: "#/components/schemas/VenueScreen" }
+      required: [id, organizationId, name, nameAr, venueType, area, address, contactName, contactPhoneMasked, preferredLanguage, weeklyVisitors, status, reviewNote, reviewedAt, createdAt, screens]
+    VenueList:
+      type: object
+      properties:
+        canReview: { type: boolean }
+        venues:
+          type: array
+          items: { $ref: "#/components/schemas/Venue" }
+      required: [canReview, venues]
+    PlayerTokenIssued:
+      type: object
+      properties:
+        screen: { $ref: "#/components/schemas/VenueScreen" }
+        playerToken: { type: string }
+        note: { type: string }
+      required: [screen, playerToken, note]
+    AvailabilityWeek:
+      type: object
+      properties:
+        weekStart: { type: string, format: date }
+        status: { type: string, enum: [available, blocked, booked] }
+      required: [weekStart, status]
+    ScreenAvailability:
+      type: object
+      properties:
+        screenId: { type: string }
+        weeks:
+          type: array
+          items: { $ref: "#/components/schemas/AvailabilityWeek" }
+      required: [screenId, weeks]
+    AvailabilityUpdateInput:
+      type: object
+      properties:
+        weeks:
+          type: array
+          minItems: 1
+          maxItems: 26
+          items:
+            type: object
+            properties:
+              weekStart: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+              status: { type: string, enum: [available, blocked] }
+            required: [weekStart, status]
+      required: [weeks]
+    LocalScreen:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        venueName: { type: string }
+        venueNameAr: { type: [string, "null"] }
+        venueType: { type: string }
+        area: { type: string }
+        placement: { type: string }
+        orientation: { type: string }
+        dailyImpressions: { type: number }
+        audienceTags:
+          type: array
+          items: { type: string }
+        latitude: { type: [number, "null"] }
+        longitude: { type: [number, "null"] }
+        weeklyPriceFils: { type: number }
+        passportScore: { type: number }
+        openWeeks:
+          type: array
+          items: { type: string }
+      required: [id, name, venueName, venueNameAr, venueType, area, placement, orientation, dailyImpressions, audienceTags, latitude, longitude, weeklyPriceFils, passportScore, openWeeks]
+    LocalScreenList:
+      type: object
+      properties:
+        generatedAt: { type: string }
+        currency: { type: string }
+        screens:
+          type: array
+          items: { $ref: "#/components/schemas/LocalScreen" }
+      required: [generatedAt, currency, screens]
+    FeeLine:
+      type: object
+      properties:
+        key: { type: string, enum: [media, platform, measurement, payment, vat] }
+        label: { $ref: "#/components/schemas/Localized" }
+        basis: { $ref: "#/components/schemas/Localized" }
+        amountFils: { type: number }
+      required: [key, label, basis, amountFils]
+    FeeBreakdown:
+      type: object
+      properties:
+        currency: { type: string }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/FeeLine" }
+        subtotalFils: { type: number }
+        taxFils: { type: number }
+        totalFils: { type: number }
+      required: [currency, lines, subtotalFils, taxFils, totalFils]
+    BuyPackage:
+      type: object
+      properties:
+        id: { type: string }
+        name: { $ref: "#/components/schemas/Localized" }
+        description: { $ref: "#/components/schemas/Localized" }
+        bestFor: { $ref: "#/components/schemas/Localized" }
+        screens: { type: number }
+        weeks: { type: number }
+        mediaFils: { type: number }
+        fees: { $ref: "#/components/schemas/FeeBreakdown" }
+      required: [id, name, description, bestFor, screens, weeks, mediaFils, fees]
+    BuyCatalog:
+      type: object
+      properties:
+        currency: { type: string }
+        packages:
+          type: array
+          items: { $ref: "#/components/schemas/BuyPackage" }
+        rates:
+          type: array
+          items: { $ref: "#/components/schemas/Localized" }
+      required: [currency, packages, rates]
+    CreativeInput:
+      type: object
+      properties:
+        languages:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items: { type: string, enum: [en, ar] }
+        headlineEn: { type: string, maxLength: 60 }
+        headlineAr: { type: string, maxLength: 60 }
+        bodyEn: { type: string, maxLength: 140 }
+        bodyAr: { type: string, maxLength: 140 }
+        callToActionEn: { type: string, maxLength: 30 }
+        callToActionAr: { type: string, maxLength: 30 }
+      required: [languages]
+    Creative:
+      type: object
+      properties:
+        languages:
+          type: array
+          items: { type: string, enum: [en, ar] }
+        headlineEn: { type: string }
+        headlineAr: { type: string }
+        bodyEn: { type: string }
+        bodyAr: { type: string }
+        callToActionEn: { type: string }
+        callToActionAr: { type: string }
+      required: [languages, headlineEn, headlineAr, bodyEn, bodyAr, callToActionEn, callToActionAr]
+    QuoteInput:
+      type: object
+      properties:
+        packageId: { type: string, maxLength: 40 }
+        screenIds:
+          type: array
+          maxItems: 40
+          items: { type: string, maxLength: 80 }
+        weeks: { type: number, minimum: 1, maximum: 52 }
+        startDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        area: { type: string, maxLength: 80 }
+        creative: { $ref: "#/components/schemas/CreativeInput" }
+      required: [packageId, startDate, creative]
+    BuyOrder:
+      type: object
+      properties:
+        id: { type: string }
+        source: { type: string, enum: [self_serve, ai_proposal] }
+        packageId: { type: string }
+        packageName: { $ref: "#/components/schemas/Localized" }
+        screenIds:
+          type: array
+          items: { type: string }
+        startWeek: { type: string }
+        weeks: { type: number }
+        creative: { $ref: "#/components/schemas/Creative" }
+        fees: { $ref: "#/components/schemas/FeeBreakdown" }
+        totalFils: { type: number }
+        currency: { type: string }
+        status: { type: string, enum: [quoted, awaiting_approval, approved, declined, confirmed, cancelled] }
+        approvedByLabel: { type: [string, "null"] }
+        approvedVia: { type: [string, "null"] }
+        approvedAt: { type: [string, "null"] }
+        confirmedAt: { type: [string, "null"] }
+        createdAt: { type: string }
+      required: [id, source, packageId, packageName, screenIds, startWeek, weeks, creative, fees, totalFils, currency, status, approvedByLabel, approvedVia, approvedAt, confirmedAt, createdAt]
+    ApprovalLinkSummary:
+      type: object
+      properties:
+        id: { type: string }
+        channel: { type: string }
+        recipientMasked: { type: string }
+        locale: { type: string }
+        status: { type: string, enum: [pending, approved, declined, expired, superseded] }
+        expiresAt: { type: string }
+        decidedAt: { type: [string, "null"] }
+        decidedByLabel: { type: [string, "null"] }
+        createdAt: { type: string }
+      required: [id, channel, recipientMasked, locale, status, expiresAt, decidedAt, decidedByLabel, createdAt]
+    OutboxMessage:
+      type: object
+      properties:
+        id: { type: string }
+        channel: { type: string }
+        provider: { type: string }
+        recipientMasked: { type: string }
+        locale: { type: string }
+        body: { type: string }
+        status: { type: string }
+        createdAt: { type: string }
+      required: [id, channel, provider, recipientMasked, locale, body, status, createdAt]
+    BuyOrderDetail:
+      type: object
+      properties:
+        order: { $ref: "#/components/schemas/BuyOrder" }
+        approvalLinks:
+          type: array
+          items: { $ref: "#/components/schemas/ApprovalLinkSummary" }
+        messages:
+          type: array
+          items: { $ref: "#/components/schemas/OutboxMessage" }
+      required: [order, approvalLinks, messages]
+    ApprovalRequestInput:
+      type: object
+      properties:
+        phone: { type: string, minLength: 8, maxLength: 24 }
+        locale: { type: string, enum: [en, ar] }
+      required: [phone, locale]
+    ApprovalRequestResult:
+      type: object
+      properties:
+        order: { $ref: "#/components/schemas/BuyOrder" }
+        approvalUrl: { type: string }
+        whatsappShareUrl: { type: string }
+        message: { $ref: "#/components/schemas/OutboxMessage" }
+        delivery:
+          type: object
+          properties:
+            provider: { type: string }
+            status: { type: string }
+            delivered: { type: boolean }
+            detail: { type: string }
+          required: [provider, status, delivered]
+        expiresAt: { type: string }
+      required: [order, approvalUrl, whatsappShareUrl, message, delivery, expiresAt]
+    PublicApproval:
+      type: object
+      properties:
+        status: { type: string, enum: [pending, approved, declined, expired, superseded] }
+        locale: { type: string }
+        businessName: { type: string }
+        packageName: { $ref: "#/components/schemas/Localized" }
+        screens: { type: number }
+        weeks: { type: number }
+        startWeek: { type: string }
+        creative: { $ref: "#/components/schemas/Creative" }
+        fees: { $ref: "#/components/schemas/FeeBreakdown" }
+        expiresAt: { type: string }
+        decidedAt: { type: [string, "null"] }
+        decidedByLabel: { type: [string, "null"] }
+      required: [status, locale, businessName, packageName, screens, weeks, startWeek, creative, fees, expiresAt, decidedAt, decidedByLabel]
+    ApprovalDecisionInput:
+      type: object
+      properties:
+        decision: { type: string, enum: [approve, decline] }
+        approverName: { type: string, minLength: 2, maxLength: 80 }
+      required: [decision, approverName]
+    PlayInput:
+      type: object
+      properties:
+        orderId: { type: string, maxLength: 80 }
+        creativeId: { type: string, maxLength: 120 }
+        playerId: { type: string, minLength: 2, maxLength: 80 }
+        playedAt: { type: string, maxLength: 40 }
+        durationMs: { type: number, minimum: 1000, maximum: 600000 }
+        nonce: { type: string, minLength: 8, maxLength: 128, pattern: "^[A-Za-z0-9_-]+$" }
+      required: [orderId, playerId, playedAt, durationMs, nonce]
+    PlayReceipt:
+      type: object
+      properties:
+        version: { type: string }
+        algorithm: { type: string }
+        keyId: { type: string }
+        receiptId: { type: string }
+        screenId: { type: string }
+        orderId: { type: string }
+        creativeId: { type: string }
+        playerId: { type: string }
+        playedAt: { type: string }
+        durationMs: { type: number }
+        nonce: { type: string }
+        previousSignature: { type: [string, "null"] }
+        signature: { type: string }
+      required: [version, algorithm, keyId, receiptId, screenId, orderId, creativeId, playerId, playedAt, durationMs, nonce, previousSignature, signature]
+    ReceiptVerification:
+      type: object
+      properties:
+        valid: { type: boolean }
+        signatureValid: { type: boolean }
+        recorded: { type: boolean }
+        unaltered: { type: boolean }
+        reason: { type: string }
+      required: [valid, signatureValid, recorded, unaltered]
+    ScreenProof:
+      type: object
+      properties:
+        screenId: { type: string }
+        screenName: { type: string }
+        plays: { type: number }
+        playedSeconds: { type: number }
+        chainValid: { type: boolean }
+        firstPlayedAt: { type: [string, "null"] }
+        lastPlayedAt: { type: [string, "null"] }
+      required: [screenId, screenName, plays, playedSeconds, chainValid, firstPlayedAt, lastPlayedAt]
+    OrderProof:
+      type: object
+      properties:
+        orderId: { type: string }
+        totalPlays: { type: number }
+        allSignaturesValid: { type: boolean }
+        screens:
+          type: array
+          items: { $ref: "#/components/schemas/ScreenProof" }
+        latestReceipts:
+          type: array
+          items: { $ref: "#/components/schemas/PlayReceipt" }
+      required: [orderId, totalPlays, allSignaturesValid, screens, latestReceipts]
+    AiBriefInput:
+      type: object
+      properties:
+        objective: { type: string, minLength: 4, maxLength: 300 }
+        area: { type: string, maxLength: 80 }
+        budgetAed: { type: number, minimum: 50, maximum: 1000000 }
+        startDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        languages:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items: { type: string, enum: [en, ar] }
+      required: [objective, budgetAed, languages]
+    AiDecisionInput:
+      type: object
+      properties:
+        decision: { type: string, enum: [approve, reject] }
+        note: { type: string, maxLength: 500 }
+      required: [decision]
+    AiRecommendation:
+      type: object
+      properties:
+        packageId: { type: string }
+        packageName: { $ref: "#/components/schemas/Localized" }
+        screenIds:
+          type: array
+          items: { type: string }
+        startWeek: { type: string }
+        weeks: { type: number }
+        rationale:
+          type: array
+          items: { type: string }
+        fees: { $ref: "#/components/schemas/FeeBreakdown" }
+        creative: { $ref: "#/components/schemas/Creative" }
+      required: [packageId, packageName, screenIds, startWeek, weeks, rationale, fees, creative]
+    AiProposal:
+      type: object
+      properties:
+        id: { type: string }
+        recommender: { type: string }
+        brief:
+          type: object
+          additionalProperties: true
+        recommendation: { $ref: "#/components/schemas/AiRecommendation" }
+        totalFils: { type: number }
+        status: { type: string, enum: [awaiting_human_approval, approved, rejected, executed] }
+        requestedBy: { type: string }
+        decidedBy: { type: [string, "null"] }
+        decidedAt: { type: [string, "null"] }
+        decisionNote: { type: [string, "null"] }
+        executedOrderId: { type: [string, "null"] }
+        executedAt: { type: [string, "null"] }
+        createdAt: { type: string }
+      required: [id, recommender, brief, recommendation, totalFils, status, requestedBy, decidedBy, decidedAt, decisionNote, executedOrderId, executedAt, createdAt]
+    AiProposalExecution:
+      type: object
+      properties:
+        proposal: { $ref: "#/components/schemas/AiProposal" }
+        order: { $ref: "#/components/schemas/BuyOrder" }
+      required: [proposal, order]
+    AuditEntry:
+      type: object
+      properties:
+        seq: { type: number }
+        id: { type: string }
+        actorType: { type: string, enum: [human, ai, device, approval_link, system] }
+        actorLabel: { type: string }
+        action: { type: string }
+        resourceType: { type: string }
+        resourceId: { type: string }
+        details:
+          type: object
+          additionalProperties: true
+        occurredAt: { type: string }
+        previousHash: { type: string }
+        hash: { type: string }
+      required: [seq, id, actorType, actorLabel, action, resourceType, resourceId, details, occurredAt, previousHash, hash]
+    ChainVerification:
+      type: object
+      properties:
+        valid: { type: boolean }
+        entries: { type: number }
+        headHash: { type: string }
+        brokenAtSeq: { type: number }
+        reason: { type: string }
+        checkedAt: { type: string }
+      required: [valid, entries, headHash, checkedAt]

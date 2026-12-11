@@ -1,5 +1,7 @@
 import {
+  bigint,
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -140,6 +142,91 @@ export const userPreferences = pgTable("user_preferences", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [primaryKey({ columns: [table.identityId, table.organizationId] })]);
 
+// Local venue screens, AED buy flow, proof-of-play and trust records (migration 0003).
+// Money columns are fils (1 AED = 100 fils).
+export const venues = pgTable("venues", {
+  id: text("id").primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organizations.id),
+  name: text("name").notNull(), nameAr: text("name_ar"), venueType: text("venue_type").notNull(), area: text("area").notNull(), address: text("address").notNull(),
+  contactName: text("contact_name").notNull(), contactPhone: text("contact_phone").notNull(), contactEmail: text("contact_email"),
+  preferredLanguage: text("preferred_language").notNull().default("en"), weeklyVisitors: integer("weekly_visitors").notNull().default(0),
+  status: text("status").notNull().default("pending_review"), reviewNote: text("review_note"),
+  createdBy: text("created_by").notNull().references(() => identities.id), reviewedBy: text("reviewed_by").references(() => identities.id), reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("venues_org_idx").on(table.organizationId), index("venues_status_idx").on(table.status, table.createdAt)]);
+
+export const venueScreens = pgTable("venue_screens", {
+  id: text("id").primaryKey(),
+  venueId: text("venue_id").notNull().references(() => venues.id, { onDelete: "cascade" }),
+  organizationId: text("organization_id").notNull().references(() => organizations.id),
+  name: text("name").notNull(), placement: text("placement").notNull(), orientation: text("orientation").notNull(), resolution: text("resolution").notNull(),
+  sizeInches: integer("size_inches").notNull(), dailyImpressions: integer("daily_impressions").notNull(), operatingHours: text("operating_hours").notNull(),
+  audienceTags: jsonb("audience_tags").$type<string[]>().notNull().default([]), hasAudio: boolean("has_audio").notNull().default(false),
+  latitude: numeric("latitude", { precision: 10, scale: 7 }), longitude: numeric("longitude", { precision: 10, scale: 7 }), photoUrl: text("photo_url"),
+  weeklyPriceFils: bigint("weekly_price_fils", { mode: "number" }).notNull(), passport: jsonb("passport").$type<Record<string, unknown>>().notNull().default({}),
+  status: text("status").notNull().default("draft"), playerTokenHash: text("player_token_hash").unique(), listedAt: timestamp("listed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("venue_screens_venue_idx").on(table.venueId), index("venue_screens_listed_idx").on(table.status, table.listedAt)]);
+
+export const screenAvailability = pgTable("screen_availability", {
+  screenId: text("screen_id").notNull().references(() => venueScreens.id, { onDelete: "cascade" }),
+  weekStart: date("week_start").notNull(), status: text("status").notNull(), orderId: text("order_id"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.screenId, table.weekStart] })]);
+
+export const buyOrders = pgTable("buy_orders", {
+  id: text("id").primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organizations.id), createdBy: text("created_by").notNull().references(() => identities.id),
+  source: text("source").notNull().default("self_serve"), packageId: text("package_id").notNull(), screenIds: jsonb("screen_ids").$type<string[]>().notNull().default([]),
+  startWeek: date("start_week").notNull(), weeks: integer("weeks").notNull(), creative: jsonb("creative").$type<Record<string, unknown>>().notNull(),
+  fees: jsonb("fees").$type<Record<string, unknown>>().notNull(), totalFils: bigint("total_fils", { mode: "number" }).notNull(), currency: text("currency").notNull().default("AED"),
+  status: text("status").notNull().default("quoted"), approvedByLabel: text("approved_by_label"), approvedVia: text("approved_via"), approvedAt: timestamp("approved_at", { withTimezone: true }),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("buy_orders_org_idx").on(table.organizationId, table.createdAt)]);
+
+export const approvalLinks = pgTable("approval_links", {
+  id: text("id").primaryKey(), orderId: text("order_id").notNull().references(() => buyOrders.id, { onDelete: "cascade" }),
+  organizationId: text("organization_id").notNull().references(() => organizations.id), tokenHash: text("token_hash").notNull().unique(),
+  channel: text("channel").notNull().default("whatsapp"), recipientMasked: text("recipient_masked").notNull(), locale: text("locale").notNull(),
+  status: text("status").notNull().default("pending"), expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(), decidedAt: timestamp("decided_at", { withTimezone: true }),
+  decidedByLabel: text("decided_by_label"), createdBy: text("created_by").notNull().references(() => identities.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("approval_links_order_idx").on(table.orderId, table.createdAt)]);
+
+export const messageOutbox = pgTable("message_outbox", {
+  id: text("id").primaryKey(), organizationId: text("organization_id").notNull().references(() => organizations.id),
+  channel: text("channel").notNull(), provider: text("provider").notNull(), recipientMasked: text("recipient_masked").notNull(), locale: text("locale").notNull(),
+  body: text("body").notNull(), relatedType: text("related_type").notNull(), relatedId: text("related_id").notNull(), status: text("status").notNull(),
+  providerReference: text("provider_reference"), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("message_outbox_related_idx").on(table.relatedType, table.relatedId)]);
+
+export const playReceipts = pgTable("play_receipts", {
+  id: text("id").primaryKey(), screenId: text("screen_id").notNull().references(() => venueScreens.id), orderId: text("order_id").notNull().references(() => buyOrders.id),
+  organizationId: text("organization_id").notNull().references(() => organizations.id), publisherOrganizationId: text("publisher_organization_id").notNull().references(() => organizations.id),
+  creativeId: text("creative_id").notNull(), playerId: text("player_id").notNull(), playedAt: timestamp("played_at", { withTimezone: true }).notNull(),
+  durationMs: integer("duration_ms").notNull(), nonce: text("nonce").notNull(), previousSignature: text("previous_signature"), keyId: text("key_id").notNull(),
+  algorithm: text("algorithm").notNull().default("HMAC-SHA256"), signature: text("signature").notNull(), receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("play_receipts_screen_id_nonce_key").on(table.screenId, table.nonce), index("play_receipts_order_idx").on(table.orderId, table.playedAt), index("play_receipts_screen_idx").on(table.screenId, table.receivedAt)]);
+
+export const aiPurchaseProposals = pgTable("ai_purchase_proposals", {
+  id: text("id").primaryKey(), organizationId: text("organization_id").notNull().references(() => organizations.id),
+  requestedBy: text("requested_by").notNull(), recommender: text("recommender").notNull(),
+  brief: jsonb("brief").$type<Record<string, unknown>>().notNull(), recommendation: jsonb("recommendation").$type<Record<string, unknown>>().notNull(),
+  totalFils: bigint("total_fils", { mode: "number" }).notNull(), status: text("status").notNull().default("awaiting_human_approval"),
+  decidedBy: text("decided_by"), decidedAt: timestamp("decided_at", { withTimezone: true }), decisionNote: text("decision_note"),
+  executedOrderId: text("executed_order_id").references(() => buyOrders.id), executedAt: timestamp("executed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("ai_purchase_proposals_org_idx").on(table.organizationId, table.createdAt)]);
+
+export const trustAuditLog = pgTable("trust_audit_log", {
+  seq: bigint("seq", { mode: "number" }).primaryKey(), id: text("id").notNull().unique(), organizationId: text("organization_id").notNull(),
+  actorType: text("actor_type").notNull(), actorId: text("actor_id").notNull(), actorLabel: text("actor_label").notNull(),
+  action: text("action").notNull(), resourceType: text("resource_type").notNull(), resourceId: text("resource_id").notNull(),
+  details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}), occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  previousHash: text("previous_hash").notNull(), hash: text("hash").notNull(),
+}, (table) => [index("trust_audit_log_org_idx").on(table.organizationId, table.seq), index("trust_audit_log_resource_idx").on(table.resourceType, table.resourceId, table.seq)]);
+
 export type Organization = typeof organizations.$inferSelect;
 export type Identity = typeof identities.$inferSelect;
 export type Membership = typeof memberships.$inferSelect;
@@ -147,3 +234,9 @@ export type InventorySite = typeof inventorySites.$inferSelect;
 export type CampaignRecord = typeof campaigns.$inferSelect;
 export type AIPlan = typeof aiPlans.$inferSelect;
 export type UserPreference = typeof userPreferences.$inferSelect;
+export type Venue = typeof venues.$inferSelect;
+export type VenueScreen = typeof venueScreens.$inferSelect;
+export type BuyOrder = typeof buyOrders.$inferSelect;
+export type PlayReceipt = typeof playReceipts.$inferSelect;
+export type AIPurchaseProposal = typeof aiPurchaseProposals.$inferSelect;
+export type TrustAuditEntry = typeof trustAuditLog.$inferSelect;

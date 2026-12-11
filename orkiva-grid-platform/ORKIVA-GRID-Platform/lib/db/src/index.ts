@@ -6,6 +6,8 @@ const { Pool } = pg;
 let sharedPool: pg.Pool | undefined;
 let sharedDb: ReturnType<typeof drizzle<typeof schema>> | undefined;
 
+export type DbClient = pg.PoolClient;
+
 export function databaseConfigured(): boolean { return Boolean(process.env.DATABASE_URL?.trim()); }
 
 export function getPool(): pg.Pool {

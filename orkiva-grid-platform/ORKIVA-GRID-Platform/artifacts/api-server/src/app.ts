@@ -91,6 +91,7 @@ app.use(
       "content-type",
       "idempotency-key",
       "x-correlation-id",
+      "x-player-token",
     ],
     exposedHeaders: ["x-correlation-id"],
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],

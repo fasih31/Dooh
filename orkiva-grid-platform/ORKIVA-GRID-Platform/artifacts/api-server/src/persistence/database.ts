@@ -11,6 +11,7 @@ const apiSourceDir = dirname(fileURLToPath(import.meta.url));
 const migrations = [
   "0001_production_foundation.sql",
   "0002_plans_and_preferences.sql",
+  "0003_local_venues_buy_trust.sql",
 ] as const;
 
 export function persistenceMode(): "postgresql" | "reference-memory" {

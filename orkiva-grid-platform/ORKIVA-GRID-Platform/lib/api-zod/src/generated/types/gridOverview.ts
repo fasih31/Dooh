@@ -5,9 +5,9 @@
  * ORKIVA GRID platform API
  * OpenAPI spec version: 0.1.0
  */
-import type { Activity } from './activity';
-import type { Campaign } from './campaign';
-import type { Recommendation } from './recommendation';
+import type { Activity } from "./activity";
+import type { Campaign } from "./campaign";
+import type { Recommendation } from "./recommendation";
 
 export interface GridOverview {
   greeting: string;
