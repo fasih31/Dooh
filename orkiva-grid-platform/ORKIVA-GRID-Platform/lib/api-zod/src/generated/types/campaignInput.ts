@@ -7,9 +7,24 @@
  */
 
 export interface CampaignInput {
-  /** @minLength 1 */
+  /**
+   * @minLength 2
+   * @maxLength 160
+   */
   name: string;
+  /**
+   * @minLength 2
+   * @maxLength 400
+   */
   objective: string;
+  /**
+   * @minimum 500
+   * @maximum 100000000
+   */
   budget: number;
+  /**
+   * @minLength 2
+   * @maxLength 120
+   */
   market: string;
 }

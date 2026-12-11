@@ -13,6 +13,9 @@ const organizationNames: Record<string, [string, string]> = {
   "org-assembly-house": ["Assembly House", "publisher"],
   "org-downtown": ["Downtown Screen Network", "publisher"],
   "org-towergrid": ["TowerGrid Media", "publisher"],
+  "org-pulse-gym": ["Pulse Fitness", "publisher"],
+  "org-qahwa-house": ["Qahwa House", "publisher"],
+  "org-wasl-clinic": ["Wasl Family Clinic", "publisher"],
 };
 
 const places = [
@@ -246,4 +249,7 @@ export async function seedDemoDatabase(): Promise<void> {
     await client.query("select pg_advisory_unlock($1)", [731946103]);
     client.release();
   }
+  const { getGrowthStore } = await import("../growth/store");
+  const { seedGrowthReference } = await import("../growth/seed");
+  await seedGrowthReference(await getGrowthStore());
 }

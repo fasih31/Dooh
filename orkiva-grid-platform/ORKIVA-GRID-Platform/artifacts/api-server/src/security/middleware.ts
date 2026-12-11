@@ -16,7 +16,8 @@ type CachedMutation = {
   expiresAt: number;
 };
 const mutationCache = new Map<string, CachedMutation>();
-const BUSINESS_MUTATION = /^\/api\/(?:screenos|grid)(?:\/|$)/;
+const BUSINESS_MUTATION =
+  /^\/api\/(?:screenos|grid|venues|venue-screens|buy|trust\/(?:ai-proposals|orders|audit))(?:\/|$)/;
 
 function cleanup(now: number) {
   if (rateBuckets.size >= MAX_RATE_BUCKETS) {

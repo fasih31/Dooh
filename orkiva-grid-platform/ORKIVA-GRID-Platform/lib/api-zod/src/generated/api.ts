@@ -91,12 +91,35 @@ export const ListCampaignsResponse = zod.array(ListCampaignsResponseItem);
 /**
  * @summary Create a campaign draft
  */
+export const createCampaignBodyNameMin = 2;
+export const createCampaignBodyNameMax = 160;
+
+export const createCampaignBodyObjectiveMin = 2;
+export const createCampaignBodyObjectiveMax = 400;
+
+export const createCampaignBodyBudgetMin = 500;
+export const createCampaignBodyBudgetMax = 100000000;
+
+export const createCampaignBodyMarketMin = 2;
+export const createCampaignBodyMarketMax = 120;
 
 export const CreateCampaignBody = zod.object({
-  name: zod.string().min(2).max(160),
-  objective: zod.string().min(2).max(400),
-  budget: zod.number().min(500).max(100000000),
-  market: zod.string().min(2).max(120),
+  name: zod
+    .string()
+    .min(createCampaignBodyNameMin)
+    .max(createCampaignBodyNameMax),
+  objective: zod
+    .string()
+    .min(createCampaignBodyObjectiveMin)
+    .max(createCampaignBodyObjectiveMax),
+  budget: zod
+    .number()
+    .min(createCampaignBodyBudgetMin)
+    .max(createCampaignBodyBudgetMax),
+  market: zod
+    .string()
+    .min(createCampaignBodyMarketMin)
+    .max(createCampaignBodyMarketMax),
 });
 
 export const CreateCampaignResponse = zod.object({
@@ -260,3 +283,1836 @@ export const ListActivityResponseItem = zod.object({
   status: zod.string(),
 });
 export const ListActivityResponse = zod.array(ListActivityResponseItem);
+
+/**
+ * @summary List venues (and their screens) visible to the active organization
+ */
+export const ListVenuesResponse = zod.object({
+  canReview: zod.boolean(),
+  venues: zod.array(
+    zod.object({
+      id: zod.string(),
+      organizationId: zod.string(),
+      name: zod.string(),
+      nameAr: zod.string().nullable(),
+      venueType: zod.string(),
+      area: zod.string(),
+      address: zod.string(),
+      contactName: zod.string(),
+      contactPhoneMasked: zod.string(),
+      preferredLanguage: zod.enum(["en", "ar"]),
+      weeklyVisitors: zod.number(),
+      status: zod.enum(["pending_review", "approved", "rejected"]),
+      reviewNote: zod.string().nullable(),
+      reviewedAt: zod.string().nullable(),
+      createdAt: zod.string(),
+      screens: zod.array(
+        zod.object({
+          id: zod.string(),
+          venueId: zod.string(),
+          name: zod.string(),
+          placement: zod.string(),
+          orientation: zod.string(),
+          resolution: zod.string(),
+          sizeInches: zod.number(),
+          dailyImpressions: zod.number(),
+          operatingHours: zod.string(),
+          audienceTags: zod.array(zod.string()),
+          hasAudio: zod.boolean(),
+          latitude: zod.number().nullable(),
+          longitude: zod.number().nullable(),
+          photoUrl: zod.string().nullable(),
+          weeklyPriceFils: zod.number(),
+          status: zod.enum(["draft", "listed", "paused"]),
+          playerConnected: zod.boolean(),
+          passport: zod.object({
+            score: zod.number(),
+            listable: zod.boolean(),
+            blockers: zod.array(zod.string()),
+            checks: zod.array(
+              zod.object({
+                key: zod.string(),
+                label: zod.object({
+                  en: zod.string(),
+                  ar: zod.string(),
+                }),
+                passed: zod.boolean(),
+                weight: zod.number(),
+                requiredForListing: zod.boolean(),
+              }),
+            ),
+          }),
+          listedAt: zod.string().nullable(),
+          createdAt: zod.string(),
+        }),
+      ),
+    }),
+  ),
+});
+
+/**
+ * @summary Sign up a local venue (gym, café, clinic, coworking space and similar)
+ */
+export const createVenueBodyNameMin = 2;
+export const createVenueBodyNameMax = 120;
+
+export const createVenueBodyNameArMax = 120;
+
+export const createVenueBodyAreaMin = 2;
+export const createVenueBodyAreaMax = 80;
+
+export const createVenueBodyAddressMin = 4;
+export const createVenueBodyAddressMax = 240;
+
+export const createVenueBodyContactNameMin = 2;
+export const createVenueBodyContactNameMax = 120;
+
+export const createVenueBodyContactPhoneMin = 8;
+export const createVenueBodyContactPhoneMax = 24;
+
+export const createVenueBodyContactEmailMax = 254;
+
+export const createVenueBodyWeeklyVisitorsMin = 0;
+export const createVenueBodyWeeklyVisitorsMax = 10000000;
+
+export const CreateVenueBody = zod.object({
+  name: zod.string().min(createVenueBodyNameMin).max(createVenueBodyNameMax),
+  nameAr: zod.string().max(createVenueBodyNameArMax).optional(),
+  venueType: zod.enum([
+    "gym",
+    "cafe",
+    "clinic",
+    "coworking",
+    "salon",
+    "restaurant",
+    "retail",
+    "hotel",
+    "other",
+  ]),
+  area: zod.string().min(createVenueBodyAreaMin).max(createVenueBodyAreaMax),
+  address: zod
+    .string()
+    .min(createVenueBodyAddressMin)
+    .max(createVenueBodyAddressMax),
+  contactName: zod
+    .string()
+    .min(createVenueBodyContactNameMin)
+    .max(createVenueBodyContactNameMax),
+  contactPhone: zod
+    .string()
+    .min(createVenueBodyContactPhoneMin)
+    .max(createVenueBodyContactPhoneMax),
+  contactEmail: zod.string().max(createVenueBodyContactEmailMax).optional(),
+  preferredLanguage: zod.enum(["en", "ar"]),
+  weeklyVisitors: zod
+    .number()
+    .min(createVenueBodyWeeklyVisitorsMin)
+    .max(createVenueBodyWeeklyVisitorsMax),
+});
+
+export const CreateVenueResponse = zod.object({
+  id: zod.string(),
+  organizationId: zod.string(),
+  name: zod.string(),
+  nameAr: zod.string().nullable(),
+  venueType: zod.string(),
+  area: zod.string(),
+  address: zod.string(),
+  contactName: zod.string(),
+  contactPhoneMasked: zod.string(),
+  preferredLanguage: zod.enum(["en", "ar"]),
+  weeklyVisitors: zod.number(),
+  status: zod.enum(["pending_review", "approved", "rejected"]),
+  reviewNote: zod.string().nullable(),
+  reviewedAt: zod.string().nullable(),
+  createdAt: zod.string(),
+  screens: zod.array(
+    zod.object({
+      id: zod.string(),
+      venueId: zod.string(),
+      name: zod.string(),
+      placement: zod.string(),
+      orientation: zod.string(),
+      resolution: zod.string(),
+      sizeInches: zod.number(),
+      dailyImpressions: zod.number(),
+      operatingHours: zod.string(),
+      audienceTags: zod.array(zod.string()),
+      hasAudio: zod.boolean(),
+      latitude: zod.number().nullable(),
+      longitude: zod.number().nullable(),
+      photoUrl: zod.string().nullable(),
+      weeklyPriceFils: zod.number(),
+      status: zod.enum(["draft", "listed", "paused"]),
+      playerConnected: zod.boolean(),
+      passport: zod.object({
+        score: zod.number(),
+        listable: zod.boolean(),
+        blockers: zod.array(zod.string()),
+        checks: zod.array(
+          zod.object({
+            key: zod.string(),
+            label: zod.object({
+              en: zod.string(),
+              ar: zod.string(),
+            }),
+            passed: zod.boolean(),
+            weight: zod.number(),
+            requiredForListing: zod.boolean(),
+          }),
+        ),
+      }),
+      listedAt: zod.string().nullable(),
+      createdAt: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Approve or reject a venue (ORKIVA staff)
+ */
+export const ReviewVenueParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const reviewVenueBodyNoteMax = 500;
+
+export const ReviewVenueBody = zod.object({
+  decision: zod.enum(["approve", "reject"]),
+  note: zod.string().max(reviewVenueBodyNoteMax).optional(),
+});
+
+export const ReviewVenueResponse = zod.object({
+  id: zod.string(),
+  organizationId: zod.string(),
+  name: zod.string(),
+  nameAr: zod.string().nullable(),
+  venueType: zod.string(),
+  area: zod.string(),
+  address: zod.string(),
+  contactName: zod.string(),
+  contactPhoneMasked: zod.string(),
+  preferredLanguage: zod.enum(["en", "ar"]),
+  weeklyVisitors: zod.number(),
+  status: zod.enum(["pending_review", "approved", "rejected"]),
+  reviewNote: zod.string().nullable(),
+  reviewedAt: zod.string().nullable(),
+  createdAt: zod.string(),
+  screens: zod.array(
+    zod.object({
+      id: zod.string(),
+      venueId: zod.string(),
+      name: zod.string(),
+      placement: zod.string(),
+      orientation: zod.string(),
+      resolution: zod.string(),
+      sizeInches: zod.number(),
+      dailyImpressions: zod.number(),
+      operatingHours: zod.string(),
+      audienceTags: zod.array(zod.string()),
+      hasAudio: zod.boolean(),
+      latitude: zod.number().nullable(),
+      longitude: zod.number().nullable(),
+      photoUrl: zod.string().nullable(),
+      weeklyPriceFils: zod.number(),
+      status: zod.enum(["draft", "listed", "paused"]),
+      playerConnected: zod.boolean(),
+      passport: zod.object({
+        score: zod.number(),
+        listable: zod.boolean(),
+        blockers: zod.array(zod.string()),
+        checks: zod.array(
+          zod.object({
+            key: zod.string(),
+            label: zod.object({
+              en: zod.string(),
+              ar: zod.string(),
+            }),
+            passed: zod.boolean(),
+            weight: zod.number(),
+            requiredForListing: zod.boolean(),
+          }),
+        ),
+      }),
+      listedAt: zod.string().nullable(),
+      createdAt: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Add a screen with its Screen Passport details
+ */
+export const AddVenueScreenParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const addVenueScreenBodyNameMin = 2;
+export const addVenueScreenBodyNameMax = 120;
+
+export const addVenueScreenBodyPlacementMin = 2;
+export const addVenueScreenBodyPlacementMax = 160;
+
+export const addVenueScreenBodyResolutionMin = 7;
+export const addVenueScreenBodyResolutionMax = 20;
+
+export const addVenueScreenBodySizeInchesMin = 10;
+export const addVenueScreenBodySizeInchesMax = 400;
+
+export const addVenueScreenBodyDailyImpressionsMin = 0;
+export const addVenueScreenBodyDailyImpressionsMax = 5000000;
+
+export const addVenueScreenBodyOperatingHoursMin = 3;
+export const addVenueScreenBodyOperatingHoursMax = 120;
+
+export const addVenueScreenBodyAudienceTagsItemMin = 2;
+export const addVenueScreenBodyAudienceTagsItemMax = 40;
+
+export const addVenueScreenBodyAudienceTagsMax = 8;
+
+export const addVenueScreenBodyLatitudeMin = -90;
+export const addVenueScreenBodyLatitudeMax = 90;
+
+export const addVenueScreenBodyLongitudeMin = -180;
+export const addVenueScreenBodyLongitudeMax = 180;
+
+export const addVenueScreenBodyPhotoUrlMax = 500;
+
+export const addVenueScreenBodyWeeklyPriceAedMin = 0;
+export const addVenueScreenBodyWeeklyPriceAedMax = 1000000;
+
+export const AddVenueScreenBody = zod.object({
+  name: zod
+    .string()
+    .min(addVenueScreenBodyNameMin)
+    .max(addVenueScreenBodyNameMax),
+  placement: zod
+    .string()
+    .min(addVenueScreenBodyPlacementMin)
+    .max(addVenueScreenBodyPlacementMax),
+  orientation: zod.enum(["landscape", "portrait"]),
+  resolution: zod
+    .string()
+    .min(addVenueScreenBodyResolutionMin)
+    .max(addVenueScreenBodyResolutionMax),
+  sizeInches: zod
+    .number()
+    .min(addVenueScreenBodySizeInchesMin)
+    .max(addVenueScreenBodySizeInchesMax),
+  dailyImpressions: zod
+    .number()
+    .min(addVenueScreenBodyDailyImpressionsMin)
+    .max(addVenueScreenBodyDailyImpressionsMax),
+  operatingHours: zod
+    .string()
+    .min(addVenueScreenBodyOperatingHoursMin)
+    .max(addVenueScreenBodyOperatingHoursMax),
+  audienceTags: zod
+    .array(
+      zod
+        .string()
+        .min(addVenueScreenBodyAudienceTagsItemMin)
+        .max(addVenueScreenBodyAudienceTagsItemMax),
+    )
+    .max(addVenueScreenBodyAudienceTagsMax),
+  hasAudio: zod.boolean(),
+  latitude: zod
+    .number()
+    .min(addVenueScreenBodyLatitudeMin)
+    .max(addVenueScreenBodyLatitudeMax)
+    .optional(),
+  longitude: zod
+    .number()
+    .min(addVenueScreenBodyLongitudeMin)
+    .max(addVenueScreenBodyLongitudeMax)
+    .optional(),
+  photoUrl: zod.string().max(addVenueScreenBodyPhotoUrlMax).optional(),
+  weeklyPriceAed: zod
+    .number()
+    .min(addVenueScreenBodyWeeklyPriceAedMin)
+    .max(addVenueScreenBodyWeeklyPriceAedMax),
+});
+
+export const AddVenueScreenResponse = zod.object({
+  id: zod.string(),
+  venueId: zod.string(),
+  name: zod.string(),
+  placement: zod.string(),
+  orientation: zod.string(),
+  resolution: zod.string(),
+  sizeInches: zod.number(),
+  dailyImpressions: zod.number(),
+  operatingHours: zod.string(),
+  audienceTags: zod.array(zod.string()),
+  hasAudio: zod.boolean(),
+  latitude: zod.number().nullable(),
+  longitude: zod.number().nullable(),
+  photoUrl: zod.string().nullable(),
+  weeklyPriceFils: zod.number(),
+  status: zod.enum(["draft", "listed", "paused"]),
+  playerConnected: zod.boolean(),
+  passport: zod.object({
+    score: zod.number(),
+    listable: zod.boolean(),
+    blockers: zod.array(zod.string()),
+    checks: zod.array(
+      zod.object({
+        key: zod.string(),
+        label: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        passed: zod.boolean(),
+        weight: zod.number(),
+        requiredForListing: zod.boolean(),
+      }),
+    ),
+  }),
+  listedAt: zod.string().nullable(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Issue (or rotate) the player token a screen uses to report plays
+ */
+export const IssuePlayerTokenParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const IssuePlayerTokenResponse = zod.object({
+  screen: zod.object({
+    id: zod.string(),
+    venueId: zod.string(),
+    name: zod.string(),
+    placement: zod.string(),
+    orientation: zod.string(),
+    resolution: zod.string(),
+    sizeInches: zod.number(),
+    dailyImpressions: zod.number(),
+    operatingHours: zod.string(),
+    audienceTags: zod.array(zod.string()),
+    hasAudio: zod.boolean(),
+    latitude: zod.number().nullable(),
+    longitude: zod.number().nullable(),
+    photoUrl: zod.string().nullable(),
+    weeklyPriceFils: zod.number(),
+    status: zod.enum(["draft", "listed", "paused"]),
+    playerConnected: zod.boolean(),
+    passport: zod.object({
+      score: zod.number(),
+      listable: zod.boolean(),
+      blockers: zod.array(zod.string()),
+      checks: zod.array(
+        zod.object({
+          key: zod.string(),
+          label: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          passed: zod.boolean(),
+          weight: zod.number(),
+          requiredForListing: zod.boolean(),
+        }),
+      ),
+    }),
+    listedAt: zod.string().nullable(),
+    createdAt: zod.string(),
+  }),
+  playerToken: zod.string(),
+  note: zod.string(),
+});
+
+/**
+ * @summary List a screen for sale or pause it
+ */
+export const SetScreenListingParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const SetScreenListingBody = zod.object({
+  action: zod.enum(["list", "pause"]),
+});
+
+export const SetScreenListingResponse = zod.object({
+  id: zod.string(),
+  venueId: zod.string(),
+  name: zod.string(),
+  placement: zod.string(),
+  orientation: zod.string(),
+  resolution: zod.string(),
+  sizeInches: zod.number(),
+  dailyImpressions: zod.number(),
+  operatingHours: zod.string(),
+  audienceTags: zod.array(zod.string()),
+  hasAudio: zod.boolean(),
+  latitude: zod.number().nullable(),
+  longitude: zod.number().nullable(),
+  photoUrl: zod.string().nullable(),
+  weeklyPriceFils: zod.number(),
+  status: zod.enum(["draft", "listed", "paused"]),
+  playerConnected: zod.boolean(),
+  passport: zod.object({
+    score: zod.number(),
+    listable: zod.boolean(),
+    blockers: zod.array(zod.string()),
+    checks: zod.array(
+      zod.object({
+        key: zod.string(),
+        label: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        passed: zod.boolean(),
+        weight: zod.number(),
+        requiredForListing: zod.boolean(),
+      }),
+    ),
+  }),
+  listedAt: zod.string().nullable(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Weekly availability for the next weeks
+ */
+export const GetScreenAvailabilityParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetScreenAvailabilityResponse = zod.object({
+  screenId: zod.string(),
+  weeks: zod.array(
+    zod.object({
+      weekStart: zod.coerce.date(),
+      status: zod.enum(["available", "blocked", "booked"]),
+    }),
+  ),
+});
+
+/**
+ * @summary Open or block weeks for a screen
+ */
+export const UpdateScreenAvailabilityParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const updateScreenAvailabilityBodyWeeksItemWeekStartRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const updateScreenAvailabilityBodyWeeksMax = 26;
+
+export const UpdateScreenAvailabilityBody = zod.object({
+  weeks: zod
+    .array(
+      zod.object({
+        weekStart: zod
+          .string()
+          .regex(updateScreenAvailabilityBodyWeeksItemWeekStartRegExp),
+        status: zod.enum(["available", "blocked"]),
+      }),
+    )
+    .min(1)
+    .max(updateScreenAvailabilityBodyWeeksMax),
+});
+
+export const UpdateScreenAvailabilityResponse = zod.object({
+  screenId: zod.string(),
+  weeks: zod.array(
+    zod.object({
+      weekStart: zod.coerce.date(),
+      status: zod.enum(["available", "blocked", "booked"]),
+    }),
+  ),
+});
+
+/**
+ * @summary Public list of approved local venue screens with AED weekly prices
+ */
+export const listLocalScreensQueryAreaMax = 80;
+
+export const listLocalScreensQueryVenueTypeMax = 20;
+
+export const ListLocalScreensQueryParams = zod.object({
+  area: zod.coerce.string().max(listLocalScreensQueryAreaMax).optional(),
+  venueType: zod.coerce
+    .string()
+    .max(listLocalScreensQueryVenueTypeMax)
+    .optional(),
+});
+
+export const ListLocalScreensResponse = zod.object({
+  generatedAt: zod.string(),
+  currency: zod.string(),
+  screens: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.string(),
+      venueName: zod.string(),
+      venueNameAr: zod.string().nullable(),
+      venueType: zod.string(),
+      area: zod.string(),
+      placement: zod.string(),
+      orientation: zod.string(),
+      dailyImpressions: zod.number(),
+      audienceTags: zod.array(zod.string()),
+      latitude: zod.number().nullable(),
+      longitude: zod.number().nullable(),
+      weeklyPriceFils: zod.number(),
+      passportScore: zod.number(),
+      openWeeks: zod.array(zod.string()),
+    }),
+  ),
+});
+
+/**
+ * @summary AED packages with the full fee breakdown for each
+ */
+export const ListBuyPackagesResponse = zod.object({
+  currency: zod.string(),
+  packages: zod.array(
+    zod.object({
+      id: zod.string(),
+      name: zod.object({
+        en: zod.string(),
+        ar: zod.string(),
+      }),
+      description: zod.object({
+        en: zod.string(),
+        ar: zod.string(),
+      }),
+      bestFor: zod.object({
+        en: zod.string(),
+        ar: zod.string(),
+      }),
+      screens: zod.number(),
+      weeks: zod.number(),
+      mediaFils: zod.number(),
+      fees: zod.object({
+        currency: zod.string(),
+        lines: zod.array(
+          zod.object({
+            key: zod.enum([
+              "media",
+              "platform",
+              "measurement",
+              "payment",
+              "vat",
+            ]),
+            label: zod.object({
+              en: zod.string(),
+              ar: zod.string(),
+            }),
+            basis: zod.object({
+              en: zod.string(),
+              ar: zod.string(),
+            }),
+            amountFils: zod.number(),
+          }),
+        ),
+        subtotalFils: zod.number(),
+        taxFils: zod.number(),
+        totalFils: zod.number(),
+      }),
+    }),
+  ),
+  rates: zod.array(
+    zod.object({
+      en: zod.string(),
+      ar: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Price a package or a custom screen selection with bilingual creative
+ */
+export const createBuyQuoteBodyPackageIdMax = 40;
+
+export const createBuyQuoteBodyScreenIdsItemMax = 80;
+
+export const createBuyQuoteBodyScreenIdsMax = 40;
+
+export const createBuyQuoteBodyWeeksMax = 52;
+
+export const createBuyQuoteBodyStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const createBuyQuoteBodyAreaMax = 80;
+
+export const createBuyQuoteBodyCreativeLanguagesMax = 2;
+
+export const createBuyQuoteBodyCreativeHeadlineEnMax = 60;
+
+export const createBuyQuoteBodyCreativeHeadlineArMax = 60;
+
+export const createBuyQuoteBodyCreativeBodyEnMax = 140;
+
+export const createBuyQuoteBodyCreativeBodyArMax = 140;
+
+export const createBuyQuoteBodyCreativeCallToActionEnMax = 30;
+
+export const createBuyQuoteBodyCreativeCallToActionArMax = 30;
+
+export const CreateBuyQuoteBody = zod.object({
+  packageId: zod.string().max(createBuyQuoteBodyPackageIdMax),
+  screenIds: zod
+    .array(zod.string().max(createBuyQuoteBodyScreenIdsItemMax))
+    .max(createBuyQuoteBodyScreenIdsMax)
+    .optional(),
+  weeks: zod.number().min(1).max(createBuyQuoteBodyWeeksMax).optional(),
+  startDate: zod.string().regex(createBuyQuoteBodyStartDateRegExp),
+  area: zod.string().max(createBuyQuoteBodyAreaMax).optional(),
+  creative: zod.object({
+    languages: zod
+      .array(zod.enum(["en", "ar"]))
+      .min(1)
+      .max(createBuyQuoteBodyCreativeLanguagesMax),
+    headlineEn: zod
+      .string()
+      .max(createBuyQuoteBodyCreativeHeadlineEnMax)
+      .optional(),
+    headlineAr: zod
+      .string()
+      .max(createBuyQuoteBodyCreativeHeadlineArMax)
+      .optional(),
+    bodyEn: zod.string().max(createBuyQuoteBodyCreativeBodyEnMax).optional(),
+    bodyAr: zod.string().max(createBuyQuoteBodyCreativeBodyArMax).optional(),
+    callToActionEn: zod
+      .string()
+      .max(createBuyQuoteBodyCreativeCallToActionEnMax)
+      .optional(),
+    callToActionAr: zod
+      .string()
+      .max(createBuyQuoteBodyCreativeCallToActionArMax)
+      .optional(),
+  }),
+});
+
+export const CreateBuyQuoteResponse = zod.object({
+  id: zod.string(),
+  source: zod.enum(["self_serve", "ai_proposal"]),
+  packageId: zod.string(),
+  packageName: zod.object({
+    en: zod.string(),
+    ar: zod.string(),
+  }),
+  screenIds: zod.array(zod.string()),
+  startWeek: zod.string(),
+  weeks: zod.number(),
+  creative: zod.object({
+    languages: zod.array(zod.enum(["en", "ar"])),
+    headlineEn: zod.string(),
+    headlineAr: zod.string(),
+    bodyEn: zod.string(),
+    bodyAr: zod.string(),
+    callToActionEn: zod.string(),
+    callToActionAr: zod.string(),
+  }),
+  fees: zod.object({
+    currency: zod.string(),
+    lines: zod.array(
+      zod.object({
+        key: zod.enum(["media", "platform", "measurement", "payment", "vat"]),
+        label: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        basis: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        amountFils: zod.number(),
+      }),
+    ),
+    subtotalFils: zod.number(),
+    taxFils: zod.number(),
+    totalFils: zod.number(),
+  }),
+  totalFils: zod.number(),
+  currency: zod.string(),
+  status: zod.enum([
+    "quoted",
+    "awaiting_approval",
+    "approved",
+    "declined",
+    "confirmed",
+    "cancelled",
+  ]),
+  approvedByLabel: zod.string().nullable(),
+  approvedVia: zod.string().nullable(),
+  approvedAt: zod.string().nullable(),
+  confirmedAt: zod.string().nullable(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Orders for the active organization
+ */
+export const ListBuyOrdersResponseItem = zod.object({
+  id: zod.string(),
+  source: zod.enum(["self_serve", "ai_proposal"]),
+  packageId: zod.string(),
+  packageName: zod.object({
+    en: zod.string(),
+    ar: zod.string(),
+  }),
+  screenIds: zod.array(zod.string()),
+  startWeek: zod.string(),
+  weeks: zod.number(),
+  creative: zod.object({
+    languages: zod.array(zod.enum(["en", "ar"])),
+    headlineEn: zod.string(),
+    headlineAr: zod.string(),
+    bodyEn: zod.string(),
+    bodyAr: zod.string(),
+    callToActionEn: zod.string(),
+    callToActionAr: zod.string(),
+  }),
+  fees: zod.object({
+    currency: zod.string(),
+    lines: zod.array(
+      zod.object({
+        key: zod.enum(["media", "platform", "measurement", "payment", "vat"]),
+        label: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        basis: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        amountFils: zod.number(),
+      }),
+    ),
+    subtotalFils: zod.number(),
+    taxFils: zod.number(),
+    totalFils: zod.number(),
+  }),
+  totalFils: zod.number(),
+  currency: zod.string(),
+  status: zod.enum([
+    "quoted",
+    "awaiting_approval",
+    "approved",
+    "declined",
+    "confirmed",
+    "cancelled",
+  ]),
+  approvedByLabel: zod.string().nullable(),
+  approvedVia: zod.string().nullable(),
+  approvedAt: zod.string().nullable(),
+  confirmedAt: zod.string().nullable(),
+  createdAt: zod.string(),
+});
+export const ListBuyOrdersResponse = zod.array(ListBuyOrdersResponseItem);
+
+/**
+ * @summary Order with its approval links and recorded messages
+ */
+export const GetBuyOrderParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetBuyOrderResponse = zod.object({
+  order: zod.object({
+    id: zod.string(),
+    source: zod.enum(["self_serve", "ai_proposal"]),
+    packageId: zod.string(),
+    packageName: zod.object({
+      en: zod.string(),
+      ar: zod.string(),
+    }),
+    screenIds: zod.array(zod.string()),
+    startWeek: zod.string(),
+    weeks: zod.number(),
+    creative: zod.object({
+      languages: zod.array(zod.enum(["en", "ar"])),
+      headlineEn: zod.string(),
+      headlineAr: zod.string(),
+      bodyEn: zod.string(),
+      bodyAr: zod.string(),
+      callToActionEn: zod.string(),
+      callToActionAr: zod.string(),
+    }),
+    fees: zod.object({
+      currency: zod.string(),
+      lines: zod.array(
+        zod.object({
+          key: zod.enum(["media", "platform", "measurement", "payment", "vat"]),
+          label: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          basis: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          amountFils: zod.number(),
+        }),
+      ),
+      subtotalFils: zod.number(),
+      taxFils: zod.number(),
+      totalFils: zod.number(),
+    }),
+    totalFils: zod.number(),
+    currency: zod.string(),
+    status: zod.enum([
+      "quoted",
+      "awaiting_approval",
+      "approved",
+      "declined",
+      "confirmed",
+      "cancelled",
+    ]),
+    approvedByLabel: zod.string().nullable(),
+    approvedVia: zod.string().nullable(),
+    approvedAt: zod.string().nullable(),
+    confirmedAt: zod.string().nullable(),
+    createdAt: zod.string(),
+  }),
+  approvalLinks: zod.array(
+    zod.object({
+      id: zod.string(),
+      channel: zod.string(),
+      recipientMasked: zod.string(),
+      locale: zod.string(),
+      status: zod.enum([
+        "pending",
+        "approved",
+        "declined",
+        "expired",
+        "superseded",
+      ]),
+      expiresAt: zod.string(),
+      decidedAt: zod.string().nullable(),
+      decidedByLabel: zod.string().nullable(),
+      createdAt: zod.string(),
+    }),
+  ),
+  messages: zod.array(
+    zod.object({
+      id: zod.string(),
+      channel: zod.string(),
+      provider: zod.string(),
+      recipientMasked: zod.string(),
+      locale: zod.string(),
+      body: zod.string(),
+      status: zod.string(),
+      createdAt: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a WhatsApp-style approval link for the order
+ */
+export const RequestOrderApprovalParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const requestOrderApprovalBodyPhoneMin = 8;
+export const requestOrderApprovalBodyPhoneMax = 24;
+
+export const RequestOrderApprovalBody = zod.object({
+  phone: zod
+    .string()
+    .min(requestOrderApprovalBodyPhoneMin)
+    .max(requestOrderApprovalBodyPhoneMax),
+  locale: zod.enum(["en", "ar"]),
+});
+
+export const RequestOrderApprovalResponse = zod.object({
+  order: zod.object({
+    id: zod.string(),
+    source: zod.enum(["self_serve", "ai_proposal"]),
+    packageId: zod.string(),
+    packageName: zod.object({
+      en: zod.string(),
+      ar: zod.string(),
+    }),
+    screenIds: zod.array(zod.string()),
+    startWeek: zod.string(),
+    weeks: zod.number(),
+    creative: zod.object({
+      languages: zod.array(zod.enum(["en", "ar"])),
+      headlineEn: zod.string(),
+      headlineAr: zod.string(),
+      bodyEn: zod.string(),
+      bodyAr: zod.string(),
+      callToActionEn: zod.string(),
+      callToActionAr: zod.string(),
+    }),
+    fees: zod.object({
+      currency: zod.string(),
+      lines: zod.array(
+        zod.object({
+          key: zod.enum(["media", "platform", "measurement", "payment", "vat"]),
+          label: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          basis: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          amountFils: zod.number(),
+        }),
+      ),
+      subtotalFils: zod.number(),
+      taxFils: zod.number(),
+      totalFils: zod.number(),
+    }),
+    totalFils: zod.number(),
+    currency: zod.string(),
+    status: zod.enum([
+      "quoted",
+      "awaiting_approval",
+      "approved",
+      "declined",
+      "confirmed",
+      "cancelled",
+    ]),
+    approvedByLabel: zod.string().nullable(),
+    approvedVia: zod.string().nullable(),
+    approvedAt: zod.string().nullable(),
+    confirmedAt: zod.string().nullable(),
+    createdAt: zod.string(),
+  }),
+  approvalUrl: zod.string(),
+  whatsappShareUrl: zod.string(),
+  message: zod.object({
+    id: zod.string(),
+    channel: zod.string(),
+    provider: zod.string(),
+    recipientMasked: zod.string(),
+    locale: zod.string(),
+    body: zod.string(),
+    status: zod.string(),
+    createdAt: zod.string(),
+  }),
+  delivery: zod.object({
+    provider: zod.string(),
+    status: zod.string(),
+    delivered: zod.boolean(),
+    detail: zod.string().optional(),
+  }),
+  expiresAt: zod.string(),
+});
+
+/**
+ * @summary Approve the order in the app as the signed-in person
+ */
+export const ApproveOrderInAppParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ApproveOrderInAppResponse = zod.object({
+  id: zod.string(),
+  source: zod.enum(["self_serve", "ai_proposal"]),
+  packageId: zod.string(),
+  packageName: zod.object({
+    en: zod.string(),
+    ar: zod.string(),
+  }),
+  screenIds: zod.array(zod.string()),
+  startWeek: zod.string(),
+  weeks: zod.number(),
+  creative: zod.object({
+    languages: zod.array(zod.enum(["en", "ar"])),
+    headlineEn: zod.string(),
+    headlineAr: zod.string(),
+    bodyEn: zod.string(),
+    bodyAr: zod.string(),
+    callToActionEn: zod.string(),
+    callToActionAr: zod.string(),
+  }),
+  fees: zod.object({
+    currency: zod.string(),
+    lines: zod.array(
+      zod.object({
+        key: zod.enum(["media", "platform", "measurement", "payment", "vat"]),
+        label: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        basis: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        amountFils: zod.number(),
+      }),
+    ),
+    subtotalFils: zod.number(),
+    taxFils: zod.number(),
+    totalFils: zod.number(),
+  }),
+  totalFils: zod.number(),
+  currency: zod.string(),
+  status: zod.enum([
+    "quoted",
+    "awaiting_approval",
+    "approved",
+    "declined",
+    "confirmed",
+    "cancelled",
+  ]),
+  approvedByLabel: zod.string().nullable(),
+  approvedVia: zod.string().nullable(),
+  approvedAt: zod.string().nullable(),
+  confirmedAt: zod.string().nullable(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Book the screens for an approved order
+ */
+export const ConfirmBuyOrderParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ConfirmBuyOrderResponse = zod.object({
+  id: zod.string(),
+  source: zod.enum(["self_serve", "ai_proposal"]),
+  packageId: zod.string(),
+  packageName: zod.object({
+    en: zod.string(),
+    ar: zod.string(),
+  }),
+  screenIds: zod.array(zod.string()),
+  startWeek: zod.string(),
+  weeks: zod.number(),
+  creative: zod.object({
+    languages: zod.array(zod.enum(["en", "ar"])),
+    headlineEn: zod.string(),
+    headlineAr: zod.string(),
+    bodyEn: zod.string(),
+    bodyAr: zod.string(),
+    callToActionEn: zod.string(),
+    callToActionAr: zod.string(),
+  }),
+  fees: zod.object({
+    currency: zod.string(),
+    lines: zod.array(
+      zod.object({
+        key: zod.enum(["media", "platform", "measurement", "payment", "vat"]),
+        label: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        basis: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        amountFils: zod.number(),
+      }),
+    ),
+    subtotalFils: zod.number(),
+    taxFils: zod.number(),
+    totalFils: zod.number(),
+  }),
+  totalFils: zod.number(),
+  currency: zod.string(),
+  status: zod.enum([
+    "quoted",
+    "awaiting_approval",
+    "approved",
+    "declined",
+    "confirmed",
+    "cancelled",
+  ]),
+  approvedByLabel: zod.string().nullable(),
+  approvedVia: zod.string().nullable(),
+  approvedAt: zod.string().nullable(),
+  confirmedAt: zod.string().nullable(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary What the approver sees when they open the link
+ */
+export const getPublicApprovalPathTokenMin = 20;
+export const getPublicApprovalPathTokenMax = 100;
+
+export const GetPublicApprovalParams = zod.object({
+  token: zod.coerce
+    .string()
+    .min(getPublicApprovalPathTokenMin)
+    .max(getPublicApprovalPathTokenMax),
+});
+
+export const GetPublicApprovalResponse = zod.object({
+  status: zod.enum([
+    "pending",
+    "approved",
+    "declined",
+    "expired",
+    "superseded",
+  ]),
+  locale: zod.string(),
+  businessName: zod.string(),
+  packageName: zod.object({
+    en: zod.string(),
+    ar: zod.string(),
+  }),
+  screens: zod.number(),
+  weeks: zod.number(),
+  startWeek: zod.string(),
+  creative: zod.object({
+    languages: zod.array(zod.enum(["en", "ar"])),
+    headlineEn: zod.string(),
+    headlineAr: zod.string(),
+    bodyEn: zod.string(),
+    bodyAr: zod.string(),
+    callToActionEn: zod.string(),
+    callToActionAr: zod.string(),
+  }),
+  fees: zod.object({
+    currency: zod.string(),
+    lines: zod.array(
+      zod.object({
+        key: zod.enum(["media", "platform", "measurement", "payment", "vat"]),
+        label: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        basis: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        amountFils: zod.number(),
+      }),
+    ),
+    subtotalFils: zod.number(),
+    taxFils: zod.number(),
+    totalFils: zod.number(),
+  }),
+  expiresAt: zod.string(),
+  decidedAt: zod.string().nullable(),
+  decidedByLabel: zod.string().nullable(),
+});
+
+/**
+ * @summary Approve or decline from the link (single use)
+ */
+export const decidePublicApprovalPathTokenMin = 20;
+export const decidePublicApprovalPathTokenMax = 100;
+
+export const DecidePublicApprovalParams = zod.object({
+  token: zod.coerce
+    .string()
+    .min(decidePublicApprovalPathTokenMin)
+    .max(decidePublicApprovalPathTokenMax),
+});
+
+export const decidePublicApprovalBodyApproverNameMin = 2;
+export const decidePublicApprovalBodyApproverNameMax = 80;
+
+export const DecidePublicApprovalBody = zod.object({
+  decision: zod.enum(["approve", "decline"]),
+  approverName: zod
+    .string()
+    .min(decidePublicApprovalBodyApproverNameMin)
+    .max(decidePublicApprovalBodyApproverNameMax),
+});
+
+export const DecidePublicApprovalResponse = zod.object({
+  status: zod.enum([
+    "pending",
+    "approved",
+    "declined",
+    "expired",
+    "superseded",
+  ]),
+  locale: zod.string(),
+  businessName: zod.string(),
+  packageName: zod.object({
+    en: zod.string(),
+    ar: zod.string(),
+  }),
+  screens: zod.number(),
+  weeks: zod.number(),
+  startWeek: zod.string(),
+  creative: zod.object({
+    languages: zod.array(zod.enum(["en", "ar"])),
+    headlineEn: zod.string(),
+    headlineAr: zod.string(),
+    bodyEn: zod.string(),
+    bodyAr: zod.string(),
+    callToActionEn: zod.string(),
+    callToActionAr: zod.string(),
+  }),
+  fees: zod.object({
+    currency: zod.string(),
+    lines: zod.array(
+      zod.object({
+        key: zod.enum(["media", "platform", "measurement", "payment", "vat"]),
+        label: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        basis: zod.object({
+          en: zod.string(),
+          ar: zod.string(),
+        }),
+        amountFils: zod.number(),
+      }),
+    ),
+    subtotalFils: zod.number(),
+    taxFils: zod.number(),
+    totalFils: zod.number(),
+  }),
+  expiresAt: zod.string(),
+  decidedAt: zod.string().nullable(),
+  decidedByLabel: zod.string().nullable(),
+});
+
+/**
+ * Authenticated with the screen's player token in the X-Player-Token header.
+ * @summary A screen's player reports a play and receives a signed receipt
+ */
+export const recordPlayBodyOrderIdMax = 80;
+
+export const recordPlayBodyCreativeIdMax = 120;
+
+export const recordPlayBodyPlayerIdMin = 2;
+export const recordPlayBodyPlayerIdMax = 80;
+
+export const recordPlayBodyPlayedAtMax = 40;
+
+export const recordPlayBodyDurationMsMin = 1000;
+export const recordPlayBodyDurationMsMax = 600000;
+
+export const recordPlayBodyNonceMin = 8;
+export const recordPlayBodyNonceMax = 128;
+
+export const recordPlayBodyNonceRegExp = new RegExp("^[A-Za-z0-9_-]+$");
+
+export const RecordPlayBody = zod.object({
+  orderId: zod.string().max(recordPlayBodyOrderIdMax),
+  creativeId: zod.string().max(recordPlayBodyCreativeIdMax).optional(),
+  playerId: zod
+    .string()
+    .min(recordPlayBodyPlayerIdMin)
+    .max(recordPlayBodyPlayerIdMax),
+  playedAt: zod.string().max(recordPlayBodyPlayedAtMax),
+  durationMs: zod
+    .number()
+    .min(recordPlayBodyDurationMsMin)
+    .max(recordPlayBodyDurationMsMax),
+  nonce: zod
+    .string()
+    .min(recordPlayBodyNonceMin)
+    .max(recordPlayBodyNonceMax)
+    .regex(recordPlayBodyNonceRegExp),
+});
+
+export const RecordPlayResponse = zod.object({
+  version: zod.string(),
+  algorithm: zod.string(),
+  keyId: zod.string(),
+  receiptId: zod.string(),
+  screenId: zod.string(),
+  orderId: zod.string(),
+  creativeId: zod.string(),
+  playerId: zod.string(),
+  playedAt: zod.string(),
+  durationMs: zod.number(),
+  nonce: zod.string(),
+  previousSignature: zod.string().nullable(),
+  signature: zod.string(),
+});
+
+/**
+ * @summary Signed receipts for an order, with chain checks per screen
+ */
+export const GetOrderProofParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetOrderProofResponse = zod.object({
+  orderId: zod.string(),
+  totalPlays: zod.number(),
+  allSignaturesValid: zod.boolean(),
+  screens: zod.array(
+    zod.object({
+      screenId: zod.string(),
+      screenName: zod.string(),
+      plays: zod.number(),
+      playedSeconds: zod.number(),
+      chainValid: zod.boolean(),
+      firstPlayedAt: zod.string().nullable(),
+      lastPlayedAt: zod.string().nullable(),
+    }),
+  ),
+  latestReceipts: zod.array(
+    zod.object({
+      version: zod.string(),
+      algorithm: zod.string(),
+      keyId: zod.string(),
+      receiptId: zod.string(),
+      screenId: zod.string(),
+      orderId: zod.string(),
+      creativeId: zod.string(),
+      playerId: zod.string(),
+      playedAt: zod.string(),
+      durationMs: zod.number(),
+      nonce: zod.string(),
+      previousSignature: zod.string().nullable(),
+      signature: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Fetch a signed receipt by id
+ */
+export const GetPublicReceiptParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const GetPublicReceiptResponse = zod.object({
+  version: zod.string(),
+  algorithm: zod.string(),
+  keyId: zod.string(),
+  receiptId: zod.string(),
+  screenId: zod.string(),
+  orderId: zod.string(),
+  creativeId: zod.string(),
+  playerId: zod.string(),
+  playedAt: zod.string(),
+  durationMs: zod.number(),
+  nonce: zod.string(),
+  previousSignature: zod.string().nullable(),
+  signature: zod.string(),
+});
+
+/**
+ * @summary Check that a receipt is genuine and unchanged
+ */
+export const VerifyReceiptBody = zod.object({
+  version: zod.string(),
+  algorithm: zod.string(),
+  keyId: zod.string(),
+  receiptId: zod.string(),
+  screenId: zod.string(),
+  orderId: zod.string(),
+  creativeId: zod.string(),
+  playerId: zod.string(),
+  playedAt: zod.string(),
+  durationMs: zod.number(),
+  nonce: zod.string(),
+  previousSignature: zod.string().nullable(),
+  signature: zod.string(),
+});
+
+export const VerifyReceiptResponse = zod.object({
+  valid: zod.boolean(),
+  signatureValid: zod.boolean(),
+  recorded: zod.boolean(),
+  unaltered: zod.boolean(),
+  reason: zod.string().optional(),
+});
+
+/**
+ * @summary AI-recommended purchases for the active organization
+ */
+export const ListAiProposalsResponseItem = zod.object({
+  id: zod.string(),
+  recommender: zod.string(),
+  brief: zod.record(zod.string(), zod.unknown()),
+  recommendation: zod.object({
+    packageId: zod.string(),
+    packageName: zod.object({
+      en: zod.string(),
+      ar: zod.string(),
+    }),
+    screenIds: zod.array(zod.string()),
+    startWeek: zod.string(),
+    weeks: zod.number(),
+    rationale: zod.array(zod.string()),
+    fees: zod.object({
+      currency: zod.string(),
+      lines: zod.array(
+        zod.object({
+          key: zod.enum(["media", "platform", "measurement", "payment", "vat"]),
+          label: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          basis: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          amountFils: zod.number(),
+        }),
+      ),
+      subtotalFils: zod.number(),
+      taxFils: zod.number(),
+      totalFils: zod.number(),
+    }),
+    creative: zod.object({
+      languages: zod.array(zod.enum(["en", "ar"])),
+      headlineEn: zod.string(),
+      headlineAr: zod.string(),
+      bodyEn: zod.string(),
+      bodyAr: zod.string(),
+      callToActionEn: zod.string(),
+      callToActionAr: zod.string(),
+    }),
+  }),
+  totalFils: zod.number(),
+  status: zod.enum([
+    "awaiting_human_approval",
+    "approved",
+    "rejected",
+    "executed",
+  ]),
+  requestedBy: zod.string(),
+  decidedBy: zod.string().nullable(),
+  decidedAt: zod.string().nullable(),
+  decisionNote: zod.string().nullable(),
+  executedOrderId: zod.string().nullable(),
+  executedAt: zod.string().nullable(),
+  createdAt: zod.string(),
+});
+export const ListAiProposalsResponse = zod.array(ListAiProposalsResponseItem);
+
+/**
+ * @summary Ask the AI recommender for a purchase; it can only propose
+ */
+export const recommendAiPurchaseBodyObjectiveMin = 4;
+export const recommendAiPurchaseBodyObjectiveMax = 300;
+
+export const recommendAiPurchaseBodyAreaMax = 80;
+
+export const recommendAiPurchaseBodyBudgetAedMin = 50;
+export const recommendAiPurchaseBodyBudgetAedMax = 1000000;
+
+export const recommendAiPurchaseBodyStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const recommendAiPurchaseBodyLanguagesMax = 2;
+
+export const RecommendAiPurchaseBody = zod.object({
+  objective: zod
+    .string()
+    .min(recommendAiPurchaseBodyObjectiveMin)
+    .max(recommendAiPurchaseBodyObjectiveMax),
+  area: zod.string().max(recommendAiPurchaseBodyAreaMax).optional(),
+  budgetAed: zod
+    .number()
+    .min(recommendAiPurchaseBodyBudgetAedMin)
+    .max(recommendAiPurchaseBodyBudgetAedMax),
+  startDate: zod
+    .string()
+    .regex(recommendAiPurchaseBodyStartDateRegExp)
+    .optional(),
+  languages: zod
+    .array(zod.enum(["en", "ar"]))
+    .min(1)
+    .max(recommendAiPurchaseBodyLanguagesMax),
+});
+
+export const RecommendAiPurchaseResponse = zod.object({
+  id: zod.string(),
+  recommender: zod.string(),
+  brief: zod.record(zod.string(), zod.unknown()),
+  recommendation: zod.object({
+    packageId: zod.string(),
+    packageName: zod.object({
+      en: zod.string(),
+      ar: zod.string(),
+    }),
+    screenIds: zod.array(zod.string()),
+    startWeek: zod.string(),
+    weeks: zod.number(),
+    rationale: zod.array(zod.string()),
+    fees: zod.object({
+      currency: zod.string(),
+      lines: zod.array(
+        zod.object({
+          key: zod.enum(["media", "platform", "measurement", "payment", "vat"]),
+          label: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          basis: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          amountFils: zod.number(),
+        }),
+      ),
+      subtotalFils: zod.number(),
+      taxFils: zod.number(),
+      totalFils: zod.number(),
+    }),
+    creative: zod.object({
+      languages: zod.array(zod.enum(["en", "ar"])),
+      headlineEn: zod.string(),
+      headlineAr: zod.string(),
+      bodyEn: zod.string(),
+      bodyAr: zod.string(),
+      callToActionEn: zod.string(),
+      callToActionAr: zod.string(),
+    }),
+  }),
+  totalFils: zod.number(),
+  status: zod.enum([
+    "awaiting_human_approval",
+    "approved",
+    "rejected",
+    "executed",
+  ]),
+  requestedBy: zod.string(),
+  decidedBy: zod.string().nullable(),
+  decidedAt: zod.string().nullable(),
+  decisionNote: zod.string().nullable(),
+  executedOrderId: zod.string().nullable(),
+  executedAt: zod.string().nullable(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary A person approves or rejects an AI-recommended purchase
+ */
+export const DecideAiProposalParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const decideAiProposalBodyNoteMax = 500;
+
+export const DecideAiProposalBody = zod.object({
+  decision: zod.enum(["approve", "reject"]),
+  note: zod.string().max(decideAiProposalBodyNoteMax).optional(),
+});
+
+export const DecideAiProposalResponse = zod.object({
+  id: zod.string(),
+  recommender: zod.string(),
+  brief: zod.record(zod.string(), zod.unknown()),
+  recommendation: zod.object({
+    packageId: zod.string(),
+    packageName: zod.object({
+      en: zod.string(),
+      ar: zod.string(),
+    }),
+    screenIds: zod.array(zod.string()),
+    startWeek: zod.string(),
+    weeks: zod.number(),
+    rationale: zod.array(zod.string()),
+    fees: zod.object({
+      currency: zod.string(),
+      lines: zod.array(
+        zod.object({
+          key: zod.enum(["media", "platform", "measurement", "payment", "vat"]),
+          label: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          basis: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          amountFils: zod.number(),
+        }),
+      ),
+      subtotalFils: zod.number(),
+      taxFils: zod.number(),
+      totalFils: zod.number(),
+    }),
+    creative: zod.object({
+      languages: zod.array(zod.enum(["en", "ar"])),
+      headlineEn: zod.string(),
+      headlineAr: zod.string(),
+      bodyEn: zod.string(),
+      bodyAr: zod.string(),
+      callToActionEn: zod.string(),
+      callToActionAr: zod.string(),
+    }),
+  }),
+  totalFils: zod.number(),
+  status: zod.enum([
+    "awaiting_human_approval",
+    "approved",
+    "rejected",
+    "executed",
+  ]),
+  requestedBy: zod.string(),
+  decidedBy: zod.string().nullable(),
+  decidedAt: zod.string().nullable(),
+  decisionNote: zod.string().nullable(),
+  executedOrderId: zod.string().nullable(),
+  executedAt: zod.string().nullable(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Place the purchase; refused unless a person approved it
+ */
+export const ExecuteAiProposalParams = zod.object({
+  id: zod.coerce.string(),
+});
+
+export const ExecuteAiProposalResponse = zod.object({
+  proposal: zod.object({
+    id: zod.string(),
+    recommender: zod.string(),
+    brief: zod.record(zod.string(), zod.unknown()),
+    recommendation: zod.object({
+      packageId: zod.string(),
+      packageName: zod.object({
+        en: zod.string(),
+        ar: zod.string(),
+      }),
+      screenIds: zod.array(zod.string()),
+      startWeek: zod.string(),
+      weeks: zod.number(),
+      rationale: zod.array(zod.string()),
+      fees: zod.object({
+        currency: zod.string(),
+        lines: zod.array(
+          zod.object({
+            key: zod.enum([
+              "media",
+              "platform",
+              "measurement",
+              "payment",
+              "vat",
+            ]),
+            label: zod.object({
+              en: zod.string(),
+              ar: zod.string(),
+            }),
+            basis: zod.object({
+              en: zod.string(),
+              ar: zod.string(),
+            }),
+            amountFils: zod.number(),
+          }),
+        ),
+        subtotalFils: zod.number(),
+        taxFils: zod.number(),
+        totalFils: zod.number(),
+      }),
+      creative: zod.object({
+        languages: zod.array(zod.enum(["en", "ar"])),
+        headlineEn: zod.string(),
+        headlineAr: zod.string(),
+        bodyEn: zod.string(),
+        bodyAr: zod.string(),
+        callToActionEn: zod.string(),
+        callToActionAr: zod.string(),
+      }),
+    }),
+    totalFils: zod.number(),
+    status: zod.enum([
+      "awaiting_human_approval",
+      "approved",
+      "rejected",
+      "executed",
+    ]),
+    requestedBy: zod.string(),
+    decidedBy: zod.string().nullable(),
+    decidedAt: zod.string().nullable(),
+    decisionNote: zod.string().nullable(),
+    executedOrderId: zod.string().nullable(),
+    executedAt: zod.string().nullable(),
+    createdAt: zod.string(),
+  }),
+  order: zod.object({
+    id: zod.string(),
+    source: zod.enum(["self_serve", "ai_proposal"]),
+    packageId: zod.string(),
+    packageName: zod.object({
+      en: zod.string(),
+      ar: zod.string(),
+    }),
+    screenIds: zod.array(zod.string()),
+    startWeek: zod.string(),
+    weeks: zod.number(),
+    creative: zod.object({
+      languages: zod.array(zod.enum(["en", "ar"])),
+      headlineEn: zod.string(),
+      headlineAr: zod.string(),
+      bodyEn: zod.string(),
+      bodyAr: zod.string(),
+      callToActionEn: zod.string(),
+      callToActionAr: zod.string(),
+    }),
+    fees: zod.object({
+      currency: zod.string(),
+      lines: zod.array(
+        zod.object({
+          key: zod.enum(["media", "platform", "measurement", "payment", "vat"]),
+          label: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          basis: zod.object({
+            en: zod.string(),
+            ar: zod.string(),
+          }),
+          amountFils: zod.number(),
+        }),
+      ),
+      subtotalFils: zod.number(),
+      taxFils: zod.number(),
+      totalFils: zod.number(),
+    }),
+    totalFils: zod.number(),
+    currency: zod.string(),
+    status: zod.enum([
+      "quoted",
+      "awaiting_approval",
+      "approved",
+      "declined",
+      "confirmed",
+      "cancelled",
+    ]),
+    approvedByLabel: zod.string().nullable(),
+    approvedVia: zod.string().nullable(),
+    approvedAt: zod.string().nullable(),
+    confirmedAt: zod.string().nullable(),
+    createdAt: zod.string(),
+  }),
+});
+
+/**
+ * @summary Hash-chained audit entries for the active organization
+ */
+export const listTrustAuditQueryResourceIdMax = 120;
+
+export const ListTrustAuditQueryParams = zod.object({
+  resourceId: zod.coerce
+    .string()
+    .max(listTrustAuditQueryResourceIdMax)
+    .optional(),
+});
+
+export const ListTrustAuditResponseItem = zod.object({
+  seq: zod.number(),
+  id: zod.string(),
+  actorType: zod.enum(["human", "ai", "device", "approval_link", "system"]),
+  actorLabel: zod.string(),
+  action: zod.string(),
+  resourceType: zod.string(),
+  resourceId: zod.string(),
+  details: zod.record(zod.string(), zod.unknown()),
+  occurredAt: zod.string(),
+  previousHash: zod.string(),
+  hash: zod.string(),
+});
+export const ListTrustAuditResponse = zod.array(ListTrustAuditResponseItem);
+
+/**
+ * @summary Recompute the whole audit hash chain
+ */
+export const VerifyTrustAuditResponse = zod.object({
+  valid: zod.boolean(),
+  entries: zod.number(),
+  headHash: zod.string(),
+  brokenAtSeq: zod.number().optional(),
+  reason: zod.string().optional(),
+  checkedAt: zod.string(),
+});

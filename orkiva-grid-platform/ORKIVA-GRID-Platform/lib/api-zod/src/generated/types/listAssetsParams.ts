@@ -7,6 +7,6 @@
  */
 
 export type ListAssetsParams = {
-query?: string;
-category?: string;
+  query?: string;
+  category?: string;
 };

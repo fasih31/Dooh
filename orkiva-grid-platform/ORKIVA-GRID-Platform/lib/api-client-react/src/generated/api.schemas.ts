@@ -14,10 +14,25 @@ export interface Error {
 }
 
 export interface CampaignInput {
-  /** @minLength 1 */
+  /**
+   * @minLength 2
+   * @maxLength 160
+   */
   name: string;
+  /**
+   * @minLength 2
+   * @maxLength 400
+   */
   objective: string;
+  /**
+   * @minimum 500
+   * @maximum 100000000
+   */
   budget: number;
+  /**
+   * @minLength 2
+   * @maxLength 120
+   */
   market: string;
 }
 
@@ -90,12 +105,828 @@ export interface GridOverview {
   activity: Activity[];
 }
 
+export interface Localized {
+  en: string;
+  ar: string;
+}
+
+export type VenueInputVenueType =
+  (typeof VenueInputVenueType)[keyof typeof VenueInputVenueType];
+
+export const VenueInputVenueType = {
+  gym: "gym",
+  cafe: "cafe",
+  clinic: "clinic",
+  coworking: "coworking",
+  salon: "salon",
+  restaurant: "restaurant",
+  retail: "retail",
+  hotel: "hotel",
+  other: "other",
+} as const;
+
+export type VenueInputPreferredLanguage =
+  (typeof VenueInputPreferredLanguage)[keyof typeof VenueInputPreferredLanguage];
+
+export const VenueInputPreferredLanguage = {
+  en: "en",
+  ar: "ar",
+} as const;
+
+export interface VenueInput {
+  /**
+   * @minLength 2
+   * @maxLength 120
+   */
+  name: string;
+  /** @maxLength 120 */
+  nameAr?: string;
+  venueType: VenueInputVenueType;
+  /**
+   * @minLength 2
+   * @maxLength 80
+   */
+  area: string;
+  /**
+   * @minLength 4
+   * @maxLength 240
+   */
+  address: string;
+  /**
+   * @minLength 2
+   * @maxLength 120
+   */
+  contactName: string;
+  /**
+   * @minLength 8
+   * @maxLength 24
+   */
+  contactPhone: string;
+  /** @maxLength 254 */
+  contactEmail?: string;
+  preferredLanguage: VenueInputPreferredLanguage;
+  /**
+   * @minimum 0
+   * @maximum 10000000
+   */
+  weeklyVisitors: number;
+}
+
+export type VenueReviewInputDecision =
+  (typeof VenueReviewInputDecision)[keyof typeof VenueReviewInputDecision];
+
+export const VenueReviewInputDecision = {
+  approve: "approve",
+  reject: "reject",
+} as const;
+
+export interface VenueReviewInput {
+  decision: VenueReviewInputDecision;
+  /** @maxLength 500 */
+  note?: string;
+}
+
+export type ScreenInputOrientation =
+  (typeof ScreenInputOrientation)[keyof typeof ScreenInputOrientation];
+
+export const ScreenInputOrientation = {
+  landscape: "landscape",
+  portrait: "portrait",
+} as const;
+
+export interface ScreenInput {
+  /**
+   * @minLength 2
+   * @maxLength 120
+   */
+  name: string;
+  /**
+   * @minLength 2
+   * @maxLength 160
+   */
+  placement: string;
+  orientation: ScreenInputOrientation;
+  /**
+   * @minLength 7
+   * @maxLength 20
+   */
+  resolution: string;
+  /**
+   * @minimum 10
+   * @maximum 400
+   */
+  sizeInches: number;
+  /**
+   * @minimum 0
+   * @maximum 5000000
+   */
+  dailyImpressions: number;
+  /**
+   * @minLength 3
+   * @maxLength 120
+   */
+  operatingHours: string;
+  /**
+   * @maxItems 8
+   * @items.minLength 2
+   * @items.maxLength 40
+   */
+  audienceTags: string[];
+  hasAudio: boolean;
+  /**
+   * @minimum -90
+   * @maximum 90
+   */
+  latitude?: number;
+  /**
+   * @minimum -180
+   * @maximum 180
+   */
+  longitude?: number;
+  /** @maxLength 500 */
+  photoUrl?: string;
+  /**
+   * @minimum 0
+   * @maximum 1000000
+   */
+  weeklyPriceAed: number;
+}
+
+export type ScreenListingInputAction =
+  (typeof ScreenListingInputAction)[keyof typeof ScreenListingInputAction];
+
+export const ScreenListingInputAction = {
+  list: "list",
+  pause: "pause",
+} as const;
+
+export interface ScreenListingInput {
+  action: ScreenListingInputAction;
+}
+
+export interface PassportCheck {
+  key: string;
+  label: Localized;
+  passed: boolean;
+  weight: number;
+  requiredForListing: boolean;
+}
+
+export interface ScreenPassport {
+  score: number;
+  listable: boolean;
+  blockers: string[];
+  checks: PassportCheck[];
+}
+
+export type VenueScreenStatus =
+  (typeof VenueScreenStatus)[keyof typeof VenueScreenStatus];
+
+export const VenueScreenStatus = {
+  draft: "draft",
+  listed: "listed",
+  paused: "paused",
+} as const;
+
+export interface VenueScreen {
+  id: string;
+  venueId: string;
+  name: string;
+  placement: string;
+  orientation: string;
+  resolution: string;
+  sizeInches: number;
+  dailyImpressions: number;
+  operatingHours: string;
+  audienceTags: string[];
+  hasAudio: boolean;
+  /** @nullable */
+  latitude: number | null;
+  /** @nullable */
+  longitude: number | null;
+  /** @nullable */
+  photoUrl: string | null;
+  weeklyPriceFils: number;
+  status: VenueScreenStatus;
+  playerConnected: boolean;
+  passport: ScreenPassport;
+  /** @nullable */
+  listedAt: string | null;
+  createdAt: string;
+}
+
+export type VenuePreferredLanguage =
+  (typeof VenuePreferredLanguage)[keyof typeof VenuePreferredLanguage];
+
+export const VenuePreferredLanguage = {
+  en: "en",
+  ar: "ar",
+} as const;
+
+export type VenueStatus = (typeof VenueStatus)[keyof typeof VenueStatus];
+
+export const VenueStatus = {
+  pending_review: "pending_review",
+  approved: "approved",
+  rejected: "rejected",
+} as const;
+
+export interface Venue {
+  id: string;
+  organizationId: string;
+  name: string;
+  /** @nullable */
+  nameAr: string | null;
+  venueType: string;
+  area: string;
+  address: string;
+  contactName: string;
+  contactPhoneMasked: string;
+  preferredLanguage: VenuePreferredLanguage;
+  weeklyVisitors: number;
+  status: VenueStatus;
+  /** @nullable */
+  reviewNote: string | null;
+  /** @nullable */
+  reviewedAt: string | null;
+  createdAt: string;
+  screens: VenueScreen[];
+}
+
+export interface VenueList {
+  canReview: boolean;
+  venues: Venue[];
+}
+
+export interface PlayerTokenIssued {
+  screen: VenueScreen;
+  playerToken: string;
+  note: string;
+}
+
+export type AvailabilityWeekStatus =
+  (typeof AvailabilityWeekStatus)[keyof typeof AvailabilityWeekStatus];
+
+export const AvailabilityWeekStatus = {
+  available: "available",
+  blocked: "blocked",
+  booked: "booked",
+} as const;
+
+export interface AvailabilityWeek {
+  weekStart: string;
+  status: AvailabilityWeekStatus;
+}
+
+export interface ScreenAvailability {
+  screenId: string;
+  weeks: AvailabilityWeek[];
+}
+
+export type AvailabilityUpdateInputWeeksItemStatus =
+  (typeof AvailabilityUpdateInputWeeksItemStatus)[keyof typeof AvailabilityUpdateInputWeeksItemStatus];
+
+export const AvailabilityUpdateInputWeeksItemStatus = {
+  available: "available",
+  blocked: "blocked",
+} as const;
+
+export type AvailabilityUpdateInputWeeksItem = {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  weekStart: string;
+  status: AvailabilityUpdateInputWeeksItemStatus;
+};
+
+export interface AvailabilityUpdateInput {
+  /**
+   * @minItems 1
+   * @maxItems 26
+   */
+  weeks: AvailabilityUpdateInputWeeksItem[];
+}
+
+export interface LocalScreen {
+  id: string;
+  name: string;
+  venueName: string;
+  /** @nullable */
+  venueNameAr: string | null;
+  venueType: string;
+  area: string;
+  placement: string;
+  orientation: string;
+  dailyImpressions: number;
+  audienceTags: string[];
+  /** @nullable */
+  latitude: number | null;
+  /** @nullable */
+  longitude: number | null;
+  weeklyPriceFils: number;
+  passportScore: number;
+  openWeeks: string[];
+}
+
+export interface LocalScreenList {
+  generatedAt: string;
+  currency: string;
+  screens: LocalScreen[];
+}
+
+export type FeeLineKey = (typeof FeeLineKey)[keyof typeof FeeLineKey];
+
+export const FeeLineKey = {
+  media: "media",
+  platform: "platform",
+  measurement: "measurement",
+  payment: "payment",
+  vat: "vat",
+} as const;
+
+export interface FeeLine {
+  key: FeeLineKey;
+  label: Localized;
+  basis: Localized;
+  amountFils: number;
+}
+
+export interface FeeBreakdown {
+  currency: string;
+  lines: FeeLine[];
+  subtotalFils: number;
+  taxFils: number;
+  totalFils: number;
+}
+
+export interface BuyPackage {
+  id: string;
+  name: Localized;
+  description: Localized;
+  bestFor: Localized;
+  screens: number;
+  weeks: number;
+  mediaFils: number;
+  fees: FeeBreakdown;
+}
+
+export interface BuyCatalog {
+  currency: string;
+  packages: BuyPackage[];
+  rates: Localized[];
+}
+
+export type CreativeInputLanguagesItem =
+  (typeof CreativeInputLanguagesItem)[keyof typeof CreativeInputLanguagesItem];
+
+export const CreativeInputLanguagesItem = {
+  en: "en",
+  ar: "ar",
+} as const;
+
+export interface CreativeInput {
+  /**
+   * @minItems 1
+   * @maxItems 2
+   */
+  languages: CreativeInputLanguagesItem[];
+  /** @maxLength 60 */
+  headlineEn?: string;
+  /** @maxLength 60 */
+  headlineAr?: string;
+  /** @maxLength 140 */
+  bodyEn?: string;
+  /** @maxLength 140 */
+  bodyAr?: string;
+  /** @maxLength 30 */
+  callToActionEn?: string;
+  /** @maxLength 30 */
+  callToActionAr?: string;
+}
+
+export type CreativeLanguagesItem =
+  (typeof CreativeLanguagesItem)[keyof typeof CreativeLanguagesItem];
+
+export const CreativeLanguagesItem = {
+  en: "en",
+  ar: "ar",
+} as const;
+
+export interface Creative {
+  languages: CreativeLanguagesItem[];
+  headlineEn: string;
+  headlineAr: string;
+  bodyEn: string;
+  bodyAr: string;
+  callToActionEn: string;
+  callToActionAr: string;
+}
+
+export interface QuoteInput {
+  /** @maxLength 40 */
+  packageId: string;
+  /**
+   * @maxItems 40
+   * @items.maxLength 80
+   */
+  screenIds?: string[];
+  /**
+   * @minimum 1
+   * @maximum 52
+   */
+  weeks?: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate: string;
+  /** @maxLength 80 */
+  area?: string;
+  creative: CreativeInput;
+}
+
+export type BuyOrderSource =
+  (typeof BuyOrderSource)[keyof typeof BuyOrderSource];
+
+export const BuyOrderSource = {
+  self_serve: "self_serve",
+  ai_proposal: "ai_proposal",
+} as const;
+
+export type BuyOrderStatus =
+  (typeof BuyOrderStatus)[keyof typeof BuyOrderStatus];
+
+export const BuyOrderStatus = {
+  quoted: "quoted",
+  awaiting_approval: "awaiting_approval",
+  approved: "approved",
+  declined: "declined",
+  confirmed: "confirmed",
+  cancelled: "cancelled",
+} as const;
+
+export interface BuyOrder {
+  id: string;
+  source: BuyOrderSource;
+  packageId: string;
+  packageName: Localized;
+  screenIds: string[];
+  startWeek: string;
+  weeks: number;
+  creative: Creative;
+  fees: FeeBreakdown;
+  totalFils: number;
+  currency: string;
+  status: BuyOrderStatus;
+  /** @nullable */
+  approvedByLabel: string | null;
+  /** @nullable */
+  approvedVia: string | null;
+  /** @nullable */
+  approvedAt: string | null;
+  /** @nullable */
+  confirmedAt: string | null;
+  createdAt: string;
+}
+
+export type ApprovalLinkSummaryStatus =
+  (typeof ApprovalLinkSummaryStatus)[keyof typeof ApprovalLinkSummaryStatus];
+
+export const ApprovalLinkSummaryStatus = {
+  pending: "pending",
+  approved: "approved",
+  declined: "declined",
+  expired: "expired",
+  superseded: "superseded",
+} as const;
+
+export interface ApprovalLinkSummary {
+  id: string;
+  channel: string;
+  recipientMasked: string;
+  locale: string;
+  status: ApprovalLinkSummaryStatus;
+  expiresAt: string;
+  /** @nullable */
+  decidedAt: string | null;
+  /** @nullable */
+  decidedByLabel: string | null;
+  createdAt: string;
+}
+
+export interface OutboxMessage {
+  id: string;
+  channel: string;
+  provider: string;
+  recipientMasked: string;
+  locale: string;
+  body: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface BuyOrderDetail {
+  order: BuyOrder;
+  approvalLinks: ApprovalLinkSummary[];
+  messages: OutboxMessage[];
+}
+
+export type ApprovalRequestInputLocale =
+  (typeof ApprovalRequestInputLocale)[keyof typeof ApprovalRequestInputLocale];
+
+export const ApprovalRequestInputLocale = {
+  en: "en",
+  ar: "ar",
+} as const;
+
+export interface ApprovalRequestInput {
+  /**
+   * @minLength 8
+   * @maxLength 24
+   */
+  phone: string;
+  locale: ApprovalRequestInputLocale;
+}
+
+export type ApprovalRequestResultDelivery = {
+  provider: string;
+  status: string;
+  delivered: boolean;
+  detail?: string;
+};
+
+export interface ApprovalRequestResult {
+  order: BuyOrder;
+  approvalUrl: string;
+  whatsappShareUrl: string;
+  message: OutboxMessage;
+  delivery: ApprovalRequestResultDelivery;
+  expiresAt: string;
+}
+
+export type PublicApprovalStatus =
+  (typeof PublicApprovalStatus)[keyof typeof PublicApprovalStatus];
+
+export const PublicApprovalStatus = {
+  pending: "pending",
+  approved: "approved",
+  declined: "declined",
+  expired: "expired",
+  superseded: "superseded",
+} as const;
+
+export interface PublicApproval {
+  status: PublicApprovalStatus;
+  locale: string;
+  businessName: string;
+  packageName: Localized;
+  screens: number;
+  weeks: number;
+  startWeek: string;
+  creative: Creative;
+  fees: FeeBreakdown;
+  expiresAt: string;
+  /** @nullable */
+  decidedAt: string | null;
+  /** @nullable */
+  decidedByLabel: string | null;
+}
+
+export type ApprovalDecisionInputDecision =
+  (typeof ApprovalDecisionInputDecision)[keyof typeof ApprovalDecisionInputDecision];
+
+export const ApprovalDecisionInputDecision = {
+  approve: "approve",
+  decline: "decline",
+} as const;
+
+export interface ApprovalDecisionInput {
+  decision: ApprovalDecisionInputDecision;
+  /**
+   * @minLength 2
+   * @maxLength 80
+   */
+  approverName: string;
+}
+
+export interface PlayInput {
+  /** @maxLength 80 */
+  orderId: string;
+  /** @maxLength 120 */
+  creativeId?: string;
+  /**
+   * @minLength 2
+   * @maxLength 80
+   */
+  playerId: string;
+  /** @maxLength 40 */
+  playedAt: string;
+  /**
+   * @minimum 1000
+   * @maximum 600000
+   */
+  durationMs: number;
+  /**
+   * @minLength 8
+   * @maxLength 128
+   * @pattern ^[A-Za-z0-9_-]+$
+   */
+  nonce: string;
+}
+
+export interface PlayReceipt {
+  version: string;
+  algorithm: string;
+  keyId: string;
+  receiptId: string;
+  screenId: string;
+  orderId: string;
+  creativeId: string;
+  playerId: string;
+  playedAt: string;
+  durationMs: number;
+  nonce: string;
+  /** @nullable */
+  previousSignature: string | null;
+  signature: string;
+}
+
+export interface ReceiptVerification {
+  valid: boolean;
+  signatureValid: boolean;
+  recorded: boolean;
+  unaltered: boolean;
+  reason?: string;
+}
+
+export interface ScreenProof {
+  screenId: string;
+  screenName: string;
+  plays: number;
+  playedSeconds: number;
+  chainValid: boolean;
+  /** @nullable */
+  firstPlayedAt: string | null;
+  /** @nullable */
+  lastPlayedAt: string | null;
+}
+
+export interface OrderProof {
+  orderId: string;
+  totalPlays: number;
+  allSignaturesValid: boolean;
+  screens: ScreenProof[];
+  latestReceipts: PlayReceipt[];
+}
+
+export type AiBriefInputLanguagesItem =
+  (typeof AiBriefInputLanguagesItem)[keyof typeof AiBriefInputLanguagesItem];
+
+export const AiBriefInputLanguagesItem = {
+  en: "en",
+  ar: "ar",
+} as const;
+
+export interface AiBriefInput {
+  /**
+   * @minLength 4
+   * @maxLength 300
+   */
+  objective: string;
+  /** @maxLength 80 */
+  area?: string;
+  /**
+   * @minimum 50
+   * @maximum 1000000
+   */
+  budgetAed: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate?: string;
+  /**
+   * @minItems 1
+   * @maxItems 2
+   */
+  languages: AiBriefInputLanguagesItem[];
+}
+
+export type AiDecisionInputDecision =
+  (typeof AiDecisionInputDecision)[keyof typeof AiDecisionInputDecision];
+
+export const AiDecisionInputDecision = {
+  approve: "approve",
+  reject: "reject",
+} as const;
+
+export interface AiDecisionInput {
+  decision: AiDecisionInputDecision;
+  /** @maxLength 500 */
+  note?: string;
+}
+
+export interface AiRecommendation {
+  packageId: string;
+  packageName: Localized;
+  screenIds: string[];
+  startWeek: string;
+  weeks: number;
+  rationale: string[];
+  fees: FeeBreakdown;
+  creative: Creative;
+}
+
+export type AiProposalBrief = { [key: string]: unknown };
+
+export type AiProposalStatus =
+  (typeof AiProposalStatus)[keyof typeof AiProposalStatus];
+
+export const AiProposalStatus = {
+  awaiting_human_approval: "awaiting_human_approval",
+  approved: "approved",
+  rejected: "rejected",
+  executed: "executed",
+} as const;
+
+export interface AiProposal {
+  id: string;
+  recommender: string;
+  brief: AiProposalBrief;
+  recommendation: AiRecommendation;
+  totalFils: number;
+  status: AiProposalStatus;
+  requestedBy: string;
+  /** @nullable */
+  decidedBy: string | null;
+  /** @nullable */
+  decidedAt: string | null;
+  /** @nullable */
+  decisionNote: string | null;
+  /** @nullable */
+  executedOrderId: string | null;
+  /** @nullable */
+  executedAt: string | null;
+  createdAt: string;
+}
+
+export interface AiProposalExecution {
+  proposal: AiProposal;
+  order: BuyOrder;
+}
+
+export type AuditEntryActorType =
+  (typeof AuditEntryActorType)[keyof typeof AuditEntryActorType];
+
+export const AuditEntryActorType = {
+  human: "human",
+  ai: "ai",
+  device: "device",
+  approval_link: "approval_link",
+  system: "system",
+} as const;
+
+export type AuditEntryDetails = { [key: string]: unknown };
+
+export interface AuditEntry {
+  seq: number;
+  id: string;
+  actorType: AuditEntryActorType;
+  actorLabel: string;
+  action: string;
+  resourceType: string;
+  resourceId: string;
+  details: AuditEntryDetails;
+  occurredAt: string;
+  previousHash: string;
+  hash: string;
+}
+
+export interface ChainVerification {
+  valid: boolean;
+  entries: number;
+  headHash: string;
+  brokenAtSeq?: number;
+  reason?: string;
+  checkedAt: string;
+}
+
 /**
  * Not found
  */
 export type NotFoundResponse = Error;
 
 export type ListAssetsParams = {
-query?: string;
-category?: string;
+  query?: string;
+  category?: string;
+};
+
+export type ListLocalScreensParams = {
+  /**
+   * @maxLength 80
+   */
+  area?: string;
+  /**
+   * @maxLength 20
+   */
+  venueType?: string;
+};
+
+export type ListTrustAuditParams = {
+  /**
+   * @maxLength 120
+   */
+  resourceId?: string;
 };
