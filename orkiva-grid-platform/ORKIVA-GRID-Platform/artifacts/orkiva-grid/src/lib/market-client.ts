@@ -159,7 +159,8 @@ export type Earnings = {
 };
 export const ownerEarnings = () => request<Earnings>('/api/market/earnings');
 export const requestPayout = (amountAed?: number) => post<Stored<Payout>>('/api/market/payouts', amountAed === undefined ? {} : { amountAed });
-export const decidePayout = (id: string, decision: 'send' | 'reject', note = '') => post<Stored<Payout>>(`/api/market/payouts/${encodeURIComponent(id)}/decision`, { decision, note });
+export const decidePayout = (id: string, decision: 'send' | 'reject' | 'paid-by-transfer', note = '', reference = '') =>
+  post<Stored<Payout>>(`/api/market/payouts/${encodeURIComponent(id)}/decision`, { decision, note, ...(reference ? { reference } : {}) });
 
 export type MapScreen = {
   id: string; name: string; area: string; venue: string; owner: string; mine: boolean; dailyAed: number | null; slots: number | null; freeSlots: number | null;

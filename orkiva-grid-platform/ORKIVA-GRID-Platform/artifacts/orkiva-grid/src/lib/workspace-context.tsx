@@ -90,6 +90,8 @@ type WorkspaceContextValue = {
   login: (email: string, password: string) => Promise<SessionIdentity>;
   register: (input: { name: string; email: string; company: string; accountType: 'advertiser' | 'agency' | 'publisher' }) => Promise<SessionIdentity>;
   logout: () => Promise<void>;
+  /** Start using a session the server just issued, for example after confirming an email. */
+  adoptSession: (data: { token: string; session: SessionIdentity }) => SessionIdentity;
   switchPerspective: (perspectiveId: string) => Promise<SessionIdentity>;
   refreshSession: () => Promise<void>;
 };
@@ -110,7 +112,12 @@ function effectiveWorkspaceRole(role?: WorkspaceRole): WorkspaceRole {
 
 async function readJson(response: Response) {
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
-  if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'The request could not be completed');
+  if (!response.ok) {
+    const error = new Error(typeof data.error === 'string' ? data.error : 'The request could not be completed') as Error & { code?: string; status?: number };
+    error.code = typeof data.code === 'string' ? data.code : undefined;
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -170,6 +177,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return nextSession;
   }, [queryClient]);
 
+  const adoptSession = useCallback((data: { token: string; session: SessionIdentity }) => {
+    storeSessionToken(String(data.token));
+    queryClient.clear();
+    setSession(data.session);
+    setStatus('authenticated');
+    return data.session;
+  }, [queryClient]);
+
   const logout = useCallback(async () => {
     const token = getStoredSessionToken();
     storeSessionToken(null);
@@ -210,9 +225,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     login,
     register,
     logout,
+    adoptSession,
     switchPerspective,
     refreshSession,
-  }), [status, session, login, register, logout, switchPerspective, refreshSession]);
+  }), [status, session, login, register, logout, adoptSession, switchPerspective, refreshSession]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

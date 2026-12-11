@@ -48,7 +48,7 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
   owners: [
     { href: HOME, label: 'Home', labelAr: 'الرئيسية', icon: Home, exact: true },
     { href: '/screenos/publisher', label: 'My screens', labelAr: 'شاشاتي', icon: Monitor, exact: true, allowed: ['publisher', 'finance', 'admin'] },
-    { href: '/screenos/publisher/assets/new', label: 'Add a screen', labelAr: 'أضف شاشة', icon: PlusCircle, allowed: ['publisher', 'admin'] },
+    { href: '/listings', label: 'Add a screen', labelAr: 'أضف شاشة', icon: PlusCircle, allowed: ['publisher', 'admin'] },
     { href: '/pricing-ai', label: 'AI pricing', labelAr: 'التسعير الذكي', icon: Tags },
     { href: '/listings', label: 'Prices and slots', labelAr: 'الأسعار والمساحات', icon: Inbox },
     { href: '/market-map', label: 'Map', labelAr: 'الخريطة', icon: Map },

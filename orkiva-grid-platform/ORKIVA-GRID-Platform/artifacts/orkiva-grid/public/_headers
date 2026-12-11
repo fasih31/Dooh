@@ -34,6 +34,11 @@
   Cache-Control: no-store, max-age=0
   X-Robots-Tag: noindex, nofollow, noarchive
 
+/auth/*
+  Cache-Control: no-store, max-age=0
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Referrer-Policy: no-referrer
+
 /onboarding
   Cache-Control: no-store, max-age=0
   X-Robots-Tag: noindex, nofollow, noarchive

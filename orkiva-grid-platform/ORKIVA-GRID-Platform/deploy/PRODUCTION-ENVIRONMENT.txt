@@ -26,3 +26,17 @@ PAYMENT_PROVIDER_NAME=<COMMISSIONED-PROVIDER-NAME>
 PAYMENT_PROVIDER_URL=<HTTPS-PROVIDER-API-BASE>
 PAYMENT_PROVIDER_API_KEY=<HOSTINGER-ENCRYPTED-SECRET>
 PAYMENT_PROVIDER_WEBHOOK_SECRET=<HOSTINGER-ENCRYPTED-SECRET>
+# Email. Without SMTP_HOST and EMAIL_FROM nobody can confirm a sign-up or reset a password.
+# Hostinger email: smtp.hostinger.com, port 465, the mailbox address and its password.
+SMTP_HOST=smtp.hostinger.com
+SMTP_PORT=465
+SMTP_USER=<no-reply@your-domain>
+SMTP_PASS=<HOSTINGER-ENCRYPTED-SECRET>
+EMAIL_FROM=ORKIVA GRID <no-reply@your-domain>
+EMAIL_REPLY_TO=<support@your-domain>
+# Your own email. At first start ORKIVA emails it an invitation to become the first administrator,
+# who can then invite government reviewers (they approve ads) from the admin page.
+ORKIVA_ADMIN_EMAIL=<your-email>
+ORKIVA_ADMIN_NAME=<your-name>
+# Set to false to stop new brands and screen owners from signing up.
+ORKIVA_SIGNUP_ENABLED=true

@@ -3,6 +3,8 @@ import { logger } from "./lib/logger";
 import { closeDatabase } from "@workspace/db";
 import { initializeDatabase } from "./persistence/database";
 import { initializeScreenOSPersistence } from "./routes/screenos";
+import { startEmailWorker } from "./email/mailer";
+import { bootstrapAdministrator } from "./auth/accounts";
 
 const rawPort = process.env["PORT"] ?? "5000";
 
@@ -14,6 +16,8 @@ if (Number.isNaN(port) || port <= 0) {
 
 await initializeDatabase();
 await initializeScreenOSPersistence();
+await bootstrapAdministrator().catch((error) => logger.error({ err: error, event: "auth.bootstrap.failed" }, "Could not invite the first administrator"));
+startEmailWorker();
 
 const server = app.listen(port, (err) => {
   if (err) {

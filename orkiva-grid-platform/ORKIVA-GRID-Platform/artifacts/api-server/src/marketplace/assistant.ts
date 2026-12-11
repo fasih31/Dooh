@@ -4,6 +4,7 @@ import { aiConfigured, askForJson, rulesTrace } from "../ai/gateway";
 import { aiBudgetLeft } from "../ai/budget";
 import type { AiTrace } from "../ai/types";
 import { clean, GovernanceError, logAction } from "../governance/service";
+import { notifyTicketReply } from "./notify";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf, type Space } from "./spaces";
 
@@ -230,5 +231,6 @@ export async function replyTicket(session: SessionClaims, id: string, input: Rec
   const updated: StoredRecord<Ticket> = { ...found, status, updatedAt: at, data: { ...found.data, messages } };
   await records.put(updated);
   await logAction(session, close ? "support.closed" : "support.replied", found.id, {});
+  if (text && isTeam(session)) await notifyTicketReply(updated, text);
   return updated;
 }

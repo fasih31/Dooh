@@ -8,6 +8,7 @@ import type { AiTrace } from "../ai/types";
 import { governanceStore } from "../governance/store";
 import { clean, GovernanceError, issueApproval, logAction, permitStatus, uploadCreative } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
+import { notifyAdWaiting, notifyDecision } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
 import { confirmBooking, holdBooking, quoteBooking, releaseBooking, type Listing, type Quote } from "./commerce";
@@ -111,6 +112,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   record.data.price = { subtotalAed: held.subtotalAed, vatAed: held.vatAed, totalAed: held.totalAed, days: held.days };
   await recordStore().put(record);
   await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict });
+  await notifyAdWaiting(record);
   return record;
 }
 
@@ -152,7 +154,8 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
     tid = approval.tid;
   }
   let invoiceId: string | undefined;
-  if (decision === "approve") invoiceId = (await confirmBooking(session, found.data.bookingId))?.id;
+  let invoice: Awaited<ReturnType<typeof confirmBooking>> = null;
+  if (decision === "approve") invoiceId = (invoice = await confirmBooking(session, found.data.bookingId))?.id;
   else await releaseBooking(found.data.bookingId);
   const updated: StoredRecord<Submission> = {
     ...found,
@@ -162,5 +165,6 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
   };
   await records.put(updated);
   await logAction(session, `submission.${updated.status}`, found.id, { tid: tid ?? null, note: note || null });
+  await notifyDecision(updated, invoice, invoice?.data.lines ?? []);
   return updated;
 }
