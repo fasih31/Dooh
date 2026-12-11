@@ -105,7 +105,7 @@ app.use("/api", apiNoStore, apiRateLimit, mutationOriginGuard);
 // Screen photos and ad images for the AI checks need a larger body; everything else stays at 1 MB.
 app.use(["/api/ai/screen-passport", "/api/ai/content-check"], express.json({ limit: "24mb", strict: true, type: "application/json" }));
 // Ad files sent to the regulator for approval: up to 8 MB, which is about 11 MB as base64.
-app.use("/api/governance/creatives", express.json({ limit: "12mb", strict: true, type: "application/json" }));
+app.use(["/api/governance/creatives", "/api/market/submissions"], express.json({ limit: "12mb", strict: true, type: "application/json" }));
 app.use(express.json({ limit: "1mb", strict: true, type: "application/json" }));
 app.use("/api", resolveRequestSession);
 

@@ -1,0 +1,142 @@
+import { randomBytes } from "node:crypto";
+import type { SessionClaims } from "../auth/session";
+import { aiConfigured } from "../ai/gateway";
+import { aiBudgetLeft } from "../ai/budget";
+import { runContentCheck } from "../ai/content-check";
+import { verdictFor, type ContentFinding } from "../ai/content-rules";
+import type { AiTrace } from "../ai/types";
+import { governanceStore } from "../governance/store";
+import { clean, GovernanceError, issueApproval, logAction, permitStatus, uploadCreative } from "../governance/service";
+import { validDailyHours, type DailyHours } from "../governance/token";
+import { recordStore, type StoredRecord } from "./records";
+import { spaceOf } from "./spaces";
+
+/**
+ * A brand sends an ad to the regulator in one step. ORKIVA checks it against
+ * the content rules (and with the model when it can), and the regulator then
+ * approves it in one click, which issues the signed approval screens obey.
+ */
+
+export type Submission = {
+  title: string;
+  creativeId: string;
+  mime: string;
+  sha256: string;
+  screens: string[];
+  validFrom: string;
+  validTo: string;
+  dailyHours?: DailyHours;
+  campaignId?: string;
+  copy: string;
+  check: { verdict: "clear" | "needs_changes" | "likely_refused"; summary: string; findings: ContentFinding[]; imageText: string | null; ai: AiTrace };
+  submittedBy: { id: string; name: string; organization: string };
+  decision?: { by: string; name: string; at: string; note: string; tid?: string };
+};
+
+export type SubmissionStatus = "waiting" | "approved" | "refused";
+
+const MAX_DAYS = 366;
+
+/** Screens a brand may pick: every registered screen with a valid permit. */
+export async function bookableScreens() {
+  const now = new Date();
+  return (await governanceStore().listScreens())
+    .filter((screen) => permitStatus(screen, now) === "valid")
+    .map((screen) => ({ id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName }))
+    .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
+}
+
+export async function submitAd(session: SessionClaims, input: Record<string, unknown>): Promise<StoredRecord<Submission>> {
+  if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only brands and agencies send ads for approval");
+  const store = governanceStore();
+  const screens = Array.isArray(input.screens) ? [...new Set(input.screens.map((id) => clean(id, 20)).filter(Boolean))] : [];
+  if (!screens.length || screens.length > 500) throw new GovernanceError(422, "SCREENS_REQUIRED", "Pick at least one screen, and at most 500");
+  const now = new Date();
+  for (const id of screens) {
+    const screen = await store.getScreen(id);
+    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", `Screen ${id} is not registered`);
+    if (permitStatus(screen, now) !== "valid") throw new GovernanceError(422, "SCREEN_PERMIT", `${screen.name} has no valid permit, so ads can't be approved for it`);
+  }
+  const validFrom = new Date(clean(input.validFrom, 40) || now.toISOString());
+  const validTo = new Date(clean(input.validTo, 40));
+  if (Number.isNaN(validFrom.getTime()) || Number.isNaN(validTo.getTime())) throw new GovernanceError(422, "WINDOW_INVALID", "Give the start and end dates");
+  if (validTo <= validFrom || validTo <= now) throw new GovernanceError(422, "WINDOW_INVALID", "The end must be after the start and in the future");
+  if (validTo.getTime() - validFrom.getTime() > MAX_DAYS * 86_400_000) throw new GovernanceError(422, "WINDOW_TOO_LONG", "An ad can run for at most one year per approval");
+  const rawHours = input.dailyHours as Partial<DailyHours> | undefined;
+  const dailyHours = rawHours?.start && rawHours.end ? { start: clean(rawHours.start, 5), end: clean(rawHours.end, 5) } : undefined;
+  if (!validDailyHours(dailyHours)) throw new GovernanceError(422, "HOURS_INVALID", "Hours must look like 07:00 and 23:00, and differ");
+  const copy = clean(input.copy, 600);
+  const title = clean(input.title, 120);
+
+  const creative = await uploadCreative(session, { title, dataUrl: input.dataUrl });
+  const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof input.dataUrl === "string"
+    ? [{ mediaType: creative.mime as "image/png" | "image/jpeg" | "image/webp", data: input.dataUrl.replace(/^data:[^,]+,/, "") }]
+    : [];
+  const useModel = aiConfigured() && aiBudgetLeft(session) && (photo.length === 0 || photo[0]!.data.length < 5 * 1024 * 1024 * 1.37);
+  const checked = await runContentCheck(
+    { headline: copy || title, body: copy && copy !== title ? title : undefined, flightStart: validFrom.toISOString().slice(0, 10), flightEnd: validTo.toISOString().slice(0, 10) },
+    { photo: useModel ? photo : [], useModel, skipReason: aiConfigured() ? "AI budget for this period is used up; rule pack only." : "No AI key configured; rule pack only." },
+  );
+  const verdict = verdictFor(checked.findings);
+  const at = now.toISOString();
+  const record: StoredRecord<Submission> = {
+    kind: "submission",
+    id: `sub-${randomBytes(6).toString("hex")}`,
+    organizationId: session.organizationId,
+    status: "waiting",
+    createdAt: at,
+    updatedAt: at,
+    data: {
+      title: creative.title, creativeId: creative.id, mime: creative.mime, sha256: creative.sha256, screens,
+      validFrom: validFrom.toISOString(), validTo: validTo.toISOString(), dailyHours,
+      campaignId: clean(input.campaignId, 80) || undefined, copy,
+      check: { ...verdict, findings: checked.findings, imageText: checked.imageText, ai: checked.trace },
+      submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
+    },
+  };
+  await recordStore().put(record);
+  await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict });
+  return record;
+}
+
+export async function listSubmissions(session: SessionClaims, statuses?: SubmissionStatus[]) {
+  const space = spaceOf(session);
+  if (space === "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Screen owners see approved ads on their screens, not the queue");
+  return recordStore().list<Submission>("submission", {
+    organizationId: space === "brands" ? session.organizationId : undefined,
+    statuses,
+    limit: 300,
+  });
+}
+
+export async function decideSubmission(session: SessionClaims, id: string, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "government") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the regulator approves or refuses ads");
+  const decision = input.decision === "approve" ? "approve" : input.decision === "refuse" ? "refuse" : null;
+  if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose approve or refuse");
+  const note = clean(input.note, 400);
+  if (decision === "refuse" && note.length < 5) throw new GovernanceError(422, "NOTE_REQUIRED", "Say why the ad is refused, so the brand can fix it");
+  const records = recordStore();
+  const found = await records.get<Submission>("submission", clean(id, 40));
+  if (!found) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That submission was not found");
+  if (found.status !== "waiting") throw new GovernanceError(409, "ALREADY_DECIDED", `This ad was already ${found.status}`);
+  const at = new Date().toISOString();
+  let tid: string | undefined;
+  if (decision === "approve") {
+    const approval = await issueApproval(session, {
+      creativeId: found.data.creativeId, screens: found.data.screens,
+      // An approval cannot start in the past; a late decision starts now.
+      validFrom: found.data.validFrom > at ? found.data.validFrom : at,
+      validTo: found.data.validTo, dailyHours: found.data.dailyHours, campaignId: found.data.campaignId, permitRef: found.id,
+    });
+    tid = approval.tid;
+  }
+  const updated: StoredRecord<Submission> = {
+    ...found,
+    status: decision === "approve" ? "approved" : "refused",
+    updatedAt: at,
+    data: { ...found.data, decision: { by: session.sub, name: session.name, at, note, tid } },
+  };
+  await records.put(updated);
+  await logAction(session, `submission.${updated.status}`, found.id, { tid: tid ?? null, note: note || null });
+  return updated;
+}

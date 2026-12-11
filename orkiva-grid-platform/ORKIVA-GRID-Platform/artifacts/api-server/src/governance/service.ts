@@ -24,18 +24,18 @@ export const REGULATOR_ROLES = ["Regulator"] as const;
 export const OBSERVER_ROLES = ["Regulator", "ORKIVA Admin", "Compliance Reviewer", "Operations / NOC"] as const;
 export const SCREEN_OWNER_ROLES = ["Publisher Operations"] as const;
 
-const ONLINE_WINDOW_MS = 90_000;
+export const ONLINE_WINDOW_MS = 90_000;
 const MAX_APPROVAL_DAYS = 366;
-const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
-const ALLOWED_MIME = new Set(["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm"]);
+export const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
+export const ALLOWED_MIME = new Set(["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm"]);
 
-const clean = (value: unknown, max: number): string => (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
+export const clean = (value: unknown, max: number): string => (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
 
-function uaeToday(now = new Date()): string {
+export function uaeToday(now = new Date()): string {
   return new Date(now.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);
 }
 
-async function logAction(session: SessionClaims, action: string, subject: string, detail: Record<string, unknown>) {
+export async function logAction(session: SessionClaims, action: string, subject: string, detail: Record<string, unknown>) {
   await governanceStore().recordAction({ id: randomUUID(), actorId: session.sub, actorName: `${session.name} (${session.organizationName})`, action, subject, detail, at: new Date().toISOString() });
 }
 
@@ -47,7 +47,7 @@ export type ScreenView = Omit<ScreenRecord, "deviceSecretHash"> & {
   activeApprovals: number;
 };
 
-function permitStatus(screen: ScreenRecord, now = new Date()): ScreenView["permitStatus"] {
+export function permitStatus(screen: ScreenRecord, now = new Date()): ScreenView["permitStatus"] {
   if (!screen.permitRef || !screen.permitExpiresOn) return "missing";
   return screen.permitExpiresOn < uaeToday(now) ? "expired" : "valid";
 }

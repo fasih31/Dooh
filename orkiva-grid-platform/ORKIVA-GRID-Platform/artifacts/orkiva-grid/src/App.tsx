@@ -74,6 +74,7 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Planner } from "@/pages/planner";
+import { ApprovalsQueuePage, AreaReportsPage, EmergencyPage, HelpPage, PricingAiPage, ResultsPage, ScreenHealthPage, SendAdPage, SupportInboxPage } from "@/pages/market";
 import { Moments } from "@/pages/moments";
 import { RegulatorConsole } from "@/pages/regulator";
 import { ScreenPlayer } from "@/pages/screen-player";
@@ -2801,6 +2802,78 @@ function Router() {
           )}
         />
         <Route path="/screen-player" component={ScreenPlayer} />
+        <Route
+          path="/send-ad"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <SendAdPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/approvals-queue"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <ApprovalsQueuePage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/emergency"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <EmergencyPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/area-reports"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <AreaReportsPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/results"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <ResultsPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/pricing-ai"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <PricingAiPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/screen-health"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <ScreenHealthPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/help"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <HelpPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/support-inbox"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <SupportInboxPage />
+            </ProtectedArea>
+          )}
+        />
         <Route
           path="/app/ai-control"
           component={() => (

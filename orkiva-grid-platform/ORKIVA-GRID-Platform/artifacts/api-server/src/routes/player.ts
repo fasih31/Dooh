@@ -3,6 +3,7 @@ import { logger } from "../lib/logger";
 import type { ScreenRecord } from "../governance/store";
 import { subscribeScreen } from "../governance/events";
 import { GovernanceError, authenticateDevice, heartbeat, manifestFor, mediaFor, recordPlays } from "../governance/service";
+import { alertsForScreen } from "../marketplace/alerts";
 
 /**
  * The API screens talk to: /api/player/... It is signed in with the screen's
@@ -57,7 +58,9 @@ function fail(res: Response, error: unknown) {
 
 router.get("/manifest", device, async (req, res) => {
   try {
-    res.json(await manifestFor(screen(req)));
+    const current = screen(req);
+    // Emergency messages show whatever the permit status, so they are added here.
+    res.json({ ...(await manifestFor(current)), alerts: await alertsForScreen(current.id) });
   } catch (error) {
     fail(res, error);
   }

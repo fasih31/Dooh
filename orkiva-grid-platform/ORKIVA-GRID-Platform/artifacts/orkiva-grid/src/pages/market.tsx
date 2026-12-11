@@ -1,0 +1,496 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AlertTriangle, CheckCircle2, Loader2, Send, ShieldCheck, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
+import { Link } from 'wouter';
+import {
+  aiLabel, askSupport, bookableScreens, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
+  listAlerts, listSubmissions, listTickets, openTicket, replyTicket, screenHealth, sendAd, sendAlert, when,
+  type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing,
+  type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
+} from '@/lib/market-client';
+
+/**
+ * The simple marketplace's own pages. Each one does one job in plain words,
+ * with the AI's part marked so people know what it wrote and what it didn't.
+ */
+
+const card = 'rounded-xl border border-card-border bg-card p-5 shadow-sm';
+const button = 'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[12px] font-bold disabled:opacity-50';
+const primary = `${button} bg-primary text-primary-foreground`;
+const quiet = `${button} border border-border bg-card text-foreground hover:border-primary/40`;
+const field = 'w-full rounded-lg border border-border bg-background px-3 py-2.5 text-[13px] outline-none focus:border-primary/60';
+const label = 'mb-1.5 block text-[11px] font-bold text-muted-foreground';
+
+function Page({ title, intro, children, testId }: { title: string; intro: string; children: ReactNode; testId: string }) {
+  return <div className="mx-auto max-w-[1080px] space-y-5" data-testid={testId}>
+    <header>
+      <h1 className="text-[clamp(26px,3.4vw,38px)] font-extrabold tracking-[-.05em]">{title}</h1>
+      <p className="mt-2 max-w-2xl text-[13px] leading-6 text-muted-foreground">{intro}</p>
+    </header>
+    {children}
+  </div>;
+}
+
+function Problem({ text }: { text: string }) {
+  return text ? <div className="rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[12px] text-destructive">{text}</div> : null;
+}
+
+function Loading() {
+  return <div className="flex items-center gap-2 text-[12px] text-muted-foreground"><Loader2 size={14} className="animate-spin" /> Loading…</div>;
+}
+
+function Summary({ written }: { written: Written }) {
+  return <section className={`${card} border-primary/25`}>
+    <div className="flex items-center gap-2 text-[11px] font-bold text-primary"><Sparkles size={14} /> Summary</div>
+    <p className="mt-2 text-[14px] leading-6">{written.summary}</p>
+    {written.tips.length > 0 && <ul className="mt-3 space-y-1.5 text-[13px] text-muted-foreground">{written.tips.map((tip) => <li key={tip}>• {tip}</li>)}</ul>}
+    <div className="mt-3 text-[10px] text-muted-foreground">{aiLabel(written.ai)}</div>
+  </section>;
+}
+
+function Stat({ name, value, tone }: { name: string; value: ReactNode; tone?: 'good' | 'bad' | 'warn' }) {
+  const color = tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-amber-500' : tone === 'good' ? 'text-emerald-500' : '';
+  return <div className={card}><div className="text-[11px] font-bold text-muted-foreground">{name}</div><div className={`mt-1 text-[26px] font-extrabold tracking-[-.04em] ${color}`}>{value}</div></div>;
+}
+
+function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState('');
+  const refresh = useCallback(async () => {
+    try { setData(await load()); setError(''); } catch (problem) { setError(problem instanceof Error ? problem.message : 'Could not load'); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  useEffect(() => { void refresh(); }, [refresh]);
+  return { data, error, refresh, setError };
+}
+
+const verdictText = { clear: 'Looks fine', needs_changes: 'Needs changes', likely_refused: 'Likely to be refused' } as const;
+const verdictTone = { clear: 'text-emerald-500', needs_changes: 'text-amber-500', likely_refused: 'text-destructive' } as const;
+const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+const MAX_FILE = 8 * 1024 * 1024;
+
+// ------------------------------------------------------------------ brands: send an ad
+
+export function SendAdPage() {
+  const screens = useLoad(() => bookableScreens().then((r) => r.screens));
+  const mine = useLoad(() => listSubmissions().then((r) => r.submissions));
+  const [title, setTitle] = useState('');
+  const [copy, setCopy] = useState('');
+  const [file, setFile] = useState<{ name: string; dataUrl: string } | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [area, setArea] = useState('');
+  const [from, setFrom] = useState(() => localInput(new Date(Date.now() + 3_600_000)));
+  const [to, setTo] = useState(() => localInput(new Date(Date.now() + 14 * 86_400_000)));
+  const [hours, setHours] = useState({ start: '', end: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState<Stored<Submission> | null>(null);
+
+  const areas = useMemo(() => [...new Set((screens.data ?? []).map((s) => s.area))], [screens.data]);
+  const shown = (screens.data ?? []).filter((s) => !area || s.area === area);
+  const toggle = (id: string) => setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
+
+  const choose = (input: File | undefined) => {
+    if (!input) return;
+    if (input.size > MAX_FILE) { setError('The file is over 8 MB. Use a smaller image or video.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => { setFile({ name: input.name, dataUrl: String(reader.result) }); if (!title) setTitle(input.name.replace(/\.[^.]+$/, '')); };
+    reader.readAsDataURL(input);
+  };
+
+  const submit = async () => {
+    setError('');
+    if (!file || !title.trim() || !picked.length) { setError('Add the file, a name and at least one screen.'); return; }
+    setBusy(true);
+    try {
+      const result = await sendAd({
+        title, copy, dataUrl: file.dataUrl, screens: picked,
+        validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(),
+        dailyHours: hours.start && hours.end ? hours : undefined,
+      });
+      setSent(result);
+      setFile(null); setPicked([]); setCopy('');
+      void mine.refresh();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'The ad could not be sent');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <Page testId="send-ad" title="Send an ad for approval" intro="Upload the ad, pick the screens and dates, and send it. ORKIVA checks it against the UAE content rules first, then the regulator approves or refuses it. Only approved ads can play.">
+    <div className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
+      <section className={`${card} space-y-4`}>
+        <div className="text-[13px] font-extrabold">1. The ad</div>
+        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 text-center text-[12px] text-muted-foreground hover:border-primary/40">
+          <Upload size={18} />
+          {file ? <span className="font-bold text-foreground">{file.name}</span> : <span>Choose an image or video (PNG, JPG, WEBP, MP4 or WEBM, up to 8 MB)</span>}
+          <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" className="hidden" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
+        </label>
+        <div><span className={label}>Name</span><input className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-testid="input-ad-title" /></div>
+        <div><span className={label}>Words on the ad (helps the check)</span><textarea className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} placeholder="e.g. Winter sale, 30% off at Northstar" /></div>
+        <div className="text-[13px] font-extrabold">2. When</div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><span className={label}>From</span><input type="datetime-local" className={field} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div><span className={label}>To</span><input type="datetime-local" className={field} value={to} onChange={(e) => setTo(e.target.value)} /></div>
+          <div><span className={label}>Daily start (optional, UAE time)</span><input type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
+          <div><span className={label}>Daily end</span><input type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div>
+        </div>
+      </section>
+      <section className={`${card} space-y-3`}>
+        <div className="flex items-center justify-between"><div className="text-[13px] font-extrabold">3. Screens</div><span className="text-[11px] text-muted-foreground">{picked.length} picked</span></div>
+        <select className={field} value={area} onChange={(e) => setArea(e.target.value)}><option value="">All areas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
+        <Problem text={screens.error} />
+        {!screens.data ? <Loading /> : shown.length === 0 ? <p className="text-[12px] text-muted-foreground">No screens with a valid permit yet.</p> : <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
+          {shown.map((s: BookableScreen) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[12px] ${picked.includes(s.id) ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
+            <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
+            <span className="min-w-0 flex-1"><span className="block truncate font-bold">{s.name}</span><span className="text-muted-foreground">{s.area} · {s.venue} · {s.owner}</span></span>
+          </label>)}
+        </div>}
+        {shown.length > 0 && <button type="button" className="text-[11px] font-bold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
+        <Problem text={error} />
+        <button className={`${primary} w-full`} disabled={busy} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Check and send</button>
+        {sent && <div className="rounded-lg border border-border p-3 text-[12px]">
+          <div className={`font-bold ${verdictTone[sent.data.check.verdict]}`}>Sent. Content check: {verdictText[sent.data.check.verdict]}</div>
+          <p className="mt-1 text-muted-foreground">{sent.data.check.summary}</p>
+        </div>}
+      </section>
+    </div>
+    <section className={card}>
+      <div className="text-[13px] font-extrabold">Your ads</div>
+      <Problem text={mine.error} />
+      {!mine.data ? <Loading /> : mine.data.length === 0 ? <p className="mt-2 text-[12px] text-muted-foreground">Nothing sent yet.</p> : <div className="mt-3 divide-y divide-border">
+        {mine.data.map((s) => <div key={s.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[12px]">
+          <span className="min-w-0 flex-1 font-bold">{s.data.title}</span>
+          <span className="text-muted-foreground">{s.data.screens.length} screens · {when(s.createdAt)}</span>
+          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${s.status === 'approved' ? 'bg-emerald-500/10 text-emerald-500' : s.status === 'refused' ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-500'}`}>{s.status === 'waiting' ? 'Waiting for the regulator' : s.status === 'approved' ? 'Approved' : 'Refused'}</span>
+          {s.data.decision?.note && <span className="basis-full text-muted-foreground">Regulator's note: {s.data.decision.note}</span>}
+        </div>)}
+      </div>}
+    </section>
+  </Page>;
+}
+
+// ------------------------------------------------------------------ government: approvals queue
+
+function Preview({ creativeId, mime }: { creativeId: string; mime: string }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    let made = '';
+    creativeBlobUrl(creativeId).then((next) => { made = next; setUrl(next); }).catch(() => setUrl(''));
+    return () => { if (made) URL.revokeObjectURL(made); };
+  }, [creativeId]);
+  if (!url) return <div className="flex h-40 items-center justify-center rounded-lg bg-muted text-[11px] text-muted-foreground">Loading the file…</div>;
+  return mime.startsWith('video/')
+    ? <video src={url} controls muted className="max-h-56 w-full rounded-lg bg-black object-contain" />
+    : <img src={url} alt="" className="max-h-56 w-full rounded-lg bg-black object-contain" />;
+}
+
+export function ApprovalsQueuePage() {
+  const [tab, setTab] = useState<'waiting' | 'approved,refused'>('waiting');
+  const queue = useLoad(() => listSubmissions(tab).then((r) => r.submissions), [tab]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState('');
+  const act = async (id: string, decision: 'approve' | 'refuse') => {
+    setBusy(id);
+    try { await decide(id, decision, notes[id] ?? ''); await queue.refresh(); } catch (problem) { queue.setError(problem instanceof Error ? problem.message : 'That did not work'); } finally { setBusy(''); }
+  };
+  return <Page testId="approvals-queue" title="Ads to approve" intro="Each ad has already been checked against the UAE content rules. Approve it in one click, or refuse it with a short reason the brand will see. Your approval is signed, and screens play nothing without it.">
+    <div className="flex gap-2">
+      <button className={tab === 'waiting' ? primary : quiet} onClick={() => setTab('waiting')}>Waiting</button>
+      <button className={tab !== 'waiting' ? primary : quiet} onClick={() => setTab('approved,refused')}>Decided</button>
+    </div>
+    <Problem text={queue.error} />
+    {!queue.data ? <Loading /> : queue.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{tab === 'waiting' ? 'Nothing is waiting. New ads appear here as brands send them.' : 'No decisions yet.'}</p></div> : queue.data.map((s) => <section key={s.id} className={`${card} grid gap-4 md:grid-cols-[260px_1fr]`} data-testid={`submission-${s.id}`}>
+      <Preview creativeId={s.data.creativeId} mime={s.data.mime} />
+      <div className="space-y-2.5 text-[12px]">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[16px] font-extrabold">{s.data.title}</h2><span className="text-muted-foreground">from {s.data.submittedBy.organization} · {when(s.createdAt)}</span></div>
+        <div className="text-muted-foreground">{s.data.screens.length} screens · {when(s.data.validFrom)} to {when(s.data.validTo)}{s.data.dailyHours ? ` · ${s.data.dailyHours.start} to ${s.data.dailyHours.end} daily` : ''}</div>
+        {s.data.copy && <div>Words on the ad: “{s.data.copy}”</div>}
+        <div className={`font-bold ${verdictTone[s.data.check.verdict]}`}>Content check: {verdictText[s.data.check.verdict]}</div>
+        <p className="text-muted-foreground">{s.data.check.summary}</p>
+        {s.data.check.findings.length > 0 && <ul className="space-y-1">{s.data.check.findings.slice(0, 5).map((f) => <li key={f.ruleId + f.detail} className="flex gap-2"><AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-500" /><span><b>{f.title}.</b> {f.detail}</span></li>)}</ul>}
+        <div className="text-[10px] text-muted-foreground">{aiLabel(s.data.check.ai)}</div>
+        {s.status === 'waiting' ? <div className="flex flex-wrap items-center gap-2 pt-1">
+          <input className={`${field} min-w-[220px] flex-1`} placeholder="Note for the brand (needed to refuse)" value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
+          <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} /> Approve</button>
+          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')}><XCircle size={14} /> Refuse</button>
+        </div> : <div className="font-bold">{s.status === 'approved' ? 'Approved' : 'Refused'} by {s.data.decision?.name} on {when(s.data.decision?.at ?? null)}{s.data.decision?.note ? `: ${s.data.decision.note}` : ''}</div>}
+      </div>
+    </section>)}
+  </Page>;
+}
+
+// ------------------------------------------------------------------ government: emergency messages
+
+export function EmergencyPage() {
+  const alerts = useLoad(() => listAlerts().then((r) => r.alerts));
+  const areas = useLoad(() => bookableScreens().then((r) => [...new Set(r.screens.map((s) => s.area))]));
+  const [form, setForm] = useState({ headline: '', message: '', messageAr: '', severity: 'emergency', minutes: 60 });
+  const [picked, setPicked] = useState<string[]>([]);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const send = async () => {
+    setBusy(true); setError('');
+    try {
+      await sendAlert({ ...form, messageAr: form.messageAr || undefined, areas: picked });
+      setForm({ headline: '', message: '', messageAr: '', severity: 'emergency', minutes: 60 }); setPicked([]); setConfirm(false);
+      await alerts.refresh();
+    } catch (problem) { setError(problem instanceof Error ? problem.message : 'The message could not be sent'); } finally { setBusy(false); }
+  };
+  const stop = async (id: string) => { try { await endAlert(id); await alerts.refresh(); } catch (problem) { alerts.setError(problem instanceof Error ? problem.message : 'Could not end it'); } };
+  const live = (alerts.data ?? []).filter((a) => a.status === 'live');
+
+  return <Page testId="emergency" title="Emergency messages" intro="Put a message over the ads on every screen, or on the areas you pick, within seconds. Each message is signed, so screens only show messages from you, and it ends by itself when its time is up.">
+    <section className={`${card} space-y-3 border-destructive/30`}>
+      <div className="grid gap-3 sm:grid-cols-[1fr_180px_160px]">
+        <div><span className={label}>Headline (up to 80 characters)</span><input className={field} value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} maxLength={80} placeholder="Storm warning" data-testid="input-alert-headline" /></div>
+        <div><span className={label}>Type</span><select className={field} value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })}><option value="emergency">Emergency (red)</option><option value="warning">Warning (amber)</option><option value="information">Information (blue)</option></select></div>
+        <div><span className={label}>Show for</span><select className={field} value={form.minutes} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })}>{[15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutes` : m === 1440 ? '24 hours' : `${m / 60} hours`}</option>)}</select></div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div><span className={label}>Message in English (up to 280)</span><textarea className={field} rows={3} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} maxLength={280} data-testid="input-alert-message" /></div>
+        <div><span className={label}>Message in Arabic (optional)</span><textarea dir="rtl" className={field} rows={3} value={form.messageAr} onChange={(e) => setForm({ ...form, messageAr: e.target.value })} maxLength={280} /></div>
+      </div>
+      <div>
+        <span className={label}>Areas (none picked means every screen)</span>
+        <div className="flex flex-wrap gap-2">{(areas.data ?? []).map((a) => <button key={a} type="button" onClick={() => setPicked(picked.includes(a) ? picked.filter((x) => x !== a) : [...picked, a])} className={`rounded-full border px-3 py-1.5 text-[11px] font-bold ${picked.includes(a) ? 'border-destructive bg-destructive/10 text-destructive' : 'border-border text-muted-foreground'}`}>{a}</button>)}</div>
+      </div>
+      <Problem text={error} />
+      {!confirm
+        ? <button className={`${button} bg-destructive text-destructive-foreground`} disabled={!form.headline.trim() || !form.message.trim()} onClick={() => setConfirm(true)} data-testid="button-alert-review"><Siren size={14} /> Review and send</button>
+        : <div className="flex flex-wrap items-center gap-3 rounded-lg bg-destructive/10 p-3 text-[12px]">
+          <span className="flex-1">This shows “{form.headline}” on {picked.length ? `screens in ${picked.join(', ')}` : 'every screen'} for {form.minutes >= 60 ? `${form.minutes / 60} hours` : `${form.minutes} minutes`}.</span>
+          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy} onClick={() => void send()} data-testid="button-alert-send">{busy ? <Loader2 size={14} className="animate-spin" /> : <Siren size={14} />} Send now</button>
+          <button className={quiet} onClick={() => setConfirm(false)}>Cancel</button>
+        </div>}
+    </section>
+    <section className={card}>
+      <div className="text-[13px] font-extrabold">On screens now: {live.length}</div>
+      <Problem text={alerts.error} />
+      {!alerts.data ? <Loading /> : <div className="mt-3 divide-y divide-border">{alerts.data.slice(0, 30).map((a: Stored<AlertRecord>) => <div key={a.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[12px]">
+        <span className={`h-2 w-2 rounded-full ${a.status === 'live' ? 'animate-pulse bg-destructive' : 'bg-muted-foreground/40'}`} />
+        <span className="min-w-0 flex-1"><b>{a.data.claims.headline}</b> · {a.data.claims.screens.length} screens · {a.data.claims.areas.length ? a.data.claims.areas.join(', ') : 'all areas'}</span>
+        <span className="text-muted-foreground">{a.status === 'live' ? `until ${when(a.data.claims.validTo)}` : `ended ${when(a.data.endedBy?.at ?? a.data.claims.validTo)}`}</span>
+        {a.status === 'live' && <button className={quiet} onClick={() => void stop(a.id)}>End now</button>}
+      </div>)}</div>}
+    </section>
+  </Page>;
+}
+
+// ------------------------------------------------------------------ government and team: reports
+
+export function AreaReportsPage() {
+  const [days, setDays] = useState(30);
+  const report = useLoad<GovernmentReport>(() => governmentReport(days), [days]);
+  const download = () => {
+    if (!report.data) return;
+    const rows = [['Area', 'Screens', 'Online', 'Permits valid', 'Ending in 30 days', 'Expired', 'Missing', 'Approved', 'Pulled', 'Plays', 'Plays without approval', 'Play hours', 'Emergency messages'],
+      ...report.data.areas.map((r) => [r.area, r.screens, r.online, r.permits.valid, r.permits.expiringSoon, r.permits.expired, r.permits.missing, r.approvalsIssued, r.approvalsPulled, r.plays, r.violations, r.playHours, r.alerts])];
+    const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    link.download = `orkiva-report-${days}-days.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
+  const t = report.data?.totals;
+  return <Page testId="area-reports" title="Reports" intro="Screens, permits, approvals and plays, by area. Every number comes from the signed approvals and the tamper-proof play record.">
+    <div className="flex flex-wrap gap-2">{[7, 30, 90, 365].map((d) => <button key={d} className={days === d ? primary : quiet} onClick={() => setDays(d)}>{d === 365 ? 'Last year' : `Last ${d} days`}</button>)}<button className={quiet} onClick={download} disabled={!report.data}>Download CSV</button></div>
+    <Problem text={report.error} />
+    {!report.data || !t ? <Loading /> : <>
+      <Summary written={report.data} />
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat name="Screens" value={`${t.online} of ${t.screens} online`} />
+        <Stat name="Permits needing action" value={t.permitsExpired + t.permitsMissing + t.permitsExpiringSoon} tone={t.permitsExpired + t.permitsMissing ? 'bad' : t.permitsExpiringSoon ? 'warn' : 'good'} />
+        <Stat name="Ads approved / pulled" value={`${t.approvalsIssued} / ${t.approvalsPulled}`} />
+        <Stat name="Plays without approval" value={t.violations} tone={t.violations ? 'bad' : 'good'} />
+      </div>
+      {report.data.fees && <div className={card}><span className="text-[12px] text-muted-foreground">Approval fees in this period: </span><b>AED {report.data.fees.totalAed.toLocaleString()}</b> <span className="text-[11px] text-muted-foreground">(AED {report.data.fees.perApprovalAed} per approval)</span></div>}
+      <section className={`${card} overflow-x-auto`}>
+        <table className="w-full min-w-[720px] text-left text-[12px]">
+          <thead className="text-[11px] text-muted-foreground"><tr><th className="py-2">Area</th><th>Screens</th><th>Permits OK</th><th>Ending soon</th><th>No permit</th><th>Approved</th><th>Pulled</th><th>Plays</th><th>Without approval</th><th>Hours</th><th>Alerts</th></tr></thead>
+          <tbody className="divide-y divide-border">{report.data.areas.map((r) => <tr key={r.area}><td className="py-2 font-bold">{r.area}</td><td>{r.online}/{r.screens}</td><td>{r.permits.valid}</td><td className={r.permits.expiringSoon ? 'text-amber-500' : ''}>{r.permits.expiringSoon}</td><td className={r.permits.expired + r.permits.missing ? 'text-destructive' : ''}>{r.permits.expired + r.permits.missing}</td><td>{r.approvalsIssued}</td><td>{r.approvalsPulled}</td><td>{r.plays}</td><td className={r.violations ? 'font-bold text-destructive' : ''}>{r.violations}</td><td>{r.playHours}</td><td>{r.alerts}</td></tr>)}</tbody>
+        </table>
+      </section>
+    </>}
+  </Page>;
+}
+
+// ------------------------------------------------------------------ brands: results
+
+const stateText = { running: 'Running', scheduled: 'Starts soon', finished: 'Finished', pulled: 'Pulled by the regulator' } as const;
+
+export function ResultsPage() {
+  const [days, setDays] = useState(7);
+  const results = useLoad<BrandResults>(() => brandResults(days), [days]);
+  const t = results.data?.totals;
+  return <Page testId="results" title="Results" intro="How your approved ads played, from the records the screens themselves send. Plays and air time are counted, not estimated.">
+    <div className="flex flex-wrap gap-2">{[7, 30, 90].map((d) => <button key={d} className={days === d ? primary : quiet} onClick={() => setDays(d)}>{d === 7 ? 'This week' : `Last ${d} days`}</button>)}</div>
+    <Problem text={results.error} />
+    {!results.data || !t ? <Loading /> : <>
+      <Summary written={results.data} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat name="Ads running" value={`${t.running} of ${t.ads}`} />
+        <Stat name="Plays" value={t.plays.toLocaleString()} />
+        <Stat name="Hours on screen" value={t.hours} />
+      </div>
+      {results.data.ads.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">No approved ads yet. <Link href="/send-ad" className="font-bold text-primary">Send an ad</Link> to get started.</p></div>
+        : results.data.ads.map((ad) => <section key={ad.tid} className={card}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[15px] font-extrabold">{ad.title}</h2><span className={`text-[11px] font-bold ${ad.state === 'pulled' ? 'text-destructive' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{stateText[ad.state]}</span></div>
+          <div className="mt-1 text-[12px] text-muted-foreground">{ad.plays.toLocaleString()} plays · {ad.hours} hours · on {ad.screensPlayed} of {ad.screensBooked} screens · last played {when(ad.lastPlayedAt)}</div>
+          {ad.pullReason && <div className="mt-2 text-[12px] text-destructive">Reason: {ad.pullReason}</div>}
+          {ad.topScreens.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{ad.topScreens.map((s) => <span key={s.screenId} className="rounded-full bg-muted px-3 py-1 text-[11px]">{s.name}, {s.area}: {s.plays}</span>)}</div>}
+        </section>)}
+    </>}
+  </Page>;
+}
+
+// ------------------------------------------------------------------ owners: AI pricing
+
+function HourBars({ title, hours }: { title: string; hours: HourPrice[] }) {
+  const max = Math.max(...hours.map((h) => h.cpm), 1);
+  const tone = { peak: 'bg-primary', normal: 'bg-primary/55', quiet: 'bg-primary/25' } as const;
+  return <div>
+    <div className="mb-2 text-[12px] font-bold">{title}</div>
+    <div className="flex h-32 items-end gap-[3px]">{hours.map((h) => <div key={h.hour} className="group relative flex-1">
+      <div className={`${tone[h.band]} rounded-t`} style={{ height: `${Math.max(6, (h.cpm / max) * 120)}px` }} />
+      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-2 py-1 text-[10px] text-background group-hover:block">{String(h.hour).padStart(2, '0')}:00 · AED {h.cpm}</div>
+    </div>)}</div>
+    <div className="mt-1 flex justify-between text-[10px] text-muted-foreground"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+  </div>;
+}
+
+export function PricingAiPage() {
+  const [form, setForm] = useState({ category: 'Retail / Indoor', location: 'Dubai Marina', footfall: 15000, resolution: '1920x1080' });
+  const [result, setResult] = useState<Pricing | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const run = async () => {
+    setBusy(true); setError('');
+    try { setResult(await hourlyPricing(form)); } catch (problem) { setError(problem instanceof Error ? problem.message : 'Pricing failed'); } finally { setBusy(false); }
+  };
+  const bands = (hours: HourPrice[], band: HourPrice['band']) => {
+    const picked = hours.filter((h) => h.band === band);
+    return picked.length ? `AED ${Math.min(...picked.map((h) => h.cpm))} to ${Math.max(...picked.map((h) => h.cpm))}` : '—';
+  };
+  return <Page testId="pricing-ai" title="AI pricing" intro="Tell us about the screen and get a fair floor price from similar screens, plus a price for every hour. Busy hours earn more and quiet hours still sell. You set the final prices.">
+    <section className={`${card} grid gap-3 sm:grid-cols-[1fr_1fr_140px_140px_auto] sm:items-end`}>
+      <div><span className={label}>Type of place</span><select className={field} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{['Retail / Indoor', 'Mall', 'Transit / Metro', 'Airport', 'Office / Business', 'Fitness / Gym', 'Luxury / Premium', 'Outdoor / Roadside'].map((c) => <option key={c}>{c}</option>)}</select></div>
+      <div><span className={label}>Area</span><input className={field} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} maxLength={80} /></div>
+      <div><span className={label}>People per day</span><input type="number" min={0} className={field} value={form.footfall} onChange={(e) => setForm({ ...form, footfall: Number(e.target.value) })} /></div>
+      <div><span className={label}>Resolution</span><select className={field} value={form.resolution} onChange={(e) => setForm({ ...form, resolution: e.target.value })}><option>1920x1080</option><option>3840x2160</option><option>1080x1920</option></select></div>
+      <button className={primary} disabled={busy} onClick={() => void run()} data-testid="button-price">{busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Suggest prices</button>
+    </section>
+    <Problem text={error} />
+    {result && <>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat name="Floor price per 1,000 views" value={result.floor.suggestedCpm ? `AED ${result.floor.suggestedCpm}` : 'Set by hand'} />
+        <Stat name="Busy hours (weekdays)" value={<span className="text-[18px]">{bands(result.weekday, 'peak')}</span>} />
+        <Stat name="Quiet hours (weekdays)" value={<span className="text-[18px]">{bands(result.weekday, 'quiet')}</span>} />
+      </div>
+      <section className={`${card} space-y-5`}>
+        <HourBars title="Monday to Friday" hours={result.weekday} />
+        <HourBars title="Saturday and Sunday" hours={result.weekend} />
+        <div className="flex gap-4 text-[11px] text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary" />Busy</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/55" />Normal</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/25" />Quiet</span></div>
+      </section>
+      <section className={card}>
+        <p className="text-[13px] leading-6">{result.explanation}</p>
+        <ul className="mt-3 space-y-1 text-[12px] text-muted-foreground">{result.floor.adjustments.map((a) => <li key={a}>• {a}</li>)}</ul>
+        <div className="mt-3 text-[11px] text-muted-foreground">{result.note} {aiLabel(result.ai)}</div>
+      </section>
+    </>}
+  </Page>;
+}
+
+// ------------------------------------------------------------------ owners and team: screen health
+
+export function ScreenHealthPage() {
+  const health = useLoad<Health>(() => screenHealth());
+  useEffect(() => { const timer = window.setInterval(() => void health.refresh(), 30_000); return () => window.clearInterval(timer); }, [health.refresh]);
+  const tone = { good: 'text-emerald-500', attention: 'text-amber-500', problem: 'text-destructive' } as const;
+  const word = { good: 'Fine', attention: 'Needs a look', problem: 'Fix now' } as const;
+  return <Page testId="screen-health" title="Screen health" intro="Which screens are fine, which need a look, and the first thing to do. Refreshes every 30 seconds.">
+    <Problem text={health.error} />
+    {!health.data ? <Loading /> : <>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat name="Fine" value={health.data.counts.good} tone="good" />
+        <Stat name="Need a look" value={health.data.counts.attention} tone={health.data.counts.attention ? 'warn' : undefined} />
+        <Stat name="Fix now" value={health.data.counts.problem} tone={health.data.counts.problem ? 'bad' : undefined} />
+      </div>
+      <Summary written={health.data} />
+      <section className={card}><div className="divide-y divide-border">{health.data.screens.map((s) => <div key={s.id} className="py-3 text-[12px]">
+        <div className="flex flex-wrap items-center gap-3"><b className="min-w-0 flex-1">{s.name}</b><span className="text-muted-foreground">{s.area} · {s.playsThisWeek} plays this week · seen {when(s.lastSeenAt)}</span><span className={`font-bold ${tone[s.state]}`}>{word[s.state]}</span></div>
+        {s.reasons.map((r) => <div key={r.code} className="mt-1.5 flex gap-2 text-muted-foreground"><AlertTriangle size={13} className={`mt-0.5 shrink-0 ${r.level === 'problem' ? 'text-destructive' : 'text-amber-500'}`} /><span>{r.text} <span className="text-foreground">{r.fix}</span></span></div>)}
+      </div>)}</div></section>
+    </>}
+  </Page>;
+}
+
+// ------------------------------------------------------------------ everyone: help
+
+function TicketThread({ ticket, onReply, team }: { ticket: Stored<Ticket>; onReply: (text: string, close?: boolean) => Promise<void>; team: boolean }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const send = async (close = false) => { setBusy(true); try { await onReply(text, close); setText(''); } finally { setBusy(false); } };
+  return <div className="rounded-lg border border-border p-3 text-[12px]">
+    <div className="flex flex-wrap items-baseline justify-between gap-2"><b>{ticket.data.subject}</b><span className="text-muted-foreground">{team ? `${ticket.data.organizationName} · ` : ''}{ticket.status === 'answered' ? 'Answered' : ticket.status === 'closed' ? 'Closed' : 'Open'} · {when(ticket.updatedAt)}</span></div>
+    <div className="mt-2 space-y-2">{ticket.data.messages.map((m, index) => <div key={index} className={`rounded-lg p-2.5 ${m.from === 'team' ? 'bg-primary/8' : 'bg-muted'}`}><div className="text-[10px] font-bold text-muted-foreground">{m.from === 'team' ? `ORKIVA · ${m.name}` : m.name} · {when(m.at)}</div><div className="mt-1 whitespace-pre-wrap">{m.text}</div></div>)}</div>
+    {ticket.status !== 'closed' && <div className="mt-2 flex flex-wrap gap-2"><input className={`${field} flex-1`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a reply" maxLength={2000} /><button className={primary} disabled={busy || !text.trim()} onClick={() => void send()}>Reply</button><button className={quiet} disabled={busy} onClick={() => void send(true)}>Close</button></div>}
+  </div>;
+}
+
+export function HelpPage() {
+  const articles = useLoad<HelpArticle[]>(() => helpArticles().then((r) => r.articles));
+  const tickets = useLoad(() => listTickets().then((r) => r.tickets));
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState<SupportAnswer | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [ticket, setTicket] = useState({ subject: '', message: '' });
+  const ask = async () => {
+    setBusy(true); setError('');
+    try { const next = await askSupport(question); setAnswer(next); if (!next.answered) setTicket({ subject: question.slice(0, 120), message: question }); } catch (problem) { setError(problem instanceof Error ? problem.message : 'Support could not answer'); } finally { setBusy(false); }
+  };
+  const open = async () => {
+    setError('');
+    try { await openTicket(ticket.subject, ticket.message); setTicket({ subject: '', message: '' }); await tickets.refresh(); } catch (problem) { setError(problem instanceof Error ? problem.message : 'The ticket could not be sent'); }
+  };
+  return <Page testId="help" title="Help" intro="Ask anything in English or Arabic. You get an answer straight away from ORKIVA's help articles, and if that doesn't cover it, a person from the ORKIVA team replies to your ticket.">
+    <section className={`${card} space-y-3`}>
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
+        <input className={field} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="e.g. How long does approval take?" maxLength={600} data-testid="input-support-question" />
+        <button className={primary} disabled={busy || question.trim().length < 2}>{busy ? <Loader2 size={14} className="animate-spin" /> : 'Ask'}</button>
+      </form>
+      <Problem text={error} />
+      {answer && <div className="rounded-lg bg-muted p-3 text-[13px] leading-6">{answer.answer}<div className="mt-2 text-[10px] text-muted-foreground">{aiLabel(answer.ai)}</div></div>}
+    </section>
+    <div className="grid gap-5 lg:grid-cols-2">
+      <section className={`${card} space-y-3`}>
+        <div className="text-[13px] font-extrabold">Send a ticket to the team</div>
+        <input className={field} value={ticket.subject} onChange={(e) => setTicket({ ...ticket, subject: e.target.value })} placeholder="Subject" maxLength={120} />
+        <textarea className={field} rows={4} value={ticket.message} onChange={(e) => setTicket({ ...ticket, message: e.target.value })} placeholder="What do you need?" maxLength={2000} />
+        <button className={primary} disabled={!ticket.subject.trim() || ticket.message.trim().length < 5} onClick={() => void open()}>Send ticket</button>
+        <div className="space-y-2 pt-2">{(tickets.data ?? []).map((t) => <TicketThread key={t.id} ticket={t} team={false} onReply={async (text, close) => { await replyTicket(t.id, text, close); await tickets.refresh(); }} />)}</div>
+      </section>
+      <section className={card}>
+        <div className="text-[13px] font-extrabold">Common questions</div>
+        <div className="mt-2 divide-y divide-border">{(articles.data ?? []).map((a) => <details key={a.id} className="py-2.5 text-[12px]"><summary className="cursor-pointer font-bold">{a.question}</summary><p className="mt-1.5 leading-5 text-muted-foreground">{a.answer}</p></details>)}</div>
+      </section>
+    </div>
+  </Page>;
+}
+
+// ------------------------------------------------------------------ team: support inbox
+
+export function SupportInboxPage() {
+  const [status, setStatus] = useState('open');
+  const tickets = useLoad(() => listTickets(status).then((r) => r.tickets), [status]);
+  return <Page testId="support-inbox" title="Support inbox" intro="Questions people sent when the help articles didn't cover them. Reply here; they see it on their Help page.">
+    <div className="flex gap-2">{[['open', 'Waiting for us'], ['answered', 'Answered'], ['closed', 'Closed']].map(([value, name]) => <button key={value} className={status === value ? primary : quiet} onClick={() => setStatus(value!)}>{name}</button>)}</div>
+    <Problem text={tickets.error} />
+    {!tickets.data ? <Loading /> : tickets.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">Nothing here.</p></div>
+      : <div className="space-y-3">{tickets.data.map((t) => <TicketThread key={t.id} ticket={t} team onReply={async (text, close) => { await replyTicket(t.id, text, close); await tickets.refresh(); }} />)}</div>}
+    <div className="flex items-center gap-2 text-[11px] text-muted-foreground"><ShieldCheck size={13} /> Only the ORKIVA team sees every organization's tickets.</div>
+  </Page>;
+}

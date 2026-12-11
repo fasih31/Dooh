@@ -1,0 +1,103 @@
+import { Router, type IRouter, type Request, type Response } from "express";
+import { requireSession } from "../auth/session";
+import { logger } from "../lib/logger";
+import { inspectAiInput } from "../security/ai-policy";
+import { governanceStore } from "../governance/store";
+import { GovernanceError } from "../governance/service";
+import { spaceOf } from "../marketplace/spaces";
+import { bookableScreens, decideSubmission, listSubmissions, submitAd, type SubmissionStatus } from "../marketplace/submissions";
+import { endAlert, issueAlert, listAlerts } from "../marketplace/alerts";
+import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../marketplace/insights";
+import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
+
+/** The simple marketplace: one API for the four spaces, under /api/market/... */
+const router: IRouter = Router();
+
+function fail(res: Response, error: unknown) {
+  if (error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code });
+  logger.error({ event: "market.error", message: error instanceof Error ? error.message : String(error) }, "Marketplace request failed");
+  return res.status(500).json({ error: "The request could not be completed", code: "INTERNAL_ERROR" });
+}
+const body = (req: Request): Record<string, unknown> => (req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {});
+
+function handle(run: (req: Request, res: Response, session: NonNullable<ReturnType<typeof requireSession>>) => Promise<unknown>, status = 200) {
+  return async (req: Request, res: Response) => {
+    const session = requireSession(req, res);
+    if (!session) return;
+    try {
+      const result = await run(req, res, session);
+      if (!res.headersSent) res.status(status).json(result);
+    } catch (error) {
+      fail(res, error);
+    }
+  };
+}
+
+/** Questions go to a model, so they pass the same input checks as every other AI feature. */
+function question(req: Request, res: Response): string | null {
+  const raw = typeof req.body?.question === "string" ? req.body.question.slice(0, 600).trim() : "";
+  if (raw.length < 2) { res.status(422).json({ error: "Type a question", code: "QUESTION_REQUIRED" }); return null; }
+  const checked = inspectAiInput({ question: raw });
+  if (!checked.ok) { res.status(422).json({ error: checked.message, code: checked.code }); return null; }
+  return checked.values.question;
+}
+
+const statuses = (value: unknown) => (typeof value === "string" && value ? value.split(",").map((s) => s.trim()).filter(Boolean) : undefined);
+
+router.get("/market/me", handle(async (_req, _res, session) => ({ space: spaceOf(session), name: session.name, organizationName: session.organizationName, role: session.role })));
+
+// Send an ad, and the regulator's queue
+router.get("/market/screens", handle(async () => ({ screens: await bookableScreens() })));
+router.get("/market/submissions", handle(async (req, _res, session) => ({ submissions: await listSubmissions(session, statuses(req.query.status) as SubmissionStatus[] | undefined) })));
+router.post("/market/submissions", handle(async (req, _res, session) => submitAd(session, body(req)), 201));
+router.post("/market/submissions/:id/decision", handle(async (req, _res, session) => decideSubmission(session, String(req.params.id), body(req))));
+
+/** The file behind a submission, for the brand that sent it, the regulator and the ORKIVA team. */
+router.get("/market/creatives/:id/file", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return undefined;
+  try {
+    const creative = await governanceStore().getCreative(String(req.params.id).slice(0, 60));
+    const space = spaceOf(session);
+    if (!creative || (space !== "government" && space !== "team" && creative.organizationId !== session.organizationId)) {
+      return res.status(404).json({ error: "File not found", code: "CREATIVE_NOT_FOUND" });
+    }
+    res.setHeader("Content-Type", creative.mime);
+    res.setHeader("Cache-Control", "private, max-age=300");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.send(creative.bytes);
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+// Emergency messages
+router.get("/market/alerts", handle(async (_req, _res, session) => {
+  const space = spaceOf(session);
+  if (space !== "government" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Emergency messages are for the regulator");
+  return { alerts: await listAlerts(100) };
+}));
+router.post("/market/alerts", handle(async (req, _res, session) => issueAlert(session, body(req)), 201));
+router.post("/market/alerts/:id/end", handle(async (req, _res, session) => endAlert(session, String(req.params.id))));
+
+// Numbers for each space
+router.get("/market/reports", handle(async (req, _res, session) => governmentReport(session, req.query as Record<string, unknown>)));
+router.get("/market/results", handle(async (req, _res, session) => brandResults(session, req.query as Record<string, unknown>)));
+router.get("/market/health", handle(async (_req, _res, session) => screenHealth(session)));
+router.post("/market/pricing", handle(async (req, _res, session) => hourlyPricing(session, body(req))));
+
+// Ask ORKIVA and support
+router.post("/market/ask", handle(async (req, res, session) => {
+  const text = question(req, res);
+  return text === null ? undefined : askOrkiva(session, text);
+}));
+router.get("/market/help", handle(async (_req, _res, session) => ({ articles: helpFor(spaceOf(session)).map(({ id, question: title, answer }) => ({ id, question: title, answer })) })));
+router.post("/market/support/ask", handle(async (req, res, session) => {
+  const text = question(req, res);
+  return text === null ? undefined : askSupport(session, text);
+}));
+router.get("/market/tickets", handle(async (req, _res, session) => ({ tickets: await listTickets(session, statuses(req.query.status)) })));
+router.post("/market/tickets", handle(async (req, _res, session) => openTicket(session, body(req)), 201));
+router.post("/market/tickets/:id/reply", handle(async (req, _res, session) => replyTicket(session, String(req.params.id), body(req))));
+
+export default router;

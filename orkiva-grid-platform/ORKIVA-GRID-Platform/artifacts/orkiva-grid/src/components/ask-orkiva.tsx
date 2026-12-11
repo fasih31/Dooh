@@ -1,0 +1,97 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Loader2, Sparkles, X } from 'lucide-react';
+import { useLocation } from 'wouter';
+import { aiLabel, askOrkiva, type AskAnswer, type Space } from '@/lib/market-client';
+
+/**
+ * The one box that answers "where do I do this?". It turns a plain question,
+ * in English or Arabic, into one or two buttons that open the right page.
+ * It never acts by itself: the person always does the step on that page.
+ */
+
+const examples: Record<Space, { en: string[]; ar: string[] }> = {
+  brands: {
+    en: ['50 screens in Dubai Marina for two weeks, AED 40,000', 'How did my ads do this week?', 'Send my ad for approval'],
+    ar: ['أريد حملة في دبي مارينا لمدة أسبوعين', 'كيف كان أداء إعلاناتي؟'],
+  },
+  owners: {
+    en: ['What should I charge at night?', 'One of my screens is offline', 'Add a new screen'],
+    ar: ['كم أطلب سعراً في الليل؟', 'شاشتي متوقفة'],
+  },
+  government: {
+    en: ['Send a storm warning to Deira', 'Which ads are waiting for me?', 'Show violations by area'],
+    ar: ['أرسل تنبيه طوارئ', 'الإعلانات التي تنتظر الموافقة'],
+  },
+  team: {
+    en: ['Which screens are down?', 'Open support tickets', 'Reports for this month'],
+    ar: ['ما الشاشات المتوقفة؟', 'تذاكر الدعم'],
+  },
+};
+
+export function AskOrkiva({ open, onClose, space, rtl }: { open: boolean; onClose: () => void; space: Space; rtl: boolean }) {
+  const [, navigate] = useLocation();
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState<AskAnswer | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setAnswer(null);
+    setError('');
+    window.setTimeout(() => input.current?.focus(), 30);
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  const ask = async (text: string) => {
+    if (text.trim().length < 2) return;
+    setQuestion(text);
+    setBusy(true);
+    setError('');
+    try {
+      setAnswer(await askOrkiva(text));
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Ask ORKIVA could not answer');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const go = (path: string) => { onClose(); navigate(path); };
+
+  return <div className="fixed inset-0 z-[80] flex items-start justify-center bg-black/60 p-4 pt-[12vh] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Ask ORKIVA" dir={rtl ? 'rtl' : 'ltr'} onClick={onClose}>
+    <div className="w-full max-w-[560px] rounded-2xl border border-border bg-card p-4 shadow-2xl" onClick={(event) => event.stopPropagation()} data-testid="ask-orkiva">
+      <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); void ask(question); }}>
+        <Sparkles size={16} className="shrink-0 text-primary" />
+        <input
+          ref={input}
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          maxLength={600}
+          placeholder={rtl ? 'ماذا تريد أن تفعل؟' : 'What do you want to do?'}
+          className="min-w-0 flex-1 bg-transparent py-2 text-[14px] outline-none placeholder:text-muted-foreground"
+          data-testid="input-ask-orkiva"
+        />
+        {busy ? <Loader2 size={16} className="animate-spin text-muted-foreground" /> : <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-[11px] font-bold text-primary-foreground">{rtl ? 'اسأل' : 'Ask'}</button>}
+        <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground" aria-label="Close"><X size={15} /></button>
+      </form>
+      {!answer && !busy && <div className="mt-3 flex flex-wrap gap-2">
+        {(rtl ? examples[space].ar : examples[space].en).map((example) => <button key={example} type="button" onClick={() => void ask(example)} className="rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground hover:border-primary/40 hover:text-foreground">{example}</button>)}
+      </div>}
+      {error && <div className="mt-3 rounded-lg bg-destructive/10 p-3 text-[12px] text-destructive">{error}</div>}
+      {answer && <div className="mt-3 space-y-3">
+        <p className="text-[13px] leading-6">{answer.answer}</p>
+        <div className="flex flex-wrap gap-2">
+          {answer.actions.map((action) => <button key={action.id} type="button" onClick={() => go(action.path)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-[12px] font-bold text-primary-foreground" data-testid={`ask-action-${action.id}`}>
+            {action.label} <ArrowRight size={13} className={rtl ? 'rotate-180' : ''} />
+          </button>)}
+          <button type="button" onClick={() => go('/help')} className="rounded-lg border border-border px-3.5 py-2 text-[12px] font-semibold text-muted-foreground hover:text-foreground">{rtl ? 'اسأل الدعم' : 'Ask support'}</button>
+        </div>
+        <div className="text-[10px] text-muted-foreground">{aiLabel(answer.ai)}</div>
+      </div>}
+    </div>
+  </div>;
+}

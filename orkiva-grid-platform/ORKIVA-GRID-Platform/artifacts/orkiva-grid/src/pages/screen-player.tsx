@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deviceFetch, deviceJson, type ApprovalClaims, type Manifest } from '@/lib/governance-client';
-import { canVerifyHere, importSigningKey, msUntilPlayEnds, playBlockedReason, sha256HexOf, verifyToken } from '@/lib/approval-verify';
+import { canVerifyHere, importSigningKey, msUntilPlayEnds, playBlockedReason, sha256HexOf, verifyAlertToken, verifyToken, type ScreenAlert } from '@/lib/approval-verify';
 
 /**
  * The screen player. It runs on the screen itself, signed in with the
@@ -70,7 +70,11 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [showStatus, setShowStatus] = useState(true);
+  const [alerts, setAlerts] = useState<ScreenAlert[]>([]);
+  const [clock, setClock] = useState(() => Date.now());
 
+  const screenIdRef = useRef(screenId);
+  screenIdRef.current = screenId;
   const keyRef = useRef<CryptoKey | null>(null);
   const pulledRef = useRef(new Set<string>());
   const playlistRef = useRef<Playable[]>([]);
@@ -139,6 +143,19 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     }
   }, [playNext]);
 
+  // ---------------------------------------------------------------- emergency messages
+  const acceptAlert = useCallback(async (token: string, here: string) => {
+    if (!keyRef.current) return;
+    const claims = await verifyAlertToken(token, keyRef.current);
+    if (!claims || !claims.screens.includes(here) || Date.parse(claims.validTo) <= Date.now()) return;
+    setAlerts((now) => [...now.filter((alert) => alert.aid !== claims.aid), claims]);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 5_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   // ---------------------------------------------------------------- fetch, verify and load the approved ads
   const sync = useCallback(async () => {
     try {
@@ -156,6 +173,9 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       if (manifest.screen.permitStatus !== 'valid') setProblem(`This screen's permit is ${manifest.screen.permitStatus}, so nothing is approved to play.`);
       else setProblem('');
       for (const tid of manifest.pulled) pulledRef.current.add(tid);
+      const liveAids = new Set((manifest.alerts ?? []).map((alert) => alert.aid));
+      setAlerts((now) => now.filter((alert) => liveAids.has(alert.aid)));
+      for (const alert of manifest.alerts ?? []) await acceptAlert(alert.token, manifest.screen.id);
       const next: Playable[] = [];
       for (const item of manifest.items) {
         if (pulledRef.current.has(item.tid)) continue;
@@ -184,7 +204,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       if (status === 401) setProblem('This screen key is no longer accepted. Pair the screen again.');
       // Otherwise keep playing what was already verified; dates and hours are still checked before every play.
     }
-  }, [deviceKey, playNext]);
+  }, [deviceKey, playNext, acceptAlert]);
 
   // ---------------------------------------------------------------- live channel for Pulls
   useEffect(() => {
@@ -213,9 +233,11 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
             const data = block.split('\n').find((line) => line.startsWith('data: '))?.slice(6);
             if (!data) continue;
             try {
-              const event = JSON.parse(data) as { type?: string; tid?: string };
+              const event = JSON.parse(data) as { type?: string; tid?: string; aid?: string; token?: string };
               if (event.type === 'pull' && event.tid) stopIfPulled(event.tid);
               if (event.type === 'manifest') void sync();
+              if (event.type === 'alert' && event.token) void acceptAlert(event.token, screenIdRef.current);
+              if (event.type === 'alert-end' && event.aid) setAlerts((now) => now.filter((alert) => alert.aid !== event.aid));
             } catch { /* ignore a malformed event */ }
           }
         }
@@ -225,7 +247,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     };
     void connect(0);
     return () => { stopped = true; controller?.abort(); };
-  }, [deviceKey, verifier, stopIfPulled, sync]);
+  }, [deviceKey, verifier, stopIfPulled, sync, acceptAlert]);
 
   // ---------------------------------------------------------------- start up
   useEffect(() => {
@@ -259,6 +281,8 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   }, [notice]);
 
   const pending = readJson<PlayReport[]>(QUEUE_STORE, []).length;
+  const shownAlerts = alerts.filter((alert) => Date.parse(alert.validTo) > clock);
+  const alert = shownAlerts.find((a) => a.severity === 'emergency') ?? shownAlerts.find((a) => a.severity === 'warning') ?? shownAlerts[0];
 
   return <div className="relative h-screen w-screen overflow-hidden bg-black text-white" data-testid="screen-player">
     {verifier === 'unsupported' ? <SafeScreen title="This device cannot check approvals" detail="Its browser cannot verify the regulator's signatures, so it will not play any ads. Use a current version of Chrome, Edge, Firefox or Safari." />
@@ -267,6 +291,8 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
         ? <video key={`${current.item.tid}-${current.run}`} src={current.item.url} autoPlay muted playsInline onEnded={() => playNext()} className="h-full w-full object-contain" data-testid="player-video" />
         : <img key={`${current.item.tid}-${current.run}`} src={current.item.url} alt={current.item.title} className="h-full w-full object-contain" data-testid="player-image" />)
       : <SafeScreen title={screenName || 'Screen ready'} detail="No approved ads to play right now." />}
+
+    {alert && <AlertOverlay alert={alert} />}
 
     {notice && <div className="absolute left-1/2 top-6 -translate-x-1/2 rounded-lg bg-red-600/90 px-4 py-2 text-sm font-bold" data-testid="player-notice">{notice}</div>}
 
@@ -281,6 +307,21 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       <span className="ml-auto text-white/40">press s to hide</span>
       <button onClick={onUnpair} className="rounded border border-white/20 px-2 py-0.5 text-white/60 hover:text-white">Unpair</button>
     </div>}
+  </div>;
+}
+
+const ALERT_STYLE = { emergency: 'bg-red-700', warning: 'bg-amber-600', information: 'bg-blue-700' } as const;
+const ALERT_WORD = { emergency: 'Emergency', warning: 'Warning', information: 'Notice' } as const;
+const ALERT_WORD_AR = { emergency: 'تنبيه طارئ', warning: 'تحذير', information: 'إشعار' } as const;
+
+/** Covers the ads while a signed emergency message is live. */
+function AlertOverlay({ alert }: { alert: ScreenAlert }) {
+  return <div className={`absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 p-10 text-center ${ALERT_STYLE[alert.severity]}`} data-testid="player-alert" role="alert">
+    <div className="font-mono text-sm uppercase tracking-[.3em] text-white/80">{ALERT_WORD[alert.severity]} · <span dir="rtl">{ALERT_WORD_AR[alert.severity]}</span></div>
+    <div className="max-w-5xl text-[clamp(36px,6vw,88px)] font-extrabold leading-tight">{alert.headline}</div>
+    <div className="max-w-4xl text-[clamp(20px,2.6vw,40px)] leading-snug">{alert.message}</div>
+    {alert.messageAr && <div dir="rtl" className="max-w-4xl text-[clamp(20px,2.6vw,40px)] leading-snug">{alert.messageAr}</div>}
+    <div className="font-mono text-xs text-white/70">{alert.issuedBy.organization}</div>
   </div>;
 }
 

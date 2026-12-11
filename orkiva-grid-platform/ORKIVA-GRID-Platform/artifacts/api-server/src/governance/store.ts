@@ -71,6 +71,23 @@ export interface GovernanceStore {
   listLedger(filter: { screenId?: string; tid?: string; afterSeq?: number; limit: number; order: "asc" | "desc" }): Promise<LedgerEntry[]>;
   recordAction(action: GovernanceAction): Promise<void>;
   listActions(limit: number): Promise<GovernanceAction[]>;
+  /** Plays added up by screen, approval and outcome, for results and reports. */
+  playTotals(filter: { from?: string; to?: string; tids?: string[] }): Promise<PlayTotal[]>;
+}
+
+export type PlayTotal = { screenId: string; tid: string | null; outcome: "played" | "violation"; plays: number; durationMs: number; lastPlayedAt: string };
+
+function addUp(entries: LedgerEntry[]): PlayTotal[] {
+  const totals = new Map<string, PlayTotal>();
+  for (const entry of entries) {
+    const key = `${entry.screenId}|${entry.tid ?? ""}|${entry.outcome}`;
+    const found = totals.get(key) ?? { screenId: entry.screenId, tid: entry.tid, outcome: entry.outcome, plays: 0, durationMs: 0, lastPlayedAt: entry.playedAt };
+    found.plays += 1;
+    found.durationMs += entry.durationMs;
+    if (entry.playedAt > found.lastPlayedAt) found.lastPlayedAt = entry.playedAt;
+    totals.set(key, found);
+  }
+  return [...totals.values()];
 }
 
 // ------------------------------------------------------------------ memory
@@ -147,6 +164,10 @@ export function createMemoryStore(): GovernanceStore {
     },
     async listActions(limit) {
       return [...actions].reverse().slice(0, limit);
+    },
+    async playTotals({ from, to, tids }) {
+      return addUp(ledger.filter((entry) =>
+        (!from || entry.playedAt >= from) && (!to || entry.playedAt < to) && (!tids || (entry.tid !== null && tids.includes(entry.tid)))));
     },
   };
 }
@@ -318,6 +339,22 @@ export function createPostgresStore(): GovernanceStore {
       return result.rows.map((row) => ({
         id: String(row.id), actorId: String(row.actor_id), actorName: String(row.actor_name), action: String(row.action),
         subject: String(row.subject), detail: row.detail as Record<string, unknown>, at: iso(row.at) ?? "",
+      }));
+    },
+    async playTotals({ from, to, tids }) {
+      const where: string[] = [];
+      const params: unknown[] = [];
+      if (from) { params.push(from); where.push(`played_at >= $${params.length}`); }
+      if (to) { params.push(to); where.push(`played_at < $${params.length}`); }
+      if (tids) { params.push(tids); where.push(`tid = any($${params.length})`); }
+      const result = await pool().query(
+        `select screen_id, tid, outcome, count(*)::int plays, coalesce(sum(duration_ms),0)::bigint duration_ms, max(played_at) last_played_at
+         from governance_ledger ${where.length ? `where ${where.join(" and ")}` : ""} group by screen_id, tid, outcome`,
+        params,
+      );
+      return result.rows.map((row) => ({
+        screenId: String(row.screen_id), tid: (row.tid as string | null) ?? null, outcome: row.outcome as PlayTotal["outcome"],
+        plays: Number(row.plays), durationMs: Number(row.duration_ms), lastPlayedAt: String(row.last_played_at),
       }));
     },
   };
