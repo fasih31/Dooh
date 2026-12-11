@@ -75,6 +75,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Planner } from "@/pages/planner";
 import { Moments } from "@/pages/moments";
+import { RegulatorConsole } from "@/pages/regulator";
+import { ScreenPlayer } from "@/pages/screen-player";
 import { CampaignBuilder } from "@/pages/campaign-builder";
 import { ScreenOS } from "@/pages/screenos";
 import {
@@ -2790,6 +2792,15 @@ function Router() {
             </ProtectedArea>
           )}
         />
+        <Route
+          path="/app/regulator"
+          component={() => (
+            <ProtectedArea allowed={["compliance", "publisher", "operations", "admin"]}>
+              <RegulatorConsole />
+            </ProtectedArea>
+          )}
+        />
+        <Route path="/screen-player" component={ScreenPlayer} />
         <Route
           path="/app/ai-control"
           component={() => (

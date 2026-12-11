@@ -190,6 +190,12 @@ const navigation: Record<PortalId, NavItem[]> = {
   ],
   publisher: [
     {
+      href: "/app/regulator",
+      label: "Screen governance",
+      icon: ShieldCheck,
+      group: "Govern",
+    },
+    {
       href: "/app/publisher",
       label: "My overview",
       icon: Gauge,
@@ -415,6 +421,12 @@ const navigation: Record<PortalId, NavItem[]> = {
   ],
   operations: [
     {
+      href: "/app/regulator",
+      label: "Screen governance",
+      icon: ShieldCheck,
+      group: "Govern",
+    },
+    {
       href: "/app/operations",
       label: "Operations overview",
       icon: Gauge,
@@ -465,6 +477,12 @@ const navigation: Record<PortalId, NavItem[]> = {
     },
   ],
   compliance: [
+    {
+      href: "/app/regulator",
+      label: "Screen governance",
+      icon: ShieldCheck,
+      group: "Govern",
+    },
     {
       href: "/app/compliance",
       label: "Review overview",
@@ -607,6 +625,12 @@ const navigation: Record<PortalId, NavItem[]> = {
     },
   ],
   admin: [
+    {
+      href: "/app/regulator",
+      label: "Screen governance",
+      icon: ShieldCheck,
+      group: "Govern",
+    },
     {
       href: "/app/admin",
       label: "Owner overview",
