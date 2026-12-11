@@ -98,6 +98,8 @@ app.use(
   }),
 );
 app.use("/api", apiNoStore, apiRateLimit, mutationOriginGuard);
+// Screen photos and ad images for the AI checks need a larger body; everything else stays at 1 MB.
+app.use(["/api/ai/screen-passport", "/api/ai/content-check"], express.json({ limit: "24mb", strict: true, type: "application/json" }));
 app.use(express.json({ limit: "1mb", strict: true, type: "application/json" }));
 app.use("/api", resolveRequestSession);
 

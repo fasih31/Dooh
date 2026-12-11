@@ -74,6 +74,7 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Planner } from "@/pages/planner";
+import { Moments } from "@/pages/moments";
 import { CampaignBuilder } from "@/pages/campaign-builder";
 import { ScreenOS } from "@/pages/screenos";
 import {
@@ -195,6 +196,7 @@ function NavIcon({ name }: { name: string }) {
   if (name === "campaigns") return <Target {...props} />;
   if (name === "marketplace") return <Compass {...props} />;
   if (name === "planner") return <Sparkles {...props} />;
+  if (name === "moments") return <Zap {...props} />;
   if (name === "studio") return <Monitor {...props} />;
   if (name === "reports") return <BarChart3 {...props} />;
   if (name === "finance") return <CircleDollarSign {...props} />;
@@ -219,6 +221,7 @@ function Shell({ children }: { children: ReactNode }) {
     { href: "/", label: "Command center", key: "overview" },
     { href: "/planner", label: "AI campaign planner", key: "planner" },
     { href: "/studio", label: "Creative Studio", key: "studio" },
+    { href: "/moments", label: "Gulf moments", key: "moments" },
     { href: "/screenos", label: "ScreenOS platform", key: "screenos" },
     { href: "/campaigns", label: "Campaigns", key: "campaigns" },
     { href: "/marketplace", label: "Marketplace", key: "marketplace" },
@@ -2875,6 +2878,16 @@ function Router() {
               allowed={["advertiser", "agency", "ai-admin", "admin"]}
             >
               <Planner />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/moments"
+          component={() => (
+            <ProtectedArea
+              allowed={["advertiser", "agency", "publisher", "ai-admin", "admin"]}
+            >
+              <Moments />
             </ProtectedArea>
           )}
         />
