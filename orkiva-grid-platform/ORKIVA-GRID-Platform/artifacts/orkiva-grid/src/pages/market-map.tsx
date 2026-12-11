@@ -4,7 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapPin } from 'lucide-react';
 import { Link } from 'wouter';
 import { aed, marketMap, type MapScreen } from '@/lib/market-client';
-import { card, Loading, Page, Problem, primary, quiet, useLoad } from '@/pages/market';
+import { card, field, Loading, Page, Problem, primary, quiet, useLoad } from '@/pages/market';
 
 /**
  * Every real screen on one map. Brands see the screens they can book now,
@@ -82,9 +82,9 @@ export function MarketMapPage() {
 
   return <Page testId="market-map" title="Screen map" intro={brand ? 'Every screen you can book today, with its price per day and free slots. Pick one to send an ad to it.' : 'Every screen, where it is and how it is doing. Green is open for bookings, amber is offline, red has a permit or booking problem.'}>
     <Problem text={data.error || mapError} />
-    {!data.data ? <Loading /> : <div className={`${card} grid gap-0 overflow-hidden p-0 lg:grid-cols-[340px_1fr]`}>
-      <aside className="order-2 max-h-[620px] space-y-2 overflow-y-auto border-t border-border p-4 lg:order-1 lg:border-r lg:border-t-0">
-        <select className="w-full rounded-lg border border-border bg-background px-3 py-2 text-[12px]" value={area} onChange={(e) => { setArea(e.target.value); setSelectedId(''); }}>
+    {!data.data ? (data.error ? null : <Loading />) : <div className={`${card} grid gap-0 overflow-hidden p-0 lg:grid-cols-[340px_1fr]`}>
+      <aside className="order-2 max-h-[45vh] space-y-2 overflow-y-auto lg:max-h-[620px] border-t border-border p-4 lg:order-1 lg:border-r lg:border-t-0">
+        <select aria-label="Area" className={field} value={area} onChange={(e) => { setArea(e.target.value); setSelectedId(''); }}>
           <option value="">All areas ({data.data.screens.length})</option>
           {areas.map((a) => <option key={a}>{a}</option>)}
         </select>
@@ -95,13 +95,13 @@ export function MarketMapPage() {
           <div className="mt-1">{s.dailyAed !== null ? `${aed(s.dailyAed)} a day · ` : ''}{stateText(s)}</div>
         </button>)}
       </aside>
-      <div className="relative order-1 min-h-[420px] lg:order-2">
+      <div className="relative order-1 h-[55vh] min-h-[320px] lg:order-2 lg:h-auto lg:min-h-[560px]">
         <div ref={node} className="absolute inset-0" />
-        {selected && <div className="absolute bottom-3 left-3 right-3 rounded-xl bg-card/95 p-4 text-[12px] shadow-lg backdrop-blur sm:right-auto sm:w-[320px]">
+        {selected && <div className="absolute bottom-3 left-3 right-3 max-h-[70%] overflow-y-auto rounded-xl bg-card/95 p-4 text-[12px] shadow-lg backdrop-blur sm:right-auto sm:w-[320px]">
           <div className="flex items-start gap-2"><MapPin size={14} className="mt-0.5 text-primary" /><div><b className="text-[14px]">{selected.name}</b><div className="text-muted-foreground">{selected.area} · {selected.venue} · {selected.owner}</div></div></div>
           <div className="mt-2">{selected.dailyAed !== null ? `${aed(selected.dailyAed)} a day. ` : ''}{stateText(selected)}. {selected.online ? 'Online now.' : 'Offline.'}</div>
           {!selected.pinned && <div className="mt-1 text-[11px] text-muted-foreground">Shown at the centre of {selected.area}; the owner hasn't pinned the exact spot.</div>}
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             {brand && selected.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(selected.id)}`} className={primary}>Send an ad here</Link>}
             {selected.mine && <Link href="/listings" className={quiet}>Edit price and slots</Link>}
           </div>

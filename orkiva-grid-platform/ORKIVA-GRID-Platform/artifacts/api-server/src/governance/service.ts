@@ -115,6 +115,23 @@ export async function authenticateDevice(header: string | undefined): Promise<Sc
 
 // ------------------------------------------------------------------ creatives
 
+/**
+ * Checks the first bytes of an upload against the type it claims, so a file named "image/png" that is
+ * really HTML or a script is refused before it is stored and served to screens and browsers.
+ */
+export function contentMatchesType(bytes: Buffer, mime: string): boolean {
+  const starts = (sig: number[], offset = 0) =>
+    bytes.length >= offset + sig.length && sig.every((b, i) => bytes[offset + i] === b);
+  switch (mime) {
+    case "image/png": return starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    case "image/jpeg": return starts([0xff, 0xd8, 0xff]);
+    case "image/webp": return starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8);
+    case "video/mp4": return starts([0x66, 0x74, 0x79, 0x70], 4);
+    case "video/webm": return starts([0x1a, 0x45, 0xdf, 0xa3]);
+    default: return false;
+  }
+}
+
 export async function uploadCreative(session: SessionClaims, input: Record<string, unknown>) {
   const title = clean(input.title, 120);
   const dataUrl = typeof input.dataUrl === "string" ? input.dataUrl : "";
@@ -124,6 +141,9 @@ export async function uploadCreative(session: SessionClaims, input: Record<strin
   if (!ALLOWED_MIME.has(mime)) throw new GovernanceError(415, "CREATIVE_TYPE", "Only PNG, JPEG, WebP, MP4 and WebM files can be sent to screens");
   const bytes = Buffer.from(match[2]!.replace(/\s/g, ""), "base64");
   if (!bytes.length || bytes.length > MAX_MEDIA_BYTES) throw new GovernanceError(413, "CREATIVE_SIZE", "The file must be between 1 byte and 8 MB");
+  if (!contentMatchesType(bytes, mime)) {
+    throw new GovernanceError(415, "CREATIVE_CONTENT", "The file's contents don't match its type. Send a real PNG, JPEG, WebP, MP4 or WebM file");
+  }
   const creative = {
     id: `cre-${randomBytes(6).toString("hex")}`, title, mime, sha256: sha256Hex(bytes), bytes,
     organizationId: session.organizationId, uploadedBy: session.sub, uploadedAt: new Date().toISOString(),

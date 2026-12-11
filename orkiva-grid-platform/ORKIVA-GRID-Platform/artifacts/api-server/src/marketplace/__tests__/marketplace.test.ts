@@ -24,8 +24,10 @@ const owner = session({ sub: "usr-publisher", role: "Publisher Operations User",
 const brand = session({ sub: "usr-advertiser", role: "Campaign Manager", portal: "advertiser", organizationId: "org-northstar", organizationName: "Northstar Retail" });
 const otherBrand = session({ sub: "usr-smb", role: "Advertiser — Individual / SMB", portal: "advertiser", organizationId: "org-harbor-coffee", organizationName: "Harbor Coffee" });
 const team = session({ sub: "usr-admin", role: "ORKIVA Platform Administrator", portal: "admin", organizationId: "org-orkiva", organizationName: "ORKIVA" });
-const png = `data:image/png;base64,${Buffer.from("fake-png-bytes-for-test").toString("base64")}`;
-const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+const png = `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("png-bytes-for-test")]).toString("base64")}`;
+// One starting time for the whole file, so two dates N days apart are exactly N days apart.
+const startedAt = Date.now();
+const inDays = (days: number) => new Date(startedAt + days * 86_400_000).toISOString();
 
 beforeEach(() => {
   setGovernanceStoreForTests(createMemoryStore());

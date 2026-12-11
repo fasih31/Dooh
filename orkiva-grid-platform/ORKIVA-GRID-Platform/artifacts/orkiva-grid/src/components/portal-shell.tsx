@@ -162,7 +162,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
         event.preventDefault();
         setOverlay("search");
       }
-      if (event.key === "Escape") setOverlay(null);
+      if (event.key === "Escape") {
+        setOverlay(null);
+        setMobileOpen(false);
+      }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
@@ -213,7 +216,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   return (
     <div className="orkiva-portal min-h-[100dvh] bg-background text-foreground">
       <aside
-        className={`fixed inset-y-0 z-50 flex w-[236px] flex-col bg-sidebar px-3 py-4 transition-transform md:translate-x-0 ${rtl ? "right-0 border-l border-sidebar-border" : "left-0 border-r border-sidebar-border"} ${mobileOpen ? "translate-x-0" : rtl ? "translate-x-full" : "-translate-x-full"}`}
+        className={`fixed inset-y-0 z-50 flex w-[236px] max-w-[85vw] flex-col bg-sidebar px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] transition-transform md:translate-x-0 ${rtl ? "right-0 border-l border-sidebar-border" : "left-0 border-r border-sidebar-border"} ${mobileOpen ? "translate-x-0" : rtl ? "translate-x-full" : "-translate-x-full"}`}
       >
         <div className="flex items-center justify-between px-2">
           <Logo href={session.homePath} />
@@ -350,10 +353,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
       <div
         className={`min-h-screen ${rtl ? "md:pr-[236px]" : "md:pl-[236px]"}`}
       >
-        <header className="sticky top-0 z-30 flex h-[62px] items-center gap-3 border-b border-border bg-background/88 px-4 backdrop-blur-xl md:px-6">
+        <header className="sticky top-0 z-30 flex h-[calc(62px+env(safe-area-inset-top))] items-center gap-2 border-b border-border bg-background/88 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:gap-3 md:px-6">
           <button
             onClick={() => setMobileOpen(true)}
-            className="rounded-lg border border-border bg-card p-2 md:hidden"
+            className="rounded-lg border border-border bg-card p-2.5 md:hidden"
             aria-label="Open navigation"
           >
             <Menu size={17} />
@@ -368,7 +371,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <button
             onClick={() => setAskOpen(true)}
             data-testid="button-ask-orkiva"
-            className="mx-auto flex w-full max-w-[460px] items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-[9px] text-muted-foreground hover:border-primary/40"
+            className="mx-auto flex w-full max-w-[460px] items-center gap-2 rounded-lg border border-border bg-card min-h-[40px] px-3 py-2 text-left text-[12px] text-muted-foreground hover:border-primary/40 md:min-h-0 md:text-[9px]"
           >
             <Search size={13} />
             <span className="flex-1 truncate">
@@ -376,7 +379,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 ? "اسأل أوركيفا: ماذا تريد أن تفعل؟"
                 : "Ask ORKIVA: what do you want to do?"}
             </span>
-            <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[7px]">
+            <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-[7px] md:inline">
               ⌘K
             </kbd>
           </button>
@@ -386,7 +389,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           </span>
           <button
             onClick={() => setGuideOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card p-2 text-muted-foreground hover:border-primary/35 hover:text-foreground sm:px-2.5"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card p-2.5 text-muted-foreground hover:border-primary/35 hover:text-foreground md:p-2 md:px-2.5"
             aria-label="Open product guide"
             data-testid="button-product-guide"
           >
@@ -395,7 +398,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           </button>
           <button
             onClick={() => setOverlay("notifications")}
-            className="rounded-lg border border-border bg-card p-2 text-muted-foreground hover:text-foreground"
+            className="rounded-lg border border-border bg-card p-2.5 text-muted-foreground hover:text-foreground md:p-2"
             aria-label="Open notifications"
           >
             <Bell size={15} />
@@ -415,11 +418,11 @@ export function PortalShell({ children }: { children: ReactNode }) {
             {dark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
         </header>
-        <main className="grid-shell min-h-[calc(100dvh-62px)] px-4 py-5 pb-24 md:px-6 md:py-7 md:pb-7">
+        <main className="grid-shell min-h-[calc(100dvh-62px)] px-4 py-5 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-6 md:py-7 md:pb-7">
           {children}
         </main>
       </div>
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid h-[68px] grid-cols-4 border-t border-border bg-background/95 px-2 backdrop-blur-xl md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-4 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
         {mobileNav.map((item) => (
           <Link
             href={item.href}

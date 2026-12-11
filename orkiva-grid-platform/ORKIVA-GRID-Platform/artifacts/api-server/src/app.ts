@@ -21,6 +21,13 @@ const configuredOrigins = securityConfiguration.allowedOrigins;
 const localOrigin = /^http:\/\/(?:localhost|127(?:\.\d{1,3}){3})(?::\d+)?$/;
 
 app.disable("x-powered-by");
+// Behind Hostinger's (or any) reverse proxy every request arrives from the proxy's address, so the
+// per-address rate limits and sign-in lockouts would lump all users together. ORKIVA_TRUST_PROXY
+// says how many proxy hops to trust when reading the client's address. Off unless set.
+const trustProxyHops = Number.parseInt(process.env.ORKIVA_TRUST_PROXY ?? "", 10);
+if (Number.isInteger(trustProxyHops) && trustProxyHops > 0 && trustProxyHops <= 5) {
+  app.set("trust proxy", trustProxyHops);
+}
 app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -136,6 +143,18 @@ app.use(
       "issues" in error &&
       Array.isArray((error as { issues?: unknown }).issues),
     );
+    const bodyType =
+      error && typeof error === "object" && "type" in error
+        ? String((error as { type?: unknown }).type)
+        : "";
+    if (bodyType === "entity.too.large") {
+      res.status(413).json({ error: "The upload is too large. Ad files can be up to 8 MB.", code: "PAYLOAD_TOO_LARGE" });
+      return;
+    }
+    if (bodyType === "encoding.unsupported" || bodyType === "charset.unsupported") {
+      res.status(415).json({ error: "The request encoding is not supported", code: "ENCODING_UNSUPPORTED" });
+      return;
+    }
     const malformedJson =
       message.includes("JSON") || message.includes("Unexpected token");
     const forbiddenOrigin = message.includes("Origin is not permitted");

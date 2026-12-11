@@ -302,7 +302,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
 
   const pending = readJson<PlayReport[]>(QUEUE_STORE, []).length;
 
-  return <div className="relative h-screen w-screen overflow-hidden bg-black text-white" data-testid="screen-player">
+  return <div className="relative h-[100dvh] w-screen overflow-hidden bg-black text-white" data-testid="screen-player">
     {verifier === 'unsupported' ? <SafeScreen title="This device cannot check approvals" detail="Its browser cannot verify the regulator's signatures, so it will not play any ads. Use a current version of Chrome, Edge, Firefox or Safari." />
       : problem ? <SafeScreen title="Nothing is playing" detail={problem} />
       : current ? (current.item.mime.startsWith('video/')

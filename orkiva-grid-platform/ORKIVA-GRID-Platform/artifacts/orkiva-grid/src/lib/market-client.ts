@@ -15,11 +15,23 @@ export function spaceOf(session: { role: string; organizationId: string }): Spac
   return 'brands';
 }
 
+function friendlyError(status: number, message?: string): string {
+  if (status === 401) return 'Your session has ended. Sign in again to carry on.';
+  if (status === 429) return 'Too many requests in a short time. Wait a minute and try again.';
+  if (status >= 500 && (!message || message === 'The request could not be completed')) return 'Something went wrong on our side. Try again in a moment.';
+  return message ?? `The request failed (HTTP ${status}).`;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { 'content-type': 'application/json', ...getWorkspaceRequestHeaders(), ...(init?.headers as Record<string, string> | undefined) };
-  const response = await fetch(apiUrl(url), { ...init, headers });
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(url), { ...init, headers });
+  } catch {
+    throw new Error("Couldn't reach ORKIVA. Check your connection and try again.");
+  }
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.error ?? `Request failed with HTTP ${response.status}`);
+  if (!response.ok) throw new Error(friendlyError(response.status, body?.error));
   return body as T;
 }
 const post = <T>(url: string, body: unknown) => request<T>(url, { method: 'POST', body: JSON.stringify(body) });
