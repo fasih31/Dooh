@@ -4,6 +4,7 @@ import { signingKey } from "./keys";
 import { notifyScreens } from "./events";
 import { verifyChain, type ChainCheck, type LedgerEntry, type LedgerFields } from "./ledger";
 import { governanceStore, type ApprovalRecord, type ScreenRecord } from "./store";
+import { notifyPermitDecision, notifyPermitWaiting } from "./permit-notices";
 import { playBlockedReason, sha256Hex, signApproval, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
 
 /**
@@ -41,15 +42,57 @@ export async function logAction(session: SessionClaims, action: string, subject:
 
 // ------------------------------------------------------------------ screens
 
+/** The owner gives a new permit number and expiry; a reviewer checks it again. */
+export async function updatePermit(session: SessionClaims, screenId: string, input: Record<string, unknown>) {
+  const store = governanceStore();
+  const screen = await store.getScreen(clean(screenId, 20));
+  const regulator = REGULATOR_ROLES.includes(session.role as (typeof REGULATOR_ROLES)[number]);
+  if (!screen || (!regulator && screen.ownerOrganizationId !== session.organizationId))
+    throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
+  const permitRef = clean(input.permitRef, 80);
+  const permitExpiresOn = clean(input.permitExpiresOn, 10);
+  if (!permitRef || !/^\d{4}-\d{2}-\d{2}$/.test(permitExpiresOn))
+    throw new GovernanceError(422, "PERMIT_INCOMPLETE", "Give the permit number and its expiry date, like 2027-06-30");
+  if (permitExpiresOn < uaeToday()) throw new GovernanceError(422, "PERMIT_EXPIRED", "That permit has already expired");
+  await store.setPermit(screen.id, permitRef, permitExpiresOn);
+  await logAction(session, "screen.permit_updated", screen.id, { permitRef, permitExpiresOn });
+  const updated = (await store.getScreen(screen.id))!;
+  if (regulator) return reviewPermit(session, screen.id, { decision: "accept" });
+  await notifyPermitWaiting(updated);
+  return screenView(updated, []);
+}
+
+/** A government reviewer accepts or refuses a screen's permit. Only accepted permits can be booked. */
+export async function reviewPermit(session: SessionClaims, screenId: string, input: Record<string, unknown>) {
+  if (!REGULATOR_ROLES.includes(session.role as (typeof REGULATOR_ROLES)[number]))
+    throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only a government reviewer checks permits");
+  const store = governanceStore();
+  const screen = await store.getScreen(clean(screenId, 20));
+  if (!screen) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen was not found");
+  if (!screen.permitRef || !screen.permitExpiresOn) throw new GovernanceError(422, "PERMIT_MISSING", "This screen has no permit to check yet");
+  const decision = input.decision === "accept" ? "accepted" : input.decision === "refuse" ? "refused" : null;
+  if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose accept or refuse");
+  const note = clean(input.note, 400);
+  if (decision === "refused" && note.length < 5) throw new GovernanceError(422, "NOTE_REQUIRED", "Tell the owner what is wrong with the permit");
+  await store.reviewPermit(screen.id, { permitReview: decision, permitReviewedAt: new Date().toISOString(), permitReviewedBy: session.sub, permitReviewNote: note || null });
+  await logAction(session, decision === "accepted" ? "screen.permit_accepted" : "screen.permit_refused", screen.id, { permitRef: screen.permitRef, note });
+  const updated = (await store.getScreen(screen.id))!;
+  await notifyPermitDecision(updated);
+  return screenView(updated, []);
+}
+
 export type ScreenView = Omit<ScreenRecord, "deviceSecretHash"> & {
   online: boolean;
-  permitStatus: "valid" | "expired" | "missing";
+  /** unchecked: waiting for a government reviewer; refused: the reviewer turned the permit down. */
+  permitStatus: "valid" | "expired" | "missing" | "unchecked" | "refused";
   activeApprovals: number;
 };
 
 export function permitStatus(screen: ScreenRecord, now = new Date()): ScreenView["permitStatus"] {
   if (!screen.permitRef || !screen.permitExpiresOn) return "missing";
-  return screen.permitExpiresOn < uaeToday(now) ? "expired" : "valid";
+  if (screen.permitExpiresOn < uaeToday(now)) return "expired";
+  if (screen.permitReview === "refused") return "refused";
+  return screen.permitReview === "accepted" ? "valid" : "unchecked";
 }
 
 export function screenView(screen: ScreenRecord, approvals: ApprovalRecord[], now = new Date()): ScreenView {
@@ -96,8 +139,13 @@ export async function registerScreen(session: SessionClaims, input: Record<strin
     registeredBy: session.sub,
     lastSeenAt: null,
     lastReport: null,
+    // A reviewer who registers a screen has checked its permit; an owner's waits for a reviewer.
+    ...(asRegulator && permitRef
+      ? { permitReview: "accepted" as const, permitReviewedAt: new Date().toISOString(), permitReviewedBy: session.sub, permitReviewNote: null }
+      : { permitReview: "pending" as const, permitReviewedAt: null, permitReviewedBy: null, permitReviewNote: null }),
   };
   await governanceStore().insertScreen(screen);
+  if (permitRef && !asRegulator) await notifyPermitWaiting(screen);
   await logAction(session, "screen.registered", screen.id, { name, area, permitRef });
   return { screen: screenView(screen, []), deviceKey: `${screen.id}.${secret}` };
 }

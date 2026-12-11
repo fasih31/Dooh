@@ -106,6 +106,32 @@ export const emails = {
       { button: "Open the approvals queue", href: `${siteUrl()}/approvals-queue` },
     ]);
   },
+  signInCode(to: string, code: string) {
+    return render(to, `Your ORKIVA sign-in code: ${code}`, [
+      { text: "Enter this code to finish signing in. It works once and expires in 10 minutes." },
+      { rows: [["Sign-in code", code]] },
+      { small: "If you didn't just sign in, someone has your password. Reset it now and tell the ORKIVA team." },
+    ]);
+  },
+  permitWaiting(to: string, screen: string, area: string, owner: string) {
+    return render(to, `Permit to check: ${oneLine(screen, 80)}`, [
+      { text: `${oneLine(owner, 80)} listed the screen "${oneLine(screen, 80)}" in ${oneLine(area, 60)}. Ads can't be booked on it until you check its permit.` },
+      { button: "Check the permit", href: `${siteUrl()}/approvals-queue` },
+    ]);
+  },
+  permitDecided(to: string, screen: string, accepted: boolean, note: string) {
+    return render(to, accepted ? `Permit accepted: ${oneLine(screen, 80)}` : `Permit not accepted: ${oneLine(screen, 80)}`, accepted
+      ? [
+        { text: `The government accepted the permit for "${oneLine(screen, 80)}". Brands can now book it.` },
+        { button: "See your screens", href: `${siteUrl()}/listings` },
+      ]
+      : [
+        { text: `The government did not accept the permit for "${oneLine(screen, 80)}", so brands can't book it yet.` },
+        { rows: [["Reason given", oneLine(note, 400)]] },
+        { text: "Correct the permit number or expiry date and it will be checked again." },
+        { button: "Fix the permit", href: `${siteUrl()}/listings` },
+      ]);
+  },
   adApproved(to: string, title: string, invoice?: { id: string; totalAed: number }) {
     return render(to, `Approved: ${oneLine(title, 80)}`, [
       { text: `Your ad "${oneLine(title, 80)}" was approved by the government.` },

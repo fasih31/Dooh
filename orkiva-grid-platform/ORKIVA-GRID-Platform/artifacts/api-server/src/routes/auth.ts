@@ -19,7 +19,7 @@ import { referenceAuthenticationEnabled } from "../security/config";
 import { finishOidc, startOidc } from "../auth/oidc";
 import { databaseConfigured } from "@workspace/db";
 import { provisionReferenceIdentity } from "../persistence/auth-repository";
-import { signInWithPassword } from "../auth/accounts";
+import { AccountError, finishCodeSignIn, signInWithPassword } from "../auth/accounts";
 
 const router: IRouter = Router();
 type LoginFailure = { count: number; windowStartedAt: number };
@@ -137,7 +137,13 @@ router.post("/auth/login", async (req, res, next) => {
     } else {
       const result = await signInWithPassword(email, password);
       if (result.ok) issued = result.issued;
-      else if (result.code !== "INVALID_CREDENTIALS") {
+      else if (result.code === "CODE_REQUIRED") {
+        accountFailures.delete(account);
+        return res.status(202).json({
+          code: "CODE_REQUIRED", challenge: result.challenge,
+          message: "We emailed you a 6-digit code. Enter it to finish signing in.",
+        });
+      } else if (result.code !== "INVALID_CREDENTIALS") {
         const message = {
           EMAIL_NOT_VERIFIED: "Confirm your email first. Open the link we sent you, or ask for a new one.",
           ACCOUNT_SUSPENDED: "This account is suspended. Contact ORKIVA support.",
@@ -172,6 +178,27 @@ router.post("/auth/login", async (req, res, next) => {
     );
     return res.json(issued);
   } catch (error) { return next(error); }
+});
+/** Second step for staff: the 6-digit code from the sign-in email. */
+router.post("/auth/login/code", async (req, res, next) => {
+  const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
+  const now = Date.now();
+  trimFailures(ipFailures, now);
+  if (blocked(ipFailures.get(ip), MAX_IP_FAILURES, now)) {
+    res.setHeader("Retry-After", "900");
+    return res.status(429).json({ error: "Too many unsuccessful attempts. Wait 15 minutes.", code: "LOGIN_RATE_LIMITED" });
+  }
+  try {
+    const issued = await finishCodeSignIn(req.body ?? {});
+    logger.info({ event: "auth.login.succeeded", requestId: req.id, actorId: issued.session.sub, role: issued.session.role, secondStep: "email_code" }, "Session issued");
+    return res.json(issued);
+  } catch (error) {
+    if (error instanceof AccountError) {
+      if (error.status === 401) recordFailure(ipFailures, ip, now);
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
+    return next(error);
+  }
 });
 router.post("/auth/register", async (req, res, next) => {
   if (!requireReferenceAuthentication(res)) return;

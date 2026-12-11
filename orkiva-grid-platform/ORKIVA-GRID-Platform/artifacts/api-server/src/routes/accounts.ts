@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import {
   AccountError, finishPasswordLink, finishSignup, inviteMember, normalizeEmail,
   resendSignup, startPasswordReset, startSignup,
+  teamOf,
 } from "../auth/accounts";
 import { effectiveRoleOf, requireSession } from "../auth/session";
 import { emailHealth } from "../email/mailer";
@@ -102,16 +103,26 @@ router.post("/auth/invitations/accept", async (req, res) => {
   } catch (error) { return fail(res, error); }
 });
 
-/** The ORKIVA team invites government reviewers (who approve ads) and other team members. */
+/**
+ * The ORKIVA team invites government reviewers (who approve ads) and other team members.
+ * A company owner invites colleagues into their own company (kind "colleague").
+ */
 router.post("/auth/invitations", async (req, res) => {
   const session = requireSession(req, res);
   if (!session) return;
-  if (effectiveRoleOf(session.role) !== "Super Admin" && session.role !== "Super Admin")
+  const colleague = req.body?.kind === "colleague";
+  if (!colleague && effectiveRoleOf(session.role) !== "Super Admin" && session.role !== "Super Admin")
     return res.status(403).json({ error: "Only an ORKIVA administrator can send invitations", code: "ROLE_FORBIDDEN" });
   if (overLimit(`invite:${session.sub}`, 30, HOUR)) return limited(res, 60);
   try {
     return res.status(201).json(await inviteMember(session, req.body ?? {}));
   } catch (error) { return fail(res, error); }
+});
+
+router.get("/auth/team", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  try { return res.json({ members: await teamOf(session) }); } catch (error) { return fail(res, error); }
 });
 
 export default router;

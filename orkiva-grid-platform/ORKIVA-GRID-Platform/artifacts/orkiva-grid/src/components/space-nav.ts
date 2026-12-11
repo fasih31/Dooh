@@ -1,6 +1,6 @@
 import {
   Activity, BarChart3, Bot, CircleDollarSign, ClipboardCheck, Compass, Gauge, Headphones, HeartPulse, Home, Inbox,
-  Map, Monitor, Palette, PlusCircle, Radio, Send, Settings2, ShieldCheck, Siren, Sparkles, Tags, Target, TrendingUp, Users, Wallet, Zap,
+  Map, Monitor, Palette, Radio, Send, Settings2, ShieldCheck, Siren, Sparkles, Tags, Target, TrendingUp, Users, Wallet, Zap,
 } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
 import type { Space } from '@/lib/market-client';
@@ -43,19 +43,17 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/moments', label: 'Moments', labelAr: 'اللحظات', icon: Zap, allowed: ['advertiser', 'agency', 'publisher', 'ai-admin', 'admin'] },
     { href: '/results', label: 'Results', labelAr: 'النتائج', icon: TrendingUp },
     { href: '/billing', label: 'Pay and invoices', labelAr: 'الدفع والفواتير', icon: CircleDollarSign },
-    { href: '/workspace', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['advertiser', 'agency', 'workspace-admin', 'admin'], roles: ['Organization Owner', 'Advertiser — Enterprise', 'Agency Administrator'] },
+    { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['advertiser', 'agency', 'workspace-admin'] },
   ],
   owners: [
     { href: HOME, label: 'Home', labelAr: 'الرئيسية', icon: Home, exact: true },
-    { href: '/screenos/publisher', label: 'My screens', labelAr: 'شاشاتي', icon: Monitor, exact: true, allowed: ['publisher', 'finance', 'admin'] },
-    { href: '/listings', label: 'Add a screen', labelAr: 'أضف شاشة', icon: PlusCircle, allowed: ['publisher', 'admin'] },
+    { href: '/listings', label: 'My screens and prices', labelAr: 'شاشاتي وأسعارها', icon: Monitor, allowed: ['publisher', 'admin'] },
     { href: '/pricing-ai', label: 'AI pricing', labelAr: 'التسعير الذكي', icon: Tags },
-    { href: '/listings', label: 'Prices and slots', labelAr: 'الأسعار والمساحات', icon: Inbox },
     { href: '/market-map', label: 'Map', labelAr: 'الخريطة', icon: Map },
     { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', icon: HeartPulse },
     { href: '/earnings', label: 'Bookings and earnings', labelAr: 'الحجوزات والأرباح', icon: Wallet },
     { href: '/app/regulator', label: 'Permits and player', labelAr: 'التصاريح والمشغل', icon: ShieldCheck, allowed: ['compliance', 'publisher', 'operations', 'admin'] },
-    { href: '/workspace', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['publisher', 'admin'], roles: ['Publisher Administrator'] },
+    { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['publisher', 'workspace-admin'] },
   ],
   government: [
     { href: '/app/regulator', label: 'Live view', labelAr: 'العرض المباشر', icon: Radio, exact: true },
@@ -72,7 +70,6 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', icon: Map },
     { href: '/listings', label: 'Listings', labelAr: 'القوائم', icon: Compass },
     { href: '/app/ai-control', label: 'AI settings', labelAr: 'إعدادات الذكاء', icon: Bot, allowed: ['ai-admin', 'admin'] },
-    { href: '/workspace', label: 'Team and access', labelAr: 'الفريق والصلاحيات', icon: Users, allowed: ['admin'], roles: ['Internal ORKIVA Admin', 'ORKIVA Platform Administrator', 'Super Admin'] },
     { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity },
   ],
 };

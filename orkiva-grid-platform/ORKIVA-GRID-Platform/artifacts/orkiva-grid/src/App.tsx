@@ -75,7 +75,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Planner } from "@/pages/planner";
 import { ApprovalsQueuePage, AreaReportsPage, EmergencyPage, HelpPage, PricingAiPage, ResultsPage, ScreenHealthPage, SendAdPage, SupportInboxPage } from "@/pages/market";
-import { AdminOverviewPage, BillingPage, EarningsPage, ListingsPage } from "@/pages/market-commerce";
+import { AdminOverviewPage, BillingPage, EarningsPage, ListingsPage, TeamPage } from "@/pages/market-commerce";
+import { spaceOf } from "@/lib/market-client";
 import { MarketMapPage } from "@/pages/market-map";
 import { Moments } from "@/pages/moments";
 import { RegulatorConsole } from "@/pages/regulator";
@@ -2522,6 +2523,24 @@ function NotFound() {
   );
 }
 
+/**
+ * The older workspace pages ran a second, demo-style system. On the live site they
+ * send people to the marketplace page that does the same job; the reference sandbox
+ * and local development keep them.
+ */
+const keepOlderPages = import.meta.env.DEV || import.meta.env.VITE_REFERENCE_SANDBOX === "true";
+type MovedTarget = string | Partial<Record<"brands" | "owners" | "government" | "team", string>>;
+function Moved({ to, children }: { to: MovedTarget; children: ReactNode }) {
+  const { session, status } = useWorkspace();
+  const [, navigate] = useLocation();
+  const target = keepOlderPages || status !== "authenticated" || !session
+    ? null
+    : typeof to === "string" ? to : to[spaceOf(session)] ?? session.homePath ?? "/";
+  useEffect(() => { if (target) navigate(target, { replace: true }); }, [target, navigate]);
+  if (keepOlderPages || status !== "authenticated") return <>{children}</>;
+  return null;
+}
+
 function ProtectedArea({
   children,
   allowed,
@@ -2882,6 +2901,14 @@ function Router() {
           )}
         />
         <Route
+          path="/team"
+          component={() => (
+            <ProtectedArea allowed={["advertiser", "agency", "publisher", "workspace-admin"]}>
+              <TeamPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
           path="/listings"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
@@ -2935,9 +2962,9 @@ function Router() {
         <Route
           path="/app/workspace-admin"
           component={() => (
-            <ProtectedArea allowed={["workspace-admin"]}>
+            <Moved to={{ brands: "/team", owners: "/team", team: "/admin-overview", government: "/app/regulator" }}><ProtectedArea allowed={["workspace-admin"]}>
               <WorkspaceAdmin />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
@@ -2980,7 +3007,7 @@ function Router() {
         <Route
           path="/workspace"
           component={() => (
-            <ProtectedArea
+            <Moved to={{ brands: "/team", owners: "/team", team: "/admin-overview", government: "/app/regulator" }}><ProtectedArea
               allowed={[
                 "advertiser",
                 "agency",
@@ -2999,7 +3026,7 @@ function Router() {
               ]}
             >
               <WorkspaceAdmin />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
@@ -3051,7 +3078,7 @@ function Router() {
         <Route
           path="/finance"
           component={() => (
-            <ProtectedArea
+            <Moved to={{ brands: "/billing", owners: "/earnings", team: "/admin-overview", government: "/area-reports" }}><ProtectedArea
               allowed={[
                 "advertiser",
                 "agency",
@@ -3061,87 +3088,87 @@ function Router() {
               ]}
             >
               <Finance />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/screenos/publisher/assets/new"
           component={() => (
-            <ProtectedArea allowed={["publisher", "admin"]}>
+            <Moved to={"/listings"}><ProtectedArea allowed={["publisher", "admin"]}>
               <PublisherAssetBuilder />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/screenos/publisher/assets/:id"
           component={() => (
-            <ProtectedArea allowed={["publisher", "finance", "compliance", "admin"]}>
+            <Moved to={"/listings"}><ProtectedArea allowed={["publisher", "finance", "compliance", "admin"]}>
               <PublisherAssetDetail />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/screenos/exchange"
           component={() => (
-            <ProtectedArea allowed={exchangePortals}>
+            <Moved to={{ brands: "/billing", owners: "/earnings", team: "/admin-overview", government: "/area-reports" }}><ProtectedArea allowed={exchangePortals}>
               <ScreenOS />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/screenos/transactions"
           component={() => (
-            <ProtectedArea allowed={transactionPortals}>
+            <Moved to={{ brands: "/billing", owners: "/earnings", team: "/admin-overview", government: "/area-reports" }}><ProtectedArea allowed={transactionPortals}>
               <ScreenOS />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/screenos/publisher"
           component={() => (
-            <ProtectedArea allowed={["publisher", "finance", "admin"]}>
+            <Moved to={{ owners: "/listings", team: "/listings", brands: "/market-map", government: "/app/regulator" }}><ProtectedArea allowed={["publisher", "finance", "admin"]}>
               <ScreenOS />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/screenos/edge"
           component={() => (
-            <ProtectedArea allowed={["publisher", "operations", "admin"]}>
+            <Moved to={"/screen-health"}><ProtectedArea allowed={["publisher", "operations", "admin"]}>
               <ScreenOS />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/screenos/measure"
           component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
+            <Moved to={{ brands: "/results", owners: "/earnings", team: "/area-reports", government: "/area-reports" }}><ProtectedArea allowed={allHumanPortals}>
               <ScreenOS />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/screenos/commerce"
           component={() => (
-            <ProtectedArea allowed={buyerPortals}>
+            <Moved to={{ brands: "/billing", owners: "/earnings", team: "/admin-overview", government: "/area-reports" }}><ProtectedArea allowed={buyerPortals}>
               <ScreenOS />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/screenos/control"
           component={() => (
-            <ProtectedArea allowed={["ai-admin", "admin"]}>
+            <Moved to={"/screen-health"}><ProtectedArea allowed={["ai-admin", "admin"]}>
               <ScreenOS />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/screenos"
           component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
+            <Moved to={{}}><ProtectedArea allowed={allHumanPortals}>
               <ScreenOS />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route

@@ -9,6 +9,9 @@ DB_SSL=true
 DB_SSL_REJECT_UNAUTHORIZED=true
 DB_POOL_MAX=10
 ORKIVA_SESSION_SECRET=<UNIQUE-64-PLUS-CHARACTER-PRODUCTION-SECRET>
+# Signs every ad approval so screens can check it. The API will not start without it.
+# Create it once and keep it safe: openssl genpkey -algorithm ed25519 | base64 -w0
+ORKIVA_APPROVAL_SIGNING_KEY=<HOSTINGER-ENCRYPTED-SECRET>
 ORKIVA_ALLOWED_ORIGINS=https://digital.orkiva.io
 # Number of reverse proxies in front of the API (Hostinger has one). Without it, rate limits and
 # sign-in lockouts treat every visitor as the same address.

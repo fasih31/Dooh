@@ -1,13 +1,13 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AccountError, bootstrapAdministrator, finishPasswordLink, finishSignup, inviteMember, resendSignup,
-  resetAccountsForTests, signInWithPassword, startPasswordReset, startSignup,
+  AccountError, bootstrapAdministrator, finishCodeSignIn, finishPasswordLink, finishSignup, inviteMember, resendSignup,
+  resetAccountsForTests, signInWithPassword, startPasswordReset, startSignup, teamOf,
 } from "../accounts";
 import { verifySessionToken, type SessionClaims } from "../session";
 import { clearMemoryOutboxForTests, memoryOutboxForTests, useTestTransport } from "../../email/mailer";
 import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
-import { registerScreen } from "../../governance/service";
+import { registerScreen, reviewPermit } from "../../governance/service";
 import { setRecordStoreForTests } from "../../marketplace/records";
 import { setListing, markInvoicePaid } from "../../marketplace/commerce";
 import { decideSubmission, submitAd } from "../../marketplace/submissions";
@@ -145,6 +145,10 @@ test("from sign-up to a paid booking: everyone gets the right emails", async () 
 
   const { screen } = await registerScreen(owner, { name: "Marina Walk", area: "Dubai Marina", venue: "Mall", permitRef: "P-1", permitExpiresOn: inDays(300).slice(0, 10) }, false);
   assert.equal(screen.ownerOrganizationName, "Marina Screens");
+  assert.equal(screen.permitStatus, "unchecked", "an owner's permit waits for a reviewer");
+  assert.ok(mailsTo("reviewer@authority.ae").some((m) => /permit/i.test(m.subject)), "the reviewer is asked to check the permit");
+  await reviewPermit(regulator, screen.id, { decision: "accept" });
+  assert.ok(mailsTo("owner@screens.ae").some((m) => /permit/i.test(m.subject) && /accepted/i.test(m.subject)), "the owner hears the permit was accepted");
   await setListing(owner, screen.id, { dailyAed: 500, slots: 2 });
   const png = `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("png")]).toString("base64")}`;
   const sent = await submitAd(brand, { title: "Iced latte week", dataUrl: png, screens: [screen.id], validFrom: inDays(1), validTo: inDays(3) });
@@ -167,4 +171,51 @@ test("from sign-up to a paid booking: everyone gets the right emails", async () 
   const refused = mailsTo("brand@coffee.ae").at(-1)!;
   assert.match(refused.subject, /Not approved: Bad ad/);
   assert.match(refused.text, /Text too small to read/);
+});
+
+test("ORKIVA staff and reviewers confirm each sign-in with an emailed code", async () => {
+  process.env["ORKIVA_ADMIN_EMAIL"] = "boss@orkiva.io";
+  await bootstrapAdministrator();
+  await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD }, "invite");
+  const first = await signInWithPassword("boss@orkiva.io", GOOD);
+  assert.equal(first.ok, false);
+  assert.equal(!first.ok && first.code, "CODE_REQUIRED");
+  const challenge = !first.ok && first.code === "CODE_REQUIRED" ? first.challenge : "";
+  const mail = mailsTo("boss@orkiva.io").at(-1)!;
+  assert.match(mail.subject, /sign-in code/);
+  const code = mail.subject.match(/(\d{6})/)![1]!;
+  const wrong = code === "000000" ? "111111" : "000000";
+  await assert.rejects(finishCodeSignIn({ challenge, code: wrong }), (error: AccountError) => error.code === "CODE_WRONG");
+  const issued = await finishCodeSignIn({ challenge, code });
+  assert.equal(issued.session.role, "Super Admin");
+  await assert.rejects(finishCodeSignIn({ challenge, code }), (error: AccountError) => error.code === "CODE_EXPIRED", "a code works once");
+
+  const again = await signInWithPassword("boss@orkiva.io", GOOD);
+  const second = !again.ok && again.code === "CODE_REQUIRED" ? again.challenge : "";
+  for (let i = 0; i < 4; i += 1) await assert.rejects(finishCodeSignIn({ challenge: second, code: wrong }));
+  await assert.rejects(finishCodeSignIn({ challenge: second, code: wrong }), (error: AccountError) => error.code === "CODE_EXPIRED", "five wrong tries end the code");
+
+  const brand = await signUp("brand@coffee.ae", "advertiser", "Harbor Coffee");
+  assert.ok(brand.session);
+  assert.equal((await signInWithPassword("brand@coffee.ae", GOOD)).ok, true, "customers sign in with a password alone");
+});
+
+test("a company owner invites colleagues, and nobody can lock an address out by inviting it", async () => {
+  const owner = (await signUp("owner@screens.ae", "publisher", "Marina Screens")).session;
+  await inviteMember(owner, { email: "ops@screens.ae", name: "Omar Ops", kind: "colleague" });
+  const colleague = await finishPasswordLink({ token: linkToken("ops@screens.ae", "/auth/accept-invite"), password: GOOD }, "invite");
+  assert.equal(colleague.session.organizationId, owner.organizationId);
+  assert.equal(colleague.session.portal, "publisher");
+  await assert.rejects(inviteMember(colleague.session, { email: "x@screens.ae", name: "Xena", kind: "colleague" }), (error: AccountError) => error.code === "ROLE_FORBIDDEN", "only the owner invites");
+  await assert.rejects(inviteMember(owner, { email: "rev@gov.ae", name: "Rev", kind: "regulator", organizationName: "Gov" }), (error: AccountError) => error.code === "ROLE_FORBIDDEN", "customers can't invite reviewers");
+  const team = await teamOf(owner);
+  assert.deepEqual(team.map((m) => [m.email, m.role]).sort(), [["ops@screens.ae", "Member"], ["owner@screens.ae", "Owner"]]);
+
+  const rival = (await signUp("boss@rival.ae", "advertiser", "Rival Ads")).session;
+  await inviteMember(rival, { email: "ceo@target.ae", name: "Target CEO", kind: "colleague" });
+  await startSignup({ name: "Real CEO", email: "ceo@target.ae", company: "Target Co", accountType: "advertiser", password: GOOD });
+  assert.ok(mailsTo("ceo@target.ae").some((m) => m.text.includes("/auth/verify-email")), "the real owner can still sign up");
+  const real = await finishSignup({ token: linkToken("ceo@target.ae", "/auth/verify-email"), password: GOOD });
+  assert.notEqual(real.session.organizationId, rival.organizationId);
+  await assert.rejects(finishPasswordLink({ token: linkToken("ceo@target.ae", "/auth/accept-invite"), password: GOOD }, "invite"), (error: AccountError) => error.code === "LINK_EXPIRED", "the rival's invitation no longer works");
 });

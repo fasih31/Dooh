@@ -125,6 +125,7 @@ export type Listing = {
 };
 export type ListingRow = {
   screenId: string; name: string; area: string; venue: string; owner: string; permitStatus: string; listing: Listing | null; bookedNow: number;
+  permitRef: string | null; permitExpiresOn: string | null; permitReviewNote: string | null;
   latitude: number; longitude: number; pinned: boolean;
 };
 export const listListings = () => request<{ screens: ListingRow[] }>('/api/market/listings');

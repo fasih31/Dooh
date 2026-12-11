@@ -70,6 +70,7 @@ Before a public or customer deployment:
 | Variable                 | Scope               | Requirement                                                                                           |
 | ------------------------ | ------------------- | ----------------------------------------------------------------------------------------------------- |
 | `ORKIVA_SESSION_SECRET`  | API                 | Required in production; at least 32 bytes, high entropy and no placeholder terms                      |
+| `ORKIVA_APPROVAL_SIGNING_KEY` | API | Required in production; Ed25519 private key (PEM or base64 PEM) that signs ad approvals. Startup fails without a valid key |
 | `ORKIVA_ALLOWED_ORIGINS` | API                 | Required comma-separated HTTPS origins; wildcards, paths, credentials and loopback hosts are rejected |
 | `SCREENOS_STATE_PATH`    | API reference build | Optional local durable-state path; replace with transactional storage in production                   |
 | `LOG_LEVEL`              | API                 | Structured logger threshold                                                                           |

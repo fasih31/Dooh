@@ -2,7 +2,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
-import { GovernanceError, registerScreen } from "../../governance/service";
+import { GovernanceError, registerScreen, reviewPermit } from "../../governance/service";
 import { setRecordStoreForTests } from "../records";
 import { decideSubmission, submitAd, bookableScreens } from "../submissions";
 import {
@@ -37,6 +37,7 @@ beforeEach(() => {
 
 async function screen(by = owner, area = "Dubai Marina") {
   const { screen: s } = await registerScreen(by, { name: `Screen ${area}`, area, venue: "Mall", permitRef: "P-1", permitExpiresOn: inDays(300).slice(0, 10) }, false);
+  await reviewPermit(regulator, s.id, { decision: "accept" });
   return s;
 }
 

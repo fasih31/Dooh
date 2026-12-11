@@ -128,7 +128,8 @@ export async function listListings(session: SessionClaims) {
     const listing = listings.get(screen.id) ?? null;
     return {
       screenId: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName,
-      permitStatus: permitStatus(screen, at), listing,
+      permitStatus: permitStatus(screen, at), permitRef: screen.permitRef, permitExpiresOn: screen.permitExpiresOn,
+      permitReviewNote: screen.permitReview === "refused" ? screen.permitReviewNote ?? null : null, listing,
       bookedNow: slotsTaken(active, screen.id, at, new Date(at.getTime() + DAY)),
       ...placeFor(screen, listing),
     };
@@ -480,6 +481,33 @@ export async function marketMap(session: SessionClaims) {
       })
       .filter((screen) => space !== "brands" || screen.bookable),
   };
+}
+
+/**
+ * Screens anyone can see on the public website: listed, not paused, and with a
+ * permit the government accepted. Prices stay behind sign-in.
+ */
+export async function publicMarketScreens() {
+  const at = now();
+  const [screens, listingRows, active] = await Promise.all([governanceStore().listScreens(), recordStore().list<Listing>("listing", { statuses: ["active"], limit: 2_000 }), activeBookings()]);
+  const listings = new Map(listingRows.map((row) => [row.id, row.data]));
+  const nextDay = new Date(at.getTime() + DAY);
+  return screens
+    .filter((screen) => { const listing = listings.get(screen.id); return Boolean(listing && !listing.paused && permitStatus(screen, at) === "valid"); })
+    .map((screen) => {
+      const listing = listings.get(screen.id)!;
+      const free = Math.max(0, listing.slots - slotsTaken(active, screen.id, at, nextDay));
+      const online = Boolean(screen.lastSeenAt && at.getTime() - Date.parse(screen.lastSeenAt) < ONLINE_WINDOW_MS);
+      return {
+        id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, category: screen.venue || "Screen",
+        imageUrl: "/images/orkiva-grid-city-network-v1.jpg", status: online ? "Live" : "Available", score: 0,
+        orientation: "Digital screen", resolution: screen.ownerOrganizationName, verified: true,
+        capabilities: ["Permit checked by government", "Signed ad approvals", "Proof of play"],
+        availability: free > 0 ? "Openings detected" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} slots free` : "Check availability",
+        ...placeFor(screen, listing),
+      };
+    })
+    .sort((a, b) => a.location.localeCompare(b.location) || a.name.localeCompare(b.name));
 }
 
 export async function adminOverview(session: SessionClaims) {

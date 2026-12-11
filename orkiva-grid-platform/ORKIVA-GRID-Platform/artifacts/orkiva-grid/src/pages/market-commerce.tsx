@@ -5,8 +5,8 @@ import {
   requestPayout, saveListing, when, type InvoiceRow, type ListingRow,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
-import { registerScreen } from '@/lib/governance-client';
-import { invitePerson } from '@/lib/account-client';
+import { registerScreen, updatePermit } from '@/lib/governance-client';
+import { invitePerson, listTeam, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' });
@@ -19,6 +19,44 @@ function InvoiceState({ row }: { row: InvoiceRow }) {
 }
 
 // ------------------------------------------------------------------ owners and team: prices and slots
+
+const permitWords: Record<string, string> = {
+  valid: 'Permit checked',
+  unchecked: 'Permit waiting for a government check',
+  refused: 'Permit not accepted',
+  expired: 'Permit expired',
+  missing: 'No permit yet',
+};
+
+/** Shown until a screen's permit is checked: send a permit number, or a new one after a refusal. */
+function PermitForm({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
+  const [permitRef, setRef] = useState(row.permitStatus === 'refused' || row.permitStatus === 'expired' ? '' : row.permitRef ?? '');
+  const [permitExpiresOn, setExpires] = useState(row.permitStatus === 'refused' || row.permitStatus === 'expired' ? '' : row.permitExpiresOn ?? '');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [message, setMessage] = useState('');
+  const send = async () => {
+    setBusy(true); setProblem(''); setMessage('');
+    try {
+      await updatePermit(row.screenId, { permitRef: permitRef.trim(), permitExpiresOn });
+      setMessage("Sent. A government reviewer checks it, and you'll get an email when it's done.");
+      onSaved();
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+  if (row.permitStatus === 'unchecked') return <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[12px]">Permit {row.permitRef} is waiting for a government check. Brands can book this screen once it's accepted, and you'll get an email.</p>;
+  return <div className="mt-3 rounded-lg border border-amber-500/30 p-3 text-[12px]">
+    {row.permitStatus === 'refused' && <p className="mb-2"><b>The reviewer didn't accept permit {row.permitRef}.</b>{row.permitReviewNote ? ` Their note: “${row.permitReviewNote}”` : ''} Send the right permit below.</p>}
+    {row.permitStatus === 'expired' && <p className="mb-2"><b>Permit {row.permitRef} ended on {row.permitExpiresOn}.</b> Send the renewed permit below.</p>}
+    {row.permitStatus === 'missing' && <p className="mb-2">Brands can book this screen only after a government reviewer checks its permit.</p>}
+    <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end">
+      <label><span className={label}>Permit number</span><input className={field} value={permitRef} onChange={(e) => setRef(e.target.value)} maxLength={80} /></label>
+      <label><span className={label}>Valid until</span><input className={field} type="date" value={permitExpiresOn} onChange={(e) => setExpires(e.target.value)} /></label>
+      <button className={primary} disabled={busy || !permitRef.trim() || !permitExpiresOn} onClick={send}>{busy ? 'Sending…' : 'Send for checking'}</button>
+    </div>
+    <Problem text={problem} />
+    {message && <p className="mt-2 text-emerald-600">{message}</p>}
+  </div>;
+}
 
 function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
   const current = row.listing;
@@ -48,7 +86,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div><b className="text-[14px]">{row.name}</b><div className="text-[12px] text-muted-foreground">{row.area} · {row.venue} · {row.owner}</div></div>
       <div className="text-right text-[11px] text-muted-foreground">
-        <div>Permit: {row.permitStatus}</div>
+        <div className={row.permitStatus === 'valid' ? 'text-emerald-600' : 'font-bold text-amber-600'}>{permitWords[row.permitStatus] ?? `Permit: ${row.permitStatus}`}</div>
         <div>{row.bookedNow} booked right now</div>
         {!current && <div className="font-bold text-amber-600">Not listed yet, brands can't book it</div>}
       </div>
@@ -59,6 +97,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       <label><span className={label}>Latitude</span><input className={field} placeholder={row.latitude.toFixed(4)} value={lat} onChange={(e) => setLat(e.target.value)} /></label>
       <label><span className={label}>Longitude</span><input className={field} placeholder={row.longitude.toFixed(4)} value={lng} onChange={(e) => setLng(e.target.value)} /></label>
     </div>
+    {row.permitStatus !== 'valid' && <PermitForm row={row} onSaved={onSaved} />}
     <label className="mt-3 flex items-center gap-2 text-[12px]"><input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> Stop taking new bookings</label>
     {paused && <input className={`${field} mt-2`} placeholder="Why, for example: maintenance until 20 Dec" value={pausedNote} onChange={(e) => setNote(e.target.value)} />}
     <Problem text={problem} />
@@ -238,6 +277,44 @@ export function EarningsPage() {
             <td className="p-3">{b.status === 'held' ? 'Waiting for approval' : b.status === 'confirmed' ? 'Booked' : 'Released'}</td></tr>)}
         </tbody></table></div>}
     </>}
+  </Page>;
+}
+
+// ------------------------------------------------------------------ brands and owners: their own team
+
+export function TeamPage() {
+  const { session } = useWorkspace();
+  const team = useLoad(() => listTeam());
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [message, setMessage] = useState('');
+  const owner = (team.data ?? []).some((m: TeamMember) => m.role === 'Owner' && m.email === session?.email);
+  const invite = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true); setProblem(''); setMessage('');
+    try {
+      await invitePerson({ name: name.trim(), email: email.trim(), kind: 'colleague' });
+      setMessage(`Invitation sent to ${email.trim()}. The link works for 7 days.`);
+      setName(''); setEmail(''); await team.refresh();
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+  return <Page testId="team" title="Your team" intro="Everyone in your company who can sign in to ORKIVA. Colleagues you invite get the same access as your company, but only the owner can invite people.">
+    <Problem text={team.error} onRetry={team.refresh} />
+    {!team.data ? (team.error ? null : <Loading />) : <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[480px] text-[12px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3">State</th></tr></thead><tbody>
+      {team.data.map((m) => <tr key={m.email} className="border-t border-border"><td className="p-3 font-bold">{m.name}</td><td className="p-3">{m.email}</td><td className="p-3">{m.role}</td><td className="p-3">{m.status === 'active' ? 'Can sign in' : 'Invited, not joined yet'}</td></tr>)}
+    </tbody></table></div>}
+    {owner && <form className={card} onSubmit={invite}>
+      <b className="text-[14px]">Invite a colleague</b>
+      <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <label><span className={label}>Full name</span><input className={field} required minLength={2} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label><span className={label}>Work email</span><input className={field} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <button className={primary} disabled={busy}>{busy ? 'Sending…' : 'Send invitation'}</button>
+      </div>
+      <Problem text={problem} />
+      {message && <p className="mt-2 text-[12px] text-emerald-600">{message}</p>}
+    </form>}
   </Page>;
 }
 
