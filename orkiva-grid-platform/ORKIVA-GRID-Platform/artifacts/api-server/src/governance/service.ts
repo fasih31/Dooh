@@ -1,0 +1,302 @@
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { effectiveRoleOf, type SessionClaims } from "../auth/session";
+import { signingKey } from "./keys";
+import { notifyScreens } from "./events";
+import { verifyChain, type ChainCheck, type LedgerEntry, type LedgerFields } from "./ledger";
+import { governanceStore, type ApprovalRecord, type ScreenRecord } from "./store";
+import { playBlockedReason, sha256Hex, signApproval, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
+
+/**
+ * Screen governance rules. Who may do what:
+ * - Regulator: issues approvals, pulls them, sees every screen and the full play record.
+ * - Screen owners (publisher roles): register their own screens and see them.
+ * - ORKIVA admins, compliance and operations staff: can see, cannot approve or pull.
+ * Approval and pull rights are deliberately not given to ORKIVA staff.
+ */
+
+export class GovernanceError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string) {
+    super(message);
+  }
+}
+
+export const REGULATOR_ROLES = ["Regulator"] as const;
+export const OBSERVER_ROLES = ["Regulator", "ORKIVA Admin", "Compliance Reviewer", "Operations / NOC"] as const;
+export const SCREEN_OWNER_ROLES = ["Publisher Operations"] as const;
+
+const ONLINE_WINDOW_MS = 90_000;
+const MAX_APPROVAL_DAYS = 366;
+const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
+const ALLOWED_MIME = new Set(["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm"]);
+
+const clean = (value: unknown, max: number): string => (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
+
+function uaeToday(now = new Date()): string {
+  return new Date(now.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);
+}
+
+async function logAction(session: SessionClaims, action: string, subject: string, detail: Record<string, unknown>) {
+  await governanceStore().recordAction({ id: randomUUID(), actorId: session.sub, actorName: `${session.name} (${session.organizationName})`, action, subject, detail, at: new Date().toISOString() });
+}
+
+// ------------------------------------------------------------------ screens
+
+export type ScreenView = Omit<ScreenRecord, "deviceSecretHash"> & {
+  online: boolean;
+  permitStatus: "valid" | "expired" | "missing";
+  activeApprovals: number;
+};
+
+function permitStatus(screen: ScreenRecord, now = new Date()): ScreenView["permitStatus"] {
+  if (!screen.permitRef || !screen.permitExpiresOn) return "missing";
+  return screen.permitExpiresOn < uaeToday(now) ? "expired" : "valid";
+}
+
+export function screenView(screen: ScreenRecord, approvals: ApprovalRecord[], now = new Date()): ScreenView {
+  const { deviceSecretHash: _secret, ...rest } = screen;
+  const online = Boolean(screen.lastSeenAt && now.getTime() - Date.parse(screen.lastSeenAt) < ONLINE_WINDOW_MS);
+  const activeApprovals = approvals.filter((a) => a.status === "active" && a.claims.screens.includes(screen.id) && Date.parse(a.claims.validTo) > now.getTime()).length;
+  return { ...rest, online, permitStatus: permitStatus(screen, now), activeApprovals };
+}
+
+/** The regulator sees everything; ORKIVA's own staff can watch but not act. A brand's or owner's staff see only their own. */
+export function canSeeAllScreens(session: SessionClaims): boolean {
+  const role = effectiveRoleOf(session.role);
+  if (role === "Regulator") return true;
+  return session.organizationId.startsWith("org-orkiva") && (OBSERVER_ROLES as readonly string[]).includes(role);
+}
+
+export async function listScreensFor(session: SessionClaims, seeAll: boolean): Promise<ScreenView[]> {
+  const store = governanceStore();
+  const [screens, approvals] = await Promise.all([store.listScreens(), store.listApprovals()]);
+  const now = new Date();
+  return screens
+    .filter((screen) => seeAll || screen.ownerOrganizationId === session.organizationId)
+    .map((screen) => screenView(screen, approvals, now));
+}
+
+export async function registerScreen(session: SessionClaims, input: Record<string, unknown>, asRegulator: boolean) {
+  const name = clean(input.name, 120);
+  const area = clean(input.area, 80);
+  const venue = clean(input.venue, 80) || "Outdoor";
+  const permitRef = clean(input.permitRef, 80) || null;
+  const permitExpiresOn = clean(input.permitExpiresOn, 10) || null;
+  if (!name || !area) throw new GovernanceError(422, "SCREEN_FIELDS_REQUIRED", "A screen needs a name and an area");
+  if (permitExpiresOn && !/^\d{4}-\d{2}-\d{2}$/.test(permitExpiresOn)) throw new GovernanceError(422, "PERMIT_DATE_INVALID", "Permit expiry must be a date like 2027-06-30");
+  if (Boolean(permitRef) !== Boolean(permitExpiresOn)) throw new GovernanceError(422, "PERMIT_INCOMPLETE", "Give both the permit number and its expiry date, or neither");
+  // A regulator may register a screen on an owner's behalf; an owner registers its own.
+  const ownerOrganizationId = asRegulator ? clean(input.ownerOrganizationId, 80) || session.organizationId : session.organizationId;
+  const ownerOrganizationName = asRegulator ? clean(input.ownerOrganizationName, 120) || session.organizationName : session.organizationName;
+  const secret = randomBytes(32).toString("base64url");
+  const screen: ScreenRecord = {
+    id: `scr-${randomBytes(5).toString("hex")}`,
+    name, area, venue, ownerOrganizationId, ownerOrganizationName, permitRef, permitExpiresOn,
+    deviceSecretHash: sha256Hex(secret),
+    registeredAt: new Date().toISOString(),
+    registeredBy: session.sub,
+    lastSeenAt: null,
+    lastReport: null,
+  };
+  await governanceStore().insertScreen(screen);
+  await logAction(session, "screen.registered", screen.id, { name, area, permitRef });
+  return { screen: screenView(screen, []), deviceKey: `${screen.id}.${secret}` };
+}
+
+/** Device sign-in: "Device <screenId>.<secret>". */
+export async function authenticateDevice(header: string | undefined): Promise<ScreenRecord | null> {
+  const match = /^Device\s+(scr-[a-f0-9]{10})\.([A-Za-z0-9_-]{20,})$/.exec(header?.trim() ?? "");
+  if (!match) return null;
+  const screen = await governanceStore().getScreen(match[1]!);
+  if (!screen) return null;
+  const expected = Buffer.from(screen.deviceSecretHash);
+  const actual = Buffer.from(sha256Hex(match[2]!));
+  return expected.length === actual.length && timingSafeEqual(expected, actual) ? screen : null;
+}
+
+// ------------------------------------------------------------------ creatives
+
+export async function uploadCreative(session: SessionClaims, input: Record<string, unknown>) {
+  const title = clean(input.title, 120);
+  const dataUrl = typeof input.dataUrl === "string" ? input.dataUrl : "";
+  const match = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
+  if (!title || !match) throw new GovernanceError(422, "CREATIVE_INVALID", "Send a title and the file as a base64 data URL");
+  const mime = match[1]!;
+  if (!ALLOWED_MIME.has(mime)) throw new GovernanceError(415, "CREATIVE_TYPE", "Only PNG, JPEG, WebP, MP4 and WebM files can be sent to screens");
+  const bytes = Buffer.from(match[2]!.replace(/\s/g, ""), "base64");
+  if (!bytes.length || bytes.length > MAX_MEDIA_BYTES) throw new GovernanceError(413, "CREATIVE_SIZE", "The file must be between 1 byte and 8 MB");
+  const creative = {
+    id: `cre-${randomBytes(6).toString("hex")}`, title, mime, sha256: sha256Hex(bytes), bytes,
+    organizationId: session.organizationId, uploadedBy: session.sub, uploadedAt: new Date().toISOString(),
+  };
+  await governanceStore().insertCreative(creative);
+  await logAction(session, "creative.uploaded", creative.id, { title, sha256: creative.sha256, mime, size: bytes.length });
+  const { bytes: _bytes, ...summary } = creative;
+  return summary;
+}
+
+// ------------------------------------------------------------------ approvals
+
+export async function issueApproval(session: SessionClaims, input: Record<string, unknown>): Promise<ApprovalRecord> {
+  const store = governanceStore();
+  const creative = await store.getCreative(clean(input.creativeId, 40));
+  if (!creative) throw new GovernanceError(404, "CREATIVE_NOT_FOUND", "That creative was not found");
+  const screenIds = Array.isArray(input.screens) ? [...new Set(input.screens.map((id) => clean(id, 20)).filter(Boolean))] : [];
+  if (!screenIds.length || screenIds.length > 5_000) throw new GovernanceError(422, "SCREENS_REQUIRED", "Name at least one screen");
+  const now = new Date();
+  for (const id of screenIds) {
+    const screen = await store.getScreen(id);
+    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", `Screen ${id} is not registered`);
+    const permit = permitStatus(screen, now);
+    if (permit !== "valid") throw new GovernanceError(422, "SCREEN_PERMIT", `Screen ${screen.name} has ${permit === "expired" ? "an expired" : "no"} permit`);
+  }
+  const validFrom = new Date(typeof input.validFrom === "string" && input.validFrom ? input.validFrom : now.toISOString());
+  const validTo = new Date(typeof input.validTo === "string" ? input.validTo : "");
+  if (Number.isNaN(validFrom.getTime()) || Number.isNaN(validTo.getTime())) throw new GovernanceError(422, "WINDOW_INVALID", "Give the start and end as dates and times");
+  if (validTo <= validFrom) throw new GovernanceError(422, "WINDOW_INVALID", "The end must be after the start");
+  if (validTo.getTime() <= now.getTime()) throw new GovernanceError(422, "WINDOW_INVALID", "The end is already in the past");
+  if (validTo.getTime() - validFrom.getTime() > MAX_APPROVAL_DAYS * 86_400_000) throw new GovernanceError(422, "WINDOW_TOO_LONG", "An approval can last at most one year");
+  const rawHours = input.dailyHours as Partial<DailyHours> | undefined;
+  const dailyHours = rawHours && rawHours.start && rawHours.end ? { start: clean(rawHours.start, 5), end: clean(rawHours.end, 5) } : undefined;
+  if (!validDailyHours(dailyHours)) throw new GovernanceError(422, "HOURS_INVALID", "Hours must look like 07:00 and 23:00, and differ");
+  const key = signingKey();
+  const claims: ApprovalClaims = {
+    tid: `apr-${randomBytes(8).toString("hex")}`,
+    kid: key.kid,
+    creativeId: creative.id,
+    creativeSha256: creative.sha256,
+    title: creative.title,
+    screens: screenIds,
+    validFrom: validFrom.toISOString(),
+    validTo: validTo.toISOString(),
+    dailyHours,
+    permitRef: clean(input.permitRef, 80) || undefined,
+    campaignId: clean(input.campaignId, 80) || undefined,
+    issuedBy: { name: session.name, organization: session.organizationName },
+    issuedAt: now.toISOString(),
+  };
+  const record: ApprovalRecord = {
+    tid: claims.tid, token: signApproval(claims, key.privateKey), claims, status: "active",
+    issuedBy: session.sub, issuedAt: claims.issuedAt, pulledBy: null, pulledAt: null, pullReason: null,
+  };
+  await store.insertApproval(record);
+  await logAction(session, "approval.issued", record.tid, { creativeId: creative.id, screens: screenIds.length, validTo: claims.validTo });
+  notifyScreens(screenIds, { type: "manifest", at: now.toISOString() });
+  return record;
+}
+
+export async function pullApproval(session: SessionClaims, tid: string, reasonInput: unknown) {
+  const reason = clean(reasonInput, 300);
+  if (reason.length < 5) throw new GovernanceError(422, "PULL_REASON_REQUIRED", "Give a short reason for the pull");
+  const at = new Date().toISOString();
+  const pulled = await governanceStore().pullApproval(tid, session.sub, at, reason);
+  if (!pulled) throw new GovernanceError(404, "APPROVAL_NOT_ACTIVE", "No active approval with that id");
+  const delivered = notifyScreens(pulled.claims.screens, { type: "pull", tid, reason, at });
+  await logAction(session, "approval.pulled", tid, { reason, screens: pulled.claims.screens.length, connectedNow: delivered });
+  return { approval: pulled, screensNotifiedNow: delivered };
+}
+
+// ------------------------------------------------------------------ player
+
+export async function manifestFor(screen: ScreenRecord) {
+  const now = new Date();
+  const approvals = (await governanceStore().listApprovals()).filter((a) => a.claims.screens.includes(screen.id));
+  const active = approvals.filter((a) => a.status === "active" && Date.parse(a.claims.validTo) > now.getTime());
+  const key = signingKey();
+  return {
+    screen: { id: screen.id, name: screen.name, area: screen.area, permitStatus: permitStatus(screen, now) },
+    serverTime: now.toISOString(),
+    signingKey: { alg: "Ed25519", kid: key.kid, x: key.publicRaw },
+    items: permitStatus(screen, now) === "valid"
+      ? active.map((a) => ({ tid: a.tid, token: a.token, title: a.claims.title, mediaPath: `/api/player/media/${a.claims.creativeId}`, sha256: a.claims.creativeSha256 }))
+      : [],
+    pulled: approvals.filter((a) => a.status === "pulled").map((a) => a.tid),
+  };
+}
+
+export async function mediaFor(screen: ScreenRecord, creativeId: string) {
+  const approvals = await governanceStore().listApprovals();
+  const allowed = approvals.some((a) => a.status === "active" && a.claims.creativeId === creativeId && a.claims.screens.includes(screen.id));
+  if (!allowed) throw new GovernanceError(403, "MEDIA_NOT_APPROVED", "This screen has no active approval for that file");
+  const creative = await governanceStore().getCreative(creativeId);
+  if (!creative) throw new GovernanceError(404, "CREATIVE_NOT_FOUND", "File not found");
+  return creative;
+}
+
+export async function heartbeat(screen: ScreenRecord, input: Record<string, unknown>) {
+  await governanceStore().touchScreen(screen.id, new Date().toISOString(), {
+    playingTid: clean(input.playingTid, 40) || null,
+    playerVersion: clean(input.playerVersion, 40) || null,
+    canVerify: typeof input.canVerify === "boolean" ? input.canVerify : null,
+  });
+}
+
+type PlayInput = { tid?: unknown; creativeSha256?: unknown; startedAt?: unknown; durationMs?: unknown };
+
+/**
+ * Records what a screen says it played. Each play is checked again here
+ * against the signed approval as it stood at that moment; a play that was not
+ * allowed is still recorded, as a violation, so the regulator sees it.
+ */
+export async function recordPlays(screen: ScreenRecord, plays: unknown): Promise<{ recorded: LedgerEntry[]; violations: number }> {
+  if (!Array.isArray(plays) || !plays.length) throw new GovernanceError(422, "PLAYS_REQUIRED", "Send at least one play");
+  if (plays.length > 200) throw new GovernanceError(413, "TOO_MANY_PLAYS", "Send at most 200 plays at a time");
+  const store = governanceStore();
+  const key = signingKey();
+  const now = Date.now();
+  const recordedAt = new Date(now).toISOString();
+  const cache = new Map<string, ApprovalRecord | null>();
+  const drafts: LedgerFields[] = [];
+  for (const raw of plays as PlayInput[]) {
+    const started = new Date(typeof raw.startedAt === "string" ? raw.startedAt : "");
+    const durationMs = Math.round(Number(raw.durationMs));
+    const sha = clean(raw.creativeSha256, 64).toLowerCase();
+    const tid = clean(raw.tid, 40) || null;
+    if (Number.isNaN(started.getTime()) || !Number.isFinite(durationMs) || durationMs < 0 || durationMs > 3_600_000 || !/^[a-f0-9]{64}$/.test(sha))
+      throw new GovernanceError(422, "PLAY_INVALID", "Each play needs a start time, a duration and the file's SHA-256");
+    if (started.getTime() > now + 120_000 || started.getTime() < now - 7 * 86_400_000)
+      throw new GovernanceError(422, "PLAY_TIME", "Play times must be within the last 7 days");
+    let reason: string | null = null;
+    if (!tid) reason = "played without an approval";
+    else {
+      if (!cache.has(tid)) cache.set(tid, await store.getApproval(tid));
+      const approval = cache.get(tid) ?? null;
+      if (!approval) reason = "approval not found";
+      else {
+        const verified = verifyApproval(approval.token, key.publicKey);
+        if (!verified.ok) reason = `approval did not verify: ${verified.reason}`;
+        else if (verified.claims.creativeSha256 !== sha) reason = "the file played is not the approved file";
+        else if (approval.pulledAt && Date.parse(approval.pulledAt) <= started.getTime()) reason = "played after the regulator pulled it";
+        else reason = playBlockedReason(verified.claims, screen.id, started);
+      }
+    }
+    drafts.push({
+      screenId: screen.id, tid, creativeSha256: sha, playedAt: started.toISOString(), durationMs,
+      outcome: reason ? "violation" : "played", reason, recordedAt,
+    });
+  }
+  const recorded = await store.appendLedger(drafts);
+  await store.touchScreen(screen.id, recordedAt, null);
+  return { recorded, violations: recorded.filter((entry) => entry.outcome === "violation").length };
+}
+
+// ------------------------------------------------------------------ the record
+
+export async function verifyWholeLedger(): Promise<ChainCheck> {
+  const store = governanceStore();
+  let start: { seq: number; hash: string } | null = null;
+  let checked = 0;
+  for (;;) {
+    const page = await store.listLedger({ afterSeq: start?.seq ?? 0, limit: 5_000, order: "asc" });
+    if (!page.length) return { ok: true, checked, head: start?.hash ?? "0".repeat(64) };
+    const result = verifyChain(page, start);
+    if (!result.ok) return { ...result, checked: checked + result.checked };
+    checked += result.checked;
+    const last = page.at(-1)!;
+    start = { seq: last.seq, hash: last.hash };
+  }
+}
+
+export function approvalView(approval: ApprovalRecord) {
+  const { token, ...rest } = approval;
+  return { ...rest, tokenPreview: `${token.slice(0, 18)}…` };
+}

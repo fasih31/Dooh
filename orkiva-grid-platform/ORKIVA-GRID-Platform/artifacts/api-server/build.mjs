@@ -128,6 +128,10 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     path.resolve(artifactDir, "../../lib/db/migrations/0002_plans_and_preferences.sql"),
     path.resolve(distDir, "0002_plans_and_preferences.sql"),
   );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0003_screen_governance.sql"),
+    path.resolve(distDir, "0003_screen_governance.sql"),
+  );
 }
 
 buildAll().catch((err) => {

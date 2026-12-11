@@ -11,6 +11,7 @@ const apiSourceDir = dirname(fileURLToPath(import.meta.url));
 const migrations = [
   "0001_production_foundation.sql",
   "0002_plans_and_preferences.sql",
+  "0003_screen_governance.sql",
 ] as const;
 
 export function persistenceMode(): "postgresql" | "reference-memory" {
@@ -68,10 +69,10 @@ export async function initializeDatabase(): Promise<void> {
       client.release();
     }
   }
-  const required = await pool.query<{ organizations: string | null; plans: string | null; preferences: string | null }>(
-    "select to_regclass('public.organizations')::text organizations, to_regclass('public.ai_plans')::text plans, to_regclass('public.user_preferences')::text preferences",
+  const required = await pool.query<{ organizations: string | null; plans: string | null; preferences: string | null; ledger: string | null }>(
+    "select to_regclass('public.organizations')::text organizations, to_regclass('public.ai_plans')::text plans, to_regclass('public.user_preferences')::text preferences, to_regclass('public.governance_ledger')::text ledger",
   );
-  if (!required.rows[0]?.organizations || !required.rows[0]?.plans || !required.rows[0]?.preferences)
+  if (!required.rows[0]?.organizations || !required.rows[0]?.plans || !required.rows[0]?.preferences || !required.rows[0]?.ledger)
     throw new Error("ORKIVA database schema is incomplete; run every bundled migration before accepting traffic");
   await pool.query(
     `insert into orkiva_environment_registry(singleton, environment) values (true, $1)
