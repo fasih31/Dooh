@@ -28,7 +28,9 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
+  Store,
   Sun,
   Target,
   Users,
@@ -95,6 +97,7 @@ const navigation: Record<PortalId, NavItem[]> = {
       icon: Sparkles,
       group: "Work",
     },
+    { href: "/buy", label: "Easy buy (AED)", icon: ShoppingBag, group: "Work" },
     { href: "/campaigns", label: "Campaigns", icon: Target, group: "Work" },
     { href: "/studio", label: "Creative Studio", icon: Palette, group: "Work" },
     {
@@ -109,6 +112,7 @@ const navigation: Record<PortalId, NavItem[]> = {
       icon: BarChart3,
       group: "Insights",
     },
+    { href: "/proof", label: "Proof & AI approvals", icon: ShieldCheck, group: "Insights" },
     {
       href: "/app/trust",
       label: "Trust & data rights",
@@ -143,6 +147,7 @@ const navigation: Record<PortalId, NavItem[]> = {
       group: "Work",
     },
     { href: "/planner", label: "Client plans", icon: Sparkles, group: "Work" },
+    { href: "/buy", label: "Easy buy (AED)", icon: ShoppingBag, group: "Work" },
     {
       href: "/app/approvals",
       label: "Approvals",
@@ -163,6 +168,7 @@ const navigation: Record<PortalId, NavItem[]> = {
       icon: BarChart3,
       group: "Insights",
     },
+    { href: "/proof", label: "Proof & AI approvals", icon: ShieldCheck, group: "Insights" },
     {
       href: "/activity",
       label: "Activity & evidence",
@@ -208,6 +214,7 @@ const navigation: Record<PortalId, NavItem[]> = {
       icon: Compass,
       group: "Operate",
     },
+    { href: "/venues", label: "Local venues", icon: Store, group: "Operate" },
     {
       href: "/screenos/exchange",
       label: "Bookings & pricing",
@@ -323,6 +330,7 @@ const navigation: Record<PortalId, NavItem[]> = {
       exact: true,
       group: "Work",
     },
+    { href: "/proof", label: "AI purchase approvals", icon: ShieldCheck, group: "Work" },
     {
       href: "/campaigns",
       label: "Campaign review",
@@ -421,6 +429,7 @@ const navigation: Record<PortalId, NavItem[]> = {
       exact: true,
       group: "Operate",
     },
+    { href: "/venues", label: "Venue reviews", icon: Store, group: "Operate" },
     {
       href: "/screenos/edge",
       label: "Device fleet",
@@ -639,6 +648,7 @@ const navigation: Record<PortalId, NavItem[]> = {
       icon: Layers3,
       group: "Operate",
     },
+    { href: "/venues", label: "Venue reviews", icon: Store, group: "Operate" },
     {
       href: "/studio",
       label: "Creative Studio",
@@ -651,6 +661,7 @@ const navigation: Record<PortalId, NavItem[]> = {
       icon: CircleDollarSign,
       group: "Operate",
     },
+    { href: "/buy", label: "Easy buy (AED)", icon: ShoppingBag, group: "Operate" },
     {
       href: "/operations",
       label: "Operations & incidents",
@@ -687,6 +698,7 @@ const navigation: Record<PortalId, NavItem[]> = {
       icon: BarChart3,
       group: "Govern",
     },
+    { href: "/proof", label: "Proof & AI approvals", icon: ShieldCheck, group: "Insights" },
     {
       href: "/settings",
       label: "Profile & settings",
