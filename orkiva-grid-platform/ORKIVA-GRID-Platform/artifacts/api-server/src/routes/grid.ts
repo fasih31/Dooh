@@ -828,4 +828,21 @@ router.get("/grid/activity", async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+/**
+ * The reference screens with their map and availability fields, for the AI
+ * planner when no database is configured. Demo data only.
+ */
+export function referenceInventory() {
+  return assets.map((asset) => {
+    const window = siteCoordinates[asset.id];
+    return {
+      ...asset,
+      latitude: window?.latitude ?? null,
+      longitude: window?.longitude ?? null,
+      availableSlots: window?.availableSlots ?? 0,
+      nextWindow: window?.nextWindow ?? null,
+    };
+  });
+}
+
 export default router;

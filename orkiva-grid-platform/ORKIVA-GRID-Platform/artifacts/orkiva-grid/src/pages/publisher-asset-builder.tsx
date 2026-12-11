@@ -14,6 +14,7 @@ import {
 import { Link } from "wouter";
 import { createPublisherAsset } from "@/lib/screenos-client";
 import { useWorkspace } from "@/lib/workspace-context";
+import { ScreenPassportAssistant, type PassportFields } from "@/components/ai/screen-passport-assistant";
 
 const cn = (...classes: Array<string | false | undefined>) =>
   classes.filter(Boolean).join(" ");
@@ -113,6 +114,23 @@ export function PublisherAssetBuilder() {
           <CircleAlert size={15} />
           Switch to Publisher Operations or ORKIVA Admin to create inventory.
         </div>
+      )}
+      {canCreate && step === 0 && (
+        <ScreenPassportAssistant
+          onApply={(fields: PassportFields) =>
+            setForm((current) => ({
+              ...current,
+              name: fields.name ?? current.name,
+              venue: fields.venue ?? current.venue,
+              location: fields.location ?? current.location,
+              category: fields.category ?? current.category,
+              orientation: fields.orientation ?? current.orientation,
+              resolution: fields.resolution ?? current.resolution,
+              operatingHours: fields.operatingHours ?? current.operatingHours,
+              floor: fields.floor ?? current.floor,
+            }))
+          }
+        />
       )}
       <div className="grid gap-5 lg:grid-cols-[1fr_.36fr]">
         <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-7">

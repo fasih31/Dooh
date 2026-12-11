@@ -23,6 +23,7 @@ import {
   type CreativeRecord,
 } from "@/lib/screenos-client";
 import { useWorkspace } from "@/lib/workspace-context";
+import { CreativeCopilot } from "@/components/ai/creative-copilot";
 
 const cn = (...classes: Array<string | false | undefined>) =>
   classes.filter(Boolean).join(" ");
@@ -30,7 +31,7 @@ const cn = (...classes: Array<string | false | undefined>) =>
 export function CreativeStudio() {
   const { role } = useWorkspace();
   const queryClient = useQueryClient();
-  const [view, setView] = useState<"library" | "generate">("library");
+  const [view, setView] = useState<"library" | "generate" | "copilot">("library");
   const [query, setQuery] = useState("");
   const [form, setForm] = useState({
     campaign: "Dubai Marina evening intent",
@@ -112,6 +113,19 @@ export function CreativeStudio() {
             <Plus size={13} />
             New variant
           </button>
+          <button
+            onClick={() => setView("copilot")}
+            data-testid="button-open-creative-copilot"
+            className={cn(
+              "inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-[10px] font-bold",
+              view === "copilot"
+                ? "bg-primary text-primary-foreground"
+                : "border border-border bg-card",
+            )}
+          >
+            <Sparkles size={13} />
+            AI copilot
+          </button>
         </div>
       </header>
 
@@ -123,7 +137,9 @@ export function CreativeStudio() {
         </div>
       )}
 
-      {view === "library" ? (
+      {view === "copilot" ? (
+        <CreativeCopilot />
+      ) : view === "library" ? (
         <Library
           creatives={creatives}
           query={query}

@@ -2249,13 +2249,25 @@ router.post("/screenos/ai/plans/:id/approve", async (req, res) => {
       error: "Approving planner output requires PostgreSQL",
       code: "DATABASE_REQUIRED",
     });
-  const plan = await approvePlan(session, requireId(req.params.id));
-  if (!plan)
+  const optionId =
+    typeof req.body?.optionId === "string" && req.body.optionId.trim()
+      ? req.body.optionId.trim().slice(0, 120)
+      : undefined;
+  const outcome = await approvePlan(session, requireId(req.params.id), optionId);
+  if (!outcome.ok && outcome.reason === "not_found")
     return res.status(404).json({
       error: "Generated plan not found in this organization",
       code: "PLAN_NOT_FOUND",
     });
-  return res.json(plan);
+  if (!outcome.ok)
+    return res.status(422).json({
+      error:
+        outcome.reason === "option_required"
+          ? "Choose which plan option you are approving"
+          : "That option is not part of this plan",
+      code: outcome.reason === "option_required" ? "PLAN_OPTION_REQUIRED" : "PLAN_OPTION_NOT_FOUND",
+    });
+  return res.json(outcome.plan);
 });
 
 router.post("/screenos/ai/plan", async (req, res) => {
