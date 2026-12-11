@@ -15,6 +15,31 @@ if (Number.isNaN(port) || port <= 0) {
 
 const basePath = process.env.BASE_PATH ?? '/';
 
+// Where /api requests are forwarded in dev and preview. Defaults to the API
+// server's default port. Override with API_PROXY_TARGET if the API runs elsewhere.
+const apiProxyTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:5000';
+const apiProxyUrl = new URL(apiProxyTarget);
+const apiProxyPort = Number(
+  apiProxyUrl.port || (apiProxyUrl.protocol === 'https:' ? 443 : 80),
+);
+if (
+  ['127.0.0.1', 'localhost', '0.0.0.0'].includes(apiProxyUrl.hostname) &&
+  apiProxyPort === port
+) {
+  throw new Error(
+    `The web server is set to port ${port}, which is also where /api is proxied ` +
+      `(${apiProxyTarget}). Requests would loop back into this server. ` +
+      `Run the web app on another port (for example PORT=5173) or set API_PROXY_TARGET.`,
+  );
+}
+
+const apiProxy = {
+  '/api': {
+    target: apiProxyTarget,
+    changeOrigin: true,
+  },
+};
+
 export default defineConfig({
   base: basePath,
   plugins: [
@@ -73,16 +98,12 @@ export default defineConfig({
     fs: {
       strict: true,
     },
-    proxy: {
-      '/api': {
-        target: 'http://127.0.0.1:5000',
-        changeOrigin: true,
-      },
-    },
+    proxy: apiProxy,
   },
   preview: {
     port,
     host: '0.0.0.0',
     allowedHosts: true,
+    proxy: apiProxy,
   },
 });
