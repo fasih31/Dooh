@@ -199,7 +199,7 @@ export async function pullApproval(session: SessionClaims, tid: string, reasonIn
 
 export async function manifestFor(screen: ScreenRecord) {
   const now = new Date();
-  const approvals = (await governanceStore().listApprovals()).filter((a) => a.claims.screens.includes(screen.id));
+  const approvals = await governanceStore().listApprovalsForScreen(screen.id);
   const active = approvals.filter((a) => a.status === "active" && Date.parse(a.claims.validTo) > now.getTime());
   const key = signingKey();
   return {
@@ -214,8 +214,8 @@ export async function manifestFor(screen: ScreenRecord) {
 }
 
 export async function mediaFor(screen: ScreenRecord, creativeId: string) {
-  const approvals = await governanceStore().listApprovals();
-  const allowed = approvals.some((a) => a.status === "active" && a.claims.creativeId === creativeId && a.claims.screens.includes(screen.id));
+  const approvals = await governanceStore().listApprovalsForScreen(screen.id);
+  const allowed = approvals.some((a) => a.status === "active" && a.claims.creativeId === creativeId);
   if (!allowed) throw new GovernanceError(403, "MEDIA_NOT_APPROVED", "This screen has no active approval for that file");
   const creative = await governanceStore().getCreative(creativeId);
   if (!creative) throw new GovernanceError(404, "CREATIVE_NOT_FOUND", "File not found");
