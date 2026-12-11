@@ -23,6 +23,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 const post = <T>(url: string, body: unknown) => request<T>(url, { method: 'POST', body: JSON.stringify(body) });
+const put = <T>(url: string, body: unknown) => request<T>(url, { method: 'PUT', body: JSON.stringify(body) });
 
 export type Stored<T> = { kind: string; id: string; organizationId: string; status: string; data: T; createdAt: string; updatedAt: string };
 
@@ -32,9 +33,10 @@ export type Submission = {
   dailyHours?: { start: string; end: string }; copy: string;
   check: { verdict: 'clear' | 'needs_changes' | 'likely_refused'; summary: string; findings: Finding[]; imageText: string | null; ai: AiTrace };
   submittedBy: { id: string; name: string; organization: string };
+  bookingId?: string; invoiceId?: string; price?: { subtotalAed: number; vatAed: number; totalAed: number; days: number };
   decision?: { by: string; name: string; at: string; note: string; tid?: string };
 };
-export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string };
+export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number };
 
 export const bookableScreens = () => request<{ screens: BookableScreen[] }>('/api/market/screens');
 export const listSubmissions = (status?: string) => request<{ submissions: Array<Stored<Submission>> }>(`/api/market/submissions${status ? `?status=${status}` : ''}`);
@@ -102,3 +104,67 @@ export const replyTicket = (id: string, message: string, close = false) => post<
 
 export const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }) : '—');
 export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Written with AI' : 'Rules only (no AI key on the server)');
+
+// ------------------------------------------------------------------ listings, bookings, money
+
+export type Listing = {
+  screenId: string; screenName: string; area: string; venue: string; ownerOrganizationId: string; ownerName: string;
+  dailyAed: number; slots: number; latitude: number | null; longitude: number | null; paused: boolean; pausedNote?: string; updatedBy: { name: string; at: string };
+};
+export type ListingRow = {
+  screenId: string; name: string; area: string; venue: string; owner: string; permitStatus: string; listing: Listing | null; bookedNow: number;
+  latitude: number; longitude: number; pinned: boolean;
+};
+export const listListings = () => request<{ screens: ListingRow[] }>('/api/market/listings');
+export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'paused' | 'pausedNote'>>) =>
+  put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
+
+export type BookingLine = { screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number };
+export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; vatAed: number; totalAed: number };
+export const quote = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Quote>('/api/market/quote', input);
+export type Booking = { submissionId: string | null; title: string; brandName: string; from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; invoiceId?: string };
+export const listBookings = () => request<{ bookings: Array<Stored<Booking>> }>('/api/market/bookings');
+
+export type Invoice = {
+  bookingId: string; submissionId: string | null; title: string; brandName: string; from: string; to: string; lines: BookingLine[];
+  subtotalAed: number; vatAed: number; totalAed: number; feeRate: number; issuedAt: string; dueOn: string;
+  payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
+};
+export type InvoiceRow = Stored<Invoice> & { overdue: boolean };
+export const listInvoices = () => request<{ invoices: InvoiceRow[] }>('/api/market/invoices');
+export const payInvoice = (id: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/pay`, {});
+export const markInvoicePaid = (id: string, reference: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/mark-paid`, { reference });
+
+export type Payout = {
+  ownerOrganizationId: string; ownerName: string; amountAed: number; requestedBy: string; requestedAt: string;
+  decision?: { by: string; at: string; note: string; provider?: string; reference?: string; live?: boolean };
+};
+export type Earnings = {
+  totals: { grossAed: number; feeAed: number; earnedAed: number; paidOutAed: number; availableAed: number };
+  feePercent: number;
+  earnings: Array<{ invoiceId: string; title: string; brandName: string; screenName: string; from: string; to: string; paidAt: string; grossAed: number; feeAed: number; netAed: number }>;
+  payouts: Array<Stored<Payout>>;
+};
+export const ownerEarnings = () => request<Earnings>('/api/market/earnings');
+export const requestPayout = (amountAed?: number) => post<Stored<Payout>>('/api/market/payouts', amountAed === undefined ? {} : { amountAed });
+export const decidePayout = (id: string, decision: 'send' | 'reject', note = '') => post<Stored<Payout>>(`/api/market/payouts/${encodeURIComponent(id)}/decision`, { decision, note });
+
+export type MapScreen = {
+  id: string; name: string; area: string; venue: string; owner: string; mine: boolean; dailyAed: number | null; slots: number | null; freeSlots: number | null;
+  online: boolean; permitStatus: string; paused: boolean; bookable: boolean; latitude: number; longitude: number; pinned: boolean;
+};
+export const marketMap = () => request<{ space: Space; screens: MapScreen[] }>('/api/market/map');
+
+export type AdminOverview = {
+  totals: {
+    screens: number; online: number; listed: number; paused: number; unlisted: number; bookingsHeld: number; bookingsConfirmed: number; adsWaiting: number;
+    invoicesDue: number; dueAed: number; invoicesOverdue: number; paidAed: number; feesAed: number;
+    payoutsRequested: number; payoutsRequestedAed: number; payoutsPaidAed: number; openTickets: number; feePercent: number;
+  };
+  payouts: Array<Stored<Payout>>;
+  invoices: InvoiceRow[];
+  organizations: Array<{ id: string; name: string; kind: 'owner' | 'brand'; screens: number; bookings: number; spentAed: number }>;
+};
+export const adminOverview = () => request<AdminOverview>('/api/market/admin');
+
+export const aed = (value: number) => `AED ${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;

@@ -75,6 +75,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Planner } from "@/pages/planner";
 import { ApprovalsQueuePage, AreaReportsPage, EmergencyPage, HelpPage, PricingAiPage, ResultsPage, ScreenHealthPage, SendAdPage, SupportInboxPage } from "@/pages/market";
+import { AdminOverviewPage, BillingPage, EarningsPage, ListingsPage } from "@/pages/market-commerce";
+import { MarketMapPage } from "@/pages/market-map";
 import { Moments } from "@/pages/moments";
 import { RegulatorConsole } from "@/pages/regulator";
 import { ScreenPlayer } from "@/pages/screen-player";
@@ -2863,6 +2865,46 @@ function Router() {
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
               <HelpPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/market-map"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <MarketMapPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/listings"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <ListingsPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/billing"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <BillingPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/earnings"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <EarningsPage />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin-overview"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <AdminOverviewPage />
             </ProtectedArea>
           )}
         />

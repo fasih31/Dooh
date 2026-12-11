@@ -1,0 +1,493 @@
+import { createHash, randomBytes } from "node:crypto";
+import type { SessionClaims } from "../auth/session";
+import { authorizePayment, transferSettlement } from "../integrations/payment-provider";
+import { governanceStore, type ScreenRecord } from "../governance/store";
+import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus } from "../governance/service";
+import type { DailyHours } from "../governance/token";
+import { recordStore, type StoredRecord } from "./records";
+import { spaceOf } from "./spaces";
+
+/**
+ * The money side of the simple marketplace, on real screens:
+ *
+ * - Screen owners list each screen with a price per day and how many ads it
+ *   rotates (its slots). Unlisted or paused screens can't be booked.
+ * - Sending an ad books the screens: the slots are held while the regulator
+ *   decides, confirmed on approval and released on refusal. A screen that is
+ *   full for those dates can't be booked again.
+ * - Approval issues the brand an invoice (5% UAE VAT). The brand pays it
+ *   through the payment provider.
+ * - Paid invoices become owner earnings, less the ORKIVA fee. Owners ask for
+ *   a payout and the ORKIVA team sends it through the payment provider.
+ */
+
+export const VAT_RATE = 0.05;
+const DAY = 86_400_000;
+
+export const platformFeeRate = () => {
+  const value = Number(process.env.ORKIVA_PLATFORM_FEE_PERCENT ?? 15);
+  return Number.isFinite(value) && value >= 0 && value <= 50 ? value / 100 : 0.15;
+};
+const round2 = (value: number) => Math.round(value * 100) / 100;
+const now = () => new Date();
+
+// ------------------------------------------------------------------ listings
+
+export type Listing = {
+  screenId: string;
+  screenName: string;
+  area: string;
+  venue: string;
+  ownerOrganizationId: string;
+  ownerName: string;
+  dailyAed: number;
+  slots: number;
+  latitude: number | null;
+  longitude: number | null;
+  paused: boolean;
+  pausedNote?: string;
+  updatedBy: { name: string; at: string };
+};
+
+/** Rough centres of UAE areas, used when an owner hasn't pinned a screen. */
+const AREA_CENTRES: Record<string, [number, number]> = {
+  "dubai marina": [25.0805, 55.1403], "jbr": [25.0780, 55.1330], "jlt": [25.0700, 55.1400], "downtown dubai": [25.1972, 55.2744],
+  "business bay": [25.1850, 55.2650], "difc": [25.2110, 55.2810], "deira": [25.2711, 55.3075], "bur dubai": [25.2532, 55.2970],
+  "al barsha": [25.1130, 55.2000], "jumeirah": [25.2048, 55.2400], "dubai airport": [25.2532, 55.3657], "dubai mall": [25.1985, 55.2796],
+  "city walk": [25.2070, 55.2620], "mall of the emirates": [25.1181, 55.2006], "dubai": [25.2048, 55.2708],
+  "abu dhabi": [24.4539, 54.3773], "yas island": [24.4889, 54.6090], "sharjah": [25.3463, 55.4209], "ajman": [25.4052, 55.5136],
+  "al ain": [24.2075, 55.7447], "ras al khaimah": [25.8007, 55.9762], "fujairah": [25.1288, 56.3265], "umm al quwain": [25.5647, 55.5552],
+};
+
+export function placeFor(screen: Pick<ScreenRecord, "id" | "area">, listing: Pick<Listing, "latitude" | "longitude"> | null): { latitude: number; longitude: number; pinned: boolean } {
+  if (listing?.latitude != null && listing.longitude != null) return { latitude: listing.latitude, longitude: listing.longitude, pinned: true };
+  const key = screen.area.toLowerCase().trim();
+  const centre = AREA_CENTRES[key] ?? Object.entries(AREA_CENTRES).find(([name]) => key.includes(name))?.[1] ?? AREA_CENTRES["dubai"]!;
+  // Spread unpinned screens a little so markers in one area don't sit on top of each other.
+  const hash = createHash("sha256").update(screen.id).digest();
+  const jitter = (byte: number) => ((byte / 255) - 0.5) * 0.008;
+  return { latitude: round6(centre[0] + jitter(hash[0]!)), longitude: round6(centre[1] + jitter(hash[1]!)), pinned: false };
+}
+const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
+
+function canManageScreen(session: SessionClaims, screen: ScreenRecord) {
+  const space = spaceOf(session);
+  return space === "team" || (space === "owners" && screen.ownerOrganizationId === session.organizationId);
+}
+
+export async function getListing(screenId: string) {
+  return recordStore().get<Listing>("listing", screenId);
+}
+
+export async function setListing(session: SessionClaims, screenId: string, input: Record<string, unknown>): Promise<StoredRecord<Listing>> {
+  const screen = await governanceStore().getScreen(clean(screenId, 20));
+  if (!screen || !canManageScreen(session, screen)) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
+  const existing = await getListing(screen.id);
+  const dailyAed = input.dailyAed === undefined && existing ? existing.data.dailyAed : Math.round(Number(input.dailyAed));
+  if (!Number.isFinite(dailyAed) || dailyAed < 10 || dailyAed > 100_000) throw new GovernanceError(422, "PRICE_INVALID", "Set a price per day between AED 10 and AED 100,000");
+  const slots = input.slots === undefined ? existing?.data.slots ?? 6 : Math.round(Number(input.slots));
+  if (!Number.isFinite(slots) || slots < 1 || slots > 20) throw new GovernanceError(422, "SLOTS_INVALID", "A screen can rotate between 1 and 20 ads");
+  let latitude = existing?.data.latitude ?? null;
+  let longitude = existing?.data.longitude ?? null;
+  if (input.latitude !== undefined || input.longitude !== undefined) {
+    const lat = input.latitude === null || input.latitude === "" ? null : Number(input.latitude);
+    const lng = input.longitude === null || input.longitude === "" ? null : Number(input.longitude);
+    if ((lat === null) !== (lng === null)) throw new GovernanceError(422, "PLACE_INCOMPLETE", "Give both latitude and longitude, or neither");
+    if (lat !== null && lng !== null && (!(lat >= 22 && lat <= 27) || !(lng >= 51 && lng <= 57))) throw new GovernanceError(422, "PLACE_OUTSIDE_UAE", "That point is outside the UAE");
+    latitude = lat === null ? null : round6(lat);
+    longitude = lng === null ? null : round6(lng!);
+  }
+  const paused = typeof input.paused === "boolean" ? input.paused : existing?.data.paused ?? false;
+  const at = now().toISOString();
+  const record: StoredRecord<Listing> = {
+    kind: "listing", id: screen.id, organizationId: screen.ownerOrganizationId, status: paused ? "paused" : "active",
+    createdAt: existing?.createdAt ?? at, updatedAt: at,
+    data: {
+      screenId: screen.id, screenName: screen.name, area: screen.area, venue: screen.venue,
+      ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
+      dailyAed, slots, latitude, longitude, paused,
+      pausedNote: paused ? clean(input.pausedNote, 200) || existing?.data.pausedNote || undefined : undefined,
+      updatedBy: { name: session.name, at },
+    },
+  };
+  await recordStore().put(record);
+  await logAction(session, "listing.saved", screen.id, { dailyAed, slots, paused });
+  return record;
+}
+
+/** Owners: each of their screens with its listing (or none yet). Team: every screen. */
+export async function listListings(session: SessionClaims) {
+  const space = spaceOf(session);
+  if (space !== "owners" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Listings are for screen owners");
+  const screens = (await governanceStore().listScreens()).filter((screen) => space === "team" || screen.ownerOrganizationId === session.organizationId);
+  const listings = new Map((await recordStore().list<Listing>("listing", { limit: 2_000 })).map((row) => [row.id, row.data]));
+  const active = await activeBookings();
+  const at = now();
+  return screens.map((screen) => {
+    const listing = listings.get(screen.id) ?? null;
+    return {
+      screenId: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName,
+      permitStatus: permitStatus(screen, at), listing,
+      bookedNow: slotsTaken(active, screen.id, at, new Date(at.getTime() + DAY)),
+      ...placeFor(screen, listing),
+    };
+  });
+}
+
+// ------------------------------------------------------------------ bookings
+
+export type BookingLine = {
+  screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string;
+  dailyAed: number; days: number; amountAed: number;
+};
+export type Booking = {
+  submissionId: string | null;
+  title: string;
+  brandName: string;
+  from: string;
+  to: string;
+  days: number;
+  /** Share of each day booked: 1 for all day, less for set daily hours. */
+  dayShare: number;
+  lines: BookingLine[];
+  subtotalAed: number;
+  invoiceId?: string;
+};
+export type Quote = Omit<Booking, "submissionId" | "title" | "brandName" | "invoiceId"> & { vatAed: number; totalAed: number };
+
+async function activeBookings() {
+  return recordStore().list<Booking>("booking", { statuses: ["held", "confirmed"], limit: 2_000 });
+}
+
+function slotsTaken(bookings: Array<StoredRecord<Booking>>, screenId: string, from: Date, to: Date) {
+  return bookings.filter((row) => row.data.lines.some((line) => line.screenId === screenId)
+    && Date.parse(row.data.from) < to.getTime() && Date.parse(row.data.to) > from.getTime()).length;
+}
+
+const hoursOf = (hours?: DailyHours) => {
+  if (!hours) return 24;
+  const [sh, sm] = hours.start.split(":").map(Number) as [number, number];
+  const [eh, em] = hours.end.split(":").map(Number) as [number, number];
+  const minutes = ((eh * 60 + em) - (sh * 60 + sm) + 1_440) % 1_440;
+  return minutes / 60;
+};
+
+/** Prices the booking and checks every screen is listed, open and has a free slot for those dates. */
+export async function quoteBooking(screenIds: string[], from: Date, to: Date, dailyHours?: DailyHours): Promise<Quote> {
+  const store = governanceStore();
+  const days = Math.max(1, Math.ceil((to.getTime() - from.getTime()) / DAY));
+  const dayShare = Math.max(0.25, Math.min(1, hoursOf(dailyHours) / 24));
+  const active = await activeBookings();
+  const lines: BookingLine[] = [];
+  for (const id of screenIds) {
+    const screen = await store.getScreen(id);
+    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", `Screen ${id} is not registered`);
+    const listing = (await getListing(id))?.data;
+    if (!listing) throw new GovernanceError(422, "SCREEN_NOT_LISTED", `${screen.name} has no price yet, so it can't be booked`);
+    if (listing.paused) throw new GovernanceError(422, "SCREEN_PAUSED", `${screen.name} is not taking bookings right now`);
+    if (slotsTaken(active, id, from, to) >= listing.slots) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is fully booked for some of those dates. Pick other dates or another screen.`);
+    lines.push({
+      screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
+      dailyAed: listing.dailyAed, days, amountAed: round2(listing.dailyAed * days * dayShare),
+    });
+  }
+  const subtotalAed = round2(lines.reduce((sum, line) => sum + line.amountAed, 0));
+  const vatAed = round2(subtotalAed * VAT_RATE);
+  return { from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), lines, subtotalAed, vatAed, totalAed: round2(subtotalAed + vatAed) };
+}
+
+export async function quoteFor(session: SessionClaims, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Prices are for brands booking screens");
+  const screens = Array.isArray(input.screens) ? [...new Set(input.screens.map((id) => clean(id, 20)).filter(Boolean))].slice(0, 500) : [];
+  if (!screens.length) throw new GovernanceError(422, "SCREENS_REQUIRED", "Pick at least one screen");
+  const from = new Date(clean(input.validFrom, 40) || now().toISOString());
+  const to = new Date(clean(input.validTo, 40));
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to <= from) throw new GovernanceError(422, "WINDOW_INVALID", "Give a start and an end after it");
+  const raw = input.dailyHours as Partial<DailyHours> | undefined;
+  return quoteBooking(screens, from, to, raw?.start && raw.end ? { start: clean(raw.start, 5), end: clean(raw.end, 5) } : undefined);
+}
+
+/** Holds the slots while the regulator decides. */
+export async function holdBooking(session: SessionClaims, submissionId: string, title: string, quote: Quote) {
+  const at = now().toISOString();
+  const record: StoredRecord<Booking> = {
+    kind: "booking", id: `bk-${randomBytes(6).toString("hex")}`, organizationId: session.organizationId, status: "held", createdAt: at, updatedAt: at,
+    data: { submissionId, title, brandName: session.organizationName, from: quote.from, to: quote.to, days: quote.days, dayShare: quote.dayShare, lines: quote.lines, subtotalAed: quote.subtotalAed },
+  };
+  await recordStore().put(record);
+  return record;
+}
+
+/** On refusal the held slots go back on sale. */
+export async function releaseBooking(bookingId: string | undefined) {
+  if (!bookingId) return;
+  const found = await recordStore().get<Booking>("booking", bookingId);
+  if (!found || found.status !== "held") return;
+  await recordStore().put({ ...found, status: "released", updatedAt: now().toISOString() });
+}
+
+/** On approval: the booking is confirmed and the brand gets its invoice. */
+export async function confirmBooking(session: SessionClaims, bookingId: string | undefined): Promise<StoredRecord<Invoice> | null> {
+  if (!bookingId) return null;
+  const records = recordStore();
+  const found = await records.get<Booking>("booking", bookingId);
+  if (!found || found.status !== "held") return null;
+  const issued = now();
+  const vatAed = round2(found.data.subtotalAed * VAT_RATE);
+  const start = Date.parse(found.data.from);
+  const dueMs = start > issued.getTime() + DAY ? Math.min(start, issued.getTime() + 7 * DAY) : issued.getTime() + 3 * DAY;
+  const invoice: StoredRecord<Invoice> = {
+    kind: "invoice", id: `inv-${issued.getUTCFullYear()}-${randomBytes(4).toString("hex")}`, organizationId: found.organizationId, status: "due",
+    createdAt: issued.toISOString(), updatedAt: issued.toISOString(),
+    data: {
+      bookingId: found.id, submissionId: found.data.submissionId, title: found.data.title, brandName: found.data.brandName,
+      from: found.data.from, to: found.data.to, lines: found.data.lines,
+      subtotalAed: found.data.subtotalAed, vatAed, totalAed: round2(found.data.subtotalAed + vatAed),
+      feeRate: platformFeeRate(), issuedAt: issued.toISOString(), dueOn: new Date(dueMs).toISOString().slice(0, 10),
+    },
+  };
+  await records.put(invoice);
+  await records.put({ ...found, status: "confirmed", updatedAt: issued.toISOString(), data: { ...found.data, invoiceId: invoice.id } });
+  await logAction(session, "invoice.issued", invoice.id, { bookingId: found.id, totalAed: invoice.data.totalAed });
+  return invoice;
+}
+
+export async function listBookings(session: SessionClaims) {
+  const space = spaceOf(session);
+  const all = await recordStore().list<Booking>("booking", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 });
+  if (space === "brands" || space === "team") return all;
+  if (space === "owners") {
+    // Owners see bookings on their own screens, and only their own lines.
+    return all
+      .map((row) => ({ ...row, data: { ...row.data, lines: row.data.lines.filter((line) => line.ownerOrganizationId === session.organizationId) } }))
+      .filter((row) => row.data.lines.length > 0);
+  }
+  throw new GovernanceError(403, "ROLE_FORBIDDEN", "Bookings are for brands, screen owners and the ORKIVA team");
+}
+
+// ------------------------------------------------------------------ invoices and payment
+
+export type Invoice = {
+  bookingId: string; submissionId: string | null; title: string; brandName: string; from: string; to: string;
+  lines: BookingLine[]; subtotalAed: number; vatAed: number; totalAed: number; feeRate: number;
+  issuedAt: string; dueOn: string;
+  payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
+};
+
+const overdue = (row: StoredRecord<Invoice>, at = now()) => row.status === "due" && at.toISOString().slice(0, 10) > row.data.dueOn;
+const withState = (row: StoredRecord<Invoice>) => ({ ...row, overdue: overdue(row) });
+
+export async function listInvoices(session: SessionClaims) {
+  const space = spaceOf(session);
+  if (space !== "brands" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Invoices are for brands and the ORKIVA team");
+  return (await recordStore().list<Invoice>("invoice", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 })).map(withState);
+}
+
+export async function payInvoice(session: SessionClaims, id: string) {
+  if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the brand that booked can pay its invoice");
+  const records = recordStore();
+  const found = await records.get<Invoice>("invoice", clean(id, 40));
+  if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "INVOICE_NOT_FOUND", "That invoice was not found");
+  if (found.status !== "due") throw new GovernanceError(409, "INVOICE_NOT_DUE", `This invoice is already ${found.status}`);
+  let result;
+  try {
+    result = await authorizePayment({ orderId: found.id, amount: found.data.totalAed, currency: "AED", organizationId: session.organizationId });
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "PAYMENT_PROVIDER_NOT_CONFIGURED") throw new GovernanceError(503, code, "Online payment isn't switched on yet. The ORKIVA team can take a bank transfer for this invoice.");
+    if (code === "PAYMENT_PROVIDER_REJECTED") throw new GovernanceError(402, code, "The payment was declined. Nothing was charged.");
+    throw error;
+  }
+  const at = now().toISOString();
+  const paid: StoredRecord<Invoice> = {
+    ...found, status: "paid", updatedAt: at,
+    data: { ...found.data, payment: { provider: result.provider, reference: result.reference, live: result.live, at, by: session.name } },
+  };
+  await records.put(paid);
+  await logAction(session, "invoice.paid", found.id, { totalAed: found.data.totalAed, live: result.live });
+  return withState(paid);
+}
+
+/** The ORKIVA team records a bank transfer it received outside the card flow. */
+export async function markInvoicePaid(session: SessionClaims, id: string, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team records bank transfers");
+  const reference = clean(input.reference, 80);
+  if (reference.length < 4) throw new GovernanceError(422, "REFERENCE_REQUIRED", "Give the bank transfer reference");
+  const records = recordStore();
+  const found = await records.get<Invoice>("invoice", clean(id, 40));
+  if (!found) throw new GovernanceError(404, "INVOICE_NOT_FOUND", "That invoice was not found");
+  if (found.status !== "due") throw new GovernanceError(409, "INVOICE_NOT_DUE", `This invoice is already ${found.status}`);
+  const at = now().toISOString();
+  const paid: StoredRecord<Invoice> = { ...found, status: "paid", updatedAt: at, data: { ...found.data, payment: { provider: "Bank transfer", reference, live: true, at, by: session.name } } };
+  await records.put(paid);
+  await logAction(session, "invoice.marked_paid", found.id, { reference });
+  return withState(paid);
+}
+
+// ------------------------------------------------------------------ owner earnings and payouts
+
+export type Payout = {
+  ownerOrganizationId: string; ownerName: string; amountAed: number; requestedBy: string; requestedAt: string;
+  decision?: { by: string; at: string; note: string; provider?: string; reference?: string; live?: boolean };
+};
+
+async function earningsOf(organizationId: string) {
+  const paid = await recordStore().list<Invoice>("invoice", { statuses: ["paid"], limit: 2_000 });
+  const rows = paid.flatMap((invoice) => invoice.data.lines
+    .filter((line) => line.ownerOrganizationId === organizationId)
+    .map((line) => {
+      const fee = round2(line.amountAed * invoice.data.feeRate);
+      return { invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName, screenName: line.screenName, from: invoice.data.from, to: invoice.data.to, paidAt: invoice.data.payment?.at ?? invoice.updatedAt, grossAed: line.amountAed, feeAed: fee, netAed: round2(line.amountAed - fee) };
+    }));
+  const payouts = await recordStore().list<Payout>("payout", { organizationId, limit: 500 });
+  const earned = round2(rows.reduce((sum, row) => sum + row.netAed, 0));
+  const committed = round2(payouts.filter((row) => row.status === "requested" || row.status === "paid").reduce((sum, row) => sum + row.data.amountAed, 0));
+  const paidOut = round2(payouts.filter((row) => row.status === "paid").reduce((sum, row) => sum + row.data.amountAed, 0));
+  return {
+    totals: { grossAed: round2(rows.reduce((s, r) => s + r.grossAed, 0)), feeAed: round2(rows.reduce((s, r) => s + r.feeAed, 0)), earnedAed: earned, paidOutAed: paidOut, availableAed: round2(earned - committed) },
+    feePercent: Math.round(platformFeeRate() * 100),
+    earnings: rows.sort((a, b) => b.paidAt.localeCompare(a.paidAt)),
+    payouts,
+  };
+}
+
+export async function ownerEarnings(session: SessionClaims) {
+  if (spaceOf(session) !== "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Earnings are for screen owners");
+  return earningsOf(session.organizationId);
+}
+
+export async function requestPayout(session: SessionClaims, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only screen owners ask for payouts");
+  const { totals } = await earningsOf(session.organizationId);
+  const amount = input.amountAed === undefined ? totals.availableAed : round2(Number(input.amountAed));
+  if (!Number.isFinite(amount) || amount < 1) throw new GovernanceError(422, "AMOUNT_INVALID", "There's nothing to pay out yet");
+  if (amount > totals.availableAed) throw new GovernanceError(422, "AMOUNT_TOO_HIGH", `You can ask for up to AED ${totals.availableAed.toLocaleString("en-US")}`);
+  const at = now().toISOString();
+  const record: StoredRecord<Payout> = {
+    kind: "payout", id: `po-${randomBytes(6).toString("hex")}`, organizationId: session.organizationId, status: "requested", createdAt: at, updatedAt: at,
+    data: { ownerOrganizationId: session.organizationId, ownerName: session.organizationName, amountAed: amount, requestedBy: session.name, requestedAt: at },
+  };
+  await recordStore().put(record);
+  await logAction(session, "payout.requested", record.id, { amountAed: amount });
+  return record;
+}
+
+export async function decidePayout(session: SessionClaims, id: string, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team sends payouts");
+  const decision = input.decision === "send" ? "send" : input.decision === "reject" ? "reject" : null;
+  if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose send or reject");
+  const note = clean(input.note, 300);
+  if (decision === "reject" && note.length < 5) throw new GovernanceError(422, "NOTE_REQUIRED", "Say why, so the owner knows what to fix");
+  const records = recordStore();
+  const found = await records.get<Payout>("payout", clean(id, 40));
+  if (!found) throw new GovernanceError(404, "PAYOUT_NOT_FOUND", "That payout was not found");
+  if (found.status !== "requested") throw new GovernanceError(409, "PAYOUT_DECIDED", `This payout is already ${found.status}`);
+  const at = now().toISOString();
+  if (decision === "reject") {
+    const rejected = { ...found, status: "rejected", updatedAt: at, data: { ...found.data, decision: { by: session.name, at, note } } };
+    await records.put(rejected);
+    await logAction(session, "payout.rejected", found.id, { note });
+    return rejected;
+  }
+  let result;
+  try {
+    result = await transferSettlement({ settlementId: found.id, amount: found.data.amountAed, currency: "AED", organizationId: found.data.ownerOrganizationId });
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "PAYMENT_PROVIDER_NOT_CONFIGURED") throw new GovernanceError(503, code, "Payouts aren't connected to a bank yet, so nothing was sent");
+    if (code === "PAYMENT_PROVIDER_REJECTED") throw new GovernanceError(402, code, "The bank transfer was refused. Nothing was sent.");
+    throw error;
+  }
+  const sent = { ...found, status: "paid", updatedAt: at, data: { ...found.data, decision: { by: session.name, at, note, provider: result.provider, reference: result.reference, live: result.live } } };
+  await records.put(sent);
+  await logAction(session, "payout.sent", found.id, { amountAed: found.data.amountAed, live: result.live });
+  return sent;
+}
+
+// ------------------------------------------------------------------ map and admin
+
+export async function marketMap(session: SessionClaims) {
+  const space = spaceOf(session);
+  const at = now();
+  const [screens, listingRows, active] = await Promise.all([governanceStore().listScreens(), recordStore().list<Listing>("listing", { limit: 2_000 }), activeBookings()]);
+  const listings = new Map(listingRows.map((row) => [row.id, row.data]));
+  const nextDay = new Date(at.getTime() + DAY);
+  return {
+    space,
+    screens: screens
+      // Brands only see screens they could book; the rest see every screen they look after.
+      .filter((screen) => space !== "owners" || screen.ownerOrganizationId === session.organizationId || listings.get(screen.id))
+      .map((screen) => {
+        const listing = listings.get(screen.id) ?? null;
+        const permit = permitStatus(screen, at);
+        const taken = slotsTaken(active, screen.id, at, nextDay);
+        const bookable = Boolean(listing && !listing.paused && permit === "valid" && taken < listing.slots);
+        return {
+          id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName,
+          mine: screen.ownerOrganizationId === session.organizationId,
+          dailyAed: listing?.dailyAed ?? null, slots: listing?.slots ?? null, freeSlots: listing ? Math.max(0, listing.slots - taken) : null,
+          online: Boolean(screen.lastSeenAt && at.getTime() - Date.parse(screen.lastSeenAt) < ONLINE_WINDOW_MS),
+          permitStatus: permit, paused: listing?.paused ?? false, bookable,
+          ...placeFor(screen, listing),
+        };
+      })
+      .filter((screen) => space !== "brands" || screen.bookable),
+  };
+}
+
+export async function adminOverview(session: SessionClaims) {
+  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "The admin page is for the ORKIVA team");
+  const records = recordStore();
+  const [screens, listings, bookings, invoices, payouts, submissions, tickets] = await Promise.all([
+    governanceStore().listScreens(),
+    records.list<Listing>("listing", { limit: 2_000 }),
+    records.list<Booking>("booking", { limit: 2_000 }),
+    records.list<Invoice>("invoice", { limit: 2_000 }),
+    records.list<Payout>("payout", { limit: 2_000 }),
+    records.list("submission", { statuses: ["waiting"], limit: 2_000 }),
+    records.list("support", { statuses: ["open"], limit: 2_000 }),
+  ]);
+  const at = now();
+  const paid = invoices.filter((row) => row.status === "paid");
+  const due = invoices.filter((row) => row.status === "due");
+  const fees = round2(paid.reduce((sum, row) => sum + row.data.subtotalAed * row.data.feeRate, 0));
+  const sum = (rows: Array<StoredRecord<Invoice>>) => round2(rows.reduce((s, r) => s + r.data.totalAed, 0));
+  const organizations = new Map<string, { name: string; kind: "owner" | "brand"; screens: number; bookings: number; spentAed: number }>();
+  for (const screen of screens) {
+    const org = organizations.get(screen.ownerOrganizationId) ?? { name: screen.ownerOrganizationName, kind: "owner" as const, screens: 0, bookings: 0, spentAed: 0 };
+    org.screens += 1;
+    organizations.set(screen.ownerOrganizationId, org);
+  }
+  for (const booking of bookings) {
+    const org = organizations.get(booking.organizationId) ?? { name: booking.data.brandName, kind: "brand" as const, screens: 0, bookings: 0, spentAed: 0 };
+    org.bookings += 1;
+    organizations.set(booking.organizationId, org);
+  }
+  for (const invoice of paid) {
+    const org = organizations.get(invoice.organizationId);
+    if (org) org.spentAed = round2(org.spentAed + invoice.data.totalAed);
+  }
+  return {
+    totals: {
+      screens: screens.length,
+      online: screens.filter((s) => s.lastSeenAt && at.getTime() - Date.parse(s.lastSeenAt) < ONLINE_WINDOW_MS).length,
+      listed: listings.filter((row) => !row.data.paused).length,
+      paused: listings.filter((row) => row.data.paused).length,
+      unlisted: screens.filter((s) => !listings.some((row) => row.id === s.id)).length,
+      bookingsHeld: bookings.filter((row) => row.status === "held").length,
+      bookingsConfirmed: bookings.filter((row) => row.status === "confirmed").length,
+      adsWaiting: submissions.length,
+      invoicesDue: due.length, dueAed: sum(due),
+      invoicesOverdue: due.filter((row) => overdue(row, at)).length,
+      paidAed: sum(paid), feesAed: fees,
+      payoutsRequested: payouts.filter((row) => row.status === "requested").length,
+      payoutsRequestedAed: round2(payouts.filter((row) => row.status === "requested").reduce((s, r) => s + r.data.amountAed, 0)),
+      payoutsPaidAed: round2(payouts.filter((row) => row.status === "paid").reduce((s, r) => s + r.data.amountAed, 0)),
+      openTickets: tickets.length,
+      feePercent: Math.round(platformFeeRate() * 100),
+    },
+    payouts: payouts.slice(0, 50),
+    invoices: invoices.slice(0, 50).map(withState),
+    organizations: [...organizations.entries()].map(([id, org]) => ({ id, ...org })).sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}

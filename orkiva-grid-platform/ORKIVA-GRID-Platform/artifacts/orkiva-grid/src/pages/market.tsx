@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { AlertTriangle, CheckCircle2, Loader2, Send, ShieldCheck, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { Link } from 'wouter';
 import {
-  aiLabel, askSupport, bookableScreens, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
-  listAlerts, listSubmissions, listTickets, openTicket, replyTicket, screenHealth, sendAd, sendAlert, when,
-  type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing,
+  aed, aiLabel, askSupport, bookableScreens, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
+  listAlerts, listSubmissions, listTickets, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
+  type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
   type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
 } from '@/lib/market-client';
 
@@ -13,14 +13,14 @@ import {
  * with the AI's part marked so people know what it wrote and what it didn't.
  */
 
-const card = 'rounded-xl border border-card-border bg-card p-5 shadow-sm';
-const button = 'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[12px] font-bold disabled:opacity-50';
-const primary = `${button} bg-primary text-primary-foreground`;
-const quiet = `${button} border border-border bg-card text-foreground hover:border-primary/40`;
-const field = 'w-full rounded-lg border border-border bg-background px-3 py-2.5 text-[13px] outline-none focus:border-primary/60';
-const label = 'mb-1.5 block text-[11px] font-bold text-muted-foreground';
+export const card = 'rounded-xl border border-card-border bg-card p-5 shadow-sm';
+export const button = 'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[12px] font-bold disabled:opacity-50';
+export const primary = `${button} bg-primary text-primary-foreground`;
+export const quiet = `${button} border border-border bg-card text-foreground hover:border-primary/40`;
+export const field = 'w-full rounded-lg border border-border bg-background px-3 py-2.5 text-[13px] outline-none focus:border-primary/60';
+export const label = 'mb-1.5 block text-[11px] font-bold text-muted-foreground';
 
-function Page({ title, intro, children, testId }: { title: string; intro: string; children: ReactNode; testId: string }) {
+export function Page({ title, intro, children, testId }: { title: string; intro: string; children: ReactNode; testId: string }) {
   return <div className="mx-auto max-w-[1080px] space-y-5" data-testid={testId}>
     <header>
       <h1 className="text-[clamp(26px,3.4vw,38px)] font-extrabold tracking-[-.05em]">{title}</h1>
@@ -30,11 +30,11 @@ function Page({ title, intro, children, testId }: { title: string; intro: string
   </div>;
 }
 
-function Problem({ text }: { text: string }) {
+export function Problem({ text }: { text: string }) {
   return text ? <div className="rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[12px] text-destructive">{text}</div> : null;
 }
 
-function Loading() {
+export function Loading() {
   return <div className="flex items-center gap-2 text-[12px] text-muted-foreground"><Loader2 size={14} className="animate-spin" /> Loading…</div>;
 }
 
@@ -47,12 +47,12 @@ function Summary({ written }: { written: Written }) {
   </section>;
 }
 
-function Stat({ name, value, tone }: { name: string; value: ReactNode; tone?: 'good' | 'bad' | 'warn' }) {
+export function Stat({ name, value, tone }: { name: string; value: ReactNode; tone?: 'good' | 'bad' | 'warn' }) {
   const color = tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-amber-500' : tone === 'good' ? 'text-emerald-500' : '';
   return <div className={card}><div className="text-[11px] font-bold text-muted-foreground">{name}</div><div className={`mt-1 text-[26px] font-extrabold tracking-[-.04em] ${color}`}>{value}</div></div>;
 }
 
-function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
   const refresh = useCallback(async () => {
@@ -76,7 +76,10 @@ export function SendAdPage() {
   const [title, setTitle] = useState('');
   const [copy, setCopy] = useState('');
   const [file, setFile] = useState<{ name: string; dataUrl: string } | null>(null);
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(() => {
+    const wanted = new URLSearchParams(window.location.search).get('screen');
+    return wanted ? [wanted] : [];
+  });
   const [area, setArea] = useState('');
   const [from, setFrom] = useState(() => localInput(new Date(Date.now() + 3_600_000)));
   const [to, setTo] = useState(() => localInput(new Date(Date.now() + 14 * 86_400_000)));
@@ -84,6 +87,18 @@ export function SendAdPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState<Stored<Submission> | null>(null);
+  const [price, setPrice] = useState<Quote | null>(null);
+  const [priceProblem, setPriceProblem] = useState('');
+
+  useEffect(() => {
+    if (!picked.length || !from || !to) { setPrice(null); setPriceProblem(''); return; }
+    const timer = window.setTimeout(() => {
+      quote({ screens: picked, validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(), dailyHours: hours.start && hours.end ? hours : undefined })
+        .then((next) => { setPrice(next); setPriceProblem(''); })
+        .catch((problem) => { setPrice(null); setPriceProblem(problem instanceof Error ? problem.message : 'Could not price this booking'); });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [picked, from, to, hours]);
 
   const areas = useMemo(() => [...new Set((screens.data ?? []).map((s) => s.area))], [screens.data]);
   const shown = (screens.data ?? []).filter((s) => !area || s.area === area);
@@ -140,13 +155,21 @@ export function SendAdPage() {
         <div className="flex items-center justify-between"><div className="text-[13px] font-extrabold">3. Screens</div><span className="text-[11px] text-muted-foreground">{picked.length} picked</span></div>
         <select className={field} value={area} onChange={(e) => setArea(e.target.value)}><option value="">All areas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
         <Problem text={screens.error} />
-        {!screens.data ? <Loading /> : shown.length === 0 ? <p className="text-[12px] text-muted-foreground">No screens with a valid permit yet.</p> : <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
+        {!screens.data ? <Loading /> : shown.length === 0 ? <p className="text-[12px] text-muted-foreground">No screens are open for booking yet. A screen needs a valid permit and a price from its owner.</p> : <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
           {shown.map((s: BookableScreen) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[12px] ${picked.includes(s.id) ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
             <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
             <span className="min-w-0 flex-1"><span className="block truncate font-bold">{s.name}</span><span className="text-muted-foreground">{s.area} · {s.venue} · {s.owner}</span></span>
+            <span className="shrink-0 font-bold">{aed(s.dailyAed)}<span className="font-normal text-muted-foreground"> a day</span></span>
           </label>)}
         </div>}
         {shown.length > 0 && <button type="button" className="text-[11px] font-bold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
+        <Problem text={priceProblem} />
+        {price && <div className="rounded-lg border border-border p-3 text-[12px]" data-testid="send-ad-quote">
+          <div className="flex justify-between"><span className="text-muted-foreground">{price.days} {price.days === 1 ? 'day' : 'days'} on {price.lines.length} {price.lines.length === 1 ? 'screen' : 'screens'}{price.dayShare < 1 ? `, ${Math.round(price.dayShare * 100)}% of each day` : ''}</span><span>{aed(price.subtotalAed)}</span></div>
+          <div className="flex justify-between"><span className="text-muted-foreground">VAT 5%</span><span>{aed(price.vatAed)}</span></div>
+          <div className="mt-1 flex justify-between border-t border-border pt-1 font-extrabold"><span>Total</span><span>{aed(price.totalAed)}</span></div>
+          <p className="mt-1 text-muted-foreground">The slots are held while the regulator reviews it. You get the invoice when it's approved, and pay nothing if it's refused.</p>
+        </div>}
         <Problem text={error} />
         <button className={`${primary} w-full`} disabled={busy} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Check and send</button>
         {sent && <div className="rounded-lg border border-border p-3 text-[12px]">
@@ -161,7 +184,8 @@ export function SendAdPage() {
       {!mine.data ? <Loading /> : mine.data.length === 0 ? <p className="mt-2 text-[12px] text-muted-foreground">Nothing sent yet.</p> : <div className="mt-3 divide-y divide-border">
         {mine.data.map((s) => <div key={s.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[12px]">
           <span className="min-w-0 flex-1 font-bold">{s.data.title}</span>
-          <span className="text-muted-foreground">{s.data.screens.length} screens · {when(s.createdAt)}</span>
+          <span className="text-muted-foreground">{s.data.screens.length} screens · {when(s.createdAt)}{s.data.price ? ` · ${aed(s.data.price.totalAed)}` : ''}</span>
+          {s.status === 'approved' && s.data.invoiceId && <Link href="/billing" className="text-[11px] font-bold text-primary">Invoice</Link>}
           <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${s.status === 'approved' ? 'bg-emerald-500/10 text-emerald-500' : s.status === 'refused' ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-500'}`}>{s.status === 'waiting' ? 'Waiting for the regulator' : s.status === 'approved' ? 'Approved' : 'Refused'}</span>
           {s.data.decision?.note && <span className="basis-full text-muted-foreground">Regulator's note: {s.data.decision.note}</span>}
         </div>)}

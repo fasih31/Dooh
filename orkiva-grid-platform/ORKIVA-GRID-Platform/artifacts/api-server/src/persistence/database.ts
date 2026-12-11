@@ -13,6 +13,7 @@ const migrations = [
   "0002_plans_and_preferences.sql",
   "0003_screen_governance.sql",
   "0004_marketplace_records.sql",
+  "0005_marketplace_commerce.sql",
 ] as const;
 
 export function persistenceMode(): "postgresql" | "reference-memory" {

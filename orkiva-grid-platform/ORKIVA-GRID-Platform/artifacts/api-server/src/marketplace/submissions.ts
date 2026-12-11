@@ -10,6 +10,7 @@ import { clean, GovernanceError, issueApproval, logAction, permitStatus, uploadC
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
+import { confirmBooking, holdBooking, quoteBooking, releaseBooking, type Listing, type Quote } from "./commerce";
 
 /**
  * A brand sends an ad to the regulator in one step. ORKIVA checks it against
@@ -30,6 +31,10 @@ export type Submission = {
   copy: string;
   check: { verdict: "clear" | "needs_changes" | "likely_refused"; summary: string; findings: ContentFinding[]; imageText: string | null; ai: AiTrace };
   submittedBy: { id: string; name: string; organization: string };
+  /** The booking holding these screens, and the invoice once approved. */
+  bookingId?: string;
+  invoiceId?: string;
+  price?: { subtotalAed: number; vatAed: number; totalAed: number; days: number };
   decision?: { by: string; name: string; at: string; note: string; tid?: string };
 };
 
@@ -37,12 +42,16 @@ export type SubmissionStatus = "waiting" | "approved" | "refused";
 
 const MAX_DAYS = 366;
 
-/** Screens a brand may pick: every registered screen with a valid permit. */
+/** Screens a brand may pick: listed by their owner, open for bookings, with a valid permit. */
 export async function bookableScreens() {
   const now = new Date();
+  const listings = new Map((await recordStore().list<Listing>("listing", { statuses: ["active"], limit: 2_000 })).map((row) => [row.id, row.data]));
   return (await governanceStore().listScreens())
-    .filter((screen) => permitStatus(screen, now) === "valid")
-    .map((screen) => ({ id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName }))
+    .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id))
+    .map((screen) => {
+      const listing = listings.get(screen.id)!;
+      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots };
+    })
     .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
 }
 
@@ -67,6 +76,8 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   if (!validDailyHours(dailyHours)) throw new GovernanceError(422, "HOURS_INVALID", "Hours must look like 07:00 and 23:00, and differ");
   const copy = clean(input.copy, 600);
   const title = clean(input.title, 120);
+  // Price it and check every screen has room before anything is uploaded.
+  const quote: Quote = await quoteBooking(screens, validFrom, validTo, dailyHours);
 
   const creative = await uploadCreative(session, { title, dataUrl: input.dataUrl });
   const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof input.dataUrl === "string"
@@ -94,6 +105,9 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
       submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
     },
   };
+  const booking = await holdBooking(session, record.id, creative.title, quote);
+  record.data.bookingId = booking.id;
+  record.data.price = { subtotalAed: quote.subtotalAed, vatAed: quote.vatAed, totalAed: quote.totalAed, days: quote.days };
   await recordStore().put(record);
   await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict });
   return record;
@@ -130,11 +144,14 @@ export async function decideSubmission(session: SessionClaims, id: string, input
     });
     tid = approval.tid;
   }
+  let invoiceId: string | undefined;
+  if (decision === "approve") invoiceId = (await confirmBooking(session, found.data.bookingId))?.id;
+  else await releaseBooking(found.data.bookingId);
   const updated: StoredRecord<Submission> = {
     ...found,
     status: decision === "approve" ? "approved" : "refused",
     updatedAt: at,
-    data: { ...found.data, decision: { by: session.sub, name: session.name, at, note, tid } },
+    data: { ...found.data, invoiceId, decision: { by: session.sub, name: session.name, at, note, tid } },
   };
   await records.put(updated);
   await logAction(session, `submission.${updated.status}`, found.id, { tid: tid ?? null, note: note || null });
