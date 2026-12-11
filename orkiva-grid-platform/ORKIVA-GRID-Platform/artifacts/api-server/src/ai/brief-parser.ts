@@ -64,19 +64,47 @@ export function parseFlightDays(text: string): number | null {
   return null;
 }
 
+const WEEKDAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+/** Today's calendar date in the UAE (UTC+4, no daylight saving), as a UTC-midnight Date. */
+function uaeDate(now: Date): Date {
+  const shifted = new Date(now.getTime() + 4 * 3_600_000);
+  return new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()));
+}
+
+function addDays(date: Date, days: number): string {
+  return new Date(date.getTime() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 export function parseStartDate(text: string, today = new Date()): string | null {
   const iso = text.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const base = uaeDate(today);
   const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
   const named = text.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i);
   if (named) {
     const monthIndex = months.indexOf(named[2].slice(0, 3).toLowerCase());
-    let year = today.getUTCFullYear();
-    const candidate = Date.UTC(year, monthIndex, Number(named[1]));
-    if (candidate < Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())) year += 1;
+    let year = base.getUTCFullYear();
+    if (Date.UTC(year, monthIndex, Number(named[1])) < base.getTime()) year += 1;
     return new Date(Date.UTC(year, monthIndex, Number(named[1]))).toISOString().slice(0, 10);
   }
+  if (/\btomorrow\b|غدا|بكرة/i.test(text)) return addDays(base, 1);
+  if (/\b(?:from|starting|start)\s+today\b|اليوم/i.test(text)) return addDays(base, 0);
+  if (/\bnext week\b|الأسبوع القادم/i.test(text)) return addDays(base, 7 - base.getUTCDay() || 7);
+  const weekday = text.match(/\b(?:(next|this|on|from|starting)\s+)(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/i);
+  if (weekday) {
+    const target = WEEKDAY_NAMES.indexOf(weekday[2].slice(0, 3).toLowerCase());
+    let ahead = (target - base.getUTCDay() + 7) % 7;
+    if (ahead === 0) ahead = 7;
+    return addDays(base, ahead);
+  }
   return null;
+}
+
+/** Keep only the parts of a phrase that describe people, not money, dates or durations. */
+export function cleanAudience(raw: string): string {
+  const noise = /\b(aed|dhs|dirhams?|budget|week|weeks|day|days|month|months|from|starting|next|tomorrow|today|launch|campaign)\b|\d/i;
+  return raw.split(/,|;|\band\b(?=\s+(?:aed|\d))/i).map((part) => part.trim()).filter((part) => part.length >= 3 && !noise.test(part)).join(", ");
 }
 
 export function matchAreas(text: string, knownLocations: string[]): string[] {
@@ -110,13 +138,13 @@ export function parseBriefWithRules(text: string, knownLocations: string[], fall
   const languages: Array<"en" | "ar"> = /arabic|عربي|ar\b/i.test(text) || ARABIC.test(text) ? ["en", "ar"] : ["en"];
   if (/bilingual|both languages|english and arabic|arabic and english/i.test(text) && !languages.includes("ar")) languages.push("ar");
   const orientation = /\bportrait\b|vertical/i.test(text) ? "portrait" : /\blandscape\b|horizontal/i.test(text) ? "landscape" : "any";
-  const audienceMatch = text.match(/(?:target(?:ing)?|reach|for|audience[:\s])\s+([^.;\n]{4,80})/i);
+  const audienceMatch = text.match(/(?:target(?:ing)?|reach|audience[:\s])\s+([^.;\n]{4,80})/i) ?? text.match(/\bfor\s+([^.;\n]{4,80})/i);
   return {
     objective,
     objectiveText: text.trim().slice(0, 240),
     areas: matchAreas(text, knownLocations),
     venueTypes,
-    audience: audienceMatch ? audienceMatch[1].trim() : "",
+    audience: audienceMatch ? cleanAudience(audienceMatch[1]) : "",
     budgetAed: budget,
     flightDays: parseFlightDays(text) ?? 14,
     startDate: parseStartDate(text),

@@ -147,7 +147,7 @@ export function parseRuleWithPatterns(text: string): { rule: TriggerRuleDraft | 
     unmatched.push(text);
     return { rule: null, unmatched };
   }
-  const validated = validateRule({ name: text.slice(0, 60), text, action, creativeName: creative ? creative[1] : null, conditions, cooldownMinutes: 30 });
+  const validated = validateRule({ name: ruleName(text), text, action, creativeName: creative ? creative[1] : null, conditions, cooldownMinutes: 30 });
   return validated.ok ? { rule: validated.rule, unmatched } : { rule: null, unmatched: [text, ...validated.errors] };
 }
 
@@ -189,9 +189,45 @@ export function evaluateRule(rule: TriggerRuleDraft, signals: SignalSnapshot): {
   return { fires: results.length > 0 && results.every((result) => result.met), results };
 }
 
+function describeCondition(condition: Condition): string {
+  const { signal, op, value } = condition;
+  const yes = value === true;
+  const words: Record<Operator, string> = { ">": "above", ">=": "at least", "<": "below", "<=": "at most", "==": "is", "!=": "is not", includes: "includes" };
+  switch (signal) {
+    case "temperature_c": return `it's ${words[op]} ${value}°C`;
+    case "humidity_percent": return `humidity is ${words[op]} ${value}%`;
+    case "rain": return yes === (op !== "!=") ? "it's raining" : "it isn't raining";
+    case "is_ramadan": return yes === (op !== "!=") ? "it's Ramadan" : "it isn't Ramadan";
+    case "after_iftar": return yes === (op !== "!=") ? "it's after iftar" : "it's before iftar";
+    case "prayer_window": return yes === (op !== "!=") ? "it's prayer time" : "it isn't prayer time";
+    case "minutes_to_iftar": return op === "<" || op === "<=" ? `iftar is within ${value} minutes` : `iftar is more than ${value} minutes away`;
+    case "traffic_level": return `traffic is level ${value}${op === ">=" ? " or heavier" : op === "<=" ? " or lighter" : ""} (1 light to 4 severe)`;
+    case "weekday": return op === "!=" ? `it isn't ${String(value)}` : `it's ${String(value)}`;
+    case "match_result": {
+      const [result, team] = String(value).split(":");
+      const outcome = result === "win" ? "wins" : result === "loss" ? "loses" : "draws";
+      return `${team ? team.replace(/\b\w/g, (letter) => letter.toUpperCase()) : "the team"} ${outcome}`;
+    }
+    case "event_active": return `${String(value)} is on`;
+    default: return `${SIGNALS[signal].label.toLowerCase()} ${words[op]} ${String(value)}`;
+  }
+}
+
+function ruleName(text: string): string {
+  const clean = text.trim().replace(/\s+/g, " ");
+  if (clean.length <= 60) return clean;
+  const cut = clean.slice(0, 60);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > 30 ? cut.lastIndexOf(" ") : 60)}…`;
+}
+
 export function describeRule(rule: TriggerRuleDraft): string {
-  const words: Record<Operator, string> = { ">": "above", ">=": "from", "<": "below", "<=": "at most", "==": "is", "!=": "is not", includes: "includes" };
-  const parts = rule.conditions.map((condition) => `${SIGNALS[condition.signal].label.toLowerCase()} ${words[condition.op]} ${String(condition.value)}`);
+  const times = rule.conditions.filter((condition) => condition.signal === "local_time");
+  const from = times.find((condition) => condition.op === ">=" || condition.op === ">");
+  const until = times.find((condition) => condition.op === "<" || condition.op === "<=");
+  const parts = rule.conditions.filter((condition) => condition !== from && condition !== until).map(describeCondition);
+  if (from && until) parts.push(`it's between ${from.value} and ${until.value}`);
+  else if (from) parts.push(`it's after ${from.value}`);
+  else if (until) parts.push(`it's before ${until.value}`);
   const verb = rule.action === "pause" ? "Pause" : rule.action === "boost" ? "Play more often" : "Show";
-  return `${verb} ${rule.creativeName ? `"${rule.creativeName}"` : "the ad"} when ${parts.join(" and ")}.`;
+  return `${verb} ${rule.creativeName ? `the "${rule.creativeName}" ad` : "the ad"} when ${parts.join(" and ")} (UAE time).`;
 }

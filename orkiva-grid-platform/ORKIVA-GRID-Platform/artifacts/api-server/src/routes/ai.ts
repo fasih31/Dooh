@@ -7,13 +7,14 @@ import { inspectAiInput } from "../security/ai-policy";
 import { saveGeneratedPlan } from "../persistence/experience-repository";
 import { AI_MODEL, aiConfigured, askForJson, rulesTrace, type ImageInput } from "../ai/gateway";
 import { loadInventory } from "../ai/inventory-source";
-import { parseBriefWithRules, parseBudgetAed, parseFlightDays, parseStartDate } from "../ai/brief-parser";
+import { matchAreas, parseBriefWithRules, parseBudgetAed, parseFlightDays, parseStartDate } from "../ai/brief-parser";
 import { buildPlans, PLANNING_ASSUMPTIONS, PERMIT_LEAD_DAYS } from "../ai/optimizer";
 import { checkLegibility, countWords, LEGIBILITY_RULES } from "../ai/legibility";
 import { CONTENT_RULE_PACK_VERSION, CONTENT_RULES, mergeFindings, permitPack, runContentRules, verdictFor, type ContentFinding, type Severity } from "../ai/content-rules";
 import { packageUnsoldSlots, passportCompleteness, suggestFloorPrice } from "../ai/pricing";
 import { describeRule, evaluateRule, parseRuleWithPatterns, SIGNALS, validateRule, type SignalName, type TriggerRuleDraft } from "../ai/triggers-engine";
 import { clearManualSignal, currentSignals, setManualSignal } from "../ai/signals";
+import { readPassportNotes } from "../ai/passport-notes";
 import { BRIEF_SCHEMA, mergeBrief, type ModelBrief } from "../ai/brief-merge";
 
 /**
@@ -199,7 +200,7 @@ router.post("/ai/creative/variants", async (req, res, next) => {
     if (aiConfigured() && aiBudgetLeft(session)) {
       const answer = await askForJson<{ variants: ModelVariant[] }>({
         feature: "creative_variants",
-        system: `You write copy for digital out-of-home screens in the UAE. People see a screen for a few seconds, so each headline has at most ${LEGIBILITY_RULES.maxWordsWhenMoving} words. Write Arabic natively, not as a word-for-word translation. Follow UAE advertising norms: no alcohol, gambling or pork, modest imagery, no unsupported superlatives such as "best" or "number one", and no political or religious themes. Never invent prices, discounts or dates that the request does not give. ${SAFETY_NOTE}`,
+        system: `You write copy for digital out-of-home screens in the UAE. People see a screen for a few seconds, so each headline has at most ${LEGIBILITY_RULES.maxWordsMoving} words. Write Arabic natively, not as a word-for-word translation. Follow UAE advertising norms: no alcohol, gambling or pork, modest imagery, no unsupported superlatives such as "best" or "number one", and no political or religious themes. Never invent prices, discounts or dates that the request does not give. ${SAFETY_NOTE}`,
         prompt: `Write ${count} variants${languages.includes("ar") ? ", about half in Arabic" : " in English"}.\n<copy>\nProduct or brand: ${clean["product"] ?? product}\nOffer: ${clean["offer"] || "none given"}\nTone: ${clean["tone"] || "brand default"}\nAudience: ${clean["audience"] || "not stated"}\n</copy>`,
         schema: VARIANTS_SCHEMA,
         effort: "medium",
@@ -366,7 +367,7 @@ router.post("/ai/screen-passport", async (req, res, next) => {
   }
   try {
     let extracted: Partial<ModelPassport> = {};
-    let trace = rulesTrace("screen_passport", aiConfigured() ? "AI budget for this period is used up; owner's entries only." : "No AI key configured; owner's entries only.", 50);
+    let trace = rulesTrace("screen_passport", aiConfigured() ? "AI budget for this period is used up; owner's entries and notes only." : "No AI key configured; owner's entries and notes only.", 50);
     if (aiConfigured() && (photos.length || clean["notes"]) && aiBudgetLeft(session)) {
       const answer = await askForJson<ModelPassport>({
         feature: "screen_passport",
@@ -379,25 +380,30 @@ router.post("/ai/screen-passport", async (req, res, next) => {
       trace = answer.trace;
       if (answer.value) extracted = answer.value;
     }
+    const inventoryForAreas = await loadInventory();
+    const knownAreas = [...new Set(inventoryForAreas.screens.map((screen) => screen.location))];
+    const fromNotes = readPassportNotes(clean["notes"] ?? "", (value) => matchAreas(value, knownAreas)) as Record<string, string | number | undefined>;
     const passport: Record<string, unknown> = {};
-    const fieldSources: Record<string, "owner" | "ai" | "missing"> = {};
+    const fieldSources: Record<string, "owner" | "notes" | "ai" | "missing"> = {};
     for (const field of PASSPORT_TEXT_FIELDS) {
       const owner = clean[field];
+      const noted = typeof fromNotes[field] === "string" ? String(fromNotes[field]) : "";
       const ai = typeof extracted[field] === "string" ? String(extracted[field]).slice(0, 160) : "";
-      passport[field] = owner || ai || "";
-      fieldSources[field] = owner ? "owner" : ai ? "ai" : "missing";
+      passport[field] = owner || noted || ai || "";
+      fieldSources[field] = owner ? "owner" : noted ? "notes" : ai ? "ai" : "missing";
     }
     for (const field of ["widthM", "heightM", "viewingDistanceM", "dwellSeconds", "footfall"] as const) {
       const owner = numbers[field];
+      const noted = typeof fromNotes[field] === "number" && Number(fromNotes[field]) > 0 ? Number(fromNotes[field]) : undefined;
       const ai = extracted[field];
-      // Footfall is a commercial claim: only the owner's figure is used.
+      // Footfall is a commercial claim: only the owner's own figure is used, never an AI estimate.
       const aiValue = field !== "footfall" && typeof ai === "number" && ai > 0 && ai < 10_000 ? ai : undefined;
-      passport[field] = owner ?? aiValue ?? null;
-      fieldSources[field] = owner ? "owner" : aiValue ? "ai" : "missing";
+      passport[field] = owner ?? noted ?? aiValue ?? null;
+      fieldSources[field] = owner ? "owner" : noted ? "notes" : aiValue ? "ai" : "missing";
     }
     passport["photos"] = photos.length ? Array.from({ length: photos.length }, (_, index) => `photo-${index + 1}`) : [];
     if (extracted.environment && passport["category"] && !/indoor|outdoor/i.test(String(passport["category"]))) passport["category"] = `${passport["category"]} / ${extracted.environment}`;
-    const inventory = await loadInventory();
+    const inventory = inventoryForAreas;
     const floor = passport["category"] && passport["location"] && passport["footfall"]
       ? suggestFloorPrice({ category: String(passport["category"]), location: String(passport["location"]), footfall: Number(passport["footfall"]), uptime: numbers["uptime"], resolution: String(passport["resolution"] ?? ""), orientation: String(passport["orientation"] ?? "") }, inventory.screens)
       : null;

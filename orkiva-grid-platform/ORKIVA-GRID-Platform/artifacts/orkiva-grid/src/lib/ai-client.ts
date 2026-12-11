@@ -32,7 +32,7 @@ export type ImagePayload = { mediaType: 'image/jpeg' | 'image/png' | 'image/webp
 export type FloorPrice = { suggestedCpm: number; rangeLow: number; rangeHigh: number; comparables: Array<{ id: string; name: string; location: string; cpm: number; footfall: number }>; adjustments: string[]; basis: string };
 export type SlotPackage = { id: string; label: string; hours: string; days: string; discountPercent: number; cpm: number; note: string };
 export type PassportResponse = {
-  passport: Record<string, unknown>; fieldSources: Record<string, 'owner' | 'ai' | 'missing'>; completeness: { percent: number; missing: string[] };
+  passport: Record<string, unknown>; fieldSources: Record<string, 'owner' | 'notes' | 'ai' | 'missing'>; completeness: { percent: number; missing: string[] };
   observations: string[]; questionsForOwner: string[]; floorPrice: FloorPrice | null; packages: SlotPackage[]; nextSteps: string; inventorySource: string; ai: AiTrace;
 };
 
@@ -65,7 +65,8 @@ export const parseMoment = (text: string) => post<ParseMomentResponse>('/api/ai/
 export const evaluateMoment = (rule: MomentRule) => post<{ fires: boolean; results: ConditionResult[]; description: string; signals: SignalSnapshot }>('/api/ai/triggers/evaluate', { rule });
 export const listMoments = () => request<{ rules: SavedMoment[] }>('/api/ai/triggers');
 export const saveMoment = (rule: MomentRule) => post<SavedMoment>('/api/ai/triggers', { rule });
-export const deleteMoment = (id: string) => request<void>(`/api/ai/triggers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+// The API requires a JSON body on every change, so the delete sends an empty object.
+export const deleteMoment = (id: string) => request<void>(`/api/ai/triggers/${encodeURIComponent(id)}`, { method: 'DELETE', body: '{}' });
 export const getSignals = () => request<{ snapshot: SignalSnapshot; definitions: Record<string, { kind: string; label: string }> }>('/api/ai/signals');
 
 /** Reads a chosen image file, scales it so its longer side is at most 1600 px, and returns it as JPEG base64. */

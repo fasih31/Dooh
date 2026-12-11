@@ -70,3 +70,21 @@ test("validation rejects unknown signals and wrong types", () => {
   assert.equal(validateRule({ action: "launch", conditions: [{ signal: "rain", op: "==", value: true }] }).ok, false);
   assert.equal(validateRule({ action: "show", conditions: [{ signal: "local_time", op: ">=", value: "25:00" }] }).ok, false);
 });
+
+test("rule descriptions read as plain sentences", () => {
+  const parsed = parseRuleWithPatterns("Show the iced coffee ad when it is above 38 degrees between 12pm and 4pm");
+  assert.ok(parsed.rule);
+  assert.equal(describeRule(parsed.rule), 'Show the "iced coffee" ad when it\'s above 38°C and it\'s between 12:00 and 16:00 (UAE time).');
+});
+
+test("a screen owner's notes fill the passport without AI", async () => {
+  const { readPassportNotes } = await import("../passport-notes.ts");
+  const found = readPassportNotes("55 inch portrait screen at a cafe entrance in Dubai Marina, open 7am to 11pm, about 2,500 people a day, full HD", (text) => (/marina/i.test(text) ? ["Dubai Marina"] : []));
+  assert.equal(found.orientation, "Portrait");
+  assert.equal(found.operatingHours, "07:00–23:00");
+  assert.equal(found.location, "Dubai Marina");
+  assert.equal(found.footfall, 2500);
+  assert.equal(found.resolution, "1080x1920");
+  assert.equal(found.category, "Food & Beverage / Indoor");
+  assert.ok(found.heightM! > found.widthM!);
+});

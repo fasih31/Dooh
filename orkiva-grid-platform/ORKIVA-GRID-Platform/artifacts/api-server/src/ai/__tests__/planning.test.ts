@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseBriefWithRules, parseBudgetAed, parseFlightDays } from "../brief-parser.ts";
+import { cleanAudience, parseBriefWithRules, parseBudgetAed, parseFlightDays, parseStartDate } from "../brief-parser.ts";
 import { buildPlans, toPercentages, addWorkingDays, isBookable } from "../optimizer.ts";
 import { screens } from "./fixtures.ts";
 
@@ -73,4 +73,19 @@ test("percentages always total 100", () => {
 test("working days skip the UAE weekend", () => {
   // Friday 2026-12-11 plus one working day is Monday 2026-12-14.
   assert.equal(addWorkingDays(new Date("2026-12-11T00:00:00Z"), 1).toISOString().slice(0, 10), "2026-12-14");
+});
+
+test("relative start dates are read in UAE time", () => {
+  // Friday 11 Dec 2026, 21:00 UTC is already Saturday 12 Dec in Dubai.
+  const now = new Date("2026-12-11T21:00:00Z");
+  assert.equal(parseStartDate("start next Sunday", now), "2026-12-13");
+  assert.equal(parseStartDate("going live tomorrow", now), "2026-12-13");
+  assert.equal(parseStartDate("from 3 Jan", now), "2027-01-03");
+  assert.equal(parseStartDate("no date here", now), null);
+});
+
+test("the audience keeps people and drops money, dates and durations", () => {
+  assert.equal(cleanAudience("two weeks from next Sunday, young professionals, AED 60,000"), "young professionals");
+  const brief = parseBriefWithRules("Launch our iced coffee in Dubai Marina for two weeks, targeting young professionals, AED 60,000", ["Dubai Marina"]);
+  assert.equal(brief.audience, "young professionals");
 });
