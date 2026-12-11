@@ -1,0 +1,115 @@
+import express, { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
+import { logger } from "../lib/logger";
+import type { ScreenRecord } from "../governance/store";
+import { subscribeScreen } from "../governance/events";
+import { GovernanceError, authenticateDevice, heartbeat, manifestFor, mediaFor, recordPlays } from "../governance/service";
+
+/**
+ * The API screens talk to: /api/player/... It is signed in with the screen's
+ * own device key, not a person's session, and has its own rate limit.
+ */
+const router: IRouter = Router();
+const screenOf = Symbol("orkiva.player.screen");
+type PlayerRequest = Request & { [screenOf]?: ScreenRecord };
+
+const WINDOW_MS = 60_000;
+const MAX_PER_WINDOW = 120;
+const hits = new Map<string, { count: number; resetAt: number }>();
+
+function limit(key: string): boolean {
+  const now = Date.now();
+  const entry = hits.get(key);
+  if (!entry || entry.resetAt <= now) {
+    hits.set(key, { count: 1, resetAt: now + WINDOW_MS });
+    if (hits.size > 50_000) for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k);
+    return true;
+  }
+  entry.count += 1;
+  return entry.count <= MAX_PER_WINDOW;
+}
+
+router.use((req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (!limit(`ip:${req.ip}`)) return res.status(429).json({ error: "Too many requests", code: "RATE_LIMITED" });
+  return next();
+});
+router.use(express.json({ limit: "256kb", strict: true, type: "application/json" }));
+
+async function device(req: Request, res: Response, next: NextFunction) {
+  try {
+    const screen = await authenticateDevice(req.header("authorization"));
+    if (!screen) return res.status(401).json({ error: "A valid screen key is required", code: "DEVICE_AUTH_REQUIRED" });
+    if (!limit(`screen:${screen.id}`)) return res.status(429).json({ error: "Too many requests", code: "RATE_LIMITED" });
+    (req as PlayerRequest)[screenOf] = screen;
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}
+
+const screen = (req: Request) => (req as PlayerRequest)[screenOf]!;
+
+function fail(res: Response, error: unknown) {
+  if (error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code });
+  logger.error({ event: "player.error", message: error instanceof Error ? error.message : String(error) }, "Player request failed");
+  return res.status(500).json({ error: "The request could not be completed", code: "INTERNAL_ERROR" });
+}
+
+router.get("/manifest", device, async (req, res) => {
+  try {
+    res.json(await manifestFor(screen(req)));
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+router.get("/media/:creativeId", device, async (req, res) => {
+  try {
+    const creative = await mediaFor(screen(req), String(req.params["creativeId"] ?? ""));
+    res.setHeader("Content-Type", creative.mime);
+    res.setHeader("X-Content-SHA256", creative.sha256);
+    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    res.send(creative.bytes);
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+router.post("/heartbeat", device, async (req, res) => {
+  try {
+    await heartbeat(screen(req), (req.body ?? {}) as Record<string, unknown>);
+    res.json({ ok: true, serverTime: new Date().toISOString() });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+router.post("/plays", device, async (req, res) => {
+  try {
+    const result = await recordPlays(screen(req), (req.body as { plays?: unknown } | undefined)?.plays);
+    res.status(201).json({ recorded: result.recorded.length, violations: result.violations, lastSeq: result.recorded.at(-1)?.seq ?? null });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+/** Live channel: the regulator's Pull reaches connected screens at once. */
+router.get("/events", device, (req, res) => {
+  const current = screen(req);
+  res.status(200);
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders();
+  res.write(`event: hello\ndata: ${JSON.stringify({ screenId: current.id, at: new Date().toISOString() })}\n\n`);
+  const unsubscribe = subscribeScreen(current.id, (event) => {
+    res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+  });
+  const ping = setInterval(() => res.write(`: ping\n\n`), 25_000);
+  req.on("close", () => {
+    clearInterval(ping);
+    unsubscribe();
+  });
+});
+
+export default router;
