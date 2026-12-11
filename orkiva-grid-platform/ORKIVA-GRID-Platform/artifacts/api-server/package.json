@@ -9,7 +9,7 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:governance": "node ./scripts/test-governance.mjs",
-    "test:marketplace": "node ./scripts/test-governance.mjs src/marketplace/__tests__/marketplace.test.ts"
+    "test:marketplace": "node ./scripts/test-governance.mjs src/marketplace/__tests__/marketplace.test.ts && node ./scripts/test-governance.mjs src/marketplace/__tests__/commerce.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

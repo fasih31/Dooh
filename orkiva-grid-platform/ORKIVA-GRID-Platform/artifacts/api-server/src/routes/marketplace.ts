@@ -9,6 +9,10 @@ import { bookableScreens, decideSubmission, listSubmissions, submitAd, type Subm
 import { endAlert, issueAlert, listAlerts } from "../marketplace/alerts";
 import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../marketplace/insights";
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
+import {
+  adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, quoteFor,
+  requestPayout, setListing,
+} from "../marketplace/commerce";
 
 /** The simple marketplace: one API for the four spaces, under /api/market/... */
 const router: IRouter = Router();
@@ -99,5 +103,19 @@ router.post("/market/support/ask", handle(async (req, res, session) => {
 router.get("/market/tickets", handle(async (req, _res, session) => ({ tickets: await listTickets(session, statuses(req.query.status)) })));
 router.post("/market/tickets", handle(async (req, _res, session) => openTicket(session, body(req)), 201));
 router.post("/market/tickets/:id/reply", handle(async (req, _res, session) => replyTicket(session, String(req.params.id), body(req))));
+
+// Listings, bookings and money
+router.get("/market/map", handle(async (_req, _res, session) => marketMap(session)));
+router.get("/market/listings", handle(async (_req, _res, session) => ({ screens: await listListings(session) })));
+router.put("/market/listings/:screenId", handle(async (req, _res, session) => setListing(session, String(req.params.screenId), body(req))));
+router.post("/market/quote", handle(async (req, _res, session) => quoteFor(session, body(req))));
+router.get("/market/bookings", handle(async (_req, _res, session) => ({ bookings: await listBookings(session) })));
+router.get("/market/invoices", handle(async (_req, _res, session) => ({ invoices: await listInvoices(session) })));
+router.post("/market/invoices/:id/pay", handle(async (req, _res, session) => payInvoice(session, String(req.params.id))));
+router.post("/market/invoices/:id/mark-paid", handle(async (req, _res, session) => markInvoicePaid(session, String(req.params.id), body(req))));
+router.get("/market/earnings", handle(async (_req, _res, session) => ownerEarnings(session)));
+router.post("/market/payouts", handle(async (req, _res, session) => requestPayout(session, body(req)), 201));
+router.post("/market/payouts/:id/decision", handle(async (req, _res, session) => decidePayout(session, String(req.params.id), body(req))));
+router.get("/market/admin", handle(async (_req, _res, session) => adminOverview(session)));
 
 export default router;

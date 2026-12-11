@@ -6,6 +6,7 @@ import { signingKey } from "../../governance/keys";
 import { GovernanceError, recordPlays, registerScreen } from "../../governance/service";
 import { setRecordStoreForTests } from "../records";
 import { spaceOf } from "../spaces";
+import { setListing } from "../commerce";
 import { decideSubmission, listSubmissions, submitAd } from "../submissions";
 import { alertsForScreen, endAlert, issueAlert, verifyAlert } from "../alerts";
 import { brandResults, governmentReport, healthReasons, hourlyPrices, screenHealth } from "../insights";
@@ -32,7 +33,9 @@ beforeEach(() => {
 });
 
 async function screen(area = "Dubai Marina", permit = true) {
-  return registerScreen(owner, { name: `Screen ${area}`, area, venue: "Mall", permitRef: permit ? "DM-1" : undefined, permitExpiresOn: permit ? inDays(200).slice(0, 10) : undefined }, false);
+  const made = await registerScreen(owner, { name: `Screen ${area}`, area, venue: "Mall", permitRef: permit ? "DM-1" : undefined, permitExpiresOn: permit ? inDays(200).slice(0, 10) : undefined }, false);
+  await setListing(owner, made.screen.id, { dailyAed: 500, slots: 6 });
+  return made;
 }
 
 test("each person lands in exactly one of four spaces", () => {

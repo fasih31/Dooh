@@ -1,0 +1,249 @@
+import { useState } from 'react';
+import { Link } from 'wouter';
+import {
+  adminOverview, aed, decidePayout, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
+  requestPayout, saveListing, when, type InvoiceRow, type ListingRow,
+} from '@/lib/market-client';
+import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
+
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' });
+const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : 'Something went wrong');
+
+function InvoiceState({ row }: { row: InvoiceRow }) {
+  if (row.status === 'paid') return <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-600">Paid</span>;
+  if (row.overdue) return <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive">Overdue</span>;
+  return <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-600">Due {day(row.data.dueOn)}</span>;
+}
+
+// ------------------------------------------------------------------ owners and team: prices and slots
+
+function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
+  const current = row.listing;
+  const [dailyAed, setDaily] = useState(String(current?.dailyAed ?? ''));
+  const [slots, setSlots] = useState(String(current?.slots ?? 6));
+  const [lat, setLat] = useState(current?.latitude != null ? String(current.latitude) : '');
+  const [lng, setLng] = useState(current?.longitude != null ? String(current.longitude) : '');
+  const [paused, setPaused] = useState(current?.paused ?? false);
+  const [pausedNote, setNote] = useState(current?.pausedNote ?? '');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [problem, setProblem] = useState('');
+
+  const save = async () => {
+    setBusy(true); setProblem(''); setMessage('');
+    try {
+      await saveListing(row.screenId, {
+        dailyAed: Number(dailyAed), slots: Number(slots), paused, pausedNote: paused ? pausedNote : '',
+        latitude: lat.trim() ? Number(lat) : null, longitude: lng.trim() ? Number(lng) : null,
+      });
+      setMessage('Saved. Brands see the new price straight away.');
+      onSaved();
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+
+  return <div className={card} data-testid={`listing-${row.screenId}`}>
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div><b className="text-[14px]">{row.name}</b><div className="text-[12px] text-muted-foreground">{row.area} · {row.venue} · {row.owner}</div></div>
+      <div className="text-right text-[11px] text-muted-foreground">
+        <div>Permit: {row.permitStatus}</div>
+        <div>{row.bookedNow} booked right now</div>
+        {!current && <div className="font-bold text-amber-600">Not listed yet, brands can't book it</div>}
+      </div>
+    </div>
+    <div className="mt-3 grid gap-3 sm:grid-cols-4">
+      <label><span className={label}>Price per day (AED)</span><input className={field} inputMode="decimal" value={dailyAed} onChange={(e) => setDaily(e.target.value)} /></label>
+      <label><span className={label}>Ads at once (slots)</span><input className={field} inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} /></label>
+      <label><span className={label}>Latitude</span><input className={field} placeholder={row.latitude.toFixed(4)} value={lat} onChange={(e) => setLat(e.target.value)} /></label>
+      <label><span className={label}>Longitude</span><input className={field} placeholder={row.longitude.toFixed(4)} value={lng} onChange={(e) => setLng(e.target.value)} /></label>
+    </div>
+    <label className="mt-3 flex items-center gap-2 text-[12px]"><input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> Stop taking new bookings</label>
+    {paused && <input className={`${field} mt-2`} placeholder="Why, for example: maintenance until 20 Dec" value={pausedNote} onChange={(e) => setNote(e.target.value)} />}
+    <Problem text={problem} />
+    {message && <p className="mt-2 text-[12px] text-emerald-600">{message}</p>}
+    <div className="mt-3 flex flex-wrap gap-2">
+      <button className={primary} disabled={busy || !dailyAed} onClick={save}>{busy ? 'Saving…' : current ? 'Save' : 'List this screen'}</button>
+      <Link href="/pricing-ai" className={quiet}>Suggest a price with AI</Link>
+    </div>
+  </div>;
+}
+
+export function ListingsPage() {
+  const data = useLoad(() => listListings().then((r) => r.screens));
+  return <Page testId="listings" title="Prices and slots" intro="Set what each screen costs per day and how many ads it can show at once. A screen needs a price and a valid permit before brands can book it.">
+    <Problem text={data.error} />
+    {!data.data ? <Loading /> : data.data.length === 0 ? <div className={card}>You have no screens yet.</div> : <div className="space-y-3">
+      {data.data.map((row) => <ListingEditor key={row.screenId} row={row} onSaved={() => void data.refresh()} />)}
+    </div>}
+  </Page>;
+}
+
+// ------------------------------------------------------------------ brands: invoices and bookings
+
+export function BillingPage() {
+  const invoices = useLoad(() => listInvoices().then((r) => r.invoices));
+  const bookings = useLoad(() => listBookings().then((r) => r.bookings));
+  const [paying, setPaying] = useState('');
+  const [problem, setProblem] = useState('');
+
+  const pay = async (id: string) => {
+    setPaying(id); setProblem('');
+    try { await payInvoice(id); await invoices.refresh(); } catch (error) { setProblem(errorText(error)); } finally { setPaying(''); }
+  };
+  const due = (invoices.data ?? []).filter((i) => i.status !== 'paid');
+
+  return <Page testId="billing" title="Bills" intro="An invoice is made when the government approves your ad. Pay it before the ad starts so it keeps playing.">
+    <Problem text={invoices.error || bookings.error || problem} />
+    {!invoices.data ? <Loading /> : <>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat name="To pay" value={aed(due.reduce((sum, i) => sum + i.data.totalAed, 0))} tone={due.some((i) => i.overdue) ? 'bad' : undefined} />
+        <Stat name="Overdue" value={due.filter((i) => i.overdue).length} tone={due.some((i) => i.overdue) ? 'bad' : 'good'} />
+        <Stat name="Paid so far" value={aed(invoices.data.filter((i) => i.status === 'paid').reduce((sum, i) => sum + i.data.totalAed, 0))} />
+      </div>
+      <div className="space-y-3">
+        {invoices.data.length === 0 && <div className={card}>No invoices yet. One appears when an ad you sent is approved.</div>}
+        {invoices.data.map((row) => <div key={row.id} className={card}>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div><b className="text-[14px]">{row.data.title}</b><div className="text-[12px] text-muted-foreground">{row.id} · {day(row.data.from)} to {day(row.data.to)}</div></div>
+            <InvoiceState row={row} />
+          </div>
+          <table className="mt-3 w-full text-[12px]"><tbody>
+            {row.data.lines.map((line) => <tr key={line.screenId} className="border-t border-border"><td className="py-1.5">{line.screenName}<span className="text-muted-foreground"> · {line.area}</span></td><td className="py-1.5 text-right">{line.days} days × {aed(line.dailyAed)}</td><td className="py-1.5 text-right font-bold">{aed(line.amountAed)}</td></tr>)}
+            <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right text-muted-foreground">VAT 5%</td><td className="py-1.5 text-right">{aed(row.data.vatAed)}</td></tr>
+            <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right font-bold">Total</td><td className="py-1.5 text-right text-[14px] font-extrabold">{aed(row.data.totalAed)}</td></tr>
+          </tbody></table>
+          {row.status === 'paid' && row.data.payment && <p className="mt-2 text-[12px] text-muted-foreground">Paid {when(row.data.payment.at)} · reference {row.data.payment.reference}{row.data.payment.live ? '' : ' (test ledger, no real money moved)'}</p>}
+          {row.status !== 'paid' && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? 'Paying…' : `Pay ${aed(row.data.totalAed)}`}</button>}
+        </div>)}
+      </div>
+      <h2 className="pt-2 text-[15px] font-extrabold">Your bookings</h2>
+      {!bookings.data ? <Loading /> : bookings.data.length === 0 ? <div className={card}>No bookings yet. <Link href="/market-map" className="font-bold text-primary">Pick screens on the map</Link>.</div> :
+        <div className={`${card} overflow-x-auto p-0`}><table className="w-full text-[12px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Ad</th><th className="p-3">Dates</th><th className="p-3">Screens</th><th className="p-3">State</th><th className="p-3 text-right">Before VAT</th></tr></thead><tbody>
+          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-bold">{b.data.title}</td><td className="p-3">{day(b.data.from)} to {day(b.data.to)}</td><td className="p-3">{b.data.lines.map((l) => l.screenName).join(', ')}</td>
+            <td className="p-3">{b.status === 'held' ? 'Waiting for approval' : b.status === 'confirmed' ? 'Booked' : 'Released'}</td><td className="p-3 text-right">{aed(b.data.subtotalAed)}</td></tr>)}
+        </tbody></table></div>}
+    </>}
+  </Page>;
+}
+
+// ------------------------------------------------------------------ owners: earnings and payouts
+
+export function EarningsPage() {
+  const data = useLoad(() => ownerEarnings());
+  const bookings = useLoad(() => listBookings().then((r) => r.bookings));
+  const [amount, setAmount] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [message, setMessage] = useState('');
+
+  const ask = async () => {
+    setBusy(true); setProblem(''); setMessage('');
+    try {
+      const payout = await requestPayout(amount.trim() ? Number(amount) : undefined);
+      setMessage(`Asked for ${aed(payout.data.amountAed)}. The ORKIVA team sends it to your bank.`);
+      setAmount(''); await data.refresh();
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+
+  return <Page testId="earnings" title="Bookings and earnings" intro="What brands have booked on your screens, what you've earned from paid invoices after the ORKIVA fee, and your payouts.">
+    <Problem text={data.error || bookings.error || problem} />
+    {!data.data ? <Loading /> : <>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Stat name="Paid by brands" value={aed(data.data.totals.grossAed)} />
+        <Stat name={`ORKIVA fee (${data.data.feePercent}%)`} value={aed(data.data.totals.feeAed)} />
+        <Stat name="Paid out to you" value={aed(data.data.totals.paidOutAed)} />
+        <Stat name="Ready to pay out" value={aed(data.data.totals.availableAed)} tone={data.data.totals.availableAed > 0 ? 'good' : undefined} />
+      </div>
+      <div className={card}>
+        <b className="text-[14px]">Ask for a payout</b>
+        <p className="mt-1 text-[12px] text-muted-foreground">Leave the amount empty to ask for everything that's ready.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <input className={`${field} max-w-[220px]`} inputMode="decimal" placeholder={String(data.data.totals.availableAed)} value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <button className={primary} disabled={busy || data.data.totals.availableAed <= 0} onClick={ask}>{busy ? 'Sending…' : 'Ask for payout'}</button>
+        </div>
+        {message && <p className="mt-2 text-[12px] text-emerald-600">{message}</p>}
+      </div>
+      {data.data.payouts.length > 0 && <div className={`${card} overflow-x-auto p-0`}><table className="w-full text-[12px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Asked</th><th className="p-3">Amount</th><th className="p-3">State</th><th className="p-3">Note</th></tr></thead><tbody>
+        {data.data.payouts.map((p) => <tr key={p.id} className="border-t border-border"><td className="p-3">{when(p.data.requestedAt)}</td><td className="p-3 font-bold">{aed(p.data.amountAed)}</td>
+          <td className="p-3">{p.status === 'paid' ? 'Sent' : p.status === 'rejected' ? 'Not sent' : 'Waiting for ORKIVA'}</td><td className="p-3 text-muted-foreground">{p.data.decision?.note || (p.data.decision?.reference ? `Reference ${p.data.decision.reference}` : '')}</td></tr>)}
+      </tbody></table></div>}
+      <h2 className="pt-2 text-[15px] font-extrabold">Earned from paid invoices</h2>
+      {data.data.earnings.length === 0 ? <div className={card}>Nothing yet. You earn when a brand pays for an ad booked on your screens.</div> :
+        <div className={`${card} overflow-x-auto p-0`}><table className="w-full text-[12px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Ad</th><th className="p-3">Screen</th><th className="p-3">Paid</th><th className="p-3 text-right">Brand paid</th><th className="p-3 text-right">You get</th></tr></thead><tbody>
+          {data.data.earnings.map((e) => <tr key={`${e.invoiceId}-${e.screenName}`} className="border-t border-border"><td className="p-3">{e.title}<div className="text-muted-foreground">{e.brandName}</div></td><td className="p-3">{e.screenName}</td><td className="p-3">{day(e.paidAt)}</td><td className="p-3 text-right">{aed(e.grossAed)}</td><td className="p-3 text-right font-bold">{aed(e.netAed)}</td></tr>)}
+        </tbody></table></div>}
+      <h2 className="pt-2 text-[15px] font-extrabold">Bookings on your screens</h2>
+      {!bookings.data ? <Loading /> : bookings.data.length === 0 ? <div className={card}>No bookings yet. <Link href="/listings" className="font-bold text-primary">Check your prices and slots</Link>.</div> :
+        <div className={`${card} overflow-x-auto p-0`}><table className="w-full text-[12px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Brand</th><th className="p-3">Ad</th><th className="p-3">Dates</th><th className="p-3">Screens</th><th className="p-3">State</th></tr></thead><tbody>
+          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3">{b.data.brandName}</td><td className="p-3">{b.data.title}</td><td className="p-3">{day(b.data.from)} to {day(b.data.to)}</td><td className="p-3">{b.data.lines.map((l) => l.screenName).join(', ')}</td>
+            <td className="p-3">{b.status === 'held' ? 'Waiting for approval' : b.status === 'confirmed' ? 'Booked' : 'Released'}</td></tr>)}
+        </tbody></table></div>}
+    </>}
+  </Page>;
+}
+
+// ------------------------------------------------------------------ ORKIVA team: admin
+
+export function AdminOverviewPage() {
+  const data = useLoad(() => adminOverview());
+  const [problem, setProblem] = useState('');
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState('');
+
+  const run = async (id: string, action: () => Promise<unknown>) => {
+    setBusy(id); setProblem('');
+    try { await action(); await data.refresh(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
+  };
+  const note = (id: string) => notes[id] ?? '';
+  const setNoteFor = (id: string, value: string) => setNotes((all) => ({ ...all, [id]: value }));
+
+  return <Page testId="admin-overview" title="Admin" intro="The whole marketplace in one place: screens, bookings, money in, payouts out and the people using it.">
+    <Problem text={data.error || problem} />
+    {!data.data ? <Loading /> : (() => {
+      const t = data.data.totals;
+      const waiting = data.data.payouts.filter((p) => p.status === 'requested');
+      const unpaid = data.data.invoices.filter((i) => i.status !== 'paid');
+      return <>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Stat name="Screens online" value={`${t.online} of ${t.screens}`} tone={t.online < t.screens ? 'warn' : 'good'} />
+          <Stat name="Listed for booking" value={`${t.listed}${t.paused ? ` (${t.paused} paused)` : ''}`} />
+          <Stat name="Bookings" value={`${t.bookingsConfirmed} booked, ${t.bookingsHeld} waiting`} />
+          <Stat name="Ads waiting for approval" value={t.adsWaiting} tone={t.adsWaiting ? 'warn' : undefined} />
+          <Stat name="Owed by brands" value={aed(t.dueAed)} tone={t.invoicesOverdue ? 'bad' : undefined} />
+          <Stat name="Paid by brands" value={aed(t.paidAed)} />
+          <Stat name={`ORKIVA fees (${t.feePercent}%)`} value={aed(t.feesAed)} tone="good" />
+          <Stat name="Payouts to send" value={`${t.payoutsRequested} · ${aed(t.payoutsRequestedAed)}`} tone={t.payoutsRequested ? 'warn' : undefined} />
+        </div>
+        <div className="flex flex-wrap gap-2 text-[12px]">
+          <Link href="/approvals-queue" className={quiet}>Ads to approve</Link>
+          <Link href="/support-inbox" className={quiet}>Support ({t.openTickets} open)</Link>
+          <Link href="/screen-health" className={quiet}>Screen health</Link>
+          <Link href="/listings" className={quiet}>Prices and slots</Link>
+        </div>
+
+        <h2 className="pt-2 text-[15px] font-extrabold">Payouts to send</h2>
+        {waiting.length === 0 ? <div className={card}>No payouts waiting.</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{p.data.ownerName}</b><div className="text-[12px] text-muted-foreground">Asked by {p.data.requestedBy} · {when(p.data.requestedAt)}</div></div><b className="text-[16px]">{aed(p.data.amountAed)}</b></div>
+          <input className={`${field} mt-3`} placeholder="Note (needed to reject)" value={note(p.id)} onChange={(e) => setNoteFor(p.id, e.target.value)} />
+          <div className="mt-3 flex gap-2">
+            <button className={primary} disabled={busy === p.id} onClick={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id)))}>Send payout</button>
+            <button className={quiet} disabled={busy === p.id || note(p.id).trim().length < 5} onClick={() => run(p.id, () => decidePayout(p.id, 'reject', note(p.id)))}>Reject</button>
+          </div>
+        </div>)}</div>}
+
+        <h2 className="pt-2 text-[15px] font-extrabold">Unpaid invoices</h2>
+        {unpaid.length === 0 ? <div className={card}>Every invoice is paid.</div> : <div className="space-y-3">{unpaid.map((row) => <div key={row.id} className={card}>
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{row.data.brandName}</b> · {row.data.title}<div className="text-[12px] text-muted-foreground">{row.id} · {aed(row.data.totalAed)}</div></div><InvoiceState row={row} /></div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input className={`${field} max-w-[260px]`} placeholder="Bank transfer reference" value={note(row.id)} onChange={(e) => setNoteFor(row.id, e.target.value)} />
+            <button className={quiet} disabled={busy === row.id || note(row.id).trim().length < 4} onClick={() => run(row.id, () => markInvoicePaid(row.id, note(row.id)))}>Mark paid by bank transfer</button>
+          </div>
+        </div>)}</div>}
+
+        <h2 className="pt-2 text-[15px] font-extrabold">Companies</h2>
+        <div className={`${card} overflow-x-auto p-0`}><table className="w-full text-[12px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Name</th><th className="p-3">Type</th><th className="p-3 text-right">Screens</th><th className="p-3 text-right">Bookings</th><th className="p-3 text-right">Paid</th></tr></thead><tbody>
+          {data.data.organizations.map((o) => <tr key={o.id} className="border-t border-border"><td className="p-3 font-bold">{o.name}</td><td className="p-3">{o.kind === 'owner' ? 'Screen owner' : 'Brand'}</td><td className="p-3 text-right">{o.screens}</td><td className="p-3 text-right">{o.bookings}</td><td className="p-3 text-right">{aed(o.spentAed)}</td></tr>)}
+        </tbody></table></div>
+      </>;
+    })()}
+  </Page>;
+}

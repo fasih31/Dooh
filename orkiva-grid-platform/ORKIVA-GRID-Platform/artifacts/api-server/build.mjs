@@ -136,6 +136,10 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     path.resolve(artifactDir, "../../lib/db/migrations/0004_marketplace_records.sql"),
     path.resolve(distDir, "0004_marketplace_records.sql"),
   );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0005_marketplace_commerce.sql"),
+    path.resolve(distDir, "0005_marketplace_commerce.sql"),
+  );
 }
 
 buildAll().catch((err) => {
