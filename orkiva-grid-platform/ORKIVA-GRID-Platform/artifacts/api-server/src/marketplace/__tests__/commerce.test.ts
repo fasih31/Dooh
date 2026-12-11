@@ -169,3 +169,25 @@ test("with no payment provider set up, paying and sending payouts say so and cha
     if (saved.url) process.env["PAYMENT_PROVIDER_URL"] = saved.url;
   }
 });
+
+test("two brands asking for the last slot at once: one gets it", async () => {
+  const s = await screen();
+  await setListing(owner, s.id, { dailyAed: 200, slots: 1 });
+  const results = await Promise.allSettled([
+    submitAd(brand, { title: "First", dataUrl: png, screens: [s.id], validFrom: inDays(5), validTo: inDays(6) }),
+    submitAd(otherBrand, { title: "Second", dataUrl: png, screens: [s.id], validFrom: inDays(5), validTo: inDays(6) }),
+  ]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+  assert.equal((rejected.reason as GovernanceError).code, "SCREEN_FULL");
+});
+
+test("a double press on Pay charges once", async () => {
+  const s = await screen();
+  await setListing(owner, s.id, { dailyAed: 100 });
+  const sent = await submitAd(brand, { title: "Double press", dataUrl: png, screens: [s.id], validFrom: inDays(1), validTo: inDays(2) });
+  await decideSubmission(regulator, sent.id, { decision: "approve" });
+  const [invoice] = await listInvoices(brand);
+  const results = await Promise.allSettled([payInvoice(brand, invoice!.id), payInvoice(brand, invoice!.id)]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+});
