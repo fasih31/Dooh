@@ -1,0 +1,8 @@
+import { AppShell } from '@/components/AppShell';
+import { AssetCard } from '@/components/AssetCard';
+import { assets } from '@/lib/data';
+export default function Marketplace(){return <AppShell active="Marketplace"><section className="page">
+  <div className="page-title"><div><span className="eyebrow">LIVE INVENTORY</span><h1>Explore the physical world</h1><p>Search by outcome, audience, context or asset. AI ranks inventory for your campaign—not by listing price.</p></div><button className="primary">✦ Ask AI to build a network</button></div>
+  <div className="market-layout"><aside className="filter-panel"><h3>Campaign Fit</h3><label>Location<div className="field">Dubai Marina × · +5km</div></label><label>Audience<div className="field">Young Professionals (18–35)</div></label><label>Objective<div className="field">Store Visits</div></label><label>Time<div className="field">18:00 — 23:00</div></label><label>Budget<div className="range"><i/></div><small>AED 10,000 — 30,000</small></label><button className="primary full">Apply intelligence filters</button><button className="ghost full">Save search</button></aside>
+  <div><div className="map"><div className="map-search">⌕ Search location or venue</div><span className="heat h1">24</span><span className="heat h2">36</span><span className="heat h3">19</span><span className="heat h4">38</span><span className="heat h5">16</span><div className="map-card"><b>Marina Mall — Main Atrium</b><small>94% AI Match · LIVE</small><span>AED 45 / window</span></div></div><div className="section-head compact"><h2>63 assets found</h2><span>Ranked by AI relevance</span></div><div className="asset-grid two">{assets.map(a=><AssetCard key={a.id} asset={a}/>)}</div></div></div>
+</section></AppShell>}

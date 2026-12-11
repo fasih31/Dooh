@@ -1,0 +1,28 @@
+{
+  "name": "workspace",
+  "version": "0.0.0",
+  "license": "MIT",
+  "scripts": {
+    "preinstall": "node -e \"if (!process.env.npm_config_user_agent?.startsWith('pnpm/')) { console.error('Use pnpm instead'); process.exit(1) }\"",
+    "build": "pnpm run typecheck && pnpm -r --if-present run build",
+    "build:orkiva-packages": "node scripts/build-orkiva-packages.mjs",
+    "verify:orkiva-ux": "node scripts/verify-orkiva-ux.mjs",
+    "verify:orkiva-role-journeys": "node scripts/verify-orkiva-role-journeys.mjs",
+    "verify:orkiva-functional-journeys": "node scripts/verify-orkiva-functional-journeys.mjs",
+    "verify:orkiva-demo-runtime": "node scripts/verify-orkiva-demo-runtime.mjs",
+    "verify:orkiva-security": "node scripts/verify-orkiva-security.mjs",
+    "verify:orkiva-live-security": "node scripts/verify-orkiva-live-security.mjs",
+    "verify:orkiva-production-security": "node scripts/verify-orkiva-production-security.mjs",
+    "verify:orkiva-release": "pnpm run verify:orkiva-ux && pnpm run verify:orkiva-role-journeys && pnpm run verify:orkiva-security",
+    "typecheck:libs": "tsc --build",
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+  },
+  "private": true,
+  "dependencies": {
+    "@replit/connectors-sdk": "^0.4.1"
+  },
+  "devDependencies": {
+    "prettier": "^3.9.6",
+    "typescript": "~5.9.3"
+  }
+}

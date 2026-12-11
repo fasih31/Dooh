@@ -1,0 +1,148 @@
+import { createHmac, createPublicKey, createVerify, randomBytes, timingSafeEqual } from "node:crypto";
+import type { Request, Response } from "express";
+import { createOidcIdentity, createSession, persistSession } from "./session";
+import { provisionOidcSuperAdmin } from "../persistence/auth-repository";
+
+const tenantId = () => process.env["ENTRA_TENANT_ID"]?.trim();
+const clientId = () => process.env["ENTRA_CLIENT_ID"]?.trim();
+const clientSecret = () => process.env["ENTRA_CLIENT_SECRET"]?.trim();
+const redirectUri = () => process.env["ENTRA_REDIRECT_URI"]?.trim() || `${process.env["PUBLIC_API_URL"]?.trim() || "https://api-digital.orkiva.io"}/api/auth/oidc/callback`;
+const siteUrl = () => process.env["PUBLIC_SITE_URL"]?.trim() || "https://digital.orkiva.io";
+const requiredGroupId = () => (process.env["ORKIVA_SUPER_ADMIN_GROUP_ID"]?.trim() || "9ee8c31f-440d-4642-8c89-aee2c06609c7").toLowerCase();
+const STATE_TTL_MS = 10 * 60 * 1000;
+
+function stateSecret() {
+  const value = process.env.ORKIVA_SESSION_SECRET;
+  if (!value) throw new Error("ORKIVA_SESSION_SECRET is required for OIDC state protection");
+  return value;
+}
+
+function issueState() {
+  const payload = Buffer.from(JSON.stringify({ nonce: randomBytes(32).toString("base64url"), issuedAt: Date.now(), random: randomBytes(24).toString("base64url") })).toString("base64url");
+  const signature = createHmac("sha256", stateSecret()).update(payload).digest("base64url");
+  const token = `${payload}.${signature}`;
+  return { token, nonce: (JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { nonce: string }).nonce };
+}
+
+function verifyState(token: string): { nonce: string; issuedAt: number } | null {
+  const [payload, signature, extra] = token.split(".");
+  if (!payload || !signature || extra) return null;
+  const expected = createHmac("sha256", stateSecret()).update(payload).digest("base64url");
+  const suppliedBytes = Buffer.from(signature); const expectedBytes = Buffer.from(expected);
+  if (suppliedBytes.length !== expectedBytes.length || !timingSafeEqual(suppliedBytes, expectedBytes)) return null;
+  try {
+    const value = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { nonce: string; issuedAt: number };
+    return typeof value.nonce === "string" && Number.isFinite(value.issuedAt) && Date.now() - value.issuedAt <= STATE_TTL_MS ? value : null;
+  } catch { return null; }
+}
+
+function configured(): boolean {
+  return Boolean(tenantId() && clientId() && clientSecret());
+}
+
+function mfaSatisfied(claims: Record<string, unknown>): boolean {
+  if (process.env.ENTRA_REQUIRE_MFA !== "true") return true;
+  const amr = Array.isArray(claims.amr) ? claims.amr.filter((item): item is string => typeof item === "string") : [];
+  const acrs = Array.isArray(claims.acrs) ? claims.acrs.filter((item): item is string => typeof item === "string") : [];
+  const requiredAcrs = (process.env.ENTRA_REQUIRED_ACRS ?? "c1").split(",").map((item) => item.trim()).filter(Boolean);
+  return amr.includes("mfa") || requiredAcrs.some((value) => acrs.includes(value));
+}
+
+function cookieValue(req: Request, name: string): string | undefined {
+  const raw = req.headers.cookie || "";
+  const part = raw.split(";").map((item) => item.trim()).find((item) => item.startsWith(`${name}=`));
+  return part ? decodeURIComponent(part.slice(name.length + 1)) : undefined;
+}
+
+function stateCookieSecurity(): string {
+  const callback = new URL(redirectUri());
+  if (callback.protocol === "https:") return "; Secure";
+  const loopback = callback.protocol === "http:" && ["localhost", "127.0.0.1", "::1"].includes(callback.hostname);
+  if (process.env.NODE_ENV !== "production" && loopback) return "";
+  throw new Error("OIDC redirect URI must use HTTPS outside loopback development");
+}
+
+function clearStateCookie(res: Response) {
+  res.setHeader("Set-Cookie", `orkiva_oidc_state=; Max-Age=0; Path=/api/auth; HttpOnly; SameSite=Lax${stateCookieSecurity()}`);
+}
+
+function b64Json(value: string): Record<string, unknown> {
+  return JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as Record<string, unknown>;
+}
+
+async function validateIdToken(token: string, nonce: string): Promise<Record<string, unknown>> {
+  const parts = token.split(".");
+  if (parts.length !== 3) throw new Error("Malformed identity token");
+  const header = b64Json(parts[0]);
+  const claims = b64Json(parts[1]);
+  const tid = tenantId()!;
+  const expectedIssuer = `https://login.microsoftonline.com/${tid}/v2.0`;
+  if (claims.iss !== expectedIssuer || claims.aud !== clientId() || claims.nonce !== nonce) throw new Error("Identity token claims rejected");
+  if (typeof claims.exp !== "number" || claims.exp <= Math.floor(Date.now() / 1000)) throw new Error("Identity token expired");
+  const jwks = await fetch(`https://login.microsoftonline.com/${tid}/discovery/v2.0/keys`).then(async (response) => {
+    if (!response.ok) throw new Error("Unable to load identity provider keys");
+    return response.json() as Promise<{ keys?: Array<Record<string, unknown>> }>;
+  });
+  const jwk = jwks.keys?.find((key) => key.kid === header.kid && key.kty === "RSA");
+  if (!jwk) throw new Error("Identity token signing key not found");
+  const key = cryptoKeyFromJwk(jwk);
+  const verifier = createVerify("RSA-SHA256");
+  verifier.update(`${parts[0]}.${parts[1]}`);
+  verifier.end();
+  if (!verifier.verify(key, Buffer.from(parts[2], "base64url"))) throw new Error("Identity token signature rejected");
+  return claims;
+}
+
+function cryptoKeyFromJwk(jwk: Record<string, unknown>) {
+  return createPublicKey({ key: jwk, format: "jwk" });
+}
+
+async function hasRequiredGroup(claims: Record<string, unknown>, accessToken: string): Promise<boolean> {
+  const expected = requiredGroupId();
+  const groups = Array.isArray(claims.groups) ? claims.groups.filter((item): item is string => typeof item === "string") : [];
+  if (groups.some((item) => item.toLowerCase() === expected)) return true;
+  // Group overage tokens omit groups and require a Graph lookup.
+  const response = await fetch("https://graph.microsoft.com/v1.0/me/transitiveMemberOf/microsoft.graph.group?$select=id", { headers: { authorization: `Bearer ${accessToken}` } });
+  if (!response.ok) return false;
+  const data = await response.json() as { value?: Array<{ id?: string }> };
+  return Boolean(data.value?.some((item) => item.id?.toLowerCase() === expected));
+}
+
+export function startOidc(req: Request, res: Response) {
+  if (!configured()) return res.status(503).json({ error: "Entra ID is not commissioned", code: "OIDC_NOT_CONFIGURED" });
+  const { token: state, nonce } = issueState();
+  const authorize = new URL(`https://login.microsoftonline.com/${tenantId()}/oauth2/v2.0/authorize`);
+  authorize.search = new URLSearchParams({ client_id: clientId()!, response_type: "code", response_mode: "query", redirect_uri: redirectUri(), scope: "openid profile email User.Read", state, nonce, prompt: "select_account" }).toString();
+  res.setHeader("Set-Cookie", `orkiva_oidc_state=${encodeURIComponent(state)}; Max-Age=600; Path=/api/auth; HttpOnly; SameSite=Lax${stateCookieSecurity()}`);
+  return res.redirect(302, authorize.toString());
+}
+
+export async function finishOidc(req: Request, res: Response) {
+  if (!configured()) return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=not_configured`);
+  const state = typeof req.query.state === "string" ? req.query.state : "";
+  const code = typeof req.query.code === "string" ? req.query.code : "";
+  const expected = verifyState(state);
+  clearStateCookie(res);
+  if (!state || !code || !expected || cookieValue(req, "orkiva_oidc_state") !== state) return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=state`);
+  try {
+    const tokenResponse = await fetch(`https://login.microsoftonline.com/${tenantId()}/oauth2/v2.0/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: clientId()!, client_secret: clientSecret()!, grant_type: "authorization_code", code, redirect_uri: redirectUri(), scope: "openid profile email User.Read" }) });
+    if (!tokenResponse.ok) throw new Error("Code exchange failed");
+    const tokens = await tokenResponse.json() as { id_token?: string; access_token?: string };
+    if (!tokens.id_token || !tokens.access_token) throw new Error("Identity provider response incomplete");
+    const claims = await validateIdToken(tokens.id_token, expected.nonce);
+    if (!mfaSatisfied(claims)) return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=mfa_required`);
+    if (!(await hasRequiredGroup(claims, tokens.access_token))) return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=not_authorized`);
+    const email = String(claims.email || claims.preferred_username || "").trim().toLowerCase();
+    const name = String(claims.name || email).trim();
+    const sub = String(claims.oid || claims.sub || "").trim();
+    if (!email || !sub) throw new Error("Identity profile incomplete");
+    const identity = createOidcIdentity({ sub, email, name });
+    await provisionOidcSuperAdmin({ id: identity.sub, oidcSubject: sub, email, name });
+    const issued = createSession(identity);
+    await persistSession(issued.session);
+    const fragment = `#orkiva_token=${encodeURIComponent(issued.token)}`;
+    return res.redirect(302, `${siteUrl()}/sign-in${fragment}`);
+  } catch {
+    return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=exchange`);
+  }
+}

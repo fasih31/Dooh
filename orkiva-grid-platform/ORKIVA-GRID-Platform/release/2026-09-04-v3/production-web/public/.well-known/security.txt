@@ -1,0 +1,5 @@
+Contact: http://localhost:5173/contact
+Policy: http://localhost:5173/security
+Canonical: http://localhost:5173/.well-known/security.txt
+Expires: 2027-03-03T14:15:54.255Z
+Preferred-Languages: en

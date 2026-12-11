@@ -1,0 +1,8319 @@
+
+
+===== PAGE 1 =====
+ORKIVA
+GRID
+COMPLETE HFD SYSTEM
+The AI-native interface for
+the physical advertising 
+internet.
+Marketplace, AI Autopilot, Publisher OS, Edge, measurement, 
+commerce, administration, communication and failure-state 
+design.
+Desktop + Mobile
+Dark + Light
+Emails + Notifications
+Errors + Alternatives
+Working brand: ORKIVA GRID | Powered by ScreenOS
+
+
+===== PAGE 2 =====
+ORKIVA GRID
+HF D SY ST EM
+F O U N D AT I O N
+Design system and HFD coverage
+One governed interface system across buyer, seller, operator and AI control experiences.
+BUYER
+Advertiser / SMB
+Brand / Enterprise
+Agency / Government
+SELLER
+Publisher
+Media owner
+Venue operator
+Network operator
+OPERATIONS
+Edge / CMS
+Measurement
+Finance
+Support
+GOVERNANCE
+Admin
+Super Admin
+AI Control
+Audit / Policy
+Responsive design equation
+Role
+Company type
+Industry
+Objective
+Audience
+Geography
+Budget
+Context
+AI authority
+Theme tokens
+Midnight
+Panel
+Orkiva AI
+Live / Edge
+Success
+Warning
+Critical
+HFD rule
+Every critical journey is designed for success, empty, loading, permission, degraded, rejected and recovery states. AI always exposes confidence, authority and approval 
+boundaries.
+2
+
+
+===== PAGE 3 =====
+ORKIVA GRID
+HF D SY ST EM
+C O V E R A G E
+Screen inventory
+46 core surfaces, each covered in desktop/mobile and light/dark themes.
+MARKETPLACE
+Marketplace Home
+AI Objective Composer
+Marketplace Map
+Inventory List
+Campaign Package Detail
+Asset Passport
+8 screens
+ONBOARDING
+Sign In
+Create Account
+Company Type Selection
+Organization Setup
+Advertiser Goal Setup
+5 screens
+CAMPAIGN
+AI Campaign Planner
+Scenario Simulation
+Budget Allocator
+Creative Studio
+Creative Review & Compliance
+Checkout & Booking
+9 screens
+MEASUREMENT
+Live Campaign Performance
+Proof of Play
+Measurement Evidence Ladder
+Attribution & Commerce
+Campaign Report Builder
+5 screens
+AGENCY
+Agency Client Portfolio
+Client Workspace
+Approval Queue
+Enterprise Governance
+4 screens
+PUBLISHER
+Publisher Dashboard
+Asset Management
+Asset Onboarding
+Inventory Calendar
+Dynamic Pricing
+Campaign Approval
+7 screens
+OPERATIONS
+Edge Fleet
+Device Detail
+CMS Integrations
+Incident Center
+4 screens
+ADMINISTRATION
+Platform Admin Dashboard
+AI Control Plane
+Agent Policy & Authority
+Audit & Evidence Log
+4 screens
+3
+
+
+===== PAGE 4 =====
+ORKIVA GRID
+HF D SY ST EM
+0 1 / M A R K E T P L A C E / D E S K T O P
+Marketplace Home
+AI-first objective entry and personalized recommendations.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Marketplace Home
+AI-first objective entry and personalized recommendations.
+AI 
+READY
+What do you want to achieve?
+Promote my new cafe around Dubai Marina to drive store visits 
+for AED 20,000.
+Generate Campaign
+Assets
+5,240
+Venues
+312
+Networks
+27
+Verified Uptime
+96.7%
+AI Recommended for you
+Marina Network
+94% 
+MATCH
+Lunch Rush
+92% 
+MATCH
+Fitness Pack
+91% 
+MATCH
+Evening Premium
+90% 
+MATCH
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Marketplace Home
+AI-first objective entry and personalized recommendations.
+AI 
+READY
+What do you want to achieve?
+Promote my new cafe around Dubai Marina to drive store visits 
+for AED 20,000.
+Generate Campaign
+Assets
+5,240
+Venues
+312
+Networks
+27
+Verified Uptime
+96.7%
+AI Recommended for you
+Marina Network
+94% 
+MATCH
+Lunch Rush
+92% 
+MATCH
+Fitness Pack
+91% 
+MATCH
+Evening Premium
+90% 
+MATCH
+ADVERTISER
+4
+
+
+===== PAGE 5 =====
+ORKIVA GRID
+HF D SY ST EM
+0 1 / M A R K E T P L A C E / M O B I L E
+Marketplace Home
+AI-first objective entry and personalized recommendations.
+MOBILE DARK
+9:41
+Orkiva Grid
+Marketplace Home
+AI-first objective entry and personalized recommendations.
+AI
+Ask Orkiva AI
+Reach young professionals around Dubai Marina for my restaurant launch.
+Generate Campaign
+Recommended for you
+Lunch Rush Package
+94% 
+MATCH
+Fitness Audience Pack
+92% 
+MATCH
+Marina Evening Network
+90% 
+MATCH
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Marketplace Home
+AI-first objective entry and personalized recommendations.
+AI
+Ask Orkiva AI
+Reach young professionals around Dubai Marina for my restaurant launch.
+Generate Campaign
+Recommended for you
+Lunch Rush Package
+94% 
+MATCH
+Fitness Audience Pack
+92% 
+MATCH
+Marina Evening Network
+90% 
+MATCH
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+FIRST USE
+LOADING
+NO RECOMMENDATIONS
+OFFLINE
+ADVERTISER
+5
+
+
+===== PAGE 6 =====
+ORKIVA GRID
+HF D SY ST EM
+0 2 / M A R K E T P L A C E / D E S K T O P
+AI Objective Composer
+Natural-language campaign intent capture with guided constraints.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+AI Objective Composer
+Natural-language campaign intent capture with guided constraints.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Campaign intent understood
+Objective, geography, audience, budget and timing are 
+converted into a governed campaign brief.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Build Plan
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+AI Objective Composer
+Natural-language campaign intent capture with guided constraints.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Campaign intent understood
+Objective, geography, audience, budget and timing are 
+converted into a governed campaign brief.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Build Plan
+ADVERTISER
+6
+
+
+===== PAGE 7 =====
+ORKIVA GRID
+HF D SY ST EM
+0 2 / M A R K E T P L A C E / M O B I L E
+AI Objective Composer
+Natural-language campaign intent capture with guided constraints.
+MOBILE DARK
+9:41
+Orkiva Grid
+AI Objective Composer
+Natural-language campaign intent capture with guided constraints.
+AI
+1 Objective   2 Strategy   3 Inventory
+Campaign intent understood
+Objective, geography, audience, budget and timing are converted into a 
+governed campaign brief.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Build Plan
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+AI Objective Composer
+Natural-language campaign intent capture with guided constraints.
+AI
+1 Objective   2 Strategy   3 Inventory
+Campaign intent understood
+Objective, geography, audience, budget and timing are converted into a 
+governed campaign brief.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Build Plan
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+INCOMPLETE BRIEF
+AMBIGUOUS OBJECTIVE
+POLICY WARNING
+AI UNAVAILABLE
+ADVERTISER
+7
+
+
+===== PAGE 8 =====
+ORKIVA GRID
+HF D SY ST EM
+0 3 / M A R K E T P L A C E / D E S K T O P
+Marketplace Map
+Live geospatial inventory with audience, context and availability filters.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Marketplace Map
+Live geospatial inventory with audience, context and availability filters.
+AI 
+READY
+8
+15
+22
+29
+36
+43
+Dubai Marina
+Business Bay
+Filters
+Location: Dubai Marina
+Audience: Young 
+Professionals
+Objective: Store Visits
+Time: 18:00 - 23:00
+Budget: AED 10k - 30k
+Apply Filters
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Marketplace Map
+Live geospatial inventory with audience, context and availability filters.
+AI 
+READY
+8
+15
+22
+29
+36
+43
+Dubai Marina
+Business Bay
+Filters
+Location: Dubai Marina
+Audience: Young 
+Professionals
+Objective: Store Visits
+Time: 18:00 - 23:00
+Budget: AED 10k - 30k
+Apply Filters
+ADVERTISER
+8
+
+
+===== PAGE 9 =====
+ORKIVA GRID
+HF D SY ST EM
+0 3 / M A R K E T P L A C E / M O B I L E
+Marketplace Map
+Live geospatial inventory with audience, context and availability filters.
+MOBILE DARK
+9:41
+Orkiva Grid
+Marketplace Map
+Live geospatial inventory with audience, context and availability filters.
+AI
+8
+15
+22
+29
+36
+43
+Dubai Marina
+Business Bay
+63 assets found
+Marina Mall - 94% AI match
+View asset
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Marketplace Map
+Live geospatial inventory with audience, context and availability filters.
+AI
+8
+15
+22
+29
+36
+43
+Dubai Marina
+Business Bay
+63 assets found
+Marina Mall - 94% AI match
+View asset
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+LIVE INVENTORY
+NO INVENTORY
+HEATMAP
+CLUSTER VIEW
+DATA DELAYED
+ADVERTISER
+9
+
+
+===== PAGE 10 =====
+ORKIVA GRID
+HF D SY ST EM
+0 4 / M A R K E T P L A C E / D E S K T O P
+Inventory List
+Ranked assets with explainable AI match and real availability.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Inventory List
+Ranked assets with explainable AI match and real availability.
+AI 
+READY
+Matches
+63
+Avg AI fit
+91%
+Available
+47
+Est. spend
+AED 18K
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Inventory List
+Ranked assets with explainable AI match and real availability.
+AI 
+READY
+Matches
+63
+Avg AI fit
+91%
+Available
+47
+Est. spend
+AED 18K
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+ADVERTISER
+10
+
+
+===== PAGE 11 =====
+ORKIVA GRID
+HF D SY ST EM
+0 4 / M A R K E T P L A C E / M O B I L E
+Inventory List
+Ranked assets with explainable AI match and real availability.
+MOBILE DARK
+9:41
+Orkiva Grid
+Inventory List
+Ranked assets with explainable AI match and real availability.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Inventory List
+Ranked assets with explainable AI match and real availability.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+SORT/FILTER
+EMPTY
+PRICE CHANGED
+ADVERTISER
+11
+
+
+===== PAGE 12 =====
+ORKIVA GRID
+HF D SY ST EM
+0 5 / M A R K E T P L A C E / D E S K T O P
+Campaign Package Detail
+Outcome-oriented packages instead of screen-by-screen buying.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Campaign Package Detail
+Outcome-oriented packages instead of screen-by-screen buying.
+AI 
+READY
+PHYSICAL ASSET
+PREVIEW
+VERIFIE
+D
+Asset ID: DXB-MAR-001
+Uptime: 99.8%
+AI Match: 94%
+Peak: 18:00-22:00
+Package intelligence
+Assets
+61
+Venues
+23
+AI Fit
+93%
+Est. Reach
+280K
+Why Orkiva recommends this
+Strong contextual fit, verified delivery history and 
+efficient cost for this campaign objective.
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Campaign Package Detail
+Outcome-oriented packages instead of screen-by-screen buying.
+AI 
+READY
+PHYSICAL ASSET
+PREVIEW
+VERIFIE
+D
+Asset ID: DXB-MAR-001
+Uptime: 99.8%
+AI Match: 94%
+Peak: 18:00-22:00
+Package intelligence
+Assets
+61
+Venues
+23
+AI Fit
+93%
+Est. Reach
+280K
+Why Orkiva recommends this
+Strong contextual fit, verified delivery history and 
+efficient cost for this campaign objective.
+ADVERTISER
+12
+
+
+===== PAGE 13 =====
+ORKIVA GRID
+HF D SY ST EM
+0 5 / M A R K E T P L A C E / M O B I L E
+Campaign Package Detail
+Outcome-oriented packages instead of screen-by-screen buying.
+MOBILE DARK
+9:41
+Orkiva Grid
+Campaign Package Detail
+Outcome-oriented packages instead of screen-by-screen buying.
+AI
+ASSET
+PREVIEW
+VERIFIE
+D
+AI Match
+94%
+Uptime
+99.8%
+Trust
+98
+Why Orkiva recommends this
+Strong audience and context fit with verified delivery evidence.
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Campaign Package Detail
+Outcome-oriented packages instead of screen-by-screen buying.
+AI
+ASSET
+PREVIEW
+VERIFIE
+D
+AI Match
+94%
+Uptime
+99.8%
+Trust
+98
+Why Orkiva recommends this
+Strong audience and context fit with verified delivery evidence.
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+AVAILABLE
+LIMITED INVENTORY
+UPDATED PRICE
+UNAVAILABLE
+ADVERTISER
+13
+
+
+===== PAGE 14 =====
+ORKIVA GRID
+HF D SY ST EM
+0 6 / M A R K E T P L A C E / D E S K T O P
+Asset Passport
+Verified digital identity, technical profile and evidence history.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Asset Passport
+Verified digital identity, technical profile and evidence history.
+AI 
+READY
+PHYSICAL ASSET
+PREVIEW
+VERIFIE
+D
+Asset ID: DXB-MAR-001
+Uptime: 99.8%
+AI Match: 94%
+Peak: 18:00-22:00
+Asset intelligence
+Trust
+98
+Visibility
+91
+Audience Fit
+94
+Price Efficiency
+84
+Why Orkiva recommends this
+Strong contextual fit, verified delivery history and 
+efficient cost for this campaign objective.
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Asset Passport
+Verified digital identity, technical profile and evidence history.
+AI 
+READY
+PHYSICAL ASSET
+PREVIEW
+VERIFIE
+D
+Asset ID: DXB-MAR-001
+Uptime: 99.8%
+AI Match: 94%
+Peak: 18:00-22:00
+Asset intelligence
+Trust
+98
+Visibility
+91
+Audience Fit
+94
+Price Efficiency
+84
+Why Orkiva recommends this
+Strong contextual fit, verified delivery history and 
+efficient cost for this campaign objective.
+MULTI-ROLE
+14
+
+
+===== PAGE 15 =====
+ORKIVA GRID
+HF D SY ST EM
+0 6 / M A R K E T P L A C E / M O B I L E
+Asset Passport
+Verified digital identity, technical profile and evidence history.
+MOBILE DARK
+9:41
+Orkiva Grid
+Asset Passport
+Verified digital identity, technical profile and evidence history.
+AI
+ASSET
+PREVIEW
+VERIFIE
+D
+AI Match
+94%
+Uptime
+99.8%
+Trust
+98
+Why Orkiva recommends this
+Strong audience and context fit with verified delivery evidence.
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Asset Passport
+Verified digital identity, technical profile and evidence history.
+AI
+ASSET
+PREVIEW
+VERIFIE
+D
+AI Match
+94%
+Uptime
+99.8%
+Trust
+98
+Why Orkiva recommends this
+Strong audience and context fit with verified delivery evidence.
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+VERIFIED
+PENDING VERIFICATION
+OFFLINE
+PERMIT EXPIRED
+MULTI-ROLE
+15
+
+
+===== PAGE 16 =====
+ORKIVA GRID
+HF D SY ST EM
+0 7 / M A R K E T P L A C E / D E S K T O P
+Venue / Network Detail
+Venue-level audience, availability and portfolio intelligence.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Venue / Network Detail
+Venue-level audience, availability and portfolio intelligence.
+AI 
+READY
+PHYSICAL ASSET
+PREVIEW
+VERIFIE
+D
+Asset ID: DXB-MAR-001
+Uptime: 99.8%
+AI Match: 94%
+Peak: 18:00-22:00
+Venue intelligence
+Assets
+18
+Footfall
+High
+Dwell
+21m
+Trust
+96
+Why Orkiva recommends this
+Strong contextual fit, verified delivery history and 
+efficient cost for this campaign objective.
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Venue / Network Detail
+Venue-level audience, availability and portfolio intelligence.
+AI 
+READY
+PHYSICAL ASSET
+PREVIEW
+VERIFIE
+D
+Asset ID: DXB-MAR-001
+Uptime: 99.8%
+AI Match: 94%
+Peak: 18:00-22:00
+Venue intelligence
+Assets
+18
+Footfall
+High
+Dwell
+21m
+Trust
+96
+Why Orkiva recommends this
+Strong contextual fit, verified delivery history and 
+efficient cost for this campaign objective.
+ADVERTISER
+16
+
+
+===== PAGE 17 =====
+ORKIVA GRID
+HF D SY ST EM
+0 7 / M A R K E T P L A C E / M O B I L E
+Venue / Network Detail
+Venue-level audience, availability and portfolio intelligence.
+MOBILE DARK
+9:41
+Orkiva Grid
+Venue / Network Detail
+Venue-level audience, availability and portfolio intelligence.
+AI
+ASSET
+PREVIEW
+VERIFIE
+D
+AI Match
+94%
+Uptime
+99.8%
+Trust
+98
+Why Orkiva recommends this
+Strong audience and context fit with verified delivery evidence.
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Venue / Network Detail
+Venue-level audience, availability and portfolio intelligence.
+AI
+ASSET
+PREVIEW
+VERIFIE
+D
+AI Match
+94%
+Uptime
+99.8%
+Trust
+98
+Why Orkiva recommends this
+Strong audience and context fit with verified delivery evidence.
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+PARTIAL INVENTORY
+DATA STALE
+ADVERTISER
+17
+
+
+===== PAGE 18 =====
+ORKIVA GRID
+HF D SY ST EM
+0 8 / M A R K E T P L A C E / D E S K T O P
+Compare Inventory
+Side-by-side trade-offs across reach, confidence, price and context.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Compare Inventory
+Side-by-side trade-offs across reach, confidence, price and context.
+AI 
+READY
+Compared
+4
+Best fit
+94%
+Cost delta
+-12%
+Confidence
+High
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Compare Inventory
+Side-by-side trade-offs across reach, confidence, price and context.
+AI 
+READY
+Compared
+4
+Best fit
+94%
+Cost delta
+-12%
+Confidence
+High
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+ADVERTISER
+18
+
+
+===== PAGE 19 =====
+ORKIVA GRID
+HF D SY ST EM
+0 8 / M A R K E T P L A C E / M O B I L E
+Compare Inventory
+Side-by-side trade-offs across reach, confidence, price and context.
+MOBILE DARK
+9:41
+Orkiva Grid
+Compare Inventory
+Side-by-side trade-offs across reach, confidence, price and context.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Compare Inventory
+Side-by-side trade-offs across reach, confidence, price and context.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+NO CLEAR WINNER
+PRICE CHANGED
+ADVERTISER
+19
+
+
+===== PAGE 20 =====
+ORKIVA GRID
+HF D SY ST EM
+0 9 / O N B O A R D I N G / D E S K T O P
+Sign In
+Secure entry with organization-aware routing and SSO readiness.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Sign In
+Secure entry with organization-aware routing and SSO readiness.
+AI 
+READY
+Welcome back to Orkiva Grid
+Sign in to continue to your organization workspace.
+Continue
+Assets
+5,240
+Venues
+312
+Networks
+27
+Verified Uptime
+96.7%
+AI Recommended for you
+Marina Network
+94% 
+MATCH
+Lunch Rush
+92% 
+MATCH
+Fitness Pack
+91% 
+MATCH
+Evening Premium
+90% 
+MATCH
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Sign In
+Secure entry with organization-aware routing and SSO readiness.
+AI 
+READY
+Welcome back to Orkiva Grid
+Sign in to continue to your organization workspace.
+Continue
+Assets
+5,240
+Venues
+312
+Networks
+27
+Verified Uptime
+96.7%
+AI Recommended for you
+Marina Network
+94% 
+MATCH
+Lunch Rush
+92% 
+MATCH
+Fitness Pack
+91% 
+MATCH
+Evening Premium
+90% 
+MATCH
+ALL USERS
+20
+
+
+===== PAGE 21 =====
+ORKIVA GRID
+HF D SY ST EM
+0 9 / O N B O A R D I N G / M O B I L E
+Sign In
+Secure entry with organization-aware routing and SSO readiness.
+MOBILE DARK
+9:41
+Orkiva Grid
+Sign In
+Secure entry with organization-aware routing and SSO readiness.
+AI
+Ask Orkiva AI
+Sign in to continue to your organization workspace.
+Generate Campaign
+Recommended for you
+Lunch Rush Package
+94% 
+MATCH
+Fitness Audience Pack
+92% 
+MATCH
+Marina Evening Network
+90% 
+MATCH
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Sign In
+Secure entry with organization-aware routing and SSO readiness.
+AI
+Ask Orkiva AI
+Sign in to continue to your organization workspace.
+Generate Campaign
+Recommended for you
+Lunch Rush Package
+94% 
+MATCH
+Fitness Audience Pack
+92% 
+MATCH
+Marina Evening Network
+90% 
+MATCH
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+MFA
+SSO
+INVALID CREDENTIALS
+LOCKED
+ALL USERS
+21
+
+
+===== PAGE 22 =====
+ORKIVA GRID
+HF D SY ST EM
+1 0 / O N B O A R D I N G / D E S K T O P
+Create Account
+Role-aware signup for advertisers, agencies and publishers.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Create Account
+Role-aware signup for advertisers, agencies and publishers.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Create your workspace
+Choose your business type so Orkiva can configure the right 
+marketplace and operating surface.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Create account
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Create Account
+Role-aware signup for advertisers, agencies and publishers.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Create your workspace
+Choose your business type so Orkiva can configure the right 
+marketplace and operating surface.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Create account
+ALL USERS
+22
+
+
+===== PAGE 23 =====
+ORKIVA GRID
+HF D SY ST EM
+1 0 / O N B O A R D I N G / M O B I L E
+Create Account
+Role-aware signup for advertisers, agencies and publishers.
+MOBILE DARK
+9:41
+Orkiva Grid
+Create Account
+Role-aware signup for advertisers, agencies and publishers.
+AI
+1 Objective   2 Strategy   3 Inventory
+Create your workspace
+Choose your business type so Orkiva can configure the right marketplace and 
+operating surface.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Create account
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Create Account
+Role-aware signup for advertisers, agencies and publishers.
+AI
+1 Objective   2 Strategy   3 Inventory
+Create your workspace
+Choose your business type so Orkiva can configure the right marketplace and 
+operating surface.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Create account
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+EMAIL EXISTS
+PASSWORD ERROR
+VERIFICATION PENDING
+ALL USERS
+23
+
+
+===== PAGE 24 =====
+ORKIVA GRID
+HF D SY ST EM
+1 1 / O N B O A R D I N G / D E S K T O P
+Company Type Selection
+SMB, Brand, Agency, Enterprise, Government or Media Owner.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Company Type Selection
+SMB, Brand, Agency, Enterprise, Government or Media Owner.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Who are you?
+The selected company type changes information architecture, 
+terminology, controls and AI defaults.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Continue
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Company Type Selection
+SMB, Brand, Agency, Enterprise, Government or Media Owner.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Who are you?
+The selected company type changes information architecture, 
+terminology, controls and AI defaults.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Continue
+ALL USERS
+24
+
+
+===== PAGE 25 =====
+ORKIVA GRID
+HF D SY ST EM
+1 1 / O N B O A R D I N G / M O B I L E
+Company Type Selection
+SMB, Brand, Agency, Enterprise, Government or Media Owner.
+MOBILE DARK
+9:41
+Orkiva Grid
+Company Type Selection
+SMB, Brand, Agency, Enterprise, Government or Media Owner.
+AI
+1 Objective   2 Strategy   3 Inventory
+Who are you?
+The selected company type changes information architecture, terminology, 
+controls and AI defaults.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Continue
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Company Type Selection
+SMB, Brand, Agency, Enterprise, Government or Media Owner.
+AI
+1 Objective   2 Strategy   3 Inventory
+Who are you?
+The selected company type changes information architecture, terminology, 
+controls and AI defaults.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Continue
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+CHANGE TYPE
+RESTRICTED TYPE
+ALL USERS
+25
+
+
+===== PAGE 26 =====
+ORKIVA GRID
+HF D SY ST EM
+1 2 / O N B O A R D I N G / D E S K T O P
+Organization Setup
+Business profile, billing identity, locations and team configuration.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Organization Setup
+Business profile, billing identity, locations and team configuration.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Set up your organization
+Company identity, currency, jurisdiction, tax and approval policy 
+establish the operating context.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Save workspace
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Organization Setup
+Business profile, billing identity, locations and team configuration.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Set up your organization
+Company identity, currency, jurisdiction, tax and approval policy 
+establish the operating context.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Save workspace
+ADMIN
+26
+
+
+===== PAGE 27 =====
+ORKIVA GRID
+HF D SY ST EM
+1 2 / O N B O A R D I N G / M O B I L E
+Organization Setup
+Business profile, billing identity, locations and team configuration.
+MOBILE DARK
+9:41
+Orkiva Grid
+Organization Setup
+Business profile, billing identity, locations and team configuration.
+AI
+1 Objective   2 Strategy   3 Inventory
+Set up your organization
+Company identity, currency, jurisdiction, tax and approval policy establish the 
+operating context.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Save workspace
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Organization Setup
+Business profile, billing identity, locations and team configuration.
+AI
+1 Objective   2 Strategy   3 Inventory
+Set up your organization
+Company identity, currency, jurisdiction, tax and approval policy establish the 
+operating context.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Save workspace
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DRAFT
+TAX VALIDATION
+PERMISSION
+INCOMPLETE
+ADMIN
+27
+
+
+===== PAGE 28 =====
+ORKIVA GRID
+HF D SY ST EM
+1 3 / O N B O A R D I N G / D E S K T O P
+Advertiser Goal Setup
+Seed AI personalization from objectives, audiences and geography.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Advertiser Goal Setup
+Seed AI personalization from objectives, audiences and geography.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+What outcomes matter?
+Store visits, awareness, app installs, registrations and other 
+objectives become reusable planning signals.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Finish onboarding
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Advertiser Goal Setup
+Seed AI personalization from objectives, audiences and geography.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+What outcomes matter?
+Store visits, awareness, app installs, registrations and other 
+objectives become reusable planning signals.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Finish onboarding
+ADVERTISER
+28
+
+
+===== PAGE 29 =====
+ORKIVA GRID
+HF D SY ST EM
+1 3 / O N B O A R D I N G / M O B I L E
+Advertiser Goal Setup
+Seed AI personalization from objectives, audiences and geography.
+MOBILE DARK
+9:41
+Orkiva Grid
+Advertiser Goal Setup
+Seed AI personalization from objectives, audiences and geography.
+AI
+1 Objective   2 Strategy   3 Inventory
+What outcomes matter?
+Store visits, awareness, app installs, registrations and other objectives become 
+reusable planning signals.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Finish onboarding
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Advertiser Goal Setup
+Seed AI personalization from objectives, audiences and geography.
+AI
+1 Objective   2 Strategy   3 Inventory
+What outcomes matter?
+Store visits, awareness, app installs, registrations and other objectives become 
+reusable planning signals.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Finish onboarding
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+SKIP
+MULTIPLE OBJECTIVES
+ADVERTISER
+29
+
+
+===== PAGE 30 =====
+ORKIVA GRID
+HF D SY ST EM
+1 4 / C A M PA I G N / D E S K T O P
+AI Campaign Planner
+Objective to strategy, inventory and recommended budget mix.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+AI Campaign Planner
+Objective to strategy, inventory and recommended budget mix.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+AI Recommended Strategy
+Orkiva has built an optimized mix based on objective, audience, 
+geography, context and budget.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Approve & Continue
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+AI Campaign Planner
+Objective to strategy, inventory and recommended budget mix.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+AI Recommended Strategy
+Orkiva has built an optimized mix based on objective, audience, 
+geography, context and budget.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Approve & Continue
+ADVERTISER
+30
+
+
+===== PAGE 31 =====
+ORKIVA GRID
+HF D SY ST EM
+1 4 / C A M PA I G N / M O B I L E
+AI Campaign Planner
+Objective to strategy, inventory and recommended budget mix.
+MOBILE DARK
+9:41
+Orkiva Grid
+AI Campaign Planner
+Objective to strategy, inventory and recommended budget mix.
+AI
+1 Objective   2 Strategy   3 Inventory
+AI Recommended Strategy
+Optimized mix based on objective, audience, geography and budget.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Approve & Continue
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+AI Campaign Planner
+Objective to strategy, inventory and recommended budget mix.
+AI
+1 Objective   2 Strategy   3 Inventory
+AI Recommended Strategy
+Optimized mix based on objective, audience, geography and budget.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Approve & Continue
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+LOW CONFIDENCE
+HUMAN REVIEW
+NO INVENTORY
+ADVERTISER
+31
+
+
+===== PAGE 32 =====
+ORKIVA GRID
+HF D SY ST EM
+1 5 / C A M PA I G N / D E S K T O P
+Scenario Simulation
+Compare media plans before spending using transparent assumptions.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Scenario Simulation
+Compare media plans before spending using transparent assumptions.
+AI 
+READY
+Plan A
+AED 20K
+Plan B
+AED 18K
+Reach delta
++14%
+Confidence
+Med-High
+Projected outcome range
+Scenario comparison
+Best daypart: 18:00-21:00
+Top venue type: Cafes
+Budget shift opportunity: +12%
+Evidence confidence: High
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Scenario Simulation
+Compare media plans before spending using transparent assumptions.
+AI 
+READY
+Plan A
+AED 20K
+Plan B
+AED 18K
+Reach delta
++14%
+Confidence
+Med-High
+Projected outcome range
+Scenario comparison
+Best daypart: 18:00-21:00
+Top venue type: Cafes
+Budget shift opportunity: +12%
+Evidence confidence: High
+ADVERTISER
+32
+
+
+===== PAGE 33 =====
+ORKIVA GRID
+HF D SY ST EM
+1 5 / C A M PA I G N / M O B I L E
+Scenario Simulation
+Compare media plans before spending using transparent assumptions.
+MOBILE DARK
+9:41
+Orkiva Grid
+Scenario Simulation
+Compare media plans before spending using transparent assumptions.
+AI
+Impressions
+812K
+Visits
+3.2K
+Performance
+AI insight
+Shift 12% more budget to cafes between 18:00 and 21:00.
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Scenario Simulation
+Compare media plans before spending using transparent assumptions.
+AI
+Impressions
+812K
+Visits
+3.2K
+Performance
+AI insight
+Shift 12% more budget to cafes between 18:00 and 21:00.
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+INSUFFICIENT DATA
+ASSUMPTION CHANGED
+ADVERTISER
+33
+
+
+===== PAGE 34 =====
+ORKIVA GRID
+HF D SY ST EM
+1 6 / C A M PA I G N / D E S K T O P
+Budget Allocator
+AI-recommended channel and daypart allocation with policy limits.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Budget Allocator
+AI-recommended channel and daypart allocation with policy limits.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Budget allocation
+The optimizer balances audience fit, cost, frequency and 
+available evidence under your campaign rules.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Apply allocation
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Budget Allocator
+AI-recommended channel and daypart allocation with policy limits.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Budget allocation
+The optimizer balances audience fit, cost, frequency and 
+available evidence under your campaign rules.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Apply allocation
+ADVERTISER
+34
+
+
+===== PAGE 35 =====
+ORKIVA GRID
+HF D SY ST EM
+1 6 / C A M PA I G N / M O B I L E
+Budget Allocator
+AI-recommended channel and daypart allocation with policy limits.
+MOBILE DARK
+9:41
+Orkiva Grid
+Budget Allocator
+AI-recommended channel and daypart allocation with policy limits.
+AI
+1 Objective   2 Strategy   3 Inventory
+Budget allocation
+The optimizer balances audience fit, cost, frequency and available evidence 
+under your campaign rules.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Apply allocation
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Budget Allocator
+AI-recommended channel and daypart allocation with policy limits.
+AI
+1 Objective   2 Strategy   3 Inventory
+Budget allocation
+The optimizer balances audience fit, cost, frequency and available evidence 
+under your campaign rules.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Apply allocation
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+MANUAL OVERRIDE
+AUTHORITY LIMIT
+BUDGET TOO LOW
+ADVERTISER
+35
+
+
+===== PAGE 36 =====
+ORKIVA GRID
+HF D SY ST EM
+1 7 / C A M PA I G N / D E S K T O P
+Creative Studio
+Generate and adapt creative by location, time, audience and format.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Creative Studio
+Generate and adapt creative by location, time, audience and format.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Creative matrix
+Create controlled variants for venue, language, daypart and 
+contextual triggers while preserving brand policy.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Generate variants
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Creative Studio
+Generate and adapt creative by location, time, audience and format.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Creative matrix
+Create controlled variants for venue, language, daypart and 
+contextual triggers while preserving brand policy.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Generate variants
+ADVERTISER
+36
+
+
+===== PAGE 37 =====
+ORKIVA GRID
+HF D SY ST EM
+1 7 / C A M PA I G N / M O B I L E
+Creative Studio
+Generate and adapt creative by location, time, audience and format.
+MOBILE DARK
+9:41
+Orkiva Grid
+Creative Studio
+Generate and adapt creative by location, time, audience and format.
+AI
+1 Objective   2 Strategy   3 Inventory
+Creative matrix
+Create controlled variants for venue, language, daypart and contextual triggers 
+while preserving brand policy.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Generate variants
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Creative Studio
+Generate and adapt creative by location, time, audience and format.
+AI
+1 Objective   2 Strategy   3 Inventory
+Creative matrix
+Create controlled variants for venue, language, daypart and contextual triggers 
+while preserving brand policy.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Generate variants
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+GENERATION FAILED
+UNSAFE PROMPT
+UNSUPPORTED FORMAT
+ADVERTISER
+37
+
+
+===== PAGE 38 =====
+ORKIVA GRID
+HF D SY ST EM
+1 8 / C A M PA I G N / D E S K T O P
+Creative Review & Compliance
+Brand, publisher and jurisdiction checks before activation.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Creative Review & Compliance
+Brand, publisher and jurisdiction checks before activation.
+AI 
+READY
+Variants
+18
+Approved
+14
+Needs edit
+3
+Blocked
+1
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Creative Review & Compliance
+Brand, publisher and jurisdiction checks before activation.
+AI 
+READY
+Variants
+18
+Approved
+14
+Needs edit
+3
+Blocked
+1
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+APPROVER
+38
+
+
+===== PAGE 39 =====
+ORKIVA GRID
+HF D SY ST EM
+1 8 / C A M PA I G N / M O B I L E
+Creative Review & Compliance
+Brand, publisher and jurisdiction checks before activation.
+MOBILE DARK
+9:41
+Orkiva Grid
+Creative Review & Compliance
+Brand, publisher and jurisdiction checks before activation.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Creative Review & Compliance
+Brand, publisher and jurisdiction checks before activation.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+APPROVED
+NEEDS CHANGES
+REJECTED
+ESCALATED
+APPROVER
+39
+
+
+===== PAGE 40 =====
+ORKIVA GRID
+HF D SY ST EM
+1 9 / C A M PA I G N / D E S K T O P
+Checkout & Booking
+Transparent media, platform, measurement, tax and payment economics.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Checkout & Booking
+Transparent media, platform, measurement, tax and payment 
+economics.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Review and confirm
+Media cost, Orkiva fee, measurement, tax and payment are 
+shown separately before any reservation becomes an order.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Pay & Reserve
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Checkout & Booking
+Transparent media, platform, measurement, tax and payment 
+economics.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Review and confirm
+Media cost, Orkiva fee, measurement, tax and payment are 
+shown separately before any reservation becomes an order.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Pay & Reserve
+ADVERTISER
+40
+
+
+===== PAGE 41 =====
+ORKIVA GRID
+HF D SY ST EM
+1 9 / C A M PA I G N / M O B I L E
+Checkout & Booking
+Transparent media, platform, measurement, tax and payment economics.
+MOBILE DARK
+9:41
+Orkiva Grid
+Checkout & Booking
+Transparent media, platform, measurement, tax and payment economics.
+AI
+1 Objective   2 Strategy   3 Inventory
+Review and confirm
+Media cost, Orkiva fee, measurement, tax and payment are shown separately 
+before any reservation becomes an order.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Pay & Reserve
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Checkout & Booking
+Transparent media, platform, measurement, tax and payment economics.
+AI
+1 Objective   2 Strategy   3 Inventory
+Review and confirm
+Media cost, Orkiva fee, measurement, tax and payment are shown separately 
+before any reservation becomes an order.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Pay & Reserve
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+PRICE CHANGED
+PAYMENT FAILED
+INVENTORY CONFLICT
+ADVERTISER
+41
+
+
+===== PAGE 42 =====
+ORKIVA GRID
+HF D SY ST EM
+2 0 / C A M PA I G N / D E S K T O P
+Order Confirmation
+Confirmed reservations, pending approvals and activation timeline.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Order Confirmation
+Confirmed reservations, pending approvals and activation timeline.
+AI 
+READY
+PHYSICAL ASSET
+PREVIEW
+VERIFIE
+D
+Asset ID: DXB-MAR-001
+Uptime: 99.8%
+AI Match: 94%
+Peak: 18:00-22:00
+Activation status
+Assets
+42
+Confirmed
+37
+Pending
+5
+Start
+Sep 01
+Why Orkiva recommends this
+Strong contextual fit, verified delivery history and 
+efficient cost for this campaign objective.
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Order Confirmation
+Confirmed reservations, pending approvals and activation timeline.
+AI 
+READY
+PHYSICAL ASSET
+PREVIEW
+VERIFIE
+D
+Asset ID: DXB-MAR-001
+Uptime: 99.8%
+AI Match: 94%
+Peak: 18:00-22:00
+Activation status
+Assets
+42
+Confirmed
+37
+Pending
+5
+Start
+Sep 01
+Why Orkiva recommends this
+Strong contextual fit, verified delivery history and 
+efficient cost for this campaign objective.
+ADVERTISER
+42
+
+
+===== PAGE 43 =====
+ORKIVA GRID
+HF D SY ST EM
+2 0 / C A M PA I G N / M O B I L E
+Order Confirmation
+Confirmed reservations, pending approvals and activation timeline.
+MOBILE DARK
+9:41
+Orkiva Grid
+Order Confirmation
+Confirmed reservations, pending approvals and activation timeline.
+AI
+ASSET
+PREVIEW
+VERIFIE
+D
+AI Match
+94%
+Uptime
+99.8%
+Trust
+98
+Why Orkiva recommends this
+Strong audience and context fit with verified delivery evidence.
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Order Confirmation
+Confirmed reservations, pending approvals and activation timeline.
+AI
+ASSET
+PREVIEW
+VERIFIE
+D
+AI Match
+94%
+Uptime
+99.8%
+Trust
+98
+Why Orkiva recommends this
+Strong audience and context fit with verified delivery evidence.
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+CONFIRMED
+PARTIALLY CONFIRMED
+AWAITING PUBLISHER
+ADVERTISER
+43
+
+
+===== PAGE 44 =====
+ORKIVA GRID
+HF D SY ST EM
+2 1 / C A M PA I G N / D E S K T O P
+Campaign Overview
+Single operational view from budget through delivery and outcome.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Campaign Overview
+Single operational view from budget through delivery and outcome.
+AI 
+READY
+Impressions
+812K
+Reach
+278K
+Store Visits
+3.2K
+Spend
+AED 12.4K
+Performance over time
+AI Insights
+Best daypart: 18:00-21:00
+Top venue type: Cafes
+Budget shift opportunity: +12%
+Evidence confidence: High
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Campaign Overview
+Single operational view from budget through delivery and outcome.
+AI 
+READY
+Impressions
+812K
+Reach
+278K
+Store Visits
+3.2K
+Spend
+AED 12.4K
+Performance over time
+AI Insights
+Best daypart: 18:00-21:00
+Top venue type: Cafes
+Budget shift opportunity: +12%
+Evidence confidence: High
+ADVERTISER
+44
+
+
+===== PAGE 45 =====
+ORKIVA GRID
+HF D SY ST EM
+2 1 / C A M PA I G N / M O B I L E
+Campaign Overview
+Single operational view from budget through delivery and outcome.
+MOBILE DARK
+9:41
+Orkiva Grid
+Campaign Overview
+Single operational view from budget through delivery and outcome.
+AI
+Impressions
+812K
+Visits
+3.2K
+Performance
+AI insight
+Shift 12% more budget to cafes between 18:00 and 21:00.
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Campaign Overview
+Single operational view from budget through delivery and outcome.
+AI
+Impressions
+812K
+Visits
+3.2K
+Performance
+AI insight
+Shift 12% more budget to cafes between 18:00 and 21:00.
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+SCHEDULED
+LIVE
+PAUSED
+COMPLETED
+PARTIAL ACTIVATION
+ADVERTISER
+45
+
+
+===== PAGE 46 =====
+ORKIVA GRID
+HF D SY ST EM
+2 2 / C A M PA I G N / D E S K T O P
+Autopilot Control Center
+Explicit AI authority, proposed actions, approvals and kill switch.
+DESKTOP DARK
+ORKIVA
+GRID
+Overview
+Organizations
+AI Control
+Policies
+Audit
+Settings
+Ask Orkiva AI anything...
+A
+I
+Autopilot Control Center
+Explicit AI authority, proposed actions, approvals and kill switch.
+AI 
+READY
+Authority
+Assisted
+Daily move
+15%
+Pending approvals
+2
+Policy health
+100%
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Overview
+Organizations
+AI Control
+Policies
+Audit
+Settings
+Ask Orkiva AI anything...
+A
+I
+Autopilot Control Center
+Explicit AI authority, proposed actions, approvals and kill switch.
+AI 
+READY
+Authority
+Assisted
+Daily move
+15%
+Pending approvals
+2
+Policy health
+100%
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+ADVERTISER 
+ADMIN
+46
+
+
+===== PAGE 47 =====
+ORKIVA GRID
+HF D SY ST EM
+2 2 / C A M PA I G N / M O B I L E
+Autopilot Control Center
+Explicit AI authority, proposed actions, approvals and kill switch.
+MOBILE DARK
+9:41
+Orkiva Grid
+Autopilot Control Center
+Explicit AI authority, proposed actions, approvals and kill switch.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Autopilot Control Center
+Explicit AI authority, proposed actions, approvals and kill switch.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+COPILOT
+ASSISTED
+AUTOPILOT
+PAUSED
+KILL SWITCH
+ADVERTISER 
+ADMIN
+47
+
+
+===== PAGE 48 =====
+ORKIVA GRID
+HF D SY ST EM
+2 3 / M E A S U R E M E N T / D E S K T O P
+Live Campaign Performance
+Delivery, reach, outcomes and explainable optimization signals.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Live Campaign Performance
+Delivery, reach, outcomes and explainable optimization signals.
+AI 
+READY
+Impressions
+812K
+Reach
+278K
+Store Visits
+3.2K
+Spend
+AED 12.4K
+Performance over time
+AI Insights
+Best daypart: 18:00-21:00
+Top venue type: Cafes
+Budget shift opportunity: +12%
+Evidence confidence: High
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Live Campaign Performance
+Delivery, reach, outcomes and explainable optimization signals.
+AI 
+READY
+Impressions
+812K
+Reach
+278K
+Store Visits
+3.2K
+Spend
+AED 12.4K
+Performance over time
+AI Insights
+Best daypart: 18:00-21:00
+Top venue type: Cafes
+Budget shift opportunity: +12%
+Evidence confidence: High
+ADVERTISER
+48
+
+
+===== PAGE 49 =====
+ORKIVA GRID
+HF D SY ST EM
+2 3 / M E A S U R E M E N T / M O B I L E
+Live Campaign Performance
+Delivery, reach, outcomes and explainable optimization signals.
+MOBILE DARK
+9:41
+Orkiva Grid
+Live Campaign Performance
+Delivery, reach, outcomes and explainable optimization signals.
+AI
+Impressions
+812K
+Visits
+3.2K
+Performance
+AI insight
+Shift 12% more budget to cafes between 18:00 and 21:00.
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Live Campaign Performance
+Delivery, reach, outcomes and explainable optimization signals.
+AI
+Impressions
+812K
+Visits
+3.2K
+Performance
+AI insight
+Shift 12% more budget to cafes between 18:00 and 21:00.
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+LIVE
+DATA DELAYED
+PARTIAL SOURCES
+COMPLETED
+ADVERTISER
+49
+
+
+===== PAGE 50 =====
+ORKIVA GRID
+HF D SY ST EM
+2 4 / M E A S U R E M E N T / D E S K T O P
+Proof of Play
+Playback-level evidence with device, checksum and timing provenance.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Proof of Play
+Playback-level evidence with device, checksum and timing provenance.
+AI 
+READY
+Plays
+18.4K
+Verified
+99.2%
+Missing
+0.8%
+Reconciled
+97%
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Proof of Play
+Playback-level evidence with device, checksum and timing provenance.
+AI 
+READY
+Plays
+18.4K
+Verified
+99.2%
+Missing
+0.8%
+Reconciled
+97%
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+MULTI-ROLE
+50
+
+
+===== PAGE 51 =====
+ORKIVA GRID
+HF D SY ST EM
+2 4 / M E A S U R E M E N T / M O B I L E
+Proof of Play
+Playback-level evidence with device, checksum and timing provenance.
+MOBILE DARK
+9:41
+Orkiva Grid
+Proof of Play
+Playback-level evidence with device, checksum and timing provenance.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Proof of Play
+Playback-level evidence with device, checksum and timing provenance.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+VERIFIED
+DELAYED
+MISSING EVIDENCE
+DISPUTED
+MULTI-ROLE
+51
+
+
+===== PAGE 52 =====
+ORKIVA GRID
+HF D SY ST EM
+2 5 / M E A S U R E M E N T / D E S K T O P
+Measurement Evidence Ladder
+Playback to outcome without pretending every play is an impression.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Measurement Evidence Ladder
+Playback to outcome without pretending every play is an impression.
+AI 
+READY
+PHYSICAL ASSET
+PREVIEW
+VERIFIE
+D
+Asset ID: DXB-MAR-001
+Uptime: 99.8%
+AI Match: 94%
+Peak: 18:00-22:00
+Evidence confidence
+Playback
+High
+OTS
+High
+Attention
+Medium
+Outcome
+High
+Why Orkiva recommends this
+Strong contextual fit, verified delivery history and 
+efficient cost for this campaign objective.
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Measurement Evidence Ladder
+Playback to outcome without pretending every play is an impression.
+AI 
+READY
+PHYSICAL ASSET
+PREVIEW
+VERIFIE
+D
+Asset ID: DXB-MAR-001
+Uptime: 99.8%
+AI Match: 94%
+Peak: 18:00-22:00
+Evidence confidence
+Playback
+High
+OTS
+High
+Attention
+Medium
+Outcome
+High
+Why Orkiva recommends this
+Strong contextual fit, verified delivery history and 
+efficient cost for this campaign objective.
+MULTI-ROLE
+52
+
+
+===== PAGE 53 =====
+ORKIVA GRID
+HF D SY ST EM
+2 5 / M E A S U R E M E N T / M O B I L E
+Measurement Evidence Ladder
+Playback to outcome without pretending every play is an impression.
+MOBILE DARK
+9:41
+Orkiva Grid
+Measurement Evidence Ladder
+Playback to outcome without pretending every play is an impression.
+AI
+ASSET
+PREVIEW
+VERIFIE
+D
+AI Match
+94%
+Uptime
+99.8%
+Trust
+98
+Why Orkiva recommends this
+Strong audience and context fit with verified delivery evidence.
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Measurement Evidence Ladder
+Playback to outcome without pretending every play is an impression.
+AI
+ASSET
+PREVIEW
+VERIFIE
+D
+AI Match
+94%
+Uptime
+99.8%
+Trust
+98
+Why Orkiva recommends this
+Strong audience and context fit with verified delivery evidence.
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+FULL EVIDENCE
+LOW CONFIDENCE
+PROVIDER DEGRADED
+MULTI-ROLE
+53
+
+
+===== PAGE 54 =====
+ORKIVA GRID
+HF D SY ST EM
+2 6 / M E A S U R E M E N T / D E S K T O P
+Attribution & Commerce
+QR, NFC, web, app, store and transaction signals linked to exposure.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Attribution & Commerce
+QR, NFC, web, app, store and transaction signals linked to exposure.
+AI 
+READY
+Scans
+6.2K
+Visits
+3.2K
+Orders
+481
+ROAS
+3.8x
+Performance over time
+AI Insights
+Best daypart: 18:00-21:00
+Top venue type: Cafes
+Budget shift opportunity: +12%
+Evidence confidence: High
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Attribution & Commerce
+QR, NFC, web, app, store and transaction signals linked to exposure.
+AI 
+READY
+Scans
+6.2K
+Visits
+3.2K
+Orders
+481
+ROAS
+3.8x
+Performance over time
+AI Insights
+Best daypart: 18:00-21:00
+Top venue type: Cafes
+Budget shift opportunity: +12%
+Evidence confidence: High
+ADVERTISER
+54
+
+
+===== PAGE 55 =====
+ORKIVA GRID
+HF D SY ST EM
+2 6 / M E A S U R E M E N T / M O B I L E
+Attribution & Commerce
+QR, NFC, web, app, store and transaction signals linked to exposure.
+MOBILE DARK
+9:41
+Orkiva Grid
+Attribution & Commerce
+QR, NFC, web, app, store and transaction signals linked to exposure.
+AI
+Impressions
+812K
+Visits
+3.2K
+Performance
+AI insight
+Shift 12% more budget to cafes between 18:00 and 21:00.
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Attribution & Commerce
+QR, NFC, web, app, store and transaction signals linked to exposure.
+AI
+Impressions
+812K
+Visits
+3.2K
+Performance
+AI insight
+Shift 12% more budget to cafes between 18:00 and 21:00.
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+PRIVACY LIMITED
+NO CONVERSION SIGNAL
+ADVERTISER
+55
+
+
+===== PAGE 56 =====
+ORKIVA GRID
+HF D SY ST EM
+2 7 / M E A S U R E M E N T / D E S K T O P
+Campaign Report Builder
+Executive, client and evidence-focused report variants.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Campaign Report Builder
+Executive, client and evidence-focused report variants.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Build report
+Select audience methodology, evidence sources, financial detail 
+and AI explanation level for the intended recipient.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Generate report
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Campaign Report Builder
+Executive, client and evidence-focused report variants.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Build report
+Select audience methodology, evidence sources, financial detail 
+and AI explanation level for the intended recipient.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Generate report
+ADVERTISER / 
+AGENCY
+56
+
+
+===== PAGE 57 =====
+ORKIVA GRID
+HF D SY ST EM
+2 7 / M E A S U R E M E N T / M O B I L E
+Campaign Report Builder
+Executive, client and evidence-focused report variants.
+MOBILE DARK
+9:41
+Orkiva Grid
+Campaign Report Builder
+Executive, client and evidence-focused report variants.
+AI
+1 Objective   2 Strategy   3 Inventory
+Build report
+Select audience methodology, evidence sources, financial detail and AI 
+explanation level for the intended recipient.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Generate report
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Campaign Report Builder
+Executive, client and evidence-focused report variants.
+AI
+1 Objective   2 Strategy   3 Inventory
+Build report
+Select audience methodology, evidence sources, financial detail and AI 
+explanation level for the intended recipient.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Generate report
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DRAFT
+SOURCE MISSING
+EXPORT FAILED
+ADVERTISER / 
+AGENCY
+57
+
+
+===== PAGE 58 =====
+ORKIVA GRID
+HF D SY ST EM
+2 8 / A G E N C Y / D E S K T O P
+Agency Client Portfolio
+Multi-client command center with risk, spend and approval status.
+DESKTOP DARK
+ORKIVA
+GRID
+Clients
+Plans
+Approvals
+Campaigns
+Reports
+Billing
+Ask Orkiva AI anything...
+A
+I
+Agency Client Portfolio
+Multi-client command center with risk, spend and approval status.
+AI 
+READY
+Clients
+18
+Live
+31
+Spend
+AED 1.2M
+Approvals
+9
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Clients
+Plans
+Approvals
+Campaigns
+Reports
+Billing
+Ask Orkiva AI anything...
+A
+I
+Agency Client Portfolio
+Multi-client command center with risk, spend and approval status.
+AI 
+READY
+Clients
+18
+Live
+31
+Spend
+AED 1.2M
+Approvals
+9
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+AGENCY
+58
+
+
+===== PAGE 59 =====
+ORKIVA GRID
+HF D SY ST EM
+2 8 / A G E N C Y / M O B I L E
+Agency Client Portfolio
+Multi-client command center with risk, spend and approval status.
+MOBILE DARK
+9:41
+Orkiva Grid
+Agency Client Portfolio
+Multi-client command center with risk, spend and approval status.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Agency Client Portfolio
+Multi-client command center with risk, spend and approval status.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+CLIENT RESTRICTED
+BILLING HOLD
+AGENCY
+59
+
+
+===== PAGE 60 =====
+ORKIVA GRID
+HF D SY ST EM
+2 9 / A G E N C Y / D E S K T O P
+Client Workspace
+Dedicated plans, campaigns, billing, creative and reporting per client.
+DESKTOP DARK
+ORKIVA
+GRID
+Clients
+Plans
+Approvals
+Campaigns
+Reports
+Billing
+Ask Orkiva AI anything...
+A
+I
+Client Workspace
+Dedicated plans, campaigns, billing, creative and reporting per client.
+AI 
+READY
+Active
+24
+Pending
+7
+Health
+98%
+Revenue
+AED 84K
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Clients
+Plans
+Approvals
+Campaigns
+Reports
+Billing
+Ask Orkiva AI anything...
+A
+I
+Client Workspace
+Dedicated plans, campaigns, billing, creative and reporting per client.
+AI 
+READY
+Active
+24
+Pending
+7
+Health
+98%
+Revenue
+AED 84K
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+AGENCY
+60
+
+
+===== PAGE 61 =====
+ORKIVA GRID
+HF D SY ST EM
+2 9 / A G E N C Y / M O B I L E
+Client Workspace
+Dedicated plans, campaigns, billing, creative and reporting per client.
+MOBILE DARK
+9:41
+Orkiva Grid
+Client Workspace
+Dedicated plans, campaigns, billing, creative and reporting per client.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Client Workspace
+Dedicated plans, campaigns, billing, creative and reporting per client.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+READ-ONLY
+CLIENT APPROVAL MODE
+AGENCY
+61
+
+
+===== PAGE 62 =====
+ORKIVA GRID
+HF D SY ST EM
+3 0 / A G E N C Y / D E S K T O P
+Approval Queue
+Budget, creative, inventory and AI authority approvals in one queue.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Approval Queue
+Budget, creative, inventory and AI authority approvals in one queue.
+AI 
+READY
+Pending
+12
+High risk
+2
+Expiring
+3
+SLA
+1.8h
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Approval Queue
+Budget, creative, inventory and AI authority approvals in one queue.
+AI 
+READY
+Pending
+12
+High risk
+2
+Expiring
+3
+SLA
+1.8h
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+APPROVER
+62
+
+
+===== PAGE 63 =====
+ORKIVA GRID
+HF D SY ST EM
+3 0 / A G E N C Y / M O B I L E
+Approval Queue
+Budget, creative, inventory and AI authority approvals in one queue.
+MOBILE DARK
+9:41
+Orkiva Grid
+Approval Queue
+Budget, creative, inventory and AI authority approvals in one queue.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Approval Queue
+Budget, creative, inventory and AI authority approvals in one queue.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+PENDING
+APPROVED
+REJECTED
+ESCALATED
+APPROVER
+63
+
+
+===== PAGE 64 =====
+ORKIVA GRID
+HF D SY ST EM
+3 1 / A G E N C Y / D E S K T O P
+Enterprise Governance
+Budget policies, authority limits, markets and brand controls.
+DESKTOP DARK
+ORKIVA
+GRID
+Overview
+Organizations
+AI Control
+Policies
+Audit
+Settings
+Ask Orkiva AI anything...
+A
+I
+Enterprise Governance
+Budget policies, authority limits, markets and brand controls.
+AI 
+READY
+Markets
+4
+Policies
+18
+Exceptions
+2
+Compliance
+98%
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Overview
+Organizations
+AI Control
+Policies
+Audit
+Settings
+Ask Orkiva AI anything...
+A
+I
+Enterprise Governance
+Budget policies, authority limits, markets and brand controls.
+AI 
+READY
+Markets
+4
+Policies
+18
+Exceptions
+2
+Compliance
+98%
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+ENTERPRISE 
+ADMIN
+64
+
+
+===== PAGE 65 =====
+ORKIVA GRID
+HF D SY ST EM
+3 1 / A G E N C Y / M O B I L E
+Enterprise Governance
+Budget policies, authority limits, markets and brand controls.
+MOBILE DARK
+9:41
+Orkiva Grid
+Enterprise Governance
+Budget policies, authority limits, markets and brand controls.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Enterprise Governance
+Budget policies, authority limits, markets and brand controls.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+POLICY CONFLICT
+READ-ONLY
+ENTERPRISE 
+ADMIN
+65
+
+
+===== PAGE 66 =====
+ORKIVA GRID
+HF D SY ST EM
+3 2 / P U B L I S H E R / D E S K T O P
+Publisher Dashboard
+Revenue, occupancy, demand, campaign and health intelligence.
+DESKTOP DARK
+ORKIVA
+GRID
+Overview
+Assets
+Inventory
+Pricing
+Campaigns
+Revenue
+Ask Orkiva AI anything...
+A
+I
+Publisher Dashboard
+Revenue, occupancy, demand, campaign and health intelligence.
+AI 
+READY
+Revenue
+AED 84K
+Occupancy
+72%
+Demand
++18%
+Uptime
+99.4%
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Overview
+Assets
+Inventory
+Pricing
+Campaigns
+Revenue
+Ask Orkiva AI anything...
+A
+I
+Publisher Dashboard
+Revenue, occupancy, demand, campaign and health intelligence.
+AI 
+READY
+Revenue
+AED 84K
+Occupancy
+72%
+Demand
++18%
+Uptime
+99.4%
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+PUBLISHER
+66
+
+
+===== PAGE 67 =====
+ORKIVA GRID
+HF D SY ST EM
+3 2 / P U B L I S H E R / M O B I L E
+Publisher Dashboard
+Revenue, occupancy, demand, campaign and health intelligence.
+MOBILE DARK
+9:41
+Orkiva Grid
+Publisher Dashboard
+Revenue, occupancy, demand, campaign and health intelligence.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Publisher Dashboard
+Revenue, occupancy, demand, campaign and health intelligence.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+NO BOOKINGS
+PAYOUT HOLD
+PUBLISHER
+67
+
+
+===== PAGE 68 =====
+ORKIVA GRID
+HF D SY ST EM
+3 3 / P U B L I S H E R / D E S K T O P
+Asset Management
+Screen Passport, ownership, status and inventory management.
+DESKTOP DARK
+ORKIVA
+GRID
+Overview
+Assets
+Inventory
+Pricing
+Campaigns
+Revenue
+Ask Orkiva AI anything...
+A
+I
+Asset Management
+Screen Passport, ownership, status and inventory management.
+AI 
+READY
+Assets
+214
+Verified
+202
+Offline
+4
+Review
+8
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Overview
+Assets
+Inventory
+Pricing
+Campaigns
+Revenue
+Ask Orkiva AI anything...
+A
+I
+Asset Management
+Screen Passport, ownership, status and inventory management.
+AI 
+READY
+Assets
+214
+Verified
+202
+Offline
+4
+Review
+8
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+PUBLISHER
+68
+
+
+===== PAGE 69 =====
+ORKIVA GRID
+HF D SY ST EM
+3 3 / P U B L I S H E R / M O B I L E
+Asset Management
+Screen Passport, ownership, status and inventory management.
+MOBILE DARK
+9:41
+Orkiva Grid
+Asset Management
+Screen Passport, ownership, status and inventory management.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Asset Management
+Screen Passport, ownership, status and inventory management.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+UNVERIFIED
+DUPLICATE
+PERMIT EXPIRED
+PUBLISHER
+69
+
+
+===== PAGE 70 =====
+ORKIVA GRID
+HF D SY ST EM
+3 4 / P U B L I S H E R / D E S K T O P
+Asset Onboarding
+Create the digital twin and connect CMS or ScreenOS Edge.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Asset Onboarding
+Create the digital twin and connect CMS or ScreenOS Edge.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Add advertising asset
+Capture location, specs, operating hours, permits, restrictions, 
+pricing and connectivity before verification.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Submit for verification
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Asset Onboarding
+Create the digital twin and connect CMS or ScreenOS Edge.
+AI 
+READY
+Objective
+Strategy
+Inventory
+Creative
+Approve
+Add advertising asset
+Capture location, specs, operating hours, permits, restrictions, 
+pricing and connectivity before verification.
+Restaurants & Cafes
+35%
+Gyms & Fitness
+25%
+Office Buildings
+20%
+Mall Screens
+15%
+Transport
+5%
+Ask Orkiva AI
+Why this strategy?
+Submit for verification
+PUBLISHER
+70
+
+
+===== PAGE 71 =====
+ORKIVA GRID
+HF D SY ST EM
+3 4 / P U B L I S H E R / M O B I L E
+Asset Onboarding
+Create the digital twin and connect CMS or ScreenOS Edge.
+MOBILE DARK
+9:41
+Orkiva Grid
+Asset Onboarding
+Create the digital twin and connect CMS or ScreenOS Edge.
+AI
+1 Objective   2 Strategy   3 Inventory
+Add advertising asset
+Capture location, specs, operating hours, permits, restrictions, pricing and 
+connectivity before verification.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Submit for verification
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Asset Onboarding
+Create the digital twin and connect CMS or ScreenOS Edge.
+AI
+1 Objective   2 Strategy   3 Inventory
+Add advertising asset
+Capture location, specs, operating hours, permits, restrictions, pricing and 
+connectivity before verification.
+Cafes 35%
+Gyms 25%
+Offices 20%
+Submit for verification
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DRAFT
+VERIFICATION FAILED
+DUPLICATE FOUND
+PUBLISHER
+71
+
+
+===== PAGE 72 =====
+ORKIVA GRID
+HF D SY ST EM
+3 5 / P U B L I S H E R / D E S K T O P
+Inventory Calendar
+Slot availability, holds, guaranteed deals and maintenance windows.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Inventory Calendar
+Slot availability, holds, guaranteed deals and maintenance windows.
+AI 
+READY
+Available
+68%
+Held
+7%
+Booked
+23%
+Maintenance
+2%
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Inventory Calendar
+Slot availability, holds, guaranteed deals and maintenance windows.
+AI 
+READY
+Available
+68%
+Held
+7%
+Booked
+23%
+Maintenance
+2%
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+PUBLISHER
+72
+
+
+===== PAGE 73 =====
+ORKIVA GRID
+HF D SY ST EM
+3 5 / P U B L I S H E R / M O B I L E
+Inventory Calendar
+Slot availability, holds, guaranteed deals and maintenance windows.
+MOBILE DARK
+9:41
+Orkiva Grid
+Inventory Calendar
+Slot availability, holds, guaranteed deals and maintenance windows.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Inventory Calendar
+Slot availability, holds, guaranteed deals and maintenance windows.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+CONFLICT
+BLACKOUT
+OVERBOOK RISK
+PUBLISHER
+73
+
+
+===== PAGE 74 =====
+ORKIVA GRID
+HF D SY ST EM
+3 6 / P U B L I S H E R / D E S K T O P
+Dynamic Pricing
+Revenue AI recommends rates while respecting publisher floor rules.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Dynamic Pricing
+Revenue AI recommends rates while respecting publisher floor rules.
+AI 
+READY
+Avg rate
+AED 42
+Demand
+High
+Yield opp.
++8%
+Floor
+AED 28
+Performance over time
+AI Insights
+Best daypart: 18:00-21:00
+Top venue type: Cafes
+Budget shift opportunity: +12%
+Evidence confidence: High
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Dynamic Pricing
+Revenue AI recommends rates while respecting publisher floor rules.
+AI 
+READY
+Avg rate
+AED 42
+Demand
+High
+Yield opp.
++8%
+Floor
+AED 28
+Performance over time
+AI Insights
+Best daypart: 18:00-21:00
+Top venue type: Cafes
+Budget shift opportunity: +12%
+Evidence confidence: High
+PUBLISHER
+74
+
+
+===== PAGE 75 =====
+ORKIVA GRID
+HF D SY ST EM
+3 6 / P U B L I S H E R / M O B I L E
+Dynamic Pricing
+Revenue AI recommends rates while respecting publisher floor rules.
+MOBILE DARK
+9:41
+Orkiva Grid
+Dynamic Pricing
+Revenue AI recommends rates while respecting publisher floor rules.
+AI
+Impressions
+812K
+Visits
+3.2K
+Performance
+AI insight
+Shift 12% more budget to cafes between 18:00 and 21:00.
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Dynamic Pricing
+Revenue AI recommends rates while respecting publisher floor rules.
+AI
+Impressions
+812K
+Visits
+3.2K
+Performance
+AI insight
+Shift 12% more budget to cafes between 18:00 and 21:00.
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+RECOMMENDATION
+ACCEPTED
+REJECTED
+FLOOR CONFLICT
+PUBLISHER
+75
+
+
+===== PAGE 76 =====
+ORKIVA GRID
+HF D SY ST EM
+3 7 / P U B L I S H E R / D E S K T O P
+Campaign Approval
+Review advertiser, creative, category, price and schedule requests.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Campaign Approval
+Review advertiser, creative, category, price and schedule requests.
+AI 
+READY
+Pending
+7
+Auto-approved
+18
+Rejected
+2
+SLA
+2.1h
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Campaign Approval
+Review advertiser, creative, category, price and schedule requests.
+AI 
+READY
+Pending
+7
+Auto-approved
+18
+Rejected
+2
+SLA
+2.1h
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+PUBLISHER
+76
+
+
+===== PAGE 77 =====
+ORKIVA GRID
+HF D SY ST EM
+3 7 / P U B L I S H E R / M O B I L E
+Campaign Approval
+Review advertiser, creative, category, price and schedule requests.
+MOBILE DARK
+9:41
+Orkiva Grid
+Campaign Approval
+Review advertiser, creative, category, price and schedule requests.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Campaign Approval
+Review advertiser, creative, category, price and schedule requests.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+APPROVE
+REJECT
+REQUEST EDIT
+AUTO APPROVAL
+PUBLISHER
+77
+
+
+===== PAGE 78 =====
+ORKIVA GRID
+HF D SY ST EM
+3 8 / P U B L I S H E R / D E S K T O P
+Revenue & Payouts
+Booked revenue, fees, reconciliation and settlement history.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Revenue & Payouts
+Booked revenue, fees, reconciliation and settlement history.
+AI 
+READY
+Gross
+AED 94K
+Fees
+AED 9.4K
+Net
+AED 84.6K
+Pending
+AED 18K
+Performance over time
+AI Insights
+Best daypart: 18:00-21:00
+Top venue type: Cafes
+Budget shift opportunity: +12%
+Evidence confidence: High
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Revenue & Payouts
+Booked revenue, fees, reconciliation and settlement history.
+AI 
+READY
+Gross
+AED 94K
+Fees
+AED 9.4K
+Net
+AED 84.6K
+Pending
+AED 18K
+Performance over time
+AI Insights
+Best daypart: 18:00-21:00
+Top venue type: Cafes
+Budget shift opportunity: +12%
+Evidence confidence: High
+PUBLISHER
+78
+
+
+===== PAGE 79 =====
+ORKIVA GRID
+HF D SY ST EM
+3 8 / P U B L I S H E R / M O B I L E
+Revenue & Payouts
+Booked revenue, fees, reconciliation and settlement history.
+MOBILE DARK
+9:41
+Orkiva Grid
+Revenue & Payouts
+Booked revenue, fees, reconciliation and settlement history.
+AI
+Impressions
+812K
+Visits
+3.2K
+Performance
+AI insight
+Shift 12% more budget to cafes between 18:00 and 21:00.
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Revenue & Payouts
+Booked revenue, fees, reconciliation and settlement history.
+AI
+Impressions
+812K
+Visits
+3.2K
+Performance
+AI insight
+Shift 12% more budget to cafes between 18:00 and 21:00.
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+SETTLED
+PENDING
+DISPUTED
+FAILED PAYOUT
+PUBLISHER
+79
+
+
+===== PAGE 80 =====
+ORKIVA GRID
+HF D SY ST EM
+3 9 / O P E R AT I O N S / D E S K T O P
+Edge Fleet
+All connected devices, health, connectivity and playback status.
+DESKTOP DARK
+ORKIVA
+GRID
+Fleet
+Devices
+CMS
+Incidents
+Health
+Commands
+Ask Orkiva AI anything...
+A
+I
+Edge Fleet
+All connected devices, health, connectivity and playback status.
+AI 
+READY
+Devices
+382
+Online
+374
+Degraded
+5
+Offline
+3
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Fleet
+Devices
+CMS
+Incidents
+Health
+Commands
+Ask Orkiva AI anything...
+A
+I
+Edge Fleet
+All connected devices, health, connectivity and playback status.
+AI 
+READY
+Devices
+382
+Online
+374
+Degraded
+5
+Offline
+3
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+OPERATIONS
+80
+
+
+===== PAGE 81 =====
+ORKIVA GRID
+HF D SY ST EM
+3 9 / O P E R AT I O N S / M O B I L E
+Edge Fleet
+All connected devices, health, connectivity and playback status.
+MOBILE DARK
+9:41
+Orkiva Grid
+Edge Fleet
+All connected devices, health, connectivity and playback status.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Edge Fleet
+All connected devices, health, connectivity and playback status.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+HEALTHY
+DEGRADED
+OFFLINE
+MAINTENANCE
+OPERATIONS
+81
+
+
+===== PAGE 82 =====
+ORKIVA GRID
+HF D SY ST EM
+4 0 / O P E R AT I O N S / D E S K T O P
+Device Detail
+Heartbeat, local cache, diagnostics, commands and playback evidence.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Device Detail
+Heartbeat, local cache, diagnostics, commands and playback evidence.
+AI 
+READY
+PHYSICAL ASSET
+PREVIEW
+VERIFIE
+D
+Asset ID: DXB-MAR-001
+Uptime: 99.8%
+AI Match: 94%
+Peak: 18:00-22:00
+Device health
+Uptime
+99.9%
+Cache
+82%
+Temp
+48 C
+Signal
+Strong
+Why Orkiva recommends this
+Strong contextual fit, verified delivery history and 
+efficient cost for this campaign objective.
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Device Detail
+Heartbeat, local cache, diagnostics, commands and playback evidence.
+AI 
+READY
+PHYSICAL ASSET
+PREVIEW
+VERIFIE
+D
+Asset ID: DXB-MAR-001
+Uptime: 99.8%
+AI Match: 94%
+Peak: 18:00-22:00
+Device health
+Uptime
+99.9%
+Cache
+82%
+Temp
+48 C
+Signal
+Strong
+Why Orkiva recommends this
+Strong contextual fit, verified delivery history and 
+efficient cost for this campaign objective.
+OPERATIONS
+82
+
+
+===== PAGE 83 =====
+ORKIVA GRID
+HF D SY ST EM
+4 0 / O P E R AT I O N S / M O B I L E
+Device Detail
+Heartbeat, local cache, diagnostics, commands and playback evidence.
+MOBILE DARK
+9:41
+Orkiva Grid
+Device Detail
+Heartbeat, local cache, diagnostics, commands and playback evidence.
+AI
+ASSET
+PREVIEW
+VERIFIE
+D
+AI Match
+94%
+Uptime
+99.8%
+Trust
+98
+Why Orkiva recommends this
+Strong audience and context fit with verified delivery evidence.
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Device Detail
+Heartbeat, local cache, diagnostics, commands and playback evidence.
+AI
+ASSET
+PREVIEW
+VERIFIE
+D
+AI Match
+94%
+Uptime
+99.8%
+Trust
+98
+Why Orkiva recommends this
+Strong audience and context fit with verified delivery evidence.
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+ONLINE
+OFFLINE
+COMMAND PENDING
+FIRMWARE ISSUE
+OPERATIONS
+83
+
+
+===== PAGE 84 =====
+ORKIVA GRID
+HF D SY ST EM
+4 1 / O P E R AT I O N S / D E S K T O P
+CMS Integrations
+Third-party CMS connections, mappings, credentials and sync health.
+DESKTOP DARK
+ORKIVA
+GRID
+Fleet
+Devices
+CMS
+Incidents
+Health
+Commands
+Ask Orkiva AI anything...
+A
+I
+CMS Integrations
+Third-party CMS connections, mappings, credentials and sync health.
+AI 
+READY
+Connected
+12
+Healthy
+10
+Warning
+1
+Down
+1
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Fleet
+Devices
+CMS
+Incidents
+Health
+Commands
+Ask Orkiva AI anything...
+A
+I
+CMS Integrations
+Third-party CMS connections, mappings, credentials and sync health.
+AI 
+READY
+Connected
+12
+Healthy
+10
+Warning
+1
+Down
+1
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+OPERATIONS
+84
+
+
+===== PAGE 85 =====
+ORKIVA GRID
+HF D SY ST EM
+4 1 / O P E R AT I O N S / M O B I L E
+CMS Integrations
+Third-party CMS connections, mappings, credentials and sync health.
+MOBILE DARK
+9:41
+Orkiva Grid
+CMS Integrations
+Third-party CMS connections, mappings, credentials and sync health.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+CMS Integrations
+Third-party CMS connections, mappings, credentials and sync health.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+CONNECTED
+AUTH FAILED
+SYNC DELAYED
+DISCONNECTED
+OPERATIONS
+85
+
+
+===== PAGE 86 =====
+ORKIVA GRID
+HF D SY ST EM
+4 2 / O P E R AT I O N S / D E S K T O P
+Incident Center
+Operational incidents, impact, SLA, remediation and evidence.
+DESKTOP DARK
+ORKIVA
+GRID
+Fleet
+Devices
+CMS
+Incidents
+Health
+Commands
+Ask Orkiva AI anything...
+A
+I
+Incident Center
+Operational incidents, impact, SLA, remediation and evidence.
+AI 
+READY
+Open
+8
+Critical
+1
+Affected assets
+23
+MTTR
+21m
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Fleet
+Devices
+CMS
+Incidents
+Health
+Commands
+Ask Orkiva AI anything...
+A
+I
+Incident Center
+Operational incidents, impact, SLA, remediation and evidence.
+AI 
+READY
+Open
+8
+Critical
+1
+Affected assets
+23
+MTTR
+21m
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+OPERATIONS
+86
+
+
+===== PAGE 87 =====
+ORKIVA GRID
+HF D SY ST EM
+4 2 / O P E R AT I O N S / M O B I L E
+Incident Center
+Operational incidents, impact, SLA, remediation and evidence.
+MOBILE DARK
+9:41
+Orkiva Grid
+Incident Center
+Operational incidents, impact, SLA, remediation and evidence.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Incident Center
+Operational incidents, impact, SLA, remediation and evidence.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+OPEN
+ACKNOWLEDGED
+RESOLVED
+ESCALATED
+OPERATIONS
+87
+
+
+===== PAGE 88 =====
+ORKIVA GRID
+HF D SY ST EM
+4 3 / A D M I N I S T R AT I O N / D E S K T O P
+Platform Admin Dashboard
+Organizations, supply, demand, health, finance and risk overview.
+DESKTOP DARK
+ORKIVA
+GRID
+Overview
+Organizations
+AI Control
+Policies
+Audit
+Settings
+Ask Orkiva AI anything...
+A
+I
+Platform Admin Dashboard
+Organizations, supply, demand, health, finance and risk overview.
+AI 
+READY
+Organizations
+428
+GMV
+AED 8.2M
+Assets
+5.2K
+Risk alerts
+7
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Overview
+Organizations
+AI Control
+Policies
+Audit
+Settings
+Ask Orkiva AI anything...
+A
+I
+Platform Admin Dashboard
+Organizations, supply, demand, health, finance and risk overview.
+AI 
+READY
+Organizations
+428
+GMV
+AED 8.2M
+Assets
+5.2K
+Risk alerts
+7
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+SUPER ADMIN
+88
+
+
+===== PAGE 89 =====
+ORKIVA GRID
+HF D SY ST EM
+4 3 / A D M I N I S T R AT I O N / M O B I L E
+Platform Admin Dashboard
+Organizations, supply, demand, health, finance and risk overview.
+MOBILE DARK
+9:41
+Orkiva Grid
+Platform Admin Dashboard
+Organizations, supply, demand, health, finance and risk overview.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Platform Admin Dashboard
+Organizations, supply, demand, health, finance and risk overview.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+INCIDENT MODE
+READ-ONLY
+SUPER ADMIN
+89
+
+
+===== PAGE 90 =====
+ORKIVA GRID
+HF D SY ST EM
+4 4 / A D M I N I S T R AT I O N / D E S K T O P
+AI Control Plane
+Models, routing, tools, budgets, evaluations and global AI policy.
+DESKTOP DARK
+ORKIVA
+GRID
+Overview
+Organizations
+AI Control
+Policies
+Audit
+Settings
+Ask Orkiva AI anything...
+A
+I
+AI Control Plane
+Models, routing, tools, budgets, evaluations and global AI policy.
+AI 
+READY
+Agents
+14
+Models
+6
+Eval pass
+97%
+AI spend
+AED 31K
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Overview
+Organizations
+AI Control
+Policies
+Audit
+Settings
+Ask Orkiva AI anything...
+A
+I
+AI Control Plane
+Models, routing, tools, budgets, evaluations and global AI policy.
+AI 
+READY
+Agents
+14
+Models
+6
+Eval pass
+97%
+AI spend
+AED 31K
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+SUPER ADMIN
+90
+
+
+===== PAGE 91 =====
+ORKIVA GRID
+HF D SY ST EM
+4 4 / A D M I N I S T R AT I O N / M O B I L E
+AI Control Plane
+Models, routing, tools, budgets, evaluations and global AI policy.
+MOBILE DARK
+9:41
+Orkiva Grid
+AI Control Plane
+Models, routing, tools, budgets, evaluations and global AI policy.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+AI Control Plane
+Models, routing, tools, budgets, evaluations and global AI policy.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+HEALTHY
+PROVIDER DEGRADED
+BUDGET CAP
+KILL SWITCH
+SUPER ADMIN
+91
+
+
+===== PAGE 92 =====
+ORKIVA GRID
+HF D SY ST EM
+4 5 / A D M I N I S T R AT I O N / D E S K T O P
+Agent Policy & Authority
+Per-agent permissions, spend limits, tool access and human gates.
+DESKTOP DARK
+ORKIVA
+GRID
+Overview
+Organizations
+AI Control
+Policies
+Audit
+Settings
+Ask Orkiva AI anything...
+A
+I
+Agent Policy & Authority
+Per-agent permissions, spend limits, tool access and human gates.
+AI 
+READY
+Policies
+36
+High-risk tools
+8
+Approvals
+12
+Violations
+0
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Overview
+Organizations
+AI Control
+Policies
+Audit
+Settings
+Ask Orkiva AI anything...
+A
+I
+Agent Policy & Authority
+Per-agent permissions, spend limits, tool access and human gates.
+AI 
+READY
+Policies
+36
+High-risk tools
+8
+Approvals
+12
+Violations
+0
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+AI ADMIN
+92
+
+
+===== PAGE 93 =====
+ORKIVA GRID
+HF D SY ST EM
+4 5 / A D M I N I S T R AT I O N / M O B I L E
+Agent Policy & Authority
+Per-agent permissions, spend limits, tool access and human gates.
+MOBILE DARK
+9:41
+Orkiva Grid
+Agent Policy & Authority
+Per-agent permissions, spend limits, tool access and human gates.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Agent Policy & Authority
+Per-agent permissions, spend limits, tool access and human gates.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+POLICY CONFLICT
+EMERGENCY REVOKE
+AI ADMIN
+93
+
+
+===== PAGE 94 =====
+ORKIVA GRID
+HF D SY ST EM
+4 6 / A D M I N I S T R AT I O N / D E S K T O P
+Audit & Evidence Log
+Immutable operational, transaction, AI and policy decision history.
+DESKTOP DARK
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Audit & Evidence Log
+Immutable operational, transaction, AI and policy decision history.
+AI 
+READY
+Events
+2.8M
+AI actions
+184K
+Exceptions
+31
+Integrity
+Verified
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+DESKTOP LIGHT
+ORKIVA
+GRID
+Home
+Marketplace
+Map
+AI Planner
+Campaigns
+Analytics
+Ask Orkiva AI anything...
+A
+I
+Audit & Evidence Log
+Immutable operational, transaction, AI and policy decision history.
+AI 
+READY
+Events
+2.8M
+AI actions
+184K
+Exceptions
+31
+Integrity
+Verified
+Items
+Name
+Status
+AI Score
+Value
+Action
+Marina Mall
+LIVE
+91%
+AED 4.8K
+View
+Gym Marina
+PEND
+ING
+88%
+AED 3.1K
+View
+Business Bay Tower
+LIVE
+85%
+AED 2.7K
+View
+JLT Cluster
+PEND
+ING
+82%
+AED 2.2K
+View
+Downtown Hotel
+LIVE
+79%
+AED 1.8K
+View
+AUDITOR
+94
+
+
+===== PAGE 95 =====
+ORKIVA GRID
+HF D SY ST EM
+4 6 / A D M I N I S T R AT I O N / M O B I L E
+Audit & Evidence Log
+Immutable operational, transaction, AI and policy decision history.
+MOBILE DARK
+9:41
+Orkiva Grid
+Audit & Evidence Log
+Immutable operational, transaction, AI and policy decision history.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+MOBILE LIGHT
+9:41
+Orkiva Grid
+Audit & Evidence Log
+Immutable operational, transaction, AI and policy decision history.
+AI
+Active
+24
+Health
+98%
+Marina Mall
+LIVE
+AI 94%
+Gym Marina
+PENDI
+NG
+AI 91%
+Business Bay
+LIVE
+AI 88%
+Home
+Map
+Campaigns
+Alerts
+Profile
+STATE MODEL
+Responsive priorities
+Condensed actions, bottom navigation, 
+progressive disclosure and approval-first 
+mobile controls.
+States covered
+DEFAULT
+FILTERED
+EXPORT
+RETENTION HOLD
+AUDITOR
+95
+
+
+===== PAGE 96 =====
+ORKIVA GRID
+HF D SY ST EM
+E M A I L S 0 1
+Transactional email set 1
+Transactional communication designs with responsive email and in-app counterparts.
+ONBOARDING
+Welcome to ORKIVA GRID
+ORKIVA GRID
+Your workspace is ready
+Complete your company profile and let Orkiva AI personalize the marketplace for 
+your goals.
+Open workspace
+ORKIVA GRID
+Your workspace is ready
+Responsive CTA and concise summary
+SECURITY
+Verify your email address
+ORKIVA GRID
+Confirm your identity
+Verify this email to activate your account and organization access.
+Verify email
+ORKIVA GRID
+Confirm your identity
+Responsive CTA and concise summary
+CAMPAIGN
+Your campaign is live
+ORKIVA GRID
+Marina Burger Launch is now live
+41 assets are active. Orkiva will continue monitoring delivery, evidence and 
+approved optimization opportunities.
+View campaign
+ORKIVA GRID
+Marina Burger Launch is 
+now live
+Responsive CTA and concise summary
+APPROVAL
+Creative approval required
+ORKIVA GRID
+3 variants need review
+These changes are outside the current AI authority boundary and require your 
+approval.
+Review now
+ORKIVA GRID
+3 variants need review
+Responsive CTA and concise summary
+96
+
+
+===== PAGE 97 =====
+ORKIVA GRID
+HF D SY ST EM
+E M A I L S 0 2
+Transactional email set 2
+Transactional communication designs with responsive email and in-app counterparts.
+BILLING
+Payment receipt
+ORKIVA GRID
+Payment confirmed
+Your reservation is secured. Media, platform fee, measurement and tax are 
+itemized in the invoice.
+View invoice
+ORKIVA GRID
+Payment confirmed
+Responsive CTA and concise summary
+CAMPAIGN
+Budget threshold reached
+ORKIVA GRID
+80% of campaign budget used
+Autopilot will continue within policy. Review options to extend, rebalance or stop.
+Review budget
+ORKIVA GRID
+80% of campaign budget 
+used
+Responsive CTA and concise summary
+CREATIVE
+Creative rejected
+ORKIVA GRID
+One creative needs changes
+The publisher rejected this variant based on venue content rules. Orkiva AI 
+prepared a compliant alternative.
+Review alternative
+ORKIVA GRID
+One creative needs 
+changes
+Responsive CTA and concise summary
+MEASUREMEN
+T
+Campaign report ready
+ORKIVA GRID
+Your evidence report is ready
+Review playback, opportunity-to-see, outcome signals and confidence by source.
+Open report
+ORKIVA GRID
+Your evidence report is 
+ready
+Responsive CTA and concise summary
+97
+
+
+===== PAGE 98 =====
+ORKIVA GRID
+HF D SY ST EM
+E M A I L S 0 3
+Transactional email set 3
+Transactional communication designs with responsive email and in-app counterparts.
+PUBLISHER
+New booking request
+ORKIVA GRID
+You have a new campaign request
+Review price, schedule, creative and category details before the approval deadline.
+Review booking
+ORKIVA GRID
+You have a new campaign 
+request
+Responsive CTA and concise summary
+PUBLISHER
+Payout completed
+ORKIVA GRID
+AED 18,420 has been settled
+The payout is reconciled against verified campaign delivery and fees.
+View payout
+ORKIVA GRID
+AED 18,420 has been 
+settled
+Responsive CTA and concise summary
+EDGE
+Critical screen offline
+ORKIVA GRID
+DXB-MAR-17 needs attention
+Heartbeat is missing. Cached content status and diagnostics are available in the 
+device workspace.
+Open incident
+ORKIVA GRID
+DXB-MAR-17 needs 
+attention
+Responsive CTA and concise summary
+SECURITY
+AI authority changed
+ORKIVA GRID
+Autopilot permissions updated
+A workspace admin changed budget movement and approval thresholds. Review 
+the audit trail.
+Review change
+ORKIVA GRID
+Autopilot permissions 
+updated
+Responsive CTA and concise summary
+98
+
+
+===== PAGE 99 =====
+ORKIVA GRID
+HF D SY ST EM
+N O T I F I C AT I O N S
+Campaign & AI
+In-app notification center, toast and mobile push patterns.
+OPTIMIZATION
+Autopilot moved 12% budget to cafes
+Just now  |  View details  |  Dismiss
+PUSH
+Autopilot moved 12% 
+budget to cafes
+APPROVAL
+Creative requires your approval
+Just now  |  View details  |  Dismiss
+PUSH
+Creative requires your 
+approval
+CAMPAIGN
+Campaign is now live across 41 assets
+Just now  |  View details  |  Dismiss
+PUSH
+Campaign is now live 
+across 41 assets
+AI RECOMMENDATION
+AI found a lower-cost inventory alternative
+Just now  |  View details  |  Dismiss
+PUSH
+AI found a lower-cost 
+inventory alternative
+99
+
+
+===== PAGE 100 =====
+ORKIVA GRID
+HF D SY ST EM
+N O T I F I C AT I O N S
+Publisher & Edge
+In-app notification center, toast and mobile push patterns.
+PUBLISHER
+New booking request for Marina Mall
+Just now  |  View details  |  Dismiss
+PUSH
+New booking request 
+for Marina Mall
+DEVICE
+Screen DXB-MAR-17 is offline
+Just now  |  View details  |  Dismiss
+PUSH
+Screen DXB-MAR-17 is 
+offline
+REVENUE AI
+Pricing AI recommends +8% for tonight
+Just now  |  View details  |  Dismiss
+PUSH
+Pricing AI 
+recommends +8% for 
+tonight
+FINANCE
+Payout AED 18,420 completed
+Just now  |  View details  |  Dismiss
+PUSH
+Payout AED 18,420 
+completed
+100
+
+
+===== PAGE 101 =====
+ORKIVA GRID
+HF D SY ST EM
+N O T I F I C AT I O N S
+Security & Compliance
+In-app notification center, toast and mobile push patterns.
+COMPLIANCE
+Creative blocked by category policy
+Just now  |  View details  |  Dismiss
+PUSH
+Creative blocked by 
+category policy
+SECURITY
+New admin role granted
+Just now  |  View details  |  Dismiss
+PUSH
+New admin role 
+granted
+AI CONTROL
+AI authority limit reached
+Just now  |  View details  |  Dismiss
+PUSH
+AI authority limit 
+reached
+MEASUREMENT
+Evidence confidence dropped to Medium
+Just now  |  View details  |  Dismiss
+PUSH
+Evidence confidence 
+dropped to Medium
+101
+
+
+===== PAGE 102 =====
+ORKIVA GRID
+HF D SY ST EM
+C O M M U N I C AT I O N
+Communication state matrix
+Email, in-app, push and optional SMS/WhatsApp can be governed from one event catalog.
+Event
+Channels
+Trigger
+Audience
+Onboarding
+Email + in-app
+Immediate
+User
+Campaign live
+Email + push + in-app
+Immediate
+Advertiser
+Approval request
+Email + push
+Immediate
+Approver
+Budget warning
+In-app + push
+Threshold
+Advertiser
+Device offline
+In-app + push
+SLA-based
+Publisher
+Creative rejected
+Email + in-app
+Immediate
+Advertiser
+Payout complete
+Email + in-app
+Settlement
+Publisher
+Security change
+Email + in-app
+Immediate
+Admin
+102
+
+
+===== PAGE 103 =====
+ORKIVA GRID
+HF D SY ST EM
+E R R O R / D E G R A D E D
+Failure and recovery states 1/6
+Errors are designed as recoverable workflows, not dead ends.
+SEARCH
+No inventory available
+Try a wider radius, alternative dayparts or AI substitution.
+Recover with AI
+?
+AI
+AI confidence too low
+The system cannot safely recommend without more data.
+Recover with AI
+?
+PAYMENT
+Payment failed
+No inventory has been activated. Retry or change method.
+Resolve issue
+!
+BOOKING
+Price changed during checkout
+Review the new total before confirming.
+Recover with AI
+?
+103
+
+
+===== PAGE 104 =====
+ORKIVA GRID
+HF D SY ST EM
+E R R O R / D E G R A D E D
+Failure and recovery states 2/6
+Errors are designed as recoverable workflows, not dead ends.
+CREATIVE
+Creative rejected
+Publisher or policy rules require changes before activation.
+Resolve issue
+!
+ACTIVATION
+Campaign partially activated
+37/42 assets are live. AI can propose replacements.
+Recover with AI
+?
+EDGE
+CMS disconnected
+Playback control is unavailable for affected assets.
+Resolve issue
+!
+EDGE
+Device offline
+Cached content remains active where available.
+Resolve issue
+!
+104
+
+
+===== PAGE 105 =====
+ORKIVA GRID
+HF D SY ST EM
+E R R O R / D E G R A D E D
+Failure and recovery states 3/6
+Errors are designed as recoverable workflows, not dead ends.
+MEASURE
+Proof-of-play delayed
+Delivery data is late; billing remains unreconciled.
+Recover with AI
+?
+MEASURE
+Low-confidence audience estimate
+Reach is shown with an explicit confidence warning.
+Recover with AI
+?
+GOVERNANCE
+Approval required
+This action exceeds your autonomous authority limit.
+Recover with AI
+?
+SECURITY
+Permission denied
+Your role does not allow this action.
+Resolve issue
+!
+105
+
+
+===== PAGE 106 =====
+ORKIVA GRID
+HF D SY ST EM
+E R R O R / D E G R A D E D
+Failure and recovery states 4/6
+Errors are designed as recoverable workflows, not dead ends.
+AUTH
+Session expired
+Sign in again; unsaved draft remains preserved.
+Recover with AI
+?
+API
+Rate limit reached
+Retry after the cooling period.
+Recover with AI
+?
+INTEGRATION
+Integration unavailable
+Third-party network is temporarily unreachable.
+Resolve issue
+!
+FINANCE
+Settlement pending
+Publisher payout is waiting for reconciliation.
+Recover with AI
+?
+106
+
+
+===== PAGE 107 =====
+ORKIVA GRID
+HF D SY ST EM
+E R R O R / D E G R A D E D
+Failure and recovery states 5/6
+Errors are designed as recoverable workflows, not dead ends.
+TRUST
+Duplicate asset detected
+Possible Screen Passport conflict needs review.
+Recover with AI
+?
+COMPLIANCE
+Permit expired
+Asset cannot accept campaigns until compliance is renewed.
+Resolve issue
+!
+OPERATIONS
+Emergency override active
+Normal campaign scheduling is temporarily suspended.
+Resolve issue
+!
+MEASURE
+Measurement provider degraded
+Fallback evidence remains visible with source labels.
+Recover with AI
+?
+107
+
+
+===== PAGE 108 =====
+ORKIVA GRID
+HF D SY ST EM
+E R R O R / D E G R A D E D
+Failure and recovery states 6/6
+Errors are designed as recoverable workflows, not dead ends.
+CAMPAIGN
+Budget exhausted
+Autopilot will stop unless additional spend is authorized.
+Recover with AI
+?
+EXCHANGE
+Inventory conflict
+Another booking took the requested slot before confirmation.
+Recover with AI
+?
+CREATIVE
+Unsupported creative format
+Convert or generate a compatible variant.
+Recover with AI
+?
+PLATFORM
+Maintenance mode
+Read-only access remains available for critical evidence.
+Recover with AI
+?
+108
+
+
+===== PAGE 109 =====
+ORKIVA GRID
+HF D SY ST EM
+A L T E R N AT I V E J O U R N E Y
+Inventory substitution
+Alternative scenario 1 of 8
+STEP 1
+Selected asset becomes 
+unavailable
+STEP 2
+AI finds equivalent assets
+STEP 3
+User approves delta
+STEP 4
+Campaign proceeds
+Design principle
+Preserve the user's objective, explain what changed, expose AI confidence and never silently spend, substitute, publish or bill outside the approved authority.
+109
+
+
+===== PAGE 110 =====
+ORKIVA GRID
+HF D SY ST EM
+A L T E R N AT I V E J O U R N E Y
+Price movement
+Alternative scenario 2 of 8
+STEP 1
+Rate changes before payment
+STEP 2
+Recalculate plan and impact
+STEP 3
+Approve new total
+STEP 4
+Confirm booking
+Design principle
+Preserve the user's objective, explain what changed, expose AI confidence and never silently spend, substitute, publish or bill outside the approved authority.
+110
+
+
+===== PAGE 111 =====
+ORKIVA GRID
+HF D SY ST EM
+A L T E R N AT I V E J O U R N E Y
+Creative rejection
+Alternative scenario 3 of 8
+STEP 1
+Publisher rejects one variant
+STEP 2
+AI explains rule and 
+regenerates
+STEP 3
+Human reviews
+STEP 4
+Resubmit
+Design principle
+Preserve the user's objective, explain what changed, expose AI confidence and never silently spend, substitute, publish or bill outside the approved authority.
+111
+
+
+===== PAGE 112 =====
+ORKIVA GRID
+HF D SY ST EM
+A L T E R N AT I V E J O U R N E Y
+Partial activation
+Alternative scenario 4 of 8
+STEP 1
+Some CMS networks fail
+STEP 2
+Keep live assets running
+STEP 3
+Suggest replacements
+STEP 4
+Reconcile final delivery
+Design principle
+Preserve the user's objective, explain what changed, expose AI confidence and never silently spend, substitute, publish or bill outside the approved authority.
+112
+
+
+===== PAGE 113 =====
+ORKIVA GRID
+HF D SY ST EM
+A L T E R N AT I V E J O U R N E Y
+Autopilot authority
+Alternative scenario 5 of 8
+STEP 1
+Optimization exceeds policy 
+limit
+STEP 2
+Pause proposed action
+STEP 3
+Request approver
+STEP 4
+Resume after approval
+Design principle
+Preserve the user's objective, explain what changed, expose AI confidence and never silently spend, substitute, publish or bill outside the approved authority.
+113
+
+
+===== PAGE 114 =====
+ORKIVA GRID
+HF D SY ST EM
+A L T E R N AT I V E J O U R N E Y
+Measurement degradation
+Alternative scenario 6 of 8
+STEP 1
+Audience provider becomes 
+unavailable
+STEP 2
+Maintain proof-of-play
+STEP 3
+Label confidence drop
+STEP 4
+Backfill when restored
+Design principle
+Preserve the user's objective, explain what changed, expose AI confidence and never silently spend, substitute, publish or bill outside the approved authority.
+114
+
+
+===== PAGE 115 =====
+ORKIVA GRID
+HF D SY ST EM
+A L T E R N AT I V E J O U R N E Y
+Edge offline
+Alternative scenario 7 of 8
+STEP 1
+Device loses network
+STEP 2
+Serve cached schedule
+STEP 3
+Queue telemetry locally
+STEP 4
+Sync when online
+Design principle
+Preserve the user's objective, explain what changed, expose AI confidence and never silently spend, substitute, publish or bill outside the approved authority.
+115
+
+
+===== PAGE 116 =====
+ORKIVA GRID
+HF D SY ST EM
+A L T E R N AT I V E J O U R N E Y
+Payment recovery
+Alternative scenario 8 of 8
+STEP 1
+Card fails after reservation
+STEP 2
+Hold inventory grace period
+STEP 3
+Offer wallet/bank method
+STEP 4
+Complete or release
+Design principle
+Preserve the user's objective, explain what changed, expose AI confidence and never silently spend, substitute, publish or bill outside the approved authority.
+116
+
+
+===== PAGE 117 =====
+ORKIVA GRID
+HF D SY ST EM
+H A N D O F F
+HFD pack summary
+The PDF is intended as the visual authority for detailed product design and implementation handoff.
+46
+Core product screens
+184
+Theme/device variants
+12
+Transactional email designs
+12
+Notification patterns
+24
+Error/recovery states
+8
+Alternative journey flows
+Implementation rule
+Do not build four independent interfaces. Implement shared components, responsive breakpoints and semantic theme tokens; role, company type, niche, objective and 
+AI authority drive the experience.
+ORKIVA GRID  |  Powered by ScreenOS
+117

@@ -1,0 +1,979 @@
+<div id="orkiva-hfd-directions">
+  <style>
+    #orkiva-hfd-directions {
+      color-scheme: light dark;
+      --og-control-bg: light-dark(#ececf2, #151720);
+      --og-control-text: light-dark(#242631, #f4f5f8);
+      --og-control-muted: light-dark(#626678, #a9adba);
+      --og-control-border: light-dark(#d5d7e0, #2b2e3a);
+      --og-control-active: light-dark(#171924, #f2f3f7);
+      --og-control-active-text: light-dark(#ffffff, #11131b);
+      --og-focus: light-dark(#7057ff, #9f8eff);
+      width: 100%;
+      background: transparent;
+      color: var(--og-control-text);
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+    }
+
+    #orkiva-hfd-directions * {
+      box-sizing: border-box;
+    }
+
+    #orkiva-hfd-directions .og-hfd-switcher {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px;
+      margin-bottom: 14px;
+      background: var(--og-control-bg);
+      border: 1px solid var(--og-control-border);
+      border-radius: 16px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-switcher-copy {
+      display: grid;
+      gap: 2px;
+      min-width: 150px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-switcher-copy strong,
+    #orkiva-hfd-directions .og-hfd-switcher-copy span {
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-directions .og-hfd-switcher-copy span {
+      color: var(--og-control-muted);
+    }
+
+    #orkiva-hfd-directions .og-hfd-switcher-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-switch {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      padding: 9px 13px;
+      background: transparent;
+      color: var(--og-control-text);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    #orkiva-hfd-directions .og-hfd-switch:hover {
+      border-color: var(--og-control-border);
+    }
+
+    #orkiva-hfd-directions .og-hfd-switch:focus-visible {
+      outline: 3px solid var(--og-focus);
+      outline-offset: 2px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-switch[aria-pressed="true"] {
+      background: var(--og-control-active);
+      color: var(--og-control-active-text);
+    }
+
+    #orkiva-hfd-directions .og-hfd-surface {
+      display: none;
+      width: 100%;
+      overflow: hidden;
+      border-radius: 22px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-surface.is-active {
+      display: block;
+    }
+
+    #orkiva-hfd-directions .og-hfd-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 18px 24px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    #orkiva-hfd-directions .og-hfd-logo {
+      display: grid;
+      place-items: center;
+      width: 29px;
+      height: 29px;
+      border-radius: 9px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      font-size: 0.84rem;
+    }
+
+    #orkiva-hfd-directions .og-hfd-nav a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    #orkiva-hfd-directions .og-hfd-action,
+    #orkiva-hfd-directions .og-hfd-action-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 16px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      font: inherit;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    #orkiva-hfd-directions .og-hfd-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    #orkiva-hfd-directions .og-hfd-title {
+      margin: 18px 0;
+      font-size: clamp(2.7rem, 7.5vw, 5.8rem);
+      line-height: 0.92;
+      letter-spacing: -0.07em;
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-directions .og-hfd-lead {
+      max-width: 640px;
+      margin: 0;
+      font-size: clamp(1rem, 2vw, 1.2rem);
+      line-height: 1.6;
+    }
+
+    #orkiva-hfd-directions .og-hfd-hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 26px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-product-window {
+      overflow: hidden;
+      border-radius: 18px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-window-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 16px;
+      font-size: 0.74rem;
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-directions .og-hfd-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-live::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 16%, transparent);
+    }
+
+    #orkiva-hfd-directions .og-hfd-map {
+      position: relative;
+      min-height: 260px;
+      overflow: hidden;
+      background-image:
+        linear-gradient(var(--og-map-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--og-map-grid) 1px, transparent 1px),
+        radial-gradient(circle at 72% 22%, var(--og-map-glow), transparent 34%),
+        linear-gradient(145deg, transparent 12%, var(--og-map-route) 12.4%, transparent 12.8%, transparent 46%, var(--og-map-route) 46.4%, transparent 46.8%);
+      background-size: 34px 34px, 34px 34px, auto, auto;
+    }
+
+    #orkiva-hfd-directions .og-hfd-pin {
+      position: absolute;
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border: 5px solid var(--og-pin-halo);
+      border-radius: 50%;
+      background: var(--og-pin);
+      color: var(--og-pin-text);
+      font-size: 0.72rem;
+      font-weight: 500;
+      box-shadow: 0 8px 28px var(--og-pin-shadow);
+    }
+
+    #orkiva-hfd-directions .og-hfd-pin-one { left: 18%; top: 52%; }
+    #orkiva-hfd-directions .og-hfd-pin-two { left: 47%; top: 31%; }
+    #orkiva-hfd-directions .og-hfd-pin-three { right: 13%; top: 56%; }
+
+    #orkiva-hfd-directions .og-hfd-map-detail {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      backdrop-filter: blur(12px);
+    }
+
+    #orkiva-hfd-directions .og-hfd-map-detail strong,
+    #orkiva-hfd-directions .og-hfd-map-detail span {
+      display: block;
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-directions .og-hfd-map-detail span {
+      margin-top: 4px;
+      font-size: 0.75rem;
+    }
+
+    #orkiva-hfd-directions .og-hfd-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    #orkiva-hfd-directions .og-hfd-metric {
+      padding: 18px 20px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-metric strong,
+    #orkiva-hfd-directions .og-hfd-metric span {
+      display: block;
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-directions .og-hfd-metric strong {
+      font-size: 1.4rem;
+      letter-spacing: -0.04em;
+    }
+
+    #orkiva-hfd-directions .og-hfd-metric span {
+      margin-top: 6px;
+      font-size: 0.67rem;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    #orkiva-hfd-directions .og-hfd-proof-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 16px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-proof-panel {
+      padding: 22px;
+      border-radius: 16px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-proof-panel h3 {
+      margin: 8px 0 10px;
+      font-size: 1.35rem;
+      line-height: 1.15;
+      letter-spacing: -0.035em;
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-directions .og-hfd-proof-panel p {
+      margin: 0;
+      line-height: 1.55;
+    }
+
+    #orkiva-hfd-directions .og-hfd-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 16px;
+    }
+
+    #orkiva-hfd-directions .og-hfd-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 500;
+    }
+
+    /* Direction A: Signal Grid */
+    #orkiva-hfd-directions .og-a {
+      --og-a-bg: light-dark(#080a12, #080a12);
+      --og-a-bg-alt: light-dark(#0d1019, #0d1019);
+      --og-a-surface: light-dark(#111522, #111522);
+      --og-a-surface-soft: light-dark(#151a29, #151a29);
+      --og-a-text: light-dark(#f8f7ff, #f8f7ff);
+      --og-a-muted: light-dark(#a6abbb, #a6abbb);
+      --og-a-border: light-dark(#232838, #232838);
+      --og-a-violet: light-dark(#8069ff, #8069ff);
+      --og-a-cyan: light-dark(#3fe0cf, #3fe0cf);
+      --og-a-cyan-ink: light-dark(#05130f, #05130f);
+      --og-a-violet-soft: light-dark(#201b46, #201b46);
+      --og-a-glass: light-dark(#0c101be8, #0c101be8);
+      --og-a-map-grid: light-dark(#ffffff10, #ffffff10);
+      --og-a-map-route: light-dark(#8069ff80, #8069ff80);
+      --og-a-map-glow: light-dark(#3fe0cf27, #3fe0cf27);
+      --og-a-pin-halo: light-dark(#3fe0cf24, #3fe0cf24);
+      --og-a-pin-shadow: light-dark(#00000088, #00000088);
+      background: var(--og-a-bg);
+      color: var(--og-a-text);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-topbar {
+      border-bottom: 1px solid var(--og-a-border);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-logo {
+      background: linear-gradient(145deg, var(--og-a-violet), var(--og-a-cyan));
+      color: var(--og-a-text);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-action {
+      background: var(--og-a-violet);
+      color: var(--og-a-text);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-action-secondary {
+      color: var(--og-a-text);
+      border-color: var(--og-a-border);
+      background: var(--og-a-surface);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(320px, 1.1fr);
+      align-items: center;
+      gap: clamp(26px, 5vw, 64px);
+      padding: clamp(52px, 8vw, 92px) clamp(24px, 5vw, 64px);
+      background:
+        radial-gradient(circle at 10% 20%, var(--og-a-violet-soft), transparent 34%),
+        var(--og-a-bg);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-kicker,
+    #orkiva-hfd-directions .og-a .og-hfd-live {
+      color: var(--og-a-cyan);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-title span {
+      background: linear-gradient(90deg, var(--og-a-violet), var(--og-a-cyan));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-lead,
+    #orkiva-hfd-directions .og-a .og-hfd-map-detail span,
+    #orkiva-hfd-directions .og-a .og-hfd-metric span,
+    #orkiva-hfd-directions .og-a .og-hfd-proof-panel p {
+      color: var(--og-a-muted);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-product-window {
+      border: 1px solid var(--og-a-border);
+      background: var(--og-a-surface);
+      box-shadow: 0 30px 80px var(--og-a-pin-shadow);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-window-bar,
+    #orkiva-hfd-directions .og-a .og-hfd-map-detail {
+      background: var(--og-a-glass);
+      border-bottom: 1px solid var(--og-a-border);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-map {
+      --og-map-grid: var(--og-a-map-grid);
+      --og-map-route: var(--og-a-map-route);
+      --og-map-glow: var(--og-a-map-glow);
+      --og-pin-halo: var(--og-a-pin-halo);
+      --og-pin: var(--og-a-cyan);
+      --og-pin-text: var(--og-a-cyan-ink);
+      --og-pin-shadow: var(--og-a-pin-shadow);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-map-detail {
+      border: 1px solid var(--og-a-border);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-metrics {
+      border-top: 1px solid var(--og-a-border);
+      border-bottom: 1px solid var(--og-a-border);
+      background: var(--og-a-bg-alt);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-metric + .og-hfd-metric {
+      border-left: 1px solid var(--og-a-border);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-proof {
+      padding: 48px clamp(24px, 5vw, 64px) 60px;
+      background: var(--og-a-bg-alt);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-proof-panel {
+      background: var(--og-a-surface);
+      border: 1px solid var(--og-a-border);
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-proof-panel:first-child {
+      background: linear-gradient(135deg, var(--og-a-violet-soft), var(--og-a-surface));
+    }
+
+    #orkiva-hfd-directions .og-a .og-hfd-tag {
+      background: var(--og-a-surface-soft);
+      color: var(--og-a-cyan);
+    }
+
+    /* Direction B: Urban Pulse */
+    #orkiva-hfd-directions .og-b {
+      --og-b-bg: light-dark(#100d16, #100d16);
+      --og-b-surface: light-dark(#18121f, #18121f);
+      --og-b-text: light-dark(#fff8ee, #fff8ee);
+      --og-b-muted: light-dark(#c9bdca, #c9bdca);
+      --og-b-pink: light-dark(#ff4fa3, #ff4fa3);
+      --og-b-lime: light-dark(#c7ff45, #c7ff45);
+      --og-b-orange: light-dark(#ff7b4d, #ff7b4d);
+      --og-b-purple: light-dark(#773cff, #773cff);
+      --og-b-ink: light-dark(#161019, #161019);
+      --og-b-border: light-dark(#38263f, #38263f);
+      --og-b-glass: light-dark(#18121fe9, #18121fe9);
+      --og-b-map-grid: light-dark(#fff8ee15, #fff8ee15);
+      --og-b-map-route: light-dark(#ff4fa3a8, #ff4fa3a8);
+      --og-b-map-glow: light-dark(#c7ff4530, #c7ff4530);
+      --og-b-pin-halo: light-dark(#c7ff4530, #c7ff4530);
+      --og-b-pin-shadow: light-dark(#00000099, #00000099);
+      background: var(--og-b-bg);
+      color: var(--og-b-text);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-topbar {
+      border-bottom: 1px solid var(--og-b-border);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-logo {
+      background: var(--og-b-lime);
+      color: var(--og-b-ink);
+      transform: rotate(-7deg);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-action {
+      background: var(--og-b-lime);
+      color: var(--og-b-ink);
+      border-radius: 999px;
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-action-secondary {
+      color: var(--og-b-text);
+      border-color: var(--og-b-border);
+      border-radius: 999px;
+      background: var(--og-b-surface);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-hero {
+      position: relative;
+      padding: clamp(52px, 9vw, 96px) clamp(24px, 5vw, 64px) 40px;
+      background:
+        radial-gradient(circle at 84% 15%, var(--og-b-purple), transparent 24%),
+        radial-gradient(circle at 11% 80%, var(--og-b-pink), transparent 23%),
+        var(--og-b-bg);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-kicker {
+      color: var(--og-b-lime);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-title {
+      max-width: 850px;
+      font-size: clamp(3.4rem, 11vw, 8.6rem);
+      line-height: 0.82;
+      letter-spacing: -0.08em;
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-title span {
+      display: inline-block;
+      padding: 0.03em 0.09em 0.08em;
+      background: var(--og-b-lime);
+      color: var(--og-b-ink);
+      transform: rotate(-1.5deg);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-lead {
+      color: var(--og-b-muted);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-pulse-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 18px clamp(24px, 5vw, 64px);
+      background: var(--og-b-lime);
+      color: var(--og-b-ink);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-pulse-strip span {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.76rem;
+      font-weight: 500;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-pulse-strip span:not(:last-child)::after {
+      content: "✦";
+      margin-left: 8px;
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-experience {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 0.82fr);
+      gap: 22px;
+      padding: 42px clamp(24px, 5vw, 64px) 58px;
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-product-window {
+      background: var(--og-b-surface);
+      border: 1px solid var(--og-b-border);
+      transform: rotate(-0.7deg);
+      box-shadow: 18px 18px 0 var(--og-b-purple);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-window-bar,
+    #orkiva-hfd-directions .og-b .og-hfd-map-detail {
+      background: var(--og-b-glass);
+      border-bottom: 1px solid var(--og-b-border);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-live {
+      color: var(--og-b-lime);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-map {
+      --og-map-grid: var(--og-b-map-grid);
+      --og-map-route: var(--og-b-map-route);
+      --og-map-glow: var(--og-b-map-glow);
+      --og-pin-halo: var(--og-b-pin-halo);
+      --og-pin: var(--og-b-lime);
+      --og-pin-text: var(--og-b-ink);
+      --og-pin-shadow: var(--og-b-pin-shadow);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-map-detail {
+      border: 1px solid var(--og-b-border);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-map-detail span,
+    #orkiva-hfd-directions .og-b .og-hfd-proof-panel p {
+      color: var(--og-b-muted);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-story-stack {
+      display: grid;
+      gap: 12px;
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-proof-panel {
+      background: var(--og-b-surface);
+      border: 1px solid var(--og-b-border);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-proof-panel:first-child {
+      background: var(--og-b-pink);
+      color: var(--og-b-ink);
+      transform: rotate(1.2deg);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-proof-panel:first-child p {
+      color: var(--og-b-ink);
+    }
+
+    #orkiva-hfd-directions .og-b .og-hfd-tag {
+      background: var(--og-b-border);
+      color: var(--og-b-text);
+    }
+
+    /* Direction C: Executive Control */
+    #orkiva-hfd-directions .og-c {
+      --og-c-bg: light-dark(#f4f2eb, #f4f2eb);
+      --og-c-paper: light-dark(#ffffff, #ffffff);
+      --og-c-text: light-dark(#101828, #101828);
+      --og-c-muted: light-dark(#5e6878, #5e6878);
+      --og-c-border: light-dark(#d9dce2, #d9dce2);
+      --og-c-navy: light-dark(#172154, #172154);
+      --og-c-violet: light-dark(#5f46e8, #5f46e8);
+      --og-c-green: light-dark(#0b846b, #0b846b);
+      --og-c-green-soft: light-dark(#dff4ed, #dff4ed);
+      --og-c-navy-soft: light-dark(#e9eafb, #e9eafb);
+      --og-c-white: light-dark(#ffffff, #ffffff);
+      --og-c-map-grid: light-dark(#17215412, #17215412);
+      --og-c-map-route: light-dark(#5f46e85f, #5f46e85f);
+      --og-c-map-glow: light-dark(#0b846b1f, #0b846b1f);
+      --og-c-pin-halo: light-dark(#0b846b20, #0b846b20);
+      --og-c-pin-shadow: light-dark(#17215422, #17215422);
+      background: var(--og-c-bg);
+      color: var(--og-c-text);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-topbar {
+      background: var(--og-c-paper);
+      border-bottom: 1px solid var(--og-c-border);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-logo {
+      background: var(--og-c-navy);
+      color: var(--og-c-white);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-action {
+      background: var(--og-c-navy);
+      color: var(--og-c-white);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-action-secondary {
+      color: var(--og-c-navy);
+      border-color: var(--og-c-border);
+      background: var(--og-c-paper);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 0.94fr) minmax(340px, 1.06fr);
+      align-items: center;
+      gap: clamp(28px, 5vw, 64px);
+      padding: clamp(54px, 8vw, 88px) clamp(24px, 5vw, 64px);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2.8rem, 7vw, 5.4rem);
+      line-height: 0.98;
+      letter-spacing: -0.055em;
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-title span,
+    #orkiva-hfd-directions .og-c .og-hfd-kicker,
+    #orkiva-hfd-directions .og-c .og-hfd-live {
+      color: var(--og-c-green);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-lead,
+    #orkiva-hfd-directions .og-c .og-hfd-map-detail span,
+    #orkiva-hfd-directions .og-c .og-hfd-metric span,
+    #orkiva-hfd-directions .og-c .og-hfd-proof-panel p {
+      color: var(--og-c-muted);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-product-window {
+      background: var(--og-c-paper);
+      border: 1px solid var(--og-c-border);
+      box-shadow: 0 26px 70px var(--og-c-pin-shadow);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-window-bar {
+      border-bottom: 1px solid var(--og-c-border);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-map {
+      --og-map-grid: var(--og-c-map-grid);
+      --og-map-route: var(--og-c-map-route);
+      --og-map-glow: var(--og-c-map-glow);
+      --og-pin-halo: var(--og-c-pin-halo);
+      --og-pin: var(--og-c-green);
+      --og-pin-text: var(--og-c-white);
+      --og-pin-shadow: var(--og-c-pin-shadow);
+      background-color: var(--og-c-navy-soft);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-map-detail {
+      background: var(--og-c-paper);
+      border: 1px solid var(--og-c-border);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-metrics {
+      background: var(--og-c-navy);
+      color: var(--og-c-white);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-metric + .og-hfd-metric {
+      border-left: 1px solid color-mix(in srgb, var(--og-c-white) 18%, transparent);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-metric span {
+      color: color-mix(in srgb, var(--og-c-white) 70%, transparent);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-proof {
+      padding: 52px clamp(24px, 5vw, 64px) 62px;
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-proof-panel {
+      background: var(--og-c-paper);
+      border: 1px solid var(--og-c-border);
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-proof-panel:first-child {
+      background: var(--og-c-green-soft);
+      border-color: transparent;
+    }
+
+    #orkiva-hfd-directions .og-c .og-hfd-tag {
+      background: var(--og-c-navy-soft);
+      color: var(--og-c-navy);
+    }
+
+    @media (max-width: 760px) {
+      #orkiva-hfd-directions .og-hfd-switcher,
+      #orkiva-hfd-directions .og-hfd-topbar {
+        align-items: flex-start;
+      }
+
+      #orkiva-hfd-directions .og-hfd-switcher {
+        flex-direction: column;
+      }
+
+      #orkiva-hfd-directions .og-hfd-switcher-actions {
+        justify-content: flex-start;
+      }
+
+      #orkiva-hfd-directions .og-hfd-nav {
+        display: none;
+      }
+
+      #orkiva-hfd-directions .og-a .og-hfd-hero,
+      #orkiva-hfd-directions .og-b .og-hfd-experience,
+      #orkiva-hfd-directions .og-c .og-hfd-hero,
+      #orkiva-hfd-directions .og-hfd-proof-grid {
+        grid-template-columns: 1fr;
+      }
+
+      #orkiva-hfd-directions .og-hfd-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      #orkiva-hfd-directions .og-hfd-metric + .og-hfd-metric {
+        border-left: 0 !important;
+      }
+
+      #orkiva-hfd-directions .og-hfd-metric:nth-child(even) {
+        border-left: 1px solid currentColor !important;
+      }
+
+      #orkiva-hfd-directions .og-b .og-hfd-product-window {
+        transform: none;
+        box-shadow: 10px 10px 0 var(--og-b-purple);
+      }
+    }
+
+    @media (max-width: 440px) {
+      #orkiva-hfd-directions .og-hfd-switch {
+        flex: 1 1 100%;
+        text-align: left;
+      }
+
+      #orkiva-hfd-directions .og-hfd-switcher-actions,
+      #orkiva-hfd-directions .og-hfd-hero-actions {
+        width: 100%;
+      }
+
+      #orkiva-hfd-directions .og-hfd-action,
+      #orkiva-hfd-directions .og-hfd-action-secondary {
+        width: 100%;
+      }
+
+      #orkiva-hfd-directions .og-hfd-title,
+      #orkiva-hfd-directions .og-b .og-hfd-title {
+        font-size: clamp(2.7rem, 17vw, 4.2rem);
+      }
+
+      #orkiva-hfd-directions .og-hfd-map {
+        min-height: 310px;
+      }
+
+      #orkiva-hfd-directions .og-hfd-map-detail {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+  </style>
+
+  <div class="og-hfd-switcher">
+    <div class="og-hfd-switcher-copy">
+      <strong>Website HFD directions</strong>
+      <span id="og-hfd-selection" aria-live="polite">A · Signal Grid — recommended</span>
+    </div>
+    <div class="og-hfd-switcher-actions" role="group" aria-label="Choose a high-fidelity direction">
+      <button class="og-hfd-switch" type="button" aria-pressed="true" data-hfd-target="a">A · Balanced</button>
+      <button class="og-hfd-switch" type="button" aria-pressed="false" data-hfd-target="b">B · Gen Z</button>
+      <button class="og-hfd-switch" type="button" aria-pressed="false" data-hfd-target="c">C · Enterprise</button>
+    </div>
+  </div>
+
+  <section class="og-hfd-surface og-a is-active" data-hfd-panel="a" aria-label="Signal Grid balanced direction">
+    <header class="og-hfd-topbar">
+      <div class="og-hfd-brand"><span class="og-hfd-logo"><i data-lucide="scan-line" aria-hidden="true"></i></span>ORKIVA GRID</div>
+      <nav class="og-hfd-nav" aria-label="Signal Grid navigation">
+        <a href="#">Platform</a><a href="#">Solutions</a><a href="#">Security</a><a href="#">Pricing</a>
+      </nav>
+      <a class="og-hfd-action" href="#">Enter GRID <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+    </header>
+    <div class="og-hfd-hero">
+      <div>
+        <span class="og-hfd-kicker"><i data-lucide="radio-tower" aria-hidden="true"></i>Live physical media infrastructure</span>
+        <h2 class="og-hfd-title">The city is your canvas. <span>The grid is your control.</span></h2>
+        <p class="og-hfd-lead">Discover live screens, build an explainable plan and move from approval to proof—inside one governed operating system.</p>
+        <div class="og-hfd-hero-actions">
+          <a class="og-hfd-action" href="#">Explore live inventory <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+          <a class="og-hfd-action-secondary" href="#">Watch the 90-sec tour</a>
+        </div>
+      </div>
+      <div class="og-hfd-product-window">
+        <div class="og-hfd-window-bar"><span class="og-hfd-live">Dubai inventory live</span><span>Updated 38 sec ago</span></div>
+        <div class="og-hfd-map" aria-label="Stylized product map showing three available screen clusters">
+          <span class="og-hfd-pin og-hfd-pin-one">18</span><span class="og-hfd-pin og-hfd-pin-two">12</span><span class="og-hfd-pin og-hfd-pin-three">9</span>
+          <div class="og-hfd-map-detail"><div><strong>Marina evening network</strong><span>3 verified sites · 86% planner confidence</span></div><button class="og-hfd-action" type="button">Review plan</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="og-hfd-metrics" aria-label="Product proof metrics">
+      <div class="og-hfd-metric"><strong>63</strong><span>open screens</span></div>
+      <div class="og-hfd-metric"><strong>98.4%</strong><span>proof coverage</span></div>
+      <div class="og-hfd-metric"><strong>60 sec</strong><span>inventory refresh</span></div>
+      <div class="og-hfd-metric"><strong>0</strong><span>autonomous spend</span></div>
+    </div>
+    <div class="og-hfd-proof">
+      <div class="og-hfd-proof-grid">
+        <article class="og-hfd-proof-panel"><span class="og-hfd-kicker">Product, not promises</span><h3>One visual story from place to proof.</h3><p>Lead with the marketplace, then reveal AI, ScreenOS, approvals and evidence as one connected operating loop.</p><div class="og-hfd-tags"><span class="og-hfd-tag"><i data-lucide="map" aria-hidden="true"></i>Map-first</span><span class="og-hfd-tag"><i data-lucide="sparkles" aria-hidden="true"></i>Explainable AI</span><span class="og-hfd-tag"><i data-lucide="shield-check" aria-hidden="true"></i>Governed</span></div></article>
+        <article class="og-hfd-proof-panel"><span class="og-hfd-kicker">Reference scenario</span><h3>Harbor Coffee launched across five job perspectives.</h3><p>One accountable owner, one active signed perspective, and every decision visible in the evidence trail.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="og-hfd-surface og-b" data-hfd-panel="b" aria-label="Urban Pulse Gen Z direction" hidden>
+    <header class="og-hfd-topbar">
+      <div class="og-hfd-brand"><span class="og-hfd-logo"><i data-lucide="asterisk" aria-hidden="true"></i></span>ORKIVA / GRID</div>
+      <nav class="og-hfd-nav" aria-label="Urban Pulse navigation">
+        <a href="#">Find screens</a><a href="#">How it hits</a><a href="#">For owners</a>
+      </nav>
+      <a class="og-hfd-action" href="#">Go live <i data-lucide="zap" aria-hidden="true"></i></a>
+    </header>
+    <div class="og-hfd-hero">
+      <span class="og-hfd-kicker"><i data-lucide="sparkles" aria-hidden="true"></i>Physical media, internet speed</span>
+      <h2 class="og-hfd-title">Own the moment. <span>IRL.</span></h2>
+      <p class="og-hfd-lead">Find the screens people actually pass. Turn your idea into a city-wide moment. Get proof it landed.</p>
+      <div class="og-hfd-hero-actions"><a class="og-hfd-action" href="#">See what’s open tonight</a><a class="og-hfd-action-secondary" href="#">Make a mood plan</a></div>
+    </div>
+    <div class="og-hfd-pulse-strip" aria-label="Live marketplace facts"><span>63 screens open</span><span>4 verified zones</span><span>human approval always</span><span>proof included</span></div>
+    <div class="og-hfd-experience">
+      <div class="og-hfd-product-window">
+        <div class="og-hfd-window-bar"><span class="og-hfd-live">Tonight in Dubai</span><span>Live now</span></div>
+        <div class="og-hfd-map" aria-label="Stylized city opportunities map">
+          <span class="og-hfd-pin og-hfd-pin-one">18</span><span class="og-hfd-pin og-hfd-pin-two">12</span><span class="og-hfd-pin og-hfd-pin-three">9</span>
+          <div class="og-hfd-map-detail"><div><strong>After-dark destination mix</strong><span>Marina · Business Bay · Downtown</span></div><button class="og-hfd-action" type="button">Build it</button></div>
+        </div>
+      </div>
+      <div class="og-hfd-story-stack">
+        <article class="og-hfd-proof-panel"><span class="og-hfd-kicker">AI, with receipts</span><h3>“Give me high-energy screens near late-night food.”</h3><p>GRID explains the mix, budget and confidence. You still approve every dirham.</p></article>
+        <article class="og-hfd-proof-panel"><span class="og-hfd-kicker">Creative pulse</span><h3>Your campaign should feel alive before it goes live.</h3><p>Preview formats, placements and evidence expectations without leaving the flow.</p><div class="og-hfd-tags"><span class="og-hfd-tag">Nightlife</span><span class="og-hfd-tag">Food</span><span class="og-hfd-tag">Launch</span></div></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="og-hfd-surface og-c" data-hfd-panel="c" aria-label="Executive Control enterprise direction" hidden>
+    <header class="og-hfd-topbar">
+      <div class="og-hfd-brand"><span class="og-hfd-logo"><i data-lucide="network" aria-hidden="true"></i></span>ORKIVA GRID</div>
+      <nav class="og-hfd-nav" aria-label="Executive Control navigation">
+        <a href="#">Platform</a><a href="#">Customers</a><a href="#">Trust center</a><a href="#">Resources</a>
+      </nav>
+      <a class="og-hfd-action" href="#">Request enterprise briefing</a>
+    </header>
+    <div class="og-hfd-hero">
+      <div>
+        <span class="og-hfd-kicker"><i data-lucide="badge-check" aria-hidden="true"></i>Governed physical advertising infrastructure</span>
+        <h2 class="og-hfd-title">Plan, govern and prove <span>every physical campaign.</span></h2>
+        <p class="og-hfd-lead">A shared transaction and evidence spine for advertisers, agencies and media owners—with explicit authority, scoped data and explainable decisions.</p>
+        <div class="og-hfd-hero-actions"><a class="og-hfd-action" href="#">Book an enterprise briefing</a><a class="og-hfd-action-secondary" href="#">Review security architecture</a></div>
+      </div>
+      <div class="og-hfd-product-window">
+        <div class="og-hfd-window-bar"><span class="og-hfd-live">Governed campaign workspace</span><span>Northstar Retail · Campaign manager</span></div>
+        <div class="og-hfd-map" aria-label="Enterprise campaign planning map">
+          <span class="og-hfd-pin og-hfd-pin-one">18</span><span class="og-hfd-pin og-hfd-pin-two">12</span><span class="og-hfd-pin og-hfd-pin-three">9</span>
+          <div class="og-hfd-map-detail"><div><strong>Recommendation ready for approval</strong><span>Scope verified · evidence contract attached</span></div><button class="og-hfd-action" type="button">Open gate</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="og-hfd-metrics" aria-label="Enterprise proof metrics">
+      <div class="og-hfd-metric"><strong>11</strong><span>isolated portals</span></div>
+      <div class="og-hfd-metric"><strong>1</strong><span>signed perspective</span></div>
+      <div class="og-hfd-metric"><strong>98.4%</strong><span>evidence coverage</span></div>
+      <div class="og-hfd-metric"><strong>100%</strong><span>material actions gated</span></div>
+    </div>
+    <div class="og-hfd-proof">
+      <div class="og-hfd-proof-grid">
+        <article class="og-hfd-proof-panel"><span class="og-hfd-kicker">Executive clarity</span><h3>Business outcomes first. Architecture available when diligence begins.</h3><p>The main page sells discovery, control and proof. Security detail moves into a dedicated trust journey instead of dominating the story.</p><div class="og-hfd-tags"><span class="og-hfd-tag"><i data-lucide="landmark" aria-hidden="true"></i>Governance</span><span class="og-hfd-tag"><i data-lucide="key-round" aria-hidden="true"></i>RBAC</span><span class="og-hfd-tag"><i data-lucide="file-check-2" aria-hidden="true"></i>Audit trail</span></div></article>
+        <article class="og-hfd-proof-panel"><span class="og-hfd-kicker">One network, distinct authority</span><h3>Advertisers, agencies and media owners share the spine—not the dashboard.</h3><p>Every audience gets a purpose-built entry point while enterprise administrators govern profiles, assignments and separation of duties.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      const root = document.getElementById("orkiva-hfd-directions");
+      const switches = Array.from(root.querySelectorAll("[data-hfd-target]"));
+      const panels = Array.from(root.querySelectorAll("[data-hfd-panel]"));
+      const selection = root.querySelector("#og-hfd-selection");
+      const names = {
+        a: "A · Signal Grid — recommended",
+        b: "B · Urban Pulse — Gen Z-first",
+        c: "C · Executive Control — enterprise-first"
+      };
+
+      switches.forEach((control) => {
+        control.addEventListener("click", () => {
+          const target = control.dataset.hfdTarget;
+          switches.forEach((item) => item.setAttribute("aria-pressed", String(item === control)));
+          panels.forEach((panel) => {
+            const isActive = panel.dataset.hfdPanel === target;
+            panel.classList.toggle("is-active", isActive);
+            panel.hidden = !isActive;
+          });
+          selection.textContent = names[target];
+        });
+      });
+    })();
+  </script>
+</div>

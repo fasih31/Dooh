@@ -1,0 +1,309 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: ORKIVA GRID platform API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+  - name: grid
+    description: ORKIVA GRID command center data
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /grid/overview:
+    get:
+      operationId: getGridOverview
+      tags: [grid]
+      summary: Get command center overview
+      responses:
+        "200":
+          description: Overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GridOverview"
+  /grid/campaigns:
+    get:
+      operationId: listCampaigns
+      tags: [grid]
+      summary: List campaigns
+      responses:
+        "200":
+          description: Campaign list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Campaign"
+    post:
+      operationId: createCampaign
+      tags: [grid]
+      summary: Create a campaign draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignInput"
+      responses:
+        "201":
+          description: Campaign created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+  /grid/campaigns/{id}:
+    get:
+      operationId: getCampaign
+      tags: [grid]
+      summary: Get campaign detail
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Campaign
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /grid/campaigns/{id}/pause:
+    post:
+      operationId: pauseCampaign
+      tags: [grid]
+      summary: Pause a live campaign
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Campaign paused
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campaign"
+  /grid/recommendations:
+    get:
+      operationId: listRecommendations
+      tags: [grid]
+      summary: List AI recommendations
+      responses:
+        "200":
+          description: Recommendations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Recommendation"
+  /grid/recommendations/{id}/apply:
+    post:
+      operationId: applyRecommendation
+      tags: [grid]
+      summary: Apply an AI recommendation
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Applied recommendation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recommendation"
+  /grid/assets:
+    get:
+      operationId: listAssets
+      tags: [grid]
+      summary: List advertising assets
+      parameters:
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Asset list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Asset"
+  /grid/assets/{id}:
+    get:
+      operationId: getAsset
+      tags: [grid]
+      summary: Get Screen Passport
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Screen Passport
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Asset"
+  /grid/activity:
+    get:
+      operationId: listActivity
+      tags: [grid]
+      summary: List recent activity
+      responses:
+        "200":
+          description: Activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Activity"
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required: [status]
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+    CampaignInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 160
+        objective:
+          type: string
+          minLength: 2
+          maxLength: 400
+        budget:
+          type: number
+          minimum: 500
+          maximum: 100000000
+        market:
+          type: string
+          minLength: 2
+          maxLength: 120
+      required: [name, objective, budget, market]
+    Campaign:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        objective: { type: string }
+        status: { type: string }
+        budget: { type: number }
+        spent: { type: number }
+        progress: { type: number }
+        market: { type: string }
+        reach: { type: number }
+        startDate: { type: string }
+        endDate: { type: string }
+        assets: { type: number }
+        evidence: { type: string }
+      required: [id, name, objective, status, budget, spent, progress, market, reach, startDate, endDate, assets, evidence]
+    Recommendation:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        impact: { type: string }
+        confidence: { type: number }
+        category: { type: string }
+        status: { type: string }
+        createdAt: { type: string }
+      required: [id, title, description, impact, confidence, category, status, createdAt]
+    Asset:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        venue: { type: string }
+        location: { type: string }
+        category: { type: string }
+        imageUrl: { type: string }
+        status: { type: string }
+        score: { type: number }
+        uptime: { type: number }
+        footfall: { type: number }
+        cpm: { type: number }
+        orientation: { type: string }
+        resolution: { type: string }
+        verified: { type: boolean }
+        capabilities:
+          type: array
+          items: { type: string }
+      required: [id, name, venue, location, category, imageUrl, status, score, uptime, footfall, cpm, orientation, resolution, verified, capabilities]
+    Activity:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string }
+        title: { type: string }
+        detail: { type: string }
+        time: { type: string }
+        status: { type: string }
+      required: [id, type, title, detail, time, status]
+    GridOverview:
+      type: object
+      properties:
+        greeting: { type: string }
+        dateLabel: { type: string }
+        activeCampaigns: { type: number }
+        totalSpend: { type: number }
+        totalReach: { type: number }
+        evidenceRate: { type: number }
+        liveScreens: { type: number }
+        spendChange: { type: number }
+        reachChange: { type: number }
+        campaigns:
+          type: array
+          items: { $ref: "#/components/schemas/Campaign" }
+        recommendations:
+          type: array
+          items: { $ref: "#/components/schemas/Recommendation" }
+        activity:
+          type: array
+          items: { $ref: "#/components/schemas/Activity" }
+      required: [greeting, dateLabel, activeCampaigns, totalSpend, totalReach, evidenceRate, liveScreens, spendChange, reachChange, campaigns, recommendations, activity]

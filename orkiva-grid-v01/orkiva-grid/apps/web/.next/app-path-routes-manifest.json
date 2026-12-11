@@ -1,0 +1,11 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/admin/ai/page": "/admin/ai",
+  "/assets/[id]/page": "/assets/[id]",
+  "/campaigns/[id]/page": "/campaigns/[id]",
+  "/marketplace/page": "/marketplace",
+  "/page": "/",
+  "/planner/page": "/planner",
+  "/publisher/page": "/publisher"
+}

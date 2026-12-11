@@ -1,0 +1,155 @@
+import express, { type Express } from "express";
+import cors from "cors";
+import pinoHttp from "pino-http";
+import { randomUUID } from "node:crypto";
+import router from "./routes";
+import { logger } from "./lib/logger";
+import {
+  apiNoStore,
+  apiRateLimit,
+  idempotencyGuard,
+  mutationOriginGuard,
+} from "./security/middleware";
+import { validateSecurityConfiguration } from "./security/config";
+import { resolveRequestSession } from "./auth/session";
+
+const securityConfiguration = validateSecurityConfiguration();
+const app: Express = express();
+
+const configuredOrigins = securityConfiguration.allowedOrigins;
+const localOrigin = /^http:\/\/(?:localhost|127(?:\.\d{1,3}){3})(?::\d+)?$/;
+
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()",
+  );
+  res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-site");
+  res.setHeader("Origin-Agent-Cluster", "?1");
+  res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+  );
+  if (process.env["NODE_ENV"] === "production")
+    res.setHeader(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains",
+    );
+  next();
+});
+
+app.use(
+  pinoHttp({
+    logger,
+    genReqId(req, res) {
+      const supplied = req.headers["x-correlation-id"];
+      const candidate =
+        typeof supplied === "string" &&
+        /^[A-Za-z0-9._:-]{8,128}$/.test(supplied)
+          ? supplied
+          : randomUUID();
+      res.setHeader("X-Correlation-ID", candidate);
+      return candidate;
+    },
+    serializers: {
+      req(req) {
+        return {
+          id: req.id,
+          method: req.method,
+          url: req.url?.split("?")[0],
+        };
+      },
+      res(res) {
+        return {
+          statusCode: res.statusCode,
+        };
+      },
+    },
+  }),
+);
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (
+        !origin ||
+        configuredOrigins.includes(origin) ||
+        (process.env["NODE_ENV"] !== "production" && localOrigin.test(origin))
+      )
+        return callback(null, true);
+      return callback(
+        new Error("Origin is not permitted by ORKIVA API policy"),
+      );
+    },
+    allowedHeaders: [
+      "authorization",
+      "content-type",
+      "idempotency-key",
+      "x-correlation-id",
+    ],
+    exposedHeaders: ["x-correlation-id"],
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    maxAge: 600,
+  }),
+);
+app.use("/api", apiNoStore, apiRateLimit, mutationOriginGuard);
+app.use(express.json({ limit: "1mb", strict: true, type: "application/json" }));
+app.use("/api", resolveRequestSession);
+
+app.use("/api", idempotencyGuard, router);
+
+app.use(
+  (
+    error: unknown,
+    req: express.Request,
+    res: express.Response,
+    _next: express.NextFunction,
+  ) => {
+    const message =
+      error instanceof Error ? error.message : "Unknown API error";
+    logger.warn(
+      {
+        event: "api.request.rejected",
+        requestId: req.id,
+        path: req.path,
+        message,
+      },
+      "API request rejected by validation or security policy",
+    );
+    if (res.headersSent) return;
+    const schemaValidation = Boolean(
+      error &&
+      typeof error === "object" &&
+      "issues" in error &&
+      Array.isArray((error as { issues?: unknown }).issues),
+    );
+    const malformedJson =
+      message.includes("JSON") || message.includes("Unexpected token");
+    const forbiddenOrigin = message.includes("Origin is not permitted");
+    const status =
+      malformedJson || schemaValidation ? 400 : forbiddenOrigin ? 403 : 500;
+    res.status(status).json({
+      error: malformedJson
+        ? "Malformed JSON request"
+        : schemaValidation
+          ? "Request validation failed"
+          : forbiddenOrigin
+            ? "Request origin is not permitted"
+            : "The request could not be completed",
+      code: malformedJson
+        ? "JSON_INVALID"
+        : schemaValidation
+          ? "REQUEST_INVALID"
+          : forbiddenOrigin
+            ? "ORIGIN_FORBIDDEN"
+            : "INTERNAL_ERROR",
+    });
+  },
+);
+
+export default app;

@@ -1,0 +1,221 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
+const candidate = process.env.PUBLIC_SITE_URL ?? "http://localhost:5173";
+let site;
+try {
+  site = new URL(candidate);
+} catch {
+  throw new Error("PUBLIC_SITE_URL must be an absolute http(s) URL");
+}
+if (!["http:", "https:"].includes(site.protocol))
+  throw new Error("PUBLIC_SITE_URL must use http or https");
+
+const base = site.href.replace(/\/$/, "");
+const output = resolve(process.cwd(), "dist", "public");
+const seoConfigPath = resolve(process.cwd(), "src", "lib", "public-seo.json");
+const seoPages = JSON.parse(await readFile(seoConfigPath, "utf8"));
+const pageEntries = Object.values(seoPages);
+const privateRoutes = [
+  "/api/",
+  "/app/",
+  "/auth/",
+  "/sign-in",
+  "/create-account",
+  "/mobile",
+  "/planner",
+  "/campaigns",
+  "/screenos",
+  "/studio",
+  "/reports",
+  "/finance",
+  "/operations",
+  "/workspace",
+  "/activity",
+  "/settings",
+  "/onboarding",
+];
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+function escapePattern(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function upsertMeta(html, attribute, name, content) {
+  const tag = `<meta ${attribute}="${escapeHtml(name)}" content="${escapeHtml(content)}" />`;
+  const matcher = new RegExp(
+    `<meta\\s+${escapePattern(attribute)}=["']${escapePattern(name)}["']\\s+content=["'][^"']*["']\\s*/?>`,
+    "i",
+  );
+  return matcher.test(html)
+    ? html.replace(matcher, tag)
+    : html.replace("</head>", `    ${tag}\n  </head>`);
+}
+
+function renderRouteHtml(template, page) {
+  const canonical = `${base}${page.path}`;
+  const image = `${base}/images/orkiva-grid-city-network-v1.jpg`;
+  let html = template.replace(
+    /<title>[^<]*<\/title>/i,
+    `<title>${escapeHtml(page.metaTitle)}</title>`,
+  );
+  html = upsertMeta(html, "name", "description", page.metaDescription);
+  html = upsertMeta(
+    html,
+    "name",
+    "robots",
+    "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+  );
+  html = upsertMeta(html, "property", "og:site_name", "ORKIVA GRID");
+  html = upsertMeta(html, "property", "og:title", page.metaTitle);
+  html = upsertMeta(html, "property", "og:description", page.metaDescription);
+  html = upsertMeta(html, "property", "og:type", "website");
+  html = upsertMeta(html, "property", "og:url", canonical);
+  html = upsertMeta(html, "property", "og:image", image);
+  html = upsertMeta(
+    html,
+    "property",
+    "og:image:alt",
+    "Connected digital out-of-home screens in a modern waterfront district",
+  );
+  html = upsertMeta(html, "name", "twitter:card", "summary_large_image");
+  html = upsertMeta(html, "name", "twitter:title", page.metaTitle);
+  html = upsertMeta(html, "name", "twitter:description", page.metaDescription);
+  html = upsertMeta(html, "name", "twitter:image", image);
+  const canonicalTag = `<link rel="canonical" href="${escapeHtml(canonical)}" />`;
+  html = /<link\s+rel=["']canonical["'][^>]*>/i.test(html)
+    ? html.replace(/<link\s+rel=["']canonical["'][^>]*>/i, canonicalTag)
+    : html.replace("</head>", `    ${canonicalTag}\n  </head>`);
+  const schema = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${base}/#organization`,
+        name: "ORKIVA GRID",
+        url: base,
+        logo: `${base}/pwa-512.png`,
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${base}/#website`,
+        name: "ORKIVA GRID",
+        url: base,
+        publisher: { "@id": `${base}/#organization` },
+      },
+      {
+        "@type": "SoftwareApplication",
+        name: "ORKIVA GRID",
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web, PWA",
+        url: canonical,
+        description: page.metaDescription,
+      },
+    ],
+  };
+  return html.replace(
+    "</head>",
+    `    <script id="orkiva-public-schema" type="application/ld+json">${JSON.stringify(schema)}</script>\n  </head>`,
+  );
+}
+
+await mkdir(output, { recursive: true });
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pageEntries.map((page) => `  <url><loc>${base}${page.path}</loc><priority>${page.priority}</priority></url>`).join("\n")}\n</urlset>\n`;
+const robots = `User-agent: *\nAllow: /\n${privateRoutes.map((route) => `Disallow: ${route}`).join("\n")}\n\nSitemap: ${base}/sitemap.xml\n`;
+const securityExpiry = new Date(Date.now() + 180 * 24 * 60 * 60 * 1_000).toISOString();
+const securityTxt = `Contact: ${base}/contact\nPolicy: ${base}/security\nCanonical: ${base}/.well-known/security.txt\nExpires: ${securityExpiry}\nPreferred-Languages: en\n`;
+const htaccess = `Options -Indexes
+DirectoryIndex index.html
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+RewriteRule ^ index.html [L]
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+</IfModule>
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/html "access plus 0 seconds"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/jpeg "access plus 1 month"
+</IfModule>
+`;
+const template = await readFile(resolve(output, "index.html"), "utf8");
+const htmlWrites = pageEntries.map(async (page) => {
+  const targetDirectory =
+    page.path === "/" ? output : resolve(output, page.path.slice(1));
+  await mkdir(targetDirectory, { recursive: true });
+  await writeFile(
+    resolve(targetDirectory, "index.html"),
+    renderRouteHtml(template, page),
+    "utf8",
+  );
+});
+
+// The mobile PWA entry is intentionally private/noindex, but it still needs a
+// physical route document for static hosts that do not provide SPA fallback
+// rewrites. The app itself performs the anonymous landing/authenticated guard.
+const mobileDirectory = resolve(output, "mobile");
+const mobileHtml = template
+  .replace(/<title>[^<]*<\/title>/i, "<title>ORKIVA GRID Mobile</title>")
+  .replace(
+    /<meta\s+name=["']robots["'][^>]*>/i,
+    '<meta name="robots" content="noindex, nofollow, noarchive" />',
+  );
+
+// Hostinger's static edge does not guarantee an SPA fallback for deep links.
+// Emit noindex entry documents for every protected route so refresh/deep-link
+// navigation never produces a 404 in production. The client router still owns
+// the actual screen and server auth remains the security boundary.
+const protectedRouteEntries = [
+  "/sign-in", "/create-account", "/onboarding", "/planner", "/campaigns",
+  "/screenos", "/studio", "/reports", "/finance", "/operations", "/workspace",
+  "/activity", "/settings", "/app/advertiser", "/app/agency", "/app/publisher",
+  "/app/creative", "/app/approvals", "/app/finance", "/app/operations",
+  "/app/compliance", "/app/ai-control", "/app/admin", "/auth/sso",
+];
+const privateHtml = template
+  .replace(/<title>[^<]*<\/title>/i, "<title>ORKIVA GRID Workspace</title>")
+  .replace(/<meta\s+name=["']robots["'][^>]*>/i, '<meta name="robots" content="noindex, nofollow, noarchive" />');
+const privateWrites = protectedRouteEntries.map(async (route) => {
+  const directory = resolve(output, route.slice(1));
+  await mkdir(directory, { recursive: true });
+  await writeFile(resolve(directory, "index.html"), privateHtml, "utf8");
+});
+
+await Promise.all([
+  writeFile(resolve(output, "sitemap.xml"), sitemap, "utf8"),
+  writeFile(resolve(output, "robots.txt"), robots, "utf8"),
+  writeFile(resolve(output, ".htaccess"), htaccess, "utf8"),
+  mkdir(mobileDirectory, { recursive: true }).then(() =>
+    writeFile(resolve(mobileDirectory, "index.html"), mobileHtml, "utf8"),
+  ),
+  mkdir(resolve(output, ".well-known"), { recursive: true }).then(() =>
+    writeFile(
+      resolve(output, ".well-known", "security.txt"),
+      securityTxt,
+      "utf8",
+    ),
+  ),
+  ...privateWrites,
+  ...htmlWrites,
+]);
+console.log(
+  `SEO artifacts and ${pageEntries.length} route-specific entry documents generated for ${base}`,
+);

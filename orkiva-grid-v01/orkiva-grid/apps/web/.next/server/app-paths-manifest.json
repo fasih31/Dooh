@@ -1,0 +1,11 @@
+{
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/admin/ai/page": "app/admin/ai/page.js",
+  "/assets/[id]/page": "app/assets/[id]/page.js",
+  "/campaigns/[id]/page": "app/campaigns/[id]/page.js",
+  "/marketplace/page": "app/marketplace/page.js",
+  "/page": "app/page.js",
+  "/planner/page": "app/planner/page.js",
+  "/publisher/page": "app/publisher/page.js"
+}

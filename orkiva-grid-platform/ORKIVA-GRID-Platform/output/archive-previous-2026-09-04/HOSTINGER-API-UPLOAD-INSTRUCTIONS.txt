@@ -1,0 +1,43 @@
+ORKIVA GRID — HOSTINGER API UPLOAD
+
+Use these archives only (do not upload the combined release archive):
+  ORKIVA-GRID-production-api-HOSTINGER-FIX-2026-08-26.zip
+  ORKIVA-GRID-demo-api-HOSTINGER-FIX-2026-08-26.zip
+
+Hostinger hPanel:
+1. Websites → Add Website → Deploy Web App → Upload your website files.
+2. Upload the matching ZIP. It must be uploaded as the project ZIP, not as a nested folder.
+3. Confirm package.json is at the archive root (it is in these archives).
+4. Framework: choose Express.js if offered. If detection still shows the generic error, choose Other.
+5. Entry file: index.js
+6. Build command: leave blank (the archive is already compiled).
+7. Output directory: leave blank for this server-side API.
+8. Start command: npm start (package.json maps this to index.js).
+9. Node version: 20.x, 22.x, or 24.x.
+10. Set the environment variables, save, then redeploy/restart.
+
+Production API environment:
+NODE_ENV=production
+PUBLIC_SITE_URL=https://digital.orkiva.io
+ORKIVA_ALLOWED_ORIGINS=https://digital.orkiva.io
+DATABASE_URL=<Azure production PostgreSQL connection string>
+ORKIVA_SESSION_SECRET=<unique 64+ character secret>
+PORT=<the port assigned/shown by Hostinger; do not force 5000 unless Hostinger assigns 5000>
+Do not set ORKIVA_REFERENCE_BUILD or demo credentials in production.
+
+Demo API environment:
+NODE_ENV=demo
+PUBLIC_SITE_URL=https://demo-digital.orkiva.io
+ORKIVA_ALLOWED_ORIGINS=https://demo-digital.orkiva.io
+DATABASE_URL=<separate demo PostgreSQL connection string>
+ORKIVA_SESSION_SECRET=<separate unique 64+ character secret>
+ORKIVA_REFERENCE_BUILD=true
+VITE_REFERENCE_AUTH=true
+VITE_REFERENCE_SANDBOX=true
+PORT=<the port assigned/shown by Hostinger>
+
+After deployment, verify:
+  https://api-digital.orkiva.io/api/healthz
+  https://api-demo-digital.orkiva.io/api/healthz
+
+If the same detection message appears, the wrong Hostinger flow or hosting plan is being used. This requires the Node.js Web App flow on a Business/Cloud plan; a static/PHP site or unsupported plan cannot run the API.

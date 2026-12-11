@@ -1,0 +1,31 @@
+ORKIVA GRID — Entra/OIDC production deployment
+
+Upload the API archive to api-digital.orkiva.io and the web archive to digital.orkiva.io:
+
+  ORKIVA-GRID-production-api-ENTRA-OIDC-2026-08-27.zip
+  ORKIVA-GRID-production-web-ENTRA-OIDC-2026-08-27.zip
+
+Demo (keep on separate Hostinger service and database):
+
+  ORKIVA-GRID-demo-api-ENTRA-OIDC-2026-08-27.zip
+  ORKIVA-GRID-demo-web-ENTRA-OIDC-2026-08-27.zip
+
+API runtime: Node 20+, start command `npm start`, document root is the extracted archive root.
+
+Set the following API environment values in Hostinger's encrypted settings before restarting:
+
+NODE_ENV=production
+PORT=5000
+PUBLIC_SITE_URL=https://digital.orkiva.io
+PUBLIC_API_URL=https://api-digital.orkiva.io
+ORKIVA_ALLOWED_ORIGINS=https://digital.orkiva.io
+ENTRA_TENANT_ID=efed63d7-2e4a-40fa-b301-56f267051104
+ENTRA_CLIENT_ID=9b189a42-2cf6-49a6-a56b-5cfc20801892
+ENTRA_CLIENT_SECRET=<create and store in the Entra app secret settings>
+ENTRA_REDIRECT_URI=https://api-digital.orkiva.io/api/auth/oidc/callback
+ORKIVA_SUPER_ADMIN_GROUP_ID=9ee8c31f-440d-4642-8c89-aee2c06609c7
+ORKIVA_SESSION_SECRET=<unique random 64+ character secret>
+
+Do not place the client secret or session secret in a ZIP, source file, ticket, or public chat.
+The web archive includes physical noindex documents for `/sign-in`, `/app/*`, and other deep links, preventing Hostinger static 404s on refresh. After upload, test GET `/api/healthz` and `/api/readyz`, then open `/sign-in` before clicking Organization SSO. `/api/readyz` must return `200` before go-live.
+The user must redeem the fasih31@gmail.com guest invitation and complete the tenant MFA challenge. The production web archive was built with `https://digital.orkiva.io` canonical metadata and the demo web archive with `https://demo-digital.orkiva.io`; do not rebuild without injecting the corresponding environment variables.

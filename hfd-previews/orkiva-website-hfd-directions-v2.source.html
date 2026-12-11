@@ -1,0 +1,917 @@
+<div id="orkiva-hfd-v2">
+  <style>
+    #orkiva-hfd-v2 {
+      color-scheme: light dark;
+      --v2-ui: light-dark(#ececf2, #151720);
+      --v2-ui-text: light-dark(#181a23, #f4f5f8);
+      --v2-ui-muted: light-dark(#65697a, #a9adba);
+      --v2-ui-border: light-dark(#d5d7e0, #2b2e3a);
+      --v2-ui-active: light-dark(#181a23, #f4f5f8);
+      --v2-ui-active-text: light-dark(#ffffff, #12141c);
+      --v2-focus: light-dark(#6750ed, #a899ff);
+      width: 100%;
+      background: transparent;
+      color: var(--v2-ui-text);
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+    }
+
+    #orkiva-hfd-v2 * {
+      box-sizing: border-box;
+    }
+
+    #orkiva-hfd-v2 .v2-switcher {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      border: 1px solid var(--v2-ui-border);
+      border-radius: 15px;
+      background: var(--v2-ui);
+    }
+
+    #orkiva-hfd-v2 .v2-switch-copy {
+      display: grid;
+      gap: 2px;
+    }
+
+    #orkiva-hfd-v2 .v2-switch-copy strong,
+    #orkiva-hfd-v2 .v2-switch-copy span {
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-v2 .v2-switch-copy span {
+      color: var(--v2-ui-muted);
+    }
+
+    #orkiva-hfd-v2 .v2-switch-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    #orkiva-hfd-v2 .v2-switch {
+      border: 1px solid transparent;
+      border-radius: 999px;
+      padding: 9px 13px;
+      background: transparent;
+      color: var(--v2-ui-text);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    #orkiva-hfd-v2 .v2-switch:hover {
+      border-color: var(--v2-ui-border);
+    }
+
+    #orkiva-hfd-v2 .v2-switch:focus-visible {
+      outline: 3px solid var(--v2-focus);
+      outline-offset: 2px;
+    }
+
+    #orkiva-hfd-v2 .v2-switch[aria-pressed="true"] {
+      background: var(--v2-ui-active);
+      color: var(--v2-ui-active-text);
+    }
+
+    #orkiva-hfd-v2 .v2-page {
+      display: none;
+      width: 100%;
+      overflow: hidden;
+      border-radius: 22px;
+    }
+
+    #orkiva-hfd-v2 .v2-page.is-active {
+      display: block;
+      animation: v2-page-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    #orkiva-hfd-v2 .v2-nav {
+      position: relative;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      min-height: 68px;
+      padding: 0 26px;
+    }
+
+    #orkiva-hfd-v2 .v2-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    #orkiva-hfd-v2 .v2-mark {
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+    }
+
+    #orkiva-hfd-v2 .v2-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 0.82rem;
+    }
+
+    #orkiva-hfd-v2 .v2-links a,
+    #orkiva-hfd-v2 .v2-cta,
+    #orkiva-hfd-v2 .v2-cta-ghost {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    #orkiva-hfd-v2 .v2-cta,
+    #orkiva-hfd-v2 .v2-cta-ghost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 0 16px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    #orkiva-hfd-v2 .v2-hero {
+      position: relative;
+      display: grid;
+      align-items: end;
+      min-height: 640px;
+      overflow: hidden;
+    }
+
+    #orkiva-hfd-v2 .v2-hero-media,
+    #orkiva-hfd-v2 .v2-hero-shade,
+    #orkiva-hfd-v2 .v2-hero-noise {
+      position: absolute;
+      inset: 0;
+    }
+
+    #orkiva-hfd-v2 .v2-hero-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform-origin: center;
+    }
+
+    #orkiva-hfd-v2 .is-active .v2-hero-media img {
+      animation: v2-image-settle 7s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    #orkiva-hfd-v2 .v2-hero-noise {
+      opacity: 0.16;
+      background-image: radial-gradient(circle at 30% 20%, currentColor 0.55px, transparent 0.7px);
+      background-size: 8px 8px;
+      mix-blend-mode: soft-light;
+      pointer-events: none;
+    }
+
+    #orkiva-hfd-v2 .v2-hero-content {
+      position: relative;
+      z-index: 3;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(250px, 0.58fr);
+      align-items: end;
+      gap: 32px;
+      padding: 70px clamp(24px, 5vw, 64px) 46px;
+    }
+
+    #orkiva-hfd-v2 .v2-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    #orkiva-hfd-v2 .v2-title {
+      max-width: 820px;
+      margin: 16px 0;
+      font-size: clamp(3.4rem, 8.8vw, 7rem);
+      line-height: 0.87;
+      letter-spacing: -0.075em;
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-v2 .v2-lead {
+      max-width: 520px;
+      margin: 0;
+      font-size: clamp(1rem, 2vw, 1.16rem);
+      line-height: 1.55;
+    }
+
+    #orkiva-hfd-v2 .v2-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 24px;
+    }
+
+    #orkiva-hfd-v2 .v2-livebox {
+      align-self: end;
+      padding: 18px;
+      border-radius: 15px;
+      backdrop-filter: blur(15px);
+      animation: v2-rise-in 740ms 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    #orkiva-hfd-v2 .v2-livebox-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.74rem;
+    }
+
+    #orkiva-hfd-v2 .v2-live-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-v2 .v2-live-dot::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 18%, transparent);
+    }
+
+    #orkiva-hfd-v2 .v2-live-value {
+      margin: 20px 0 3px;
+      font-size: 3.25rem;
+      line-height: 1;
+      letter-spacing: -0.06em;
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-v2 .v2-live-label {
+      font-size: 0.78rem;
+    }
+
+    #orkiva-hfd-v2 .v2-spark {
+      position: relative;
+      height: 54px;
+      margin-top: 14px;
+      overflow: hidden;
+    }
+
+    #orkiva-hfd-v2 .v2-spark::before,
+    #orkiva-hfd-v2 .v2-spark::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 10px;
+      height: 3px;
+      border-radius: 999px;
+      transform-origin: left;
+    }
+
+    #orkiva-hfd-v2 .v2-spark::before {
+      opacity: 0.25;
+    }
+
+    #orkiva-hfd-v2 .is-active .v2-spark::after {
+      animation: v2-draw 1.35s 430ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    #orkiva-hfd-v2 .v2-pins {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #orkiva-hfd-v2 .v2-pin {
+      position: absolute;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      box-shadow: 0 0 0 7px color-mix(in srgb, currentColor 22%, transparent), 0 0 30px currentColor;
+    }
+
+    #orkiva-hfd-v2 .is-active .v2-pin {
+      animation: v2-pin-pulse 1.65s ease-in-out 3;
+    }
+
+    #orkiva-hfd-v2 .v2-pin-one { right: 18%; top: 37%; animation-delay: 300ms !important; }
+    #orkiva-hfd-v2 .v2-pin-two { right: 37%; top: 57%; animation-delay: 620ms !important; }
+    #orkiva-hfd-v2 .v2-pin-three { right: 9%; top: 66%; animation-delay: 900ms !important; }
+
+    #orkiva-hfd-v2 .v2-proofbar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    #orkiva-hfd-v2 .v2-proof {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-height: 88px;
+      padding: 16px 22px;
+    }
+
+    #orkiva-hfd-v2 .v2-proof strong,
+    #orkiva-hfd-v2 .v2-proof span {
+      display: block;
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-v2 .v2-proof span {
+      margin-top: 3px;
+      font-size: 0.73rem;
+    }
+
+    #orkiva-hfd-v2 .v2-iconbox {
+      display: grid;
+      flex: 0 0 auto;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+    }
+
+    #orkiva-hfd-v2 .v2-story {
+      display: grid;
+      grid-template-columns: minmax(0, 0.78fr) minmax(320px, 1.22fr);
+      align-items: center;
+      gap: clamp(26px, 5vw, 64px);
+      padding: 54px clamp(24px, 5vw, 64px) 62px;
+    }
+
+    #orkiva-hfd-v2 .v2-story-title {
+      margin: 12px 0 18px;
+      font-size: clamp(2rem, 5vw, 3.8rem);
+      line-height: 0.98;
+      letter-spacing: -0.055em;
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-v2 .v2-steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      overflow: hidden;
+      border-radius: 16px;
+    }
+
+    #orkiva-hfd-v2 .v2-step {
+      min-height: 142px;
+      padding: 18px;
+    }
+
+    #orkiva-hfd-v2 .v2-step-num {
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+    }
+
+    #orkiva-hfd-v2 .v2-step strong {
+      display: block;
+      margin-top: 48px;
+      font-size: 1rem;
+      font-weight: 500;
+    }
+
+    #orkiva-hfd-v2 .v2-step span {
+      display: block;
+      margin-top: 5px;
+      font-size: 0.72rem;
+    }
+
+    /* A · Signal Grid */
+    #orkiva-hfd-v2 .v2-a {
+      --a-bg: light-dark(#080a12, #080a12);
+      --a-surface: light-dark(#111522, #111522);
+      --a-surface-2: light-dark(#151a29, #151a29);
+      --a-text: light-dark(#f8f7ff, #f8f7ff);
+      --a-muted: light-dark(#aab0c2, #aab0c2);
+      --a-border: light-dark(#292e3c, #292e3c);
+      --a-violet: light-dark(#846dff, #846dff);
+      --a-cyan: light-dark(#42e2d0, #42e2d0);
+      --a-ink: light-dark(#07110f, #07110f);
+      --a-glass: light-dark(#0d111cd9, #0d111cd9);
+      background: var(--a-bg);
+      color: var(--a-text);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-nav {
+      border-bottom: 1px solid var(--a-border);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-mark {
+      background: linear-gradient(145deg, var(--a-violet), var(--a-cyan));
+      color: var(--a-text);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-hero-shade {
+      background: linear-gradient(90deg, var(--a-bg) 2%, color-mix(in srgb, var(--a-bg) 88%, transparent) 37%, color-mix(in srgb, var(--a-bg) 18%, transparent) 73%), linear-gradient(0deg, var(--a-bg) 0%, transparent 45%);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-eyebrow,
+    #orkiva-hfd-v2 .v2-a .v2-live-dot,
+    #orkiva-hfd-v2 .v2-a .v2-pin {
+      color: var(--a-cyan);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-title em {
+      color: var(--a-cyan);
+      font-style: normal;
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-lead,
+    #orkiva-hfd-v2 .v2-a .v2-live-label,
+    #orkiva-hfd-v2 .v2-a .v2-proof span,
+    #orkiva-hfd-v2 .v2-a .v2-step span {
+      color: var(--a-muted);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-cta {
+      background: var(--a-violet);
+      color: var(--a-text);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-cta-ghost {
+      border-color: var(--a-border);
+      background: var(--a-glass);
+      color: var(--a-text);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-livebox {
+      border: 1px solid var(--a-border);
+      background: var(--a-glass);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-spark::before {
+      background: var(--a-border);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-spark::after {
+      background: linear-gradient(90deg, var(--a-violet), var(--a-cyan));
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-proofbar {
+      border-top: 1px solid var(--a-border);
+      border-bottom: 1px solid var(--a-border);
+      background: var(--a-surface);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-proof + .v2-proof,
+    #orkiva-hfd-v2 .v2-a .v2-step + .v2-step {
+      border-left: 1px solid var(--a-border);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-iconbox {
+      background: var(--a-surface-2);
+      color: var(--a-cyan);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-story {
+      background: var(--a-bg);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-steps {
+      border: 1px solid var(--a-border);
+      background: var(--a-surface);
+    }
+
+    #orkiva-hfd-v2 .v2-a .v2-step-num {
+      color: var(--a-violet);
+    }
+
+    /* B · Urban Pulse */
+    #orkiva-hfd-v2 .v2-b {
+      --b-bg: light-dark(#100d16, #100d16);
+      --b-surface: light-dark(#1a1420, #1a1420);
+      --b-text: light-dark(#fff8ee, #fff8ee);
+      --b-muted: light-dark(#cabfca, #cabfca);
+      --b-lime: light-dark(#caff3f, #caff3f);
+      --b-pink: light-dark(#ff4fa3, #ff4fa3);
+      --b-violet: light-dark(#7e42ff, #7e42ff);
+      --b-ink: light-dark(#160f18, #160f18);
+      --b-border: light-dark(#3a2b41, #3a2b41);
+      --b-glass: light-dark(#160f1bd6, #160f1bd6);
+      background: var(--b-bg);
+      color: var(--b-text);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-nav {
+      border-bottom: 1px solid var(--b-border);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-mark {
+      background: var(--b-lime);
+      color: var(--b-ink);
+      transform: rotate(-7deg);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-hero-shade {
+      background: linear-gradient(90deg, var(--b-bg) 0%, color-mix(in srgb, var(--b-bg) 86%, transparent) 34%, color-mix(in srgb, var(--b-bg) 10%, transparent) 70%), linear-gradient(0deg, var(--b-bg) 0%, transparent 50%);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-eyebrow,
+    #orkiva-hfd-v2 .v2-b .v2-live-dot,
+    #orkiva-hfd-v2 .v2-b .v2-pin {
+      color: var(--b-lime);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-title em {
+      display: inline-block;
+      padding: 0 0.1em 0.08em;
+      background: var(--b-lime);
+      color: var(--b-ink);
+      font-style: normal;
+      transform: rotate(-1.5deg);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-lead,
+    #orkiva-hfd-v2 .v2-b .v2-live-label,
+    #orkiva-hfd-v2 .v2-b .v2-proof span,
+    #orkiva-hfd-v2 .v2-b .v2-step span {
+      color: var(--b-muted);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-cta {
+      border-radius: 999px;
+      background: var(--b-lime);
+      color: var(--b-ink);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-cta-ghost {
+      border-color: var(--b-border);
+      border-radius: 999px;
+      background: var(--b-glass);
+      color: var(--b-text);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-livebox {
+      border: 1px solid var(--b-border);
+      background: var(--b-glass);
+      transform: rotate(1deg);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-live-value {
+      color: var(--b-lime);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-spark::before {
+      background: var(--b-border);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-spark::after {
+      background: linear-gradient(90deg, var(--b-pink), var(--b-lime));
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-proofbar {
+      background: var(--b-lime);
+      color: var(--b-ink);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-proof + .v2-proof {
+      border-left: 1px solid color-mix(in srgb, var(--b-ink) 22%, transparent);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-proof span {
+      color: color-mix(in srgb, var(--b-ink) 68%, transparent);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-iconbox {
+      background: var(--b-ink);
+      color: var(--b-lime);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-story {
+      background: linear-gradient(140deg, var(--b-bg), color-mix(in srgb, var(--b-violet) 24%, var(--b-bg)));
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-steps {
+      border: 1px solid var(--b-border);
+      background: var(--b-surface);
+      box-shadow: 14px 14px 0 var(--b-violet);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-step + .v2-step {
+      border-left: 1px solid var(--b-border);
+    }
+
+    #orkiva-hfd-v2 .v2-b .v2-step-num {
+      color: var(--b-pink);
+    }
+
+    /* C · Executive Control */
+    #orkiva-hfd-v2 .v2-c {
+      --c-bg: light-dark(#f4f2eb, #f4f2eb);
+      --c-paper: light-dark(#ffffff, #ffffff);
+      --c-text: light-dark(#11192a, #11192a);
+      --c-muted: light-dark(#5d6878, #5d6878);
+      --c-navy: light-dark(#172154, #172154);
+      --c-green: light-dark(#0b836b, #0b836b);
+      --c-green-soft: light-dark(#dff3ed, #dff3ed);
+      --c-border: light-dark(#d9dce2, #d9dce2);
+      --c-white: light-dark(#ffffff, #ffffff);
+      --c-glass: light-dark(#fffffff0, #fffffff0);
+      background: var(--c-bg);
+      color: var(--c-text);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-nav {
+      border-bottom: 1px solid var(--c-border);
+      background: var(--c-paper);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-mark {
+      background: var(--c-navy);
+      color: var(--c-white);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-hero-shade {
+      background: linear-gradient(90deg, var(--c-bg) 0%, color-mix(in srgb, var(--c-bg) 92%, transparent) 33%, color-mix(in srgb, var(--c-bg) 7%, transparent) 72%), linear-gradient(0deg, var(--c-bg) 0%, transparent 45%);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-eyebrow,
+    #orkiva-hfd-v2 .v2-c .v2-live-dot,
+    #orkiva-hfd-v2 .v2-c .v2-pin,
+    #orkiva-hfd-v2 .v2-c .v2-title em {
+      color: var(--c-green);
+      font-style: normal;
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(3rem, 7.7vw, 6.2rem);
+      line-height: 0.94;
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-lead,
+    #orkiva-hfd-v2 .v2-c .v2-live-label,
+    #orkiva-hfd-v2 .v2-c .v2-proof span,
+    #orkiva-hfd-v2 .v2-c .v2-step span {
+      color: var(--c-muted);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-cta {
+      background: var(--c-navy);
+      color: var(--c-white);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-cta-ghost {
+      border-color: var(--c-border);
+      background: var(--c-glass);
+      color: var(--c-navy);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-livebox {
+      border: 1px solid var(--c-border);
+      background: var(--c-glass);
+      box-shadow: 0 24px 58px color-mix(in srgb, var(--c-navy) 16%, transparent);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-spark::before {
+      background: var(--c-border);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-spark::after {
+      background: linear-gradient(90deg, var(--c-navy), var(--c-green));
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-proofbar {
+      background: var(--c-navy);
+      color: var(--c-white);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-proof + .v2-proof {
+      border-left: 1px solid color-mix(in srgb, var(--c-white) 18%, transparent);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-proof span {
+      color: color-mix(in srgb, var(--c-white) 70%, transparent);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-iconbox {
+      background: var(--c-green-soft);
+      color: var(--c-green);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-story {
+      background: var(--c-paper);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-steps {
+      border: 1px solid var(--c-border);
+      background: var(--c-paper);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-step + .v2-step {
+      border-left: 1px solid var(--c-border);
+    }
+
+    #orkiva-hfd-v2 .v2-c .v2-step-num {
+      color: var(--c-green);
+    }
+
+    @keyframes v2-page-in {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes v2-image-settle {
+      from { transform: scale(1.09); }
+      to { transform: scale(1); }
+    }
+
+    @keyframes v2-rise-in {
+      from { opacity: 0; transform: translateY(28px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes v2-draw {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+
+    @keyframes v2-pin-pulse {
+      0%, 100% { transform: scale(1); opacity: 0.88; }
+      50% { transform: scale(1.34); opacity: 1; }
+    }
+
+    @media (max-width: 760px) {
+      #orkiva-hfd-v2 .v2-switcher {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      #orkiva-hfd-v2 .v2-switch-actions {
+        justify-content: flex-start;
+      }
+
+      #orkiva-hfd-v2 .v2-links {
+        display: none;
+      }
+
+      #orkiva-hfd-v2 .v2-hero {
+        min-height: 710px;
+      }
+
+      #orkiva-hfd-v2 .v2-hero-content,
+      #orkiva-hfd-v2 .v2-story {
+        grid-template-columns: 1fr;
+      }
+
+      #orkiva-hfd-v2 .v2-hero-shade {
+        background: linear-gradient(0deg, currentColor 0%, transparent 100%);
+        opacity: 0.82;
+      }
+
+      #orkiva-hfd-v2 .v2-livebox {
+        max-width: 310px;
+      }
+
+      #orkiva-hfd-v2 .v2-proofbar {
+        grid-template-columns: 1fr;
+      }
+
+      #orkiva-hfd-v2 .v2-proof + .v2-proof {
+        border-left: 0 !important;
+        border-top: 1px solid currentColor;
+      }
+
+      #orkiva-hfd-v2 .v2-steps {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      #orkiva-hfd-v2 .v2-step + .v2-step {
+        border-left: 0 !important;
+      }
+
+      #orkiva-hfd-v2 .v2-step:nth-child(even) {
+        border-left: 1px solid currentColor !important;
+      }
+    }
+
+    @media (max-width: 460px) {
+      #orkiva-hfd-v2 .v2-switch,
+      #orkiva-hfd-v2 .v2-switch-actions,
+      #orkiva-hfd-v2 .v2-actions,
+      #orkiva-hfd-v2 .v2-cta,
+      #orkiva-hfd-v2 .v2-cta-ghost {
+        width: 100%;
+      }
+
+      #orkiva-hfd-v2 .v2-nav {
+        padding: 0 18px;
+      }
+
+      #orkiva-hfd-v2 .v2-nav > .v2-cta {
+        width: auto;
+        padding: 0 12px;
+      }
+
+      #orkiva-hfd-v2 .v2-hero {
+        min-height: 760px;
+      }
+
+      #orkiva-hfd-v2 .v2-hero-content {
+        padding: 54px 20px 30px;
+      }
+
+      #orkiva-hfd-v2 .v2-title,
+      #orkiva-hfd-v2 .v2-c .v2-title {
+        font-size: clamp(3rem, 17vw, 4.4rem);
+      }
+
+      #orkiva-hfd-v2 .v2-story {
+        padding: 42px 20px 50px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #orkiva-hfd-v2 *,
+      #orkiva-hfd-v2 *::before,
+      #orkiva-hfd-v2 *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+
+  <div class="v2-switcher">
+    <div class="v2-switch-copy"><strong>Image-led HFD · motion pass</strong><span id="v2-selection" aria-live="polite">A · Signal Grid — recommended</span></div>
+    <div class="v2-switch-actions" role="group" aria-label="Choose an HFD direction">
+      <button class="v2-switch" type="button" aria-pressed="true" data-v2-target="a">A · Premium</button>
+      <button class="v2-switch" type="button" aria-pressed="false" data-v2-target="b">B · Gen Z</button>
+      <button class="v2-switch" type="button" aria-pressed="false" data-v2-target="c">C · Enterprise</button>
+    </div>
+  </div>
+
+  <section class="v2-page v2-a is-active" data-v2-panel="a" aria-label="Signal Grid premium HFD">
+    <header class="v2-nav"><div class="v2-brand"><span class="v2-mark"><i data-lucide="scan-line" aria-hidden="true"></i></span>ORKIVA GRID</div><nav class="v2-links" aria-label="Premium concept navigation"><a href="#">Platform</a><a href="#">Marketplace</a><a href="#">Security</a></nav><a class="v2-cta" href="#">Enter GRID <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></header>
+    <div class="v2-hero">
+      <div class="v2-hero-media"><img src="__SIGNAL_HERO__" alt="Premium waterfront district with connected digital out-of-home screens at night"></div><div class="v2-hero-shade"></div><div class="v2-hero-noise"></div>
+      <div class="v2-pins" aria-hidden="true"><span class="v2-pin v2-pin-one"></span><span class="v2-pin v2-pin-two"></span><span class="v2-pin v2-pin-three"></span></div>
+      <div class="v2-hero-content"><div><span class="v2-eyebrow"><i data-lucide="radio-tower" aria-hidden="true"></i>Physical media · live</span><h2 class="v2-title">Own the city. <em>Prove the impact.</em></h2><p class="v2-lead">Find screens, approve the plan and follow every campaign to evidence.</p><div class="v2-actions"><a class="v2-cta" href="#">Explore live inventory</a><a class="v2-cta-ghost" href="#"><i data-lucide="play" aria-hidden="true"></i>90-sec tour</a></div></div><aside class="v2-livebox" aria-label="Live inventory status"><div class="v2-livebox-head"><span class="v2-live-dot">Dubai live</span><span>38 sec ago</span></div><div class="v2-live-value">63</div><div class="v2-live-label">screens open now</div><div class="v2-spark" aria-hidden="true"></div></aside></div>
+    </div>
+    <div class="v2-proofbar"><div class="v2-proof"><span class="v2-iconbox"><i data-lucide="sparkles" aria-hidden="true"></i></span><div><strong>AI recommends</strong><span>Humans approve</span></div></div><div class="v2-proof"><span class="v2-iconbox"><i data-lucide="shield-check" aria-hidden="true"></i></span><div><strong>Every role scoped</strong><span>Every switch logged</span></div></div><div class="v2-proof"><span class="v2-iconbox"><i data-lucide="line-chart" aria-hidden="true"></i></span><div><strong>98.4% proof coverage</strong><span>Reference scenario</span></div></div></div>
+    <div class="v2-story"><div><span class="v2-eyebrow">One governed loop</span><h3 class="v2-story-title">From brief to proof.</h3><a class="v2-cta-ghost" href="#">See the product <i data-lucide="arrow-right" aria-hidden="true"></i></a></div><div class="v2-steps"><div class="v2-step"><span class="v2-step-num">01</span><strong>Discover</strong><span>Live screens</span></div><div class="v2-step"><span class="v2-step-num">02</span><strong>Plan</strong><span>Explainable mix</span></div><div class="v2-step"><span class="v2-step-num">03</span><strong>Approve</strong><span>Named authority</span></div><div class="v2-step"><span class="v2-step-num">04</span><strong>Prove</strong><span>Evidence trail</span></div></div></div>
+  </section>
+
+  <section class="v2-page v2-b" data-v2-panel="b" aria-label="Urban Pulse Gen Z HFD" hidden>
+    <header class="v2-nav"><div class="v2-brand"><span class="v2-mark"><i data-lucide="asterisk" aria-hidden="true"></i></span>ORKIVA / GRID</div><nav class="v2-links" aria-label="Gen Z concept navigation"><a href="#">Find screens</a><a href="#">Make a moment</a><a href="#">Proof</a></nav><a class="v2-cta" href="#">Go live <i data-lucide="zap" aria-hidden="true"></i></a></header>
+    <div class="v2-hero">
+      <div class="v2-hero-media"><img src="__PULSE_HERO__" alt="Young adults enjoying a vibrant outdoor media moment in a modern city district"></div><div class="v2-hero-shade"></div><div class="v2-hero-noise"></div>
+      <div class="v2-pins" aria-hidden="true"><span class="v2-pin v2-pin-one"></span><span class="v2-pin v2-pin-two"></span><span class="v2-pin v2-pin-three"></span></div>
+      <div class="v2-hero-content"><div><span class="v2-eyebrow"><i data-lucide="sparkles" aria-hidden="true"></i>Physical media · internet speed</span><h2 class="v2-title">Go big. <em>IRL.</em></h2><p class="v2-lead">Turn an idea into a city moment—and get receipts.</p><div class="v2-actions"><a class="v2-cta" href="#">What’s open tonight?</a><a class="v2-cta-ghost" href="#">Make a mood plan</a></div></div><aside class="v2-livebox" aria-label="Tonight's inventory"><div class="v2-livebox-head"><span class="v2-live-dot">Tonight</span><span>Dubai</span></div><div class="v2-live-value">4 zones</div><div class="v2-live-label">Marina · Downtown · Bay · JLT</div><div class="v2-spark" aria-hidden="true"></div></aside></div>
+    </div>
+    <div class="v2-proofbar"><div class="v2-proof"><span class="v2-iconbox"><i data-lucide="map-pin" aria-hidden="true"></i></span><div><strong>63 screens</strong><span>Open now</span></div></div><div class="v2-proof"><span class="v2-iconbox"><i data-lucide="wand-sparkles" aria-hidden="true"></i></span><div><strong>AI with receipts</strong><span>You approve spend</span></div></div><div class="v2-proof"><span class="v2-iconbox"><i data-lucide="camera" aria-hidden="true"></i></span><div><strong>Proof included</strong><span>See what landed</span></div></div></div>
+    <div class="v2-story"><div><span class="v2-eyebrow">Make the moment</span><h3 class="v2-story-title">Brief. Build. Boom.</h3><a class="v2-cta-ghost" href="#">Start a mood plan <i data-lucide="arrow-right" aria-hidden="true"></i></a></div><div class="v2-steps"><div class="v2-step"><span class="v2-step-num">01</span><strong>Vibe</strong><span>Say the feeling</span></div><div class="v2-step"><span class="v2-step-num">02</span><strong>Place</strong><span>Pick the moment</span></div><div class="v2-step"><span class="v2-step-num">03</span><strong>Launch</strong><span>Approve it</span></div><div class="v2-step"><span class="v2-step-num">04</span><strong>Receipts</strong><span>Prove it</span></div></div></div>
+  </section>
+
+  <section class="v2-page v2-c" data-v2-panel="c" aria-label="Executive Control enterprise HFD" hidden>
+    <header class="v2-nav"><div class="v2-brand"><span class="v2-mark"><i data-lucide="network" aria-hidden="true"></i></span>ORKIVA GRID</div><nav class="v2-links" aria-label="Enterprise concept navigation"><a href="#">Platform</a><a href="#">Solutions</a><a href="#">Trust center</a></nav><a class="v2-cta" href="#">Enterprise briefing</a></header>
+    <div class="v2-hero">
+      <div class="v2-hero-media"><img src="__EXECUTIVE_HERO__" alt="Modern business district with architectural digital media screens in daylight"></div><div class="v2-hero-shade"></div><div class="v2-hero-noise"></div>
+      <div class="v2-pins" aria-hidden="true"><span class="v2-pin v2-pin-one"></span><span class="v2-pin v2-pin-two"></span><span class="v2-pin v2-pin-three"></span></div>
+      <div class="v2-hero-content"><div><span class="v2-eyebrow"><i data-lucide="badge-check" aria-hidden="true"></i>Governed by design</span><h2 class="v2-title">Every screen. Every decision. <em>Accountable.</em></h2><p class="v2-lead">A shared transaction and evidence spine—with distinct authority.</p><div class="v2-actions"><a class="v2-cta" href="#">Book an enterprise briefing</a><a class="v2-cta-ghost" href="#">Open trust center</a></div></div><aside class="v2-livebox" aria-label="Governance readiness"><div class="v2-livebox-head"><span class="v2-live-dot">Approval ready</span><span>Scoped</span></div><div class="v2-live-value">100%</div><div class="v2-live-label">material actions gated</div><div class="v2-spark" aria-hidden="true"></div></aside></div>
+    </div>
+    <div class="v2-proofbar"><div class="v2-proof"><span class="v2-iconbox"><i data-lucide="users-round" aria-hidden="true"></i></span><div><strong>Distinct portals</strong><span>Shared evidence spine</span></div></div><div class="v2-proof"><span class="v2-iconbox"><i data-lucide="key-round" aria-hidden="true"></i></span><div><strong>Scoped authority</strong><span>Signed perspective</span></div></div><div class="v2-proof"><span class="v2-iconbox"><i data-lucide="file-check-2" aria-hidden="true"></i></span><div><strong>Decision lineage</strong><span>Audit ready</span></div></div></div>
+    <div class="v2-story"><div><span class="v2-eyebrow">One network</span><h3 class="v2-story-title">Control without clutter.</h3><a class="v2-cta-ghost" href="#">Review architecture <i data-lucide="arrow-right" aria-hidden="true"></i></a></div><div class="v2-steps"><div class="v2-step"><span class="v2-step-num">01</span><strong>Discover</strong><span>Current inventory</span></div><div class="v2-step"><span class="v2-step-num">02</span><strong>Govern</strong><span>Profiles and gates</span></div><div class="v2-step"><span class="v2-step-num">03</span><strong>Operate</strong><span>ScreenOS control</span></div><div class="v2-step"><span class="v2-step-num">04</span><strong>Evidence</strong><span>Measured outcomes</span></div></div></div>
+  </section>
+
+  <script>
+    (() => {
+      const root = document.getElementById("orkiva-hfd-v2");
+      const switches = Array.from(root.querySelectorAll("[data-v2-target]"));
+      const panels = Array.from(root.querySelectorAll("[data-v2-panel]"));
+      const selection = root.querySelector("#v2-selection");
+      const names = { a: "A · Signal Grid — recommended", b: "B · Urban Pulse — Gen Z", c: "C · Executive Control — enterprise" };
+      switches.forEach((control) => control.addEventListener("click", () => {
+        const target = control.dataset.v2Target;
+        switches.forEach((item) => item.setAttribute("aria-pressed", String(item === control)));
+        panels.forEach((panel) => {
+          const active = panel.dataset.v2Panel === target;
+          panel.classList.toggle("is-active", active);
+          panel.hidden = !active;
+        });
+        selection.textContent = names[target];
+      }));
+    })();
+  </script>
+</div>

@@ -1,0 +1,295 @@
+import { Router, type IRouter, type Response } from "express";
+import { createHash } from "node:crypto";
+import {
+  authenticateDemoIdentity,
+  createReferenceRegistration,
+  createSession,
+  demoPassword,
+  publicDemoIdentities,
+  requireSession,
+  revokeSession,
+  persistSession,
+  persistSessionRevocation,
+  switchDurableSessionPerspective,
+  sessionSecurity,
+  switchSessionPerspective,
+} from "../auth/session";
+import { logger } from "../lib/logger";
+import { referenceAuthenticationEnabled } from "../security/config";
+import { finishOidc, startOidc } from "../auth/oidc";
+import { databaseConfigured } from "@workspace/db";
+import { provisionReferenceIdentity } from "../persistence/auth-repository";
+
+const router: IRouter = Router();
+type LoginFailure = { count: number; windowStartedAt: number };
+const accountFailures = new Map<string, LoginFailure>();
+const ipFailures = new Map<string, LoginFailure>();
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const MAX_ACCOUNT_FAILURES = 6;
+const MAX_IP_FAILURES = 30;
+const MAX_FAILURE_BUCKETS = 5_000;
+
+router.get("/auth/oidc/start", startOidc);
+router.get("/auth/oidc/callback", (req, res, next) => {
+  void finishOidc(req, res).catch(next);
+});
+
+function accountKey(email: string): string {
+  return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
+}
+
+function trimFailures(buckets: Map<string, LoginFailure>, now: number): void {
+  for (const [key, value] of buckets)
+    if (now - value.windowStartedAt >= LOGIN_WINDOW_MS) buckets.delete(key);
+  while (buckets.size >= MAX_FAILURE_BUCKETS) {
+    const oldest = buckets.keys().next().value as string | undefined;
+    if (!oldest) break;
+    buckets.delete(oldest);
+  }
+}
+
+function recordFailure(
+  buckets: Map<string, LoginFailure>,
+  key: string,
+  now: number,
+): LoginFailure {
+  const existing = buckets.get(key);
+  const next =
+    !existing || now - existing.windowStartedAt >= LOGIN_WINDOW_MS
+      ? { count: 1, windowStartedAt: now }
+      : {
+          count: existing.count + 1,
+          windowStartedAt: existing.windowStartedAt,
+        };
+  buckets.delete(key);
+  buckets.set(key, next);
+  return next;
+}
+
+function blocked(
+  record: LoginFailure | undefined,
+  limit: number,
+  now: number,
+): boolean {
+  return Boolean(
+    record &&
+    now - record.windowStartedAt < LOGIN_WINDOW_MS &&
+    record.count >= limit,
+  );
+}
+
+function requireReferenceAuthentication(res: Response): boolean {
+  if (referenceAuthenticationEnabled()) return true;
+  res.status(503).json({
+    error: "A commissioned identity provider is required",
+    code: "IDENTITY_PROVIDER_REQUIRED",
+  });
+  return false;
+}
+
+router.get("/auth/demo-accounts", (_req, res) => {
+  if (!referenceAuthenticationEnabled())
+    return res.status(404).json({
+      error: "Reference identities are not available",
+      code: "REFERENCE_AUTH_DISABLED",
+    });
+  return res.json({
+    mode: "reference-demo",
+    password: demoPassword,
+    accounts: publicDemoIdentities(),
+  });
+});
+
+router.post("/auth/login", async (req, res, next) => {
+  if (!requireReferenceAuthentication(res)) return;
+  const email = typeof req.body?.email === "string" ? req.body.email : "";
+  const password =
+    typeof req.body?.password === "string" ? req.body.password : "";
+  const now = Date.now();
+  trimFailures(accountFailures, now);
+  trimFailures(ipFailures, now);
+  const account = accountKey(email);
+  const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
+  const accountRecord = accountFailures.get(account);
+  const ipRecord = ipFailures.get(ip);
+  if (
+    blocked(accountRecord, MAX_ACCOUNT_FAILURES, now) ||
+    blocked(ipRecord, MAX_IP_FAILURES, now)
+  ) {
+    res.setHeader("Retry-After", "900");
+    logger.warn(
+      { event: "auth.login.rate_limited", requestId: req.id, sourceIp: req.ip },
+      "Reference login rate limit enforced",
+    );
+    return res.status(429).json({
+      error: "Too many unsuccessful attempts. Try again later.",
+      code: "LOGIN_RATE_LIMITED",
+    });
+  }
+  const identity = authenticateDemoIdentity(email, password);
+  if (!identity) {
+    const accountFailure = recordFailure(accountFailures, account, now);
+    recordFailure(ipFailures, ip, now);
+    logger.warn(
+      {
+        event: "auth.login.failed",
+        requestId: req.id,
+        sourceIp: req.ip,
+        attempt: accountFailure.count,
+      },
+      "Reference login rejected",
+    );
+    return res.status(401).json({
+      error: "Email or password is incorrect",
+      code: "INVALID_CREDENTIALS",
+    });
+  }
+  accountFailures.delete(account);
+  const issued = createSession(identity);
+  try { await persistSession(issued.session); } catch (error) { return next(error); }
+  logger.info(
+    {
+      event: "auth.login.succeeded",
+      requestId: req.id,
+      actorId: issued.session.sub,
+      organizationId: issued.session.organizationId,
+      role: issued.session.role,
+      sessionId: issued.session.sessionId,
+    },
+    "Reference session issued",
+  );
+  return res.json(issued);
+});
+
+router.post("/auth/register", async (req, res, next) => {
+  if (!requireReferenceAuthentication(res)) return;
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  const email =
+    typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  const company =
+    typeof req.body?.company === "string" ? req.body.company.trim() : "";
+  const accountType = req.body?.accountType;
+  if (
+    name.length < 2 ||
+    !email.includes("@") ||
+    company.length < 2 ||
+    !["advertiser", "agency", "publisher"].includes(accountType)
+  ) {
+    return res.status(400).json({
+      error: "Complete the required account and organization details",
+      code: "REGISTRATION_INVALID",
+    });
+  }
+  const issued = createReferenceRegistration({
+    name,
+    email,
+    company,
+    accountType,
+  });
+  try {
+    if (databaseConfigured()) await provisionReferenceIdentity(issued.session);
+    await persistSession(issued.session);
+  } catch (error) { return next(error); }
+  logger.info(
+    {
+      event: "auth.registration.created",
+      requestId: req.id,
+      actorId: issued.session.sub,
+      organizationId: issued.session.organizationId,
+      role: issued.session.role,
+      sessionId: issued.session.sessionId,
+    },
+    "Reference organization session created",
+  );
+  return res.status(201).json(issued);
+});
+
+router.get("/auth/session", (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  return res.json({ session });
+});
+
+router.get("/auth/security", (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  return res.json({
+    session: sessionSecurity(session),
+    controls: [
+      "server-validated assignments",
+      "active-perspective isolation",
+      "session rotation",
+      "absolute expiry",
+      "idle expiry",
+      "revocation",
+    ],
+  });
+});
+
+router.post("/auth/perspective", async (req, res, next) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  const perspectiveId =
+    typeof req.body?.perspectiveId === "string"
+      ? req.body.perspectiveId.trim()
+      : "";
+  if (!/^[a-z0-9-]{3,80}$/i.test(perspectiveId))
+    return res.status(400).json({
+      error: "A valid assigned perspective is required",
+      code: "PERSPECTIVE_INVALID",
+    });
+  let issued;
+  try { issued = databaseConfigured() ? await switchDurableSessionPerspective(session, perspectiveId) : switchSessionPerspective(session, perspectiveId); }
+  catch (error) { return next(error); }
+  if (!issued) {
+    logger.warn(
+      {
+        event: "auth.perspective.denied",
+        requestId: req.id,
+        actorId: session.sub,
+        organizationId: session.organizationId,
+        requestedPerspectiveId: perspectiveId,
+      },
+      "Unassigned perspective switch denied",
+    );
+    return res.status(403).json({
+      error: "This perspective is not assigned to your profile",
+      code: "PERSPECTIVE_FORBIDDEN",
+    });
+  }
+  logger.info(
+    {
+      event: "auth.perspective.switched",
+      requestId: req.id,
+      actorId: issued.session.sub,
+      organizationId: issued.session.organizationId,
+      role: issued.session.role,
+      portal: issued.session.portal,
+      previousSessionId: session.sessionId,
+      sessionId: issued.session.sessionId,
+    },
+    "Active perspective switched and session rotated",
+  );
+  return res.json(issued);
+});
+
+router.post("/auth/logout", async (req, res, next) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  revokeSession(session);
+  try { await persistSessionRevocation(session); } catch (error) { return next(error); }
+  logger.info(
+    {
+      event: "auth.logout",
+      requestId: req.id,
+      actorId: session.sub,
+      organizationId: session.organizationId,
+      sessionId: session.sessionId,
+    },
+    "Reference session revoked",
+  );
+  res.setHeader("Clear-Site-Data", '"cache", "storage"');
+  return res.status(204).send();
+});
+
+export default router;

@@ -1,0 +1,68 @@
+{
+  "home": {
+    "path": "/",
+    "metaTitle": "ORKIVA GRID | AI-First Physical Advertising Platform",
+    "metaDescription": "Discover live out-of-home inventory, plan with governed AI, manage ScreenOS operations, and verify campaign evidence in one secure platform.",
+    "priority": "1.0"
+  },
+  "product": {
+    "path": "/product",
+    "metaTitle": "ORKIVA GRID Product | Marketplace, ScreenOS and Governed AI",
+    "metaDescription": "Explore the ORKIVA GRID product: live inventory marketplace, governed AI planning, campaign operations, ScreenOS Edge, measurement and audit.",
+    "priority": "0.9"
+  },
+  "advertisers": {
+    "path": "/solutions/advertisers",
+    "metaTitle": "ORKIVA GRID for Advertisers | Plan and Measure DOOH",
+    "metaDescription": "Plan, buy and measure digital out-of-home campaigns with live inventory, transparent pricing, governed AI and verifiable evidence.",
+    "priority": "0.8"
+  },
+  "agencies": {
+    "path": "/solutions/agencies",
+    "metaTitle": "ORKIVA GRID for Agencies | Governed Multi-Client DOOH",
+    "metaDescription": "Manage DOOH plans, approvals, campaigns, reports and billing across clients with isolated data and role-based authority.",
+    "priority": "0.8"
+  },
+  "publishers": {
+    "path": "/solutions/publishers",
+    "metaTitle": "ORKIVA GRID for Publishers | Inventory and ScreenOS",
+    "metaDescription": "Manage OOH inventory, pricing, bookings, ScreenOS Edge devices, proof-of-play and publisher settlements in one platform.",
+    "priority": "0.8"
+  },
+  "security": {
+    "path": "/security",
+    "metaTitle": "ORKIVA GRID Security | RBAC, AI Governance and Audit",
+    "metaDescription": "Review ORKIVA GRID security controls, including multi-role RBAC, session isolation, organization boundaries, AI governance and audit evidence.",
+    "priority": "0.8"
+  },
+  "trust": {
+    "path": "/trust-center",
+    "metaTitle": "ORKIVA GRID Trust Center | Controls, Evidence and Boundaries",
+    "metaDescription": "Inspect ORKIVA GRID reference security controls, evidence boundaries and the identity, infrastructure and assurance work required for production.",
+    "priority": "0.8"
+  },
+  "pricing": {
+    "path": "/pricing",
+    "metaTitle": "ORKIVA GRID Pricing | Advertiser, Agency and Publisher Plans",
+    "metaDescription": "Compare ORKIVA GRID commercial models for advertisers, agencies and media owners, with transparent provider and media boundaries.",
+    "priority": "0.8"
+  },
+  "contact": {
+    "path": "/contact",
+    "metaTitle": "Contact ORKIVA GRID | Plan Your Physical Media Platform",
+    "metaDescription": "Contact ORKIVA GRID to map your advertising workflows, user portals, inventory, integrations, security controls and rollout.",
+    "priority": "0.8"
+  },
+  "marketplace": {
+    "path": "/marketplace",
+    "metaTitle": "ORKIVA GRID Marketplace | Explore Verified Physical Media",
+    "metaDescription": "Explore verified physical advertising sites by district, venue, format and availability. Sign in to access commercial terms and planning tools.",
+    "priority": "0.9"
+  },
+  "demo": {
+    "path": "/demo",
+    "metaTitle": "ORKIVA GRID Interactive Demo | Explore Every Perspective",
+    "metaDescription": "Follow a guided ORKIVA GRID product journey and launch role-aware reference demos for advertisers, agencies, publishers and platform operators.",
+    "priority": "0.8"
+  }
+}

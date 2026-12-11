@@ -1,0 +1,21 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /app/
+Disallow: /auth/
+Disallow: /sign-in
+Disallow: /create-account
+Disallow: /mobile
+Disallow: /planner
+Disallow: /campaigns
+Disallow: /screenos
+Disallow: /studio
+Disallow: /reports
+Disallow: /finance
+Disallow: /operations
+Disallow: /workspace
+Disallow: /activity
+Disallow: /settings
+Disallow: /onboarding
+
+Sitemap: https://digital.orkiva.io/sitemap.xml

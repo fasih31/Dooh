@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "ORKIVA GRID"
+description = "A responsive operating system for intelligent physical advertising, combining AI campaign planning, inventory intelligence, Screen Passports, campaign operations, and evidence-led measurement for advertisers and publishers."
+version = "1.0.0"
+id = "artifacts/orkiva-grid"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25195
+
+[services.development]
+run = "pnpm --filter @workspace/orkiva-grid run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/orkiva-grid", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/orkiva-grid/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25195"
+BASE_PATH = "/"

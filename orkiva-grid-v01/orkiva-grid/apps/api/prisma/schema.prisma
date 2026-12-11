@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TenantType { ADVERTISER AGENCY PUBLISHER ENTERPRISE GOVERNMENT PLATFORM }
+enum UserRole { SUPER_ADMIN ADMIN MEDIA_BUYER ANALYST CREATIVE_APPROVER PUBLISHER_OPERATOR FINANCE VIEWER }
+enum AssetStatus { LIVE DEGRADED OFFLINE PENDING SUSPENDED }
+enum CampaignStatus { DRAFT PLANNING APPROVAL_REQUIRED BOOKED SCHEDULED LIVE PAUSED COMPLETED CANCELLED }
+enum BookingStatus { HELD CONFIRMED REJECTED CANCELLED DELIVERED }
+enum EvidenceLevel { PLAYBACK SCREEN_HEALTH OPPORTUNITY_TO_SEE ESTIMATED_EXPOSURE ATTENTION INTERACTION CONVERSION }
+enum AgentRunStatus { QUEUED RUNNING WAITING_APPROVAL SUCCEEDED FAILED CANCELLED }
+
+model Tenant {
+  id          String      @id @default(cuid())
+  name        String
+  type        TenantType
+  countryCode String      @default("AE")
+  users       User[]
+  assets      AdvertisingAsset[]
+  campaigns   Campaign[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model User {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  email     String   @unique
+  name      String
+  role      UserRole
+  createdAt DateTime @default(now())
+}
+
+model Venue {
+  id        String   @id @default(cuid())
+  name      String
+  category  String
+  city      String
+  district  String
+  country   String
+  latitude  Decimal  @db.Decimal(10, 7)
+  longitude Decimal  @db.Decimal(10, 7)
+  assets    AdvertisingAsset[]
+}
+
+model AdvertisingAsset {
+  id                 String      @id @default(cuid())
+  passportId         String      @unique
+  ownerTenantId      String
+  ownerTenant        Tenant      @relation(fields: [ownerTenantId], references: [id])
+  venueId            String?
+  venue              Venue?      @relation(fields: [venueId], references: [id])
+  name               String
+  assetClass         String
+  status             AssetStatus @default(PENDING)
+  orientation        String
+  widthPx            Int
+  heightPx           Int
+  operatingHoursJson Json
+  audienceProfile    Json
+  priceRules          Json
+  technicalMetadata  Json
+  complianceMetadata Json
+  uptimePct           Decimal     @db.Decimal(5, 2)
+  trustScore          Int          @default(0)
+  visibilityScore     Int          @default(0)
+  audienceConfidence Int          @default(0)
+  cmsProvider         String?
+  edgeDeviceId        String?
+  bookings            Booking[]
+  evidence            DeliveryEvidence[]
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+}
+
+model Campaign {
+  id               String         @id @default(cuid())
+  tenantId         String
+  tenant           Tenant         @relation(fields: [tenantId], references: [id])
+  name             String
+  objective        String
+  status           CampaignStatus @default(DRAFT)
+  budgetAed        Decimal        @db.Decimal(14, 2)
+  spentAed         Decimal        @default(0) @db.Decimal(14, 2)
+  geographyJson    Json
+  audienceJson     Json
+  autopilotPolicy  Json
+  aiPlanSnapshot   Json?
+  bookings         Booking[]
+  agentRuns        AgentRun[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model Booking {
+  id          String        @id @default(cuid())
+  campaignId  String
+  campaign    Campaign      @relation(fields: [campaignId], references: [id])
+  assetId     String
+  asset       AdvertisingAsset @relation(fields: [assetId], references: [id])
+  status      BookingStatus @default(HELD)
+  startAt     DateTime
+  endAt       DateTime
+  amountAed   Decimal       @db.Decimal(14, 2)
+  priceModel  String
+  createdAt   DateTime      @default(now())
+}
+
+model DeliveryEvidence {
+  id          String        @id @default(cuid())
+  assetId     String
+  asset       AdvertisingAsset @relation(fields: [assetId], references: [id])
+  campaignId  String
+  level       EvidenceLevel
+  occurredAt  DateTime
+  confidence  Decimal       @db.Decimal(5, 4)
+  payload     Json
+  signature   String?
+  createdAt   DateTime      @default(now())
+
+  @@index([campaignId, occurredAt])
+}
+
+model AgentRun {
+  id           String         @id @default(cuid())
+  campaignId   String?
+  campaign     Campaign?      @relation(fields: [campaignId], references: [id])
+  agentKey     String
+  status       AgentRunStatus
+  modelRoute   String
+  inputJson    Json
+  outputJson   Json?
+  confidence   Decimal?       @db.Decimal(5, 4)
+  policyJson   Json
+  approvalJson Json?
+  startedAt    DateTime       @default(now())
+  completedAt  DateTime?
+}
+
+model AuditEvent {
+  id          String   @id @default(cuid())
+  tenantId    String?
+  actorId     String?
+  action      String
+  resource    String
+  resourceId  String?
+  payload     Json
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}

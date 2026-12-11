@@ -1,0 +1,229 @@
+import { setAuthTokenGetter } from '@workspace/api-client-react';
+import { apiUrl } from './api-url';
+import { useQueryClient } from '@tanstack/react-query';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+export const WORKSPACE_ROLES = [
+  'Organization Owner',
+  'Advertiser — Individual / SMB',
+  'Advertiser — Brand',
+  'Advertiser — Enterprise',
+  'Agency User',
+  'Agency Manager',
+  'Agency Administrator',
+  'Client Approver',
+  'Publisher / Media Owner',
+  'Publisher Operations User',
+  'Publisher Finance User',
+  'Publisher Administrator',
+  'Venue Owner / Partner',
+  'Creative / Designer',
+  'Campaign Manager',
+  'Finance / Billing User',
+  'Compliance Reviewer',
+  'Operations / NOC User',
+  'Support Agent',
+  'Internal ORKIVA Admin',
+  'ORKIVA Finance Admin',
+  'ORKIVA Compliance Admin',
+  'ORKIVA AI Administrator',
+  'ORKIVA Platform Administrator',
+  'Super Admin',
+  'API / Integration User',
+  'Edge Device / Service Account',
+] as const;
+
+export type WorkspaceRole = typeof WORKSPACE_ROLES[number] | 'Campaign Manager' | 'Publisher Operations' | 'Publisher Finance' | 'Operations / NOC' | 'AI Administrator' | 'ORKIVA Admin' | 'Organization Owner';
+export type PortalId = 'advertiser' | 'agency' | 'publisher' | 'creative' | 'approver' | 'finance' | 'operations' | 'compliance' | 'ai-admin' | 'workspace-admin' | 'admin';
+
+export type PerspectiveAssignment = {
+  id: string;
+  label: string;
+  role: WorkspaceRole;
+  portal: PortalId;
+  homePath: string;
+  profile: 'Owner' | 'Administrator' | 'Operator' | 'Specialist' | 'Reviewer' | 'Viewer';
+  organizationId: string;
+  organizationName: string;
+};
+
+export type SessionIdentity = {
+  sub: string;
+  email: string;
+  name: string;
+  initials: string;
+  role: WorkspaceRole;
+  portal: PortalId;
+  organizationId: string;
+  organizationName: string;
+  homePath: string;
+  activePerspectiveId: string;
+  profile: PerspectiveAssignment['profile'];
+  perspectives: PerspectiveAssignment[];
+  sessionId: string;
+  authTime: number;
+  issuedAt: number;
+  exp: number;
+};
+
+const TOKEN_KEY = 'orkiva-session-token';
+
+export function getStoredSessionToken(): string | null {
+  return typeof window === 'undefined' ? null : window.sessionStorage.getItem(TOKEN_KEY);
+}
+
+function storeSessionToken(token: string | null) {
+  if (typeof window === 'undefined') return;
+  if (token) window.sessionStorage.setItem(TOKEN_KEY, token);
+  else window.sessionStorage.removeItem(TOKEN_KEY);
+}
+
+setAuthTokenGetter(getStoredSessionToken);
+
+type WorkspaceContextValue = {
+  status: 'loading' | 'anonymous' | 'authenticated';
+  session: SessionIdentity | null;
+  role: WorkspaceRole;
+  portal: PortalId | null;
+  identity: { name: string; initials: string; organization: string; email: string };
+  organizationId: string;
+  login: (email: string, password: string) => Promise<SessionIdentity>;
+  register: (input: { name: string; email: string; company: string; accountType: 'advertiser' | 'agency' | 'publisher' }) => Promise<SessionIdentity>;
+  logout: () => Promise<void>;
+  switchPerspective: (perspectiveId: string) => Promise<SessionIdentity>;
+  refreshSession: () => Promise<void>;
+};
+
+const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+
+function effectiveWorkspaceRole(role?: WorkspaceRole): WorkspaceRole {
+  if (!role) return 'Campaign Manager';
+  if (role.startsWith('Advertiser —') || role === 'Agency User' || role === 'Agency Manager' || role === 'Agency Administrator') return 'Campaign Manager';
+  if (role === 'Publisher Operations User' || role === 'Publisher Administrator' || role === 'Publisher / Media Owner' || role === 'Venue Owner / Partner') return 'Publisher Operations';
+  if (role === 'Publisher Finance User' || role === 'Finance / Billing User' || role === 'ORKIVA Finance Admin') return 'Publisher Finance';
+  if (role === 'Operations / NOC User' || role === 'Support Agent') return 'Operations / NOC';
+  if (role === 'ORKIVA AI Administrator') return 'AI Administrator';
+  if (role === 'ORKIVA Compliance Admin') return 'Compliance Reviewer';
+  if (role === 'ORKIVA Platform Administrator' || role === 'Internal ORKIVA Admin' || role === 'Super Admin') return 'ORKIVA Admin';
+  return role;
+}
+
+async function readJson(response: Response) {
+  const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'The request could not be completed');
+  return data;
+}
+
+export function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const [session, setSession] = useState<SessionIdentity | null>(null);
+  const [status, setStatus] = useState<WorkspaceContextValue['status']>('loading');
+
+  const refreshSession = useCallback(async () => {
+    const token = getStoredSessionToken();
+    if (!token) {
+      queryClient.clear();
+      setSession(null);
+      setStatus('anonymous');
+      return;
+    }
+    try {
+      const data = await readJson(await fetch(apiUrl('/api/auth/session'), { headers: { authorization: `Bearer ${token}` } }));
+      queryClient.clear();
+      setSession(data.session as SessionIdentity);
+      setStatus('authenticated');
+    } catch {
+      storeSessionToken(null);
+      queryClient.clear();
+      setSession(null);
+      setStatus('anonymous');
+    }
+  }, [queryClient]);
+
+  useEffect(() => { void refreshSession(); }, [refreshSession]);
+
+  const login = useCallback(async (email: string, password: string) => {
+    const data = await readJson(await fetch(apiUrl('/api/auth/login'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    }));
+    const nextSession = data.session as SessionIdentity;
+    storeSessionToken(String(data.token));
+    queryClient.clear();
+    setSession(nextSession);
+    setStatus('authenticated');
+    return nextSession;
+  }, [queryClient]);
+
+  const register = useCallback(async (input: { name: string; email: string; company: string; accountType: 'advertiser' | 'agency' | 'publisher' }) => {
+    const data = await readJson(await fetch(apiUrl('/api/auth/register'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    }));
+    const nextSession = data.session as SessionIdentity;
+    storeSessionToken(String(data.token));
+    queryClient.clear();
+    setSession(nextSession);
+    setStatus('authenticated');
+    return nextSession;
+  }, [queryClient]);
+
+  const logout = useCallback(async () => {
+    const token = getStoredSessionToken();
+    storeSessionToken(null);
+    queryClient.clear();
+    setSession(null);
+    setStatus('anonymous');
+    if (token) void fetch(apiUrl('/api/auth/logout'), { method: 'POST', headers: { authorization: `Bearer ${token}` } }).catch(() => undefined);
+  }, [queryClient]);
+
+  const switchPerspective = useCallback(async (perspectiveId: string) => {
+    const token = getStoredSessionToken();
+    if (!token) throw new Error('Your session is no longer available');
+    const data = await readJson(await fetch(apiUrl('/api/auth/perspective'), {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ perspectiveId }),
+    }));
+    const nextSession = data.session as SessionIdentity;
+    storeSessionToken(String(data.token));
+    queryClient.clear();
+    setSession(nextSession);
+    setStatus('authenticated');
+    return nextSession;
+  }, [queryClient]);
+
+  const value = useMemo<WorkspaceContextValue>(() => ({
+    status,
+    session,
+    role: effectiveWorkspaceRole(session?.role),
+    portal: session?.portal ?? null,
+    identity: {
+      name: session?.name ?? 'Guest',
+      initials: session?.initials ?? 'GU',
+      organization: session?.organizationName ?? 'Public',
+      email: session?.email ?? '',
+    },
+    organizationId: session?.organizationId ?? '',
+    login,
+    register,
+    logout,
+    switchPerspective,
+    refreshSession,
+  }), [status, session, login, register, logout, switchPerspective, refreshSession]);
+
+  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+}
+
+export function useWorkspace() {
+  const value = useContext(WorkspaceContext);
+  if (!value) throw new Error('useWorkspace must be used inside WorkspaceProvider');
+  return value;
+}
+
+export function getWorkspaceRequestHeaders(): Record<string, string> {
+  const token = getStoredSessionToken();
+  return token ? { authorization: `Bearer ${token}` } : {};
+}
