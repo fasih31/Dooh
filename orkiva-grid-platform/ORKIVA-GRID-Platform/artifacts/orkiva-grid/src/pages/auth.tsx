@@ -115,7 +115,7 @@ export function AuthPage({
   mode?: "sign-in" | "create-account";
 }) {
   const [, navigate] = useLocation();
-  const { status, session, login, register } = useWorkspace();
+  const { status, session, login, loginWithCode, register } = useWorkspace();
   const authEntry = useMemo(readAuthEntry, []);
   const [accounts, setAccounts] = useState<DemoAccount[]>([]);
   const [referencePassword, setReferencePassword] = useState("");
@@ -125,6 +125,8 @@ export function AuthPage({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState("");
+  const [challenge, setChallenge] = useState("");
+  const [signInCode, setSignInCode] = useState("");
   const [registration, setRegistration] = useState({
     name: "",
     email: "",
@@ -226,13 +228,25 @@ export function AuthPage({
     setError("");
     setErrorCode("");
     try {
-      const next = await login(email, password);
+      const next = challenge
+        ? await loginWithCode(challenge, signInCode)
+        : await login(email, password);
       if (authEntry.startTour)
         window.sessionStorage.setItem("orkiva-force-product-guide", "1");
       navigate(authorizedReturnPath(next, authEntry.returnTo));
     } catch (reason) {
+      const failure = reason as { code?: string; challenge?: string };
+      if (failure?.code === "CODE_REQUIRED" && failure.challenge) {
+        setChallenge(failure.challenge);
+        setSignInCode("");
+        return;
+      }
+      if (failure?.code === "CODE_EXPIRED") {
+        setChallenge("");
+        setSignInCode("");
+      }
       setError(reason instanceof Error ? reason.message : "Sign in failed");
-      setErrorCode((reason as { code?: string })?.code ?? "");
+      setErrorCode(failure?.code ?? "");
     } finally {
       setPending(false);
     }
@@ -381,6 +395,47 @@ export function AuthPage({
                       ? "Choose a local reference persona or enter assigned credentials."
                       : "Use the email and password you signed up with."}
                   </p>
+                  {challenge ? (
+                    <div className="mt-7">
+                      <p className="text-[13px] leading-5 text-white/70">
+                        We emailed a 6-digit code to <b>{email}</b>. Enter it to finish signing in. It works once and expires in 10 minutes.
+                      </p>
+                      <label className="mt-4 block">
+                        <span className="auth-label">Sign-in code</span>
+                        <input
+                          data-testid="input-sign-in-code"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          pattern="[0-9 ]{6,7}"
+                          maxLength={7}
+                          required
+                          autoFocus
+                          value={signInCode}
+                          onChange={(event) => setSignInCode(event.target.value)}
+                          className="auth-field font-mono tracking-[.4em]"
+                        />
+                      </label>
+                      {error && (
+                        <div role="alert" className="mt-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2.5 text-[13px] leading-5 text-red-200">
+                          {error}
+                        </div>
+                      )}
+                      <button
+                        data-testid="button-sign-in-code"
+                        disabled={pending}
+                        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7457ff] px-4 py-3.5 text-[14px] font-extrabold disabled:opacity-60"
+                      >
+                        {pending ? "Checking…" : "Finish signing in"} <ArrowRight size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setChallenge(""); setSignInCode(""); setError(""); }}
+                        className="mt-3 w-full text-center text-[12px] text-white/52 underline-offset-4 hover:underline"
+                      >
+                        Start again
+                      </button>
+                    </div>
+                  ) : (
                   <>
                       <label className="mt-7 block">
                         <span className="auth-label">Email</span>
@@ -501,6 +556,7 @@ export function AuthPage({
                         </a>
                       )}
                   </>
+                  )}
                 </form>
                 {isReferenceSandbox ? (
                   <section className="auth-perspective-panel">

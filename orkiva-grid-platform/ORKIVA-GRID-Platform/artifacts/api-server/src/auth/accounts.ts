@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { databaseConfigured, getPool } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { isEmailAddress, queueEmail } from "../email/mailer";
@@ -27,17 +27,29 @@ export type Account = {
   status: "active" | "invited" | "suspended"; emailVerifiedAt: string | null;
   memberships: Membership[];
 };
-type Purpose = "signup" | "reset" | "invite";
-type SignupPayload = { name: string; company: string; accountType: AccountType; passwordHash: string };
+type Purpose = "signup" | "reset" | "invite" | "signin";
+type SignupPayload = { name: string; company: string; accountType: AccountType; passwordHash: string; codeHash?: string };
 type TokenRow = { tokenHash: string; purpose: Purpose; email: string; identityId: string | null; payload: SignupPayload | null; failedAttempts: number; expiresAt: number; usedAt: number | null; createdAt: number };
 
 const HOUR = 3_600_000;
-const LIFETIME: Record<Purpose, number> = { signup: 24 * HOUR, reset: HOUR, invite: 7 * 24 * HOUR };
+const LIFETIME: Record<Purpose, number> = { signup: 24 * HOUR, reset: HOUR, invite: 7 * 24 * HOUR, signin: 10 * 60_000 };
 const MAX_LINK_ATTEMPTS = 5;
 
 const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");
 export const normalizeEmail = (email: unknown) => (typeof email === "string" ? email.trim().toLowerCase() : "");
+
+/**
+ * An address that a customer's invitation reserved but nobody accepted yet: no password,
+ * never signed in, and no place except as a brand, agency or screen owner colleague.
+ * Its real owner may still sign up with it, so no customer can lock an address out.
+ * Invitations from ORKIVA itself (reviewers and staff) keep the address.
+ */
+const CUSTOMER_PORTALS = new Set(["advertiser", "agency", "publisher"]);
+export function isUnclaimed(account: Account | null): boolean {
+  return Boolean(account && !account.passwordHash && account.status === "invited"
+    && account.memberships.every((m) => CUSTOMER_PORTALS.has(m.portal) && m.role !== "Organization Owner"));
+}
 
 // ------------------------------------------------------------------ storage
 
@@ -55,7 +67,10 @@ interface AccountStore {
   latestSignup(email: string): Promise<TokenRow | null>;
   emailsFor(filter: { organizationId?: string; portals?: PortalId[]; roles?: string[] }): Promise<string[]>;
   emailOf(identityId: string): Promise<string | null>;
+  membersOf(organizationId: string): Promise<TeamMember[]>;
 }
+
+export type TeamMember = { name: string; email: string; role: string; status: "active" | "invited" };
 
 class MemoryAccounts implements AccountStore {
   accounts = new Map<string, Account>();
@@ -63,7 +78,9 @@ class MemoryAccounts implements AccountStore {
   async findByEmail(email: string) { return [...this.accounts.values()].find((a) => a.email === email) ?? null; }
   async findById(id: string) { return this.accounts.get(id) ?? null; }
   async create(account: Account) {
-    if (await this.findByEmail(account.email)) throw new AccountError(409, "ACCOUNT_EXISTS", "An account with this email already exists. Sign in instead.");
+    const existing = await this.findByEmail(account.email);
+    if (existing && isUnclaimed(existing)) this.accounts.delete(existing.id);
+    else if (existing) throw new AccountError(409, "ACCOUNT_EXISTS", "An account with this email already exists. Sign in instead.");
     this.accounts.set(account.id, structuredClone(account));
   }
   async update(id: string, patch: { passwordHash?: string; status?: Account["status"]; verified?: boolean }) {
@@ -106,6 +123,13 @@ class MemoryAccounts implements AccountStore {
       .map((a) => a.email);
   }
   async emailOf(identityId: string) { return this.accounts.get(identityId)?.email ?? null; }
+  async membersOf(organizationId: string) {
+    const seen = new Map<string, TeamMember>();
+    for (const a of this.accounts.values()) for (const m of a.memberships)
+      if (m.organizationId === organizationId && a.status !== "suspended" && !seen.has(a.email))
+        seen.set(a.email, { name: a.name, email: a.email, role: a.memberships.some((x) => x.organizationId === organizationId && x.role === "Organization Owner") ? "Owner" : "Member", status: a.status === "active" ? "active" : "invited" });
+    return [...seen.values()];
+  }
 }
 
 class PostgresAccounts implements AccountStore {
@@ -131,8 +155,19 @@ class PostgresAccounts implements AccountStore {
     const client = await getPool().connect();
     try {
       await client.query("begin");
-      const taken = await client.query("select 1 from identities where lower(email)=$1 for update", [account.email]);
-      if (taken.rowCount) throw new AccountError(409, "ACCOUNT_EXISTS", "An account with this email already exists. Sign in instead.");
+      const taken = await client.query<{ id: string; unclaimed: boolean }>(
+        `select id, (password_hash is null and status='invited'
+           and not exists (select 1 from memberships m where m.identity_id=identities.id and m.status='active'
+             and (m.portal not in ('advertiser','agency','publisher') or m.role='Organization Owner'))) unclaimed
+         from identities where lower(email)=$1 for update`, [account.email]);
+      const existing = taken.rows[0];
+      if (existing && !existing.unclaimed) throw new AccountError(409, "ACCOUNT_EXISTS", "An account with this email already exists. Sign in instead.");
+      if (existing) {
+        // Left by an invitation that was never sent or accepted: the real owner of the address takes it over.
+        await client.query("delete from memberships where identity_id=$1", [existing.id]);
+        await client.query("delete from user_preferences where identity_id=$1", [existing.id]);
+        await client.query("delete from identities where id=$1", [existing.id]);
+      }
       for (const org of new Map(account.memberships.map((m) => [m.organizationId, m])).values()) {
         await client.query(
           `insert into organizations(id,name,slug,kind,status) values($1,$2,$3,$4,'active') on conflict do nothing`,
@@ -201,6 +236,14 @@ class PostgresAccounts implements AccountStore {
     const result = await getPool().query<{ email: string }>("select email from identities where id=$1 and status='active'", [identityId]);
     return result.rows[0]?.email ?? null;
   }
+  async membersOf(organizationId: string) {
+    const result = await getPool().query<{ name: string; email: string; owner: boolean; status: string }>(
+      `select i.display_name name, i.email, bool_or(m.role='Organization Owner') owner, i.status
+       from memberships m join identities i on i.id=m.identity_id
+       where m.organization_id=$1 and m.status='active' and i.status<>'suspended'
+       group by i.id order by min(m.created_at)`, [organizationId]);
+    return result.rows.map((r): TeamMember => ({ name: r.name, email: r.email, role: r.owner ? "Owner" : "Member", status: r.status === "active" ? "active" : "invited" }));
+  }
 }
 
 let memoryStore: MemoryAccounts | null = null;
@@ -265,7 +308,8 @@ export async function startSignup(input: Record<string, unknown>): Promise<void>
   if (problem) throw new AccountError(422, "PASSWORD_WEAK", problem);
   // Hash before looking the email up, so both answers take the same time.
   const passwordHash = await hashPassword(password);
-  if (await store().findByEmail(email)) {
+  const existing = await store().findByEmail(email);
+  if (existing && !isUnclaimed(existing)) {
     await queueEmail(emails.alreadyRegistered(email));
     return;
   }
@@ -283,7 +327,8 @@ export async function startSignup(input: Record<string, unknown>): Promise<void>
 export async function resendSignup(emailInput: unknown): Promise<void> {
   const email = normalizeEmail(emailInput);
   if (!isEmailAddress(email)) return;
-  if (await store().findByEmail(email)) return;
+  const existing = await store().findByEmail(email);
+  if (existing && !isUnclaimed(existing)) return;
   const latest = await store().latestSignup(email);
   if (!latest?.payload) return;
   const token = newToken();
@@ -326,7 +371,16 @@ export async function finishSignup(input: Record<string, unknown>): Promise<{ to
 
 export type SignInResult =
   | { ok: true; issued: { token: string; session: SessionClaims } }
-  | { ok: false; code: "INVALID_CREDENTIALS" | "EMAIL_NOT_VERIFIED" | "ACCOUNT_SUSPENDED" | "INVITE_PENDING" };
+  | { ok: false; code: "INVALID_CREDENTIALS" | "EMAIL_NOT_VERIFIED" | "ACCOUNT_SUSPENDED" | "INVITE_PENDING" }
+  | { ok: false; code: "CODE_REQUIRED"; challenge: string };
+
+/** The ORKIVA team and government reviewers confirm each sign-in with a code sent to their email. */
+const STAFF_ROLES = new Set(["Super Admin", "Regulator", "Internal ORKIVA Admin", "ORKIVA Platform Administrator", "ORKIVA Admin"]);
+export function needsSignInCode(account: Pick<Account, "memberships">): boolean {
+  if (process.env["ORKIVA_STAFF_SIGNIN_CODE"] === "off" && process.env["NODE_ENV"] !== "production") return false;
+  return account.memberships.some((m) => STAFF_ROLES.has(m.role) || m.organizationId === "org-orkiva" || m.portal === "admin" || m.portal === "compliance");
+}
+const CODE_LIFETIME = 10 * 60_000;
 
 export async function signInWithPassword(emailInput: unknown, password: string): Promise<SignInResult> {
   const email = normalizeEmail(emailInput);
@@ -335,6 +389,7 @@ export async function signInWithPassword(emailInput: unknown, password: string):
   if (account && valid) {
     if (account.status === "suspended") return { ok: false, code: "ACCOUNT_SUSPENDED" };
     if (account.status === "invited") await store().update(account.id, { status: "active", verified: true });
+    if (needsSignInCode(account)) return { ok: false, code: "CODE_REQUIRED", challenge: await sendSignInCode(account) };
     return { ok: true, issued: await issueSessionFor({ ...account, status: "active" }) };
   }
   if (account?.status === "invited" && !account.passwordHash) return { ok: false, code: "INVITE_PENDING" };
@@ -345,13 +400,48 @@ export async function signInWithPassword(emailInput: unknown, password: string):
   return { ok: false, code: "INVALID_CREDENTIALS" };
 }
 
+async function sendSignInCode(account: Account): Promise<string> {
+  const challenge = newToken();
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  await store().dropTokens(account.email, "signin");
+  await store().addToken({
+    tokenHash: tokenHash(challenge), purpose: "signin", email: account.email, identityId: account.id,
+    payload: { name: account.name, company: "", accountType: "advertiser", passwordHash: "", codeHash: tokenHash(`${challenge}:${code}`) },
+    failedAttempts: 0, expiresAt: Date.now() + CODE_LIFETIME, usedAt: null, createdAt: Date.now(),
+  });
+  await queueEmail(emails.signInCode(account.email, code));
+  logger.info({ event: "auth.signin_code.sent", actorId: account.id }, "Sign-in code sent");
+  return challenge;
+}
+
+/** Second step of a staff sign-in: the 6-digit code from the email. */
+export async function finishCodeSignIn(input: Record<string, unknown>): Promise<{ token: string; session: SessionClaims }> {
+  const challenge = typeof input.challenge === "string" ? input.challenge.trim() : "";
+  const code = typeof input.code === "string" ? input.code.replace(/\s/g, "") : "";
+  const hash = tokenHash(challenge);
+  const row = challenge ? await store().getToken(hash, "signin") : null;
+  const account = row?.identityId ? await store().findById(row.identityId) : null;
+  if (!row?.payload?.codeHash || !account || account.status === "suspended")
+    throw new AccountError(410, "CODE_EXPIRED", "This code has expired. Sign in again to get a new one.");
+  const expected = Buffer.from(row.payload.codeHash, "hex");
+  const given = Buffer.from(tokenHash(`${challenge}:${code}`), "hex");
+  if (!/^\d{6}$/.test(code) || !timingSafeEqual(expected, given)) {
+    const failures = await store().failToken(hash);
+    if (failures >= MAX_LINK_ATTEMPTS) throw new AccountError(410, "CODE_EXPIRED", "Too many wrong codes. Sign in again to get a new one.");
+    throw new AccountError(401, "CODE_WRONG", "That code isn't right. Check the newest email from ORKIVA.");
+  }
+  if (!(await store().useToken(hash))) throw new AccountError(410, "CODE_EXPIRED", "This code was already used. Sign in again.");
+  logger.info({ event: "auth.signin_code.accepted", actorId: account.id }, "Sign-in code accepted");
+  return issueSessionFor(account);
+}
+
 // ------------------------------------------------------------------ password reset and invitations
 
 export async function startPasswordReset(emailInput: unknown): Promise<void> {
   const email = normalizeEmail(emailInput);
   if (!isEmailAddress(email)) return;
   const account = await store().findByEmail(email);
-  if (!account || account.status === "suspended") return;
+  if (!account || account.status === "suspended" || account.memberships.length === 0) return;
   await store().dropTokens(email, "reset");
   const token = newToken();
   await store().addToken({ tokenHash: tokenHash(token), purpose: "reset", email, identityId: account.id, payload: null, failedAttempts: 0, expiresAt: Date.now() + LIFETIME.reset, usedAt: null, createdAt: Date.now() });
@@ -365,7 +455,7 @@ export async function finishPasswordLink(input: Record<string, unknown>, purpose
   const hash = tokenHash(raw);
   const row = raw ? await store().getToken(hash, purpose) : null;
   const account = row?.identityId ? await store().findById(row.identityId) : null;
-  if (!row || !account || account.status === "suspended")
+  if (!row || !account || account.status === "suspended" || account.memberships.length === 0)
     throw new AccountError(410, "LINK_EXPIRED", purpose === "invite" ? "This invitation has expired or was already used. Ask for a new one." : "This reset link has expired or was already used. Ask for a new one.");
   const problem = passwordProblem(password, account.email, account.name);
   if (problem) throw new AccountError(422, "PASSWORD_WEAK", problem);
@@ -380,12 +470,20 @@ export async function finishPasswordLink(input: Record<string, unknown>, purpose
   return issueSessionFor(fresh ?? { ...account, status: "active" });
 }
 
-export type InviteKind = "regulator" | "team";
+/** Everyone in the signed-in person's company, for its Team page. Only brand, agency and screen owner companies. */
+export async function teamOf(session: SessionClaims): Promise<TeamMember[]> {
+  if (!["advertiser", "agency", "publisher", "workspace-admin"].includes(session.portal)) throw new AccountError(403, "ROLE_FORBIDDEN", "Only brand, agency and screen owner companies have a team here.");
+  return store().membersOf(session.organizationId);
+}
+
+export type InviteKind = "regulator" | "team" | "colleague";
 
 export async function inviteMember(invitedBy: SessionClaims, input: Record<string, unknown>): Promise<{ email: string; kind: InviteKind }> {
   const email = normalizeEmail(input.email);
   const name = text(input.name, 80);
-  const kind = input.kind === "team" ? "team" : input.kind === "regulator" ? "regulator" : null;
+  const kind: InviteKind | null = input.kind === "team" ? "team" : input.kind === "regulator" ? "regulator" : input.kind === "colleague" ? "colleague" : null;
+  if (kind === "colleague") return inviteColleague(invitedBy, email, name);
+  if (invitedBy.role !== "Super Admin") throw new AccountError(403, "ROLE_FORBIDDEN", "Only an ORKIVA administrator can invite reviewers or ORKIVA staff.");
   const organizationName = kind === "team" ? "ORKIVA" : text(input.organizationName, 120);
   if (!isEmailAddress(email)) throw new AccountError(422, "EMAIL_INVALID", "Enter a valid email address.");
   if (name.length < 2) throw new AccountError(422, "NAME_REQUIRED", "Enter the person's full name.");
@@ -401,12 +499,38 @@ export async function inviteMember(invitedBy: SessionClaims, input: Record<strin
   return { email, kind };
 }
 
+/**
+ * A company owner (brand, agency or screen owner) invites a colleague into their own
+ * company. The colleague gets the same kind of access as the company itself, never an
+ * owner, reviewer or ORKIVA role.
+ */
+async function inviteColleague(invitedBy: SessionClaims, email: string, name: string): Promise<{ email: string; kind: InviteKind }> {
+  if (!isEmailAddress(email)) throw new AccountError(422, "EMAIL_INVALID", "Enter a valid email address.");
+  if (name.length < 2) throw new AccountError(422, "NAME_REQUIRED", "Enter the person's full name.");
+  const inviter = await store().findById(invitedBy.sub);
+  const own = inviter?.memberships.filter((m) => m.organizationId === invitedBy.organizationId) ?? [];
+  if (!own.some((m) => m.role === "Organization Owner"))
+    throw new AccountError(403, "ROLE_FORBIDDEN", "Only your company's owner can invite colleagues.");
+  const main = own.find((m) => m.portal === "advertiser" || m.portal === "agency" || m.portal === "publisher");
+  if (!main) throw new AccountError(403, "ROLE_FORBIDDEN", "Only brand, agency and screen owner companies can invite colleagues here.");
+  const existing = await store().findByEmail(email);
+  if (existing && !isUnclaimed(existing)) throw new AccountError(409, "ACCOUNT_EXISTS", "This person already has an ORKIVA account. They can't join a second company yet.");
+  const account: Account = {
+    id: `usr-${randomUUID()}`, email, name, passwordHash: null, status: "invited", emailVerifiedAt: null,
+    memberships: [{ organizationId: main.organizationId, organizationName: main.organizationName, portal: main.portal, role: main.role, profile: "Operator" }],
+  };
+  await store().create(account, main.portal === "publisher" ? "publisher" : main.portal);
+  await sendInvite(account, invitedBy.name);
+  logger.info({ event: "auth.invite.sent", actorId: invitedBy.sub, kind: "colleague" }, "Invitation sent");
+  return { email, kind: "colleague" };
+}
+
 async function sendInvite(account: Account, invitedBy: string) {
   const token = newToken();
   await store().dropTokens(account.email, "invite");
   await store().addToken({ tokenHash: tokenHash(token), purpose: "invite", email: account.email, identityId: account.id, payload: null, failedAttempts: 0, expiresAt: Date.now() + LIFETIME.invite, usedAt: null, createdAt: Date.now() });
   const membership = account.memberships[0]!;
-  const label = membership.role === "Regulator" ? "a government reviewer" : "an ORKIVA administrator";
+  const label = membership.role === "Regulator" ? "a government reviewer" : membership.role === "Super Admin" ? "an ORKIVA administrator" : "a member of the team";
   await queueEmail(emails.invite(account.email, account.name, label, membership.organizationName, invitedBy, token));
 }
 

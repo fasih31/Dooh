@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { publicMarketScreens } from "../marketplace/commerce";
 import {
   ApplyRecommendationParams,
   CreateCampaignBody,
@@ -439,7 +440,8 @@ router.get("/public/marketplace", async (_req, res, next) => {
   // feed/database integration before this endpoint is enabled.
   if (databaseConfigured()) {
     try {
-      const sites = await listPublicSites();
+      // Screens owners list on the marketplace, then any published provider feed sites.
+      const sites = [...(await publicMarketScreens()), ...(await listPublicSites())];
       res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
       return res.json({
         generatedAt: new Date().toISOString(),

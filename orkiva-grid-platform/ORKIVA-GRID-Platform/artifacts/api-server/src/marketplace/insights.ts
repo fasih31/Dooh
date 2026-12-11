@@ -59,7 +59,7 @@ export type AreaRow = {
   area: string;
   screens: number;
   online: number;
-  permits: { valid: number; expiringSoon: number; expired: number; missing: number };
+  permits: { valid: number; expiringSoon: number; expired: number; missing: number; unchecked: number; refused: number };
   approvalsIssued: number;
   approvalsPulled: number;
   plays: number;
@@ -83,7 +83,7 @@ export async function governmentReport(session: SessionClaims, input: Record<str
   const row = (area: string) => {
     let found = rows.get(area);
     if (!found) {
-      found = { area, screens: 0, online: 0, permits: { valid: 0, expiringSoon: 0, expired: 0, missing: 0 }, approvalsIssued: 0, approvalsPulled: 0, plays: 0, violations: 0, playHours: 0, alerts: 0 };
+      found = { area, screens: 0, online: 0, permits: { valid: 0, expiringSoon: 0, expired: 0, missing: 0, unchecked: 0, refused: 0 }, approvalsIssued: 0, approvalsPulled: 0, plays: 0, violations: 0, playHours: 0, alerts: 0 };
       rows.set(area, found);
     }
     return found;
@@ -124,6 +124,7 @@ export async function governmentReport(session: SessionClaims, input: Record<str
     screens: sum((r) => r.screens), online: sum((r) => r.online),
     permitsValid: sum((r) => r.permits.valid), permitsExpiringSoon: sum((r) => r.permits.expiringSoon),
     permitsExpired: sum((r) => r.permits.expired), permitsMissing: sum((r) => r.permits.missing),
+    permitsUnchecked: sum((r) => r.permits.unchecked), permitsRefused: sum((r) => r.permits.refused),
     // One approval can cover several areas, so the totals count each approval once.
     approvalsIssued: approvals.filter((a) => inPeriod(a.issuedAt)).length,
     approvalsPulled: approvals.filter((a) => a.status === "pulled" && inPeriod(a.pulledAt)).length,
@@ -132,6 +133,7 @@ export async function governmentReport(session: SessionClaims, input: Record<str
   const fee = Number(process.env["ORKIVA_APPROVAL_FEE_AED"]);
   const fees = Number.isFinite(fee) && fee > 0 ? { perApprovalAed: fee, totalAed: fee * totalsRow.approvalsIssued } : null;
   const tips: string[] = [];
+  if (totalsRow.permitsUnchecked > 0) tips.push(`${totalsRow.permitsUnchecked} screens are waiting for a permit check, so brands can't book them yet.`);
   if (totalsRow.permitsExpired + totalsRow.permitsMissing > 0) tips.push(`${totalsRow.permitsExpired + totalsRow.permitsMissing} screens have no valid permit, so nothing can be approved for them.`);
   if (totalsRow.permitsExpiringSoon > 0) tips.push(`${totalsRow.permitsExpiringSoon} permits end in the next 30 days.`);
   if (totalsRow.violations > 0) tips.push(`${totalsRow.violations} plays had no valid approval. Open Live view to see which screens.`);
@@ -203,6 +205,8 @@ export function healthReasons(screen: ScreenRecord, approvals: ApprovalRecord[],
   if (screen.lastReport?.canVerify === false) reasons.push({ code: "cannot_verify", level: "problem", text: "The player can't check approval signatures, so it plays nothing.", fix: "Use a current browser on the screen; it needs Ed25519 support." });
   const permit = permitStatus(screen, now);
   if (permit === "missing") reasons.push({ code: "permit_missing", level: "problem", text: "No permit on file, so no ad can be approved for it.", fix: "Add the permit number and expiry date." });
+  else if (permit === "unchecked") reasons.push({ code: "permit_unchecked", level: "attention", text: "The permit is waiting for a government check, so brands can't book this screen yet.", fix: "Nothing to do; you'll get an email when it's checked." });
+  else if (permit === "refused") reasons.push({ code: "permit_refused", level: "problem", text: `The government did not accept the permit${screen.permitReviewNote ? `: ${screen.permitReviewNote}` : "."}`, fix: "Correct the permit number or expiry date so it's checked again." });
   else if (permit === "expired") reasons.push({ code: "permit_expired", level: "problem", text: `The permit ended on ${screen.permitExpiresOn}.`, fix: "Renew the permit and update its expiry date." });
   else if (screen.permitExpiresOn && screen.permitExpiresOn <= uaeToday(new Date(now.getTime() + 30 * DAY_MS))) reasons.push({ code: "permit_expiring", level: "attention", text: `The permit ends on ${screen.permitExpiresOn}.`, fix: "Start the renewal now so ads don't stop." });
   const active = approvals.filter((a) => a.status === "active" && a.claims.screens.includes(screen.id) && Date.parse(a.claims.validFrom) <= now.getTime() && Date.parse(a.claims.validTo) > now.getTime());

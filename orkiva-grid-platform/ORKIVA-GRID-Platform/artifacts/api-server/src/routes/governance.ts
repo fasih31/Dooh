@@ -15,6 +15,8 @@ import {
   listScreensFor,
   pullApproval,
   registerScreen,
+  reviewPermit,
+  updatePermit,
   uploadCreative,
   verifyWholeLedger,
 } from "../governance/service";
@@ -62,6 +64,18 @@ router.post("/governance/screens", async (req, res) => {
   } catch (error) {
     fail(res, error);
   }
+});
+
+router.post("/governance/screens/:id/permit", async (req, res) => {
+  const session = requireRoles(req, res, [...REGULATOR_ROLES, ...SCREEN_OWNER_ROLES]);
+  if (!session) return;
+  try { res.json(await updatePermit(session, String(req.params.id), body(req))); } catch (error) { fail(res, error); }
+});
+
+router.post("/governance/screens/:id/permit-review", async (req, res) => {
+  const session = requireRoles(req, res, [...REGULATOR_ROLES]);
+  if (!session) return;
+  try { res.json(await reviewPermit(session, String(req.params.id), body(req))); } catch (error) { fail(res, error); }
 });
 
 router.get("/governance/creatives", async (req, res) => {

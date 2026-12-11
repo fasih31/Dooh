@@ -16,7 +16,14 @@ export type ScreenRecord = {
   registeredBy: string;
   lastSeenAt: string | null;
   lastReport: { playingTid: string | null; playerVersion: string | null; canVerify: boolean | null } | null;
+  /** A government reviewer checks the permit before ads can be booked on the screen. */
+  permitReview: "pending" | "accepted" | "refused";
+  permitReviewedAt: string | null;
+  permitReviewedBy: string | null;
+  permitReviewNote: string | null;
 };
+
+export type PermitReview = Pick<ScreenRecord, "permitReview" | "permitReviewedAt" | "permitReviewedBy" | "permitReviewNote">;
 
 export type CreativeRecord = {
   id: string;
@@ -57,6 +64,9 @@ export interface GovernanceStore {
   getScreen(id: string): Promise<ScreenRecord | null>;
   listScreens(): Promise<ScreenRecord[]>;
   touchScreen(id: string, at: string, report: ScreenRecord["lastReport"]): Promise<void>;
+  /** A new permit number and expiry; the check starts again. */
+  setPermit(id: string, permitRef: string | null, permitExpiresOn: string | null): Promise<void>;
+  reviewPermit(id: string, review: PermitReview): Promise<void>;
   insertCreative(creative: CreativeRecord): Promise<void>;
   getCreative(id: string): Promise<CreativeRecord | null>;
   /** Newest first. With an organization, every creative it owns (no global cap pushes them out). */
@@ -115,6 +125,14 @@ export function createMemoryStore(): GovernanceStore {
     async touchScreen(id, at, report) {
       const found = screens.get(id);
       if (found) screens.set(id, { ...found, lastSeenAt: at, lastReport: report ?? found.lastReport });
+    },
+    async setPermit(id, permitRef, permitExpiresOn) {
+      const found = screens.get(id);
+      if (found) screens.set(id, { ...found, permitRef, permitExpiresOn, permitReview: "pending", permitReviewedAt: null, permitReviewedBy: null, permitReviewNote: null });
+    },
+    async reviewPermit(id, review) {
+      const found = screens.get(id);
+      if (found) screens.set(id, { ...found, ...review });
     },
     async insertCreative(creative) {
       creatives.set(creative.id, creative);
@@ -190,6 +208,9 @@ function screenFromRow(row: Row): ScreenRecord {
     permitRef: (row.permit_ref as string | null) ?? null, permitExpiresOn: dateOnly(row.permit_expires_on),
     deviceSecretHash: String(row.device_secret_hash), registeredAt: iso(row.registered_at) ?? "", registeredBy: String(row.registered_by),
     lastSeenAt: iso(row.last_seen_at), lastReport: (row.last_report as ScreenRecord["lastReport"]) ?? null,
+    permitReview: (row.permit_review as ScreenRecord["permitReview"]) ?? "pending",
+    permitReviewedAt: iso(row.permit_reviewed_at), permitReviewedBy: (row.permit_reviewed_by as string | null) ?? null,
+    permitReviewNote: (row.permit_review_note as string | null) ?? null,
   };
 }
 
@@ -215,9 +236,11 @@ export function createPostgresStore(): GovernanceStore {
     mode: "postgresql",
     async insertScreen(s) {
       await pool().query(
-        `insert into governance_screens(id,name,area,venue,owner_organization_id,owner_organization_name,permit_ref,permit_expires_on,device_secret_hash,registered_at,registered_by)
-         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-        [s.id, s.name, s.area, s.venue, s.ownerOrganizationId, s.ownerOrganizationName, s.permitRef, s.permitExpiresOn, s.deviceSecretHash, s.registeredAt, s.registeredBy],
+        `insert into governance_screens(id,name,area,venue,owner_organization_id,owner_organization_name,permit_ref,permit_expires_on,device_secret_hash,registered_at,registered_by,
+           permit_review,permit_reviewed_at,permit_reviewed_by,permit_review_note)
+         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        [s.id, s.name, s.area, s.venue, s.ownerOrganizationId, s.ownerOrganizationName, s.permitRef, s.permitExpiresOn, s.deviceSecretHash, s.registeredAt, s.registeredBy,
+          s.permitReview, s.permitReviewedAt, s.permitReviewedBy, s.permitReviewNote],
       );
     },
     async getScreen(id) {
@@ -232,6 +255,19 @@ export function createPostgresStore(): GovernanceStore {
       await pool().query(
         `update governance_screens set last_seen_at=$2, last_report=coalesce($3::jsonb,last_report) where id=$1`,
         [id, at, report ? JSON.stringify(report) : null],
+      );
+    },
+    async setPermit(id, permitRef, permitExpiresOn) {
+      await pool().query(
+        `update governance_screens set permit_ref=$2, permit_expires_on=$3, permit_review='pending',
+           permit_reviewed_at=null, permit_reviewed_by=null, permit_review_note=null where id=$1`,
+        [id, permitRef, permitExpiresOn],
+      );
+    },
+    async reviewPermit(id, review) {
+      await pool().query(
+        `update governance_screens set permit_review=$2, permit_reviewed_at=$3, permit_reviewed_by=$4, permit_review_note=$5 where id=$1`,
+        [id, review.permitReview, review.permitReviewedAt, review.permitReviewedBy, review.permitReviewNote],
       );
     },
     async insertCreative(c) {

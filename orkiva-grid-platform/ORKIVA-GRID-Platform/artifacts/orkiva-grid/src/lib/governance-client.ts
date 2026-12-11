@@ -7,7 +7,8 @@ export type ScreenView = {
   id: string; name: string; area: string; venue: string; ownerOrganizationId: string; ownerOrganizationName: string;
   permitRef: string | null; permitExpiresOn: string | null; registeredAt: string; registeredBy: string; lastSeenAt: string | null;
   lastReport: { playingTid: string | null; playerVersion: string | null; canVerify: boolean | null } | null;
-  online: boolean; liveConnection: boolean; permitStatus: 'valid' | 'expired' | 'missing'; activeApprovals: number;
+  online: boolean; liveConnection: boolean; permitStatus: 'valid' | 'expired' | 'missing' | 'unchecked' | 'refused'; activeApprovals: number;
+  permitReview?: 'pending' | 'accepted' | 'refused'; permitReviewNote?: string | null;
 };
 export type ApprovalClaims = {
   tid: string; kid: string; creativeId: string; creativeSha256: string; title: string; screens: string[]; validFrom: string; validTo: string;
@@ -44,6 +45,10 @@ export const verifyLedger = () => post<ChainCheck>('/api/governance/ledger/verif
 export const listCreatives = () => request<{ creatives: CreativeSummary[] }>('/api/governance/creatives');
 export const registerScreen = (input: { name: string; area: string; venue?: string; permitRef?: string; permitExpiresOn?: string; ownerOrganizationName?: string }) =>
   post<{ screen: ScreenView; deviceKey: string }>('/api/governance/screens', input);
+export const updatePermit = (screenId: string, input: { permitRef: string; permitExpiresOn: string }) =>
+  post<ScreenView>(`/api/governance/screens/${encodeURIComponent(screenId)}/permit`, input);
+export const reviewPermit = (screenId: string, decision: 'accept' | 'refuse', note = '') =>
+  post<ScreenView>(`/api/governance/screens/${encodeURIComponent(screenId)}/permit-review`, { decision, note });
 export const uploadCreative = (input: { title: string; dataUrl: string }) => post<CreativeSummary>('/api/governance/creatives', input);
 export const issueApproval = (input: { creativeId: string; screens: string[]; validFrom?: string; validTo: string; dailyHours?: { start: string; end: string }; permitRef?: string }) =>
   post<ApprovalView>('/api/governance/approvals', input);

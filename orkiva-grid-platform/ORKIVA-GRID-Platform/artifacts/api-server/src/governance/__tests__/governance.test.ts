@@ -9,7 +9,7 @@ import { subscribeScreen } from "../events";
 import { signingKey } from "../keys";
 import {
   GovernanceError, authenticateDevice, canSeeAllScreens, issueApproval, manifestFor, pullApproval,
-  recordPlays, registerScreen, uploadCreative, verifyWholeLedger,
+  recordPlays, registerScreen, reviewPermit, updatePermit, uploadCreative, verifyWholeLedger,
 } from "../service";
 
 const session = (over: Partial<SessionClaims>): SessionClaims => ({
@@ -70,6 +70,7 @@ test("the play record shows where it was changed", () => {
 
 async function setUpScreen(permit = true) {
   const { screen, deviceKey } = await registerScreen(owner, { name: "Marina Walk 1", area: "Dubai Marina", ...(permit ? { permitRef: "DM-123", permitExpiresOn: "2030-01-01" } : {}) }, false);
+  if (permit) await reviewPermit(regulator, screen.id, { decision: "accept" });
   return { screen, deviceKey };
 }
 
@@ -153,4 +154,21 @@ test("an upload whose contents don't match its stated type is refused", async ()
   const webm = `data:video/webm;base64,${Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01, 0x02]).toString("base64")}`;
   const ok = await uploadCreative(advertiser, { title: "Real webm header", dataUrl: webm });
   assert.equal(ok.mime, "video/webm");
+});
+
+test("a government reviewer checks each owner's permit before the screen can be booked", async () => {
+  const { screen } = await registerScreen(owner, { name: "Creek Walk", area: "Dubai Creek", permitRef: "DC-9", permitExpiresOn: "2030-01-01" }, false);
+  assert.equal(screen.permitStatus, "unchecked");
+  await assert.rejects(reviewPermit(owner, screen.id, { decision: "accept" }), (error: GovernanceError) => error.code === "ROLE_FORBIDDEN", "owners can't accept their own permit");
+  await assert.rejects(reviewPermit(regulator, screen.id, { decision: "refuse" }), (error: GovernanceError) => error.code === "NOTE_REQUIRED");
+  const refused = await reviewPermit(regulator, screen.id, { decision: "refuse", note: "The permit number is for another site" });
+  assert.equal(refused.permitStatus, "refused");
+  const resent = await updatePermit(owner, screen.id, { permitRef: "DC-10", permitExpiresOn: "2030-01-01" });
+  assert.equal(resent.permitStatus, "unchecked", "a new permit goes back for a check");
+  const other = { ...owner, organizationId: "org-other", sub: "usr-other" };
+  await assert.rejects(updatePermit(other, screen.id, { permitRef: "X-1", permitExpiresOn: "2030-01-01" }), (error: GovernanceError) => error.code === "SCREEN_NOT_FOUND");
+  const accepted = await reviewPermit(regulator, screen.id, { decision: "accept" });
+  assert.equal(accepted.permitStatus, "valid");
+  const byRegulator = await registerScreen(regulator, { name: "Gov Screen", area: "Deira", ownerOrganizationId: "org-marina", permitRef: "G-1", permitExpiresOn: "2030-01-01" }, true);
+  assert.equal(byRegulator.screen.permitStatus, "valid", "a reviewer's own registration counts as checked");
 });

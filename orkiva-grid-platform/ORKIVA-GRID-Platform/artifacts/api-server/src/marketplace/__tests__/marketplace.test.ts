@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, setGovernanceStoreForTests, governanceStore } from "../../governance/store";
 import { signingKey } from "../../governance/keys";
-import { GovernanceError, recordPlays, registerScreen } from "../../governance/service";
+import { GovernanceError, recordPlays, registerScreen, reviewPermit } from "../../governance/service";
 import { setRecordStoreForTests } from "../records";
 import { spaceOf } from "../spaces";
 import { setListing } from "../commerce";
@@ -36,6 +36,7 @@ beforeEach(() => {
 
 async function screen(area = "Dubai Marina", permit = true) {
   const made = await registerScreen(owner, { name: `Screen ${area}`, area, venue: "Mall", permitRef: permit ? "DM-1" : undefined, permitExpiresOn: permit ? inDays(200).slice(0, 10) : undefined }, false);
+  if (permit) await reviewPermit(regulator, made.screen.id, { decision: "accept" });
   await setListing(owner, made.screen.id, { dailyAed: 500, slots: 6 });
   return made;
 }
@@ -126,7 +127,7 @@ test("reports, results and health add up the same plays", async () => {
 
 test("health reasons cover offline, signatures and permits", () => {
   const now = new Date("2026-12-11T10:00:00Z");
-  const base = { id: "scr-aaaaaaaaaa", name: "S", area: "A", venue: "V", ownerOrganizationId: "o", ownerOrganizationName: "O", deviceSecretHash: "", registeredAt: "", registeredBy: "" };
+  const base = { id: "scr-aaaaaaaaaa", name: "S", area: "A", venue: "V", ownerOrganizationId: "o", ownerOrganizationName: "O", deviceSecretHash: "", registeredAt: "", registeredBy: "", permitReview: "accepted" as const };
   const offline = healthReasons({ ...base, permitRef: "P", permitExpiresOn: "2026-12-20", lastSeenAt: "2026-12-11T07:00:00Z", lastReport: { playingTid: null, playerVersion: null, canVerify: false } }, [], [], now);
   const codes = offline.map((r) => r.code);
   assert.ok(codes.includes("offline"));

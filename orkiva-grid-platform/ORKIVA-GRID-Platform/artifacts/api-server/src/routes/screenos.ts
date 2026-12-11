@@ -2094,6 +2094,26 @@ const screenosState = (
   };
 };
 
+/**
+ * The older workspace kept its own deals, checkout, bookings, payouts and screen
+ * list. On the live site the marketplace does all of that, so these old actions
+ * only run in the reference build. Reading, AI plans, ad drafts, preferences,
+ * onboarding and support still work.
+ */
+const RETIRED_OUTSIDE_REFERENCE = [
+  /^\/screenos\/deals\//, /^\/screenos\/orders\//, /^\/screenos\/bookings\//, /^\/screenos\/settlements\//,
+  /^\/screenos\/publisher\/assets/, /^\/screenos\/approvals\//, /^\/screenos\/edge\//, /^\/screenos\/policies\//,
+  /^\/screenos\/workspace\//,
+];
+router.use((req, res, next) => {
+  if (process.env.ORKIVA_REFERENCE_BUILD === "true" || req.method === "GET") return next();
+  if (!RETIRED_OUTSIDE_REFERENCE.some((pattern) => pattern.test(req.path))) return next();
+  return res.status(410).json({
+    error: "This moved. Book screens from the screen map, pay from Pay and invoices, list screens from My screens, and invite colleagues from Team.",
+    code: "MOVED_TO_MARKETPLACE",
+  });
+});
+
 router.get("/screenos", async (req, res) => {
   const session = requireSession(req, res);
   if (!session) return;
@@ -3196,6 +3216,13 @@ router.post("/screenos/reports/schedules", async (req, res) => {
 });
 
 router.post("/screenos/workspace/invites", async (req, res) => {
+  // Outside the reference build, people join through emailed invitations
+  // (POST /auth/invitations), which only ever grant the inviter's own kind of access.
+  if (!referenceBuild)
+    return res.status(410).json({
+      error: "Invite colleagues from the Team page. They get an email to set their password.",
+      code: "INVITES_MOVED",
+    });
   const session = requireRoles(req, res, [
     "Organization Owner",
     "Agency Administrator",
@@ -3292,6 +3319,13 @@ router.post("/screenos/workspace/invites", async (req, res) => {
 });
 
 router.post("/screenos/workspace/members/:id/access", async (req, res) => {
+  // Outside the reference build, people join through emailed invitations
+  // (POST /auth/invitations), which only ever grant the inviter's own kind of access.
+  if (!referenceBuild)
+    return res.status(410).json({
+      error: "Invite colleagues from the Team page. They get an email to set their password.",
+      code: "INVITES_MOVED",
+    });
   const session = requireRoles(req, res, [
     "Organization Owner",
     "Agency Administrator",

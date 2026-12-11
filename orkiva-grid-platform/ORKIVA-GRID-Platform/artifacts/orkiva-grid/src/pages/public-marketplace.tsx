@@ -232,7 +232,7 @@ export function PublicMarketplace() {
                         <MapPin size={11} /> {site.location} · {site.venue}
                       </span>
                     </div>
-                    <strong>{site.score}</strong>
+                    {site.score > 0 && <strong>{site.score}</strong>}
                   </div>
                   <div className="pm-card-specs">
                     <span>

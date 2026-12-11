@@ -7,6 +7,8 @@ import {
   type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
   type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
 } from '@/lib/market-client';
+import { getOverview, reviewPermit } from '@/lib/governance-client';
+import { useWorkspace } from '@/lib/workspace-context';
 
 /**
  * The simple marketplace's own pages. Each one does one job in plain words,
@@ -222,6 +224,7 @@ export function ApprovalsQueuePage() {
     try { await decide(id, decision, notes[id] ?? ''); await queue.refresh(); } catch (problem) { queue.setError(problem instanceof Error ? problem.message : 'That did not work'); } finally { setBusy(''); }
   };
   return <Page testId="approvals-queue" title="Ads to approve" intro="Each ad has already been checked against the UAE content rules. Approve it in one click, or refuse it with a short reason the brand will see. Your approval is signed, and screens play nothing without it.">
+    <PermitsToCheck />
     <div className="flex flex-wrap gap-2">
       <button className={tab === 'waiting' ? primary : quiet} onClick={() => setTab('waiting')}>Waiting</button>
       <button className={tab !== 'waiting' ? primary : quiet} onClick={() => setTab('approved,refused')}>Decided</button>
@@ -245,6 +248,35 @@ export function ApprovalsQueuePage() {
       </div>
     </section>)}
   </Page>;
+}
+
+/** Owners' screen permits waiting for a government check. A screen can't be booked until its permit is accepted. */
+function PermitsToCheck() {
+  const { session } = useWorkspace();
+  const reviewer = session?.portal === 'compliance';
+  const screens = useLoad(() => (reviewer ? getOverview().then((o) => o.screens.filter((s) => s.permitStatus === 'unchecked')) : Promise.resolve([])), [reviewer]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState('');
+  if (!reviewer || !screens.data || screens.data.length === 0) return screens.error ? <Problem text={screens.error} onRetry={screens.refresh} /> : null;
+  const act = async (id: string, decision: 'accept' | 'refuse') => {
+    setBusy(id);
+    try { await reviewPermit(id, decision, notes[id] ?? ''); await screens.refresh(); } catch (problem) { screens.setError(problem instanceof Error ? problem.message : 'That did not work'); } finally { setBusy(''); }
+  };
+  return <section className={card} data-testid="permits-to-check">
+    <h2 className="text-[15px] font-extrabold">Permits to check ({screens.data.length})</h2>
+    <p className="mt-1 text-[12px] text-muted-foreground">Check each permit number against your records. Brands can book a screen only after you accept its permit. The owner gets an email either way.</p>
+    <div className="mt-3 space-y-3">
+      {screens.data.map((s) => <div key={s.id} className="rounded-lg border border-border p-3 text-[12px]" data-testid={`permit-${s.id}`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><b className="text-[13px]">{s.name}</b><span className="text-muted-foreground">{s.ownerOrganizationName} · {s.area}</span></div>
+        <div className="mt-1">Permit <b className="font-mono">{s.permitRef}</b>, valid until {s.permitExpiresOn}</div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder="Note for the owner (needed to refuse)" value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
+          <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'accept')}><CheckCircle2 size={14} /> Accept</button>
+          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')}><XCircle size={14} /> Refuse</button>
+        </div>
+      </div>)}
+    </div>
+  </section>;
 }
 
 // ------------------------------------------------------------------ government: emergency messages

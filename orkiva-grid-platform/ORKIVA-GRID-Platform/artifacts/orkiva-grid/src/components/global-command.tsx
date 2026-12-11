@@ -20,7 +20,7 @@ const commands: Array<{ label: string; detail: string; href: string; group: stri
   { label: 'Review privacy and AI Terms', detail: 'Open Minimal-Use, security, data, and rights controls', href: '/app/trust', group: 'Governance', allowed: allPortals },
   { label: 'Review organization profile', detail: 'Open onboarding and organization policy', href: '/onboarding', group: 'Workspace', allowed: allPortals },
   { label: 'Review finance and billing', detail: 'Open fees, orders, payouts, and settlement state', href: '/finance', group: 'Workspace', allowed: ['advertiser', 'agency', 'publisher', 'finance', 'admin'] },
-  { label: 'Manage team and integrations', detail: 'Open members, RBAC matrix, and connector registry', href: '/workspace', group: 'Workspace', allowed: ['advertiser', 'agency', 'publisher', 'workspace-admin', 'admin'], roles: ['Organization Owner', 'Advertiser — Enterprise', 'Agency Administrator', 'Publisher Administrator', 'Internal ORKIVA Admin', 'ORKIVA Platform Administrator', 'Super Admin'] },
+  { label: 'Manage your team', detail: 'See who can sign in and invite colleagues', href: '/team', group: 'Workspace', allowed: ['advertiser', 'agency', 'publisher', 'workspace-admin'] },
   { label: 'Open support', detail: 'Create and follow a context-rich support request', href: '/operations', group: 'Support', allowed: allPortals },
 ];
 

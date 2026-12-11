@@ -33,10 +33,19 @@ export const confirmSignUp = (token: string, password: string) => call<Issued>('
 export const forgotPassword = (email: string) => call<{ ok: true; message: string }>('/api/auth/password/forgot', { email });
 export const resetPassword = (token: string, password: string) => call<Issued>('/api/auth/password/reset', { token, password });
 export const acceptInvite = (token: string, password: string) => call<Issued>('/api/auth/invitations/accept', { token, password });
-export const invitePerson = (input: { email: string; name: string; kind: 'regulator' | 'team'; organizationName?: string }) =>
+export const invitePerson = (input: { email: string; name: string; kind: 'regulator' | 'team' | 'colleague'; organizationName?: string }) =>
   call<{ email: string; kind: string }>('/api/auth/invitations', input, true);
 
 /** Where to land after an account is created: owners add screens, brands pick screens. */
+export type TeamMember = { name: string; email: string; role: 'Owner' | 'Member'; status: 'active' | 'invited' };
+export async function listTeam(): Promise<TeamMember[]> {
+  const token = getStoredSessionToken();
+  const response = await fetch(apiUrl('/api/auth/team'), { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  const data = await response.json().catch(() => ({})) as { members?: TeamMember[]; error?: string };
+  if (!response.ok) throw new Error(data.error ?? 'Your team could not be loaded.');
+  return data.members ?? [];
+}
+
 export function landingFor(session: SessionIdentity): string {
   if (session.portal === 'publisher') return '/listings';
   if (session.portal === 'advertiser' || session.portal === 'agency') return '/market-map';

@@ -212,7 +212,7 @@ const mobileHtml = template
 // the actual screen and server auth remains the security boundary.
 const protectedRouteEntries = [
   "/sign-in", "/create-account", "/onboarding", "/planner", "/campaigns",
-  "/screenos", "/studio", "/reports", "/finance", "/operations", "/workspace",
+  "/screenos", "/studio", "/reports", "/finance", "/operations", "/workspace", "/team",
   "/activity", "/settings", "/app/advertiser", "/app/agency", "/app/publisher",
   "/app/creative", "/app/approvals", "/app/finance", "/app/operations",
   "/app/compliance", "/app/ai-control", "/app/admin", "/auth/sso",
