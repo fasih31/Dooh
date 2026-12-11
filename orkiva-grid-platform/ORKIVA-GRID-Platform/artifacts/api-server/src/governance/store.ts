@@ -59,7 +59,8 @@ export interface GovernanceStore {
   touchScreen(id: string, at: string, report: ScreenRecord["lastReport"]): Promise<void>;
   insertCreative(creative: CreativeRecord): Promise<void>;
   getCreative(id: string): Promise<CreativeRecord | null>;
-  listCreatives(): Promise<Array<Omit<CreativeRecord, "bytes">>>;
+  /** Newest first. With an organization, every creative it owns (no global cap pushes them out). */
+  listCreatives(organizationId?: string): Promise<Array<Omit<CreativeRecord, "bytes">>>;
   insertApproval(approval: ApprovalRecord): Promise<void>;
   getApproval(tid: string): Promise<ApprovalRecord | null>;
   /** Every approval still in force, plus the most recent others (for the regulator's view). */
@@ -121,8 +122,8 @@ export function createMemoryStore(): GovernanceStore {
     async getCreative(id) {
       return creatives.get(id) ?? null;
     },
-    async listCreatives() {
-      return [...creatives.values()].map(({ bytes: _bytes, ...rest }) => rest);
+    async listCreatives(organizationId) {
+      return [...creatives.values()].filter((c) => !organizationId || c.organizationId === organizationId).map(({ bytes: _bytes, ...rest }) => rest);
     },
     async insertApproval(approval) {
       approvals.set(approval.tid, { ...approval });
@@ -248,8 +249,10 @@ export function createPostgresStore(): GovernanceStore {
         organizationId: String(row.organization_id), uploadedBy: String(row.uploaded_by), uploadedAt: iso(row.uploaded_at) ?? "",
       };
     },
-    async listCreatives() {
-      const result = await pool().query(`select id,title,mime,sha256,organization_id,uploaded_by,uploaded_at from governance_creatives order by uploaded_at desc limit 500`);
+    async listCreatives(organizationId) {
+      const result = organizationId
+        ? await pool().query(`select id,title,mime,sha256,organization_id,uploaded_by,uploaded_at from governance_creatives where organization_id=$1 order by uploaded_at desc`, [organizationId])
+        : await pool().query(`select id,title,mime,sha256,organization_id,uploaded_by,uploaded_at from governance_creatives order by uploaded_at desc limit 500`);
       return result.rows.map((row) => ({
         id: String(row.id), title: String(row.title), mime: String(row.mime), sha256: String(row.sha256),
         organizationId: String(row.organization_id), uploadedBy: String(row.uploaded_by), uploadedAt: iso(row.uploaded_at) ?? "",

@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, Loader2, Send, ShieldCheck, Siren, Sparkle
 import { Link } from 'wouter';
 import {
   aed, aiLabel, askSupport, bookableScreens, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
-  listAlerts, listSubmissions, listTickets, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
+  listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
   type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
   type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
 } from '@/lib/market-client';
@@ -248,7 +248,8 @@ export function ApprovalsQueuePage() {
 
 export function EmergencyPage() {
   const alerts = useLoad(() => listAlerts().then((r) => r.alerts));
-  const areas = useLoad(() => bookableScreens().then((r) => [...new Set(r.screens.map((s) => s.area))]));
+  // Every registered screen's area, permit or not: an emergency message reaches all screens.
+  const areas = useLoad(() => marketMap().then((r) => [...new Set(r.screens.map((s) => s.area))].sort()));
   const [form, setForm] = useState({ headline: '', message: '', messageAr: '', severity: 'emergency', minutes: 60 });
   const [picked, setPicked] = useState<string[]>([]);
   const [confirm, setConfirm] = useState(false);

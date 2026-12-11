@@ -124,7 +124,9 @@ export async function governmentReport(session: SessionClaims, input: Record<str
     screens: sum((r) => r.screens), online: sum((r) => r.online),
     permitsValid: sum((r) => r.permits.valid), permitsExpiringSoon: sum((r) => r.permits.expiringSoon),
     permitsExpired: sum((r) => r.permits.expired), permitsMissing: sum((r) => r.permits.missing),
-    approvalsIssued: sum((r) => r.approvalsIssued), approvalsPulled: sum((r) => r.approvalsPulled),
+    // One approval can cover several areas, so the totals count each approval once.
+    approvalsIssued: approvals.filter((a) => inPeriod(a.issuedAt)).length,
+    approvalsPulled: approvals.filter((a) => a.status === "pulled" && inPeriod(a.pulledAt)).length,
     plays: sum((r) => r.plays), violations: sum((r) => r.violations), playHours: Math.round(sum((r) => r.playHours) * 10) / 10, alerts: sum((r) => r.alerts),
   };
   const fee = Number(process.env["ORKIVA_APPROVAL_FEE_AED"]);
@@ -147,7 +149,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Results are for brands and agencies");
   const range = period(input);
   const store = governanceStore();
-  const [creatives, approvals, screens] = await Promise.all([store.listCreatives(), store.listApprovals(), store.listScreens()]);
+  const [creatives, approvals, screens] = await Promise.all([store.listCreatives(session.organizationId), store.listApprovals(), store.listScreens()]);
   const mine = new Set(creatives.filter((creative) => creative.organizationId === session.organizationId).map((creative) => creative.id));
   const ads = approvals.filter((approval) => mine.has(approval.claims.creativeId));
   const totals = ads.length ? await store.playTotals({ from: range.from, to: range.to, tids: ads.map((ad) => ad.tid) }) : [];

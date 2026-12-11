@@ -93,3 +93,33 @@ export function recordStore(): RecordStore {
 export function setRecordStoreForTests(next: RecordStore | null): void {
   records = next;
 }
+
+// ------------------------------------------------------------------ one at a time
+
+const localQueues = new Map<string, Promise<unknown>>();
+
+/**
+ * Run `work` while no other request holds the same key: two regulators deciding
+ * the same ad, two brands booking the last slot, or a double press on Pay.
+ * Inside one server a queue does it; across servers a Postgres advisory lock
+ * does. The local queue comes first so waiters don't tie up database connections.
+ */
+export async function withLock<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const before = localQueues.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const mine = new Promise<void>((resolve) => { release = resolve; });
+  const chained = before.then(() => mine);
+  localQueues.set(key, chained);
+  await before.catch(() => undefined);
+  try {
+    if (!databaseConfigured()) return await work();
+    const client = await getPool().connect();
+    try {
+      await client.query("select pg_advisory_lock(hashtext($1))", [`orkiva:${key}`]);
+      try { return await work(); } finally { await client.query("select pg_advisory_unlock(hashtext($1))", [`orkiva:${key}`]).catch(() => undefined); }
+    } finally { client.release(); }
+  } finally {
+    release();
+    if (localQueues.get(key) === chained) localQueues.delete(key);
+  }
+}

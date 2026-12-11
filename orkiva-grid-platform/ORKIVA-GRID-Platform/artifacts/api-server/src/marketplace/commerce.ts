@@ -4,7 +4,7 @@ import { authorizePayment, transferSettlement } from "../integrations/payment-pr
 import { governanceStore, type ScreenRecord } from "../governance/store";
 import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus } from "../governance/service";
 import type { DailyHours } from "../governance/token";
-import { recordStore, type StoredRecord } from "./records";
+import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
 
 /**
@@ -208,7 +208,22 @@ export async function quoteFor(session: SessionClaims, input: Record<string, unk
 }
 
 /** Holds the slots while the regulator decides. */
-export async function holdBooking(session: SessionClaims, submissionId: string, title: string, quote: Quote) {
+/**
+ * Holds the slots. The price and the free slots are checked again inside one
+ * lock, so two brands can't both take the last slot on a screen.
+ */
+export async function holdBooking(
+  session: SessionClaims, submissionId: string, title: string,
+  request: { screens: string[]; from: Date; to: Date; dailyHours?: DailyHours },
+): Promise<{ booking: StoredRecord<Booking>; quote: Quote }> {
+  return withLock("bookings", async () => {
+    const quote = await quoteBooking(request.screens, request.from, request.to, request.dailyHours);
+    const booking = await holdBookingNow(session, submissionId, title, quote);
+    return { booking, quote };
+  });
+}
+
+async function holdBookingNow(session: SessionClaims, submissionId: string, title: string, quote: Quote) {
   const at = now().toISOString();
   const record: StoredRecord<Booking> = {
     kind: "booking", id: `bk-${randomBytes(6).toString("hex")}`, organizationId: session.organizationId, status: "held", createdAt: at, updatedAt: at,
@@ -284,6 +299,10 @@ export async function listInvoices(session: SessionClaims) {
 }
 
 export async function payInvoice(session: SessionClaims, id: string) {
+  return withLock(`invoice:${clean(id, 40)}`, () => payInvoiceNow(session, id));
+}
+
+async function payInvoiceNow(session: SessionClaims, id: string) {
   if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the brand that booked can pay its invoice");
   const records = recordStore();
   const found = await records.get<Invoice>("invoice", clean(id, 40));
@@ -310,6 +329,10 @@ export async function payInvoice(session: SessionClaims, id: string) {
 
 /** The ORKIVA team records a bank transfer it received outside the card flow. */
 export async function markInvoicePaid(session: SessionClaims, id: string, input: Record<string, unknown>) {
+  return withLock(`invoice:${clean(id, 40)}`, () => markInvoicePaidNow(session, id, input));
+}
+
+async function markInvoicePaidNow(session: SessionClaims, id: string, input: Record<string, unknown>) {
   if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team records bank transfers");
   const reference = clean(input.reference, 80);
   if (reference.length < 4) throw new GovernanceError(422, "REFERENCE_REQUIRED", "Give the bank transfer reference");
@@ -357,6 +380,10 @@ export async function ownerEarnings(session: SessionClaims) {
 }
 
 export async function requestPayout(session: SessionClaims, input: Record<string, unknown>) {
+  return withLock(`payouts:${session.organizationId}`, () => requestPayoutNow(session, input));
+}
+
+async function requestPayoutNow(session: SessionClaims, input: Record<string, unknown>) {
   if (spaceOf(session) !== "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only screen owners ask for payouts");
   const { totals } = await earningsOf(session.organizationId);
   const amount = input.amountAed === undefined ? totals.availableAed : round2(Number(input.amountAed));
@@ -373,6 +400,10 @@ export async function requestPayout(session: SessionClaims, input: Record<string
 }
 
 export async function decidePayout(session: SessionClaims, id: string, input: Record<string, unknown>) {
+  return withLock(`payout:${clean(id, 40)}`, () => decidePayoutNow(session, id, input));
+}
+
+async function decidePayoutNow(session: SessionClaims, id: string, input: Record<string, unknown>) {
   if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team sends payouts");
   const decision = input.decision === "send" ? "send" : input.decision === "reject" ? "reject" : null;
   if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose send or reject");

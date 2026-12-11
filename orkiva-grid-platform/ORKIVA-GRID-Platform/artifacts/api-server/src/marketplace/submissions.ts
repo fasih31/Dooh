@@ -8,7 +8,7 @@ import type { AiTrace } from "../ai/types";
 import { governanceStore } from "../governance/store";
 import { clean, GovernanceError, issueApproval, logAction, permitStatus, uploadCreative } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
-import { recordStore, type StoredRecord } from "./records";
+import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
 import { confirmBooking, holdBooking, quoteBooking, releaseBooking, type Listing, type Quote } from "./commerce";
 
@@ -105,9 +105,10 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
       submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
     },
   };
-  const booking = await holdBooking(session, record.id, creative.title, quote);
+  // The early quote fails fast before the upload; the hold checks again under a lock.
+  const { booking, quote: held } = await holdBooking(session, record.id, creative.title, { screens, from: validFrom, to: validTo, dailyHours });
   record.data.bookingId = booking.id;
-  record.data.price = { subtotalAed: quote.subtotalAed, vatAed: quote.vatAed, totalAed: quote.totalAed, days: quote.days };
+  record.data.price = { subtotalAed: held.subtotalAed, vatAed: held.vatAed, totalAed: held.totalAed, days: held.days };
   await recordStore().put(record);
   await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict });
   return record;
@@ -124,6 +125,12 @@ export async function listSubmissions(session: SessionClaims, statuses?: Submiss
 }
 
 export async function decideSubmission(session: SessionClaims, id: string, input: Record<string, unknown>) {
+  // One decision at a time per ad, so two regulators can't both approve it,
+  // or approve and refuse it, at the same moment.
+  return withLock(`submission:${clean(id, 40)}`, () => decideSubmissionNow(session, id, input));
+}
+
+async function decideSubmissionNow(session: SessionClaims, id: string, input: Record<string, unknown>) {
   if (spaceOf(session) !== "government") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the regulator approves or refuses ads");
   const decision = input.decision === "approve" ? "approve" : input.decision === "refuse" ? "refuse" : null;
   if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose approve or refuse");

@@ -173,3 +173,24 @@ test("support answers from help articles and hands the rest to a person", async 
   assert.equal(replied.status, "answered");
   assert.equal(replied.data.messages.at(-1)!.from, "team");
 });
+
+test("one approval over two areas counts once in the city totals", async () => {
+  const marina = await screen("Dubai Marina");
+  const deira = await screen("Deira");
+  const sent = await submitAd(brand, { title: "Two areas", dataUrl: png, screens: [marina.screen.id, deira.screen.id], validFrom: inDays(0.01), validTo: inDays(3) });
+  await decideSubmission(regulator, sent.id, { decision: "approve" });
+  const report = await governmentReport(regulator, { days: 7 });
+  assert.equal(report.areas.filter((a) => a.approvalsIssued === 1).length, 2);
+  assert.equal(report.totals.approvalsIssued, 1);
+});
+
+test("two regulators deciding the same ad at once give one decision", async () => {
+  const s = (await screen()).screen;
+  const sent = await submitAd(brand, { title: "Race", dataUrl: png, screens: [s.id], validFrom: inDays(0.01), validTo: inDays(3) });
+  const results = await Promise.allSettled([
+    decideSubmission(regulator, sent.id, { decision: "approve" }),
+    decideSubmission(regulator, sent.id, { decision: "refuse", note: "Wrong permit number" }),
+  ]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal((await governanceStore().listApprovals()).length, 1 - results.findIndex((r) => r.status === "fulfilled"));
+});

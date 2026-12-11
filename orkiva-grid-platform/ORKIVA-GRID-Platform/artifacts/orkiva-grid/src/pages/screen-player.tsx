@@ -83,6 +83,8 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   const mediaCache = useRef(new Map<string, { url: string; mime: string }>());
   const timerRef = useRef<number | null>(null);
   const runRef = useRef(0);
+  // While an emergency message covers the screen, no ad counts as played.
+  const coveredRef = useRef(false);
 
   // ---------------------------------------------------------------- play reports (kept across restarts until sent)
   const queue = useCallback((report: PlayReport) => {
@@ -115,6 +117,10 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   const playNext = useCallback(() => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
     finishCurrent();
+    if (coveredRef.current) {
+      setCurrent(null);
+      return;
+    }
     const now = new Date();
     const items = playlistRef.current.filter((item) => !pulledRef.current.has(item.tid) && !playBlockedReason(item.claims, screenId, now));
     if (!items.length) {
@@ -280,9 +286,21 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const pending = readJson<PlayReport[]>(QUEUE_STORE, []).length;
   const shownAlerts = alerts.filter((alert) => Date.parse(alert.validTo) > clock);
   const alert = shownAlerts.find((a) => a.severity === 'emergency') ?? shownAlerts.find((a) => a.severity === 'warning') ?? shownAlerts[0];
+  const covered = Boolean(alert);
+
+  // An alert stops the ad underneath (its time so far is reported) and nothing new
+  // starts until the alert ends; then the playlist carries on.
+  useEffect(() => {
+    if (coveredRef.current === covered) return;
+    coveredRef.current = covered;
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    if (covered) { finishCurrent(); setCurrent(null); }
+    else playNext();
+  }, [covered, finishCurrent, playNext]);
+
+  const pending = readJson<PlayReport[]>(QUEUE_STORE, []).length;
 
   return <div className="relative h-screen w-screen overflow-hidden bg-black text-white" data-testid="screen-player">
     {verifier === 'unsupported' ? <SafeScreen title="This device cannot check approvals" detail="Its browser cannot verify the regulator's signatures, so it will not play any ads. Use a current version of Chrome, Edge, Firefox or Safari." />
