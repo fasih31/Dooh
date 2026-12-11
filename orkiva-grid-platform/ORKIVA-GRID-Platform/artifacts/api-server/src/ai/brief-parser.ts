@@ -30,18 +30,27 @@ const VENUE_WORDS: Array<[string, RegExp]> = [
 
 const ARABIC = /[؀-ۿ]/;
 
+// Dates and clock times look like numbers; remove them before reading money.
+const DATE_OR_TIME = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|\b\d{1,2}:\d{2}\b/g;
+// A bare number followed by one of these words is a count or a length of time, not money.
+const NOT_MONEY_AFTER = /^\s*(?:%|percent|people|persons?|visitors?|screens?|sites?|locations?|days?|weeks?|months?|years?|hours?|hrs?|minutes?|mins?|seconds?|secs?|sec\b|times?|plays?|spots?|impressions?|km|kms|metres?|meters?|inch(?:es)?|"|أيام|يوم|أسابيع|أسبوع|أشهر|شهر|سنة|شاشة|شاشات)/i;
+
 export function parseBudgetAed(text: string): number | null {
-  const normalized = text.replace(/,/g, "").replace(/٬/g, "");
-  const pattern = /(?:aed|dhs?|dirhams?|درهم)?\s*(\d+(?:\.\d+)?)\s*(k|m|thousand|million|ألف|الف|مليون)?\s*(?:aed|dhs?|dirhams?|درهم)?/gi;
+  const normalized = text.replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/٬/g, "").replace(DATE_OR_TIME, " ");
+  // Each suffix must end the token, so "2 months" is not read as "2m".
+  const pattern = /(?:(?<![\p{L}])(aed|dhs?|dirhams?|درهم))?\s*(\d+(?:\.\d+)?)\s*(k|m|mn|thousand|million|ألف|الف|مليون)?(?![\p{L}\d])\s*(aed|dhs?|dirhams?|درهم)?(?![\p{L}])/giu;
   let best: number | null = null;
   for (const match of normalized.matchAll(pattern)) {
-    const raw = match[0].toLowerCase();
-    const hasCurrency = /aed|dh|dirham|درهم/.test(raw);
-    const unit = (match[2] ?? "").toLowerCase();
-    let value = Number(match[1]);
+    const hasCurrency = Boolean(match[1] || match[4]);
+    const unit = (match[3] ?? "").toLowerCase();
+    let value = Number(match[2]);
     if (!Number.isFinite(value)) continue;
+    const after = normalized.slice((match.index ?? 0) + match[0].length);
+    if (!hasCurrency && !unit && NOT_MONEY_AFTER.test(after)) continue;
+    // A bare four-digit year such as 2027 is not a budget.
+    if (!hasCurrency && !unit && value >= 1900 && value <= 2100 && Number.isInteger(value)) continue;
     if (unit === "k" || unit === "thousand" || unit === "ألف" || unit === "الف") value *= 1_000;
-    if (unit === "m" || unit === "million" || unit === "مليون") value *= 1_000_000;
+    if (unit === "m" || unit === "mn" || unit === "million" || unit === "مليون") value *= 1_000_000;
     // Bare numbers below 500 are usually days, weeks or screen counts.
     if (!hasCurrency && !unit && value < 500) continue;
     if (value < 500 || value > 10_000_000) continue;

@@ -50,16 +50,39 @@ export async function saveGeneratedPlan(
   return id;
 }
 
-export async function approvePlan(session: SessionClaims, id: string) {
+export type ApprovePlanResult =
+  | { ok: true; plan: Record<string, unknown> }
+  | { ok: false; reason: "not_found" | "option_required" | "option_not_found" };
+
+/**
+ * Approves a generated plan. When the stored output holds several options
+ * (the AI planner returns alternatives), the buyer must name the one they
+ * authorise, and that option is saved with the approval.
+ */
+export async function approvePlan(session: SessionClaims, id: string, optionId?: string): Promise<ApprovePlanResult> {
+  const current = await getPool().query<{ plan: Record<string, unknown> | null }>(
+    `select plan from ai_plans where id=$1 and organization_id=$2 and status='generated'`,
+    [id, session.organizationId],
+  );
+  if (!current.rows[0]) return { ok: false, reason: "not_found" };
+  const options = Array.isArray(current.rows[0].plan?.plans) ? (current.rows[0].plan!.plans as Array<Record<string, unknown>>) : null;
+  let chosen: Record<string, unknown> | null = null;
+  if (options && options.length) {
+    if (!optionId) return { ok: false, reason: "option_required" };
+    chosen = options.find((option) => option.id === optionId) ?? null;
+    if (!chosen) return { ok: false, reason: "option_not_found" };
+  }
+  const selection = chosen ? { chosenOptionId: optionId, chosenOption: chosen } : {};
   const result = await getPool().query(
-    `update ai_plans set status='approved',approved_by=$1,approved_at=now(),updated_at=now()
+    `update ai_plans set status='approved',approved_by=$1,approved_at=now(),updated_at=now(),
+       plan = coalesce(plan,'{}'::jsonb) || $4::jsonb
      where id=$2 and organization_id=$3 and status='generated'
      returning id,status,brief,plan,"approved_at" as "approvedAt","updated_at" as "updatedAt"`,
-    [session.sub, id, session.organizationId],
+    [session.sub, id, session.organizationId, JSON.stringify(selection)],
   );
-  if (!result.rows[0]) return null;
-  await recordAudit(session, "ai_plan.approved_for_build", id, { status: "approved" });
-  return result.rows[0];
+  if (!result.rows[0]) return { ok: false, reason: "not_found" };
+  await recordAudit(session, "ai_plan.approved_for_build", id, { status: "approved", ...(chosen ? { chosenOptionId: optionId } : {}) });
+  return { ok: true, plan: result.rows[0] };
 }
 
 export async function listPlans(session: SessionClaims) {

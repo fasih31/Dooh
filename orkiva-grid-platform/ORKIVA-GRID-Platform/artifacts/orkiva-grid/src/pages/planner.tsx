@@ -37,9 +37,9 @@ export function Planner() {
   };
 
   const approve = async () => {
-    if (!result?.requestId) return;
+    if (!result?.requestId || !chosen) return;
     setApproving(true); setError('');
-    try { await approvePlannerPlan(result.requestId); setApproved(true); }
+    try { await approvePlannerPlan(result.requestId, chosen); setApproved(true); }
     catch (problem) { setError(problem instanceof Error ? problem.message : 'The approval could not be saved'); }
     finally { setApproving(false); }
   };
@@ -87,7 +87,7 @@ export function Planner() {
 
     {plan && <section className="mt-5 rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-7" data-testid="planner-strategy">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="font-mono text-[9px] uppercase tracking-[.16em] text-muted-foreground">{plan.label}</div><h2 className="mt-1 text-[20px] font-extrabold tracking-[-.04em]">{plan.lines.length} screens, {aed(plan.totalSpendAed)}</h2></div>
-        <button onClick={() => void approve()} disabled={approving || approved || !result?.requestId} data-testid="button-approve-plan" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[11px] font-bold text-primary-foreground disabled:opacity-55">{approving ? <Loader2 size={14} className="animate-spin" /> : <FileCheck2 size={14} />}{approved ? 'Approved for campaign build' : 'Approve this plan'}</button></div>
+        <button onClick={() => void approve()} disabled={approving || approved || !result?.requestId || !chosen} data-testid="button-approve-plan" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[11px] font-bold text-primary-foreground disabled:opacity-55">{approving ? <Loader2 size={14} className="animate-spin" /> : <FileCheck2 size={14} />}{approved ? 'Approved for campaign build' : 'Approve this plan'}</button></div>
       <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-[11px]"><thead className="font-mono text-[9px] uppercase tracking-[.12em] text-muted-foreground"><tr><th className="py-2">Screen</th><th>Share</th><th>Spend</th><th>CPM</th><th>Impressions</th><th>Plays a day</th><th>Why</th></tr></thead>
         <tbody>{plan.lines.map((line) => <tr key={line.screenId} className="border-t border-border/70 align-top"><td className="py-2.5"><div className="font-bold">{line.screenName}</div><div className="text-[10px] text-muted-foreground"><MapPin size={10} className="inline" /> {line.location} · {line.category}</div></td><td className="font-mono">{line.allocationPercent}%</td><td className="font-mono">{aed(line.spendAed)}</td><td className="font-mono">{line.cpm}</td><td className="font-mono">{compact(line.impressions)}</td><td className="font-mono">{line.playsPerDay}</td><td className="text-[10px] text-muted-foreground">{line.reasons.join(' · ')}</td></tr>)}</tbody></table></div>
       {plan.risks.length > 0 && <div className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/10 p-3 text-[11px]"><div className="font-bold">Check before approving</div><ul className="mt-1 list-disc pl-5">{plan.risks.map((risk) => <li key={risk}>{risk}</li>)}</ul></div>}

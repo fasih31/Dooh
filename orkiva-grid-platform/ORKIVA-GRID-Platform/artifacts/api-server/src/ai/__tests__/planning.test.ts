@@ -11,6 +11,18 @@ test("reads budgets written in different ways", () => {
   assert.equal(parseBudgetAed("we have 75k dirhams"), 75000);
   assert.equal(parseBudgetAed("ميزانية 40 ألف درهم"), 40000);
   assert.equal(parseBudgetAed("run for 14 days on 3 screens"), null);
+  assert.equal(parseBudgetAed("AED 1.5m for the launch"), 1500000);
+  assert.equal(parseBudgetAed("2 million dirhams"), 2000000);
+});
+
+test("does not read durations, dates or counts as a budget", () => {
+  assert.equal(parseBudgetAed("Run a brand campaign for 2 months"), null);
+  assert.equal(parseBudgetAed("Start on 2027-02-01 for three weeks"), null);
+  assert.equal(parseBudgetAed("Start 01/02/2027, 600 screens, 2,500 people a day"), null);
+  assert.equal(parseBudgetAed("Launch in 2027 with AED 30,000"), 30000);
+  assert.equal(parseBudgetAed("2 months from 2027-02-01, budget 30k"), 30000);
+  const brief = parseBriefWithRules("Run a brand campaign for 2 months", locations, 30000);
+  assert.equal(brief.budgetAed, 30000);
 });
 
 test("reads flight length", () => {
