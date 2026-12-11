@@ -89,6 +89,6 @@ export const createSupportTicket = (data: { category: string; subject: string; d
 export const resolveSupportTicket = (id: string, resolution: string) => request<SupportTicket>(`/api/screenos/support/tickets/${id}/resolve`, { method: 'POST', body: JSON.stringify({ resolution }) });
 export const generateGovernedAIPlan = (data: { objective: string; market: string; budget: number; audience: string; flight: string }) => request<GovernedAIPlan>('/api/screenos/ai/plan', { method: 'POST', body: JSON.stringify(data) });
 export const savePlannerDraft = (data: PlannerBrief) => request<{ id: string; status: string }>('/api/screenos/ai/plans', { method: 'POST', body: JSON.stringify(data) });
-export const approvePlannerPlan = (id: string) => request<{ id: string; status: string }>(`/api/screenos/ai/plans/${id}/approve`, { method: 'POST', body: '{}' });
+export const approvePlannerPlan = (id: string, optionId?: string) => request<{ id: string; status: string }>(`/api/screenos/ai/plans/${encodeURIComponent(id)}/approve`, { method: 'POST', body: JSON.stringify(optionId ? { optionId } : {}) });
 export const getWorkspacePreferences = () => request<{ preferences: WorkspacePreferences; persistence: string }>('/api/screenos/preferences');
 export const updateWorkspacePreferences = (data: WorkspacePreferences) => request<{ preferences: WorkspacePreferences; updatedAt: string }>('/api/screenos/preferences', { method: 'PUT', body: JSON.stringify(data) });
