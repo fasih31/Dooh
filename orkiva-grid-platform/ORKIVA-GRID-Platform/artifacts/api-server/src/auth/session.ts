@@ -94,6 +94,7 @@ export const demoIdentities: readonly DemoIdentity[] = process.env["ORKIVA_REFER
   { sub: "usr-compliance", email: "compliance@orkiva.demo", password: DEMO_PASSWORD, name: "Zara Rahim", initials: "ZR", role: "ORKIVA Compliance Admin", portal: "compliance", organizationId: "org-orkiva", organizationName: "ORKIVA", homePath: "/app/compliance" },
   { sub: "usr-ai-admin", email: "ai-admin@orkiva.demo", password: DEMO_PASSWORD, name: "Leena Shah", initials: "LS", role: "ORKIVA AI Administrator", portal: "ai-admin", organizationId: "org-orkiva", organizationName: "ORKIVA", homePath: "/app/ai-control" },
   { sub: "usr-admin", email: "admin@orkiva.demo", password: DEMO_PASSWORD, name: "Fasih Rehman", initials: "FR", role: "ORKIVA Platform Administrator", portal: "admin", organizationId: "org-orkiva", organizationName: "ORKIVA", homePath: "/app/admin" },
+  { sub: "usr-regulator", email: "regulator@authority.demo", password: DEMO_PASSWORD, name: "Khalid Al Mansoori", initials: "KA", role: "Regulator", portal: "compliance", organizationId: "org-demo-authority", organizationName: "Demo Advertising Authority", homePath: "/app/regulator" },
   { sub: "usr-super-admin", email: "super-admin@orkiva.demo", password: DEMO_PASSWORD, name: "Maya Chen", initials: "MC", role: "Super Admin", portal: "admin", organizationId: "org-orkiva", organizationName: "ORKIVA", homePath: "/app/admin" },
 ] as const : [];
 
@@ -292,32 +293,37 @@ export function requireSession(req: Request, res: Response): SessionClaims | nul
   return session;
 }
 
+const ROLE_ALIASES: Record<string, string> = {
+  "Advertiser — Individual / SMB": "Campaign Manager",
+  "Advertiser — Brand": "Campaign Manager",
+  "Advertiser — Enterprise": "Campaign Manager",
+  "Agency User": "Campaign Manager",
+  "Agency Manager": "Campaign Manager",
+  "Agency Administrator": "Campaign Manager",
+  "Publisher / Media Owner": "Publisher Operations",
+  "Venue Owner / Partner": "Publisher Operations",
+  "Publisher Operations User": "Publisher Operations",
+  "Publisher Administrator": "Publisher Operations",
+  "Publisher Finance User": "Publisher Finance",
+  "Finance / Billing User": "Publisher Finance",
+  "ORKIVA Finance Admin": "Publisher Finance",
+  "Operations / NOC User": "Operations / NOC",
+  "Support Agent": "Operations / NOC",
+  "ORKIVA AI Administrator": "AI Administrator",
+  "ORKIVA Platform Administrator": "ORKIVA Admin",
+  "Internal ORKIVA Admin": "ORKIVA Admin",
+  "ORKIVA Compliance Admin": "Compliance Reviewer",
+  "Super Admin": "ORKIVA Admin",
+};
+
+export function effectiveRoleOf(role: string): string {
+  return ROLE_ALIASES[role] ?? role;
+}
+
 export function requireRoles(req: Request, res: Response, allowedRoles: readonly string[]): SessionClaims | null {
   const session = requireSession(req, res);
   if (!session) return null;
-  const aliases: Record<string, string> = {
-    "Advertiser — Individual / SMB": "Campaign Manager",
-    "Advertiser — Brand": "Campaign Manager",
-    "Advertiser — Enterprise": "Campaign Manager",
-    "Agency User": "Campaign Manager",
-    "Agency Manager": "Campaign Manager",
-    "Agency Administrator": "Campaign Manager",
-    "Publisher / Media Owner": "Publisher Operations",
-    "Venue Owner / Partner": "Publisher Operations",
-    "Publisher Operations User": "Publisher Operations",
-    "Publisher Administrator": "Publisher Operations",
-    "Publisher Finance User": "Publisher Finance",
-    "Finance / Billing User": "Publisher Finance",
-    "ORKIVA Finance Admin": "Publisher Finance",
-    "Operations / NOC User": "Operations / NOC",
-    "Support Agent": "Operations / NOC",
-    "ORKIVA AI Administrator": "AI Administrator",
-    "ORKIVA Platform Administrator": "ORKIVA Admin",
-    "Internal ORKIVA Admin": "ORKIVA Admin",
-    "ORKIVA Compliance Admin": "Compliance Reviewer",
-    "Super Admin": "ORKIVA Admin",
-  };
-  const effectiveRole = aliases[session.role] ?? session.role;
+  const effectiveRole = effectiveRoleOf(session.role);
   if (!allowedRoles.includes(session.role) && !allowedRoles.includes(effectiveRole)) {
     res.status(403).json({ error: "Your assigned role does not permit this action", code: "ROLE_FORBIDDEN", required: allowedRoles });
     return null;

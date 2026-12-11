@@ -1,0 +1,293 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { deviceFetch, deviceJson, type ApprovalClaims, type Manifest } from '@/lib/governance-client';
+import { canVerifyHere, importSigningKey, msUntilPlayEnds, playBlockedReason, sha256HexOf, verifyToken } from '@/lib/approval-verify';
+
+/**
+ * The screen player. It runs on the screen itself, signed in with the
+ * screen's device key, and plays only ads whose regulator approval it can
+ * verify on the spot: right signature, right screen, right dates and hours,
+ * and the exact file that was approved. Every play is reported to the
+ * tamper-evident play record. A Pull from the regulator stops an ad at once.
+ */
+
+const PLAYER_VERSION = 'web-1';
+const KEY_STORE = 'orkiva.player.deviceKey';
+const PIN_STORE = 'orkiva.player.signingKey';
+const QUEUE_STORE = 'orkiva.player.playQueue';
+const IMAGE_SECONDS = 10;
+const VIDEO_MAX_SECONDS = 60;
+
+type Playable = { tid: string; title: string; claims: ApprovalClaims; url: string; mime: string };
+type PlayReport = { tid: string; creativeSha256: string; startedAt: string; durationMs: number };
+type Pin = { kid: string; x: string };
+
+const readJson = <T,>(key: string, fallback: T): T => {
+  try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }
+};
+
+export function ScreenPlayer() {
+  const [deviceKey, setDeviceKey] = useState<string | null>(() => localStorage.getItem(KEY_STORE));
+  const [pairInput, setPairInput] = useState('');
+  const [pairError, setPairError] = useState('');
+
+  const pair = async () => {
+    const key = pairInput.trim();
+    setPairError('');
+    if (!/^scr-[a-f0-9]{10}\.[A-Za-z0-9_-]{20,}$/.test(key)) return setPairError('That does not look like a screen key. It starts with scr- and was shown once when the screen was registered.');
+    try {
+      const manifest = await deviceJson<Manifest>(key, '/api/player/manifest');
+      localStorage.setItem(KEY_STORE, key);
+      localStorage.setItem(PIN_STORE, JSON.stringify({ kid: manifest.signingKey.kid, x: manifest.signingKey.x } satisfies Pin));
+      setDeviceKey(key);
+    } catch (problem) {
+      setPairError(problem instanceof Error ? problem.message : 'The screen could not be paired');
+    }
+  };
+
+  if (!deviceKey) {
+    return <div className="flex min-h-screen items-center justify-center bg-black p-6 text-white">
+      <div className="w-full max-w-lg space-y-4">
+        <div className="font-mono text-[10px] uppercase tracking-[.2em] text-white/50">ORKIVA GRID · screen player</div>
+        <h1 className="text-2xl font-extrabold">Pair this screen</h1>
+        <p className="text-sm text-white/70">Paste the screen key that was shown when the screen was registered. The screen remembers it and the regulator's signing key, and plays only ads the regulator has approved for it.</p>
+        <input value={pairInput} onChange={(event) => setPairInput(event.target.value)} placeholder="scr-…" autoComplete="off" spellCheck={false} data-testid="input-device-key" className="w-full rounded-lg border border-white/20 bg-white/5 px-3 py-2.5 font-mono text-sm outline-none focus:border-white/60" />
+        {pairError && <p className="text-sm text-red-300">{pairError}</p>}
+        <button onClick={() => void pair()} data-testid="button-pair" className="rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-black">Pair screen</button>
+      </div>
+    </div>;
+  }
+  return <PairedPlayer deviceKey={deviceKey} onUnpair={() => { localStorage.removeItem(KEY_STORE); localStorage.removeItem(PIN_STORE); setDeviceKey(null); }} />;
+}
+
+function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: () => void }) {
+  const [screenName, setScreenName] = useState('');
+  const [screenId, setScreenId] = useState(deviceKey.split('.')[0]!);
+  const [verifier, setVerifier] = useState<'checking' | 'ok' | 'unsupported'>('checking');
+  const [problem, setProblem] = useState('');
+  const [playlist, setPlaylist] = useState<Playable[]>([]);
+  const [current, setCurrent] = useState<{ item: Playable; run: number } | null>(null);
+  const [live, setLive] = useState(false);
+  const [lastSync, setLastSync] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  const [showStatus, setShowStatus] = useState(true);
+
+  const keyRef = useRef<CryptoKey | null>(null);
+  const pulledRef = useRef(new Set<string>());
+  const playlistRef = useRef<Playable[]>([]);
+  const currentRef = useRef<{ item: Playable; startedAt: number } | null>(null);
+  const indexRef = useRef(0);
+  const mediaCache = useRef(new Map<string, { url: string; mime: string }>());
+  const timerRef = useRef<number | null>(null);
+  const runRef = useRef(0);
+
+  // ---------------------------------------------------------------- play reports (kept across restarts until sent)
+  const queue = useCallback((report: PlayReport) => {
+    const pending = readJson<PlayReport[]>(QUEUE_STORE, []);
+    pending.push(report);
+    localStorage.setItem(QUEUE_STORE, JSON.stringify(pending.slice(-5_000)));
+  }, []);
+
+  const flush = useCallback(async () => {
+    const pending = readJson<PlayReport[]>(QUEUE_STORE, []);
+    if (!pending.length) return;
+    const batch = pending.slice(0, 200);
+    const response = await deviceFetch(deviceKey, '/api/player/plays', { method: 'POST', body: JSON.stringify({ plays: batch }) }).catch(() => null);
+    // A batch the server refuses as malformed is dropped so it cannot block the queue; anything else is retried.
+    if (response && (response.ok || response.status === 422)) {
+      const remaining = readJson<PlayReport[]>(QUEUE_STORE, []).slice(batch.length);
+      localStorage.setItem(QUEUE_STORE, JSON.stringify(remaining));
+    }
+  }, [deviceKey]);
+
+  const finishCurrent = useCallback(() => {
+    const playing = currentRef.current;
+    if (!playing) return;
+    currentRef.current = null;
+    const durationMs = Date.now() - playing.startedAt;
+    if (durationMs >= 500) queue({ tid: playing.item.tid, creativeSha256: playing.item.claims.creativeSha256, startedAt: new Date(playing.startedAt).toISOString(), durationMs });
+  }, [queue]);
+
+  // ---------------------------------------------------------------- choose what plays next
+  const playNext = useCallback(() => {
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    finishCurrent();
+    const now = new Date();
+    const items = playlistRef.current.filter((item) => !pulledRef.current.has(item.tid) && !playBlockedReason(item.claims, screenId, now));
+    if (!items.length) {
+      setCurrent(null);
+      timerRef.current = window.setTimeout(() => playNext(), 5_000);
+      return;
+    }
+    const item = items[indexRef.current % items.length]!;
+    indexRef.current += 1;
+    currentRef.current = { item, startedAt: Date.now() };
+    // A new run number makes the same ad start again from the beginning when it is the only one.
+    runRef.current += 1;
+    setCurrent({ item, run: runRef.current });
+    // Stop at the end of the approved hours or dates, even in the middle of the ad.
+    const slot = (item.mime.startsWith('video/') ? VIDEO_MAX_SECONDS : IMAGE_SECONDS) * 1000;
+    timerRef.current = window.setTimeout(() => playNext(), Math.min(slot, msUntilPlayEnds(item.claims, now) + 50));
+  }, [finishCurrent, screenId]);
+
+  const stopIfPulled = useCallback((tid: string) => {
+    pulledRef.current.add(tid);
+    playlistRef.current = playlistRef.current.filter((item) => item.tid !== tid);
+    setPlaylist(playlistRef.current);
+    if (currentRef.current?.item.tid === tid) {
+      setNotice('An ad was withdrawn by the regulator and has stopped.');
+      playNext();
+    }
+  }, [playNext]);
+
+  // ---------------------------------------------------------------- fetch, verify and load the approved ads
+  const sync = useCallback(async () => {
+    try {
+      const manifest = await deviceJson<Manifest>(deviceKey, '/api/player/manifest');
+      setScreenName(`${manifest.screen.name} · ${manifest.screen.area}`);
+      setScreenId(manifest.screen.id);
+      const pin = readJson<Pin | null>(PIN_STORE, null);
+      if (!pin || pin.kid !== manifest.signingKey.kid || pin.x !== manifest.signingKey.x) {
+        setProblem("The regulator's signing key has changed since this screen was paired. Nothing will play until the screen is paired again.");
+        playlistRef.current = [];
+        setPlaylist([]);
+        return;
+      }
+      if (!keyRef.current) keyRef.current = await importSigningKey(pin.x);
+      if (manifest.screen.permitStatus !== 'valid') setProblem(`This screen's permit is ${manifest.screen.permitStatus}, so nothing is approved to play.`);
+      else setProblem('');
+      for (const tid of manifest.pulled) pulledRef.current.add(tid);
+      const next: Playable[] = [];
+      for (const item of manifest.items) {
+        if (pulledRef.current.has(item.tid)) continue;
+        const claims = await verifyToken(item.token, keyRef.current);
+        if (!claims || claims.tid !== item.tid || !claims.screens.includes(manifest.screen.id)) continue;
+        let media = mediaCache.current.get(claims.creativeSha256);
+        if (!media) {
+          const response = await deviceFetch(deviceKey, item.mediaPath).catch(() => null);
+          if (!response?.ok) continue;
+          const bytes = await response.arrayBuffer();
+          // The file must be exactly the one the regulator approved.
+          if ((await sha256HexOf(bytes)) !== claims.creativeSha256) continue;
+          const mime = response.headers.get('content-type') ?? 'application/octet-stream';
+          media = { url: URL.createObjectURL(new Blob([bytes], { type: mime })), mime };
+          mediaCache.current.set(claims.creativeSha256, media);
+        }
+        next.push({ tid: item.tid, title: claims.title, claims, url: media.url, mime: media.mime });
+      }
+      playlistRef.current = next;
+      setPlaylist(next);
+      setLastSync(new Date().toISOString());
+      if (currentRef.current && !next.some((item) => item.tid === currentRef.current?.item.tid)) playNext();
+      if (!currentRef.current) playNext();
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      if (status === 401) setProblem('This screen key is no longer accepted. Pair the screen again.');
+      // Otherwise keep playing what was already verified; dates and hours are still checked before every play.
+    }
+  }, [deviceKey, playNext]);
+
+  // ---------------------------------------------------------------- live channel for Pulls
+  useEffect(() => {
+    if (verifier !== 'ok') return;
+    let stopped = false;
+    let controller: AbortController | null = null;
+    const connect = async (attempt: number) => {
+      if (stopped) return;
+      controller = new AbortController();
+      try {
+        const response = await deviceFetch(deviceKey, '/api/player/events', { signal: controller.signal, headers: { accept: 'text/event-stream' } });
+        if (!response.ok || !response.body) throw new Error('no stream');
+        setLive(true);
+        attempt = 0;
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let cut: number;
+          while ((cut = buffer.indexOf('\n\n')) >= 0) {
+            const block = buffer.slice(0, cut);
+            buffer = buffer.slice(cut + 2);
+            const data = block.split('\n').find((line) => line.startsWith('data: '))?.slice(6);
+            if (!data) continue;
+            try {
+              const event = JSON.parse(data) as { type?: string; tid?: string };
+              if (event.type === 'pull' && event.tid) stopIfPulled(event.tid);
+              if (event.type === 'manifest') void sync();
+            } catch { /* ignore a malformed event */ }
+          }
+        }
+      } catch { /* reconnect below */ }
+      setLive(false);
+      if (!stopped) window.setTimeout(() => void connect(attempt + 1), Math.min(30_000, 1_000 * 2 ** attempt));
+    };
+    void connect(0);
+    return () => { stopped = true; controller?.abort(); };
+  }, [deviceKey, verifier, stopIfPulled, sync]);
+
+  // ---------------------------------------------------------------- start up
+  useEffect(() => {
+    void canVerifyHere().then((ok) => setVerifier(ok ? 'ok' : 'unsupported'));
+  }, []);
+
+  useEffect(() => {
+    if (verifier === 'checking') return;
+    const beat = () => void deviceFetch(deviceKey, '/api/player/heartbeat', { method: 'POST', body: JSON.stringify({ playingTid: currentRef.current?.item.tid ?? null, playerVersion: PLAYER_VERSION, canVerify: verifier === 'ok' }) }).catch(() => undefined);
+    beat();
+    const beatTimer = window.setInterval(beat, 30_000);
+    if (verifier !== 'ok') return () => window.clearInterval(beatTimer);
+    void sync();
+    const syncTimer = window.setInterval(() => void sync(), 30_000);
+    const flushTimer = window.setInterval(() => void flush(), 15_000);
+    const onKey = (event: KeyboardEvent) => { if (event.key === 's') setShowStatus((value) => !value); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.clearInterval(beatTimer); window.clearInterval(syncTimer); window.clearInterval(flushTimer);
+      window.removeEventListener('keydown', onKey);
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      finishCurrent();
+      void flush();
+    };
+  }, [deviceKey, verifier, sync, flush, finishCurrent]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(''), 8_000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const pending = readJson<PlayReport[]>(QUEUE_STORE, []).length;
+
+  return <div className="relative h-screen w-screen overflow-hidden bg-black text-white" data-testid="screen-player">
+    {verifier === 'unsupported' ? <SafeScreen title="This device cannot check approvals" detail="Its browser cannot verify the regulator's signatures, so it will not play any ads. Use a current version of Chrome, Edge, Firefox or Safari." />
+      : problem ? <SafeScreen title="Nothing is playing" detail={problem} />
+      : current ? (current.item.mime.startsWith('video/')
+        ? <video key={`${current.item.tid}-${current.run}`} src={current.item.url} autoPlay muted playsInline onEnded={() => playNext()} className="h-full w-full object-contain" data-testid="player-video" />
+        : <img key={`${current.item.tid}-${current.run}`} src={current.item.url} alt={current.item.title} className="h-full w-full object-contain" data-testid="player-image" />)
+      : <SafeScreen title={screenName || 'Screen ready'} detail="No approved ads to play right now." />}
+
+    {notice && <div className="absolute left-1/2 top-6 -translate-x-1/2 rounded-lg bg-red-600/90 px-4 py-2 text-sm font-bold" data-testid="player-notice">{notice}</div>}
+
+    {showStatus && <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-black/70 px-3 py-2 font-mono text-[10px] text-white/80" data-testid="player-status">
+      <span>{screenName || screenId}</span>
+      <span>{verifier === 'ok' ? 'approvals verified on this screen' : verifier === 'checking' ? 'checking…' : 'cannot verify'}</span>
+      <span className={live ? 'text-emerald-300' : 'text-amber-300'}>{live ? 'live link to regulator' : 'checking every 30 s'}</span>
+      <span>{playlist.length} approved ad{playlist.length === 1 ? '' : 's'}</span>
+      {current && <span>now: {current.item.title}</span>}
+      <span>{pending} play{pending === 1 ? '' : 's'} waiting to send</span>
+      {lastSync && <span>synced {new Date(lastSync).toLocaleTimeString()}</span>}
+      <span className="ml-auto text-white/40">press s to hide</span>
+      <button onClick={onUnpair} className="rounded border border-white/20 px-2 py-0.5 text-white/60 hover:text-white">Unpair</button>
+    </div>}
+  </div>;
+}
+
+function SafeScreen({ title, detail }: { title: string; detail: string }) {
+  return <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-8 text-center" data-testid="player-safe-screen">
+    <div className="font-mono text-[11px] uppercase tracking-[.25em] text-white/40">ORKIVA GRID</div>
+    <div className="text-2xl font-extrabold">{title}</div>
+    <div className="max-w-xl text-sm text-white/60">{detail}</div>
+  </div>;
+}
