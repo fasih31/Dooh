@@ -235,7 +235,7 @@ async function resolveDatabaseSession(token: string): Promise<SessionClaims | nu
   if (!active) return null;
   const perspectives = result.rows.map((row) => ({
     id: assignmentId(row.portal, row.role), label: labelFor(row.portal), role: row.role, portal: row.portal,
-    homePath: row.portal === "admin" ? "/app/admin" : row.portal === "workspace-admin" ? "/app/workspace-admin" : `/app/${row.portal}`,
+    homePath: homePathFor(row.portal, row.role),
     profile: row.profile, organizationId: row.organizationId, organizationName: row.organizationName,
   }));
   await getPool().query("update sessions set last_seen_at=now() where id=$1::uuid", [claims.sessionId]);
@@ -426,3 +426,38 @@ export function createOidcIdentity(input: { sub: string; email: string; name: st
 }
 
 export const demoPassword = DEMO_PASSWORD;
+
+/** Home page for a portal, the same rule the database sessions use. */
+export function homePathFor(portal: PortalId, role = ""): string {
+  if (role === "Regulator") return "/app/regulator";
+  return portal === "admin" ? "/app/admin" : portal === "workspace-admin" ? "/app/workspace-admin" : `/app/${portal}`;
+}
+
+/** A perspective built the same way database sessions build theirs, so both modes agree on ids. */
+export function perspectiveFor(input: { portal: PortalId; role: string; profile?: PerspectiveAssignment["profile"]; organizationId: string; organizationName: string }): PerspectiveAssignment {
+  return {
+    id: assignmentId(input.portal, input.role),
+    label: labelFor(input.portal),
+    role: input.role,
+    portal: input.portal,
+    homePath: homePathFor(input.portal, input.role),
+    profile: input.profile ?? profileFor(input.role, input.portal),
+    organizationId: input.organizationId,
+    organizationName: input.organizationName,
+  };
+}
+
+/** Keep an account in memory so its signed sessions verify when no database is configured. */
+export function rememberIdentity(identity: DemoIdentity): void {
+  registeredIdentities.set(identity.sub, identity);
+}
+
+/** End every session of one person, for example after a password change. */
+export async function revokeAllSessionsFor(sub: string): Promise<void> {
+  for (const [sessionId, entry] of activeSessions) {
+    if (entry.sub !== sub) continue;
+    activeSessions.delete(sessionId);
+    revokedSessions.add(sessionId);
+  }
+  if (databaseConfigured()) await getPool().query("update sessions set revoked_at=now() where identity_id=$1 and revoked_at is null", [sub]);
+}

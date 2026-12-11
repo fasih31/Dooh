@@ -216,6 +216,7 @@ const protectedRouteEntries = [
   "/activity", "/settings", "/app/advertiser", "/app/agency", "/app/publisher",
   "/app/creative", "/app/approvals", "/app/finance", "/app/operations",
   "/app/compliance", "/app/ai-control", "/app/admin", "/auth/sso",
+  "/auth/verify-email", "/auth/forgot-password", "/auth/reset-password", "/auth/accept-invite",
   ...marketplaceRoutes(),
 ];
 const privateHtml = template

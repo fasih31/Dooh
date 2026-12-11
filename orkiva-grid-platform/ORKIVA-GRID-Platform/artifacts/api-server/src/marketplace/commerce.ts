@@ -5,6 +5,7 @@ import { governanceStore, type ScreenRecord } from "../governance/store";
 import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus } from "../governance/service";
 import type { DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord, withLock } from "./records";
+import { notifyPayment, notifyPayout } from "./notify";
 import { spaceOf } from "./spaces";
 
 /**
@@ -325,6 +326,7 @@ async function payInvoiceNow(session: SessionClaims, id: string) {
   };
   await records.put(paid);
   await logAction(session, "invoice.paid", found.id, { totalAed: found.data.totalAed, live: result.live });
+  await notifyPayment(paid);
   return withState(paid);
 }
 
@@ -345,6 +347,7 @@ async function markInvoicePaidNow(session: SessionClaims, id: string, input: Rec
   const paid: StoredRecord<Invoice> = { ...found, status: "paid", updatedAt: at, data: { ...found.data, payment: { provider: "Bank transfer", reference, live: true, at, by: session.name } } };
   await records.put(paid);
   await logAction(session, "invoice.marked_paid", found.id, { reference });
+  await notifyPayment(paid);
   return withState(paid);
 }
 
@@ -406,8 +409,8 @@ export async function decidePayout(session: SessionClaims, id: string, input: Re
 
 async function decidePayoutNow(session: SessionClaims, id: string, input: Record<string, unknown>) {
   if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team sends payouts");
-  const decision = input.decision === "send" ? "send" : input.decision === "reject" ? "reject" : null;
-  if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose send or reject");
+  const decision = input.decision === "send" ? "send" : input.decision === "reject" ? "reject" : input.decision === "paid-by-transfer" ? "paid-by-transfer" : null;
+  if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose send, paid by transfer, or reject");
   const note = clean(input.note, 300);
   if (decision === "reject" && note.length < 5) throw new GovernanceError(422, "NOTE_REQUIRED", "Say why, so the owner knows what to fix");
   const records = recordStore();
@@ -419,7 +422,18 @@ async function decidePayoutNow(session: SessionClaims, id: string, input: Record
     const rejected = { ...found, status: "rejected", updatedAt: at, data: { ...found.data, decision: { by: session.name, at, note } } };
     await records.put(rejected);
     await logAction(session, "payout.rejected", found.id, { note });
+    await notifyPayout(rejected);
     return rejected;
+  }
+  if (decision === "paid-by-transfer") {
+    // The team paid the owner by bank transfer outside ORKIVA and records it here.
+    const reference = clean(input.reference, 80);
+    if (reference.length < 4) throw new GovernanceError(422, "REFERENCE_REQUIRED", "Give the bank transfer reference");
+    const paid = { ...found, status: "paid", updatedAt: at, data: { ...found.data, decision: { by: session.name, at, note, provider: "Bank transfer", reference, live: true } } };
+    await records.put(paid);
+    await logAction(session, "payout.marked_paid", found.id, { amountAed: found.data.amountAed, reference });
+    await notifyPayout(paid);
+    return paid;
   }
   let result;
   try {
@@ -433,6 +447,7 @@ async function decidePayoutNow(session: SessionClaims, id: string, input: Record
   const sent = { ...found, status: "paid", updatedAt: at, data: { ...found.data, decision: { by: session.name, at, note, provider: result.provider, reference: result.reference, live: result.live } } };
   await records.put(sent);
   await logAction(session, "payout.sent", found.id, { amountAed: found.data.amountAed, live: result.live });
+  await notifyPayout(sent);
   return sent;
 }
 

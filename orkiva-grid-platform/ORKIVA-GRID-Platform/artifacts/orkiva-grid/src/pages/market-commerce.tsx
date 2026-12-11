@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import {
   adminOverview, aed, decidePayout, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
   requestPayout, saveListing, when, type InvoiceRow, type ListingRow,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
+import { registerScreen } from '@/lib/governance-client';
+import { invitePerson } from '@/lib/account-client';
+import { useWorkspace } from '@/lib/workspace-context';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' });
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : 'Something went wrong');
@@ -67,11 +70,68 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
   </div>;
 }
 
+function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
+  const [shown, setShown] = useState(open);
+  const [form, setForm] = useState({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '' });
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [added, setAdded] = useState<{ name: string; deviceKey: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true); setProblem('');
+    try {
+      const result = await registerScreen({
+        name: form.name.trim(), area: form.area.trim(), venue: form.venue.trim() || undefined,
+        permitRef: form.permitRef.trim() || undefined, permitExpiresOn: form.permitExpiresOn || undefined,
+      });
+      setAdded({ name: result.screen.name, deviceKey: result.deviceKey });
+      setForm({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '' });
+      onAdded();
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+
+  if (added) return <div className={`${card} border-emerald-500/40`} data-testid="screen-added">
+    <b className="text-[14px]">{added.name} is added. Set its price below to list it.</b>
+    <p className="mt-2 text-[12px] text-muted-foreground">This is the screen's player key. Enter it on the screen's player page so it can show approved ads. Copy it now: it is shown only once.</p>
+    <code className="mt-2 block break-all rounded-lg bg-muted px-3 py-2 text-[12px]">{added.deviceKey}</code>
+    <div className="mt-3 flex flex-wrap gap-2">
+      <button className={quiet} onClick={() => { void navigator.clipboard?.writeText(added.deviceKey).then(() => setCopied(true)); }}>{copied ? 'Copied' : 'Copy key'}</button>
+      <Link href="/screen-player" className={quiet}>Open the player page</Link>
+      <button className={quiet} onClick={() => { setAdded(null); setCopied(false); setShown(true); }}>Add another screen</button>
+    </div>
+  </div>;
+
+  if (!shown) return <button className={primary} onClick={() => setShown(true)} data-testid="add-screen-open">Add a screen</button>;
+
+  return <form className={card} onSubmit={submit} data-testid="add-screen">
+    <b className="text-[14px]">Add a screen</b>
+    <p className="mt-1 text-[12px] text-muted-foreground">Brands can book it once it has a valid permit and a price. You can add the permit later.</p>
+    <div className="mt-3 grid gap-3 sm:grid-cols-3">
+      <label><span className={label}>Screen name</span><input className={field} required minLength={2} placeholder="e.g. Marina Walk north" value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
+      <label><span className={label}>Area</span><input className={field} required minLength={2} placeholder="e.g. Dubai Marina" value={form.area} onChange={(e) => set({ area: e.target.value })} /></label>
+      <label><span className={label}>Venue (optional)</span><input className={field} placeholder="Mall, roadside, lobby…" value={form.venue} onChange={(e) => set({ venue: e.target.value })} /></label>
+      <label><span className={label}>Permit number (optional)</span><input className={field} value={form.permitRef} onChange={(e) => set({ permitRef: e.target.value })} /></label>
+      <label><span className={label}>Permit expiry</span><input className={field} type="date" value={form.permitExpiresOn} onChange={(e) => set({ permitExpiresOn: e.target.value })} /></label>
+    </div>
+    <Problem text={problem} />
+    <div className="mt-3 flex flex-wrap gap-2">
+      <button className={primary} disabled={busy}>{busy ? 'Adding…' : 'Add screen'}</button>
+      <button type="button" className={quiet} onClick={() => setShown(false)}>Cancel</button>
+    </div>
+  </form>;
+}
+
 export function ListingsPage() {
   const data = useLoad(() => listListings().then((r) => r.screens));
-  return <Page testId="listings" title="Prices and slots" intro="Set what each screen costs per day and how many ads it can show at once. A screen needs a price and a valid permit before brands can book it.">
+  const { session } = useWorkspace();
+  const canAdd = session?.portal === 'publisher' || session?.portal === 'compliance';
+  return <Page testId="listings" title="Your screens" intro="Add your screens, then set what each one costs per day and how many ads it can show at once. A screen needs a price and a valid permit before brands can book it.">
     <Problem text={data.error} onRetry={data.refresh} />
-    {!data.data ? (data.error ? null : <Loading />) : data.data.length === 0 ? <div className={card}>You have no screens yet.</div> : <div className="space-y-3">
+    {canAdd && data.data && <AddScreen open={data.data.length === 0} onAdded={() => void data.refresh()} />}
+    {!data.data ? (data.error ? null : <Loading />) : data.data.length === 0 ? <div className={card}>You have no screens yet. Add your first one above.</div> : <div className="space-y-3">
       {data.data.map((row) => <ListingEditor key={row.screenId} row={row} onSaved={() => void data.refresh()} />)}
     </div>}
   </Page>;
@@ -183,6 +243,38 @@ export function EarningsPage() {
 
 // ------------------------------------------------------------------ ORKIVA team: admin
 
+function InvitePeople() {
+  const { session } = useWorkspace();
+  const [form, setForm] = useState({ email: '', name: '', kind: 'regulator' as 'regulator' | 'team', organizationName: '' });
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [message, setMessage] = useState('');
+  if (session?.role !== 'Super Admin') return null;
+  const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true); setProblem(''); setMessage('');
+    try {
+      await invitePerson({ email: form.email.trim(), name: form.name.trim(), kind: form.kind, organizationName: form.kind === 'regulator' ? form.organizationName.trim() || undefined : undefined });
+      setMessage(`Invitation sent to ${form.email.trim()}. The link works for 7 days.`);
+      setForm((current) => ({ ...current, email: '', name: '' }));
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+  return <form className={card} onSubmit={submit} data-testid="invite-people">
+    <b className="text-[14px]">Invite a government reviewer or a team member</b>
+    <p className="mt-1 text-[12px] text-muted-foreground">Government reviewers approve or refuse ads before they play. Team members see this admin page and send payouts. Each person gets an email to set their password.</p>
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <label><span className={label}>Who</span><select className={field} value={form.kind} onChange={(e) => set({ kind: e.target.value as 'regulator' | 'team' })}><option value="regulator">Government reviewer</option><option value="team">ORKIVA team member</option></select></label>
+      {form.kind === 'regulator' && <label><span className={label}>Government office</span><input className={field} placeholder="e.g. Dubai Municipality" value={form.organizationName} onChange={(e) => set({ organizationName: e.target.value })} /></label>}
+      <label><span className={label}>Full name</span><input className={field} required minLength={2} value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
+      <label><span className={label}>Email</span><input className={field} required type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} /></label>
+    </div>
+    <Problem text={problem} />
+    {message && <p className="mt-2 text-[12px] text-emerald-600">{message}</p>}
+    <button className={`${primary} mt-3`} disabled={busy}>{busy ? 'Sending…' : 'Send invitation'}</button>
+  </form>;
+}
+
 export function AdminOverviewPage() {
   const data = useLoad(() => adminOverview());
   const [problem, setProblem] = useState('');
@@ -223,9 +315,13 @@ export function AdminOverviewPage() {
         <h2 className="pt-2 text-[15px] font-extrabold">Payouts to send</h2>
         {waiting.length === 0 ? <div className={card}>No payouts waiting.</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{p.data.ownerName}</b><div className="text-[12px] text-muted-foreground">Asked by {p.data.requestedBy} · {when(p.data.requestedAt)}</div></div><b className="text-[16px]">{aed(p.data.amountAed)}</b></div>
-          <input className={`${field} mt-3`} placeholder="Note (needed to reject)" value={note(p.id)} onChange={(e) => setNoteFor(p.id, e.target.value)} />
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <input className={field} placeholder="Note (needed to reject)" value={note(p.id)} onChange={(e) => setNoteFor(p.id, e.target.value)} />
+            <input className={field} placeholder="Bank transfer reference, if you paid by transfer" value={note(`ref-${p.id}`)} onChange={(e) => setNoteFor(`ref-${p.id}`, e.target.value)} />
+          </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button className={primary} disabled={busy === p.id} onClick={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id)))}>Send payout</button>
+            <button className={primary} disabled={busy === p.id} onClick={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id)))}>Send with payment provider</button>
+            <button className={quiet} disabled={busy === p.id || note(`ref-${p.id}`).trim().length < 4} onClick={() => run(p.id, () => decidePayout(p.id, 'paid-by-transfer', note(p.id), note(`ref-${p.id}`).trim()))}>Mark paid by bank transfer</button>
             <button className={quiet} disabled={busy === p.id || note(p.id).trim().length < 5} onClick={() => run(p.id, () => decidePayout(p.id, 'reject', note(p.id)))}>Reject</button>
           </div>
         </div>)}</div>}
@@ -238,6 +334,8 @@ export function AdminOverviewPage() {
             <button className={quiet} disabled={busy === row.id || note(row.id).trim().length < 4} onClick={() => run(row.id, () => markInvoicePaid(row.id, note(row.id)))}>Mark paid by bank transfer</button>
           </div>
         </div>)}</div>}
+
+        <InvitePeople />
 
         <h2 className="pt-2 text-[15px] font-extrabold">Companies</h2>
         <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[12px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Name</th><th className="p-3">Type</th><th className="p-3 text-right">Screens</th><th className="p-3 text-right">Bookings</th><th className="p-3 text-right">Paid</th></tr></thead><tbody>

@@ -103,7 +103,7 @@ const portalCopy: Record<PortalId, PortalCopy> = {
     description:
       "See what is available, approve suitable advertising, check screen health, and follow venue revenue.",
     action: "Add a screen",
-    actionHref: "/screenos/publisher/assets/new",
+    actionHref: "/listings",
     boardEyebrow: "NETWORK INVENTORY",
     boardTitle: "Asset yield and availability",
     boardHref: "/screenos/publisher",
@@ -448,8 +448,8 @@ const quickActions: Record<PortalId, QuickAction[]> = {
     },
     {
       label: "Add a screen",
-      detail: "Create a listing for verification.",
-      href: "/screenos/publisher/assets/new",
+      detail: "Add a screen, then set its price.",
+      href: "/listings",
       icon: Gauge,
     },
     {

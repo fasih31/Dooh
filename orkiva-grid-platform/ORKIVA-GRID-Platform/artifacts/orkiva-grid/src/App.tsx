@@ -94,6 +94,7 @@ import { AuthPage } from "@/pages/auth";
 import { PortalHome } from "@/pages/portal-home";
 import { PublicCatalogueRoute } from "@/pages/public-detail";
 import { AuthStatePage } from "@/pages/auth-state";
+import { AccountLinkPage } from "@/pages/account-pages";
 import { Onboarding } from "@/pages/onboarding";
 import { PublisherAssetBuilder } from "@/pages/publisher-asset-builder";
 import { PublisherAssetDetail } from "@/pages/publisher-asset-detail";
@@ -2721,6 +2722,10 @@ function Router() {
           path="/create-account"
           component={() => <AuthPage mode="create-account" />}
         />
+        <Route path="/auth/verify-email" component={() => <AccountLinkPage kind="verify" />} />
+        <Route path="/auth/forgot-password" component={() => <AccountLinkPage kind="forgot" />} />
+        <Route path="/auth/reset-password" component={() => <AccountLinkPage kind="reset" />} />
+        <Route path="/auth/accept-invite" component={() => <AccountLinkPage kind="invite" />} />
         <Route path="/auth/:state" component={AuthStatePage} />
 
         <Route

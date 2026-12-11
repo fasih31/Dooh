@@ -19,6 +19,7 @@ import { referenceAuthenticationEnabled } from "../security/config";
 import { finishOidc, startOidc } from "../auth/oidc";
 import { databaseConfigured } from "@workspace/db";
 import { provisionReferenceIdentity } from "../persistence/auth-repository";
+import { signInWithPassword } from "../auth/accounts";
 
 const router: IRouter = Router();
 type LoginFailure = { count: number; windowStartedAt: number };
@@ -101,10 +102,9 @@ router.get("/auth/demo-accounts", (_req, res) => {
 });
 
 router.post("/auth/login", async (req, res, next) => {
-  if (!requireReferenceAuthentication(res)) return;
-  const email = typeof req.body?.email === "string" ? req.body.email : "";
+  const email = typeof req.body?.email === "string" ? req.body.email.slice(0, 320) : "";
   const password =
-    typeof req.body?.password === "string" ? req.body.password : "";
+    typeof req.body?.password === "string" ? req.body.password.slice(0, 300) : "";
   const now = Date.now();
   trimFailures(accountFailures, now);
   trimFailures(ipFailures, now);
@@ -119,48 +119,60 @@ router.post("/auth/login", async (req, res, next) => {
     res.setHeader("Retry-After", "900");
     logger.warn(
       { event: "auth.login.rate_limited", requestId: req.id, sourceIp: req.ip },
-      "Reference login rate limit enforced",
+      "Login rate limit enforced",
     );
     return res.status(429).json({
-      error: "Too many unsuccessful attempts. Try again later.",
+      error: "Too many unsuccessful attempts. Wait 15 minutes, or reset your password.",
       code: "LOGIN_RATE_LIMITED",
     });
   }
-  const identity = authenticateDemoIdentity(email, password);
-  if (!identity) {
-    const accountFailure = recordFailure(accountFailures, account, now);
-    recordFailure(ipFailures, ip, now);
-    logger.warn(
+  try {
+    // Reference builds keep their demo personas; everyone else signs in with
+    // the password account they created and confirmed.
+    const demo = referenceAuthenticationEnabled() ? authenticateDemoIdentity(email, password) : null;
+    let issued: { token: string; session: import("../auth/session").SessionClaims } | null = null;
+    if (demo) {
+      issued = createSession(demo);
+      await persistSession(issued.session);
+    } else {
+      const result = await signInWithPassword(email, password);
+      if (result.ok) issued = result.issued;
+      else if (result.code !== "INVALID_CREDENTIALS") {
+        const message = {
+          EMAIL_NOT_VERIFIED: "Confirm your email first. Open the link we sent you, or ask for a new one.",
+          ACCOUNT_SUSPENDED: "This account is suspended. Contact ORKIVA support.",
+          INVITE_PENDING: "Finish your invitation first. Open the link in your invitation email, or reset your password.",
+        }[result.code];
+        return res.status(403).json({ error: message, code: result.code });
+      }
+    }
+    if (!issued) {
+      const accountFailure = recordFailure(accountFailures, account, now);
+      recordFailure(ipFailures, ip, now);
+      logger.warn(
+        { event: "auth.login.failed", requestId: req.id, sourceIp: req.ip, attempt: accountFailure.count },
+        "Login rejected",
+      );
+      return res.status(401).json({
+        error: "Email or password is incorrect",
+        code: "INVALID_CREDENTIALS",
+      });
+    }
+    accountFailures.delete(account);
+    logger.info(
       {
-        event: "auth.login.failed",
+        event: "auth.login.succeeded",
         requestId: req.id,
-        sourceIp: req.ip,
-        attempt: accountFailure.count,
+        actorId: issued.session.sub,
+        organizationId: issued.session.organizationId,
+        role: issued.session.role,
+        sessionId: issued.session.sessionId,
       },
-      "Reference login rejected",
+      "Session issued",
     );
-    return res.status(401).json({
-      error: "Email or password is incorrect",
-      code: "INVALID_CREDENTIALS",
-    });
-  }
-  accountFailures.delete(account);
-  const issued = createSession(identity);
-  try { await persistSession(issued.session); } catch (error) { return next(error); }
-  logger.info(
-    {
-      event: "auth.login.succeeded",
-      requestId: req.id,
-      actorId: issued.session.sub,
-      organizationId: issued.session.organizationId,
-      role: issued.session.role,
-      sessionId: issued.session.sessionId,
-    },
-    "Reference session issued",
-  );
-  return res.json(issued);
+    return res.json(issued);
+  } catch (error) { return next(error); }
 });
-
 router.post("/auth/register", async (req, res, next) => {
   if (!requireReferenceAuthentication(res)) return;
   const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";

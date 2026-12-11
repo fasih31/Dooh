@@ -19,6 +19,7 @@ import {
 import { Link, useLocation } from "wouter";
 import { useWorkspace, type PortalId } from "@/lib/workspace-context";
 import { apiUrl } from "@/lib/api-url";
+import { PasswordSignup, ResendConfirmation } from "@/pages/account-pages";
 
 type DemoAccount = {
   email: string;
@@ -123,6 +124,7 @@ export function AuthPage({
   const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const [registration, setRegistration] = useState({
     name: "",
     email: "",
@@ -222,6 +224,7 @@ export function AuthPage({
     event.preventDefault();
     setPending(true);
     setError("");
+    setErrorCode("");
     try {
       const next = await login(email, password);
       if (authEntry.startTour)
@@ -229,6 +232,7 @@ export function AuthPage({
       navigate(authorizedReturnPath(next, authEntry.returnTo));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Sign in failed");
+      setErrorCode((reason as { code?: string })?.code ?? "");
     } finally {
       setPending(false);
     }
@@ -317,8 +321,10 @@ export function AuthPage({
             </div>
           </div>
           <div className="relative flex items-center gap-2 font-mono text-[8px] uppercase tracking-[.14em] text-white/25">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#2dd4bf]" /> Reference
-            environment · production identity provider commissioning required
+            <span className="h-1.5 w-1.5 rounded-full bg-[#2dd4bf]" />{" "}
+            {isReferenceSandbox
+              ? "Reference environment · sample accounts only"
+              : "Passwords are stored hashed · sessions expire after 2 hours"}
           </div>
         </aside>
 
@@ -334,11 +340,7 @@ export function AuthPage({
               <ArrowLeft size={14} /> Back to website
             </Link>
             <span className="hidden text-[10px] text-white/34 sm:block">
-              {!isReferenceSandbox ? (
-                <Link href="/contact" className="font-bold text-[#9b8aff]">
-                  Request commissioned access
-                </Link>
-              ) : mode === "sign-in" ? (
+              {mode === "sign-in" ? (
                 <>
                   New to GRID?{" "}
                   <Link
@@ -350,7 +352,7 @@ export function AuthPage({
                 </>
               ) : (
                 <>
-                  Already have access?{" "}
+                  Already have an account?{" "}
                   <Link
                     href="/sign-in"
                     className="ml-1 font-bold text-[#9b8aff]"
@@ -377,15 +379,15 @@ export function AuthPage({
                   <p className="mt-2 text-[12px] leading-5 text-white/58">
                     {isReferenceSandbox
                       ? "Choose a local reference persona or enter assigned credentials."
-                      : "Production identity is fail-closed. Use your assigned Microsoft work account; ORKIVA does not issue or store a separate password."}
+                      : "Use the email and password you signed up with."}
                   </p>
-                  {isReferenceSandbox ? (
-                    <>
+                  <>
                       <label className="mt-7 block">
-                        <span className="auth-label">Work email</span>
+                        <span className="auth-label">Email</span>
                         <input
                           data-testid="input-sign-in-email"
                           type="email"
+                          autoComplete="email"
                           required
                           value={email}
                           onChange={(event) => setEmail(event.target.value)}
@@ -398,6 +400,7 @@ export function AuthPage({
                           <input
                             data-testid="input-sign-in-password"
                             type={showPassword ? "text" : "password"}
+                            autoComplete="current-password"
                             required
                             value={password}
                             onChange={(event) =>
@@ -441,20 +444,23 @@ export function AuthPage({
                       {error && (
                         <div
                           role="alert"
-                          className="mt-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2.5 text-[10px] text-red-200"
+                          className="mt-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2.5 text-[13px] leading-5 text-red-200"
                         >
                           {error}
                         </div>
                       )}
+                      {errorCode === "EMAIL_NOT_VERIFIED" && (
+                        <ResendConfirmation email={email} />
+                      )}
                       <button
                         data-testid="button-sign-in"
-                        disabled={pending || !isReferenceSandbox}
-                        className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#7457ff] px-4 py-3.5 text-[12px] font-extrabold shadow-[0_14px_40px_rgba(116,87,255,.25)] disabled:opacity-60"
+                        disabled={pending}
+                        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7457ff] px-4 py-3.5 text-[14px] font-extrabold shadow-[0_14px_40px_rgba(116,87,255,.25)] disabled:opacity-60"
                       >
                         {pending ? "Verifying…" : "Sign in"}{" "}
                         <ArrowRight size={14} />
                       </button>
-                      <div className="mt-4 flex items-center justify-between text-[10px] text-white/52">
+                      <div className="mt-4 flex items-center justify-between gap-3 text-[12px] text-white/52">
                         {isReferenceSandbox && (
                           <span>
                             Reference password:{" "}
@@ -470,50 +476,31 @@ export function AuthPage({
                           Forgot password?
                         </Link>
                       </div>
-                      <div className="mt-4 grid grid-cols-2 gap-2">
-                        <Link
-                          href="/auth/passwordless"
-                          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/[.08] px-3 py-2 text-center text-[8px] font-bold text-white/38 hover:text-white"
-                        >
-                          Email sign-in link
-                        </Link>
+                      {isReferenceSandbox ? (
+                        <div className="mt-4 grid grid-cols-2 gap-2">
+                          <Link
+                            href="/auth/passwordless"
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/[.08] px-3 py-2 text-center text-[11px] font-bold text-white/45 hover:text-white"
+                          >
+                            Email sign-in link
+                          </Link>
+                          <a
+                            href={apiUrl("/api/auth/oidc/start")}
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/[.08] px-3 py-2 text-center text-[11px] font-bold text-white/45 hover:text-white"
+                          >
+                            Organization SSO
+                          </a>
+                        </div>
+                      ) : (
                         <a
                           href={apiUrl("/api/auth/oidc/start")}
-                          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/[.08] px-3 py-2 text-center text-[8px] font-bold text-white/38 hover:text-white"
+                          className="mt-4 inline-flex min-h-11 items-center gap-2 text-[12px] font-bold text-white/45 hover:text-white"
                         >
-                          Organization SSO
+                          <LockKeyhole size={13} /> ORKIVA team? Sign in with
+                          Microsoft
                         </a>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      {error && (
-                        <div
-                          role="alert"
-                          className="mt-5 rounded-lg border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm text-red-200"
-                        >
-                          {error}
-                        </div>
                       )}
-                      <a
-                        href={apiUrl("/api/auth/oidc/start")}
-                        className="mt-7 flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-[#7457ff] px-5 py-4 text-base font-extrabold shadow-[0_14px_40px_rgba(116,87,255,.25)] transition hover:bg-[#8068ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9b8aff]"
-                      >
-                        Continue with Microsoft <ArrowRight size={18} />
-                      </a>
-                      <div className="mt-4 flex items-start gap-3 rounded-xl border border-white/[.08] bg-white/[.025] p-4 text-sm leading-6 text-white/58">
-                        <LockKeyhole
-                          size={18}
-                          className="mt-0.5 shrink-0 text-[#2dd4bf]"
-                        />
-                        <span>
-                          Use the Microsoft account invited by your
-                          organization. Access is granted only through an
-                          assigned ORKIVA role group.
-                        </span>
-                      </div>
-                    </>
-                  )}
+                  </>
                 </form>
                 {isReferenceSandbox ? (
                   <section className="auth-perspective-panel">
@@ -569,23 +556,28 @@ export function AuthPage({
                     </div>
                   </section>
                 ) : (
-                  <section className="rounded-2xl border border-amber-400/20 bg-amber-400/[.06] p-6">
-                    <LockKeyhole size={22} className="text-amber-200" />
+                  <section className="self-start rounded-2xl border border-white/[.08] bg-white/[.025] p-6">
+                    <Sparkles size={22} className="text-[#42e2d0]" />
                     <h3 className="mt-5 text-xl font-extrabold">
-                      Production access uses organization SSO
+                      New to ORKIVA GRID?
                     </h3>
-                    <p className="mt-3 text-sm leading-6 text-white/62">
-                      Password login and self-registration are unavailable in
-                      production. Continue with Microsoft; access is granted
-                      only when your Entra account is assigned to an ORKIVA
-                      group and completes the tenant MFA policy.
-                    </p>
+                    <ul className="mt-4 space-y-3 text-[14px] leading-6 text-white/65">
+                      <li className="flex gap-2">
+                        <Check size={16} className="mt-1 shrink-0 text-[#2dd4bf]" />
+                        Brands pick screens on the map, upload an ad and pay
+                        once it is approved.
+                      </li>
+                      <li className="flex gap-2">
+                        <Check size={16} className="mt-1 shrink-0 text-[#2dd4bf]" />
+                        Screen owners list their screens, set a daily price
+                        and get paid for each booking.
+                      </li>
+                    </ul>
                     <Link
-                      href="/contact"
-                      className="mt-6 inline-flex items-center gap-2 text-xs font-extrabold text-amber-100"
+                      href="/create-account"
+                      className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-5 text-[13px] font-extrabold text-[#090b15]"
                     >
-                      Need access? Contact your administrator{" "}
-                      <ArrowRight size={14} />
+                      Create a free account <ArrowRight size={14} />
                     </Link>
                   </section>
                 )}
@@ -702,27 +694,7 @@ export function AuthPage({
                 </button>
               </form>
             ) : (
-              <section className="mx-auto w-full max-w-[560px] rounded-[26px] border border-amber-400/20 bg-amber-400/[.06] p-7 md:p-9">
-                <LockKeyhole size={24} className="text-amber-200" />
-                <div className="mt-6 font-mono text-[10px] uppercase tracking-[.14em] text-amber-200">
-                  PRODUCTION REGISTRATION BOUNDARY
-                </div>
-                <h2 className="mt-3 text-[32px] font-extrabold tracking-[-.05em]">
-                  Self-registration is disabled.
-                </h2>
-                <p className="mt-4 text-sm leading-7 text-white/64">
-                  Production onboarding requires verified identity, organization
-                  approval, tenant assignment and the configured MFA/KYB
-                  policies. Reference workspace creation is intentionally
-                  unavailable.
-                </p>
-                <Link
-                  href="/contact"
-                  className="mt-7 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-xs font-extrabold text-[#090b15]"
-                >
-                  Request commissioned access <ArrowRight size={14} />
-                </Link>
-              </section>
+              <PasswordSignup />
             )}
           </div>
         </main>
