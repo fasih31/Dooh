@@ -10,6 +10,9 @@ _Replace the heading above with the project's name, and this line with one sente
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Required env: `DATABASE_URL` — Postgres connection string
+- `pnpm --filter @workspace/api-server test` — unit tests for pricing, Screen Passport, proof-of-play signing, the audit chain and approval messages
+- `node scripts/verify-orkiva-growth.mjs` — end-to-end check of venues, AED buying, approval links, proof of play and AI approvals against a running reference server (`ORKIVA_DEMO_API_URL`, `ORKIVA_DEMO_PASSWORD`)
+- Growth env: `ORKIVA_POP_SIGNING_KEY` (32+ bytes, required in production; signs proof-of-play receipts), `ORKIVA_POP_KEY_ID`, `ORKIVA_POP_PREVIOUS_KEYS` (`keyId:secret,...` so old receipts still verify after rotation), `ORKIVA_PUBLIC_APP_ORIGIN` and `ORKIVA_PUBLIC_APP_BASE_PATH` (used to build approval links)
 
 ## Stack
 
@@ -22,7 +25,8 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- Local venues, AED buying and trust: API in `artifacts/api-server/src/growth/` (service, routes in `src/routes/growth.ts`), tables in `lib/db/migrations/0003_local_venues_buy_trust.sql`, screens in `artifacts/orkiva-grid/src/pages/` (`local-venues`, `easy-buy`, `approve-order`, `proof-center`)
+- Approval messages go through the `ApprovalMessenger` hook in `growth/approval-messaging.ts`; the default only records the message in `message_outbox` and sends nothing
 
 ## Architecture decisions
 
@@ -38,7 +42,9 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Money is whole fils (AED x 100). Fees and VAT are computed in `growth/pricing.ts` only.
+- `trust_audit_log` is append-only (a trigger blocks UPDATE and DELETE); entries are hash-chained.
+- An AI-recommended purchase can be executed only after a person approves it; the refusal is itself audited.
 
 ## Pointers
 

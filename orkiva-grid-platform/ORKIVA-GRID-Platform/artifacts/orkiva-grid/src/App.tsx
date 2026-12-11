@@ -74,6 +74,10 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Planner } from "@/pages/planner";
+import { LocalVenues } from "@/pages/local-venues";
+import { EasyBuy } from "@/pages/easy-buy";
+import { ProofCenter } from "@/pages/proof-center";
+import { ApproveOrder } from "@/pages/approve-order";
 import { CampaignBuilder } from "@/pages/campaign-builder";
 import { ScreenOS } from "@/pages/screenos";
 import {
@@ -2865,6 +2869,31 @@ function Router() {
               ]}
             >
               <WorkspaceAdmin />
+            </ProtectedArea>
+          )}
+        />
+        <Route path="/approve/:token" component={ApproveOrder} />
+        <Route
+          path="/venues"
+          component={() => (
+            <ProtectedArea allowed={["publisher", "admin", "operations", "compliance"]}>
+              <LocalVenues />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/buy"
+          component={() => (
+            <ProtectedArea allowed={buyerPortals}>
+              <EasyBuy />
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/proof"
+          component={() => (
+            <ProtectedArea allowed={["advertiser", "agency", "approver", "admin"]}>
+              <ProofCenter />
             </ProtectedArea>
           )}
         />
