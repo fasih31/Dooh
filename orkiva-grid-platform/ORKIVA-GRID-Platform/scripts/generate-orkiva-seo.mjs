@@ -12,6 +12,18 @@ if (!["http:", "https:"].includes(site.protocol))
   throw new Error("PUBLIC_SITE_URL must use http or https");
 
 const base = site.href.replace(/\/$/, "");
+
+// The API may live on its own origin (VITE_API_ORIGIN). The page's security policy has to let the
+// browser reach it, and show the ad files it serves, so it is added to the policy when set.
+let apiOrigin = "";
+const apiCandidate = (process.env.VITE_API_ORIGIN ?? "").trim();
+if (apiCandidate) {
+  const parsed = new URL(apiCandidate);
+  if (!["http:", "https:"].includes(parsed.protocol))
+    throw new Error("VITE_API_ORIGIN must use http or https");
+  apiOrigin = parsed.origin;
+}
+const apiSource = apiOrigin ? ` ${apiOrigin}` : "";
 const output = resolve(process.cwd(), "dist", "public");
 const seoConfigPath = resolve(process.cwd(), "src", "lib", "public-seo.json");
 const seoPages = JSON.parse(await readFile(seoConfigPath, "utf8"));
@@ -34,7 +46,15 @@ const privateRoutes = [
   "/activity",
   "/settings",
   "/onboarding",
+  // The simple marketplace's signed-in pages.
+  ...marketplaceRoutes(),
 ];
+
+function marketplaceRoutes() {
+  return [
+    "/send-ad", "/approvals-queue", "/emergency", "/area-reports", "/results", "/pricing-ai", "/screen-health", "/help", "/support-inbox", "/market-map", "/listings", "/billing", "/earnings", "/admin-overview", "/screen-player",
+  ];
+}
 
 function escapeHtml(value) {
   return String(value)
@@ -143,8 +163,15 @@ RewriteRule ^ index.html [L]
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "DENY"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
-  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=(), usb=()"
   Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:${apiSource} https://demotiles.maplibre.org; media-src 'self' blob:${apiSource}; connect-src 'self'${apiSource} https://demotiles.maplibre.org; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Cross-Origin-Resource-Policy "same-site"
+  Header always set X-Permitted-Cross-Domain-Policies "none"
+  <FilesMatch "^(sw\\.js|index\\.html)$">
+    Header always set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
 </IfModule>
 
 <IfModule mod_expires.c>
@@ -189,6 +216,7 @@ const protectedRouteEntries = [
   "/activity", "/settings", "/app/advertiser", "/app/agency", "/app/publisher",
   "/app/creative", "/app/approvals", "/app/finance", "/app/operations",
   "/app/compliance", "/app/ai-control", "/app/admin", "/auth/sso",
+  ...marketplaceRoutes(),
 ];
 const privateHtml = template
   .replace(/<title>[^<]*<\/title>/i, "<title>ORKIVA GRID Workspace</title>")

@@ -11,5 +11,8 @@ DB_POOL_MAX=5
 ORKIVA_SESSION_SECRET=<UNIQUE-64-PLUS-CHARACTER-DEMO-SECRET>
 ORKIVA_DEMO_PASSWORD=<DEMO-PASSWORD>
 ORKIVA_ALLOWED_ORIGINS=https://demo-digital.orkiva.io
+# Number of reverse proxies in front of the API (Hostinger has one). Without it, rate limits and
+# sign-in lockouts treat every visitor as the same address.
+ORKIVA_TRUST_PROXY=1
 PUBLIC_SITE_URL=https://demo-digital.orkiva.io
 PUBLIC_API_URL=https://api-demo-digital.orkiva.io

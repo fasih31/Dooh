@@ -19,7 +19,7 @@ const session = (over: Partial<SessionClaims>): SessionClaims => ({
 });
 const regulator = session({});
 const owner = session({ sub: "usr-publisher", role: "Publisher Operations User", portal: "publisher", organizationId: "org-marina", organizationName: "Marina Media Network" });
-const png = `data:image/png;base64,${Buffer.from("fake-png-bytes-for-test").toString("base64")}`;
+const png = `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("png-bytes-for-test")]).toString("base64")}`;
 
 const baseClaims = (over: Partial<ApprovalClaims> = {}): ApprovalClaims => ({
   tid: "apr-1", kid: "k", creativeId: "cre-1", creativeSha256: "a".repeat(64), title: "Ad", screens: ["scr-1"],
@@ -143,4 +143,14 @@ test("bad play reports are refused", async () => {
   await assert.rejects(recordPlays(device, []), (e: unknown) => e instanceof GovernanceError);
   await assert.rejects(recordPlays(device, [{ creativeSha256: "a".repeat(64), startedAt: "2020-01-01T00:00:00Z", durationMs: 1 }]), (e: unknown) => e instanceof GovernanceError && e.code === "PLAY_TIME");
   await assert.rejects(recordPlays(device, Array.from({ length: 201 }, () => ({}))), (e: unknown) => e instanceof GovernanceError && e.code === "TOO_MANY_PLAYS");
+});
+
+test("an upload whose contents don't match its stated type is refused", async () => {
+  const advertiser = session({ sub: "usr-adv", role: "Advertiser", portal: "advertiser", organizationId: "org-northstar" });
+  const html = `data:image/png;base64,${Buffer.from("<html><script>alert(1)</script></html>").toString("base64")}`;
+  await assert.rejects(uploadCreative(advertiser, { title: "Not a picture", dataUrl: html }), (error: unknown) =>
+    error instanceof GovernanceError && error.status === 415);
+  const webm = `data:video/webm;base64,${Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01, 0x02]).toString("base64")}`;
+  const ok = await uploadCreative(advertiser, { title: "Real webm header", dataUrl: webm });
+  assert.equal(ok.mime, "video/webm");
 });

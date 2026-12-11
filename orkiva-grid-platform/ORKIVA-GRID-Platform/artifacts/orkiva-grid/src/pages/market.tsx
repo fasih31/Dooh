@@ -13,11 +13,11 @@ import {
  * with the AI's part marked so people know what it wrote and what it didn't.
  */
 
-export const card = 'rounded-xl border border-card-border bg-card p-5 shadow-sm';
-export const button = 'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[12px] font-bold disabled:opacity-50';
+export const card = 'rounded-xl border border-card-border bg-card p-4 shadow-sm sm:p-5';
+export const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[13px] font-bold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[40px] sm:text-[12px]';
 export const primary = `${button} bg-primary text-primary-foreground`;
 export const quiet = `${button} border border-border bg-card text-foreground hover:border-primary/40`;
-export const field = 'w-full rounded-lg border border-border bg-background px-3 py-2.5 text-[13px] outline-none focus:border-primary/60';
+export const field = 'w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2.5 text-[16px] outline-none focus:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/30 sm:text-[13px]';
 export const label = 'mb-1.5 block text-[11px] font-bold text-muted-foreground';
 
 export function Page({ title, intro, children, testId }: { title: string; intro: string; children: ReactNode; testId: string }) {
@@ -30,12 +30,15 @@ export function Page({ title, intro, children, testId }: { title: string; intro:
   </div>;
 }
 
-export function Problem({ text }: { text: string }) {
-  return text ? <div className="rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[12px] text-destructive">{text}</div> : null;
+export function Problem({ text, onRetry }: { text: string; onRetry?: () => unknown }) {
+  return text ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[12px] text-destructive">
+    <span>{text}</span>
+    {onRetry && <button type="button" className="rounded-md border border-destructive/30 px-3 py-1.5 font-bold hover:bg-destructive/10" onClick={() => void onRetry()}>Try again</button>}
+  </div> : null;
 }
 
 export function Loading() {
-  return <div className="flex items-center gap-2 text-[12px] text-muted-foreground"><Loader2 size={14} className="animate-spin" /> Loading…</div>;
+  return <div role="status" aria-live="polite" className="flex items-center gap-2 text-[12px] text-muted-foreground"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading…</div>;
 }
 
 function Summary({ written }: { written: Written }) {
@@ -49,7 +52,7 @@ function Summary({ written }: { written: Written }) {
 
 export function Stat({ name, value, tone }: { name: string; value: ReactNode; tone?: 'good' | 'bad' | 'warn' }) {
   const color = tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-amber-500' : tone === 'good' ? 'text-emerald-500' : '';
-  return <div className={card}><div className="text-[11px] font-bold text-muted-foreground">{name}</div><div className={`mt-1 text-[26px] font-extrabold tracking-[-.04em] ${color}`}>{value}</div></div>;
+  return <div className={card}><div className="text-[11px] font-bold text-muted-foreground">{name}</div><div className={`mt-1 break-words text-[22px] font-extrabold tracking-[-.04em] sm:text-[26px] ${color}`}>{value}</div></div>;
 }
 
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
@@ -136,10 +139,10 @@ export function SendAdPage() {
     <div className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
       <section className={`${card} space-y-4`}>
         <div className="text-[13px] font-extrabold">1. The ad</div>
-        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 text-center text-[12px] text-muted-foreground hover:border-primary/40">
+        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[12px] text-muted-foreground hover:border-primary/40">
           <Upload size={18} />
           {file ? <span className="font-bold text-foreground">{file.name}</span> : <span>Choose an image or video (PNG, JPG, WEBP, MP4 or WEBM, up to 8 MB)</span>}
-          <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" className="hidden" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
+          <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
         </label>
         <div><span className={label}>Name</span><input className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-testid="input-ad-title" /></div>
         <div><span className={label}>Words on the ad (helps the check)</span><textarea className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} placeholder="e.g. Winter sale, 30% off at Northstar" /></div>
@@ -154,8 +157,8 @@ export function SendAdPage() {
       <section className={`${card} space-y-3`}>
         <div className="flex items-center justify-between"><div className="text-[13px] font-extrabold">3. Screens</div><span className="text-[11px] text-muted-foreground">{picked.length} picked</span></div>
         <select className={field} value={area} onChange={(e) => setArea(e.target.value)}><option value="">All areas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
-        <Problem text={screens.error} />
-        {!screens.data ? <Loading /> : shown.length === 0 ? <p className="text-[12px] text-muted-foreground">No screens are open for booking yet. A screen needs a valid permit and a price from its owner.</p> : <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
+        <Problem text={screens.error} onRetry={screens.refresh} />
+        {!screens.data ? (screens.error ? null : <Loading />) : shown.length === 0 ? <p className="text-[12px] text-muted-foreground">No screens are open for booking yet. A screen needs a valid permit and a price from its owner.</p> : <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
           {shown.map((s: BookableScreen) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[12px] ${picked.includes(s.id) ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
             <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
             <span className="min-w-0 flex-1"><span className="block truncate font-bold">{s.name}</span><span className="text-muted-foreground">{s.area} · {s.venue} · {s.owner}</span></span>
@@ -165,7 +168,7 @@ export function SendAdPage() {
         {shown.length > 0 && <button type="button" className="text-[11px] font-bold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
         <Problem text={priceProblem} />
         {price && <div className="rounded-lg border border-border p-3 text-[12px]" data-testid="send-ad-quote">
-          <div className="flex justify-between"><span className="text-muted-foreground">{price.days} {price.days === 1 ? 'day' : 'days'} on {price.lines.length} {price.lines.length === 1 ? 'screen' : 'screens'}{price.dayShare < 1 ? `, ${Math.round(price.dayShare * 100)}% of each day` : ''}</span><span>{aed(price.subtotalAed)}</span></div>
+          <div className="flex justify-between gap-3"><span className="text-muted-foreground">{price.days} {price.days === 1 ? 'day' : 'days'} on {price.lines.length} {price.lines.length === 1 ? 'screen' : 'screens'}{price.dayShare < 1 ? `, ${Math.round(price.dayShare * 100)}% of each day` : ''}</span><span className="whitespace-nowrap">{aed(price.subtotalAed)}</span></div>
           <div className="flex justify-between"><span className="text-muted-foreground">VAT 5%</span><span>{aed(price.vatAed)}</span></div>
           <div className="mt-1 flex justify-between border-t border-border pt-1 font-extrabold"><span>Total</span><span>{aed(price.totalAed)}</span></div>
           <p className="mt-1 text-muted-foreground">The slots are held while the regulator reviews it. You get the invoice when it's approved, and pay nothing if it's refused.</p>
@@ -180,8 +183,8 @@ export function SendAdPage() {
     </div>
     <section className={card}>
       <div className="text-[13px] font-extrabold">Your ads</div>
-      <Problem text={mine.error} />
-      {!mine.data ? <Loading /> : mine.data.length === 0 ? <p className="mt-2 text-[12px] text-muted-foreground">Nothing sent yet.</p> : <div className="mt-3 divide-y divide-border">
+      <Problem text={mine.error} onRetry={mine.refresh} />
+      {!mine.data ? (mine.error ? null : <Loading />) : mine.data.length === 0 ? <p className="mt-2 text-[12px] text-muted-foreground">Nothing sent yet.</p> : <div className="mt-3 divide-y divide-border">
         {mine.data.map((s) => <div key={s.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[12px]">
           <span className="min-w-0 flex-1 font-bold">{s.data.title}</span>
           <span className="text-muted-foreground">{s.data.screens.length} screens · {when(s.createdAt)}{s.data.price ? ` · ${aed(s.data.price.totalAed)}` : ''}</span>
@@ -219,12 +222,12 @@ export function ApprovalsQueuePage() {
     try { await decide(id, decision, notes[id] ?? ''); await queue.refresh(); } catch (problem) { queue.setError(problem instanceof Error ? problem.message : 'That did not work'); } finally { setBusy(''); }
   };
   return <Page testId="approvals-queue" title="Ads to approve" intro="Each ad has already been checked against the UAE content rules. Approve it in one click, or refuse it with a short reason the brand will see. Your approval is signed, and screens play nothing without it.">
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       <button className={tab === 'waiting' ? primary : quiet} onClick={() => setTab('waiting')}>Waiting</button>
       <button className={tab !== 'waiting' ? primary : quiet} onClick={() => setTab('approved,refused')}>Decided</button>
     </div>
-    <Problem text={queue.error} />
-    {!queue.data ? <Loading /> : queue.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{tab === 'waiting' ? 'Nothing is waiting. New ads appear here as brands send them.' : 'No decisions yet.'}</p></div> : queue.data.map((s) => <section key={s.id} className={`${card} grid gap-4 md:grid-cols-[260px_1fr]`} data-testid={`submission-${s.id}`}>
+    <Problem text={queue.error} onRetry={queue.refresh} />
+    {!queue.data ? (queue.error ? null : <Loading />) : queue.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{tab === 'waiting' ? 'Nothing is waiting. New ads appear here as brands send them.' : 'No decisions yet.'}</p></div> : queue.data.map((s) => <section key={s.id} className={`${card} grid gap-4 md:grid-cols-[260px_1fr]`} data-testid={`submission-${s.id}`}>
       <Preview creativeId={s.data.creativeId} mime={s.data.mime} />
       <div className="space-y-2.5 text-[12px]">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[16px] font-extrabold">{s.data.title}</h2><span className="text-muted-foreground">from {s.data.submittedBy.organization} · {when(s.createdAt)}</span></div>
@@ -235,7 +238,7 @@ export function ApprovalsQueuePage() {
         {s.data.check.findings.length > 0 && <ul className="space-y-1">{s.data.check.findings.slice(0, 5).map((f) => <li key={f.ruleId + f.detail} className="flex gap-2"><AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-500" /><span><b>{f.title}.</b> {f.detail}</span></li>)}</ul>}
         <div className="text-[10px] text-muted-foreground">{aiLabel(s.data.check.ai)}</div>
         {s.status === 'waiting' ? <div className="flex flex-wrap items-center gap-2 pt-1">
-          <input className={`${field} min-w-[220px] flex-1`} placeholder="Note for the brand (needed to refuse)" value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
+          <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder="Note for the brand (needed to refuse)" value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
           <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} /> Approve</button>
           <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')}><XCircle size={14} /> Refuse</button>
         </div> : <div className="font-bold">{s.status === 'approved' ? 'Approved' : 'Refused'} by {s.data.decision?.name} on {when(s.data.decision?.at ?? null)}{s.data.decision?.note ? `: ${s.data.decision.note}` : ''}</div>}
@@ -292,8 +295,8 @@ export function EmergencyPage() {
     </section>
     <section className={card}>
       <div className="text-[13px] font-extrabold">On screens now: {live.length}</div>
-      <Problem text={alerts.error} />
-      {!alerts.data ? <Loading /> : <div className="mt-3 divide-y divide-border">{alerts.data.slice(0, 30).map((a: Stored<AlertRecord>) => <div key={a.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[12px]">
+      <Problem text={alerts.error} onRetry={alerts.refresh} />
+      {!alerts.data ? (alerts.error ? null : <Loading />) : <div className="mt-3 divide-y divide-border">{alerts.data.slice(0, 30).map((a: Stored<AlertRecord>) => <div key={a.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[12px]">
         <span className={`h-2 w-2 rounded-full ${a.status === 'live' ? 'animate-pulse bg-destructive' : 'bg-muted-foreground/40'}`} />
         <span className="min-w-0 flex-1"><b>{a.data.claims.headline}</b> · {a.data.claims.screens.length} screens · {a.data.claims.areas.length ? a.data.claims.areas.join(', ') : 'all areas'}</span>
         <span className="text-muted-foreground">{a.status === 'live' ? `until ${when(a.data.claims.validTo)}` : `ended ${when(a.data.endedBy?.at ?? a.data.claims.validTo)}`}</span>
@@ -322,7 +325,7 @@ export function AreaReportsPage() {
   const t = report.data?.totals;
   return <Page testId="area-reports" title="Reports" intro="Screens, permits, approvals and plays, by area. Every number comes from the signed approvals and the tamper-proof play record.">
     <div className="flex flex-wrap gap-2">{[7, 30, 90, 365].map((d) => <button key={d} className={days === d ? primary : quiet} onClick={() => setDays(d)}>{d === 365 ? 'Last year' : `Last ${d} days`}</button>)}<button className={quiet} onClick={download} disabled={!report.data}>Download CSV</button></div>
-    <Problem text={report.error} />
+    <Problem text={report.error} onRetry={report.refresh} />
     {!report.data || !t ? <Loading /> : <>
       <Summary written={report.data} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -352,10 +355,10 @@ export function ResultsPage() {
   const t = results.data?.totals;
   return <Page testId="results" title="Results" intro="How your approved ads played, from the records the screens themselves send. Plays and air time are counted, not estimated.">
     <div className="flex flex-wrap gap-2">{[7, 30, 90].map((d) => <button key={d} className={days === d ? primary : quiet} onClick={() => setDays(d)}>{d === 7 ? 'This week' : `Last ${d} days`}</button>)}</div>
-    <Problem text={results.error} />
+    <Problem text={results.error} onRetry={results.refresh} />
     {!results.data || !t ? <Loading /> : <>
       <Summary written={results.data} />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
         <Stat name="Ads running" value={`${t.running} of ${t.ads}`} />
         <Stat name="Plays" value={t.plays.toLocaleString()} />
         <Stat name="Hours on screen" value={t.hours} />
@@ -409,7 +412,7 @@ export function PricingAiPage() {
     </section>
     <Problem text={error} />
     {result && <>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
         <Stat name="Floor price per 1,000 views" value={result.floor.suggestedCpm ? `AED ${result.floor.suggestedCpm}` : 'Set by hand'} />
         <Stat name="Busy hours (weekdays)" value={<span className="text-[18px]">{bands(result.weekday, 'peak')}</span>} />
         <Stat name="Quiet hours (weekdays)" value={<span className="text-[18px]">{bands(result.weekday, 'quiet')}</span>} />
@@ -417,7 +420,7 @@ export function PricingAiPage() {
       <section className={`${card} space-y-5`}>
         <HourBars title="Monday to Friday" hours={result.weekday} />
         <HourBars title="Saturday and Sunday" hours={result.weekend} />
-        <div className="flex gap-4 text-[11px] text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary" />Busy</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/55" />Normal</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/25" />Quiet</span></div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary" />Busy</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/55" />Normal</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/25" />Quiet</span></div>
       </section>
       <section className={card}>
         <p className="text-[13px] leading-6">{result.explanation}</p>
@@ -436,9 +439,9 @@ export function ScreenHealthPage() {
   const tone = { good: 'text-emerald-500', attention: 'text-amber-500', problem: 'text-destructive' } as const;
   const word = { good: 'Fine', attention: 'Needs a look', problem: 'Fix now' } as const;
   return <Page testId="screen-health" title="Screen health" intro="Which screens are fine, which need a look, and the first thing to do. Refreshes every 30 seconds.">
-    <Problem text={health.error} />
-    {!health.data ? <Loading /> : <>
-      <div className="grid gap-3 sm:grid-cols-3">
+    <Problem text={health.error} onRetry={health.refresh} />
+    {!health.data ? (health.error ? null : <Loading />) : <>
+      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
         <Stat name="Fine" value={health.data.counts.good} tone="good" />
         <Stat name="Need a look" value={health.data.counts.attention} tone={health.data.counts.attention ? 'warn' : undefined} />
         <Stat name="Fix now" value={health.data.counts.problem} tone={health.data.counts.problem ? 'bad' : undefined} />
@@ -483,7 +486,7 @@ export function HelpPage() {
   };
   return <Page testId="help" title="Help" intro="Ask anything in English or Arabic. You get an answer straight away from ORKIVA's help articles, and if that doesn't cover it, a person from the ORKIVA team replies to your ticket.">
     <section className={`${card} space-y-3`}>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
+      <form className="flex flex-col gap-2 min-[480px]:flex-row" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
         <input className={field} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="e.g. How long does approval take?" maxLength={600} data-testid="input-support-question" />
         <button className={primary} disabled={busy || question.trim().length < 2}>{busy ? <Loader2 size={14} className="animate-spin" /> : 'Ask'}</button>
       </form>
@@ -512,9 +515,9 @@ export function SupportInboxPage() {
   const [status, setStatus] = useState('open');
   const tickets = useLoad(() => listTickets(status).then((r) => r.tickets), [status]);
   return <Page testId="support-inbox" title="Support inbox" intro="Questions people sent when the help articles didn't cover them. Reply here; they see it on their Help page.">
-    <div className="flex gap-2">{[['open', 'Waiting for us'], ['answered', 'Answered'], ['closed', 'Closed']].map(([value, name]) => <button key={value} className={status === value ? primary : quiet} onClick={() => setStatus(value!)}>{name}</button>)}</div>
-    <Problem text={tickets.error} />
-    {!tickets.data ? <Loading /> : tickets.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">Nothing here.</p></div>
+    <div className="flex flex-wrap gap-2">{[['open', 'Waiting for us'], ['answered', 'Answered'], ['closed', 'Closed']].map(([value, name]) => <button key={value} className={status === value ? primary : quiet} onClick={() => setStatus(value!)}>{name}</button>)}</div>
+    <Problem text={tickets.error} onRetry={tickets.refresh} />
+    {!tickets.data ? (tickets.error ? null : <Loading />) : tickets.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">Nothing here.</p></div>
       : <div className="space-y-3">{tickets.data.map((t) => <TicketThread key={t.id} ticket={t} team onReply={async (text, close) => { await replyTicket(t.id, text, close); await tickets.refresh(); }} />)}</div>}
     <div className="flex items-center gap-2 text-[11px] text-muted-foreground"><ShieldCheck size={13} /> Only the ORKIVA team sees every organization's tickets.</div>
   </Page>;

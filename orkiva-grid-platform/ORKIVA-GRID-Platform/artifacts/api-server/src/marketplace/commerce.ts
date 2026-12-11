@@ -175,7 +175,8 @@ const hoursOf = (hours?: DailyHours) => {
 /** Prices the booking and checks every screen is listed, open and has a free slot for those dates. */
 export async function quoteBooking(screenIds: string[], from: Date, to: Date, dailyHours?: DailyHours): Promise<Quote> {
   const store = governanceStore();
-  const days = Math.max(1, Math.ceil((to.getTime() - from.getTime()) / DAY));
+  // A part day counts as a whole day, but a few seconds over (clock drift between the two dates) doesn't.
+  const days = Math.max(1, Math.ceil((to.getTime() - from.getTime() - 60_000) / DAY));
   const dayShare = Math.max(0.25, Math.min(1, hoursOf(dailyHours) / 24));
   const active = await activeBookings();
   const lines: BookingLine[] = [];
