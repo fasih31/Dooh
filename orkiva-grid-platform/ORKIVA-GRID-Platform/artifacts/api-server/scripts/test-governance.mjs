@@ -1,5 +1,6 @@
-// Bundles the screen-governance tests (their modules import each other
-// without file extensions) and runs them with Node's test runner.
+// Bundles a test file (the modules import each other without file
+// extensions) and runs it with Node's test runner. Defaults to the
+// screen-governance tests; pass another test file to run that instead.
 import { build } from "esbuild";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -8,10 +9,11 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const outDir = mkdtempSync(path.join(root, "tmp-governance-tests-"));
-const outfile = path.join(outDir, "governance.test.mjs");
+const entry = process.argv[2] ? path.resolve(root, process.argv[2]) : path.join(root, "src/governance/__tests__/governance.test.ts");
+const outfile = path.join(outDir, `${path.basename(entry, ".ts")}.mjs`);
 try {
   await build({
-    entryPoints: [path.join(root, "src/governance/__tests__/governance.test.ts")],
+    entryPoints: [entry],
     bundle: true, platform: "node", format: "esm", outfile, logLevel: "error",
     external: ["pg-native", "pino", "pino-http", "pino-pretty", "express"],
     banner: { js: "import{createRequire as __cr}from'module';const require=__cr(import.meta.url);" },

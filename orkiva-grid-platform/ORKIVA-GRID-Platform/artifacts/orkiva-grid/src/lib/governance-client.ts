@@ -55,6 +55,8 @@ export type ManifestItem = { tid: string; token: string; title: string; mediaPat
 export type Manifest = {
   screen: { id: string; name: string; area: string; permitStatus: string }; serverTime: string;
   signingKey: { alg: 'Ed25519'; kid: string; x: string }; items: ManifestItem[]; pulled: string[];
+  /** Live emergency messages for this screen, each signed like an approval. */
+  alerts?: Array<{ aid: string; token: string }>;
 };
 
 export function deviceFetch(deviceKey: string, path: string, init?: RequestInit) {

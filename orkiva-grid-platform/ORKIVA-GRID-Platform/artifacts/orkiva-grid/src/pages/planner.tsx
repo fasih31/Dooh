@@ -16,7 +16,10 @@ const EXAMPLES = [
 const OBJECTIVE_LABEL: Record<string, string> = { awareness: 'Awareness', store_visits: 'Store visits', launch: 'Launch', app_installs: 'App installs', event: 'Event', recruitment: 'Recruitment' };
 
 export function Planner() {
-  const [brief, setBrief] = useState(EXAMPLES[0]!);
+  const [brief, setBrief] = useState(() => {
+    const given = typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('brief') ?? '';
+    return given.trim() ? given.slice(0, 2000) : EXAMPLES[0]!;
+  });
   const [budget, setBudget] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
