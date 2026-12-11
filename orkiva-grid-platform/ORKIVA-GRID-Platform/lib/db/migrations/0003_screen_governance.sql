@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS governance_approvals (
   pull_reason text
 );
 CREATE INDEX IF NOT EXISTS governance_approvals_status_idx ON governance_approvals(status, issued_at DESC);
+-- Each screen looks up the approvals that name it every 30 seconds.
+CREATE INDEX IF NOT EXISTS governance_approvals_screens_idx ON governance_approvals USING gin ((claims->'screens'));
 
 -- Times are stored as the exact ISO text that was hashed, so the chain can be re-checked byte for byte.
 CREATE TABLE IF NOT EXISTS governance_ledger (

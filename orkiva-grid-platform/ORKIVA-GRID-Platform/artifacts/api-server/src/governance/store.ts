@@ -62,7 +62,10 @@ export interface GovernanceStore {
   listCreatives(): Promise<Array<Omit<CreativeRecord, "bytes">>>;
   insertApproval(approval: ApprovalRecord): Promise<void>;
   getApproval(tid: string): Promise<ApprovalRecord | null>;
+  /** Every approval still in force, plus the most recent others (for the regulator's view). */
   listApprovals(): Promise<ApprovalRecord[]>;
+  /** Every approval that names this screen, with no cap, for what the screen may play. */
+  listApprovalsForScreen(screenId: string): Promise<ApprovalRecord[]>;
   pullApproval(tid: string, by: string, at: string, reason: string): Promise<ApprovalRecord | null>;
   appendLedger(drafts: LedgerFields[]): Promise<LedgerEntry[]>;
   listLedger(filter: { screenId?: string; tid?: string; afterSeq?: number; limit: number; order: "asc" | "desc" }): Promise<LedgerEntry[]>;
@@ -113,6 +116,12 @@ export function createMemoryStore(): GovernanceStore {
     },
     async listApprovals() {
       return [...approvals.values()].map((approval) => ({ ...approval })).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+    },
+    async listApprovalsForScreen(screenId) {
+      return [...approvals.values()]
+        .filter((approval) => approval.claims.screens.includes(screenId))
+        .map((approval) => ({ ...approval }))
+        .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
     },
     async pullApproval(tid, by, at, reason) {
       const found = approvals.get(tid);
@@ -236,7 +245,20 @@ export function createPostgresStore(): GovernanceStore {
       return result.rows[0] ? approvalFromRow(result.rows[0]) : null;
     },
     async listApprovals() {
-      const result = await pool().query(`select * from governance_approvals order by issued_at desc limit 1000`);
+      // Approvals still in force are never cut off by the cap, so the regulator can always see and pull them.
+      const result = await pool().query(
+        `select * from governance_approvals where status='active' and (claims->>'validTo')::timestamptz > now()
+         union all
+         (select * from governance_approvals where not (status='active' and (claims->>'validTo')::timestamptz > now())
+          order by issued_at desc limit 1000)`,
+      );
+      return result.rows.map(approvalFromRow).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+    },
+    async listApprovalsForScreen(screenId) {
+      const result = await pool().query(
+        `select * from governance_approvals where claims->'screens' ? $1 order by issued_at desc`,
+        [screenId],
+      );
       return result.rows.map(approvalFromRow);
     },
     async pullApproval(tid, by, at, reason) {

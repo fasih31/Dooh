@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deviceFetch, deviceJson, type ApprovalClaims, type Manifest } from '@/lib/governance-client';
-import { canVerifyHere, importSigningKey, playBlockedReason, sha256HexOf, verifyToken } from '@/lib/approval-verify';
+import { canVerifyHere, importSigningKey, msUntilPlayEnds, playBlockedReason, sha256HexOf, verifyToken } from '@/lib/approval-verify';
 
 /**
  * The screen player. It runs on the screen itself, signed in with the
@@ -65,7 +65,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   const [verifier, setVerifier] = useState<'checking' | 'ok' | 'unsupported'>('checking');
   const [problem, setProblem] = useState('');
   const [playlist, setPlaylist] = useState<Playable[]>([]);
-  const [current, setCurrent] = useState<Playable | null>(null);
+  const [current, setCurrent] = useState<{ item: Playable; run: number } | null>(null);
   const [live, setLive] = useState(false);
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
@@ -78,6 +78,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   const indexRef = useRef(0);
   const mediaCache = useRef(new Map<string, { url: string; mime: string }>());
   const timerRef = useRef<number | null>(null);
+  const runRef = useRef(0);
 
   // ---------------------------------------------------------------- play reports (kept across restarts until sent)
   const queue = useCallback((report: PlayReport) => {
@@ -120,8 +121,12 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     const item = items[indexRef.current % items.length]!;
     indexRef.current += 1;
     currentRef.current = { item, startedAt: Date.now() };
-    setCurrent(item);
-    timerRef.current = window.setTimeout(() => playNext(), (item.mime.startsWith('video/') ? VIDEO_MAX_SECONDS : IMAGE_SECONDS) * 1000);
+    // A new run number makes the same ad start again from the beginning when it is the only one.
+    runRef.current += 1;
+    setCurrent({ item, run: runRef.current });
+    // Stop at the end of the approved hours or dates, even in the middle of the ad.
+    const slot = (item.mime.startsWith('video/') ? VIDEO_MAX_SECONDS : IMAGE_SECONDS) * 1000;
+    timerRef.current = window.setTimeout(() => playNext(), Math.min(slot, msUntilPlayEnds(item.claims, now) + 50));
   }, [finishCurrent, screenId]);
 
   const stopIfPulled = useCallback((tid: string) => {
@@ -258,9 +263,9 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   return <div className="relative h-screen w-screen overflow-hidden bg-black text-white" data-testid="screen-player">
     {verifier === 'unsupported' ? <SafeScreen title="This device cannot check approvals" detail="Its browser cannot verify the regulator's signatures, so it will not play any ads. Use a current version of Chrome, Edge, Firefox or Safari." />
       : problem ? <SafeScreen title="Nothing is playing" detail={problem} />
-      : current ? (current.mime.startsWith('video/')
-        ? <video key={current.tid} src={current.url} autoPlay muted playsInline onEnded={() => playNext()} className="h-full w-full object-contain" data-testid="player-video" />
-        : <img key={current.tid} src={current.url} alt={current.title} className="h-full w-full object-contain" data-testid="player-image" />)
+      : current ? (current.item.mime.startsWith('video/')
+        ? <video key={`${current.item.tid}-${current.run}`} src={current.item.url} autoPlay muted playsInline onEnded={() => playNext()} className="h-full w-full object-contain" data-testid="player-video" />
+        : <img key={`${current.item.tid}-${current.run}`} src={current.item.url} alt={current.item.title} className="h-full w-full object-contain" data-testid="player-image" />)
       : <SafeScreen title={screenName || 'Screen ready'} detail="No approved ads to play right now." />}
 
     {notice && <div className="absolute left-1/2 top-6 -translate-x-1/2 rounded-lg bg-red-600/90 px-4 py-2 text-sm font-bold" data-testid="player-notice">{notice}</div>}
@@ -270,7 +275,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       <span>{verifier === 'ok' ? 'approvals verified on this screen' : verifier === 'checking' ? 'checking…' : 'cannot verify'}</span>
       <span className={live ? 'text-emerald-300' : 'text-amber-300'}>{live ? 'live link to regulator' : 'checking every 30 s'}</span>
       <span>{playlist.length} approved ad{playlist.length === 1 ? '' : 's'}</span>
-      {current && <span>now: {current.title}</span>}
+      {current && <span>now: {current.item.title}</span>}
       <span>{pending} play{pending === 1 ? '' : 's'} waiting to send</span>
       {lastSync && <span>synced {new Date(lastSync).toLocaleTimeString()}</span>}
       <span className="ml-auto text-white/40">press s to hide</span>

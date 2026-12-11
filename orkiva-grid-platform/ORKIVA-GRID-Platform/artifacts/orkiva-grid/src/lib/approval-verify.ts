@@ -70,3 +70,22 @@ export function playBlockedReason(claims: ApprovalClaims, screenId: string, at =
   }
   return null;
 }
+
+/**
+ * How long, in milliseconds, the approval keeps allowing plays from this
+ * moment: until its end date or the close of today's approved hours,
+ * whichever comes first. Assumes it allows a play now.
+ */
+export function msUntilPlayEnds(claims: ApprovalClaims, at = new Date()): number {
+  const time = at.getTime();
+  let remaining = Date.parse(claims.validTo) - time;
+  if (claims.dailyHours) {
+    const end = minutes(claims.dailyHours.end);
+    if (end === null) return 0;
+    const day = 86_400_000;
+    const localMs = (((time + 4 * 3_600_000) % day) + day) % day;
+    const untilEnd = (end * 60_000 - localMs + day) % day;
+    remaining = Math.min(remaining, untilEnd);
+  }
+  return Math.max(0, remaining);
+}
