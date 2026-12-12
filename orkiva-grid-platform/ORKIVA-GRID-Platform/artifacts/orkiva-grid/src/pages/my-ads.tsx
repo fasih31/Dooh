@@ -106,12 +106,12 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     { name: "Regulator's review", state: reviewWords(s.status), detail: s.data.decision ? `${s.data.decision.name}, ${when(s.data.decision.at)}${s.data.decision.note ? `: ${s.data.decision.note}` : ''}` : 'Sent ' + when(s.createdAt) },
     { name: 'Booking', state: ad.booking ? (ad.booking.status === 'held' ? 'Slots held' : ad.booking.status === 'confirmed' ? 'Booked' : 'Released') : 'None', detail: ad.booking ? ad.booking.data.lines.map((l) => `${l.screenName} (${l.area}): ${l.days} ${l.days === 1 ? 'day' : 'days'} × ${aed(l.dailyAed, ad.booking!.data.currency)}${ad.booking!.data.dayShare < 1 ? `, ${Math.round(ad.booking!.data.dayShare * 100)}% of each day` : ''} = ${aed(l.amountAed, ad.booking!.data.currency)}`).join('; ') : 'Slots are held when you send the ad.' },
     ...(s.status === 'cancelled' && s.data.cancelled ? [{ name: 'Cancelled', state: 'Yes', detail: `${s.data.cancelled.name}, ${when(s.data.cancelled.at)}` }] : []),
-    { name: 'Invoice', state: ad.invoice ? (ad.invoice.status === 'void' ? 'Cancelled' : ad.invoice.status === 'paid' ? 'Paid' : ad.invoice.overdue ? 'Overdue' : 'To pay') : 'Not yet', detail: ad.invoice ? <>{aed(ad.invoice.data.totalAed, ad.invoice.data.currency)} · due {day(ad.invoice.data.dueOn)} · <Link href="/billing" className="font-semibold text-primary">Open bills</Link></> : 'An invoice is made when the regulator approves the ad.' },
+    { name: 'Invoice', state: ad.invoice ? (ad.invoice.status === 'void' ? 'Cancelled' : ad.invoice.status === 'paid' ? 'Paid' : ad.invoice.overdue ? 'Overdue' : 'To pay') : 'Not yet', detail: ad.invoice ? <>{aed(ad.invoice.data.totalAed, ad.invoice.data.currency)} · due {day(ad.invoice.data.dueOn)} · <Link href="/billing"className="font-semibold text-primary">Open bills</Link></> : 'An invoice is made when the regulator approves the ad.' },
     { name: 'Plays', state: unpaid(ad) ? 'Starts once paid' : ad.result ? playText[ad.result.state] : s.status === 'approved' ? 'No plays yet' : 'Not playing', detail: ad.result ? `${ad.result.plays.toLocaleString()} plays · ${ad.result.hours} hours · on ${ad.result.screensPlayed} of ${ad.result.screensBooked} screens · last played ${when(ad.result.lastPlayedAt)}${ad.result.pullReason ? ` · Reason: ${ad.result.pullReason}` : ''}` : 'Plays are counted from what the screens report.' },
   ];
   return <div className="mx-auto max-w-[1080px] space-y-5" data-testid="ad-detail">
     {back}
-    <header><h1 className="text-[clamp(24px,3.2vw,34px)] font-semibold tracking-[-.05em]">{s.data.title}</h1>
+    <header><h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">{s.data.title}</h1>
       <p className="mt-1 text-[13px] text-muted-foreground">{day(s.data.validFrom)} to {day(s.data.validTo)}{s.data.dailyHours ? `, ${s.data.dailyHours.start} to ${s.data.dailyHours.end} each day` : ''} · sent by {s.data.submittedBy.name}</p></header>
     <section className={`${card} divide-y divide-border p-0`}>
       {steps.map((step) => <div key={step.name} className="grid gap-1 p-4 sm:grid-cols-[180px_160px_1fr] sm:gap-4"><b className="text-[13px]">{step.name}</b><span className="text-[13px] font-semibold">{step.state}</span><span className="text-[14px] text-muted-foreground">{step.detail}</span></div>)}
@@ -181,7 +181,7 @@ function NeedsYou({ children, empty }: { children: ReactNode[]; empty: string })
 /** The home page opens like a chat: one question, one box, a few ideas to start from. */
 function Greeting({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
   return <section className="mx-auto max-w-[680px] pt-4 text-center sm:pt-12" data-testid="home-hero">
-    <h2 className="text-[clamp(26px,3vw,34px)] font-semibold leading-[1.15] tracking-[-.025em]">{title}</h2>
+    <h2 className="text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.15] tracking-[-.025em]">{title}</h2>
     {text && <p className="mt-2 text-[15px] text-muted-foreground">{text}</p>}
     {children}
   </section>;
@@ -293,7 +293,7 @@ function CancelAd({ ad, onDone }: { ad: Ad; onDone: () => unknown }) {
   const started = Date.parse(s.data.validFrom) <= Date.now();
   const paid = ad.invoice?.status === 'paid';
   if (s.status === 'cancelled' || s.status === 'refused') return null;
-  if (s.status === 'approved' && (started || paid)) return <p className="text-[14px] text-muted-foreground" data-testid="cancel-not-here">{paid ? 'It is paid, so our team cancels and refunds it.' : 'It has started, so our team stops it.'} <Link href="/help" className="font-semibold text-primary">Ask from Help</Link>.</p>;
+  if (s.status === 'approved' && (started || paid)) return <p className="text-[14px] text-muted-foreground"data-testid="cancel-not-here">{paid ? 'It is paid, so our team cancels and refunds it.' : 'It has started, so our team stops it.'} <Link href="/help" className="font-semibold text-primary">Ask from Help</Link>.</p>;
   const cancel = async () => {
     setBusy(true); setProblem('');
     try { await cancelAd(s.id); setAsking(false); await onDone(); } catch (error) { setProblem(error instanceof Error ? error.message : 'Could not cancel'); } finally { setBusy(false); }

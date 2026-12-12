@@ -77,14 +77,14 @@ export function PasswordSignup() {
   if (sentTo) return (
     <section className="mx-auto w-full max-w-[520px]" data-testid="signup-check-email">
       <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600"><Mail size={22} /></span>
-      <h2 className="mt-5 text-[30px] font-semibold tracking-[-.05em]">Check your email</h2>
+      <h2 className="mt-5 text-[30px] font-semibold tracking-[-.02em]">Check your email</h2>
       <p className="mt-3 text-[15px] leading-6 text-foreground/80">
         We sent a link to <b className="text-foreground">{sentTo}</b>. Open it to finish.
       </p>
       <p className="mt-3 text-[13px] leading-5 text-muted-foreground">Not there? Check spam.</p>
       <div className="mt-5 flex flex-wrap gap-2">
-        <button type="button" onClick={resend} className="min-h-11 rounded-xl border border-border px-4 text-[13px] font-bold hover:bg-muted">Send the link again</button>
-        <button type="button" onClick={() => { setSentTo(""); setResent(""); }} className="min-h-11 rounded-xl px-4 text-[13px] font-bold text-foreground/80 hover:text-foreground">Use a different email</button>
+        <button type="button" onClick={resend} className="min-h-11 rounded-xl border border-border px-4 text-[13px] font-semibold hover:bg-muted">Send the link again</button>
+        <button type="button" onClick={() => { setSentTo(""); setResent(""); }} className="min-h-11 rounded-xl px-4 text-[13px] font-semibold text-foreground/80 hover:text-foreground">Use a different email</button>
       </div>
       {resent && <Note>{resent}</Note>}
       <Problem text={problem} />
@@ -93,7 +93,7 @@ export function PasswordSignup() {
 
   return (
     <form onSubmit={submit} className="mx-auto w-full max-w-[560px]" data-testid="signup-form">
-      <h2 className="text-[36px] font-semibold leading-[1.05] tracking-[-.05em]">Create your account</h2>
+      <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">Create your account</h2>
       <p className="mt-3 text-[16px] leading-6 text-foreground/80">Free to join. Pick what fits you.</p>
       <div className="mt-6 grid grid-cols-1 gap-2 min-[480px]:grid-cols-3" role="radiogroup" aria-label="Account type">
         {ACCOUNT_TYPES.map(({ type, label, detail, icon: Icon }) => (
@@ -121,7 +121,7 @@ export function PasswordSignup() {
         {pending ? "Creating your account…" : "Create account"} <ArrowRight size={15} />
       </button>
       <p className="mt-4 text-[14px] leading-5 text-muted-foreground">
-        By creating an account you agree to the <Link href="/legal/terms" className="font-bold text-foreground/80 underline">terms</Link> and <Link href="/legal/privacy" className="font-bold text-foreground/80 underline">privacy policy</Link>.
+        By creating an account you agree to the <Link href="/legal/terms" className="font-semibold text-foreground/80 underline">terms</Link> and <Link href="/legal/privacy" className="font-semibold text-foreground/80 underline">privacy policy</Link>.
       </p>
     </form>
   );
@@ -136,7 +136,7 @@ export function ResendConfirmation({ email }: { email: string }) {
       <button type="button" disabled={busy || !email} onClick={async () => {
         setBusy(true);
         try { setMessage((await resendConfirmation(email)).message); } catch (error) { setMessage(problemOf(error)); } finally { setBusy(false); }
-      }} className="min-h-11 rounded-xl border border-border px-4 text-[13px] font-bold hover:bg-muted disabled:opacity-60">
+      }} className="min-h-11 rounded-xl border border-border px-4 text-[13px] font-semibold hover:bg-muted disabled:opacity-60">
         {busy ? "Sending…" : "Send a new confirmation link"}
       </button>
       {message && <Note>{message}</Note>}
@@ -185,23 +185,23 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
   return (
     <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-background px-5 py-12 text-foreground" data-testid={`account-${kind}`}>
             <div className="relative w-full max-w-[480px]">
-        <Link href="/sign-in" className="mb-6 inline-flex min-h-11 items-center gap-2 text-[13px] font-bold text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> Back to sign in</Link>
+        <Link href="/sign-in" className="mb-6 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> Back to sign in</Link>
         <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-foreground"><Icon size={20} /></span>
-          <h1 className="mt-5 text-[28px] font-semibold leading-[1.1] tracking-[-.05em]">{copy.title}</h1>
+          <h1 className="mt-5 text-[28px] font-semibold leading-[1.1] tracking-[-.02em]">{copy.title}</h1>
           {missingToken ? (
             <>
               <p className="mt-3 text-[14px] leading-6 text-foreground/80">This page needs the link from your email. Open the newest email from ORKIVA GRID and tap its button again.</p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <Link href="/sign-in" className="inline-flex min-h-11 items-center rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[13px] font-semibold">Go to sign in</Link>
-                <Link href="/auth/forgot-password" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[13px] font-bold">Reset my password</Link>
+                <Link href="/auth/forgot-password" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[13px] font-semibold">Reset my password</Link>
               </div>
             </>
           ) : sent ? (
             <div className="mt-5">
               <CheckCircle2 size={20} className="text-emerald-600" />
               <p className="mt-3 text-[14px] leading-6 text-foreground/80">{sent} The link works for 1 hour.</p>
-              <Link href="/sign-in" className="mt-5 inline-flex min-h-11 items-center gap-2 text-[13px] font-bold text-accent">Back to sign in <ArrowRight size={13} /></Link>
+              <Link href="/sign-in" className="mt-5 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-accent">Back to sign in <ArrowRight size={13} /></Link>
             </div>
           ) : (
             <form onSubmit={submit}>
@@ -220,7 +220,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
               {expired ? (
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Link href={kind === "verify" ? "/create-account" : "/auth/forgot-password"} className="inline-flex min-h-11 items-center rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[13px] font-semibold">{kind === "verify" ? "Sign up again" : "Get a new link"}</Link>
-                  <Link href="/sign-in" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[13px] font-bold">Sign in</Link>
+                  <Link href="/sign-in" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[13px] font-semibold">Sign in</Link>
                 </div>
               ) : (
                 <button disabled={pending} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[14px] font-semibold disabled:opacity-60">

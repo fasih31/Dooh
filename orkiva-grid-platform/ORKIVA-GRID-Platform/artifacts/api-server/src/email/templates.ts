@@ -193,6 +193,27 @@ export const emails = {
       { button: "See your earnings", href: `${siteUrl()}/earnings` },
     ]);
   },
+  securityChanged(to: string, what: string) {
+    return render(to, "A security setting on your ORKIVA GRID account changed", [
+      { text: oneLine(what, 200) },
+      { text: "If you didn't do this, reset your password straight away and contact ORKIVA support." },
+      { button: "Reset my password", href: `${siteUrl()}/auth/forgot-password` },
+    ]);
+  },
+  deletionRequested(to: string) {
+    return render(to, "We received your request to delete your ORKIVA GRID account", [
+      { text: "You asked us to delete your account and the personal data we hold about you. Every device has been signed out." },
+      { text: "The ORKIVA team will finish the deletion within 30 days and email you when it's done. Invoices and the approval record are kept for as long as the law asks, without your contact details where we can." },
+      { small: "If you didn't ask for this, reply to this email or contact ORKIVA support straight away." },
+    ]);
+  },
+  deletionWaiting(to: string, accountId: string) {
+    return render(to, "Account deletion request to process", [
+      { text: "A person asked for their ORKIVA GRID account and personal data to be deleted. Their sessions have already ended." },
+      { rows: [["Account", oneLine(accountId, 80)]] },
+      { text: "Finish it within 30 days, keep what the law requires, and email the person when it's done." },
+    ]);
+  },
   ticketReply(to: string, subject: string, reply: string) {
     return render(to, `Reply from ORKIVA support: ${oneLine(subject, 80)}`, [
       { text: oneLine(reply, 1200) },

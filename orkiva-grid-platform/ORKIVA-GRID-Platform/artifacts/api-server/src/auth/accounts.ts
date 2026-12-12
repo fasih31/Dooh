@@ -4,6 +4,7 @@ import { logger } from "../lib/logger";
 import { isEmailAddress, queueEmail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { hashPassword, passwordProblem, verifyPassword } from "./passwords";
+import { listSecurityEvents } from "../security/events";
 import {
   createSession, perspectiveFor, persistSession, rememberIdentity, revokeAllSessionsFor,
   type DemoIdentity, type PerspectiveAssignment, type PortalId, type SessionClaims,
@@ -26,7 +27,14 @@ export type Account = {
   id: string; email: string; name: string; passwordHash: string | null;
   status: "active" | "invited" | "suspended"; emailVerifiedAt: string | null;
   memberships: Membership[];
+  /** The person chose to confirm every sign-in with an emailed code. */
+  signinCodeRequired?: boolean;
+  termsVersion?: string | null; termsAcceptedAt?: string | null; deletionRequestedAt?: string | null;
 };
+
+/** The version of the Terms and Privacy Notice a new account agrees to. Change it when either page changes. */
+export const TERMS_VERSION = "2026-12";
+type PrivacyPatch = { signinCodeRequired?: boolean; termsVersion?: string; deletionRequested?: boolean };
 type Purpose = "signup" | "reset" | "invite" | "signin";
 type SignupPayload = { name: string; company: string; accountType: AccountType; passwordHash: string; codeHash?: string };
 type TokenRow = { tokenHash: string; purpose: Purpose; email: string; identityId: string | null; payload: SignupPayload | null; failedAttempts: number; expiresAt: number; usedAt: number | null; createdAt: number };
@@ -58,6 +66,7 @@ interface AccountStore {
   findById(id: string): Promise<Account | null>;
   create(account: Account, organizationKind: string): Promise<void>;
   update(id: string, patch: { passwordHash?: string; status?: Account["status"]; verified?: boolean }): Promise<void>;
+  updatePrivacy(id: string, patch: PrivacyPatch): Promise<void>;
   addToken(row: TokenRow): Promise<void>;
   getToken(hash: string, purpose: Purpose): Promise<TokenRow | null>;
   /** Marks a link used; false when someone else used it first or it expired. */
@@ -91,6 +100,13 @@ class MemoryAccounts implements AccountStore {
     if (patch.passwordHash) account.passwordHash = patch.passwordHash;
     if (patch.status) account.status = patch.status;
     if (patch.verified && !account.emailVerifiedAt) account.emailVerifiedAt = new Date().toISOString();
+  }
+  async updatePrivacy(id: string, patch: PrivacyPatch) {
+    const account = this.accounts.get(id);
+    if (!account) return;
+    if (patch.signinCodeRequired !== undefined) account.signinCodeRequired = patch.signinCodeRequired;
+    if (patch.termsVersion) { account.termsVersion = patch.termsVersion; account.termsAcceptedAt = new Date().toISOString(); }
+    if (patch.deletionRequested) account.deletionRequestedAt ??= new Date().toISOString();
   }
   async addToken(row: TokenRow) { this.tokens.set(row.tokenHash, { ...row }); }
   async getToken(hash: string, purpose: Purpose) {
@@ -141,8 +157,10 @@ class MemoryAccounts implements AccountStore {
 class PostgresAccounts implements AccountStore {
   private async load(where: string, value: string): Promise<Account | null> {
     const pool = getPool();
-    const found = await pool.query<{ id: string; email: string; display_name: string; password_hash: string | null; status: string; email_verified_at: Date | null }>(
-      `select id, email, display_name, password_hash, status, email_verified_at from identities where ${where} limit 1`, [value]);
+    const found = await pool.query<{ id: string; email: string; display_name: string; password_hash: string | null; status: string; email_verified_at: Date | null;
+      signin_code_required: boolean | null; terms_version: string | null; terms_accepted_at: Date | null; deletion_requested_at: Date | null }>(
+      `select id, email, display_name, password_hash, status, email_verified_at, signin_code_required, terms_version, terms_accepted_at, deletion_requested_at
+       from identities where ${where} limit 1`, [value]);
     const row = found.rows[0];
     if (!row) return null;
     const memberships = await pool.query<{ organization_id: string; name: string; portal: PortalId; role: string; profile: PerspectiveAssignment["profile"] }>(
@@ -152,6 +170,8 @@ class PostgresAccounts implements AccountStore {
       id: row.id, email: row.email, name: row.display_name, passwordHash: row.password_hash,
       status: row.status === "active" ? "active" : row.status === "invited" ? "invited" : "suspended",
       emailVerifiedAt: row.email_verified_at?.toISOString() ?? null,
+      signinCodeRequired: Boolean(row.signin_code_required), termsVersion: row.terms_version,
+      termsAcceptedAt: row.terms_accepted_at?.toISOString() ?? null, deletionRequestedAt: row.deletion_requested_at?.toISOString() ?? null,
       memberships: memberships.rows.map((m) => ({ organizationId: m.organization_id, organizationName: m.name, portal: m.portal, role: m.role, profile: m.profile })),
     };
   }
@@ -200,6 +220,13 @@ class PostgresAccounts implements AccountStore {
       `update identities set password_hash=coalesce($2,password_hash), password_changed_at=case when $2::text is null then password_changed_at else now() end,
        status=coalesce($3,status), email_verified_at=case when $4 then coalesce(email_verified_at,now()) else email_verified_at end, updated_at=now() where id=$1`,
       [id, patch.passwordHash ?? null, patch.status ?? null, Boolean(patch.verified)]);
+  }
+  async updatePrivacy(id: string, patch: PrivacyPatch) {
+    await getPool().query(
+      `update identities set signin_code_required=coalesce($2,signin_code_required),
+         terms_version=coalesce($3,terms_version), terms_accepted_at=case when $3::text is null then terms_accepted_at else now() end,
+         deletion_requested_at=case when $4 then coalesce(deletion_requested_at,now()) else deletion_requested_at end, updated_at=now() where id=$1`,
+      [id, patch.signinCodeRequired ?? null, patch.termsVersion ?? null, Boolean(patch.deletionRequested)]);
   }
   async addToken(row: TokenRow) {
     await getPool().query(
@@ -373,6 +400,7 @@ export async function finishSignup(input: Record<string, unknown>): Promise<{ to
     status: "active", emailVerifiedAt: new Date().toISOString(), memberships,
   };
   await store().create(account, type.kind);
+  await store().updatePrivacy(account.id, { termsVersion: TERMS_VERSION });
   await store().dropTokens(row.email, "signup");
   await queueEmail(emails.welcome(account.email, account.name, row.payload.accountType));
   logger.info({ event: "auth.signup.completed", actorId: account.id, organizationId }, "Account created after email confirmation");
@@ -388,7 +416,8 @@ export type SignInResult =
 
 /** The ORKIVA team and government reviewers confirm each sign-in with a code sent to their email. */
 const STAFF_ROLES = new Set(["Super Admin", "Regulator", "Internal ORKIVA Admin", "ORKIVA Platform Administrator", "ORKIVA Admin"]);
-export function needsSignInCode(account: Pick<Account, "memberships">): boolean {
+export function needsSignInCode(account: Pick<Account, "memberships"> & { signinCodeRequired?: boolean }): boolean {
+  if (account.signinCodeRequired) return true;
   if (process.env["ORKIVA_STAFF_SIGNIN_CODE"] === "off" && process.env["NODE_ENV"] !== "production") return false;
   return account.memberships.some((m) => STAFF_ROLES.has(m.role) || m.organizationId === "org-orkiva" || m.portal === "admin" || m.portal === "compliance");
 }
@@ -445,6 +474,68 @@ export async function finishCodeSignIn(input: Record<string, unknown>): Promise<
   if (!(await store().useToken(hash))) throw new AccountError(410, "CODE_EXPIRED", "This code was already used. Sign in again.");
   logger.info({ event: "auth.signin_code.accepted", actorId: account.id }, "Sign-in code accepted");
   return issueSessionFor(account);
+}
+
+// ------------------------------------------------------------------ privacy and security choices
+
+async function confirmPassword(sub: string, password: unknown): Promise<Account> {
+  const account = await store().findById(sub);
+  if (!account || account.status !== "active") throw new AccountError(404, "ACCOUNT_NOT_FOUND", "This account can't change these settings. Sign in again.");
+  if (typeof password !== "string" || !(await verifyPassword(password, account.passwordHash)))
+    throw new AccountError(401, "PASSWORD_WRONG", "That isn't your current password.");
+  return account;
+}
+
+export async function privacySettings(sub: string) {
+  const account = await store().findById(sub);
+  if (!account) return null;
+  return {
+    signinCode: needsSignInCode(account), signinCodeChosen: Boolean(account.signinCodeRequired),
+    signinCodeRequiredByRole: needsSignInCode({ memberships: account.memberships }),
+    termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
+    deletionRequestedAt: account.deletionRequestedAt ?? null, currentTermsVersion: TERMS_VERSION,
+  };
+}
+
+/** Turns the emailed sign-in code on or off for one person. Staff always keep it. */
+export async function setSignInCode(sub: string, enabled: boolean, password: unknown): Promise<void> {
+  const account = await confirmPassword(sub, password);
+  if (!enabled && needsSignInCode({ memberships: account.memberships }))
+    throw new AccountError(409, "CODE_REQUIRED_BY_ROLE", "Your role always confirms sign-ins with a code, so it can't be turned off.");
+  await store().updatePrivacy(sub, { signinCodeRequired: enabled });
+  await queueEmail(emails.securityChanged(account.email, enabled
+    ? "Sign-in codes are now on. Each time you sign in, we'll email you a code to finish."
+    : "Sign-in codes are now off. You'll sign in with your password only."));
+  logger.info({ event: "security.signin_code.changed", actorId: sub, enabled }, "Sign-in code setting changed");
+}
+
+/** Everything ORKIVA keeps about a person's account, as one file (the UAE PDPL right of access and portability). */
+export async function exportAccountData(sub: string) {
+  const account = await store().findById(sub);
+  if (!account) throw new AccountError(404, "ACCOUNT_NOT_FOUND", "This account can't be found. Sign in again.");
+  const events = await listSecurityEvents({ actorId: sub, limit: 500 });
+  return {
+    exportedAt: new Date().toISOString(),
+    about: "Your ORKIVA GRID account data. Campaigns, screens and invoices belong to your organization and can be downloaded from those pages.",
+    account: {
+      id: account.id, name: account.name, email: account.email, status: account.status, emailVerifiedAt: account.emailVerifiedAt,
+      signinCode: needsSignInCode(account), termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
+      deletionRequestedAt: account.deletionRequestedAt ?? null,
+    },
+    memberships: account.memberships.map((m) => ({ organization: m.organizationName, portal: m.portal, role: m.role })),
+    securityRecord: events.map((e) => ({ at: e.at, event: e.event, detail: e.detail })),
+  };
+}
+
+/** The UAE PDPL right to erasure: records the request, signs the person out everywhere, and tells them and the ORKIVA team. */
+export async function requestAccountDeletion(sub: string, password: unknown): Promise<{ requestedAt: string }> {
+  const account = await confirmPassword(sub, password);
+  await store().updatePrivacy(sub, { deletionRequested: true });
+  await revokeAllSessionsFor(sub);
+  await queueEmail(emails.deletionRequested(account.email));
+  for (const email of await store().emailsFor({ roles: ["Super Admin"] })) await queueEmail(emails.deletionWaiting(email, account.id));
+  logger.info({ event: "privacy.deletion.requested", actorId: sub }, "Account deletion requested");
+  return { requestedAt: (await store().findById(sub))?.deletionRequestedAt ?? new Date().toISOString() };
 }
 
 // ------------------------------------------------------------------ password reset and invitations

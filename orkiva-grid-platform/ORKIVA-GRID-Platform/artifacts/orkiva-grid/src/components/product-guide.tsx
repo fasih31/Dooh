@@ -297,10 +297,7 @@ export function ProductGuide({
     >
       <div className="relative grid w-full max-w-[920px] overflow-hidden rounded-[24px] border border-border bg-card text-foreground shadow-sm md:grid-cols-[.42fr_.58fr]">
         <aside className="relative hidden min-h-[580px] overflow-hidden border-r border-border bg-muted/40 p-8 md:flex md:flex-col">
-          <div className="relative text-[12px] font-medium text-accent">
-            ORKIVA GRID · START HERE
-          </div>
-          <h2 className="relative mt-5 text-[30px] font-semibold leading-[1.02] tracking-[-.05em]">
+          <h2 className="relative mt-5 text-[30px] font-semibold leading-[1.02] tracking-[-.02em]">
             A guided start for your responsibility.
           </h2>
           <p className="relative mt-4 text-[13px] leading-5 text-muted-foreground">
@@ -313,14 +310,14 @@ export function ProductGuide({
                 type="button"
                 key={item.title}
                 onClick={() => setStep(index)}
-                className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${index === step ? "border-foreground/25 bg-muted" : "border-border bg-muted/50 text-muted-foreground hover:text-foreground"}`}
+                className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${index === step ? "border-foreground/25 bg-muted": "border-border bg-muted/50 text-muted-foreground hover:text-foreground"}`}
               >
                 <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-[12px] ${index < step ? "bg-emerald-500/10 text-emerald-600" : index === step ? "bg-foreground text-background" : "bg-muted/50"}`}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[12px] ${index < step ? "bg-emerald-500/10 text-emerald-600": index === step ? "bg-foreground text-background": "bg-muted/50"}`}
                 >
                   {index < step ? <Check size={12} /> : index + 1}
                 </span>
-                <span className="truncate text-[12px] font-bold">
+                <span className="truncate text-[12px] font-semibold">
                   {item.title}
                 </span>
               </button>
@@ -335,9 +332,6 @@ export function ProductGuide({
 
         <section className="flex min-h-[520px] flex-col p-5 sm:p-8 md:min-h-[580px] md:p-10">
           <div className="flex items-center justify-between gap-4">
-            <div className="font-mono text-[12px] uppercase tracking-[.16em] text-accent">
-              {current.eyebrow}
-            </div>
             <button
               type="button"
               onClick={() => onOpenChange(false)}
@@ -352,7 +346,7 @@ export function ProductGuide({
           </div>
           <h1
             id="product-guide-title"
-            className="mt-6 max-w-xl text-[clamp(25px,4vw,38px)] font-semibold leading-[1.02] tracking-[-.052em]"
+            className="mt-6 max-w-xl text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.02] tracking-[-.02em]"
           >
             {current.title}
           </h1>
@@ -365,10 +359,10 @@ export function ProductGuide({
                 key={point}
                 className="rounded-xl border border-border bg-muted/50 p-3"
               >
-                <span className="font-mono text-[12px] text-emerald-600">
+                <span className="text-[12px] text-emerald-600">
                   0{index + 1}
                 </span>
-                <span className="mt-2 block text-[12px] font-bold leading-4 text-foreground/80">
+                <span className="mt-2 block text-[12px] font-semibold leading-4 text-foreground/80">
                   {point}
                 </span>
               </div>
@@ -382,7 +376,7 @@ export function ProductGuide({
               {steps.map((_, index) => (
                 <span
                   key={index}
-                  className={`h-1 flex-1 rounded-full ${index <= step ? "bg-foreground" : "bg-muted/50"}`}
+                  className={`h-1 flex-1 rounded-full ${index <= step ? "bg-foreground": "bg-muted/50"}`}
                 />
               ))}
             </div>
@@ -390,7 +384,7 @@ export function ProductGuide({
               <button
                 type="button"
                 onClick={() => onOpenChange(false)}
-                className="text-[12px] font-bold text-muted-foreground hover:text-foreground"
+                className="text-[12px] font-semibold text-muted-foreground hover:text-foreground"
               >
                 Continue without guide
               </button>
@@ -401,7 +395,7 @@ export function ProductGuide({
                     setStep((currentStep) => Math.max(0, currentStep - 1))
                   }
                   disabled={step === 0}
-                  className="inline-flex items-center gap-2 rounded-lg border border-border px-3.5 py-2.5 text-[12px] font-bold text-muted-foreground disabled:opacity-30"
+                  className="inline-flex items-center gap-2 rounded-lg border border-border px-3.5 py-2.5 text-[12px] font-semibold text-muted-foreground disabled:opacity-30"
                 >
                   <ArrowLeft size={12} /> Back
                 </button>
@@ -409,7 +403,7 @@ export function ProductGuide({
                   <button
                     type="button"
                     onClick={finish}
-                    className="inline-flex items-center gap-2 rounded-lg bg-foreground px-4 py-2.5 text-[12px] font-bold text-background"
+                    className="inline-flex items-center gap-2 rounded-lg bg-foreground px-4 py-2.5 text-[12px] font-semibold text-background"
                     data-testid="button-guide-finish"
                   >
                     {mission.action} <ArrowRight size={12} />
@@ -422,7 +416,7 @@ export function ProductGuide({
                         Math.min(steps.length - 1, currentStep + 1),
                       )
                     }
-                    className="inline-flex items-center gap-2 rounded-lg bg-foreground px-4 py-2.5 text-[12px] font-bold text-background"
+                    className="inline-flex items-center gap-2 rounded-lg bg-foreground px-4 py-2.5 text-[12px] font-semibold text-background"
                     data-testid="button-guide-next"
                   >
                     Next <ArrowRight size={12} />

@@ -429,7 +429,7 @@ function PermitsToCheck() {
     <div className="mt-3 space-y-3">
       {screens.data.map((s) => <div key={s.id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`permit-${s.id}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2"><b className="text-[13px]">{s.name}</b><span className="text-muted-foreground">{s.ownerOrganizationName} · {s.area}</span></div>
-        <div className="mt-1">Permit <b className="font-mono">{s.permitRef}</b>, valid until {s.permitExpiresOn}</div>
+        <div className="mt-1">Permit <b className="">{s.permitRef}</b>, valid until {s.permitExpiresOn}</div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder="Note for the owner (needed to refuse)" value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
           <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'accept')}><CheckCircle2 size={14} /> Accept</button>

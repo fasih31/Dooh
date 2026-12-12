@@ -105,7 +105,7 @@ function NavLink({ item, active, onPick, small }: { item: NavItem; active: boole
       href={item.href}
       onClick={onPick}
       aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-3 rounded-lg px-3 ${small ? "py-1.5 text-[14px]" : "py-2 text-[14px]"} font-medium transition ${active ? "bg-sidebar-accent text-sidebar-foreground" : "text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"}`}
+      className={`flex items-center gap-3 rounded-lg px-3 ${small ? "py-1.5 text-[14px]": "py-2 text-[14px]"} font-medium transition ${active ? "bg-sidebar-accent text-sidebar-foreground": "text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"}`}
       data-testid={`portal-nav-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
     >
       <item.icon size={small ? 15 : 16} strokeWidth={1.6} className="opacity-80" />
@@ -242,7 +242,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   return (
     <div className="orkiva-portal min-h-[100dvh] bg-background text-foreground">
       <aside
-        className={`fixed inset-y-0 z-50 flex w-[236px] max-w-[85vw] flex-col bg-sidebar px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] transition-transform md:translate-x-0 ${rtl ? "right-0 border-l border-sidebar-border" : "left-0 border-r border-sidebar-border"} ${mobileOpen ? "translate-x-0" : rtl ? "translate-x-full" : "-translate-x-full"}`}
+        className={`fixed inset-y-0 z-50 flex w-[236px] max-w-[85vw] flex-col bg-sidebar px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] transition-transform md:translate-x-0 ${rtl ? "right-0 border-l border-sidebar-border": "left-0 border-r border-sidebar-border"} ${mobileOpen ? "translate-x-0": rtl ? "translate-x-full": "-translate-x-full"}`}
       >
         <div className="flex items-center justify-between px-2">
           <Logo href={session.homePath} />
@@ -256,7 +256,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
         </div>
         <div className="mx-2 mt-6 flex items-center justify-between gap-2 px-1" data-testid="workspace-label">
           <div className="min-w-0">
-            <div className="truncate text-[13px] font-bold text-sidebar-foreground">
+            <div className="truncate text-[13px] font-semibold text-sidebar-foreground">
               {session.organizationName}
             </div>
             <div className="truncate text-[13px] text-sidebar-foreground/50">
@@ -290,7 +290,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 className="mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium text-sidebar-foreground/50 hover:text-sidebar-foreground"
                 data-testid="button-nav-more"
               >
-                <ChevronRight size={15} className={`transition ${showMore ? "rotate-90" : rtl ? "rotate-180" : ""}`} />
+                <ChevronRight size={15} className={`transition ${showMore ? "rotate-90": rtl ? "rotate-180": ""}`} />
                 <span>{rtl ? "المزيد" : "More"}</span>
               </button>
               {showMore && moreNav.map((item) => (
@@ -328,10 +328,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 {identity.initials}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-bold text-sidebar-foreground">
+                <span className="block truncate text-[13px] font-semibold text-sidebar-foreground">
                   {identity.name}
                 </span>
-                <span className="mt-0.5 block truncate text-[11px] text-sidebar-foreground/42">
+                <span className="mt-0.5 block truncate text-[13px] text-sidebar-foreground/42">
                   {session.role}
                 </span>
               </span>
@@ -356,7 +356,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
         />
       )}
       <div
-        className={`min-h-screen ${rtl ? "md:pr-[236px]" : "md:pl-[236px]"}`}
+        className={`min-h-screen ${rtl ? "md:pr-[236px]": "md:pl-[236px]"}`}
       >
         <header className="sticky top-0 z-30 flex h-[calc(56px+env(safe-area-inset-top))] items-center gap-1.5 bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:gap-3 md:px-6">
           <button
@@ -377,7 +377,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 ? "ماذا تريد أن تفعل؟"
                 : "What do you want to do?"}
             </span>
-            <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-[7px] md:inline">
+            <kbd className="hidden rounded border border-border px-1.5 py-0.5 text-[12px] md:inline">
               ⌘K
             </kbd>
           </button>
@@ -422,7 +422,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             href={item.href}
             key={item.label}
             aria-current={activePath(location, item) ? "page" : undefined}
-            className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[12px] font-semibold ${activePath(location, item) ? "text-foreground" : "text-muted-foreground"}`}
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[12px] font-semibold ${activePath(location, item) ? "text-foreground": "text-muted-foreground"}`}
           >
             <item.icon size={17} strokeWidth={1.6} />
             <span className="w-full truncate text-center">{item.label}</span>
@@ -431,7 +431,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[12px] font-semibold ${mobileMoreActive ? "text-foreground" : "text-muted-foreground"}`}
+          className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[12px] font-semibold ${mobileMoreActive ? "text-foreground": "text-muted-foreground"}`}
           aria-label="Open all role tools"
           data-testid="button-mobile-more"
         >
@@ -465,7 +465,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   </div>
                   <h2
                     id="profile-title"
-                    className="mt-1 truncate text-2xl font-semibold tracking-[-.04em]"
+                    className="mt-1 truncate text-2xl font-semibold tracking-[-.02em]"
                   >
                     {identity.name}
                   </h2>
@@ -542,7 +542,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 p-3 text-[14px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 p-3 text-[14px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   <item.icon size={16} className="text-accent" />
                   {item.label}
@@ -557,7 +557,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
               </p>
               <button
                 onClick={signOut}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-2.5 text-[13px] font-bold text-destructive"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-2.5 text-[13px] font-semibold text-destructive"
               >
                 <LogOut size={14} />
                 Sign out
@@ -576,12 +576,9 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <div className="w-full max-w-lg rounded-2xl border border-border bg-popover p-5 text-popover-foreground shadow-xl md:p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <div className="text-[12px] font-medium text-muted-foreground">
-                  SERVER-AUTHORIZED ACCESS
-                </div>
                 <h2
                   id="perspective-title"
-                  className="mt-2 text-[22px] font-semibold tracking-[-.04em]"
+                  className="mt-2 text-[22px] font-semibold tracking-[-.02em]"
                 >
                   Choose an assigned perspective
                 </h2>
@@ -608,10 +605,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
                     onClick={() => void activatePerspective(item.id)}
                     disabled={Boolean(switchingPerspective)}
                     data-testid={`button-perspective-${item.id}`}
-                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${active ? "border-foreground/30 bg-muted" : "border-border bg-muted/40 hover:bg-muted"}`}
+                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${active ? "border-foreground/30 bg-muted": "border-border bg-muted/40 hover:bg-muted"}`}
                   >
                     <span
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${active ? "bg-foreground text-background" : "bg-muted text-foreground"}`}
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${active ? "bg-foreground text-background": "bg-muted text-foreground"}`}
                     >
                       {switchingPerspective === item.id ? (
                         <Loader2 size={17} className="animate-spin" />
@@ -625,12 +622,12 @@ export function PortalShell({ children }: { children: ReactNode }) {
                       <span className="block text-[13px] font-semibold">
                         {item.label}
                       </span>
-                      <span className="mt-1 block truncate text-[10px] text-muted-foreground">
+                      <span className="mt-1 block truncate text-[13px] text-muted-foreground">
                         {item.role} · {item.profile} profile
                       </span>
                     </span>
                     {active && (
-                      <span className="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">
+                      <span className="rounded-full bg-muted px-2 py-1 text-[13px] text-muted-foreground">
                         ACTIVE
                       </span>
                     )}
@@ -639,11 +636,11 @@ export function PortalShell({ children }: { children: ReactNode }) {
               })}
             </div>
             {perspectiveError && (
-              <div className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[11px] text-destructive">
+              <div className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[13px] text-destructive">
                 {perspectiveError}
               </div>
             )}
-            <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[10px] leading-4 text-muted-foreground">
+            <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[13px] leading-4 text-muted-foreground">
               <ShieldCheck
                 size={13}
                 className="mt-0.5 shrink-0 text-muted-foreground"
@@ -666,10 +663,7 @@ export function AccessDenied({ portal }: { portal: PortalId }) {
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
           <ShieldCheck size={22} />
         </span>
-        <div className="mt-5 font-mono text-[11px] uppercase tracking-[.18em] text-destructive">
-          PERMISSION BOUNDARY
-        </div>
-        <h1 className="mt-2 text-[24px] font-semibold tracking-[-.045em]">
+        <h1 className="mt-2 text-[24px] font-semibold tracking-[-.02em]">
           This portal is not assigned to you
         </h1>
         <p className="mt-3 text-[13px] leading-5 text-muted-foreground">
@@ -678,7 +672,7 @@ export function AccessDenied({ portal }: { portal: PortalId }) {
         </p>
         <Link
           href={session?.homePath ?? "/sign-in"}
-          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-bold text-primary-foreground"
+          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground"
         >
           Return to your workspace <ChevronRight size={13} />
         </Link>

@@ -91,6 +91,7 @@ import {
 } from "@/lib/workspace-context";
 import { GlobalCommand } from "@/components/global-command";
 import { PortalShell } from "@/components/portal-shell";
+import { PrivacySecurity, SecurityRecord } from "@/components/privacy-security";
 import { PublicSite } from "@/pages/premium-public";
 import { AuthPage } from "@/pages/auth";
 import { PortalHome } from "@/pages/portal-home";
@@ -150,7 +151,7 @@ function StatusPill({ status }: { status: string }) {
     <span
       data-testid={`status-pill-${tone}`}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.12em]",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] font-semibold uppercase ",
         tone === "live" ||
           tone === "verified" ||
           tone === "ready" ||
@@ -191,7 +192,7 @@ function Logo() {
         <span className="absolute h-2 w-2 rounded-full bg-current" />
         <span className="absolute h-8 w-px rotate-45 bg-current/60" />
       </span>
-      <span className="font-mono text-[15px] font-medium tracking-[-.06em] text-sidebar-foreground">
+      <span className="text-[15px] font-medium tracking-[-.02em] text-sidebar-foreground">
         ORKIVA <b className="text-sidebar-primary">GRID</b>
       </span>
     </Link>
@@ -275,9 +276,6 @@ function Shell({ children }: { children: ReactNode }) {
             <X size={18} />
           </button>
         </div>
-        <div className="mb-3 px-3 font-mono text-[9px] uppercase tracking-[.2em] text-sidebar-foreground/40">
-          Workspace / grid ops
-        </div>
         <nav className="space-y-1">
           {nav.map((item) => (
             <Link
@@ -296,14 +294,14 @@ function Shell({ children }: { children: ReactNode }) {
               <NavIcon name={item.key} />
               <span>{item.label}</span>
               {item.key === "activity" && (
-                <span className="ml-auto rounded bg-sidebar-primary/15 px-1.5 py-0.5 font-mono text-[9px] text-sidebar-primary">
+                <span className="ml-auto rounded bg-sidebar-primary/15 px-1.5 py-0.5 text-[12px] text-sidebar-primary">
                   5
                 </span>
               )}
             </Link>
           ))}
         </nav>
-        <div className="mt-9 px-3 font-mono text-[9px] uppercase tracking-[.2em] text-sidebar-foreground/40">
+        <div className="mt-9 px-3 text-[12px] text-sidebar-foreground/40">
           System
         </div>
         <nav className="mt-3 space-y-1">
@@ -365,11 +363,11 @@ function Shell({ children }: { children: ReactNode }) {
           </Link>
         </nav>
         <div className="mt-auto rounded-xl border border-sidebar-border bg-sidebar-accent/45 p-3">
-          <div className="flex items-center gap-2 text-[11px] font-bold text-sidebar-foreground">
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-sidebar-foreground">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
             Grid systems nominal
           </div>
-          <div className="mt-2 flex items-center justify-between font-mono text-[9px] text-sidebar-foreground/45">
+          <div className="mt-2 flex items-center justify-between text-[12px] text-sidebar-foreground/45">
             <span>LAST SYNC</span>
             <span>08:42:19 UTC</span>
           </div>
@@ -378,14 +376,14 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <div className="mt-4 flex items-center gap-2 px-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#d7a45b] font-mono text-[11px] font-bold text-sidebar">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#d7a45b] text-[13px] font-semibold text-sidebar">
             {identity.initials}
           </div>
           <div className="min-w-0">
-            <div className="truncate text-[11px] font-bold text-sidebar-foreground">
+            <div className="truncate text-[13px] font-semibold text-sidebar-foreground">
               {identity.name}
             </div>
-            <div className="truncate text-[10px] text-sidebar-foreground/45">
+            <div className="truncate text-[13px] text-sidebar-foreground/45">
               {identity.organization} · {role}
             </div>
           </div>
@@ -416,7 +414,7 @@ function Shell({ children }: { children: ReactNode }) {
             >
               <Menu size={18} />
             </button>
-            <div className="hidden items-center gap-2 font-mono text-[10px] uppercase tracking-[.16em] text-muted-foreground sm:flex">
+            <div className="hidden items-center gap-2 text-[13px] text-muted-foreground sm:flex">
               <span className="text-foreground/45">NORTHSTAR</span>
               <ChevronRight size={12} />
               <span>GRID OPERATIONS</span>
@@ -426,10 +424,10 @@ function Shell({ children }: { children: ReactNode }) {
             <button
               onClick={() => setGlobalOverlay("search")}
               data-testid="button-global-search"
-              className="hidden items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground transition-colors hover:border-foreground/30 sm:flex"
+              className="hidden items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-[13px] text-muted-foreground transition-colors hover:border-foreground/30 sm:flex"
             >
               <Search size={14} /> Search anything{" "}
-              <kbd className="ml-3 rounded border border-border px-1.5 py-0.5 font-mono text-[9px]">
+              <kbd className="ml-3 rounded border border-border px-1.5 py-0.5 text-[12px]">
                 ⌘ K
               </kbd>
             </button>
@@ -465,12 +463,12 @@ function Shell({ children }: { children: ReactNode }) {
 }
 
 function PageIntro({
-  eyebrow,
   title,
   description,
   action,
 }: {
-  eyebrow: string;
+  /** Kept for older callers; the calm design shows no label above the title. */
+  eyebrow?: string;
   title: string;
   description?: string;
   action?: ReactNode;
@@ -478,10 +476,7 @@ function PageIntro({
   return (
     <div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
       <div>
-        <div className="mb-2 font-mono text-[10px] uppercase tracking-[.2em] text-muted-foreground">
-          {eyebrow}
-        </div>
-        <h1 className="font-sans text-[clamp(28px,4vw,42px)] font-extrabold tracking-[-.055em] text-foreground">
+        <h1 className="font-sans text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em] text-foreground">
           {title}
         </h1>
         {description && (
@@ -507,10 +502,7 @@ function SectionHeading({
   return (
     <div className="mb-4 flex items-end justify-between">
       <div>
-        <div className="font-mono text-[9px] uppercase tracking-[.2em] text-muted-foreground">
-          {eyebrow}
-        </div>
-        <h2 className="mt-1 text-[17px] font-extrabold tracking-[-.03em]">
+        <h2 className="mt-1 text-[17px] font-semibold tracking-[-.03em]">
           {title}
         </h2>
       </div>
@@ -545,7 +537,7 @@ function MetricCard({
       <div className="flex items-center justify-between">
         <span
           className={cn(
-            "font-mono text-[9px] uppercase tracking-[.16em]",
+            "text-[12px]",
             accent ? "text-sidebar-foreground/55" : "text-muted-foreground",
           )}
         >
@@ -563,13 +555,13 @@ function MetricCard({
         </span>
       </div>
       <div className="mt-5 flex items-end justify-between gap-2">
-        <strong className="font-mono text-[25px] font-medium tracking-[-.08em]">
+        <strong className="text-[25px] font-medium tracking-[-.02em]">
           {value}
         </strong>
         {change !== undefined && (
           <span
             className={cn(
-              "mb-1 flex items-center gap-0.5 font-mono text-[10px]",
+              "mb-1 flex items-center gap-0.5 text-[13px]",
               change >= 0
                 ? "text-emerald-600 dark:text-emerald-400"
                 : "text-destructive",
@@ -584,9 +576,6 @@ function MetricCard({
           </span>
         )}
       </div>
-      {accent && (
-        <div className="absolute -bottom-10 -right-5 h-28 w-28 rounded-full border border-sidebar-primary/20" />
-      )}
     </div>
   );
 }
@@ -649,13 +638,13 @@ function Overview() {
     <div className="mx-auto max-w-[1440px]">
       <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-start">
         <div className="animate-rise">
-          <div className="mb-3 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.18em] text-muted-foreground">
+          <div className="mb-3 flex items-center gap-2 text-[13px] text-muted-foreground">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             {overview.dateLabel}
           </div>
           <h1
             data-testid="text-greeting"
-            className="text-[clamp(29px,4vw,45px)] font-extrabold leading-[1.04] tracking-[-.065em]"
+            className="text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.04] tracking-[-.02em]"
           >
             {overview.greeting}
           </h1>
@@ -679,7 +668,7 @@ function Overview() {
           <Link
             href="/campaigns"
             data-testid="link-view-campaigns"
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-bold text-primary-foreground shadow-sm transition-transform hover:-translate-y-0.5"
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground shadow-sm transition-transform hover:-translate-y-0.5"
           >
             View campaigns <ChevronRight size={15} />
           </Link>
@@ -697,7 +686,7 @@ function Overview() {
           <button
             onClick={() => overviewQuery.refetch()}
             data-testid="button-retry-overview"
-            className="font-bold underline"
+            className="font-semibold underline"
           >
             Retry
           </button>
@@ -752,7 +741,7 @@ function Overview() {
               <Link
                 href="/campaigns"
                 data-testid="link-campaign-pulse"
-                className="flex items-center gap-1 text-[11px] font-bold text-primary"
+                className="flex items-center gap-1 text-[13px] font-semibold text-primary"
               >
                 All campaigns <ChevronRight size={14} />
               </Link>
@@ -760,24 +749,24 @@ function Overview() {
           />
           <div className="mb-4 grid grid-cols-3 gap-2 border-y border-border py-3">
             <div>
-              <div className="font-mono text-[9px] uppercase text-muted-foreground">
+              <div className="text-[12px] text-muted-foreground">
                 Avg pacing
               </div>
-              <div className="mt-1 font-mono text-[16px]">{averagePacing}%</div>
+              <div className="mt-1 text-[16px]">{averagePacing}%</div>
             </div>
             <div>
-              <div className="font-mono text-[9px] uppercase text-muted-foreground">
+              <div className="text-[12px] text-muted-foreground">
                 Evidence
               </div>
-              <div className="mt-1 font-mono text-[16px]">
+              <div className="mt-1 text-[16px]">
                 {overview.evidenceRate.toFixed(1)}%
               </div>
             </div>
             <div>
-              <div className="font-mono text-[9px] uppercase text-muted-foreground">
+              <div className="text-[12px] text-muted-foreground">
                 Live screens
               </div>
-              <div className="mt-1 font-mono text-[16px]">
+              <div className="mt-1 text-[16px]">
                 {overview.liveScreens}
               </div>
             </div>
@@ -792,10 +781,10 @@ function Overview() {
                   className="group grid grid-cols-[1fr_auto] gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-secondary/60 md:grid-cols-[1.3fr_.8fr_.5fr_.6fr] md:items-center"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-[12px] font-bold">
+                    <div className="truncate text-[12px] font-semibold">
                       {campaign.name}
                     </div>
-                    <div className="mt-1 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                    <div className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
                       <MapPin size={11} />
                       {campaign.market}
                     </div>
@@ -804,10 +793,10 @@ function Overview() {
                     <StatusPill status={campaign.status} />
                   </div>
                   <div className="text-right">
-                    <div className="font-mono text-[12px]">
+                    <div className="text-[12px]">
                       {formatCompact(campaign.reach)}
                     </div>
-                    <div className="mt-1 text-[10px] text-muted-foreground">
+                    <div className="mt-1 text-[13px] text-muted-foreground">
                       reach
                     </div>
                   </div>
@@ -819,7 +808,7 @@ function Overview() {
                           style={{ width: `${campaign.progress}%` }}
                         />
                       </div>
-                      <span className="font-mono text-[10px] text-muted-foreground">
+                      <span className="text-[13px] text-muted-foreground">
                         {campaign.progress}%
                       </span>
                     </div>
@@ -827,7 +816,7 @@ function Overview() {
                 </Link>
               ))
             ) : (
-              <div className="py-10 text-center text-[11px] text-muted-foreground">
+              <div className="py-10 text-center text-[13px] text-muted-foreground">
                 No campaigns are assigned to this organization yet.
               </div>
             )}
@@ -836,10 +825,10 @@ function Overview() {
         <section className="scanline relative overflow-hidden rounded-xl border border-sidebar-border bg-sidebar p-5 text-sidebar-foreground shadow-sm md:p-6">
           <div className="flex items-center justify-between">
             <div>
-              <div className="font-mono text-[9px] uppercase tracking-[.2em] text-sidebar-primary">
+              <div className="text-[12px] text-sidebar-primary">
                 Network telemetry
               </div>
-              <h2 className="mt-1 text-[17px] font-extrabold tracking-[-.03em]">
+              <h2 className="mt-1 text-[17px] font-semibold tracking-[-.03em]">
                 The grid is awake
               </h2>
             </div>
@@ -850,14 +839,14 @@ function Overview() {
           </div>
           <div className="mt-5 flex items-end justify-between border-b border-sidebar-border pb-4">
             <div>
-              <div className="font-mono text-[34px] tracking-[-.09em] text-sidebar-primary">
+              <div className="text-[30px] tracking-[-.02em] text-sidebar-primary">
                 {overview.evidenceRate.toFixed(1)}%
               </div>
-              <div className="font-mono text-[9px] uppercase tracking-[.14em] text-sidebar-foreground/45">
+              <div className="text-[12px] text-sidebar-foreground/45">
                 evidence coverage
               </div>
             </div>
-            <div className="text-right font-mono text-[10px] leading-5 text-sidebar-foreground/55">
+            <div className="text-right text-[13px] leading-5 text-sidebar-foreground/55">
               {overview.liveScreens} live screens
               <br />
               <span className="text-emerald-300">organization scoped</span>
@@ -879,14 +868,14 @@ function Overview() {
             ))}
           </div>
           <div className="mt-5 flex items-center justify-between">
-            <span className="flex items-center gap-2 text-[10px] text-sidebar-foreground/55">
+            <span className="flex items-center gap-2 text-[13px] text-sidebar-foreground/55">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               No critical interruptions
             </span>
             <Link
               href="/marketplace"
               data-testid="link-explore-inventory"
-              className="text-[10px] font-bold text-sidebar-primary hover:underline"
+              className="text-[13px] font-semibold text-sidebar-primary hover:underline"
             >
               Explore inventory →
             </Link>
@@ -899,7 +888,7 @@ function Overview() {
             eyebrow="Decision layer / 02"
             title="Recommended next moves"
             action={
-              <span className="rounded-full bg-secondary px-2 py-1 font-mono text-[9px] text-muted-foreground">
+              <span className="rounded-full bg-secondary px-2 py-1 text-[12px] text-muted-foreground">
                 {recommendations.length} queued
               </span>
             }
@@ -916,10 +905,10 @@ function Overview() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <h3 className="text-[12px] font-bold leading-5">
+                    <h3 className="text-[12px] font-semibold leading-5">
                       {item.title}
                     </h3>
-                    <span className="font-mono text-[9px] text-emerald-700 dark:text-emerald-300">
+                    <span className="text-[12px] text-emerald-700 dark:text-emerald-300">
                       {Math.round(
                         item.confidence > 1
                           ? item.confidence
@@ -928,11 +917,11 @@ function Overview() {
                       % confidence
                     </span>
                   </div>
-                  <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+                  <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
                     {item.description}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-accent/20 px-1.5 py-1 font-mono text-[9px] font-medium text-foreground">
+                    <span className="rounded bg-accent/20 px-1.5 py-1 text-[12px] font-medium text-foreground">
                       {item.impact}
                     </span>
                     <button
@@ -942,7 +931,7 @@ function Overview() {
                         applyRecommendation.isPending
                       }
                       data-testid={`button-apply-recommendation-${item.id}`}
-                      className="ml-auto flex items-center gap-1 text-[10px] font-bold text-primary disabled:opacity-60"
+                      className="ml-auto flex items-center gap-1 text-[13px] font-semibold text-primary disabled:opacity-60"
                     >
                       {applied.includes(item.id) ? (
                         <>
@@ -965,7 +954,7 @@ function Overview() {
               </div>
             ))}
             {recommendations.length === 0 && (
-              <div className="py-10 text-center text-[11px] text-muted-foreground">
+              <div className="py-10 text-center text-[13px] text-muted-foreground">
                 No recommendation is ready for this organization scope.
               </div>
             )}
@@ -979,7 +968,7 @@ function Overview() {
               <Link
                 href="/activity"
                 data-testid="link-view-activity"
-                className="text-[11px] font-bold text-primary"
+                className="text-[13px] font-semibold text-primary"
               >
                 Open log →
               </Link>
@@ -988,7 +977,7 @@ function Overview() {
           {activity.length ? (
             <ActivityList items={activity.slice(0, 5)} compact />
           ) : (
-            <div className="py-10 text-center text-[11px] text-muted-foreground">
+            <div className="py-10 text-center text-[13px] text-muted-foreground">
               No scoped activity has been recorded yet.
             </div>
           )}
@@ -1028,12 +1017,12 @@ function ActivityList({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <div className="text-[12px] font-bold">{item.title}</div>
-              <time className="shrink-0 font-mono text-[9px] text-muted-foreground">
+              <div className="text-[12px] font-semibold">{item.title}</div>
+              <time className="shrink-0 text-[12px] text-muted-foreground">
                 {item.time}
               </time>
             </div>
-            <div className="mt-1 text-[10px] leading-4 text-muted-foreground">
+            <div className="mt-1 text-[13px] leading-4 text-muted-foreground">
               {item.detail}
             </div>
           </div>
@@ -1087,12 +1076,12 @@ function Campaigns() {
             <button
               onClick={() => setShowCreate(true)}
               data-testid="button-create-campaign"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-bold text-primary-foreground shadow-sm transition-transform hover:-translate-y-0.5"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground shadow-sm transition-transform hover:-translate-y-0.5"
             >
               <Plus size={16} /> New campaign
             </button>
           ) : (
-            <span className="rounded-lg border border-border bg-card px-3 py-2 font-mono text-[9px] uppercase tracking-[.12em] text-muted-foreground">
+            <span className="rounded-lg border border-border bg-card px-3 py-2 text-[12px] text-muted-foreground">
               View-only portfolio
             </span>
           )
@@ -1117,7 +1106,7 @@ function Campaigns() {
               onClick={() => setFilter(item)}
               data-testid={`button-filter-campaigns-${item}`}
               className={cn(
-                "whitespace-nowrap rounded-md px-3 py-2 text-[10px] font-bold capitalize transition-colors",
+                "whitespace-nowrap rounded-md px-3 py-2 text-[13px] font-semibold capitalize transition-colors",
                 filter === item
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-secondary",
@@ -1129,7 +1118,7 @@ function Campaigns() {
         </div>
       </div>
       <section className="overflow-hidden rounded-xl border border-card-border bg-card shadow-sm">
-        <div className="hidden grid-cols-[1.35fr_.7fr_.65fr_.7fr_.65fr_24px] gap-4 border-b border-border bg-secondary/35 px-5 py-3 font-mono text-[9px] uppercase tracking-[.15em] text-muted-foreground md:grid">
+        <div className="hidden grid-cols-[1.35fr_.7fr_.65fr_.7fr_.65fr_24px] gap-4 border-b border-border bg-secondary/35 px-5 py-3 text-[12px] text-muted-foreground md:grid">
           <span>Campaign</span>
           <span>Status</span>
           <span>Investment</span>
@@ -1155,10 +1144,10 @@ function Campaigns() {
             <div className="rounded-xl bg-secondary p-4">
               <Target size={24} className="text-muted-foreground" />
             </div>
-            <h3 className="mt-4 text-[14px] font-bold">
+            <h3 className="mt-4 text-[14px] font-semibold">
               No campaigns in this lane
             </h3>
-            <p className="mt-1 max-w-xs text-[11px] leading-5 text-muted-foreground">
+            <p className="mt-1 max-w-xs text-[13px] leading-5 text-muted-foreground">
               {canCreate
                 ? "Adjust your search or start a new campaign brief for the grid."
                 : "No campaign relationship is currently assigned to this organization and role."}
@@ -1173,8 +1162,8 @@ function Campaigns() {
             className="group grid gap-3 border-b border-border/70 px-4 py-4 transition-colors last:border-0 hover:bg-secondary/35 md:grid-cols-[1.35fr_.7fr_.65fr_.7fr_.65fr_24px] md:items-center md:gap-4 md:px-5"
           >
             <div>
-              <div className="text-[12px] font-bold">{campaign.name}</div>
-              <div className="mt-1 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+              <div className="text-[12px] font-semibold">{campaign.name}</div>
+              <div className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
                 <MapPin size={11} />
                 {campaign.market} <span className="mx-1 text-border">/</span>{" "}
                 {campaign.objective}
@@ -1183,22 +1172,22 @@ function Campaigns() {
             <div>
               <StatusPill status={campaign.status} />
             </div>
-            <div className="flex justify-between text-[11px] md:block">
+            <div className="flex justify-between text-[13px] md:block">
               <span className="text-muted-foreground md:hidden">Spend</span>
-              <span className="font-mono">
+              <span className="">
                 {formatMoney(campaign.spent)}{" "}
                 <span className="text-muted-foreground">
                   / {formatMoney(campaign.budget)}
                 </span>
               </span>
             </div>
-            <div className="flex justify-between text-[11px] md:block">
+            <div className="flex justify-between text-[13px] md:block">
               <span className="text-muted-foreground md:hidden">Reach</span>
-              <span className="font-mono">{formatCompact(campaign.reach)}</span>
+              <span className="">{formatCompact(campaign.reach)}</span>
             </div>
-            <div className="flex justify-between text-[11px] md:block">
+            <div className="flex justify-between text-[13px] md:block">
               <span className="text-muted-foreground md:hidden">Progress</span>
-              <span className="font-mono">{campaign.progress}%</span>
+              <span className="">{campaign.progress}%</span>
               <div className="mt-1 hidden h-1 w-16 overflow-hidden rounded-full bg-secondary md:block">
                 <div
                   className="h-full rounded-full bg-primary"
@@ -1271,7 +1260,7 @@ function Campaigns() {
             {create.isError && (
               <div
                 data-testid="status-create-error"
-                className="text-[11px] text-destructive"
+                className="text-[13px] text-destructive"
               >
                 The draft could not be created. Check the brief and try again.
               </div>
@@ -1281,7 +1270,7 @@ function Campaigns() {
                 type="button"
                 onClick={() => setShowCreate(false)}
                 data-testid="button-cancel-campaign"
-                className="rounded-lg px-4 py-2.5 text-[11px] font-bold text-muted-foreground hover:bg-secondary"
+                className="rounded-lg px-4 py-2.5 text-[13px] font-semibold text-muted-foreground hover:bg-secondary"
               >
                 Cancel
               </button>
@@ -1289,7 +1278,7 @@ function Campaigns() {
                 type="submit"
                 disabled={create.isPending}
                 data-testid="button-submit-campaign"
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[11px] font-bold text-primary-foreground disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-60"
               >
                 {create.isPending && (
                   <Loader2 size={13} className="animate-spin" />
@@ -1307,7 +1296,7 @@ function Campaigns() {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block font-mono text-[9px] uppercase tracking-[.16em] text-muted-foreground">
+      <span className="mb-1.5 block text-[12px] text-muted-foreground">
         {label}
       </span>
       {children}
@@ -1332,7 +1321,7 @@ function Modal({
         className="w-full max-w-lg rounded-t-2xl border border-border bg-card p-5 shadow-2xl sm:rounded-2xl sm:p-6"
       >
         <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-[17px] font-extrabold tracking-[-.03em]">
+          <h2 className="text-[17px] font-semibold tracking-[-.03em]">
             {title}
           </h2>
           <button
@@ -1374,16 +1363,16 @@ function CampaignDetail() {
       <div className="mx-auto flex min-h-[55vh] max-w-xl items-center justify-center">
         <div className="rounded-2xl border border-border bg-card p-8 text-center">
           <ShieldCheck size={24} className="mx-auto text-primary" />
-          <h1 className="mt-4 text-[22px] font-extrabold">
+          <h1 className="mt-4 text-[22px] font-semibold">
             Campaign is unavailable in this scope
           </h1>
-          <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
+          <p className="mt-2 text-[13px] leading-5 text-muted-foreground">
             The campaign does not exist, or your verified organization is not
             part of its advertiser, agency, or ORKIVA operating relationship.
           </p>
           <Link
             href="/campaigns"
-            className="mt-5 inline-flex rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground"
+            className="mt-5 inline-flex rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground"
           >
             Return to campaigns
           </Link>
@@ -1399,7 +1388,7 @@ function CampaignDetail() {
   };
   return (
     <div className="mx-auto max-w-[1440px]">
-      <div className="mb-6 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.16em] text-muted-foreground">
+      <div className="mb-6 flex items-center gap-2 text-[13px] text-muted-foreground">
         <Link
           href="/campaigns"
           data-testid="link-back-campaigns"
@@ -1414,13 +1403,13 @@ function CampaignDetail() {
         <div>
           <div className="mb-3 flex items-center gap-2">
             <StatusPill status={displayStatus} />
-            <span className="font-mono text-[10px] text-muted-foreground">
+            <span className="text-[13px] text-muted-foreground">
               ID / {campaign.id}
             </span>
           </div>
           <h1
             data-testid="text-campaign-title"
-            className="text-[clamp(28px,4vw,43px)] font-extrabold tracking-[-.06em]"
+            className="text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]"
           >
             {campaign.name}
           </h1>
@@ -1435,7 +1424,7 @@ function CampaignDetail() {
               onClick={handlePause}
               disabled={pause.isPending || campaign.status === "draft"}
               data-testid="button-pause-campaign"
-              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5 text-[11px] font-bold hover:bg-secondary disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5 text-[13px] font-semibold hover:bg-secondary disabled:opacity-50"
             >
               {paused ? <Play size={14} /> : <Pause size={14} />}
               {paused ? "Resume" : "Pause campaign"}
@@ -1448,7 +1437,7 @@ function CampaignDetail() {
             </button>
           </div>
         ) : (
-          <span className="self-start rounded-lg border border-border bg-card px-3 py-2 font-mono text-[9px] uppercase tracking-[.12em] text-muted-foreground md:self-auto">
+          <span className="self-start rounded-lg border border-border bg-card px-3 py-2 text-[12px] text-muted-foreground md:self-auto">
             View-only campaign relationship
           </span>
         )}
@@ -1482,14 +1471,14 @@ function CampaignDetail() {
       <section className="mt-5 rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-6" data-testid="campaign-journey">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <div className="font-mono text-xs uppercase tracking-[.14em] text-primary">Governed transaction journey</div>
-            <h2 className="mt-2 text-xl font-extrabold tracking-tight">From brief to verified outcome</h2>
+            <div className="text-xs text-primary">Governed transaction journey</div>
+            <h2 className="mt-2 text-xl font-semibold tracking-tight">From brief to verified outcome</h2>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">Every state change is tenant-scoped, persisted and written to the authority ledger.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {journeyQuery.data?.availableActions.map((action) => (
               <button key={action} onClick={() => journeyAction.mutate(action)} disabled={journeyAction.isPending}
-                data-testid={`button-journey-${action}`} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">
+                data-testid={`button-journey-${action}`} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
                 {action === "record_evidence" ? "Record evidence" : action.charAt(0).toUpperCase() + action.slice(1)}
               </button>
             ))}
@@ -1512,25 +1501,25 @@ function CampaignDetail() {
             eyebrow="Delivery / live read"
             title="Pacing against plan"
             action={
-              <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
+              <span className="text-[13px] text-emerald-700 dark:text-emerald-300">
                 {campaign.status.toUpperCase()}
               </span>
             }
           />
           <div className="mb-7 flex items-end justify-between">
             <div>
-              <div className="font-mono text-[40px] tracking-[-.1em]">
+              <div className="text-[30px] tracking-[-.1em]">
                 {campaign.progress}%
               </div>
-              <div className="text-[11px] text-muted-foreground">
+              <div className="text-[13px] text-muted-foreground">
                 of planned budget delivered
               </div>
             </div>
             <div className="text-right">
-              <div className="font-mono text-[13px]">
+              <div className="text-[13px]">
                 {formatMoney(campaign.budget - campaign.spent)}
               </div>
-              <div className="text-[10px] text-muted-foreground">remaining</div>
+              <div className="text-[13px] text-muted-foreground">remaining</div>
             </div>
           </div>
           <div className="h-3 overflow-hidden rounded-full bg-secondary">
@@ -1541,17 +1530,17 @@ function CampaignDetail() {
               <span className="absolute right-0 top-0 h-full w-1 bg-accent" />
             </div>
           </div>
-          <div className="mt-2 flex justify-between font-mono text-[9px] uppercase text-muted-foreground">
+          <div className="mt-2 flex justify-between text-[12px] text-muted-foreground">
             <span>{campaign.startDate}</span>
             <span>Current state</span>
             <span>{campaign.endDate}</span>
           </div>
           <div className="mt-8 rounded-lg border border-border/80 bg-secondary/30 p-4">
             <div className="mb-3 flex items-center justify-between">
-              <span className="font-mono text-[9px] uppercase tracking-[.16em] text-muted-foreground">
+              <span className="text-[12px] text-muted-foreground">
                 Seven day signal
               </span>
-              <span className="flex items-center gap-1 font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
+              <span className="flex items-center gap-1 text-[13px] text-emerald-700 dark:text-emerald-300">
                 <ArrowUpRight size={12} /> verified
               </span>
             </div>
@@ -1580,14 +1569,14 @@ function CampaignDetail() {
                 className="flex items-center justify-between border-b border-border/70 pb-3 last:border-0 last:pb-0"
               >
                 <div>
-                  <div className="text-[11px] font-bold">{label}</div>
-                  <div className="mt-1 text-[10px] text-muted-foreground">
+                  <div className="text-[13px] font-semibold">{label}</div>
+                  <div className="mt-1 text-[13px] text-muted-foreground">
                     {detail}
                   </div>
                 </div>
                 <div
                   className={cn(
-                    "font-mono text-[13px]",
+                    "text-[13px]",
                     tone === "emerald"
                       ? "text-emerald-700 dark:text-emerald-300"
                       : "text-amber-700 dark:text-amber-300",
@@ -1599,11 +1588,11 @@ function CampaignDetail() {
             ))}
           </div>
           <div className="mt-8 rounded-lg border border-sidebar-border bg-sidebar p-4 text-sidebar-foreground">
-            <div className="flex items-center gap-2 text-[11px] font-bold">
+            <div className="flex items-center gap-2 text-[13px] font-semibold">
               <ShieldCheck size={15} className="text-sidebar-primary" />
               Confidence boundary
             </div>
-            <p className="mt-2 text-[10px] leading-5 text-sidebar-foreground/60">
+            <p className="mt-2 text-[13px] leading-5 text-sidebar-foreground/60">
               All health signals are based on verified delivery events. Modeled
               reach remains separate until proof closes.
             </p>
@@ -1619,7 +1608,7 @@ function CampaignDetail() {
               <Link
                 href="/marketplace"
                 data-testid="link-campaign-inventory"
-                className="text-[11px] font-bold text-primary"
+                className="text-[13px] font-semibold text-primary"
               >
                 Manage inventory →
               </Link>
@@ -1627,7 +1616,7 @@ function CampaignDetail() {
               <Link
                 href="/screenos/publisher"
                 data-testid="link-campaign-inventory"
-                className="text-[11px] font-bold text-primary"
+                className="text-[13px] font-semibold text-primary"
               >
                 View network inventory →
               </Link>
@@ -1637,24 +1626,24 @@ function CampaignDetail() {
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-lg bg-secondary/60 p-4">
             <Monitor size={17} className="text-primary" />
-            <div className="mt-4 font-mono text-[23px]">{campaign.assets}</div>
-            <div className="text-[10px] text-muted-foreground">
+            <div className="mt-4 text-[23px]">{campaign.assets}</div>
+            <div className="text-[13px] text-muted-foreground">
               screens attached
             </div>
           </div>
           <div className="rounded-lg bg-secondary/60 p-4">
             <Globe2 size={17} className="text-primary" />
-            <div className="mt-4 font-mono text-[23px]">
+            <div className="mt-4 text-[23px]">
               {campaign.market.split("·")[0].trim()}
             </div>
-            <div className="text-[10px] text-muted-foreground">
+            <div className="text-[13px] text-muted-foreground">
               primary market
             </div>
           </div>
           <div className="rounded-lg bg-secondary/60 p-4">
             <Clock3 size={17} className="text-primary" />
-            <div className="mt-4 font-mono text-[23px]">24 / 7</div>
-            <div className="text-[10px] text-muted-foreground">
+            <div className="mt-4 text-[23px]">24 / 7</div>
+            <div className="text-[13px] text-muted-foreground">
               flight monitoring
             </div>
           </div>
@@ -1665,7 +1654,7 @@ function CampaignDetail() {
 }
 
 function JourneyStage({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return <div className="rounded-xl border border-border bg-secondary/30 p-4"><div className="font-mono text-xs uppercase tracking-[.12em] text-muted-foreground">{label}</div><div className="mt-3 text-base font-extrabold capitalize">{value.replaceAll("_", " ")}</div><div className="mt-1 text-sm text-muted-foreground">{detail}</div></div>;
+  return <div className="rounded-xl border border-border bg-secondary/30 p-4"><div className="text-xs text-muted-foreground">{label}</div><div className="mt-3 text-base font-semibold capitalize">{value.replaceAll("_", " ")}</div><div className="mt-1 text-sm text-muted-foreground">{detail}</div></div>;
 }
 
 function Marketplace() {
@@ -1701,7 +1690,7 @@ function Marketplace() {
             <button
               onClick={() => setView("list")}
               className={cn(
-                "rounded-md px-3 py-2 text-[9px] font-bold",
+                "rounded-md px-3 py-2 text-[12px] font-semibold",
                 view === "list"
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground",
@@ -1713,7 +1702,7 @@ function Marketplace() {
               onClick={() => setView("map")}
               data-testid="button-marketplace-map"
               className={cn(
-                "rounded-md px-3 py-2 text-[9px] font-bold",
+                "rounded-md px-3 py-2 text-[12px] font-semibold",
                 view === "map"
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground",
@@ -1760,7 +1749,7 @@ function Marketplace() {
                   }
                   data-testid={`button-category-${item.toLowerCase().replace(/\s/g, "-")}`}
                   className={cn(
-                    "whitespace-nowrap rounded-md px-3 py-2 text-[10px] font-bold",
+                    "whitespace-nowrap rounded-md px-3 py-2 text-[13px] font-semibold",
                     category === item || (!category && item === "All inventory")
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:bg-secondary",
@@ -1780,8 +1769,8 @@ function Marketplace() {
                 <Layers3 size={16} />
               </div>
               <div>
-                <div className="text-[12px] font-bold">Plan basket</div>
-                <div className="mt-0.5 text-[10px] text-muted-foreground">
+                <div className="text-[12px] font-semibold">Plan basket</div>
+                <div className="mt-0.5 text-[13px] text-muted-foreground">
                   {plannedIds.length
                     ? `${plannedIds.length} verified screen${plannedIds.length === 1 ? "" : "s"} selected for availability review.`
                     : "Select verified screens to compare availability and build a plan."}
@@ -1792,7 +1781,7 @@ function Marketplace() {
               <button
                 onClick={() => setPlannedIds([])}
                 data-testid="button-clear-plan"
-                className="self-start rounded-md border border-border bg-card px-3 py-2 text-[10px] font-bold text-muted-foreground hover:text-foreground sm:self-auto"
+                className="self-start rounded-md border border-border bg-card px-3 py-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground sm:self-auto"
               >
                 Clear selection
               </button>
@@ -1823,10 +1812,10 @@ function Marketplace() {
               className="rounded-xl border border-dashed border-border bg-card py-20 text-center"
             >
               <Compass size={26} className="mx-auto text-muted-foreground" />
-              <h3 className="mt-3 text-[14px] font-bold">
+              <h3 className="mt-3 text-[14px] font-semibold">
                 No inventory matches that route
               </h3>
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-[13px] text-muted-foreground">
                 Try a different city, venue, or category.
               </p>
             </div>
@@ -1879,11 +1868,11 @@ function AssetArt({ asset }: { asset: Asset }) {
           </div>
         </div>
       </div>
-      <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded bg-sidebar/80 px-2 py-1 font-mono text-[9px] text-sidebar-primary">
+      <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded bg-sidebar/80 px-2 py-1 text-[12px] text-sidebar-primary">
         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
         {asset.status}
       </div>
-      <div className="absolute bottom-3 right-3 rounded bg-sidebar/80 px-2 py-1 font-mono text-[9px] text-sidebar-foreground/65">
+      <div className="absolute bottom-3 right-3 rounded bg-sidebar/80 px-2 py-1 text-[12px] text-sidebar-foreground/65">
         {asset.id}
       </div>
     </div>
@@ -1909,46 +1898,46 @@ function AssetCard({
         <div className="p-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="text-[13px] font-extrabold tracking-[-.02em]">
+              <div className="text-[13px] font-semibold tracking-[-.02em]">
                 {asset.name}
               </div>
-              <div className="mt-1 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+              <div className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
                 <MapPin size={11} />
                 {asset.location}
               </div>
             </div>
-            <div className="flex items-center gap-1 rounded-md bg-accent/25 px-1.5 py-1 font-mono text-[10px] font-medium text-foreground">
+            <div className="flex items-center gap-1 rounded-md bg-accent/25 px-1.5 py-1 text-[13px] font-medium text-foreground">
               <Zap size={11} />
               {asset.score}
             </div>
           </div>
           <div className="mt-4 grid grid-cols-3 gap-2 border-y border-border/70 py-3">
             <div>
-              <div className="font-mono text-[13px]">{asset.uptime}%</div>
-              <div className="text-[9px] text-muted-foreground">uptime</div>
+              <div className="text-[13px]">{asset.uptime}%</div>
+              <div className="text-[12px] text-muted-foreground">uptime</div>
             </div>
             <div>
-              <div className="font-mono text-[13px]">
+              <div className="text-[13px]">
                 {formatCompact(asset.footfall)}
               </div>
-              <div className="text-[9px] text-muted-foreground">
+              <div className="text-[12px] text-muted-foreground">
                 daily footfall
               </div>
             </div>
             <div>
-              <div className="font-mono text-[13px]">
+              <div className="text-[13px]">
                 AED {asset.cpm.toFixed(2)}
               </div>
-              <div className="text-[9px] text-muted-foreground">CPM</div>
+              <div className="text-[12px] text-muted-foreground">CPM</div>
             </div>
           </div>
           <div className="mt-3 flex items-center justify-between">
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-[13px] text-muted-foreground">
               {asset.venue} <span className="mx-1 text-border">·</span>{" "}
               {asset.category}
             </span>
             {asset.verified && (
-              <span className="flex items-center gap-1 font-mono text-[9px] font-medium text-emerald-700 dark:text-emerald-300">
+              <span className="flex items-center gap-1 text-[12px] font-medium text-emerald-700 dark:text-emerald-300">
                 <ShieldCheck size={12} /> verified
               </span>
             )}
@@ -1961,9 +1950,9 @@ function AssetCard({
             onClick={onAdd}
             data-testid={`button-plan-asset-${asset.id}`}
             className={cn(
-              "flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-[10px] font-bold transition-colors",
+              "flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-[13px] font-semibold transition-colors",
               planned
-                ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                ? "bg-emerald-600 text-background hover:bg-emerald-700"
                 : "bg-secondary text-primary hover:bg-accent/30",
             )}
           >
@@ -1993,16 +1982,16 @@ function AssetDetail() {
       <div className="mx-auto flex min-h-[55vh] max-w-xl items-center justify-center">
         <div className="rounded-2xl border border-border bg-card p-8 text-center">
           <ShieldCheck size={24} className="mx-auto text-primary" />
-          <h1 className="mt-4 text-[22px] font-extrabold">
+          <h1 className="mt-4 text-[22px] font-semibold">
             Screen Passport is unavailable
           </h1>
-          <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
+          <p className="mt-2 text-[13px] leading-5 text-muted-foreground">
             This inventory record does not exist or is not available to the
             current marketplace session.
           </p>
           <Link
             href="/marketplace"
-            className="mt-5 inline-flex rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground"
+            className="mt-5 inline-flex rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground"
           >
             Return to marketplace
           </Link>
@@ -2011,7 +2000,7 @@ function AssetDetail() {
     );
   return (
     <div className="mx-auto max-w-[1200px]">
-      <div className="mb-6 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.16em] text-muted-foreground">
+      <div className="mb-6 flex items-center gap-2 text-[13px] text-muted-foreground">
         <Link
           href="/marketplace"
           data-testid="link-back-marketplace"
@@ -2027,14 +2016,14 @@ function AssetDetail() {
           <div className="mb-3 flex items-center gap-2">
             <StatusPill status={asset.status} />
             {asset.verified && (
-              <span className="flex items-center gap-1 font-mono text-[9px] text-emerald-700 dark:text-emerald-300">
+              <span className="flex items-center gap-1 text-[12px] text-emerald-700 dark:text-emerald-300">
                 <ShieldCheck size={12} /> VERIFIED OWNER DATA
               </span>
             )}
           </div>
           <h1
             data-testid="text-asset-title"
-            className="text-[clamp(28px,4vw,42px)] font-extrabold tracking-[-.06em]"
+            className="text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]"
           >
             {asset.name}
           </h1>
@@ -2045,7 +2034,7 @@ function AssetDetail() {
         </div>
         <button
           data-testid="button-request-asset"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[11px] font-bold text-primary-foreground"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground"
         >
           <Plus size={14} /> Add to plan
         </button>
@@ -2062,14 +2051,14 @@ function AssetDetail() {
         <section className="overflow-hidden rounded-xl border border-sidebar-border bg-sidebar shadow-sm">
           <AssetArt asset={asset} />
           <div className="p-5 text-sidebar-foreground">
-            <div className="font-mono text-[9px] uppercase tracking-[.18em] text-sidebar-primary">
+            <div className="text-[12px] font-medium text-sidebar-primary">
               Passport confidence
             </div>
             <div className="mt-2 flex items-end gap-2">
-              <div className="font-mono text-[48px] tracking-[-.12em] text-sidebar-primary">
+              <div className="text-[30px] tracking-[-.12em] text-sidebar-primary">
                 {asset.score}
               </div>
-              <div className="mb-2 text-[11px] text-sidebar-foreground/50">
+              <div className="mb-2 text-[13px] text-sidebar-foreground/50">
                 / 100 quality score
               </div>
             </div>
@@ -2079,7 +2068,7 @@ function AssetDetail() {
                 style={{ width: `${asset.score}%` }}
               />
             </div>
-            <p className="mt-5 text-[11px] leading-5 text-sidebar-foreground/60">
+            <p className="mt-5 text-[13px] leading-5 text-sidebar-foreground/60">
               Score combines uptime, proof recency, environment quality, and
               owner-supplied telemetry. It is not a forecast of campaign
               outcomes.
@@ -2101,12 +2090,12 @@ function AssetDetail() {
               ["Evidence freshness", "14 minutes"],
             ].map(([label, value]) => (
               <div key={label} className="border-b border-border/70 pb-3">
-                <div className="font-mono text-[9px] uppercase tracking-[.14em] text-muted-foreground">
+                <div className="text-[12px] text-muted-foreground">
                   {label}
                 </div>
                 <div
                   data-testid={`text-asset-${label.toLowerCase().replace(/\s/g, "-")}`}
-                  className="mt-1.5 text-[13px] font-bold"
+                  className="mt-1.5 text-[13px] font-semibold"
                 >
                   {value}
                 </div>
@@ -2114,14 +2103,14 @@ function AssetDetail() {
             ))}
           </div>
           <div className="mt-7">
-            <div className="mb-3 font-mono text-[9px] uppercase tracking-[.14em] text-muted-foreground">
+            <div className="mb-3 text-[12px] text-muted-foreground">
               Capabilities
             </div>
             <div className="flex flex-wrap gap-2">
               {asset.capabilities.map((capability) => (
                 <span
                   key={capability}
-                  className="rounded-md border border-border bg-secondary/50 px-2.5 py-1.5 text-[10px] font-bold"
+                  className="rounded-md border border-border bg-secondary/50 px-2.5 py-1.5 text-[13px] font-semibold"
                 >
                   {capability}
                 </span>
@@ -2131,10 +2120,10 @@ function AssetDetail() {
           <div className="mt-7 flex items-center gap-3 rounded-lg bg-accent/15 p-3">
             <CheckCircle2 size={17} className="shrink-0 text-emerald-600" />
             <div>
-              <div className="text-[11px] font-bold">
+              <div className="text-[13px] font-semibold">
                 Owner telemetry verified
               </div>
-              <div className="mt-1 text-[10px] text-muted-foreground">
+              <div className="mt-1 text-[13px] text-muted-foreground">
                 Validated within the current evidence freshness window
               </div>
             </div>
@@ -2146,7 +2135,7 @@ function AssetDetail() {
           eyebrow="Campaign-dependent intelligence"
           title="Why this asset fits the Dubai Marina store-visit plan"
           action={
-            <span className="rounded-full bg-accent/20 px-2.5 py-1 font-mono text-[9px] text-primary">
+            <span className="rounded-full bg-accent/20 px-2.5 py-1 text-[12px] text-primary">
               MATCH {Math.min(98, asset.score + 2)} / 100
             </span>
           }
@@ -2160,10 +2149,10 @@ function AssetDetail() {
           ].map(([label, score, detail]) => (
             <div key={label} className="rounded-lg bg-secondary/55 p-3">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[9px] uppercase tracking-[.12em] text-muted-foreground">
+                <span className="text-[12px] text-muted-foreground">
                   {label}
                 </span>
-                <span className="font-mono text-[12px] text-primary">
+                <span className="text-[12px] text-primary">
                   {score}
                 </span>
               </div>
@@ -2173,14 +2162,14 @@ function AssetDetail() {
                   style={{ width: `${score}%` }}
                 />
               </div>
-              <div className="mt-2 text-[9px] text-muted-foreground">
+              <div className="mt-2 text-[12px] text-muted-foreground">
                 {detail}
               </div>
             </div>
           ))}
         </div>
         <div className="mt-4 flex flex-col justify-between gap-3 rounded-lg border border-primary/20 bg-accent/10 p-4 sm:flex-row sm:items-center">
-          <p className="max-w-3xl text-[10px] leading-5 text-muted-foreground">
+          <p className="max-w-3xl text-[13px] leading-5 text-muted-foreground">
             <b className="text-foreground">Campaign-specific score.</b> This
             rank applies to the current store-visit objective, Dubai Marina
             geography, evening daypart, evidence requirements, and budget. A
@@ -2189,7 +2178,7 @@ function AssetDetail() {
           <Link
             href="/planner"
             data-testid="link-asset-to-planner"
-            className="shrink-0 text-[10px] font-bold text-primary"
+            className="shrink-0 text-[13px] font-semibold text-primary"
           >
             Compare in planner →
           </Link>
@@ -2210,15 +2199,8 @@ function ActivityPage() {
   return (
     <div className="mx-auto max-w-[1100px]">
       <PageIntro
-        eyebrow="Trust layer / audit log"
-        title="Evidence & activity"
-        description="A readable chain of what happened, when it happened, and how certain the grid is about it."
-        action={
-          <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 font-mono text-[10px] text-muted-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            SCOPED STREAM
-          </div>
-        }
+        title="Activity"
+        description="What happened, when, and how sure we are."
       />
       <div className="mb-5 flex items-center gap-2 overflow-x-auto">
         {["all", "evidence", "ai", "booking", "device"].map((item) => (
@@ -2227,7 +2209,7 @@ function ActivityPage() {
             onClick={() => setFilter(item)}
             data-testid={`button-filter-activity-${item}`}
             className={cn(
-              "rounded-md px-3 py-2 text-[10px] font-bold capitalize",
+              "rounded-md px-3 py-2 text-[13px] font-semibold capitalize",
               filter === item
                 ? "bg-primary text-primary-foreground"
                 : "border border-border bg-card text-muted-foreground hover:bg-secondary",
@@ -2240,11 +2222,8 @@ function ActivityPage() {
       <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-7">
         <div className="mb-7 flex items-center justify-between border-b border-border pb-4">
           <div>
-            <div className="font-mono text-[9px] uppercase tracking-[.18em] text-muted-foreground">
-              VERIFIED ORGANIZATION SCOPE
-            </div>
-            <h2 className="mt-1 text-[16px] font-extrabold">
-              Operational record
+            <h2 className="mt-1 text-[16px] font-semibold">
+              What happened
             </h2>
           </div>
           <button
@@ -2274,10 +2253,11 @@ function ActivityPage() {
             data-testid="empty-activity"
             className="py-16 text-center text-[12px] text-muted-foreground"
           >
-            No events in this organization scope or filter.
+            Nothing here yet for this filter.
           </div>
         )}
       </section>
+      <SecurityRecord />
     </div>
   );
 }
@@ -2304,200 +2284,147 @@ function Settings() {
     mutationFn: updateWorkspacePreferences,
     onSuccess: () => { setSaved(true); window.setTimeout(() => setSaved(false), 2500); },
   });
+  const card = "rounded-xl border border-card-border bg-card p-5 md:p-6";
+  const toggle = (on: boolean) => cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", on ? "bg-primary" : "bg-muted");
+  const knob = (on: boolean) => cn("absolute top-1 h-4 w-4 rounded-full bg-card shadow-sm transition-transform", on ? "translate-x-6" : "translate-x-1");
+  const sections = [["#profile", "Your account"], ["#privacy", "Privacy and security"], ["#workspace", "Company"], ["#ai", "AI suggestions"], ["#emails", "Emails"]];
   return (
-    <div className="mx-auto max-w-[1000px]">
+    <div className="mx-auto max-w-[980px]">
       <PageIntro
-        eyebrow="System / workspace"
         title="Settings"
-        description={`Tune the guardrails, notification surfaces, and decision policy for ${identity.organization}.`}
+        description="Your account, your privacy, and how ORKIVA works for your company."
         action={
           saved ? (
-            <span
-              data-testid="status-settings-saved"
-              className="flex items-center gap-2 text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
-            >
-              <Check size={15} /> Preferences saved
+            <span data-testid="status-settings-saved" className="flex items-center gap-2 text-[13px] font-medium text-emerald-700 dark:text-emerald-300">
+              <Check size={15} /> Saved
             </span>
           ) : undefined
         }
       />
-      <div className="grid gap-5 lg:grid-cols-[.65fr_1.35fr]">
-        <aside className="space-y-1 rounded-xl border border-card-border bg-card p-3 shadow-sm">
-          <div className="rounded-lg bg-secondary px-3 py-2.5 text-[11px] font-bold">
-            Workspace preferences
-          </div>
-          <div className="px-3 py-2.5 text-[11px] text-muted-foreground">
-            Decision policy
-          </div>
-          <div className="px-3 py-2.5 text-[11px] text-muted-foreground">
-            Notifications
-          </div>
-          <div className="px-3 py-2.5 text-[11px] text-muted-foreground">
-            Team & access
-          </div>
-          <div className="px-3 py-2.5 text-[11px] text-muted-foreground">
-            Data connections
-          </div>
-        </aside>
+      <div className="grid gap-6 lg:grid-cols-[200px_1fr]">
+        <nav aria-label="Settings sections" className="hidden lg:block">
+          <ul className="sticky top-20 space-y-0.5">
+            {sections.map(([href, label]) => (
+              <li key={href}><a href={href} className="block rounded-lg px-3 py-2 text-[13px] text-muted-foreground transition hover:bg-muted hover:text-foreground">{label}</a></li>
+            ))}
+          </ul>
+        </nav>
         <div className="space-y-5">
-          <section id="profile" className="rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-6" data-testid="profile-access-summary">
-            <SectionHeading
-              eyebrow={portal === "admin" ? "ORKIVA owner profile" : "Signed profile"}
-              title={identity.name}
-            />
-            <p className="mb-5 text-[12px] leading-5 text-muted-foreground">Your identity and authority come from the commissioned identity provider and assigned role groups. They cannot be silently elevated from this screen.</p>
-            <div className="grid gap-3 sm:grid-cols-2">
+          <section id="profile" className={card} data-testid="profile-access-summary">
+            <h2 className="text-[16px] font-semibold">{identity.name}</h2>
+            <p className="mt-1 text-[13px] text-muted-foreground">Your role is set by your company's owner or by ORKIVA, so it can't be changed here.</p>
+            <dl className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
               {[
-                ["Sign-in account", identity.email || "Directory managed"],
-                ["Assigned role", session?.role ?? "Not available"],
-                ["Effective authority", role],
-                ["Active portal", portal === "admin" ? "Platform administration" : portal ?? "Not available"],
-                ["Organization", session?.organizationName ?? identity.organization],
-                ["Assigned perspectives", String(session?.perspectives.length ?? 0)],
-              ].map(([label, value]) => <div key={label} className="rounded-xl border border-border bg-secondary/35 p-4"><div className="font-mono text-[9px] uppercase tracking-[.12em] text-muted-foreground">{label}</div><div className="mt-2 break-words text-[12px] font-bold">{value}</div></div>)}
-            </div>
-            {portal === "admin" && <div className="mt-4 flex flex-col gap-3 rounded-xl border border-[#2dd4bf]/20 bg-[#2dd4bf]/[.06] p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-3"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-[#2dd4bf]" /><div><div className="text-[12px] font-extrabold">Full ORKIVA platform authority</div><p className="mt-1 text-[10px] leading-5 text-muted-foreground">All platform modules are available. High-risk changes remain protected by confirmation, reason capture, MFA or dual approval.</p></div></div><Link href="/activity" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-[11px] font-bold">Review access audit <ChevronRight size={13} /></Link></div>}
+                ["Email", identity.email || "Managed by your company"],
+                ["Role", session?.role ?? role],
+                ["Company", session?.organizationName ?? identity.organization],
+                ["Area", session ? ({ brands: "Brand and campaigns", owners: "Screen owner", government: "Government review", team: "ORKIVA team" } as const)[spaceOf(session)] : "Not available"],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-[12px] text-muted-foreground">{label}</dt>
+                  <dd className="mt-1 break-words text-[14px]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {portal === "admin" && (
+              <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-[13px] leading-5 text-muted-foreground">You can open every part of the platform. Big changes ask you to confirm, and every change is recorded.</p>
+                <Link href="/activity" className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-primary hover:underline">See the record <ChevronRight size={13} /></Link>
+              </div>
+            )}
           </section>
-          <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-6">
-            <SectionHeading
-              eyebrow="Workspace identity"
-              title={identity.organization}
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Workspace name">
-                <input
-                  value={workspaceName}
-                  onChange={(event) => setWorkspaceName(event.target.value)}
-                  data-testid="input-workspace-name"
-                  className="field"
-                />
+          <PrivacySecurity />
+          <section id="workspace" className={card}>
+            <h2 className="text-[16px] font-semibold">Company</h2>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <Field label="Company name">
+                <input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} data-testid="input-workspace-name" className="field" />
               </Field>
-              <Field label="Primary market">
-                <input
-                  value={primaryMarket}
-                  onChange={(event) => setPrimaryMarket(event.target.value)}
-                  data-testid="input-primary-market"
-                  className="field"
-                />
+              <Field label="Main country">
+                <input value={primaryMarket} onChange={(event) => setPrimaryMarket(event.target.value)} data-testid="input-primary-market" className="field" />
               </Field>
             </div>
           </section>
-          <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-6">
-            <SectionHeading
-              eyebrow="AI decision layer"
-              title="Policy boundaries"
-            />
-            <div className="space-y-5">
+          <section id="ai" className={card}>
+            <h2 className="text-[16px] font-semibold">AI suggestions</h2>
+            <p className="mt-1 text-[13px] text-muted-foreground">The AI only suggests. You decide every booking and every payment.</p>
+            <div className="mt-5 space-y-6">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-[12px] font-bold">
-                    Require verified evidence for optimization
-                  </div>
-                  <div className="mt-1 text-[10px] leading-4 text-muted-foreground">
-                    Recommendations can only act on closed proof sets, not
-                    modeled delivery.
-                  </div>
+                  <div className="text-[14px] font-medium">Use only confirmed results</div>
+                  <div className="mt-1 text-[13px] leading-5 text-muted-foreground">Suggest changes only from plays the screens have confirmed, not from estimates.</div>
                 </div>
-                <button
-                  onClick={() => setPolicy(!policy)}
-                  data-testid="button-toggle-evidence-policy"
-                  aria-pressed={policy}
-                  className={cn(
-                    "relative h-6 w-11 rounded-full transition-colors",
-                    policy ? "bg-primary" : "bg-secondary",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "absolute top-1 h-4 w-4 rounded-full bg-card transition-transform",
-                      policy ? "translate-x-6" : "translate-x-1",
-                    )}
-                  />
+                <button type="button" onClick={() => setPolicy(!policy)} data-testid="button-toggle-evidence-policy" aria-pressed={policy} aria-label="Use only confirmed results" className={toggle(policy)}>
+                  <span className={knob(policy)} />
                 </button>
               </div>
               <div>
-                <div className="mb-3 text-[12px] font-bold">
-                  Recommendation confidence floor
-                </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="text-[14px] font-medium">How sure the AI should be</div>
+                <div className="mt-3 grid grid-cols-3 gap-2">
                   {[
-                    ["conservative", "90%+", "Fewer, stronger calls"],
-                    ["balanced", "75%+", "Recommended"],
-                    ["exploratory", "60%+", "More surface area"],
-                  ].map(([value, score, detail]) => (
+                    ["conservative", "Careful", "Fewer, surer ideas"],
+                    ["balanced", "Balanced", "Recommended"],
+                    ["exploratory", "Open", "More ideas to try"],
+                  ].map(([value, label, detail]) => (
                     <button
+                      type="button"
                       key={value}
                       onClick={() => setConfidence(value as WorkspacePreferences["confidence"])}
                       data-testid={`button-confidence-${value}`}
-                      className={cn(
-                        "rounded-lg border p-3 text-left transition-colors",
-                        confidence === value
-                          ? "border-primary bg-accent/15"
-                          : "border-border hover:bg-secondary",
-                      )}
+                      aria-pressed={confidence === value}
+                      className={cn("rounded-lg border p-3 text-left transition-colors", confidence === value ? "border-primary bg-primary/5" : "border-border hover:bg-muted")}
                     >
-                      <div className="font-mono text-[10px] uppercase">
-                        {value}
-                      </div>
-                      <div className="mt-2 font-mono text-[15px]">{score}</div>
-                      <div className="mt-1 text-[9px] text-muted-foreground">
-                        {detail}
-                      </div>
+                      <div className="text-[14px] font-medium">{label}</div>
+                      <div className="mt-1 text-[12px] text-muted-foreground">{detail}</div>
                     </button>
                   ))}
                 </div>
               </div>
             </div>
           </section>
-          <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-6">
-            <SectionHeading
-              eyebrow="Notifications"
-              title="Keep the signal useful"
-            />
-            <div className="space-y-4">
+          <section id="emails" className={card}>
+            <h2 className="text-[16px] font-semibold">Emails</h2>
+            <div className="mt-5 space-y-5">
               {[
-                [
-                  "Campaign health changes",
-                  "When delivery leaves its policy boundary",
-                ],
-                ["New evidence bundles", "When a proof set closes for review"],
-                ["Weekly grid digest", "Every Monday at 08:00 local time"],
-              ].map(([label, detail], index) => (
-                <label
-                  key={label}
-                  className="flex items-center justify-between gap-4"
-                >
-                  <div>
-                    <div className="text-[12px] font-bold">{label}</div>
-                    <div className="mt-1 text-[10px] text-muted-foreground">
-                      {detail}
+                ["An ad needs attention", "When an ad stops playing as planned"],
+                ["Proof of play is ready", "When a week of confirmed plays is ready to check"],
+                ["Weekly summary", "Every Monday at 8 AM your time"],
+              ].map(([label, detail], index) => {
+                const on = index === 0 ? notifications.campaignHealth : index === 1 ? notifications.evidenceBundles : notifications.weeklyDigest;
+                return (
+                  <label key={label} className="flex cursor-pointer items-center justify-between gap-4">
+                    <div>
+                      <div className="text-[14px] font-medium">{label}</div>
+                      <div className="mt-1 text-[13px] text-muted-foreground">{detail}</div>
                     </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={index === 0 ? notifications.campaignHealth : index === 1 ? notifications.evidenceBundles : notifications.weeklyDigest}
-                    onChange={(event) => setNotifications((current) => ({
-                      ...current,
-                      ...(index === 0 ? { campaignHealth: event.target.checked } : index === 1 ? { evidenceBundles: event.target.checked } : { weeklyDigest: event.target.checked }),
-                    }))}
-                    data-testid={`input-notification-${index}`}
-                    className="h-4 w-4 accent-[hsl(var(--primary))]"
-                  />
-                </label>
-              ))}
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      onChange={(event) => setNotifications((current) => ({
+                        ...current,
+                        ...(index === 0 ? { campaignHealth: event.target.checked } : index === 1 ? { evidenceBundles: event.target.checked } : { weeklyDigest: event.target.checked }),
+                      }))}
+                      data-testid={`input-notification-${index}`}
+                      className="h-4 w-4 accent-[hsl(var(--primary))]"
+                    />
+                  </label>
+                );
+              })}
             </div>
           </section>
-          <button
-            onClick={() => {
-              savePreferencesMutation.mutate({ workspaceName, primaryMarket, requireVerifiedEvidence: policy, confidence, notifications });
-            }}
-            disabled={savePreferencesMutation.isPending || workspaceName.trim().length < 2 || primaryMarket.trim().length < 2}
-            data-testid="button-save-settings"
-            className="rounded-lg bg-primary px-5 py-2.5 text-[11px] font-bold text-primary-foreground shadow-sm"
-          >
-            {savePreferencesMutation.isPending ? "Saving…" : "Save preferences"}
-          </button>
-          {savePreferencesMutation.isError && <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-[11px] text-destructive">{savePreferencesMutation.error.message}</div>}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => savePreferencesMutation.mutate({ workspaceName, primaryMarket, requireVerifiedEvidence: policy, confidence, notifications })}
+              disabled={savePreferencesMutation.isPending || workspaceName.trim().length < 2 || primaryMarket.trim().length < 2}
+              data-testid="button-save-settings"
+              className="rounded-lg bg-primary px-5 py-2.5 text-[13px] font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            >
+              {savePreferencesMutation.isPending ? "Saving…" : "Save changes"}
+            </button>
+            <span className="text-[12px] text-muted-foreground">Saves company, AI and email choices.</span>
+          </div>
+          {savePreferencesMutation.isError && <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-[13px] text-destructive">{savePreferencesMutation.error.message}</div>}
         </div>
       </div>
     </div>
@@ -2506,22 +2433,19 @@ function Settings() {
 
 function NotFound() {
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center text-center">
-      <div className="font-mono text-[10px] uppercase tracking-[.2em] text-muted-foreground">
-        GRID / 404
-      </div>
-      <h1 className="mt-3 text-4xl font-extrabold tracking-[-.06em]">
-        Signal not found.
+    <div className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center">
+      <h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
+        This page isn't here.
       </h1>
-      <p className="mt-2 text-[12px] text-muted-foreground">
-        This route is outside the current operating map.
+      <p className="mt-2 text-[15px] text-muted-foreground">
+        The link may be old, or the page has moved.
       </p>
       <Link
         href="/"
         data-testid="link-return-command-center"
-        className="mt-6 rounded-lg bg-primary px-4 py-2.5 text-[11px] font-bold text-primary-foreground"
+        className="mt-6 rounded-lg bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground hover:opacity-90"
       >
-        Return to command center
+        Go to home
       </Link>
     </div>
   );
@@ -2602,23 +2526,19 @@ function ProtectedArea({
     return (
       <PortalShell>
         <div className="mx-auto flex min-h-[65vh] max-w-xl items-center justify-center">
-          <div className="w-full rounded-2xl border border-border bg-card p-8 text-center">
-            <ShieldCheck size={24} className="mx-auto text-destructive" />
-            <div className="mt-4 font-mono text-[8px] uppercase tracking-[.18em] text-destructive">
-              ROLE PERMISSION REQUIRED
-            </div>
-            <h1 className="mt-2 text-[23px] font-extrabold tracking-[-.045em]">
-              This module is outside your assigned perspective
+          <div className="w-full text-center">
+            <ShieldCheck size={22} strokeWidth={1.6} className="mx-auto text-muted-foreground" />
+            <h1 className="mt-4 text-[22px] font-semibold tracking-[-.02em]">
+              This page isn't part of your role
             </h1>
-            <p className="mt-3 text-[10px] leading-5 text-muted-foreground">
-              Your signed session is valid, but this module is not part of the
-              active role and organization boundary.
+            <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
+              You're signed in, but your role can't open this page. Ask your workspace owner if you need it.
             </p>
             <Link
               href={session.homePath}
-              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground"
+              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground hover:opacity-90"
             >
-              Return to your portal <ChevronRight size={13} />
+              Go to your home <ChevronRight size={14} />
             </Link>
           </div>
         </div>
@@ -2677,6 +2597,8 @@ function Router() {
       "/solutions/agencies",
       "/solutions/publishers",
       "/security",
+      "/legal/privacy",
+      "/legal/security-disclosure",
       "/trust-center",
       "/pricing",
       "/contact",
@@ -2751,6 +2673,8 @@ function Router() {
           path="/security"
           component={() => <PublicSite page="security" />}
         />
+        <Route path="/legal/privacy" component={() => <PublicSite page="privacy" />} />
+        <Route path="/legal/security-disclosure" component={() => <PublicSite page="disclosure" />} />
         <Route
           path="/trust-center"
           component={() => <PublicSite page="trust" />}
