@@ -2595,10 +2595,13 @@ function MarketplaceExperience({ allowed }: { allowed: PortalId[] }) {
       </div>
     );
   if (status === "anonymous") return <PublicMarketplace />;
+  // Signed-in brands browse and book screens in one place.
   return (
-    <ProtectedArea allowed={allowed}>
-      <Marketplace />
-    </ProtectedArea>
+    <Moved to={{ brands: "/send-ad" }}>
+      <ProtectedArea allowed={allowed}>
+        <Marketplace />
+      </ProtectedArea>
+    </Moved>
   );
 }
 

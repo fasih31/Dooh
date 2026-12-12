@@ -44,6 +44,7 @@ type NavItem = {
   more?: boolean;
   href: string;
   label: string;
+  short?: string;
   icon: typeof Gauge;
   exact?: boolean;
   group?:
@@ -146,6 +147,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
     return navigationFor(space, portal, session.role, session.homePath).map((item) => ({
       href: item.href,
       label: language === "ar" ? item.labelAr : item.label,
+      short: language === "ar" ? item.shortAr : item.short,
       icon: item.icon,
       exact: item.exact,
       more: item.more,
@@ -408,7 +410,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[12px] font-semibold ${activePath(location, item) ? "text-foreground": "text-muted-foreground"}`}
           >
             <item.icon size={17} strokeWidth={1.6} />
-            <span className="w-full truncate text-center">{item.label}</span>
+            <span className="w-full truncate text-center">{item.short ?? item.label}</span>
           </Link>
         ))}
         <button

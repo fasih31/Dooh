@@ -708,7 +708,7 @@ export async function publicMarketScreens() {
         building: detailsOf(listing).building, street: detailsOf(listing).street,
         size: detailsOf(listing).widthM && detailsOf(listing).heightM ? `${detailsOf(listing).widthM} m x ${detailsOf(listing).heightM} m` : "",
         capabilities: ["Permit checked by government", "Signed ad approvals", "Proof of play"],
-        availability: free > 0 ? "Openings detected" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} slots free` : "Check availability",
+        availability: free > 0 ? "Free to book" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} slots free` : "Check availability",
         ...(({ dailyViews, audienceSource }) => ({ dailyViews, audienceSource }))(audienceView(await reachFor(screen, listing.audience, detailsOf(listing).openHours, at, counts), listing)),
         ...placeFor(screen, listing),
         country: countryOr(listing.country),
