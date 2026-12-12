@@ -224,4 +224,9 @@ export const removeCommissionDeal = (kind: 'owner' | 'brand', organizationId: st
 const percentText = (rate: number) => `${Math.round(rate * 10_000) / 100}%`;
 export { percentText };
 
+export type PartnerRow = { id: string; name: string; contactEmail: string; keyPrefix: string; status: 'active' | 'revoked'; createdAt: string; revokedAt: string | null; lastUsedAt: string | null };
+export const listPartners = () => request<{ partners: PartnerRow[] }>('/api/market/partners').then((r) => r.partners);
+export const createPartner = (input: { name: string; contactEmail: string }) => post<{ partner: PartnerRow; key: string }>('/api/market/partners', input);
+export const revokePartner = (id: string) => post<{ partner: PartnerRow }>(`/api/market/partners/${encodeURIComponent(id)}/revoke`, {});
+
 export const aed = (value: number) => `AED ${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;

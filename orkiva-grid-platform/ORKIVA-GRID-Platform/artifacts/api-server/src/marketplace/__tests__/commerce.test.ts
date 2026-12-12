@@ -374,3 +374,41 @@ test("audience packages group screens by where they are and when they're on", as
   assert.deepEqual(ids("nightlife"), ["e"]);
   assert.ok(ids("tourists").includes("e"));
 });
+
+test("programmatic partners read the feed and send orders that still need the regulator", async () => {
+  const { authenticatePartner, createPartner, listPartners, partnerInventory, partnerOrder, partnerOrderStatus, revokePartner } = await import("../partners");
+  const s = await screen();
+  await setListing(owner, s.id, { dailyAed: 400, slots: 4, latitude: 25.08, longitude: 55.14, resolution: "1920x1080", dailyViews: 20_000 });
+  await assert.rejects(createPartner(brand, { name: "DSP", contactEmail: "ops@dsp.example" }), GovernanceError);
+  await assert.rejects(createPartner(team, { name: "DSP", contactEmail: "nope" }), /contact email/);
+  const { partner, key } = await createPartner(team, { name: "Example DSP", contactEmail: "ops@dsp.example" });
+  assert.match(key, /^opk_ptn-[0-9a-f]{10}\.[A-Za-z0-9_-]{32}$/);
+  assert.equal((await listPartners(team))[0]!.keyPrefix, partner.keyPrefix);
+  assert.equal(JSON.stringify(await listPartners(team)).includes(key.split(".")[1]!), false, "the key is shown once and not kept");
+
+  assert.equal(await authenticatePartner(`Partner ${key.slice(0, -1)}x`), null);
+  const found = (await authenticatePartner(`Partner ${key}`))!;
+  assert.equal(found.id, partner.id);
+
+  const feed = await partnerInventory();
+  const item = feed.dooh.find((d) => d.id === s.id)!;
+  assert.equal(item.venuetype[0], "retail.malls");
+  assert.equal(item.format.w, 1920);
+  assert.equal(item.geo.lat, 25.08);
+  // An ad pays 400 a day for its slot and is one of 4, so 5,000 of the 20,000 views: 80 AED per 1000.
+  assert.equal(item.deal.bidfloor, 80);
+
+  const order = { externalId: "dsp-1", title: "Programmatic sale", dataUrl: png, screens: [s.id], validFrom: inDays(1), validTo: inDays(3) };
+  await assert.rejects(partnerOrder(found, { ...order, bidCpm: 10 }), (e: unknown) => e instanceof GovernanceError && e.code === "BELOW_FLOOR");
+  const sent = await partnerOrder(found, { ...order, bidCpm: 120 });
+  assert.equal(sent.status, "waiting", "it waits for the regulator like any ad");
+  assert.equal(sent.externalId, "dsp-1");
+  assert.equal((await partnerOrder(found, order)).id, sent.id, "sending the same externalId again returns the same order");
+  await decideSubmission(regulator, sent.id, { decision: "approve" });
+  const status = await partnerOrderStatus(found, sent.id);
+  assert.equal(status.status, "approved");
+  assert.ok(status.invoiceId);
+
+  await revokePartner(team, partner.id);
+  assert.equal(await authenticatePartner(`Partner ${key}`), null);
+});

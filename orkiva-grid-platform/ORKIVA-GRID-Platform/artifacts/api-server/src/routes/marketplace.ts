@@ -6,6 +6,7 @@ import { governanceStore } from "../governance/store";
 import { GovernanceError } from "../governance/service";
 import { spaceOf } from "../marketplace/spaces";
 import { audiencePackages } from "../marketplace/packages";
+import { createPartner, listPartners, revokePartner } from "../marketplace/partners";
 import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, submitAd, type SubmissionStatus } from "../marketplace/submissions";
 import { endAlert, issueAlert, listAlerts } from "../marketplace/alerts";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../marketplace/commission";
@@ -54,6 +55,9 @@ router.get("/market/me", handle(async (_req, _res, session) => ({ space: spaceOf
 
 // Send an ad, and the regulator's queue
 router.get("/market/screens", handle(async () => ({ screens: await bookableScreens() })));
+router.get("/market/partners", handle(async (_req, _res, session) => ({ partners: await listPartners(session) })));
+router.post("/market/partners", handle(async (req, _res, session) => createPartner(session, body(req)), 201));
+router.post("/market/partners/:id/revoke", handle(async (req, _res, session) => ({ partner: await revokePartner(session, String(req.params.id)) })));
 router.get("/market/packages", handle(async () => ({ packages: await audiencePackages() })));
 router.get("/market/submissions", handle(async (req, _res, session) => ({ submissions: await listSubmissions(session, statuses(req.query.status) as SubmissionStatus[] | undefined) })));
 router.post("/market/submissions", handle(async (req, _res, session) => submitAd(session, body(req)), 201));

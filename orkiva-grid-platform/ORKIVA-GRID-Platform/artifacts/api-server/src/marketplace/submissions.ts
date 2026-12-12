@@ -60,7 +60,7 @@ export async function bookableScreens() {
     .map(async (screen) => {
       const listing = listings.get(screen.id)!;
       const reach = await reachFor(screen, listing.audience, detailsOf(listing).openHours, now, counts);
-      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, details: detailsOf(listing), ...audienceView(reach, listing) };
+      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, latitude: listing.latitude, longitude: listing.longitude, details: detailsOf(listing), ...audienceView(reach, listing) };
     }));
   return rows
     .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
