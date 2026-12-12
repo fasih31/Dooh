@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import {
   adminOverview, aed, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
-  requestPayout, saveListing, when, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, type ListingRow, audienceWords, views,
+  requestPayout, saveListing, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, type ListingRow, audienceWords, views,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { registerScreen, updatePermit } from '@/lib/governance-client';
@@ -77,6 +77,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     building: d?.building ?? '', street: d?.street ?? '', widthM: d?.widthM != null ? String(d.widthM) : '', heightM: d?.heightM != null ? String(d.heightM) : '',
     resolution: d?.resolution ?? '', orientation: d?.orientation ?? '', openFrom: d?.openHours?.start ?? '', openTo: d?.openHours?.end ?? '', spotSeconds: String(d?.spotSeconds ?? 10),
   });
+  const [nearby, setNearby] = useState<NearbyTag[]>(d?.nearby ?? []);
   const setDetail = (patch: Partial<typeof details>) => setDetails((now) => ({ ...now, ...patch }));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -92,7 +93,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
         building: details.building.trim(), street: details.street.trim(),
         widthM: details.widthM.trim() ? Number(details.widthM) : null, heightM: details.heightM.trim() ? Number(details.heightM) : null,
         resolution: details.resolution.trim(), orientation: details.orientation === 'landscape' || details.orientation === 'portrait' ? details.orientation : null,
-        openFrom: details.openFrom, openTo: details.openTo, spotSeconds: Number(details.spotSeconds),
+        openFrom: details.openFrom, openTo: details.openTo, spotSeconds: Number(details.spotSeconds), nearby,
       });
       setMessage('Saved. Brands see the new price straight away.');
       onSaved();
@@ -138,6 +139,11 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
         <label><span className={label}>Each ad shows for</span><select className={field} value={details.spotSeconds} onChange={(e) => setDetail({ spotSeconds: e.target.value })}>{[5, 10, 15, 20, 30, 60].map((n) => <option key={n} value={n}>{n} seconds</option>)}</select></label>
       </div>
       <p className="mt-2 text-[11px] text-muted-foreground">Leave both times empty if the screen is on all day. Brands can only book hours when it's on.</p>
+      <fieldset className="mt-3" data-testid={`nearby-${row.screenId}`}>
+        <legend className={label}>What's nearby (the AI planner matches these to the audience a brand asks for)</legend>
+        <div className="flex flex-wrap gap-1.5">{NEARBY.map(([id, words]) => <label key={id} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] focus-within:ring-2 focus-within:ring-primary/30 ${nearby.includes(id) ? 'border-primary bg-primary/10 font-bold text-primary' : 'border-border'}`}>
+          <input type="checkbox" className="sr-only" checked={nearby.includes(id)} onChange={() => setNearby((now) => now.includes(id) ? now.filter((x) => x !== id) : [...now, id])} data-testid={`nearby-${row.screenId}-${id}`} />{words}</label>)}</div>
+      </fieldset>
     </details>
     {row.permitStatus !== 'valid' && <PermitForm row={row} onSaved={onSaved} />}
     <label className="mt-3 flex items-center gap-2 text-[12px]"><input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> Stop taking new bookings</label>

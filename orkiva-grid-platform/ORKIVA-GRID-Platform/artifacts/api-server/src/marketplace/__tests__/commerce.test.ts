@@ -12,7 +12,7 @@ import { partnerInventory } from "../partners";
 import { governanceStore } from "../../governance/store";
 import {
   adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, placeFor, quoteFor,
-  requestPayout, setListing,
+  requestPayout, setListing, getListing,
 } from "../commerce";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
@@ -212,7 +212,7 @@ test("an owner lists where the screen is and what it is, and bookings must fall 
   await assert.rejects(setListing(owner, s.id, { dailyAed: 300, spotSeconds: 7 }), /seconds/);
   await setListing(owner, s.id, { dailyAed: 300, building: "Marina Mall", street: "Sheikh Zayed Road", widthM: 6, heightM: 3, resolution: "1920 × 1080", openFrom: "08:00", openTo: "23:00", spotSeconds: 15 });
   const listed = (await bookableScreens())[0]!;
-  assert.deepEqual(listed.details, { building: "Marina Mall", street: "Sheikh Zayed Road", widthM: 6, heightM: 3, resolution: "1920x1080", orientation: "landscape", openHours: { start: "08:00", end: "23:00" }, spotSeconds: 15 });
+  assert.deepEqual(listed.details, { building: "Marina Mall", street: "Sheikh Zayed Road", widthM: 6, heightM: 3, resolution: "1920x1080", orientation: "landscape", openHours: { start: "08:00", end: "23:00" }, spotSeconds: 15, nearby: [] });
   // A price-only save keeps the details.
   await setListing(owner, s.id, { dailyAed: 350 });
   assert.equal((await bookableScreens())[0]!.details.building, "Marina Mall");
@@ -515,4 +515,61 @@ test("screens in Saudi Arabia and Qatar are priced in their own currency and VAT
   await assert.rejects(setRegulatorCountries(owner, regulator.organizationId, { countries: ["AE"] }), GovernanceError);
   const doha2 = await submitAd(brand, { title: "Doha", dataUrl: png, screens: [doha.id], validFrom: inDays(2), validTo: inDays(4) });
   assert.equal((await listSubmissions(regulator)).some((row) => row.id === doha2.id), true);
+});
+
+test("the AI planner reads a brief and picks screens across the country where that audience goes, within budget", async () => {
+  const { planCampaign, readBriefWithRules } = await import("../planner");
+  const place = async (name: string, area: string, venue: string, country: string, lat: number, lng: number, daily: number, extra: Record<string, unknown> = {}) => {
+    const { screen: s } = await registerScreen(owner, { name, area, venue, permitRef: "P-7", permitExpiresOn: inDays(300).slice(0, 10) }, false);
+    await reviewPermit(regulator, s.id, { decision: "accept" });
+    await setListing(owner, s.id, { dailyAed: daily, country, latitude: lat, longitude: lng, ...extra });
+    return s;
+  };
+  const schoolRoad = await place("King Fahd Road north", "Riyadh Al Malqa", "Roadside", "SA", 24.81, 46.62, 500, { nearby: ["school", "road", "nonsense"] });
+  const mall = await place("Riyadh Park atrium", "Riyadh Al Aqiq", "Mall", "SA", 24.75, 46.62, 600);
+  const kids = await place("Fun City entrance", "Jeddah Al Rawdah", "Family entertainment", "SA", 21.56, 39.16, 400);
+  const office = await place("KAFD tower lobby", "Riyadh KAFD", "Office", "SA", 24.76, 46.64, 300);
+  const dubaiKids = await place("Kids zone", "Dubai Hills", "Mall", "AE", 25.11, 55.25, 100);
+
+  const saved = await getListing(schoolRoad.id);
+  assert.deepEqual(saved?.data.details?.nearby, ["school", "road"], "only known places are kept");
+
+  const read = readBriefWithRules("I have a new game for teens between 12-17 in Saudi Arabia, budget 20,000 SAR for 2 weeks", null);
+  assert.deepEqual([read.country, read.ageMin, read.ageMax, read.budget, read.days], ["SA", 12, 17, 20_000, 14]);
+  assert.equal(read.product, "A new game", "a short product name, not the whole brief");
+  assert.deepEqual(read.places.slice(0, 4).sort(), ["cinema", "kids", "mall", "school"], "teens with a game: malls, school routes, kids and gaming spots");
+  assert.deepEqual(read.hours, { start: "14:00", end: "22:00" }, "after school and evenings");
+
+  const result = await planCampaign(brand, { brief: "I have a new game for teens between 12-17 in Saudi Arabia, budget 20,000 SAR for 2 weeks" });
+  const best = result.plans.find((plan) => plan.id === "best")!;
+  const picked = best.screens.map((s) => s.id);
+  assert.ok(picked.includes(schoolRoad.id) && picked.includes(mall.id), "the school route and the mall are picked");
+  assert.equal(picked.includes(office.id), false, "an office lobby doesn't suit teens");
+  assert.equal(picked.includes(dubaiKids.id), false, "only screens in the country asked for");
+  assert.equal(best.quote.currency, "SAR");
+  assert.ok(best.quote.totalAed <= 20_000, "the plan's all-in total is inside the budget");
+  assert.ok(best.screens.find((s) => s.id === schoolRoad.id)!.why.includes("school"), "each screen says why");
+  assert.ok(result.plans.every((plan) => plan.quote.totalAed <= 20_000));
+  // With a big budget all three teen places are in; the price is what a booking would charge.
+  const big = await planCampaign(brand, { brief: "Game for teens 12-17 in Saudi Arabia", budget: 100_000, days: 7 });
+  const bigBest = big.plans.find((plan) => plan.id === "best")!;
+  assert.ok(bigBest.screens.some((s) => s.id === kids.id), "the kids entertainment centre in Jeddah is in: the whole country counts");
+  const again = await quoteFor(brand, { screens: bigBest.screens.map((s) => s.id), validFrom: bigBest.quote.from, validTo: bigBest.quote.to, dailyHours: { start: "14:00", end: "22:00" } });
+  assert.equal(again.totalAed, bigBest.quote.totalAed);
+
+  const aed = readBriefWithRules("Toy launch for kids in Riyadh, 10,000 AED", null);
+  assert.equal(aed.country, "SA");
+  assert.equal(aed.budget, 10_211.03, "an AED budget is read in riyals at the peg");
+  assert.ok(aed.notes[0]?.includes("SAR"));
+  assert.deepEqual(aed.cities, ["Riyadh"]);
+
+  const blocked = await planCampaign(brand, { brief: "New vape flavours for teens aged 15-17 in Dubai, budget 30k AED" });
+  assert.equal(blocked.plans.length, 0);
+  assert.match(blocked.message ?? "", /can't be aimed at under-18s/);
+
+  const tight = await planCampaign(brand, { brief: "Game for teens 12-17 in Saudi Arabia, budget 600 SAR for 30 days" });
+  assert.equal(tight.plans.length, 0);
+  assert.match(tight.message ?? "", /costs more than/);
+  await assert.rejects(planCampaign(owner, { brief: "Game for teens 12-17 in Saudi Arabia" }), (e: unknown) => e instanceof GovernanceError && e.code === "ROLE_FORBIDDEN");
+  await assert.rejects(planCampaign(brand, { brief: "game" }), (e: unknown) => e instanceof GovernanceError && e.code === "BRIEF_INVALID");
 });

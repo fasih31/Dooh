@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { readNearby, type NearbyTag } from "./places";
 import type { SessionClaims } from "../auth/session";
 import { authorizePayment, transferSettlement } from "../integrations/payment-provider";
 import { governanceStore, type ScreenRecord } from "../governance/store";
@@ -70,10 +71,12 @@ export type ScreenDetails = {
   openHours: DailyHours | null;
   /** How long each ad shows before the next one, in seconds. */
   spotSeconds: number;
+  /** What is around the screen (schools, malls, kids areas...), ticked by the owner. */
+  nearby?: NearbyTag[];
 };
 
 const SPOT_LENGTHS = [5, 10, 15, 20, 30, 60];
-export const noDetails: ScreenDetails = { building: "", street: "", widthM: null, heightM: null, resolution: "", orientation: null, openHours: null, spotSeconds: 10 };
+export const noDetails: ScreenDetails = { building: "", street: "", widthM: null, heightM: null, resolution: "", orientation: null, openHours: null, spotSeconds: 10, nearby: [] };
 export const detailsOf = (listing: Pick<Listing, "details"> | null | undefined): ScreenDetails => ({ ...noDetails, ...(listing?.details ?? {}) });
 
 function sizeOf(value: unknown, keep: number | null, name: string): number | null {
@@ -106,7 +109,8 @@ function readDetails(input: Record<string, unknown>, existing: ScreenDetails): S
   }
   const spotSeconds = input.spotSeconds === undefined ? existing.spotSeconds : Number(input.spotSeconds);
   if (!SPOT_LENGTHS.includes(spotSeconds)) throw new GovernanceError(422, "SPOT_INVALID", "An ad can show for 5, 10, 15, 20, 30 or 60 seconds at a time");
-  return { building: text("building", existing.building, 120), street: text("street", existing.street, 120), widthM, heightM, resolution, orientation, openHours, spotSeconds };
+  const nearby = input.nearby === undefined ? existing.nearby ?? [] : readNearby(input.nearby);
+  return { building: text("building", existing.building, 120), street: text("street", existing.street, 120), widthM, heightM, resolution, orientation, openHours, spotSeconds, nearby };
 }
 
 const minuteOf = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number) as [number, number]; return h * 60 + m; };

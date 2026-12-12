@@ -3,9 +3,9 @@ import { AlertTriangle, CheckCircle2, Loader2, Send, ShieldCheck, Siren, Sparkle
 import { Link } from 'wouter';
 import {
   aed, aiLabel, askSupport, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
-  audiencePackages, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
+  audiencePackages, planCampaign, COUNTRIES, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
   type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
-  type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
+  type CampaignPlan, type Country, type PlanResult, type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
 } from '@/lib/market-client';
 import { getOverview, reviewPermit } from '@/lib/governance-client';
 import { useWorkspace } from '@/lib/workspace-context';
@@ -73,6 +73,81 @@ const verdictTone = { clear: 'text-emerald-500', needs_changes: 'text-amber-500'
 const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const MAX_FILE = 8 * 1024 * 1024;
 
+// ------------------------------------------------------------------ brands: the AI planner
+
+const PLANNER_EXAMPLE = 'I have a new mobile game for teens aged 12 to 17 in Saudi Arabia. Budget 20,000 SAR for 2 weeks, starting next Sunday.';
+const ageWords = (min: number | null, max: number | null) => min === null && max === null ? 'Anyone' : max === null ? `${min} and over` : `${min ?? 0} to ${max}`;
+
+/** A brand says what it's advertising, to whom, where and for how much; the AI finds the screens across the country that fit. */
+function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) => void }) {
+  const [brief, setBrief] = useState('');
+  const [country, setCountry] = useState<'' | Country>('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<PlanResult | null>(null);
+  const [used, setUsed] = useState('');
+
+  const run = async () => {
+    setError(''); setUsed('');
+    if (brief.trim().length < 10) { setError("Describe what you're advertising, who it's for and your budget in a sentence or two."); return; }
+    setBusy(true);
+    try { setResult(await planCampaign({ brief: brief.trim(), country: country || undefined })); }
+    catch (problem) { setResult(null); setError(problem instanceof Error ? problem.message : 'The planner could not run'); }
+    finally { setBusy(false); }
+  };
+
+  const ask = result?.ask;
+  const currency = ask ? COUNTRIES.find((c) => c.code === ask.country)?.currency ?? 'AED' : 'AED';
+  return <section className={`${card} space-y-3 border-primary/30`} data-testid="ai-planner">
+    <div className="flex items-center gap-2 text-[13px] font-extrabold"><Sparkles size={15} className="text-primary" /> Ask the AI planner</div>
+    <p className="text-[12px] text-muted-foreground">Say what you're advertising, who it's for, where and your budget. The AI finds the screens across the whole country that sit next to the places that audience goes, like school routes, malls and kids' play areas, and fits them to your budget.</p>
+    <textarea className={field} rows={3} maxLength={2000} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={PLANNER_EXAMPLE} data-testid="input-plan-brief" aria-label="What you're advertising" />
+    <div className="flex flex-wrap items-center gap-2">
+      <select className={`${field} sm:w-auto`} value={country} onChange={(e) => setCountry(e.target.value as '' | Country)} aria-label="Country" data-testid="select-plan-country">
+        <option value="">Country: work it out from my words</option>
+        {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+      </select>
+      <button type="button" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-bold text-primary-foreground disabled:opacity-60" onClick={() => void run()} disabled={busy} data-testid="button-plan">
+        {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {busy ? 'Planning…' : 'Plan it'}
+      </button>
+      {!brief && <button type="button" className="text-[11px] font-bold text-primary" onClick={() => setBrief(PLANNER_EXAMPLE)}>Try the example</button>}
+    </div>
+    <Problem text={error} />
+    {result && ask && <div className="space-y-3" data-testid="plan-result">
+      <div className="rounded-lg bg-muted/40 p-3 text-[12px]" data-testid="plan-understood">
+        <div className="mb-1 font-bold">What I understood</div>
+        <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+          {ask.product && <div><span className="text-muted-foreground">Advertising: </span>{ask.product}</div>}
+          <div><span className="text-muted-foreground">Ages: </span><span data-testid="plan-ages">{ageWords(ask.ageMin, ask.ageMax)}</span></div>
+          <div><span className="text-muted-foreground">Where: </span><span data-testid="plan-country">{countryName(ask.country)}</span>{ask.cities.length ? `, ${ask.cities.join(', ')}` : ', the whole country'}</div>
+          <div><span className="text-muted-foreground">Budget: </span><span data-testid="plan-budget">{ask.budget !== null ? `${aed(ask.budget, currency)} all in` : 'Not given'}</span></div>
+          <div><span className="text-muted-foreground">Dates: </span>{ask.days} {ask.days === 1 ? 'day' : 'days'} from {new Date(ask.startOn).toLocaleDateString('en-GB', { dateStyle: 'medium' })}</div>
+          <div><span className="text-muted-foreground">Hours: </span>{ask.hours ? `${ask.hours.start} to ${ask.hours.end}` : 'All day'}</div>
+        </div>
+        {ask.places.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="plan-places">{ask.places.map((p) => <span key={p} className="rounded-full border border-primary/30 bg-primary/5 px-2 py-0.5 text-[11px] font-bold text-primary">{result.placeLabels[p] ?? p}</span>)}</div>}
+        {ask.notes.map((note) => <p key={note} className="mt-1 text-[11px] text-muted-foreground">{note}</p>)}
+        <div className="mt-2 text-[10px] text-muted-foreground">{aiLabel(result.trace)} · {result.considered} screens in {countryName(ask.country)} looked at</div>
+      </div>
+      {result.message && <p className={`text-[12px] ${ask.blocked ? 'font-bold text-destructive' : 'text-muted-foreground'}`} data-testid="plan-message">{result.message}</p>}
+      {result.plans.map((plan) => <div key={plan.id} className="rounded-lg border border-border p-3 text-[12px]" data-testid={`plan-${plan.id}`}>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div><div className="text-[13px] font-extrabold">{plan.name}</div><div className="text-muted-foreground">{plan.summary}</div></div>
+          <div className="text-right"><div className="text-[14px] font-extrabold" data-testid={`plan-${plan.id}-total`}>{aed(plan.quote.totalAed, plan.quote.currency)}</div>
+            <div className="text-[11px] text-muted-foreground">{views(plan.quote.views)} views{plan.quote.cpmAed !== null ? ` · ${aed(plan.quote.cpmAed, plan.quote.currency)} per 1000` : ''}</div></div>
+        </div>
+        <ul className="mt-2 space-y-1.5">{plan.screens.map((s) => <li key={s.id} className="rounded-md bg-muted/30 px-2 py-1.5">
+          <div className="flex justify-between gap-2"><b className="truncate">{s.name}</b><span className="shrink-0 text-muted-foreground">{s.area}</span></div>
+          <div className="text-[11px] text-muted-foreground">{s.why}</div>
+        </li>)}</ul>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button type="button" className="rounded-lg border border-primary/50 px-3 py-1.5 text-[12px] font-bold text-primary hover:bg-primary/10" onClick={() => { onUse(plan, result); setUsed(plan.id); }} data-testid={`button-use-${plan.id}`}>Use this plan</button>
+          {used === plan.id && <span className="text-[11px] text-emerald-600">Screens, dates and hours are filled in below. Add your ad and send it.</span>}
+        </div>
+      </div>)}
+    </div>}
+  </section>;
+}
+
 // ------------------------------------------------------------------ brands: send an ad
 
 export function SendAdPage() {
@@ -118,6 +193,14 @@ export function SendAdPage() {
   const screenCountry = new Map((screens.data ?? []).map((s) => [s.id, s.country ?? 'AE']));
   const toggle = (id: string) => setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
 
+  const usePlan = (plan: CampaignPlan, result: PlanResult) => {
+    setCountry(result.ask.country); setArea('');
+    setPicked(plan.screens.map((s) => s.id));
+    setFrom(localInput(new Date(plan.quote.from))); setTo(localInput(new Date(plan.quote.to)));
+    setHours(result.ask.hours ?? { start: '', end: '' });
+    if (!title && result.ask.product) setTitle(result.ask.product.slice(0, 120));
+  };
+
   const choose = (input: File | undefined) => {
     if (!input) return;
     if (input.size > MAX_FILE) { setError('The file is over 8 MB. Use a smaller image or video.'); return; }
@@ -149,7 +232,8 @@ export function SendAdPage() {
   };
 
   return <Page testId="send-ad" title="Send an ad for approval" intro="Upload the ad, pick the screens and dates, and send it. ORKIVA checks it against the UAE content rules first, then the regulator approves or refuses it. Only approved ads can play.">
-    <div className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
+    <AiPlanner onUse={usePlan} />
+    <div className="mt-5 grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
       <section className={`${card} space-y-4`}>
         <div className="text-[13px] font-extrabold">1. The ad</div>
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[12px] text-muted-foreground hover:border-primary/40">
