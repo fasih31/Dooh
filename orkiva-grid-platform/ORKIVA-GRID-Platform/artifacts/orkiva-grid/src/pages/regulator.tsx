@@ -48,18 +48,15 @@ export function RegulatorConsole() {
   const { viewer } = overview;
   const canRegister = viewer.canApprove || viewer.role.includes('Publisher') || viewer.role.includes('Media Owner') || viewer.role.includes('Venue');
 
-  return <div className="mx-auto max-w-[1180px] space-y-5" data-testid="regulator-console">
+  return <div className="mx-auto max-w-[1200px] space-y-8" data-testid="regulator-console">
     <header>
-      <div className="font-mono text-[9px] uppercase tracking-[.18em] text-muted-foreground">Screen governance / {viewer.organizationName}</div>
-      <h1 className="mt-2 text-[clamp(30px,4vw,44px)] font-extrabold tracking-[-.06em]">Every ad on every screen, approved and on record.</h1>
-      <p className="mt-3 max-w-3xl text-[12px] leading-5 text-muted-foreground">
+      <h1 className="pt-2 text-[clamp(30px,3.4vw,40px)] font-extrabold leading-[1.1] tracking-[-.04em]">{viewer.canApprove ? 'Live view' : 'All screens'}</h1>
+      <p className="mt-3 max-w-xl text-[17px] leading-7 text-muted-foreground">
         {viewer.canApprove
-          ? 'You approve each ad for named screens, dates and hours. Your approval is signed, each screen checks the signature before it plays anything, and every play is added to a record that shows any later change. Pull an approval and connected screens stop the ad at once.'
-          : viewer.seesAllScreens
-            ? 'You can see every screen, approval and play. Only the regulator can approve or pull an ad.'
-            : 'Register your screens here and see what they played. Only the regulator can approve or pull an ad.'}
+          ? 'Every approval is signed. Every play is on record.'
+          : 'Every screen, approval and play. Only the regulator approves.'}
       </p>
-      <div className="mt-3 flex flex-wrap gap-2 text-[10px]">
+      <div className="mt-4 flex flex-wrap gap-2 text-[12px]">
         <span className="rounded-full border border-border px-2.5 py-1">Signed in as {viewer.role}</span>
         <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1"><KeyRound size={11} />Signing key {overview.signingKey.kid}</span>
         {overview.signingKey.temporary && <span className="rounded-full border border-amber-500/50 px-2.5 py-1 text-amber-700 dark:text-amber-300">Temporary key: approvals stop verifying when the server restarts</span>}
@@ -77,7 +74,7 @@ export function RegulatorConsole() {
 
 function ScreensPanel({ screens, titles }: { screens: ScreenView[]; titles: Map<string, string> }) {
   return <section className={card}>
-    <div className="flex items-center gap-2 text-[13px] font-extrabold"><Monitor size={15} className="text-primary" />Screens ({screens.length})</div>
+    <div className="flex items-center gap-2 text-[17px] font-extrabold tracking-[-.02em]"><Monitor size={15} className="text-primary" />Screens ({screens.length})</div>
     {screens.length === 0 ? <p className="mt-3 text-[11px] text-muted-foreground">No screens registered yet.</p> : <div className="mt-3 overflow-x-auto">
       <table className="w-full text-left text-[11px]">
         <thead className="text-[10px] text-muted-foreground"><tr><th className="py-1.5 pr-3">Screen</th><th className="pr-3">Owner</th><th className="pr-3">Permit</th><th className="pr-3">Status</th><th className="pr-3">Approved ads</th><th>Playing now</th></tr></thead>
@@ -114,7 +111,7 @@ function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone:
   };
 
   return <section className={card}>
-    <div className="text-[13px] font-extrabold">Register a screen</div>
+    <div className="text-[17px] font-extrabold tracking-[-.02em]">Register a screen</div>
     <div className="mt-3 grid gap-2 sm:grid-cols-3">
       <input className="field" placeholder="Screen name" value={form.name} onChange={set('name')} data-testid="input-screen-name" />
       <input className="field" placeholder="Area, e.g. Dubai Marina" value={form.area} onChange={set('area')} data-testid="input-screen-area" />
@@ -178,7 +175,7 @@ function ApprovePanel({ screens, onDone }: { screens: ScreenView[]; onDone: () =
   };
 
   return <section className={card}>
-    <div className="flex items-center gap-2 text-[13px] font-extrabold"><ShieldCheck size={15} className="text-primary" />Approve an ad</div>
+    <div className="flex items-center gap-2 text-[17px] font-extrabold tracking-[-.02em]"><ShieldCheck size={15} className="text-primary" />Approve an ad</div>
     <div className="mt-3 grid gap-4 lg:grid-cols-2">
       <div className="space-y-2">
         <div className="text-[11px] font-bold">1. The exact file</div>
@@ -191,7 +188,7 @@ function ApprovePanel({ screens, onDone }: { screens: ScreenView[]; onDone: () =
           <option value="">Choose an uploaded file…</option>
           {creatives.map((creative) => <option key={creative.id} value={creative.id}>{creative.title} · {creative.mime} · {creative.sha256.slice(0, 10)}</option>)}
         </select>
-        <p className="text-[10px] text-muted-foreground">The approval names this file's fingerprint, so a screen refuses any other file, even one with the same name.</p>
+        <p className="text-[10px] text-muted-foreground">Screens refuse any other file.</p>
       </div>
       <div className="space-y-2">
         <div className="text-[11px] font-bold">2. Screens, dates and hours</div>
@@ -233,7 +230,7 @@ function ApprovalsPanel({ approvals, screenNames, canPull, onDone }: { approvals
   };
 
   return <section className={card}>
-    <div className="text-[13px] font-extrabold">Approvals ({approvals.length})</div>
+    <div className="text-[17px] font-extrabold tracking-[-.02em]">Approvals ({approvals.length})</div>
     {message && <p className="mt-2 text-[11px]" data-testid="pull-message">{message}</p>}
     {sorted.length === 0 ? <p className="mt-3 text-[11px] text-muted-foreground">No approvals yet.</p> : <div className="mt-3 space-y-2">{sorted.map((approval) => {
       const ended = Date.parse(approval.claims.validTo) <= Date.now();
@@ -269,14 +266,14 @@ function LedgerPanel({ entries, titles, screenNames, canVerify }: { entries: Led
 
   return <section className={card}>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="text-[13px] font-extrabold">Play record <span className="font-normal text-muted-foreground">· latest {entries.length}{violations ? `, ${violations} not allowed` : ''}</span></div>
+      <div className="text-[17px] font-extrabold tracking-[-.02em]">Play record <span className="font-normal text-muted-foreground">· latest {entries.length}{violations ? `, ${violations} not allowed` : ''}</span></div>
       {canVerify && <button onClick={() => void run()} disabled={busy} className={`${button} border border-border`} data-testid="button-verify-ledger">{busy ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}Check the whole record</button>}
     </div>
     {check && <div className={`mt-3 flex items-start gap-2 rounded-lg p-3 text-[11px] ${check.ok ? 'bg-emerald-500/10' : 'bg-destructive/10'}`} data-testid="ledger-check">
       {check.ok ? <CheckCircle2 size={14} className="mt-0.5 text-emerald-600" /> : <AlertTriangle size={14} className="mt-0.5 text-destructive" />}
       {check.ok ? <span>All {check.checked} entries are intact. Latest fingerprint <span className="font-mono">{check.head.slice(0, 16)}…</span></span> : <span>The record was changed at entry {check.brokenAtSeq}: {check.problem}.</span>}
     </div>}
-    <p className="mt-2 text-[10px] text-muted-foreground">Each entry carries the fingerprint of the one before it, so any change to an old entry breaks every entry after it. The database also refuses edits and deletions.</p>
+    <p className="mt-2 text-[10px] text-muted-foreground">Tamper-proof: changing an entry breaks the chain.</p>
     {entries.length === 0 ? <p className="mt-3 text-[11px] text-muted-foreground">No plays recorded yet.</p> : <div className="mt-3 max-h-96 overflow-auto">
       <table className="w-full text-left text-[11px]">
         <thead className="sticky top-0 bg-card text-[10px] text-muted-foreground"><tr><th className="py-1.5 pr-3">#</th><th className="pr-3">Played</th><th className="pr-3">Screen</th><th className="pr-3">Ad</th><th className="pr-3">Length</th><th>Result</th></tr></thead>

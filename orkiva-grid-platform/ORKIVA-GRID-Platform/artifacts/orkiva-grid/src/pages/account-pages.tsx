@@ -43,9 +43,9 @@ function Note({ children }: { children: ReactNode }) {
 }
 
 const ACCOUNT_TYPES: Array<{ type: AccountType; label: string; detail: string; icon: typeof Target }> = [
-  { type: "advertiser", label: "Brand", detail: "Rent screens and run your ads.", icon: Target },
-  { type: "agency", label: "Agency", detail: "Book screens for your clients.", icon: Layers3 },
-  { type: "publisher", label: "Screen owner", detail: "List your screens and earn from them.", icon: MonitorUp },
+  { type: "advertiser", label: "Brand", detail: "Run your ads.", icon: Target },
+  { type: "agency", label: "Agency", detail: "Book for clients.", icon: Layers3 },
+  { type: "publisher", label: "Screen owner", detail: "List screens, earn.", icon: MonitorUp },
 ];
 
 /** Create an account with email and password. Nothing is created until the email is confirmed. */
@@ -79,9 +79,9 @@ export function PasswordSignup() {
       <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#2dd4bf]/12 text-[#2dd4bf]"><Mail size={22} /></span>
       <h2 className="mt-5 text-[30px] font-extrabold tracking-[-.05em]">Check your email</h2>
       <p className="mt-3 text-[15px] leading-6 text-white/70">
-        We sent a link to <b className="text-white">{sentTo}</b>. Open it and enter the password you just chose to finish creating your account. The link works for 24 hours.
+        We sent a link to <b className="text-white">{sentTo}</b>. Open it to finish.
       </p>
-      <p className="mt-3 text-[13px] leading-5 text-white/50">Nothing there after a few minutes? Look in your spam folder, or send it again.</p>
+      <p className="mt-3 text-[13px] leading-5 text-white/50">Not there? Check spam.</p>
       <div className="mt-5 flex flex-wrap gap-2">
         <button type="button" onClick={resend} className="min-h-11 rounded-xl border border-white/15 px-4 text-[13px] font-bold hover:bg-white/[.05]">Send the link again</button>
         <button type="button" onClick={() => { setSentTo(""); setResent(""); }} className="min-h-11 rounded-xl px-4 text-[13px] font-bold text-white/60 hover:text-white">Use a different email</button>
@@ -93,8 +93,8 @@ export function PasswordSignup() {
 
   return (
     <form onSubmit={submit} className="mx-auto w-full max-w-[560px]" data-testid="signup-form">
-      <h2 className="text-[32px] font-extrabold tracking-[-.055em]">Create your account</h2>
-      <p className="mt-2 text-[14px] leading-6 text-white/60">Brands rent screens for their ads. Screen owners list their screens and get paid. Pick the one that fits you.</p>
+      <h2 className="text-[36px] font-extrabold leading-[1.05] tracking-[-.05em]">Create your account</h2>
+      <p className="mt-3 text-[16px] leading-6 text-white/60">Free to join. Pick what fits you.</p>
       <div className="mt-6 grid grid-cols-1 gap-2 min-[480px]:grid-cols-3" role="radiogroup" aria-label="Account type">
         {ACCOUNT_TYPES.map(({ type, label, detail, icon: Icon }) => (
           <button
@@ -115,7 +115,7 @@ export function PasswordSignup() {
         <span className="auth-label">{form.accountType === "publisher" ? "Company or screen network" : "Company or brand"}</span>
         <input required minLength={2} autoComplete="organization" value={form.company} onChange={(e) => set({ company: e.target.value })} className="auth-field" placeholder={form.accountType === "publisher" ? "e.g. Marina Screens" : "e.g. Harbor Coffee"} />
       </label>
-      <PasswordField value={form.password} onChange={(password) => set({ password })} hint="At least 10 characters. A short phrase is easiest to remember." />
+      <PasswordField value={form.password} onChange={(password) => set({ password })} hint="At least 10 characters." />
       <Problem text={problem} />
       <button disabled={pending} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7457ff] px-4 text-[14px] font-extrabold disabled:opacity-60">
         {pending ? "Creating your account…" : "Create account"} <ArrowRight size={15} />
@@ -146,10 +146,10 @@ export function ResendConfirmation({ email }: { email: string }) {
 
 type LinkKind = "verify" | "reset" | "invite" | "forgot";
 const COPY: Record<LinkKind, { title: string; intro: string; action: string; icon: typeof Mail }> = {
-  verify: { title: "Confirm your email", intro: "Enter the password you chose when you signed up. This proves the sign-up is yours and finishes creating your account.", action: "Confirm and sign in", icon: Mail },
-  reset: { title: "Choose a new password", intro: "Pick a new password for your account. Every device that was signed in will be signed out.", action: "Save and sign in", icon: KeyRound },
-  invite: { title: "Set your password", intro: "You were invited to ORKIVA GRID. Choose a password to finish setting up your account.", action: "Save and sign in", icon: LockKeyhole },
-  forgot: { title: "Reset your password", intro: "Enter the email you use for ORKIVA GRID. If it has an account, we'll send a link to choose a new password.", action: "Send the link", icon: Mail },
+  verify: { title: "Confirm your email", intro: "Enter the password you chose to finish.", action: "Confirm and sign in", icon: Mail },
+  reset: { title: "Choose a new password", intro: "Other devices will be signed out.", action: "Save and sign in", icon: KeyRound },
+  invite: { title: "Set your password", intro: "Choose a password to join your team.", action: "Save and sign in", icon: LockKeyhole },
+  forgot: { title: "Reset your password", intro: "We will email you a reset link.", action: "Send the link", icon: Mail },
 };
 
 export function AccountLinkPage({ kind }: { kind: LinkKind }) {
@@ -230,7 +230,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
               )}
             </form>
           )}
-          <p className="mt-6 border-t border-white/[.08] pt-4 text-[14px] leading-5 text-white/40">ORKIVA will never ask for your password by email or phone.</p>
+          <p className="mt-6 border-t border-white/[.08] pt-4 text-[14px] leading-5 text-white/40">We never ask for your password by email or phone.</p>
         </div>
       </div>
     </div>

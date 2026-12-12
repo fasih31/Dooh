@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
-  CheckCircle2,
   Clock3,
   Compass,
   Grid2X2,
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { PublicFrame } from "@/pages/premium-public";
+import { SiteClosing } from "@/pages/site-pages";
 import { apiUrl } from "@/lib/api-url";
 
 type PublicMarketplaceSite = {
@@ -113,8 +113,7 @@ export function PublicMarketplace() {
             <em>Book it in minutes.</em>
           </h1>
           <p>
-            Every screen here has a checked permit. Browse by area and venue,
-            then create a free account to see prices, pick dates and book.
+            Every screen has a checked permit. Sign up free to see prices.
           </p>
           <div className="pm-hero-actions">
             <a className="pg-button" href="#inventory">
@@ -141,12 +140,8 @@ export function PublicMarketplace() {
       <section id="inventory" className="pm-marketplace" aria-labelledby="inventory-title">
         <div className="pm-section-heading">
           <div>
-            <span className="pg-eyebrow">DUBAI INVENTORY INDEX</span>
-            <h2 id="inventory-title">Find the right physical context.</h2>
-            <p>
-              Basic site information is public. Pricing, detailed audience
-              evidence, availability holds and plan building require sign-in.
-            </p>
+            <span className="pg-eyebrow">ALL SCREENS</span>
+            <h2 id="inventory-title">Browse the screens.</h2>
           </div>
           <div className="pm-view-switch" aria-label="Marketplace view">
             <button
@@ -162,7 +157,7 @@ export function PublicMarketplace() {
               onClick={() => setView("map")}
               data-testid="public-marketplace-map-toggle"
             >
-              <Map size={14} /> District map
+              <Map size={14} /> Map
             </button>
           </div>
         </div>
@@ -174,7 +169,7 @@ export function PublicMarketplace() {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search district, venue or format"
+              placeholder="Search area or venue"
               data-testid="public-marketplace-search"
             />
           </label>
@@ -194,7 +189,7 @@ export function PublicMarketplace() {
 
         {marketplace.isLoading && (
           <div className="pm-loading" role="status">
-            Loading verified public inventory…
+            Loading screens…
           </div>
         )}
         {marketplace.isError && (
@@ -264,8 +259,8 @@ export function PublicMarketplace() {
         {!marketplace.isLoading && !marketplace.isError && view === "map" && (
           <div className="pm-map-layout" data-testid="public-marketplace-map">
             <aside>
-              <span className="pg-eyebrow">APPROXIMATE DISTRICT VIEW</span>
-              <h3>{selected?.name ?? "Select a verified site"}</h3>
+              <span className="pg-eyebrow">AREA VIEW</span>
+              <h3>{selected?.name ?? "Pick a screen"}</h3>
               {selected && (
                 <>
                   <p>
@@ -281,12 +276,12 @@ export function PublicMarketplace() {
                       <dd>{selected.orientation}</dd>
                     </div>
                     <div>
-                      <dt>Readiness</dt>
+                      <dt>Status</dt>
                       <dd>{selected.availability}</dd>
                     </div>
                   </dl>
                   <Link className="pg-button" href={signInHref}>
-                    Sign in for exact planning <ArrowRight size={14} />
+                    Sign up to book <ArrowRight size={14} />
                   </Link>
                 </>
               )}
@@ -335,46 +330,7 @@ export function PublicMarketplace() {
         )}
       </section>
 
-      <section id="how-it-works" className="pm-how" aria-labelledby="marketplace-how-title">
-        <div className="pm-section-heading">
-          <div>
-            <span className="pg-eyebrow">FROM DISCOVERY TO EVIDENCE</span>
-            <h2 id="marketplace-how-title">Public to protected, by design.</h2>
-          </div>
-        </div>
-        <div className="pm-how-grid">
-          {[
-            [Compass, "1", "Explore", "Browse verified location, venue and format information without exposing commercial terms."],
-            [Sparkles, "2", "Sign in and plan", "Unlock authorized pricing, governed AI recommendations and availability comparison."],
-            [CheckCircle2, "3", "Approve and prove", "Move through approvals, activation and evidence inside your role-scoped workspace."],
-          ].map(([Icon, number, title, detail]) => {
-            const StepIcon = Icon as typeof Compass;
-            return (
-              <article key={String(number)}>
-                <span>
-                  <StepIcon size={18} /> {String(number)}
-                </span>
-                <h3>{String(title)}</h3>
-                <p>{String(detail)}</p>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="pm-final">
-        <div>
-          <span className="pg-eyebrow">READY TO BUILD A REAL PLAN?</span>
-          <h2>Move from public discovery to a governed workspace.</h2>
-          <p>
-            Sign in to see commercial terms, compare availability and begin a
-            role-authorized campaign plan.
-          </p>
-        </div>
-        <Link className="pg-button-light" href={signInHref}>
-          Sign in to ORKIVA GRID <ArrowRight size={15} />
-        </Link>
-      </section>
+      <SiteClosing />
     </PublicFrame>
   );
 }
