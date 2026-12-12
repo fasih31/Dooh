@@ -76,6 +76,8 @@ export function describeScreen(d: ScreenDetails | undefined): string {
 
 export const bookableScreens = () => request<{ screens: BookableScreen[] }>('/api/market/screens');
 export const listSubmissions = (status?: string) => request<{ submissions: Array<Stored<Submission>> }>(`/api/market/submissions${status ? `?status=${status}` : ''}`);
+export type AudiencePackage = { id: string; name: string; description: string; hours: { start: string; end: string } | null; screens: string[]; areas: string[]; dailyViews: number; dailyAed: number };
+export const audiencePackages = () => request<{ packages: AudiencePackage[] }>('/api/market/packages').then((r) => r.packages);
 export const sendAd = (input: { title: string; copy: string; dataUrl: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string }; liveLine?: { template: string; position: 'top' | 'bottom' } }) =>
   post<Stored<Submission>>('/api/market/submissions', input);
 export const cancelAd = (id: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/cancel`, {});

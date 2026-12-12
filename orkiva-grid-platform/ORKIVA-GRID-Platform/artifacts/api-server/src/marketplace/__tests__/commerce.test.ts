@@ -356,3 +356,21 @@ test("audience estimates follow the venue and the hours the screen is on", () =>
   assert.ok(estimateViews({ venue: "Mall", area: "Deira", name: "Atrium" }, { start: "10:00", end: "22:00" }) < 25_000);
   assert.equal(viewsFromPlays({ dailyViews: 86_400, source: "owner" }, 10, 10, null), 100, "each 10-second play reaches 10 seconds of the day's audience");
 });
+
+test("audience packages group screens by where they are and when they're on", async () => {
+  const { PACKAGES, screensInPackage } = await import("../packages");
+  const screen = (id: string, venue: string, area: string, openHours: { start: string; end: string } | null = null) => ({
+    id, name: id, area, venue, owner: "O", dailyAed: 100, slots: 6, dailyViews: 1000, audienceSource: "estimate", cpmAed: null, pricedByViews: false,
+    details: { building: "", street: "", widthM: null, heightM: null, resolution: "", orientation: null, openHours, spotSeconds: 10 },
+  });
+  const screens = [screen("a", "Metro station", "Deira"), screen("b", "Mall", "Dubai Hills"), screen("c", "Office tower", "DIFC", { start: "20:00", end: "23:00" }),
+    screen("d", "Office tower", "DIFC", { start: "06:00", end: "22:00" }), screen("e", "Beach screen", "JBR", { start: "22:00", end: "03:00" })];
+  const ids = (id: string) => screensInPackage(PACKAGES.find((p) => p.id === id)!, screens as never).map((s) => s.id);
+  assert.deepEqual(ids("commuters"), ["a"]);
+  assert.deepEqual(ids("shoppers"), ["b"]);
+  // An office screen that's only on at night doesn't count for office workers.
+  assert.deepEqual(ids("business"), ["d"]);
+  // A beach screen on from 22:00 to 03:00 overlaps the evening window that runs past midnight.
+  assert.deepEqual(ids("nightlife"), ["e"]);
+  assert.ok(ids("tourists").includes("e"));
+});
