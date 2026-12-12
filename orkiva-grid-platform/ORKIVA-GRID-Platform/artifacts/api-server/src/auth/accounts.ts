@@ -66,6 +66,8 @@ interface AccountStore {
   dropTokens(email: string, purpose: Purpose): Promise<void>;
   latestSignup(email: string): Promise<TokenRow | null>;
   emailsFor(filter: { organizationId?: string; portals?: PortalId[]; roles?: string[] }): Promise<string[]>;
+  /** Each active member with one of these roles, with the organization the role is held in. */
+  membersWithRole(roles: string[]): Promise<Array<{ email: string; organizationId: string }>>;
   emailOf(identityId: string): Promise<string | null>;
   membersOf(organizationId: string): Promise<TeamMember[]>;
 }
@@ -121,6 +123,10 @@ class MemoryAccounts implements AccountStore {
         && (!filter.portals || filter.portals.includes(m.portal))
         && (!filter.roles || filter.roles.includes(m.role))))
       .map((a) => a.email);
+  }
+  async membersWithRole(roles: string[]) {
+    return [...this.accounts.values()].filter((a) => a.status === "active")
+      .flatMap((a) => a.memberships.filter((m) => roles.includes(m.role)).map((m) => ({ email: a.email, organizationId: m.organizationId })));
   }
   async emailOf(identityId: string) { return this.accounts.get(identityId)?.email ?? null; }
   async membersOf(organizationId: string) {
@@ -231,6 +237,12 @@ class PostgresAccounts implements AccountStore {
          and ($2::text[] is null or m.portal=any($2)) and ($3::text[] is null or m.role=any($3))`,
       [filter.organizationId ?? null, filter.portals ?? null, filter.roles ?? null]);
     return result.rows.map((row) => row.email);
+  }
+  async membersWithRole(roles: string[]) {
+    const result = await getPool().query<{ email: string; organization_id: string }>(
+      `select distinct i.email, m.organization_id from identities i join memberships m on m.identity_id=i.id
+       where i.status='active' and m.status='active' and m.role=any($1)`, [roles]);
+    return result.rows.map((row) => ({ email: row.email, organizationId: row.organization_id }));
   }
   async emailOf(identityId: string) {
     const result = await getPool().query<{ email: string }>("select email from identities where id=$1 and status='active'", [identityId]);
@@ -560,6 +572,10 @@ export async function emailsForOrganization(organizationId: string, portals?: Po
 
 export async function emailsForRole(roles: string[]): Promise<string[]> {
   return store().emailsFor({ roles });
+}
+
+export async function membersWithRole(roles: string[]): Promise<Array<{ email: string; organizationId: string }>> {
+  return store().membersWithRole(roles);
 }
 
 export async function emailOfIdentity(identityId: string): Promise<string | null> {

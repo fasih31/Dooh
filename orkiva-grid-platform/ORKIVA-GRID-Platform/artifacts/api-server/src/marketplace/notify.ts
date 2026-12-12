@@ -1,4 +1,6 @@
-import { emailOfIdentity, emailsForOrganization, emailsForRole } from "../auth/accounts";
+import { emailOfIdentity, emailsForOrganization, membersWithRole } from "../auth/accounts";
+import { countryOr } from "./countries";
+import { regulatorCountries } from "./regulators";
 import { queueEmails, type OutgoingEmail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { logger } from "../lib/logger";
@@ -27,9 +29,15 @@ async function brandRecipients(organizationId: string, submitterId?: string) {
   return submitter ? [submitter] : emailsForOrganization(organizationId, [...BRAND_PORTALS]);
 }
 
+/** Only the offices that review the ad's country hear about it: a Saudi ad never reaches the UAE reviewer. */
 export function notifyAdWaiting(submission: StoredRecord<Submission>) {
-  return send(async () => (await emailsForRole(["Regulator"]))
-    .map((to) => emails.adWaiting(to, submission.data.title, submission.data.submittedBy.organization, submission.data.screens.length)));
+  return send(async () => {
+    const country = countryOr(submission.data.country);
+    const to = new Set<string>();
+    for (const member of await membersWithRole(["Regulator"]))
+      if ((await regulatorCountries(member.organizationId)).includes(country)) to.add(member.email);
+    return [...to].map((email) => emails.adWaiting(email, submission.data.title, submission.data.submittedBy.organization, submission.data.screens.length));
+  });
 }
 
 export function notifyAdReceived(submission: StoredRecord<Submission>, lines: BookingLine[]) {
