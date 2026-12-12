@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowLeft, Map, Monitor, Send, Wallet } from 'lucide-react';
+import { ArrowLeft, Check, Map, Monitor, Send, Wallet } from 'lucide-react';
 import { Link } from 'wouter';
 import {
   aed, moneyTotal, brandResults, cancelAd, downloadExposure, listStudies, requestStudy, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when,
@@ -78,17 +78,17 @@ export function MyAdsPage({ focus }: { focus?: string }) {
   const waiting = list.filter((a) => a.submission.status === 'waiting').length;
   const toPay = list.filter(unpaid);
   const playing = list.filter(playingNow).length;
-  return <Page testId="my-ads" title="Your ads" intro="Every ad you've sent, with where it is: the regulator's review, the booking, the invoice and how often it has played.">
+  return <Page testId="my-ads" title="Your ads" intro="Every ad you've sent and where it stands.">
     <div className="flex flex-wrap gap-2"><Link href="/send-ad" className={primary} data-testid="button-new-ad"><Send size={14} /> Send a new ad</Link><Link href="/market-map" className={quiet}><Map size={14} /> Find screens</Link></div>
     <Problem text={error} onRetry={refresh} />
     {!ads ? (error ? null : <Loading />) : <>
-      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
         <Stat name="Waiting for review" value={waiting} tone={waiting ? 'warn' : undefined} />
         <Stat name="Playing now" value={playing} tone={playing ? 'good' : undefined} />
         <Stat name="To pay" value={moneyTotal(toPay.map((a) => ({ amount: a.invoice?.data.totalAed ?? 0, currency: a.invoice?.data.currency })))} tone={toPay.some((a) => a.invoice?.overdue) ? 'bad' : undefined} />
       </div>
       <section className={card}>
-        {list.length === 0 ? <p className="text-[13px] text-muted-foreground" data-testid="empty-ads">You haven't sent an ad yet. <Link href="/send-ad" className="font-bold text-primary">Send your first one</Link>; it goes to the regulator for approval before it can play.</p>
+        {list.length === 0 ? <p className="text-[13px] text-muted-foreground" data-testid="empty-ads">You haven't sent an ad yet. <Link href="/send-ad" className="font-bold text-primary">Send your first one</Link>.</p>
           : <div className="divide-y divide-border">{list.map((ad) => <AdRow key={ad.submission.id} ad={ad} />)}</div>}
       </section>
     </>}
@@ -99,7 +99,7 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
   const back = <Link href="/campaigns" className="inline-flex items-center gap-1.5 text-[14px] font-bold text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> All your ads</Link>;
   if (!ads) return <div className="mx-auto max-w-[1080px] space-y-4">{back}<Problem text={error} onRetry={refresh} />{!error && <Loading />}</div>;
   const ad = ads.find((a) => a.submission.id === id);
-  if (!ad) return <div className="mx-auto max-w-[1080px] space-y-4" data-testid="ad-missing">{back}<div className={card}>This ad isn't in your company's list. It may belong to another company, or the link is wrong.</div></div>;
+  if (!ad) return <div className="mx-auto max-w-[1080px] space-y-4" data-testid="ad-missing">{back}<div className={card}>We can't find this ad in your company.</div></div>;
   const s = ad.submission;
   const steps: Array<{ name: string; state: ReactNode; detail: ReactNode }> = [
     { name: 'Content check', state: verdictText[s.data.check.verdict], detail: s.data.check.summary },
@@ -114,7 +114,7 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     <header><h1 className="text-[clamp(24px,3.2vw,34px)] font-extrabold tracking-[-.05em]">{s.data.title}</h1>
       <p className="mt-1 text-[13px] text-muted-foreground">{day(s.data.validFrom)} to {day(s.data.validTo)}{s.data.dailyHours ? `, ${s.data.dailyHours.start} to ${s.data.dailyHours.end} each day` : ''} · sent by {s.data.submittedBy.name}</p></header>
     <section className={`${card} divide-y divide-border p-0`}>
-      {steps.map((step) => <div key={step.name} className="grid gap-1 p-4 sm:grid-cols-[180px_160px_1fr] sm:gap-3"><b className="text-[13px]">{step.name}</b><span className="text-[13px] font-bold">{step.state}</span><span className="text-[14px] text-muted-foreground">{step.detail}</span></div>)}
+      {steps.map((step) => <div key={step.name} className="grid gap-1 p-4 sm:grid-cols-[180px_160px_1fr] sm:gap-4"><b className="text-[13px]">{step.name}</b><span className="text-[13px] font-bold">{step.state}</span><span className="text-[14px] text-muted-foreground">{step.detail}</span></div>)}
     </section>
     {s.data.check.findings.length > 0 && <section className={card}><b className="text-[13px]">What the content check found</b><ul className="mt-2 space-y-2 text-[14px]">{s.data.check.findings.map((f) => <li key={f.ruleId}><b>{f.title}.</b> <span className="text-muted-foreground">{f.detail} Fix: {f.fix}</span></li>)}</ul></section>}
     {(s.status === 'refused' || s.status === 'cancelled') && <Link href="/send-ad" className={primary}><Send size={14} /> Send a new version</Link>}
@@ -140,10 +140,10 @@ function Measure({ submissionId }: { submissionId: string }) {
   const statusWords = { requested: 'Asked for', running: 'Running', done: 'Done', declined: 'Declined' } as Record<string, string>;
   return <section className={`${card} space-y-3 text-[14px]`} data-testid="ad-measure">
     <div><b className="text-[13px]">Reach the same people again</b>
-      <p className="mt-1 text-muted-foreground">Download when and where this ad played, per screen and hour, with how many people were likely in front of it. It holds no personal data. A mobile data partner can match it to their own audience to show your ad again on phones.</p>
+      <p className="mt-1 text-muted-foreground">Where and when it played, per screen and hour. No personal data.</p>
       <button className={`${quiet} mt-2`} disabled={busy} onClick={() => void download()} data-testid="button-download-exposure">Download exposure log (CSV)</button></div>
     <div className="border-t border-border pt-3"><b className="text-[13px]">Did it bring people to your stores?</b>
-      <p className="mt-1 text-muted-foreground">Ask for a footfall study. A data partner compares store visits by people who passed the screens with people who didn't. The ORKIVA team arranges it and confirms the price with you first.</p>
+      <p className="mt-1 text-muted-foreground">We compare store visits from people who saw it and people who didn't. Price confirmed first.</p>
       {(studies.data ?? []).map((row) => <div key={row.id} className="mt-2 rounded-lg border border-border p-2" data-testid={`study-${row.id}`}>
         <b>{statusWords[row.status] ?? row.status}</b> · {row.data.places}
         {row.data.result && <p className="mt-1">{row.data.result.summary}{row.data.result.liftPercent !== null ? ` Visit lift: ${row.data.result.liftPercent}%.` : ''}{row.data.result.provider ? ` (${row.data.result.provider})` : ''}</p>}
@@ -169,8 +169,13 @@ function Todo({ href, title, text, action, tone }: { href: string; title: string
 function NeedsYou({ children, empty }: { children: ReactNode[]; empty: string }) {
   const items = children.filter(Boolean);
   return <section className={card} data-testid="needs-you">
-    <b className="text-[15px]">{items.length ? `${items.length} ${items.length === 1 ? 'thing needs' : 'things need'} you` : 'Nothing needs you right now'}</b>
-    {items.length ? <div className="mt-1 divide-y divide-border">{items}</div> : <p className="mt-1 text-[13px] text-muted-foreground">{empty}</p>}
+    {items.length ? <>
+      <b className="text-[16px]">{`${items.length} ${items.length === 1 ? 'thing needs' : 'things need'} you`}</b>
+      <div className="mt-2 divide-y divide-border">{items}</div>
+    </> : <div className="flex items-center gap-3">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-600"><Check size={18} /></span>
+      <span><b className="block text-[16px]">Nothing needs you right now</b><span className="text-[14px] text-muted-foreground">{empty}</span></span>
+    </div>}
   </section>;
 }
 
@@ -180,9 +185,9 @@ function Hero({ title, text, children }: { title: string; text: string; children
     <div aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,#100c2e_0%,#100c2e_45%,rgba(16,12,46,.55)_70%,rgba(16,12,46,.1)_100%)]" />
     <div aria-hidden className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-primary/40 blur-3xl" />
     <div className="relative">
-      <h2 className="text-[clamp(24px,3vw,34px)] font-extrabold tracking-[-.035em]">{title}</h2>
-      <p className="mt-2 max-w-[520px] text-[16px] leading-7 text-white/75">{text}</p>
-      <div className="mt-5 flex flex-wrap gap-2 [&>a:not(:first-child)]:border-white/20 [&>a:not(:first-child)]:bg-white/10 [&>a:not(:first-child)]:text-white">{children}</div>
+      <h2 className="text-[clamp(26px,3.2vw,38px)] font-extrabold leading-[1.1] tracking-[-.035em]">{title}</h2>
+      <p className="mt-3 max-w-[460px] text-[17px] leading-7 text-white/75">{text}</p>
+      <div className="mt-7 flex flex-wrap gap-3 [&>a:not(:first-child)]:border-white/20 [&>a:not(:first-child)]:bg-white/10 [&>a:not(:first-child)]:text-white">{children}</div>
     </div>
   </section>;
 }
@@ -196,25 +201,25 @@ export function BrandHome() {
   const waiting = list.filter((a) => a.submission.status === 'waiting').length;
   const playing = list.filter(playingNow).length;
   return <Page testId="brand-home" title={`Welcome${session?.name ? `, ${session.name.split(' ')[0]}` : ''}`}>
-    <Hero title="Put your ad on screens" text="Tell us who you want to reach and your budget, pick the screens, add your ad and send it. The government approves it, you pay, and it plays.">
+    <Hero title="Put your ad on screens" text="Say who to reach. AI picks the screens.">
       <Link href="/send-ad" className={`${primary} px-5 py-3 text-[14px]`} data-testid="button-home-book"><Send size={16} /> Book screens</Link>
       <Link href="/market-map" className={`${quiet} px-4 py-3 text-[14px]`}><Map size={16} /> See the map</Link>
     </Hero>
     <Problem text={error} onRetry={refresh} />
     {!ads ? (error ? null : <Loading />) : <>
-      <NeedsYou empty={list.length ? 'Your ads are with the regulator or playing. We email you when something changes.' : 'Book your first screens above. It takes about two minutes.'}>
+      <NeedsYou empty={list.length ? 'We email you when something changes.' : 'Book your first screens above.'}>
         {[
           ...toPay.map((ad) => <Todo key={`pay-${ad.submission.id}`} href="/billing" tone={ad.invoice?.overdue ? 'bad' : undefined} title={`Pay for "${ad.submission.data.title}"`} text={`${aed(ad.invoice!.data.totalAed, ad.invoice!.data.currency)}. It plays only once paid, so pay by ${day(ad.invoice!.data.dueOn)}.`} action="Pay now" />),
-          ...fix.map((ad) => <Todo key={`fix-${ad.submission.id}`} href={`/campaigns/${encodeURIComponent(ad.submission.id)}`} tone="bad" title={`Fix "${ad.submission.data.title}"`} text="The regulator asked for changes. See what to change and send a new version." action="See why" />),
+          ...fix.map((ad) => <Todo key={`fix-${ad.submission.id}`} href={`/campaigns/${encodeURIComponent(ad.submission.id)}`} tone="bad" title={`Fix "${ad.submission.data.title}"`} text="Changes asked. Fix and send again." action="See why" />),
         ]}
       </NeedsYou>
-      {list.length > 0 && <div className="grid grid-cols-3 gap-3">
+      {list.length > 0 && <div className="grid grid-cols-3 gap-3 sm:gap-5">
         <Stat name="Waiting for approval" value={waiting} tone={waiting ? 'warn' : undefined} />
         <Stat name="Playing now" value={playing} tone={playing ? 'good' : undefined} />
         <Stat name="Ads sent" value={list.length} />
       </div>}
       {list.length > 0 && <section className={card}>
-        <div className="flex items-center justify-between"><b className="text-[15px]">Your latest ads</b><Link href="/campaigns" className="text-[13px] font-bold text-primary">See all</Link></div>
+        <div className="flex items-center justify-between"><b className="text-[17px] font-extrabold tracking-[-.02em]">Your latest ads</b><Link href="/campaigns" className="text-[13px] font-bold text-primary">See all</Link></div>
         <div className="mt-1 divide-y divide-border">{list.slice(0, 4).map((ad) => <AdRow key={ad.submission.id} ad={ad} />)}</div>
       </section>}
     </>}
@@ -231,7 +236,7 @@ export function OwnerHome() {
   const waitingWork = rows.filter((r) => !(r.listing && !r.listing.paused && r.permitStatus === 'valid'));
   const active = (bookings.data ?? []).filter((b) => b.status !== 'released').length;
   return <Page testId="owner-home" title={`Welcome${session?.name ? `, ${session.name.split(' ')[0]}` : ''}`}>
-    <Hero title={rows.length ? 'Earn from your screens' : 'Add your first screen'} text={rows.length ? 'Brands book your screens and pay before their ad plays. You get paid out after each booking, minus the ORKIVA commission.' : 'Add the building, street and size, the permit number and a daily price. Brands can book it once the permit is checked.'}>
+    <Hero title={rows.length ? 'Earn from your screens' : 'Add your first screen'} text={rows.length ? 'Brands pay before their ad plays. You get paid after each booking.' : 'Add the place, size, permit and a daily price.'}>
       <Link href="/listings" className={`${primary} px-5 py-3 text-[14px]`} data-testid="button-home-add-screen"><Monitor size={16} /> {rows.length ? 'Add or edit screens' : 'Add a screen'}</Link>
       {rows.length > 0 && <Link href="/earnings" className={`${quiet} px-4 py-3 text-[14px]`}><Wallet size={16} /> Bookings and money</Link>}
     </Hero>
@@ -239,9 +244,9 @@ export function OwnerHome() {
     {!screens.data ? (screens.error ? null : <Loading />) : <>
       <NeedsYou empty={rows.length ? 'All your screens are open for booking.' : 'Add a screen above to start.'}>
         {waitingWork.slice(0, 5).map((r) => <Todo key={r.screenId} href="/listings" title={r.name} tone={r.permitStatus !== 'valid' && r.permitStatus !== 'pending' ? 'bad' : undefined}
-          text={!r.listing ? 'Set a daily price so brands can book it.' : r.listing.paused ? 'Paused. Turn it back on when it is ready.' : r.permitStatus === 'pending' ? 'The government is checking the permit.' : 'The permit needs fixing before brands can book it.'} action="Open" />)}
+          text={!r.listing ? 'Set a daily price.' : r.listing.paused ? 'Paused.' : r.permitStatus === 'pending' ? 'Permit being checked.' : 'Fix the permit.'} action="Open" />)}
       </NeedsYou>
-      {rows.length > 0 && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {rows.length > 0 && <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
         <Stat name="Screens" value={rows.length} />
         <Stat name="Open for booking" value={bookable} tone={bookable ? 'good' : undefined} />
         <Stat name="Bookings" value={active} />
@@ -260,14 +265,14 @@ function CancelAd({ ad, onDone }: { ad: Ad; onDone: () => unknown }) {
   const started = Date.parse(s.data.validFrom) <= Date.now();
   const paid = ad.invoice?.status === 'paid';
   if (s.status === 'cancelled' || s.status === 'refused') return null;
-  if (s.status === 'approved' && (started || paid)) return <p className="text-[14px] text-muted-foreground" data-testid="cancel-not-here">{paid ? 'This ad is paid, so the ORKIVA team cancels it and refunds you.' : 'This ad has started, so the ORKIVA team stops it.'} <Link href="/help" className="font-bold text-primary">Ask from Help</Link>.</p>;
+  if (s.status === 'approved' && (started || paid)) return <p className="text-[14px] text-muted-foreground" data-testid="cancel-not-here">{paid ? 'It is paid, so our team cancels and refunds it.' : 'It has started, so our team stops it.'} <Link href="/help" className="font-bold text-primary">Ask from Help</Link>.</p>;
   const cancel = async () => {
     setBusy(true); setProblem('');
     try { await cancelAd(s.id); setAsking(false); await onDone(); } catch (error) { setProblem(error instanceof Error ? error.message : 'Could not cancel'); } finally { setBusy(false); }
   };
   return <section className={card} data-testid="cancel-ad">
     {!asking ? <button className={quiet} onClick={() => setAsking(true)} data-testid="button-cancel-ad">Cancel this ad</button> : <>
-      <p className="text-[13px]"><b>Cancel "{s.data.title}"?</b> {s.status === 'approved' ? 'The screens stop holding it, the approval is withdrawn and the invoice is cancelled, so you pay nothing.' : 'The screens are released and the regulator no longer reviews it. You pay nothing.'} This can't be undone.</p>
+      <p className="text-[13px]"><b>Cancel "{s.data.title}"?</b> {s.status === 'approved' ? 'The invoice is cancelled. You pay nothing.' : 'The screens are released. You pay nothing.'} This can't be undone.</p>
       <div className="mt-3 flex flex-wrap gap-2"><button className={`${primary} bg-destructive`} disabled={busy} onClick={cancel} data-testid="button-confirm-cancel">{busy ? 'Cancelling…' : 'Yes, cancel it'}</button><button className={quiet} disabled={busy} onClick={() => setAsking(false)}>Keep it</button></div>
     </>}
     <Problem text={problem} />

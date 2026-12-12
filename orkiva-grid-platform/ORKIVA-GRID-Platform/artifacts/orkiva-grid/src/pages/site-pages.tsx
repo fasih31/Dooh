@@ -1,0 +1,714 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  BarChart3,
+  Building2,
+  CalendarDays,
+  Check,
+  CircleCheck,
+  Clock3,
+  FileCheck2,
+  KeyRound,
+  Layers3,
+  LockKeyhole,
+  Map,
+  Monitor,
+  PauseCircle,
+  Receipt,
+  ScrollText,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  TrendingUp,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { Link } from "wouter";
+import { apiUrl } from "@/lib/api-url";
+
+/**
+ * The public website, one design system:
+ * - one headline (six words or so) and one line under it per block
+ * - icons and photos instead of paragraphs
+ * - an 8px spacing scale, a 1200px grid and one main button per page
+ */
+
+export type SitePage =
+  | "home"
+  | "product"
+  | "advertisers"
+  | "agencies"
+  | "publishers"
+  | "security"
+  | "trust"
+  | "pricing"
+  | "contact";
+
+type Feature = [LucideIcon, string, string];
+
+const IMG = {
+  home: "/images/hfd-all-home-v1.jpg",
+  city: "/images/orkiva-grid-city-network-v1.jpg",
+  brand: "/images/hfd-all-advertiser-v1.jpg",
+  agency: "/images/hfd-all-agency-v1.jpg",
+  owner: "/images/hfd-all-publisher-v1.jpg",
+  contact: "/images/hfd-all-contact-v1.jpg",
+};
+
+/* ---------- building blocks ---------- */
+
+function Hero({
+  eyebrow,
+  title,
+  accent,
+  line,
+  cta,
+  second,
+  image,
+  alt,
+}: {
+  eyebrow: string;
+  title: string;
+  accent?: string;
+  line: string;
+  cta: [string, string, string?];
+  second?: [string, string, string?];
+  image: string;
+  alt: string;
+}) {
+  return (
+    <section className="sx-hero">
+      <div className="sx-wrap sx-hero-grid">
+        <div className="sx-hero-copy">
+          <span className="sx-eyebrow">{eyebrow}</span>
+          <h1>
+            {title} {accent && <em>{accent}</em>}
+          </h1>
+          <p className="sx-lead">{line}</p>
+          <div className="sx-actions">
+            <Link className="pg-button sx-btn" href={cta[1]} data-testid={cta[2]}>
+              {cta[0]} <ArrowRight size={16} />
+            </Link>
+            {second && (
+              <Link className="sx-link" href={second[1]} data-testid={second[2]}>
+                {second[0]} <ArrowRight size={15} />
+              </Link>
+            )}
+          </div>
+        </div>
+        <figure className="sx-hero-photo">
+          <img src={image} alt={alt} fetchPriority="high" />
+        </figure>
+      </div>
+    </section>
+  );
+}
+
+function Section({
+  eyebrow,
+  title,
+  line,
+  children,
+  tint = false,
+  center = false,
+  side = false,
+  id,
+}: {
+  eyebrow?: string;
+  title: string;
+  line?: string;
+  children?: ReactNode;
+  tint?: boolean;
+  center?: boolean;
+  side?: boolean;
+  id?: string;
+}) {
+  return (
+    <section className={`sx-section ${tint ? "is-tint" : ""}`} id={id}>
+      <div className={`sx-wrap ${side ? "sx-side" : ""}`}>
+        <header className={`sx-head ${center ? "is-center" : ""}`}>
+          {eyebrow && <span className="sx-eyebrow">{eyebrow}</span>}
+          <h2>{title}</h2>
+          {line && <p>{line}</p>}
+        </header>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function Features({ items, cols = 3 }: { items: Feature[]; cols?: 2 | 3 | 4 }) {
+  return (
+    <ul className={`sx-features cols-${cols}`}>
+      {items.map(([Icon, title, text]) => (
+        <li key={title}>
+          <span className="sx-icon">
+            <Icon size={22} strokeWidth={1.8} />
+          </span>
+          <h3>{title}</h3>
+          <p>{text}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Steps({ items }: { items: Array<[string, string]> }) {
+  return (
+    <ol className="sx-steps">
+      {items.map(([title, text], index) => (
+        <li key={title}>
+          <span className="sx-step-n">{index + 1}</span>
+          <h3>{title}</h3>
+          <p>{text}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Split({
+  image,
+  title,
+  points,
+  cta,
+  flip = false,
+}: {
+  image: string;
+  title: string;
+  points: string[];
+  cta?: [string, string];
+  flip?: boolean;
+}) {
+  return (
+    <div className={`sx-split ${flip ? "is-flip" : ""}`}>
+      <figure>
+        <img src={image} alt="" decoding="async" />
+      </figure>
+      <div>
+        <h3>{title}</h3>
+        <ul className="sx-checks">
+          {points.map((point) => (
+            <li key={point}>
+              <Check size={18} /> {point}
+            </li>
+          ))}
+        </ul>
+        {cta && (
+          <Link className="sx-link" href={cta[1]}>
+            {cta[0]} <ArrowRight size={15} />
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Questions({ items }: { items: Array<[string, string]> }) {
+  return (
+    <div className="sx-qa">
+      {items.map(([q, a]) => (
+        <details key={q}>
+          <summary>{q}</summary>
+          <p>{a}</p>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- home ---------- */
+
+function useScreenCount() {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(apiUrl("/api/public/marketplace"), { headers: { accept: "application/json" }, signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => setCount(Array.isArray(data?.sites) ? data.sites.length : 0))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+  return count;
+}
+
+function HomeHero() {
+  const count = useScreenCount();
+  return (
+    <section className="sx-home-hero" aria-labelledby="home-heading">
+      <img className="sx-home-bg" src={IMG.home} alt="Digital advertising screens on buildings at night" fetchPriority="high" />
+      <div className="sx-home-shade" />
+      <div className="sx-wrap sx-home-grid">
+        <div className="sx-hero-copy">
+          <span className="sx-eyebrow sx-live">
+            {count > 0 ? `${count} ${count === 1 ? "screen" : "screens"} open for booking` : "UAE and Saudi Arabia"}
+          </span>
+          <h1 id="home-heading">
+            Your ad on <em>city screens.</em>
+          </h1>
+          <p className="sx-lead">Tell us who to reach. AI picks the screens. You pay once it's approved.</p>
+          <div className="sx-actions">
+            <Link className="pg-button sx-btn" href="/create-account" data-testid="home-start-advertising">
+              Start advertising <ArrowRight size={16} />
+            </Link>
+            <Link className="sx-link is-light" href="/create-account?as=publisher" data-testid="home-list-screens">
+              <Monitor size={16} /> List your screens
+            </Link>
+          </div>
+        </div>
+        <aside className="sx-ai-card" aria-label="An example of what the AI planner gives you">
+          <span className="sx-ai-tag">
+            <Sparkles size={14} /> AI plan
+          </span>
+          <p>"Teens 12 to 17 in Riyadh, SAR 50,000, two weeks."</p>
+          <dl>
+            <div><dt>Screens</dt><dd>6</dd></div>
+            <div><dt>Views</dt><dd>210k</dd></div>
+            <div><dt>Total</dt><dd>SAR 48,300</dd></div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function TrustStrip() {
+  return (
+    <div className="sx-strip">
+      <div className="sx-wrap sx-strip-grid">
+        <span><ShieldCheck size={18} /> Government approved</span>
+        <span><Wallet size={18} /> Pay only when approved</span>
+        <span><BarChart3 size={18} /> Every play counted</span>
+      </div>
+    </div>
+  );
+}
+
+function HomeBody() {
+  return (
+    <>
+      <TrustStrip />
+      <Section eyebrow="How it works" title="Three steps. About two minutes." center id="how-it-works">
+        <Steps
+          items={[
+            ["Say who to reach", "Age, city and budget."],
+            ["Pick screens and dates", "See each screen and the full price."],
+            ["Approved, paid, playing", "Pay once the government says yes."],
+          ]}
+        />
+      </Section>
+      <Section eyebrow="Who it's for" title="Two sides. One marketplace." tint id="who-its-for">
+        <div className="sx-split-stack">
+          <Split
+            image={IMG.brand}
+            title="For brands and agencies"
+            points={["AI picks screens for your audience", "Book from one day", "Results for every screen"]}
+            cta={["Start advertising", "/create-account"]}
+          />
+          <Split
+            image={IMG.owner}
+            title="For screen owners"
+            points={["List a screen in minutes", "Brands pay before ads play", "Payouts after each booking"]}
+            cta={["List your screens", "/create-account?as=publisher"]}
+            flip
+          />
+        </div>
+      </Section>
+      <Section eyebrow="Where your ad plays" title="Real screens on real streets." id="where-ads-play">
+        <div className="sx-gallery">
+          <figure className="is-wide"><img src={IMG.city} alt="" decoding="async" /><figcaption>City centre towers</figcaption></figure>
+          <figure><img src={IMG.brand} alt="" decoding="async" /><figcaption>Malls and shopping streets</figcaption></figure>
+          <figure><img src={IMG.agency} alt="" decoding="async" /><figcaption>Planned with local teams</figcaption></figure>
+        </div>
+        <div className="sx-stats">
+          <div><b>2 min</b><span>to plan and price</span></div>
+          <div><b>1 day</b><span>shortest booking</span></div>
+          <div><b>0</b><span>to pay if refused</span></div>
+          <div><b>2</b><span>countries</span></div>
+        </div>
+      </Section>
+      <Section eyebrow="Questions" title="Good to know" line="Short answers to what people ask first." tint side id="questions">
+        <Questions
+          items={[
+            ["When do I pay?", "After the government approves your ad, and before it starts."],
+            ["What if my ad is refused?", "You pay nothing. You see why and can send a new version."],
+            ["Which countries?", "The UAE and Saudi Arabia."],
+            ["How do screen owners get paid?", "After each booking, minus the ORKIVA commission."],
+          ]}
+        />
+      </Section>
+    </>
+  );
+}
+
+/* ---------- other pages ---------- */
+
+function ProductPage() {
+  return (
+    <>
+      <Hero
+        eyebrow="Product"
+        title="Everything in"
+        accent="one place."
+        line="Plan, book, approve, pay and measure, without a single email."
+        cta={["Start advertising", "/create-account"]}
+        second={["Try the demo", "/demo"]}
+        image={IMG.city}
+        alt="Digital screens across a city at night"
+      />
+      <Section eyebrow="What's inside" title="Six tools, one login." center>
+        <Features
+          items={[
+            [Sparkles, "AI planner", "Describe your audience. Get screens and a price."],
+            [Map, "Screen map", "Every screen with size, street and price."],
+            [CalendarDays, "Booking", "Pick days and hours. Four short steps."],
+            [ShieldCheck, "Approval", "The government checks every ad."],
+            [Receipt, "Invoices", "Pay online before your ad plays."],
+            [BarChart3, "Results", "Plays and views for every screen."],
+          ]}
+        />
+      </Section>
+      <Section title="See it working." line="A two-minute tour of each role." tint center>
+        <div className="sx-center">
+          <Link className="pg-button sx-btn" href="/demo">Open the demo <ArrowRight size={16} /></Link>
+        </div>
+      </Section>
+    </>
+  );
+}
+
+function AdvertisersPage() {
+  return (
+    <>
+      <Hero
+        eyebrow="For brands"
+        title="Reach the"
+        accent="right people."
+        line="Say who you want to reach. AI finds the screens near them."
+        cta={["Start advertising", "/create-account"]}
+        second={["See the screens", "/marketplace"]}
+        image={IMG.brand}
+        alt="People walking past a large digital screen"
+      />
+      <Section eyebrow="Why brands use it" title="Simple from start to finish." center>
+        <Features
+          items={[
+            [Target, "Find your audience", "Schools, malls, roads, by age and city."],
+            [Clock3, "Choose the hours", "Run only when your people are there."],
+            [Wallet, "Pay when approved", "Nothing to pay if your ad is refused."],
+            [BarChart3, "See the results", "Plays and views for every screen."],
+          ]}
+          cols={4}
+        />
+      </Section>
+      <Section eyebrow="How it works" title="Three steps." tint center>
+        <Steps
+          items={[
+            ["Describe your ad", "Product, age group, city, budget."],
+            ["Check the plan", "Change screens, days or hours."],
+            ["Send it", "Approved, paid, playing."],
+          ]}
+        />
+      </Section>
+    </>
+  );
+}
+
+function AgenciesPage() {
+  return (
+    <>
+      <Hero
+        eyebrow="For agencies"
+        title="All your clients."
+        accent="One login."
+        line="Book screens for every client and track each one apart."
+        cta={["Create an agency account", "/create-account?as=agency"]}
+        second={["Talk to us", "/contact"]}
+        image={IMG.agency}
+        alt="An agency team planning a campaign"
+      />
+      <Section eyebrow="Built for agencies" title="Less admin per client." center>
+        <Features
+          items={[
+            [Users, "Every client in one list", "Switch clients in one tap."],
+            [Sparkles, "AI plans in seconds", "One brief per client, one plan back."],
+            [FileCheck2, "Approvals tracked", "See what the regulator said and why."],
+            [BarChart3, "Results per client", "Plays and views for every booking."],
+          ]}
+          cols={4}
+        />
+      </Section>
+    </>
+  );
+}
+
+function PublishersPage() {
+  return (
+    <>
+      <Hero
+        eyebrow="For screen owners"
+        title="Earn from"
+        accent="your screens."
+        line="List a screen, set a daily price, and get paid after each booking."
+        cta={["List your screens", "/create-account?as=publisher"]}
+        second={["How payouts work", "/pricing"]}
+        image={IMG.owner}
+        alt="Technicians checking a large digital screen"
+      />
+      <Section eyebrow="Why owners use it" title="More bookings, less chasing." center>
+        <Features
+          items={[
+            [Monitor, "List in minutes", "Street, size, permit and daily price."],
+            [Wallet, "Paid up front", "Brands pay before their ad plays."],
+            [TrendingUp, "Smart prices", "AI suggests prices by hour of the day."],
+            [PauseCircle, "Stay in control", "Pause any screen whenever you like."],
+          ]}
+          cols={4}
+        />
+      </Section>
+      <Section eyebrow="How it works" title="Three steps." tint center>
+        <Steps
+          items={[
+            ["Add your screen", "With its permit number."],
+            ["Permit checked", "Then brands can book it."],
+            ["Get paid", "After each booking."],
+          ]}
+        />
+      </Section>
+    </>
+  );
+}
+
+function SecurityPage() {
+  return (
+    <>
+      <Hero
+        eyebrow="Security"
+        title="Your data,"
+        accent="kept safe."
+        line="Each company sees only its own work. Every action is recorded."
+        cta={["Create an account", "/create-account"]}
+        second={["Report a problem", "/legal/security-disclosure"]}
+        image={IMG.city}
+        alt="City screens at night"
+      />
+      <Section eyebrow="How we protect you" title="Safe by default." center>
+        <Features
+          items={[
+            [LockKeyhole, "Hashed passwords", "We never store your password itself."],
+            [KeyRound, "Sign-in codes", "Admins and regulators confirm by email."],
+            [Building2, "Company walls", "Your ads and bills stay yours."],
+            [Users, "Roles", "People see only what their job needs."],
+            [Clock3, "Short sessions", "You're signed out after two hours."],
+            [ScrollText, "Activity log", "Every change is recorded."],
+          ]}
+        />
+      </Section>
+    </>
+  );
+}
+
+function TrustPage() {
+  return (
+    <>
+      <Hero
+        eyebrow="Trust"
+        title="Fair for"
+        accent="everyone."
+        line="Clear prices, checked screens and government-approved ads."
+        cta={["Start advertising", "/create-account"]}
+        second={["Security", "/security"]}
+        image={IMG.agency}
+        alt="A team reviewing a campaign"
+      />
+      <Section eyebrow="Our promises" title="What you can count on." center>
+        <Features
+          items={[
+            [ShieldCheck, "Every ad approved", "The government checks each one."],
+            [BadgeCheck, "Real permits", "Only screens with a checked permit."],
+            [Receipt, "Full price up front", "Service fee and VAT shown first."],
+            [Wallet, "Nothing if refused", "No charge when an ad is turned down."],
+            [Layers3, "Owners paid fairly", "Payout after every booking."],
+            [BarChart3, "Every play counted", "Results you can check per screen."],
+          ]}
+        />
+      </Section>
+    </>
+  );
+}
+
+function PricingPage() {
+  const plans: Array<{ who: string; price: string; note: string; points: string[]; cta: [string, string]; featured?: boolean }> = [
+    {
+      who: "Brands",
+      price: "Free to join",
+      note: "Pay per booking",
+      points: ["Screen's daily price", "Small service fee", "VAT shown up front"],
+      cta: ["Start advertising", "/create-account"],
+      featured: true,
+    },
+    {
+      who: "Agencies",
+      price: "Free to join",
+      note: "Pay per client booking",
+      points: ["Same prices as brands", "All clients in one login", "Book for any client"],
+      cta: ["Create an agency account", "/create-account?as=agency"],
+    },
+    {
+      who: "Screen owners",
+      price: "Free to list",
+      note: "Commission per booking",
+      points: ["You set the daily price", "Brands pay up front", "Payout after each booking"],
+      cta: ["List your screens", "/create-account?as=publisher"],
+    },
+  ];
+  return (
+    <>
+      <section className="sx-hero is-plain">
+        <div className="sx-wrap sx-head is-center">
+          <span className="sx-eyebrow">Pricing</span>
+          <h1>Free to join. <em>Pay per booking.</em></h1>
+          <p className="sx-lead">You see the full price before you send anything.</p>
+        </div>
+      </section>
+      <section className="sx-section is-tight" id="plans">
+        <div className="sx-wrap sx-plans">
+          {plans.map((plan) => (
+            <article key={plan.who} className={plan.featured ? "is-featured" : ""}>
+              <span className="sx-plan-who">{plan.who}</span>
+              <h3>{plan.price}</h3>
+              <p>{plan.note}</p>
+              <ul className="sx-checks">
+                {plan.points.map((point) => (
+                  <li key={point}><Check size={18} /> {point}</li>
+                ))}
+              </ul>
+              <Link className={plan.featured ? "pg-button sx-btn" : "sx-btn-quiet"} href={plan.cta[1]}>
+                {plan.cta[0]} <ArrowRight size={15} />
+              </Link>
+            </article>
+          ))}
+        </div>
+      </section>
+      <Section eyebrow="Questions" title="Good to know" tint side id="faq">
+        <Questions
+          items={[
+            ["What does a screen cost?", "Each owner sets a daily price. You see it on the map."],
+            ["What if my ad is refused?", "You pay nothing."],
+            ["When do I pay?", "After approval, before your start date."],
+          ]}
+        />
+      </Section>
+    </>
+  );
+}
+
+function ContactPage() {
+  const [sent, setSent] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    setPending(true);
+    setError("");
+    const form = new FormData(formElement);
+    try {
+      const response = await fetch(apiUrl("/api/public/contact"), {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+        body: JSON.stringify(Object.fromEntries(form.entries())),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error ?? "Your message could not be sent");
+      setSent(true);
+      formElement.reset();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Your message could not be sent");
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <section className="sx-hero is-contact">
+      <div className="sx-wrap sx-hero-grid">
+        <div className="sx-hero-copy">
+          <span className="sx-eyebrow">Contact</span>
+          <h1 id="contact-heading">Talk to <em>a person.</em></h1>
+          <p className="sx-lead">Tell us what you need. We reply by email.</p>
+          <figure className="sx-contact-photo">
+            <img src={IMG.contact} alt="A small team planning a campaign" />
+          </figure>
+        </div>
+        <form className="sx-form" onSubmit={submit}>
+          <label><span>Name</span><input required name="name" placeholder="Your name" /></label>
+          <label><span>Email</span><input required name="email" type="email" placeholder="you@company.com" /></label>
+          <label><span>Company</span><input required name="organization" placeholder="Company name" /></label>
+          <label>
+            <span>I am a</span>
+            <select name="role">
+              <option>Brand</option>
+              <option>Agency</option>
+              <option>Screen owner</option>
+              <option>Other</option>
+            </select>
+          </label>
+          <label className="is-wide"><span>Message</span><textarea required name="message" placeholder="How can we help?" /></label>
+          <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+          <input type="hidden" name="source" value="premium-public" />
+          <button className="pg-button sx-btn is-wide" type="submit" disabled={pending}>
+            {pending ? "Sending…" : "Send message"} <ArrowRight size={16} />
+          </button>
+          {sent && <div className="sx-note is-wide" role="status"><CircleCheck size={16} /> Thanks. We'll reply by email.</div>}
+          {error && <div className="sx-note is-bad is-wide" role="alert">{error}</div>}
+        </form>
+      </div>
+    </section>
+  );
+}
+
+export function SitePageContent({ page }: { page: SitePage }) {
+  switch (page) {
+    case "home":
+      return <><HomeHero /><HomeBody /></>;
+    case "product":
+      return <ProductPage />;
+    case "advertisers":
+      return <AdvertisersPage />;
+    case "agencies":
+      return <AgenciesPage />;
+    case "publishers":
+      return <PublishersPage />;
+    case "security":
+      return <SecurityPage />;
+    case "trust":
+      return <TrustPage />;
+    case "pricing":
+      return <PricingPage />;
+    case "contact":
+      return <ContactPage />;
+  }
+}
+
+export function SiteClosing() {
+  return (
+    <section className="sx-section is-tight">
+      <div className="sx-wrap">
+        <div className="sx-closing">
+          <div>
+            <h2>Ready when you are.</h2>
+            <p>Your first booking takes about two minutes.</p>
+          </div>
+          <div className="sx-actions">
+            <Link className="pg-button-light sx-btn" href="/create-account">
+              Start advertising <ArrowRight size={16} />
+            </Link>
+            <Link className="sx-link is-light" href="/contact">Talk to us</Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

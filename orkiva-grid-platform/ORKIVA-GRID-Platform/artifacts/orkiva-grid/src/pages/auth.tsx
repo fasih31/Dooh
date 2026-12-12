@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
-  KeyRound,
   Layers3,
   LockKeyhole,
   MonitorUp,
@@ -270,19 +269,19 @@ export function AuthPage({
     {
       type: "advertiser" as const,
       label: "Advertiser",
-      detail: "Find, plan, approve and prove campaigns.",
+      detail: "Book screens for your ads.",
       icon: Target,
     },
     {
       type: "agency" as const,
       label: "Agency",
-      detail: "Operate separate client portfolios and approvals.",
+      detail: "Book for your clients.",
       icon: Layers3,
     },
     {
       type: "publisher" as const,
-      label: "Media owner",
-      detail: "Publish inventory, operate screens and reconcile revenue.",
+      label: "Screen owner",
+      detail: "List screens and earn.",
       icon: MonitorUp,
     },
   ];
@@ -303,23 +302,17 @@ export function AuthPage({
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#7457ff]/30 bg-[#7457ff]/10 px-3 py-1.5 font-mono text-[11px] tracking-[.16em] text-[#a99cff]">
               <Sparkles size={12} /> UAE AND SAUDI ARABIA
             </div>
-            <h1 className="text-[clamp(44px,5vw,68px)] font-extrabold leading-[.95] tracking-[-.07em]">
+            <h1 className="text-[clamp(40px,4.2vw,58px)] font-extrabold leading-[1] tracking-[-.07em]">
               Book city screens.
               <br />
               <span className="text-[#42e2d0]">
                 Or earn from yours.
               </span>
             </h1>
-            <p className="mt-6 max-w-lg text-[17px] leading-7 text-white/75">
-              Brands describe who they want to reach and book screens in a few
-              minutes. Screen owners list their screens and get paid. Every ad
-              is approved by the government before it plays.
-            </p>
-            <div className="mt-10 grid gap-3 sm:grid-cols-2">
+            <div className="mt-10 flex max-w-md flex-col gap-3">
               {[
                 ["Government-approved ads", ShieldCheck],
                 ["Pay only once approved", Building2],
-                ["Your team, your access", KeyRound],
                 ["AI picks the screens", Sparkles],
               ].map(([label, Icon]) => (
                 <div
@@ -334,12 +327,11 @@ export function AuthPage({
               ))}
             </div>
           </div>
-          <div className="relative flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.14em] text-white/55">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#2dd4bf]" />{" "}
-            {isReferenceSandbox
-              ? "Reference environment · sample accounts only"
-              : "Passwords are stored hashed · sessions expire after 2 hours"}
-          </div>
+          {isReferenceSandbox && (
+            <div className="relative flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.14em] text-white/55">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#2dd4bf]" /> Sample accounts only
+            </div>
+          )}
         </aside>
 
         <main className="flex min-h-screen flex-col">
@@ -379,26 +371,21 @@ export function AuthPage({
           </div>
           <div className="mx-auto flex w-full max-w-[860px] flex-1 items-center px-5 py-12 sm:px-8">
             {mode === "sign-in" ? (
-              <div className="grid w-full gap-10 xl:grid-cols-[.84fr_1.16fr]">
+              <div className={isReferenceSandbox ? "grid w-full gap-10 xl:grid-cols-[.84fr_1.16fr]" : "mx-auto w-full max-w-[420px]"}>
                 <form
                   onSubmit={submitLogin}
                   className="auth-signin-panel self-start"
                 >
-                  <div className="font-mono text-[11px] uppercase tracking-[.18em] text-[#2dd4bf]">
-                    SECURE ACCESS
-                  </div>
-                  <h2 className="mt-3 text-[32px] font-extrabold tracking-[-.055em]">
-                    Sign in to your portal
+                  <h2 className="text-[36px] font-extrabold leading-[1.05] tracking-[-.05em]">
+                    Welcome back
                   </h2>
-                  <p className="mt-2 text-[14px] leading-5 text-white/58">
-                    {isReferenceSandbox
-                      ? "Choose a local reference persona or enter assigned credentials."
-                      : "Use the email and password you signed up with."}
+                  <p className="mt-3 text-[16px] leading-6 text-white/60">
+                    {isReferenceSandbox ? "Pick a sample account or sign in." : "Sign in with your email."}
                   </p>
                   {challenge ? (
                     <div className="mt-7">
                       <p className="text-[13px] leading-5 text-white/70">
-                        We emailed a 6-digit code to <b>{email}</b>. Enter it to finish signing in. It works once and expires in 10 minutes.
+                        We emailed a 6-digit code to <b>{email}</b>. It expires in 10 minutes.
                       </p>
                       <label className="mt-4 block">
                         <span className="auth-label">Sign-in code</span>
@@ -555,6 +542,14 @@ export function AuthPage({
                           Microsoft
                         </a>
                       )}
+                      {!isReferenceSandbox && (
+                        <p className="mt-8 border-t border-white/[.08] pt-6 text-[15px] text-white/60">
+                          New here?{" "}
+                          <Link href="/create-account" className="font-bold text-[#9b8aff]">
+                            Create a free account
+                          </Link>
+                        </p>
+                      )}
                   </>
                   )}
                 </form>
@@ -611,47 +606,18 @@ export function AuthPage({
                       ))}
                     </div>
                   </section>
-                ) : (
-                  <section className="self-start rounded-2xl border border-white/[.08] bg-white/[.025] p-6">
-                    <Sparkles size={22} className="text-[#42e2d0]" />
-                    <h3 className="mt-5 text-xl font-extrabold">
-                      New to ORKIVA GRID?
-                    </h3>
-                    <ul className="mt-4 space-y-3 text-[14px] leading-6 text-white/65">
-                      <li className="flex gap-2">
-                        <Check size={16} className="mt-1 shrink-0 text-[#2dd4bf]" />
-                        Brands pick screens on the map, upload an ad and pay
-                        once it is approved.
-                      </li>
-                      <li className="flex gap-2">
-                        <Check size={16} className="mt-1 shrink-0 text-[#2dd4bf]" />
-                        Screen owners list their screens, set a daily price
-                        and get paid for each booking.
-                      </li>
-                    </ul>
-                    <Link
-                      href="/create-account"
-                      className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-5 text-[13px] font-extrabold text-[#090b15]"
-                    >
-                      Create a free account <ArrowRight size={14} />
-                    </Link>
-                  </section>
-                )}
+                ) : null}
               </div>
             ) : isReferenceSandbox ? (
               <form
                 onSubmit={submitRegistration}
                 className="mx-auto w-full max-w-[560px]"
               >
-                <div className="font-mono text-[11px] uppercase tracking-[.18em] text-[#2dd4bf]">
-                  CREATE ORGANIZATION
-                </div>
-                <h2 className="mt-3 text-[34px] font-extrabold tracking-[-.055em]">
-                  Build your GRID workspace
+                <h2 className="text-[36px] font-extrabold leading-[1.05] tracking-[-.05em]">
+                  Create your workspace
                 </h2>
-                <p className="mt-2 text-[14px] leading-5 text-white/42">
-                  Start with the operating perspective your organization needs.
-                  Your first user becomes its administrator.
+                <p className="mt-3 text-[16px] leading-6 text-white/60">
+                  You become its first admin.
                 </p>
                 <div className="auth-role-doorways mt-7 grid grid-cols-3 gap-2">
                   {accountTypeOptions.map(
@@ -729,9 +695,7 @@ export function AuthPage({
                 </label>
                 <div className="mt-5 rounded-xl border border-white/[.08] bg-white/[.025] p-4 text-[12px] leading-5 text-white/42">
                   <LockKeyhole size={15} className="mb-2 text-[#9b8aff]" />
-                  This creates a functional reference workspace and signed
-                  session. Production activation additionally requires email
-                  verification, MFA/SSO, KYB and billing-provider commissioning.
+                  Sample workspace for testing. Live accounts confirm their email first.
                 </div>
                 {error && (
                   <div
