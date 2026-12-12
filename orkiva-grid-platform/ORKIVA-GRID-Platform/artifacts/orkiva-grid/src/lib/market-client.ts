@@ -54,7 +54,11 @@ export type ScreenDetails = {
   building: string; street: string; widthM: number | null; heightM: number | null; resolution: string;
   orientation: 'landscape' | 'portrait' | null; openHours: { start: string; end: string } | null; spotSeconds: number;
 };
-export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; details: ScreenDetails };
+export type AudienceSource = 'counter' | 'owner' | 'estimate';
+export type AudienceFields = { dailyViews: number; audienceSource: AudienceSource; cpmAed: number | null; pricedByViews: boolean };
+export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; details: ScreenDetails } & AudienceFields;
+export const audienceWords: Record<AudienceSource, string> = { counter: 'counted at the screen', owner: "owner's figure", estimate: 'ORKIVA estimate' };
+export const views = (value: number) => value.toLocaleString('en-US');
 /** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
 export function describeScreen(d: ScreenDetails | undefined): string {
   if (!d) return '';
@@ -105,9 +109,10 @@ export const governmentReport = (days: number) => request<GovernmentReport>(`/ap
 export type AdResult = {
   tid: string; title: string; state: 'running' | 'scheduled' | 'finished' | 'pulled'; validFrom: string; validTo: string;
   screensBooked: number; screensPlayed: number; plays: number; hours: number; lastPlayedAt: string | null; pullReason: string | null;
-  topScreens: Array<{ screenId: string; name: string; area: string; plays: number; hours: number }>;
+  views: number;
+  topScreens: Array<{ screenId: string; name: string; area: string; plays: number; hours: number; views: number }>;
 };
-export type BrandResults = Written & { period: { from: string; to: string; days: number }; totals: { ads: number; running: number; plays: number; hours: number }; ads: AdResult[] };
+export type BrandResults = Written & { period: { from: string; to: string; days: number }; totals: { ads: number; running: number; plays: number; views: number; hours: number }; ads: AdResult[] };
 export const brandResults = (days: number) => request<BrandResults>(`/api/market/results?days=${days}`);
 
 export type HealthRow = { id: string; name: string; area: string; owner: string; state: 'good' | 'attention' | 'problem'; reasons: Array<{ code: string; level: string; text: string; fix: string }>; lastSeenAt: string | null; playsThisWeek: number };
@@ -140,20 +145,22 @@ export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Written with AI
 
 export type Listing = {
   screenId: string; screenName: string; area: string; venue: string; ownerOrganizationId: string; ownerName: string;
-  dailyAed: number; slots: number; latitude: number | null; longitude: number | null; paused: boolean; pausedNote?: string; details?: ScreenDetails; updatedBy: { name: string; at: string };
+  dailyAed: number; slots: number; latitude: number | null; longitude: number | null; paused: boolean; pausedNote?: string; details?: ScreenDetails;
+  audience?: { dailyViews: number | null; cpmAed: number | null }; updatedBy: { name: string; at: string };
 };
 export type ListingRow = {
   screenId: string; name: string; area: string; venue: string; owner: string; permitStatus: string; listing: Listing | null; bookedNow: number;
   permitRef: string | null; permitExpiresOn: string | null; permitReviewNote: string | null;
   latitude: number; longitude: number; pinned: boolean;
+  reach: { dailyViews: number; source: AudienceSource; countedDays?: number };
 };
 export const listListings = () => request<{ screens: ListingRow[] }>('/api/market/listings');
 export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number };
-export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'paused' | 'pausedNote'>> & DetailsInput) =>
+export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'paused' | 'pausedNote'>> & DetailsInput & { dailyViews?: number | null; cpmAed?: number | null }) =>
   put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
 
-export type BookingLine = { screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number; ownerFeeRate?: number };
-export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number };
+export type BookingLine = { screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number; ownerFeeRate?: number; views?: number; audienceSource?: AudienceSource };
+export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number; views: number; cpmAed: number | null };
 export const quote = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Quote>('/api/market/quote', input);
 export type Booking = { submissionId: string | null; title: string; brandName: string; from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; invoiceId?: string };
 export const listBookings = () => request<{ bookings: Array<Stored<Booking>> }>('/api/market/bookings');
@@ -186,7 +193,7 @@ export const decidePayout = (id: string, decision: 'send' | 'reject' | 'paid-by-
 export type MapScreen = {
   id: string; name: string; area: string; venue: string; owner: string; mine: boolean; dailyAed: number | null; slots: number | null; freeSlots: number | null;
   online: boolean; permitStatus: string; paused: boolean; bookable: boolean; latitude: number; longitude: number; pinned: boolean; details?: ScreenDetails;
-};
+} & AudienceFields;
 export const marketMap = () => request<{ space: Space; screens: MapScreen[] }>('/api/market/map');
 
 export type AdminOverview = {

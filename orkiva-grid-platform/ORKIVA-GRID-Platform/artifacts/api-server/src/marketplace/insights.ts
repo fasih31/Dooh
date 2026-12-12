@@ -8,6 +8,9 @@ import { governanceStore, type ApprovalRecord, type PlayTotal, type ScreenRecord
 import { GovernanceError, ONLINE_WINDOW_MS, permitStatus, uaeToday } from "../governance/service";
 import { listAlerts } from "./alerts";
 import { spaceOf } from "./spaces";
+import { loadCounts, reachFor, viewsFromPlays } from "./audience";
+import { recordStore } from "./records";
+import { detailsOf, type Listing } from "./commerce";
 
 /**
  * Plain numbers for each space: reports for the regulator, results for
@@ -156,10 +159,19 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const ads = approvals.filter((approval) => mine.has(approval.claims.creativeId));
   const totals = ads.length ? await store.playTotals({ from: range.from, to: range.to, tids: ads.map((ad) => ad.tid) }) : [];
   const screenName = new Map(screens.map((screen) => [screen.id, screen]));
-  const byAd = ads.map((ad) => {
+  const listings = new Map((await recordStore().list<Listing>("listing", { limit: 2_000 })).map((row) => [row.id, row.data]));
+  const counts = await loadCounts();
+  // People who saw each play: the screen's audience while the spot shows. An estimate, said so on the page.
+  const viewsOf = async (screenId: string, plays: number) => {
+    const screen = screenName.get(screenId);
+    if (!screen) return 0;
+    const details = detailsOf(listings.get(screenId));
+    return viewsFromPlays(await reachFor(screen, listings.get(screenId)?.audience, details.openHours, new Date(), counts), plays, details.spotSeconds, details.openHours);
+  };
+  const byAd = await Promise.all(ads.map(async (ad) => {
     const own = totals.filter((total) => total.tid === ad.tid);
     const played = own.filter((total) => total.outcome === "played");
-    const perScreen = played.map((total) => ({ screenId: total.screenId, name: screenName.get(total.screenId)?.name ?? total.screenId, area: screenName.get(total.screenId)?.area ?? "", plays: total.plays, hours: hours(total.durationMs) }))
+    const perScreen = (await Promise.all(played.map(async (total) => ({ screenId: total.screenId, name: screenName.get(total.screenId)?.name ?? total.screenId, area: screenName.get(total.screenId)?.area ?? "", plays: total.plays, hours: hours(total.durationMs), views: await viewsOf(total.screenId, total.plays) }))))
       .sort((a, b) => b.plays - a.plays);
     const now = Date.now();
     const state = ad.status === "pulled" ? "pulled" : Date.parse(ad.claims.validTo) <= now ? "finished" : Date.parse(ad.claims.validFrom) > now ? "scheduled" : "running";
@@ -167,12 +179,14 @@ export async function brandResults(session: SessionClaims, input: Record<string,
       tid: ad.tid, title: ad.claims.title, state, validFrom: ad.claims.validFrom, validTo: ad.claims.validTo,
       screensBooked: ad.claims.screens.length, screensPlayed: perScreen.length,
       plays: played.reduce((sum, total) => sum + total.plays, 0),
+      views: perScreen.reduce((sum, row) => sum + row.views, 0),
       hours: hours(played.reduce((sum, total) => sum + total.durationMs, 0)),
       lastPlayedAt: played.map((total) => total.lastPlayedAt).sort().at(-1) ?? null,
       pullReason: ad.pullReason, topScreens: perScreen.slice(0, 5),
     };
-  }).sort((a, b) => b.plays - a.plays || a.title.localeCompare(b.title));
+  })).then((rows) => rows.sort((a, b) => b.plays - a.plays || a.title.localeCompare(b.title)));
   const plays = byAd.reduce((sum, ad) => sum + ad.plays, 0);
+  const views = byAd.reduce((sum, ad) => sum + ad.views, 0);
   const tips: string[] = [];
   const silent = byAd.filter((ad) => ad.state === "running" && ad.plays === 0);
   if (silent.length) tips.push(`${silent.length} running ads have no plays yet. The screens may be offline; we can check with the owners.`);
@@ -182,12 +196,12 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   if (best?.topScreens[0]) tips.push(`${best.topScreens[0].name} played "${best.title}" the most. Similar screens nearby may be worth adding.`);
   const fallback = {
     summary: byAd.length
-      ? `${byAd.filter((ad) => ad.state === "running").length} of your ${byAd.length} approved ads are running. Together they played ${plays} times for ${hours(byAd.reduce((sum, ad) => sum + ad.hours * 3_600_000, 0))} hours in the last ${range.days} days.`
+      ? `${byAd.filter((ad) => ad.state === "running").length} of your ${byAd.length} approved ads are running. Together they played ${plays} times for ${hours(byAd.reduce((sum, ad) => sum + ad.hours * 3_600_000, 0))} hours in the last ${range.days} days${views ? `, seen an estimated ${views.toLocaleString("en-US")} times` : ""}.`
       : "You have no approved ads yet. Send an ad for approval to see results here.",
     tips,
   };
   const written = await summarise(session, "brand_weekly_summary", "You write a short weekly summary of a brand's ads on digital screens in the UAE, then up to three practical tips for next week.", { period: range, ads: byAd.slice(0, 20) }, fallback);
-  return { period: range, totals: { ads: byAd.length, running: byAd.filter((ad) => ad.state === "running").length, plays, hours: hours(byAd.reduce((sum, ad) => sum + ad.hours * 3_600_000, 0)) }, ads: byAd, ...written };
+  return { period: range, totals: { ads: byAd.length, running: byAd.filter((ad) => ad.state === "running").length, plays, views, hours: hours(byAd.reduce((sum, ad) => sum + ad.hours * 3_600_000, 0)) }, ads: byAd, ...written };
 }
 
 // ------------------------------------------------------------------ screen health

@@ -5,6 +5,7 @@ import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/
 import { GovernanceError, registerScreen, reviewPermit } from "../../governance/service";
 import { setRecordStoreForTests } from "../records";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../commission";
+import { estimateViews, recordAudienceCount, viewsFromPlays } from "../audience";
 import { cancelSubmission, decideSubmission, submitAd, bookableScreens } from "../submissions";
 import { governanceStore } from "../../governance/store";
 import {
@@ -302,4 +303,56 @@ test("the team sets commission for owners and brands, deals override it, and old
   await removeCommissionDeal(team, "org-marina", "owner");
   assert.deepEqual(await commissionFor(owner), { ownerPercent: 20, ownDeal: false });
   await assert.rejects(removeCommissionDeal(team, "org-marina", "owner"), /no rate of its own/);
+});
+
+test("screens show their audience, quotes show views and the price per 1000, and owners can price by views", async () => {
+  const s = await screen(owner, "Dubai Marina");
+  // Venue "Mall": estimated from the venue until the owner or a counter gives a number.
+  await setListing(owner, s.id, { dailyAed: 500, slots: 5 });
+  let [row] = await bookableScreens();
+  assert.equal(row!.audienceSource, "estimate");
+  assert.equal(row!.dailyViews, 25_000);
+  assert.equal(row!.cpmAed, 100, "AED 500 a day for a fifth of 25,000 views");
+
+  await assert.rejects(setListing(owner, s.id, { dailyViews: 10 }), /between 50/);
+  await setListing(owner, s.id, { dailyViews: 40_000 });
+  [row] = await bookableScreens();
+  assert.equal(row!.audienceSource, "owner");
+  assert.equal(row!.dailyViews, 40_000);
+
+  const quote = await quoteFor(brand, { screens: [s.id], validFrom: inDays(1), validTo: inDays(3) });
+  assert.equal(quote.lines[0]!.views, 16_000, "two days of a fifth of 40,000");
+  assert.equal(quote.views, 16_000);
+  assert.equal(quote.cpmAed, 62.5);
+
+  // Priced per 1000 views: the daily price follows the audience and the slots.
+  await assert.rejects(setListing(owner, s.id, { cpmAed: 5000 }), /per 1000 views/);
+  const byViews = await setListing(owner, s.id, { cpmAed: 50 });
+  assert.equal(byViews.data.dailyAed, 400, "AED 50 per 1000 of 8,000 views a day per ad");
+  assert.equal(byViews.data.audience?.cpmAed, 50);
+  const moreSlots = await setListing(owner, s.id, { slots: 10 });
+  assert.equal(moreSlots.data.dailyAed, 200, "more ads in the rotation means fewer views each, so a lower day price");
+  const backToDaily = await setListing(owner, s.id, { dailyAed: 450 });
+  assert.equal(backToDaily.data.dailyAed, 450);
+  assert.equal(backToDaily.data.audience?.cpmAed, null, "a day price on its own switches back to pricing by day");
+
+  // A people counter's daily counts win once three days are in.
+  const counted = (await governanceStore().getScreen(s.id))!;
+  await assert.rejects(recordAudienceCount(counted, { date: inDays(5).slice(0, 10), views: 100 }), /last 30 days/);
+  await assert.rejects(recordAudienceCount(counted, { views: -1 }), /whole number/);
+  for (const [day, views] of [[-1, 30_000], [-2, 32_000]] as const) await recordAudienceCount(counted, { date: inDays(day).slice(0, 10), views });
+  assert.equal((await bookableScreens())[0]!.audienceSource, "owner", "two days aren't enough yet");
+  await recordAudienceCount(counted, { date: inDays(-3).slice(0, 10), views: 34_000 });
+  [row] = await bookableScreens();
+  assert.equal(row!.audienceSource, "counter");
+  assert.equal(row!.dailyViews, 32_000);
+  const map = await marketMap(brand);
+  assert.equal(map.screens[0]!.dailyViews, 32_000);
+});
+
+test("audience estimates follow the venue and the hours the screen is on", () => {
+  assert.equal(estimateViews({ venue: "Airport T3", area: "Garhoud", name: "Gate wall" }, null), 40_000);
+  assert.equal(estimateViews({ venue: "Cafe", area: "JLT", name: "Counter" }, null), 1_200);
+  assert.ok(estimateViews({ venue: "Mall", area: "Deira", name: "Atrium" }, { start: "10:00", end: "22:00" }) < 25_000);
+  assert.equal(viewsFromPlays({ dailyViews: 86_400, source: "owner" }, 10, 10, null), 100, "each 10-second play reaches 10 seconds of the day's audience");
 });
