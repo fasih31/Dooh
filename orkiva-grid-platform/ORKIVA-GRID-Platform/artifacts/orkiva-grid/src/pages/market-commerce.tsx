@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import {
   adminOverview, aed, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
-  requestPayout, saveListing, when, listPartners, createPartner, revokePartner, type InvoiceRow, type ListingRow, audienceWords, views,
+  requestPayout, saveListing, when, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, type ListingRow, audienceWords, views,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { registerScreen, updatePermit } from '@/lib/governance-client';
@@ -402,6 +402,44 @@ function PartnersPanel() {
   </section>;
 }
 
+/** Footfall studies brands asked for: the team arranges them with a data partner and enters the result. */
+function StudiesPanel() {
+  const studies = useLoad(() => listStudies());
+  const [open, setOpen] = useState('');
+  const [form, setForm] = useState({ summary: '', visitsExposed: '', visitsControl: '', provider: '' });
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const save = async (id: string, status: 'running' | 'done' | 'declined') => {
+    setBusy(true); setProblem('');
+    try {
+      await updateStudy(id, status === 'done' ? { status, summary: form.summary, provider: form.provider, visitsExposed: form.visitsExposed ? Number(form.visitsExposed) : null, visitsControl: form.visitsControl ? Number(form.visitsControl) : null } : { status });
+      setOpen(''); setForm({ summary: '', visitsExposed: '', visitsControl: '', provider: '' });
+      await studies.refresh();
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+  if (!studies.data?.length && !studies.error) return null;
+  return <section className={card} data-testid="studies-panel">
+    <b className="text-[14px]">Footfall studies</b>
+    <Problem text={studies.error} onRetry={studies.refresh} />
+    <div className="mt-2 space-y-2 text-[12px]">{(studies.data ?? []).map((row) => <div key={row.id} className="rounded-lg border border-border p-3">
+      <div className="flex flex-wrap justify-between gap-2"><span><b>{row.data.requestedBy.organization}</b> · "{row.data.title}" · {row.data.places}</span><span className="font-bold">{row.status}</span></div>
+      {row.data.result && <p className="mt-1 text-muted-foreground">{row.data.result.summary}{row.data.result.liftPercent !== null ? ` Lift ${row.data.result.liftPercent}%.` : ''}</p>}
+      {row.status !== 'done' && row.status !== 'declined' && (open !== row.id ? <div className="mt-2 flex flex-wrap gap-2">
+        {row.status === 'requested' && <button className={quiet} disabled={busy} onClick={() => void save(row.id, 'running')}>Mark running</button>}
+        <button className={quiet} onClick={() => setOpen(row.id)}>Enter result</button>
+        <button className={quiet} disabled={busy} onClick={() => void save(row.id, 'declined')}>Decline</button>
+      </div> : <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        <textarea className={`${field} sm:col-span-3`} rows={2} placeholder="What the study found" value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} />
+        <input className={field} inputMode="numeric" placeholder="Visits, people who passed" value={form.visitsExposed} onChange={(e) => setForm({ ...form, visitsExposed: e.target.value })} />
+        <input className={field} inputMode="numeric" placeholder="Visits, same-size group who didn't" value={form.visitsControl} onChange={(e) => setForm({ ...form, visitsControl: e.target.value })} />
+        <input className={field} placeholder="Data partner" value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })} />
+        <div className="flex gap-2 sm:col-span-3"><button className={primary} disabled={busy} onClick={() => void save(row.id, 'done')}>Save result</button><button className={quiet} onClick={() => setOpen('')}>Close</button></div>
+      </div>)}
+    </div>)}</div>
+    <Problem text={problem} />
+  </section>;
+}
+
 function InvitePeople() {
   const { session } = useWorkspace();
   const [form, setForm] = useState({ email: '', name: '', kind: 'regulator' as 'regulator' | 'team', organizationName: '' });
@@ -497,6 +535,8 @@ export function AdminOverviewPage() {
         <CommissionPanel organizations={data.data.organizations} onSaved={data.refresh} />
 
         <PartnersPanel />
+
+        <StudiesPanel />
 
         <InvitePeople />
 

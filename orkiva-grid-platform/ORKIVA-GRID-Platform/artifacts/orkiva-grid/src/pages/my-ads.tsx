@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, CircleDollarSign, HeartPulse, Map, Monitor, Send, Sparkles, Wallet } from 'lucide-react';
 import { Link } from 'wouter';
 import {
-  aed, brandResults, cancelAd, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when,
+  aed, brandResults, cancelAd, downloadExposure, listStudies, requestStudy, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when,
   type AdResult, type Booking, type InvoiceRow, type Stored, type Submission,
 } from '@/lib/market-client';
 import { card, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
@@ -114,8 +114,41 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     </section>
     {s.data.check.findings.length > 0 && <section className={card}><b className="text-[13px]">What the content check found</b><ul className="mt-2 space-y-2 text-[12px]">{s.data.check.findings.map((f) => <li key={f.ruleId}><b>{f.title}.</b> <span className="text-muted-foreground">{f.detail} Fix: {f.fix}</span></li>)}</ul></section>}
     {(s.status === 'refused' || s.status === 'cancelled') && <Link href="/send-ad" className={primary}><Send size={14} /> Send a new version</Link>}
+    {s.status === 'approved' && <Measure submissionId={s.id} />}
     <CancelAd ad={ad} onDone={refresh} />
   </div>;
+}
+
+/** Retargeting and footfall: the exposure log to hand to a data partner, and a footfall study request. */
+function Measure({ submissionId }: { submissionId: string }) {
+  const studies = useLoad(() => listStudies().then((rows) => rows.filter((row) => row.data.submissionId === submissionId)));
+  const [places, setPlaces] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const download = async () => {
+    setBusy(true); setProblem('');
+    try { await downloadExposure(submissionId); } catch (error) { setProblem(error instanceof Error ? error.message : 'Could not download'); } finally { setBusy(false); }
+  };
+  const ask = async () => {
+    setBusy(true); setProblem('');
+    try { await requestStudy({ submissionId, places: places.trim() }); setPlaces(''); await studies.refresh(); } catch (error) { setProblem(error instanceof Error ? error.message : 'Could not send'); } finally { setBusy(false); }
+  };
+  const statusWords = { requested: 'Asked for', running: 'Running', done: 'Done', declined: 'Declined' } as Record<string, string>;
+  return <section className={`${card} space-y-3 text-[12px]`} data-testid="ad-measure">
+    <div><b className="text-[13px]">Reach the same people again</b>
+      <p className="mt-1 text-muted-foreground">Download when and where this ad played, per screen and hour, with how many people were likely in front of it. It holds no personal data. A mobile data partner can match it to their own audience to show your ad again on phones.</p>
+      <button className={`${quiet} mt-2`} disabled={busy} onClick={() => void download()} data-testid="button-download-exposure">Download exposure log (CSV)</button></div>
+    <div className="border-t border-border pt-3"><b className="text-[13px]">Did it bring people to your stores?</b>
+      <p className="mt-1 text-muted-foreground">Ask for a footfall study. A data partner compares store visits by people who passed the screens with people who didn't. The ORKIVA team arranges it and confirms the price with you first.</p>
+      {(studies.data ?? []).map((row) => <div key={row.id} className="mt-2 rounded-lg border border-border p-2" data-testid={`study-${row.id}`}>
+        <b>{statusWords[row.status] ?? row.status}</b> · {row.data.places}
+        {row.data.result && <p className="mt-1">{row.data.result.summary}{row.data.result.liftPercent !== null ? ` Visit lift: ${row.data.result.liftPercent}%.` : ''}{row.data.result.provider ? ` (${row.data.result.provider})` : ''}</p>}
+      </div>)}
+      <div className="mt-2 flex flex-wrap gap-2"><input className="min-w-[220px] flex-1 rounded-lg border border-border bg-background px-3 py-2" placeholder="Which stores, e.g. our Dubai Hills Mall and Mirdif shops" value={places} onChange={(e) => setPlaces(e.target.value)} maxLength={600} data-testid="input-study-places" />
+        <button className={primary} disabled={busy || places.trim().length < 5} onClick={() => void ask()} data-testid="button-request-study">Ask for a study</button></div>
+    </div>
+    <Problem text={problem} />
+  </section>;
 }
 
 // ------------------------------------------------------------------ home pages

@@ -7,6 +7,7 @@ import { GovernanceError } from "../governance/service";
 import { spaceOf } from "../marketplace/spaces";
 import { audiencePackages } from "../marketplace/packages";
 import { createPartner, listPartners, revokePartner } from "../marketplace/partners";
+import { exposureCsv, exposureLog, listStudies, requestStudy, updateStudy } from "../marketplace/measurement";
 import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, submitAd, type SubmissionStatus } from "../marketplace/submissions";
 import { endAlert, issueAlert, listAlerts } from "../marketplace/alerts";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../marketplace/commission";
@@ -58,6 +59,17 @@ router.get("/market/screens", handle(async () => ({ screens: await bookableScree
 router.get("/market/partners", handle(async (_req, _res, session) => ({ partners: await listPartners(session) })));
 router.post("/market/partners", handle(async (req, _res, session) => createPartner(session, body(req)), 201));
 router.post("/market/partners/:id/revoke", handle(async (req, _res, session) => ({ partner: await revokePartner(session, String(req.params.id)) })));
+router.get("/market/submissions/:id/exposure", handle(async (req, res, session) => {
+  const log = await exposureLog(session, String(req.params.id));
+  if (req.query.format !== "csv") return log;
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="exposure-${log.submissionId}.csv"`);
+  res.send(exposureCsv(log));
+  return undefined;
+}));
+router.get("/market/studies", handle(async (_req, _res, session) => ({ studies: await listStudies(session) })));
+router.post("/market/studies", handle(async (req, _res, session) => ({ study: await requestStudy(session, body(req)) }), 201));
+router.put("/market/studies/:id", handle(async (req, _res, session) => ({ study: await updateStudy(session, String(req.params.id), body(req)) })));
 router.get("/market/packages", handle(async () => ({ packages: await audiencePackages() })));
 router.get("/market/submissions", handle(async (req, _res, session) => ({ submissions: await listSubmissions(session, statuses(req.query.status) as SubmissionStatus[] | undefined) })));
 router.post("/market/submissions", handle(async (req, _res, session) => submitAd(session, body(req)), 201));
