@@ -260,14 +260,11 @@ export function ProductGuide({
     const force =
       window.sessionStorage.getItem("orkiva-force-product-guide") === "1";
     if (force) window.sessionStorage.removeItem("orkiva-force-product-guide");
-    const completed = window.localStorage.getItem(storageKey) === "complete";
-    const shownThisSession =
-      window.sessionStorage.getItem(`${storageKey}:shown`) === "1";
+    // The guide opens only when someone asks for it (the Guide button, or a
+    // link that sets the force flag). Popping it up on first sign-in got in
+    // the way of the one thing people came to do.
     setStep(0);
-    if (force || (!completed && !shownThisSession)) {
-      window.sessionStorage.setItem(`${storageKey}:shown`, "1");
-      onOpenChange(true);
-    }
+    if (force) onOpenChange(true);
   }, [storageKey, onOpenChange]);
 
   useEffect(() => {

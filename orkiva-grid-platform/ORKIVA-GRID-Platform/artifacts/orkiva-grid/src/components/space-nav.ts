@@ -20,6 +20,8 @@ export type SpaceNavItem = {
   allowed?: PortalId[];
   /** Roles needed on top of the portal, when the page has a role guard. */
   roles?: string[];
+  /** Shown under "More" so the main menu keeps only the few things the role does every day. */
+  more?: boolean;
 };
 
 export const spaceNames: Record<Space, { en: string; ar: string; short: string }> = {
@@ -35,25 +37,25 @@ const buyers: PortalId[] = ['advertiser', 'agency', 'admin'];
 export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
   brands: [
     { href: HOME, label: 'Home', labelAr: 'الرئيسية', icon: Home, exact: true },
-    { href: '/planner', label: 'Plan with AI', labelAr: 'خطط بالذكاء الاصطناعي', icon: Sparkles, allowed: ['advertiser', 'agency', 'ai-admin', 'admin'] },
-    { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', icon: Map },
+    { href: '/send-ad', label: 'Book screens', labelAr: 'احجز شاشات', icon: Send },
     { href: '/campaigns', label: 'Your ads', labelAr: 'إعلاناتك', icon: Target, allowed: ['advertiser', 'agency', 'creative', 'approver', 'publisher', 'admin'] },
-    { href: '/studio', label: 'AI ad maker', labelAr: 'صانع الإعلانات', icon: Palette, allowed: ['advertiser', 'agency', 'publisher', 'creative', 'approver', 'compliance', 'admin'] },
-    { href: '/send-ad', label: 'Send an ad', labelAr: 'أرسل إعلاناً', icon: Send },
-    { href: '/moments', label: 'Moments', labelAr: 'اللحظات', icon: Zap, allowed: ['advertiser', 'agency', 'publisher', 'ai-admin', 'admin'] },
     { href: '/results', label: 'Results', labelAr: 'النتائج', icon: TrendingUp },
-    { href: '/billing', label: 'Pay and invoices', labelAr: 'الدفع والفواتير', icon: CircleDollarSign },
-    { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['advertiser', 'agency', 'workspace-admin'] },
+    { href: '/billing', label: 'Bills', labelAr: 'الفواتير', icon: CircleDollarSign },
+    { href: '/planner', label: 'Plan with AI', labelAr: 'خطط بالذكاء الاصطناعي', icon: Sparkles, allowed: ['advertiser', 'agency', 'ai-admin', 'admin'], more: true },
+    { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', icon: Map, more: true },
+    { href: '/studio', label: 'AI ad maker', labelAr: 'صانع الإعلانات', icon: Palette, allowed: ['advertiser', 'agency', 'publisher', 'creative', 'approver', 'compliance', 'admin'], more: true },
+    { href: '/moments', label: 'Moments', labelAr: 'اللحظات', icon: Zap, allowed: ['advertiser', 'agency', 'publisher', 'ai-admin', 'admin'], more: true },
+    { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['advertiser', 'agency', 'workspace-admin'], more: true },
   ],
   owners: [
     { href: HOME, label: 'Home', labelAr: 'الرئيسية', icon: Home, exact: true },
-    { href: '/listings', label: 'My screens and prices', labelAr: 'شاشاتي وأسعارها', icon: Monitor, allowed: ['publisher', 'admin'] },
-    { href: '/pricing-ai', label: 'AI pricing', labelAr: 'التسعير الذكي', icon: Tags },
-    { href: '/market-map', label: 'Map', labelAr: 'الخريطة', icon: Map },
+    { href: '/listings', label: 'My screens', labelAr: 'شاشاتي', icon: Monitor, allowed: ['publisher', 'admin'] },
+    { href: '/earnings', label: 'Bookings and money', labelAr: 'الحجوزات والأرباح', icon: Wallet },
     { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', icon: HeartPulse },
-    { href: '/earnings', label: 'Bookings and earnings', labelAr: 'الحجوزات والأرباح', icon: Wallet },
-    { href: '/app/regulator', label: 'Permits and player', labelAr: 'التصاريح والمشغل', icon: ShieldCheck, allowed: ['compliance', 'publisher', 'operations', 'admin'] },
-    { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['publisher', 'workspace-admin'] },
+    { href: '/pricing-ai', label: 'AI pricing', labelAr: 'التسعير الذكي', icon: Tags, more: true },
+    { href: '/market-map', label: 'Map', labelAr: 'الخريطة', icon: Map, more: true },
+    { href: '/app/regulator', label: 'Permits and player', labelAr: 'التصاريح والمشغل', icon: ShieldCheck, allowed: ['compliance', 'publisher', 'operations', 'admin'], more: true },
+    { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['publisher', 'workspace-admin'], more: true },
   ],
   government: [
     { href: '/app/regulator', label: 'Live view', labelAr: 'العرض المباشر', icon: Radio, exact: true },
@@ -64,19 +66,19 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
   team: [
     { href: '/admin-overview', label: 'Admin', labelAr: 'الإدارة', icon: Gauge, exact: true },
     { href: '/app/regulator', label: 'All screens', labelAr: 'كل الشاشات', icon: Monitor, allowed: ['compliance', 'publisher', 'operations', 'admin'] },
-    { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', icon: HeartPulse },
+    { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', icon: HeartPulse, more: true },
     { href: '/area-reports', label: 'Reports', labelAr: 'التقارير', icon: BarChart3 },
     { href: '/support-inbox', label: 'Support inbox', labelAr: 'صندوق الدعم', icon: Headphones },
-    { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', icon: Map },
-    { href: '/listings', label: 'Listings', labelAr: 'القوائم', icon: Compass },
-    { href: '/app/ai-control', label: 'AI settings', labelAr: 'إعدادات الذكاء', icon: Bot, allowed: ['ai-admin', 'admin'] },
-    { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity },
+    { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', icon: Map, more: true },
+    { href: '/listings', label: 'Listings', labelAr: 'القوائم', icon: Compass, more: true },
+    { href: '/app/ai-control', label: 'AI settings', labelAr: 'إعدادات الذكاء', icon: Bot, allowed: ['ai-admin', 'admin'], more: true },
+    { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity, more: true },
   ],
 };
 
 export const sharedNavigation: SpaceNavItem[] = [
-  { href: '/help', label: 'Help', labelAr: 'المساعدة', icon: Headphones },
-  { href: '/settings', label: 'Settings', labelAr: 'الإعدادات', icon: Settings2 },
+  { href: '/help', label: 'Help', labelAr: 'المساعدة', icon: Headphones, more: true },
+  { href: '/settings', label: 'Settings', labelAr: 'الإعدادات', icon: Settings2, more: true },
 ];
 
 export function navigationFor(space: Space, portal: PortalId, role: string, homePath: string): SpaceNavItem[] {

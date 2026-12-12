@@ -43,6 +43,7 @@ import { navigationFor, spaceNames } from "@/components/space-nav";
 import { spaceOf } from "@/lib/market-client";
 
 type NavItem = {
+  more?: boolean;
   href: string;
   label: string;
   icon: typeof Gauge;
@@ -98,6 +99,21 @@ function activePath(location: string, item: NavItem) {
     : location === href || location.startsWith(`${href}/`);
 }
 
+function NavLink({ item, active, onPick, small }: { item: NavItem; active: boolean; onPick: () => void; small?: boolean }) {
+  return (
+    <Link
+      href={item.href}
+      onClick={onPick}
+      aria-current={active ? "page" : undefined}
+      className={`flex items-center gap-3 rounded-lg px-3 ${small ? "py-2 text-[12px]" : "py-2.5 text-[14px]"} font-semibold transition ${active ? "bg-sidebar-accent text-sidebar-foreground shadow-[inset_2px_0_0_hsl(var(--sidebar-primary))]" : "text-sidebar-foreground/60 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground"}`}
+      data-testid={`portal-nav-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+    >
+      <item.icon size={small ? 15 : 18} strokeWidth={1.8} />
+      <span>{item.label}</span>
+    </Link>
+  );
+}
+
 export function PortalShell({ children }: { children: ReactNode }) {
   const [location, navigate] = useLocation();
   const { session, portal, identity, logout, switchPerspective } =
@@ -134,6 +150,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
       label: language === "ar" ? item.labelAr : item.label,
       icon: item.icon,
       exact: item.exact,
+      more: item.more,
     }));
   }, [portal, session, space, language]);
   const rtl = language === "ar";
@@ -142,9 +159,14 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const isReferenceIdentity =
     import.meta.env.VITE_REFERENCE_AUTH === "true" ||
     session?.email.endsWith(".demo");
-  const mobileNav = nav.slice(0, 3);
+  const mainNav = nav.filter((item) => !item.more);
+  const moreNav = nav.filter((item) => item.more);
+  const moreActive = moreNav.some((item) => activePath(location, item));
+  const [moreOpen, setMoreOpen] = useState(false);
+  const showMore = moreOpen || moreActive;
+  const mobileNav = mainNav.slice(0, 4);
   const mobileMoreActive = nav
-    .slice(3)
+    .filter((item) => !mobileNav.includes(item))
     .some((item) => activePath(location, item));
   const profileLinks = nav
     .filter(
@@ -228,84 +250,63 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <X size={17} />
           </button>
         </div>
-        <button
-          type="button"
-          onClick={() =>
-            session.perspectives.length > 1 && setPerspectiveOpen(true)
-          }
-          className="mx-2 mt-7 rounded-lg border border-sidebar-border bg-sidebar-accent/45 px-3 py-2.5 text-left disabled:cursor-default"
-          disabled={session.perspectives.length < 2}
-          data-testid="button-active-perspective"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="font-mono text-[9px] uppercase tracking-[.14em] text-sidebar-foreground/42">
-              ACTIVE PERSPECTIVE
+        <div className="mx-2 mt-6 flex items-center justify-between gap-2 px-1" data-testid="workspace-label">
+          <div className="min-w-0">
+            <div className="truncate text-[13px] font-bold text-sidebar-foreground">
+              {session.organizationName}
             </div>
-            {session.perspectives.length > 1 && (
-              <ArrowLeftRight size={12} className="text-sidebar-primary" />
-            )}
+            <div className="truncate text-[11px] text-sidebar-foreground/50">
+              {spaceLabel}
+            </div>
           </div>
-          <div className="mt-1.5 truncate text-[12px] font-bold text-sidebar-foreground">
-            {spaceLabel}
-          </div>
-          <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] text-sidebar-foreground/42">
-            <span className="truncate">{session.organizationName}</span>
-            {session.perspectives.length > 1 && (
-              <span>{session.perspectives.length} assigned</span>
-            )}
-          </div>
-        </button>
+          {session.perspectives.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setPerspectiveOpen(true)}
+              className="shrink-0 rounded-lg border border-sidebar-border px-2 py-1.5 text-[11px] font-semibold text-sidebar-foreground/70 hover:text-sidebar-foreground"
+              data-testid="button-active-perspective"
+            >
+              <ArrowLeftRight size={12} className="inline" /> {rtl ? "تبديل" : "Switch"}
+            </button>
+          )}
+        </div>
         <nav
           className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto pr-1"
           aria-label={`${spaceLabel} navigation`}
         >
-          {nav.map((item, index) => (
-            <div key={`${item.href}-${item.label}`}>
-              {item.group && item.group !== nav[index - 1]?.group && (
-                <div
-                  className={`${index ? "mt-4" : "mt-1"} px-3 pb-1 font-mono text-[8px] uppercase tracking-[.16em] text-sidebar-foreground/30`}
-                >
-                  {item.group}
-                </div>
-              )}
-              <Link
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-[12px] font-semibold transition ${activePath(location, item) ? "bg-sidebar-accent text-sidebar-foreground shadow-[inset_2px_0_0_hsl(var(--sidebar-primary))]" : "text-sidebar-foreground/52 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground"}`}
-                data-testid={`portal-nav-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
-              >
-                <item.icon size={17} strokeWidth={1.8} />
-                <span>{item.label}</span>
-              </Link>
-            </div>
+          {mainNav.map((item) => (
+            <NavLink key={item.href} item={item} active={activePath(location, item)} onPick={() => setMobileOpen(false)} />
           ))}
+          {moreNav.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={() => setMoreOpen(!showMore)}
+                aria-expanded={showMore}
+                className="mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[12px] font-semibold text-sidebar-foreground/45 hover:text-sidebar-foreground"
+                data-testid="button-nav-more"
+              >
+                <ChevronRight size={15} className={`transition ${showMore ? "rotate-90" : rtl ? "rotate-180" : ""}`} />
+                <span>{rtl ? "المزيد" : "More"}</span>
+              </button>
+              {showMore && moreNav.map((item) => (
+                <NavLink key={item.href} item={item} active={activePath(location, item)} onPick={() => setMobileOpen(false)} small />
+              ))}
+            </>
+          )}
         </nav>
         <div className="mt-auto">
-          <div className="mx-2 mb-3 rounded-xl border border-sidebar-border bg-sidebar-accent/35 p-3">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-[9px] font-bold text-sidebar-foreground/72">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2dd4bf]" />
-                AI READY
-              </span>
-              <span className="font-mono text-[7px] text-sidebar-foreground/28">
-                POLICY OK
-              </span>
-            </div>
-            <div className="mt-2 h-1 overflow-hidden rounded-full bg-sidebar-foreground/[.07]">
-              <div className="h-full w-[94%] rounded-full bg-gradient-to-r from-sidebar-primary to-[#2dd4bf]" />
-            </div>
-          </div>
           <div className="mx-2 mb-1 grid grid-cols-2 gap-2 md:hidden">
             <button
               onClick={toggleTheme}
-              className="rounded-lg border border-sidebar-border px-2 py-2 text-[8px] font-bold text-sidebar-foreground/55"
+              className="rounded-lg border border-sidebar-border px-2 py-2 text-[11px] font-semibold text-sidebar-foreground/55"
               aria-label="Toggle theme in navigation"
             >
               {dark ? "Light" : "Dark"}
             </button>
             <button
               onClick={toggleLanguage}
-              className="rounded-lg border border-sidebar-border px-2 py-2 text-[8px] font-bold text-sidebar-foreground/55"
+              className="rounded-lg border border-sidebar-border px-2 py-2 text-[11px] font-semibold text-sidebar-foreground/55"
               aria-label="Toggle interface language"
             >
               {rtl ? "English" : "العربية"}
@@ -361,32 +362,21 @@ export function PortalShell({ children }: { children: ReactNode }) {
           >
             <Menu size={17} />
           </button>
-          <div className="hidden min-w-0 items-center gap-2 font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground sm:flex">
-            <span className="truncate">{session.organizationName}</span>
-            <ChevronRight size={10} className={rtl ? "rotate-180" : ""} />
-            <span className="truncate text-foreground/65">
-              {spaceLabel}
-            </span>
-          </div>
           <button
             onClick={() => setAskOpen(true)}
             data-testid="button-ask-orkiva"
-            className="mx-auto flex w-full max-w-[460px] items-center gap-2 rounded-lg border border-border bg-card min-h-[40px] px-3 py-2 text-left text-[12px] text-muted-foreground hover:border-primary/40 md:min-h-0 md:text-[9px]"
+            className="flex w-full max-w-[460px] items-center gap-2 rounded-lg border border-border bg-card min-h-[40px] px-3 py-2 text-left text-[13px] text-muted-foreground hover:border-primary/40"
           >
             <Search size={13} />
             <span className="flex-1 truncate">
               {rtl
-                ? "اسأل أوركيفا: ماذا تريد أن تفعل؟"
-                : "Ask ORKIVA: what do you want to do?"}
+                ? "ماذا تريد أن تفعل؟"
+                : "What do you want to do?"}
             </span>
             <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-[7px] md:inline">
               ⌘K
             </kbd>
           </button>
-          <span className="hidden items-center gap-1.5 rounded-md border border-[#2dd4bf]/20 bg-[#2dd4bf]/[.07] px-2 py-1.5 font-mono text-[7px] text-[#2dd4bf] xl:flex">
-            <span className="h-1 w-1 rounded-full bg-current" />
-            AI READY
-          </span>
           <button
             onClick={() => setGuideOpen(true)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card p-2.5 text-muted-foreground hover:border-primary/35 hover:text-foreground md:p-2 md:px-2.5"
@@ -394,7 +384,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             data-testid="button-product-guide"
           >
             <HelpCircle size={15} />
-            <span className="hidden text-[8px] font-bold lg:inline">Guide</span>
+            <span className="hidden text-[12px] font-semibold lg:inline">Guide</span>
           </button>
           <button
             onClick={() => setOverlay("notifications")}
@@ -405,7 +395,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           </button>
           <button
             onClick={toggleLanguage}
-            className="hidden rounded-lg border border-border bg-card px-2.5 py-2 font-mono text-[8px] font-bold text-muted-foreground hover:text-foreground lg:block"
+            className="hidden rounded-lg border border-border bg-card px-2.5 py-2 text-[12px] font-semibold text-muted-foreground hover:text-foreground lg:block"
             aria-label="Toggle interface language"
           >
             {rtl ? "EN" : "AR"}
@@ -422,7 +412,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-4 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-5 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
         {mobileNav.map((item) => (
           <Link
             href={item.href}
@@ -442,7 +432,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           data-testid="button-mobile-more"
         >
           <Menu size={18} />
-          <span>All tools</span>
+          <span>{rtl ? "المزيد" : "More"}</span>
         </button>
       </nav>
       {overlay && (

@@ -50,7 +50,11 @@ const ACCOUNT_TYPES: Array<{ type: AccountType; label: string; detail: string; i
 
 /** Create an account with email and password. Nothing is created until the email is confirmed. */
 export function PasswordSignup() {
-  const [form, setForm] = useState({ name: "", email: "", company: "", accountType: "advertiser" as AccountType, password: "" });
+  const [form, setForm] = useState(() => {
+    const wanted = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("as");
+    const accountType: AccountType = wanted === "publisher" || wanted === "agency" ? wanted : "advertiser";
+    return { name: "", email: "", company: "", accountType, password: "" };
+  });
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState("");
   const [sentTo, setSentTo] = useState("");

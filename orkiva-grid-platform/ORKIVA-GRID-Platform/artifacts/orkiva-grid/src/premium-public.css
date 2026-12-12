@@ -3960,3 +3960,56 @@ html,body,#root{max-width:100%;overflow-x:hidden}
   .orkiva-portal .grid-shell { gap: 14px !important; }
   .orkiva-portal .grid-shell > * { min-width: 0; }
 }
+
+/* ---- Home page in plain words (Dec 2026) ---- */
+.pg-hero-note { margin-top: 14px; color: var(--pg-muted); font-size: 14px; }
+.pg-plan-card {
+  padding: 22px;
+  border: 1px solid var(--pg-border);
+  border-radius: 18px;
+  background: rgb(10 14 24 / 0.88);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.5);
+  animation: pg-rise 0.75s 0.18s both;
+}
+.pg-plan-label { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgb(128 105 255 / 0.16); color: #b6a8ff; font-size: 12px; font-weight: 700; }
+.pg-plan-ask { margin: 14px 0 12px; font-size: 16px; line-height: 1.5; color: var(--pg-text); }
+.pg-plan-card ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--pg-border); }
+.pg-plan-card li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--pg-border); color: var(--pg-muted); font-size: 14px; }
+.pg-plan-card li b { color: var(--pg-text); font-weight: 700; white-space: nowrap; }
+.pg-plan-card small { display: block; margin-top: 12px; color: var(--pg-muted); font-size: 13px; }
+.pg-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 32px 0 0; padding: 0; list-style: none; }
+.pg-steps li { position: relative; padding: 26px 24px 24px; border: 1px solid var(--pg-border); border-radius: 18px; background: var(--pg-surface); }
+.pg-steps li > svg { color: var(--pg-cyan); }
+.pg-steps h3 { margin: 14px 0 8px; font-size: 19px; letter-spacing: -0.02em; }
+.pg-steps p { margin: 0; color: var(--pg-muted); font-size: 15px; line-height: 1.6; }
+.pg-step-number { position: absolute; top: 20px; right: 22px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; background: rgb(128 105 255 / 0.18); color: #b6a8ff; font-weight: 800; font-size: 14px; }
+.pg-two { margin-top: 32px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.pg-two-card { display: flex; flex-direction: column; gap: 14px; padding: 28px; border: 1px solid var(--pg-border); border-radius: 20px; background: linear-gradient(160deg, var(--pg-surface-2), var(--pg-surface)); }
+.pg-two-card > svg { color: var(--pg-violet); }
+.pg-two-card h3 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+.pg-two-card ul { display: grid; gap: 10px; margin: 0 0 6px; padding: 0; list-style: none; }
+.pg-two-card li { display: flex; gap: 10px; align-items: flex-start; color: var(--pg-muted); font-size: 15px; line-height: 1.5; }
+.pg-two-card li svg { flex: none; margin-top: 4px; color: var(--pg-cyan); }
+.pg-two-card .pg-button, .pg-two-card .pg-button-ghost { align-self: flex-start; margin-top: auto; }
+.pg-qa { display: grid; gap: 10px; max-width: 860px; margin-top: 28px; }
+.pg-qa details { border: 1px solid var(--pg-border); border-radius: 14px; background: var(--pg-surface); }
+.pg-qa summary { cursor: pointer; padding: 18px 20px; font-size: 16px; font-weight: 700; list-style: none; }
+.pg-qa summary::-webkit-details-marker { display: none; }
+.pg-qa summary::after { content: "+"; float: right; color: var(--pg-muted); }
+.pg-qa details[open] summary::after { content: "–"; }
+.pg-qa p { margin: 0; padding: 0 20px 18px; color: var(--pg-muted); font-size: 15px; line-height: 1.6; }
+.pg-final-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.pg-final-link { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.pg-home-hero-v2 .pg-lead { max-width: 620px; font-size: clamp(17px, 1.6vw, 20px); line-height: 1.55; }
+@media (max-width: 900px) {
+  .pg-steps, .pg-two { grid-template-columns: 1fr; }
+  .pg-home-hero-v2 { min-height: auto; }
+  .pg-home-hero-v2 .pg-home-content { padding-top: 48px; padding-bottom: 32px; }
+}
+@media (max-width: 640px) {
+  .pg-plan-card { padding: 18px; margin-top: 12px; }
+  .pg-plan-ask { font-size: 15px; }
+  .pg-two-card { padding: 22px; }
+  .pg-proof-bar > div { min-height: 72px; }
+}

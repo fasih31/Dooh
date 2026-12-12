@@ -106,34 +106,33 @@ export function PublicMarketplace() {
         />
         <div className="pm-hero-shade" />
         <div className="pm-hero-content">
-          <span className="pg-eyebrow pg-live">PUBLIC INVENTORY PREVIEW</span>
+          <span className="pg-eyebrow pg-live">SCREENS YOU CAN BOOK</span>
           <h1 id="marketplace-title" className="pg-display">
-            Explore the city.
+            Find a screen.
             <br />
-            <em>Plan after sign-in.</em>
+            <em>Book it in minutes.</em>
           </h1>
           <p>
-            Discover verified physical media by district, venue and format.
-            Commercial terms, exact planning controls and checkout remain
-            protected inside an authorized workspace.
+            Every screen here has a checked permit. Browse by area and venue,
+            then create a free account to see prices, pick dates and book.
           </p>
           <div className="pm-hero-actions">
             <a className="pg-button" href="#inventory">
-              Explore inventory <Compass size={15} />
+              See the screens <Compass size={15} />
             </a>
-            <Link className="pg-button-ghost" href={signInHref}>
-              Sign in to plan <ArrowRight size={15} />
+            <Link className="pg-button-ghost" href="/create-account">
+              Create a free account <ArrowRight size={15} />
             </Link>
           </div>
           <div className="pm-trust-strip" aria-label="Marketplace boundaries">
             <span>
-              <ShieldCheck size={14} /> Verified inventory only
+              <ShieldCheck size={14} /> Permits checked
             </span>
             <span>
-              <LockKeyhole size={14} /> Commercial terms protected
+              <LockKeyhole size={14} /> Prices after sign-up
             </span>
             <span>
-              <Sparkles size={14} /> AI planning after sign-in
+              <Sparkles size={14} /> AI picks screens for you
             </span>
           </div>
         </div>

@@ -57,11 +57,9 @@ const pageNavigation: Record<
   Array<{ label: string; href: string }>
 > = {
   home: [
-    { label: "Product", href: "/product" },
-    { label: "Solutions", href: "#solutions" },
-    { label: "Marketplace", href: "/marketplace" },
-    { label: "Demo", href: "/demo" },
-    { label: "Security", href: "/security" },
+    { label: "How it works", href: "#how-it-works" },
+    { label: "Who it's for", href: "#who-its-for" },
+    { label: "Screens", href: "/marketplace" },
     { label: "Pricing", href: "/pricing" },
   ],
   product: [
@@ -287,18 +285,18 @@ function SiteHeader({
         <Brand dark={light} />
       </Link>
       <nav className="pg-nav-links" aria-label="Primary navigation">
-        <Link href="/product">Product</Link>
-        <Link href="/advertisers">Solutions</Link>
-        <Link href="/marketplace">Marketplace</Link>
-        <Link href="/security">Trust &amp; security</Link>
-        <Link href="/demo">Demo</Link>
+        <a href="/#how-it-works">How it works</a>
+        <Link href="/solutions/advertisers">For brands</Link>
+        <Link href="/solutions/publishers">For screen owners</Link>
+        <Link href="/marketplace">Screens</Link>
+        <Link href="/pricing">Pricing</Link>
       </nav>
       <div className="pg-nav-actions">
         <Link className="pg-nav-signin" href="/sign-in">
           Sign in
         </Link>
-        <Link className="pg-button pg-nav-cta" href="/sign-in">
-          Enter GRID <ArrowRight size={14} />
+        <Link className="pg-button pg-nav-cta" href="/create-account">
+          Get started <ArrowRight size={14} />
         </Link>
         <button
           className="pg-menu"
@@ -318,8 +316,13 @@ function SiteHeader({
           aria-label="Mobile navigation"
         >
           {[
-            ...pageNavigation[page],
-            { label: "Trust Center", href: "/trust-center" },
+            { label: "How it works", href: "/#how-it-works" },
+            { label: "For brands", href: "/solutions/advertisers" },
+            { label: "For screen owners", href: "/solutions/publishers" },
+            { label: "Screens", href: "/marketplace" },
+            { label: "Pricing", href: "/pricing" },
+            { label: "Help", href: "/help" },
+            { label: "Contact", href: "/contact" },
           ].map((item) => (
             <Link key={`mobile-${item.label}`} href={item.href}>
               <span>{item.label}</span>
@@ -327,11 +330,11 @@ function SiteHeader({
             </Link>
           ))}
           <div className="pg-mobile-actions">
-            <Link className="pg-button-ghost" href="/contact">
-              Talk to ORKIVA
+            <Link className="pg-button-ghost" href="/sign-in">
+              Sign in
             </Link>
-            <Link className="pg-button" href="/sign-in">
-              Enter GRID
+            <Link className="pg-button" href="/create-account">
+              Get started
             </Link>
           </div>
           {!installed && (
@@ -458,30 +461,14 @@ function usePublicAvailability() {
 
 function HomeHero() {
   const availability = usePublicAvailability();
-  const inventoryLive = availability.state === "available";
-  const inventoryLabel =
-    availability.state === "loading"
-      ? "Checking inventory"
-      : inventoryLive
-        ? "Dubai inventory"
-        : availability.state === "commissioning"
-          ? "Inventory onboarding"
-          : "Inventory unavailable";
-  const inventoryStatus =
-    availability.state === "loading"
-      ? "Checking now"
-      : inventoryLive
-        ? "Updated from marketplace"
-        : availability.state === "commissioning"
-          ? "Provider feed pending"
-          : "Retry from marketplace";
+  const live = availability.state === "available" && availability.count > 0;
   return (
     <>
-      <section className="pg-home-hero" aria-labelledby="home-heading">
+      <section className="pg-home-hero pg-home-hero-v2" aria-labelledby="home-heading">
         <div className="pg-hero-media">
           <img
             src={heroImage.home}
-            alt="Premium waterfront district with connected outdoor media screens at night"
+            alt="Digital advertising screens on buildings at night"
             fetchPriority="high"
           />
         </div>
@@ -489,59 +476,45 @@ function HomeHero() {
         <div className="pg-home-content">
           <div className="pg-hero-copy">
             <span className="pg-eyebrow pg-live">
-              {inventoryLive
-                ? "Physical media · live"
-                : "Physical media · governed"}
+              {live
+                ? `${availability.count} ${availability.count === 1 ? "screen" : "screens"} open for booking`
+                : "UAE and Saudi Arabia"}
             </span>
             <h1 id="home-heading" className="pg-display">
-              Own the city. <em>Prove the impact.</em>
+              Put your ad on <em>city screens.</em>
             </h1>
             <p className="pg-lead">
-              Find screens, approve the plan and follow every campaign to
-              evidence.
+              Tell us who you want to reach and your budget. Our AI picks the
+              right screens, the government approves your ad, you pay, and it
+              plays.
             </p>
             <div className="pg-actions">
-              <Link className="pg-button" href="/marketplace">
-                Explore live inventory <ArrowRight size={15} />
+              <Link className="pg-button" href="/create-account" data-testid="home-start-advertising">
+                Start advertising <ArrowRight size={15} />
               </Link>
-              <a className="pg-button-ghost" href="#operating-story">
-                <Play size={14} /> 90-sec product story
-              </a>
+              <Link className="pg-button-ghost" href="/create-account?as=publisher" data-testid="home-list-screens">
+                <Monitor size={15} /> List your screens
+              </Link>
             </div>
+            <p className="pg-hero-note">Free to join. You pay only for ads that are approved.</p>
           </div>
-          <aside className="pg-inventory-float" aria-label="Live inventory">
-            <div className="pg-inventory-head">
-              <span className={inventoryLive ? "pg-live" : ""}>
-                {inventoryLabel}
-              </span>
-              <span>{inventoryStatus}</span>
-            </div>
-            <strong>{inventoryLive ? availability.count : "—"}</strong>
-            <span>
-              {inventoryLive
-                ? `${availability.count === 1 ? "verified site" : "verified sites"} available`
-                : "verified inventory not yet published"}
-            </span>
-            <div className="pg-inventory-bars" aria-hidden="true">
-              {[38, 72, 55, 88, 64, 94, 76].map((height, index) => (
-                <i key={index} style={{ height: `${height}%` }} />
-              ))}
-            </div>
+          <aside className="pg-plan-card" aria-label="An example of what the AI planner gives you">
+            <span className="pg-plan-label"><Sparkles size={13} /> Example</span>
+            <p className="pg-plan-ask">"A new game for teens aged 12 to 17 in Riyadh. Budget SAR 50,000 for two weeks."</p>
+            <ul>
+              <li><span>Screens near schools and malls</span><b>6</b></li>
+              <li><span>Hours</span><b>2 pm to 10 pm</b></li>
+              <li><span>Expected views</span><b>210,000</b></li>
+              <li><span>Total with VAT</span><b>SAR 48,300</b></li>
+            </ul>
+            <small>Each screen comes with a reason, like "on a school route".</small>
           </aside>
         </div>
       </section>
-      <section className="pg-proof-bar" aria-label="Platform proof points">
-        <Proof icon={Sparkles} title="AI recommends" text="Humans approve" />
-        <Proof
-          icon={ShieldCheck}
-          title="Every role scoped"
-          text="Every switch logged"
-        />
-        <Proof
-          icon={LineChart}
-          title="Evidence required"
-          text="Before settlement"
-        />
+      <section className="pg-proof-bar" aria-label="Why it is safe to book">
+        <Proof icon={ShieldCheck} title="Approved by the government" text="Every ad is checked before it plays" />
+        <Proof icon={CircleCheck} title="Pay only when approved" text="Nothing to pay if it is refused" />
+        <Proof icon={LineChart} title="See every play" text="Plays, hours and views per screen" />
       </section>
     </>
   );
@@ -1037,73 +1010,75 @@ function PageBody({ page }: { page: PublicPage }) {
 function HomeBody() {
   return (
     <>
-      <section className="pg-section pg-home-story" id="operating-story">
+      <section className="pg-section" id="how-it-works">
         <SectionIntro
-          eyebrow="THE PHYSICAL ADVERTISING INTERNET"
-          title="From a place on the map to proof in the boardroom."
-          body="GRID keeps discovery, planning, buying, operations, evidence and settlement connected—without collapsing the people who hold authority."
+          eyebrow="HOW IT WORKS"
+          title="Three steps, about two minutes."
+          body="No agency, no phone calls, no paperwork. You see the price before you send anything."
         />
-        <div className="pg-story-flow" aria-label="Campaign operating flow">
-          {["Discover", "Plan", "Approve", "Activate", "Prove"].map(
-            (item, index) => (
-              <div key={item}>
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                <strong>{item}</strong>
-                {index < 4 && <ArrowRight size={16} aria-hidden="true" />}
-              </div>
-            ),
-          )}
-        </div>
-      </section>
-      <section className="pg-section pg-persona-section" id="solutions">
-        <SectionIntro
-          eyebrow="ONE GRID · DISTINCT PERSPECTIVES"
-          title="Built around the work each organization actually owns."
-          body="The same operating spine presents a purpose-built path for buyers, portfolio teams and media owners."
-        />
-        <div className="pg-persona-grid">
-          <PersonaCard
-            icon={Target}
-            title="Advertisers"
-            text="Turn an outcome into an explainable, approved and measurable campaign."
-            href="/solutions/advertisers"
-          />
-          <PersonaCard
-            icon={Layers3}
-            title="Agencies"
-            text="Operate client portfolios with clean scope, budget and approval boundaries."
-            href="/solutions/agencies"
-          />
-          <PersonaCard
-            icon={MonitorUp}
-            title="Publishers"
-            text="Make inventory current, bookable, operable and evidence-linked."
-            href="/solutions/publishers"
-          />
-        </div>
-      </section>
-      <section className="pg-section pg-ai-split">
-        <div>
-          <span className="pg-icon-tile">
-            <Bot size={24} />
-          </span>
-          <h2>AI that can explain its work—and its limits.</h2>
-          <p>
-            Every plan carries its evidence, assumptions, confidence and policy
-            checks. The model recommends; deterministic services and named
-            people authorize material action.
-          </p>
-        </div>
-        <div className="pg-policy-list">
+        <ol className="pg-steps">
           {[
-            "Prompt-risk and sensitive-data preflight",
-            "Evidence source and freshness",
-            "Confidence floor and alternative",
-            "Human approval before spend",
-          ].map((item) => (
-            <span key={item}>
-              <Check size={14} /> {item}
-            </span>
+            [Sparkles, "Say who you want to reach", "Describe your product, the age group, the city and your budget. The AI suggests screens near the places those people go."],
+            [Map, "Pick screens and dates", "Change anything you like. You see every screen on a map with its size, street and price, and the total with VAT."],
+            [ShieldCheck, "Approved, paid, playing", "ORKIVA checks your ad, then the government approves it. You pay the invoice and it starts on your date."],
+          ].map(([Icon, title, text], index) => {
+            const StepIcon = Icon as LucideIcon;
+            return (
+              <li key={title as string}>
+                <span className="pg-step-number">{index + 1}</span>
+                <StepIcon size={20} />
+                <h3>{title as string}</h3>
+                <p>{text as string}</p>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+      <section className="pg-section" id="who-its-for">
+        <SectionIntro
+          eyebrow="WHO IT IS FOR"
+          title="Brands book screens. Owners earn from them."
+          body="One marketplace with two sides, and the government in the loop for every ad."
+        />
+        <div className="pg-two">
+          <div className="pg-two-card">
+            <Target size={22} />
+            <h3>For brands and agencies</h3>
+            <ul>
+              <li><Check size={14} /> AI picks screens for your audience and budget</li>
+              <li><Check size={14} /> Book by area, hour and date, from one day</li>
+              <li><Check size={14} /> Ads that react to weather, time or prayer times</li>
+              <li><Check size={14} /> Reports on plays and views for every screen</li>
+            </ul>
+            <Link className="pg-button" href="/create-account">Start advertising <ArrowRight size={14} /></Link>
+          </div>
+          <div className="pg-two-card">
+            <Monitor size={22} />
+            <h3>For screen owners</h3>
+            <ul>
+              <li><Check size={14} /> List each screen with its permit, size and price</li>
+              <li><Check size={14} /> Brands pay before their ad plays</li>
+              <li><Check size={14} /> AI suggests prices by hour of the day</li>
+              <li><Check size={14} /> See bookings, earnings and payouts in one place</li>
+            </ul>
+            <Link className="pg-button-ghost" href="/create-account?as=publisher">List your screens <ArrowRight size={14} /></Link>
+          </div>
+        </div>
+      </section>
+      <section className="pg-section" id="questions">
+        <SectionIntro eyebrow="QUESTIONS" title="Good to know" body="" />
+        <div className="pg-qa">
+          {[
+            ["When do I pay?", "After the government approves your ad you get an invoice. Pay it before the start date. The ad plays only once it is paid."],
+            ["What if my ad is refused?", "You pay nothing. You see the reason and can send a new version."],
+            ["Which countries?", "The UAE and Saudi Arabia today. Each country has its own currency, VAT and regulator, and we handle that for you."],
+            ["What does it cost?", "Each screen has a daily price set by its owner. You see the full total, with the service fee and VAT, before you send."],
+            ["How do screen owners get paid?", "Brands pay ORKIVA first. Owners are paid out for each booking, minus the ORKIVA commission."],
+          ].map(([q, a]) => (
+            <details key={q}>
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
           ))}
         </div>
       </section>
@@ -1649,18 +1624,16 @@ function FinalCta({ light }: { light: boolean }) {
     <section className={`pg-final-wrap ${light ? "is-light" : ""}`}>
       <div className="pg-final-cta">
         <div>
-          <span className="pg-eyebrow">BUILD THE RIGHT OPERATING MODEL</span>
-          <h2>
-            Start with one governed market. Scale when the evidence is ready.
-          </h2>
-          <p>
-            Map users, authority, inventory, providers and evidence before
-            commissioning production infrastructure.
-          </p>
+          <span className="pg-eyebrow">READY WHEN YOU ARE</span>
+          <h2>Your first booking takes about two minutes.</h2>
+          <p>Create a free account, describe your audience and see the price. You pay only once your ad is approved.</p>
         </div>
-        <Link className="pg-button-light" href="/contact">
-          Plan a working session <ArrowRight size={14} />
-        </Link>
+        <div className="pg-final-actions">
+          <Link className="pg-button-light" href="/create-account">
+            Start advertising <ArrowRight size={14} />
+          </Link>
+          <Link className="pg-final-link" href="/contact">Talk to us</Link>
+        </div>
       </div>
     </section>
   );
@@ -1703,9 +1676,8 @@ function SiteFooter({ light }: { light: boolean }) {
         <div>
           <Brand dark={light} />
           <p>
-            AI-first infrastructure for discovering, operating and proving
-            physical advertising—designed around explicit authority and honest
-            evidence.
+            Book digital screens in the UAE and Saudi Arabia. Every ad is
+            approved by the government before it plays.
           </p>
         </div>
         <div className="pg-footer-links">
@@ -1729,14 +1701,14 @@ function SiteFooter({ light }: { light: boolean }) {
             <small>
               {referenceSandbox
                 ? "Reference identities and sample data are isolated from production."
-                : "Only commissioned providers and verified inventory are presented as live."}
+                : "Only screens with a checked permit can be booked."}
             </small>
           </div>
         </div>
       </div>
       <div className="pg-footer-base">
         <span>© 2026 ORKIVA GRID</span>
-        <span>Physical advertising internet · governed by design</span>
+        <span>Dubai, United Arab Emirates</span>
       </div>
     </footer>
   );
@@ -1861,7 +1833,7 @@ function SectionIntro({
     <div className="pg-section-intro">
       <span className="pg-eyebrow">{eyebrow}</span>
       <h2>{title}</h2>
-      <p>{body}</p>
+      {body && <p>{body}</p>}
     </div>
   );
 }

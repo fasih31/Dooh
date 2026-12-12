@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowLeft, CircleDollarSign, HeartPulse, Map, Monitor, Send, Sparkles, Wallet } from 'lucide-react';
+import { ArrowLeft, Map, Monitor, Send, Wallet } from 'lucide-react';
 import { Link } from 'wouter';
 import {
   aed, moneyTotal, brandResults, cancelAd, downloadExposure, listStudies, requestStudy, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when,
@@ -76,7 +76,7 @@ export function MyAdsPage({ focus }: { focus?: string }) {
   if (focus) return <AdDetail id={focus} ads={ads} error={error} refresh={refresh} />;
   const list = ads ?? [];
   const waiting = list.filter((a) => a.submission.status === 'waiting').length;
-  const toPay = list.filter((a) => a.invoice && a.invoice.status !== 'paid');
+  const toPay = list.filter(unpaid);
   const playing = list.filter(playingNow).length;
   return <Page testId="my-ads" title="Your ads" intro="Every ad you've sent, with where it is: the regulator's review, the booking, the invoice and how often it has played.">
     <div className="flex flex-wrap gap-2"><Link href="/send-ad" className={primary} data-testid="button-new-ad"><Send size={14} /> Send a new ad</Link><Link href="/market-map" className={quiet}><Map size={14} /> Find screens</Link></div>
@@ -157,32 +157,62 @@ function Measure({ submissionId }: { submissionId: string }) {
 
 // ------------------------------------------------------------------ home pages
 
-function Shortcut({ href, icon, title, text }: { href: string; icon: ReactNode; title: string; text: string }) {
-  return <Link href={href} className={`${card} flex items-start gap-3 hover:border-primary/40`}><span className="mt-0.5 text-primary">{icon}</span><span><b className="block text-[13px]">{title}</b><span className="text-[12px] text-muted-foreground">{text}</span></span></Link>;
+/** One thing that waits on the person, with the button that settles it. */
+function Todo({ href, title, text, action, tone }: { href: string; title: string; text: string; action: string; tone?: 'bad' }) {
+  return <div className="flex flex-wrap items-center gap-3 py-3" data-testid="home-todo">
+    <span className={`h-2 w-2 shrink-0 rounded-full ${tone === 'bad' ? 'bg-destructive' : 'bg-amber-500'}`} />
+    <span className="min-w-0 flex-1 basis-[200px]"><b className="block text-[14px]">{title}</b><span className="text-[13px] text-muted-foreground">{text}</span></span>
+    <Link href={href} className={primary}>{action}</Link>
+  </div>;
+}
+
+function NeedsYou({ children, empty }: { children: ReactNode[]; empty: string }) {
+  const items = children.filter(Boolean);
+  return <section className={card} data-testid="needs-you">
+    <b className="text-[15px]">{items.length ? `${items.length} ${items.length === 1 ? 'thing needs' : 'things need'} you` : 'Nothing needs you right now'}</b>
+    {items.length ? <div className="mt-1 divide-y divide-border">{items}</div> : <p className="mt-1 text-[13px] text-muted-foreground">{empty}</p>}
+  </section>;
+}
+
+function Hero({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+  return <section className="rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/12 via-primary/5 to-transparent p-5 sm:p-7" data-testid="home-hero">
+    <h2 className="text-[clamp(20px,2.6vw,26px)] font-extrabold tracking-[-.03em]">{title}</h2>
+    <p className="mt-1 max-w-[560px] text-[14px] text-muted-foreground">{text}</p>
+    <div className="mt-4 flex flex-wrap gap-2">{children}</div>
+  </section>;
 }
 
 export function BrandHome() {
   const { session } = useWorkspace();
   const { ads, error, refresh } = useAds();
   const list = ads ?? [];
-  const toPay = list.filter((a) => a.invoice && a.invoice.status !== 'paid');
-  return <Page testId="brand-home" title={`Welcome${session?.name ? `, ${session.name.split(' ')[0]}` : ''}`} intro={`Book screens for ${session?.organizationName ?? 'your company'}: send an ad, the regulator approves it, you pay the invoice and it plays.`}>
+  const toPay = list.filter(unpaid);
+  const fix = list.filter((a) => a.submission.status === 'refused');
+  const waiting = list.filter((a) => a.submission.status === 'waiting').length;
+  const playing = list.filter(playingNow).length;
+  return <Page testId="brand-home" title={`Welcome${session?.name ? `, ${session.name.split(' ')[0]}` : ''}`}>
+    <Hero title="Put your ad on screens" text="Tell us who you want to reach and your budget, pick the screens, add your ad and send it. The government approves it, you pay, and it plays.">
+      <Link href="/send-ad" className={`${primary} px-5 py-3 text-[14px]`} data-testid="button-home-book"><Send size={16} /> Book screens</Link>
+      <Link href="/market-map" className={`${quiet} px-4 py-3 text-[14px]`}><Map size={16} /> See the map</Link>
+    </Hero>
     <Problem text={error} onRetry={refresh} />
-    {!ads ? (error ? null : <Loading />) : <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
-      <Stat name="Ads sent" value={list.length} />
-      <Stat name="Waiting for review" value={list.filter((a) => a.submission.status === 'waiting').length} />
-      <Stat name="To pay" value={moneyTotal(toPay.map((a) => ({ amount: a.invoice?.data.totalAed ?? 0, currency: a.invoice?.data.currency })))} tone={toPay.some((a) => a.invoice?.overdue) ? 'bad' : undefined} />
-    </div>}
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Shortcut href="/send-ad" icon={<Send size={18} />} title="Send an ad" text="Upload it, pick screens and dates, see the price." />
-      <Shortcut href="/market-map" icon={<Map size={18} />} title="Screen map" text="See every screen open for booking and its price." />
-      <Shortcut href="/planner" icon={<Sparkles size={18} />} title="Plan with AI" text="Describe your goal and get a suggested plan." />
-      <Shortcut href="/billing" icon={<CircleDollarSign size={18} />} title="Pay and invoices" text="Pay for approved ads before they start." />
-    </div>
-    {ads && list.length > 0 && <section className={card}>
-      <div className="flex items-center justify-between"><b className="text-[14px]">Latest ads</b><Link href="/campaigns" className="text-[12px] font-bold text-primary">See all</Link></div>
-      <div className="mt-1 divide-y divide-border">{list.slice(0, 4).map((ad) => <AdRow key={ad.submission.id} ad={ad} />)}</div>
-    </section>}
+    {!ads ? (error ? null : <Loading />) : <>
+      <NeedsYou empty={list.length ? 'Your ads are with the regulator or playing. We email you when something changes.' : 'Book your first screens above. It takes about two minutes.'}>
+        {[
+          ...toPay.map((ad) => <Todo key={`pay-${ad.submission.id}`} href="/billing" tone={ad.invoice?.overdue ? 'bad' : undefined} title={`Pay for "${ad.submission.data.title}"`} text={`${aed(ad.invoice!.data.totalAed, ad.invoice!.data.currency)}. It plays only once paid, so pay by ${day(ad.invoice!.data.dueOn)}.`} action="Pay now" />),
+          ...fix.map((ad) => <Todo key={`fix-${ad.submission.id}`} href={`/campaigns/${encodeURIComponent(ad.submission.id)}`} tone="bad" title={`Fix "${ad.submission.data.title}"`} text="The regulator asked for changes. See what to change and send a new version." action="See why" />),
+        ]}
+      </NeedsYou>
+      {list.length > 0 && <div className="grid grid-cols-3 gap-3">
+        <Stat name="Waiting for approval" value={waiting} tone={waiting ? 'warn' : undefined} />
+        <Stat name="Playing now" value={playing} tone={playing ? 'good' : undefined} />
+        <Stat name="Ads sent" value={list.length} />
+      </div>}
+      {list.length > 0 && <section className={card}>
+        <div className="flex items-center justify-between"><b className="text-[15px]">Your latest ads</b><Link href="/campaigns" className="text-[13px] font-bold text-primary">See all</Link></div>
+        <div className="mt-1 divide-y divide-border">{list.slice(0, 4).map((ad) => <AdRow key={ad.submission.id} ad={ad} />)}</div>
+      </section>}
+    </>}
   </Page>;
 }
 
@@ -193,23 +223,26 @@ export function OwnerHome() {
   const bookings = useLoad(() => listBookings().then((r) => r.bookings));
   const rows = screens.data ?? [];
   const bookable = rows.filter((r) => r.listing && !r.listing.paused && r.permitStatus === 'valid').length;
-  const needsWork = rows.length - bookable;
-  return <Page testId="owner-home" title={`Welcome${session?.name ? `, ${session.name.split(' ')[0]}` : ''}`} intro={`Rent out ${session?.organizationName ?? 'your company'}'s screens: add each screen with its permit and a daily price, and brands can book it once the permit is checked.`}>
+  const waitingWork = rows.filter((r) => !(r.listing && !r.listing.paused && r.permitStatus === 'valid'));
+  const active = (bookings.data ?? []).filter((b) => b.status !== 'released').length;
+  return <Page testId="owner-home" title={`Welcome${session?.name ? `, ${session.name.split(' ')[0]}` : ''}`}>
+    <Hero title={rows.length ? 'Earn from your screens' : 'Add your first screen'} text={rows.length ? 'Brands book your screens and pay before their ad plays. You get paid out after each booking, minus the ORKIVA commission.' : 'Add the building, street and size, the permit number and a daily price. Brands can book it once the permit is checked.'}>
+      <Link href="/listings" className={`${primary} px-5 py-3 text-[14px]`} data-testid="button-home-add-screen"><Monitor size={16} /> {rows.length ? 'Add or edit screens' : 'Add a screen'}</Link>
+      {rows.length > 0 && <Link href="/earnings" className={`${quiet} px-4 py-3 text-[14px]`}><Wallet size={16} /> Bookings and money</Link>}
+    </Hero>
     <Problem text={screens.error || money.error || bookings.error} onRetry={() => Promise.all([screens.refresh(), money.refresh(), bookings.refresh()])} />
-    {!screens.data ? (screens.error ? null : <Loading />) : <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Stat name="Screens" value={rows.length} />
-      <Stat name="Open for booking" value={bookable} tone={bookable ? 'good' : undefined} />
-      <Stat name="Need your attention" value={needsWork} tone={needsWork ? 'warn' : undefined} />
-      <Stat name="Ready to pay out" value={money.data ? aed(money.data.totals.availableAed, money.data.currency) : '…'} />
-    </div>}
-    {screens.data && rows.length === 0 && <div className={card}><p className="text-[13px]">You have no screens yet. <Link href="/listings" className="font-bold text-primary">Add your first screen</Link> with its permit number and a daily price.</p></div>}
-    {screens.data && needsWork > 0 && rows.length > 0 && <div className={card}><p className="text-[13px]">{needsWork === 1 ? 'One screen is' : `${needsWork} screens are`} not open for booking yet. Each one needs a checked permit and a price. <Link href="/listings" className="font-bold text-primary">See what's missing</Link>.</p></div>}
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Shortcut href="/listings" icon={<Monitor size={18} />} title="My screens and prices" text="Add screens, permits, prices and slots." />
-      <Shortcut href="/earnings" icon={<Wallet size={18} />} title="Bookings and earnings" text={bookings.data ? `${bookings.data.filter((b) => b.status !== 'released').length} bookings so far.` : 'See who booked and what you earned.'} />
-      <Shortcut href="/screen-health" icon={<HeartPulse size={18} />} title="Screen health" text="Which screens are offline or need a fix." />
-      <Shortcut href="/pricing-ai" icon={<Sparkles size={18} />} title="AI pricing" text="Suggested prices by hour of the day." />
-    </div>
+    {!screens.data ? (screens.error ? null : <Loading />) : <>
+      <NeedsYou empty={rows.length ? 'All your screens are open for booking.' : 'Add a screen above to start.'}>
+        {waitingWork.slice(0, 5).map((r) => <Todo key={r.screenId} href="/listings" title={r.name} tone={r.permitStatus !== 'valid' && r.permitStatus !== 'pending' ? 'bad' : undefined}
+          text={!r.listing ? 'Set a daily price so brands can book it.' : r.listing.paused ? 'Paused. Turn it back on when it is ready.' : r.permitStatus === 'pending' ? 'The government is checking the permit.' : 'The permit needs fixing before brands can book it.'} action="Open" />)}
+      </NeedsYou>
+      {rows.length > 0 && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat name="Screens" value={rows.length} />
+        <Stat name="Open for booking" value={bookable} tone={bookable ? 'good' : undefined} />
+        <Stat name="Bookings" value={active} />
+        <Stat name="Ready to pay out" value={money.data ? aed(money.data.totals.availableAed, money.data.currency) : '…'} />
+      </div>}
+    </>}
   </Page>;
 }
 
