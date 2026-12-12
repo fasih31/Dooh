@@ -12,6 +12,7 @@ import { setRecordStoreForTests } from "../../marketplace/records";
 import { setListing, markInvoicePaid } from "../../marketplace/commerce";
 import { decideSubmission, submitAd } from "../../marketplace/submissions";
 import { spaceOf } from "../../marketplace/spaces";
+import { recordRegulator } from "../../marketplace/regulators";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
 process.env["PUBLIC_SITE_URL"] = "https://digital.orkiva.io";
@@ -171,6 +172,32 @@ test("from sign-up to a paid booking: everyone gets the right emails", async () 
   const refused = mailsTo("brand@coffee.ae").at(-1)!;
   assert.match(refused.subject, /Not approved: Bad ad/);
   assert.match(refused.text, /Text too small to read/);
+});
+
+test("a new ad is emailed only to the reviewers of its country", async () => {
+  const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+  process.env["ORKIVA_ADMIN_EMAIL"] = "boss@orkiva.io";
+  await bootstrapAdministrator();
+  const admin = (await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD }, "invite")).session;
+  await inviteMember(admin, { email: "reviewer@authority.ae", name: "Khalid Reviewer", kind: "regulator", organizationName: "Dubai Municipality" });
+  const uae = (await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD }, "invite")).session;
+  await inviteMember(admin, { email: "reviewer@gcam.sa", name: "Noura Reviewer", kind: "regulator", organizationName: "GCAM" });
+  const ksa = (await finishPasswordLink({ token: linkToken("reviewer@gcam.sa", "/auth/accept-invite"), password: GOOD }, "invite")).session;
+  await recordRegulator(ksa.organizationId, "GCAM", ["SA"], admin.name);
+  const owner = (await signUp("owner@screens.ae", "publisher", "Gulf Screens")).session;
+  const brand = (await signUp("brand@games.sa", "advertiser", "Pixel Quest")).session;
+  const dubai = (await registerScreen(owner, { name: "Marina Walk", area: "Dubai Marina", venue: "Mall", permitRef: "P-1", permitExpiresOn: inDays(300).slice(0, 10) }, false)).screen;
+  const riyadh = (await registerScreen(owner, { name: "Riyadh Park", area: "Riyadh", venue: "Mall", permitRef: "P-2", permitExpiresOn: inDays(300).slice(0, 10) }, false)).screen;
+  await setListing(owner, dubai.id, { dailyAed: 500, slots: 2 });
+  await setListing(owner, riyadh.id, { dailyAed: 500, slots: 2, country: "SA", latitude: 24.756, longitude: 46.63 });
+  await reviewPermit(uae, dubai.id, { decision: "accept" });
+  await reviewPermit(ksa, riyadh.id, { decision: "accept" });
+  const png = `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("png")]).toString("base64")}`;
+  const waiting = (to: string) => mailsTo(to).filter((m) => /New ad to review/.test(m.subject)).map((m) => m.subject);
+  await submitAd(brand, { title: "Saudi launch", dataUrl: png, screens: [riyadh.id], validFrom: inDays(1), validTo: inDays(3) });
+  await submitAd(brand, { title: "Dubai launch", dataUrl: png, screens: [dubai.id], validFrom: inDays(1), validTo: inDays(3) });
+  assert.deepEqual(waiting("reviewer@gcam.sa"), ["New ad to review: Saudi launch"], "the Saudi office hears only about the Saudi ad");
+  assert.deepEqual(waiting("reviewer@authority.ae"), ["New ad to review: Dubai launch"], "the UAE office hears only about the Dubai ad");
 });
 
 test("ORKIVA staff and reviewers confirm each sign-in with an emailed code", async () => {
