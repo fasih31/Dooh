@@ -51,7 +51,6 @@ async function buildAll() {
       "pg-native",
       "oracledb",
       "mongodb-client-encryption",
-      "nodemailer",
       "handlebars",
       "knex",
       "typeorm",
@@ -131,6 +130,22 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
   await copyFile(
     path.resolve(artifactDir, "../../lib/db/migrations/0003_screen_governance.sql"),
     path.resolve(distDir, "0003_screen_governance.sql"),
+  );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0004_marketplace_records.sql"),
+    path.resolve(distDir, "0004_marketplace_records.sql"),
+  );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0005_marketplace_commerce.sql"),
+    path.resolve(distDir, "0005_marketplace_commerce.sql"),
+  );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0006_password_accounts_and_email.sql"),
+    path.resolve(distDir, "0006_password_accounts_and_email.sql"),
+  );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0007_permit_review.sql"),
+    path.resolve(distDir, "0007_permit_review.sql"),
   );
 }
 

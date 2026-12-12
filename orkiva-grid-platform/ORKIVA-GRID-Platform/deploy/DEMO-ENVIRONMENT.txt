@@ -11,5 +11,22 @@ DB_POOL_MAX=5
 ORKIVA_SESSION_SECRET=<UNIQUE-64-PLUS-CHARACTER-DEMO-SECRET>
 ORKIVA_DEMO_PASSWORD=<DEMO-PASSWORD>
 ORKIVA_ALLOWED_ORIGINS=https://demo-digital.orkiva.io
+# Number of reverse proxies in front of the API (Hostinger has one). Without it, rate limits and
+# sign-in lockouts treat every visitor as the same address.
+ORKIVA_TRUST_PROXY=1
 PUBLIC_SITE_URL=https://demo-digital.orkiva.io
 PUBLIC_API_URL=https://api-demo-digital.orkiva.io
+# Email. Without SMTP_HOST and EMAIL_FROM nobody can confirm a sign-up or reset a password.
+# Hostinger email: smtp.hostinger.com, port 465, the mailbox address and its password.
+SMTP_HOST=smtp.hostinger.com
+SMTP_PORT=465
+SMTP_USER=<no-reply@your-domain>
+SMTP_PASS=<HOSTINGER-ENCRYPTED-SECRET>
+EMAIL_FROM=ORKIVA GRID <no-reply@your-domain>
+EMAIL_REPLY_TO=<support@your-domain>
+# Your own email. At first start ORKIVA emails it an invitation to become the first administrator,
+# who can then invite government reviewers (they approve ads) from the admin page.
+ORKIVA_ADMIN_EMAIL=<your-email>
+ORKIVA_ADMIN_NAME=<your-name>
+# Set to false to stop new brands and screen owners from signing up.
+ORKIVA_SIGNUP_ENABLED=true

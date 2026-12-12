@@ -88,8 +88,12 @@ type WorkspaceContextValue = {
   identity: { name: string; initials: string; organization: string; email: string };
   organizationId: string;
   login: (email: string, password: string) => Promise<SessionIdentity>;
+  /** Second step for ORKIVA staff and reviewers: the 6-digit code from their email. */
+  loginWithCode: (challenge: string, code: string) => Promise<SessionIdentity>;
   register: (input: { name: string; email: string; company: string; accountType: 'advertiser' | 'agency' | 'publisher' }) => Promise<SessionIdentity>;
   logout: () => Promise<void>;
+  /** Start using a session the server just issued, for example after confirming an email. */
+  adoptSession: (data: { token: string; session: SessionIdentity }) => SessionIdentity;
   switchPerspective: (perspectiveId: string) => Promise<SessionIdentity>;
   refreshSession: () => Promise<void>;
 };
@@ -110,7 +114,12 @@ function effectiveWorkspaceRole(role?: WorkspaceRole): WorkspaceRole {
 
 async function readJson(response: Response) {
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
-  if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'The request could not be completed');
+  if (!response.ok) {
+    const error = new Error(typeof data.error === 'string' ? data.error : 'The request could not be completed') as Error & { code?: string; status?: number };
+    error.code = typeof data.code === 'string' ? data.code : undefined;
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -148,6 +157,26 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email, password }),
     }));
+    if (data.code === 'CODE_REQUIRED') {
+      const error = new Error(typeof data.message === 'string' ? data.message : 'We emailed you a sign-in code') as Error & { code?: string; challenge?: string };
+      error.code = 'CODE_REQUIRED';
+      error.challenge = String(data.challenge ?? '');
+      throw error;
+    }
+    const nextSession = data.session as SessionIdentity;
+    storeSessionToken(String(data.token));
+    queryClient.clear();
+    setSession(nextSession);
+    setStatus('authenticated');
+    return nextSession;
+  }, [queryClient]);
+
+  const loginWithCode = useCallback(async (challenge: string, code: string) => {
+    const data = await readJson(await fetch(apiUrl('/api/auth/login/code'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ challenge, code }),
+    }));
     const nextSession = data.session as SessionIdentity;
     storeSessionToken(String(data.token));
     queryClient.clear();
@@ -168,6 +197,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setSession(nextSession);
     setStatus('authenticated');
     return nextSession;
+  }, [queryClient]);
+
+  const adoptSession = useCallback((data: { token: string; session: SessionIdentity }) => {
+    storeSessionToken(String(data.token));
+    queryClient.clear();
+    setSession(data.session);
+    setStatus('authenticated');
+    return data.session;
   }, [queryClient]);
 
   const logout = useCallback(async () => {
@@ -210,9 +247,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     login,
     register,
     logout,
+    adoptSession,
+    loginWithCode,
     switchPerspective,
     refreshSession,
-  }), [status, session, login, register, logout, switchPerspective, refreshSession]);
+  }), [status, session, login, loginWithCode, register, logout, adoptSession, switchPerspective, refreshSession]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

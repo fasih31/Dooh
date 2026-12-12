@@ -3,18 +3,22 @@ import healthRouter from "./health";
 import gridRouter from "./grid";
 import screenosRouter from "./screenos";
 import authRouter from "./auth";
+import accountsRouter from "./accounts";
 import publicRouter from "./public";
 import aiRouter from "./ai";
 import governanceRouter from "./governance";
+import marketplaceRouter from "./marketplace";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(authRouter);
+router.use(accountsRouter);
 router.use(publicRouter);
 router.use(gridRouter);
 router.use(screenosRouter);
 router.use(aiRouter);
 router.use(governanceRouter);
+router.use(marketplaceRouter);
 
 export default router;

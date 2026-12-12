@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { publicMarketScreens } from "../marketplace/commerce";
 import {
   ApplyRecommendationParams,
   CreateCampaignBody,
@@ -432,6 +433,19 @@ expansionCoordinates.forEach(([latitude, longitude], index) => { siteCoordinates
 const router: IRouter = Router();
 const referenceBuild = process.env["ORKIVA_REFERENCE_BUILD"] === "true";
 
+/**
+ * The older campaign drafts, their pause and journey actions, and applying a
+ * recommendation changed a separate store that nothing on the live site reads.
+ * Brands send ads from the marketplace instead, so these writes only run in
+ * the reference build. Reading still works.
+ */
+const RETIRED_GRID_WRITES = [/^\/grid\/campaigns(\/|$)/, /^\/grid\/recommendations\/[^/]+\/apply$/];
+router.use((req, res, next) => {
+  if (referenceBuild || req.method === "GET" || req.method === "HEAD") return next();
+  if (!RETIRED_GRID_WRITES.some((pattern) => pattern.test(req.path))) return next();
+  return res.status(410).json({ error: "Campaigns moved. Send an ad from Send an ad; it goes to the regulator, then to your bills.", code: "MOVED_TO_MARKETPLACE" });
+});
+
 router.get("/public/marketplace", async (_req, res, next) => {
   // The reference inventory is strictly demo/sandbox data. Never publish it
   // from a commissioned production API where it could be mistaken for live
@@ -439,7 +453,8 @@ router.get("/public/marketplace", async (_req, res, next) => {
   // feed/database integration before this endpoint is enabled.
   if (databaseConfigured()) {
     try {
-      const sites = await listPublicSites();
+      // Screens owners list on the marketplace, then any published provider feed sites.
+      const sites = [...(await publicMarketScreens()), ...(await listPublicSites())];
       res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
       return res.json({
         generatedAt: new Date().toISOString(),

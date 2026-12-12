@@ -4,6 +4,7 @@ import { signingKey } from "./keys";
 import { notifyScreens } from "./events";
 import { verifyChain, type ChainCheck, type LedgerEntry, type LedgerFields } from "./ledger";
 import { governanceStore, type ApprovalRecord, type ScreenRecord } from "./store";
+import { notifyPermitDecision, notifyPermitWaiting } from "./permit-notices";
 import { playBlockedReason, sha256Hex, signApproval, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
 
 /**
@@ -24,32 +25,74 @@ export const REGULATOR_ROLES = ["Regulator"] as const;
 export const OBSERVER_ROLES = ["Regulator", "ORKIVA Admin", "Compliance Reviewer", "Operations / NOC"] as const;
 export const SCREEN_OWNER_ROLES = ["Publisher Operations"] as const;
 
-const ONLINE_WINDOW_MS = 90_000;
+export const ONLINE_WINDOW_MS = 90_000;
 const MAX_APPROVAL_DAYS = 366;
-const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
-const ALLOWED_MIME = new Set(["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm"]);
+export const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
+export const ALLOWED_MIME = new Set(["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm"]);
 
-const clean = (value: unknown, max: number): string => (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
+export const clean = (value: unknown, max: number): string => (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
 
-function uaeToday(now = new Date()): string {
+export function uaeToday(now = new Date()): string {
   return new Date(now.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);
 }
 
-async function logAction(session: SessionClaims, action: string, subject: string, detail: Record<string, unknown>) {
+export async function logAction(session: SessionClaims, action: string, subject: string, detail: Record<string, unknown>) {
   await governanceStore().recordAction({ id: randomUUID(), actorId: session.sub, actorName: `${session.name} (${session.organizationName})`, action, subject, detail, at: new Date().toISOString() });
 }
 
 // ------------------------------------------------------------------ screens
 
+/** The owner gives a new permit number and expiry; a reviewer checks it again. */
+export async function updatePermit(session: SessionClaims, screenId: string, input: Record<string, unknown>) {
+  const store = governanceStore();
+  const screen = await store.getScreen(clean(screenId, 20));
+  const regulator = REGULATOR_ROLES.includes(session.role as (typeof REGULATOR_ROLES)[number]);
+  if (!screen || (!regulator && screen.ownerOrganizationId !== session.organizationId))
+    throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
+  const permitRef = clean(input.permitRef, 80);
+  const permitExpiresOn = clean(input.permitExpiresOn, 10);
+  if (!permitRef || !/^\d{4}-\d{2}-\d{2}$/.test(permitExpiresOn))
+    throw new GovernanceError(422, "PERMIT_INCOMPLETE", "Give the permit number and its expiry date, like 2027-06-30");
+  if (permitExpiresOn < uaeToday()) throw new GovernanceError(422, "PERMIT_EXPIRED", "That permit has already expired");
+  await store.setPermit(screen.id, permitRef, permitExpiresOn);
+  await logAction(session, "screen.permit_updated", screen.id, { permitRef, permitExpiresOn });
+  const updated = (await store.getScreen(screen.id))!;
+  if (regulator) return reviewPermit(session, screen.id, { decision: "accept" });
+  await notifyPermitWaiting(updated);
+  return screenView(updated, []);
+}
+
+/** A government reviewer accepts or refuses a screen's permit. Only accepted permits can be booked. */
+export async function reviewPermit(session: SessionClaims, screenId: string, input: Record<string, unknown>) {
+  if (!REGULATOR_ROLES.includes(session.role as (typeof REGULATOR_ROLES)[number]))
+    throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only a government reviewer checks permits");
+  const store = governanceStore();
+  const screen = await store.getScreen(clean(screenId, 20));
+  if (!screen) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen was not found");
+  if (!screen.permitRef || !screen.permitExpiresOn) throw new GovernanceError(422, "PERMIT_MISSING", "This screen has no permit to check yet");
+  const decision = input.decision === "accept" ? "accepted" : input.decision === "refuse" ? "refused" : null;
+  if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose accept or refuse");
+  const note = clean(input.note, 400);
+  if (decision === "refused" && note.length < 5) throw new GovernanceError(422, "NOTE_REQUIRED", "Tell the owner what is wrong with the permit");
+  await store.reviewPermit(screen.id, { permitReview: decision, permitReviewedAt: new Date().toISOString(), permitReviewedBy: session.sub, permitReviewNote: note || null });
+  await logAction(session, decision === "accepted" ? "screen.permit_accepted" : "screen.permit_refused", screen.id, { permitRef: screen.permitRef, note });
+  const updated = (await store.getScreen(screen.id))!;
+  await notifyPermitDecision(updated);
+  return screenView(updated, []);
+}
+
 export type ScreenView = Omit<ScreenRecord, "deviceSecretHash"> & {
   online: boolean;
-  permitStatus: "valid" | "expired" | "missing";
+  /** unchecked: waiting for a government reviewer; refused: the reviewer turned the permit down. */
+  permitStatus: "valid" | "expired" | "missing" | "unchecked" | "refused";
   activeApprovals: number;
 };
 
-function permitStatus(screen: ScreenRecord, now = new Date()): ScreenView["permitStatus"] {
+export function permitStatus(screen: ScreenRecord, now = new Date()): ScreenView["permitStatus"] {
   if (!screen.permitRef || !screen.permitExpiresOn) return "missing";
-  return screen.permitExpiresOn < uaeToday(now) ? "expired" : "valid";
+  if (screen.permitExpiresOn < uaeToday(now)) return "expired";
+  if (screen.permitReview === "refused") return "refused";
+  return screen.permitReview === "accepted" ? "valid" : "unchecked";
 }
 
 export function screenView(screen: ScreenRecord, approvals: ApprovalRecord[], now = new Date()): ScreenView {
@@ -96,8 +139,13 @@ export async function registerScreen(session: SessionClaims, input: Record<strin
     registeredBy: session.sub,
     lastSeenAt: null,
     lastReport: null,
+    // A reviewer who registers a screen has checked its permit; an owner's waits for a reviewer.
+    ...(asRegulator && permitRef
+      ? { permitReview: "accepted" as const, permitReviewedAt: new Date().toISOString(), permitReviewedBy: session.sub, permitReviewNote: null }
+      : { permitReview: "pending" as const, permitReviewedAt: null, permitReviewedBy: null, permitReviewNote: null }),
   };
   await governanceStore().insertScreen(screen);
+  if (permitRef && !asRegulator) await notifyPermitWaiting(screen);
   await logAction(session, "screen.registered", screen.id, { name, area, permitRef });
   return { screen: screenView(screen, []), deviceKey: `${screen.id}.${secret}` };
 }
@@ -115,6 +163,23 @@ export async function authenticateDevice(header: string | undefined): Promise<Sc
 
 // ------------------------------------------------------------------ creatives
 
+/**
+ * Checks the first bytes of an upload against the type it claims, so a file named "image/png" that is
+ * really HTML or a script is refused before it is stored and served to screens and browsers.
+ */
+export function contentMatchesType(bytes: Buffer, mime: string): boolean {
+  const starts = (sig: number[], offset = 0) =>
+    bytes.length >= offset + sig.length && sig.every((b, i) => bytes[offset + i] === b);
+  switch (mime) {
+    case "image/png": return starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    case "image/jpeg": return starts([0xff, 0xd8, 0xff]);
+    case "image/webp": return starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8);
+    case "video/mp4": return starts([0x66, 0x74, 0x79, 0x70], 4);
+    case "video/webm": return starts([0x1a, 0x45, 0xdf, 0xa3]);
+    default: return false;
+  }
+}
+
 export async function uploadCreative(session: SessionClaims, input: Record<string, unknown>) {
   const title = clean(input.title, 120);
   const dataUrl = typeof input.dataUrl === "string" ? input.dataUrl : "";
@@ -124,6 +189,9 @@ export async function uploadCreative(session: SessionClaims, input: Record<strin
   if (!ALLOWED_MIME.has(mime)) throw new GovernanceError(415, "CREATIVE_TYPE", "Only PNG, JPEG, WebP, MP4 and WebM files can be sent to screens");
   const bytes = Buffer.from(match[2]!.replace(/\s/g, ""), "base64");
   if (!bytes.length || bytes.length > MAX_MEDIA_BYTES) throw new GovernanceError(413, "CREATIVE_SIZE", "The file must be between 1 byte and 8 MB");
+  if (!contentMatchesType(bytes, mime)) {
+    throw new GovernanceError(415, "CREATIVE_CONTENT", "The file's contents don't match its type. Send a real PNG, JPEG, WebP, MP4 or WebM file");
+  }
   const creative = {
     id: `cre-${randomBytes(6).toString("hex")}`, title, mime, sha256: sha256Hex(bytes), bytes,
     organizationId: session.organizationId, uploadedBy: session.sub, uploadedAt: new Date().toISOString(),

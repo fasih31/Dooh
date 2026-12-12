@@ -1,0 +1,245 @@
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import type { SessionClaims } from "../../auth/session";
+import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
+import { GovernanceError, registerScreen, reviewPermit } from "../../governance/service";
+import { setRecordStoreForTests } from "../records";
+import { cancelSubmission, decideSubmission, submitAd, bookableScreens } from "../submissions";
+import { governanceStore } from "../../governance/store";
+import {
+  adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, placeFor, quoteFor,
+  requestPayout, setListing,
+} from "../commerce";
+
+process.env["ORKIVA_AI_DISABLED"] = "true";
+// The reference ledger stands in for the payment provider in tests.
+process.env["ORKIVA_REFERENCE_BUILD"] = "true";
+
+const session = (over: Partial<SessionClaims>): SessionClaims => ({
+  sub: "usr-x", email: "x@demo", name: "X", initials: "X", role: "Regulator", portal: "compliance",
+  organizationId: "org-demo-authority", organizationName: "Demo Advertising Authority", homePath: "/app/regulator",
+  activePerspectiveId: "p", profile: "Reviewer", perspectives: [], sessionId: "s", authTime: 0, issuedAt: 0, exp: 0, ...over,
+});
+const regulator = session({});
+const owner = session({ sub: "usr-publisher", name: "Owner", role: "Publisher Operations User", portal: "publisher", organizationId: "org-marina", organizationName: "Marina Media Network" });
+const otherOwner = session({ sub: "usr-other", role: "Publisher Operations User", portal: "publisher", organizationId: "org-desert", organizationName: "Desert Screens" });
+const brand = session({ sub: "usr-advertiser", name: "Mara", role: "Campaign Manager", portal: "advertiser", organizationId: "org-northstar", organizationName: "Northstar Retail" });
+const otherBrand = session({ sub: "usr-smb", role: "Campaign Manager", portal: "advertiser", organizationId: "org-harbor", organizationName: "Harbor Coffee" });
+const team = session({ sub: "usr-admin", name: "Admin", role: "ORKIVA Platform Administrator", portal: "admin", organizationId: "org-orkiva", organizationName: "ORKIVA" });
+const png = `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("png-bytes-for-test")]).toString("base64")}`;
+// One starting time for the whole file, so two dates N days apart are exactly N days apart.
+const startedAt = Date.now();
+const inDays = (days: number) => new Date(startedAt + days * 86_400_000).toISOString();
+
+beforeEach(() => {
+  setGovernanceStoreForTests(createMemoryStore());
+  setRecordStoreForTests(null);
+});
+
+async function screen(by = owner, area = "Dubai Marina") {
+  const { screen: s } = await registerScreen(by, { name: `Screen ${area}`, area, venue: "Mall", permitRef: "P-1", permitExpiresOn: inDays(300).slice(0, 10) }, false);
+  await reviewPermit(regulator, s.id, { decision: "accept" });
+  return s;
+}
+
+test("only the screen's owner (or the team) can list it, with a sane price", async () => {
+  const s = await screen();
+  assert.equal((await bookableScreens()).length, 0, "unlisted screens can't be booked");
+  await assert.rejects(setListing(otherOwner, s.id, { dailyAed: 400 }), /not one of yours/);
+  await assert.rejects(setListing(brand, s.id, { dailyAed: 400 }), GovernanceError);
+  await assert.rejects(setListing(owner, s.id, { dailyAed: 2 }), /between/);
+  await assert.rejects(setListing(owner, s.id, { dailyAed: 400, latitude: 40, longitude: 10 }), /outside the UAE/);
+  const listed = await setListing(owner, s.id, { dailyAed: 400, slots: 2, latitude: 25.08, longitude: 55.14 });
+  assert.equal(listed.status, "active");
+  assert.equal((await bookableScreens())[0]!.dailyAed, 400);
+  assert.equal((await listListings(owner)).length, 1);
+  assert.equal((await listListings(otherOwner)).length, 0);
+  await setListing(team, s.id, { paused: true, pausedNote: "Maintenance" });
+  assert.equal((await bookableScreens()).length, 0, "paused screens can't be booked");
+});
+
+test("a booking is priced per day, holds a slot, and a full screen can't be double booked", async () => {
+  const s = await screen();
+  await setListing(owner, s.id, { dailyAed: 300, slots: 1 });
+  const quote = await quoteFor(brand, { screens: [s.id], validFrom: inDays(1), validTo: inDays(11) });
+  assert.equal(quote.days, 10);
+  assert.equal(quote.subtotalAed, 3000);
+  assert.equal(quote.vatAed, 150);
+  assert.equal(quote.totalAed, 3150);
+  const half = await quoteFor(brand, { screens: [s.id], validFrom: inDays(1), validTo: inDays(11), dailyHours: { start: "08:00", end: "20:00" } });
+  assert.equal(half.subtotalAed, 1500, "12 hours a day costs half");
+  const first = await submitAd(brand, { title: "Sale", dataUrl: png, screens: [s.id], validFrom: inDays(1), validTo: inDays(11) });
+  assert.equal(first.data.price?.totalAed, 3150);
+  await assert.rejects(submitAd(otherBrand, { title: "Clash", dataUrl: png, screens: [s.id], validFrom: inDays(5), validTo: inDays(8) }), /fully booked/);
+  // Dates that don't overlap are fine.
+  await submitAd(otherBrand, { title: "Later", dataUrl: png, screens: [s.id], validFrom: inDays(12), validTo: inDays(14) });
+  // A refusal frees the slot.
+  await decideSubmission(regulator, first.id, { decision: "refuse", note: "Needs a licence number" });
+  await submitAd(otherBrand, { title: "Now free", dataUrl: png, screens: [s.id], validFrom: inDays(5), validTo: inDays(8) });
+  const owned = await listBookings(owner);
+  assert.ok(owned.every((row) => row.data.lines.every((line) => line.ownerOrganizationId === "org-marina")));
+  assert.equal((await listBookings(brand)).length, 1);
+});
+
+test("approval issues an invoice, the brand pays it, and the owner earns it less the fee", async () => {
+  const a = await screen();
+  const b = await screen(otherOwner, "Deira");
+  await setListing(owner, a.id, { dailyAed: 1000 });
+  await setListing(otherOwner, b.id, { dailyAed: 500 });
+  const sent = await submitAd(brand, { title: "Launch", dataUrl: png, screens: [a.id, b.id], validFrom: inDays(2), validTo: inDays(4) });
+  const approved = await decideSubmission(regulator, sent.id, { decision: "approve" });
+  assert.ok(approved.data.invoiceId);
+  const [invoice] = await listInvoices(brand);
+  assert.equal(invoice!.status, "due");
+  assert.equal(invoice!.data.totalAed, 3150);
+  assert.equal((await listInvoices(otherBrand)).length, 0);
+  await assert.rejects(payInvoice(otherBrand, invoice!.id), /not found/);
+  await assert.rejects(listInvoices(owner), GovernanceError);
+  assert.equal((await ownerEarnings(owner)).totals.earnedAed, 0, "nothing is earned before payment");
+  const paid = await payInvoice(brand, invoice!.id);
+  assert.equal(paid.status, "paid");
+  assert.equal(paid.data.payment?.live, false);
+  await assert.rejects(payInvoice(brand, invoice!.id), /already paid/);
+
+  const mine = await ownerEarnings(owner);
+  assert.equal(mine.totals.grossAed, 2000);
+  assert.equal(mine.totals.feeAed, 300);
+  assert.equal(mine.totals.availableAed, 1700);
+  assert.equal((await ownerEarnings(otherOwner)).totals.availableAed, 850);
+
+  await assert.rejects(requestPayout(owner, { amountAed: 5000 }), /up to/);
+  const payout = await requestPayout(owner, {});
+  assert.equal(payout.data.amountAed, 1700);
+  assert.equal((await ownerEarnings(owner)).totals.availableAed, 0, "a requested payout can't be asked for twice");
+  await assert.rejects(decidePayout(owner, payout.id, { decision: "send" }), GovernanceError);
+  await assert.rejects(decidePayout(team, payout.id, { decision: "reject", note: "" }), /why/);
+  const sent2 = await decidePayout(team, payout.id, { decision: "send" });
+  assert.equal(sent2.status, "paid");
+  assert.equal((await ownerEarnings(owner)).totals.paidOutAed, 1700);
+
+  const admin = await adminOverview(team);
+  assert.equal(admin.totals.paidAed, 3150);
+  assert.equal(admin.totals.feesAed, 450);
+  assert.equal(admin.totals.bookingsConfirmed, 1);
+  await assert.rejects(adminOverview(brand), GovernanceError);
+});
+
+test("the team can record a bank transfer, and a rejected payout returns to the balance", async () => {
+  const a = await screen();
+  await setListing(owner, a.id, { dailyAed: 100 });
+  const sent = await submitAd(brand, { title: "Transfer", dataUrl: png, screens: [a.id], validFrom: inDays(1), validTo: inDays(2) });
+  await decideSubmission(regulator, sent.id, { decision: "approve" });
+  const [invoice] = await listInvoices(team);
+  await assert.rejects(markInvoicePaid(brand, invoice!.id, { reference: "TT-1234" }), GovernanceError);
+  await assert.rejects(markInvoicePaid(team, invoice!.id, { reference: "x" }), /reference/);
+  assert.equal((await markInvoicePaid(team, invoice!.id, { reference: "TT-1234" })).status, "paid");
+  const payout = await requestPayout(owner, {});
+  await decidePayout(team, payout.id, { decision: "reject", note: "Bank details missing" });
+  assert.equal((await ownerEarnings(owner)).totals.availableAed, 85);
+});
+
+test("the map shows brands only what they can book, and places unpinned screens in their area", async () => {
+  const listed = await screen();
+  const unlisted = await screen(owner, "Deira");
+  await setListing(owner, listed.id, { dailyAed: 250 });
+  const forBrand = await marketMap(brand);
+  assert.deepEqual(forBrand.screens.map((s) => s.id), [listed.id]);
+  const forOwner = await marketMap(owner);
+  assert.equal(forOwner.screens.length, 2);
+  const place = forOwner.screens.find((s) => s.id === unlisted.id)!;
+  assert.equal(place.pinned, false);
+  assert.ok(Math.abs(place.latitude - 25.2711) < 0.01 && Math.abs(place.longitude - 55.3075) < 0.01);
+  assert.equal(placeFor({ id: "x", area: "Nowhere" }, { latitude: 24.5, longitude: 54.4 }).pinned, true);
+});
+
+test("with no payment provider set up, paying and sending payouts say so and change nothing", async () => {
+  const a = await screen();
+  await setListing(owner, a.id, { dailyAed: 100 });
+  const sent = await submitAd(brand, { title: "No provider", dataUrl: png, screens: [a.id], validFrom: inDays(1), validTo: inDays(2) });
+  await decideSubmission(regulator, sent.id, { decision: "approve" });
+  const [invoice] = await listInvoices(brand);
+  const saved = { ref: process.env["ORKIVA_REFERENCE_BUILD"], url: process.env["PAYMENT_PROVIDER_URL"] };
+  process.env["ORKIVA_REFERENCE_BUILD"] = "false";
+  delete process.env["PAYMENT_PROVIDER_URL"];
+  try {
+    await assert.rejects(payInvoice(brand, invoice!.id), (error: unknown) => error instanceof GovernanceError && error.status === 503 && /switched on/.test(error.message));
+    assert.equal((await listInvoices(brand))[0]!.status, "due");
+    await markInvoicePaid(team, invoice!.id, { reference: "FT-55501" });
+    const payout = await requestPayout(owner, {});
+    await assert.rejects(decidePayout(team, payout.id, { decision: "send" }), (error: unknown) => error instanceof GovernanceError && error.status === 503);
+    assert.equal((await ownerEarnings(owner)).payouts[0]!.status, "requested");
+  } finally {
+    process.env["ORKIVA_REFERENCE_BUILD"] = saved.ref;
+    if (saved.url) process.env["PAYMENT_PROVIDER_URL"] = saved.url;
+  }
+});
+
+test("two brands asking for the last slot at once: one gets it", async () => {
+  const s = await screen();
+  await setListing(owner, s.id, { dailyAed: 200, slots: 1 });
+  const results = await Promise.allSettled([
+    submitAd(brand, { title: "First", dataUrl: png, screens: [s.id], validFrom: inDays(5), validTo: inDays(6) }),
+    submitAd(otherBrand, { title: "Second", dataUrl: png, screens: [s.id], validFrom: inDays(5), validTo: inDays(6) }),
+  ]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+  assert.equal((rejected.reason as GovernanceError).code, "SCREEN_FULL");
+});
+
+test("a double press on Pay charges once", async () => {
+  const s = await screen();
+  await setListing(owner, s.id, { dailyAed: 100 });
+  const sent = await submitAd(brand, { title: "Double press", dataUrl: png, screens: [s.id], validFrom: inDays(1), validTo: inDays(2) });
+  await decideSubmission(regulator, sent.id, { decision: "approve" });
+  const [invoice] = await listInvoices(brand);
+  const results = await Promise.allSettled([payInvoice(brand, invoice!.id), payInvoice(brand, invoice!.id)]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+});
+
+test("an owner lists where the screen is and what it is, and bookings must fall in its hours", async () => {
+  const s = await screen();
+  await assert.rejects(setListing(owner, s.id, { dailyAed: 300, resolution: "big" }), /1920x1080/);
+  await assert.rejects(setListing(owner, s.id, { dailyAed: 300, widthM: 500 }), /metres/);
+  await assert.rejects(setListing(owner, s.id, { dailyAed: 300, openFrom: "08:00" }), /hours the screen is on/);
+  await assert.rejects(setListing(owner, s.id, { dailyAed: 300, spotSeconds: 7 }), /seconds/);
+  await setListing(owner, s.id, { dailyAed: 300, building: "Marina Mall", street: "Sheikh Zayed Road", widthM: 6, heightM: 3, resolution: "1920 × 1080", openFrom: "08:00", openTo: "23:00", spotSeconds: 15 });
+  const listed = (await bookableScreens())[0]!;
+  assert.deepEqual(listed.details, { building: "Marina Mall", street: "Sheikh Zayed Road", widthM: 6, heightM: 3, resolution: "1920x1080", orientation: "landscape", openHours: { start: "08:00", end: "23:00" }, spotSeconds: 15 });
+  // A price-only save keeps the details.
+  await setListing(owner, s.id, { dailyAed: 350 });
+  assert.equal((await bookableScreens())[0]!.details.building, "Marina Mall");
+  await assert.rejects(quoteFor(brand, { screens: [s.id], validFrom: inDays(1), validTo: inDays(3), dailyHours: { start: "22:00", end: "02:00" } }), /on from 08:00 to 23:00/);
+  const fits = await quoteFor(brand, { screens: [s.id], validFrom: inDays(1), validTo: inDays(3), dailyHours: { start: "18:00", end: "23:00" } });
+  assert.equal(fits.lines.length, 1);
+  assert.ok((await marketMap(brand)).screens[0]!.details.street === "Sheikh Zayed Road");
+});
+
+test("a brand can cancel its ad before it starts unless it's paid, and the slots come back", async () => {
+  const s = await screen();
+  await setListing(owner, s.id, { dailyAed: 200, slots: 1 });
+  // Waiting: cancelling releases the hold.
+  const waiting = await submitAd(brand, { title: "Early", dataUrl: png, screens: [s.id], validFrom: inDays(2), validTo: inDays(4) });
+  await assert.rejects(cancelSubmission(otherBrand, waiting.id), /not found/);
+  await assert.rejects(cancelSubmission(owner, waiting.id), GovernanceError);
+  assert.equal((await cancelSubmission(brand, waiting.id)).status, "cancelled");
+  await assert.rejects(cancelSubmission(brand, waiting.id), /already cancelled/);
+  // Approved but unpaid: the approval is pulled, the invoice cancelled, the slot freed.
+  const approved = await submitAd(brand, { title: "Approved", dataUrl: png, screens: [s.id], validFrom: inDays(2), validTo: inDays(4) });
+  const decided = await decideSubmission(regulator, approved.id, { decision: "approve" });
+  await cancelSubmission(brand, approved.id);
+  const invoice = (await listInvoices(brand)).find((row) => row.id === decided.data.invoiceId)!;
+  assert.equal(invoice.status, "void");
+  await assert.rejects(payInvoice(brand, invoice.id), /already void/);
+  const approval = (await governanceStore().listApprovals()).find((row) => row.tid === decided.data.decision?.tid);
+  assert.ok(approval?.pulledAt, "screens are told not to play it");
+  // The one slot is free again.
+  const next = await submitAd(otherBrand, { title: "Next", dataUrl: png, screens: [s.id], validFrom: inDays(2), validTo: inDays(4) });
+  // Paid: only the ORKIVA team can cancel and refund it.
+  const paidAd = await decideSubmission(regulator, next.id, { decision: "approve" });
+  await payInvoice(otherBrand, paidAd.data.invoiceId!);
+  await assert.rejects(cancelSubmission(otherBrand, next.id), /ORKIVA team cancels it and refunds you/);
+  // Refused ads have nothing to cancel.
+  const refused = await submitAd(brand, { title: "Later", dataUrl: png, screens: [s.id], validFrom: inDays(10), validTo: inDays(12) });
+  await decideSubmission(regulator, refused.id, { decision: "refuse", note: "Missing licence" });
+  await assert.rejects(cancelSubmission(brand, refused.id), /refused/);
+});

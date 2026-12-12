@@ -15,7 +15,7 @@ export type ScreenDraft = {
   orientation?: string;
 };
 
-function family(category: string): string {
+export function family(category: string): string {
   const lower = category.toLowerCase();
   if (/transit|airport|metro/.test(lower)) return "transit";
   if (/luxury|premium/.test(lower)) return "luxury";

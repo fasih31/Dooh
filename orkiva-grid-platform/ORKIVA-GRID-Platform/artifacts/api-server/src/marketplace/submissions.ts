@@ -1,0 +1,210 @@
+import { randomBytes } from "node:crypto";
+import type { SessionClaims } from "../auth/session";
+import { aiConfigured } from "../ai/gateway";
+import { aiBudgetLeft } from "../ai/budget";
+import { runContentCheck } from "../ai/content-check";
+import { verdictFor, type ContentFinding } from "../ai/content-rules";
+import type { AiTrace } from "../ai/types";
+import { governanceStore } from "../governance/store";
+import { clean, GovernanceError, issueApproval, logAction, permitStatus, pullApproval, uploadCreative } from "../governance/service";
+import { validDailyHours, type DailyHours } from "../governance/token";
+import { notifyAdReceived, notifyAdWaiting, notifyCancelled, notifyDecision } from "./notify";
+import { recordStore, type StoredRecord, withLock } from "./records";
+import { spaceOf } from "./spaces";
+import { cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
+
+/**
+ * A brand sends an ad to the regulator in one step. ORKIVA checks it against
+ * the content rules (and with the model when it can), and the regulator then
+ * approves it in one click, which issues the signed approval screens obey.
+ */
+
+export type Submission = {
+  title: string;
+  creativeId: string;
+  mime: string;
+  sha256: string;
+  screens: string[];
+  validFrom: string;
+  validTo: string;
+  dailyHours?: DailyHours;
+  campaignId?: string;
+  copy: string;
+  check: { verdict: "clear" | "needs_changes" | "likely_refused"; summary: string; findings: ContentFinding[]; imageText: string | null; ai: AiTrace };
+  submittedBy: { id: string; name: string; organization: string };
+  /** The booking holding these screens, and the invoice once approved. */
+  bookingId?: string;
+  invoiceId?: string;
+  price?: { subtotalAed: number; vatAed: number; totalAed: number; days: number };
+  decision?: { by: string; name: string; at: string; note: string; tid?: string };
+  cancelled?: { by: string; name: string; at: string };
+};
+
+export type SubmissionStatus = "waiting" | "approved" | "refused" | "cancelled";
+
+const MAX_DAYS = 366;
+
+/** Screens a brand may pick: listed by their owner, open for bookings, with a valid permit. */
+export async function bookableScreens() {
+  const now = new Date();
+  const listings = new Map((await recordStore().list<Listing>("listing", { statuses: ["active"], limit: 2_000 })).map((row) => [row.id, row.data]));
+  return (await governanceStore().listScreens())
+    .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id) && !listings.get(screen.id)!.paused)
+    .map((screen) => {
+      const listing = listings.get(screen.id)!;
+      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, details: detailsOf(listing) };
+    })
+    .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
+}
+
+export async function submitAd(session: SessionClaims, input: Record<string, unknown>): Promise<StoredRecord<Submission>> {
+  if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only brands and agencies send ads for approval");
+  const store = governanceStore();
+  const screens = Array.isArray(input.screens) ? [...new Set(input.screens.map((id) => clean(id, 20)).filter(Boolean))] : [];
+  if (!screens.length || screens.length > 500) throw new GovernanceError(422, "SCREENS_REQUIRED", "Pick at least one screen, and at most 500");
+  const now = new Date();
+  for (const id of screens) {
+    const screen = await store.getScreen(id);
+    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", `Screen ${id} is not registered`);
+    if (permitStatus(screen, now) !== "valid") throw new GovernanceError(422, "SCREEN_PERMIT", `${screen.name} has no valid permit, so ads can't be approved for it`);
+  }
+  const validFrom = new Date(clean(input.validFrom, 40) || now.toISOString());
+  const validTo = new Date(clean(input.validTo, 40));
+  if (Number.isNaN(validFrom.getTime()) || Number.isNaN(validTo.getTime())) throw new GovernanceError(422, "WINDOW_INVALID", "Give the start and end dates");
+  if (validTo <= validFrom || validTo <= now) throw new GovernanceError(422, "WINDOW_INVALID", "The end must be after the start and in the future");
+  if (validTo.getTime() - validFrom.getTime() > MAX_DAYS * 86_400_000) throw new GovernanceError(422, "WINDOW_TOO_LONG", "An ad can run for at most one year per approval");
+  const rawHours = input.dailyHours as Partial<DailyHours> | undefined;
+  const dailyHours = rawHours?.start && rawHours.end ? { start: clean(rawHours.start, 5), end: clean(rawHours.end, 5) } : undefined;
+  if (!validDailyHours(dailyHours)) throw new GovernanceError(422, "HOURS_INVALID", "Hours must look like 07:00 and 23:00, and differ");
+  const copy = clean(input.copy, 600);
+  const title = clean(input.title, 120);
+  // Price it and check every screen has room before anything is uploaded.
+  const quote: Quote = await quoteBooking(screens, validFrom, validTo, dailyHours);
+
+  const creative = await uploadCreative(session, { title, dataUrl: input.dataUrl });
+  const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof input.dataUrl === "string"
+    ? [{ mediaType: creative.mime as "image/png" | "image/jpeg" | "image/webp", data: input.dataUrl.replace(/^data:[^,]+,/, "") }]
+    : [];
+  const useModel = aiConfigured() && aiBudgetLeft(session) && (photo.length === 0 || photo[0]!.data.length < 5 * 1024 * 1024 * 1.37);
+  const checked = await runContentCheck(
+    { headline: copy || title, body: copy && copy !== title ? title : undefined, flightStart: validFrom.toISOString().slice(0, 10), flightEnd: validTo.toISOString().slice(0, 10) },
+    { photo: useModel ? photo : [], useModel, skipReason: aiConfigured() ? "AI budget for this period is used up; rule pack only." : "No AI key configured; rule pack only." },
+  );
+  const verdict = verdictFor(checked.findings);
+  const at = now.toISOString();
+  const record: StoredRecord<Submission> = {
+    kind: "submission",
+    id: `sub-${randomBytes(6).toString("hex")}`,
+    organizationId: session.organizationId,
+    status: "waiting",
+    createdAt: at,
+    updatedAt: at,
+    data: {
+      title: creative.title, creativeId: creative.id, mime: creative.mime, sha256: creative.sha256, screens,
+      validFrom: validFrom.toISOString(), validTo: validTo.toISOString(), dailyHours,
+      campaignId: clean(input.campaignId, 80) || undefined, copy,
+      check: { ...verdict, findings: checked.findings, imageText: checked.imageText, ai: checked.trace },
+      submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
+    },
+  };
+  // The early quote fails fast before the upload; the hold checks again under a lock.
+  const { booking, quote: held } = await holdBooking(session, record.id, creative.title, { screens, from: validFrom, to: validTo, dailyHours });
+  record.data.bookingId = booking.id;
+  record.data.price = { subtotalAed: held.subtotalAed, vatAed: held.vatAed, totalAed: held.totalAed, days: held.days };
+  await recordStore().put(record);
+  await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict });
+  await notifyAdWaiting(record);
+  await notifyAdReceived(record, held.lines);
+  return record;
+}
+
+export async function listSubmissions(session: SessionClaims, statuses?: SubmissionStatus[]) {
+  const space = spaceOf(session);
+  if (space === "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Screen owners see approved ads on their screens, not the queue");
+  return recordStore().list<Submission>("submission", {
+    organizationId: space === "brands" ? session.organizationId : undefined,
+    statuses,
+    limit: 300,
+  });
+}
+
+/**
+ * A brand cancels its own ad. While it waits for the regulator, the held slots
+ * are released. Once approved, it can still be cancelled until it starts as
+ * long as the invoice isn't paid: the approval is pulled so no screen plays it,
+ * the slots are released and the invoice is cancelled. A paid ad is cancelled
+ * and refunded by the ORKIVA team.
+ */
+export async function cancelSubmission(session: SessionClaims, id: string) {
+  return withLock(`submission:${clean(id, 40)}`, () => cancelSubmissionNow(session, id));
+}
+
+async function cancelSubmissionNow(session: SessionClaims, id: string) {
+  if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the brand that sent an ad can cancel it");
+  const records = recordStore();
+  const found = await records.get<Submission>("submission", clean(id, 40));
+  if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That ad was not found");
+  if (found.status === "cancelled") throw new GovernanceError(409, "ALREADY_CANCELLED", "This ad is already cancelled");
+  if (found.status === "refused") throw new GovernanceError(409, "ALREADY_REFUSED", "This ad was refused, so nothing is booked or charged");
+  const wasApproved = found.status === "approved";
+  let voided = false;
+  await voidInvoice(session, wasApproved ? found.data.invoiceId : undefined, () => {
+    if (wasApproved && Date.parse(found.data.validFrom) <= Date.now())
+      throw new GovernanceError(409, "ALREADY_STARTED", "This ad has already started. Ask the ORKIVA team from Help to stop it.");
+    voided = wasApproved && Boolean(found.data.invoiceId);
+  });
+  if (wasApproved && found.data.decision?.tid) {
+    try { await pullApproval(session, found.data.decision.tid, "Cancelled by the brand before it started"); }
+    catch (error) { if ((error as { code?: string }).code !== "APPROVAL_NOT_ACTIVE") throw error; }
+  }
+  const lines = await cancelBooking(found.data.bookingId);
+  const at = new Date().toISOString();
+  const updated: StoredRecord<Submission> = { ...found, status: "cancelled", updatedAt: at, data: { ...found.data, cancelled: { by: session.sub, name: session.name, at } } };
+  await records.put(updated);
+  await logAction(session, "submission.cancelled", found.id, { wasApproved, invoiceVoided: voided });
+  await notifyCancelled(updated, lines, wasApproved, voided);
+  return updated;
+}
+
+export async function decideSubmission(session: SessionClaims, id: string, input: Record<string, unknown>) {
+  // One decision at a time per ad, so two regulators can't both approve it,
+  // or approve and refuse it, at the same moment.
+  return withLock(`submission:${clean(id, 40)}`, () => decideSubmissionNow(session, id, input));
+}
+
+async function decideSubmissionNow(session: SessionClaims, id: string, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "government") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the regulator approves or refuses ads");
+  const decision = input.decision === "approve" ? "approve" : input.decision === "refuse" ? "refuse" : null;
+  if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose approve or refuse");
+  const note = clean(input.note, 400);
+  if (decision === "refuse" && note.length < 5) throw new GovernanceError(422, "NOTE_REQUIRED", "Say why the ad is refused, so the brand can fix it");
+  const records = recordStore();
+  const found = await records.get<Submission>("submission", clean(id, 40));
+  if (!found) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That submission was not found");
+  if (found.status !== "waiting") throw new GovernanceError(409, "ALREADY_DECIDED", `This ad was already ${found.status}`);
+  const at = new Date().toISOString();
+  let tid: string | undefined;
+  if (decision === "approve") {
+    const approval = await issueApproval(session, {
+      creativeId: found.data.creativeId, screens: found.data.screens,
+      // An approval cannot start in the past; a late decision starts now.
+      validFrom: found.data.validFrom > at ? found.data.validFrom : at,
+      validTo: found.data.validTo, dailyHours: found.data.dailyHours, campaignId: found.data.campaignId, permitRef: found.id,
+    });
+    tid = approval.tid;
+  }
+  let invoiceId: string | undefined;
+  let invoice: Awaited<ReturnType<typeof confirmBooking>> = null;
+  if (decision === "approve") invoiceId = (invoice = await confirmBooking(session, found.data.bookingId))?.id;
+  else await releaseBooking(found.data.bookingId);
+  const updated: StoredRecord<Submission> = {
+    ...found,
+    status: decision === "approve" ? "approved" : "refused",
+    updatedAt: at,
+    data: { ...found.data, invoiceId, decision: { by: session.sub, name: session.name, at, note, tid } },
+  };
+  await records.put(updated);
+  await logAction(session, `submission.${updated.status}`, found.id, { tid: tid ?? null, note: note || null });
+  await notifyDecision(updated, invoice, invoice?.data.lines ?? []);
+  return updated;
+}

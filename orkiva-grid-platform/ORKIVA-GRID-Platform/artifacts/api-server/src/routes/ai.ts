@@ -16,6 +16,8 @@ import { describeRule, evaluateRule, parseRuleWithPatterns, SIGNALS, validateRul
 import { clearManualSignal, currentSignals, setManualSignal } from "../ai/signals";
 import { readPassportNotes } from "../ai/passport-notes";
 import { BRIEF_SCHEMA, mergeBrief, type ModelBrief } from "../ai/brief-merge";
+import { runContentCheck } from "../ai/content-check";
+import { aiBudgetLeft } from "../ai/budget";
 
 /**
  * AI features 1 to 5. Every route follows the platform rule: the model reads
@@ -33,17 +35,6 @@ const PUBLISHER_ROLES = ["Publisher Operations", "AI Administrator", "ORKIVA Adm
 const SIGNAL_ROLES = ["Operations / NOC", "Publisher Operations", "ORKIVA Admin"] as const;
 
 // ---------------------------------------------------------------- helpers
-
-/** A small per-person budget on model calls, on top of the API-wide rate limit. */
-const AI_CALLS_PER_WINDOW = Number(process.env["ORKIVA_AI_CALLS_PER_10_MIN"] ?? 40);
-const aiCalls = new Map<string, number[]>();
-function aiBudgetLeft(session: SessionClaims, now = Date.now()): boolean {
-  const recent = (aiCalls.get(session.sub) ?? []).filter((time) => now - time < 10 * 60_000);
-  if (recent.length >= AI_CALLS_PER_WINDOW) { aiCalls.set(session.sub, recent); return false; }
-  recent.push(now);
-  aiCalls.set(session.sub, recent);
-  return true;
-}
 
 function text(value: unknown, max: number): string {
   return typeof value === "string" ? value.slice(0, max) : "";
@@ -244,32 +235,6 @@ router.post("/ai/creative/legibility", async (req, res, next) => {
 
 // ---------------------------------------------------------------- feature 3: content and permit check
 
-type ModelFinding = { ruleId: string; title: string; severity: string; detail: string; fix: string; quote: string };
-const FINDINGS_SCHEMA = {
-  type: "object",
-  additionalProperties: false,
-  required: ["findings", "imageText"],
-  properties: {
-    imageText: { type: "string" },
-    findings: {
-      type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["ruleId", "title", "severity", "detail", "fix", "quote"],
-        properties: {
-          ruleId: { type: "string", enum: [...CONTENT_RULES.map((rule) => rule.id), "other"] },
-          title: { type: "string" },
-          severity: { type: "string", enum: ["high", "medium", "low"] },
-          detail: { type: "string" },
-          fix: { type: "string" },
-          quote: { type: "string" },
-        },
-      },
-    },
-  },
-};
-
 router.post("/ai/content-check", async (req, res, next) => {
   const session = requireRoles(req, res, CREATIVE_ROLES);
   if (!session) return;
@@ -283,35 +248,9 @@ router.post("/ai/content-check", async (req, res, next) => {
   const flightEnd = isoDate(req.body?.flightEnd);
   try {
     const input = { headline: clean["headline"] ?? headline, body: clean["body"], imageDescription: clean["imageDescription"], advertiserCategory: clean["advertiserCategory"], flightStart, flightEnd };
-    const ruleFindings = runContentRules(input);
-    let modelFindings: ContentFinding[] = [];
-    let imageText: string | null = null;
-    let trace = rulesTrace("content_check", aiConfigured() ? "AI budget for this period is used up; rule pack only." : "No AI key configured; rule pack only.", 60);
-    if (aiConfigured() && aiBudgetLeft(session)) {
-      const ruleList = CONTENT_RULES.map((rule) => `${rule.id}: ${rule.title}. ${rule.detail}`).join("\n");
-      const answer = await askForJson<{ findings: ModelFinding[]; imageText: string }>({
-        feature: "content_check",
-        system: `You pre-check ads for UAE digital out-of-home screens against common content norms, before a person sends them for approval. You never give a final ruling; you point out what a reviewer is likely to question. Use these rule ids where they fit, or "other":\n${ruleList}\nIf an image is attached, write any words it shows in imageText and judge the imagery too. Only report real issues, each with the exact words or the image detail in quote. ${SAFETY_NOTE}`,
-        prompt: `<copy>\nHeadline: ${input.headline}\nBody: ${input.body || "none"}\nImage description: ${input.imageDescription || "none"}\nAdvertiser category: ${input.advertiserCategory || "not stated"}\nFlight: ${flightStart ?? "not set"} to ${flightEnd ?? "not set"}\n</copy>`,
-        schema: FINDINGS_SCHEMA,
-        images: photo,
-        effort: "medium",
-      });
-      trace = answer.trace;
-      if (answer.value) {
-        imageText = answer.value.imageText.slice(0, 400) || null;
-        modelFindings = answer.value.findings.slice(0, 12).map((finding): ContentFinding => ({
-          ruleId: finding.ruleId === "other" ? `other-${finding.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}` : finding.ruleId,
-          title: finding.title.slice(0, 120),
-          severity: (["high", "medium", "low"].includes(finding.severity) ? finding.severity : "medium") as Severity,
-          detail: finding.detail.slice(0, 400),
-          fix: finding.fix.slice(0, 300),
-          matched: finding.quote ? [finding.quote.slice(0, 120)] : [],
-          source: "claude",
-        }));
-      }
-    }
-    const findings = mergeFindings(ruleFindings, modelFindings);
+    const useModel = aiConfigured() && aiBudgetLeft(session);
+    const checked = await runContentCheck(input, { photo, useModel, skipReason: aiConfigured() ? "AI budget for this period is used up; rule pack only." : "No AI key configured; rule pack only." });
+    const { findings, imageText, trace } = checked;
     const verdict = verdictFor(findings);
     const screenCount = Math.max(1, Math.min(500, Number(req.body?.screenCount) || 1));
     return res.json({

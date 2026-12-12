@@ -1,0 +1,203 @@
+import { getWorkspaceRequestHeaders } from './workspace-context';
+import { apiUrl } from './api-url';
+
+/** Client for the simple marketplace API (/api/market/...). */
+
+export type Space = 'brands' | 'owners' | 'government' | 'team';
+export type AiTrace = { feature: string; mode: 'claude' | 'rules'; model: string | null; confidence: number; reason: string; generatedAt: string };
+
+/** Mirrors the server: the regulator, then ORKIVA staff, then screen owners; everyone else is a brand. */
+const OWNER_ROLES = new Set(['Publisher / Media Owner', 'Venue Owner / Partner', 'Publisher Operations User', 'Publisher Administrator', 'Publisher Operations', 'Publisher Finance User']);
+export function spaceOf(session: { role: string; organizationId: string }): Space {
+  if (session.role === 'Regulator') return 'government';
+  if (session.organizationId.startsWith('org-orkiva')) return 'team';
+  if (OWNER_ROLES.has(session.role)) return 'owners';
+  return 'brands';
+}
+
+function friendlyError(status: number, message?: string): string {
+  if (status === 401) return 'Your session has ended. Sign in again to carry on.';
+  if (status === 429) return 'Too many requests in a short time. Wait a minute and try again.';
+  if (status >= 500 && (!message || message === 'The request could not be completed')) return 'Something went wrong on our side. Try again in a moment.';
+  return message ?? `The request failed (HTTP ${status}).`;
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = { 'content-type': 'application/json', ...getWorkspaceRequestHeaders(), ...(init?.headers as Record<string, string> | undefined) };
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(url), { ...init, headers });
+  } catch {
+    throw new Error("Couldn't reach ORKIVA. Check your connection and try again.");
+  }
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(friendlyError(response.status, body?.error));
+  return body as T;
+}
+const post = <T>(url: string, body: unknown) => request<T>(url, { method: 'POST', body: JSON.stringify(body) });
+const put = <T>(url: string, body: unknown) => request<T>(url, { method: 'PUT', body: JSON.stringify(body) });
+
+export type Stored<T> = { kind: string; id: string; organizationId: string; status: string; data: T; createdAt: string; updatedAt: string };
+
+export type Finding = { ruleId: string; title: string; severity: string; detail: string; fix: string; matched: string[]; source: 'rules' | 'claude' };
+export type Submission = {
+  title: string; creativeId: string; mime: string; sha256: string; screens: string[]; validFrom: string; validTo: string;
+  dailyHours?: { start: string; end: string }; copy: string;
+  check: { verdict: 'clear' | 'needs_changes' | 'likely_refused'; summary: string; findings: Finding[]; imageText: string | null; ai: AiTrace };
+  submittedBy: { id: string; name: string; organization: string };
+  bookingId?: string; invoiceId?: string; price?: { subtotalAed: number; vatAed: number; totalAed: number; days: number };
+  decision?: { by: string; name: string; at: string; note: string; tid?: string };
+  cancelled?: { by: string; name: string; at: string };
+};
+export type ScreenDetails = {
+  building: string; street: string; widthM: number | null; heightM: number | null; resolution: string;
+  orientation: 'landscape' | 'portrait' | null; openHours: { start: string; end: string } | null; spotSeconds: number;
+};
+export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; details: ScreenDetails };
+/** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
+export function describeScreen(d: ScreenDetails | undefined): string {
+  if (!d) return '';
+  return [
+    [d.building, d.street].filter(Boolean).join(', '),
+    d.widthM && d.heightM ? `${d.widthM} × ${d.heightM} m` : '',
+    d.resolution ? `${d.resolution.replace('x', ' × ')} px` : '',
+    d.orientation ?? '',
+    d.openHours ? `on ${d.openHours.start} to ${d.openHours.end}` : 'on all day',
+    `${d.spotSeconds}s per play`,
+  ].filter(Boolean).join(' · ');
+}
+
+export const bookableScreens = () => request<{ screens: BookableScreen[] }>('/api/market/screens');
+export const listSubmissions = (status?: string) => request<{ submissions: Array<Stored<Submission>> }>(`/api/market/submissions${status ? `?status=${status}` : ''}`);
+export const sendAd = (input: { title: string; copy: string; dataUrl: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) =>
+  post<Stored<Submission>>('/api/market/submissions', input);
+export const cancelAd = (id: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/cancel`, {});
+export const decide = (id: string, decision: 'approve' | 'refuse', note: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/decision`, { decision, note });
+export const creativeFileUrl = (id: string) => `/api/market/creatives/${encodeURIComponent(id)}/file`;
+export async function creativeBlobUrl(id: string): Promise<string> {
+  const response = await fetch(apiUrl(creativeFileUrl(id)), { headers: getWorkspaceRequestHeaders() });
+  if (!response.ok) throw new Error('The file could not be loaded');
+  return URL.createObjectURL(await response.blob());
+}
+
+export type AlertClaims = {
+  aid: string; kind: 'alert'; severity: 'emergency' | 'warning' | 'information'; headline: string; message: string; messageAr?: string;
+  areas: string[]; screens: string[]; validFrom: string; validTo: string; issuedBy: { name: string; organization: string }; issuedAt: string;
+};
+export type AlertRecord = { token: string; claims: AlertClaims; endedBy?: { name: string; at: string }; reachedNow?: number };
+export const listAlerts = () => request<{ alerts: Array<Stored<AlertRecord>> }>('/api/market/alerts');
+export const sendAlert = (input: { headline: string; message: string; messageAr?: string; severity: string; minutes: number; areas: string[] }) => post<Stored<AlertRecord>>('/api/market/alerts', input);
+export const endAlert = (id: string) => post<Stored<AlertRecord>>(`/api/market/alerts/${encodeURIComponent(id)}/end`, {});
+
+export type Written = { summary: string; tips: string[]; ai: AiTrace };
+export type AreaRow = {
+  area: string; screens: number; online: number; permits: { valid: number; expiringSoon: number; expired: number; missing: number };
+  approvalsIssued: number; approvalsPulled: number; plays: number; violations: number; playHours: number; alerts: number;
+};
+export type GovernmentReport = Written & {
+  period: { from: string; to: string; days: number };
+  totals: { screens: number; online: number; permitsValid: number; permitsExpiringSoon: number; permitsExpired: number; permitsMissing: number; approvalsIssued: number; approvalsPulled: number; plays: number; violations: number; playHours: number; alerts: number };
+  areas: AreaRow[]; fees: { perApprovalAed: number; totalAed: number } | null;
+};
+export const governmentReport = (days: number) => request<GovernmentReport>(`/api/market/reports?days=${days}`);
+
+export type AdResult = {
+  tid: string; title: string; state: 'running' | 'scheduled' | 'finished' | 'pulled'; validFrom: string; validTo: string;
+  screensBooked: number; screensPlayed: number; plays: number; hours: number; lastPlayedAt: string | null; pullReason: string | null;
+  topScreens: Array<{ screenId: string; name: string; area: string; plays: number; hours: number }>;
+};
+export type BrandResults = Written & { period: { from: string; to: string; days: number }; totals: { ads: number; running: number; plays: number; hours: number }; ads: AdResult[] };
+export const brandResults = (days: number) => request<BrandResults>(`/api/market/results?days=${days}`);
+
+export type HealthRow = { id: string; name: string; area: string; owner: string; state: 'good' | 'attention' | 'problem'; reasons: Array<{ code: string; level: string; text: string; fix: string }>; lastSeenAt: string | null; playsThisWeek: number };
+export type Health = Written & { counts: { good: number; attention: number; problem: number }; screens: HealthRow[] };
+export const screenHealth = () => request<Health>('/api/market/health');
+
+export type HourPrice = { hour: number; busy: number; cpm: number; band: 'peak' | 'normal' | 'quiet' };
+export type Pricing = {
+  venueType: string; floor: { suggestedCpm: number; rangeLow: number; rangeHigh: number; adjustments: string[]; basis: string; comparables: Array<{ id: string; name: string; location: string; cpm: number; footfall: number }> };
+  weekday: HourPrice[]; weekend: HourPrice[]; adjustPercent: { peak: number; normal: number; quiet: number }; explanation: string; note: string; ai: AiTrace;
+};
+export const hourlyPricing = (input: { category: string; location: string; footfall: number; resolution?: string }) => post<Pricing>('/api/market/pricing', input);
+
+export type AskAnswer = { space: Space; answer: string; actions: Array<{ id: string; label: string; path: string }>; ai: AiTrace };
+export const askOrkiva = (question: string) => post<AskAnswer>('/api/market/ask', { question });
+
+export type HelpArticle = { id: string; question: string; answer: string };
+export type SupportAnswer = { answer: string; answered: boolean; articles: HelpArticle[]; ai: AiTrace };
+export type Ticket = { subject: string; space: Space; organizationName: string; createdBy: { id: string; name: string }; messages: Array<{ from: 'customer' | 'team'; name: string; at: string; text: string }> };
+export const helpArticles = () => request<{ articles: HelpArticle[] }>('/api/market/help');
+export const askSupport = (question: string) => post<SupportAnswer>('/api/market/support/ask', { question });
+export const listTickets = (status?: string) => request<{ tickets: Array<Stored<Ticket>> }>(`/api/market/tickets${status ? `?status=${status}` : ''}`);
+export const openTicket = (subject: string, message: string) => post<Stored<Ticket>>('/api/market/tickets', { subject, message });
+export const replyTicket = (id: string, message: string, close = false) => post<Stored<Ticket>>(`/api/market/tickets/${encodeURIComponent(id)}/reply`, { message, close });
+
+export const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }) : '—');
+export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Written with AI' : 'Rules only (no AI key on the server)');
+
+// ------------------------------------------------------------------ listings, bookings, money
+
+export type Listing = {
+  screenId: string; screenName: string; area: string; venue: string; ownerOrganizationId: string; ownerName: string;
+  dailyAed: number; slots: number; latitude: number | null; longitude: number | null; paused: boolean; pausedNote?: string; details?: ScreenDetails; updatedBy: { name: string; at: string };
+};
+export type ListingRow = {
+  screenId: string; name: string; area: string; venue: string; owner: string; permitStatus: string; listing: Listing | null; bookedNow: number;
+  permitRef: string | null; permitExpiresOn: string | null; permitReviewNote: string | null;
+  latitude: number; longitude: number; pinned: boolean;
+};
+export const listListings = () => request<{ screens: ListingRow[] }>('/api/market/listings');
+export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number };
+export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'paused' | 'pausedNote'>> & DetailsInput) =>
+  put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
+
+export type BookingLine = { screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number };
+export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; vatAed: number; totalAed: number };
+export const quote = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Quote>('/api/market/quote', input);
+export type Booking = { submissionId: string | null; title: string; brandName: string; from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; invoiceId?: string };
+export const listBookings = () => request<{ bookings: Array<Stored<Booking>> }>('/api/market/bookings');
+
+export type Invoice = {
+  bookingId: string; submissionId: string | null; title: string; brandName: string; from: string; to: string; lines: BookingLine[];
+  subtotalAed: number; vatAed: number; totalAed: number; feeRate: number; issuedAt: string; dueOn: string;
+  payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
+};
+export type InvoiceRow = Stored<Invoice> & { overdue: boolean };
+export const listInvoices = () => request<{ invoices: InvoiceRow[] }>('/api/market/invoices');
+export const payInvoice = (id: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/pay`, {});
+export const markInvoicePaid = (id: string, reference: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/mark-paid`, { reference });
+
+export type Payout = {
+  ownerOrganizationId: string; ownerName: string; amountAed: number; requestedBy: string; requestedAt: string;
+  decision?: { by: string; at: string; note: string; provider?: string; reference?: string; live?: boolean };
+};
+export type Earnings = {
+  totals: { grossAed: number; feeAed: number; earnedAed: number; paidOutAed: number; availableAed: number };
+  feePercent: number;
+  earnings: Array<{ invoiceId: string; title: string; brandName: string; screenName: string; from: string; to: string; paidAt: string; grossAed: number; feeAed: number; netAed: number }>;
+  payouts: Array<Stored<Payout>>;
+};
+export const ownerEarnings = () => request<Earnings>('/api/market/earnings');
+export const requestPayout = (amountAed?: number) => post<Stored<Payout>>('/api/market/payouts', amountAed === undefined ? {} : { amountAed });
+export const decidePayout = (id: string, decision: 'send' | 'reject' | 'paid-by-transfer', note = '', reference = '') =>
+  post<Stored<Payout>>(`/api/market/payouts/${encodeURIComponent(id)}/decision`, { decision, note, ...(reference ? { reference } : {}) });
+
+export type MapScreen = {
+  id: string; name: string; area: string; venue: string; owner: string; mine: boolean; dailyAed: number | null; slots: number | null; freeSlots: number | null;
+  online: boolean; permitStatus: string; paused: boolean; bookable: boolean; latitude: number; longitude: number; pinned: boolean; details?: ScreenDetails;
+};
+export const marketMap = () => request<{ space: Space; screens: MapScreen[] }>('/api/market/map');
+
+export type AdminOverview = {
+  totals: {
+    screens: number; online: number; listed: number; paused: number; unlisted: number; bookingsHeld: number; bookingsConfirmed: number; adsWaiting: number;
+    invoicesDue: number; dueAed: number; invoicesOverdue: number; paidAed: number; feesAed: number;
+    payoutsRequested: number; payoutsRequestedAed: number; payoutsPaidAed: number; openTickets: number; feePercent: number;
+  };
+  payouts: Array<Stored<Payout>>;
+  invoices: InvoiceRow[];
+  organizations: Array<{ id: string; name: string; kind: 'owner' | 'brand'; screens: number; bookings: number; spentAed: number }>;
+};
+export const adminOverview = () => request<AdminOverview>('/api/market/admin');
+
+export const aed = (value: number) => `AED ${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;

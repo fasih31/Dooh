@@ -89,3 +89,23 @@ export function msUntilPlayEnds(claims: ApprovalClaims, at = new Date()): number
   }
   return Math.max(0, remaining);
 }
+
+export type ScreenAlert = {
+  aid: string; kind: 'alert'; severity: 'emergency' | 'warning' | 'information'; headline: string; message: string; messageAr?: string;
+  screens: string[]; validFrom: string; validTo: string; issuedBy: { name: string; organization: string };
+};
+
+/** Checks an emergency message ("oga1") with the same pinned regulator key. */
+export async function verifyAlertToken(token: string, key: CryptoKey): Promise<ScreenAlert | null> {
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'oga1') return null;
+  const [prefix, payload, signature] = parts as [string, string, string];
+  try {
+    const ok = await crypto.subtle.verify({ name: 'Ed25519' }, key, b64urlToBytes(signature) as BufferSource, new TextEncoder().encode(`${prefix}.${payload}`));
+    if (!ok) return null;
+    const claims = JSON.parse(new TextDecoder().decode(b64urlToBytes(payload))) as ScreenAlert;
+    return claims.kind === 'alert' && claims.aid && Array.isArray(claims.screens) ? claims : null;
+  } catch {
+    return null;
+  }
+}

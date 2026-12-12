@@ -12,6 +12,10 @@ const migrations = [
   "0001_production_foundation.sql",
   "0002_plans_and_preferences.sql",
   "0003_screen_governance.sql",
+  "0004_marketplace_records.sql",
+  "0005_marketplace_commerce.sql",
+  "0006_password_accounts_and_email.sql",
+  "0007_permit_review.sql",
 ] as const;
 
 export function persistenceMode(): "postgresql" | "reference-memory" {
@@ -69,10 +73,10 @@ export async function initializeDatabase(): Promise<void> {
       client.release();
     }
   }
-  const required = await pool.query<{ organizations: string | null; plans: string | null; preferences: string | null; ledger: string | null }>(
-    "select to_regclass('public.organizations')::text organizations, to_regclass('public.ai_plans')::text plans, to_regclass('public.user_preferences')::text preferences, to_regclass('public.governance_ledger')::text ledger",
+  const required = await pool.query<{ organizations: string | null; plans: string | null; preferences: string | null; ledger: string | null; records: string | null }>(
+    "select to_regclass('public.organizations')::text organizations, to_regclass('public.ai_plans')::text plans, to_regclass('public.user_preferences')::text preferences, to_regclass('public.governance_ledger')::text ledger, to_regclass('public.orkiva_records')::text records",
   );
-  if (!required.rows[0]?.organizations || !required.rows[0]?.plans || !required.rows[0]?.preferences || !required.rows[0]?.ledger)
+  if (!required.rows[0]?.organizations || !required.rows[0]?.plans || !required.rows[0]?.preferences || !required.rows[0]?.ledger || !required.rows[0]?.records)
     throw new Error("ORKIVA database schema is incomplete; run every bundled migration before accepting traffic");
   await pool.query(
     `insert into orkiva_environment_registry(singleton, environment) values (true, $1)

@@ -16,7 +16,10 @@ const EXAMPLES = [
 const OBJECTIVE_LABEL: Record<string, string> = { awareness: 'Awareness', store_visits: 'Store visits', launch: 'Launch', app_installs: 'App installs', event: 'Event', recruitment: 'Recruitment' };
 
 export function Planner() {
-  const [brief, setBrief] = useState(EXAMPLES[0]!);
+  const [brief, setBrief] = useState(() => {
+    const given = typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('brief') ?? '';
+    return given.trim() ? given.slice(0, 2000) : EXAMPLES[0]!;
+  });
   const [budget, setBudget] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -91,7 +94,7 @@ export function Planner() {
       <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[720px] text-left text-[11px]"><thead className="font-mono text-[9px] uppercase tracking-[.12em] text-muted-foreground"><tr><th className="py-2">Screen</th><th>Share</th><th>Spend</th><th>CPM</th><th>Impressions</th><th>Plays a day</th><th>Why</th></tr></thead>
         <tbody>{plan.lines.map((line) => <tr key={line.screenId} className="border-t border-border/70 align-top"><td className="py-2.5"><div className="font-bold">{line.screenName}</div><div className="text-[10px] text-muted-foreground"><MapPin size={10} className="inline" /> {line.location} · {line.category}</div></td><td className="font-mono">{line.allocationPercent}%</td><td className="font-mono">{aed(line.spendAed)}</td><td className="font-mono">{line.cpm}</td><td className="font-mono">{compact(line.impressions)}</td><td className="font-mono">{line.playsPerDay}</td><td className="text-[10px] text-muted-foreground">{line.reasons.join(' · ')}</td></tr>)}</tbody></table></div>
       {plan.risks.length > 0 && <div className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/10 p-3 text-[11px]"><div className="font-bold">Check before approving</div><ul className="mt-1 list-disc pl-5">{plan.risks.map((risk) => <li key={risk}>{risk}</li>)}</ul></div>}
-      {approved && <div data-testid="status-plan-approved" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200"><span className="flex items-center gap-2"><Check size={14} />Approval saved with your name and organization.</span><Link href="/campaigns/new" className="ml-auto text-primary underline underline-offset-2">Continue to campaign build</Link></div>}
+      {approved && <div data-testid="status-plan-approved" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-200"><span className="flex items-center gap-2"><Check size={14} />Approval saved with your name and organization.</span><Link href="/send-ad" className="ml-auto text-primary underline underline-offset-2">Send the ad for approval</Link></div>}
       {!result?.requestId && <p className="mt-3 text-[10px] text-muted-foreground">Saving and approving plans needs the database; this environment shows the plans only.</p>}
       <p className="mt-4 text-[10px] text-muted-foreground">{result?.approval}</p>
     </section>}

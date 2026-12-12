@@ -1,0 +1,120 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import { MapPin } from 'lucide-react';
+import { Link } from 'wouter';
+import { aed, describeScreen, marketMap, type MapScreen } from '@/lib/market-client';
+import { card, field, Loading, Page, Problem, primary, quiet, useLoad } from '@/pages/market';
+
+/**
+ * Every real screen on one map. Brands see the screens they can book now,
+ * with the price per day and free slots; owners see their own screens;
+ * the government and the ORKIVA team see the whole network.
+ */
+
+const DEFAULT_STYLE = 'https://demotiles.maplibre.org/style.json';
+
+function colour(screen: MapScreen) {
+  if (!screen.online && screen.permitStatus === 'valid') return '#f59e0b';
+  if (screen.permitStatus !== 'valid' || screen.paused) return '#ef4444';
+  return screen.bookable ? '#10b981' : '#64748b';
+}
+
+function stateText(screen: MapScreen) {
+  if (screen.permitStatus !== 'valid') return `Permit ${screen.permitStatus}`;
+  if (screen.paused) return 'Not taking bookings';
+  if (screen.dailyAed === null) return 'No price yet';
+  if (!screen.freeSlots) return 'Full today';
+  return `${screen.freeSlots} of ${screen.slots} slots free`;
+}
+
+export function MarketMapPage() {
+  const data = useLoad(() => marketMap());
+  const [area, setArea] = useState('');
+  const [selectedId, setSelectedId] = useState('');
+  const [mapError, setMapError] = useState('');
+  const node = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const markers = useRef<Marker[]>([]);
+
+  const screens = useMemo(() => (data.data?.screens ?? []).filter((s) => !area || s.area === area), [data.data, area]);
+  const areas = useMemo(() => [...new Set((data.data?.screens ?? []).map((s) => s.area))].sort(), [data.data]);
+  const selected = screens.find((s) => s.id === selectedId) ?? null;
+  const brand = data.data?.space === 'brands';
+
+  useEffect(() => {
+    if (!node.current || mapRef.current || !data.data) return;
+    let map: MapLibreMap;
+    try {
+      map = new maplibregl.Map({
+        container: node.current,
+        style: (import.meta.env.VITE_MAP_STYLE_URL as string | undefined) || DEFAULT_STYLE,
+        center: [55.27, 25.2], zoom: 9.5, attributionControl: false,
+      });
+    } catch {
+      // Some browsers and older phones can't draw the map (no WebGL). The list beside it still works.
+      setMapError("This browser can't draw the map, so pick a screen from the list.");
+      return;
+    }
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+    map.on('error', (event) => setMapError(event.error?.message || 'The base map could not load. The list still works.'));
+    mapRef.current = map;
+    return () => { markers.current.forEach((m) => m.remove()); markers.current = []; map.remove(); mapRef.current = null; };
+  }, [data.data]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    markers.current.forEach((m) => m.remove());
+    markers.current = screens.map((screen) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.setAttribute('aria-label', screen.name);
+      dot.style.cssText = `width:${screen.id === selectedId ? 22 : 16}px;height:${screen.id === selectedId ? 22 : 16}px;border-radius:999px;border:3px solid white;box-shadow:0 1px 6px rgba(0,0,0,.35);background:${colour(screen)};cursor:pointer`;
+      dot.addEventListener('click', () => setSelectedId(screen.id));
+      return new maplibregl.Marker({ element: dot }).setLngLat([screen.longitude, screen.latitude]).addTo(map);
+    });
+    if (screens.length && !selectedId) {
+      const bounds = new maplibregl.LngLatBounds();
+      screens.forEach((s) => bounds.extend([s.longitude, s.latitude]));
+      map.fitBounds(bounds, { padding: 60, maxZoom: 13, duration: 0 });
+    }
+  }, [screens, selectedId]);
+
+  const focus = (screen: MapScreen) => {
+    setSelectedId(screen.id);
+    mapRef.current?.flyTo({ center: [screen.longitude, screen.latitude], zoom: 14 });
+  };
+
+  return <Page testId="market-map" title="Screen map" intro={brand ? 'Every screen you can book today, with its price per day and free slots. Pick one to send an ad to it.' : 'Every screen, where it is and how it is doing. Green is open for bookings, amber is offline, red has a permit or booking problem.'}>
+    <Problem text={data.error || mapError} />
+    {!data.data ? (data.error ? null : <Loading />) : <div className={`${card} grid gap-0 overflow-hidden p-0 lg:grid-cols-[340px_1fr]`}>
+      <aside className="order-2 max-h-[45vh] space-y-2 overflow-y-auto lg:max-h-[620px] border-t border-border p-4 lg:order-1 lg:border-r lg:border-t-0">
+        <select aria-label="Area" className={field} value={area} onChange={(e) => { setArea(e.target.value); setSelectedId(''); }}>
+          <option value="">All areas ({data.data.screens.length})</option>
+          {areas.map((a) => <option key={a}>{a}</option>)}
+        </select>
+        {screens.length === 0 && <p className="text-[12px] text-muted-foreground">{brand ? 'No screens are open for booking yet.' : 'No screens here yet.'}</p>}
+        {screens.map((s) => <button key={s.id} onClick={() => focus(s)} className={`w-full rounded-lg border p-3 text-left text-[12px] ${s.id === selectedId ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
+          <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour(s) }} /><b className="truncate">{s.name}</b></div>
+          <div className="mt-1 text-muted-foreground">{s.area} · {s.venue}{s.mine ? ' · yours' : ''}</div>
+          <div className="mt-1">{s.dailyAed !== null ? `${aed(s.dailyAed)} a day · ` : ''}{stateText(s)}</div>
+        </button>)}
+      </aside>
+      <div className="relative order-1 h-[55vh] min-h-[320px] lg:order-2 lg:h-auto lg:min-h-[560px]">
+        <div ref={node} className="absolute inset-0" />
+        {selected && <div className="absolute bottom-3 left-3 right-3 max-h-[70%] overflow-y-auto rounded-xl bg-card/95 p-4 text-[12px] shadow-lg backdrop-blur sm:right-auto sm:w-[320px]">
+          <div className="flex items-start gap-2"><MapPin size={14} className="mt-0.5 text-primary" /><div><b className="text-[14px]">{selected.name}</b><div className="text-muted-foreground">{selected.area} · {selected.venue} · {selected.owner}</div></div></div>
+          {describeScreen(selected.details) && <div className="mt-2 text-muted-foreground">{describeScreen(selected.details)}</div>}
+          <div className="mt-2">{selected.dailyAed !== null ? `${aed(selected.dailyAed)} a day. ` : ''}{stateText(selected)}. {selected.online ? 'Online now.' : 'Offline.'}</div>
+          {!selected.pinned && <div className="mt-1 text-[11px] text-muted-foreground">Shown at the centre of {selected.area}; the owner hasn't pinned the exact spot.</div>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {brand && selected.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(selected.id)}`} className={primary}>Send an ad here</Link>}
+            {selected.mine && <Link href="/listings" className={quiet}>Edit price and slots</Link>}
+          </div>
+        </div>}
+      </div>
+    </div>}
+  </Page>;
+}

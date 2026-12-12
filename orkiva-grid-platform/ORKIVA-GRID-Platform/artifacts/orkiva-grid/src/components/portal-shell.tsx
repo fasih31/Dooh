@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Activity,
   ArrowLeftRight,
@@ -38,6 +38,9 @@ import { Link, useLocation } from "wouter";
 import { GlobalCommand } from "@/components/global-command";
 import { ProductGuide } from "@/components/product-guide";
 import { useWorkspace, type PortalId } from "@/lib/workspace-context";
+import { AskOrkiva } from "@/components/ask-orkiva";
+import { navigationFor, spaceNames } from "@/components/space-nav";
+import { spaceOf } from "@/lib/market-client";
 
 type NavItem = {
   href: string;
@@ -66,658 +69,6 @@ const portalNames: Record<PortalId, string> = {
   "ai-admin": "AI control",
   "workspace-admin": "Organization administration",
   admin: "Platform administration",
-};
-
-const navigation: Record<PortalId, NavItem[]> = {
-  advertiser: [
-    {
-      href: "/app/advertiser",
-      label: "Overview",
-      icon: Gauge,
-      exact: true,
-      group: "Work",
-    },
-    {
-      href: "/marketplace",
-      label: "Marketplace",
-      icon: Compass,
-      group: "Work",
-    },
-    {
-      href: "/marketplace?view=map",
-      label: "Live site map",
-      icon: Map,
-      group: "Work",
-    },
-    {
-      href: "/planner",
-      label: "AI campaign planner",
-      icon: Sparkles,
-      group: "Work",
-    },
-    { href: "/campaigns", label: "Campaigns", icon: Target, group: "Work" },
-    { href: "/studio", label: "Creative Studio", icon: Palette, group: "Work" },
-    {
-      href: "/finance",
-      label: "Billing & spend",
-      icon: CircleDollarSign,
-      group: "Insights",
-    },
-    {
-      href: "/reports",
-      label: "Reports & evidence",
-      icon: BarChart3,
-      group: "Insights",
-    },
-    {
-      href: "/app/trust",
-      label: "Trust & data rights",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/operations",
-      label: "Support",
-      icon: Headphones,
-      group: "Account",
-    },
-    {
-      href: "/settings",
-      label: "Profile & settings",
-      icon: Settings2,
-      group: "Account",
-    },
-  ],
-  agency: [
-    {
-      href: "/app/agency",
-      label: "Client portfolio",
-      icon: BriefcaseBusiness,
-      exact: true,
-      group: "Work",
-    },
-    {
-      href: "/marketplace",
-      label: "Marketplace",
-      icon: Compass,
-      group: "Work",
-    },
-    { href: "/planner", label: "Client plans", icon: Sparkles, group: "Work" },
-    {
-      href: "/app/approvals",
-      label: "Approvals",
-      icon: ClipboardCheck,
-      group: "Work",
-    },
-    { href: "/campaigns", label: "Campaigns", icon: Target, group: "Work" },
-    { href: "/studio", label: "Creative Studio", icon: Palette, group: "Work" },
-    {
-      href: "/finance",
-      label: "Client billing",
-      icon: CircleDollarSign,
-      group: "Insights",
-    },
-    {
-      href: "/reports",
-      label: "Client reports",
-      icon: BarChart3,
-      group: "Insights",
-    },
-    {
-      href: "/activity",
-      label: "Activity & evidence",
-      icon: Activity,
-      group: "Insights",
-    },
-    {
-      href: "/app/trust",
-      label: "Trust & data rights",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/operations",
-      label: "Support",
-      icon: Headphones,
-      group: "Account",
-    },
-    {
-      href: "/settings",
-      label: "Profile & settings",
-      icon: Settings2,
-      group: "Account",
-    },
-  ],
-  publisher: [
-    {
-      href: "/app/regulator",
-      label: "Screen governance",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/app/publisher",
-      label: "My overview",
-      icon: Gauge,
-      exact: true,
-      group: "Operate",
-    },
-    {
-      href: "/screenos/publisher",
-      label: "My screens",
-      icon: Monitor,
-      group: "Operate",
-    },
-    {
-      href: "/screenos/publisher/assets/new",
-      label: "Add a screen",
-      icon: Compass,
-      group: "Operate",
-    },
-    {
-      href: "/screenos/exchange",
-      label: "Bookings & pricing",
-      icon: Layers3,
-      group: "Operate",
-    },
-    {
-      href: "/campaigns",
-      label: "Advertising campaigns",
-      icon: Target,
-      group: "Operate",
-    },
-    {
-      href: "/screenos/edge",
-      label: "Screen health",
-      icon: Radar,
-      group: "Operate",
-    },
-    {
-      href: "/finance",
-      label: "Revenue & payouts",
-      icon: CircleDollarSign,
-      group: "Insights",
-    },
-    {
-      href: "/reports",
-      label: "Revenue & proof reports",
-      icon: BarChart3,
-      group: "Insights",
-    },
-    {
-      href: "/activity",
-      label: "Network activity",
-      icon: Activity,
-      group: "Insights",
-    },
-    {
-      href: "/app/trust",
-      label: "Trust & data rights",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/operations",
-      label: "Support",
-      icon: Headphones,
-      group: "Account",
-    },
-    {
-      href: "/settings",
-      label: "Profile & settings",
-      icon: Settings2,
-      group: "Account",
-    },
-  ],
-  creative: [
-    {
-      href: "/app/creative",
-      label: "Production overview",
-      icon: Gauge,
-      exact: true,
-      group: "Work",
-    },
-    { href: "/studio", label: "Creative Studio", icon: Palette, group: "Work" },
-    {
-      href: "/app/approvals",
-      label: "Reviews & feedback",
-      icon: ClipboardCheck,
-      group: "Work",
-    },
-    {
-      href: "/campaigns",
-      label: "Campaign context",
-      icon: Target,
-      group: "Work",
-    },
-    {
-      href: "/reports",
-      label: "Evidence reports",
-      icon: FileCheck2,
-      group: "Insights",
-    },
-    {
-      href: "/activity",
-      label: "Decision history",
-      icon: Activity,
-      group: "Insights",
-    },
-    {
-      href: "/app/trust",
-      label: "Policies & data rights",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/operations",
-      label: "Support",
-      icon: Headphones,
-      group: "Account",
-    },
-    {
-      href: "/settings",
-      label: "Profile & settings",
-      icon: Settings2,
-      group: "Account",
-    },
-  ],
-  approver: [
-    {
-      href: "/app/approvals",
-      label: "Decision queue",
-      icon: ClipboardCheck,
-      exact: true,
-      group: "Work",
-    },
-    {
-      href: "/campaigns",
-      label: "Campaign review",
-      icon: Target,
-      group: "Work",
-    },
-    { href: "/studio", label: "Creative review", icon: Palette, group: "Work" },
-    {
-      href: "/screenos/transactions",
-      label: "Transaction context",
-      icon: Layers3,
-      group: "Work",
-    },
-    { href: "/reports", label: "Evidence", icon: FileCheck2, group: "Govern" },
-    {
-      href: "/activity",
-      label: "Decision log",
-      icon: Activity,
-      group: "Govern",
-    },
-    {
-      href: "/app/trust",
-      label: "Policies & data rights",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/operations",
-      label: "Support",
-      icon: Headphones,
-      group: "Account",
-    },
-    {
-      href: "/settings",
-      label: "Profile & settings",
-      icon: Settings2,
-      group: "Account",
-    },
-  ],
-  finance: [
-    {
-      href: "/app/finance",
-      label: "Finance overview",
-      icon: Gauge,
-      exact: true,
-      group: "Work",
-    },
-    {
-      href: "/finance",
-      label: "Billing & settlements",
-      icon: CircleDollarSign,
-      group: "Work",
-    },
-    {
-      href: "/screenos/transactions",
-      label: "Orders & transactions",
-      icon: Layers3,
-      group: "Work",
-    },
-    {
-      href: "/reports",
-      label: "Statements & reports",
-      icon: BarChart3,
-      group: "Insights",
-    },
-    {
-      href: "/activity",
-      label: "Finance audit",
-      icon: Activity,
-      group: "Govern",
-    },
-    {
-      href: "/app/trust",
-      label: "Trust & data rights",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/operations",
-      label: "Support",
-      icon: Headphones,
-      group: "Account",
-    },
-    {
-      href: "/settings",
-      label: "Profile & settings",
-      icon: Settings2,
-      group: "Account",
-    },
-  ],
-  operations: [
-    {
-      href: "/app/regulator",
-      label: "Screen governance",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/app/operations",
-      label: "Operations overview",
-      icon: Gauge,
-      exact: true,
-      group: "Operate",
-    },
-    {
-      href: "/screenos/edge",
-      label: "Device fleet",
-      icon: Radar,
-      group: "Operate",
-    },
-    {
-      href: "/screenos",
-      label: "Campaign health",
-      icon: Target,
-      group: "Operate",
-    },
-    {
-      href: "/operations",
-      label: "Incidents & support",
-      icon: Headphones,
-      group: "Operate",
-    },
-    {
-      href: "/reports",
-      label: "Operational evidence",
-      icon: FileCheck2,
-      group: "Insights",
-    },
-    {
-      href: "/activity",
-      label: "Operations log",
-      icon: Activity,
-      group: "Govern",
-    },
-    {
-      href: "/app/trust",
-      label: "Security & trust",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/settings",
-      label: "Profile & settings",
-      icon: Settings2,
-      group: "Account",
-    },
-  ],
-  compliance: [
-    {
-      href: "/app/regulator",
-      label: "Screen governance",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/app/compliance",
-      label: "Review overview",
-      icon: ClipboardCheck,
-      exact: true,
-      group: "Work",
-    },
-    {
-      href: "/screenos/transactions",
-      label: "Decision queue",
-      icon: Layers3,
-      group: "Work",
-    },
-    {
-      href: "/studio",
-      label: "Creative compliance",
-      icon: Palette,
-      group: "Work",
-    },
-    {
-      href: "/app/trust",
-      label: "Policies & data rights",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/activity",
-      label: "Compliance audit",
-      icon: Activity,
-      group: "Govern",
-    },
-    {
-      href: "/reports",
-      label: "Evidence exports",
-      icon: FileCheck2,
-      group: "Insights",
-    },
-    {
-      href: "/operations",
-      label: "Support",
-      icon: Headphones,
-      group: "Account",
-    },
-    {
-      href: "/settings",
-      label: "Profile & settings",
-      icon: Settings2,
-      group: "Account",
-    },
-  ],
-  "ai-admin": [
-    {
-      href: "/app/ai-control",
-      label: "AI overview",
-      icon: Bot,
-      exact: true,
-      group: "Operate",
-    },
-    {
-      href: "/screenos/control",
-      label: "Models & authority",
-      icon: ShieldCheck,
-      group: "Operate",
-    },
-    {
-      href: "/planner",
-      label: "Planner evaluation",
-      icon: Sparkles,
-      group: "Operate",
-    },
-    {
-      href: "/app/trust",
-      label: "Terms & data policy",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    { href: "/activity", label: "AI audit", icon: Activity, group: "Govern" },
-    {
-      href: "/reports",
-      label: "Model reports",
-      icon: BarChart3,
-      group: "Insights",
-    },
-    {
-      href: "/operations",
-      label: "Support",
-      icon: Headphones,
-      group: "Account",
-    },
-    {
-      href: "/settings",
-      label: "Profile & settings",
-      icon: Settings2,
-      group: "Account",
-    },
-  ],
-  "workspace-admin": [
-    {
-      href: "/app/workspace-admin",
-      label: "Access overview",
-      icon: ShieldCheck,
-      exact: true,
-      group: "Manage",
-    },
-    {
-      href: "/workspace",
-      label: "Members & profiles",
-      icon: Users,
-      group: "Manage",
-    },
-    {
-      href: "/app/trust",
-      label: "Security & trust",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/reports",
-      label: "Governance reports",
-      icon: FileCheck2,
-      group: "Insights",
-    },
-    {
-      href: "/activity",
-      label: "Access audit",
-      icon: Activity,
-      group: "Govern",
-    },
-    {
-      href: "/operations",
-      label: "Support",
-      icon: Headphones,
-      group: "Account",
-    },
-    {
-      href: "/settings",
-      label: "Workspace settings",
-      icon: Settings2,
-      group: "Account",
-    },
-  ],
-  admin: [
-    {
-      href: "/app/regulator",
-      label: "Screen governance",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/app/admin",
-      label: "Owner overview",
-      icon: Gauge,
-      exact: true,
-      group: "Platform",
-    },
-    {
-      href: "/workspace",
-      label: "Organizations & access",
-      icon: Building2,
-      group: "Platform",
-    },
-    {
-      href: "/marketplace",
-      label: "Marketplace",
-      icon: Compass,
-      group: "Operate",
-    },
-    { href: "/campaigns", label: "Campaigns", icon: Target, group: "Operate" },
-    {
-      href: "/screenos/publisher",
-      label: "Inventory & publishers",
-      icon: Monitor,
-      group: "Operate",
-    },
-    {
-      href: "/screenos/exchange",
-      label: "Exchange & pricing",
-      icon: Layers3,
-      group: "Operate",
-    },
-    {
-      href: "/studio",
-      label: "Creative Studio",
-      icon: Palette,
-      group: "Operate",
-    },
-    {
-      href: "/finance",
-      label: "Finance & settlement",
-      icon: CircleDollarSign,
-      group: "Operate",
-    },
-    {
-      href: "/operations",
-      label: "Operations & incidents",
-      icon: Radar,
-      group: "Operate",
-    },
-    {
-      href: "/app/ai-control",
-      label: "AI control",
-      icon: Bot,
-      group: "Govern",
-    },
-    {
-      href: "/app/compliance",
-      label: "Compliance & policies",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/app/trust",
-      label: "Security & trust",
-      icon: ShieldCheck,
-      group: "Govern",
-    },
-    {
-      href: "/activity",
-      label: "Audit trail",
-      icon: Activity,
-      group: "Govern",
-    },
-    {
-      href: "/reports",
-      label: "Reports & evidence",
-      icon: BarChart3,
-      group: "Govern",
-    },
-    {
-      href: "/settings",
-      label: "Profile & settings",
-      icon: Settings2,
-      group: "Account",
-    },
-  ],
 };
 
 const workspaceManagerRoles = new Set([
@@ -773,28 +124,20 @@ export function PortalShell({ children }: { children: ReactNode }) {
       ? "ar"
       : "en",
   );
-  const nav = useMemo(() => {
-    if (!portal) return [];
-    const base = navigation[portal];
-    if (!session || !workspaceManagerRoles.has(session.role)) return base;
-    const manageItem: NavItem = {
-      href: "/workspace",
-      label: "Team & access",
-      icon: Users,
-      group: "Manage",
-    };
-    const insertionPoint = base.findIndex((item) =>
-      ["Govern", "Account"].includes(item.group ?? ""),
-    );
-    return insertionPoint < 0
-      ? [...base, manageItem]
-      : [
-          ...base.slice(0, insertionPoint),
-          manageItem,
-          ...base.slice(insertionPoint),
-        ];
-  }, [portal, session]);
+  const space = session ? spaceOf(session) : "brands";
+  const spaceLabel = language === "ar" ? spaceNames[space].ar : spaceNames[space].en;
+  const [askOpen, setAskOpen] = useState(false);
+  const nav = useMemo<NavItem[]>(() => {
+    if (!portal || !session) return [];
+    return navigationFor(space, portal, session.role, session.homePath).map((item) => ({
+      href: item.href,
+      label: language === "ar" ? item.labelAr : item.label,
+      icon: item.icon,
+      exact: item.exact,
+    }));
+  }, [portal, session, space, language]);
   const rtl = language === "ar";
+  const closeAsk = useCallback(() => setAskOpen(false), []);
   const isPlatformOwner = portal === "admin";
   const isReferenceIdentity =
     import.meta.env.VITE_REFERENCE_AUTH === "true" ||
@@ -819,7 +162,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
         event.preventDefault();
         setOverlay("search");
       }
-      if (event.key === "Escape") setOverlay(null);
+      if (event.key === "Escape") {
+        setOverlay(null);
+        setMobileOpen(false);
+      }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
@@ -870,7 +216,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   return (
     <div className="orkiva-portal min-h-[100dvh] bg-background text-foreground">
       <aside
-        className={`fixed inset-y-0 z-50 flex w-[236px] flex-col bg-sidebar px-3 py-4 transition-transform md:translate-x-0 ${rtl ? "right-0 border-l border-sidebar-border" : "left-0 border-r border-sidebar-border"} ${mobileOpen ? "translate-x-0" : rtl ? "translate-x-full" : "-translate-x-full"}`}
+        className={`fixed inset-y-0 z-50 flex w-[236px] max-w-[85vw] flex-col bg-sidebar px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] transition-transform md:translate-x-0 ${rtl ? "right-0 border-l border-sidebar-border" : "left-0 border-r border-sidebar-border"} ${mobileOpen ? "translate-x-0" : rtl ? "translate-x-full" : "-translate-x-full"}`}
       >
         <div className="flex items-center justify-between px-2">
           <Logo href={session.homePath} />
@@ -900,7 +246,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             )}
           </div>
           <div className="mt-1.5 truncate text-[12px] font-bold text-sidebar-foreground">
-            {portalNames[portal]}
+            {spaceLabel}
           </div>
           <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] text-sidebar-foreground/42">
             <span className="truncate">{session.organizationName}</span>
@@ -911,7 +257,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
         </button>
         <nav
           className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto pr-1"
-          aria-label={`${portalNames[portal]} navigation`}
+          aria-label={`${spaceLabel} navigation`}
         >
           {nav.map((item, index) => (
             <div key={`${item.href}-${item.label}`}>
@@ -1007,10 +353,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
       <div
         className={`min-h-screen ${rtl ? "md:pr-[236px]" : "md:pl-[236px]"}`}
       >
-        <header className="sticky top-0 z-30 flex h-[62px] items-center gap-3 border-b border-border bg-background/88 px-4 backdrop-blur-xl md:px-6">
+        <header className="sticky top-0 z-30 flex h-[calc(62px+env(safe-area-inset-top))] items-center gap-2 border-b border-border bg-background/88 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:gap-3 md:px-6">
           <button
             onClick={() => setMobileOpen(true)}
-            className="rounded-lg border border-border bg-card p-2 md:hidden"
+            className="rounded-lg border border-border bg-card p-2.5 md:hidden"
             aria-label="Open navigation"
           >
             <Menu size={17} />
@@ -1019,20 +365,21 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <span className="truncate">{session.organizationName}</span>
             <ChevronRight size={10} className={rtl ? "rotate-180" : ""} />
             <span className="truncate text-foreground/65">
-              {portalNames[portal]}
+              {spaceLabel}
             </span>
           </div>
           <button
-            onClick={() => setOverlay("search")}
-            className="mx-auto flex w-full max-w-[460px] items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-left text-[9px] text-muted-foreground hover:border-primary/40"
+            onClick={() => setAskOpen(true)}
+            data-testid="button-ask-orkiva"
+            className="mx-auto flex w-full max-w-[460px] items-center gap-2 rounded-lg border border-border bg-card min-h-[40px] px-3 py-2 text-left text-[12px] text-muted-foreground hover:border-primary/40 md:min-h-0 md:text-[9px]"
           >
             <Search size={13} />
             <span className="flex-1 truncate">
               {rtl
-                ? "اسأل أوركيفا أو ابحث في مساحة العمل…"
-                : "Ask ORKIVA or search your workspace…"}
+                ? "اسأل أوركيفا: ماذا تريد أن تفعل؟"
+                : "Ask ORKIVA: what do you want to do?"}
             </span>
-            <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[7px]">
+            <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-[7px] md:inline">
               ⌘K
             </kbd>
           </button>
@@ -1042,7 +389,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           </span>
           <button
             onClick={() => setGuideOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card p-2 text-muted-foreground hover:border-primary/35 hover:text-foreground sm:px-2.5"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card p-2.5 text-muted-foreground hover:border-primary/35 hover:text-foreground md:p-2 md:px-2.5"
             aria-label="Open product guide"
             data-testid="button-product-guide"
           >
@@ -1051,7 +398,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           </button>
           <button
             onClick={() => setOverlay("notifications")}
-            className="rounded-lg border border-border bg-card p-2 text-muted-foreground hover:text-foreground"
+            className="rounded-lg border border-border bg-card p-2.5 text-muted-foreground hover:text-foreground md:p-2"
             aria-label="Open notifications"
           >
             <Bell size={15} />
@@ -1071,11 +418,11 @@ export function PortalShell({ children }: { children: ReactNode }) {
             {dark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
         </header>
-        <main className="grid-shell min-h-[calc(100dvh-62px)] px-4 py-5 pb-24 md:px-6 md:py-7 md:pb-7">
+        <main className="grid-shell min-h-[calc(100dvh-62px)] px-4 py-5 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-6 md:py-7 md:pb-7">
           {children}
         </main>
       </div>
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid h-[68px] grid-cols-4 border-t border-border bg-background/95 px-2 backdrop-blur-xl md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-4 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
         {mobileNav.map((item) => (
           <Link
             href={item.href}
@@ -1102,6 +449,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
         <GlobalCommand mode={overlay} onClose={() => setOverlay(null)} />
       )}
       <ProductGuide open={guideOpen} onOpenChange={setGuideOpen} />
+      <AskOrkiva open={askOpen} onClose={closeAsk} space={space} rtl={rtl} />
       {profileOpen && (
         <div
           className="fixed inset-0 z-[75] flex items-center justify-center bg-black/72 p-4 backdrop-blur-md"
@@ -1151,7 +499,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 <div className="mt-1 text-[11px] leading-5 text-white/45">
                   {isPlatformOwner
                     ? "Full ORKIVA platform administration, with protected checks for high-risk actions."
-                    : `${session.profile} access inside the ${portalNames[portal]} workspace.`}
+                    : `${session.profile} access inside the ${spaceLabel} workspace.`}
                 </div>
               </div>
               <div className="rounded-xl border border-white/[.08] bg-white/[.025] p-4">

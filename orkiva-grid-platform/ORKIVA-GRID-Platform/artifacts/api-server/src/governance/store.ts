@@ -16,7 +16,14 @@ export type ScreenRecord = {
   registeredBy: string;
   lastSeenAt: string | null;
   lastReport: { playingTid: string | null; playerVersion: string | null; canVerify: boolean | null } | null;
+  /** A government reviewer checks the permit before ads can be booked on the screen. */
+  permitReview: "pending" | "accepted" | "refused";
+  permitReviewedAt: string | null;
+  permitReviewedBy: string | null;
+  permitReviewNote: string | null;
 };
+
+export type PermitReview = Pick<ScreenRecord, "permitReview" | "permitReviewedAt" | "permitReviewedBy" | "permitReviewNote">;
 
 export type CreativeRecord = {
   id: string;
@@ -57,9 +64,13 @@ export interface GovernanceStore {
   getScreen(id: string): Promise<ScreenRecord | null>;
   listScreens(): Promise<ScreenRecord[]>;
   touchScreen(id: string, at: string, report: ScreenRecord["lastReport"]): Promise<void>;
+  /** A new permit number and expiry; the check starts again. */
+  setPermit(id: string, permitRef: string | null, permitExpiresOn: string | null): Promise<void>;
+  reviewPermit(id: string, review: PermitReview): Promise<void>;
   insertCreative(creative: CreativeRecord): Promise<void>;
   getCreative(id: string): Promise<CreativeRecord | null>;
-  listCreatives(): Promise<Array<Omit<CreativeRecord, "bytes">>>;
+  /** Newest first. With an organization, every creative it owns (no global cap pushes them out). */
+  listCreatives(organizationId?: string): Promise<Array<Omit<CreativeRecord, "bytes">>>;
   insertApproval(approval: ApprovalRecord): Promise<void>;
   getApproval(tid: string): Promise<ApprovalRecord | null>;
   /** Every approval still in force, plus the most recent others (for the regulator's view). */
@@ -71,6 +82,23 @@ export interface GovernanceStore {
   listLedger(filter: { screenId?: string; tid?: string; afterSeq?: number; limit: number; order: "asc" | "desc" }): Promise<LedgerEntry[]>;
   recordAction(action: GovernanceAction): Promise<void>;
   listActions(limit: number): Promise<GovernanceAction[]>;
+  /** Plays added up by screen, approval and outcome, for results and reports. */
+  playTotals(filter: { from?: string; to?: string; tids?: string[] }): Promise<PlayTotal[]>;
+}
+
+export type PlayTotal = { screenId: string; tid: string | null; outcome: "played" | "violation"; plays: number; durationMs: number; lastPlayedAt: string };
+
+function addUp(entries: LedgerEntry[]): PlayTotal[] {
+  const totals = new Map<string, PlayTotal>();
+  for (const entry of entries) {
+    const key = `${entry.screenId}|${entry.tid ?? ""}|${entry.outcome}`;
+    const found = totals.get(key) ?? { screenId: entry.screenId, tid: entry.tid, outcome: entry.outcome, plays: 0, durationMs: 0, lastPlayedAt: entry.playedAt };
+    found.plays += 1;
+    found.durationMs += entry.durationMs;
+    if (entry.playedAt > found.lastPlayedAt) found.lastPlayedAt = entry.playedAt;
+    totals.set(key, found);
+  }
+  return [...totals.values()];
 }
 
 // ------------------------------------------------------------------ memory
@@ -98,14 +126,22 @@ export function createMemoryStore(): GovernanceStore {
       const found = screens.get(id);
       if (found) screens.set(id, { ...found, lastSeenAt: at, lastReport: report ?? found.lastReport });
     },
+    async setPermit(id, permitRef, permitExpiresOn) {
+      const found = screens.get(id);
+      if (found) screens.set(id, { ...found, permitRef, permitExpiresOn, permitReview: "pending", permitReviewedAt: null, permitReviewedBy: null, permitReviewNote: null });
+    },
+    async reviewPermit(id, review) {
+      const found = screens.get(id);
+      if (found) screens.set(id, { ...found, ...review });
+    },
     async insertCreative(creative) {
       creatives.set(creative.id, creative);
     },
     async getCreative(id) {
       return creatives.get(id) ?? null;
     },
-    async listCreatives() {
-      return [...creatives.values()].map(({ bytes: _bytes, ...rest }) => rest);
+    async listCreatives(organizationId) {
+      return [...creatives.values()].filter((c) => !organizationId || c.organizationId === organizationId).map(({ bytes: _bytes, ...rest }) => rest);
     },
     async insertApproval(approval) {
       approvals.set(approval.tid, { ...approval });
@@ -148,6 +184,10 @@ export function createMemoryStore(): GovernanceStore {
     async listActions(limit) {
       return [...actions].reverse().slice(0, limit);
     },
+    async playTotals({ from, to, tids }) {
+      return addUp(ledger.filter((entry) =>
+        (!from || entry.playedAt >= from) && (!to || entry.playedAt < to) && (!tids || (entry.tid !== null && tids.includes(entry.tid)))));
+    },
   };
 }
 
@@ -168,6 +208,9 @@ function screenFromRow(row: Row): ScreenRecord {
     permitRef: (row.permit_ref as string | null) ?? null, permitExpiresOn: dateOnly(row.permit_expires_on),
     deviceSecretHash: String(row.device_secret_hash), registeredAt: iso(row.registered_at) ?? "", registeredBy: String(row.registered_by),
     lastSeenAt: iso(row.last_seen_at), lastReport: (row.last_report as ScreenRecord["lastReport"]) ?? null,
+    permitReview: (row.permit_review as ScreenRecord["permitReview"]) ?? "pending",
+    permitReviewedAt: iso(row.permit_reviewed_at), permitReviewedBy: (row.permit_reviewed_by as string | null) ?? null,
+    permitReviewNote: (row.permit_review_note as string | null) ?? null,
   };
 }
 
@@ -193,9 +236,11 @@ export function createPostgresStore(): GovernanceStore {
     mode: "postgresql",
     async insertScreen(s) {
       await pool().query(
-        `insert into governance_screens(id,name,area,venue,owner_organization_id,owner_organization_name,permit_ref,permit_expires_on,device_secret_hash,registered_at,registered_by)
-         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-        [s.id, s.name, s.area, s.venue, s.ownerOrganizationId, s.ownerOrganizationName, s.permitRef, s.permitExpiresOn, s.deviceSecretHash, s.registeredAt, s.registeredBy],
+        `insert into governance_screens(id,name,area,venue,owner_organization_id,owner_organization_name,permit_ref,permit_expires_on,device_secret_hash,registered_at,registered_by,
+           permit_review,permit_reviewed_at,permit_reviewed_by,permit_review_note)
+         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        [s.id, s.name, s.area, s.venue, s.ownerOrganizationId, s.ownerOrganizationName, s.permitRef, s.permitExpiresOn, s.deviceSecretHash, s.registeredAt, s.registeredBy,
+          s.permitReview, s.permitReviewedAt, s.permitReviewedBy, s.permitReviewNote],
       );
     },
     async getScreen(id) {
@@ -210,6 +255,19 @@ export function createPostgresStore(): GovernanceStore {
       await pool().query(
         `update governance_screens set last_seen_at=$2, last_report=coalesce($3::jsonb,last_report) where id=$1`,
         [id, at, report ? JSON.stringify(report) : null],
+      );
+    },
+    async setPermit(id, permitRef, permitExpiresOn) {
+      await pool().query(
+        `update governance_screens set permit_ref=$2, permit_expires_on=$3, permit_review='pending',
+           permit_reviewed_at=null, permit_reviewed_by=null, permit_review_note=null where id=$1`,
+        [id, permitRef, permitExpiresOn],
+      );
+    },
+    async reviewPermit(id, review) {
+      await pool().query(
+        `update governance_screens set permit_review=$2, permit_reviewed_at=$3, permit_reviewed_by=$4, permit_review_note=$5 where id=$1`,
+        [id, review.permitReview, review.permitReviewedAt, review.permitReviewedBy, review.permitReviewNote],
       );
     },
     async insertCreative(c) {
@@ -227,8 +285,10 @@ export function createPostgresStore(): GovernanceStore {
         organizationId: String(row.organization_id), uploadedBy: String(row.uploaded_by), uploadedAt: iso(row.uploaded_at) ?? "",
       };
     },
-    async listCreatives() {
-      const result = await pool().query(`select id,title,mime,sha256,organization_id,uploaded_by,uploaded_at from governance_creatives order by uploaded_at desc limit 500`);
+    async listCreatives(organizationId) {
+      const result = organizationId
+        ? await pool().query(`select id,title,mime,sha256,organization_id,uploaded_by,uploaded_at from governance_creatives where organization_id=$1 order by uploaded_at desc`, [organizationId])
+        : await pool().query(`select id,title,mime,sha256,organization_id,uploaded_by,uploaded_at from governance_creatives order by uploaded_at desc limit 500`);
       return result.rows.map((row) => ({
         id: String(row.id), title: String(row.title), mime: String(row.mime), sha256: String(row.sha256),
         organizationId: String(row.organization_id), uploadedBy: String(row.uploaded_by), uploadedAt: iso(row.uploaded_at) ?? "",
@@ -318,6 +378,22 @@ export function createPostgresStore(): GovernanceStore {
       return result.rows.map((row) => ({
         id: String(row.id), actorId: String(row.actor_id), actorName: String(row.actor_name), action: String(row.action),
         subject: String(row.subject), detail: row.detail as Record<string, unknown>, at: iso(row.at) ?? "",
+      }));
+    },
+    async playTotals({ from, to, tids }) {
+      const where: string[] = [];
+      const params: unknown[] = [];
+      if (from) { params.push(from); where.push(`played_at >= $${params.length}`); }
+      if (to) { params.push(to); where.push(`played_at < $${params.length}`); }
+      if (tids) { params.push(tids); where.push(`tid = any($${params.length})`); }
+      const result = await pool().query(
+        `select screen_id, tid, outcome, count(*)::int plays, coalesce(sum(duration_ms),0)::bigint duration_ms, max(played_at) last_played_at
+         from governance_ledger ${where.length ? `where ${where.join(" and ")}` : ""} group by screen_id, tid, outcome`,
+        params,
+      );
+      return result.rows.map((row) => ({
+        screenId: String(row.screen_id), tid: (row.tid as string | null) ?? null, outcome: row.outcome as PlayTotal["outcome"],
+        plays: Number(row.plays), durationMs: Number(row.duration_ms), lastPlayedAt: String(row.last_played_at),
       }));
     },
   };
