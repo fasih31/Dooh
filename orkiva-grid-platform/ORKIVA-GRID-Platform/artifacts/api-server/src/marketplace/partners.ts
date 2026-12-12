@@ -3,6 +3,7 @@ import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { recordStore, withLock, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
+import { COUNTRIES } from "./countries";
 import { bookableScreens, submitAd, type Submission } from "./submissions";
 
 /**
@@ -131,8 +132,9 @@ export async function partnerInventory() {
   return {
     ver: "2.6",
     cur: "AED",
+    curnote: "Each screen's floor is in its own currency, given as bidfloorcur.",
     tmax: null,
-    note: "Prices are per 1000 views (CPM) in AED before VAT and the ORKIVA service fee. Orders go through the UAE content check and the regulator before they play.",
+    note: "Prices are per 1000 views (CPM) in each screen's currency, before VAT and the ORKIVA service fee. Orders go through the content check and the regulator of the screen's country before they play.",
     dooh: screens.map((screen) => {
       const [w, h] = /^(\d{2,5})x(\d{2,5})$/.test(screen.details.resolution) ? screen.details.resolution.split("x").map(Number) : [null, null];
       return {
@@ -141,11 +143,11 @@ export async function partnerInventory() {
         venuetype: [openOohVenue(screen.venue)],
         venuetax: 1,
         publisher: { name: screen.owner },
-        geo: { country: "ARE", region: screen.area, lat: screen.latitude, lon: screen.longitude },
+        geo: { country: COUNTRIES[screen.country].iso3, region: screen.area, lat: screen.latitude, lon: screen.longitude },
         format: { w, h, orientation: screen.details.orientation, spotsec: screen.details.spotSeconds, mimes: ["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm"] },
         openhours: screen.details.openHours,
         audience: { dailyimps: screen.dailyViews, source: screen.audienceSource },
-        deal: { bidfloor: screen.cpmAed, bidfloorcur: "AED", dailyprice: screen.dailyAed, slots: screen.slots },
+        deal: { bidfloor: screen.cpmAed, bidfloorcur: screen.currency, dailyprice: screen.dailyAed, slots: screen.slots },
       };
     }),
   };
@@ -160,7 +162,7 @@ export async function partnerOrder(partner: StoredRecord<Partner>, input: Partne
   const screens = Array.isArray(input.screens) ? input.screens.map((id) => clean(id, 20)) : [];
   if (input.bidCpm !== undefined) {
     const bid = Number(input.bidCpm);
-    if (!Number.isFinite(bid) || bid <= 0) throw new GovernanceError(422, "BID_INVALID", "bidCpm must be a positive number in AED per 1000 views");
+    if (!Number.isFinite(bid) || bid <= 0) throw new GovernanceError(422, "BID_INVALID", "bidCpm must be a positive number per 1000 views, in the currency of the screens");
     const floors = new Map((await bookableScreens()).map((screen) => [screen.id, screen.cpmAed]));
     const under = screens.filter((id) => (floors.get(id) ?? 0) > bid);
     if (under.length) throw new GovernanceError(422, "BELOW_FLOOR", `The bid is under the floor for ${under.length} screen${under.length === 1 ? "" : "s"}: ${under.slice(0, 5).join(", ")}`);

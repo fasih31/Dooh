@@ -478,7 +478,7 @@ export async function teamOf(session: SessionClaims): Promise<TeamMember[]> {
 
 export type InviteKind = "regulator" | "team" | "colleague";
 
-export async function inviteMember(invitedBy: SessionClaims, input: Record<string, unknown>): Promise<{ email: string; kind: InviteKind }> {
+export async function inviteMember(invitedBy: SessionClaims, input: Record<string, unknown>): Promise<{ email: string; kind: InviteKind; organizationId?: string; organizationName?: string }> {
   const email = normalizeEmail(input.email);
   const name = text(input.name, 80);
   const kind: InviteKind | null = input.kind === "team" ? "team" : input.kind === "regulator" ? "regulator" : input.kind === "colleague" ? "colleague" : null;
@@ -496,7 +496,7 @@ export async function inviteMember(invitedBy: SessionClaims, input: Record<strin
   await store().create(account, kind === "team" ? "platform" : "authority");
   await sendInvite(account, invitedBy.name);
   logger.info({ event: "auth.invite.sent", actorId: invitedBy.sub, kind }, "Invitation sent");
-  return { email, kind };
+  return { email, kind, organizationId: membership.organizationId, organizationName: membership.organizationName };
 }
 
 /**

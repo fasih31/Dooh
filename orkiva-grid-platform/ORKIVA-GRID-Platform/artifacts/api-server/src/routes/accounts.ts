@@ -8,6 +8,8 @@ import {
 import { effectiveRoleOf, requireSession } from "../auth/session";
 import { emailHealth } from "../email/mailer";
 import { logger } from "../lib/logger";
+import { GovernanceError } from "../governance/service";
+import { readCountries, recordRegulator } from "../marketplace/regulators";
 
 /**
  * Sign-up, email confirmation, password reset and invitations. Answers that
@@ -36,7 +38,7 @@ function limited(res: Response, minutes: number) {
 }
 
 function fail(res: Response, error: unknown) {
-  if (error instanceof AccountError) return res.status(error.status).json({ error: error.message, code: error.code });
+  if (error instanceof AccountError || error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code });
   logger.error({ err: error, event: "auth.account.error" }, "Account request failed");
   return res.status(500).json({ error: "Something went wrong on our side. Try again in a minute.", code: "INTERNAL" });
 }
@@ -115,7 +117,11 @@ router.post("/auth/invitations", async (req, res) => {
     return res.status(403).json({ error: "Only an ORKIVA administrator can send invitations", code: "ROLE_FORBIDDEN" });
   if (overLimit(`invite:${session.sub}`, 30, HOUR)) return limited(res, 60);
   try {
-    return res.status(201).json(await inviteMember(session, req.body ?? {}));
+    // A government reviewer reviews ads for the countries picked; the UAE when none is.
+    const countries = req.body?.kind === "regulator" ? readCountries(req.body?.countries) : null;
+    const invited = await inviteMember(session, req.body ?? {});
+    if (countries && invited.organizationId) await recordRegulator(invited.organizationId, invited.organizationName ?? "", countries, session.name);
+    return res.status(201).json({ email: invited.email, kind: invited.kind, ...(countries ? { countries } : {}) });
   } catch (error) { return fail(res, error); }
 });
 

@@ -99,8 +99,8 @@ export function MarketMapPage() {
         {screens.map((s) => <button key={s.id} onClick={() => focus(s)} className={`w-full rounded-lg border p-3 text-left text-[12px] ${s.id === selectedId ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
           <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour(s) }} /><b className="truncate">{s.name}</b></div>
           <div className="mt-1 text-muted-foreground">{s.area} · {s.venue}{s.mine ? ' · yours' : ''}</div>
-          <div className="mt-1">{s.dailyAed !== null ? `${aed(s.dailyAed)} a day · ` : ''}{stateText(s)}</div>
-          <div className="mt-1 text-muted-foreground">About {views(s.dailyViews)} people a day{s.cpmAed !== null ? ` · ${aed(s.cpmAed)} per 1000 views` : ''}</div>
+          <div className="mt-1">{s.dailyAed !== null ? `${aed(s.dailyAed, s.currency)} a day · ` : ''}{stateText(s)}</div>
+          <div className="mt-1 text-muted-foreground">About {views(s.dailyViews)} people a day{s.cpmAed !== null ? ` · ${aed(s.cpmAed, s.currency)} per 1000 views` : ''}</div>
         </button>)}
       </aside>
       <div className="relative order-1 h-[55vh] min-h-[320px] lg:order-2 lg:h-auto lg:min-h-[560px]">
@@ -108,8 +108,8 @@ export function MarketMapPage() {
         {selected && <div className="absolute bottom-3 left-3 right-3 max-h-[70%] overflow-y-auto rounded-xl bg-card/95 p-4 text-[12px] shadow-lg backdrop-blur sm:right-auto sm:w-[320px]">
           <div className="flex items-start gap-2"><MapPin size={14} className="mt-0.5 text-primary" /><div><b className="text-[14px]">{selected.name}</b><div className="text-muted-foreground">{selected.area} · {selected.venue} · {selected.owner}</div></div></div>
           {describeScreen(selected.details) && <div className="mt-2 text-muted-foreground">{describeScreen(selected.details)}</div>}
-          <div className="mt-2">{selected.dailyAed !== null ? `${aed(selected.dailyAed)} a day. ` : ''}{stateText(selected)}. {selected.online ? 'Online now.' : 'Offline.'}</div>
-          <div className="mt-1">About {views(selected.dailyViews)} people see it a day ({audienceWords[selected.audienceSource]}){selected.cpmAed !== null ? `, so ${aed(selected.cpmAed)} per 1000 views for one ad slot` : ''}.</div>
+          <div className="mt-2">{selected.dailyAed !== null ? `${aed(selected.dailyAed, selected.currency)} a day. ` : ''}{stateText(selected)}. {selected.online ? 'Online now.' : 'Offline.'}</div>
+          <div className="mt-1">About {views(selected.dailyViews)} people see it a day ({audienceWords[selected.audienceSource]}){selected.cpmAed !== null ? `, so ${aed(selected.cpmAed, selected.currency)} per 1000 views for one ad slot` : ''}.</div>
           {!selected.pinned && <div className="mt-1 text-[11px] text-muted-foreground">Shown at the centre of {selected.area}; the owner hasn't pinned the exact spot.</div>}
           <div className="mt-3 flex flex-wrap gap-2">
             {brand && selected.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(selected.id)}`} className={primary}>Send an ad here</Link>}

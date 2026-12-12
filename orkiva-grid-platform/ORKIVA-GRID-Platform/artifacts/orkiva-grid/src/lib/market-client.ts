@@ -48,7 +48,7 @@ export type Submission = {
   liveLine?: { template: string; position: 'top' | 'bottom' };
   check: { verdict: 'clear' | 'needs_changes' | 'likely_refused'; summary: string; findings: Finding[]; imageText: string | null; ai: AiTrace };
   submittedBy: { id: string; name: string; organization: string };
-  bookingId?: string; invoiceId?: string; price?: { subtotalAed: number; vatAed: number; totalAed: number; days: number };
+  bookingId?: string; invoiceId?: string; country?: Country; price?: { subtotalAed: number; serviceFeeAed?: number; vatAed: number; totalAed: number; days: number; currency?: string; vatRate?: number };
   decision?: { by: string; name: string; at: string; note: string; tid?: string };
   cancelled?: { by: string; name: string; at: string };
 };
@@ -58,7 +58,7 @@ export type ScreenDetails = {
 };
 export type AudienceSource = 'counter' | 'owner' | 'estimate';
 export type AudienceFields = { dailyViews: number; audienceSource: AudienceSource; cpmAed: number | null; pricedByViews: boolean };
-export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; details: ScreenDetails } & AudienceFields;
+export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; country?: Country; currency?: string; details: ScreenDetails } & AudienceFields;
 export const audienceWords: Record<AudienceSource, string> = { counter: 'counted at the screen', owner: "owner's figure", estimate: 'ORKIVA estimate' };
 export const views = (value: number) => value.toLocaleString('en-US');
 /** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
@@ -149,7 +149,7 @@ export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Written with AI
 
 export type Listing = {
   screenId: string; screenName: string; area: string; venue: string; ownerOrganizationId: string; ownerName: string;
-  dailyAed: number; slots: number; latitude: number | null; longitude: number | null; paused: boolean; pausedNote?: string; details?: ScreenDetails;
+  dailyAed: number; slots: number; latitude: number | null; longitude: number | null; country?: Country; paused: boolean; pausedNote?: string; details?: ScreenDetails;
   audience?: { dailyViews: number | null; cpmAed: number | null }; updatedBy: { name: string; at: string };
 };
 export type ListingRow = {
@@ -160,18 +160,19 @@ export type ListingRow = {
 };
 export const listListings = () => request<{ screens: ListingRow[] }>('/api/market/listings');
 export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number };
-export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'paused' | 'pausedNote'>> & DetailsInput & { dailyViews?: number | null; cpmAed?: number | null }) =>
+export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'country' | 'paused' | 'pausedNote'>> & DetailsInput & { dailyViews?: number | null; cpmAed?: number | null }) =>
   put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
 
 export type BookingLine = { screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number; ownerFeeRate?: number; views?: number; audienceSource?: AudienceSource };
-export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number; views: number; cpmAed: number | null };
+export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number; views: number; cpmAed: number | null; country?: Country; currency?: string; vatRate?: number };
 export const quote = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Quote>('/api/market/quote', input);
-export type Booking = { submissionId: string | null; title: string; brandName: string; from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; invoiceId?: string };
+export type Booking = { submissionId: string | null; title: string; brandName: string; from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; invoiceId?: string; country?: Country; currency?: string };
 export const listBookings = () => request<{ bookings: Array<Stored<Booking>> }>('/api/market/bookings');
 
 export type Invoice = {
   bookingId: string; submissionId: string | null; title: string; brandName: string; from: string; to: string; lines: BookingLine[];
   subtotalAed: number; serviceFeeAed?: number; brandFeeRate?: number; vatAed: number; totalAed: number; feeRate: number; issuedAt: string; dueOn: string;
+  country?: Country; currency?: string; vatRate?: number;
   payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
 };
 export type InvoiceRow = Stored<Invoice> & { overdue: boolean };
@@ -180,23 +181,26 @@ export const payInvoice = (id: string) => post<InvoiceRow>(`/api/market/invoices
 export const markInvoicePaid = (id: string, reference: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/mark-paid`, { reference });
 
 export type Payout = {
-  ownerOrganizationId: string; ownerName: string; amountAed: number; requestedBy: string; requestedAt: string;
+  ownerOrganizationId: string; ownerName: string; amountAed: number; currency?: string; requestedBy: string; requestedAt: string;
   decision?: { by: string; at: string; note: string; provider?: string; reference?: string; live?: boolean };
 };
+export type EarningsTotals = { grossAed: number; feeAed: number; earnedAed: number; paidOutAed: number; availableAed: number };
 export type Earnings = {
-  totals: { grossAed: number; feeAed: number; earnedAed: number; paidOutAed: number; availableAed: number };
+  currency?: string;
+  totals: EarningsTotals;
+  byCurrency?: Record<string, EarningsTotals>;
   feePercent: number;
-  earnings: Array<{ invoiceId: string; title: string; brandName: string; screenName: string; from: string; to: string; paidAt: string; grossAed: number; feeAed: number; netAed: number }>;
+  earnings: Array<{ invoiceId: string; title: string; brandName: string; screenName: string; from: string; to: string; paidAt: string; currency?: string; grossAed: number; feeAed: number; netAed: number }>;
   payouts: Array<Stored<Payout>>;
 };
 export const ownerEarnings = () => request<Earnings>('/api/market/earnings');
-export const requestPayout = (amountAed?: number) => post<Stored<Payout>>('/api/market/payouts', amountAed === undefined ? {} : { amountAed });
+export const requestPayout = (amountAed?: number, currency?: string) => post<Stored<Payout>>('/api/market/payouts', { ...(amountAed === undefined ? {} : { amountAed }), ...(currency ? { currency } : {}) });
 export const decidePayout = (id: string, decision: 'send' | 'reject' | 'paid-by-transfer', note = '', reference = '') =>
   post<Stored<Payout>>(`/api/market/payouts/${encodeURIComponent(id)}/decision`, { decision, note, ...(reference ? { reference } : {}) });
 
 export type MapScreen = {
   id: string; name: string; area: string; venue: string; owner: string; mine: boolean; dailyAed: number | null; slots: number | null; freeSlots: number | null;
-  online: boolean; permitStatus: string; paused: boolean; bookable: boolean; latitude: number; longitude: number; pinned: boolean; details?: ScreenDetails;
+  online: boolean; permitStatus: string; paused: boolean; bookable: boolean; latitude: number; longitude: number; pinned: boolean; details?: ScreenDetails; country?: Country; currency?: string;
 } & AudienceFields;
 export const marketMap = () => request<{ space: Space; screens: MapScreen[] }>('/api/market/map');
 
@@ -206,6 +210,7 @@ export type AdminOverview = {
     invoicesDue: number; dueAed: number; invoicesOverdue: number; paidAed: number; feesAed: number; ownerFeesAed: number; brandFeesAed: number;
     payoutsRequested: number; payoutsRequestedAed: number; payoutsPaidAed: number; openTickets: number; feePercent: number; ownerPercent: number; brandPercent: number;
   };
+  otherCurrencies?: Record<string, { paid: number; due: number; fees: number }>;
   payouts: Array<Stored<Payout>>;
   invoices: InvoiceRow[];
   organizations: Array<{ id: string; name: string; kind: 'owner' | 'brand'; screens: number; bookings: number; spentAed: number }>;
@@ -229,7 +234,28 @@ export const listPartners = () => request<{ partners: PartnerRow[] }>('/api/mark
 export const createPartner = (input: { name: string; contactEmail: string }) => post<{ partner: PartnerRow; key: string }>('/api/market/partners', input);
 export const revokePartner = (id: string) => post<{ partner: PartnerRow }>(`/api/market/partners/${encodeURIComponent(id)}/revoke`, {});
 
-export const aed = (value: number) => `AED ${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+/** Money in the currency it was charged in: AED in the UAE, SAR in Saudi Arabia, QAR in Qatar. */
+export const aed = (value: number, currency = 'AED') => `${currency} ${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+/** A total over rows that may be in different currencies, e.g. "AED 1,000 + SAR 2,415". */
+export function moneyTotal(rows: Array<{ amount: number; currency?: string }>): string {
+  const sums = new Map<string, number>();
+  for (const row of rows) sums.set(row.currency ?? 'AED', (sums.get(row.currency ?? 'AED') ?? 0) + row.amount);
+  if (!sums.size) return aed(0);
+  return [...sums].map(([currency, amount]) => aed(Math.round(amount * 100) / 100, currency)).join(' + ');
+}
+export const vatLabel = (rate: number | undefined) => `VAT ${Math.round((rate ?? 0.05) * 1000) / 10}%`;
+
+export type Country = 'AE' | 'SA' | 'QA';
+export const COUNTRIES: Array<{ code: Country; name: string; currency: string }> = [
+  { code: 'AE', name: 'United Arab Emirates', currency: 'AED' },
+  { code: 'SA', name: 'Saudi Arabia', currency: 'SAR' },
+  { code: 'QA', name: 'Qatar', currency: 'QAR' },
+];
+export const currencyOf = (country: Country | undefined) => COUNTRIES.find((c) => c.code === country)?.currency ?? 'AED';
+export const countryName = (country: Country | undefined) => COUNTRIES.find((c) => c.code === country)?.name ?? 'United Arab Emirates';
+export type RegulatorOffice = { organizationId: string; name: string; countries: Country[] };
+export const listRegulators = () => request<{ countries: Array<{ code: Country; name: string; currency: string; vatPercent: number }>; offices: RegulatorOffice[] }>('/api/market/regulators');
+export const saveRegulatorCountries = (organizationId: string, countries: Country[]) => put<{ offices: RegulatorOffice[] }>(`/api/market/regulators/${encodeURIComponent(organizationId)}`, { countries });
 
 
 export type Study = {

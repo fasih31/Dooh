@@ -31,6 +31,8 @@ export type ApprovalClaims = {
   moment?: { action: "show" | "pause" | "boost"; conditions: { signal: string; op: string; value: number | string | boolean }[]; description: string };
   /** Approved live text drawn over the ad; the screen fills in only the values. */
   liveLine?: { template: string; position: "top" | "bottom" };
+  /** Minutes ahead of UTC for dailyHours: the screen's local time. Absent means UAE time (240). */
+  utcOffsetMinutes?: number;
   issuedBy: { name: string; organization: string };
   issuedAt: string;
 };
@@ -107,10 +109,11 @@ export function playBlockedReason(claims: ApprovalClaims, screenId: string, at: 
     const start = minutesOfDay(claims.dailyHours.start);
     const end = minutesOfDay(claims.dailyHours.end);
     if (start === null || end === null) return "the approval's hours are unreadable";
-    const local = new Date(time + UAE_OFFSET_MS);
+    const offset = claims.utcOffsetMinutes === undefined ? UAE_OFFSET_MS : claims.utcOffsetMinutes * 60_000;
+    const local = new Date(time + offset);
     const now = local.getUTCHours() * 60 + local.getUTCMinutes();
     const inside = start < end ? now >= start && now < end : now >= start || now < end;
-    if (!inside) return `outside the approved hours (${claims.dailyHours.start} to ${claims.dailyHours.end} UAE time)`;
+    if (!inside) return `outside the approved hours (${claims.dailyHours.start} to ${claims.dailyHours.end} ${claims.utcOffsetMinutes === undefined ? "UAE" : "local"} time)`;
   }
   return null;
 }

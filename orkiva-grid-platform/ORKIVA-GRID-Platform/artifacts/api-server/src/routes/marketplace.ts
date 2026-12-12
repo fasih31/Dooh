@@ -11,6 +11,7 @@ import { exposureCsv, exposureLog, listStudies, requestStudy, updateStudy } from
 import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, submitAd, type SubmissionStatus } from "../marketplace/submissions";
 import { endAlert, issueAlert, listAlerts } from "../marketplace/alerts";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../marketplace/commission";
+import { listRegulators, setRegulatorCountries } from "../marketplace/regulators";
 import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../marketplace/insights";
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
 import {
@@ -137,6 +138,8 @@ router.get("/market/earnings", handle(async (_req, _res, session) => ownerEarnin
 router.post("/market/payouts", handle(async (req, _res, session) => requestPayout(session, body(req)), 201));
 router.post("/market/payouts/:id/decision", handle(async (req, _res, session) => decidePayout(session, String(req.params.id), body(req))));
 router.get("/market/admin", handle(async (_req, _res, session) => adminOverview(session)));
+router.get("/market/regulators", handle(async (_req, _res, session) => listRegulators(session)));
+router.put("/market/regulators/:organizationId", handle(async (req, _res, session) => setRegulatorCountries(session, String(req.params.organizationId), body(req))));
 router.get("/market/commission", handle(async (_req, _res, session) => commissionFor(session)));
 router.put("/market/commission", handle(async (req, _res, session) => setCommission(session, body(req))));
 router.put("/market/commission/deals/:organizationId", handle(async (req, _res, session) => setCommissionDeal(session, String(req.params.organizationId), body(req))));

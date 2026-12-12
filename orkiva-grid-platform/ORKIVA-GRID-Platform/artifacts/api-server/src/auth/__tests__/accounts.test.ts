@@ -158,7 +158,7 @@ test("from sign-up to a paid booking: everyone gets the right emails", async () 
   assert.equal(approved.status, "approved");
   const brandMail = mailsTo("brand@coffee.ae").at(-1)!;
   assert.match(brandMail.subject, /Approved: Iced latte week/);
-  assert.match(brandMail.text, /AED 1,050/);
+  assert.match(brandMail.text, /AED 1,103/, "1,000 of screen time, the 5% brand fee and 5% VAT");
   const ownerMail = mailsTo("owner@screens.ae").at(-1)!;
   assert.match(ownerMail.subject, /Booked: Iced latte week/);
   assert.match(ownerMail.text, /AED 850/, "owner sees their share after the 15% fee");

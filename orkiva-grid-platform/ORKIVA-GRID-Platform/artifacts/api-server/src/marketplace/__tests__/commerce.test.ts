@@ -6,7 +6,9 @@ import { GovernanceError, registerScreen, reviewPermit } from "../../governance/
 import { setRecordStoreForTests } from "../records";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../commission";
 import { estimateViews, recordAudienceCount, viewsFromPlays } from "../audience";
-import { cancelSubmission, decideSubmission, submitAd, bookableScreens } from "../submissions";
+import { cancelSubmission, decideSubmission, listSubmissions, submitAd, bookableScreens } from "../submissions";
+import { listRegulators, recordRegulator, setRegulatorCountries } from "../regulators";
+import { partnerInventory } from "../partners";
 import { governanceStore } from "../../governance/store";
 import {
   adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, placeFor, quoteFor,
@@ -448,4 +450,64 @@ test("exposure logs and footfall studies stay with the brand that ran the ad", a
   const done = await updateStudy(team, study.id, { status: "done", summary: "People who passed the screens visited more often.", visitsExposed: 1150, visitsControl: 1000, provider: "Example data partner" });
   assert.equal(done.data.result?.liftPercent, 15);
   assert.equal((await listStudies(brand))[0]!.status, "done");
+});
+
+test("screens in Saudi Arabia and Qatar are priced in their own currency and VAT, and go to their own regulator", async () => {
+  const riyadh = await screen(owner, "Riyadh Olaya");
+  const doha = await screen(otherOwner, "Doha West Bay");
+  const dubai = await screen(owner, "Dubai Marina");
+  await assert.rejects(setListing(owner, riyadh.id, { dailyAed: 1000, country: "EG" }), /UAE, Saudi Arabia and Qatar/);
+  await assert.rejects(setListing(owner, riyadh.id, { dailyAed: 1000, country: "SA" }), /Put a pin/);
+  await assert.rejects(setListing(owner, riyadh.id, { dailyAed: 1000, country: "SA", latitude: 25.08, longitude: 55.14 }), /outside Saudi Arabia/);
+  await setListing(owner, riyadh.id, { dailyAed: 1000, country: "SA", latitude: 24.69, longitude: 46.68 });
+  await setListing(otherOwner, doha.id, { dailyAed: 1000, country: "QA", latitude: 25.32, longitude: 51.53 });
+  await setListing(owner, dubai.id, { dailyAed: 1000 });
+
+  const sa = await quoteFor(brand, { screens: [riyadh.id], validFrom: inDays(2), validTo: inDays(4) });
+  assert.deepEqual([sa.country, sa.currency, sa.vatRate], ["SA", "SAR", 0.15]);
+  assert.equal(sa.subtotalAed, 2000);
+  assert.equal(sa.vatAed, 315, "15% VAT on the screen time and the 5% fee");
+  assert.equal(sa.totalAed, 2415);
+  const qa = await quoteFor(brand, { screens: [doha.id], validFrom: inDays(2), validTo: inDays(4) });
+  assert.deepEqual([qa.currency, qa.vatAed, qa.totalAed], ["QAR", 0, 2100]);
+  await assert.rejects(quoteFor(brand, { screens: [riyadh.id, dubai.id], validFrom: inDays(2), validTo: inDays(4) }), /one country at a time/);
+
+  const feed = await partnerInventory();
+  const fed = feed.dooh.find((row) => row.id === riyadh.id)!;
+  assert.deepEqual([fed.geo.country, fed.deal.bidfloorcur], ["SAU", "SAR"]);
+
+  // A Saudi reviewer sees only Saudi ads; the UAE reviewer doesn't see them.
+  const saudi = session({ sub: "usr-gcam", organizationId: "org-gov-gcam", organizationName: "GCAM" });
+  await recordRegulator(saudi.organizationId, saudi.organizationName, ["SA"], "Admin");
+  const ad = await submitAd(brand, { title: "Riyadh launch", dataUrl: png, screens: [riyadh.id], validFrom: inDays(2), validTo: inDays(4) });
+  assert.equal(ad.data.country, "SA");
+  assert.equal(ad.data.price?.currency, "SAR");
+  assert.equal((await listSubmissions(regulator)).some((row) => row.id === ad.id), false);
+  await assert.rejects(decideSubmission(regulator, ad.id, { decision: "approve" }), /not found/);
+  assert.equal((await listSubmissions(saudi)).some((row) => row.id === ad.id), true);
+  await decideSubmission(saudi, ad.id, { decision: "approve" });
+  const [invoice] = await listInvoices(brand);
+  assert.deepEqual([invoice!.data.currency, invoice!.data.totalAed], ["SAR", 2415]);
+  await payInvoice(brand, invoice!.id);
+
+  // Earnings and payouts stay in riyals; the AED admin totals don't count them.
+  const earned = await ownerEarnings(owner);
+  assert.equal(earned.currency, "SAR");
+  assert.equal(earned.byCurrency["SAR"]!.availableAed, 1700);
+  assert.equal(earned.byCurrency["AED"]!.availableAed, 0);
+  const payout = await requestPayout(owner, { currency: "SAR" });
+  assert.deepEqual([payout.data.amountAed, payout.data.currency], [1700, "SAR"]);
+  const admin = await adminOverview(team);
+  assert.equal(admin.totals.paidAed, 0);
+  assert.equal(admin.otherCurrencies["SAR"]!.paid, 2415);
+
+  // The team moves the UAE office to review Qatar as well.
+  await listSubmissions(regulator);
+  const offices = await listRegulators(team);
+  assert.ok(offices.offices.some((row) => row.organizationId === regulator.organizationId));
+  await setRegulatorCountries(team, regulator.organizationId, { countries: ["AE", "QA"] });
+  await assert.rejects(setRegulatorCountries(team, regulator.organizationId, { countries: [] }), /Pick/);
+  await assert.rejects(setRegulatorCountries(owner, regulator.organizationId, { countries: ["AE"] }), GovernanceError);
+  const doha2 = await submitAd(brand, { title: "Doha", dataUrl: png, screens: [doha.id], validFrom: inDays(2), validTo: inDays(4) });
+  assert.equal((await listSubmissions(regulator)).some((row) => row.id === doha2.id), true);
 });

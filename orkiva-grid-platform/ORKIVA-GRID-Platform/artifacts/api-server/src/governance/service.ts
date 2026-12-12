@@ -229,6 +229,8 @@ export async function issueApproval(session: SessionClaims, input: Record<string
   if (!validDailyHours(dailyHours)) throw new GovernanceError(422, "HOURS_INVALID", "Hours must look like 07:00 and 23:00, and differ");
   const moment = readMoment(input.moment);
   const liveLine = readLiveLine(input.liveLine);
+  const offset = Number(input.utcOffsetMinutes);
+  const utcOffsetMinutes = input.utcOffsetMinutes !== undefined && Number.isInteger(offset) && offset >= -720 && offset <= 840 && offset !== 240 ? offset : undefined;
   const key = signingKey();
   const claims: ApprovalClaims = {
     tid: `apr-${randomBytes(8).toString("hex")}`,
@@ -244,6 +246,7 @@ export async function issueApproval(session: SessionClaims, input: Record<string
     campaignId: clean(input.campaignId, 80) || undefined,
     ...(moment ? { moment } : {}),
     ...(liveLine ? { liveLine } : {}),
+    ...(utcOffsetMinutes !== undefined ? { utcOffsetMinutes } : {}),
     issuedBy: { name: session.name, organization: session.organizationName },
     issuedAt: now.toISOString(),
   };
