@@ -3,12 +3,16 @@ import assert from "node:assert/strict";
 import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
 import { GovernanceError, registerScreen, reviewPermit } from "../../governance/service";
-import { setRecordStoreForTests } from "../records";
-import { cancelSubmission, decideSubmission, submitAd, bookableScreens } from "../submissions";
+import { recordStore, setRecordStoreForTests } from "../records";
+import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../commission";
+import { estimateViews, recordAudienceCount, viewsFromPlays } from "../audience";
+import { cancelSubmission, decideSubmission, listSubmissions, submitAd, bookableScreens } from "../submissions";
+import { listRegulators, recordRegulator, setRegulatorCountries } from "../regulators";
+import { partnerInventory } from "../partners";
 import { governanceStore } from "../../governance/store";
 import {
   adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, placeFor, quoteFor,
-  requestPayout, setListing,
+  requestPayout, setListing, getListing,
 } from "../commerce";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
@@ -64,12 +68,13 @@ test("a booking is priced per day, holds a slot, and a full screen can't be doub
   const quote = await quoteFor(brand, { screens: [s.id], validFrom: inDays(1), validTo: inDays(11) });
   assert.equal(quote.days, 10);
   assert.equal(quote.subtotalAed, 3000);
-  assert.equal(quote.vatAed, 150);
-  assert.equal(quote.totalAed, 3150);
+  assert.equal(quote.serviceFeeAed, 150, "the standard 5% brand fee");
+  assert.equal(quote.vatAed, 157.5, "VAT is on the screen time and the fee");
+  assert.equal(quote.totalAed, 3307.5);
   const half = await quoteFor(brand, { screens: [s.id], validFrom: inDays(1), validTo: inDays(11), dailyHours: { start: "08:00", end: "20:00" } });
   assert.equal(half.subtotalAed, 1500, "12 hours a day costs half");
   const first = await submitAd(brand, { title: "Sale", dataUrl: png, screens: [s.id], validFrom: inDays(1), validTo: inDays(11) });
-  assert.equal(first.data.price?.totalAed, 3150);
+  assert.equal(first.data.price?.totalAed, 3307.5);
   await assert.rejects(submitAd(otherBrand, { title: "Clash", dataUrl: png, screens: [s.id], validFrom: inDays(5), validTo: inDays(8) }), /fully booked/);
   // Dates that don't overlap are fine.
   await submitAd(otherBrand, { title: "Later", dataUrl: png, screens: [s.id], validFrom: inDays(12), validTo: inDays(14) });
@@ -91,7 +96,8 @@ test("approval issues an invoice, the brand pays it, and the owner earns it less
   assert.ok(approved.data.invoiceId);
   const [invoice] = await listInvoices(brand);
   assert.equal(invoice!.status, "due");
-  assert.equal(invoice!.data.totalAed, 3150);
+  assert.equal(invoice!.data.serviceFeeAed, 150);
+  assert.equal(invoice!.data.totalAed, 3307.5);
   assert.equal((await listInvoices(otherBrand)).length, 0);
   await assert.rejects(payInvoice(otherBrand, invoice!.id), /not found/);
   await assert.rejects(listInvoices(owner), GovernanceError);
@@ -118,8 +124,10 @@ test("approval issues an invoice, the brand pays it, and the owner earns it less
   assert.equal((await ownerEarnings(owner)).totals.paidOutAed, 1700);
 
   const admin = await adminOverview(team);
-  assert.equal(admin.totals.paidAed, 3150);
-  assert.equal(admin.totals.feesAed, 450);
+  assert.equal(admin.totals.paidAed, 3307.5);
+  assert.equal(admin.totals.ownerFeesAed, 450);
+  assert.equal(admin.totals.brandFeesAed, 150);
+  assert.equal(admin.totals.feesAed, 600, "ORKIVA earns from both sides");
   assert.equal(admin.totals.bookingsConfirmed, 1);
   await assert.rejects(adminOverview(brand), GovernanceError);
 });
@@ -204,7 +212,7 @@ test("an owner lists where the screen is and what it is, and bookings must fall 
   await assert.rejects(setListing(owner, s.id, { dailyAed: 300, spotSeconds: 7 }), /seconds/);
   await setListing(owner, s.id, { dailyAed: 300, building: "Marina Mall", street: "Sheikh Zayed Road", widthM: 6, heightM: 3, resolution: "1920 × 1080", openFrom: "08:00", openTo: "23:00", spotSeconds: 15 });
   const listed = (await bookableScreens())[0]!;
-  assert.deepEqual(listed.details, { building: "Marina Mall", street: "Sheikh Zayed Road", widthM: 6, heightM: 3, resolution: "1920x1080", orientation: "landscape", openHours: { start: "08:00", end: "23:00" }, spotSeconds: 15 });
+  assert.deepEqual(listed.details, { building: "Marina Mall", street: "Sheikh Zayed Road", widthM: 6, heightM: 3, resolution: "1920x1080", orientation: "landscape", openHours: { start: "08:00", end: "23:00" }, spotSeconds: 15, nearby: [] });
   // A price-only save keeps the details.
   await setListing(owner, s.id, { dailyAed: 350 });
   assert.equal((await bookableScreens())[0]!.details.building, "Marina Mall");
@@ -242,4 +250,326 @@ test("a brand can cancel its ad before it starts unless it's paid, and the slots
   const refused = await submitAd(brand, { title: "Later", dataUrl: png, screens: [s.id], validFrom: inDays(10), validTo: inDays(12) });
   await decideSubmission(regulator, refused.id, { decision: "refuse", note: "Missing licence" });
   await assert.rejects(cancelSubmission(brand, refused.id), /refused/);
+});
+
+test("the team sets commission for owners and brands, deals override it, and old bills keep their rates", async () => {
+  const a = await screen();
+  await setListing(owner, a.id, { dailyAed: 1000 });
+  await assert.rejects(setCommission(owner, { ownerPercent: 1 }), /Only the ORKIVA team/);
+  await assert.rejects(setCommission(brand, { brandPercent: 0 }), /Only the ORKIVA team/);
+  await assert.rejects(setCommission(team, { ownerPercent: 80 }), /0 to 50/);
+  await assert.rejects(setCommission(team, { brandPercent: "abc" }), /0 to 50/);
+  assert.deepEqual(await commissionFor(owner), { ownerPercent: 15, ownDeal: false });
+  assert.deepEqual(await commissionFor(brand), { brandPercent: 5, ownDeal: false });
+
+  // A booking made now keeps 15% and 5%, even after the rates change.
+  const early = await submitAd(brand, { title: "Early", dataUrl: png, screens: [a.id], validFrom: inDays(1), validTo: inDays(2) });
+  const changed = await setCommission(team, { ownerPercent: 20, brandPercent: "8%" });
+  assert.equal(changed.ownerPercent, 20);
+  assert.equal(changed.brandPercent, 8);
+  assert.equal(changed.updatedBy?.name, "Admin");
+
+  // A negotiated deal: Marina gives ORKIVA 10%, Northstar pays no brand fee.
+  await assert.rejects(setCommissionDeal(team, "org-marina", { percent: 10 }), /owner or a brand/);
+  await setCommissionDeal(team, "org-marina", { kind: "owner", percent: 10, name: "Marina Media Network", note: "Launch partner" });
+  await setCommissionDeal(team, "org-northstar", { kind: "brand", percent: 0, name: "Northstar Retail" });
+  assert.deepEqual(await commissionFor(owner), { ownerPercent: 10, ownDeal: true });
+  assert.deepEqual(await commissionFor(brand), { brandPercent: 0, ownDeal: true });
+  assert.deepEqual(await commissionFor(otherBrand), { brandPercent: 8, ownDeal: false });
+  const deal = await quoteFor(brand, { screens: [a.id], validFrom: inDays(3), validTo: inDays(4) });
+  assert.equal(deal.serviceFeeAed, 0);
+  assert.equal(deal.totalAed, 1050);
+  const standard = await quoteFor(otherBrand, { screens: [a.id], validFrom: inDays(3), validTo: inDays(4) });
+  assert.equal(standard.serviceFeeAed, 80);
+  assert.equal(standard.totalAed, 1134);
+
+  const late = await submitAd(otherBrand, { title: "Late", dataUrl: png, screens: [a.id], validFrom: inDays(3), validTo: inDays(4) });
+  await decideSubmission(regulator, early.id, { decision: "approve" });
+  await decideSubmission(regulator, late.id, { decision: "approve" });
+  const earlyBill = (await listInvoices(brand))[0]!;
+  assert.equal(earlyBill.data.serviceFeeAed, 50, "the early booking keeps the 5% it was made with");
+  assert.equal(earlyBill.data.totalAed, 1102.5);
+  const lateBill = (await listInvoices(otherBrand))[0]!;
+  assert.equal(lateBill.data.serviceFeeAed, 80);
+  await payInvoice(brand, earlyBill.id);
+  await payInvoice(otherBrand, lateBill.id);
+  const earned = await ownerEarnings(owner);
+  assert.equal(earned.totals.feeAed, 250, "15% on the early booking, 10% on the late one");
+  assert.equal(earned.totals.earnedAed, 1750);
+  assert.equal(earned.feePercent, 10);
+  const admin = await adminOverview(team);
+  assert.equal(admin.totals.ownerFeesAed, 250);
+  assert.equal(admin.totals.brandFeesAed, 130);
+  assert.equal(admin.totals.brandPercent, 8);
+
+  await removeCommissionDeal(team, "org-marina", "owner");
+  assert.deepEqual(await commissionFor(owner), { ownerPercent: 20, ownDeal: false });
+  await assert.rejects(removeCommissionDeal(team, "org-marina", "owner"), /no rate of its own/);
+});
+
+test("screens show their audience, quotes show views and the price per 1000, and owners can price by views", async () => {
+  const s = await screen(owner, "Dubai Marina");
+  // Venue "Mall": estimated from the venue until the owner or a counter gives a number.
+  await setListing(owner, s.id, { dailyAed: 500, slots: 5 });
+  let [row] = await bookableScreens();
+  assert.equal(row!.audienceSource, "estimate");
+  assert.equal(row!.dailyViews, 25_000);
+  assert.equal(row!.cpmAed, 100, "AED 500 a day for a fifth of 25,000 views");
+
+  await assert.rejects(setListing(owner, s.id, { dailyViews: 10 }), /between 50/);
+  await setListing(owner, s.id, { dailyViews: 40_000 });
+  [row] = await bookableScreens();
+  assert.equal(row!.audienceSource, "owner");
+  assert.equal(row!.dailyViews, 40_000);
+
+  const quote = await quoteFor(brand, { screens: [s.id], validFrom: inDays(1), validTo: inDays(3) });
+  assert.equal(quote.lines[0]!.views, 16_000, "two days of a fifth of 40,000");
+  assert.equal(quote.views, 16_000);
+  assert.equal(quote.cpmAed, 62.5);
+
+  // Priced per 1000 views: the daily price follows the audience and the slots.
+  await assert.rejects(setListing(owner, s.id, { cpmAed: 5000 }), /per 1000 views/);
+  const byViews = await setListing(owner, s.id, { cpmAed: 50 });
+  assert.equal(byViews.data.dailyAed, 400, "AED 50 per 1000 of 8,000 views a day per ad");
+  assert.equal(byViews.data.audience?.cpmAed, 50);
+  const moreSlots = await setListing(owner, s.id, { slots: 10 });
+  assert.equal(moreSlots.data.dailyAed, 200, "more ads in the rotation means fewer views each, so a lower day price");
+  const backToDaily = await setListing(owner, s.id, { dailyAed: 450 });
+  assert.equal(backToDaily.data.dailyAed, 450);
+  assert.equal(backToDaily.data.audience?.cpmAed, null, "a day price on its own switches back to pricing by day");
+
+  // A people counter's daily counts win once three days are in.
+  const counted = (await governanceStore().getScreen(s.id))!;
+  await assert.rejects(recordAudienceCount(counted, { date: inDays(5).slice(0, 10), views: 100 }), /last 30 days/);
+  await assert.rejects(recordAudienceCount(counted, { views: -1 }), /whole number/);
+  for (const [day, views] of [[-1, 30_000], [-2, 32_000]] as const) await recordAudienceCount(counted, { date: inDays(day).slice(0, 10), views });
+  assert.equal((await bookableScreens())[0]!.audienceSource, "owner", "two days aren't enough yet");
+  await recordAudienceCount(counted, { date: inDays(-3).slice(0, 10), views: 34_000 });
+  [row] = await bookableScreens();
+  assert.equal(row!.audienceSource, "counter");
+  assert.equal(row!.dailyViews, 32_000);
+  const map = await marketMap(brand);
+  assert.equal(map.screens[0]!.dailyViews, 32_000);
+});
+
+test("audience estimates follow the venue and the hours the screen is on", () => {
+  assert.equal(estimateViews({ venue: "Airport T3", area: "Garhoud", name: "Gate wall" }, null), 40_000);
+  assert.equal(estimateViews({ venue: "Cafe", area: "JLT", name: "Counter" }, null), 1_200);
+  assert.ok(estimateViews({ venue: "Mall", area: "Deira", name: "Atrium" }, { start: "10:00", end: "22:00" }) < 25_000);
+  assert.equal(viewsFromPlays({ dailyViews: 86_400, source: "owner" }, 10, 100_000, 60, null), 100, "views follow the seconds the player reported, not the listing's spot length");
+  assert.equal(viewsFromPlays({ dailyViews: 86_400, source: "owner" }, 10, 0, 10, null), 100, "plays with no reported length use the spot length");
+});
+
+test("audience packages group screens by where they are and when they're on", async () => {
+  const { PACKAGES, screensInPackage } = await import("../packages");
+  const screen = (id: string, venue: string, area: string, openHours: { start: string; end: string } | null = null) => ({
+    id, name: id, area, venue, owner: "O", dailyAed: 100, slots: 6, dailyViews: 1000, audienceSource: "estimate", cpmAed: null, pricedByViews: false,
+    details: { building: "", street: "", widthM: null, heightM: null, resolution: "", orientation: null, openHours, spotSeconds: 10 },
+  });
+  const screens = [screen("a", "Metro station", "Deira"), screen("b", "Mall", "Dubai Hills"), screen("c", "Office tower", "DIFC", { start: "20:00", end: "23:00" }),
+    screen("d", "Office tower", "DIFC", { start: "06:00", end: "22:00" }), screen("e", "Beach screen", "JBR", { start: "22:00", end: "03:00" })];
+  const ids = (id: string) => screensInPackage(PACKAGES.find((p) => p.id === id)!, screens as never).map((s) => s.id);
+  assert.deepEqual(ids("commuters"), ["a"]);
+  assert.deepEqual(ids("shoppers"), ["b"]);
+  // An office screen that's only on at night doesn't count for office workers.
+  assert.deepEqual(ids("business"), ["d"]);
+  // A beach screen on from 22:00 to 03:00 overlaps the evening window that runs past midnight.
+  assert.deepEqual(ids("nightlife"), ["e"]);
+  assert.ok(ids("tourists").includes("e"));
+});
+
+test("programmatic partners read the feed and send orders that still need the regulator", async () => {
+  const { authenticatePartner, createPartner, listPartners, partnerInventory, partnerOrder, partnerOrderStatus, revokePartner } = await import("../partners");
+  const s = await screen();
+  await setListing(owner, s.id, { dailyAed: 400, slots: 4, latitude: 25.08, longitude: 55.14, resolution: "1920x1080", dailyViews: 20_000 });
+  await assert.rejects(createPartner(brand, { name: "DSP", contactEmail: "ops@dsp.example" }), GovernanceError);
+  await assert.rejects(createPartner(team, { name: "DSP", contactEmail: "nope" }), /contact email/);
+  const { partner, key } = await createPartner(team, { name: "Example DSP", contactEmail: "ops@dsp.example" });
+  assert.match(key, /^opk_ptn-[0-9a-f]{10}\.[A-Za-z0-9_-]{32}$/);
+  assert.equal((await listPartners(team))[0]!.keyPrefix, partner.keyPrefix);
+  assert.equal(JSON.stringify(await listPartners(team)).includes(key.split(".")[1]!), false, "the key is shown once and not kept");
+
+  assert.equal(await authenticatePartner(`Partner ${key.slice(0, -1)}x`), null);
+  const found = (await authenticatePartner(`Partner ${key}`))!;
+  assert.equal(found.id, partner.id);
+
+  const feed = await partnerInventory();
+  const item = feed.dooh.find((d) => d.id === s.id)!;
+  assert.equal(item.venuetype[0], "retail.malls");
+  assert.equal(item.format.w, 1920);
+  assert.equal(item.geo.lat, 25.08);
+  // An ad pays 400 a day for its slot and is one of 4, so 5,000 of the 20,000 views: 80 AED per 1000.
+  assert.equal(item.deal.bidfloor, 80);
+
+  const order = { externalId: "dsp-1", title: "Programmatic sale", dataUrl: png, screens: [s.id], validFrom: inDays(1), validTo: inDays(3) };
+  await assert.rejects(partnerOrder(found, { ...order, bidCpm: 10 }), (e: unknown) => e instanceof GovernanceError && e.code === "BELOW_FLOOR");
+  const sent = await partnerOrder(found, { ...order, bidCpm: 120 });
+  assert.equal(sent.status, "waiting", "it waits for the regulator like any ad");
+  assert.equal(sent.externalId, "dsp-1");
+  assert.equal((await partnerOrder(found, order)).id, sent.id, "sending the same externalId again returns the same order");
+  const [first, retry] = await Promise.all([partnerOrder(found, { ...order, externalId: "dsp-2" }), partnerOrder(found, { ...order, externalId: "dsp-2" })]);
+  assert.equal(retry.id, first.id, "a retry sent while the first is still in flight returns the same order");
+  const copies = (await recordStore().list<{ campaignId?: string }>("submission", { limit: 500 })).filter((row) => row.data.campaignId === "partner:dsp-2");
+  assert.equal(copies.length, 1, "only one ad is made for a retried order");
+  await decideSubmission(regulator, sent.id, { decision: "approve" });
+  const status = await partnerOrderStatus(found, sent.id);
+  assert.equal(status.status, "approved");
+  assert.ok(status.invoiceId);
+
+  await revokePartner(team, partner.id);
+  assert.equal(await authenticatePartner(`Partner ${key}`), null);
+});
+
+test("exposure logs and footfall studies stay with the brand that ran the ad", async () => {
+  const { exposureCsv, exposureLog, listStudies, requestStudy, updateStudy } = await import("../measurement");
+  const { authenticateDevice, recordPlays } = await import("../../governance/service");
+  const { screen: s, deviceKey } = await registerScreen(owner, { name: "Mall A", area: "Dubai Hills", venue: "Mall", permitRef: "P-9", permitExpiresOn: inDays(300).slice(0, 10) }, false);
+  await reviewPermit(regulator, s.id, { decision: "accept" });
+  await setListing(owner, s.id, { dailyAed: 300, slots: 2, latitude: 25.1, longitude: 55.24 });
+  const sent = await submitAd(brand, { title: "Exposure test", dataUrl: png, screens: [s.id], validFrom: new Date(Date.now() - 3_600_000).toISOString(), validTo: inDays(5) });
+  await assert.rejects(exposureLog(brand, sent.id), (e: unknown) => e instanceof GovernanceError && e.code === "NOT_APPROVED");
+  const approved = await decideSubmission(regulator, sent.id, { decision: "approve" });
+  const tid = approved.data.decision!.tid!;
+  const device = (await authenticateDevice(`Device ${deviceKey}`))!;
+  // A late decision starts the approval now, so these plays are a few seconds after it (screens may run up to 2 minutes ahead).
+  const at = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
+  const sha = approved.data.sha256;
+  const result = await recordPlays(device, [10, 30, 50].map((sec) => ({ tid, creativeSha256: sha, startedAt: at(sec), durationMs: 10_000 })));
+  assert.equal(result.violations, 0);
+
+  await assert.rejects(exposureLog(otherBrand, sent.id), /No ad with that id/);
+  const log = await exposureLog(brand, sent.id);
+  const plays = log.rows.reduce((sum, row) => sum + row.plays, 0);
+  assert.equal(plays, 3);
+  assert.equal(log.rows[0]!.latitude, 25.1);
+  assert.ok(log.rows[0]!.estimatedViews > 0);
+  const csv = exposureCsv(log);
+  assert.match(csv.split("\n")[0]!, /^screen_id,screen_name,area,latitude,longitude,hour_start_uae,plays/);
+  assert.equal(csv.includes("usr-"), false, "no people or devices in the export");
+
+  await assert.rejects(requestStudy(brand, { submissionId: sent.id, places: "x" }), /stores or sites/);
+  const study = await requestStudy(brand, { submissionId: sent.id, places: "Northstar Dubai Hills Mall store" });
+  assert.equal(study.status, "requested");
+  assert.equal((await listStudies(otherBrand)).length, 0);
+  await assert.rejects(updateStudy(brand, study.id, { status: "done", summary: "Nope" }), GovernanceError);
+  const done = await updateStudy(team, study.id, { status: "done", summary: "People who passed the screens visited more often.", visitsExposed: 1150, visitsControl: 1000, provider: "Example data partner" });
+  assert.equal(done.data.result?.liftPercent, 15);
+  assert.equal((await listStudies(brand))[0]!.status, "done");
+});
+
+test("screens in Saudi Arabia and Qatar are priced in their own currency and VAT, and go to their own regulator", async () => {
+  const riyadh = await screen(owner, "Riyadh Olaya");
+  const doha = await screen(otherOwner, "Doha West Bay");
+  const dubai = await screen(owner, "Dubai Marina");
+  await assert.rejects(setListing(owner, riyadh.id, { dailyAed: 1000, country: "EG" }), /UAE, Saudi Arabia and Qatar/);
+  await assert.rejects(setListing(owner, riyadh.id, { dailyAed: 1000, country: "SA" }), /Put a pin/);
+  await assert.rejects(setListing(owner, riyadh.id, { dailyAed: 1000, country: "SA", latitude: 25.08, longitude: 55.14 }), /outside Saudi Arabia/);
+  await setListing(owner, riyadh.id, { dailyAed: 1000, country: "SA", latitude: 24.69, longitude: 46.68 });
+  await setListing(otherOwner, doha.id, { dailyAed: 1000, country: "QA", latitude: 25.32, longitude: 51.53 });
+  await setListing(owner, dubai.id, { dailyAed: 1000 });
+
+  const sa = await quoteFor(brand, { screens: [riyadh.id], validFrom: inDays(2), validTo: inDays(4) });
+  assert.deepEqual([sa.country, sa.currency, sa.vatRate], ["SA", "SAR", 0.15]);
+  assert.equal(sa.subtotalAed, 2000);
+  assert.equal(sa.vatAed, 315, "15% VAT on the screen time and the 5% fee");
+  assert.equal(sa.totalAed, 2415);
+  const qa = await quoteFor(brand, { screens: [doha.id], validFrom: inDays(2), validTo: inDays(4) });
+  assert.deepEqual([qa.currency, qa.vatAed, qa.totalAed], ["QAR", 0, 2100]);
+  await assert.rejects(quoteFor(brand, { screens: [riyadh.id, dubai.id], validFrom: inDays(2), validTo: inDays(4) }), /one country at a time/);
+
+  const feed = await partnerInventory();
+  const fed = feed.dooh.find((row) => row.id === riyadh.id)!;
+  assert.deepEqual([fed.geo.country, fed.deal.bidfloorcur], ["SAU", "SAR"]);
+
+  // A Saudi reviewer sees only Saudi ads; the UAE reviewer doesn't see them.
+  const saudi = session({ sub: "usr-gcam", organizationId: "org-gov-gcam", organizationName: "GCAM" });
+  await recordRegulator(saudi.organizationId, saudi.organizationName, ["SA"], "Admin");
+  const ad = await submitAd(brand, { title: "Riyadh launch", dataUrl: png, screens: [riyadh.id], validFrom: inDays(2), validTo: inDays(4) });
+  assert.equal(ad.data.country, "SA");
+  assert.equal(ad.data.price?.currency, "SAR");
+  assert.equal((await listSubmissions(regulator)).some((row) => row.id === ad.id), false);
+  await assert.rejects(decideSubmission(regulator, ad.id, { decision: "approve" }), /not found/);
+  assert.equal((await listSubmissions(saudi)).some((row) => row.id === ad.id), true);
+  await decideSubmission(saudi, ad.id, { decision: "approve" });
+  const [invoice] = await listInvoices(brand);
+  assert.deepEqual([invoice!.data.currency, invoice!.data.totalAed], ["SAR", 2415]);
+  await payInvoice(brand, invoice!.id);
+
+  // Earnings and payouts stay in riyals; the AED admin totals don't count them.
+  const earned = await ownerEarnings(owner);
+  assert.equal(earned.currency, "SAR");
+  assert.equal(earned.byCurrency["SAR"]!.availableAed, 1700);
+  assert.equal(earned.byCurrency["AED"]!.availableAed, 0);
+  const payout = await requestPayout(owner, { currency: "SAR" });
+  assert.deepEqual([payout.data.amountAed, payout.data.currency], [1700, "SAR"]);
+  const admin = await adminOverview(team);
+  assert.equal(admin.totals.paidAed, 0);
+  assert.equal(admin.otherCurrencies["SAR"]!.paid, 2415);
+
+  // The team moves the UAE office to review Qatar as well.
+  await listSubmissions(regulator);
+  const offices = await listRegulators(team);
+  assert.ok(offices.offices.some((row) => row.organizationId === regulator.organizationId));
+  await setRegulatorCountries(team, regulator.organizationId, { countries: ["AE", "QA"] });
+  await assert.rejects(setRegulatorCountries(team, regulator.organizationId, { countries: [] }), /Pick/);
+  await assert.rejects(setRegulatorCountries(owner, regulator.organizationId, { countries: ["AE"] }), GovernanceError);
+  const doha2 = await submitAd(brand, { title: "Doha", dataUrl: png, screens: [doha.id], validFrom: inDays(2), validTo: inDays(4) });
+  assert.equal((await listSubmissions(regulator)).some((row) => row.id === doha2.id), true);
+});
+
+test("the AI planner reads a brief and picks screens across the country where that audience goes, within budget", async () => {
+  const { planCampaign, readBriefWithRules } = await import("../planner");
+  const place = async (name: string, area: string, venue: string, country: string, lat: number, lng: number, daily: number, extra: Record<string, unknown> = {}) => {
+    const { screen: s } = await registerScreen(owner, { name, area, venue, permitRef: "P-7", permitExpiresOn: inDays(300).slice(0, 10) }, false);
+    await reviewPermit(regulator, s.id, { decision: "accept" });
+    await setListing(owner, s.id, { dailyAed: daily, country, latitude: lat, longitude: lng, ...extra });
+    return s;
+  };
+  const schoolRoad = await place("King Fahd Road north", "Riyadh Al Malqa", "Roadside", "SA", 24.81, 46.62, 500, { nearby: ["school", "road", "nonsense"] });
+  const mall = await place("Riyadh Park atrium", "Riyadh Al Aqiq", "Mall", "SA", 24.75, 46.62, 600);
+  const kids = await place("Fun City entrance", "Jeddah Al Rawdah", "Family entertainment", "SA", 21.56, 39.16, 400);
+  const office = await place("KAFD tower lobby", "Riyadh KAFD", "Office", "SA", 24.76, 46.64, 300);
+  const dubaiKids = await place("Kids zone", "Dubai Hills", "Mall", "AE", 25.11, 55.25, 100);
+
+  const saved = await getListing(schoolRoad.id);
+  assert.deepEqual(saved?.data.details?.nearby, ["school", "road"], "only known places are kept");
+
+  const read = readBriefWithRules("I have a new game for teens between 12-17 in Saudi Arabia, budget 20,000 SAR for 2 weeks", null);
+  assert.deepEqual([read.country, read.ageMin, read.ageMax, read.budget, read.days], ["SA", 12, 17, 20_000, 14]);
+  assert.equal(read.product, "A new game", "a short product name, not the whole brief");
+  assert.deepEqual(read.places.slice(0, 4).sort(), ["cinema", "kids", "mall", "school"], "teens with a game: malls, school routes, kids and gaming spots");
+  assert.deepEqual(read.hours, { start: "14:00", end: "22:00" }, "after school and evenings");
+
+  const result = await planCampaign(brand, { brief: "I have a new game for teens between 12-17 in Saudi Arabia, budget 20,000 SAR for 2 weeks" });
+  const best = result.plans.find((plan) => plan.id === "best")!;
+  const picked = best.screens.map((s) => s.id);
+  assert.ok(picked.includes(schoolRoad.id) && picked.includes(mall.id), "the school route and the mall are picked");
+  assert.equal(picked.includes(office.id), false, "an office lobby doesn't suit teens");
+  assert.equal(picked.includes(dubaiKids.id), false, "only screens in the country asked for");
+  assert.equal(best.quote.currency, "SAR");
+  assert.ok(best.quote.totalAed <= 20_000, "the plan's all-in total is inside the budget");
+  assert.ok(best.screens.find((s) => s.id === schoolRoad.id)!.why.includes("school"), "each screen says why");
+  assert.ok(result.plans.every((plan) => plan.quote.totalAed <= 20_000));
+  // With a big budget all three teen places are in; the price is what a booking would charge.
+  const big = await planCampaign(brand, { brief: "Game for teens 12-17 in Saudi Arabia", budget: 100_000, days: 7 });
+  const bigBest = big.plans.find((plan) => plan.id === "best")!;
+  assert.ok(bigBest.screens.some((s) => s.id === kids.id), "the kids entertainment centre in Jeddah is in: the whole country counts");
+  const again = await quoteFor(brand, { screens: bigBest.screens.map((s) => s.id), validFrom: bigBest.quote.from, validTo: bigBest.quote.to, dailyHours: { start: "14:00", end: "22:00" } });
+  assert.equal(again.totalAed, bigBest.quote.totalAed);
+
+  const aed = readBriefWithRules("Toy launch for kids in Riyadh, 10,000 AED", null);
+  assert.equal(aed.country, "SA");
+  assert.equal(aed.budget, 10_211.03, "an AED budget is read in riyals at the peg");
+  assert.ok(aed.notes[0]?.includes("SAR"));
+  assert.deepEqual(aed.cities, ["Riyadh"]);
+
+  const blocked = await planCampaign(brand, { brief: "New vape flavours for teens aged 15-17 in Dubai, budget 30k AED" });
+  assert.equal(blocked.plans.length, 0);
+  assert.match(blocked.message ?? "", /can't be aimed at under-18s/);
+
+  const tight = await planCampaign(brand, { brief: "Game for teens 12-17 in Saudi Arabia, budget 600 SAR for 30 days" });
+  assert.equal(tight.plans.length, 0);
+  assert.match(tight.message ?? "", /costs more than/);
+  await assert.rejects(planCampaign(owner, { brief: "Game for teens 12-17 in Saudi Arabia" }), (e: unknown) => e instanceof GovernanceError && e.code === "ROLE_FORBIDDEN");
+  await assert.rejects(planCampaign(brand, { brief: "game" }), (e: unknown) => e instanceof GovernanceError && e.code === "BRIEF_INVALID");
 });

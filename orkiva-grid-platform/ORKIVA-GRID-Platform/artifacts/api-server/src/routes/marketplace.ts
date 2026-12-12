@@ -5,8 +5,14 @@ import { inspectAiInput } from "../security/ai-policy";
 import { governanceStore } from "../governance/store";
 import { GovernanceError } from "../governance/service";
 import { spaceOf } from "../marketplace/spaces";
+import { audiencePackages } from "../marketplace/packages";
+import { planCampaign } from "../marketplace/planner";
+import { createPartner, listPartners, revokePartner } from "../marketplace/partners";
+import { exposureCsv, exposureLog, listStudies, requestStudy, updateStudy } from "../marketplace/measurement";
 import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, submitAd, type SubmissionStatus } from "../marketplace/submissions";
 import { endAlert, issueAlert, listAlerts } from "../marketplace/alerts";
+import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../marketplace/commission";
+import { listRegulators, setRegulatorCountries } from "../marketplace/regulators";
 import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../marketplace/insights";
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
 import {
@@ -52,6 +58,22 @@ router.get("/market/me", handle(async (_req, _res, session) => ({ space: spaceOf
 
 // Send an ad, and the regulator's queue
 router.get("/market/screens", handle(async () => ({ screens: await bookableScreens() })));
+router.get("/market/partners", handle(async (_req, _res, session) => ({ partners: await listPartners(session) })));
+router.post("/market/partners", handle(async (req, _res, session) => createPartner(session, body(req)), 201));
+router.post("/market/partners/:id/revoke", handle(async (req, _res, session) => ({ partner: await revokePartner(session, String(req.params.id)) })));
+router.get("/market/submissions/:id/exposure", handle(async (req, res, session) => {
+  const log = await exposureLog(session, String(req.params.id));
+  if (req.query.format !== "csv") return log;
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="exposure-${log.submissionId}.csv"`);
+  res.send(exposureCsv(log));
+  return undefined;
+}));
+router.get("/market/studies", handle(async (_req, _res, session) => ({ studies: await listStudies(session) })));
+router.post("/market/studies", handle(async (req, _res, session) => ({ study: await requestStudy(session, body(req)) }), 201));
+router.put("/market/studies/:id", handle(async (req, _res, session) => ({ study: await updateStudy(session, String(req.params.id), body(req)) })));
+router.get("/market/packages", handle(async () => ({ packages: await audiencePackages() })));
+router.post("/market/plan", handle(async (req, _res, session) => planCampaign(session, body(req))));
 router.get("/market/submissions", handle(async (req, _res, session) => ({ submissions: await listSubmissions(session, statuses(req.query.status) as SubmissionStatus[] | undefined) })));
 router.post("/market/submissions", handle(async (req, _res, session) => submitAd(session, body(req)), 201));
 router.post("/market/submissions/:id/cancel", handle(async (req, _res, session) => cancelSubmission(session, String(req.params.id))));
@@ -118,5 +140,11 @@ router.get("/market/earnings", handle(async (_req, _res, session) => ownerEarnin
 router.post("/market/payouts", handle(async (req, _res, session) => requestPayout(session, body(req)), 201));
 router.post("/market/payouts/:id/decision", handle(async (req, _res, session) => decidePayout(session, String(req.params.id), body(req))));
 router.get("/market/admin", handle(async (_req, _res, session) => adminOverview(session)));
+router.get("/market/regulators", handle(async (_req, _res, session) => listRegulators(session)));
+router.put("/market/regulators/:organizationId", handle(async (req, _res, session) => setRegulatorCountries(session, String(req.params.organizationId), body(req))));
+router.get("/market/commission", handle(async (_req, _res, session) => commissionFor(session)));
+router.put("/market/commission", handle(async (req, _res, session) => setCommission(session, body(req))));
+router.put("/market/commission/deals/:organizationId", handle(async (req, _res, session) => setCommissionDeal(session, String(req.params.organizationId), body(req))));
+router.delete("/market/commission/deals/:kind/:organizationId", handle(async (req, _res, session) => removeCommissionDeal(session, String(req.params.organizationId), String(req.params.kind))));
 
 export default router;

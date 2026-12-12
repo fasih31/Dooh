@@ -13,6 +13,9 @@ export type ScreenView = {
 export type ApprovalClaims = {
   tid: string; kid: string; creativeId: string; creativeSha256: string; title: string; screens: string[]; validFrom: string; validTo: string;
   dailyHours?: { start: string; end: string }; permitRef?: string; campaignId?: string; issuedBy: { name: string; organization: string }; issuedAt: string;
+  moment?: { action: 'show' | 'pause' | 'boost'; conditions: { signal: string; op: string; value: number | string | boolean }[]; description: string };
+  liveLine?: { template: string; position: 'top' | 'bottom' };
+  utcOffsetMinutes?: number;
 };
 export type ApprovalView = {
   tid: string; claims: ApprovalClaims; status: 'active' | 'pulled'; issuedBy: string; issuedAt: string;
@@ -62,6 +65,8 @@ export type Manifest = {
   signingKey: { alg: 'Ed25519'; kid: string; x: string }; items: ManifestItem[]; pulled: string[];
   /** Live emergency messages for this screen, each signed like an approval. */
   alerts?: Array<{ aid: string; token: string }>;
+  /** Live values for approved live text, sent only when an ad here uses them. */
+  live?: { temperature: number | null; time: string | null; iftarMinutes: number | null; score: string | null };
 };
 
 export function deviceFetch(deviceKey: string, path: string, init?: RequestInit) {

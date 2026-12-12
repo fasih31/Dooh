@@ -4,6 +4,7 @@ import type { ScreenRecord } from "../governance/store";
 import { subscribeScreen } from "../governance/events";
 import { GovernanceError, authenticateDevice, heartbeat, manifestFor, mediaFor, recordPlays } from "../governance/service";
 import { alertsForScreen } from "../marketplace/alerts";
+import { recordAudienceCount } from "../marketplace/audience";
 
 /**
  * The API screens talk to: /api/player/... It is signed in with the screen's
@@ -91,6 +92,19 @@ router.post("/plays", device, async (req, res) => {
   try {
     const result = await recordPlays(screen(req), (req.body as { plays?: unknown } | undefined)?.plays);
     res.status(201).json({ recorded: result.recorded.length, violations: result.violations, lastSeq: result.recorded.at(-1)?.seq ?? null });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+/**
+ * A people counter at the screen reports how many people passed in a day:
+ * { date: "YYYY-MM-DD", views: 12345 }. Counts only; no images or personal data.
+ */
+router.post("/audience", device, async (req, res) => {
+  try {
+    const record = await recordAudienceCount(screen(req), (req.body ?? {}) as Record<string, unknown>);
+    res.status(201).json({ date: record.data.date, views: record.data.views });
   } catch (error) {
     fail(res, error);
   }

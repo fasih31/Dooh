@@ -5,6 +5,9 @@ import { notifyScreens } from "./events";
 import { verifyChain, type ChainCheck, type LedgerEntry, type LedgerFields } from "./ledger";
 import { governanceStore, type ApprovalRecord, type ScreenRecord } from "./store";
 import { notifyPermitDecision, notifyPermitWaiting } from "./permit-notices";
+import { liveValues, momentWeight, readLiveLine, readMoment, signalsIfNeeded } from "./moments";
+import { signalPlaceOf } from "../marketplace/countries";
+import { recordStore } from "../marketplace/records";
 import { playBlockedReason, sha256Hex, signApproval, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
 
 /**
@@ -226,6 +229,10 @@ export async function issueApproval(session: SessionClaims, input: Record<string
   const rawHours = input.dailyHours as Partial<DailyHours> | undefined;
   const dailyHours = rawHours && rawHours.start && rawHours.end ? { start: clean(rawHours.start, 5), end: clean(rawHours.end, 5) } : undefined;
   if (!validDailyHours(dailyHours)) throw new GovernanceError(422, "HOURS_INVALID", "Hours must look like 07:00 and 23:00, and differ");
+  const moment = readMoment(input.moment);
+  const liveLine = readLiveLine(input.liveLine);
+  const offset = Number(input.utcOffsetMinutes);
+  const utcOffsetMinutes = input.utcOffsetMinutes !== undefined && Number.isInteger(offset) && offset >= -720 && offset <= 840 && offset !== 240 ? offset : undefined;
   const key = signingKey();
   const claims: ApprovalClaims = {
     tid: `apr-${randomBytes(8).toString("hex")}`,
@@ -239,6 +246,9 @@ export async function issueApproval(session: SessionClaims, input: Record<string
     dailyHours,
     permitRef: clean(input.permitRef, 80) || undefined,
     campaignId: clean(input.campaignId, 80) || undefined,
+    ...(moment ? { moment } : {}),
+    ...(liveLine ? { liveLine } : {}),
+    ...(utcOffsetMinutes !== undefined ? { utcOffsetMinutes } : {}),
     issuedBy: { name: session.name, organization: session.organizationName },
     issuedAt: now.toISOString(),
   };
@@ -270,13 +280,24 @@ export async function manifestFor(screen: ScreenRecord) {
   const approvals = await governanceStore().listApprovalsForScreen(screen.id);
   const active = approvals.filter((a) => a.status === "active" && Date.parse(a.claims.validTo) > now.getTime());
   const key = signingKey();
+  const valid = permitStatus(screen, now) === "valid";
+  // Live signals are read only when an ad on this screen depends on them.
+  // They are read for the screen's own place and time zone, from its listing.
+  const signals = await signalsIfNeeded(valid && active.some((a) => a.claims.moment || a.claims.liveLine), async () =>
+    signalPlaceOf((await recordStore().get<{ country?: unknown; latitude?: number | null; longitude?: number | null; area?: string }>("listing", screen.id))?.data));
+  const items = valid
+    ? active.flatMap((a) => {
+        const item = { tid: a.tid, token: a.token, title: a.claims.title, mediaPath: `/api/player/media/${a.claims.creativeId}`, sha256: a.claims.creativeSha256 };
+        const weight = momentWeight(a.claims.moment as Parameters<typeof momentWeight>[0], signals);
+        return Array.from({ length: weight }, () => item);
+      })
+    : [];
   return {
     screen: { id: screen.id, name: screen.name, area: screen.area, permitStatus: permitStatus(screen, now) },
     serverTime: now.toISOString(),
     signingKey: { alg: "Ed25519", kid: key.kid, x: key.publicRaw },
-    items: permitStatus(screen, now) === "valid"
-      ? active.map((a) => ({ tid: a.tid, token: a.token, title: a.claims.title, mediaPath: `/api/player/media/${a.claims.creativeId}`, sha256: a.claims.creativeSha256 }))
-      : [],
+    items,
+    ...(signals ? { live: liveValues(signals) } : {}),
     pulled: approvals.filter((a) => a.status === "pulled").map((a) => a.tid),
   };
 }

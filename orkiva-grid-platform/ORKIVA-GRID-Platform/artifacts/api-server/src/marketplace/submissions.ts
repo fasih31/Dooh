@@ -8,10 +8,14 @@ import type { AiTrace } from "../ai/types";
 import { governanceStore } from "../governance/store";
 import { clean, GovernanceError, issueApproval, logAction, permitStatus, pullApproval, uploadCreative } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
+import { readLiveLine, readMoment, type LiveLine, type MomentRule } from "../governance/moments";
 import { notifyAdReceived, notifyAdWaiting, notifyCancelled, notifyDecision } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
-import { cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
+import { loadCounts, reachFor } from "./audience";
+import { countryOr, currencyOf, utcOffsetMinutesOf, type Country } from "./countries";
+import { recordRegulator, regulatorCountries } from "./regulators";
+import { audienceView, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
 
 /**
  * A brand sends an ad to the regulator in one step. ORKIVA checks it against
@@ -30,12 +34,18 @@ export type Submission = {
   dailyHours?: DailyHours;
   campaignId?: string;
   copy: string;
+  /** When the ad should play: only at a moment, paused at one, or more often at one. Approved with the ad. */
+  moment?: MomentRule;
+  /** Short text drawn over the ad with live values, approved with the ad. */
+  liveLine?: LiveLine;
+  /** Country of the screens; its regulator decides. Older ads are in the UAE. */
+  country?: Country;
   check: { verdict: "clear" | "needs_changes" | "likely_refused"; summary: string; findings: ContentFinding[]; imageText: string | null; ai: AiTrace };
   submittedBy: { id: string; name: string; organization: string };
   /** The booking holding these screens, and the invoice once approved. */
   bookingId?: string;
   invoiceId?: string;
-  price?: { subtotalAed: number; vatAed: number; totalAed: number; days: number };
+  price?: { subtotalAed: number; serviceFeeAed?: number; vatAed: number; totalAed: number; days: number; currency?: string; vatRate?: number };
   decision?: { by: string; name: string; at: string; note: string; tid?: string };
   cancelled?: { by: string; name: string; at: string };
 };
@@ -48,12 +58,15 @@ const MAX_DAYS = 366;
 export async function bookableScreens() {
   const now = new Date();
   const listings = new Map((await recordStore().list<Listing>("listing", { statuses: ["active"], limit: 2_000 })).map((row) => [row.id, row.data]));
-  return (await governanceStore().listScreens())
+  const counts = await loadCounts(now);
+  const rows = await Promise.all((await governanceStore().listScreens())
     .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id) && !listings.get(screen.id)!.paused)
-    .map((screen) => {
+    .map(async (screen) => {
       const listing = listings.get(screen.id)!;
-      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, details: detailsOf(listing) };
-    })
+      const reach = await reachFor(screen, listing.audience, detailsOf(listing).openHours, now, counts);
+      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, latitude: listing.latitude, longitude: listing.longitude, country: countryOr(listing.country), currency: currencyOf(listing.country), details: detailsOf(listing), ...audienceView(reach, listing) };
+    }));
+  return rows
     .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
 }
 
@@ -78,8 +91,10 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   if (!validDailyHours(dailyHours)) throw new GovernanceError(422, "HOURS_INVALID", "Hours must look like 07:00 and 23:00, and differ");
   const copy = clean(input.copy, 600);
   const title = clean(input.title, 120);
+  const moment = readMoment(input.moment);
+  const liveLine = readLiveLine(input.liveLine);
   // Price it and check every screen has room before anything is uploaded.
-  const quote: Quote = await quoteBooking(screens, validFrom, validTo, dailyHours);
+  const quote: Quote = await quoteBooking(screens, validFrom, validTo, dailyHours, session.organizationId);
 
   const creative = await uploadCreative(session, { title, dataUrl: input.dataUrl });
   const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof input.dataUrl === "string"
@@ -87,7 +102,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
     : [];
   const useModel = aiConfigured() && aiBudgetLeft(session) && (photo.length === 0 || photo[0]!.data.length < 5 * 1024 * 1024 * 1.37);
   const checked = await runContentCheck(
-    { headline: copy || title, body: copy && copy !== title ? title : undefined, flightStart: validFrom.toISOString().slice(0, 10), flightEnd: validTo.toISOString().slice(0, 10) },
+    { headline: copy || title, body: [copy && copy !== title ? title : "", liveLine?.template ?? ""].filter(Boolean).join(" ") || undefined, flightStart: validFrom.toISOString().slice(0, 10), flightEnd: validTo.toISOString().slice(0, 10) },
     { photo: useModel ? photo : [], useModel, skipReason: aiConfigured() ? "AI budget for this period is used up; rule pack only." : "No AI key configured; rule pack only." },
   );
   const verdict = verdictFor(checked.findings);
@@ -103,6 +118,9 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
       title: creative.title, creativeId: creative.id, mime: creative.mime, sha256: creative.sha256, screens,
       validFrom: validFrom.toISOString(), validTo: validTo.toISOString(), dailyHours,
       campaignId: clean(input.campaignId, 80) || undefined, copy,
+      ...(moment ? { moment } : {}),
+      ...(liveLine ? { liveLine } : {}),
+      country: quote.country,
       check: { ...verdict, findings: checked.findings, imageText: checked.imageText, ai: checked.trace },
       submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
     },
@@ -110,7 +128,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   // The early quote fails fast before the upload; the hold checks again under a lock.
   const { booking, quote: held } = await holdBooking(session, record.id, creative.title, { screens, from: validFrom, to: validTo, dailyHours });
   record.data.bookingId = booking.id;
-  record.data.price = { subtotalAed: held.subtotalAed, vatAed: held.vatAed, totalAed: held.totalAed, days: held.days };
+  record.data.price = { subtotalAed: held.subtotalAed, serviceFeeAed: held.serviceFeeAed, vatAed: held.vatAed, totalAed: held.totalAed, days: held.days, currency: held.currency, vatRate: held.vatRate };
   await recordStore().put(record);
   await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict });
   await notifyAdWaiting(record);
@@ -121,11 +139,16 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
 export async function listSubmissions(session: SessionClaims, statuses?: SubmissionStatus[]) {
   const space = spaceOf(session);
   if (space === "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Screen owners see approved ads on their screens, not the queue");
-  return recordStore().list<Submission>("submission", {
+  const rows = await recordStore().list<Submission>("submission", {
     organizationId: space === "brands" ? session.organizationId : undefined,
     statuses,
     limit: 300,
   });
+  if (space !== "government") return rows;
+  // Each government office sees the ads for the countries it reviews.
+  await recordRegulator(session.organizationId, session.organizationName, null, session.name);
+  const countries = await regulatorCountries(session.organizationId);
+  return rows.filter((row) => countries.includes(countryOr(row.data.country)));
 }
 
 /**
@@ -181,6 +204,8 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
   const records = recordStore();
   const found = await records.get<Submission>("submission", clean(id, 40));
   if (!found) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That submission was not found");
+  if (!(await regulatorCountries(session.organizationId)).includes(countryOr(found.data.country)))
+    throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That submission was not found");
   if (found.status !== "waiting") throw new GovernanceError(409, "ALREADY_DECIDED", `This ad was already ${found.status}`);
   const at = new Date().toISOString();
   let tid: string | undefined;
@@ -190,6 +215,7 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
       // An approval cannot start in the past; a late decision starts now.
       validFrom: found.data.validFrom > at ? found.data.validFrom : at,
       validTo: found.data.validTo, dailyHours: found.data.dailyHours, campaignId: found.data.campaignId, permitRef: found.id,
+      moment: found.data.moment, liveLine: found.data.liveLine, utcOffsetMinutes: utcOffsetMinutesOf(found.data.country),
     });
     tid = approval.tid;
   }

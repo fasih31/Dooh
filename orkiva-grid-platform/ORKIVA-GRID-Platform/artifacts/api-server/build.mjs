@@ -147,6 +147,10 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     path.resolve(artifactDir, "../../lib/db/migrations/0007_permit_review.sql"),
     path.resolve(distDir, "0007_permit_review.sql"),
   );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0008_marketplace_settings_partners.sql"),
+    path.resolve(distDir, "0008_marketplace_settings_partners.sql"),
+  );
 }
 
 buildAll().catch((err) => {
