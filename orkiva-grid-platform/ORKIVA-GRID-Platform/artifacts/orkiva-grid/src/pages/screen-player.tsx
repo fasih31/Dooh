@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { deviceFetch, deviceJson, type ApprovalClaims, type Manifest } from '@/lib/governance-client';
+import { fillLiveLine, type LiveValues } from '@/lib/live-line';
 import { canVerifyHere, importSigningKey, msUntilPlayEnds, playBlockedReason, sha256HexOf, verifyAlertToken, verifyToken, type ScreenAlert } from '@/lib/approval-verify';
 
 /**
@@ -72,6 +73,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   const [showStatus, setShowStatus] = useState(true);
   const [alerts, setAlerts] = useState<ScreenAlert[]>([]);
   const [clock, setClock] = useState(() => Date.now());
+  const [liveValues, setLiveValues] = useState<LiveValues | undefined>(undefined);
 
   const screenIdRef = useRef(screenId);
   screenIdRef.current = screenId;
@@ -179,6 +181,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       if (manifest.screen.permitStatus !== 'valid') setProblem(`This screen's permit is ${manifest.screen.permitStatus}, so nothing is approved to play.`);
       else setProblem('');
       for (const tid of manifest.pulled) pulledRef.current.add(tid);
+      setLiveValues(manifest.live);
       const liveAids = new Set((manifest.alerts ?? []).map((alert) => alert.aid));
       setAlerts((now) => now.filter((alert) => liveAids.has(alert.aid)));
       for (const alert of manifest.alerts ?? []) await acceptAlert(alert.token, manifest.screen.id);
@@ -309,6 +312,13 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
         ? <video key={`${current.item.tid}-${current.run}`} src={current.item.url} autoPlay muted playsInline onEnded={() => playNext()} className="h-full w-full object-contain" data-testid="player-video" />
         : <img key={`${current.item.tid}-${current.run}`} src={current.item.url} alt={current.item.title} className="h-full w-full object-contain" data-testid="player-image" />)
       : <SafeScreen title={screenName || 'Screen ready'} detail="No approved ads to play right now." />}
+
+    {current && !problem && !alert && current.item.claims.liveLine && (() => {
+      const line = fillLiveLine(current.item.claims.liveLine.template, liveValues, clock);
+      return line ? <div className={`pointer-events-none absolute inset-x-0 ${current.item.claims.liveLine.position === 'top' ? 'top-0' : 'bottom-16'} flex justify-center px-6 py-4`} data-testid="player-live-line">
+        <span className="rounded-xl bg-black/70 px-5 py-2 text-center text-[clamp(1rem,3.2vw,2.75rem)] font-bold leading-tight text-white shadow-lg">{line}</span>
+      </div> : null;
+    })()}
 
     {alert && <AlertOverlay alert={alert} />}
 
