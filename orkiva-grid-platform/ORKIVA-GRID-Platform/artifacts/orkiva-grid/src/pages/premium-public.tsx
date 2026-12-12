@@ -1065,8 +1065,34 @@ function HomeBody() {
           </div>
         </div>
       </section>
+      <section className="pg-section pg-places" id="where-ads-play">
+        <SectionIntro
+          eyebrow="WHERE YOUR AD PLAYS"
+          title="Real screens on real streets."
+          body="Every screen is listed by its owner with a checked permit, its exact location, size and opening hours."
+        />
+        <div className="pg-places-grid">
+          {[
+            ["/images/orkiva-grid-city-network-v1.jpg", "City centre towers", "Large screens on main roads and towers", "pg-place-wide"],
+            ["/images/hfd-all-advertiser-v1.jpg", "Malls and shopping streets", "Where families and teens spend time", ""],
+            ["/images/hfd-all-publisher-v1.jpg", "Owned and run locally", "Owners keep control of every slot", ""],
+          ].map(([src, title, text, cls]) => (
+            <figure key={title} className={`pg-place ${cls}`}>
+              <img src={src} alt="" decoding="async" />
+              <figcaption><strong>{title}</strong><span>{text}</span></figcaption>
+            </figure>
+          ))}
+        </div>
+        <div className="pg-stats" aria-label="How booking works in numbers">
+          <div><b>2 min</b><span>to plan and price a campaign</span></div>
+          <div><b>1 day</b><span>shortest booking you can make</span></div>
+          <div><b>0</b><span>to pay if your ad is refused</span></div>
+          <div><b>2</b><span>countries, each with its own regulator</span></div>
+        </div>
+      </section>
       <section className="pg-section" id="questions">
-        <SectionIntro eyebrow="QUESTIONS" title="Good to know" body="" />
+        <div className="pg-qa-layout">
+          <SectionIntro eyebrow="QUESTIONS" title="Good to know" body="Short answers to what people ask first. Anything else, we are happy to help." />
         <div className="pg-qa">
           {[
             ["When do I pay?", "After the government approves your ad you get an invoice. Pay it before the start date. The ad plays only once it is paid."],
@@ -1080,6 +1106,7 @@ function HomeBody() {
               <p>{a}</p>
             </details>
           ))}
+        </div>
         </div>
       </section>
     </>

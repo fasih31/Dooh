@@ -45,7 +45,7 @@ function reviewWords(status: string) {
 
 function Pill({ tone, children }: { tone: 'good' | 'bad' | 'wait' | 'plain'; children: ReactNode }) {
   const color = tone === 'good' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : tone === 'bad' ? 'bg-destructive/10 text-destructive' : tone === 'wait' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-muted text-muted-foreground';
-  return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${color}`}>{children}</span>;
+  return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-bold ${color}`}>{children}</span>;
 }
 
 function payWords(invoice?: InvoiceRow) {
@@ -60,7 +60,7 @@ const playingNow = (ad: Ad) => ad.result?.state === 'running' && !unpaid(ad);
 
 function AdRow({ ad }: { ad: Ad }) {
   const s = ad.submission;
-  return <Link href={`/campaigns/${encodeURIComponent(s.id)}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 text-[12px] hover:bg-muted/40 sm:px-2" data-testid={`row-ad-${s.id}`}>
+  return <Link href={`/campaigns/${encodeURIComponent(s.id)}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 text-[14px] hover:bg-muted/40 sm:px-2" data-testid={`row-ad-${s.id}`}>
     <span className="min-w-0 flex-1 basis-[180px]"><span className="block truncate text-[13px] font-bold">{s.data.title}</span>
       <span className="text-muted-foreground">{day(s.data.validFrom)} to {day(s.data.validTo)} · {s.data.screens.length} {s.data.screens.length === 1 ? 'screen' : 'screens'}{s.data.price ? ` · ${aed(s.data.price.totalAed, s.data.price.currency)}` : ''}</span></span>
     <span className="flex flex-wrap gap-1.5">
@@ -96,7 +96,7 @@ export function MyAdsPage({ focus }: { focus?: string }) {
 }
 
 function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; error: string; refresh: () => unknown }) {
-  const back = <Link href="/campaigns" className="inline-flex items-center gap-1.5 text-[12px] font-bold text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> All your ads</Link>;
+  const back = <Link href="/campaigns" className="inline-flex items-center gap-1.5 text-[14px] font-bold text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> All your ads</Link>;
   if (!ads) return <div className="mx-auto max-w-[1080px] space-y-4">{back}<Problem text={error} onRetry={refresh} />{!error && <Loading />}</div>;
   const ad = ads.find((a) => a.submission.id === id);
   if (!ad) return <div className="mx-auto max-w-[1080px] space-y-4" data-testid="ad-missing">{back}<div className={card}>This ad isn't in your company's list. It may belong to another company, or the link is wrong.</div></div>;
@@ -114,9 +114,9 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     <header><h1 className="text-[clamp(24px,3.2vw,34px)] font-extrabold tracking-[-.05em]">{s.data.title}</h1>
       <p className="mt-1 text-[13px] text-muted-foreground">{day(s.data.validFrom)} to {day(s.data.validTo)}{s.data.dailyHours ? `, ${s.data.dailyHours.start} to ${s.data.dailyHours.end} each day` : ''} · sent by {s.data.submittedBy.name}</p></header>
     <section className={`${card} divide-y divide-border p-0`}>
-      {steps.map((step) => <div key={step.name} className="grid gap-1 p-4 sm:grid-cols-[180px_160px_1fr] sm:gap-3"><b className="text-[13px]">{step.name}</b><span className="text-[13px] font-bold">{step.state}</span><span className="text-[12px] text-muted-foreground">{step.detail}</span></div>)}
+      {steps.map((step) => <div key={step.name} className="grid gap-1 p-4 sm:grid-cols-[180px_160px_1fr] sm:gap-3"><b className="text-[13px]">{step.name}</b><span className="text-[13px] font-bold">{step.state}</span><span className="text-[14px] text-muted-foreground">{step.detail}</span></div>)}
     </section>
-    {s.data.check.findings.length > 0 && <section className={card}><b className="text-[13px]">What the content check found</b><ul className="mt-2 space-y-2 text-[12px]">{s.data.check.findings.map((f) => <li key={f.ruleId}><b>{f.title}.</b> <span className="text-muted-foreground">{f.detail} Fix: {f.fix}</span></li>)}</ul></section>}
+    {s.data.check.findings.length > 0 && <section className={card}><b className="text-[13px]">What the content check found</b><ul className="mt-2 space-y-2 text-[14px]">{s.data.check.findings.map((f) => <li key={f.ruleId}><b>{f.title}.</b> <span className="text-muted-foreground">{f.detail} Fix: {f.fix}</span></li>)}</ul></section>}
     {(s.status === 'refused' || s.status === 'cancelled') && <Link href="/send-ad" className={primary}><Send size={14} /> Send a new version</Link>}
     {s.status === 'approved' && <Measure submissionId={s.id} />}
     <CancelAd ad={ad} onDone={refresh} />
@@ -138,7 +138,7 @@ function Measure({ submissionId }: { submissionId: string }) {
     try { await requestStudy({ submissionId, places: places.trim() }); setPlaces(''); await studies.refresh(); } catch (error) { setProblem(error instanceof Error ? error.message : 'Could not send'); } finally { setBusy(false); }
   };
   const statusWords = { requested: 'Asked for', running: 'Running', done: 'Done', declined: 'Declined' } as Record<string, string>;
-  return <section className={`${card} space-y-3 text-[12px]`} data-testid="ad-measure">
+  return <section className={`${card} space-y-3 text-[14px]`} data-testid="ad-measure">
     <div><b className="text-[13px]">Reach the same people again</b>
       <p className="mt-1 text-muted-foreground">Download when and where this ad played, per screen and hour, with how many people were likely in front of it. It holds no personal data. A mobile data partner can match it to their own audience to show your ad again on phones.</p>
       <button className={`${quiet} mt-2`} disabled={busy} onClick={() => void download()} data-testid="button-download-exposure">Download exposure log (CSV)</button></div>
@@ -175,10 +175,15 @@ function NeedsYou({ children, empty }: { children: ReactNode[]; empty: string })
 }
 
 function Hero({ title, text, children }: { title: string; text: string; children: ReactNode }) {
-  return <section className="rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/12 via-primary/5 to-transparent p-5 sm:p-7" data-testid="home-hero">
-    <h2 className="text-[clamp(20px,2.6vw,26px)] font-extrabold tracking-[-.03em]">{title}</h2>
-    <p className="mt-1 max-w-[560px] text-[14px] text-muted-foreground">{text}</p>
-    <div className="mt-4 flex flex-wrap gap-2">{children}</div>
+  return <section className="relative overflow-hidden rounded-3xl bg-[#100c2e] p-6 text-white shadow-[0_24px_60px_-28px_rgb(60_40_180/0.6)] sm:p-9" data-testid="home-hero">
+    <img src="/images/hfd-all-home-v1.jpg" alt="" aria-hidden className="absolute inset-y-0 right-0 hidden h-full w-[55%] object-cover opacity-80 md:block" />
+    <div aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,#100c2e_0%,#100c2e_45%,rgba(16,12,46,.55)_70%,rgba(16,12,46,.1)_100%)]" />
+    <div aria-hidden className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-primary/40 blur-3xl" />
+    <div className="relative">
+      <h2 className="text-[clamp(24px,3vw,34px)] font-extrabold tracking-[-.035em]">{title}</h2>
+      <p className="mt-2 max-w-[520px] text-[16px] leading-7 text-white/75">{text}</p>
+      <div className="mt-5 flex flex-wrap gap-2 [&>a:not(:first-child)]:border-white/20 [&>a:not(:first-child)]:bg-white/10 [&>a:not(:first-child)]:text-white">{children}</div>
+    </div>
   </section>;
 }
 
@@ -255,7 +260,7 @@ function CancelAd({ ad, onDone }: { ad: Ad; onDone: () => unknown }) {
   const started = Date.parse(s.data.validFrom) <= Date.now();
   const paid = ad.invoice?.status === 'paid';
   if (s.status === 'cancelled' || s.status === 'refused') return null;
-  if (s.status === 'approved' && (started || paid)) return <p className="text-[12px] text-muted-foreground" data-testid="cancel-not-here">{paid ? 'This ad is paid, so the ORKIVA team cancels it and refunds you.' : 'This ad has started, so the ORKIVA team stops it.'} <Link href="/help" className="font-bold text-primary">Ask from Help</Link>.</p>;
+  if (s.status === 'approved' && (started || paid)) return <p className="text-[14px] text-muted-foreground" data-testid="cancel-not-here">{paid ? 'This ad is paid, so the ORKIVA team cancels it and refunds you.' : 'This ad has started, so the ORKIVA team stops it.'} <Link href="/help" className="font-bold text-primary">Ask from Help</Link>.</p>;
   const cancel = async () => {
     setBusy(true); setProblem('');
     try { await cancelAd(s.id); setAsking(false); await onDone(); } catch (error) { setProblem(error instanceof Error ? error.message : 'Could not cancel'); } finally { setBusy(false); }

@@ -291,16 +291,16 @@ export function AuthPage({
     <div className="pg-auth-page min-h-[100dvh] bg-[#070812] text-white">
       <div className="grid min-h-[100dvh] lg:grid-cols-[.92fr_1.08fr]">
         <aside className="relative hidden overflow-hidden border-r border-white/[.08] bg-[#0a0c17] p-12 lg:flex lg:flex-col">
-          <div className="absolute inset-0 opacity-[.13] [background-image:linear-gradient(rgba(255,255,255,.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.08)_1px,transparent_1px)] [background-size:52px_52px]" />
+          <img src="/images/hfd-all-home-v1.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(7,8,18,.3)_0%,rgba(7,8,18,.62)_45%,rgba(7,8,18,.94)_100%)]" />
           <div className="absolute -left-40 top-1/3 h-96 w-96 rounded-full bg-[#7457ff]/25 blur-3xl" />
-          <div className="absolute -right-40 bottom-0 h-96 w-96 rounded-full bg-[#2dd4bf]/10 blur-3xl" />
           <div className="relative">
             <Link href="/">
               <AuthMark />
             </Link>
           </div>
           <div className="relative my-auto max-w-xl">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#7457ff]/30 bg-[#7457ff]/10 px-3 py-1.5 font-mono text-[9px] tracking-[.16em] text-[#a99cff]">
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#7457ff]/30 bg-[#7457ff]/10 px-3 py-1.5 font-mono text-[11px] tracking-[.16em] text-[#a99cff]">
               <Sparkles size={12} /> UAE AND SAUDI ARABIA
             </div>
             <h1 className="text-[clamp(44px,5vw,68px)] font-extrabold leading-[.95] tracking-[-.07em]">
@@ -310,7 +310,7 @@ export function AuthPage({
                 Or earn from yours.
               </span>
             </h1>
-            <p className="mt-6 max-w-lg text-[15px] leading-7 text-white/48">
+            <p className="mt-6 max-w-lg text-[17px] leading-7 text-white/75">
               Brands describe who they want to reach and book screens in a few
               minutes. Screen owners list their screens and get paid. Every ad
               is approved by the government before it plays.
@@ -324,7 +324,7 @@ export function AuthPage({
               ].map(([label, Icon]) => (
                 <div
                   key={String(label)}
-                  className="flex items-center gap-3 rounded-xl border border-white/[.08] bg-white/[.025] px-3 py-3 text-[11px] font-semibold text-white/62"
+                  className="flex items-center gap-3 rounded-xl border border-white/[.08] bg-black/30 backdrop-blur px-3 py-3 text-[14px] font-semibold text-white/85"
                 >
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#7457ff]/12 text-[#9b8aff]">
                     <Icon size={15} />
@@ -334,7 +334,7 @@ export function AuthPage({
               ))}
             </div>
           </div>
-          <div className="relative flex items-center gap-2 font-mono text-[8px] uppercase tracking-[.14em] text-white/25">
+          <div className="relative flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.14em] text-white/55">
             <span className="h-1.5 w-1.5 rounded-full bg-[#2dd4bf]" />{" "}
             {isReferenceSandbox
               ? "Reference environment · sample accounts only"
@@ -349,11 +349,11 @@ export function AuthPage({
             </Link>
             <Link
               href="/"
-              className="inline-flex min-h-11 items-center gap-2 text-[11px] font-bold text-white/48 hover:text-white"
+              className="inline-flex min-h-11 items-center gap-2 text-[13px] font-bold text-white/70 hover:text-white"
             >
               <ArrowLeft size={14} /> Back to website
             </Link>
-            <span className="hidden text-[10px] text-white/34 sm:block">
+            <span className="hidden text-[12px] text-white/60 sm:block">
               {mode === "sign-in" ? (
                 <>
                   New to GRID?{" "}
@@ -384,13 +384,13 @@ export function AuthPage({
                   onSubmit={submitLogin}
                   className="auth-signin-panel self-start"
                 >
-                  <div className="font-mono text-[9px] uppercase tracking-[.18em] text-[#2dd4bf]">
+                  <div className="font-mono text-[11px] uppercase tracking-[.18em] text-[#2dd4bf]">
                     SECURE ACCESS
                   </div>
                   <h2 className="mt-3 text-[32px] font-extrabold tracking-[-.055em]">
                     Sign in to your portal
                   </h2>
-                  <p className="mt-2 text-[12px] leading-5 text-white/58">
+                  <p className="mt-2 text-[14px] leading-5 text-white/58">
                     {isReferenceSandbox
                       ? "Choose a local reference persona or enter assigned credentials."
                       : "Use the email and password you signed up with."}
@@ -430,7 +430,7 @@ export function AuthPage({
                       <button
                         type="button"
                         onClick={() => { setChallenge(""); setSignInCode(""); setError(""); }}
-                        className="mt-3 w-full text-center text-[12px] text-white/52 underline-offset-4 hover:underline"
+                        className="mt-3 w-full text-center text-[14px] text-white/52 underline-offset-4 hover:underline"
                       >
                         Start again
                       </button>
@@ -483,14 +483,14 @@ export function AuthPage({
                         <div className="mt-4 rounded-xl border border-[#7457ff]/22 bg-[#7457ff]/[.07] p-3">
                           <div className="flex items-center justify-between gap-3">
                             <div>
-                              <div className="text-[11px] font-bold">
+                              <div className="text-[13px] font-bold">
                                 {selected.organizationName}
                               </div>
-                              <div className="mt-1 text-[9px] text-white/38">
+                              <div className="mt-1 text-[11px] text-white/38">
                                 {selected.role}
                               </div>
                             </div>
-                            <span className="rounded-md bg-[#7457ff]/15 px-2 py-1 font-mono text-[8px] uppercase text-[#aa9dff]">
+                            <span className="rounded-md bg-[#7457ff]/15 px-2 py-1 font-mono text-[10px] uppercase text-[#aa9dff]">
                               {portalLabels[selected.portal]}
                             </span>
                           </div>
@@ -515,7 +515,7 @@ export function AuthPage({
                         {pending ? "Verifying…" : "Sign in"}{" "}
                         <ArrowRight size={14} />
                       </button>
-                      <div className="mt-4 flex items-center justify-between gap-3 text-[12px] text-white/52">
+                      <div className="mt-4 flex items-center justify-between gap-3 text-[14px] text-white/52">
                         {isReferenceSandbox && (
                           <span>
                             Reference password:{" "}
@@ -535,13 +535,13 @@ export function AuthPage({
                         <div className="mt-4 grid grid-cols-2 gap-2">
                           <Link
                             href="/auth/passwordless"
-                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/[.08] px-3 py-2 text-center text-[11px] font-bold text-white/45 hover:text-white"
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/[.08] px-3 py-2 text-center text-[13px] font-bold text-white/45 hover:text-white"
                           >
                             Email sign-in link
                           </Link>
                           <a
                             href={apiUrl("/api/auth/oidc/start")}
-                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/[.08] px-3 py-2 text-center text-[11px] font-bold text-white/45 hover:text-white"
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/[.08] px-3 py-2 text-center text-[13px] font-bold text-white/45 hover:text-white"
                           >
                             Organization SSO
                           </a>
@@ -549,7 +549,7 @@ export function AuthPage({
                       ) : (
                         <a
                           href={apiUrl("/api/auth/oidc/start")}
-                          className="mt-4 inline-flex min-h-11 items-center gap-2 text-[12px] font-bold text-white/45 hover:text-white"
+                          className="mt-4 inline-flex min-h-11 items-center gap-2 text-[14px] font-bold text-white/45 hover:text-white"
                         >
                           <LockKeyhole size={13} /> ORKIVA team? Sign in with
                           Microsoft
@@ -562,10 +562,10 @@ export function AuthPage({
                   <section className="auth-perspective-panel">
                     <div className="mb-3 flex items-center justify-between">
                       <div>
-                        <div className="text-[12px] font-bold">
+                        <div className="text-[14px] font-bold">
                           Enter by responsibility
                         </div>
-                        <div className="mt-1 text-[9px] text-white/32">
+                        <div className="mt-1 text-[11px] text-white/32">
                           Each account opens a different portal and navigation.
                         </div>
                       </div>
@@ -582,7 +582,7 @@ export function AuthPage({
                           }}
                           className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition ${email === account.email ? "border-[#7457ff]/55 bg-[#7457ff]/10" : "border-white/[.08] bg-white/[.025] hover:border-white/20 hover:bg-white/[.04]"}`}
                         >
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[.05] font-mono text-[9px] text-white/55">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[.05] font-mono text-[11px] text-white/55">
                             {account.name
                               .split(" ")
                               .map((part) => part[0])
@@ -590,10 +590,10 @@ export function AuthPage({
                               .slice(0, 2)}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[10px] font-bold text-white/80">
+                            <span className="block truncate text-[12px] font-bold text-white/80">
                               {account.name} · {portalLabels[account.portal]}
                             </span>
-                            <span className="mt-1 block truncate text-[8px] text-white/30">
+                            <span className="mt-1 block truncate text-[10px] text-white/30">
                               {account.organizationName} · {account.role}
                             </span>
                           </span>
@@ -643,13 +643,13 @@ export function AuthPage({
                 onSubmit={submitRegistration}
                 className="mx-auto w-full max-w-[560px]"
               >
-                <div className="font-mono text-[9px] uppercase tracking-[.18em] text-[#2dd4bf]">
+                <div className="font-mono text-[11px] uppercase tracking-[.18em] text-[#2dd4bf]">
                   CREATE ORGANIZATION
                 </div>
                 <h2 className="mt-3 text-[34px] font-extrabold tracking-[-.055em]">
                   Build your GRID workspace
                 </h2>
-                <p className="mt-2 text-[12px] leading-5 text-white/42">
+                <p className="mt-2 text-[14px] leading-5 text-white/42">
                   Start with the operating perspective your organization needs.
                   Your first user becomes its administrator.
                 </p>
@@ -727,7 +727,7 @@ export function AuthPage({
                     placeholder="Company or network"
                   />
                 </label>
-                <div className="mt-5 rounded-xl border border-white/[.08] bg-white/[.025] p-4 text-[10px] leading-5 text-white/42">
+                <div className="mt-5 rounded-xl border border-white/[.08] bg-white/[.025] p-4 text-[12px] leading-5 text-white/42">
                   <LockKeyhole size={15} className="mb-2 text-[#9b8aff]" />
                   This creates a functional reference workspace and signed
                   session. Production activation additionally requires email
@@ -736,14 +736,14 @@ export function AuthPage({
                 {error && (
                   <div
                     role="alert"
-                    className="mt-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2.5 text-[10px] text-red-200"
+                    className="mt-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2.5 text-[12px] text-red-200"
                   >
                     {error}
                   </div>
                 )}
                 <button
                   disabled={pending}
-                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#7457ff] px-4 py-3.5 text-[12px] font-extrabold disabled:opacity-60"
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#7457ff] px-4 py-3.5 text-[14px] font-extrabold disabled:opacity-60"
                 >
                   {pending ? "Creating workspace…" : "Create workspace"}{" "}
                   <ArrowRight size={14} />

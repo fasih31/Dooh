@@ -218,9 +218,12 @@ function Shell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dark, setDark] = useState(
     () =>
-      typeof document !== "undefined" &&
-      document.documentElement.classList.contains("dark"),
+      typeof window !== "undefined" &&
+      localStorage.getItem("orkiva-theme") === "dark",
   );
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
   const [globalOverlay, setGlobalOverlay] = useState<
     "search" | "notifications" | null
   >(null);

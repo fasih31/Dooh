@@ -28,7 +28,7 @@ function PasswordField({ value, onChange, label = "Password", autoComplete = "ne
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </span>
-      {hint && <span className="mt-1.5 block text-[12px] text-white/45">{hint}</span>}
+      {hint && <span className="mt-1.5 block text-[14px] text-white/45">{hint}</span>}
     </label>
   );
 }
@@ -103,7 +103,7 @@ export function PasswordSignup() {
             className={`flex min-h-[76px] items-start gap-3 rounded-xl border px-3 py-3 text-left transition ${form.accountType === type ? "border-[#42e2d0] bg-[#7457ff]/14 text-white" : "border-white/[.1] bg-white/[.025] text-white/65 hover:border-white/25"}`}
           >
             <Icon size={20} className="mt-0.5 shrink-0" />
-            <span><strong className="block text-[14px]">{label}</strong><small className="block text-[12px] leading-4 text-white/55">{detail}</small></span>
+            <span><strong className="block text-[14px]">{label}</strong><small className="block text-[14px] leading-4 text-white/55">{detail}</small></span>
           </button>
         ))}
       </div>
@@ -120,7 +120,7 @@ export function PasswordSignup() {
       <button disabled={pending} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7457ff] px-4 text-[14px] font-extrabold disabled:opacity-60">
         {pending ? "Creating your account…" : "Create account"} <ArrowRight size={15} />
       </button>
-      <p className="mt-4 text-[12px] leading-5 text-white/45">
+      <p className="mt-4 text-[14px] leading-5 text-white/45">
         By creating an account you agree to the <Link href="/legal/terms" className="font-bold text-white/70 underline">terms</Link> and <Link href="/legal/privacy" className="font-bold text-white/70 underline">privacy policy</Link>.
       </p>
     </form>
@@ -230,7 +230,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
               )}
             </form>
           )}
-          <p className="mt-6 border-t border-white/[.08] pt-4 text-[12px] leading-5 text-white/40">ORKIVA will never ask for your password by email or phone.</p>
+          <p className="mt-6 border-t border-white/[.08] pt-4 text-[14px] leading-5 text-white/40">ORKIVA will never ask for your password by email or phone.</p>
         </div>
       </div>
     </div>

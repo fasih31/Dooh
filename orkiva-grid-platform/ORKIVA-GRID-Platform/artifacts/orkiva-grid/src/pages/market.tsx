@@ -15,46 +15,47 @@ import { useWorkspace } from '@/lib/workspace-context';
  * with the AI's part marked so people know what it wrote and what it didn't.
  */
 
-export const card = 'rounded-xl border border-card-border bg-card p-4 shadow-sm sm:p-5';
-export const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[13px] font-bold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[40px] sm:text-[12px]';
+export const card = 'rounded-2xl border border-card-border bg-card p-4 shadow-[0_1px_2px_rgb(16_24_40/0.04),0_10px_28px_-14px_rgb(16_24_40/0.18)] sm:p-5';
+export const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[13px] font-bold disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[40px] sm:text-[14px]';
 export const primary = `${button} bg-primary text-primary-foreground`;
 export const quiet = `${button} border border-border bg-card text-foreground hover:border-primary/40`;
 export const field = 'w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2.5 text-[16px] outline-none focus:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/30 sm:text-[13px]';
-export const label = 'mb-1.5 block text-[11px] font-bold text-muted-foreground';
+export const label = 'mb-1.5 block text-[13px] font-bold text-muted-foreground';
 
 export function Page({ title, intro, children, testId }: { title: string; intro?: string; children: ReactNode; testId: string }) {
-  return <div className="mx-auto max-w-[1080px] space-y-5" data-testid={testId}>
+  return <div className="mx-auto max-w-[1200px] space-y-6" data-testid={testId}>
     <header>
-      <h1 className="text-[clamp(26px,3.4vw,38px)] font-extrabold tracking-[-.05em]">{title}</h1>
-      {intro && <p className="mt-2 max-w-2xl text-[14px] leading-6 text-muted-foreground">{intro}</p>}
+      <h1 className="text-[clamp(28px,3.6vw,42px)] font-extrabold tracking-[-.045em]">{title}</h1>
+      {intro && <p className="mt-2 max-w-2xl text-[16px] leading-7 text-muted-foreground">{intro}</p>}
     </header>
     {children}
   </div>;
 }
 
 export function Problem({ text, onRetry }: { text: string; onRetry?: () => unknown }) {
-  return text ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[12px] text-destructive">
+  return text ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[14px] text-destructive">
     <span>{text}</span>
     {onRetry && <button type="button" className="rounded-md border border-destructive/30 px-3 py-1.5 font-bold hover:bg-destructive/10" onClick={() => void onRetry()}>Try again</button>}
   </div> : null;
 }
 
 export function Loading() {
-  return <div role="status" aria-live="polite" className="flex items-center gap-2 text-[12px] text-muted-foreground"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading…</div>;
+  return <div role="status" aria-live="polite" className="flex items-center gap-2 text-[14px] text-muted-foreground"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading…</div>;
 }
 
 function Summary({ written }: { written: Written }) {
   return <section className={`${card} border-primary/25`}>
-    <div className="flex items-center gap-2 text-[11px] font-bold text-primary"><Sparkles size={14} /> Summary</div>
+    <div className="flex items-center gap-2 text-[13px] font-bold text-primary"><Sparkles size={14} /> Summary</div>
     <p className="mt-2 text-[14px] leading-6">{written.summary}</p>
     {written.tips.length > 0 && <ul className="mt-3 space-y-1.5 text-[13px] text-muted-foreground">{written.tips.map((tip) => <li key={tip}>• {tip}</li>)}</ul>}
-    <div className="mt-3 text-[10px] text-muted-foreground">{aiLabel(written.ai)}</div>
+    <div className="mt-3 text-[12px] text-muted-foreground">{aiLabel(written.ai)}</div>
   </section>;
 }
 
 export function Stat({ name, value, tone, hint }: { name: string; value: ReactNode; tone?: 'good' | 'bad' | 'warn'; hint?: string }) {
   const color = tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-amber-500' : tone === 'good' ? 'text-emerald-500' : '';
-  return <div className={card}><div className="text-[11px] font-bold text-muted-foreground">{name}</div><div className={`mt-1 break-words text-[22px] font-extrabold tracking-[-.04em] sm:text-[26px] ${color}`}>{value}</div>{hint && <div className="mt-1 text-[11px] text-muted-foreground">{hint}</div>}</div>;
+  const bar = tone === 'bad' ? 'bg-destructive' : tone === 'warn' ? 'bg-amber-500' : tone === 'good' ? 'bg-emerald-500' : 'bg-gradient-to-r from-primary to-teal-400';
+  return <div className={`${card} relative overflow-hidden`}><span aria-hidden className={`absolute inset-x-0 top-0 h-1 ${bar}`} /><div className="text-[13px] font-bold text-muted-foreground">{name}</div><div className={`mt-1.5 break-words text-[26px] font-extrabold tracking-[-.04em] sm:text-[32px] ${color}`}>{value}</div>{hint && <div className="mt-1 text-[13px] text-muted-foreground">{hint}</div>}</div>;
 }
 
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
@@ -100,7 +101,7 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
   const currency = ask ? COUNTRIES.find((c) => c.code === ask.country)?.currency ?? 'AED' : 'AED';
   return <section className={`${card} space-y-3 border-primary/30`} data-testid="ai-planner">
     <div className="flex items-center gap-2 text-[13px] font-extrabold"><Sparkles size={15} className="text-primary" /> Ask the AI planner</div>
-    <p className="text-[12px] text-muted-foreground">Say what you're advertising, who it's for, where and your budget. The AI finds the screens across the whole country that sit next to the places that audience goes, like school routes, malls and kids' play areas, and fits them to your budget.</p>
+    <p className="text-[14px] text-muted-foreground">Say what you're advertising, who it's for, where and your budget. The AI finds the screens across the whole country that sit next to the places that audience goes, like school routes, malls and kids' play areas, and fits them to your budget.</p>
     <textarea className={field} rows={3} maxLength={2000} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={PLANNER_EXAMPLE} data-testid="input-plan-brief" aria-label="What you're advertising" />
     <div className="flex flex-wrap items-center gap-2">
       <select className={`${field} sm:w-auto`} value={country} onChange={(e) => setCountry(e.target.value as '' | Country)} aria-label="Country" data-testid="select-plan-country">
@@ -110,11 +111,11 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
       <button type="button" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-bold text-primary-foreground disabled:opacity-60" onClick={() => void run()} disabled={busy} data-testid="button-plan">
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {busy ? 'Planning…' : 'Plan it'}
       </button>
-      {!brief && <button type="button" className="text-[11px] font-bold text-primary" onClick={() => setBrief(PLANNER_EXAMPLE)}>Try the example</button>}
+      {!brief && <button type="button" className="text-[13px] font-bold text-primary" onClick={() => setBrief(PLANNER_EXAMPLE)}>Try the example</button>}
     </div>
     <Problem text={error} />
     {result && ask && <div className="space-y-3" data-testid="plan-result">
-      <div className="rounded-lg bg-muted/40 p-3 text-[12px]" data-testid="plan-understood">
+      <div className="rounded-lg bg-muted/40 p-3 text-[14px]" data-testid="plan-understood">
         <div className="mb-1 font-bold">What I understood</div>
         <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
           {ask.product && <div><span className="text-muted-foreground">Advertising: </span>{ask.product}</div>}
@@ -124,24 +125,24 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
           <div><span className="text-muted-foreground">Dates: </span>{ask.days} {ask.days === 1 ? 'day' : 'days'} from {new Date(ask.startOn).toLocaleDateString('en-GB', { dateStyle: 'medium' })}</div>
           <div><span className="text-muted-foreground">Hours: </span>{ask.hours ? `${ask.hours.start} to ${ask.hours.end}` : 'All day'}</div>
         </div>
-        {ask.places.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="plan-places">{ask.places.map((p) => <span key={p} className="rounded-full border border-primary/30 bg-primary/5 px-2 py-0.5 text-[11px] font-bold text-primary">{result.placeLabels[p] ?? p}</span>)}</div>}
-        {ask.notes.map((note) => <p key={note} className="mt-1 text-[11px] text-muted-foreground">{note}</p>)}
-        <div className="mt-2 text-[10px] text-muted-foreground">{aiLabel(result.trace)} · {result.considered} screens in {countryName(ask.country)} looked at</div>
+        {ask.places.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="plan-places">{ask.places.map((p) => <span key={p} className="rounded-full border border-primary/30 bg-primary/5 px-2 py-0.5 text-[13px] font-bold text-primary">{result.placeLabels[p] ?? p}</span>)}</div>}
+        {ask.notes.map((note) => <p key={note} className="mt-1 text-[13px] text-muted-foreground">{note}</p>)}
+        <div className="mt-2 text-[12px] text-muted-foreground">{aiLabel(result.trace)} · {result.considered} screens in {countryName(ask.country)} looked at</div>
       </div>
-      {result.message && <p className={`text-[12px] ${ask.blocked ? 'font-bold text-destructive' : 'text-muted-foreground'}`} data-testid="plan-message">{result.message}</p>}
-      {result.plans.map((plan) => <div key={plan.id} className="rounded-lg border border-border p-3 text-[12px]" data-testid={`plan-${plan.id}`}>
+      {result.message && <p className={`text-[14px] ${ask.blocked ? 'font-bold text-destructive' : 'text-muted-foreground'}`} data-testid="plan-message">{result.message}</p>}
+      {result.plans.map((plan) => <div key={plan.id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`plan-${plan.id}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div><div className="text-[13px] font-extrabold">{plan.name}</div><div className="text-muted-foreground">{plan.summary}</div></div>
           <div className="text-right"><div className="text-[14px] font-extrabold" data-testid={`plan-${plan.id}-total`}>{aed(plan.quote.totalAed, plan.quote.currency)}</div>
-            <div className="text-[11px] text-muted-foreground">{views(plan.quote.views)} views{plan.quote.cpmAed !== null ? ` · ${aed(plan.quote.cpmAed, plan.quote.currency)} per 1000` : ''}</div></div>
+            <div className="text-[13px] text-muted-foreground">{views(plan.quote.views)} views{plan.quote.cpmAed !== null ? ` · ${aed(plan.quote.cpmAed, plan.quote.currency)} per 1000` : ''}</div></div>
         </div>
         <ul className="mt-2 space-y-1.5">{plan.screens.map((s) => <li key={s.id} className="rounded-md bg-muted/30 px-2 py-1.5">
           <div className="flex justify-between gap-2"><b className="truncate">{s.name}</b><span className="shrink-0 text-muted-foreground">{s.area}</span></div>
-          <div className="text-[11px] text-muted-foreground">{s.why}</div>
+          <div className="text-[13px] text-muted-foreground">{s.why}</div>
         </li>)}</ul>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" className="rounded-lg border border-primary/50 px-3 py-1.5 text-[12px] font-bold text-primary hover:bg-primary/10" onClick={() => { onUse(plan, result); setUsed(plan.id); }} data-testid={`button-use-${plan.id}`}>Use this plan</button>
-          {used === plan.id && <span className="text-[11px] text-emerald-600">Screens, dates and hours are picked. Press Next.</span>}
+          <button type="button" className="rounded-lg border border-primary/50 px-3 py-1.5 text-[14px] font-bold text-primary hover:bg-primary/10" onClick={() => { onUse(plan, result); setUsed(plan.id); }} data-testid={`button-use-${plan.id}`}>Use this plan</button>
+          {used === plan.id && <span className="text-[13px] text-emerald-600">Screens, dates and hours are picked. Press Next.</span>}
         </div>
       </div>)}
     </div>}
@@ -256,36 +257,36 @@ export function SendAdPage() {
       {steps.map((name, index) => <li key={name}>
         <button type="button" disabled={index > step} onClick={() => setStep(index)} aria-current={index === step ? 'step' : undefined} className="w-full text-left disabled:cursor-default">
           <span className={`block h-1.5 rounded-full ${index <= step ? 'bg-primary' : 'bg-muted'}`} />
-          <span className={`mt-1.5 block truncate text-[12px] font-semibold ${index === step ? 'text-foreground' : 'text-muted-foreground'}`}><span className="hidden sm:inline">{index + 1}. </span>{name}</span>
+          <span className={`mt-1.5 block truncate text-[14px] font-semibold ${index === step ? 'text-foreground' : 'text-muted-foreground'}`}><span className="hidden sm:inline">{index + 1}. </span>{name}</span>
         </button>
       </li>)}
     </ol>
     {step === 0 && <>
       <AiPlanner onUse={usePlan} />
       <section className={`${card} space-y-3`}>
-        <div className="flex items-center justify-between"><div className="text-[14px] font-extrabold">Or pick screens yourself</div><span className="text-[12px] text-muted-foreground" data-testid="picked-count">{picked.length} picked</span></div>
+        <div className="flex items-center justify-between"><div className="text-[14px] font-extrabold">Or pick screens yourself</div><span className="text-[14px] text-muted-foreground" data-testid="picked-count">{picked.length} picked</span></div>
         {(packages.data ?? []).length > 0 && <div data-testid="audience-packages">
           <span className={label}>Or reach an audience</span>
           <div className="flex flex-wrap gap-1.5">{packages.data!.map((p) => <button key={p.id} type="button" title={`${p.description}. ${p.screens.length} screens in ${p.areas.join(', ')}`}
-            className={`rounded-full border px-3 py-1 text-[11px] font-bold ${p.screens.every((id) => picked.includes(id)) ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/40'}`}
+            className={`rounded-full border px-3 py-1 text-[13px] font-bold ${p.screens.every((id) => picked.includes(id)) ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/40'}`}
             onClick={() => { setPicked([...new Set([...picked, ...p.screens.filter((id) => !country || screenCountry.get(id) === country)])]); if (p.hours && !hours.start && !hours.end) setHours(p.hours); }} data-testid={`package-${p.id}`}>
             {p.name} · {p.screens.length}</button>)}</div>
-          <p className="mt-1 text-[11px] text-muted-foreground">Groups ORKIVA makes from where screens are and when they're on. Tapping one adds its screens{packages.data!.some((p) => p.hours) ? ' and, if you set none, its best hours' : ''}.</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">Groups ORKIVA makes from where screens are and when they're on. Tapping one adds its screens{packages.data!.some((p) => p.hours) ? ' and, if you set none, its best hours' : ''}.</p>
         </div>}
         <div className={countries.length > 1 ? 'grid gap-2 sm:grid-cols-2' : ''}>
           {countries.length > 1 && <select className={field} value={country} onChange={(e) => { setCountry(e.target.value); setArea(''); }} data-testid="select-country" aria-label="Country"><option value="">All countries</option>{countries.map((c) => <option key={c} value={c}>{countryName(c as 'AE')}</option>)}</select>}
           <select className={field} value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area"><option value="">All areas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
         </div>
-        {countries.length > 1 && <p className="text-[11px] text-muted-foreground">Book one country at a time. Each country has its own currency, VAT and regulator.</p>}
+        {countries.length > 1 && <p className="text-[13px] text-muted-foreground">Book one country at a time. Each country has its own currency, VAT and regulator.</p>}
         <Problem text={screens.error} onRetry={screens.refresh} />
-        {!screens.data ? (screens.error ? null : <Loading />) : shown.length === 0 ? <p className="text-[12px] text-muted-foreground">No screens are open for booking yet. A screen needs a valid permit and a price from its owner.</p> : <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
-          {shown.map((s: BookableScreen) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[12px] ${picked.includes(s.id) ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
+        {!screens.data ? (screens.error ? null : <Loading />) : shown.length === 0 ? <p className="text-[14px] text-muted-foreground">No screens are open for booking yet. A screen needs a valid permit and a price from its owner.</p> : <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
+          {shown.map((s: BookableScreen) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[14px] ${picked.includes(s.id) ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
             <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
-            <span className="min-w-0 flex-1"><span className="block truncate font-bold">{s.name}</span><span className="text-muted-foreground">{s.area} · {s.venue} · {s.owner}</span>{describeScreen(s.details) && <span className="block text-[11px] text-muted-foreground">{describeScreen(s.details)}</span>}</span>
-            <span className="shrink-0 text-right font-bold">{aed(s.dailyAed, s.currency)}<span className="font-normal text-muted-foreground"> a day</span><span className="block text-[11px] font-normal text-muted-foreground">{views(s.dailyViews)} people a day</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate font-bold">{s.name}</span><span className="text-muted-foreground">{s.area} · {s.venue} · {s.owner}</span>{describeScreen(s.details) && <span className="block text-[13px] text-muted-foreground">{describeScreen(s.details)}</span>}</span>
+            <span className="shrink-0 text-right font-bold">{aed(s.dailyAed, s.currency)}<span className="font-normal text-muted-foreground"> a day</span><span className="block text-[13px] font-normal text-muted-foreground">{views(s.dailyViews)} people a day</span></span>
           </label>)}
         </div>}
-        {shown.length > 0 && <button type="button" className="text-[11px] font-bold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
+        {shown.length > 0 && <button type="button" className="text-[13px] font-bold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
       </section>
     </>}
     {step === 1 && <section className={`${card} space-y-4`}>
@@ -296,7 +297,7 @@ export function SendAdPage() {
           <div><span className={label}>Daily start (optional, screen's local time)</span><input type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
           <div><span className={label}>Daily end</span><input type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div>
         </div>
-        <details className="rounded-lg border border-border p-3 text-[12px]" data-testid="moment-options">
+        <details className="rounded-lg border border-border p-3 text-[14px]" data-testid="moment-options">
           <summary className="cursor-pointer font-bold">Play at the right moment (optional)</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-[180px_1fr]">
             <div><span className={label}>The ad</span><select className={field} value={momentAction} onChange={(e) => setMomentAction(e.target.value as typeof momentAction)} data-testid="select-moment-action">
@@ -317,14 +318,14 @@ export function SendAdPage() {
     </section>}
     {step === 2 && <section className={`${card} space-y-4`}>
       <div className="text-[14px] font-extrabold">Add your ad</div>
-        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[12px] text-muted-foreground hover:border-primary/40">
+        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[14px] text-muted-foreground hover:border-primary/40">
           <Upload size={18} />
           {file ? <span className="font-bold text-foreground">{file.name}</span> : <span>Choose an image or video (PNG, JPG, WEBP, MP4 or WEBM, up to 8 MB)</span>}
           <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
         </label>
         <div><span className={label}>Name</span><input className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-testid="input-ad-title" /></div>
         <div><span className={label}>Words on the ad (helps the check)</span><textarea className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} placeholder="e.g. Winter sale, 30% off at Northstar" /></div>
-      <p className="text-[12px] text-muted-foreground">ORKIVA checks it against the content rules before the government sees it, so you can fix problems early. Ads need Arabic text in the UAE and Saudi Arabia.</p>
+      <p className="text-[14px] text-muted-foreground">ORKIVA checks it against the content rules before the government sees it, so you can fix problems early. Ads need Arabic text in the UAE and Saudi Arabia.</p>
     </section>}
     {step === 3 && <section className={`${card} space-y-3`}>
       <div className="text-[14px] font-extrabold">Check and send</div>
@@ -334,7 +335,7 @@ export function SendAdPage() {
         <div className="sm:col-span-2"><span className="text-muted-foreground">Screens: </span>{pickedScreens.map((s) => `${s.name} (${s.area})`).join(', ')}</div>
       </div>
       <Problem text={priceProblem} />
-        {price && <div className="rounded-lg border border-border p-3 text-[12px]" data-testid="send-ad-quote">
+        {price && <div className="rounded-lg border border-border p-3 text-[14px]" data-testid="send-ad-quote">
           <div className="flex justify-between gap-3"><span className="text-muted-foreground">{price.days} {price.days === 1 ? 'day' : 'days'} on {price.lines.length} {price.lines.length === 1 ? 'screen' : 'screens'}{price.dayShare < 1 ? `, ${Math.round(price.dayShare * 100)}% of each day` : ''}</span><span className="whitespace-nowrap">{aed(price.subtotalAed, price.currency)}</span></div>
           {price.serviceFeeAed > 0 && <div className="flex justify-between"><span className="text-muted-foreground">ORKIVA service fee {percentText(price.brandFeeRate)}</span><span>{aed(price.serviceFeeAed, price.currency)}</span></div>}
           <div className="flex justify-between"><span className="text-muted-foreground" data-testid="send-ad-vat">{vatLabel(price.vatRate)}{price.country && price.country !== 'AE' ? ` (${countryName(price.country)})` : ''}</span><span>{aed(price.vatAed, price.currency)}</span></div>
@@ -347,7 +348,7 @@ export function SendAdPage() {
     </section>}
     {step < 3 && <div className="sticky bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 rounded-xl border border-border bg-background/95 p-3 backdrop-blur md:bottom-4" data-testid="send-ad-footer">
       {step > 0 && <button type="button" className={quiet} onClick={() => setStep(step - 1)}>Back</button>}
-      <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{canNext ? (price ? <>Total so far <b className="text-foreground">{aed(price.totalAed, price.currency)}</b></> : `${picked.length} ${picked.length === 1 ? 'screen' : 'screens'} picked`) : why}</span>
+      <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground">{canNext ? (price ? <>Total so far <b className="text-foreground">{aed(price.totalAed, price.currency)}</b></> : `${picked.length} ${picked.length === 1 ? 'screen' : 'screens'} picked`) : why}</span>
       <button type="button" className={primary} disabled={!canNext} onClick={() => setStep(step + 1)} data-testid="button-next-step">Next</button>
     </div>}
     {step === 3 && <button type="button" className={quiet} onClick={() => setStep(2)}>Back</button>}
@@ -363,7 +364,7 @@ function Preview({ creativeId, mime }: { creativeId: string; mime: string }) {
     creativeBlobUrl(creativeId).then((next) => { made = next; setUrl(next); }).catch(() => setUrl(''));
     return () => { if (made) URL.revokeObjectURL(made); };
   }, [creativeId]);
-  if (!url) return <div className="flex h-40 items-center justify-center rounded-lg bg-muted text-[11px] text-muted-foreground">Loading the file…</div>;
+  if (!url) return <div className="flex h-40 items-center justify-center rounded-lg bg-muted text-[13px] text-muted-foreground">Loading the file…</div>;
   return mime.startsWith('video/')
     ? <video src={url} controls muted className="max-h-56 w-full rounded-lg bg-black object-contain" />
     : <img src={url} alt="" className="max-h-56 w-full rounded-lg bg-black object-contain" />;
@@ -387,7 +388,7 @@ export function ApprovalsQueuePage() {
     <Problem text={queue.error} onRetry={queue.refresh} />
     {!queue.data ? (queue.error ? null : <Loading />) : queue.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{tab === 'waiting' ? 'Nothing is waiting. New ads appear here as brands send them.' : 'No decisions yet.'}</p></div> : queue.data.map((s) => <section key={s.id} className={`${card} grid gap-4 md:grid-cols-[260px_1fr]`} data-testid={`submission-${s.id}`}>
       <Preview creativeId={s.data.creativeId} mime={s.data.mime} />
-      <div className="space-y-2.5 text-[12px]">
+      <div className="space-y-2.5 text-[14px]">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[16px] font-extrabold">{s.data.title}</h2><span className="text-muted-foreground">from {s.data.submittedBy.organization} · {when(s.createdAt)}</span></div>
         <div className="text-muted-foreground">{countryName(s.data.country)} · {s.data.screens.length} screens · {when(s.data.validFrom)} to {when(s.data.validTo)}{s.data.dailyHours ? ` · ${s.data.dailyHours.start} to ${s.data.dailyHours.end} daily` : ''}</div>
         {s.data.copy && <div>Words on the ad: “{s.data.copy}”</div>}
@@ -396,7 +397,7 @@ export function ApprovalsQueuePage() {
         <div className={`font-bold ${verdictTone[s.data.check.verdict]}`}>Content check: {verdictText[s.data.check.verdict]}</div>
         <p className="text-muted-foreground">{s.data.check.summary}</p>
         {s.data.check.findings.length > 0 && <ul className="space-y-1">{s.data.check.findings.slice(0, 5).map((f) => <li key={f.ruleId + f.detail} className="flex gap-2"><AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-500" /><span><b>{f.title}.</b> {f.detail}</span></li>)}</ul>}
-        <div className="text-[10px] text-muted-foreground">{aiLabel(s.data.check.ai)}</div>
+        <div className="text-[12px] text-muted-foreground">{aiLabel(s.data.check.ai)}</div>
         {s.status === 'waiting' ? <div className="flex flex-wrap items-center gap-2 pt-1">
           <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder="Note for the brand (needed to refuse)" value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
           <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} /> Approve</button>
@@ -421,9 +422,9 @@ function PermitsToCheck() {
   };
   return <section className={card} data-testid="permits-to-check">
     <h2 className="text-[15px] font-extrabold">Permits to check ({screens.data.length})</h2>
-    <p className="mt-1 text-[12px] text-muted-foreground">Check each permit number against your records. Brands can book a screen only after you accept its permit. The owner gets an email either way.</p>
+    <p className="mt-1 text-[14px] text-muted-foreground">Check each permit number against your records. Brands can book a screen only after you accept its permit. The owner gets an email either way.</p>
     <div className="mt-3 space-y-3">
-      {screens.data.map((s) => <div key={s.id} className="rounded-lg border border-border p-3 text-[12px]" data-testid={`permit-${s.id}`}>
+      {screens.data.map((s) => <div key={s.id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`permit-${s.id}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2"><b className="text-[13px]">{s.name}</b><span className="text-muted-foreground">{s.ownerOrganizationName} · {s.area}</span></div>
         <div className="mt-1">Permit <b className="font-mono">{s.permitRef}</b>, valid until {s.permitExpiresOn}</div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -471,12 +472,12 @@ export function EmergencyPage() {
       </div>
       <div>
         <span className={label}>Areas (none picked means every screen)</span>
-        <div className="flex flex-wrap gap-2">{(areas.data ?? []).map((a) => <button key={a} type="button" onClick={() => setPicked(picked.includes(a) ? picked.filter((x) => x !== a) : [...picked, a])} className={`rounded-full border px-3 py-1.5 text-[11px] font-bold ${picked.includes(a) ? 'border-destructive bg-destructive/10 text-destructive' : 'border-border text-muted-foreground'}`}>{a}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{(areas.data ?? []).map((a) => <button key={a} type="button" onClick={() => setPicked(picked.includes(a) ? picked.filter((x) => x !== a) : [...picked, a])} className={`rounded-full border px-3 py-1.5 text-[13px] font-bold ${picked.includes(a) ? 'border-destructive bg-destructive/10 text-destructive' : 'border-border text-muted-foreground'}`}>{a}</button>)}</div>
       </div>
       <Problem text={error} />
       {!confirm
         ? <button className={`${button} bg-destructive text-destructive-foreground`} disabled={!form.headline.trim() || !form.message.trim()} onClick={() => setConfirm(true)} data-testid="button-alert-review"><Siren size={14} /> Review and send</button>
-        : <div className="flex flex-wrap items-center gap-3 rounded-lg bg-destructive/10 p-3 text-[12px]">
+        : <div className="flex flex-wrap items-center gap-3 rounded-lg bg-destructive/10 p-3 text-[14px]">
           <span className="flex-1">This shows “{form.headline}” on {picked.length ? `screens in ${picked.join(', ')}` : 'every screen'} for {form.minutes >= 60 ? `${form.minutes / 60} hours` : `${form.minutes} minutes`}.</span>
           <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy} onClick={() => void send()} data-testid="button-alert-send">{busy ? <Loader2 size={14} className="animate-spin" /> : <Siren size={14} />} Send now</button>
           <button className={quiet} onClick={() => setConfirm(false)}>Cancel</button>
@@ -485,7 +486,7 @@ export function EmergencyPage() {
     <section className={card}>
       <div className="text-[13px] font-extrabold">On screens now: {live.length}</div>
       <Problem text={alerts.error} onRetry={alerts.refresh} />
-      {!alerts.data ? (alerts.error ? null : <Loading />) : <div className="mt-3 divide-y divide-border">{alerts.data.slice(0, 30).map((a: Stored<AlertRecord>) => <div key={a.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[12px]">
+      {!alerts.data ? (alerts.error ? null : <Loading />) : <div className="mt-3 divide-y divide-border">{alerts.data.slice(0, 30).map((a: Stored<AlertRecord>) => <div key={a.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[14px]">
         <span className={`h-2 w-2 rounded-full ${a.status === 'live' ? 'animate-pulse bg-destructive' : 'bg-muted-foreground/40'}`} />
         <span className="min-w-0 flex-1"><b>{a.data.claims.headline}</b> · {a.data.claims.screens.length} screens · {a.data.claims.areas.length ? a.data.claims.areas.join(', ') : 'all areas'}</span>
         <span className="text-muted-foreground">{a.status === 'live' ? `until ${when(a.data.claims.validTo)}` : `ended ${when(a.data.endedBy?.at ?? a.data.claims.validTo)}`}</span>
@@ -523,10 +524,10 @@ export function AreaReportsPage() {
         <Stat name="Ads approved / pulled" value={`${t.approvalsIssued} / ${t.approvalsPulled}`} />
         <Stat name="Plays without approval" value={t.violations} tone={t.violations ? 'bad' : 'good'} />
       </div>
-      {report.data.fees && <div className={card}><span className="text-[12px] text-muted-foreground">Approval fees in this period: </span><b>AED {report.data.fees.totalAed.toLocaleString()}</b> <span className="text-[11px] text-muted-foreground">(AED {report.data.fees.perApprovalAed} per approval)</span></div>}
+      {report.data.fees && <div className={card}><span className="text-[14px] text-muted-foreground">Approval fees in this period: </span><b>AED {report.data.fees.totalAed.toLocaleString()}</b> <span className="text-[13px] text-muted-foreground">(AED {report.data.fees.perApprovalAed} per approval)</span></div>}
       <section className={`${card} overflow-x-auto`}>
-        <table className="w-full min-w-[720px] text-left text-[12px]">
-          <thead className="text-[11px] text-muted-foreground"><tr><th className="py-2">Area</th><th>Screens</th><th>Permits OK</th><th>Ending soon</th><th>No permit</th><th>Approved</th><th>Pulled</th><th>Plays</th><th>Without approval</th><th>Hours</th><th>Alerts</th></tr></thead>
+        <table className="w-full min-w-[720px] text-left text-[14px]">
+          <thead className="text-[13px] text-muted-foreground"><tr><th className="py-2">Area</th><th>Screens</th><th>Permits OK</th><th>Ending soon</th><th>No permit</th><th>Approved</th><th>Pulled</th><th>Plays</th><th>Without approval</th><th>Hours</th><th>Alerts</th></tr></thead>
           <tbody className="divide-y divide-border">{report.data.areas.map((r) => <tr key={r.area}><td className="py-2 font-bold">{r.area}</td><td>{r.online}/{r.screens}</td><td>{r.permits.valid}</td><td className={r.permits.expiringSoon ? 'text-amber-500' : ''}>{r.permits.expiringSoon}</td><td className={r.permits.expired + r.permits.missing ? 'text-destructive' : ''}>{r.permits.expired + r.permits.missing}</td><td>{r.approvalsIssued}</td><td>{r.approvalsPulled}</td><td>{r.plays}</td><td className={r.violations ? 'font-bold text-destructive' : ''}>{r.violations}</td><td>{r.playHours}</td><td>{r.alerts}</td></tr>)}</tbody>
         </table>
       </section>
@@ -554,10 +555,10 @@ export function ResultsPage() {
       </div>
       {results.data.ads.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">No approved ads yet. <Link href="/send-ad" className="font-bold text-primary">Send an ad</Link> to get started.</p></div>
         : results.data.ads.map((ad) => <section key={ad.tid} className={card}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[15px] font-extrabold">{ad.title}</h2><span className={`text-[11px] font-bold ${ad.state === 'pulled' ? 'text-destructive' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{stateText[ad.state]}</span></div>
-          <div className="mt-1 text-[12px] text-muted-foreground">{ad.plays.toLocaleString()} plays · about {views(ad.views)} views · {ad.hours} hours · on {ad.screensPlayed} of {ad.screensBooked} screens · last played {when(ad.lastPlayedAt)}</div>
-          {ad.pullReason && <div className="mt-2 text-[12px] text-destructive">Reason: {ad.pullReason}</div>}
-          {ad.topScreens.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{ad.topScreens.map((s) => <span key={s.screenId} className="rounded-full bg-muted px-3 py-1 text-[11px]">{s.name}, {s.area}: {s.plays}</span>)}</div>}
+          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[15px] font-extrabold">{ad.title}</h2><span className={`text-[13px] font-bold ${ad.state === 'pulled' ? 'text-destructive' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{stateText[ad.state]}</span></div>
+          <div className="mt-1 text-[14px] text-muted-foreground">{ad.plays.toLocaleString()} plays · about {views(ad.views)} views · {ad.hours} hours · on {ad.screensPlayed} of {ad.screensBooked} screens · last played {when(ad.lastPlayedAt)}</div>
+          {ad.pullReason && <div className="mt-2 text-[14px] text-destructive">Reason: {ad.pullReason}</div>}
+          {ad.topScreens.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{ad.topScreens.map((s) => <span key={s.screenId} className="rounded-full bg-muted px-3 py-1 text-[13px]">{s.name}, {s.area}: {s.plays}</span>)}</div>}
         </section>)}
     </>}
   </Page>;
@@ -569,12 +570,12 @@ function HourBars({ title, hours }: { title: string; hours: HourPrice[] }) {
   const max = Math.max(...hours.map((h) => h.cpm), 1);
   const tone = { peak: 'bg-primary', normal: 'bg-primary/55', quiet: 'bg-primary/25' } as const;
   return <div>
-    <div className="mb-2 text-[12px] font-bold">{title}</div>
+    <div className="mb-2 text-[14px] font-bold">{title}</div>
     <div className="flex h-32 items-end gap-[3px]">{hours.map((h) => <div key={h.hour} className="group relative flex-1">
       <div className={`${tone[h.band]} rounded-t`} style={{ height: `${Math.max(6, (h.cpm / max) * 120)}px` }} />
-      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-2 py-1 text-[10px] text-background group-hover:block">{String(h.hour).padStart(2, '0')}:00 · AED {h.cpm}</div>
+      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-2 py-1 text-[12px] text-background group-hover:block">{String(h.hour).padStart(2, '0')}:00 · AED {h.cpm}</div>
     </div>)}</div>
-    <div className="mt-1 flex justify-between text-[10px] text-muted-foreground"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
+    <div className="mt-1 flex justify-between text-[12px] text-muted-foreground"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
   </div>;
 }
 
@@ -609,12 +610,12 @@ export function PricingAiPage() {
       <section className={`${card} space-y-5`}>
         <HourBars title="Monday to Friday" hours={result.weekday} />
         <HourBars title="Saturday and Sunday" hours={result.weekend} />
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary" />Busy</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/55" />Normal</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/25" />Quiet</span></div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary" />Busy</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/55" />Normal</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/25" />Quiet</span></div>
       </section>
       <section className={card}>
         <p className="text-[13px] leading-6">{result.explanation}</p>
-        <ul className="mt-3 space-y-1 text-[12px] text-muted-foreground">{result.floor.adjustments.map((a) => <li key={a}>• {a}</li>)}</ul>
-        <div className="mt-3 text-[11px] text-muted-foreground">{result.note} {aiLabel(result.ai)}</div>
+        <ul className="mt-3 space-y-1 text-[14px] text-muted-foreground">{result.floor.adjustments.map((a) => <li key={a}>• {a}</li>)}</ul>
+        <div className="mt-3 text-[13px] text-muted-foreground">{result.note} {aiLabel(result.ai)}</div>
       </section>
     </>}
   </Page>;
@@ -636,7 +637,7 @@ export function ScreenHealthPage() {
         <Stat name="Fix now" value={health.data.counts.problem} tone={health.data.counts.problem ? 'bad' : undefined} />
       </div>
       <Summary written={health.data} />
-      <section className={card}><div className="divide-y divide-border">{health.data.screens.map((s) => <div key={s.id} className="py-3 text-[12px]">
+      <section className={card}><div className="divide-y divide-border">{health.data.screens.map((s) => <div key={s.id} className="py-3 text-[14px]">
         <div className="flex flex-wrap items-center gap-3"><b className="min-w-0 flex-1">{s.name}</b><span className="text-muted-foreground">{s.area} · {s.playsThisWeek} plays this week · seen {when(s.lastSeenAt)}</span><span className={`font-bold ${tone[s.state]}`}>{word[s.state]}</span></div>
         {s.reasons.map((r) => <div key={r.code} className="mt-1.5 flex gap-2 text-muted-foreground"><AlertTriangle size={13} className={`mt-0.5 shrink-0 ${r.level === 'problem' ? 'text-destructive' : 'text-amber-500'}`} /><span>{r.text} <span className="text-foreground">{r.fix}</span></span></div>)}
       </div>)}</div></section>
@@ -650,9 +651,9 @@ function TicketThread({ ticket, onReply, team }: { ticket: Stored<Ticket>; onRep
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const send = async (close = false) => { setBusy(true); try { await onReply(text, close); setText(''); } finally { setBusy(false); } };
-  return <div className="rounded-lg border border-border p-3 text-[12px]">
+  return <div className="rounded-lg border border-border p-3 text-[14px]">
     <div className="flex flex-wrap items-baseline justify-between gap-2"><b>{ticket.data.subject}</b><span className="text-muted-foreground">{team ? `${ticket.data.organizationName} · ` : ''}{ticket.status === 'answered' ? 'Answered' : ticket.status === 'closed' ? 'Closed' : 'Open'} · {when(ticket.updatedAt)}</span></div>
-    <div className="mt-2 space-y-2">{ticket.data.messages.map((m, index) => <div key={index} className={`rounded-lg p-2.5 ${m.from === 'team' ? 'bg-primary/8' : 'bg-muted'}`}><div className="text-[10px] font-bold text-muted-foreground">{m.from === 'team' ? `ORKIVA · ${m.name}` : m.name} · {when(m.at)}</div><div className="mt-1 whitespace-pre-wrap">{m.text}</div></div>)}</div>
+    <div className="mt-2 space-y-2">{ticket.data.messages.map((m, index) => <div key={index} className={`rounded-lg p-2.5 ${m.from === 'team' ? 'bg-primary/8' : 'bg-muted'}`}><div className="text-[12px] font-bold text-muted-foreground">{m.from === 'team' ? `ORKIVA · ${m.name}` : m.name} · {when(m.at)}</div><div className="mt-1 whitespace-pre-wrap">{m.text}</div></div>)}</div>
     {ticket.status !== 'closed' && <div className="mt-2 flex flex-wrap gap-2"><input className={`${field} flex-1`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a reply" maxLength={2000} /><button className={primary} disabled={busy || !text.trim()} onClick={() => void send()}>Reply</button><button className={quiet} disabled={busy} onClick={() => void send(true)}>Close</button></div>}
   </div>;
 }
@@ -680,7 +681,7 @@ export function HelpPage() {
         <button className={primary} disabled={busy || question.trim().length < 2}>{busy ? <Loader2 size={14} className="animate-spin" /> : 'Ask'}</button>
       </form>
       <Problem text={error} />
-      {answer && <div className="rounded-lg bg-muted p-3 text-[13px] leading-6">{answer.answer}<div className="mt-2 text-[10px] text-muted-foreground">{aiLabel(answer.ai)}</div></div>}
+      {answer && <div className="rounded-lg bg-muted p-3 text-[13px] leading-6">{answer.answer}<div className="mt-2 text-[12px] text-muted-foreground">{aiLabel(answer.ai)}</div></div>}
     </section>
     <div className="grid gap-5 lg:grid-cols-2">
       <section className={`${card} space-y-3`}>
@@ -692,7 +693,7 @@ export function HelpPage() {
       </section>
       <section className={card}>
         <div className="text-[13px] font-extrabold">Common questions</div>
-        <div className="mt-2 divide-y divide-border">{(articles.data ?? []).map((a) => <details key={a.id} className="py-2.5 text-[12px]"><summary className="cursor-pointer font-bold">{a.question}</summary><p className="mt-1.5 leading-5 text-muted-foreground">{a.answer}</p></details>)}</div>
+        <div className="mt-2 divide-y divide-border">{(articles.data ?? []).map((a) => <details key={a.id} className="py-2.5 text-[14px]"><summary className="cursor-pointer font-bold">{a.question}</summary><p className="mt-1.5 leading-5 text-muted-foreground">{a.answer}</p></details>)}</div>
       </section>
     </div>
   </Page>;
@@ -708,6 +709,6 @@ export function SupportInboxPage() {
     <Problem text={tickets.error} onRetry={tickets.refresh} />
     {!tickets.data ? (tickets.error ? null : <Loading />) : tickets.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">Nothing here.</p></div>
       : <div className="space-y-3">{tickets.data.map((t) => <TicketThread key={t.id} ticket={t} team onReply={async (text, close) => { await replyTicket(t.id, text, close); await tickets.refresh(); }} />)}</div>}
-    <div className="flex items-center gap-2 text-[11px] text-muted-foreground"><ShieldCheck size={13} /> Only the ORKIVA team sees every organization's tickets.</div>
+    <div className="flex items-center gap-2 text-[13px] text-muted-foreground"><ShieldCheck size={13} /> Only the ORKIVA team sees every organization's tickets.</div>
   </Page>;
 }
