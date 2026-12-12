@@ -47,13 +47,31 @@ export type Submission = {
   submittedBy: { id: string; name: string; organization: string };
   bookingId?: string; invoiceId?: string; price?: { subtotalAed: number; vatAed: number; totalAed: number; days: number };
   decision?: { by: string; name: string; at: string; note: string; tid?: string };
+  cancelled?: { by: string; name: string; at: string };
 };
-export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number };
+export type ScreenDetails = {
+  building: string; street: string; widthM: number | null; heightM: number | null; resolution: string;
+  orientation: 'landscape' | 'portrait' | null; openHours: { start: string; end: string } | null; spotSeconds: number;
+};
+export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; details: ScreenDetails };
+/** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
+export function describeScreen(d: ScreenDetails | undefined): string {
+  if (!d) return '';
+  return [
+    [d.building, d.street].filter(Boolean).join(', '),
+    d.widthM && d.heightM ? `${d.widthM} × ${d.heightM} m` : '',
+    d.resolution ? `${d.resolution.replace('x', ' × ')} px` : '',
+    d.orientation ?? '',
+    d.openHours ? `on ${d.openHours.start} to ${d.openHours.end}` : 'on all day',
+    `${d.spotSeconds}s per play`,
+  ].filter(Boolean).join(' · ');
+}
 
 export const bookableScreens = () => request<{ screens: BookableScreen[] }>('/api/market/screens');
 export const listSubmissions = (status?: string) => request<{ submissions: Array<Stored<Submission>> }>(`/api/market/submissions${status ? `?status=${status}` : ''}`);
 export const sendAd = (input: { title: string; copy: string; dataUrl: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) =>
   post<Stored<Submission>>('/api/market/submissions', input);
+export const cancelAd = (id: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/cancel`, {});
 export const decide = (id: string, decision: 'approve' | 'refuse', note: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/decision`, { decision, note });
 export const creativeFileUrl = (id: string) => `/api/market/creatives/${encodeURIComponent(id)}/file`;
 export async function creativeBlobUrl(id: string): Promise<string> {
@@ -121,7 +139,7 @@ export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Written with AI
 
 export type Listing = {
   screenId: string; screenName: string; area: string; venue: string; ownerOrganizationId: string; ownerName: string;
-  dailyAed: number; slots: number; latitude: number | null; longitude: number | null; paused: boolean; pausedNote?: string; updatedBy: { name: string; at: string };
+  dailyAed: number; slots: number; latitude: number | null; longitude: number | null; paused: boolean; pausedNote?: string; details?: ScreenDetails; updatedBy: { name: string; at: string };
 };
 export type ListingRow = {
   screenId: string; name: string; area: string; venue: string; owner: string; permitStatus: string; listing: Listing | null; bookedNow: number;
@@ -129,7 +147,8 @@ export type ListingRow = {
   latitude: number; longitude: number; pinned: boolean;
 };
 export const listListings = () => request<{ screens: ListingRow[] }>('/api/market/listings');
-export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'paused' | 'pausedNote'>>) =>
+export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number };
+export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'paused' | 'pausedNote'>> & DetailsInput) =>
   put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
 
 export type BookingLine = { screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number };
@@ -165,7 +184,7 @@ export const decidePayout = (id: string, decision: 'send' | 'reject' | 'paid-by-
 
 export type MapScreen = {
   id: string; name: string; area: string; venue: string; owner: string; mine: boolean; dailyAed: number | null; slots: number | null; freeSlots: number | null;
-  online: boolean; permitStatus: string; paused: boolean; bookable: boolean; latitude: number; longitude: number; pinned: boolean;
+  online: boolean; permitStatus: string; paused: boolean; bookable: boolean; latitude: number; longitude: number; pinned: boolean; details?: ScreenDetails;
 };
 export const marketMap = () => request<{ space: Space; screens: MapScreen[] }>('/api/market/map');
 

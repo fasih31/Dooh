@@ -3,7 +3,7 @@ import type { SessionClaims } from "../auth/session";
 import { authorizePayment, transferSettlement } from "../integrations/payment-provider";
 import { governanceStore, type ScreenRecord } from "../governance/store";
 import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus } from "../governance/service";
-import type { DailyHours } from "../governance/token";
+import { validDailyHours, type DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { notifyPayment, notifyPayout } from "./notify";
 import { spaceOf } from "./spaces";
@@ -47,8 +47,74 @@ export type Listing = {
   longitude: number | null;
   paused: boolean;
   pausedNote?: string;
+  /** Where the screen is and what it is, so a brand knows exactly what they book. */
+  details?: ScreenDetails;
   updatedBy: { name: string; at: string };
 };
+
+export type ScreenDetails = {
+  building: string;
+  street: string;
+  /** Visible size in metres, when the owner knows it. */
+  widthM: number | null;
+  heightM: number | null;
+  /** Pixels, like 1920x1080. */
+  resolution: string;
+  orientation: "landscape" | "portrait" | null;
+  /** When the screen is switched on each day (UAE time). Empty means all day. */
+  openHours: DailyHours | null;
+  /** How long each ad shows before the next one, in seconds. */
+  spotSeconds: number;
+};
+
+const SPOT_LENGTHS = [5, 10, 15, 20, 30, 60];
+export const noDetails: ScreenDetails = { building: "", street: "", widthM: null, heightM: null, resolution: "", orientation: null, openHours: null, spotSeconds: 10 };
+export const detailsOf = (listing: Pick<Listing, "details"> | null | undefined): ScreenDetails => ({ ...noDetails, ...(listing?.details ?? {}) });
+
+function sizeOf(value: unknown, keep: number | null, name: string): number | null {
+  if (value === undefined) return keep;
+  if (value === null || value === "") return null;
+  const metres = Number(value);
+  if (!Number.isFinite(metres) || metres < 0.2 || metres > 100) throw new GovernanceError(422, "SIZE_INVALID", `Give the ${name} in metres, between 0.2 and 100`);
+  return Math.round(metres * 100) / 100;
+}
+
+/** Reads the screen details an owner sent, keeping what they didn't send. */
+function readDetails(input: Record<string, unknown>, existing: ScreenDetails): ScreenDetails {
+  const text = (key: string, keep: string, max: number) => (input[key] === undefined ? keep : clean(input[key], max));
+  const widthM = sizeOf(input.widthM, existing.widthM, "width");
+  const heightM = sizeOf(input.heightM, existing.heightM, "height");
+  const resolution = text("resolution", existing.resolution, 20).replace(/\s+/g, "").replace(/[×X*]/g, "x");
+  if (resolution && !/^\d{2,5}x\d{2,5}$/.test(resolution)) throw new GovernanceError(422, "RESOLUTION_INVALID", "Write the resolution like 1920x1080");
+  let orientation = input.orientation === undefined ? existing.orientation
+    : input.orientation === "landscape" || input.orientation === "portrait" ? input.orientation : null;
+  if (!orientation && widthM && heightM) orientation = widthM >= heightM ? "landscape" : "portrait";
+  let openHours = existing.openHours;
+  if (input.openFrom !== undefined || input.openTo !== undefined) {
+    const start = clean(input.openFrom, 5);
+    const end = clean(input.openTo, 5);
+    if (!start && !end) openHours = null;
+    else {
+      openHours = { start, end };
+      if (!start || !end || !validDailyHours(openHours)) throw new GovernanceError(422, "OPEN_HOURS_INVALID", "Give the hours the screen is on like 08:00 and 23:00, or leave both empty for all day");
+    }
+  }
+  const spotSeconds = input.spotSeconds === undefined ? existing.spotSeconds : Number(input.spotSeconds);
+  if (!SPOT_LENGTHS.includes(spotSeconds)) throw new GovernanceError(422, "SPOT_INVALID", "An ad can show for 5, 10, 15, 20, 30 or 60 seconds at a time");
+  return { building: text("building", existing.building, 120), street: text("street", existing.street, 120), widthM, heightM, resolution, orientation, openHours, spotSeconds };
+}
+
+const minuteOf = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number) as [number, number]; return h * 60 + m; };
+const insideWindow = (t: number, from: number, to: number) => (from < to ? t >= from && t < to : t >= from || t < to);
+
+/** True when every minute of the wanted daily hours falls while the screen is on. */
+export function hoursFit(open: DailyHours | null, wanted: DailyHours | undefined): boolean {
+  if (!open || !wanted) return true;
+  const start = minuteOf(wanted.start);
+  const length = (minuteOf(wanted.end) - start + 1_440) % 1_440;
+  for (let step = 0; step < length; step += 5) if (!insideWindow((start + step) % 1_440, minuteOf(open.start), minuteOf(open.end))) return false;
+  return true;
+}
 
 /** Rough centres of UAE areas, used when an owner hasn't pinned a screen. */
 const AREA_CENTRES: Record<string, [number, number]> = {
@@ -99,6 +165,7 @@ export async function setListing(session: SessionClaims, screenId: string, input
     longitude = lng === null ? null : round6(lng!);
   }
   const paused = typeof input.paused === "boolean" ? input.paused : existing?.data.paused ?? false;
+  const details = readDetails(input, detailsOf(existing?.data));
   const at = now().toISOString();
   const record: StoredRecord<Listing> = {
     kind: "listing", id: screen.id, organizationId: screen.ownerOrganizationId, status: paused ? "paused" : "active",
@@ -108,6 +175,7 @@ export async function setListing(session: SessionClaims, screenId: string, input
       ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
       dailyAed, slots, latitude, longitude, paused,
       pausedNote: paused ? clean(input.pausedNote, 200) || existing?.data.pausedNote || undefined : undefined,
+      details,
       updatedBy: { name: session.name, at },
     },
   };
@@ -188,6 +256,8 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
     const listing = (await getListing(id))?.data;
     if (!listing) throw new GovernanceError(422, "SCREEN_NOT_LISTED", `${screen.name} has no price yet, so it can't be booked`);
     if (listing.paused) throw new GovernanceError(422, "SCREEN_PAUSED", `${screen.name} is not taking bookings right now`);
+    const open = detailsOf(listing).openHours;
+    if (!hoursFit(open, dailyHours)) throw new GovernanceError(422, "OUTSIDE_SCREEN_HOURS", `${screen.name} is on from ${open!.start} to ${open!.end} each day. Pick daily hours inside that, or leave them empty.`);
     if (slotsTaken(active, id, from, to) >= listing.slots) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is fully booked for some of those dates. Pick other dates or another screen.`);
     lines.push({
       screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
@@ -242,6 +312,33 @@ export async function releaseBooking(bookingId: string | undefined) {
   const found = await recordStore().get<Booking>("booking", bookingId);
   if (!found || found.status !== "held") return;
   await recordStore().put({ ...found, status: "released", updatedAt: now().toISOString() });
+}
+
+/** A brand cancelled before the ad started: the slots go back on sale. Returns the lines that were booked. */
+export async function cancelBooking(bookingId: string | undefined): Promise<BookingLine[]> {
+  if (!bookingId) return [];
+  const found = await recordStore().get<Booking>("booking", bookingId);
+  if (!found || (found.status !== "held" && found.status !== "confirmed")) return [];
+  await recordStore().put({ ...found, status: "released", updatedAt: now().toISOString() });
+  return found.data.lines;
+}
+
+/**
+ * Cancels an unpaid invoice inside the invoice's own lock, so it can't be paid
+ * at the same moment. Throws if it was paid first.
+ */
+export async function voidInvoice(session: SessionClaims, id: string | undefined, check: () => void): Promise<void> {
+  if (!id) { check(); return; }
+  await withLock(`invoice:${clean(id, 40)}`, async () => {
+    const found = await recordStore().get<Invoice>("invoice", id);
+    if (found?.status === "paid") throw new GovernanceError(409, "INVOICE_PAID", "This ad is paid, so the ORKIVA team cancels it and refunds you. Ask them from Help.");
+    check();
+    if (found && found.status === "due") {
+      const at = now().toISOString();
+      await recordStore().put({ ...found, status: "void", updatedAt: at });
+      await logAction(session, "invoice.voided", found.id, { totalAed: found.data.totalAed });
+    }
+  });
 }
 
 /** On approval: the booking is confirmed and the brand gets its invoice. */
@@ -475,7 +572,7 @@ export async function marketMap(session: SessionClaims) {
           mine: screen.ownerOrganizationId === session.organizationId,
           dailyAed: listing?.dailyAed ?? null, slots: listing?.slots ?? null, freeSlots: listing ? Math.max(0, listing.slots - taken) : null,
           online: Boolean(screen.lastSeenAt && at.getTime() - Date.parse(screen.lastSeenAt) < ONLINE_WINDOW_MS),
-          permitStatus: permit, paused: listing?.paused ?? false, bookable,
+          permitStatus: permit, paused: listing?.paused ?? false, bookable, details: detailsOf(listing),
           ...placeFor(screen, listing),
         };
       })
@@ -501,7 +598,10 @@ export async function publicMarketScreens() {
       return {
         id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, category: screen.venue || "Screen",
         imageUrl: "/images/orkiva-grid-city-network-v1.jpg", status: online ? "Live" : "Available", score: 0,
-        orientation: "Digital screen", resolution: screen.ownerOrganizationName, verified: true,
+        orientation: detailsOf(listing).orientation === "portrait" ? "Portrait" : detailsOf(listing).orientation === "landscape" ? "Landscape" : "Digital screen",
+        resolution: detailsOf(listing).resolution || screen.ownerOrganizationName, verified: true,
+        building: detailsOf(listing).building, street: detailsOf(listing).street,
+        size: detailsOf(listing).widthM && detailsOf(listing).heightM ? `${detailsOf(listing).widthM} m x ${detailsOf(listing).heightM} m` : "",
         capabilities: ["Permit checked by government", "Signed ad approvals", "Proof of play"],
         availability: free > 0 ? "Openings detected" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} slots free` : "Check availability",
         ...placeFor(screen, listing),

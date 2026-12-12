@@ -32,6 +32,27 @@ export function notifyAdWaiting(submission: StoredRecord<Submission>) {
     .map((to) => emails.adWaiting(to, submission.data.title, submission.data.submittedBy.organization, submission.data.screens.length)));
 }
 
+export function notifyAdReceived(submission: StoredRecord<Submission>, lines: BookingLine[]) {
+  return send(async () => (await brandRecipients(submission.organizationId, submission.data.submittedBy.id))
+    .map((to) => emails.adReceived(to, submission.data.title, lines.map((line) => line.screenName), submission.data.validFrom, submission.data.validTo, submission.data.price?.totalAed ?? 0)));
+}
+
+/** The brand gets a confirmation; owners hear only if the booking had been confirmed on their screens. */
+export function notifyCancelled(submission: StoredRecord<Submission>, lines: BookingLine[], wasApproved: boolean, voided: boolean) {
+  return send(async () => {
+    const out: OutgoingEmail[] = (await brandRecipients(submission.organizationId, submission.data.submittedBy.id))
+      .map((to) => emails.adCancelled(to, submission.data.title, voided));
+    if (wasApproved) {
+      const byOwner = new Map<string, BookingLine[]>();
+      for (const line of lines) byOwner.set(line.ownerOrganizationId, [...(byOwner.get(line.ownerOrganizationId) ?? []), line]);
+      for (const [ownerId, ownerLines] of byOwner)
+        for (const to of await emailsForOrganization(ownerId, [...OWNER_PORTALS]))
+          out.push(emails.bookingCancelled(to, submission.data.title, ownerLines.map((line) => line.screenName), submission.data.validFrom, submission.data.validTo));
+    }
+    return out;
+  });
+}
+
 export function notifyDecision(submission: StoredRecord<Submission>, invoice: StoredRecord<Invoice> | null, lines: BookingLine[]) {
   return send(async () => {
     const out: OutgoingEmail[] = [];

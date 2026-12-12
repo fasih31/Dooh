@@ -37,7 +37,7 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: HOME, label: 'Home', labelAr: 'الرئيسية', icon: Home, exact: true },
     { href: '/planner', label: 'Plan with AI', labelAr: 'خطط بالذكاء الاصطناعي', icon: Sparkles, allowed: ['advertiser', 'agency', 'ai-admin', 'admin'] },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', icon: Map },
-    { href: '/campaigns', label: 'Campaigns', labelAr: 'الحملات', icon: Target, allowed: ['advertiser', 'agency', 'creative', 'approver', 'publisher', 'admin'] },
+    { href: '/campaigns', label: 'Your ads', labelAr: 'إعلاناتك', icon: Target, allowed: ['advertiser', 'agency', 'creative', 'approver', 'publisher', 'admin'] },
     { href: '/studio', label: 'AI ad maker', labelAr: 'صانع الإعلانات', icon: Palette, allowed: ['advertiser', 'agency', 'publisher', 'creative', 'approver', 'compliance', 'admin'] },
     { href: '/send-ad', label: 'Send an ad', labelAr: 'أرسل إعلاناً', icon: Send },
     { href: '/moments', label: 'Moments', labelAr: 'اللحظات', icon: Zap, allowed: ['advertiser', 'agency', 'publisher', 'ai-admin', 'admin'] },

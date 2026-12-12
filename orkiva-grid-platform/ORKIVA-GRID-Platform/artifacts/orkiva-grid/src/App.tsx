@@ -77,6 +77,7 @@ import { Planner } from "@/pages/planner";
 import { ApprovalsQueuePage, AreaReportsPage, EmergencyPage, HelpPage, PricingAiPage, ResultsPage, ScreenHealthPage, SendAdPage, SupportInboxPage } from "@/pages/market";
 import { AdminOverviewPage, BillingPage, EarningsPage, ListingsPage, TeamPage } from "@/pages/market-commerce";
 import { spaceOf } from "@/lib/market-client";
+import { BrandHome, MyAdsPage, OwnerHome } from "@/pages/my-ads";
 import { MarketMapPage } from "@/pages/market-map";
 import { Moments } from "@/pages/moments";
 import { RegulatorConsole } from "@/pages/regulator";
@@ -2541,6 +2542,30 @@ function Moved({ to, children }: { to: MovedTarget; children: ReactNode }) {
   return null;
 }
 
+/**
+ * A page that only brands have in the marketplace. Other spaces are sent to
+ * their own page; the reference sandbox keeps the older page.
+ */
+function BrandsOnly({ older, others, children }: { older: ReactNode; others: MovedTarget; children: ReactNode }) {
+  const { session, status } = useWorkspace();
+  if (keepOlderPages) return <>{older}</>;
+  if (status === "authenticated" && session && spaceOf(session) !== "brands") return <Moved to={others}>{null}</Moved>;
+  return <>{children}</>;
+}
+
+const notBrands: MovedTarget = { owners: "/earnings", government: "/approvals-queue", team: "/admin-overview" };
+
+type Space = "brands" | "owners" | "government" | "team";
+/**
+ * A marketplace page that only some spaces use. Anyone else who opens its
+ * address is sent to their own home page instead of a page that can't load.
+ */
+function OnlyFor({ spaces, children }: { spaces: Space[]; children: ReactNode }) {
+  const { session, status } = useWorkspace();
+  if (keepOlderPages || status !== "authenticated" || !session || spaces.includes(spaceOf(session))) return <>{children}</>;
+  return <Moved to={session.homePath ?? "/"}>{null}</Moved>;
+}
+
 function ProtectedArea({
   children,
   allowed,
@@ -2751,7 +2776,7 @@ function Router() {
           path="/app/advertiser"
           component={() => (
             <ProtectedArea allowed={["advertiser"]}>
-              <PortalHome expectedPortal="advertiser" />
+              {keepOlderPages ? <PortalHome expectedPortal="advertiser" /> : <BrandHome />}
             </ProtectedArea>
           )}
         />
@@ -2759,7 +2784,7 @@ function Router() {
           path="/app/agency"
           component={() => (
             <ProtectedArea allowed={["agency"]}>
-              <PortalHome expectedPortal="agency" />
+              {keepOlderPages ? <PortalHome expectedPortal="agency" /> : <BrandHome />}
             </ProtectedArea>
           )}
         />
@@ -2767,7 +2792,7 @@ function Router() {
           path="/app/publisher"
           component={() => (
             <ProtectedArea allowed={["publisher"]}>
-              <PortalHome expectedPortal="publisher" />
+              {keepOlderPages ? <PortalHome expectedPortal="publisher" /> : <OwnerHome />}
             </ProtectedArea>
           )}
         />
@@ -2832,7 +2857,7 @@ function Router() {
           path="/send-ad"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <SendAdPage />
+              <OnlyFor spaces={["brands"]}><SendAdPage /></OnlyFor>
             </ProtectedArea>
           )}
         />
@@ -2840,7 +2865,7 @@ function Router() {
           path="/approvals-queue"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <ApprovalsQueuePage />
+              <OnlyFor spaces={["government", "team"]}><ApprovalsQueuePage /></OnlyFor>
             </ProtectedArea>
           )}
         />
@@ -2848,7 +2873,7 @@ function Router() {
           path="/emergency"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <EmergencyPage />
+              <OnlyFor spaces={["government", "team"]}><EmergencyPage /></OnlyFor>
             </ProtectedArea>
           )}
         />
@@ -2856,7 +2881,7 @@ function Router() {
           path="/area-reports"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <AreaReportsPage />
+              <OnlyFor spaces={["government", "team"]}><AreaReportsPage /></OnlyFor>
             </ProtectedArea>
           )}
         />
@@ -2864,7 +2889,7 @@ function Router() {
           path="/results"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <ResultsPage />
+              <OnlyFor spaces={["brands"]}><ResultsPage /></OnlyFor>
             </ProtectedArea>
           )}
         />
@@ -2872,7 +2897,7 @@ function Router() {
           path="/pricing-ai"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <PricingAiPage />
+              <OnlyFor spaces={["owners", "team"]}><PricingAiPage /></OnlyFor>
             </ProtectedArea>
           )}
         />
@@ -2880,7 +2905,7 @@ function Router() {
           path="/screen-health"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <ScreenHealthPage />
+              <OnlyFor spaces={["owners", "team", "government"]}><ScreenHealthPage /></OnlyFor>
             </ProtectedArea>
           )}
         />
@@ -2912,7 +2937,7 @@ function Router() {
           path="/listings"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <ListingsPage />
+              <OnlyFor spaces={["owners", "team"]}><ListingsPage /></OnlyFor>
             </ProtectedArea>
           )}
         />
@@ -2920,7 +2945,7 @@ function Router() {
           path="/billing"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <BillingPage />
+              <OnlyFor spaces={["brands", "team"]}><BillingPage /></OnlyFor>
             </ProtectedArea>
           )}
         />
@@ -2928,7 +2953,7 @@ function Router() {
           path="/earnings"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <EarningsPage />
+              <OnlyFor spaces={["owners"]}><EarningsPage /></OnlyFor>
             </ProtectedArea>
           )}
         />
@@ -2936,7 +2961,7 @@ function Router() {
           path="/admin-overview"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <AdminOverviewPage />
+              <OnlyFor spaces={["team"]}><AdminOverviewPage /></OnlyFor>
             </ProtectedArea>
           )}
         />
@@ -2944,7 +2969,7 @@ function Router() {
           path="/support-inbox"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <SupportInboxPage />
+              <OnlyFor spaces={["team"]}><SupportInboxPage /></OnlyFor>
             </ProtectedArea>
           )}
         />
@@ -2970,9 +2995,9 @@ function Router() {
         <Route
           path="/app/admin"
           component={() => (
-            <ProtectedArea allowed={["admin"]}>
+            <Moved to="/admin-overview"><ProtectedArea allowed={["admin"]}>
               <PortalHome expectedPortal="admin" />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
 
@@ -3174,24 +3199,24 @@ function Router() {
         <Route
           path="/campaigns/new"
           component={() => (
-            <ProtectedArea allowed={["advertiser", "agency", "admin"]}>
+            <Moved to="/send-ad"><ProtectedArea allowed={["advertiser", "agency", "admin"]}>
               <CampaignBuilder />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/campaigns/:id"
-          component={() => (
-            <ProtectedArea allowed={campaignPortals}>
-              <CampaignDetail />
+          component={({ params }: { params: { id: string } }) => (
+            <ProtectedArea allowed={keepOlderPages ? campaignPortals : allHumanPortals}>
+              <BrandsOnly older={<CampaignDetail />} others={notBrands}><MyAdsPage focus={params.id} /></BrandsOnly>
             </ProtectedArea>
           )}
         />
         <Route
           path="/campaigns"
           component={() => (
-            <ProtectedArea allowed={campaignPortals}>
-              <Campaigns />
+            <ProtectedArea allowed={keepOlderPages ? campaignPortals : allHumanPortals}>
+              <BrandsOnly older={<Campaigns />} others={notBrands}><MyAdsPage /></BrandsOnly>
             </ProtectedArea>
           )}
         />

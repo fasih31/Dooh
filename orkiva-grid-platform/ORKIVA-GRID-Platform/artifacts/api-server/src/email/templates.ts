@@ -132,6 +132,27 @@ export const emails = {
         { button: "Fix the permit", href: `${siteUrl()}/listings` },
       ]);
   },
+  adReceived(to: string, title: string, screens: string[], from: string, toDate: string, totalAed: number) {
+    return render(to, `Order received: ${oneLine(title, 80)}`, [
+      { text: `We received your ad "${oneLine(title, 80)}". The screens are held for you while the government reviews it.` },
+      { rows: [["Screens", screens.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`], ["Total with VAT if approved", aed(totalAed)]] },
+      { text: "You pay nothing unless it's approved. You can cancel it until it starts, as long as it isn't paid yet." },
+      { button: "See your ads", href: `${siteUrl()}/campaigns` },
+    ]);
+  },
+  adCancelled(to: string, title: string, voided: boolean) {
+    return render(to, `Cancelled: ${oneLine(title, 80)}`, [
+      { text: `Your ad "${oneLine(title, 80)}" is cancelled and the screens are released.${voided ? " Its invoice is cancelled too, so there is nothing to pay." : " You haven't been charged."}` },
+      { button: "See your ads", href: `${siteUrl()}/campaigns` },
+    ]);
+  },
+  bookingCancelled(to: string, title: string, screens: string[], from: string, toDate: string) {
+    return render(to, `Booking cancelled: ${oneLine(title, 80)}`, [
+      { text: "A brand cancelled an ad booked on your screens before it started. The slots are open for booking again." },
+      { rows: [["Ad", oneLine(title, 80)], ["Screens", screens.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`]] },
+      { button: "See your bookings", href: `${siteUrl()}/earnings` },
+    ]);
+  },
   adApproved(to: string, title: string, invoice?: { id: string; totalAed: number }) {
     return render(to, `Approved: ${oneLine(title, 80)}`, [
       { text: `Your ad "${oneLine(title, 80)}" was approved by the government.` },
@@ -139,7 +160,7 @@ export const emails = {
         { rows: [["Invoice", invoice.id], ["Total with VAT", aed(invoice.totalAed)]] as Array<[string, string]> },
         { text: "Pay the invoice before the ad starts so it keeps playing." },
         { button: "Pay the invoice", href: `${siteUrl()}/billing` },
-      ] : [{ button: "See your ads", href: `${siteUrl()}/send-ad` }]),
+      ] : [{ button: "See your ads", href: `${siteUrl()}/campaigns` }]),
     ]);
   },
   adRefused(to: string, title: string, note: string) {
