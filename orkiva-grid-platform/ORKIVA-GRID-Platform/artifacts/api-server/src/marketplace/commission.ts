@@ -1,5 +1,7 @@
 import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
+import { COUNTRIES, isCountry, type Country } from "./countries";
+import { regulatorCountries } from "./regulators";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
 
@@ -11,7 +13,11 @@ import { spaceOf } from "./spaces";
  * - From brands and agencies: a service fee added to their bill as its own line
  *   (the brand fee). VAT is charged on it like on the screen time.
  *
- * The ORKIVA team sets both rates on the website. A deal agreed with one owner
+ * - To the government: a share of those two fees goes to the regulator of the
+ *   country the screens are in (the government share). It comes out of
+ *   ORKIVA's fees, so brands and owners pay nothing extra for it.
+ *
+ * The ORKIVA team sets the rates on the website. A deal agreed with one owner
  * or one brand can have its own rate. Each booking keeps the rates it was made
  * with, so changing a rate never changes a bill that already exists.
  */
@@ -30,6 +36,8 @@ export type CommissionSettings = {
   ownerPercent: number;
   brandPercent: number;
   deals: CommissionDeal[];
+  /** Per country: the percent of ORKIVA's fees that goes to that country's regulator. */
+  governmentPercent: Record<Country, number>;
   updatedBy: { name: string; at: string } | null;
 };
 
@@ -41,11 +49,23 @@ const envPercent = (name: string, fallback: number) => {
   return Number.isFinite(value) && value >= 0 && value <= MAX_PERCENT ? value : fallback;
 };
 
-/** The starting rates before the team sets any: 15% from owners, 5% from brands. */
+const envShare = (name: string, fallback: number) => {
+  const value = Number(process.env[name] ?? fallback);
+  return Number.isFinite(value) && value >= 0 && value <= 100 ? value : fallback;
+};
+
+/** The government's share of ORKIVA's fees before the team sets one: 30%, or ORKIVA_GOVERNMENT_SHARE_PERCENT(_AE/_SA/_QA). */
+const defaultGovernment = (): Record<Country, number> => {
+  const all = envShare("ORKIVA_GOVERNMENT_SHARE_PERCENT", 30);
+  return Object.fromEntries((Object.keys(COUNTRIES) as Country[]).map((c) => [c, envShare(`ORKIVA_GOVERNMENT_SHARE_PERCENT_${c}`, all)])) as Record<Country, number>;
+};
+
+/** The starting rates before the team sets any: 15% from owners, 5% from brands, 30% of that to the government. */
 export const defaultCommission = (): CommissionSettings => ({
   ownerPercent: envPercent("ORKIVA_PLATFORM_FEE_PERCENT", 15),
   brandPercent: envPercent("ORKIVA_BRAND_FEE_PERCENT", 5),
   deals: [],
+  governmentPercent: defaultGovernment(),
   updatedBy: null,
 });
 
@@ -58,7 +78,29 @@ function percentOf(value: unknown, name: string): number {
 
 export async function commissionSettings(): Promise<CommissionSettings> {
   const found = await recordStore().get<CommissionSettings>("setting", SETTING_ID);
-  return found ? { ...defaultCommission(), ...found.data, deals: found.data.deals ?? [] } : defaultCommission();
+  if (!found) return defaultCommission();
+  const base = defaultCommission();
+  return { ...base, ...found.data, deals: found.data.deals ?? [], governmentPercent: { ...base.governmentPercent, ...(found.data.governmentPercent ?? {}) } };
+}
+
+/** The share of ORKIVA's fees that goes to this country's regulator, as a fraction. */
+export async function governmentRateFor(country: Country, settings?: CommissionSettings): Promise<number> {
+  const current = settings ?? await commissionSettings();
+  return (current.governmentPercent[country] ?? 0) / 100;
+}
+
+function sharesOf(value: unknown, current: Record<Country, number>): Record<Country, number> {
+  if (value === undefined) return current;
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new GovernanceError(422, "SHARE_INVALID", "Give the government share for each country, from 0 to 100");
+  const next = { ...current };
+  for (const [country, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!isCountry(country)) throw new GovernanceError(422, "COUNTRY_INVALID", "Pick the UAE, Saudi Arabia or Qatar");
+    const number = typeof raw === "string" ? Number(raw.replace("%", "").trim()) : Number(raw);
+    if (raw === null || raw === "" || !Number.isFinite(number) || number < 0 || number > 100)
+      throw new GovernanceError(422, "SHARE_INVALID", `Give the government share for ${COUNTRIES[country].name} as a number from 0 to 100`);
+    next[country] = Math.round(number * 100) / 100;
+  }
+  return next;
 }
 
 /** The share ORKIVA keeps from what this owner's screens earn, as a fraction. */
@@ -88,7 +130,11 @@ export async function commissionFor(session: SessionClaims) {
     const deal = settings.deals.find((row) => row.kind === "brand" && row.organizationId === session.organizationId);
     return { brandPercent: deal?.percent ?? settings.brandPercent, ownDeal: Boolean(deal) };
   }
-  throw new GovernanceError(403, "ROLE_FORBIDDEN", "Commission rates are for owners, brands and the ORKIVA team");
+  if (space === "government") {
+    const countries = await regulatorCountries(session.organizationId);
+    return { governmentPercent: Object.fromEntries(countries.map((c) => [c, settings.governmentPercent[c] ?? 0])), ownerPercent: settings.ownerPercent, brandPercent: settings.brandPercent };
+  }
+  throw new GovernanceError(403, "ROLE_FORBIDDEN", "Commission rates are for owners, brands, regulators and the ORKIVA team");
 }
 
 async function save(session: SessionClaims, next: CommissionSettings, action: string, detail: Record<string, unknown>) {
@@ -115,8 +161,9 @@ export async function setCommission(session: SessionClaims, input: Record<string
     const current = await commissionSettings();
     const ownerPercent = input.ownerPercent === undefined ? current.ownerPercent : percentOf(input.ownerPercent, "owner commission");
     const brandPercent = input.brandPercent === undefined ? current.brandPercent : percentOf(input.brandPercent, "brand fee");
-    return save(session, { ...current, ownerPercent, brandPercent }, "commission.rates_changed",
-      { ownerPercent: { from: current.ownerPercent, to: ownerPercent }, brandPercent: { from: current.brandPercent, to: brandPercent } });
+    const governmentPercent = sharesOf(input.governmentPercent, current.governmentPercent);
+    return save(session, { ...current, ownerPercent, brandPercent, governmentPercent }, "commission.rates_changed",
+      { ownerPercent: { from: current.ownerPercent, to: ownerPercent }, brandPercent: { from: current.brandPercent, to: brandPercent }, governmentPercent: { from: current.governmentPercent, to: governmentPercent } });
   });
 }
 

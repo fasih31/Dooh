@@ -10,7 +10,10 @@ import { listAlerts } from "./alerts";
 import { spaceOf } from "./spaces";
 import { loadCounts, reachFor, viewsFromPlays } from "./audience";
 import { recordStore } from "./records";
-import { detailsOf, type Listing } from "./commerce";
+import { detailsOf, splitOf, type Invoice, type Listing } from "./commerce";
+import { commissionSettings } from "./commission";
+import { COUNTRIES, countryOr, type Country } from "./countries";
+import { regulatorCountries } from "./regulators";
 
 /**
  * Plain numbers for each space: reports for the regulator, results for
@@ -30,7 +33,7 @@ const NUMBERS_NOTE = "Use only the numbers given. Do not invent figures, names o
 
 async function summarise(session: SessionClaims, feature: string, system: string, facts: unknown, fallback: { summary: string; tips: string[] }) {
   if (!aiConfigured() || !aiBudgetLeft(session)) {
-    return { ...fallback, ai: rulesTrace(feature, aiConfigured() ? "AI budget for this period is used up; rules used." : "No AI key configured; rules used.") };
+    return { ...fallback, ai: rulesTrace(feature, aiConfigured() ? "AI budget for this period is used up; rules used." : "ORKIVA's built-in engine, using only the platform's own data.") };
   }
   const answer = await askForJson<{ summary: string; tips: string[] }>({
     feature,
@@ -76,9 +79,18 @@ export async function governmentReport(session: SessionClaims, input: Record<str
   if (space !== "government" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Reports are for the regulator and the ORKIVA team");
   const range = period(input);
   const store = governanceStore();
-  const [screens, approvals, totals, alerts] = await Promise.all([
+  const [allScreens, allApprovals, allTotals, allAlerts, listingRows, invoiceRows, commission] = await Promise.all([
     store.listScreens(), store.listApprovals(), store.playTotals({ from: range.from, to: range.to }), listAlerts(500),
+    recordStore().list<Listing>("listing", { limit: 5_000 }), recordStore().list<Invoice>("invoice", { limit: 5_000 }), commissionSettings(),
   ]);
+  // A regulator sees only its own country's screens, ads and money. The ORKIVA team sees every country.
+  const countries: Country[] = space === "government" ? await regulatorCountries(session.organizationId) : (Object.keys(COUNTRIES) as Country[]);
+  const countryOfScreen = new Map(listingRows.map((row) => [row.id, countryOr(row.data.country)]));
+  const inScope = (screenId: string) => countries.includes(countryOfScreen.get(screenId) ?? "AE");
+  const screens = allScreens.filter((screen) => inScope(screen.id));
+  const approvals = allApprovals.filter((approval) => approval.claims.screens.some(inScope));
+  const totals = allTotals.filter((total) => inScope(total.screenId));
+  const alerts = allAlerts.filter((alert) => alert.data.claims.screens.some(inScope));
   const now = new Date();
   const soon = uaeToday(new Date(now.getTime() + 30 * DAY_MS));
   const areaOf = new Map(screens.map((screen) => [screen.id, screen.area]));
@@ -135,17 +147,34 @@ export async function governmentReport(session: SessionClaims, input: Record<str
   };
   const fee = Number(process.env["ORKIVA_APPROVAL_FEE_AED"]);
   const fees = Number.isFinite(fee) && fee > 0 ? { perApprovalAed: fee, totalAed: fee * totalsRow.approvalsIssued } : null;
+  // Money: what advertising on these screens earned in the period, and the government's part of it.
+  const paidAt = (row: (typeof invoiceRows)[number]) => (row.data as Invoice & { payment?: { at?: string } }).payment?.at ?? row.updatedAt;
+  const revenue = countries.map((country) => {
+    const mine = invoiceRows.filter((row) => countryOr(row.data.country) === country);
+    const paid = mine.filter((row) => row.status === "paid" && inPeriod(paidAt(row)));
+    const split = paid.map(splitOf);
+    const add = (pick: (row: ReturnType<typeof splitOf>) => number) => Math.round(split.reduce((t, r) => t + pick(r), 0) * 100) / 100;
+    return {
+      country, countryName: COUNTRIES[country].name, currency: COUNTRIES[country].currency,
+      bookingsPaid: paid.length,
+      screenTimeAed: add((r) => r.screenTimeAed), toOwnersAed: add((r) => r.ownersAed), platformFeesAed: add((r) => r.platformFeesAed),
+      governmentAed: add((r) => r.governmentAed), vatAed: add((r) => r.vatAed),
+      dueAed: Math.round(mine.filter((row) => row.status === "due").reduce((t, row) => t + row.data.totalAed, 0) * 100) / 100,
+      governmentPercent: commission.governmentPercent[country] ?? 0,
+      ownersKeepPercent: Math.round((100 - commission.ownerPercent) * 100) / 100,
+    };
+  });
   const tips: string[] = [];
   if (totalsRow.permitsUnchecked > 0) tips.push(`${totalsRow.permitsUnchecked} screens are waiting for a permit check, so brands can't book them yet.`);
   if (totalsRow.permitsExpired + totalsRow.permitsMissing > 0) tips.push(`${totalsRow.permitsExpired + totalsRow.permitsMissing} screens have no valid permit, so nothing can be approved for them.`);
   if (totalsRow.permitsExpiringSoon > 0) tips.push(`${totalsRow.permitsExpiringSoon} permits end in the next 30 days.`);
   if (totalsRow.violations > 0) tips.push(`${totalsRow.violations} plays had no valid approval. Open Live view to see which screens.`);
   const fallback = {
-    summary: `${totalsRow.screens} screens in ${areas.length} areas. ${totalsRow.approvalsIssued} ads approved and ${totalsRow.approvalsPulled} pulled in the last ${range.days} days, with ${totalsRow.plays} recorded plays and ${totalsRow.violations} plays without approval.`,
+    summary: `${totalsRow.screens} screens in ${areas.length} areas. ${totalsRow.approvalsIssued} ads approved and ${totalsRow.approvalsPulled} pulled in the last ${range.days} days, with ${totalsRow.plays} recorded plays and ${totalsRow.violations} plays without approval.${revenue.filter((r) => r.bookingsPaid).map((r) => ` Bookings paid ${r.currency} ${r.screenTimeAed.toLocaleString("en-US")} for screen time; the government's share is ${r.currency} ${r.governmentAed.toLocaleString("en-US")}.`).join("")}`,
     tips,
   };
-  const written = await summarise(session, "government_report", "You write a short summary of a city's digital screen activity for a government regulator in the UAE, then up to three things worth checking.", { period: range, totals: totalsRow, areas: areas.slice(0, 30), fees }, fallback);
-  return { period: range, totals: totalsRow, areas, fees, ...written };
+  const written = await summarise(session, "government_report", "You write a short summary of a city's digital screen activity for a government regulator, then up to three things worth checking.", { period: range, totals: totalsRow, areas: areas.slice(0, 30), fees, revenue }, fallback);
+  return { period: range, countries, totals: totalsRow, areas, fees, revenue, ...written };
 }
 
 // ------------------------------------------------------------------ brand results
@@ -321,7 +350,7 @@ export async function hourlyPricing(session: SessionClaims, input: Record<string
   const profile = PROFILES[kind] ?? PROFILES["indoor"]!;
   let adjust: Record<string, number> = {};
   let explanation = `Prices follow how busy ${kind} screens usually are through the day. Busy hours cost more than the floor and quiet hours less, so more hours sell. Weekends are Saturday and Sunday.`;
-  let trace: AiTrace = rulesTrace("hourly_pricing", aiConfigured() ? "AI budget for this period is used up; rules used." : "No AI key configured; rules used.");
+  let trace: AiTrace = rulesTrace("hourly_pricing", aiConfigured() ? "AI budget for this period is used up; rules used." : "ORKIVA's built-in engine, using only the platform's own data.");
   if (floor.suggestedCpm > 0 && aiConfigured() && aiBudgetLeft(session)) {
     const answer = await askForJson<{ explanation: string; peakPercent: number; normalPercent: number; quietPercent: number }>({
       feature: "hourly_pricing",

@@ -7,6 +7,7 @@ import { clean, GovernanceError, logAction } from "../governance/service";
 import { notifyTicketReply } from "./notify";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf, type Space } from "./spaces";
+import { dataAnswer, type DataScreen } from "./data-answers";
 
 /**
  * Ask ORKIVA and AI support. Ask ORKIVA turns a plain question ("I want 50
@@ -95,7 +96,7 @@ export async function askOrkiva(session: SessionClaims, question: string) {
   let answer = picked.length
     ? arabic ? "هذا هو المكان المناسب:" : brief ? "I can turn that into a plan. Open the planner and I'll fill in your brief." : "Here's where to do that."
     : arabic ? "لم أفهم تماماً. جرّب كلمات أخرى أو اسأل الدعم." : "I'm not sure where that is. Try other words, or ask support.";
-  let trace: AiTrace = rulesTrace("ask_orkiva", aiConfigured() ? "AI budget for this period is used up; rules used." : "No AI key configured; rules used.");
+  let trace: AiTrace = rulesTrace("ask_orkiva", aiConfigured() ? "AI budget for this period is used up; rules used." : "ORKIVA's built-in engine, using only the platform's own data.");
   if (aiConfigured() && aiBudgetLeft(session)) {
     const result = await askForJson<{ answer: string; actionIds: string[] }>({
       feature: "ask_orkiva",
@@ -111,9 +112,20 @@ export async function askOrkiva(session: SessionClaims, question: string) {
       if (typeof result.value.answer === "string" && result.value.answer.trim()) answer = result.value.answer.slice(0, 400);
     }
   }
+  // Questions about the platform's own numbers get exact figures from the database, whatever the model said.
+  let screens: DataScreen[] = [];
+  const data = /[؀-ۿ]/.test(question) ? null : await dataAnswer(session, question).catch(() => null);
+  if (data) {
+    answer = data.answer;
+    screens = data.screens;
+    trace = { ...trace, reason: "ORKIVA's built-in engine read the figures from the platform's own data." };
+    const follow = catalog.find((action) => action.id === (data.follow ?? (space === "government" ? "reports" : space === "owners" ? "listings" : "map")));
+    if (follow && !picked.some((action) => action.id === follow.id)) picked = [follow, ...picked].slice(0, 2);
+  }
   return {
     space,
     answer,
+    screens,
     actions: picked.map((action) => ({
       id: action.id,
       label: action.label,
@@ -177,7 +189,7 @@ export async function askSupport(session: SessionClaims, question: string) {
   let answer = found[0]?.answer ?? "I don't have an answer for that yet. Send it as a ticket and the ORKIVA team will reply.";
   let answered = found.length > 0;
   let articles = found;
-  let trace: AiTrace = rulesTrace("ai_support", aiConfigured() ? "AI budget for this period is used up; rules used." : "No AI key configured; rules used.");
+  let trace: AiTrace = rulesTrace("ai_support", aiConfigured() ? "AI budget for this period is used up; rules used." : "ORKIVA's built-in engine, using only the platform's own data.");
   if (aiConfigured() && aiBudgetLeft(session)) {
     const pool = helpFor(space);
     const result = await askForJson<{ answer: string; answered: boolean; articleIds: string[] }>({

@@ -5,7 +5,9 @@ import {
   ChevronRight,
   Download,
   Menu,
+  Moon,
   ScanLine,
+  Sun,
   X,
 } from "lucide-react";
 import { Link } from "wouter";
@@ -13,6 +15,8 @@ import publicSeoData from "@/lib/public-seo.json";
 import { canInstallPwa, installPwa, isStandalonePwa, subscribePwa } from "@/lib/pwa";
 import "@/premium-public.css";
 import "@/site-pages.css";
+import "@/site-dark.css";
+import { useSiteTheme } from "@/lib/site-theme";
 import { SiteClosing, SitePageContent } from "@/pages/site-pages";
 
 export type PublicPage =
@@ -28,7 +32,9 @@ export type PublicPage =
   | "privacy"
   | "disclosure"
   | "terms"
-  | "cookies";
+  | "cookies"
+  | "government-uae"
+  | "government-saudi";
 
 export type PublicExperiencePage = PublicPage | "marketplace" | "demo";
 
@@ -110,6 +116,16 @@ const pageNavigation: Record<
     { label: "How to report", href: "#report" },
     { label: "Security", href: "/security" },
     { label: "Privacy", href: "/legal/privacy" },
+  ],
+  "government-uae": [
+    { label: "Saudi Arabia", href: "/government/saudi" },
+    { label: "Security", href: "/security" },
+    { label: "Contact", href: "/contact" },
+  ],
+  "government-saudi": [
+    { label: "UAE", href: "/government/uae" },
+    { label: "Security", href: "/security" },
+    { label: "Contact", href: "/contact" },
   ],
   marketplace: [
     { label: "Explore", href: "#inventory" },
@@ -258,9 +274,13 @@ function Brand({ dark = false }: { dark?: boolean }) {
 function SiteHeader({
   page,
   light,
+  dark,
+  onTheme,
 }: {
   page: PublicExperiencePage;
   light: boolean;
+  dark: boolean;
+  onTheme: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [installable, setInstallable] = useState(canInstallPwa());
@@ -297,10 +317,21 @@ function SiteHeader({
         <a href="/#how-it-works">How it works</a>
         <Link href="/solutions/advertisers">For brands</Link>
         <Link href="/solutions/publishers">For screen owners</Link>
+        <Link href="/government/uae">For government</Link>
         <Link href="/marketplace">Screens</Link>
         <Link href="/pricing">Pricing</Link>
       </nav>
       <div className="pg-nav-actions">
+        <button
+          className="pg-theme"
+          type="button"
+          onClick={onTheme}
+          aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+          title={dark ? "Light mode" : "Dark mode"}
+          data-testid="button-site-theme"
+        >
+          {dark ? <Sun /> : <Moon />}
+        </button>
         <Link className="pg-nav-signin" href="/sign-in">
           Sign in
         </Link>
@@ -328,6 +359,7 @@ function SiteHeader({
             { label: "How it works", href: "/#how-it-works" },
             { label: "For brands", href: "/solutions/advertisers" },
             { label: "For screen owners", href: "/solutions/publishers" },
+            { label: "For government", href: "/government/uae" },
             { label: "Screens", href: "/marketplace" },
             { label: "Pricing", href: "/pricing" },
             { label: "Help", href: "/help" },
@@ -346,6 +378,10 @@ function SiteHeader({
               Get started
             </Link>
           </div>
+          <button className="pg-mobile-theme" type="button" onClick={onTheme} data-testid="button-site-theme-mobile">
+            {dark ? <Sun size={16} /> : <Moon size={16} />}
+            {dark ? "Light mode" : "Dark mode"}
+          </button>
           {!installed && (
             <button
               className="pg-mobile-install"
@@ -372,7 +408,7 @@ export function PublicSite({ page = "home" }: { page?: PublicPage }) {
   return (
     <PublicFrame page={page}>
       <SitePageContent page={page} />
-      {!["contact", "privacy", "disclosure", "terms", "cookies"].includes(page) && <SiteClosing />}
+      {!["contact", "privacy", "disclosure", "terms", "cookies"].includes(page) && <SiteClosing government={page.startsWith("government")} />}
     </PublicFrame>
   );
 }
@@ -389,12 +425,13 @@ export function PublicFrame({
   usePublicSeo(page);
   const mainRef = useRef<HTMLElement | null>(null);
   useScrollReveal(mainRef, page);
+  const [dark, toggleTheme] = useSiteTheme();
   return (
-    <div className={`pg-site ${light ? "pg-site-light" : ""}`}>
+    <div className={`pg-site ${light ? "pg-site-light" : ""} ${dark ? "is-dark" : ""}`}>
       <a className="pg-skip" href="#main-content">
         Skip to main content
       </a>
-      <SiteHeader page={page} light={light} />
+      <SiteHeader page={page} light={light} dark={dark} onTheme={toggleTheme} />
       <main id="main-content" ref={mainRef}>{children}</main>
       <SiteFooter light={light} />
       <CookieNote />
@@ -410,7 +447,7 @@ function CookieNote() {
   if (!open) return null;
   const close = () => { try { window.localStorage.setItem("orkiva-cookie-note", "seen"); } catch { /* private mode */ } setOpen(false); };
   return (
-    <div role="region" aria-label="Cookies" data-testid="cookie-note" className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-[560px] items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-[13px] leading-5 text-neutral-700 shadow-lg sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2">
+    <div role="region" aria-label="Cookies" data-testid="cookie-note" className="pg-cookie fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-[560px] items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-[13px] leading-5 text-neutral-700 shadow-lg sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2">
       <p className="flex-1">We don't use tracking cookies. We only keep what's needed to sign you in and remember your choices. <Link href="/legal/cookies" className="font-medium text-neutral-900 underline">More</Link></p>
       <button type="button" onClick={close} data-testid="button-cookie-ok" className="shrink-0 rounded-full bg-neutral-900 px-4 py-1.5 text-[13px] font-medium text-white">OK</button>
     </div>
@@ -428,6 +465,8 @@ function SiteFooter({ light }: { light: boolean }) {
         ["For brands", "/solutions/advertisers"],
         ["For agencies", "/solutions/agencies"],
         ["For screen owners", "/solutions/publishers"],
+        ["Government: UAE", "/government/uae"],
+        ["Government: Saudi Arabia", "/government/saudi"],
       ],
     ],
     [

@@ -35,6 +35,18 @@
     "metaDescription": "Review ORKIVA GRID security controls, including multi-role RBAC, session isolation, organization boundaries, AI governance and audit evidence.",
     "priority": "0.8"
   },
+  "government-uae": {
+    "path": "/government/uae",
+    "metaTitle": "ORKIVA GRID for the UAE Government | Licensed, Approved, Counted",
+    "metaDescription": "How ORKIVA GRID gives UAE regulators control of every city screen: licence checks, ad approvals, live view, a share of every booking and on-premises install.",
+    "priority": "0.8"
+  },
+  "government-saudi": {
+    "path": "/government/saudi",
+    "metaTitle": "ORKIVA GRID for the Saudi Government | Licensed, Approved, Counted",
+    "metaDescription": "How ORKIVA GRID gives Saudi regulators control of every city screen: licence checks, ad approvals, live view, a share of every booking and in-Kingdom hosting.",
+    "priority": "0.8"
+  },
   "trust": {
     "path": "/trust-center",
     "metaTitle": "ORKIVA GRID Trust Center | Controls, Evidence and Boundaries",

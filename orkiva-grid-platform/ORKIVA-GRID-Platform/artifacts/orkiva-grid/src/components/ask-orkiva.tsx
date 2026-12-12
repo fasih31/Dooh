@@ -11,15 +11,15 @@ import { aiLabel, askOrkiva, type AskAnswer, type Space } from '@/lib/market-cli
 
 const examples: Record<Space, { en: string[]; ar: string[] }> = {
   brands: {
-    en: ['50 screens in Dubai Marina for two weeks, AED 40,000', 'How did my ads do this week?', 'Send my ad for approval'],
+    en: ['50 screens in Dubai Marina for two weeks, AED 40,000', 'Cheapest screens in Riyadh', 'Most seen screens near malls in Dubai'],
     ar: ['أريد حملة في دبي مارينا لمدة أسبوعين', 'كيف كان أداء إعلاناتي؟'],
   },
   owners: {
-    en: ['What should I charge at night?', 'One of my screens is offline', 'Add a new screen'],
+    en: ['How many of my screens are free tomorrow?', 'What should I charge at night?', 'One of my screens is offline'],
     ar: ['كم أطلب سعراً في الليل؟', 'شاشتي متوقفة'],
   },
   government: {
-    en: ['Send a storm warning to Deira', 'Which ads are waiting for me?', 'Show violations by area'],
+    en: ['How much is the government share this month?', 'Which ads are waiting for me?', 'Send a storm warning to Deira'],
     ar: ['أرسل تنبيه طوارئ', 'الإعلانات التي تنتظر الموافقة'],
   },
   team: {
@@ -83,7 +83,7 @@ export function AskOrkiva({ open, onClose, space, rtl }: { open: boolean; onClos
       </div>}
       {error && <div className="mt-3 rounded-lg bg-destructive/10 p-3 text-[12px] text-destructive">{error}</div>}
       {answer && <div className="mt-3 space-y-3">
-        <p className="text-[13px] leading-6">{answer.answer}</p>
+        <p className="whitespace-pre-line text-[13px] leading-6" data-testid="ask-answer">{answer.answer}</p>
         <div className="flex flex-wrap gap-2">
           {answer.actions.map((action) => <button key={action.id} type="button" onClick={() => go(action.path)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-[12px] font-semibold text-primary-foreground" data-testid={`ask-action-${action.id}`}>
             {action.label} <ArrowRight size={13} className={rtl ? 'rotate-180' : ''} />

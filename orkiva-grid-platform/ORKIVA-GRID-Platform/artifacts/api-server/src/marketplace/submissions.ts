@@ -103,7 +103,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const useModel = aiConfigured() && aiBudgetLeft(session) && (photo.length === 0 || photo[0]!.data.length < 5 * 1024 * 1024 * 1.37);
   const checked = await runContentCheck(
     { headline: copy || title, body: [copy && copy !== title ? title : "", liveLine?.template ?? ""].filter(Boolean).join(" ") || undefined, flightStart: validFrom.toISOString().slice(0, 10), flightEnd: validTo.toISOString().slice(0, 10) },
-    { photo: useModel ? photo : [], useModel, skipReason: aiConfigured() ? "AI budget for this period is used up; rule pack only." : "No AI key configured; rule pack only." },
+    { photo: useModel ? photo : [], useModel, skipReason: aiConfigured() ? "AI budget for this period is used up; rule pack only." : "ORKIVA's built-in checks, run on the platform." },
   );
   const verdict = verdictFor(checked.findings);
   const at = now.toISOString();

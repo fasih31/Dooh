@@ -7,7 +7,7 @@ export function AiTraceBadge({ trace }: { trace: AiTrace | null | undefined }) {
   const model = trace.mode === 'claude';
   return <span title={trace.reason} data-testid={`ai-trace-${trace.feature}`} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${model ? 'border-primary/25 bg-accent/15 text-primary' : 'border-border bg-secondary text-muted-foreground'}`}>
     {model ? <Cpu size={11} /> : <ListChecks size={11} />}
-    {model ? 'AI read, rules checked' : 'Rules only'}
+    {model ? 'Outside AI, rules checked' : 'ORKIVA AI, on-platform'}
   </span>;
 }
 

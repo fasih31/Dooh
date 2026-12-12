@@ -4,7 +4,7 @@ import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
 import { GovernanceError, manifestFor, registerScreen, reviewPermit } from "../../governance/service";
 import { recordStore, setRecordStoreForTests } from "../records";
-import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../commission";
+import { commissionFor, governmentRateFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../commission";
 import { estimateViews, recordAudienceCount, viewsFromPlays } from "../audience";
 import { cancelSubmission, decideSubmission, listSubmissions, submitAd, bookableScreens } from "../submissions";
 import { listRegulators, recordRegulator, setRegulatorCountries } from "../regulators";
@@ -12,7 +12,7 @@ import { partnerInventory } from "../partners";
 import { governanceStore } from "../../governance/store";
 import {
   adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, placeFor, quoteFor,
-  requestPayout, setListing, getListing,
+  requestPayout, setListing, getListing, splitOf,
 } from "../commerce";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
@@ -587,4 +587,20 @@ test("the AI planner reads a brief and picks screens across the country where th
   assert.match(tight.message ?? "", /costs more than/);
   await assert.rejects(planCampaign(owner, { brief: "Game for teens 12-17 in Saudi Arabia" }), (e: unknown) => e instanceof GovernanceError && e.code === "ROLE_FORBIDDEN");
   await assert.rejects(planCampaign(brand, { brief: "game" }), (e: unknown) => e instanceof GovernanceError && e.code === "BRIEF_INVALID");
+});
+
+test("each country's government gets its own share of the platform fees, and invoices keep the share they were booked at", async () => {
+  assert.equal(await governmentRateFor("AE"), 0.3);
+  await setCommission(team, { governmentPercent: { AE: 25, SA: 40 } });
+  assert.equal(await governmentRateFor("AE"), 0.25);
+  assert.equal(await governmentRateFor("SA"), 0.4);
+  await assert.rejects(setCommission(team, { governmentPercent: { SA: 120 } }));
+  const split = splitOf({ id: "inv-x", kind: "invoice", status: "paid", data: {
+    subtotalAed: 10_000, feeRate: 0.15, serviceFeeAed: 500, vatAed: 525, governmentShareRate: 0.3,
+    lines: [{ amountAed: 10_000 }],
+  } } as never);
+  assert.deepEqual(
+    { owners: split.ownersAed, platform: split.platformFeesAed, government: split.governmentAed, orkiva: split.orkivaNetAed, vat: split.vatAed },
+    { owners: 8_500, platform: 2_000, government: 600, orkiva: 1_400, vat: 525 },
+  );
 });

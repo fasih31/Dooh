@@ -240,13 +240,13 @@
 .pg-site .sx-lead { margin-top: 16px; }
 
 /* Sections: white, more air, no colour blocks */
-.pg-site .sx-section { padding: 112px 0; }
+.pg-site .sx-section { padding: 80px 0; }
 .pg-site .sx-section.is-tint { background: #fff; border-top: 1px solid var(--sx-line); }
-.pg-site .sx-section.is-tight { padding: 32px 0 112px; }
+.pg-site .sx-section.is-tight { padding: 24px 0 80px; }
 .pg-site .sx-wrap { max-width: 1080px; }
 
 /* Home: centred like a chat */
-.sx-home2 { padding: 104px 0 0; text-align: center; }
+.sx-home2 { padding: 88px 0 0; text-align: center; }
 .sx-home2-inner { display: flex; flex-direction: column; align-items: center; max-width: 760px; }
 .sx-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border: 1px solid var(--sx-line); border-radius: 99px; color: #5f5f5f; font-size: 13px; }
 .sx-dot { width: 7px; height: 7px; border-radius: 99px; background: #22a06b; }
@@ -271,13 +271,13 @@
 .pg-site .sx-strip-grid svg { color: #8a8a8a; width: 16px; height: 16px; }
 
 /* Features and steps: plain text columns with thin lines */
-.pg-site .sx-features { gap: 0 40px; margin-top: 56px; }
+.pg-site .sx-features { gap: 0 40px; margin-top: 44px; }
 .pg-site .sx-features li { padding: 24px 0 0; border: 0; border-top: 1px solid var(--sx-line); border-radius: 0; background: none; box-shadow: none; }
 .pg-site .sx-icon { width: auto; height: auto; place-items: start; border-radius: 0; background: none; color: #8a8a8a; }
 .pg-site .sx-icon svg { width: 18px; height: 18px; }
 .pg-site .sx-features h3 { margin: 14px 0 0; color: var(--sx-ink); font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 .pg-site .sx-features p { margin: 6px 0 0; color: var(--sx-body); font-size: 15px; line-height: 1.5; }
-.pg-site .sx-steps { gap: 40px; margin-top: 56px; text-align: left; }
+.pg-site .sx-steps { gap: 40px; margin-top: 44px; text-align: left; }
 .pg-site .sx-steps::before { display: none; }
 .pg-site .sx-steps li { padding-top: 24px; border-top: 1px solid var(--sx-line); }
 .pg-site .sx-step-n { width: auto; height: auto; margin: 0; place-items: start; border-radius: 0; background: none; box-shadow: none; color: #9a9a9a; font-size: 14px; font-weight: 500; }
@@ -285,7 +285,7 @@
 .pg-site .sx-steps p { margin: 6px 0 0; color: var(--sx-body); font-size: 15px; }
 
 /* Two sides: soft light cards */
-.pg-site .sx-split-stack { grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 56px; }
+.pg-site .sx-split-stack { grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 44px; }
 .pg-site .sx-split, .pg-site .sx-split.is-flip { display: flex; flex-direction: column; gap: 0; overflow: hidden; border: 1px solid var(--sx-line); border-radius: 20px; background: #fff; }
 .pg-site .sx-split > figure, .pg-site .sx-split.is-flip > figure { order: 0; margin: 0; aspect-ratio: 16 / 9; border-radius: 0; box-shadow: none; }
 .pg-site .sx-split > figure img { width: 100%; height: 100%; object-fit: cover; }
@@ -296,10 +296,10 @@
 .pg-site .sx-checks svg { color: var(--sx-ink); width: 16px; height: 16px; }
 
 /* Gallery and numbers */
-.pg-site .sx-gallery { margin-top: 56px; gap: 16px; }
+.pg-site .sx-gallery { margin-top: 44px; gap: 16px; }
 .pg-site .sx-gallery figure { border-radius: 16px; box-shadow: none; }
 .pg-site .sx-gallery figcaption { font-size: 15px; font-weight: 500; }
-.pg-site .sx-stats { margin-top: 56px; gap: 0; border-top: 1px solid var(--sx-line); text-align: left; }
+.pg-site .sx-stats { margin-top: 44px; gap: 0; border-top: 1px solid var(--sx-line); text-align: left; }
 .pg-site .sx-stats > div { padding: 24px 0 0; }
 .pg-site .sx-stats b { background: none; color: var(--sx-ink); -webkit-text-fill-color: currentColor; font-size: 32px; font-weight: 600; letter-spacing: -0.03em; }
 .pg-site .sx-stats span { color: var(--sx-body); font-size: 14px; }
@@ -312,7 +312,7 @@
 .pg-site .sx-qa p { padding: 0 0 20px; font-size: 15px; }
 
 /* Hero on inner pages: calm, photo softly rounded */
-.pg-site .sx-hero { padding: 96px 0 40px; }
+.pg-site .sx-hero { padding: 80px 0 24px; }
 .pg-site .sx-hero-photo { border-radius: 20px; box-shadow: none; }
 
 /* Pricing, contact */
@@ -346,9 +346,10 @@
   .pg-site .sx-split-stack { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  .pg-site .sx-section { padding: 72px 0; }
-  .pg-site .sx-section.is-tight { padding: 16px 0 72px; }
-  .sx-home2 { padding-top: 56px; }
+  .pg-site .sx-section { padding: 56px 0; }
+  .pg-site .sx-section.is-tight { padding: 12px 0 56px; }
+  .sx-home2 { padding-top: 48px; }
+  .pg-site .sx-hero { padding: 48px 0 16px; }
   .sx-ask { margin-top: 28px; }
   .sx-home2-photo { margin-top: 56px; aspect-ratio: 4 / 3; border-radius: 16px; }
   .pg-site .sx-actions.is-center .pg-button { width: auto; }
@@ -402,3 +403,20 @@
 .pg-site .sx-doc-part p { margin: 0 0 8px; }
 .sx-doc-part ul { margin: 0 0 8px; padding-left: 20px; list-style: disc; display: grid; gap: 6px; }
 .pg-site .sx-doc-part a { color: var(--pg-violet); text-decoration: underline; }
+
+/* government pitch: how one booking is shared */
+.sx-money { max-width: 860px; margin: 40px auto 0; padding: 28px; border: 1px solid var(--sx-line); border-radius: 20px; background: var(--sx-surface, #fff); }
+.sx-money-head { color: var(--sx-ink); font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.sx-money-bar { display: flex; gap: 3px; height: 18px; margin-top: 20px; overflow: hidden; border-radius: 99px; }
+.sx-money-bar span { min-width: 6px; transform-origin: left; animation: ox-grow 1.2s cubic-bezier(.22,1,.36,1) both .2s; }
+.sx-money .is-owner { background: #22a06b; }
+.sx-money .is-gov { background: #6b5cf0; }
+.sx-money .is-vat { background: #0fb8a6; }
+.sx-money .is-orkiva { background: #c9c5bf; }
+.sx-money-legend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--sx-body); font-size: 14px; }
+.sx-money-legend li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sx-money-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.sx-money-legend b { color: var(--sx-ink); font-size: 16px; font-weight: 650; }
+.sx-money-note { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--sx-line); color: var(--sx-body); font-size: 15px; line-height: 1.55; }
+@media (max-width: 640px) { .sx-money { padding: 20px; } .sx-money-legend { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: reduce) { .sx-money-bar span { animation: none; } }

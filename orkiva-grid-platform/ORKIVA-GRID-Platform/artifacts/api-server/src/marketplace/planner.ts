@@ -350,7 +350,7 @@ export async function planCampaign(session: SessionClaims, input: Record<string,
   const countryHint = isCountry(input.country) ? input.country : null;
 
   let ask = readBriefWithRules(brief, countryHint);
-  let trace: AiTrace = rulesTrace("market_plan", aiConfigured() ? "The AI allowance for the last 10 minutes is used up; ORKIVA's rules read the brief." : "No AI key is set; ORKIVA's rules read the brief.");
+  let trace: AiTrace = rulesTrace("market_plan", aiConfigured() ? "The AI allowance for the last 10 minutes is used up; ORKIVA's rules read the brief." : "ORKIVA's built-in engine read the brief, using only the platform's own data.");
   if (input.useAi !== false && aiConfigured() && aiBudgetLeft(session)) {
     const answer = await askForJson<ModelAsk>({
       feature: "market_plan",

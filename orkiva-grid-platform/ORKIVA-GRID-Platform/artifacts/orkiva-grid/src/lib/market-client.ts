@@ -116,6 +116,12 @@ export type GovernmentReport = Written & {
   period: { from: string; to: string; days: number };
   totals: { screens: number; online: number; permitsValid: number; permitsExpiringSoon: number; permitsExpired: number; permitsMissing: number; approvalsIssued: number; approvalsPulled: number; plays: number; violations: number; playHours: number; alerts: number };
   areas: AreaRow[]; fees: { perApprovalAed: number; totalAed: number } | null;
+  countries?: string[];
+  revenue?: RevenueRow[];
+};
+export type RevenueRow = {
+  country: string; countryName: string; currency: string; bookingsPaid: number; screenTimeAed: number; toOwnersAed: number;
+  platformFeesAed: number; governmentAed: number; vatAed: number; dueAed: number; governmentPercent: number; ownersKeepPercent: number;
 };
 export const governmentReport = (days: number) => request<GovernmentReport>(`/api/market/reports?days=${days}`);
 
@@ -152,7 +158,7 @@ export const openTicket = (subject: string, message: string) => post<Stored<Tick
 export const replyTicket = (id: string, message: string, close = false) => post<Stored<Ticket>>(`/api/market/tickets/${encodeURIComponent(id)}/reply`, { message, close });
 
 export const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }) : '—');
-export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Written with AI' : 'Rules only (no AI key on the server)');
+export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Outside AI, rules checked' : 'ORKIVA AI, on-platform');
 
 // ------------------------------------------------------------------ listings, bookings, money
 
@@ -227,8 +233,9 @@ export type AdminOverview = {
     screens: number; online: number; listed: number; paused: number; unlisted: number; bookingsHeld: number; bookingsConfirmed: number; adsWaiting: number;
     invoicesDue: number; dueAed: number; invoicesOverdue: number; paidAed: number; feesAed: number; ownerFeesAed: number; brandFeesAed: number;
     payoutsRequested: number; payoutsRequestedAed: number; payoutsPaidAed: number; openTickets: number; feePercent: number; ownerPercent: number; brandPercent: number;
+    governmentShareAed?: number; orkivaNetAed?: number; governmentPercent?: Record<string, number>;
   };
-  otherCurrencies?: Record<string, { paid: number; due: number; fees: number }>;
+  otherCurrencies?: Record<string, { paid: number; due: number; fees: number; government?: number }>;
   payouts: Array<Stored<Payout>>;
   invoices: InvoiceRow[];
   organizations: Array<{ id: string; name: string; kind: 'owner' | 'brand'; screens: number; bookings: number; spentAed: number }>;
@@ -236,10 +243,10 @@ export type AdminOverview = {
 export const adminOverview = () => request<AdminOverview>('/api/market/admin');
 
 export type CommissionDeal = { organizationId: string; name: string; kind: 'owner' | 'brand'; percent: number; note: string; setBy: string; setAt: string };
-export type CommissionSettings = { ownerPercent: number; brandPercent: number; deals: CommissionDeal[]; updatedBy: { name: string; at: string } | null };
+export type CommissionSettings = { ownerPercent: number; brandPercent: number; deals: CommissionDeal[]; governmentPercent?: Record<string, number>; updatedBy: { name: string; at: string } | null };
 export const commissionSettings = () => request<CommissionSettings>('/api/market/commission');
-export const myCommission = () => request<{ ownerPercent?: number; brandPercent?: number; ownDeal: boolean }>('/api/market/commission');
-export const saveCommission = (input: { ownerPercent?: number; brandPercent?: number }) => put<CommissionSettings>('/api/market/commission', input);
+export const myCommission = () => request<{ ownerPercent?: number; brandPercent?: number; governmentPercent?: Record<string, number>; ownDeal?: boolean }>('/api/market/commission');
+export const saveCommission = (input: { ownerPercent?: number; brandPercent?: number; governmentPercent?: Record<string, number> }) => put<CommissionSettings>('/api/market/commission', input);
 export const saveCommissionDeal = (organizationId: string, input: { kind: 'owner' | 'brand'; percent: number; name: string; note?: string }) =>
   put<CommissionSettings>(`/api/market/commission/deals/${encodeURIComponent(organizationId)}`, input);
 export const removeCommissionDeal = (kind: 'owner' | 'brand', organizationId: string) =>
