@@ -105,7 +105,7 @@ function NavLink({ item, active, onPick, small }: { item: NavItem; active: boole
       href={item.href}
       onClick={onPick}
       aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-3 rounded-lg px-3 ${small ? "py-2 text-[12px]" : "py-2.5 text-[14px]"} font-semibold transition ${active ? "bg-sidebar-accent text-sidebar-foreground shadow-[inset_2px_0_0_hsl(var(--sidebar-primary))]" : "text-sidebar-foreground/60 hover:bg-sidebar-accent/55 hover:text-sidebar-foreground"}`}
+      className={`flex items-center gap-3 rounded-lg px-3 ${small ? "py-2 text-[14px]" : "py-2.5 text-[14px]"} font-semibold transition ${active ? "bg-sidebar-primary/12 text-sidebar-primary" : "text-sidebar-foreground/70 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"}`}
       data-testid={`portal-nav-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
     >
       <item.icon size={small ? 15 : 18} strokeWidth={1.8} />
@@ -131,9 +131,13 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const [perspectiveError, setPerspectiveError] = useState("");
   const [dark, setDark] = useState(
     () =>
-      typeof document === "undefined" ||
-      document.documentElement.classList.contains("dark"),
+      typeof window !== "undefined" &&
+      localStorage.getItem("orkiva-theme") === "dark",
   );
+  useEffect(() => {
+    // The sign-in pages are always dark; inside the app, use the person's own choice (light unless they picked dark).
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
   const [language, setLanguage] = useState<"en" | "ar">(() =>
     typeof window !== "undefined" &&
     localStorage.getItem("orkiva-language") === "ar"
@@ -255,7 +259,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <div className="truncate text-[13px] font-bold text-sidebar-foreground">
               {session.organizationName}
             </div>
-            <div className="truncate text-[11px] text-sidebar-foreground/50">
+            <div className="truncate text-[13px] text-sidebar-foreground/50">
               {spaceLabel}
             </div>
           </div>
@@ -263,7 +267,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setPerspectiveOpen(true)}
-              className="shrink-0 rounded-lg border border-sidebar-border px-2 py-1.5 text-[11px] font-semibold text-sidebar-foreground/70 hover:text-sidebar-foreground"
+              className="shrink-0 rounded-lg border border-sidebar-border px-2 py-1.5 text-[13px] font-semibold text-sidebar-foreground/70 hover:text-sidebar-foreground"
               data-testid="button-active-perspective"
             >
               <ArrowLeftRight size={12} className="inline" /> {rtl ? "تبديل" : "Switch"}
@@ -283,7 +287,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setMoreOpen(!showMore)}
                 aria-expanded={showMore}
-                className="mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[12px] font-semibold text-sidebar-foreground/45 hover:text-sidebar-foreground"
+                className="mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-semibold text-sidebar-foreground/45 hover:text-sidebar-foreground"
                 data-testid="button-nav-more"
               >
                 <ChevronRight size={15} className={`transition ${showMore ? "rotate-90" : rtl ? "rotate-180" : ""}`} />
@@ -299,14 +303,14 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <div className="mx-2 mb-1 grid grid-cols-2 gap-2 md:hidden">
             <button
               onClick={toggleTheme}
-              className="rounded-lg border border-sidebar-border px-2 py-2 text-[11px] font-semibold text-sidebar-foreground/55"
+              className="rounded-lg border border-sidebar-border px-2 py-2 text-[13px] font-semibold text-sidebar-foreground/55"
               aria-label="Toggle theme in navigation"
             >
               {dark ? "Light" : "Dark"}
             </button>
             <button
               onClick={toggleLanguage}
-              className="rounded-lg border border-sidebar-border px-2 py-2 text-[11px] font-semibold text-sidebar-foreground/55"
+              className="rounded-lg border border-sidebar-border px-2 py-2 text-[13px] font-semibold text-sidebar-foreground/55"
               aria-label="Toggle interface language"
             >
               {rtl ? "English" : "العربية"}
@@ -320,14 +324,14 @@ export function PortalShell({ children }: { children: ReactNode }) {
               aria-label="Open profile and access details"
               data-testid="button-profile-menu"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary/18 font-mono text-[10px] font-bold text-sidebar-primary">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary/18 font-mono text-[12px] font-bold text-sidebar-primary">
                 {identity.initials}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[11px] font-bold text-sidebar-foreground">
+                <span className="block truncate text-[13px] font-bold text-sidebar-foreground">
                   {identity.name}
                 </span>
-                <span className="mt-0.5 block truncate text-[9px] text-sidebar-foreground/42">
+                <span className="mt-0.5 block truncate text-[11px] text-sidebar-foreground/42">
                   {session.role}
                 </span>
               </span>
@@ -384,7 +388,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             data-testid="button-product-guide"
           >
             <HelpCircle size={15} />
-            <span className="hidden text-[12px] font-semibold lg:inline">Guide</span>
+            <span className="hidden text-[14px] font-semibold lg:inline">Guide</span>
           </button>
           <button
             onClick={() => setOverlay("notifications")}
@@ -395,7 +399,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           </button>
           <button
             onClick={toggleLanguage}
-            className="hidden rounded-lg border border-border bg-card px-2.5 py-2 text-[12px] font-semibold text-muted-foreground hover:text-foreground lg:block"
+            className="hidden rounded-lg border border-border bg-card px-2.5 py-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground lg:block"
             aria-label="Toggle interface language"
           >
             {rtl ? "EN" : "AR"}
@@ -418,7 +422,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             href={item.href}
             key={item.label}
             aria-current={activePath(location, item) ? "page" : undefined}
-            className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold ${activePath(location, item) ? "text-primary" : "text-muted-foreground"}`}
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[12px] font-semibold ${activePath(location, item) ? "text-primary" : "text-muted-foreground"}`}
           >
             <item.icon size={17} />
             <span className="w-full truncate text-center">{item.label}</span>
@@ -427,7 +431,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[10px] font-semibold ${mobileMoreActive ? "text-primary" : "text-muted-foreground"}`}
+          className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[12px] font-semibold ${mobileMoreActive ? "text-primary" : "text-muted-foreground"}`}
           aria-label="Open all role tools"
           data-testid="button-mobile-more"
         >
@@ -454,7 +458,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   {identity.initials}
                 </span>
                 <div className="min-w-0">
-                  <div className="font-mono text-[9px] uppercase tracking-[.16em] text-[#2dd4bf]">
+                  <div className="font-mono text-[11px] uppercase tracking-[.16em] text-[#2dd4bf]">
                     {isPlatformOwner
                       ? "SIGNED PLATFORM OWNER"
                       : "SIGNED WORKSPACE PROFILE"}
@@ -480,32 +484,32 @@ export function PortalShell({ children }: { children: ReactNode }) {
             </div>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-white/[.08] bg-white/[.025] p-4">
-                <div className="font-mono text-[9px] uppercase text-white/35">
+                <div className="font-mono text-[11px] uppercase text-white/35">
                   Assigned role
                 </div>
                 <div className="mt-2 text-sm font-extrabold">
                   {session.role}
                 </div>
-                <div className="mt-1 text-[11px] leading-5 text-white/45">
+                <div className="mt-1 text-[13px] leading-5 text-white/45">
                   {isPlatformOwner
                     ? "Full ORKIVA platform administration, with protected checks for high-risk actions."
                     : `${session.profile} access inside the ${spaceLabel} workspace.`}
                 </div>
               </div>
               <div className="rounded-xl border border-white/[.08] bg-white/[.025] p-4">
-                <div className="font-mono text-[9px] uppercase text-white/35">
+                <div className="font-mono text-[11px] uppercase text-white/35">
                   Organization boundary
                 </div>
                 <div className="mt-2 text-sm font-extrabold">
                   {session.organizationName}
                 </div>
-                <div className="mt-1 text-[11px] leading-5 text-white/45">
+                <div className="mt-1 text-[13px] leading-5 text-white/45">
                   Tenant access stays explicit; organization impersonation is
                   never automatic.
                 </div>
               </div>
               <div className="rounded-xl border border-white/[.08] bg-white/[.025] p-4">
-                <div className="font-mono text-[9px] uppercase text-white/35">
+                <div className="font-mono text-[11px] uppercase text-white/35">
                   Identity provider
                 </div>
                 <div className="mt-2 text-sm font-extrabold">
@@ -513,20 +517,20 @@ export function PortalShell({ children }: { children: ReactNode }) {
                     ? "Reference identity"
                     : "Microsoft Entra ID"}
                 </div>
-                <div className="mt-1 text-[11px] leading-5 text-white/45">
+                <div className="mt-1 text-[13px] leading-5 text-white/45">
                   {isReferenceIdentity
                     ? "Isolated demo authentication; never accepted by production."
                     : "Directory identity, assigned group and production MFA are verified server-side."}
                 </div>
               </div>
               <div className="rounded-xl border border-white/[.08] bg-white/[.025] p-4">
-                <div className="font-mono text-[9px] uppercase text-white/35">
+                <div className="font-mono text-[11px] uppercase text-white/35">
                   Privileged actions
                 </div>
                 <div className="mt-2 text-sm font-extrabold">
                   Protected and audited
                 </div>
-                <div className="mt-1 text-[11px] leading-5 text-white/45">
+                <div className="mt-1 text-[13px] leading-5 text-white/45">
                   Visible actions follow this perspective. Critical changes
                   still require explicit confirmation or step-up.
                 </div>
@@ -538,7 +542,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-3 rounded-xl border border-white/[.08] bg-white/[.025] p-3 text-[12px] font-bold text-white/72 hover:border-[#7457ff]/40 hover:bg-[#7457ff]/10 hover:text-white"
+                  className="flex items-center gap-3 rounded-xl border border-white/[.08] bg-white/[.025] p-3 text-[14px] font-bold text-white/72 hover:border-[#7457ff]/40 hover:bg-[#7457ff]/10 hover:text-white"
                 >
                   <item.icon size={16} className="text-[#9b8aff]" />
                   {item.label}
@@ -546,14 +550,14 @@ export function PortalShell({ children }: { children: ReactNode }) {
               ))}
             </div>
             <div className="mt-6 flex flex-col gap-3 border-t border-white/[.08] pt-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="max-w-lg text-[10px] leading-5 text-white/38">
+              <p className="max-w-lg text-[12px] leading-5 text-white/38">
                 {isPlatformOwner
                   ? "Platform controls are available here without silently impersonating a customer organization. Every action remains attributable to your signed identity."
                   : "Only tools authorized for this active role and organization are shown. Switch perspective when one person has several assigned responsibilities."}
               </p>
               <button
                 onClick={signOut}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-red-400/20 bg-red-400/10 px-4 py-2.5 text-[11px] font-bold text-red-200"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-red-400/20 bg-red-400/10 px-4 py-2.5 text-[13px] font-bold text-red-200"
               >
                 <LogOut size={14} />
                 Sign out
@@ -572,7 +576,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-[#0b0d18] p-5 text-white shadow-2xl md:p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <div className="font-mono text-[8px] uppercase tracking-[.18em] text-[#8f7aff]">
+                <div className="font-mono text-[10px] uppercase tracking-[.18em] text-[#8f7aff]">
                   SERVER-AUTHORIZED ACCESS
                 </div>
                 <h2
@@ -581,7 +585,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 >
                   Choose an assigned perspective
                 </h2>
-                <p className="mt-2 text-[10px] leading-5 text-white/45">
+                <p className="mt-2 text-[12px] leading-5 text-white/45">
                   Each perspective opens its own navigation, permissions, and
                   data boundary. Switching rotates the signed session and
                   creates an audit event.
@@ -618,10 +622,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
                       )}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-extrabold">
+                      <span className="block text-[13px] font-extrabold">
                         {item.label}
                       </span>
-                      <span className="mt-1 block truncate text-[8px] text-white/38">
+                      <span className="mt-1 block truncate text-[10px] text-white/38">
                         {item.role} · {item.profile} profile
                       </span>
                     </span>
@@ -635,11 +639,11 @@ export function PortalShell({ children }: { children: ReactNode }) {
               })}
             </div>
             {perspectiveError && (
-              <div className="mt-4 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-[9px] text-red-200">
+              <div className="mt-4 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-[11px] text-red-200">
                 {perspectiveError}
               </div>
             )}
-            <div className="mt-5 flex items-start gap-2 border-t border-white/[.08] pt-4 text-[8px] leading-4 text-white/35">
+            <div className="mt-5 flex items-start gap-2 border-t border-white/[.08] pt-4 text-[10px] leading-4 text-white/35">
               <ShieldCheck
                 size={13}
                 className="mt-0.5 shrink-0 text-[#2dd4bf]"
@@ -662,19 +666,19 @@ export function AccessDenied({ portal }: { portal: PortalId }) {
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
           <ShieldCheck size={22} />
         </span>
-        <div className="mt-5 font-mono text-[9px] uppercase tracking-[.18em] text-destructive">
+        <div className="mt-5 font-mono text-[11px] uppercase tracking-[.18em] text-destructive">
           PERMISSION BOUNDARY
         </div>
         <h1 className="mt-2 text-[24px] font-extrabold tracking-[-.045em]">
           This portal is not assigned to you
         </h1>
-        <p className="mt-3 text-[11px] leading-5 text-muted-foreground">
+        <p className="mt-3 text-[13px] leading-5 text-muted-foreground">
           Your signed session grants the {session?.portal} perspective. The
           requested {portal} workspace remains isolated.
         </p>
         <Link
           href={session?.homePath ?? "/sign-in"}
-          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground"
+          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-bold text-primary-foreground"
         >
           Return to your workspace <ChevronRight size={13} />
         </Link>
