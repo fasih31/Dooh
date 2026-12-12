@@ -10,7 +10,7 @@ import { recordStore, type StoredRecord, withLock } from "./records";
 import { notifyPayment, notifyPayout } from "./notify";
 import { spaceOf } from "./spaces";
 import { COUNTRIES, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
-import { brandRateFor, commissionSettings, ownerRateFor } from "./commission";
+import { brandRateFor, commissionSettings, governmentRateFor, ownerRateFor } from "./commission";
 import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type ListingAudience, type Reach } from "./audience";
 
 /**
@@ -271,6 +271,19 @@ export type Quote = Omit<Booking, "submissionId" | "title" | "brandName" | "invo
 };
 
 /** What the brand pays for a booking: screen time, the brand fee, and VAT on both. */
+/** Who gets what from one paid invoice: owners, ORKIVA and the government. Amounts are in the invoice's currency. */
+export function splitOf(invoice: StoredRecord<Invoice>) {
+  const screenTime = invoice.data.subtotalAed;
+  const ownerFees = invoice.data.lines.reduce((s, line) => s + line.amountAed * (line.ownerFeeRate ?? invoice.data.feeRate), 0);
+  const brandFees = invoice.data.serviceFeeAed ?? 0;
+  const platform = ownerFees + brandFees;
+  const government = platform * (invoice.data.governmentShareRate ?? 0);
+  return {
+    screenTimeAed: round2(screenTime), ownersAed: round2(screenTime - ownerFees), ownerFeesAed: round2(ownerFees), brandFeesAed: round2(brandFees),
+    platformFeesAed: round2(platform), governmentAed: round2(government), orkivaNetAed: round2(platform - government), vatAed: round2(invoice.data.vatAed ?? 0),
+  };
+}
+
 export function billFor(subtotalAed: number, brandFeeRate: number, vatRate = VAT_RATE) {
   const serviceFeeAed = round2(subtotalAed * brandFeeRate);
   const vatAed = round2((subtotalAed + serviceFeeAed) * vatRate);
@@ -428,6 +441,7 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
       subtotalAed: found.data.subtotalAed, serviceFeeAed: bill.serviceFeeAed, brandFeeRate, vatAed: bill.vatAed, totalAed: bill.totalAed,
       country: countryOr(found.data.country), currency: found.data.currency ?? "AED", vatRate,
       feeRate: (await commissionSettings()).ownerPercent / 100, issuedAt: issued.toISOString(), dueOn: new Date(dueMs).toISOString().slice(0, 10),
+      governmentShareRate: await governmentRateFor(countryOr(found.data.country)),
     },
   };
   await records.put(invoice);
@@ -457,6 +471,8 @@ export type Invoice = {
   /** The standard owner commission when issued; each line's own ownerFeeRate wins. */
   feeRate: number;
   serviceFeeAed?: number; brandFeeRate?: number;
+  /** Share of ORKIVA's fees on this invoice that goes to the country's regulator, kept from when it was issued. */
+  governmentShareRate?: number;
   /** Amounts are in this currency; older invoices are AED at 5% VAT. */
   country?: Country; currency?: string; vatRate?: number;
   issuedAt: string; dueOn: string;
@@ -736,6 +752,7 @@ export async function adminOverview(session: SessionClaims) {
   const due = invoices.filter((row) => row.status === "due" && inAed(row));
   const ownerFees = round2(paid.reduce((sum, row) => sum + row.data.lines.reduce((s, line) => s + line.amountAed * (line.ownerFeeRate ?? row.data.feeRate), 0), 0));
   const brandFees = round2(paid.reduce((sum, row) => sum + (row.data.serviceFeeAed ?? 0), 0));
+  const governmentShare = round2(paid.reduce((sum, row) => sum + splitOf(row).governmentAed, 0));
   const commission = await commissionSettings();
   const sum = (rows: Array<StoredRecord<Invoice>>) => round2(rows.reduce((s, r) => s + r.data.totalAed, 0));
   const organizations = new Map<string, { name: string; kind: "owner" | "brand"; screens: number; bookings: number; spentAed: number }>();
@@ -754,13 +771,14 @@ export async function adminOverview(session: SessionClaims) {
     if (org) org.spentAed = round2(org.spentAed + invoice.data.totalAed);
   }
   // Saudi and Qatari money is reported in its own currency, never added to AED.
-  const otherCurrencies: Record<string, { paid: number; due: number; fees: number }> = {};
+  const otherCurrencies: Record<string, { paid: number; due: number; fees: number; government: number }> = {};
   for (const row of invoices.filter((r) => !inAed(r) && (r.status === "paid" || r.status === "due"))) {
-    const entry = (otherCurrencies[row.data.currency!] ??= { paid: 0, due: 0, fees: 0 });
+    const entry = (otherCurrencies[row.data.currency!] ??= { paid: 0, due: 0, fees: 0, government: 0 });
     if (row.status === "due") entry.due = round2(entry.due + row.data.totalAed);
     else {
       entry.paid = round2(entry.paid + row.data.totalAed);
       entry.fees = round2(entry.fees + (row.data.serviceFeeAed ?? 0) + row.data.lines.reduce((s, line) => s + line.amountAed * (line.ownerFeeRate ?? row.data.feeRate), 0));
+      entry.government = round2(entry.government + splitOf(row).governmentAed);
     }
   }
   const payoutsAed = payouts.filter((row) => (row.data.currency ?? "AED") === "AED");
@@ -777,11 +795,13 @@ export async function adminOverview(session: SessionClaims) {
       invoicesDue: due.length, dueAed: sum(due),
       invoicesOverdue: due.filter((row) => overdue(row, at)).length,
       paidAed: sum(paid), feesAed: round2(ownerFees + brandFees), ownerFeesAed: ownerFees, brandFeesAed: brandFees,
+      governmentShareAed: governmentShare, orkivaNetAed: round2(ownerFees + brandFees - governmentShare),
       payoutsRequested: payouts.filter((row) => row.status === "requested").length,
       payoutsRequestedAed: round2(payoutsAed.filter((row) => row.status === "requested").reduce((s, r) => s + r.data.amountAed, 0)),
       payoutsPaidAed: round2(payoutsAed.filter((row) => row.status === "paid").reduce((s, r) => s + r.data.amountAed, 0)),
       openTickets: tickets.length,
       feePercent: commission.ownerPercent, ownerPercent: commission.ownerPercent, brandPercent: commission.brandPercent,
+      governmentPercent: commission.governmentPercent,
     },
     otherCurrencies,
     payouts: payouts.slice(0, 50),

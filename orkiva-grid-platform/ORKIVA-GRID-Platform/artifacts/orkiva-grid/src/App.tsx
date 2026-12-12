@@ -2616,6 +2616,8 @@ function Router() {
       "/solutions/advertisers",
       "/solutions/agencies",
       "/solutions/publishers",
+      "/government/uae",
+      "/government/saudi",
       "/security",
       "/legal/privacy",
       "/legal/security-disclosure",
@@ -2696,6 +2698,9 @@ function Router() {
           path="/security"
           component={() => <PublicSite page="security" />}
         />
+        <Route path="/government/uae" component={() => <PublicSite page="government-uae" />} />
+        <Route path="/government/saudi" component={() => <PublicSite page="government-saudi" />} />
+        <Route path="/government" component={() => <PublicSite page="government-uae" />} />
         <Route path="/legal/privacy" component={() => <PublicSite page="privacy" />} />
         <Route path="/legal/security-disclosure" component={() => <PublicSite page="disclosure" />} />
         <Route path="/legal/terms" component={() => <PublicSite page="terms" />} />

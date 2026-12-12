@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import { ScreenScene } from "@/components/motion";
+import { AmbientBackground, ScreenScene } from "@/components/motion";
 import { PublicFrame } from "@/pages/premium-public";
 import { SiteClosing } from "@/pages/site-pages";
 import { apiUrl } from "@/lib/api-url";
@@ -151,7 +151,8 @@ export function PublicMarketplace() {
 
   return (
     <PublicFrame page="marketplace">
-      <section className="sx-home2 is-short" aria-labelledby="marketplace-title">
+      <section className="sx-home2 is-short ox-ambient-host" aria-labelledby="marketplace-title">
+        <AmbientBackground />
         <div className="sx-wrap sx-home2-inner">
           <span className="sx-pill"><i className="ox-live" aria-hidden /> {sites.length ? `${sites.length} screens free to book` : "Screens you can book"}</span>
           <h1 id="marketplace-title"><span className="ox-words"><span className="sr-only">Find a screen. Book it in minutes.</span>{"Find a screen. Book it in minutes.".split(" ").map((w, i) => <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>{w}{" "}</span>)}</span></h1>

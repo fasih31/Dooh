@@ -322,3 +322,28 @@ export function ScreenTicker({ sites, style }: { sites: TickerSite[]; style?: CS
     </div>
   );
 }
+
+/* ---------- a quiet moving background: soft light, a pixel grid, a few blinking pixels ---------- */
+
+const PIXELS = Array.from({ length: 18 }, (_, i) => ({
+  x: (i * 37 + 11) % 100,
+  y: (i * 53 + 7) % 100,
+  d: `${(i * 0.37) % 4}s`,
+  c: i % 3,
+}));
+
+/** A layer that sits behind a section's content. Decorative only, so screen readers skip it. */
+export function AmbientBackground({ variant = "hero" }: { variant?: "hero" | "band" }) {
+  return (
+    <div className={`ox-ambient is-${variant}`} aria-hidden="true">
+      <span className="ox-amb-blob is-a" />
+      <span className="ox-amb-blob is-b" />
+      <span className="ox-amb-blob is-c" />
+      <span className="ox-amb-grid" />
+      <span className="ox-amb-scan" />
+      {PIXELS.map((p, i) => (
+        <i key={i} className={`ox-amb-pixel is-${p.c}`} style={{ left: `${p.x}%`, top: `${p.y}%`, animationDelay: p.d } as CSSProperties} />
+      ))}
+    </div>
+  );
+}

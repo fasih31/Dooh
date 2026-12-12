@@ -542,10 +542,11 @@ export function AdminOverviewPage() {
           <Stat name="Ads waiting for approval" value={t.adsWaiting} tone={t.adsWaiting ? 'warn' : undefined} />
           <Stat name="Owed by brands" value={aed(t.dueAed)} tone={t.invoicesOverdue ? 'bad' : undefined} />
           <Stat name="Paid by brands" value={aed(t.paidAed)} />
-          <Stat name="ORKIVA earned" value={aed(t.feesAed)} hint={`${aed(t.ownerFeesAed)} from owners (${t.ownerPercent}%), ${aed(t.brandFeesAed)} from brands (${t.brandPercent}%)`} tone="good" />
+          <Stat name="Platform fees" value={aed(t.feesAed)} hint={`${aed(t.ownerFeesAed)} from owners (${t.ownerPercent}%), ${aed(t.brandFeesAed)} from brands (${t.brandPercent}%)`} tone="good" />
+          <Stat name="Government share" value={aed(t.governmentShareAed ?? 0)} hint={`${t.governmentPercent?.AE ?? 0}% of UAE fees goes to the regulator. ORKIVA keeps ${aed(t.orkivaNetAed ?? t.feesAed)}.`} />
           <Stat name="Payouts to send" value={`${t.payoutsRequested} · ${aed(t.payoutsRequestedAed)}`} tone={t.payoutsRequested ? 'warn' : undefined} />
         </div>
-        {Object.keys(data.data.otherCurrencies ?? {}).length > 0 && <p className="text-[14px] text-muted-foreground" data-testid="admin-other-currencies">The figures above are in AED. Saudi and Qatari bookings: {Object.entries(data.data.otherCurrencies!).map(([c, v]) => `${aed(v.paid, c)} paid, ${aed(v.due, c)} owed, ${aed(v.fees, c)} earned by ORKIVA`).join('; ')}.</p>}
+        {Object.keys(data.data.otherCurrencies ?? {}).length > 0 && <p className="text-[14px] text-muted-foreground" data-testid="admin-other-currencies">The figures above are in AED. Saudi and Qatari bookings: {Object.entries(data.data.otherCurrencies!).map(([c, v]) => `${aed(v.paid, c)} paid, ${aed(v.due, c)} owed, ${aed(v.fees, c)} in platform fees, ${aed(v.government ?? 0, c)} of it to the government`).join('; ')}.</p>}
         <div className="flex flex-wrap gap-2 text-[14px]">
           <Link href="/approvals-queue" className={quiet}>Ads to approve</Link>
           <Link href="/support-inbox" className={quiet}>Support ({t.openTickets} open)</Link>
@@ -598,13 +599,14 @@ export function AdminOverviewPage() {
 /** The team sets what ORKIVA keeps from owners and adds for brands, and gives one company its own rate. */
 function CommissionPanel({ organizations, onSaved }: { organizations: AdminOverview['organizations']; onSaved: () => Promise<unknown> | void }) {
   const settings = useLoad(() => commissionSettings());
-  const [rates, setRates] = useState<{ owner: string; brand: string } | null>(null);
+  const [rates, setRates] = useState<{ owner: string; brand: string; AE: string; SA: string; QA: string } | null>(null);
   const [deal, setDeal] = useState({ organizationId: '', percent: '', note: '' });
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   const [message, setMessage] = useState('');
   const current = settings.data;
-  const shown = rates ?? (current ? { owner: String(current.ownerPercent), brand: String(current.brandPercent) } : { owner: '', brand: '' });
+  const gov = current?.governmentPercent ?? {};
+  const shown = rates ?? (current ? { owner: String(current.ownerPercent), brand: String(current.brandPercent), AE: String(gov.AE ?? 0), SA: String(gov.SA ?? 0), QA: String(gov.QA ?? 0) } : { owner: '', brand: '', AE: '', SA: '', QA: '' });
   const picked = organizations.find((o) => o.id === deal.organizationId);
 
   const run = async (id: string, action: () => Promise<unknown>, done: string) => {
@@ -614,7 +616,7 @@ function CommissionPanel({ organizations, onSaved }: { organizations: AdminOverv
   };
   const saveRates = async (event: FormEvent) => {
     event.preventDefault();
-    if (await run('rates', () => saveCommission({ ownerPercent: Number(shown.owner), brandPercent: Number(shown.brand) }), 'Saved. New bookings use these rates; bills that already exist keep theirs.')) setRates(null);
+    if (await run('rates', () => saveCommission({ ownerPercent: Number(shown.owner), brandPercent: Number(shown.brand), governmentPercent: { AE: Number(shown.AE), SA: Number(shown.SA), QA: Number(shown.QA) } }), 'Saved. New bookings use these rates; bills that already exist keep theirs.')) setRates(null);
   };
   const saveDeal = async (event: FormEvent) => {
     event.preventDefault();
@@ -633,6 +635,12 @@ function CommissionPanel({ organizations, onSaved }: { organizations: AdminOverv
         <label><span className={label}>From screen owners (% of their earnings)</span><input className={field} inputMode="decimal" value={shown.owner} onChange={(e) => setRates({ ...shown, owner: e.target.value })} data-testid="input-owner-percent" /></label>
         <label><span className={label}>From brands (% added to their bill)</span><input className={field} inputMode="decimal" value={shown.brand} onChange={(e) => setRates({ ...shown, brand: e.target.value })} data-testid="input-brand-percent" /></label>
         <button className={primary} disabled={busy === 'rates'} data-testid="button-save-commission">{busy === 'rates' ? 'Saving…' : 'Save rates'}</button>
+        <div className="sm:col-span-3">
+          <span className={label}>Government share (% of ORKIVA's fees paid to each country's regulator; brands and owners pay nothing extra)</span>
+          <div className="grid grid-cols-3 gap-3">
+            {(['AE', 'SA', 'QA'] as const).map((c) => <label key={c}><span className="text-[13px] text-muted-foreground">{c === 'AE' ? 'UAE' : c === 'SA' ? 'Saudi Arabia' : 'Qatar'}</span><input className={field} inputMode="decimal" value={shown[c]} onChange={(e) => setRates({ ...shown, [c]: e.target.value })} data-testid={`input-government-${c}`} /></label>)}
+          </div>
+        </div>
       </form>
       {current.updatedBy && <p className="mt-2 text-[13px] text-muted-foreground">Last changed by {current.updatedBy.name}, {when(current.updatedBy.at)}</p>}
 
@@ -653,7 +661,7 @@ function CommissionPanel({ organizations, onSaved }: { organizations: AdminOverv
         <label><span className={label}>Note (optional)</span><input className={field} maxLength={200} placeholder="e.g. 12-month launch deal" value={deal.note} onChange={(e) => setDeal({ ...deal, note: e.target.value })} /></label>
         <button className={quiet} disabled={busy === 'deal'} data-testid="button-save-deal">{busy === 'deal' ? 'Saving…' : 'Set rate'}</button>
       </form>
-      <p className="mt-2 text-[13px] text-muted-foreground">Example at these rates: a brand books AED 1,000 of screen time. The brand pays {aed(1000 * (1 + current.brandPercent / 100) * 1.05)} with VAT, the owner earns {aed(1000 * (1 - current.ownerPercent / 100))}, and ORKIVA keeps {aed(1000 * (current.brandPercent + current.ownerPercent) / 100)} before VAT.</p>
+      <p className="mt-2 text-[13px] text-muted-foreground">Example at these rates: a brand books AED 1,000 of screen time. The brand pays {aed(1000 * (1 + current.brandPercent / 100) * 1.05)} with VAT, the owner earns {aed(1000 * (1 - current.ownerPercent / 100))}, the UAE regulator gets {aed(1000 * (current.brandPercent + current.ownerPercent) / 100 * (gov.AE ?? 0) / 100)}, and ORKIVA keeps {aed(1000 * (current.brandPercent + current.ownerPercent) / 100 * (1 - (gov.AE ?? 0) / 100))} before VAT.</p>
     </>}
   </div>;
 }

@@ -539,6 +539,8 @@ export function EmergencyPage() {
 
 // ------------------------------------------------------------------ government and team: reports
 
+const amount = (value: number) => value.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 });
+
 export function AreaReportsPage() {
   const [days, setDays] = useState(30);
   const report = useLoad<GovernmentReport>(() => governmentReport(days), [days]);
@@ -565,6 +567,19 @@ export function AreaReportsPage() {
         <Stat name="Ads approved / pulled" value={`${t.approvalsIssued} / ${t.approvalsPulled}`} />
         <Stat name="Plays without approval" value={t.violations} tone={t.violations ? 'bad' : 'good'} />
       </div>
+      {(report.data.revenue ?? []).map((r) => <section key={r.country} className={card} data-testid={`government-revenue-${r.country}`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-[17px] font-semibold tracking-[-.02em]">Revenue to government, {r.countryName}</h2>
+          <span className="text-[13px] text-muted-foreground">{r.bookingsPaid} paid bookings in this period</span>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat name="Government share" value={`${r.currency} ${amount(r.governmentAed)}`} hint={`${r.governmentPercent}% of platform fees`} tone="good" />
+          <Stat name="VAT on these bookings" value={`${r.currency} ${amount(r.vatAed)}`} hint="Collected on every invoice" />
+          <Stat name="Paid for screen time" value={`${r.currency} ${amount(r.screenTimeAed)}`} hint={`Still owed: ${r.currency} ${amount(r.dueAed)}`} />
+          <Stat name="To building owners" value={`${r.currency} ${amount(r.toOwnersAed)}`} hint={`Owners keep ${r.ownersKeepPercent}% of each booking`} />
+        </div>
+        <p className="mt-3 text-[13px] text-muted-foreground">Your share comes out of ORKIVA's fees, so brands and owners pay nothing extra for it. Each invoice keeps the share it was issued with.</p>
+      </section>)}
       {report.data.fees && <div className={card}><span className="text-[14px] text-muted-foreground">Approval fees in this period: </span><b>AED {report.data.fees.totalAed.toLocaleString()}</b> <span className="text-[13px] text-muted-foreground">(AED {report.data.fees.perApprovalAed} per approval)</span></div>}
       <section className={`${card} overflow-x-auto`}>
         <table className="w-full min-w-[720px] text-left text-[14px]">

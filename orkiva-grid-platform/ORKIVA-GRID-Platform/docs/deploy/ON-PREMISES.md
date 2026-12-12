@@ -23,7 +23,7 @@ capabilities and no privilege escalation.
 | Maps | Public demo tiles | Run your own tile server (for example OpenMapTiles or TileServer GL) and set `VITE_MAP_STYLE_URL` and `MAP_ORIGINS`. |
 | Single sign-on | Off | Set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `OIDC_REDIRECT_URI` for AD FS, Keycloak, UAE PASS or any OpenID Connect server. These replace the `ENTRA_*` settings. Email and password sign-in works without it. |
 | Email | Queued until set | Point `SMTP_HOST` at the internal mail relay. |
-| AI planning and checks | Built-in rules | Keep `ORKIVA_AI_DISABLED=true` and nothing is sent outside. Every AI feature still works with its built-in rules. Turn on an AI key only if the organisation approves it. |
+| AI planning and checks | Built-in engine | Nothing is sent outside by default: every AI feature runs on ORKIVA's built-in engine using the platform's own data. An outside model is used only if `ORKIVA_AI_PROVIDER=anthropic` and a key are set, which the organisation must approve. |
 | Live weather for ad moments | Off | Leave `ORKIVA_LIVE_SIGNALS=false`, or set `ORKIVA_WEATHER_URL` to an internal weather service. |
 | Payments | Not set | Use the payment provider the organisation has approved (`PAYMENT_PROVIDER_*`). |
 | Fonts and pictures | Bundled | Nothing to do. |
@@ -57,6 +57,20 @@ capabilities and no privilege escalation.
    `ORKIVA_REQUIRE_SSO=true` if it should only report ready once single sign-on works.
 7. The first administrator (`ORKIVA_ADMIN_EMAIL`) gets an invitation email. They invite the
    government reviewers from the admin page.
+
+## Government revenue share
+
+Every booking pays the screen owner, a small platform fee and VAT. A share of the platform fee
+goes to the regulator of the screen's country: 30% unless `ORKIVA_GOVERNMENT_SHARE_PERCENT`
+(or `_AE`, `_SA`, `_QA`) says otherwise. The administrator can change it on the commission page;
+each invoice keeps the share that applied when it was booked. Regulators see the amount due to
+them, per country, on their Reports page.
+
+## Demo data
+
+For a pitch or a training session, load demo companies, 40 screens across the UAE and Saudi
+Arabia and nine sample ads with `scripts/seed-demo-marketplace.mjs`. See
+[DEMO-DATA.md](DEMO-DATA.md). Never run it on a live system.
 
 ## Keeping it safe
 

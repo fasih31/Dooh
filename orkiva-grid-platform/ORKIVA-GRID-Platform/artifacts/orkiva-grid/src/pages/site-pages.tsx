@@ -6,6 +6,11 @@ import {
   BarChart3,
   Building2,
   CalendarDays,
+  Database,
+  Eye,
+  Landmark,
+  Server,
+  Siren,
   Check,
   CircleCheck,
   Clock3,
@@ -28,7 +33,7 @@ import {
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { apiUrl } from "@/lib/api-url";
-import { CountUp, ScreenTicker, useTypedPlaceholder, type TickerSite } from "@/components/motion";
+import { AmbientBackground, CountUp, ScreenTicker, useTypedPlaceholder, type TickerSite } from "@/components/motion";
 
 /**
  * The public website, one design system:
@@ -50,7 +55,9 @@ export type SitePage =
   | "privacy"
   | "disclosure"
   | "terms"
-  | "cookies";
+  | "cookies"
+  | "government-uae"
+  | "government-saudi";
 
 type Feature = [LucideIcon, string, string];
 
@@ -85,7 +92,8 @@ function Hero({
   alt: string;
 }) {
   return (
-    <section className="sx-hero">
+    <section className="sx-hero ox-ambient-host">
+      <AmbientBackground />
       <div className="sx-wrap sx-hero-grid">
         <div className="sx-hero-copy">
           <span className="sx-eyebrow">{eyebrow}</span>
@@ -281,7 +289,8 @@ function HomeHero({ sites }: { sites: PublicSiteLite[] }) {
     navigate("/create-account");
   };
   return (
-    <section className="sx-home2" aria-labelledby="home-heading">
+    <section className="sx-home2 ox-ambient-host" aria-labelledby="home-heading">
+      <AmbientBackground />
       <div className="sx-wrap sx-home2-inner">
         <span className="sx-pill">
           <span className="sx-dot" aria-hidden />
@@ -877,7 +886,8 @@ function PricingPage() {
   ];
   return (
     <>
-      <section className="sx-hero is-plain">
+      <section className="sx-hero is-plain ox-ambient-host">
+        <AmbientBackground />
         <div className="sx-wrap sx-head is-center">
           <span className="sx-eyebrow">Pricing</span>
           <h1>Free to join. <em>Pay per booking.</em></h1>
@@ -982,6 +992,154 @@ function ContactPage() {
   );
 }
 
+/* ---------- government pitches ---------- */
+
+const PITCH = {
+  AE: {
+    name: "the UAE", people: "UAE", currency: "AED", vat: 5, other: ["/government/saudi", "Saudi Arabia"],
+    cities: "Dubai, Abu Dhabi, Sharjah and the Northern Emirates",
+    regulators: "the federal media regulator and each emirate's municipality",
+    security: "Built to the UAE Information Assurance standards and the UAE Cyber Security Council's guidance",
+    data: "Data stays in UAE data centres, or in your own government cloud",
+    vision: "Fits the UAE's digital government agenda: one licence check, one approval and one payment trail online.",
+    rollout: ["Pilot in one emirate", "90 days with the municipality, its licensed screens and two or three malls."],
+  },
+  SA: {
+    name: "Saudi Arabia", people: "Saudi", currency: "SAR", vat: 15, other: ["/government/uae", "the UAE"],
+    cities: "Riyadh, Jeddah, Dammam and Al Khobar",
+    regulators: "the national media regulator and the municipalities",
+    security: "Built to the NCA Essential Cybersecurity Controls and the Personal Data Protection Law",
+    data: "Data stays inside the Kingdom, in a national data centre or your own cloud",
+    vision: "Supports Vision 2030: a regulated digital advertising market that grows local media owners and non-oil revenue.",
+    rollout: ["Pilot in Riyadh", "90 days with the municipality, licensed roadside screens and the main malls."],
+  },
+} as const;
+
+// Standard rates, as set on the platform today. Each government agrees its own share.
+const RATES = { owner: 15, brand: 5, government: 30 };
+
+function MoneySplit({ country }: { country: keyof typeof PITCH }) {
+  const p = PITCH[country];
+  const screenTime = 10000;
+  const ownerFee = (screenTime * RATES.owner) / 100;
+  const brandFee = (screenTime * RATES.brand) / 100;
+  const fees = ownerFee + brandFee;
+  const gov = (fees * RATES.government) / 100;
+  const vat = ((screenTime + brandFee) * p.vat) / 100;
+  const owner = screenTime - ownerFee;
+  const total = screenTime + brandFee + vat;
+  const money = (n: number) => `${p.currency} ${Math.round(n).toLocaleString("en-US")}`;
+  const parts: Array<[string, number, string]> = [
+    ["Building owner", owner, "is-owner"],
+    ["Government share", gov, "is-gov"],
+    [`VAT (${p.vat}%)`, vat, "is-vat"],
+    ["ORKIVA", fees - gov, "is-orkiva"],
+  ];
+  return (
+    <div className="sx-money" data-testid="government-money-split">
+      <div className="sx-money-head">
+        <span>A brand books {money(screenTime)} of screen time and pays {money(total)} in all.</span>
+      </div>
+      <div className="sx-money-bar" role="img" aria-label="How one booking is shared">
+        {parts.map(([label, value, tone]) => <span key={label} className={tone} style={{ flexGrow: value }} />)}
+      </div>
+      <ul className="sx-money-legend">
+        {parts.map(([label, value, tone]) => (
+          <li key={label}><i className={tone} /> <b>{money(value)}</b> {label}</li>
+        ))}
+      </ul>
+      <p className="sx-money-note">
+        Government revenue on this one booking: {money(gov + vat)} ({money(gov)} share plus {money(vat)} VAT). The share comes out of ORKIVA's fees, so brands and owners pay nothing extra.
+      </p>
+    </div>
+  );
+}
+
+function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
+  const p = PITCH[country];
+  return (
+    <>
+      <Hero
+        eyebrow={`For the government of ${p.name}`}
+        title="Every city screen,"
+        accent="licensed, approved and counted."
+        line={`One platform for ${p.cities}: owners list licensed screens, brands book them directly, the regulator approves every ad, and a share of every booking goes to the government.`}
+        cta={["Book a briefing", "/contact?topic=government", "button-government-briefing"]}
+        second={[`The ${p.other[1]} pitch`, p.other[0]]}
+        image={IMG.city}
+        alt="City screens at night"
+      />
+      <Section eyebrow="What the government gets" title="New revenue, full control." center>
+        <Features
+          items={[
+            [Landmark, "A share of every booking", `${RATES.government}% of ORKIVA's fees goes to the government, paid per invoice.`],
+            [Receipt, "VAT on every booking", `${p.vat}% VAT on every invoice, with a full record for the tax authority.`],
+            [FileCheck2, "Licence fees, collected", "Permit and approval fees can be charged in the same flow."],
+            [BarChart3, "The whole market, measured", "Screens, plays, spend and owners, by area, any day."],
+          ]}
+          cols={4}
+        />
+      </Section>
+      <Section eyebrow="Where the money goes" title="One booking, shared fairly." line="At standard rates. Each government agrees its own share." tint>
+        <MoneySplit country={country} />
+      </Section>
+      <Section eyebrow="Controls" title="Nothing plays without your yes." center>
+        <Features
+          items={[
+            [BadgeCheck, "Licence before listing", "A screen can't be booked until its permit is checked."],
+            [ShieldCheck, "Every ad approved", `Reviewers for ${p.regulators} approve each ad first.`],
+            [PauseCircle, "Pull any ad in seconds", "Screens stop it at once and log that they did."],
+            [Siren, "Emergency messages", "Send a public alert to every screen in an area."],
+            [Eye, "Live view", "See what each screen is playing now, on a map."],
+            [ScrollText, "Proof of every play", "Signed play logs, ready for audit."],
+          ]}
+        />
+      </Section>
+      <Section eyebrow="Fair market" title="Brands book owners directly." center>
+        <Steps
+          items={[
+            ["Today", "A booking can pass through several resellers, each adding a margin."],
+            ["With ORKIVA", `Owners keep ${100 - RATES.owner}% of every booking and see every price.`],
+            ["For the market", "Small owners and local brands get the same access as large ones."],
+          ]}
+        />
+      </Section>
+      <Section eyebrow="Security" title="Runs inside the country." center>
+        <Features
+          items={[
+            [Server, "On your premises", "Install it in a government data centre. No outside services needed."],
+            [Database, "Data stays local", `${p.data}.`],
+            [Sparkles, "AI without outside services", "Planning and content checks run on the platform, using only its own data."],
+            [LockKeyhole, "Security standards", `${p.security}.`],
+            [Users, "Roles and sign-in codes", "Each officer sees only their area. Every sign-in is confirmed."],
+            [ScrollText, "Full audit trail", "Every approval, payment and change is recorded."],
+          ]}
+        />
+      </Section>
+      <Section eyebrow="How we start" title="Live in three steps." line={p.vision} tint center>
+        <Steps
+          items={[
+            [p.rollout[0], p.rollout[1]],
+            ["Make listing the rule", "Licensed screens are booked and approved through the platform."],
+            ["Nationwide", `Every city in ${p.name}, with monthly revenue and market reports.`],
+          ]}
+        />
+      </Section>
+      <Section eyebrow="Questions" title="Good to know." side>
+        <Questions
+          items={[
+            ["Who sets the government's share?", "The government. It is set per country on the platform and kept on every invoice, so a change never alters a bill already issued."],
+            ["Do brands or owners pay more?", "No. The share comes out of ORKIVA's own fees."],
+            ["Can it run without the internet?", "Yes. It installs on government servers, and screens keep playing approved ads offline, then report their plays."],
+            ["What does the AI see?", "Only the platform's own data. It never sends ads, people or numbers to an outside AI service."],
+            ["Can we see a demo?", "Yes. We set up a demo with sample screens in your cities, with a regulator account for your team."],
+          ]}
+        />
+      </Section>
+    </>
+  );
+}
+
 export function SitePageContent({ page }: { page: SitePage }) {
   switch (page) {
     case "home":
@@ -1010,14 +1168,38 @@ export function SitePageContent({ page }: { page: SitePage }) {
       return <TermsPage />;
     case "cookies":
       return <CookiesPage />;
+    case "government-uae":
+      return <GovernmentPage country="AE" />;
+    case "government-saudi":
+      return <GovernmentPage country="SA" />;
   }
 }
 
-export function SiteClosing() {
+export function SiteClosing({ government = false }: { government?: boolean }) {
+  if (government) return (
+    <section className="sx-section is-tight">
+      <div className="sx-wrap">
+        <div className="sx-closing ox-ambient-host">
+          <AmbientBackground variant="band" />
+          <div>
+            <h2>See it with your own screens.</h2>
+            <p>We set up a pilot with your city's licensed screens and real reports.</p>
+          </div>
+          <div className="sx-actions">
+            <Link className="pg-button-light sx-btn" href="/contact?topic=government">
+              Book a briefing <ArrowRight size={16} />
+            </Link>
+            <Link className="sx-link is-light" href="/demo">Watch the demo</Link>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
   return (
     <section className="sx-section is-tight">
       <div className="sx-wrap">
-        <div className="sx-closing">
+        <div className="sx-closing ox-ambient-host">
+          <AmbientBackground variant="band" />
           <div>
             <h2>Ready when you are.</h2>
             <p>Your first booking takes about two minutes.</p>

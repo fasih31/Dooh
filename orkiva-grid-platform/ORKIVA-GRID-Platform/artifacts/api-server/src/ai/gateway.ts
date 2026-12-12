@@ -10,14 +10,18 @@ import type { AiTrace } from "./types";
  *   back to deterministic rules when the model is unavailable or unsure.
  * - Each call returns an AiTrace (feature, model, mode, reason) that the
  *   caller stores with its result, so every AI answer can be audited.
- * - With no ANTHROPIC_API_KEY set, nothing is sent anywhere and every feature
- *   keeps working on its rules.
+ * - By default nothing is sent anywhere: every feature runs on ORKIVA's
+ *   built-in engine, using only the platform's own data and what the person
+ *   types. An outside model is used only when an operator opts in with
+ *   ORKIVA_AI_PROVIDER=anthropic and an API key.
  */
 
 export const AI_MODEL = process.env["ORKIVA_AI_MODEL"]?.trim() || "claude-opus-5-5";
 
 export function aiConfigured(): boolean {
   if (process.env["ORKIVA_AI_DISABLED"] === "true") return false;
+  // Off unless an operator explicitly opts in to an outside model.
+  if (process.env["ORKIVA_AI_PROVIDER"]?.trim().toLowerCase() !== "anthropic") return false;
   return Boolean(process.env["ANTHROPIC_API_KEY"]?.trim() || process.env["ANTHROPIC_AUTH_TOKEN"]?.trim());
 }
 
@@ -60,7 +64,7 @@ export function rulesTrace(feature: string, reason: string, confidence = 70): Ai
  * the reason in the trace) on any failure, so callers always have a fallback.
  */
 export async function askForJson<T>(request: JsonRequest): Promise<{ value: T | null; trace: AiTrace }> {
-  if (!aiConfigured()) return { value: null, trace: rulesTrace(request.feature, "No AI key configured; rules used.") };
+  if (!aiConfigured()) return { value: null, trace: rulesTrace(request.feature, "ORKIVA's built-in engine, using only the platform's own data.") };
   const started = Date.now();
   const content: Anthropic.Beta.Messages.BetaContentBlockParam[] = [];
   for (const image of request.images ?? []) {
