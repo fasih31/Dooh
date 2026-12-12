@@ -162,16 +162,16 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const listings = new Map((await recordStore().list<Listing>("listing", { limit: 2_000 })).map((row) => [row.id, row.data]));
   const counts = await loadCounts();
   // People who saw each play: the screen's audience while the spot shows. An estimate, said so on the page.
-  const viewsOf = async (screenId: string, plays: number) => {
+  const viewsOf = async (screenId: string, plays: number, durationMs: number) => {
     const screen = screenName.get(screenId);
     if (!screen) return 0;
     const details = detailsOf(listings.get(screenId));
-    return viewsFromPlays(await reachFor(screen, listings.get(screenId)?.audience, details.openHours, new Date(), counts), plays, details.spotSeconds, details.openHours);
+    return viewsFromPlays(await reachFor(screen, listings.get(screenId)?.audience, details.openHours, new Date(), counts), plays, durationMs, details.spotSeconds, details.openHours);
   };
   const byAd = await Promise.all(ads.map(async (ad) => {
     const own = totals.filter((total) => total.tid === ad.tid);
     const played = own.filter((total) => total.outcome === "played");
-    const perScreen = (await Promise.all(played.map(async (total) => ({ screenId: total.screenId, name: screenName.get(total.screenId)?.name ?? total.screenId, area: screenName.get(total.screenId)?.area ?? "", plays: total.plays, hours: hours(total.durationMs), views: await viewsOf(total.screenId, total.plays) }))))
+    const perScreen = (await Promise.all(played.map(async (total) => ({ screenId: total.screenId, name: screenName.get(total.screenId)?.name ?? total.screenId, area: screenName.get(total.screenId)?.area ?? "", plays: total.plays, hours: hours(total.durationMs), views: await viewsOf(total.screenId, total.plays, total.durationMs) }))))
       .sort((a, b) => b.plays - a.plays);
     const now = Date.now();
     const state = ad.status === "pulled" ? "pulled" : Date.parse(ad.claims.validTo) <= now ? "finished" : Date.parse(ad.claims.validFrom) > now ? "scheduled" : "running";

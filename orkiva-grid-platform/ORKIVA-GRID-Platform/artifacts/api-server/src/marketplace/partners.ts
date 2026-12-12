@@ -168,11 +168,19 @@ export async function partnerOrder(partner: StoredRecord<Partner>, input: Partne
     const under = screens.filter((id) => (floors.get(id) ?? 0) > bid);
     if (under.length) throw new GovernanceError(422, "BELOW_FLOOR", `The bid is under the floor for ${under.length} screen${under.length === 1 ? "" : "s"}: ${under.slice(0, 5).join(", ")}`);
   }
-  const existing = (await recordStore().list<Submission>("submission", { organizationId: partner.data.billingOrganizationId, limit: 300 }))
-    .find((row) => row.data.campaignId === `partner:${externalId}`);
-  if (existing) return orderView(existing);
-  const submission = await submitAd(partnerSession(partner), { ...input, screens, campaignId: `partner:${externalId}` });
-  return orderView(submission);
+  // A retry of the same order returns the first one. The lock stops two copies
+  // racing past the lookup, and the index row keeps the answer however many
+  // orders the partner has sent since.
+  const indexId = `${partner.id}:${createHash("sha256").update(externalId).digest("hex").slice(0, 32)}`;
+  return withLock(`partner-order:${indexId}`, async () => {
+    const index = await recordStore().get<{ submissionId: string; externalId: string }>("partner-order", indexId);
+    const known = index ? await recordStore().get<Submission>("submission", index.data.submissionId) : null;
+    if (known && known.organizationId === partner.data.billingOrganizationId) return orderView(known);
+    const submission = await submitAd(partnerSession(partner), { ...input, screens, campaignId: `partner:${externalId}` });
+    const at = new Date().toISOString();
+    await recordStore().put({ kind: "partner-order", id: indexId, organizationId: partner.data.billingOrganizationId, status: "active", createdAt: at, updatedAt: at, data: { submissionId: submission.id, externalId } });
+    return orderView(submission);
+  });
 }
 
 export async function partnerOrderStatus(partner: StoredRecord<Partner>, id: string) {

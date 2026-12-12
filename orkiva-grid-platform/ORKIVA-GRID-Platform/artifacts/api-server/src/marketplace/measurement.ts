@@ -70,7 +70,7 @@ export async function exposureLog(session: SessionClaims, submissionId: string) 
       screenId: bucket.screenId, screenName: screen?.name ?? bucket.screenId, area: screen?.area ?? "",
       latitude: listing?.latitude ?? null, longitude: listing?.longitude ?? null,
       hourStartUae: bucket.hour, plays: bucket.plays, seconds: Math.round(bucket.ms / 1000),
-      estimatedViews: screenReach ? viewsFromPlays(screenReach, bucket.plays, details.spotSeconds, details.openHours) : 0,
+      estimatedViews: screenReach ? viewsFromPlays(screenReach, bucket.plays, bucket.ms, details.spotSeconds, details.openHours) : 0,
     });
   }
   await logAction(session, "exposure.exported", submission.id, { rows: rows.length });

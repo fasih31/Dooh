@@ -51,3 +51,20 @@ export const currencyOf = (country: unknown) => COUNTRIES[countryOr(country)].cu
 export const vatOf = (country: unknown) => COUNTRIES[countryOr(country)].vatRate;
 /** Screen hours are local time: UAE is UTC+4, Saudi Arabia and Qatar UTC+3, with no daylight saving. */
 export const utcOffsetMinutesOf = (country: unknown) => (countryOr(country) === "AE" ? 240 : 180);
+
+/** Each country's time zone and a central point, for moment rules on a screen with no pin. */
+export const PLACES: Record<Country, { timeZone: string; label: string; latitude: number; longitude: number }> = {
+  AE: { timeZone: "Asia/Dubai", label: "Dubai", latitude: 25.2048, longitude: 55.2708 },
+  SA: { timeZone: "Asia/Riyadh", label: "Riyadh", latitude: 24.7136, longitude: 46.6753 },
+  QA: { timeZone: "Asia/Qatar", label: "Doha", latitude: 25.2854, longitude: 51.531 },
+};
+
+/** Where to read a screen's time and weather: its pin, in its country's time zone. */
+export function signalPlaceOf(listing: { country?: unknown; latitude?: number | null; longitude?: number | null; area?: string } | null | undefined) {
+  const country = countryOr(listing?.country);
+  const base = PLACES[country];
+  const pinned = typeof listing?.latitude === "number" && typeof listing?.longitude === "number" && Number.isFinite(listing.latitude) && Number.isFinite(listing.longitude);
+  return pinned
+    ? { timeZone: base.timeZone, label: listing?.area || base.label, latitude: listing!.latitude as number, longitude: listing!.longitude as number }
+    : { ...base };
+}

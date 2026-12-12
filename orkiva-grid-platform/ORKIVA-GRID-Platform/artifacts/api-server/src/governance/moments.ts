@@ -1,5 +1,5 @@
 import { describeRule, evaluateRule, parseRuleWithPatterns, validateRule, type Condition, type SignalSnapshot } from "../ai/triggers-engine";
-import { currentSignals } from "../ai/signals";
+import { currentSignals, type SignalPlace } from "../ai/signals";
 import { GovernanceError } from "./service";
 
 /**
@@ -80,7 +80,8 @@ export function momentWeight(rule: MomentRule | undefined, signals: SignalSnapsh
   return fires ? 2 : 1;
 }
 
-export async function signalsIfNeeded(needed: boolean): Promise<SignalSnapshot | null> {
+/** Readings for a screen, taken only when an ad on it needs them. `place` is where the screen is; Dubai when unknown. */
+export async function signalsIfNeeded(needed: boolean, place?: () => Promise<SignalPlace | null>): Promise<SignalSnapshot | null> {
   if (!needed) return null;
-  try { return await currentSignals(); } catch { return null; }
+  try { return await currentSignals(new Date(), (await place?.().catch(() => null)) ?? undefined); } catch { return null; }
 }

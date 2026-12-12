@@ -128,12 +128,15 @@ export function viewsFor(reach: Reach, days: number, dayShare: number, slots: nu
 export const cpmOf = (amountAed: number, views: number) => (views > 0 ? Math.round((amountAed / views) * 1000 * 100) / 100 : null);
 
 /**
- * Views delivered by actual plays: each play reaches the people passing while
- * it shows, which is the daily audience times the spot length over the hours on.
+ * Views delivered by actual plays: the people passing while the ad was on
+ * screen, which is the daily audience times the seconds it showed over the
+ * hours on. The seconds come from what the player reported; only plays with no
+ * reported length fall back to the listing's spot length.
  */
-export function viewsFromPlays(reach: Reach, plays: number, spotSeconds: number, open: DailyHours | null | undefined): number {
+export function viewsFromPlays(reach: Reach, plays: number, durationMs: number, spotSeconds: number, open: DailyHours | null | undefined): number {
   const secondsOn = 86_400 * openShare(open);
-  return Math.round((plays * reach.dailyViews * spotSeconds) / secondsOn);
+  const secondsShown = durationMs > 0 ? durationMs / 1000 : plays * spotSeconds;
+  return Math.round((reach.dailyViews * secondsShown) / secondsOn);
 }
 
 /** A people counter at the screen reports one day's count. Counts only; no images or personal data are accepted. */

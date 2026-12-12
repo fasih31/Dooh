@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
 import { GovernanceError, registerScreen, reviewPermit } from "../../governance/service";
-import { setRecordStoreForTests } from "../records";
+import { recordStore, setRecordStoreForTests } from "../records";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../commission";
 import { estimateViews, recordAudienceCount, viewsFromPlays } from "../audience";
 import { cancelSubmission, decideSubmission, listSubmissions, submitAd, bookableScreens } from "../submissions";
@@ -356,7 +356,8 @@ test("audience estimates follow the venue and the hours the screen is on", () =>
   assert.equal(estimateViews({ venue: "Airport T3", area: "Garhoud", name: "Gate wall" }, null), 40_000);
   assert.equal(estimateViews({ venue: "Cafe", area: "JLT", name: "Counter" }, null), 1_200);
   assert.ok(estimateViews({ venue: "Mall", area: "Deira", name: "Atrium" }, { start: "10:00", end: "22:00" }) < 25_000);
-  assert.equal(viewsFromPlays({ dailyViews: 86_400, source: "owner" }, 10, 10, null), 100, "each 10-second play reaches 10 seconds of the day's audience");
+  assert.equal(viewsFromPlays({ dailyViews: 86_400, source: "owner" }, 10, 100_000, 60, null), 100, "views follow the seconds the player reported, not the listing's spot length");
+  assert.equal(viewsFromPlays({ dailyViews: 86_400, source: "owner" }, 10, 0, 10, null), 100, "plays with no reported length use the spot length");
 });
 
 test("audience packages group screens by where they are and when they're on", async () => {
@@ -406,6 +407,10 @@ test("programmatic partners read the feed and send orders that still need the re
   assert.equal(sent.status, "waiting", "it waits for the regulator like any ad");
   assert.equal(sent.externalId, "dsp-1");
   assert.equal((await partnerOrder(found, order)).id, sent.id, "sending the same externalId again returns the same order");
+  const [first, retry] = await Promise.all([partnerOrder(found, { ...order, externalId: "dsp-2" }), partnerOrder(found, { ...order, externalId: "dsp-2" })]);
+  assert.equal(retry.id, first.id, "a retry sent while the first is still in flight returns the same order");
+  const copies = (await recordStore().list<{ campaignId?: string }>("submission", { limit: 500 })).filter((row) => row.data.campaignId === "partner:dsp-2");
+  assert.equal(copies.length, 1, "only one ad is made for a retried order");
   await decideSubmission(regulator, sent.id, { decision: "approve" });
   const status = await partnerOrderStatus(found, sent.id);
   assert.equal(status.status, "approved");

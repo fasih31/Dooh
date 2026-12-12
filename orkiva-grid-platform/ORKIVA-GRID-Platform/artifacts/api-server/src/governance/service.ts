@@ -6,6 +6,8 @@ import { verifyChain, type ChainCheck, type LedgerEntry, type LedgerFields } fro
 import { governanceStore, type ApprovalRecord, type ScreenRecord } from "./store";
 import { notifyPermitDecision, notifyPermitWaiting } from "./permit-notices";
 import { liveValues, momentWeight, readLiveLine, readMoment, signalsIfNeeded } from "./moments";
+import { signalPlaceOf } from "../marketplace/countries";
+import { recordStore } from "../marketplace/records";
 import { playBlockedReason, sha256Hex, signApproval, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
 
 /**
@@ -280,7 +282,9 @@ export async function manifestFor(screen: ScreenRecord) {
   const key = signingKey();
   const valid = permitStatus(screen, now) === "valid";
   // Live signals are read only when an ad on this screen depends on them.
-  const signals = await signalsIfNeeded(valid && active.some((a) => a.claims.moment || a.claims.liveLine));
+  // They are read for the screen's own place and time zone, from its listing.
+  const signals = await signalsIfNeeded(valid && active.some((a) => a.claims.moment || a.claims.liveLine), async () =>
+    signalPlaceOf((await recordStore().get<{ country?: unknown; latitude?: number | null; longitude?: number | null; area?: string }>("listing", screen.id))?.data));
   const items = valid
     ? active.flatMap((a) => {
         const item = { tid: a.tid, token: a.token, title: a.claims.title, mediaPath: `/api/player/media/${a.claims.creativeId}`, sha256: a.claims.creativeSha256 };
