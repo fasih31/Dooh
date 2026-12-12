@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowUp, Check, Map, Monitor, Send, Wallet } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import {
@@ -194,6 +194,8 @@ function AskBox() {
   // Words typed on the public website before signing up wait here for the person.
   const [text, setText] = useState(() => { try { return localStorage.getItem('orkiva.ask') ?? ''; } catch { return ''; } });
   const go = (words: string) => { try { localStorage.removeItem('orkiva.ask'); } catch { /* private mode */ } navigate(words.trim() ? `/send-ad?ask=${encodeURIComponent(words.trim())}` : '/send-ad'); };
+  // A screen they picked while browsing before signing up: carry on booking it.
+  useEffect(() => { try { if (localStorage.getItem('orkiva.screen')) navigate('/send-ad', { replace: true }); } catch { /* private mode */ } }, [navigate]);
   return <>
     <form className="mt-7 flex items-end gap-2 rounded-[22px] border border-border bg-card p-2 pl-4 text-left shadow-[0_1px_2px_rgb(0_0_0/.03),0_8px_28px_-14px_rgb(0_0_0/.14)] transition focus-within:border-foreground/25" onSubmit={(e) => { e.preventDefault(); go(text); }} data-testid="home-ask">
       <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(text); } }}

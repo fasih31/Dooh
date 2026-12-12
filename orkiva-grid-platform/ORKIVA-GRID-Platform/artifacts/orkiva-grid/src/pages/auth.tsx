@@ -49,6 +49,7 @@ function readAuthEntry() {
   const requestedReturn = params.get("returnTo") ?? "";
   const permittedReturns = new Set([
     "/marketplace",
+    "/send-ad",
     "/app/advertiser",
     "/app/agency",
     "/app/publisher",
@@ -76,6 +77,9 @@ function authorizedReturnPath(
     requestedReturn === "/marketplace" &&
     ["advertiser", "agency", "admin"].includes(session.portal)
   )
+    return requestedReturn;
+  // Brands who picked a screen while browsing go straight to booking it.
+  if (requestedReturn === "/send-ad" && ["advertiser", "agency"].includes(session.portal))
     return requestedReturn;
   return session.homePath;
 }

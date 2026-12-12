@@ -14,6 +14,9 @@ export type SpaceNavItem = {
   href: string;
   label: string;
   labelAr: string;
+  /** A shorter name for the phone tab bar, where room is tight. */
+  short?: string;
+  shortAr?: string;
   icon: typeof Gauge;
   exact?: boolean;
   /** Portals whose route guard lets them open this page. Leave out when every signed-in person can. */
@@ -37,7 +40,7 @@ const buyers: PortalId[] = ['advertiser', 'agency', 'admin'];
 export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
   brands: [
     { href: HOME, label: 'Home', labelAr: 'الرئيسية', icon: Home, exact: true },
-    { href: '/send-ad', label: 'Book screens', labelAr: 'احجز شاشات', icon: Send },
+    { href: '/send-ad', label: 'Book screens', labelAr: 'احجز شاشات', short: 'Book', shortAr: 'احجز', icon: Send },
     { href: '/campaigns', label: 'Your ads', labelAr: 'إعلاناتك', icon: Target, allowed: ['advertiser', 'agency', 'creative', 'approver', 'publisher', 'admin'] },
     { href: '/results', label: 'Results', labelAr: 'النتائج', icon: TrendingUp },
     { href: '/billing', label: 'Bills', labelAr: 'الفواتير', icon: CircleDollarSign },

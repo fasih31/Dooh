@@ -48,7 +48,12 @@ export async function listTeam(): Promise<TeamMember[]> {
 
 export function landingFor(session: SessionIdentity): string {
   if (session.portal === 'publisher') return '/listings';
-  if (session.portal === 'advertiser' || session.portal === 'agency') return '/market-map';
+  if (session.portal === 'advertiser' || session.portal === 'agency') {
+    // A screen picked on the public site before signing up goes straight into booking.
+    let picked = '';
+    try { picked = window.localStorage.getItem('orkiva.screen') ?? ''; } catch { /* storage blocked */ }
+    return picked ? '/send-ad' : '/market-map';
+  }
   return session.homePath;
 }
 

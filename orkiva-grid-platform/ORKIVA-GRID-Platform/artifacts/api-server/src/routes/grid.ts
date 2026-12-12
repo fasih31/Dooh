@@ -493,7 +493,7 @@ router.get("/public/marketplace", async (_req, res, next) => {
       verified: asset.verified,
       capabilities: asset.capabilities,
       availability:
-        asset.status === "Live" ? "Openings detected" : "Available for review",
+        asset.status === "Live" ? "Free to book" : "Available for review",
       nextWindow: availability?.nextWindow.split(" ")[0] ?? "Check availability",
     };
   });

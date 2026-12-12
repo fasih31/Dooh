@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { Link } from 'wouter';
 import {
@@ -9,6 +9,7 @@ import {
 } from '@/lib/market-client';
 import { getOverview, reviewPermit } from '@/lib/governance-client';
 import { useWorkspace } from '@/lib/workspace-context';
+import { ScreenScene } from '@/components/motion';
 
 /**
  * The simple marketplace's own pages. Each one does one job in plain words,
@@ -70,6 +71,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
 
 const verdictText = { clear: 'Looks fine', needs_changes: 'Needs changes', likely_refused: 'Likely to be refused' } as const;
 const verdictTone = { clear: 'text-emerald-500', needs_changes: 'text-amber-500', likely_refused: 'text-destructive' } as const;
+const fmtDay = (local: string) => { const d = new Date(local); return Number.isNaN(d.getTime()) ? local.replace('T', ' ') : d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
 const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const MAX_FILE = 8 * 1024 * 1024;
 
@@ -160,10 +162,14 @@ export function SendAdPage() {
   const [title, setTitle] = useState('');
   const [copy, setCopy] = useState('');
   const [file, setFile] = useState<{ name: string; dataUrl: string } | null>(null);
-  const [picked, setPicked] = useState<string[]>(() => {
-    const wanted = new URLSearchParams(window.location.search).get('screen');
-    return wanted ? [wanted] : [];
+  // A screen picked on the link, or while browsing before signing in.
+  const [carried] = useState(() => {
+    let wanted = new URLSearchParams(window.location.search).get('screen') ?? '';
+    try { wanted ||= localStorage.getItem('orkiva.screen') ?? ''; } catch { /* private mode */ }
+    return /^[\w-]{1,80}$/.test(wanted) ? wanted : '';
   });
+  useEffect(() => { try { localStorage.removeItem('orkiva.screen'); } catch { /* private mode */ } }, []);
+  const [picked, setPicked] = useState<string[]>(() => (carried ? [carried] : []));
   const [area, setArea] = useState('');
   const [country, setCountry] = useState('');
   const [from, setFrom] = useState(() => localInput(new Date(Date.now() + 3_600_000)));
@@ -193,7 +199,11 @@ export function SendAdPage() {
   const countries = useMemo(() => [...new Set((screens.data ?? []).map((s) => s.country ?? 'AE'))], [screens.data]);
   const inCountry = (s: BookableScreen) => !country || (s.country ?? 'AE') === country;
   const areas = useMemo(() => [...new Set((screens.data ?? []).filter(inCountry).map((s) => s.area))], [screens.data, country]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = (screens.data ?? []).filter((s) => inCountry(s) && (!area || s.area === area));
+  const [find, setFind] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const words = find.trim().toLowerCase();
+  const shown = (screens.data ?? []).filter((s) => inCountry(s) && (!area || s.area === area)
+    && (!words || [s.name, s.area, s.venue, s.owner, s.details?.building, s.details?.street].filter(Boolean).join(' ').toLowerCase().includes(words)));
   const screenCountry = new Map((screens.data ?? []).map((s) => [s.id, s.country ?? 'AE']));
   const toggle = (id: string) => setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
 
@@ -235,6 +245,7 @@ export function SendAdPage() {
   };
 
   const steps = ['Who and where', 'When', 'Your ad', 'Check and send'] as const;
+  const stepsShort = ['Screens', 'When', 'Ad', 'Send'] as const;
   const canNext = step === 0 ? picked.length > 0 : step === 1 ? Boolean(from && to) && !priceProblem : step === 2 ? Boolean(file && title.trim()) : true;
   const why = step === 0 ? 'Pick at least one screen, or use an AI plan.' : step === 1 ? (priceProblem || 'Set the dates.') : 'Add the ad file and a name.';
   const pickedScreens = (screens.data ?? []).filter((s) => picked.includes(s.id));
@@ -259,12 +270,19 @@ export function SendAdPage() {
     <ol className="grid grid-cols-4 gap-1.5" aria-label="Steps" data-testid="send-ad-steps">
       {steps.map((name, index) => <li key={name}>
         <button type="button" disabled={index > step} onClick={() => setStep(index)} aria-current={index === step ? 'step' : undefined} className="w-full text-left disabled:cursor-default">
-          <span className={`block h-1.5 rounded-full ${index <= step ? 'bg-primary' : 'bg-muted'}`} />
-          <span className={`mt-1.5 block truncate text-[14px] font-semibold ${index === step ? 'text-foreground' : 'text-muted-foreground'}`}><span className="hidden sm:inline">{index + 1}. </span>{name}</span>
+          <span className="block h-1.5 overflow-hidden rounded-full bg-muted"><span className={`block h-full origin-left rounded-full bg-primary transition-transform duration-500 ease-out ${index <= step ? 'scale-x-100' : 'scale-x-0'}`} /></span>
+          <span className={`mt-1.5 block truncate text-[14px] font-semibold ${index === step ? 'text-foreground' : 'text-muted-foreground'}`}><span className="hidden sm:inline">{index + 1}. {name}</span><span className="sm:hidden">{stepsShort[index]}</span></span>
         </button>
       </li>)}
     </ol>
     {step === 0 && <>
+      {carried && picked.includes(carried) && (() => {
+        const chosen = (screens.data ?? []).find((s) => s.id === carried);
+        return chosen ? <div className="ox-fade flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-[14px]" data-testid="carried-screen">
+          <span><b className="font-semibold">{chosen.name}</b> is picked from the screens you browsed. Add more, or go on to the dates.</span>
+          <button type="button" className="rounded-full bg-foreground px-4 py-1.5 text-[13px] font-semibold text-background" onClick={() => { setStep(1); window.scrollTo({ top: 0 }); }} data-testid="button-carried-next">Choose dates</button>
+        </div> : null;
+      })()}
       <AiPlanner onUse={usePlan} />
       <section className={`${card} space-y-3`}>
         <div className="flex items-center justify-between"><div className="text-[17px] font-semibold tracking-[-.02em]">Or pick screens yourself</div><span className="text-[14px] text-muted-foreground" data-testid="picked-count">{picked.length} picked</span></div>
@@ -280,19 +298,39 @@ export function SendAdPage() {
           {countries.length > 1 && <select className={field} value={country} onChange={(e) => { setCountry(e.target.value); setArea(''); }} data-testid="select-country" aria-label="Country"><option value="">All countries</option>{countries.map((c) => <option key={c} value={c}>{countryName(c as 'AE')}</option>)}</select>}
           <select className={field} value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area"><option value="">All areas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
         </div>
+        <input className={field} value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search by name, building, street or place" aria-label="Search screens" data-testid="input-screen-search" />
         {countries.length > 1 && <p className="text-[13px] text-muted-foreground">One country per booking.</p>}
         <Problem text={screens.error} onRetry={screens.refresh} />
-        {!screens.data ? (screens.error ? null : <Loading />) : shown.length === 0 ? <p className="text-[14px] text-muted-foreground">No screens open yet.</p> : <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
-          {shown.map((s: BookableScreen) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[14px] ${picked.includes(s.id) ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
-            <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
-            <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{s.name}</span><span className="text-muted-foreground">{s.area} · {s.venue} · {s.owner}</span>{describeScreen(s.details) && <span className="block text-[13px] text-muted-foreground">{describeScreen(s.details)}</span>}</span>
-            <span className="shrink-0 text-right font-semibold">{aed(s.dailyAed, s.currency)}<span className="font-normal text-muted-foreground"> a day</span><span className="block text-[13px] font-normal text-muted-foreground">{views(s.dailyViews)} people a day</span></span>
-          </label>)}
+        {!screens.data ? (screens.error ? null : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="h-[260px] animate-pulse rounded-xl bg-muted" />)}</div>) : shown.length === 0 ? <p className="text-[14px] text-muted-foreground">{find ? 'No screens match that search.' : 'No screens open yet.'}</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 ox-stagger" key={`${country}|${area}|${find}`} data-testid="screen-picker">
+          {shown.slice(0, showAll ? shown.length : 9).map((s: BookableScreen, i) => {
+            const on = picked.includes(s.id);
+            return <label key={s.id} style={{ '--ox-i': Math.min(i, 8) } as CSSProperties} className={`ox-pick group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-[14px] focus-within:ring-2 focus-within:ring-primary/40 ${on ? 'is-picked border-primary/60' : 'border-border'}`} data-testid={`pick-${s.id}`}>
+              <span className="relative block aspect-[16/9] overflow-hidden bg-[#0b0f1f]">
+                <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} label={`${s.name} screen`} />
+                <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur">{s.venue}</span>
+                <span className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full border-2 ${on ? 'border-white bg-primary text-primary-foreground' : 'border-white/80 bg-black/30'}`} aria-hidden><CheckCircle2 size={16} className="ox-check" /></span>
+              </span>
+              <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(s.id)} aria-label={`Pick ${s.name}`} />
+              <span className="flex min-w-0 flex-1 flex-col gap-1 p-3.5">
+                <span className="truncate text-[15px] font-semibold">{s.name}</span>
+                <span className="truncate text-muted-foreground">{s.area} · {s.owner}</span>
+                {describeScreen(s.details) && <span className="line-clamp-2 text-[13px] text-muted-foreground">{describeScreen(s.details)}</span>}
+                <span className="mt-auto flex items-end justify-between gap-2 pt-2">
+                  <span className="font-semibold">{aed(s.dailyAed, s.currency)}<span className="font-normal text-muted-foreground"> a day</span></span>
+                  <span className="text-[13px] text-muted-foreground">{views(s.dailyViews)} people a day</span>
+                </span>
+              </span>
+            </label>;
+          })}
         </div>}
-        {shown.length > 0 && <button type="button" className="text-[13px] font-semibold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
+        <div className="flex flex-wrap items-center gap-4">
+          {shown.length > 9 && !showAll && <button type="button" className="text-[13px] font-semibold text-primary" onClick={() => setShowAll(true)}>Show all {shown.length} screens</button>}
+          {shown.length > 0 && <button type="button" className="text-[13px] font-semibold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
+          {picked.length > 0 && <button type="button" className="text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setPicked([])}>Clear picks</button>}
+        </div>
       </section>
     </>}
-    {step === 1 && <section className={`${card} space-y-4`}>
+    {step === 1 && <section className={`${card} ox-fade space-y-4`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">When should it play?</div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><span className={label}>From</span><input type="datetime-local" className={field} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
@@ -319,7 +357,7 @@ export function SendAdPage() {
         </details>
       <Problem text={priceProblem} />
     </section>}
-    {step === 2 && <section className={`${card} space-y-4`}>
+    {step === 2 && <section className={`${card} ox-fade space-y-4`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">Add your ad</div>
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[14px] text-muted-foreground hover:border-primary/40">
           <Upload size={18} />
@@ -330,11 +368,11 @@ export function SendAdPage() {
         <div><span className={label}>Words on the ad (helps the check)</span><textarea className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} placeholder="e.g. Winter sale, 30% off at Northstar" /></div>
       <p className="text-[14px] text-muted-foreground">We check it first. UAE and Saudi ads need Arabic text.</p>
     </section>}
-    {step === 3 && <section className={`${card} space-y-3`}>
+    {step === 3 && <section className={`${card} ox-fade space-y-3`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">Check and send</div>
       <div className="grid gap-2 text-[13px] sm:grid-cols-2">
         <div><span className="text-muted-foreground">Ad: </span><b>{title}</b>{file ? ` (${file.name})` : ''}</div>
-        <div><span className="text-muted-foreground">Dates: </span>{from.replace('T', ' ')} to {to.replace('T', ' ')}{hours.start && hours.end ? `, ${hours.start} to ${hours.end} daily` : ''}</div>
+        <div><span className="text-muted-foreground">Dates: </span>{fmtDay(from)} to {fmtDay(to)}{hours.start && hours.end ? `, ${hours.start} to ${hours.end} daily` : ''}</div>
         <div className="sm:col-span-2"><span className="text-muted-foreground">Screens: </span>{pickedScreens.map((s) => `${s.name} (${s.area})`).join(', ')}</div>
       </div>
       <Problem text={priceProblem} />

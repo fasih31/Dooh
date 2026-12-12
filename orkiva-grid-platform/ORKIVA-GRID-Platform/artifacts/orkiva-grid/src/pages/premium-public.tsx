@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useScrollReveal } from "@/components/motion";
 import {
   ArrowRight,
   ChevronRight,
@@ -386,13 +387,15 @@ export function PublicFrame({
   children: ReactNode;
 }) {
   usePublicSeo(page);
+  const mainRef = useRef<HTMLElement | null>(null);
+  useScrollReveal(mainRef, page);
   return (
     <div className={`pg-site ${light ? "pg-site-light" : ""}`}>
       <a className="pg-skip" href="#main-content">
         Skip to main content
       </a>
       <SiteHeader page={page} light={light} />
-      <main id="main-content">{children}</main>
+      <main id="main-content" ref={mainRef}>{children}</main>
       <SiteFooter light={light} />
       <CookieNote />
     </div>

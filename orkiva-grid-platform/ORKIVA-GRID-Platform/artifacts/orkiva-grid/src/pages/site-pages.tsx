@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight,
   ArrowUp,
@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { apiUrl } from "@/lib/api-url";
+import { CountUp, ScreenTicker, useTypedPlaceholder, type TickerSite } from "@/components/motion";
 
 /**
  * The public website, one design system:
@@ -226,25 +227,54 @@ function Questions({ items }: { items: Array<[string, string]> }) {
 
 /* ---------- home ---------- */
 
-function useScreenCount() {
-  const [count, setCount] = useState(0);
+type PublicSiteLite = TickerSite & { dailyViews?: number; country?: string };
+
+/** The screens open for booking now, shared by the home page's parts. */
+function usePublicSites() {
+  const [sites, setSites] = useState<PublicSiteLite[]>([]);
   useEffect(() => {
     const controller = new AbortController();
     fetch(apiUrl("/api/public/marketplace"), { headers: { accept: "application/json" }, signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => setCount(Array.isArray(data?.sites) ? data.sites.length : 0))
+      .then((data) => setSites(Array.isArray(data?.sites) ? data.sites : []))
       .catch(() => undefined);
     return () => controller.abort();
   }, []);
-  return count;
+  return sites;
+}
+
+function Words({ text }: { text: string }) {
+  return (
+    <span className="ox-words">
+      <span className="sr-only">{text}</span>
+      {text.split(" ").map((word, i) => (
+        <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>
+          {word}
+          {"\u00a0"}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 const IDEAS = ["A new game for teens in Riyadh", "My café, near offices, mornings", "A sale in Dubai malls next week"];
+const IDEAS_LONG = [
+  "A new mobile game for teens 12 to 17 in Riyadh, 20,000 SAR",
+  "My café in Business Bay, office workers, weekday mornings",
+  "Winter sale in Dubai malls next week, families, 15,000 AED",
+];
 
-function HomeHero() {
-  const count = useScreenCount();
+function HomePage() {
+  const sites = usePublicSites();
+  return <><HomeHero sites={sites} /><HomeBody sites={sites} /></>;
+}
+
+function HomeHero({ sites }: { sites: PublicSiteLite[] }) {
+  const count = sites.length;
   const [, navigate] = useLocation();
   const [text, setText] = useState("");
+  const [focused, setFocused] = useState(false);
+  const typed = useTypedPlaceholder(IDEAS_LONG, !text && !focused, "What are you advertising, who for, and your budget?");
   // Keep their words for after sign-up: the brand home opens with them in the box.
   const go = (words: string) => {
     try { if (words.trim()) localStorage.setItem("orkiva.ask", words.trim().slice(0, 2000)); } catch { /* private mode */ }
@@ -257,28 +287,30 @@ function HomeHero() {
           <span className="sx-dot" aria-hidden />
           {count > 0 ? `${count} ${count === 1 ? "screen" : "screens"} open for booking` : "UAE and Saudi Arabia"}
         </span>
-        <h1 id="home-heading">Your ad on city screens.</h1>
-        <p className="sx-lead">Tell us who to reach. AI picks the screens.</p>
-        <form className="sx-ask" onSubmit={(e) => { e.preventDefault(); go(text); }}>
+        <h1 id="home-heading"><Words text="Your ad on city screens." /></h1>
+        <p className="sx-lead ox-rise" style={{ "--d": "420ms" } as CSSProperties}>Tell us who to reach. AI picks the screens.</p>
+        <form className="sx-ask ox-rise" style={{ "--d": "560ms" } as CSSProperties} onSubmit={(e) => { e.preventDefault(); go(text); }}>
           <textarea
             rows={2}
             value={text}
             maxLength={2000}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(text); } }}
-            placeholder="What are you advertising, who for, and your budget?"
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            placeholder={typed}
             aria-label="What you want to advertise"
           />
           <button type="submit" aria-label="Plan it" disabled={!text.trim()}>
             <ArrowUp size={18} />
           </button>
         </form>
-        <div className="sx-chips">
+        <div className="sx-chips ox-rise" style={{ "--d": "680ms" } as CSSProperties}>
           {IDEAS.map((idea) => (
             <button key={idea} type="button" onClick={() => setText(idea)}>{idea}</button>
           ))}
         </div>
-        <div className="sx-actions is-center">
+        <div className="sx-actions is-center ox-rise" style={{ "--d": "780ms" } as CSSProperties}>
           <Link className="pg-button sx-btn" href="/create-account" data-testid="home-start-advertising">
             Start advertising
           </Link>
@@ -288,7 +320,7 @@ function HomeHero() {
         </div>
       </div>
       <div className="sx-wrap">
-        <figure className="sx-home2-photo">
+        <figure className="sx-home2-photo ox-rise" style={{ "--d": "900ms" } as CSSProperties}>
           <img src={IMG.home} alt="Digital advertising screens on buildings at night" fetchPriority="high" />
         </figure>
       </div>
@@ -308,10 +340,50 @@ function TrustStrip() {
   );
 }
 
-function HomeBody() {
+function LiveScreens({ sites }: { sites: PublicSiteLite[] }) {
+  if (!sites.length) return null;
+  return (
+    <section className="ox-live-section" aria-labelledby="live-heading">
+      <div className="sx-wrap ox-live-head ox-reveal">
+        <div>
+          <span className="sx-eyebrow"><i className="ox-live" aria-hidden /> Open for booking now</span>
+          <h2 id="live-heading">Screens playing right now.</h2>
+        </div>
+        <Link href="/marketplace" data-testid="home-see-screens">See every screen <ArrowRight size={15} /></Link>
+      </div>
+      <ScreenTicker sites={sites} />
+    </section>
+  );
+}
+
+function HomeStats({ sites }: { sites: PublicSiteLite[] }) {
+  const people = sites.reduce((sum, site) => sum + (site.dailyViews ?? 0), 0);
+  const cities = new Set(sites.map((site) => site.location)).size;
+  const compact = (n: number) => (n >= 1000 ? `${Math.round(n / 1000).toLocaleString("en-GB")}k` : Math.round(n).toString());
+  if (!sites.length)
+    return (
+      <div className="sx-stats">
+        <div><b>2 min</b><span>to plan and price</span></div>
+        <div><b>1 day</b><span>shortest booking</span></div>
+        <div><b>0</b><span>to pay if refused</span></div>
+        <div><b>2</b><span>countries</span></div>
+      </div>
+    );
+  return (
+    <div className="sx-stats" data-testid="home-stats">
+      <div><b><CountUp value={sites.length} /></b><span>screens open now</span></div>
+      <div><b>{people ? <CountUp value={people} format={compact} /> : "2 min"}</b><span>{people ? "people pass them a day" : "to plan and price"}</span></div>
+      <div><b><CountUp value={cities} /></b><span>{cities === 1 ? "area" : "areas"}</span></div>
+      <div><b>0</b><span>to pay if refused</span></div>
+    </div>
+  );
+}
+
+function HomeBody({ sites }: { sites: PublicSiteLite[] }) {
   return (
     <>
       <TrustStrip />
+      <LiveScreens sites={sites} />
       <Section eyebrow="How it works" title="Three steps. About two minutes." center id="how-it-works">
         <Steps
           items={[
@@ -344,12 +416,7 @@ function HomeBody() {
           <figure><img src={IMG.brand} alt="" decoding="async" /><figcaption>Malls and shopping streets</figcaption></figure>
           <figure><img src={IMG.agency} alt="" decoding="async" /><figcaption>Planned with local teams</figcaption></figure>
         </div>
-        <div className="sx-stats">
-          <div><b>2 min</b><span>to plan and price</span></div>
-          <div><b>1 day</b><span>shortest booking</span></div>
-          <div><b>0</b><span>to pay if refused</span></div>
-          <div><b>2</b><span>countries</span></div>
-        </div>
+        <HomeStats sites={sites} />
       </Section>
       <Section eyebrow="Questions" title="Good to know" line="Short answers to what people ask first." tint side id="questions">
         <Questions
@@ -918,7 +985,7 @@ function ContactPage() {
 export function SitePageContent({ page }: { page: SitePage }) {
   switch (page) {
     case "home":
-      return <><HomeHero /><HomeBody /></>;
+      return <HomePage />;
     case "product":
       return <ProductPage />;
     case "advertisers":
