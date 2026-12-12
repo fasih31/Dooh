@@ -378,7 +378,7 @@ export function ApprovalsQueuePage() {
     setBusy(id);
     try { await decide(id, decision, notes[id] ?? ''); await queue.refresh(); } catch (problem) { queue.setError(problem instanceof Error ? problem.message : 'That did not work'); } finally { setBusy(''); }
   };
-  return <Page testId="approvals-queue" title="Ads to approve" intro="Each ad has already been checked against the UAE content rules. Approve it in one click, or refuse it with a short reason the brand will see. Your approval is signed, and screens play nothing without it.">
+  return <Page testId="approvals-queue" title="Ads to approve" intro="Each ad has already been checked against the content rules for its country. Approve it in one click, or refuse it with a short reason the brand will see. Your approval is signed, and screens play nothing without it.">
     <PermitsToCheck />
     <div className="flex flex-wrap gap-2">
       <button className={tab === 'waiting' ? primary : quiet} onClick={() => setTab('waiting')}>Waiting</button>
