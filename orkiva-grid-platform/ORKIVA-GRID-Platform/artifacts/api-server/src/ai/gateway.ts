@@ -39,6 +39,18 @@ export type JsonRequest = {
   maxTokens?: number;
 };
 
+/**
+ * Personal contact details never leave ORKIVA in an AI request (UAE PDPL data
+ * minimisation, and the national AI security policy on protecting the data a
+ * model sees). Email addresses and phone numbers in a brief are replaced
+ * before the request is sent; the model never needs them to plan an ad.
+ */
+const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/giu;
+const PHONE = /(?<![\w.])(?:(?:\+|00)\d[\d\s-]{7,16}\d|0\d{1,2}[\s-]?\d{3}[\s-]?\d{4})(?![\w])/gu;
+export function redactPersonalDetails(text: string): string {
+  return text.replace(EMAIL, "[email removed]").replace(PHONE, "[phone removed]");
+}
+
 export function rulesTrace(feature: string, reason: string, confidence = 70): AiTrace {
   return { feature, mode: "rules", model: null, confidence, reason, generatedAt: new Date().toISOString() };
 }
@@ -54,7 +66,7 @@ export async function askForJson<T>(request: JsonRequest): Promise<{ value: T | 
   for (const image of request.images ?? []) {
     content.push({ type: "image", source: { type: "base64", media_type: image.mediaType, data: image.data } });
   }
-  content.push({ type: "text", text: request.prompt });
+  content.push({ type: "text", text: redactPersonalDetails(request.prompt) });
   try {
     const response = await getClient().beta.messages.create({
       model: AI_MODEL,

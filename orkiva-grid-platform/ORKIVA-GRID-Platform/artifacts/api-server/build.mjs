@@ -151,6 +151,10 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     path.resolve(artifactDir, "../../lib/db/migrations/0008_marketplace_settings_partners.sql"),
     path.resolve(distDir, "0008_marketplace_settings_partners.sql"),
   );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0009_security_and_privacy.sql"),
+    path.resolve(distDir, "0009_security_and_privacy.sql"),
+  );
 }
 
 buildAll().catch((err) => {

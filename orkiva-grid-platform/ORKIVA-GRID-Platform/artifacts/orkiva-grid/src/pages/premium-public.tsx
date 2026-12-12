@@ -23,7 +23,9 @@ export type PublicPage =
   | "security"
   | "trust"
   | "pricing"
-  | "contact";
+  | "contact"
+  | "privacy"
+  | "disclosure";
 
 export type PublicExperiencePage = PublicPage | "marketplace" | "demo";
 
@@ -85,6 +87,16 @@ const pageNavigation: Record<
     { label: "Product", href: "/product" },
     { label: "Security", href: "/security" },
     { label: "Pricing", href: "/pricing" },
+  ],
+  privacy: [
+    { label: "Your rights", href: "#rights" },
+    { label: "Security", href: "/security" },
+    { label: "Report a problem", href: "/legal/security-disclosure" },
+  ],
+  disclosure: [
+    { label: "How to report", href: "#report" },
+    { label: "Security", href: "/security" },
+    { label: "Privacy", href: "/legal/privacy" },
   ],
   marketplace: [
     { label: "Explore", href: "#inventory" },
@@ -391,7 +403,8 @@ function SiteFooter({ light }: { light: boolean }) {
       "Trust",
       [
         ["Security", "/security"],
-        ["Trust Center", "/trust-center"],
+        ["Privacy", "/legal/privacy"],
+        ["Report a problem", "/legal/security-disclosure"],
         ["Pricing", "/pricing"],
       ],
     ],

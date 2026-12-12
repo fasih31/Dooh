@@ -391,3 +391,14 @@
 .pg-site .pm-card-specs, .pg-site .pm-capabilities { color: #5f5f5f; }
 @media (max-width: 640px) { .pg-site .pm-marketplace { padding: 40px 20px 16px; } .pg-site .pm-search, .pg-site .pm-categories { border-radius: 16px; } }
 @media (max-width: 640px) { .pg-site .pm-section-heading { flex-direction: column; align-items: flex-start !important; gap: 16px; } }
+
+/* legal pages: one readable column */
+.sx-doc-head { max-width: 720px; }
+.pg-site .sx-doc-head h1 { margin: 0; color: var(--sx-ink); font-size: clamp(32px, 3.8vw, 44px); font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; }
+.pg-site .sx-doc-head .sx-doc-date { font-size: 14px; color: var(--sx-body); opacity: .8; }
+.sx-doc { max-width: 720px; margin-top: var(--sx-5); display: grid; gap: var(--sx-4); }
+.pg-site .sx-doc-part h2 { margin: 0 0 8px; color: var(--sx-ink); font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.pg-site .sx-doc-part p, .pg-site .sx-doc-part li { color: var(--sx-body); font-size: 16px; line-height: 1.65; }
+.pg-site .sx-doc-part p { margin: 0 0 8px; }
+.sx-doc-part ul { margin: 0 0 8px; padding-left: 20px; list-style: disc; display: grid; gap: 6px; }
+.pg-site .sx-doc-part a { color: var(--pg-violet); text-decoration: underline; }

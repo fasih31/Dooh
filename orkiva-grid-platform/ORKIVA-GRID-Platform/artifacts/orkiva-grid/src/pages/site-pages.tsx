@@ -45,7 +45,9 @@ export type SitePage =
   | "security"
   | "trust"
   | "pricing"
-  | "contact";
+  | "contact"
+  | "privacy"
+  | "disclosure";
 
 type Feature = [LucideIcon, string, string];
 
@@ -528,6 +530,107 @@ function SecurityPage() {
   );
 }
 
+/* ---------- legal pages ---------- */
+
+function DocPage({ title, line, updated, children }: { title: string; line: string; updated: string; children: ReactNode }) {
+  return (
+    <section className="sx-section">
+      <div className="sx-wrap">
+        <header className="sx-head sx-doc-head">
+          <h1>{title}</h1>
+          <p>{line}</p>
+          <p className="sx-doc-date">Last updated {updated}</p>
+        </header>
+        <div className="sx-doc">{children}</div>
+      </div>
+    </section>
+  );
+}
+
+function DocPart({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
+  return (
+    <section id={id} className="sx-doc-part">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function PrivacyPage() {
+  return (
+    <DocPage
+      title="Privacy Notice"
+      line="What we keep about you, why, where, for how long, and how to use your rights."
+      updated="December 2026"
+    >
+      <DocPart title="Who we are">
+        <p>ORKIVA GRID is a marketplace for booking city screens in the UAE and the Gulf. ORKIVA is responsible for the personal data described here. Write to us from the contact page, choosing Privacy request, for anything about your data.</p>
+      </DocPart>
+      <DocPart title="What we keep">
+        <ul>
+          <li>Your name, work email and company, so you can sign in and work with your team.</li>
+          <li>A scrambled form of your password. We never keep the password itself.</li>
+          <li>A sign-in record: when you signed in, failed tries, and security changes. Network addresses are kept only as a one-way code.</li>
+          <li>Your ads, bookings, invoices and payouts, because your company needs them and the law asks us to keep invoices.</li>
+        </ul>
+        <p>We don't sell personal data, and we don't use it for advertising profiles.</p>
+      </DocPart>
+      <DocPart title="Why we use it">
+        <p>To run the service you signed up for, to keep accounts safe, to send emails about your bookings, and to meet legal duties such as tax records and government approval of ads. When you create an account you agree to our Terms and this notice.</p>
+      </DocPart>
+      <DocPart title="AI">
+        <p>The AI planner reads your brief to suggest screens. Email addresses and phone numbers are removed before a brief reaches the AI, and the AI only suggests: you decide every booking and payment.</p>
+      </DocPart>
+      <DocPart title="Where it's kept and for how long">
+        <p>Your data is kept by our hosting and email providers under contract. Where data leaves the UAE, we use providers with safeguards the UAE data protection law accepts. The sign-in record is kept for one year. Account data is kept while you have an account, and removed within 30 days of a deletion request, except records the law tells us to keep.</p>
+      </DocPart>
+      <DocPart id="rights" title="Your rights">
+        <p>Under the UAE Personal Data Protection Law you can:</p>
+        <ul>
+          <li>See and download your data: Settings, then Privacy and security, then Download.</li>
+          <li>Correct it: change it in Settings, or ask your company's owner.</li>
+          <li>Delete it: Settings, then Privacy and security, then Delete account.</li>
+          <li>Object to a decision made only by a computer. Nothing on ORKIVA is booked or charged by the AI alone.</li>
+          <li>Complain to the UAE Data Office if you're not happy with our answer.</li>
+        </ul>
+      </DocPart>
+      <DocPart title="If something goes wrong">
+        <p>If a breach could put your data at risk, we tell you and the authorities as the law requires, and say what we're doing about it.</p>
+      </DocPart>
+    </DocPage>
+  );
+}
+
+function DisclosurePage() {
+  return (
+    <DocPage
+      title="Report a security problem"
+      line="Found a weakness in ORKIVA GRID? Tell us. We'll work with you to fix it."
+      updated="December 2026"
+    >
+      <DocPart id="report" title="How to report">
+        <p>Use the <a href="/contact">contact page</a> and choose Security report. Our <a href="/.well-known/security.txt">security.txt</a> file lists the same way in. Say what you found, how to see it again, and what it could affect. Please don't include other people's data.</p>
+      </DocPart>
+      <DocPart title="What we promise">
+        <ul>
+          <li>We reply within 3 working days.</li>
+          <li>We keep you updated until it's fixed, and fix serious problems first.</li>
+          <li>We won't take legal action against good-faith research that follows this page.</li>
+          <li>With your permission, we thank you by name once it's fixed.</li>
+        </ul>
+      </DocPart>
+      <DocPart title="Please don't">
+        <ul>
+          <li>Read, change or delete data that isn't yours.</li>
+          <li>Slow the service down, send spam, or trick our staff.</li>
+          <li>Touch the screens in the street or their players.</li>
+          <li>Share the problem publicly before we've fixed it.</li>
+        </ul>
+      </DocPart>
+    </DocPage>
+  );
+}
+
 function TrustPage() {
   return (
     <>
@@ -670,6 +773,8 @@ function ContactPage() {
               <option>Brand</option>
               <option>Agency</option>
               <option>Screen owner</option>
+              <option>Security report</option>
+              <option>Privacy request</option>
               <option>Other</option>
             </select>
           </label>
@@ -707,6 +812,10 @@ export function SitePageContent({ page }: { page: SitePage }) {
       return <PricingPage />;
     case "contact":
       return <ContactPage />;
+    case "privacy":
+      return <PrivacyPage />;
+    case "disclosure":
+      return <DisclosurePage />;
   }
 }
 

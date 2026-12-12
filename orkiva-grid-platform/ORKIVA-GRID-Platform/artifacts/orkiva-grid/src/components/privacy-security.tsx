@@ -1,0 +1,166 @@
+import { useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, KeyRound, LogOut, Trash2 } from "lucide-react";
+import { downloadMyData, getPrivacy, getSecurityEvents, requestDeletion, setSignInCodes, signOutOtherDevices } from "@/lib/account-client";
+import { useWorkspace } from "@/lib/workspace-context";
+
+/**
+ * Privacy and security for one person: sign-in codes, signing out other
+ * devices, downloading their data and asking for deletion. These are the
+ * rights the UAE data protection law (PDPL) gives people, and the account
+ * protections the UAE Information Assurance rules ask for.
+ */
+function Row({ icon, title, text, children }: { icon: ReactNode; title: string; text: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex gap-3">
+        <span className="mt-0.5 text-muted-foreground">{icon}</span>
+        <div>
+          <div className="text-[14px] font-medium">{title}</div>
+          <p className="mt-1 max-w-[46ch] text-[13px] leading-5 text-muted-foreground">{text}</p>
+        </div>
+      </div>
+      {children && <div className="shrink-0 sm:pl-4">{children}</div>}
+    </div>
+  );
+}
+
+const button = "inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-[13px] font-medium transition hover:bg-muted disabled:opacity-50";
+
+export function PrivacySecurity() {
+  const { logout } = useWorkspace();
+  const queryClient = useQueryClient();
+  const privacy = useQuery({ queryKey: ["privacy-settings"], queryFn: getPrivacy, retry: false });
+  const settings = privacy.data?.settings ?? null;
+  const [asking, setAsking] = useState<"code" | "delete" | null>(null);
+  const [password, setPassword] = useState("");
+  const [note, setNote] = useState<string | null>(null);
+
+  const codes = useMutation({
+    mutationFn: () => setSignInCodes(!settings?.signinCode, password),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: data.settings });
+      setAsking(null); setPassword("");
+      setNote(data.settings.signinCode ? "Sign-in codes are on. We've emailed you to confirm." : "Sign-in codes are off.");
+    },
+  });
+  const others = useMutation({
+    mutationFn: signOutOtherDevices,
+    onSuccess: (data) => setNote(data.signedOut ? `Signed out ${data.signedOut} other ${data.signedOut === 1 ? "device" : "devices"}.` : "No other devices were signed in."),
+  });
+  const download = useMutation({ mutationFn: downloadMyData, onSuccess: () => setNote("Your data file is downloading.") });
+  const removal = useMutation({ mutationFn: () => requestDeletion(password), onSuccess: () => { void logout(); } });
+
+  const error = (codes.error ?? others.error ?? download.error ?? removal.error) as Error | null;
+  const minutes = privacy.data?.sessionMinutes;
+
+  return (
+    <section id="privacy" data-testid="privacy-security" className="rounded-xl border border-card-border bg-card p-5 md:p-6">
+      <h2 className="text-[16px] font-semibold">Privacy and security</h2>
+      <p className="mt-1 text-[13px] text-muted-foreground">
+        {minutes ? `You're signed out after ${minutes.idle} minutes without use, and after ${minutes.longest / 60} hours at most.` : "Your account, your devices and your data."}
+      </p>
+      <div className="mt-5 divide-y divide-border">
+        <Row icon={<KeyRound size={17} strokeWidth={1.6} />} title="Sign-in codes"
+          text={settings?.signinCodeRequiredByRole
+            ? "Your role always confirms each sign-in with a code we email you."
+            : "Each time you sign in, we email you a code to finish. Someone with only your password can't get in."}>
+          {settings && !settings.signinCodeRequiredByRole && asking !== "code" && (
+            <button type="button" data-testid="button-toggle-signin-code" className={button} onClick={() => { setAsking("code"); setPassword(""); setNote(null); }}>
+              {settings.signinCode ? "Turn off" : "Turn on"}
+            </button>
+          )}
+          {settings?.signinCodeRequiredByRole && <span className="text-[13px] text-muted-foreground">Always on</span>}
+        </Row>
+        {asking === "code" && (
+          <form className="flex flex-col gap-2 pb-4 sm:flex-row" onSubmit={(event) => { event.preventDefault(); codes.mutate(); }}>
+            <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
+              placeholder="Your current password" aria-label="Your current password" className="field sm:max-w-[260px]" data-testid="input-privacy-password" />
+            <button type="submit" disabled={codes.isPending || !password} className={button}>{codes.isPending ? "Saving…" : "Confirm"}</button>
+            <button type="button" className="px-2 text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setAsking(null)}>Cancel</button>
+          </form>
+        )}
+        <Row icon={<LogOut size={17} strokeWidth={1.6} />} title="Other devices" text="Sign out everywhere else, for example a shared or lost computer. This device stays signed in.">
+          <button type="button" data-testid="button-sign-out-others" className={button} disabled={others.isPending} onClick={() => { setNote(null); others.mutate(); }}>
+            {others.isPending ? "Signing out…" : "Sign out others"}
+          </button>
+        </Row>
+        <Row icon={<Download size={17} strokeWidth={1.6} />} title="Your data" text="Download what we keep about your account: your details, your roles and your sign-in history.">
+          <button type="button" data-testid="button-download-my-data" className={button} disabled={download.isPending} onClick={() => { setNote(null); download.mutate(); }}>
+            {download.isPending ? "Preparing…" : "Download"}
+          </button>
+        </Row>
+        <Row icon={<Trash2 size={17} strokeWidth={1.6} />} title="Delete your account"
+          text={settings?.deletionRequestedAt
+            ? "You've asked us to delete your account. We'll finish within 30 days and email you."
+            : "We remove your account and personal data within 30 days. Invoices are kept as long as the law asks."}>
+          {!settings?.deletionRequestedAt && asking !== "delete" && (
+            <button type="button" data-testid="button-delete-account" className={`${button} text-destructive`} onClick={() => { setAsking("delete"); setPassword(""); setNote(null); }}>
+              Delete account
+            </button>
+          )}
+        </Row>
+        {asking === "delete" && (
+          <form className="flex flex-col gap-2 pb-1 sm:flex-row" onSubmit={(event) => { event.preventDefault(); removal.mutate(); }}>
+            <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
+              placeholder="Your current password" aria-label="Your current password to confirm deletion" className="field sm:max-w-[260px]" />
+            <button type="submit" disabled={removal.isPending || !password} className="rounded-lg bg-destructive px-3.5 py-2 text-[13px] font-medium text-destructive-foreground disabled:opacity-50">
+              {removal.isPending ? "Sending…" : "Delete and sign out"}
+            </button>
+            <button type="button" className="px-2 text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setAsking(null)}>Cancel</button>
+          </form>
+        )}
+      </div>
+      {note && <p role="status" className="mt-4 text-[13px] text-muted-foreground">{note}</p>}
+      {error && <p role="alert" className="mt-4 text-[13px] text-destructive">{error.message}</p>}
+      {privacy.isError && <p className="mt-4 text-[13px] text-muted-foreground">These choices aren't available for this account.</p>}
+    </section>
+  );
+}
+
+const EVENT_WORDS: Record<string, string> = {
+  "auth.login.succeeded": "Signed in",
+  "auth.login.failed": "Wrong password",
+  "auth.login.rate_limited": "Too many tries, paused",
+  "auth.signin_code.sent": "Sign-in code sent",
+  "auth.signin_code.accepted": "Sign-in code accepted",
+  "auth.logout": "Signed out",
+  "auth.perspective.switched": "Switched role",
+  "auth.perspective.denied": "Role switch refused",
+  "auth.signup.completed": "Account created",
+  "auth.reset.completed": "Password reset",
+  "auth.invite.completed": "Invitation accepted",
+  "auth.invite.sent": "Invitation sent",
+  "security.signin_code.changed": "Sign-in codes changed",
+  "security.sessions.revoked_others": "Other devices signed out",
+  "privacy.export.downloaded": "Data downloaded",
+  "privacy.deletion.requested": "Deletion requested",
+};
+
+/** The sign-in and security record, for ORKIVA administrators and company owners. */
+export function SecurityRecord() {
+  const { session } = useWorkspace();
+  const allowed = session?.role === "Super Admin" || session?.role === "Organization Owner";
+  const record = useQuery({ queryKey: ["security-events"], queryFn: getSecurityEvents, enabled: allowed, retry: false });
+  if (!allowed) return null;
+  const events = record.data?.events ?? [];
+  return (
+    <section data-testid="security-record" className="mt-5 rounded-xl border border-card-border bg-card p-5 md:p-6">
+      <h2 className="text-[16px] font-semibold">Sign-ins and security</h2>
+      <p className="mt-1 text-[13px] text-muted-foreground">Kept for one year. Network addresses are stored only as a code.</p>
+      {record.isLoading && <p className="mt-4 text-[13px] text-muted-foreground">Loading…</p>}
+      {record.isError && <p className="mt-4 text-[13px] text-muted-foreground">The record couldn't be loaded right now.</p>}
+      {!record.isLoading && !record.isError && events.length === 0 && <p className="mt-4 text-[13px] text-muted-foreground">Nothing recorded yet.</p>}
+      {events.length > 0 && (
+        <ul className="mt-4 divide-y divide-border">
+          {events.map((event) => (
+            <li key={event.id} className="flex items-center justify-between gap-4 py-2.5 text-[13px]">
+              <span>{EVENT_WORDS[event.event] ?? event.event.replace(/^[a-z]+\./, "").replace(/[._]/g, " ")}</span>
+              <time className="shrink-0 text-muted-foreground" dateTime={event.at}>{new Date(event.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

@@ -452,6 +452,22 @@ export function rememberIdentity(identity: DemoIdentity): void {
   registeredIdentities.set(identity.sub, identity);
 }
 
+/** End every other session of one person and keep the one they are using ("sign out other devices"). */
+export async function revokeOtherSessionsFor(sub: string, keepSessionId: string): Promise<number> {
+  let count = 0;
+  for (const [sessionId, entry] of activeSessions) {
+    if (entry.sub !== sub || sessionId === keepSessionId) continue;
+    activeSessions.delete(sessionId);
+    revokedSessions.add(sessionId);
+    count += 1;
+  }
+  if (databaseConfigured()) {
+    const result = await getPool().query("update sessions set revoked_at=now() where identity_id=$1 and revoked_at is null and id<>$2::uuid", [sub, keepSessionId]);
+    count = Math.max(count, result.rowCount ?? 0);
+  }
+  return count;
+}
+
 /** End every session of one person, for example after a password change. */
 export async function revokeAllSessionsFor(sub: string): Promise<void> {
   for (const [sessionId, entry] of activeSessions) {

@@ -1,10 +1,11 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AccountError, bootstrapAdministrator, finishCodeSignIn, finishPasswordLink, finishSignup, inviteMember, resendSignup,
+  AccountError, bootstrapAdministrator, exportAccountData, finishCodeSignIn, privacySettings, requestAccountDeletion, setSignInCode, TERMS_VERSION, finishPasswordLink, finishSignup, inviteMember, resendSignup,
   resetAccountsForTests, signInWithPassword, startPasswordReset, startSignup, teamOf,
 } from "../accounts";
-import { verifySessionToken, type SessionClaims } from "../session";
+import { verifySessionToken, revokeOtherSessionsFor, type SessionClaims } from "../session";
+import { redactPersonalDetails } from "../../ai/gateway";
 import { clearMemoryOutboxForTests, memoryOutboxForTests, useTestTransport } from "../../email/mailer";
 import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
 import { registerScreen, reviewPermit } from "../../governance/service";
@@ -245,4 +246,43 @@ test("a company owner invites colleagues, and nobody can lock an address out by 
   const real = await finishSignup({ token: linkToken("ceo@target.ae", "/auth/verify-email"), password: GOOD });
   assert.notEqual(real.session.organizationId, rival.organizationId);
   await assert.rejects(finishPasswordLink({ token: linkToken("ceo@target.ae", "/auth/accept-invite"), password: GOOD }, "invite"), (error: AccountError) => error.code === "LINK_EXPIRED", "the rival's invitation no longer works");
+});
+
+test("a person can turn on sign-in codes, sign out other devices, download their data and ask for deletion", async () => {
+  const first = await signUp("privacy@example.com", "advertiser");
+  const settings = await privacySettings(first.session.sub);
+  assert.equal(settings?.termsVersion, TERMS_VERSION, "the terms version is recorded at sign-up");
+  assert.equal(settings?.signinCode, false);
+  await assert.rejects(setSignInCode(first.session.sub, true, "not-my-password"), (error: AccountError) => error.code === "PASSWORD_WRONG");
+  await setSignInCode(first.session.sub, true, GOOD);
+  const next = await signInWithPassword("privacy@example.com", GOOD);
+  assert.equal(next.ok, false);
+  assert.equal((next as { code: string }).code, "CODE_REQUIRED", "a code is now asked for");
+  await setSignInCode(first.session.sub, false, GOOD);
+  const second = await signInWithPassword("privacy@example.com", GOOD);
+  assert.ok(second.ok);
+  const ended = await revokeOtherSessionsFor(first.session.sub, second.issued.session.sessionId);
+  assert.ok(ended >= 1);
+  assert.equal(verifySessionToken(first.token), null, "the other device is signed out");
+  assert.ok(verifySessionToken(second.issued.token), "this device stays signed in");
+  const data = await exportAccountData(first.session.sub);
+  assert.equal(data.account.email, "privacy@example.com");
+  assert.equal(data.memberships.length, 2);
+  assert.doesNotMatch(JSON.stringify(data), /passwordHash|scrypt/);
+  const deletion = await requestAccountDeletion(first.session.sub, GOOD);
+  assert.ok(deletion.requestedAt);
+  assert.equal(verifySessionToken(second.issued.token), null, "every device is signed out after a deletion request");
+  assert.ok(mailsTo("privacy@example.com").some((m) => /delete your ORKIVA GRID account/.test(m.subject)));
+});
+
+test("staff can't turn sign-in codes off, and AI requests never carry contact details", async () => {
+  process.env["ORKIVA_ADMIN_EMAIL"] = "boss@example.com";
+  await bootstrapAdministrator();
+  const token = linkToken("boss@example.com", "/auth/accept-invite");
+  const boss = await finishPasswordLink({ token, password: GOOD }, "invite");
+  await assert.rejects(setSignInCode(boss.session.sub, false, GOOD), (error: AccountError) => error.code === "CODE_REQUIRED_BY_ROLE");
+  const result = await signInWithPassword("boss@example.com", GOOD);
+  assert.equal((result as { code?: string }).code, "CODE_REQUIRED");
+  assert.equal(redactPersonalDetails("Call +971 50 123 4567 or mail me@x.ae about 12-17 year olds, AED 50000"),
+    "Call [phone removed] or mail [email removed] about 12-17 year olds, AED 50000");
 });

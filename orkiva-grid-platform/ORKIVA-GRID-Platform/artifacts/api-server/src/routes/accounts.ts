@@ -2,10 +2,11 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { createHash } from "node:crypto";
 import {
   AccountError, finishPasswordLink, finishSignup, inviteMember, normalizeEmail,
-  resendSignup, startPasswordReset, startSignup,
+  exportAccountData, privacySettings, requestAccountDeletion, resendSignup, setSignInCode, startPasswordReset, startSignup,
   teamOf,
 } from "../auth/accounts";
-import { effectiveRoleOf, requireSession } from "../auth/session";
+import { effectiveRoleOf, requireSession, revokeOtherSessionsFor } from "../auth/session";
+import { listSecurityEvents } from "../security/events";
 import { emailHealth } from "../email/mailer";
 import { logger } from "../lib/logger";
 import { GovernanceError } from "../governance/service";
@@ -129,6 +130,75 @@ router.get("/auth/team", async (req, res) => {
   const session = requireSession(req, res);
   if (!session) return;
   try { return res.json({ members: await teamOf(session) }); } catch (error) { return fail(res, error); }
+});
+
+// ------------------------------------------------------------------ privacy and security (UAE PDPL rights, account protection)
+
+router.get("/auth/privacy", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  try {
+    const settings = await privacySettings(session.sub);
+    return res.json({ settings, sessionMinutes: { idle: 45, longest: 120 } });
+  } catch (error) { return fail(res, error); }
+});
+
+router.post("/auth/privacy/signin-code", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (overLimit(`privacy:${session.sub}`, 10, 15 * 60_000)) return limited(res, 15);
+  if (typeof req.body?.enabled !== "boolean") return res.status(400).json({ error: "Say whether sign-in codes should be on or off.", code: "INVALID_REQUEST" });
+  try {
+    await setSignInCode(session.sub, req.body.enabled, req.body?.password);
+    return res.json({ settings: await privacySettings(session.sub) });
+  } catch (error) { return fail(res, error); }
+});
+
+router.post("/auth/sessions/sign-out-others", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (overLimit(`signout:${session.sub}`, 20, HOUR)) return limited(res, 60);
+  try {
+    const count = await revokeOtherSessionsFor(session.sub, session.sessionId);
+    logger.info({ event: "security.sessions.revoked_others", requestId: req.id, actorId: session.sub, count }, "Other sessions signed out");
+    return res.json({ signedOut: count });
+  } catch (error) { return fail(res, error); }
+});
+
+router.get("/auth/my-data", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (overLimit(`export:${session.sub}`, 10, HOUR)) return limited(res, 60);
+  try {
+    const data = await exportAccountData(session.sub);
+    logger.info({ event: "privacy.export.downloaded", requestId: req.id, actorId: session.sub }, "Account data downloaded");
+    res.setHeader("Content-Disposition", 'attachment; filename="orkiva-my-data.json"');
+    res.setHeader("Cache-Control", "no-store");
+    return res.json(data);
+  } catch (error) { return fail(res, error); }
+});
+
+router.post("/auth/privacy/delete", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (overLimit(`privacy:${session.sub}`, 10, 15 * 60_000)) return limited(res, 15);
+  try {
+    return res.status(202).json(await requestAccountDeletion(session.sub, req.body?.password));
+  } catch (error) { return fail(res, error); }
+});
+
+/** The security record: ORKIVA administrators see everything, a company owner sees their own company. */
+router.get("/security/events", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  const admin = effectiveRoleOf(session.role) === "Super Admin" || session.role === "Super Admin";
+  const owner = session.role === "Organization Owner";
+  if (!admin && !owner) return res.status(403).json({ error: "Only an administrator or the company owner can see the security record.", code: "ROLE_FORBIDDEN" });
+  try {
+    const limit = Number.parseInt(String(req.query["limit"] ?? "100"), 10);
+    const events = await listSecurityEvents({ organizationId: admin ? null : session.organizationId, limit: Number.isFinite(limit) ? limit : 100 });
+    return res.json({ events });
+  } catch (error) { return fail(res, error); }
 });
 
 export default router;

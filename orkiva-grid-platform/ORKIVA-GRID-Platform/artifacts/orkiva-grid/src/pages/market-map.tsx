@@ -58,7 +58,7 @@ export function MarketMapPage() {
     }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
-    map.on('error', (event) => setMapError(event.error?.message || 'The base map could not load. The list still works.'));
+    map.on('error', () => setMapError('The map pictures could not load right now. The list of screens still works.'));
     mapRef.current = map;
     return () => { markers.current.forEach((m) => m.remove()); markers.current = []; map.remove(); mapRef.current = null; };
   }, [data.data]);
@@ -88,7 +88,8 @@ export function MarketMapPage() {
   };
 
   return <Page testId="market-map" title="Screen map" intro={brand ? 'Every screen you can book today, with its price per day and free slots. Pick one to send an ad to it.' : 'Every screen, where it is and how it is doing. Green is open for bookings, amber is offline, red has a permit or booking problem.'}>
-    <Problem text={data.error || mapError} />
+    <Problem text={data.error} />
+    {mapError && <p className="text-[13px] text-muted-foreground">{mapError}</p>}
     {!data.data ? (data.error ? null : <Loading />) : <div className={`${card} grid gap-0 overflow-hidden p-0 lg:grid-cols-[340px_1fr]`}>
       <aside className="order-2 max-h-[45vh] space-y-2 overflow-y-auto lg:max-h-[620px] border-t border-border p-4 lg:order-1 lg:border-r lg:border-t-0">
         <select aria-label="Area" className={field} value={area} onChange={(e) => { setArea(e.target.value); setSelectedId(''); }}>

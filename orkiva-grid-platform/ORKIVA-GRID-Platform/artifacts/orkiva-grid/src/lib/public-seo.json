@@ -64,5 +64,17 @@
     "metaTitle": "ORKIVA GRID Interactive Demo | Explore Every Perspective",
     "metaDescription": "Follow a guided ORKIVA GRID product journey and launch role-aware reference demos for advertisers, agencies, publishers and platform operators.",
     "priority": "0.8"
+  },
+  "privacy": {
+    "path": "/legal/privacy",
+    "metaTitle": "Privacy Notice | ORKIVA GRID",
+    "metaDescription": "What ORKIVA GRID collects, why, where it is kept, how long, and how to use your rights under the UAE data protection law.",
+    "priority": "0.5"
+  },
+  "disclosure": {
+    "path": "/legal/security-disclosure",
+    "metaTitle": "Report a security problem | ORKIVA GRID",
+    "metaDescription": "How to report a security weakness in ORKIVA GRID safely, what we promise in return, and how fast we answer.",
+    "priority": "0.4"
   }
 }

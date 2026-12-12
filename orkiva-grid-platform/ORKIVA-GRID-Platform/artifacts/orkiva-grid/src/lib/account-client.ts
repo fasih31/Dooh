@@ -59,3 +59,34 @@ export function takeTokenFromUrl(): string {
   if (token) window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
   return token;
 }
+
+// ------------------------------------------------------------------ privacy and security
+
+export type PrivacySettings = {
+  signinCode: boolean; signinCodeChosen: boolean; signinCodeRequiredByRole: boolean;
+  termsVersion: string | null; termsAcceptedAt: string | null; deletionRequestedAt: string | null; currentTermsVersion: string;
+};
+async function read<T>(path: string): Promise<T> {
+  const token = getStoredSessionToken();
+  const response = await fetch(apiUrl(path), { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  const data = await response.json().catch(() => ({})) as T & { error?: string };
+  if (!response.ok) throw new Error(data.error ?? 'This could not be loaded.');
+  return data;
+}
+export const getPrivacy = () => read<{ settings: PrivacySettings | null; sessionMinutes: { idle: number; longest: number } }>('/api/auth/privacy');
+export const setSignInCodes = (enabled: boolean, password: string) =>
+  call<{ settings: PrivacySettings }>('/api/auth/privacy/signin-code', { enabled, password }, true);
+export const signOutOtherDevices = () => call<{ signedOut: number }>('/api/auth/sessions/sign-out-others', {}, true);
+export const requestDeletion = (password: string) => call<{ requestedAt: string }>('/api/auth/privacy/delete', { password }, true);
+/** Saves everything ORKIVA keeps about this account as a JSON file on this device. */
+export async function downloadMyData(): Promise<void> {
+  const data = await read<unknown>('/api/auth/my-data');
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: 'orkiva-my-data.json' });
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export type SecurityEvent = { id: number; at: string; event: string; actorId: string | null; organizationId: string | null; source: string | null; detail: Record<string, string | number | boolean> };
+export const getSecurityEvents = () => read<{ events: SecurityEvent[] }>('/api/security/events?limit=50');

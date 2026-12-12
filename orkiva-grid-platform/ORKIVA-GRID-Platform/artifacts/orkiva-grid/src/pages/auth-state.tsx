@@ -314,7 +314,7 @@ export function AuthStatePage() {
       <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
         <Link
           href="/sign-in"
-          className="rounded-lg bg-foreground px-4 py-3 text-[13px] font-bold"
+          className="rounded-lg bg-foreground px-4 py-3 text-[13px] font-semibold"
         >
           Return to sign in
         </Link>
@@ -330,10 +330,7 @@ export function AuthStatePage() {
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted text-foreground">
             <ShieldCheck size={22} />
           </span>
-          <div className="mt-6 font-mono text-[13px] uppercase tracking-[.16em] text-emerald-600">
-            PRODUCTION IDENTITY BOUNDARY
-          </div>
-          <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-.05em]">
+          <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-.02em]">
             Managed by your organization.
           </h1>
           <p className="mt-4 text-[14px] leading-6 text-muted-foreground">
@@ -349,7 +346,7 @@ export function AuthStatePage() {
           </a>
           <Link
             href="/"
-            className="mt-4 inline-flex w-full items-center justify-center text-[13px] font-bold text-muted-foreground hover:text-foreground"
+            className="mt-4 inline-flex w-full items-center justify-center text-[13px] font-semibold text-muted-foreground hover:text-foreground"
           >
             Return to ORKIVA GRID
           </Link>
@@ -380,20 +377,20 @@ export function AuthStatePage() {
       <div className="relative w-full max-w-[470px]">
         <Link
           href="/sign-in"
-          className="mb-6 inline-flex items-center gap-2 text-[13px] font-bold text-muted-foreground hover:text-foreground"
+          className="mb-6 inline-flex items-center gap-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft size={13} /> Back to sign in
         </Link>
         <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
           <span
-            className={`flex h-11 w-11 items-center justify-center rounded-xl ${config.tone === "warning" ? "bg-orange-400/10 text-orange-600" : config.tone === "success" ? "bg-emerald-500/10 text-emerald-600" : "bg-muted text-foreground"}`}
+            className={`flex h-11 w-11 items-center justify-center rounded-xl ${config.tone === "warning"? "bg-orange-400/10 text-orange-600": config.tone === "success"? "bg-emerald-500/10 text-emerald-600": "bg-muted text-foreground"}`}
           >
             <Icon size={20} />
           </span>
           <div className="mt-6 text-[12px] font-medium text-muted-foreground">
             {config.code} · ACCOUNT SECURITY
           </div>
-          <h1 className="mt-3 text-[28px] font-semibold leading-[1.05] tracking-[-.05em]">
+          <h1 className="mt-3 text-[28px] font-semibold leading-[1.05] tracking-[-.02em]">
             {config.title}
           </h1>
           <p className="mt-3 text-[13px] leading-5 text-muted-foreground">
@@ -402,7 +399,7 @@ export function AuthStatePage() {
           {complete ? (
             <div className="mt-7 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
               <CheckCircle2 size={18} className="text-emerald-600" />
-              <div className="mt-3 text-[13px] font-bold">
+              <div className="mt-3 text-[13px] font-semibold">
                 Reference state completed
               </div>
               <p className="mt-1 text-[12px] leading-4 text-muted-foreground">
@@ -412,7 +409,7 @@ export function AuthStatePage() {
               </p>
               <Link
                 href="/sign-in"
-                className="mt-4 inline-flex items-center gap-2 text-[12px] font-bold text-accent"
+                className="mt-4 inline-flex items-center gap-2 text-[12px] font-semibold text-accent"
               >
                 Continue to sign in <ArrowRight size={12} />
               </Link>
@@ -433,7 +430,7 @@ export function AuthStatePage() {
                 </label>
               )}
               <button
-                className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-[13px] font-semibold ${config.field && config.field !== "none" ? "mt-4" : ""} ${config.tone === "warning" ? "bg-orange-500 text-background" : "bg-foreground text-background"}`}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-[13px] font-semibold ${config.field && config.field !== "none"? "mt-4": ""} ${config.tone === "warning"? "bg-orange-500 text-background": "bg-foreground text-background"}`}
               >
                 {config.action} <ArrowRight size={13} />
               </button>

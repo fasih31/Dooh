@@ -426,7 +426,7 @@ function PartnersPanel() {
     <p className="mt-1 text-[14px] text-muted-foreground">Partners book through the API. Their ads still get checked.</p>
     <Problem text={partners.error} onRetry={partners.refresh} />
     {(partners.data ?? []).length > 0 && <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[520px] text-[14px]"><thead><tr className="text-left text-muted-foreground"><th className="py-2">Partner</th><th>Key starts</th><th>Last used</th><th /></tr></thead><tbody>
-      {partners.data!.map((p) => <tr key={p.id} className="border-t border-border"><td className="py-2"><b>{p.name}</b><span className="block text-muted-foreground">{p.contactEmail}</span></td><td className="font-mono">{p.keyPrefix}…</td><td>{p.lastUsedAt ? when(p.lastUsedAt) : 'Not yet'}</td>
+      {partners.data!.map((p) => <tr key={p.id} className="border-t border-border"><td className="py-2"><b>{p.name}</b><span className="block text-muted-foreground">{p.contactEmail}</span></td><td className="">{p.keyPrefix}…</td><td>{p.lastUsedAt ? when(p.lastUsedAt) : 'Not yet'}</td>
         <td className="text-right">{p.status === 'active' ? <button className={quiet} disabled={busy} onClick={() => void revoke(p.id)}>Turn off key</button> : <span className="text-muted-foreground">Turned off</span>}</td></tr>)}
     </tbody></table></div>}
     <form className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={submit}>
@@ -437,7 +437,7 @@ function PartnersPanel() {
     <Problem text={problem} />
     {key && <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[14px]" data-testid="partner-key">
       <b>Copy this key now. It won't be shown again.</b>
-      <code className="mt-1 block break-all font-mono">{key}</code>
+      <code className="mt-1 block break-all">{key}</code>
       <span className="mt-1 block text-muted-foreground">The partner sends it as "Authorization: Partner &lt;key&gt;" to /api/partner/inventory and /api/partner/orders.</span>
     </div>}
   </section>;

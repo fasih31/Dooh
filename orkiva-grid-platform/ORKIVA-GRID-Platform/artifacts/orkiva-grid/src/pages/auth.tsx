@@ -297,7 +297,7 @@ export function AuthPage({
             </Link>
             <Link
               href="/"
-              className="inline-flex min-h-11 items-center gap-2 text-[13px] font-bold text-foreground/80 hover:text-foreground"
+              className="inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-foreground/80 hover:text-foreground"
             >
               <ArrowLeft size={14} /> Back to website
             </Link>
@@ -307,7 +307,7 @@ export function AuthPage({
                   New to GRID?{" "}
                   <Link
                     href="/create-account"
-                    className="ml-1 font-bold text-accent"
+                    className="ml-1 font-semibold text-accent"
                   >
                     Create account
                   </Link>
@@ -317,7 +317,7 @@ export function AuthPage({
                   Already have an account?{" "}
                   <Link
                     href="/sign-in"
-                    className="ml-1 font-bold text-accent"
+                    className="ml-1 font-semibold text-accent"
                   >
                     Sign in
                   </Link>
@@ -332,7 +332,7 @@ export function AuthPage({
                   onSubmit={submitLogin}
                   className="auth-signin-panel self-start"
                 >
-                  <h2 className="text-[36px] font-semibold leading-[1.05] tracking-[-.05em]">
+                  <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">
                     Welcome back
                   </h2>
                   <p className="mt-3 text-[16px] leading-6 text-foreground/80">
@@ -355,7 +355,7 @@ export function AuthPage({
                           autoFocus
                           value={signInCode}
                           onChange={(event) => setSignInCode(event.target.value)}
-                          className="auth-field font-mono tracking-[.4em]"
+                          className="auth-field"
                         />
                       </label>
                       {error && (
@@ -426,14 +426,14 @@ export function AuthPage({
                         <div className="mt-4 rounded-xl border border-foreground/25 bg-muted p-3">
                           <div className="flex items-center justify-between gap-3">
                             <div>
-                              <div className="text-[13px] font-bold">
+                              <div className="text-[13px] font-semibold">
                                 {selected.organizationName}
                               </div>
                               <div className="mt-1 text-[13px] text-muted-foreground">
                                 {selected.role}
                               </div>
                             </div>
-                            <span className="rounded-md bg-muted px-2 py-1 font-mono text-[13px] uppercase text-muted-foreground">
+                            <span className="rounded-md bg-muted px-2 py-1 text-[13px] text-muted-foreground">
                               {portalLabels[selected.portal]}
                             </span>
                           </div>
@@ -462,7 +462,7 @@ export function AuthPage({
                         {isReferenceSandbox && (
                           <span>
                             Reference password:{" "}
-                            <b className="font-mono text-foreground/80">
+                            <b className="text-foreground/80">
                               {referencePassword || "provided by the sandbox"}
                             </b>
                           </span>
@@ -478,13 +478,13 @@ export function AuthPage({
                         <div className="mt-4 grid grid-cols-2 gap-2">
                           <Link
                             href="/auth/passwordless"
-                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 py-2 text-center text-[13px] font-bold text-muted-foreground hover:text-foreground"
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 py-2 text-center text-[13px] font-semibold text-muted-foreground hover:text-foreground"
                           >
                             Email sign-in link
                           </Link>
                           <a
                             href={apiUrl("/api/auth/oidc/start")}
-                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 py-2 text-center text-[13px] font-bold text-muted-foreground hover:text-foreground"
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 py-2 text-center text-[13px] font-semibold text-muted-foreground hover:text-foreground"
                           >
                             Organization SSO
                           </a>
@@ -492,7 +492,7 @@ export function AuthPage({
                       ) : (
                         <a
                           href={apiUrl("/api/auth/oidc/start")}
-                          className="mt-4 inline-flex min-h-11 items-center gap-2 text-[14px] font-bold text-muted-foreground hover:text-foreground"
+                          className="mt-4 inline-flex min-h-11 items-center gap-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground"
                         >
                           <LockKeyhole size={13} /> ORKIVA team? Sign in with
                           Microsoft
@@ -501,7 +501,7 @@ export function AuthPage({
                       {!isReferenceSandbox && (
                         <p className="mt-8 border-t border-border pt-6 text-[15px] text-foreground/80">
                           New here?{" "}
-                          <Link href="/create-account" className="font-bold text-accent">
+                          <Link href="/create-account" className="font-semibold text-accent">
                             Create a free account
                           </Link>
                         </p>
@@ -513,7 +513,7 @@ export function AuthPage({
                   <section className="auth-perspective-panel">
                     <div className="mb-3 flex items-center justify-between">
                       <div>
-                        <div className="text-[14px] font-bold">
+                        <div className="text-[14px] font-semibold">
                           Enter by responsibility
                         </div>
                         <div className="mt-1 text-[13px] text-muted-foreground">
@@ -533,7 +533,7 @@ export function AuthPage({
                           }}
                           className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition ${email === account.email ? "border-foreground/25 bg-muted" : "border-border bg-muted/50 hover:border-border hover:bg-muted"}`}
                         >
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/50 font-mono text-[13px] text-muted-foreground">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-[13px] text-muted-foreground">
                             {account.name
                               .split(" ")
                               .map((part) => part[0])
@@ -541,7 +541,7 @@ export function AuthPage({
                               .slice(0, 2)}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[12px] font-bold text-foreground/80">
+                            <span className="block truncate text-[12px] font-semibold text-foreground/80">
                               {account.name} · {portalLabels[account.portal]}
                             </span>
                             <span className="mt-1 block truncate text-[13px] text-muted-foreground">
@@ -569,7 +569,7 @@ export function AuthPage({
                 onSubmit={submitRegistration}
                 className="mx-auto w-full max-w-[560px]"
               >
-                <h2 className="text-[36px] font-semibold leading-[1.05] tracking-[-.05em]">
+                <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">
                   Create your workspace
                 </h2>
                 <p className="mt-3 text-[16px] leading-6 text-foreground/80">
