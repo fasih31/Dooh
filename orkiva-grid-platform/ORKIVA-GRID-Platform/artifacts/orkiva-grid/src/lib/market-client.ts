@@ -253,12 +253,15 @@ export const createPartner = (input: { name: string; contactEmail: string }) => 
 export const revokePartner = (id: string) => post<{ partner: PartnerRow }>(`/api/market/partners/${encodeURIComponent(id)}/revoke`, {});
 
 /** Money in the currency it was charged in: AED in the UAE, SAR in Saudi Arabia, QAR in Qatar. */
-export const aed = (value: number, currency = 'AED') => `${currency} ${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+export const aed = (value: number, currency = 'AED') => {
+  const cents = Math.round(value * 100) % 100 !== 0;
+  return `${currency} ${value.toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 })}`;
+};
 /** A total over rows that may be in different currencies, e.g. "AED 1,000 + SAR 2,415". */
 export function moneyTotal(rows: Array<{ amount: number; currency?: string }>): string {
   const sums = new Map<string, number>();
   for (const row of rows) sums.set(row.currency ?? 'AED', (sums.get(row.currency ?? 'AED') ?? 0) + row.amount);
-  if (!sums.size) return aed(0);
+  if (!sums.size) return '0';
   return [...sums].map(([currency, amount]) => aed(Math.round(amount * 100) / 100, currency)).join(' + ');
 }
 export const vatLabel = (rate: number | undefined) => `VAT ${Math.round((rate ?? 0.05) * 1000) / 10}%`;
