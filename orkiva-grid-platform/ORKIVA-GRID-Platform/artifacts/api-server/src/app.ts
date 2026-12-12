@@ -4,6 +4,7 @@ import pinoHttp from "pino-http";
 import { randomUUID } from "node:crypto";
 import router from "./routes";
 import playerRouter from "./routes/player";
+import partnerRouter from "./routes/partner";
 import { logger } from "./lib/logger";
 import {
   apiNoStore,
@@ -108,6 +109,8 @@ app.use(
 // Screens sign in with their own device key and have their own limits, so the
 // player API sits outside the session-based chain below.
 app.use("/api/player", playerRouter);
+// Programmatic partners sign in with their own key, the same way.
+app.use("/api/partner", partnerRouter);
 app.use("/api", apiNoStore, apiRateLimit, mutationOriginGuard);
 // Screen photos and ad images for the AI checks need a larger body; everything else stays at 1 MB.
 app.use(["/api/ai/screen-passport", "/api/ai/content-check"], express.json({ limit: "24mb", strict: true, type: "application/json" }));

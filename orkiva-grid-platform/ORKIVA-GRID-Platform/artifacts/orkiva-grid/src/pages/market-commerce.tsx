@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import {
   adminOverview, aed, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
-  requestPayout, saveListing, when, type InvoiceRow, type ListingRow, audienceWords, views,
+  requestPayout, saveListing, when, listPartners, createPartner, revokePartner, type InvoiceRow, type ListingRow, audienceWords, views,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { registerScreen, updatePermit } from '@/lib/governance-client';
@@ -359,6 +359,49 @@ export function TeamPage() {
 
 // ------------------------------------------------------------------ ORKIVA team: admin
 
+/** Programmatic partners: the team gives an exchange or DSP a key to read screens and send orders. */
+function PartnersPanel() {
+  const partners = useLoad(() => listPartners());
+  const [form, setForm] = useState({ name: '', contactEmail: '' });
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [key, setKey] = useState('');
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true); setProblem(''); setKey('');
+    try {
+      const made = await createPartner({ name: form.name.trim(), contactEmail: form.contactEmail.trim() });
+      setKey(made.key);
+      setForm({ name: '', contactEmail: '' });
+      await partners.refresh();
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+  const revoke = async (id: string) => {
+    setBusy(true); setProblem('');
+    try { await revokePartner(id); await partners.refresh(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+  return <section className={card} data-testid="partners-panel">
+    <b className="text-[14px]">Programmatic partners</b>
+    <p className="mt-1 text-[12px] text-muted-foreground">An exchange or DSP reads your screens with their floor price per 1000 views and sends orders through the partner API. Their orders still go through the content check and the regulator, and are billed to the partner.</p>
+    <Problem text={partners.error} onRetry={partners.refresh} />
+    {(partners.data ?? []).length > 0 && <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[520px] text-[12px]"><thead><tr className="text-left text-muted-foreground"><th className="py-2">Partner</th><th>Key starts</th><th>Last used</th><th /></tr></thead><tbody>
+      {partners.data!.map((p) => <tr key={p.id} className="border-t border-border"><td className="py-2"><b>{p.name}</b><span className="block text-muted-foreground">{p.contactEmail}</span></td><td className="font-mono">{p.keyPrefix}…</td><td>{p.lastUsedAt ? when(p.lastUsedAt) : 'Not yet'}</td>
+        <td className="text-right">{p.status === 'active' ? <button className={quiet} disabled={busy} onClick={() => void revoke(p.id)}>Turn off key</button> : <span className="text-muted-foreground">Turned off</span>}</td></tr>)}
+    </tbody></table></div>}
+    <form className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={submit}>
+      <label><span className={label}>Partner name</span><input className={field} required minLength={2} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="input-partner-name" /></label>
+      <label><span className={label}>Contact email</span><input className={field} required type="email" value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} data-testid="input-partner-email" /></label>
+      <button className={primary} disabled={busy} data-testid="button-add-partner">Add partner</button>
+    </form>
+    <Problem text={problem} />
+    {key && <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[12px]" data-testid="partner-key">
+      <b>Copy this key now. It won't be shown again.</b>
+      <code className="mt-1 block break-all font-mono">{key}</code>
+      <span className="mt-1 block text-muted-foreground">The partner sends it as "Authorization: Partner &lt;key&gt;" to /api/partner/inventory and /api/partner/orders.</span>
+    </div>}
+  </section>;
+}
+
 function InvitePeople() {
   const { session } = useWorkspace();
   const [form, setForm] = useState({ email: '', name: '', kind: 'regulator' as 'regulator' | 'team', organizationName: '' });
@@ -452,6 +495,8 @@ export function AdminOverviewPage() {
         </div>)}</div>}
 
         <CommissionPanel organizations={data.data.organizations} onSaved={data.refresh} />
+
+        <PartnersPanel />
 
         <InvitePeople />
 
