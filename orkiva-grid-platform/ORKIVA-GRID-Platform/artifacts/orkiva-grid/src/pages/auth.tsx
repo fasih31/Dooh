@@ -301,26 +301,26 @@ export function AuthPage({
           </div>
           <div className="relative my-auto max-w-xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#7457ff]/30 bg-[#7457ff]/10 px-3 py-1.5 font-mono text-[9px] tracking-[.16em] text-[#a99cff]">
-              <Sparkles size={12} /> ONE IDENTITY · ASSIGNED PERSPECTIVES
+              <Sparkles size={12} /> UAE AND SAUDI ARABIA
             </div>
             <h1 className="text-[clamp(44px,5vw,68px)] font-extrabold leading-[.95] tracking-[-.07em]">
-              Enter your role.
+              Book city screens.
               <br />
               <span className="text-[#42e2d0]">
-                Not someone else’s dashboard.
+                Or earn from yours.
               </span>
             </h1>
             <p className="mt-6 max-w-lg text-[15px] leading-7 text-white/48">
-              Your session opens only the perspectives your organization
-              assigned. Every switch is authorized, rotated and written to the
-              audit trail.
+              Brands describe who they want to reach and book screens in a few
+              minutes. Screen owners list their screens and get paid. Every ad
+              is approved by the government before it plays.
             </p>
             <div className="mt-10 grid gap-3 sm:grid-cols-2">
               {[
-                ["Server-verified role", ShieldCheck],
-                ["Organization boundary", Building2],
-                ["Audited actions", KeyRound],
-                ["Governed AI authority", Sparkles],
+                ["Government-approved ads", ShieldCheck],
+                ["Pay only once approved", Building2],
+                ["Your team, your access", KeyRound],
+                ["AI picks the screens", Sparkles],
               ].map(([label, Icon]) => (
                 <div
                   key={String(label)}

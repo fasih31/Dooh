@@ -22,11 +22,11 @@ export const quiet = `${button} border border-border bg-card text-foreground hov
 export const field = 'w-full min-w-0 rounded-lg border border-border bg-background px-3 py-2.5 text-[16px] outline-none focus:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/30 sm:text-[13px]';
 export const label = 'mb-1.5 block text-[11px] font-bold text-muted-foreground';
 
-export function Page({ title, intro, children, testId }: { title: string; intro: string; children: ReactNode; testId: string }) {
+export function Page({ title, intro, children, testId }: { title: string; intro?: string; children: ReactNode; testId: string }) {
   return <div className="mx-auto max-w-[1080px] space-y-5" data-testid={testId}>
     <header>
       <h1 className="text-[clamp(26px,3.4vw,38px)] font-extrabold tracking-[-.05em]">{title}</h1>
-      <p className="mt-2 max-w-2xl text-[13px] leading-6 text-muted-foreground">{intro}</p>
+      {intro && <p className="mt-2 max-w-2xl text-[14px] leading-6 text-muted-foreground">{intro}</p>}
     </header>
     {children}
   </div>;
@@ -141,7 +141,7 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
         </li>)}</ul>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button type="button" className="rounded-lg border border-primary/50 px-3 py-1.5 text-[12px] font-bold text-primary hover:bg-primary/10" onClick={() => { onUse(plan, result); setUsed(plan.id); }} data-testid={`button-use-${plan.id}`}>Use this plan</button>
-          {used === plan.id && <span className="text-[11px] text-emerald-600">Screens, dates and hours are filled in below. Add your ad and send it.</span>}
+          {used === plan.id && <span className="text-[11px] text-emerald-600">Screens, dates and hours are picked. Press Next.</span>}
         </div>
       </div>)}
     </div>}
@@ -153,7 +153,6 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
 export function SendAdPage() {
   const screens = useLoad(() => bookableScreens().then((r) => r.screens));
   const packages = useLoad(() => audiencePackages());
-  const mine = useLoad(() => listSubmissions().then((r) => r.submissions));
   const [title, setTitle] = useState('');
   const [copy, setCopy] = useState('');
   const [file, setFile] = useState<{ name: string; dataUrl: string } | null>(null);
@@ -173,6 +172,7 @@ export function SendAdPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState<Stored<Submission> | null>(null);
+  const [step, setStep] = useState(0);
   const [price, setPrice] = useState<Quote | null>(null);
   const [priceProblem, setPriceProblem] = useState('');
 
@@ -223,7 +223,6 @@ export function SendAdPage() {
       });
       setSent(result);
       setFile(null); setPicked([]); setCopy('');
-      void mine.refresh();
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'The ad could not be sent');
     } finally {
@@ -231,19 +230,66 @@ export function SendAdPage() {
     }
   };
 
-  return <Page testId="send-ad" title="Send an ad for approval" intro="Upload the ad, pick the screens and dates, and send it. ORKIVA checks it against the UAE content rules first, then the regulator approves or refuses it. Only approved ads can play.">
-    <AiPlanner onUse={usePlan} />
-    <div className="mt-5 grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
-      <section className={`${card} space-y-4`}>
-        <div className="text-[13px] font-extrabold">1. The ad</div>
-        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[12px] text-muted-foreground hover:border-primary/40">
-          <Upload size={18} />
-          {file ? <span className="font-bold text-foreground">{file.name}</span> : <span>Choose an image or video (PNG, JPG, WEBP, MP4 or WEBM, up to 8 MB)</span>}
-          <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
-        </label>
-        <div><span className={label}>Name</span><input className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-testid="input-ad-title" /></div>
-        <div><span className={label}>Words on the ad (helps the check)</span><textarea className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} placeholder="e.g. Winter sale, 30% off at Northstar" /></div>
-        <div className="text-[13px] font-extrabold">2. When</div>
+  const steps = ['Who and where', 'When', 'Your ad', 'Check and send'] as const;
+  const canNext = step === 0 ? picked.length > 0 : step === 1 ? Boolean(from && to) && !priceProblem : step === 2 ? Boolean(file && title.trim()) : true;
+  const why = step === 0 ? 'Pick at least one screen, or use an AI plan.' : step === 1 ? (priceProblem || 'Set the dates.') : 'Add the ad file and a name.';
+  const pickedScreens = (screens.data ?? []).filter((s) => picked.includes(s.id));
+  if (sent) return <Page testId="send-ad" title="Sent for approval">
+    <section className={`${card} space-y-3`} data-testid="send-ad-done">
+      <div className="text-[13px]">
+          <div className={`font-bold ${verdictTone[sent.data.check.verdict]}`}>Sent. Content check: {verdictText[sent.data.check.verdict]}</div>
+          <p className="mt-1 text-muted-foreground">{sent.data.check.summary}</p>
+      </div>
+      <ol className="space-y-1.5 text-[13px]">
+        <li><b>1.</b> The government reviews it. We email you the answer, usually within a day.</li>
+        <li><b>2.</b> Once approved you get the invoice. Pay it before the start date.</li>
+        <li><b>3.</b> The ad plays only after it is paid. You pay nothing if it's refused.</li>
+      </ol>
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Link href="/campaigns" className={primary} data-testid="button-see-ads">See your ads</Link>
+        <button type="button" className={quiet} onClick={() => { setSent(null); setStep(0); }}>Book more screens</button>
+      </div>
+    </section>
+  </Page>;
+  return <Page testId="send-ad" title="Book screens">
+    <ol className="grid grid-cols-4 gap-1.5" aria-label="Steps" data-testid="send-ad-steps">
+      {steps.map((name, index) => <li key={name}>
+        <button type="button" disabled={index > step} onClick={() => setStep(index)} aria-current={index === step ? 'step' : undefined} className="w-full text-left disabled:cursor-default">
+          <span className={`block h-1.5 rounded-full ${index <= step ? 'bg-primary' : 'bg-muted'}`} />
+          <span className={`mt-1.5 block truncate text-[12px] font-semibold ${index === step ? 'text-foreground' : 'text-muted-foreground'}`}><span className="hidden sm:inline">{index + 1}. </span>{name}</span>
+        </button>
+      </li>)}
+    </ol>
+    {step === 0 && <>
+      <AiPlanner onUse={usePlan} />
+      <section className={`${card} space-y-3`}>
+        <div className="flex items-center justify-between"><div className="text-[14px] font-extrabold">Or pick screens yourself</div><span className="text-[12px] text-muted-foreground" data-testid="picked-count">{picked.length} picked</span></div>
+        {(packages.data ?? []).length > 0 && <div data-testid="audience-packages">
+          <span className={label}>Or reach an audience</span>
+          <div className="flex flex-wrap gap-1.5">{packages.data!.map((p) => <button key={p.id} type="button" title={`${p.description}. ${p.screens.length} screens in ${p.areas.join(', ')}`}
+            className={`rounded-full border px-3 py-1 text-[11px] font-bold ${p.screens.every((id) => picked.includes(id)) ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/40'}`}
+            onClick={() => { setPicked([...new Set([...picked, ...p.screens.filter((id) => !country || screenCountry.get(id) === country)])]); if (p.hours && !hours.start && !hours.end) setHours(p.hours); }} data-testid={`package-${p.id}`}>
+            {p.name} · {p.screens.length}</button>)}</div>
+          <p className="mt-1 text-[11px] text-muted-foreground">Groups ORKIVA makes from where screens are and when they're on. Tapping one adds its screens{packages.data!.some((p) => p.hours) ? ' and, if you set none, its best hours' : ''}.</p>
+        </div>}
+        <div className={countries.length > 1 ? 'grid gap-2 sm:grid-cols-2' : ''}>
+          {countries.length > 1 && <select className={field} value={country} onChange={(e) => { setCountry(e.target.value); setArea(''); }} data-testid="select-country" aria-label="Country"><option value="">All countries</option>{countries.map((c) => <option key={c} value={c}>{countryName(c as 'AE')}</option>)}</select>}
+          <select className={field} value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area"><option value="">All areas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
+        </div>
+        {countries.length > 1 && <p className="text-[11px] text-muted-foreground">Book one country at a time. Each country has its own currency, VAT and regulator.</p>}
+        <Problem text={screens.error} onRetry={screens.refresh} />
+        {!screens.data ? (screens.error ? null : <Loading />) : shown.length === 0 ? <p className="text-[12px] text-muted-foreground">No screens are open for booking yet. A screen needs a valid permit and a price from its owner.</p> : <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
+          {shown.map((s: BookableScreen) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[12px] ${picked.includes(s.id) ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
+            <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
+            <span className="min-w-0 flex-1"><span className="block truncate font-bold">{s.name}</span><span className="text-muted-foreground">{s.area} · {s.venue} · {s.owner}</span>{describeScreen(s.details) && <span className="block text-[11px] text-muted-foreground">{describeScreen(s.details)}</span>}</span>
+            <span className="shrink-0 text-right font-bold">{aed(s.dailyAed, s.currency)}<span className="font-normal text-muted-foreground"> a day</span><span className="block text-[11px] font-normal text-muted-foreground">{views(s.dailyViews)} people a day</span></span>
+          </label>)}
+        </div>}
+        {shown.length > 0 && <button type="button" className="text-[11px] font-bold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
+      </section>
+    </>}
+    {step === 1 && <section className={`${card} space-y-4`}>
+      <div className="text-[14px] font-extrabold">When should it play?</div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><span className={label}>From</span><input type="datetime-local" className={field} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
           <div><span className={label}>To</span><input type="datetime-local" className={field} value={to} onChange={(e) => setTo(e.target.value)} /></div>
@@ -267,32 +313,27 @@ export function SendAdPage() {
           </div>
           <p className="mt-2 text-muted-foreground">Live values: {'{temperature}'}, {'{time}'}, {'{iftar}'} (time to iftar), {'{score}'}, {'{countdown:2026-12-31T23:59}'}, {'{days_to:2026-12-31}'}. The regulator approves the wording and the moment with the ad; the screen fills in only the values.</p>
         </details>
-      </section>
-      <section className={`${card} space-y-3`}>
-        <div className="flex items-center justify-between"><div className="text-[13px] font-extrabold">3. Screens</div><span className="text-[11px] text-muted-foreground">{picked.length} picked</span></div>
-        {(packages.data ?? []).length > 0 && <div data-testid="audience-packages">
-          <span className={label}>Or reach an audience</span>
-          <div className="flex flex-wrap gap-1.5">{packages.data!.map((p) => <button key={p.id} type="button" title={`${p.description}. ${p.screens.length} screens in ${p.areas.join(', ')}`}
-            className={`rounded-full border px-3 py-1 text-[11px] font-bold ${p.screens.every((id) => picked.includes(id)) ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/40'}`}
-            onClick={() => { setPicked([...new Set([...picked, ...p.screens.filter((id) => !country || screenCountry.get(id) === country)])]); if (p.hours && !hours.start && !hours.end) setHours(p.hours); }} data-testid={`package-${p.id}`}>
-            {p.name} · {p.screens.length}</button>)}</div>
-          <p className="mt-1 text-[11px] text-muted-foreground">Groups ORKIVA makes from where screens are and when they're on. Tapping one adds its screens{packages.data!.some((p) => p.hours) ? ' and, if you set none, its best hours' : ''}.</p>
-        </div>}
-        <div className={countries.length > 1 ? 'grid gap-2 sm:grid-cols-2' : ''}>
-          {countries.length > 1 && <select className={field} value={country} onChange={(e) => { setCountry(e.target.value); setArea(''); }} data-testid="select-country" aria-label="Country"><option value="">All countries</option>{countries.map((c) => <option key={c} value={c}>{countryName(c as 'AE')}</option>)}</select>}
-          <select className={field} value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area"><option value="">All areas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
-        </div>
-        {countries.length > 1 && <p className="text-[11px] text-muted-foreground">Book one country at a time. Each country has its own currency, VAT and regulator.</p>}
-        <Problem text={screens.error} onRetry={screens.refresh} />
-        {!screens.data ? (screens.error ? null : <Loading />) : shown.length === 0 ? <p className="text-[12px] text-muted-foreground">No screens are open for booking yet. A screen needs a valid permit and a price from its owner.</p> : <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
-          {shown.map((s: BookableScreen) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[12px] ${picked.includes(s.id) ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
-            <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
-            <span className="min-w-0 flex-1"><span className="block truncate font-bold">{s.name}</span><span className="text-muted-foreground">{s.area} · {s.venue} · {s.owner}</span>{describeScreen(s.details) && <span className="block text-[11px] text-muted-foreground">{describeScreen(s.details)}</span>}</span>
-            <span className="shrink-0 text-right font-bold">{aed(s.dailyAed, s.currency)}<span className="font-normal text-muted-foreground"> a day</span><span className="block text-[11px] font-normal text-muted-foreground">{views(s.dailyViews)} people a day</span></span>
-          </label>)}
-        </div>}
-        {shown.length > 0 && <button type="button" className="text-[11px] font-bold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
-        <Problem text={priceProblem} />
+      <Problem text={priceProblem} />
+    </section>}
+    {step === 2 && <section className={`${card} space-y-4`}>
+      <div className="text-[14px] font-extrabold">Add your ad</div>
+        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[12px] text-muted-foreground hover:border-primary/40">
+          <Upload size={18} />
+          {file ? <span className="font-bold text-foreground">{file.name}</span> : <span>Choose an image or video (PNG, JPG, WEBP, MP4 or WEBM, up to 8 MB)</span>}
+          <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
+        </label>
+        <div><span className={label}>Name</span><input className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-testid="input-ad-title" /></div>
+        <div><span className={label}>Words on the ad (helps the check)</span><textarea className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} placeholder="e.g. Winter sale, 30% off at Northstar" /></div>
+      <p className="text-[12px] text-muted-foreground">ORKIVA checks it against the content rules before the government sees it, so you can fix problems early. Ads need Arabic text in the UAE and Saudi Arabia.</p>
+    </section>}
+    {step === 3 && <section className={`${card} space-y-3`}>
+      <div className="text-[14px] font-extrabold">Check and send</div>
+      <div className="grid gap-2 text-[13px] sm:grid-cols-2">
+        <div><span className="text-muted-foreground">Ad: </span><b>{title}</b>{file ? ` (${file.name})` : ''}</div>
+        <div><span className="text-muted-foreground">Dates: </span>{from.replace('T', ' ')} to {to.replace('T', ' ')}{hours.start && hours.end ? `, ${hours.start} to ${hours.end} daily` : ''}</div>
+        <div className="sm:col-span-2"><span className="text-muted-foreground">Screens: </span>{pickedScreens.map((s) => `${s.name} (${s.area})`).join(', ')}</div>
+      </div>
+      <Problem text={priceProblem} />
         {price && <div className="rounded-lg border border-border p-3 text-[12px]" data-testid="send-ad-quote">
           <div className="flex justify-between gap-3"><span className="text-muted-foreground">{price.days} {price.days === 1 ? 'day' : 'days'} on {price.lines.length} {price.lines.length === 1 ? 'screen' : 'screens'}{price.dayShare < 1 ? `, ${Math.round(price.dayShare * 100)}% of each day` : ''}</span><span className="whitespace-nowrap">{aed(price.subtotalAed, price.currency)}</span></div>
           {price.serviceFeeAed > 0 && <div className="flex justify-between"><span className="text-muted-foreground">ORKIVA service fee {percentText(price.brandFeeRate)}</span><span>{aed(price.serviceFeeAed, price.currency)}</span></div>}
@@ -301,27 +342,15 @@ export function SendAdPage() {
           {price.views > 0 && <div className="mt-1 flex justify-between text-muted-foreground" data-testid="send-ad-views"><span>Expected views{price.lines.some((l) => l.audienceSource === 'estimate') ? ' (partly ORKIVA estimates)' : ''}</span><span>{views(price.views)}{price.cpmAed !== null ? ` · ${aed(price.cpmAed, price.currency)} per 1000` : ''}</span></div>}
           <p className="mt-1 text-muted-foreground">The slots are held while the regulator reviews it. You get the invoice when it's approved and pay before it starts; the ad plays only once paid. You pay nothing if it's refused.</p>
         </div>}
-        <Problem text={error} />
-        <button className={`${primary} w-full`} disabled={busy} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Check and send</button>
-        {sent && <div className="rounded-lg border border-border p-3 text-[12px]">
-          <div className={`font-bold ${verdictTone[sent.data.check.verdict]}`}>Sent. Content check: {verdictText[sent.data.check.verdict]}</div>
-          <p className="mt-1 text-muted-foreground">{sent.data.check.summary}</p>
-        </div>}
-      </section>
-    </div>
-    <section className={card}>
-      <div className="flex items-center justify-between"><div className="text-[13px] font-extrabold">Your ads</div><Link href="/campaigns" className="text-[11px] font-bold text-primary">Details and cancelling</Link></div>
-      <Problem text={mine.error} onRetry={mine.refresh} />
-      {!mine.data ? (mine.error ? null : <Loading />) : mine.data.length === 0 ? <p className="mt-2 text-[12px] text-muted-foreground">Nothing sent yet.</p> : <div className="mt-3 divide-y divide-border">
-        {mine.data.map((s) => <div key={s.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[12px]">
-          <span className="min-w-0 flex-1 font-bold">{s.data.title}</span>
-          <span className="text-muted-foreground">{s.data.screens.length} screens · {when(s.createdAt)}{s.data.price ? ` · ${aed(s.data.price.totalAed, s.data.price.currency)}` : ''}{s.data.country && s.data.country !== 'AE' ? ` · ${countryName(s.data.country)}` : ''}</span>
-          {s.status === 'approved' && s.data.invoiceId && <Link href="/billing" className="text-[11px] font-bold text-primary">Invoice</Link>}
-          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${s.status === 'approved' ? 'bg-emerald-500/10 text-emerald-500' : s.status === 'refused' ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-500'}`}>{s.status === 'waiting' ? 'Waiting for the regulator' : s.status === 'approved' ? 'Approved' : s.status === 'cancelled' ? 'Cancelled' : 'Refused'}</span>
-          {s.data.decision?.note && <span className="basis-full text-muted-foreground">Regulator's note: {s.data.decision.note}</span>}
-        </div>)}
-      </div>}
-    </section>
+      <Problem text={error} />
+      <button className={`${primary} w-full py-3 text-[14px]`} disabled={busy || !price} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Send for approval</button>
+    </section>}
+    {step < 3 && <div className="sticky bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 rounded-xl border border-border bg-background/95 p-3 backdrop-blur md:bottom-4" data-testid="send-ad-footer">
+      {step > 0 && <button type="button" className={quiet} onClick={() => setStep(step - 1)}>Back</button>}
+      <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{canNext ? (price ? <>Total so far <b className="text-foreground">{aed(price.totalAed, price.currency)}</b></> : `${picked.length} ${picked.length === 1 ? 'screen' : 'screens'} picked`) : why}</span>
+      <button type="button" className={primary} disabled={!canNext} onClick={() => setStep(step + 1)} data-testid="button-next-step">Next</button>
+    </div>}
+    {step === 3 && <button type="button" className={quiet} onClick={() => setStep(2)}>Back</button>}
   </Page>;
 }
 
