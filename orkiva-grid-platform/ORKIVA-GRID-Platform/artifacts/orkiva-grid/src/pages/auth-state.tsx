@@ -311,10 +311,10 @@ export function AuthStatePage() {
   const [value, setValue] = useState("");
   if (!config)
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#070812] text-white">
+      <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
         <Link
           href="/sign-in"
-          className="rounded-lg bg-[#7457ff] px-4 py-3 text-[11px] font-bold"
+          className="rounded-lg bg-foreground px-4 py-3 text-[13px] font-bold"
         >
           Return to sign in
         </Link>
@@ -324,32 +324,32 @@ export function AuthStatePage() {
     import.meta.env.DEV || import.meta.env.VITE_REFERENCE_AUTH === "true";
   if (!referenceAuth)
     return (
-      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#070812] px-5 py-12 text-white">
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-5 py-12 text-foreground">
         <div className="absolute inset-0 opacity-[.13] [background-image:linear-gradient(rgba(255,255,255,.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.08)_1px,transparent_1px)] [background-size:50px_50px]" />
-        <div className="relative w-full max-w-[520px] rounded-3xl border border-white/[.1] bg-[#0c0e1a]/95 p-7 shadow-[0_35px_100px_rgba(0,0,0,.55)] sm:p-9">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#7457ff]/15 text-[#a99cff]">
+        <div className="relative w-full max-w-[520px] rounded-3xl border border-border bg-card p-7 shadow-sm sm:p-9">
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted text-foreground">
             <ShieldCheck size={22} />
           </span>
-          <div className="mt-6 font-mono text-[11px] uppercase tracking-[.16em] text-[#2dd4bf]">
+          <div className="mt-6 font-mono text-[13px] uppercase tracking-[.16em] text-emerald-600">
             PRODUCTION IDENTITY BOUNDARY
           </div>
-          <h1 className="mt-3 text-[32px] font-extrabold leading-[1.05] tracking-[-.05em]">
+          <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-.05em]">
             Managed by your organization.
           </h1>
-          <p className="mt-4 text-[14px] leading-6 text-white/58">
+          <p className="mt-4 text-[14px] leading-6 text-muted-foreground">
             Password recovery, verification, invitations, MFA and device
             challenges are completed through Microsoft Entra. ORKIVA does not
             simulate or locally complete this security action in production.
           </p>
           <a
             href={apiUrl("/api/auth/oidc/start")}
-            className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7457ff] px-5 py-3 text-[14px] font-extrabold"
+            className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-5 py-3 text-[14px] font-semibold"
           >
             Continue with organization SSO <ArrowRight size={16} />
           </a>
           <Link
             href="/"
-            className="mt-4 inline-flex w-full items-center justify-center text-[13px] font-bold text-white/45 hover:text-white"
+            className="mt-4 inline-flex w-full items-center justify-center text-[13px] font-bold text-muted-foreground hover:text-foreground"
           >
             Return to ORKIVA GRID
           </Link>
@@ -374,45 +374,45 @@ export function AuthStatePage() {
         ? "password"
         : "text";
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#070812] px-5 py-12 text-white">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-5 py-12 text-foreground">
       <div className="absolute inset-0 opacity-[.13] [background-image:linear-gradient(rgba(255,255,255,.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.08)_1px,transparent_1px)] [background-size:50px_50px]" />
-      <div className="absolute left-[15%] top-[20%] h-80 w-80 rounded-full bg-[#7457ff]/20 blur-3xl" />
+      <div className="absolute left-[15%] top-[20%] h-80 w-80 rounded-full bg-muted blur-3xl" />
       <div className="relative w-full max-w-[470px]">
         <Link
           href="/sign-in"
-          className="mb-6 inline-flex items-center gap-2 text-[10px] font-bold text-white/42 hover:text-white"
+          className="mb-6 inline-flex items-center gap-2 text-[13px] font-bold text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft size={13} /> Back to sign in
         </Link>
-        <div className="rounded-3xl border border-white/[.1] bg-[#0c0e1a]/95 p-6 shadow-[0_35px_100px_rgba(0,0,0,.55)] sm:p-8">
+        <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
           <span
-            className={`flex h-11 w-11 items-center justify-center rounded-xl ${config.tone === "warning" ? "bg-orange-400/10 text-orange-300" : config.tone === "success" ? "bg-[#2dd4bf]/10 text-[#2dd4bf]" : "bg-[#7457ff]/15 text-[#a99cff]"}`}
+            className={`flex h-11 w-11 items-center justify-center rounded-xl ${config.tone === "warning" ? "bg-orange-400/10 text-orange-600" : config.tone === "success" ? "bg-emerald-500/10 text-emerald-600" : "bg-muted text-foreground"}`}
           >
             <Icon size={20} />
           </span>
-          <div className="mt-6 font-mono text-[8px] uppercase tracking-[.18em] text-white/28">
+          <div className="mt-6 text-[12px] font-medium text-muted-foreground">
             {config.code} · ACCOUNT SECURITY
           </div>
-          <h1 className="mt-3 text-[28px] font-extrabold leading-[1.05] tracking-[-.05em]">
+          <h1 className="mt-3 text-[28px] font-semibold leading-[1.05] tracking-[-.05em]">
             {config.title}
           </h1>
-          <p className="mt-3 text-[11px] leading-5 text-white/42">
+          <p className="mt-3 text-[13px] leading-5 text-muted-foreground">
             {config.description}
           </p>
           {complete ? (
-            <div className="mt-7 rounded-xl border border-[#2dd4bf]/20 bg-[#2dd4bf]/[.07] p-4">
-              <CheckCircle2 size={18} className="text-[#2dd4bf]" />
-              <div className="mt-3 text-[11px] font-bold">
+            <div className="mt-7 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+              <CheckCircle2 size={18} className="text-emerald-600" />
+              <div className="mt-3 text-[13px] font-bold">
                 Reference state completed
               </div>
-              <p className="mt-1 text-[9px] leading-4 text-white/38">
+              <p className="mt-1 text-[12px] leading-4 text-muted-foreground">
                 The interaction, success state and recovery path are
                 implemented. External email, SMS, identity-provider and support
                 delivery require commissioned providers.
               </p>
               <Link
                 href="/sign-in"
-                className="mt-4 inline-flex items-center gap-2 text-[9px] font-bold text-[#9b8aff]"
+                className="mt-4 inline-flex items-center gap-2 text-[12px] font-bold text-accent"
               >
                 Continue to sign in <ArrowRight size={12} />
               </Link>
@@ -433,13 +433,13 @@ export function AuthStatePage() {
                 </label>
               )}
               <button
-                className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-[11px] font-extrabold ${config.field && config.field !== "none" ? "mt-4" : ""} ${config.tone === "warning" ? "bg-orange-500 text-white" : "bg-[#7457ff] text-white"}`}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-[13px] font-semibold ${config.field && config.field !== "none" ? "mt-4" : ""} ${config.tone === "warning" ? "bg-orange-500 text-background" : "bg-foreground text-background"}`}
               >
                 {config.action} <ArrowRight size={13} />
               </button>
             </form>
           )}
-          <div className="mt-5 border-t border-white/[.08] pt-4 text-[8px] leading-4 text-white/25">
+          <div className="mt-5 border-t border-border pt-4 text-[12px] leading-4 text-muted-foreground">
             Never share a password, OTP or recovery code. ORKIVA support will
             not ask for one.
           </div>

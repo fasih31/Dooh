@@ -13,10 +13,10 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZon
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : 'Something went wrong');
 
 function InvoiceState({ row }: { row: InvoiceRow }) {
-  if (row.status === 'void') return <span className="rounded-full bg-muted px-2 py-0.5 text-[13px] font-bold text-muted-foreground">Cancelled, nothing to pay</span>;
-  if (row.status === 'paid') return <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[13px] font-bold text-emerald-600">Paid</span>;
-  if (row.overdue) return <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[13px] font-bold text-destructive">Overdue</span>;
-  return <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[13px] font-bold text-amber-600">Due {day(row.data.dueOn)}</span>;
+  if (row.status === 'void') return <span className="rounded-full bg-muted px-2 py-0.5 text-[13px] font-medium text-muted-foreground">Cancelled, nothing to pay</span>;
+  if (row.status === 'paid') return <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[13px] font-medium text-emerald-600">Paid</span>;
+  if (row.overdue) return <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[13px] font-medium text-destructive">Overdue</span>;
+  return <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[13px] font-medium text-amber-600">Due {day(row.data.dueOn)}</span>;
 }
 
 // ------------------------------------------------------------------ owners and team: prices and slots
@@ -104,9 +104,9 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div><b className="text-[14px]">{row.name}</b><div className="text-[14px] text-muted-foreground">{row.area} · {row.venue} · {row.owner}</div></div>
       <div className="text-right text-[13px] text-muted-foreground">
-        <div className={row.permitStatus === 'valid' ? 'text-emerald-600' : 'font-bold text-amber-600'}>{permitWords[row.permitStatus] ?? `Permit: ${row.permitStatus}`}</div>
+        <div className={row.permitStatus === 'valid' ? 'text-emerald-600' : 'font-semibold text-amber-600'}>{permitWords[row.permitStatus] ?? `Permit: ${row.permitStatus}`}</div>
         <div>{row.bookedNow} booked right now</div>
-        {!current && <div className="font-bold text-amber-600">Not listed yet, brands can't book it</div>}
+        {!current && <div className="font-semibold text-amber-600">Not listed yet, brands can't book it</div>}
       </div>
     </div>
     <div className="mt-3 grid gap-3 sm:grid-cols-4">
@@ -125,7 +125,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     </div>
     {country !== 'AE' && <p className="mt-1 text-[13px] text-muted-foreground">Priced in {money}, {country === 'SA' ? '15%' : 'no'} VAT. Local regulator.</p>}
     <details className="mt-3 rounded-lg border border-border p-3" open={!current}>
-      <summary className="cursor-pointer text-[14px] font-bold">Where it is and what it is</summary>
+      <summary className="cursor-pointer text-[14px] font-semibold">Where it is and what it is</summary>
       <p className="mt-1 text-[13px] text-muted-foreground">Skip what you don't know.</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label><span className={label}>Building or mall</span><input className={field} maxLength={120} placeholder="e.g. Marina Mall" value={details.building} onChange={(e) => setDetail({ building: e.target.value })} /></label>
@@ -141,7 +141,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       <p className="mt-2 text-[13px] text-muted-foreground">Empty means on all day.</p>
       <fieldset className="mt-3" data-testid={`nearby-${row.screenId}`}>
         <legend className={label}>What's nearby</legend>
-        <div className="flex flex-wrap gap-1.5">{NEARBY.map(([id, words]) => <label key={id} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] focus-within:ring-2 focus-within:ring-primary/30 ${nearby.includes(id) ? 'border-primary bg-primary/10 font-bold text-primary' : 'border-border'}`}>
+        <div className="flex flex-wrap gap-1.5">{NEARBY.map(([id, words]) => <label key={id} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] focus-within:ring-2 focus-within:ring-primary/30 ${nearby.includes(id) ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border'}`}>
           <input type="checkbox" className="sr-only" checked={nearby.includes(id)} onChange={() => setNearby((now) => now.includes(id) ? now.filter((x) => x !== id) : [...now, id])} data-testid={`nearby-${row.screenId}-${id}`} />{words}</label>)}</div>
       </fieldset>
     </details>
@@ -254,19 +254,19 @@ export function BillingPage() {
             <InvoiceState row={row} />
           </div>
           <table className="mt-3 w-full text-[14px]"><tbody>
-            {row.data.lines.map((line) => <tr key={line.screenId} className="border-t border-border"><td className="py-1.5">{line.screenName}<span className="text-muted-foreground"> · {line.area}</span></td><td className="whitespace-nowrap py-1.5 pl-2 text-right">{line.days} days × {aed(line.dailyAed, row.data.currency)}</td><td className="whitespace-nowrap py-1.5 pl-2 text-right font-bold">{aed(line.amountAed, row.data.currency)}</td></tr>)}
+            {row.data.lines.map((line) => <tr key={line.screenId} className="border-t border-border"><td className="py-1.5">{line.screenName}<span className="text-muted-foreground"> · {line.area}</span></td><td className="whitespace-nowrap py-1.5 pl-2 text-right">{line.days} days × {aed(line.dailyAed, row.data.currency)}</td><td className="whitespace-nowrap py-1.5 pl-2 text-right font-semibold">{aed(line.amountAed, row.data.currency)}</td></tr>)}
             {(row.data.serviceFeeAed ?? 0) > 0 && <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right text-muted-foreground">ORKIVA service fee{row.data.brandFeeRate !== undefined ? ` ${percentText(row.data.brandFeeRate)}` : ''}</td><td className="py-1.5 text-right">{aed(row.data.serviceFeeAed ?? 0, row.data.currency)}</td></tr>}
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right text-muted-foreground">{vatLabel(row.data.vatRate)}{row.data.country && row.data.country !== 'AE' ? ` (${countryName(row.data.country)})` : ''}</td><td className="py-1.5 text-right">{aed(row.data.vatAed, row.data.currency)}</td></tr>
-            <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right font-bold">Total</td><td className="py-1.5 text-right text-[14px] font-extrabold">{aed(row.data.totalAed, row.data.currency)}</td></tr>
+            <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right font-semibold">Total</td><td className="py-1.5 text-right text-[14px] font-semibold">{aed(row.data.totalAed, row.data.currency)}</td></tr>
           </tbody></table>
           {row.status === 'paid' && row.data.payment && <p className="mt-2 text-[14px] text-muted-foreground">Paid {when(row.data.payment.at)} · reference {row.data.payment.reference}{row.data.payment.live ? '' : ' (test ledger, no real money moved)'}</p>}
           {row.status === 'due' && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? 'Paying…' : `Pay ${aed(row.data.totalAed, row.data.currency)}`}</button>}
         </div>)}
       </div>
-      <h2 className="pt-4 text-[20px] font-extrabold tracking-[-.02em]">Your bookings</h2>
-      {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>No bookings yet. <Link href="/market-map" className="font-bold text-primary">Pick screens on the map</Link>.</div> :
+      <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">Your bookings</h2>
+      {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>No bookings yet. <Link href="/market-map" className="font-semibold text-primary">Pick screens on the map</Link>.</div> :
         <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Ad</th><th className="p-3">Dates</th><th className="p-3">Screens</th><th className="p-3">State</th><th className="p-3 text-right">Before VAT</th></tr></thead><tbody>
-          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-bold">{b.data.title}</td><td className="p-3">{day(b.data.from)} to {day(b.data.to)}</td><td className="p-3">{b.data.lines.map((l) => l.screenName).join(', ')}</td>
+          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.title}</td><td className="p-3">{day(b.data.from)} to {day(b.data.to)}</td><td className="p-3">{b.data.lines.map((l) => l.screenName).join(', ')}</td>
             <td className="p-3">{b.status === 'held' ? 'Waiting for approval' : b.status === 'confirmed' ? 'Booked' : 'Released, not running'}</td><td className="p-3 text-right">{aed(b.data.subtotalAed, b.data.currency)}</td></tr>)}
         </tbody></table></div>}
     </>}
@@ -301,7 +301,7 @@ export function EarningsPage() {
     <Problem text={data.error || bookings.error || problem} />
     {!data.data || !totals ? (data.error ? null : <Loading />) : <>
       {currencies.length > 1 && <div className="flex flex-wrap gap-1.5" data-testid="earnings-currency">{currencies.map((c) => <button key={c} type="button" onClick={() => setPicked(c)}
-        className={`rounded-full border px-3 py-1 text-[14px] font-bold ${c === currency ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>{c}</button>)}</div>}
+        className={`rounded-full border px-3 py-1 text-[14px] font-medium ${c === currency ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>{c}</button>)}</div>}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat name="Paid by brands" value={aed(totals.grossAed, currency)} />
         <Stat name={`ORKIVA fee (${data.data.feePercent}%)`} value={aed(totals.feeAed, currency)} />
@@ -318,16 +318,16 @@ export function EarningsPage() {
         {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
       </div>
       {data.data.payouts.length > 0 && <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Asked</th><th className="p-3">Amount</th><th className="p-3">State</th><th className="p-3">Note</th></tr></thead><tbody>
-        {data.data.payouts.map((p) => <tr key={p.id} className="border-t border-border"><td className="p-3">{when(p.data.requestedAt)}</td><td className="p-3 font-bold">{aed(p.data.amountAed, p.data.currency)}</td>
+        {data.data.payouts.map((p) => <tr key={p.id} className="border-t border-border"><td className="p-3">{when(p.data.requestedAt)}</td><td className="p-3 font-semibold">{aed(p.data.amountAed, p.data.currency)}</td>
           <td className="p-3">{p.status === 'paid' ? 'Sent' : p.status === 'rejected' ? 'Not sent' : 'Waiting for ORKIVA'}</td><td className="p-3 text-muted-foreground">{p.data.decision?.note || (p.data.decision?.reference ? `Reference ${p.data.decision.reference}` : '')}</td></tr>)}
       </tbody></table></div>}
-      <h2 className="pt-4 text-[20px] font-extrabold tracking-[-.02em]">Earned from paid invoices</h2>
+      <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">Earned from paid invoices</h2>
       {data.data.earnings.length === 0 ? <div className={card}>Nothing yet.</div> :
         <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Ad</th><th className="p-3">Screen</th><th className="p-3">Paid</th><th className="p-3 text-right">Brand paid</th><th className="p-3 text-right">You get</th></tr></thead><tbody>
-          {data.data.earnings.map((e) => <tr key={`${e.invoiceId}-${e.screenName}`} className="border-t border-border"><td className="p-3">{e.title}<div className="text-muted-foreground">{e.brandName}</div></td><td className="p-3">{e.screenName}</td><td className="p-3">{day(e.paidAt)}</td><td className="p-3 text-right">{aed(e.grossAed, e.currency)}</td><td className="p-3 text-right font-bold">{aed(e.netAed, e.currency)}</td></tr>)}
+          {data.data.earnings.map((e) => <tr key={`${e.invoiceId}-${e.screenName}`} className="border-t border-border"><td className="p-3">{e.title}<div className="text-muted-foreground">{e.brandName}</div></td><td className="p-3">{e.screenName}</td><td className="p-3">{day(e.paidAt)}</td><td className="p-3 text-right">{aed(e.grossAed, e.currency)}</td><td className="p-3 text-right font-semibold">{aed(e.netAed, e.currency)}</td></tr>)}
         </tbody></table></div>}
-      <h2 className="pt-4 text-[20px] font-extrabold tracking-[-.02em]">Bookings on your screens</h2>
-      {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>No bookings yet. <Link href="/listings" className="font-bold text-primary">Check your prices and slots</Link>.</div> :
+      <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">Bookings on your screens</h2>
+      {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>No bookings yet. <Link href="/listings" className="font-semibold text-primary">Check your prices and slots</Link>.</div> :
         <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Brand</th><th className="p-3">Ad</th><th className="p-3">Dates</th><th className="p-3">Screens</th><th className="p-3">State</th></tr></thead><tbody>
           {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3">{b.data.brandName}</td><td className="p-3">{b.data.title}</td><td className="p-3">{day(b.data.from)} to {day(b.data.to)}</td><td className="p-3">{b.data.lines.map((l) => l.screenName).join(', ')}</td>
             <td className="p-3">{b.status === 'held' ? 'Waiting for approval' : b.status === 'confirmed' ? 'Booked' : 'Released, not running'}</td></tr>)}
@@ -359,7 +359,7 @@ export function TeamPage() {
   return <Page testId="team" title="Your team" intro="People who can sign in. Only the owner invites.">
     <Problem text={team.error} onRetry={team.refresh} />
     {!team.data ? (team.error ? null : <Loading />) : <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[480px] text-[14px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3">State</th></tr></thead><tbody>
-      {team.data.map((m) => <tr key={m.email} className="border-t border-border"><td className="p-3 font-bold">{m.name}</td><td className="p-3">{m.email}</td><td className="p-3">{m.role}</td><td className="p-3">{m.status === 'active' ? 'Can sign in' : 'Invited, not joined yet'}</td></tr>)}
+      {team.data.map((m) => <tr key={m.email} className="border-t border-border"><td className="p-3 font-semibold">{m.name}</td><td className="p-3">{m.email}</td><td className="p-3">{m.role}</td><td className="p-3">{m.status === 'active' ? 'Can sign in' : 'Invited, not joined yet'}</td></tr>)}
     </tbody></table></div>}
     {owner && <form className={card} onSubmit={invite}>
       <b className="text-[14px]">Invite a colleague</b>
@@ -463,7 +463,7 @@ function StudiesPanel() {
     <b className="text-[14px]">Footfall studies</b>
     <Problem text={studies.error} onRetry={studies.refresh} />
     <div className="mt-2 space-y-2 text-[14px]">{(studies.data ?? []).map((row) => <div key={row.id} className="rounded-lg border border-border p-3">
-      <div className="flex flex-wrap justify-between gap-2"><span><b>{row.data.requestedBy.organization}</b> · "{row.data.title}" · {row.data.places}</span><span className="font-bold">{row.status}</span></div>
+      <div className="flex flex-wrap justify-between gap-2"><span><b>{row.data.requestedBy.organization}</b> · "{row.data.title}" · {row.data.places}</span><span className="font-semibold">{row.status}</span></div>
       {row.data.result && <p className="mt-1 text-muted-foreground">{row.data.result.summary}{row.data.result.liftPercent !== null ? ` Lift ${row.data.result.liftPercent}%.` : ''}</p>}
       {row.status !== 'done' && row.status !== 'declined' && (open !== row.id ? <div className="mt-2 flex flex-wrap gap-2">
         {row.status === 'requested' && <button className={quiet} disabled={busy} onClick={() => void save(row.id, 'running')}>Mark running</button>}
@@ -553,7 +553,7 @@ export function AdminOverviewPage() {
           <Link href="/listings" className={quiet}>Prices and slots</Link>
         </div>
 
-        <h2 className="pt-4 text-[20px] font-extrabold tracking-[-.02em]">Payouts to send</h2>
+        <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">Payouts to send</h2>
         {waiting.length === 0 ? <div className={card}>No payouts waiting.</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{p.data.ownerName}</b><div className="text-[14px] text-muted-foreground">Asked by {p.data.requestedBy} · {when(p.data.requestedAt)}</div></div><b className="text-[16px]">{aed(p.data.amountAed, p.data.currency)}</b></div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -567,7 +567,7 @@ export function AdminOverviewPage() {
           </div>
         </div>)}</div>}
 
-        <h2 className="pt-4 text-[20px] font-extrabold tracking-[-.02em]">Unpaid invoices</h2>
+        <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">Unpaid invoices</h2>
         {unpaid.length === 0 ? <div className={card}>Every invoice is paid.</div> : <div className="space-y-3">{unpaid.map((row) => <div key={row.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{row.data.brandName}</b> · {row.data.title}<div className="text-[14px] text-muted-foreground">{row.id} · {aed(row.data.totalAed, row.data.currency)}</div></div><InvoiceState row={row} /></div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -586,9 +586,9 @@ export function AdminOverviewPage() {
 
         <InvitePeople />
 
-        <h2 className="pt-4 text-[20px] font-extrabold tracking-[-.02em]">Companies</h2>
+        <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">Companies</h2>
         <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Name</th><th className="p-3">Type</th><th className="p-3 text-right">Screens</th><th className="p-3 text-right">Bookings</th><th className="p-3 text-right">Paid</th></tr></thead><tbody>
-          {data.data.organizations.map((o) => <tr key={o.id} className="border-t border-border"><td className="p-3 font-bold">{o.name}</td><td className="p-3">{o.kind === 'owner' ? 'Screen owner' : 'Brand'}</td><td className="p-3 text-right">{o.screens}</td><td className="p-3 text-right">{o.bookings}</td><td className="p-3 text-right">{aed(o.spentAed)}</td></tr>)}
+          {data.data.organizations.map((o) => <tr key={o.id} className="border-t border-border"><td className="p-3 font-semibold">{o.name}</td><td className="p-3">{o.kind === 'owner' ? 'Screen owner' : 'Brand'}</td><td className="p-3 text-right">{o.screens}</td><td className="p-3 text-right">{o.bookings}</td><td className="p-3 text-right">{aed(o.spentAed)}</td></tr>)}
         </tbody></table></div>
       </>;
     })()}
@@ -636,12 +636,12 @@ function CommissionPanel({ organizations, onSaved }: { organizations: AdminOverv
       </form>
       {current.updatedBy && <p className="mt-2 text-[13px] text-muted-foreground">Last changed by {current.updatedBy.name}, {when(current.updatedBy.at)}</p>}
 
-      <div className="mt-4 text-[13px] font-extrabold">Companies with their own rate</div>
+      <div className="mt-4 text-[13px] font-semibold">Companies with their own rate</div>
       {current.deals.length === 0 ? <p className="mt-1 text-[14px] text-muted-foreground">None yet. Everyone pays the rates above.</p> : <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[480px] text-[14px]"><tbody>
         {current.deals.map((d) => <tr key={`${d.kind}-${d.organizationId}`} className="border-t border-border">
-          <td className="py-2 font-bold">{d.name}</td><td className="py-2">{d.kind === 'owner' ? 'Screen owner' : 'Brand'}</td>
-          <td className="py-2 text-right font-bold">{d.percent}%</td><td className="py-2 pl-3 text-muted-foreground">{d.note}</td>
-          <td className="py-2 text-right"><button type="button" className="text-[13px] font-bold text-primary" disabled={busy === d.organizationId} onClick={() => void run(d.organizationId, () => removeCommissionDeal(d.kind, d.organizationId), `${d.name} is back on the standard rate.`)}>Use standard rate</button></td>
+          <td className="py-2 font-semibold">{d.name}</td><td className="py-2">{d.kind === 'owner' ? 'Screen owner' : 'Brand'}</td>
+          <td className="py-2 text-right font-semibold">{d.percent}%</td><td className="py-2 pl-3 text-muted-foreground">{d.note}</td>
+          <td className="py-2 text-right"><button type="button" className="text-[13px] font-semibold text-primary" disabled={busy === d.organizationId} onClick={() => void run(d.organizationId, () => removeCommissionDeal(d.kind, d.organizationId), `${d.name} is back on the standard rate.`)}>Use standard rate</button></td>
         </tr>)}
       </tbody></table></div>}
       <form className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_2fr_auto] sm:items-end" onSubmit={saveDeal}>

@@ -223,9 +223,9 @@ function Brand({ dark = false }: { dark?: boolean }) {
   return (
     <span className={`pg-brand ${dark ? "pg-brand-dark" : ""}`}>
       <span className="pg-mark" aria-hidden="true">
-        <ScanLine size={16} />
+        <ScanLine size={13} />
       </span>
-      <span>ORKIVA GRID</span>
+      <span>Orkiva <span className="pg-brand-sub">Grid</span></span>
     </span>
   );
 }
@@ -427,7 +427,7 @@ function SiteFooter({ light }: { light: boolean }) {
         </div>
       </div>
       <div className="pg-footer-base">
-        <span>© 2026 ORKIVA GRID</span>
+        <span>© 2026 Orkiva Grid</span>
         <span>Dubai, United Arab Emirates</span>
       </div>
     </footer>
