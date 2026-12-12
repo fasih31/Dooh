@@ -275,10 +275,33 @@ export async function pullApproval(session: SessionClaims, tid: string, reasonIn
 
 // ------------------------------------------------------------------ player
 
+/**
+ * An ad booked through the marketplace plays only once its invoice is paid.
+ * The regulator's approval is signed at once, but screens don't get it until
+ * the money is in. Approvals the government issues directly have no invoice
+ * and play as before.
+ */
+export async function awaitingPayment(approval: ApprovalRecord): Promise<boolean> {
+  const ref = approval.claims.permitRef;
+  if (!ref || !ref.startsWith("sub-")) return false;
+  const records = recordStore();
+  const submission = await records.get<{ invoiceId?: string }>("submission", ref);
+  const invoiceId = submission?.data.invoiceId;
+  if (!invoiceId) return false;
+  const invoice = await records.get<{ totalAed?: number }>("invoice", invoiceId);
+  return Boolean(invoice && invoice.status !== "paid" && (invoice.data.totalAed ?? 0) > 0);
+}
+
+async function playable(approvals: ApprovalRecord[], now: Date): Promise<ApprovalRecord[]> {
+  const live = approvals.filter((a) => a.status === "active" && Date.parse(a.claims.validTo) > now.getTime());
+  const held = await Promise.all(live.map(awaitingPayment));
+  return live.filter((_, index) => !held[index]);
+}
+
 export async function manifestFor(screen: ScreenRecord) {
   const now = new Date();
   const approvals = await governanceStore().listApprovalsForScreen(screen.id);
-  const active = approvals.filter((a) => a.status === "active" && Date.parse(a.claims.validTo) > now.getTime());
+  const active = await playable(approvals, now);
   const key = signingKey();
   const valid = permitStatus(screen, now) === "valid";
   // Live signals are read only when an ad on this screen depends on them.
@@ -304,7 +327,7 @@ export async function manifestFor(screen: ScreenRecord) {
 
 export async function mediaFor(screen: ScreenRecord, creativeId: string) {
   const approvals = await governanceStore().listApprovalsForScreen(screen.id);
-  const allowed = approvals.some((a) => a.status === "active" && a.claims.creativeId === creativeId);
+  const allowed = (await playable(approvals, new Date())).some((a) => a.claims.creativeId === creativeId);
   if (!allowed) throw new GovernanceError(403, "MEDIA_NOT_APPROVED", "This screen has no active approval for that file");
   const creative = await governanceStore().getCreative(creativeId);
   if (!creative) throw new GovernanceError(404, "CREATIVE_NOT_FOUND", "File not found");

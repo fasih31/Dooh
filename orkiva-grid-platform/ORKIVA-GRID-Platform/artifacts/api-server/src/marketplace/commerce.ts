@@ -1,3 +1,4 @@
+import { notifyScreens } from "../governance/events";
 import { createHash, randomBytes } from "node:crypto";
 import { readNearby, type NearbyTag } from "./places";
 import type { SessionClaims } from "../auth/session";
@@ -416,7 +417,8 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
   const vatRate = found.data.vatRate ?? VAT_RATE;
   const bill = billFor(found.data.subtotalAed, brandFeeRate, vatRate);
   const start = Date.parse(found.data.from);
-  const dueMs = start > issued.getTime() + DAY ? Math.min(start, issued.getTime() + 7 * DAY) : issued.getTime() + 3 * DAY;
+  // Paid before it starts: the ad doesn't play until the invoice is paid.
+  const dueMs = Math.max(issued.getTime(), Math.min(start, issued.getTime() + 7 * DAY));
   const invoice: StoredRecord<Invoice> = {
     kind: "invoice", id: `inv-${issued.getUTCFullYear()}-${randomBytes(4).toString("hex")}`, organizationId: found.organizationId, status: "due",
     createdAt: issued.toISOString(), updatedAt: issued.toISOString(),
@@ -496,8 +498,14 @@ async function payInvoiceNow(session: SessionClaims, id: string) {
   };
   await records.put(paid);
   await logAction(session, "invoice.paid", found.id, { totalAed: found.data.totalAed, live: result.live });
+  startPlaying(paid);
   await notifyPayment(paid);
   return withState(paid);
+}
+
+/** Paid: tell the booked screens to fetch their playlist again, so the ad starts now. */
+function startPlaying(invoice: StoredRecord<Invoice>) {
+  notifyScreens([...new Set(invoice.data.lines.map((line) => line.screenId))], { type: "manifest", at: invoice.updatedAt });
 }
 
 /** The ORKIVA team records a bank transfer it received outside the card flow. */
@@ -517,6 +525,7 @@ async function markInvoicePaidNow(session: SessionClaims, id: string, input: Rec
   const paid: StoredRecord<Invoice> = { ...found, status: "paid", updatedAt: at, data: { ...found.data, payment: { provider: "Bank transfer", reference, live: true, at, by: session.name } } };
   await records.put(paid);
   await logAction(session, "invoice.marked_paid", found.id, { reference });
+  startPlaying(paid);
   await notifyPayment(paid);
   return withState(paid);
 }

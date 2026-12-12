@@ -2,7 +2,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
-import { GovernanceError, registerScreen, reviewPermit } from "../../governance/service";
+import { GovernanceError, manifestFor, registerScreen, reviewPermit } from "../../governance/service";
 import { recordStore, setRecordStoreForTests } from "../records";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../commission";
 import { estimateViews, recordAudienceCount, viewsFromPlays } from "../audience";
@@ -84,6 +84,21 @@ test("a booking is priced per day, holds a slot, and a full screen can't be doub
   const owned = await listBookings(owner);
   assert.ok(owned.every((row) => row.data.lines.every((line) => line.ownerOrganizationId === "org-marina")));
   assert.equal((await listBookings(brand)).length, 1);
+});
+
+test("an approved ad reaches the screen only after its invoice is paid", async () => {
+  const a = await screen();
+  await setListing(owner, a.id, { dailyAed: 1000 });
+  const sent = await submitAd(brand, { title: "Pay first", dataUrl: png, screens: [a.id], validFrom: inDays(0.01), validTo: inDays(3) });
+  const approved = await decideSubmission(regulator, sent.id, { decision: "approve" });
+  const device = (await governanceStore().getScreen(a.id))!;
+  assert.equal((await manifestFor(device)).items.length, 0, "approved but unpaid: the screen doesn't get it");
+  const [invoice] = await listInvoices(brand);
+  assert.equal(invoice!.data.dueOn <= approved.data.validFrom.slice(0, 10), true, "due by the start date");
+  await payInvoice(brand, invoice!.id);
+  const after = await manifestFor(device);
+  assert.equal(after.items.length, 1, "paid: the screen plays it");
+  assert.equal(after.items[0]!.title, "Pay first");
 });
 
 test("approval issues an invoice, the brand pays it, and the owner earns it less the fee", async () => {
@@ -389,7 +404,7 @@ test("programmatic partners read the feed and send orders that still need the re
   assert.equal((await listPartners(team))[0]!.keyPrefix, partner.keyPrefix);
   assert.equal(JSON.stringify(await listPartners(team)).includes(key.split(".")[1]!), false, "the key is shown once and not kept");
 
-  assert.equal(await authenticatePartner(`Partner ${key.slice(0, -1)}x`), null);
+  assert.equal(await authenticatePartner(`Partner ${key.slice(0, -1)}${key.endsWith("x") ? "y" : "x"}`), null);
   const found = (await authenticatePartner(`Partner ${key}`))!;
   assert.equal(found.id, partner.id);
 

@@ -238,7 +238,7 @@ export function BillingPage() {
   };
   const due = (invoices.data ?? []).filter((i) => i.status === 'due');
 
-  return <Page testId="billing" title="Bills" intro="An invoice is made when the government approves your ad. Pay it before the ad starts so it keeps playing.">
+  return <Page testId="billing" title="Bills" intro="You get an invoice when the government approves your ad. The ad plays only after it is paid, so pay before the start date.">
     <Problem text={invoices.error || bookings.error || problem} />
     {!invoices.data ? (invoices.error ? null : <Loading />) : <>
       <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
