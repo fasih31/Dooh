@@ -6,6 +6,7 @@ import { governanceStore } from "../governance/store";
 import { GovernanceError } from "../governance/service";
 import { spaceOf } from "../marketplace/spaces";
 import { audiencePackages } from "../marketplace/packages";
+import { planCampaign } from "../marketplace/planner";
 import { createPartner, listPartners, revokePartner } from "../marketplace/partners";
 import { exposureCsv, exposureLog, listStudies, requestStudy, updateStudy } from "../marketplace/measurement";
 import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, submitAd, type SubmissionStatus } from "../marketplace/submissions";
@@ -72,6 +73,7 @@ router.get("/market/studies", handle(async (_req, _res, session) => ({ studies: 
 router.post("/market/studies", handle(async (req, _res, session) => ({ study: await requestStudy(session, body(req)) }), 201));
 router.put("/market/studies/:id", handle(async (req, _res, session) => ({ study: await updateStudy(session, String(req.params.id), body(req)) })));
 router.get("/market/packages", handle(async () => ({ packages: await audiencePackages() })));
+router.post("/market/plan", handle(async (req, _res, session) => planCampaign(session, body(req))));
 router.get("/market/submissions", handle(async (req, _res, session) => ({ submissions: await listSubmissions(session, statuses(req.query.status) as SubmissionStatus[] | undefined) })));
 router.post("/market/submissions", handle(async (req, _res, session) => submitAd(session, body(req)), 201));
 router.post("/market/submissions/:id/cancel", handle(async (req, _res, session) => cancelSubmission(session, String(req.params.id))));

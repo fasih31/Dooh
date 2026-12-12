@@ -55,7 +55,16 @@ export type Submission = {
 export type ScreenDetails = {
   building: string; street: string; widthM: number | null; heightM: number | null; resolution: string;
   orientation: 'landscape' | 'portrait' | null; openHours: { start: string; end: string } | null; spotSeconds: number;
+  nearby?: NearbyTag[];
 };
+/** Kinds of place a screen can be next to. The AI planner matches these to the audience a brand describes. */
+export const NEARBY = [
+  ['school', 'Schools or a school route'], ['university', 'University or college'], ['kids', 'Kids play area or family fun'], ['mall', 'Shopping mall'],
+  ['cinema', 'Cinema or gaming'], ['gym', 'Gym or sports club'], ['metro', 'Metro, bus or tram stop'], ['airport', 'Airport'], ['office', 'Office towers'],
+  ['hotel', 'Hotels or tourist spot'], ['beach', 'Beach or park'], ['hospital', 'Hospital or clinic'], ['dining', 'Restaurants and cafés'],
+  ['homes', 'Homes and residential community'], ['road', 'Main road or highway'],
+] as const;
+export type NearbyTag = (typeof NEARBY)[number][0];
 export type AudienceSource = 'counter' | 'owner' | 'estimate';
 export type AudienceFields = { dailyViews: number; audienceSource: AudienceSource; cpmAed: number | null; pricedByViews: boolean };
 export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; country?: Country; currency?: string; details: ScreenDetails } & AudienceFields;
@@ -159,12 +168,21 @@ export type ListingRow = {
   reach: { dailyViews: number; source: AudienceSource; countedDays?: number };
 };
 export const listListings = () => request<{ screens: ListingRow[] }>('/api/market/listings');
-export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number };
+export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number; nearby?: NearbyTag[] };
 export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'country' | 'paused' | 'pausedNote'>> & DetailsInput & { dailyViews?: number | null; cpmAed?: number | null }) =>
   put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
 
 export type BookingLine = { screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number; ownerFeeRate?: number; views?: number; audienceSource?: AudienceSource };
 export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number; views: number; cpmAed: number | null; country?: Country; currency?: string; vatRate?: number };
+export type PlannerAsk = {
+  product: string; ageMin: number | null; ageMax: number | null; interests: string[]; places: NearbyTag[]; country: Country;
+  budget: number | null; days: number; startOn: string; hours: { start: string; end: string } | null; cities: string[]; blocked: string | null; notes: string[];
+};
+export type PlannedScreen = { id: string; name: string; area: string; venue: string; owner: string; places: string[]; why: string; dailyViews: number | null; dailyPrice: number; currency: string; score: number };
+export type CampaignPlan = { id: 'best' | 'reach' | 'starter'; name: string; summary: string; screens: PlannedScreen[]; quote: Quote };
+export type PlanResult = { ask: PlannerAsk; trace: AiTrace; placeLabels: Record<string, string>; plans: CampaignPlan[]; considered: number; message: string | null };
+/** The AI planner: a brand describes the product, audience, budget and country in plain words, and gets screens across the country that fit. */
+export const planCampaign = (input: { brief: string; country?: Country; budget?: number; days?: number; startOn?: string }) => post<PlanResult>('/api/market/plan', input);
 export const quote = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Quote>('/api/market/quote', input);
 export type Booking = { submissionId: string | null; title: string; brandName: string; from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; invoiceId?: string; country?: Country; currency?: string };
 export const listBookings = () => request<{ bookings: Array<Stored<Booking>> }>('/api/market/bookings');
