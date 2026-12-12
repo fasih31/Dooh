@@ -230,3 +230,30 @@ export const createPartner = (input: { name: string; contactEmail: string }) => 
 export const revokePartner = (id: string) => post<{ partner: PartnerRow }>(`/api/market/partners/${encodeURIComponent(id)}/revoke`, {});
 
 export const aed = (value: number) => `AED ${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+
+
+export type Study = {
+  submissionId: string; title: string; places: string; note: string; requestedBy: { id: string; name: string; organization: string };
+  result?: { summary: string; visitsExposed: number | null; visitsControl: number | null; liftPercent: number | null; provider: string; by: string; at: string };
+};
+export const listStudies = () => request<{ studies: Stored<Study>[] }>('/api/market/studies').then((r) => r.studies);
+export const requestStudy = (input: { submissionId: string; places: string; note?: string }) => post<{ study: Stored<Study> }>('/api/market/studies', input).then((r) => r.study);
+export const updateStudy = (id: string, input: { status: 'requested' | 'running' | 'done' | 'declined'; summary?: string; visitsExposed?: number | null; visitsControl?: number | null; provider?: string }) =>
+  put<{ study: Stored<Study> }>(`/api/market/studies/${encodeURIComponent(id)}`, input).then((r) => r.study);
+
+/** Downloads the ad's exposure log as a CSV file: when and where it played, per screen and hour, with no personal data. */
+export async function downloadExposure(submissionId: string) {
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(`/api/market/submissions/${encodeURIComponent(submissionId)}/exposure?format=csv`), { headers: { ...getWorkspaceRequestHeaders() } });
+  } catch {
+    throw new Error("Couldn't reach ORKIVA. Check your connection and try again.");
+  }
+  if (!response.ok) throw new Error(friendlyError(response.status, (await response.json().catch(() => null))?.error));
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `exposure-${submissionId}.csv`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

@@ -412,3 +412,40 @@ test("programmatic partners read the feed and send orders that still need the re
   await revokePartner(team, partner.id);
   assert.equal(await authenticatePartner(`Partner ${key}`), null);
 });
+
+test("exposure logs and footfall studies stay with the brand that ran the ad", async () => {
+  const { exposureCsv, exposureLog, listStudies, requestStudy, updateStudy } = await import("../measurement");
+  const { authenticateDevice, recordPlays } = await import("../../governance/service");
+  const { screen: s, deviceKey } = await registerScreen(owner, { name: "Mall A", area: "Dubai Hills", venue: "Mall", permitRef: "P-9", permitExpiresOn: inDays(300).slice(0, 10) }, false);
+  await reviewPermit(regulator, s.id, { decision: "accept" });
+  await setListing(owner, s.id, { dailyAed: 300, slots: 2, latitude: 25.1, longitude: 55.24 });
+  const sent = await submitAd(brand, { title: "Exposure test", dataUrl: png, screens: [s.id], validFrom: new Date(Date.now() - 3_600_000).toISOString(), validTo: inDays(5) });
+  await assert.rejects(exposureLog(brand, sent.id), (e: unknown) => e instanceof GovernanceError && e.code === "NOT_APPROVED");
+  const approved = await decideSubmission(regulator, sent.id, { decision: "approve" });
+  const tid = approved.data.decision!.tid!;
+  const device = (await authenticateDevice(`Device ${deviceKey}`))!;
+  // A late decision starts the approval now, so these plays are a few seconds after it (screens may run up to 2 minutes ahead).
+  const at = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
+  const sha = approved.data.sha256;
+  const result = await recordPlays(device, [10, 30, 50].map((sec) => ({ tid, creativeSha256: sha, startedAt: at(sec), durationMs: 10_000 })));
+  assert.equal(result.violations, 0);
+
+  await assert.rejects(exposureLog(otherBrand, sent.id), /No ad with that id/);
+  const log = await exposureLog(brand, sent.id);
+  const plays = log.rows.reduce((sum, row) => sum + row.plays, 0);
+  assert.equal(plays, 3);
+  assert.equal(log.rows[0]!.latitude, 25.1);
+  assert.ok(log.rows[0]!.estimatedViews > 0);
+  const csv = exposureCsv(log);
+  assert.match(csv.split("\n")[0]!, /^screen_id,screen_name,area,latitude,longitude,hour_start_uae,plays/);
+  assert.equal(csv.includes("usr-"), false, "no people or devices in the export");
+
+  await assert.rejects(requestStudy(brand, { submissionId: sent.id, places: "x" }), /stores or sites/);
+  const study = await requestStudy(brand, { submissionId: sent.id, places: "Northstar Dubai Hills Mall store" });
+  assert.equal(study.status, "requested");
+  assert.equal((await listStudies(otherBrand)).length, 0);
+  await assert.rejects(updateStudy(brand, study.id, { status: "done", summary: "Nope" }), GovernanceError);
+  const done = await updateStudy(team, study.id, { status: "done", summary: "People who passed the screens visited more often.", visitsExposed: 1150, visitsControl: 1000, provider: "Example data partner" });
+  assert.equal(done.data.result?.liftPercent, 15);
+  assert.equal((await listStudies(brand))[0]!.status, "done");
+});
