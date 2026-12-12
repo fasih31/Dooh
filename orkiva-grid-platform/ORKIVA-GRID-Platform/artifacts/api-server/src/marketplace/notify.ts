@@ -63,7 +63,7 @@ export function notifyDecision(submission: StoredRecord<Submission>, invoice: St
       const byOwner = new Map<string, BookingLine[]>();
       for (const line of lines) byOwner.set(line.ownerOrganizationId, [...(byOwner.get(line.ownerOrganizationId) ?? []), line]);
       for (const [ownerId, ownerLines] of byOwner) {
-        const share = ownerLines.reduce((sum, line) => sum + line.amountAed * (1 - feeRate), 0);
+        const share = ownerLines.reduce((sum, line) => sum + line.amountAed * (1 - (line.ownerFeeRate ?? feeRate)), 0);
         for (const to of await emailsForOrganization(ownerId, [...OWNER_PORTALS]))
           out.push(emails.screenBooked(to, submission.data.title, ownerLines.map((line) => line.screenName), submission.data.validFrom, submission.data.validTo, share));
       }

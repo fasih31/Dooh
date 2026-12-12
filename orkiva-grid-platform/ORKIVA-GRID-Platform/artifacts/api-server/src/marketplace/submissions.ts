@@ -35,7 +35,7 @@ export type Submission = {
   /** The booking holding these screens, and the invoice once approved. */
   bookingId?: string;
   invoiceId?: string;
-  price?: { subtotalAed: number; vatAed: number; totalAed: number; days: number };
+  price?: { subtotalAed: number; serviceFeeAed?: number; vatAed: number; totalAed: number; days: number };
   decision?: { by: string; name: string; at: string; note: string; tid?: string };
   cancelled?: { by: string; name: string; at: string };
 };
@@ -79,7 +79,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const copy = clean(input.copy, 600);
   const title = clean(input.title, 120);
   // Price it and check every screen has room before anything is uploaded.
-  const quote: Quote = await quoteBooking(screens, validFrom, validTo, dailyHours);
+  const quote: Quote = await quoteBooking(screens, validFrom, validTo, dailyHours, session.organizationId);
 
   const creative = await uploadCreative(session, { title, dataUrl: input.dataUrl });
   const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof input.dataUrl === "string"
@@ -110,7 +110,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   // The early quote fails fast before the upload; the hold checks again under a lock.
   const { booking, quote: held } = await holdBooking(session, record.id, creative.title, { screens, from: validFrom, to: validTo, dailyHours });
   record.data.bookingId = booking.id;
-  record.data.price = { subtotalAed: held.subtotalAed, vatAed: held.vatAed, totalAed: held.totalAed, days: held.days };
+  record.data.price = { subtotalAed: held.subtotalAed, serviceFeeAed: held.serviceFeeAed, vatAed: held.vatAed, totalAed: held.totalAed, days: held.days };
   await recordStore().put(record);
   await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict });
   await notifyAdWaiting(record);

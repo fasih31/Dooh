@@ -4,6 +4,7 @@ import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
 import { GovernanceError, registerScreen, reviewPermit } from "../../governance/service";
 import { setRecordStoreForTests } from "../records";
+import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../commission";
 import { cancelSubmission, decideSubmission, submitAd, bookableScreens } from "../submissions";
 import { governanceStore } from "../../governance/store";
 import {
@@ -64,12 +65,13 @@ test("a booking is priced per day, holds a slot, and a full screen can't be doub
   const quote = await quoteFor(brand, { screens: [s.id], validFrom: inDays(1), validTo: inDays(11) });
   assert.equal(quote.days, 10);
   assert.equal(quote.subtotalAed, 3000);
-  assert.equal(quote.vatAed, 150);
-  assert.equal(quote.totalAed, 3150);
+  assert.equal(quote.serviceFeeAed, 150, "the standard 5% brand fee");
+  assert.equal(quote.vatAed, 157.5, "VAT is on the screen time and the fee");
+  assert.equal(quote.totalAed, 3307.5);
   const half = await quoteFor(brand, { screens: [s.id], validFrom: inDays(1), validTo: inDays(11), dailyHours: { start: "08:00", end: "20:00" } });
   assert.equal(half.subtotalAed, 1500, "12 hours a day costs half");
   const first = await submitAd(brand, { title: "Sale", dataUrl: png, screens: [s.id], validFrom: inDays(1), validTo: inDays(11) });
-  assert.equal(first.data.price?.totalAed, 3150);
+  assert.equal(first.data.price?.totalAed, 3307.5);
   await assert.rejects(submitAd(otherBrand, { title: "Clash", dataUrl: png, screens: [s.id], validFrom: inDays(5), validTo: inDays(8) }), /fully booked/);
   // Dates that don't overlap are fine.
   await submitAd(otherBrand, { title: "Later", dataUrl: png, screens: [s.id], validFrom: inDays(12), validTo: inDays(14) });
@@ -91,7 +93,8 @@ test("approval issues an invoice, the brand pays it, and the owner earns it less
   assert.ok(approved.data.invoiceId);
   const [invoice] = await listInvoices(brand);
   assert.equal(invoice!.status, "due");
-  assert.equal(invoice!.data.totalAed, 3150);
+  assert.equal(invoice!.data.serviceFeeAed, 150);
+  assert.equal(invoice!.data.totalAed, 3307.5);
   assert.equal((await listInvoices(otherBrand)).length, 0);
   await assert.rejects(payInvoice(otherBrand, invoice!.id), /not found/);
   await assert.rejects(listInvoices(owner), GovernanceError);
@@ -118,8 +121,10 @@ test("approval issues an invoice, the brand pays it, and the owner earns it less
   assert.equal((await ownerEarnings(owner)).totals.paidOutAed, 1700);
 
   const admin = await adminOverview(team);
-  assert.equal(admin.totals.paidAed, 3150);
-  assert.equal(admin.totals.feesAed, 450);
+  assert.equal(admin.totals.paidAed, 3307.5);
+  assert.equal(admin.totals.ownerFeesAed, 450);
+  assert.equal(admin.totals.brandFeesAed, 150);
+  assert.equal(admin.totals.feesAed, 600, "ORKIVA earns from both sides");
   assert.equal(admin.totals.bookingsConfirmed, 1);
   await assert.rejects(adminOverview(brand), GovernanceError);
 });
@@ -242,4 +247,59 @@ test("a brand can cancel its ad before it starts unless it's paid, and the slots
   const refused = await submitAd(brand, { title: "Later", dataUrl: png, screens: [s.id], validFrom: inDays(10), validTo: inDays(12) });
   await decideSubmission(regulator, refused.id, { decision: "refuse", note: "Missing licence" });
   await assert.rejects(cancelSubmission(brand, refused.id), /refused/);
+});
+
+test("the team sets commission for owners and brands, deals override it, and old bills keep their rates", async () => {
+  const a = await screen();
+  await setListing(owner, a.id, { dailyAed: 1000 });
+  await assert.rejects(setCommission(owner, { ownerPercent: 1 }), /Only the ORKIVA team/);
+  await assert.rejects(setCommission(brand, { brandPercent: 0 }), /Only the ORKIVA team/);
+  await assert.rejects(setCommission(team, { ownerPercent: 80 }), /0 to 50/);
+  await assert.rejects(setCommission(team, { brandPercent: "abc" }), /0 to 50/);
+  assert.deepEqual(await commissionFor(owner), { ownerPercent: 15, ownDeal: false });
+  assert.deepEqual(await commissionFor(brand), { brandPercent: 5, ownDeal: false });
+
+  // A booking made now keeps 15% and 5%, even after the rates change.
+  const early = await submitAd(brand, { title: "Early", dataUrl: png, screens: [a.id], validFrom: inDays(1), validTo: inDays(2) });
+  const changed = await setCommission(team, { ownerPercent: 20, brandPercent: "8%" });
+  assert.equal(changed.ownerPercent, 20);
+  assert.equal(changed.brandPercent, 8);
+  assert.equal(changed.updatedBy?.name, "Admin");
+
+  // A negotiated deal: Marina gives ORKIVA 10%, Northstar pays no brand fee.
+  await assert.rejects(setCommissionDeal(team, "org-marina", { percent: 10 }), /owner or a brand/);
+  await setCommissionDeal(team, "org-marina", { kind: "owner", percent: 10, name: "Marina Media Network", note: "Launch partner" });
+  await setCommissionDeal(team, "org-northstar", { kind: "brand", percent: 0, name: "Northstar Retail" });
+  assert.deepEqual(await commissionFor(owner), { ownerPercent: 10, ownDeal: true });
+  assert.deepEqual(await commissionFor(brand), { brandPercent: 0, ownDeal: true });
+  assert.deepEqual(await commissionFor(otherBrand), { brandPercent: 8, ownDeal: false });
+  const deal = await quoteFor(brand, { screens: [a.id], validFrom: inDays(3), validTo: inDays(4) });
+  assert.equal(deal.serviceFeeAed, 0);
+  assert.equal(deal.totalAed, 1050);
+  const standard = await quoteFor(otherBrand, { screens: [a.id], validFrom: inDays(3), validTo: inDays(4) });
+  assert.equal(standard.serviceFeeAed, 80);
+  assert.equal(standard.totalAed, 1134);
+
+  const late = await submitAd(otherBrand, { title: "Late", dataUrl: png, screens: [a.id], validFrom: inDays(3), validTo: inDays(4) });
+  await decideSubmission(regulator, early.id, { decision: "approve" });
+  await decideSubmission(regulator, late.id, { decision: "approve" });
+  const earlyBill = (await listInvoices(brand))[0]!;
+  assert.equal(earlyBill.data.serviceFeeAed, 50, "the early booking keeps the 5% it was made with");
+  assert.equal(earlyBill.data.totalAed, 1102.5);
+  const lateBill = (await listInvoices(otherBrand))[0]!;
+  assert.equal(lateBill.data.serviceFeeAed, 80);
+  await payInvoice(brand, earlyBill.id);
+  await payInvoice(otherBrand, lateBill.id);
+  const earned = await ownerEarnings(owner);
+  assert.equal(earned.totals.feeAed, 250, "15% on the early booking, 10% on the late one");
+  assert.equal(earned.totals.earnedAed, 1750);
+  assert.equal(earned.feePercent, 10);
+  const admin = await adminOverview(team);
+  assert.equal(admin.totals.ownerFeesAed, 250);
+  assert.equal(admin.totals.brandFeesAed, 130);
+  assert.equal(admin.totals.brandPercent, 8);
+
+  await removeCommissionDeal(team, "org-marina", "owner");
+  assert.deepEqual(await commissionFor(owner), { ownerPercent: 20, ownDeal: false });
+  await assert.rejects(removeCommissionDeal(team, "org-marina", "owner"), /no rate of its own/);
 });
