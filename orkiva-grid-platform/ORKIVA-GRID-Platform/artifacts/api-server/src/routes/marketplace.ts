@@ -5,6 +5,7 @@ import { inspectAiInput } from "../security/ai-policy";
 import { governanceStore } from "../governance/store";
 import { GovernanceError } from "../governance/service";
 import { spaceOf } from "../marketplace/spaces";
+import { audiencePackages } from "../marketplace/packages";
 import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, submitAd, type SubmissionStatus } from "../marketplace/submissions";
 import { endAlert, issueAlert, listAlerts } from "../marketplace/alerts";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../marketplace/commission";
@@ -53,6 +54,7 @@ router.get("/market/me", handle(async (_req, _res, session) => ({ space: spaceOf
 
 // Send an ad, and the regulator's queue
 router.get("/market/screens", handle(async () => ({ screens: await bookableScreens() })));
+router.get("/market/packages", handle(async () => ({ packages: await audiencePackages() })));
 router.get("/market/submissions", handle(async (req, _res, session) => ({ submissions: await listSubmissions(session, statuses(req.query.status) as SubmissionStatus[] | undefined) })));
 router.post("/market/submissions", handle(async (req, _res, session) => submitAd(session, body(req)), 201));
 router.post("/market/submissions/:id/cancel", handle(async (req, _res, session) => cancelSubmission(session, String(req.params.id))));

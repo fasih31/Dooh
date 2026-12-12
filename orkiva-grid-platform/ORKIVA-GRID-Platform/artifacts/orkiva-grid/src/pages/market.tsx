@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, Loader2, Send, ShieldCheck, Siren, Sparkle
 import { Link } from 'wouter';
 import {
   aed, aiLabel, askSupport, percentText, views, bookableScreens, describeScreen, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
-  listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
+  audiencePackages, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
   type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
   type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
 } from '@/lib/market-client';
@@ -77,6 +77,7 @@ const MAX_FILE = 8 * 1024 * 1024;
 
 export function SendAdPage() {
   const screens = useLoad(() => bookableScreens().then((r) => r.screens));
+  const packages = useLoad(() => audiencePackages());
   const mine = useLoad(() => listSubmissions().then((r) => r.submissions));
   const [title, setTitle] = useState('');
   const [copy, setCopy] = useState('');
@@ -181,6 +182,14 @@ export function SendAdPage() {
       </section>
       <section className={`${card} space-y-3`}>
         <div className="flex items-center justify-between"><div className="text-[13px] font-extrabold">3. Screens</div><span className="text-[11px] text-muted-foreground">{picked.length} picked</span></div>
+        {(packages.data ?? []).length > 0 && <div data-testid="audience-packages">
+          <span className={label}>Or reach an audience</span>
+          <div className="flex flex-wrap gap-1.5">{packages.data!.map((p) => <button key={p.id} type="button" title={`${p.description}. ${p.screens.length} screens in ${p.areas.join(', ')}`}
+            className={`rounded-full border px-3 py-1 text-[11px] font-bold ${p.screens.every((id) => picked.includes(id)) ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/40'}`}
+            onClick={() => { setPicked([...new Set([...picked, ...p.screens])]); if (p.hours && !hours.start && !hours.end) setHours(p.hours); }} data-testid={`package-${p.id}`}>
+            {p.name} · {p.screens.length}</button>)}</div>
+          <p className="mt-1 text-[11px] text-muted-foreground">Groups ORKIVA makes from where screens are and when they're on. Tapping one adds its screens{packages.data!.some((p) => p.hours) ? ' and, if you set none, its best hours' : ''}.</p>
+        </div>}
         <select className={field} value={area} onChange={(e) => setArea(e.target.value)}><option value="">All areas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
         <Problem text={screens.error} onRetry={screens.refresh} />
         {!screens.data ? (screens.error ? null : <Loading />) : shown.length === 0 ? <p className="text-[12px] text-muted-foreground">No screens are open for booking yet. A screen needs a valid permit and a price from its owner.</p> : <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
