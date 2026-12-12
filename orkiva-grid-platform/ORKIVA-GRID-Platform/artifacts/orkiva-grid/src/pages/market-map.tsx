@@ -3,7 +3,7 @@ import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapPin } from 'lucide-react';
 import { Link } from 'wouter';
-import { aed, marketMap, type MapScreen } from '@/lib/market-client';
+import { aed, describeScreen, marketMap, type MapScreen } from '@/lib/market-client';
 import { card, field, Loading, Page, Problem, primary, quiet, useLoad } from '@/pages/market';
 
 /**
@@ -44,11 +44,18 @@ export function MarketMapPage() {
 
   useEffect(() => {
     if (!node.current || mapRef.current || !data.data) return;
-    const map = new maplibregl.Map({
-      container: node.current,
-      style: (import.meta.env.VITE_MAP_STYLE_URL as string | undefined) || DEFAULT_STYLE,
-      center: [55.27, 25.2], zoom: 9.5, attributionControl: false,
-    });
+    let map: MapLibreMap;
+    try {
+      map = new maplibregl.Map({
+        container: node.current,
+        style: (import.meta.env.VITE_MAP_STYLE_URL as string | undefined) || DEFAULT_STYLE,
+        center: [55.27, 25.2], zoom: 9.5, attributionControl: false,
+      });
+    } catch {
+      // Some browsers and older phones can't draw the map (no WebGL). The list beside it still works.
+      setMapError("This browser can't draw the map, so pick a screen from the list.");
+      return;
+    }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
     map.on('error', (event) => setMapError(event.error?.message || 'The base map could not load. The list still works.'));
@@ -99,6 +106,7 @@ export function MarketMapPage() {
         <div ref={node} className="absolute inset-0" />
         {selected && <div className="absolute bottom-3 left-3 right-3 max-h-[70%] overflow-y-auto rounded-xl bg-card/95 p-4 text-[12px] shadow-lg backdrop-blur sm:right-auto sm:w-[320px]">
           <div className="flex items-start gap-2"><MapPin size={14} className="mt-0.5 text-primary" /><div><b className="text-[14px]">{selected.name}</b><div className="text-muted-foreground">{selected.area} · {selected.venue} · {selected.owner}</div></div></div>
+          {describeScreen(selected.details) && <div className="mt-2 text-muted-foreground">{describeScreen(selected.details)}</div>}
           <div className="mt-2">{selected.dailyAed !== null ? `${aed(selected.dailyAed)} a day. ` : ''}{stateText(selected)}. {selected.online ? 'Online now.' : 'Offline.'}</div>
           {!selected.pinned && <div className="mt-1 text-[11px] text-muted-foreground">Shown at the centre of {selected.area}; the owner hasn't pinned the exact spot.</div>}
           <div className="mt-3 flex flex-wrap gap-2">

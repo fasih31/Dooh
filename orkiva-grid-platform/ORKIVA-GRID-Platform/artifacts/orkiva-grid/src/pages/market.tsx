@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { AlertTriangle, CheckCircle2, Loader2, Send, ShieldCheck, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { Link } from 'wouter';
 import {
-  aed, aiLabel, askSupport, bookableScreens, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
+  aed, aiLabel, askSupport, bookableScreens, describeScreen, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
   listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
   type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
   type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
@@ -163,7 +163,7 @@ export function SendAdPage() {
         {!screens.data ? (screens.error ? null : <Loading />) : shown.length === 0 ? <p className="text-[12px] text-muted-foreground">No screens are open for booking yet. A screen needs a valid permit and a price from its owner.</p> : <div className="max-h-[320px] space-y-1.5 overflow-y-auto">
           {shown.map((s: BookableScreen) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[12px] ${picked.includes(s.id) ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
             <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
-            <span className="min-w-0 flex-1"><span className="block truncate font-bold">{s.name}</span><span className="text-muted-foreground">{s.area} · {s.venue} · {s.owner}</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate font-bold">{s.name}</span><span className="text-muted-foreground">{s.area} · {s.venue} · {s.owner}</span>{describeScreen(s.details) && <span className="block text-[11px] text-muted-foreground">{describeScreen(s.details)}</span>}</span>
             <span className="shrink-0 font-bold">{aed(s.dailyAed)}<span className="font-normal text-muted-foreground"> a day</span></span>
           </label>)}
         </div>}
@@ -184,14 +184,14 @@ export function SendAdPage() {
       </section>
     </div>
     <section className={card}>
-      <div className="text-[13px] font-extrabold">Your ads</div>
+      <div className="flex items-center justify-between"><div className="text-[13px] font-extrabold">Your ads</div><Link href="/campaigns" className="text-[11px] font-bold text-primary">Details and cancelling</Link></div>
       <Problem text={mine.error} onRetry={mine.refresh} />
       {!mine.data ? (mine.error ? null : <Loading />) : mine.data.length === 0 ? <p className="mt-2 text-[12px] text-muted-foreground">Nothing sent yet.</p> : <div className="mt-3 divide-y divide-border">
         {mine.data.map((s) => <div key={s.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[12px]">
           <span className="min-w-0 flex-1 font-bold">{s.data.title}</span>
           <span className="text-muted-foreground">{s.data.screens.length} screens · {when(s.createdAt)}{s.data.price ? ` · ${aed(s.data.price.totalAed)}` : ''}</span>
           {s.status === 'approved' && s.data.invoiceId && <Link href="/billing" className="text-[11px] font-bold text-primary">Invoice</Link>}
-          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${s.status === 'approved' ? 'bg-emerald-500/10 text-emerald-500' : s.status === 'refused' ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-500'}`}>{s.status === 'waiting' ? 'Waiting for the regulator' : s.status === 'approved' ? 'Approved' : 'Refused'}</span>
+          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${s.status === 'approved' ? 'bg-emerald-500/10 text-emerald-500' : s.status === 'refused' ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-500'}`}>{s.status === 'waiting' ? 'Waiting for the regulator' : s.status === 'approved' ? 'Approved' : s.status === 'cancelled' ? 'Cancelled' : 'Refused'}</span>
           {s.data.decision?.note && <span className="basis-full text-muted-foreground">Regulator's note: {s.data.decision.note}</span>}
         </div>)}
       </div>}

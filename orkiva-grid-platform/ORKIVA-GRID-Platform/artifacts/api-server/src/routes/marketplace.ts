@@ -5,7 +5,7 @@ import { inspectAiInput } from "../security/ai-policy";
 import { governanceStore } from "../governance/store";
 import { GovernanceError } from "../governance/service";
 import { spaceOf } from "../marketplace/spaces";
-import { bookableScreens, decideSubmission, listSubmissions, submitAd, type SubmissionStatus } from "../marketplace/submissions";
+import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, submitAd, type SubmissionStatus } from "../marketplace/submissions";
 import { endAlert, issueAlert, listAlerts } from "../marketplace/alerts";
 import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../marketplace/insights";
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
@@ -54,6 +54,7 @@ router.get("/market/me", handle(async (_req, _res, session) => ({ space: spaceOf
 router.get("/market/screens", handle(async () => ({ screens: await bookableScreens() })));
 router.get("/market/submissions", handle(async (req, _res, session) => ({ submissions: await listSubmissions(session, statuses(req.query.status) as SubmissionStatus[] | undefined) })));
 router.post("/market/submissions", handle(async (req, _res, session) => submitAd(session, body(req)), 201));
+router.post("/market/submissions/:id/cancel", handle(async (req, _res, session) => cancelSubmission(session, String(req.params.id))));
 router.post("/market/submissions/:id/decision", handle(async (req, _res, session) => decideSubmission(session, String(req.params.id), body(req))));
 
 /** The file behind a submission, for the brand that sent it, the regulator and the ORKIVA team. */

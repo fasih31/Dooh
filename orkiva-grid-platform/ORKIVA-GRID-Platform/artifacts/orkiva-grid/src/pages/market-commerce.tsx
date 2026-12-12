@@ -13,6 +13,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZon
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : 'Something went wrong');
 
 function InvoiceState({ row }: { row: InvoiceRow }) {
+  if (row.status === 'void') return <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">Cancelled, nothing to pay</span>;
   if (row.status === 'paid') return <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-600">Paid</span>;
   if (row.overdue) return <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive">Overdue</span>;
   return <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-600">Due {day(row.data.dueOn)}</span>;
@@ -66,6 +67,12 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
   const [lng, setLng] = useState(current?.longitude != null ? String(current.longitude) : '');
   const [paused, setPaused] = useState(current?.paused ?? false);
   const [pausedNote, setNote] = useState(current?.pausedNote ?? '');
+  const d = current?.details;
+  const [details, setDetails] = useState({
+    building: d?.building ?? '', street: d?.street ?? '', widthM: d?.widthM != null ? String(d.widthM) : '', heightM: d?.heightM != null ? String(d.heightM) : '',
+    resolution: d?.resolution ?? '', orientation: d?.orientation ?? '', openFrom: d?.openHours?.start ?? '', openTo: d?.openHours?.end ?? '', spotSeconds: String(d?.spotSeconds ?? 10),
+  });
+  const setDetail = (patch: Partial<typeof details>) => setDetails((now) => ({ ...now, ...patch }));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [problem, setProblem] = useState('');
@@ -76,6 +83,10 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       await saveListing(row.screenId, {
         dailyAed: Number(dailyAed), slots: Number(slots), paused, pausedNote: paused ? pausedNote : '',
         latitude: lat.trim() ? Number(lat) : null, longitude: lng.trim() ? Number(lng) : null,
+        building: details.building.trim(), street: details.street.trim(),
+        widthM: details.widthM.trim() ? Number(details.widthM) : null, heightM: details.heightM.trim() ? Number(details.heightM) : null,
+        resolution: details.resolution.trim(), orientation: details.orientation === 'landscape' || details.orientation === 'portrait' ? details.orientation : null,
+        openFrom: details.openFrom, openTo: details.openTo, spotSeconds: Number(details.spotSeconds),
       });
       setMessage('Saved. Brands see the new price straight away.');
       onSaved();
@@ -97,6 +108,22 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       <label><span className={label}>Latitude</span><input className={field} placeholder={row.latitude.toFixed(4)} value={lat} onChange={(e) => setLat(e.target.value)} /></label>
       <label><span className={label}>Longitude</span><input className={field} placeholder={row.longitude.toFixed(4)} value={lng} onChange={(e) => setLng(e.target.value)} /></label>
     </div>
+    <details className="mt-3 rounded-lg border border-border p-3" open={!current}>
+      <summary className="cursor-pointer text-[12px] font-bold">Where it is and what it is</summary>
+      <p className="mt-1 text-[11px] text-muted-foreground">Brands see these when they pick screens. Leave out what you don't know.</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label><span className={label}>Building or mall</span><input className={field} maxLength={120} placeholder="e.g. Marina Mall" value={details.building} onChange={(e) => setDetail({ building: e.target.value })} /></label>
+        <label><span className={label}>Street</span><input className={field} maxLength={120} placeholder="e.g. Sheikh Zayed Road" value={details.street} onChange={(e) => setDetail({ street: e.target.value })} /></label>
+        <label><span className={label}>Width (metres)</span><input className={field} inputMode="decimal" placeholder="e.g. 6" value={details.widthM} onChange={(e) => setDetail({ widthM: e.target.value })} /></label>
+        <label><span className={label}>Height (metres)</span><input className={field} inputMode="decimal" placeholder="e.g. 3" value={details.heightM} onChange={(e) => setDetail({ heightM: e.target.value })} /></label>
+        <label><span className={label}>Resolution (pixels)</span><input className={field} maxLength={20} placeholder="e.g. 1920x1080" value={details.resolution} onChange={(e) => setDetail({ resolution: e.target.value })} /></label>
+        <label><span className={label}>Shape</span><select className={field} value={details.orientation} onChange={(e) => setDetail({ orientation: e.target.value as typeof details.orientation })}><option value="">Work it out from the size</option><option value="landscape">Landscape (wide)</option><option value="portrait">Portrait (tall)</option></select></label>
+        <label><span className={label}>On from (UAE time)</span><input className={field} type="time" value={details.openFrom} onChange={(e) => setDetail({ openFrom: e.target.value })} /></label>
+        <label><span className={label}>Off at</span><input className={field} type="time" value={details.openTo} onChange={(e) => setDetail({ openTo: e.target.value })} /></label>
+        <label><span className={label}>Each ad shows for</span><select className={field} value={details.spotSeconds} onChange={(e) => setDetail({ spotSeconds: e.target.value })}>{[5, 10, 15, 20, 30, 60].map((n) => <option key={n} value={n}>{n} seconds</option>)}</select></label>
+      </div>
+      <p className="mt-2 text-[11px] text-muted-foreground">Leave both times empty if the screen is on all day. Brands can only book hours when it's on.</p>
+    </details>
     {row.permitStatus !== 'valid' && <PermitForm row={row} onSaved={onSaved} />}
     <label className="mt-3 flex items-center gap-2 text-[12px]"><input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> Stop taking new bookings</label>
     {paused && <input className={`${field} mt-2`} placeholder="Why, for example: maintenance until 20 Dec" value={pausedNote} onChange={(e) => setNote(e.target.value)} />}
@@ -188,7 +215,7 @@ export function BillingPage() {
     setPaying(id); setProblem('');
     try { await payInvoice(id); await invoices.refresh(); } catch (error) { setProblem(errorText(error)); } finally { setPaying(''); }
   };
-  const due = (invoices.data ?? []).filter((i) => i.status !== 'paid');
+  const due = (invoices.data ?? []).filter((i) => i.status === 'due');
 
   return <Page testId="billing" title="Bills" intro="An invoice is made when the government approves your ad. Pay it before the ad starts so it keeps playing.">
     <Problem text={invoices.error || bookings.error || problem} />
@@ -211,14 +238,14 @@ export function BillingPage() {
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right font-bold">Total</td><td className="py-1.5 text-right text-[14px] font-extrabold">{aed(row.data.totalAed)}</td></tr>
           </tbody></table>
           {row.status === 'paid' && row.data.payment && <p className="mt-2 text-[12px] text-muted-foreground">Paid {when(row.data.payment.at)} · reference {row.data.payment.reference}{row.data.payment.live ? '' : ' (test ledger, no real money moved)'}</p>}
-          {row.status !== 'paid' && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? 'Paying…' : `Pay ${aed(row.data.totalAed)}`}</button>}
+          {row.status === 'due' && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? 'Paying…' : `Pay ${aed(row.data.totalAed)}`}</button>}
         </div>)}
       </div>
       <h2 className="pt-2 text-[15px] font-extrabold">Your bookings</h2>
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>No bookings yet. <Link href="/market-map" className="font-bold text-primary">Pick screens on the map</Link>.</div> :
         <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[12px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Ad</th><th className="p-3">Dates</th><th className="p-3">Screens</th><th className="p-3">State</th><th className="p-3 text-right">Before VAT</th></tr></thead><tbody>
           {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-bold">{b.data.title}</td><td className="p-3">{day(b.data.from)} to {day(b.data.to)}</td><td className="p-3">{b.data.lines.map((l) => l.screenName).join(', ')}</td>
-            <td className="p-3">{b.status === 'held' ? 'Waiting for approval' : b.status === 'confirmed' ? 'Booked' : 'Released'}</td><td className="p-3 text-right">{aed(b.data.subtotalAed)}</td></tr>)}
+            <td className="p-3">{b.status === 'held' ? 'Waiting for approval' : b.status === 'confirmed' ? 'Booked' : 'Released, not running'}</td><td className="p-3 text-right">{aed(b.data.subtotalAed)}</td></tr>)}
         </tbody></table></div>}
     </>}
   </Page>;
@@ -274,7 +301,7 @@ export function EarningsPage() {
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>No bookings yet. <Link href="/listings" className="font-bold text-primary">Check your prices and slots</Link>.</div> :
         <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[12px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Brand</th><th className="p-3">Ad</th><th className="p-3">Dates</th><th className="p-3">Screens</th><th className="p-3">State</th></tr></thead><tbody>
           {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3">{b.data.brandName}</td><td className="p-3">{b.data.title}</td><td className="p-3">{day(b.data.from)} to {day(b.data.to)}</td><td className="p-3">{b.data.lines.map((l) => l.screenName).join(', ')}</td>
-            <td className="p-3">{b.status === 'held' ? 'Waiting for approval' : b.status === 'confirmed' ? 'Booked' : 'Released'}</td></tr>)}
+            <td className="p-3">{b.status === 'held' ? 'Waiting for approval' : b.status === 'confirmed' ? 'Booked' : 'Released, not running'}</td></tr>)}
         </tbody></table></div>}
     </>}
   </Page>;
@@ -370,7 +397,7 @@ export function AdminOverviewPage() {
     {!data.data ? (data.error ? null : <Loading />) : (() => {
       const t = data.data.totals;
       const waiting = data.data.payouts.filter((p) => p.status === 'requested');
-      const unpaid = data.data.invoices.filter((i) => i.status !== 'paid');
+      const unpaid = data.data.invoices.filter((i) => i.status === 'due');
       return <>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat name="Screens online" value={`${t.online} of ${t.screens}`} tone={t.online < t.screens ? 'warn' : 'good'} />

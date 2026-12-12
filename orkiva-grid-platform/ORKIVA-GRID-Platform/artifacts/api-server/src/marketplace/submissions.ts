@@ -6,12 +6,12 @@ import { runContentCheck } from "../ai/content-check";
 import { verdictFor, type ContentFinding } from "../ai/content-rules";
 import type { AiTrace } from "../ai/types";
 import { governanceStore } from "../governance/store";
-import { clean, GovernanceError, issueApproval, logAction, permitStatus, uploadCreative } from "../governance/service";
+import { clean, GovernanceError, issueApproval, logAction, permitStatus, pullApproval, uploadCreative } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
-import { notifyAdWaiting, notifyDecision } from "./notify";
+import { notifyAdReceived, notifyAdWaiting, notifyCancelled, notifyDecision } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
-import { confirmBooking, holdBooking, quoteBooking, releaseBooking, type Listing, type Quote } from "./commerce";
+import { cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
 
 /**
  * A brand sends an ad to the regulator in one step. ORKIVA checks it against
@@ -37,9 +37,10 @@ export type Submission = {
   invoiceId?: string;
   price?: { subtotalAed: number; vatAed: number; totalAed: number; days: number };
   decision?: { by: string; name: string; at: string; note: string; tid?: string };
+  cancelled?: { by: string; name: string; at: string };
 };
 
-export type SubmissionStatus = "waiting" | "approved" | "refused";
+export type SubmissionStatus = "waiting" | "approved" | "refused" | "cancelled";
 
 const MAX_DAYS = 366;
 
@@ -48,10 +49,10 @@ export async function bookableScreens() {
   const now = new Date();
   const listings = new Map((await recordStore().list<Listing>("listing", { statuses: ["active"], limit: 2_000 })).map((row) => [row.id, row.data]));
   return (await governanceStore().listScreens())
-    .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id))
+    .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id) && !listings.get(screen.id)!.paused)
     .map((screen) => {
       const listing = listings.get(screen.id)!;
-      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots };
+      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, details: detailsOf(listing) };
     })
     .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
 }
@@ -113,6 +114,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   await recordStore().put(record);
   await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict });
   await notifyAdWaiting(record);
+  await notifyAdReceived(record, held.lines);
   return record;
 }
 
@@ -124,6 +126,44 @@ export async function listSubmissions(session: SessionClaims, statuses?: Submiss
     statuses,
     limit: 300,
   });
+}
+
+/**
+ * A brand cancels its own ad. While it waits for the regulator, the held slots
+ * are released. Once approved, it can still be cancelled until it starts as
+ * long as the invoice isn't paid: the approval is pulled so no screen plays it,
+ * the slots are released and the invoice is cancelled. A paid ad is cancelled
+ * and refunded by the ORKIVA team.
+ */
+export async function cancelSubmission(session: SessionClaims, id: string) {
+  return withLock(`submission:${clean(id, 40)}`, () => cancelSubmissionNow(session, id));
+}
+
+async function cancelSubmissionNow(session: SessionClaims, id: string) {
+  if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the brand that sent an ad can cancel it");
+  const records = recordStore();
+  const found = await records.get<Submission>("submission", clean(id, 40));
+  if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That ad was not found");
+  if (found.status === "cancelled") throw new GovernanceError(409, "ALREADY_CANCELLED", "This ad is already cancelled");
+  if (found.status === "refused") throw new GovernanceError(409, "ALREADY_REFUSED", "This ad was refused, so nothing is booked or charged");
+  const wasApproved = found.status === "approved";
+  let voided = false;
+  await voidInvoice(session, wasApproved ? found.data.invoiceId : undefined, () => {
+    if (wasApproved && Date.parse(found.data.validFrom) <= Date.now())
+      throw new GovernanceError(409, "ALREADY_STARTED", "This ad has already started. Ask the ORKIVA team from Help to stop it.");
+    voided = wasApproved && Boolean(found.data.invoiceId);
+  });
+  if (wasApproved && found.data.decision?.tid) {
+    try { await pullApproval(session, found.data.decision.tid, "Cancelled by the brand before it started"); }
+    catch (error) { if ((error as { code?: string }).code !== "APPROVAL_NOT_ACTIVE") throw error; }
+  }
+  const lines = await cancelBooking(found.data.bookingId);
+  const at = new Date().toISOString();
+  const updated: StoredRecord<Submission> = { ...found, status: "cancelled", updatedAt: at, data: { ...found.data, cancelled: { by: session.sub, name: session.name, at } } };
+  await records.put(updated);
+  await logAction(session, "submission.cancelled", found.id, { wasApproved, invoiceVoided: voided });
+  await notifyCancelled(updated, lines, wasApproved, voided);
+  return updated;
 }
 
 export async function decideSubmission(session: SessionClaims, id: string, input: Record<string, unknown>) {
