@@ -289,23 +289,21 @@ export function ProductGuide({
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-end justify-center bg-[#03040b]/78 p-3 backdrop-blur-md sm:items-center sm:p-5"
+      className="fixed inset-0 z-[90] flex items-end justify-center bg-black/30 p-3 backdrop-blur-md sm:items-center sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="product-guide-title"
       data-testid="product-guide-dialog"
     >
-      <div className="relative grid w-full max-w-[920px] overflow-hidden rounded-[24px] border border-white/10 bg-[#0b0d18] text-white shadow-[0_40px_140px_rgba(0,0,0,.65)] md:grid-cols-[.42fr_.58fr]">
-        <aside className="relative hidden min-h-[580px] overflow-hidden border-r border-white/[.08] bg-[#111426] p-8 md:flex md:flex-col">
-          <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-[#7457ff]/20 blur-3xl" />
-          <div className="absolute -bottom-16 -left-20 h-64 w-64 rounded-full bg-[#2dd4bf]/10 blur-3xl" />
-          <div className="relative font-mono text-[8px] uppercase tracking-[.18em] text-[#8f7aff]">
+      <div className="relative grid w-full max-w-[920px] overflow-hidden rounded-[24px] border border-border bg-card text-foreground shadow-sm md:grid-cols-[.42fr_.58fr]">
+        <aside className="relative hidden min-h-[580px] overflow-hidden border-r border-border bg-muted/40 p-8 md:flex md:flex-col">
+          <div className="relative text-[12px] font-medium text-accent">
             ORKIVA GRID · START HERE
           </div>
-          <h2 className="relative mt-5 text-[30px] font-extrabold leading-[1.02] tracking-[-.05em]">
+          <h2 className="relative mt-5 text-[30px] font-semibold leading-[1.02] tracking-[-.05em]">
             A guided start for your responsibility.
           </h2>
-          <p className="relative mt-4 text-[10px] leading-5 text-white/38">
+          <p className="relative mt-4 text-[13px] leading-5 text-muted-foreground">
             Five short steps explain the operating model, security boundary and
             best first action.
           </p>
@@ -315,21 +313,21 @@ export function ProductGuide({
                 type="button"
                 key={item.title}
                 onClick={() => setStep(index)}
-                className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${index === step ? "border-[#7457ff]/45 bg-[#7457ff]/12" : "border-white/[.06] bg-white/[.02] text-white/35 hover:text-white/65"}`}
+                className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${index === step ? "border-foreground/25 bg-muted" : "border-border bg-muted/50 text-muted-foreground hover:text-foreground"}`}
               >
                 <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-[8px] ${index < step ? "bg-[#2dd4bf]/12 text-[#2dd4bf]" : index === step ? "bg-[#7457ff] text-white" : "bg-white/[.05]"}`}
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-[12px] ${index < step ? "bg-emerald-500/10 text-emerald-600" : index === step ? "bg-foreground text-background" : "bg-muted/50"}`}
                 >
                   {index < step ? <Check size={12} /> : index + 1}
                 </span>
-                <span className="truncate text-[9px] font-bold">
+                <span className="truncate text-[12px] font-bold">
                   {item.title}
                 </span>
               </button>
             ))}
           </div>
-          <div className="relative mt-auto flex items-center gap-2 border-t border-white/[.07] pt-5 text-[8px] leading-4 text-white/30">
-            <ShieldCheck size={14} className="shrink-0 text-[#2dd4bf]" />
+          <div className="relative mt-auto flex items-center gap-2 border-t border-border pt-5 text-[12px] leading-4 text-muted-foreground">
+            <ShieldCheck size={14} className="shrink-0 text-emerald-600" />
             Guide completion is a local preference. It does not change your
             permissions.
           </div>
@@ -337,40 +335,40 @@ export function ProductGuide({
 
         <section className="flex min-h-[520px] flex-col p-5 sm:p-8 md:min-h-[580px] md:p-10">
           <div className="flex items-center justify-between gap-4">
-            <div className="font-mono text-[8px] uppercase tracking-[.16em] text-[#8f7aff]">
+            <div className="font-mono text-[12px] uppercase tracking-[.16em] text-accent">
               {current.eyebrow}
             </div>
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="rounded-lg border border-white/[.08] p-2 text-white/35 hover:text-white"
+              className="rounded-lg border border-border p-2 text-muted-foreground hover:text-foreground"
               aria-label="Close product guide"
             >
               <X size={15} />
             </button>
           </div>
-          <div className="mt-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#7457ff]/14 text-[#a99cff]">
+          <div className="mt-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted text-foreground">
             <CurrentIcon size={23} />
           </div>
           <h1
             id="product-guide-title"
-            className="mt-6 max-w-xl text-[clamp(25px,4vw,38px)] font-extrabold leading-[1.02] tracking-[-.052em]"
+            className="mt-6 max-w-xl text-[clamp(25px,4vw,38px)] font-semibold leading-[1.02] tracking-[-.052em]"
           >
             {current.title}
           </h1>
-          <p className="mt-4 max-w-xl text-[11px] leading-6 text-white/45">
+          <p className="mt-4 max-w-xl text-[13px] leading-6 text-muted-foreground">
             {current.description}
           </p>
           <div className="mt-7 grid gap-2 sm:grid-cols-3">
             {current.points.map((point, index) => (
               <div
                 key={point}
-                className="rounded-xl border border-white/[.07] bg-white/[.025] p-3"
+                className="rounded-xl border border-border bg-muted/50 p-3"
               >
-                <span className="font-mono text-[7px] text-[#2dd4bf]">
+                <span className="font-mono text-[12px] text-emerald-600">
                   0{index + 1}
                 </span>
-                <span className="mt-2 block text-[9px] font-bold leading-4 text-white/68">
+                <span className="mt-2 block text-[12px] font-bold leading-4 text-foreground/80">
                   {point}
                 </span>
               </div>
@@ -384,15 +382,15 @@ export function ProductGuide({
               {steps.map((_, index) => (
                 <span
                   key={index}
-                  className={`h-1 flex-1 rounded-full ${index <= step ? "bg-[#7457ff]" : "bg-white/[.08]"}`}
+                  className={`h-1 flex-1 rounded-full ${index <= step ? "bg-foreground" : "bg-muted/50"}`}
                 />
               ))}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[.07] pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
               <button
                 type="button"
                 onClick={() => onOpenChange(false)}
-                className="text-[8px] font-bold text-white/28 hover:text-white/60"
+                className="text-[12px] font-bold text-muted-foreground hover:text-foreground"
               >
                 Continue without guide
               </button>
@@ -403,7 +401,7 @@ export function ProductGuide({
                     setStep((currentStep) => Math.max(0, currentStep - 1))
                   }
                   disabled={step === 0}
-                  className="inline-flex items-center gap-2 rounded-lg border border-white/[.09] px-3.5 py-2.5 text-[9px] font-bold text-white/55 disabled:opacity-30"
+                  className="inline-flex items-center gap-2 rounded-lg border border-border px-3.5 py-2.5 text-[12px] font-bold text-muted-foreground disabled:opacity-30"
                 >
                   <ArrowLeft size={12} /> Back
                 </button>
@@ -411,7 +409,7 @@ export function ProductGuide({
                   <button
                     type="button"
                     onClick={finish}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#7457ff] px-4 py-2.5 text-[9px] font-bold text-white"
+                    className="inline-flex items-center gap-2 rounded-lg bg-foreground px-4 py-2.5 text-[12px] font-bold text-background"
                     data-testid="button-guide-finish"
                   >
                     {mission.action} <ArrowRight size={12} />
@@ -424,7 +422,7 @@ export function ProductGuide({
                         Math.min(steps.length - 1, currentStep + 1),
                       )
                     }
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#7457ff] px-4 py-2.5 text-[9px] font-bold text-white"
+                    className="inline-flex items-center gap-2 rounded-lg bg-foreground px-4 py-2.5 text-[12px] font-bold text-background"
                     data-testid="button-guide-next"
                   >
                     Next <ArrowRight size={12} />

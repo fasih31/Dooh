@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight,
+  ArrowUp,
   BadgeCheck,
   BarChart3,
   Building2,
@@ -25,7 +26,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { apiUrl } from "@/lib/api-url";
 
 /**
@@ -234,41 +235,58 @@ function useScreenCount() {
   return count;
 }
 
+const IDEAS = ["A new game for teens in Riyadh", "My café, near offices, mornings", "A sale in Dubai malls next week"];
+
 function HomeHero() {
   const count = useScreenCount();
+  const [, navigate] = useLocation();
+  const [text, setText] = useState("");
+  // Keep their words for after sign-up: the brand home opens with them in the box.
+  const go = (words: string) => {
+    try { if (words.trim()) localStorage.setItem("orkiva.ask", words.trim().slice(0, 2000)); } catch { /* private mode */ }
+    navigate("/create-account");
+  };
   return (
-    <section className="sx-home-hero" aria-labelledby="home-heading">
-      <img className="sx-home-bg" src={IMG.home} alt="Digital advertising screens on buildings at night" fetchPriority="high" />
-      <div className="sx-home-shade" />
-      <div className="sx-wrap sx-home-grid">
-        <div className="sx-hero-copy">
-          <span className="sx-eyebrow sx-live">
-            {count > 0 ? `${count} ${count === 1 ? "screen" : "screens"} open for booking` : "UAE and Saudi Arabia"}
-          </span>
-          <h1 id="home-heading">
-            Your ad on <em>city screens.</em>
-          </h1>
-          <p className="sx-lead">Tell us who to reach. AI picks the screens. You pay once it's approved.</p>
-          <div className="sx-actions">
-            <Link className="pg-button sx-btn" href="/create-account" data-testid="home-start-advertising">
-              Start advertising <ArrowRight size={16} />
-            </Link>
-            <Link className="sx-link is-light" href="/create-account?as=publisher" data-testid="home-list-screens">
-              <Monitor size={16} /> List your screens
-            </Link>
-          </div>
+    <section className="sx-home2" aria-labelledby="home-heading">
+      <div className="sx-wrap sx-home2-inner">
+        <span className="sx-pill">
+          <span className="sx-dot" aria-hidden />
+          {count > 0 ? `${count} ${count === 1 ? "screen" : "screens"} open for booking` : "UAE and Saudi Arabia"}
+        </span>
+        <h1 id="home-heading">Your ad on city screens.</h1>
+        <p className="sx-lead">Tell us who to reach. AI picks the screens.</p>
+        <form className="sx-ask" onSubmit={(e) => { e.preventDefault(); go(text); }}>
+          <textarea
+            rows={2}
+            value={text}
+            maxLength={2000}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(text); } }}
+            placeholder="What are you advertising, who for, and your budget?"
+            aria-label="What you want to advertise"
+          />
+          <button type="submit" aria-label="Plan it" disabled={!text.trim()}>
+            <ArrowUp size={18} />
+          </button>
+        </form>
+        <div className="sx-chips">
+          {IDEAS.map((idea) => (
+            <button key={idea} type="button" onClick={() => setText(idea)}>{idea}</button>
+          ))}
         </div>
-        <aside className="sx-ai-card" aria-label="An example of what the AI planner gives you">
-          <span className="sx-ai-tag">
-            <Sparkles size={14} /> AI plan
-          </span>
-          <p>"Teens 12 to 17 in Riyadh, SAR 50,000, two weeks."</p>
-          <dl>
-            <div><dt>Screens</dt><dd>6</dd></div>
-            <div><dt>Views</dt><dd>210k</dd></div>
-            <div><dt>Total</dt><dd>SAR 48,300</dd></div>
-          </dl>
-        </aside>
+        <div className="sx-actions is-center">
+          <Link className="pg-button sx-btn" href="/create-account" data-testid="home-start-advertising">
+            Start advertising
+          </Link>
+          <Link className="sx-link" href="/create-account?as=publisher" data-testid="home-list-screens">
+            List your screens <ArrowRight size={15} />
+          </Link>
+        </div>
+      </div>
+      <div className="sx-wrap">
+        <figure className="sx-home2-photo">
+          <img src={IMG.home} alt="Digital advertising screens on buildings at night" fetchPriority="high" />
+        </figure>
       </div>
     </section>
   );

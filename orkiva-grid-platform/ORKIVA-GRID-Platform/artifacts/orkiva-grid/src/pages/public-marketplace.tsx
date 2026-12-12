@@ -11,7 +11,6 @@ import {
   MonitorUp,
   Search,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { Link } from "wouter";
 import { PublicFrame } from "@/pages/premium-public";
@@ -98,41 +97,16 @@ export function PublicMarketplace() {
 
   return (
     <PublicFrame page="marketplace">
-      <section className="pm-hero" aria-labelledby="marketplace-title">
-        <img
-          className="pm-hero-image"
-          src="/images/hfd-all-advertiser-v1.jpg"
-          alt="Connected premium outdoor media screens across a modern city district"
-        />
-        <div className="pm-hero-shade" />
-        <div className="pm-hero-content">
-          <span className="pg-eyebrow pg-live">SCREENS YOU CAN BOOK</span>
-          <h1 id="marketplace-title" className="pg-display">
-            Find a screen.
-            <br />
-            <em>Book it in minutes.</em>
-          </h1>
-          <p>
-            Every screen has a checked permit. Sign up free to see prices.
-          </p>
-          <div className="pm-hero-actions">
-            <a className="pg-button" href="#inventory">
-              See the screens <Compass size={15} />
-            </a>
-            <Link className="pg-button-ghost" href="/create-account">
+      <section className="sx-home2 is-short" aria-labelledby="marketplace-title">
+        <div className="sx-wrap sx-home2-inner">
+          <span className="sx-pill"><span className="sx-dot" aria-hidden /> Screens you can book</span>
+          <h1 id="marketplace-title">Find a screen. Book it in minutes.</h1>
+          <p className="sx-lead">Every screen has a checked permit. Sign up free to see prices.</p>
+          <div className="sx-actions is-center">
+            <a className="pg-button sx-btn" href="#inventory">See the screens</a>
+            <Link className="sx-link" href="/create-account">
               Create a free account <ArrowRight size={15} />
             </Link>
-          </div>
-          <div className="pm-trust-strip" aria-label="Marketplace boundaries">
-            <span>
-              <ShieldCheck size={14} /> Permits checked
-            </span>
-            <span>
-              <LockKeyhole size={14} /> Prices after sign-up
-            </span>
-            <span>
-              <Sparkles size={14} /> AI picks screens for you
-            </span>
           </div>
         </div>
       </section>
@@ -140,7 +114,7 @@ export function PublicMarketplace() {
       <section id="inventory" className="pm-marketplace" aria-labelledby="inventory-title">
         <div className="pm-section-heading">
           <div>
-            <span className="pg-eyebrow">ALL SCREENS</span>
+            <span className="sx-eyebrow">All screens</span>
             <h2 id="inventory-title">Browse the screens.</h2>
           </div>
           <div className="pm-view-switch" aria-label="Marketplace view">

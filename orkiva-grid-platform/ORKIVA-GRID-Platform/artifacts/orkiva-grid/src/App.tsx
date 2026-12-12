@@ -2585,10 +2585,10 @@ function ProtectedArea({
   }, [status, navigate]);
   if (status === "loading")
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#070812] text-white">
+      <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
         <div className="text-center">
-          <Loader2 className="mx-auto animate-spin text-[#8f7aff]" size={24} />
-          <div className="mt-3 font-mono text-[9px] uppercase tracking-[.18em] text-white/35">
+          <Loader2 className="mx-auto animate-spin text-muted-foreground" size={24} />
+          <div className="mt-3 text-[13px] text-muted-foreground">
             Verifying workspace authority
           </div>
         </div>
@@ -2648,10 +2648,10 @@ function MarketplaceExperience({ allowed }: { allowed: PortalId[] }) {
   const { status } = useWorkspace();
   if (status === "loading")
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#070812] text-white">
+      <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
         <div className="text-center">
-          <Loader2 className="mx-auto animate-spin text-[#8f7aff]" size={24} />
-          <div className="mt-3 font-mono text-[9px] uppercase tracking-[.18em] text-white/35">
+          <Loader2 className="mx-auto animate-spin text-muted-foreground" size={24} />
+          <div className="mt-3 text-[13px] text-muted-foreground">
             Preparing marketplace
           </div>
         </div>

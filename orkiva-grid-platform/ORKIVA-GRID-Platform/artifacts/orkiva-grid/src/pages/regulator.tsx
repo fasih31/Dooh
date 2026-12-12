@@ -48,9 +48,9 @@ export function RegulatorConsole() {
   const { viewer } = overview;
   const canRegister = viewer.canApprove || viewer.role.includes('Publisher') || viewer.role.includes('Media Owner') || viewer.role.includes('Venue');
 
-  return <div className="mx-auto max-w-[1200px] space-y-8" data-testid="regulator-console">
+  return <div className="mx-auto max-w-[1040px] space-y-10" data-testid="regulator-console">
     <header>
-      <h1 className="pt-2 text-[clamp(30px,3.4vw,40px)] font-extrabold leading-[1.1] tracking-[-.04em]">{viewer.canApprove ? 'Live view' : 'All screens'}</h1>
+      <h1 className="pt-2 text-[clamp(30px,3.4vw,40px)] font-semibold leading-[1.1] tracking-[-.04em]">{viewer.canApprove ? 'Live view' : 'All screens'}</h1>
       <p className="mt-3 max-w-xl text-[17px] leading-7 text-muted-foreground">
         {viewer.canApprove
           ? 'Every approval is signed. Every play is on record.'
@@ -74,16 +74,16 @@ export function RegulatorConsole() {
 
 function ScreensPanel({ screens, titles }: { screens: ScreenView[]; titles: Map<string, string> }) {
   return <section className={card}>
-    <div className="flex items-center gap-2 text-[17px] font-extrabold tracking-[-.02em]"><Monitor size={15} className="text-primary" />Screens ({screens.length})</div>
+    <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><Monitor size={15} className="text-primary" />Screens ({screens.length})</div>
     {screens.length === 0 ? <p className="mt-3 text-[11px] text-muted-foreground">No screens registered yet.</p> : <div className="mt-3 overflow-x-auto">
       <table className="w-full text-left text-[11px]">
         <thead className="text-[10px] text-muted-foreground"><tr><th className="py-1.5 pr-3">Screen</th><th className="pr-3">Owner</th><th className="pr-3">Permit</th><th className="pr-3">Status</th><th className="pr-3">Approved ads</th><th>Playing now</th></tr></thead>
         <tbody>{screens.map((screen) => <tr key={screen.id} className="border-t border-border" data-testid={`screen-row-${screen.id}`}>
-          <td className="py-2 pr-3"><div className="font-bold">{screen.name}</div><div className="text-[10px] text-muted-foreground">{screen.area} · {screen.venue} · {screen.id}</div></td>
+          <td className="py-2 pr-3"><div className="font-semibold">{screen.name}</div><div className="text-[10px] text-muted-foreground">{screen.area} · {screen.venue} · {screen.id}</div></td>
           <td className="pr-3">{screen.ownerOrganizationName}</td>
-          <td className="pr-3">{screen.permitStatus === 'valid' ? <span>{screen.permitRef}<br /><span className="text-[10px] text-muted-foreground">to {screen.permitExpiresOn}</span></span> : <span className="font-bold text-destructive">{screen.permitStatus === 'expired' ? 'Expired' : 'None'}</span>}</td>
+          <td className="pr-3">{screen.permitStatus === 'valid' ? <span>{screen.permitRef}<br /><span className="text-[10px] text-muted-foreground">to {screen.permitExpiresOn}</span></span> : <span className="font-semibold text-destructive">{screen.permitStatus === 'expired' ? 'Expired' : 'None'}</span>}</td>
           <td className="pr-3">{screen.liveConnection ? <span className="text-emerald-600">● Live link</span> : screen.online ? <span className="text-emerald-600">● Online</span> : <span className="text-muted-foreground">○ {screen.lastSeenAt ? `Last seen ${when(screen.lastSeenAt)}` : 'Never connected'}</span>}
-            {screen.lastReport?.canVerify === false && <div className="text-[10px] font-bold text-destructive">Cannot check approvals</div>}</td>
+            {screen.lastReport?.canVerify === false && <div className="text-[10px] font-semibold text-destructive">Cannot check approvals</div>}</td>
           <td className="pr-3">{screen.activeApprovals}</td>
           <td>{screen.online && screen.lastReport?.playingTid ? titles.get(screen.lastReport.playingTid) ?? screen.lastReport.playingTid : '—'}</td>
         </tr>)}</tbody>
@@ -111,7 +111,7 @@ function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone:
   };
 
   return <section className={card}>
-    <div className="text-[17px] font-extrabold tracking-[-.02em]">Register a screen</div>
+    <div className="text-[17px] font-semibold tracking-[-.02em]">Register a screen</div>
     <div className="mt-3 grid gap-2 sm:grid-cols-3">
       <input className="field" placeholder="Screen name" value={form.name} onChange={set('name')} data-testid="input-screen-name" />
       <input className="field" placeholder="Area, e.g. Dubai Marina" value={form.area} onChange={set('area')} data-testid="input-screen-area" />
@@ -123,7 +123,7 @@ function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone:
     {error && <p className="mt-2 text-[11px] text-destructive">{error}</p>}
     <div className="mt-3 flex justify-end"><button onClick={() => void submit()} disabled={busy || !form.name || !form.area} className={`${button} bg-primary text-primary-foreground`} data-testid="button-register-screen">{busy && <Loader2 size={13} className="animate-spin" />}Register</button></div>
     {issued && <div className="mt-4 rounded-lg border border-amber-500/50 bg-amber-500/5 p-3 text-[11px]" data-testid="device-key-panel">
-      <div className="font-bold">Screen key for {issued.name}</div>
+      <div className="font-semibold">Screen key for {issued.name}</div>
       <p className="mt-1 text-muted-foreground">This key is shown only once. Open <span className="font-mono">/screen-player</span> on the screen and paste it there. Anyone with the key can report plays as this screen, so keep it on the device.</p>
       <div className="mt-2 flex gap-2"><code className="flex-1 break-all rounded bg-secondary px-2 py-1.5 font-mono text-[10px]" data-testid="device-key">{issued.key}</code>
         <button onClick={() => void navigator.clipboard?.writeText(issued.key)} className={`${button} border border-border`}>Copy</button></div>
@@ -175,10 +175,10 @@ function ApprovePanel({ screens, onDone }: { screens: ScreenView[]; onDone: () =
   };
 
   return <section className={card}>
-    <div className="flex items-center gap-2 text-[17px] font-extrabold tracking-[-.02em]"><ShieldCheck size={15} className="text-primary" />Approve an ad</div>
+    <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><ShieldCheck size={15} className="text-primary" />Approve an ad</div>
     <div className="mt-3 grid gap-4 lg:grid-cols-2">
       <div className="space-y-2">
-        <div className="text-[11px] font-bold">1. The exact file</div>
+        <div className="text-[11px] font-semibold">1. The exact file</div>
         <div className="flex flex-wrap gap-2">
           <input className="field flex-1" placeholder="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
           <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="text-[10px]" data-testid="input-creative-file" />
@@ -191,7 +191,7 @@ function ApprovePanel({ screens, onDone }: { screens: ScreenView[]; onDone: () =
         <p className="text-[10px] text-muted-foreground">Screens refuse any other file.</p>
       </div>
       <div className="space-y-2">
-        <div className="text-[11px] font-bold">2. Screens, dates and hours</div>
+        <div className="text-[11px] font-semibold">2. Screens, dates and hours</div>
         {eligible.length === 0 ? <p className="text-[11px] text-muted-foreground">No screen has a valid permit yet.</p> :
           <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-border p-2">{eligible.map((screen) => <label key={screen.id} className="flex items-center gap-2 text-[11px]">
             <input type="checkbox" checked={chosen.includes(screen.id)} onChange={(event) => setChosen(event.target.checked ? [...chosen, screen.id] : chosen.filter((id) => id !== screen.id))} data-testid={`check-screen-${screen.id}`} />{screen.name} <span className="text-muted-foreground">· {screen.area}</span></label>)}</div>}
@@ -230,14 +230,14 @@ function ApprovalsPanel({ approvals, screenNames, canPull, onDone }: { approvals
   };
 
   return <section className={card}>
-    <div className="text-[17px] font-extrabold tracking-[-.02em]">Approvals ({approvals.length})</div>
+    <div className="text-[17px] font-semibold tracking-[-.02em]">Approvals ({approvals.length})</div>
     {message && <p className="mt-2 text-[11px]" data-testid="pull-message">{message}</p>}
     {sorted.length === 0 ? <p className="mt-3 text-[11px] text-muted-foreground">No approvals yet.</p> : <div className="mt-3 space-y-2">{sorted.map((approval) => {
       const ended = Date.parse(approval.claims.validTo) <= Date.now();
       return <div key={approval.tid} className="rounded-lg border border-border p-3 text-[11px]" data-testid={`approval-${approval.tid}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <div className="font-bold">{approval.claims.title} <span className={`ml-1 rounded-full px-2 py-0.5 text-[9px] ${approval.status === 'pulled' ? 'bg-destructive/10 text-destructive' : ended ? 'bg-secondary text-muted-foreground' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}>{approval.status === 'pulled' ? 'Pulled' : ended ? 'Ended' : 'Active'}</span></div>
+            <div className="font-semibold">{approval.claims.title} <span className={`ml-1 rounded-full px-2 py-0.5 text-[9px] ${approval.status === 'pulled' ? 'bg-destructive/10 text-destructive' : ended ? 'bg-secondary text-muted-foreground' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}>{approval.status === 'pulled' ? 'Pulled' : ended ? 'Ended' : 'Active'}</span></div>
             <div className="mt-1 text-[10px] text-muted-foreground">{when(approval.claims.validFrom)} to {when(approval.claims.validTo)}{approval.claims.dailyHours ? ` · ${approval.claims.dailyHours.start} to ${approval.claims.dailyHours.end} daily` : ''} · {approval.claims.screens.map((id) => screenNames.get(id) ?? id).join(', ')}</div>
             <div className="mt-1 font-mono text-[9px] text-muted-foreground">{approval.tid} · file {approval.claims.creativeSha256.slice(0, 16)}… · signed by {approval.claims.issuedBy.name}, {approval.claims.issuedBy.organization}</div>
             {approval.status === 'pulled' && <div className="mt-1 text-[10px] text-destructive">Pulled {when(approval.pulledAt)}: {approval.pullReason}</div>}
@@ -266,7 +266,7 @@ function LedgerPanel({ entries, titles, screenNames, canVerify }: { entries: Led
 
   return <section className={card}>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="text-[17px] font-extrabold tracking-[-.02em]">Play record <span className="font-normal text-muted-foreground">· latest {entries.length}{violations ? `, ${violations} not allowed` : ''}</span></div>
+      <div className="text-[17px] font-semibold tracking-[-.02em]">Play record <span className="font-normal text-muted-foreground">· latest {entries.length}{violations ? `, ${violations} not allowed` : ''}</span></div>
       {canVerify && <button onClick={() => void run()} disabled={busy} className={`${button} border border-border`} data-testid="button-verify-ledger">{busy ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}Check the whole record</button>}
     </div>
     {check && <div className={`mt-3 flex items-start gap-2 rounded-lg p-3 text-[11px] ${check.ok ? 'bg-emerald-500/10' : 'bg-destructive/10'}`} data-testid="ledger-check">
@@ -283,7 +283,7 @@ function LedgerPanel({ entries, titles, screenNames, canVerify }: { entries: Led
           <td className="pr-3">{screenNames.get(entry.screenId) ?? entry.screenId}</td>
           <td className="pr-3">{entry.tid ? titles.get(entry.tid) ?? entry.tid : <span className="text-muted-foreground">no approval</span>}</td>
           <td className="pr-3">{Math.round(entry.durationMs / 1000)} s</td>
-          <td>{entry.outcome === 'played' ? <span className="text-emerald-700 dark:text-emerald-300">Allowed</span> : <span className="font-bold text-destructive" title={entry.reason ?? ''}>Not allowed: {entry.reason}</span>}</td>
+          <td>{entry.outcome === 'played' ? <span className="text-emerald-700 dark:text-emerald-300">Allowed</span> : <span className="font-semibold text-destructive" title={entry.reason ?? ''}>Not allowed: {entry.reason}</span>}</td>
         </tr>)}</tbody>
       </table>
     </div>}
