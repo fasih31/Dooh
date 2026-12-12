@@ -44,6 +44,8 @@ export type Finding = { ruleId: string; title: string; severity: string; detail:
 export type Submission = {
   title: string; creativeId: string; mime: string; sha256: string; screens: string[]; validFrom: string; validTo: string;
   dailyHours?: { start: string; end: string }; copy: string;
+  moment?: { action: 'show' | 'pause' | 'boost'; description: string };
+  liveLine?: { template: string; position: 'top' | 'bottom' };
   check: { verdict: 'clear' | 'needs_changes' | 'likely_refused'; summary: string; findings: Finding[]; imageText: string | null; ai: AiTrace };
   submittedBy: { id: string; name: string; organization: string };
   bookingId?: string; invoiceId?: string; price?: { subtotalAed: number; vatAed: number; totalAed: number; days: number };
@@ -74,7 +76,7 @@ export function describeScreen(d: ScreenDetails | undefined): string {
 
 export const bookableScreens = () => request<{ screens: BookableScreen[] }>('/api/market/screens');
 export const listSubmissions = (status?: string) => request<{ submissions: Array<Stored<Submission>> }>(`/api/market/submissions${status ? `?status=${status}` : ''}`);
-export const sendAd = (input: { title: string; copy: string; dataUrl: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) =>
+export const sendAd = (input: { title: string; copy: string; dataUrl: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string }; liveLine?: { template: string; position: 'top' | 'bottom' } }) =>
   post<Stored<Submission>>('/api/market/submissions', input);
 export const cancelAd = (id: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/cancel`, {});
 export const decide = (id: string, decision: 'approve' | 'refuse', note: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/decision`, { decision, note });

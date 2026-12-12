@@ -89,6 +89,10 @@ export function SendAdPage() {
   const [from, setFrom] = useState(() => localInput(new Date(Date.now() + 3_600_000)));
   const [to, setTo] = useState(() => localInput(new Date(Date.now() + 14 * 86_400_000)));
   const [hours, setHours] = useState({ start: '', end: '' });
+  const [momentAction, setMomentAction] = useState<'always' | 'show' | 'pause' | 'boost'>('always');
+  const [momentText, setMomentText] = useState('');
+  const [liveText, setLiveText] = useState('');
+  const [livePosition, setLivePosition] = useState<'top' | 'bottom'>('bottom');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState<Stored<Submission> | null>(null);
@@ -126,6 +130,8 @@ export function SendAdPage() {
         title, copy, dataUrl: file.dataUrl, screens: picked,
         validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(),
         dailyHours: hours.start && hours.end ? hours : undefined,
+        moment: momentAction !== 'always' && momentText.trim() ? { action: momentAction, text: momentText.trim() } : undefined,
+        liveLine: liveText.trim() ? { template: liveText.trim(), position: livePosition } : undefined,
       });
       setSent(result);
       setFile(null); setPicked([]); setCopy('');
@@ -155,6 +161,23 @@ export function SendAdPage() {
           <div><span className={label}>Daily start (optional, UAE time)</span><input type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
           <div><span className={label}>Daily end</span><input type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div>
         </div>
+        <details className="rounded-lg border border-border p-3 text-[12px]" data-testid="moment-options">
+          <summary className="cursor-pointer font-bold">Play at the right moment (optional)</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-[180px_1fr]">
+            <div><span className={label}>The ad</span><select className={field} value={momentAction} onChange={(e) => setMomentAction(e.target.value as typeof momentAction)} data-testid="select-moment-action">
+              <option value="always">Plays all the time</option>
+              <option value="show">Plays only when…</option>
+              <option value="pause">Pauses when…</option>
+              <option value="boost">Plays twice as often when…</option>
+            </select></div>
+            <div><span className={label}>Moment, in plain words</span><input className={field} value={momentText} onChange={(e) => setMomentText(e.target.value)} disabled={momentAction === 'always'} maxLength={300} placeholder="e.g. it's above 35°C, after iftar, between 6pm and 10pm" data-testid="input-moment" /></div>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_140px]">
+            <div><span className={label}>Live text over the ad</span><input className={field} value={liveText} onChange={(e) => setLiveText(e.target.value)} maxLength={90} placeholder="e.g. {temperature} in Dubai. Cool off inside." data-testid="input-live-line" /></div>
+            <div><span className={label}>Where</span><select className={field} value={livePosition} onChange={(e) => setLivePosition(e.target.value as 'top' | 'bottom')}><option value="bottom">Bottom</option><option value="top">Top</option></select></div>
+          </div>
+          <p className="mt-2 text-muted-foreground">Live values: {'{temperature}'}, {'{time}'}, {'{iftar}'} (time to iftar), {'{score}'}, {'{countdown:2026-12-31T23:59}'}, {'{days_to:2026-12-31}'}. The regulator approves the wording and the moment with the ad; the screen fills in only the values.</p>
+        </details>
       </section>
       <section className={`${card} space-y-3`}>
         <div className="flex items-center justify-between"><div className="text-[13px] font-extrabold">3. Screens</div><span className="text-[11px] text-muted-foreground">{picked.length} picked</span></div>
@@ -238,6 +261,8 @@ export function ApprovalsQueuePage() {
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[16px] font-extrabold">{s.data.title}</h2><span className="text-muted-foreground">from {s.data.submittedBy.organization} · {when(s.createdAt)}</span></div>
         <div className="text-muted-foreground">{s.data.screens.length} screens · {when(s.data.validFrom)} to {when(s.data.validTo)}{s.data.dailyHours ? ` · ${s.data.dailyHours.start} to ${s.data.dailyHours.end} daily` : ''}</div>
         {s.data.copy && <div>Words on the ad: “{s.data.copy}”</div>}
+        {s.data.moment && <div data-testid={`moment-${s.id}`}><b>Moment:</b> {s.data.moment.description}</div>}
+        {s.data.liveLine && <div data-testid={`live-line-${s.id}`}><b>Live text ({s.data.liveLine.position}):</b> “{s.data.liveLine.template}”</div>}
         <div className={`font-bold ${verdictTone[s.data.check.verdict]}`}>Content check: {verdictText[s.data.check.verdict]}</div>
         <p className="text-muted-foreground">{s.data.check.summary}</p>
         {s.data.check.findings.length > 0 && <ul className="space-y-1">{s.data.check.findings.slice(0, 5).map((f) => <li key={f.ruleId + f.detail} className="flex gap-2"><AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-500" /><span><b>{f.title}.</b> {f.detail}</span></li>)}</ul>}

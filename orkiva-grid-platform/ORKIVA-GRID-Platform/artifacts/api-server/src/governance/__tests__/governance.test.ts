@@ -172,3 +172,52 @@ test("a government reviewer checks each owner's permit before the screen can be 
   const byRegulator = await registerScreen(regulator, { name: "Gov Screen", area: "Deira", ownerOrganizationId: "org-marina", permitRef: "G-1", permitExpiresOn: "2030-01-01" }, true);
   assert.equal(byRegulator.screen.permitStatus, "valid", "a reviewer's own registration counts as checked");
 });
+
+test("moment rules and live text are signed into the approval and steer the screen's list", async () => {
+  const { setManualSignal, clearManualSignal } = await import("../../ai/signals");
+  const { readLiveLine, readMoment } = await import("../moments");
+  const { screen, deviceKey } = await setUpScreen();
+  const device = (await authenticateDevice(`Device ${deviceKey}`))!;
+  const window = { validFrom: new Date(Date.now() - 3_600_000).toISOString(), validTo: new Date(Date.now() + 30 * 86_400_000).toISOString() };
+  const hot = await uploadCreative(regulator, { title: "Cold drinks", dataUrl: png });
+  const plain = await uploadCreative(regulator, { title: "Always on", dataUrl: `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("other")]).toString("base64")}` });
+
+  await assert.rejects(issueApproval(regulator, { creativeId: hot.id, screens: [screen.id], ...window, moment: { action: "show", text: "whenever the vibes are right" } }), (e: unknown) => e instanceof GovernanceError && e.code === "MOMENT_NOT_UNDERSTOOD");
+  await assert.rejects(issueApproval(regulator, { creativeId: hot.id, screens: [screen.id], ...window, liveLine: "Only {price} today" }), (e: unknown) => e instanceof GovernanceError && e.code === "LIVE_TOKEN_UNKNOWN");
+  assert.throws(() => readLiveLine("No values here"), (e: unknown) => e instanceof GovernanceError && e.code === "LIVE_LINE_NO_VALUE");
+  assert.throws(() => readLiveLine("Ends in {countdown}"), (e: unknown) => e instanceof GovernanceError && e.code === "LIVE_TOKEN_TARGET");
+  assert.throws(() => readLiveLine("<b>{temperature}</b>"), (e: unknown) => e instanceof GovernanceError && e.code === "LIVE_LINE_INVALID");
+  assert.equal(readMoment({ action: "pause", text: "after iftar" })!.description.startsWith("Pause the ad when"), true);
+
+  const approval = await issueApproval(regulator, { creativeId: hot.id, screens: [screen.id], ...window, moment: { action: "show", text: "when it's above 35°C" }, liveLine: { template: "{temperature} in Dubai. Sale ends in {countdown:2030-01-01T00:00}", position: "top" } });
+  await issueApproval(regulator, { creativeId: plain.id, screens: [screen.id], ...window });
+  assert.equal(approval.claims.moment?.action, "show");
+  assert.equal(approval.claims.liveLine?.position, "top");
+  // The rule travels inside the signed token, so a screen can't be told otherwise.
+  const verified = verifyApproval(approval.token, publicKeyFromRaw(signingKey().publicRaw));
+  assert.ok(verified.ok && verified.claims.moment?.conditions[0]?.signal === "temperature_c");
+
+  try {
+    setManualSignal("temperature_c", 30, "test");
+    let manifest = await manifestFor(device);
+    assert.deepEqual(manifest.items.map((i) => i.title), ["Always on"]);
+    assert.equal(manifest.live?.temperature, 30);
+    setManualSignal("temperature_c", 41, "test");
+    manifest = await manifestFor(device);
+    assert.deepEqual(manifest.items.map((i) => i.title).sort(), ["Always on", "Cold drinks"]);
+
+    const boosted = await uploadCreative(regulator, { title: "Heat deal", dataUrl: `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("boost")]).toString("base64")}` });
+    await issueApproval(regulator, { creativeId: boosted.id, screens: [screen.id], ...window, moment: { action: "boost", text: "above 35 degrees" } });
+    const paused = await uploadCreative(regulator, { title: "Hot coffee", dataUrl: `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("pause")]).toString("base64")}` });
+    await issueApproval(regulator, { creativeId: paused.id, screens: [screen.id], ...window, moment: { action: "pause", text: "above 35 degrees" } });
+    manifest = await manifestFor(device);
+    const titles = manifest.items.map((i) => i.title);
+    assert.equal(titles.filter((t) => t === "Heat deal").length, 2);
+    assert.equal(titles.includes("Hot coffee"), false);
+    setManualSignal("temperature_c", 20, "test");
+    manifest = await manifestFor(device);
+    assert.deepEqual(manifest.items.map((i) => i.title).sort(), ["Always on", "Heat deal", "Hot coffee"]);
+  } finally {
+    clearManualSignal("temperature_c");
+  }
+});

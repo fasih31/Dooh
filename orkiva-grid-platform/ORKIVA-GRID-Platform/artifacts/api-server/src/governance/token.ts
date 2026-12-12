@@ -27,6 +27,10 @@ export type ApprovalClaims = {
   dailyHours?: DailyHours;
   permitRef?: string;
   campaignId?: string;
+  /** Approved moment rule: the server only lists the ad while it holds (show), hides it while it holds (pause) or lists it twice (boost). */
+  moment?: { action: "show" | "pause" | "boost"; conditions: { signal: string; op: string; value: number | string | boolean }[]; description: string };
+  /** Approved live text drawn over the ad; the screen fills in only the values. */
+  liveLine?: { template: string; position: "top" | "bottom" };
   issuedBy: { name: string; organization: string };
   issuedAt: string;
 };

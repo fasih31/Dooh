@@ -8,6 +8,7 @@ import type { AiTrace } from "../ai/types";
 import { governanceStore } from "../governance/store";
 import { clean, GovernanceError, issueApproval, logAction, permitStatus, pullApproval, uploadCreative } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
+import { readLiveLine, readMoment, type LiveLine, type MomentRule } from "../governance/moments";
 import { notifyAdReceived, notifyAdWaiting, notifyCancelled, notifyDecision } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
@@ -31,6 +32,10 @@ export type Submission = {
   dailyHours?: DailyHours;
   campaignId?: string;
   copy: string;
+  /** When the ad should play: only at a moment, paused at one, or more often at one. Approved with the ad. */
+  moment?: MomentRule;
+  /** Short text drawn over the ad with live values, approved with the ad. */
+  liveLine?: LiveLine;
   check: { verdict: "clear" | "needs_changes" | "likely_refused"; summary: string; findings: ContentFinding[]; imageText: string | null; ai: AiTrace };
   submittedBy: { id: string; name: string; organization: string };
   /** The booking holding these screens, and the invoice once approved. */
@@ -82,6 +87,8 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   if (!validDailyHours(dailyHours)) throw new GovernanceError(422, "HOURS_INVALID", "Hours must look like 07:00 and 23:00, and differ");
   const copy = clean(input.copy, 600);
   const title = clean(input.title, 120);
+  const moment = readMoment(input.moment);
+  const liveLine = readLiveLine(input.liveLine);
   // Price it and check every screen has room before anything is uploaded.
   const quote: Quote = await quoteBooking(screens, validFrom, validTo, dailyHours, session.organizationId);
 
@@ -91,7 +98,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
     : [];
   const useModel = aiConfigured() && aiBudgetLeft(session) && (photo.length === 0 || photo[0]!.data.length < 5 * 1024 * 1024 * 1.37);
   const checked = await runContentCheck(
-    { headline: copy || title, body: copy && copy !== title ? title : undefined, flightStart: validFrom.toISOString().slice(0, 10), flightEnd: validTo.toISOString().slice(0, 10) },
+    { headline: copy || title, body: [copy && copy !== title ? title : "", liveLine?.template ?? ""].filter(Boolean).join(" ") || undefined, flightStart: validFrom.toISOString().slice(0, 10), flightEnd: validTo.toISOString().slice(0, 10) },
     { photo: useModel ? photo : [], useModel, skipReason: aiConfigured() ? "AI budget for this period is used up; rule pack only." : "No AI key configured; rule pack only." },
   );
   const verdict = verdictFor(checked.findings);
@@ -107,6 +114,8 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
       title: creative.title, creativeId: creative.id, mime: creative.mime, sha256: creative.sha256, screens,
       validFrom: validFrom.toISOString(), validTo: validTo.toISOString(), dailyHours,
       campaignId: clean(input.campaignId, 80) || undefined, copy,
+      ...(moment ? { moment } : {}),
+      ...(liveLine ? { liveLine } : {}),
       check: { ...verdict, findings: checked.findings, imageText: checked.imageText, ai: checked.trace },
       submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
     },
@@ -194,6 +203,7 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
       // An approval cannot start in the past; a late decision starts now.
       validFrom: found.data.validFrom > at ? found.data.validFrom : at,
       validTo: found.data.validTo, dailyHours: found.data.dailyHours, campaignId: found.data.campaignId, permitRef: found.id,
+      moment: found.data.moment, liveLine: found.data.liveLine,
     });
     tid = approval.tid;
   }
