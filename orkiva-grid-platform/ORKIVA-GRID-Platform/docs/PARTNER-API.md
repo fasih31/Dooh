@@ -10,6 +10,8 @@ Every call sends:
 Authorization: Partner opk_ptn-xxxxxxxxxx.<secret>
 ```
 
+`Authorization: Bearer opk_ptn-...` works too.
+
 Limits: 60 calls a minute per partner, 120 per address.
 
 ## GET /api/partner/inventory
