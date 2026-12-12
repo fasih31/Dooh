@@ -155,6 +155,10 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     path.resolve(artifactDir, "../../lib/db/migrations/0009_security_and_privacy.sql"),
     path.resolve(distDir, "0009_security_and_privacy.sql"),
   );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0010_consent.sql"),
+    path.resolve(distDir, "0010_consent.sql"),
+  );
 }
 
 buildAll().catch((err) => {

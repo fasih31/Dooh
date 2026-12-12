@@ -1,8 +1,9 @@
+import { oidcConfigured } from "../auth/oidc";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createHash } from "node:crypto";
 import {
   AccountError, finishPasswordLink, finishSignup, inviteMember, normalizeEmail,
-  exportAccountData, privacySettings, requestAccountDeletion, resendSignup, setSignInCode, startPasswordReset, startSignup,
+  acceptCurrentTerms, exportAccountData, privacySettings, setMarketingEmails, requestAccountDeletion, resendSignup, setSignInCode, startPasswordReset, startSignup,
   teamOf,
 } from "../auth/accounts";
 import { effectiveRoleOf, requireSession, revokeOtherSessionsFor } from "../auth/session";
@@ -52,7 +53,7 @@ router.get("/auth/options", async (_req, res) => {
   res.json({
     signup: signupEnabled(),
     passwordSignIn: true,
-    microsoft: Boolean(process.env["ENTRA_TENANT_ID"] && process.env["ENTRA_CLIENT_ID"] && process.env["ENTRA_CLIENT_SECRET"]),
+    microsoft: oidcConfigured(),
     email: { configured: email.configured },
   });
 });
@@ -150,6 +151,27 @@ router.post("/auth/privacy/signin-code", async (req, res) => {
   if (typeof req.body?.enabled !== "boolean") return res.status(400).json({ error: "Say whether sign-in codes should be on or off.", code: "INVALID_REQUEST" });
   try {
     await setSignInCode(session.sub, req.body.enabled, req.body?.password);
+    return res.json({ settings: await privacySettings(session.sub) });
+  } catch (error) { return fail(res, error); }
+});
+
+router.post("/auth/privacy/accept-terms", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (overLimit(`privacy:${session.sub}`, 10, 15 * 60_000)) return limited(res, 15);
+  try {
+    await acceptCurrentTerms(session.sub);
+    return res.json({ settings: await privacySettings(session.sub) });
+  } catch (error) { return fail(res, error); }
+});
+
+router.post("/auth/privacy/marketing", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (overLimit(`privacy:${session.sub}`, 10, 15 * 60_000)) return limited(res, 15);
+  if (typeof req.body?.enabled !== "boolean") return res.status(400).json({ error: "Say whether you want news and offers by email.", code: "INVALID_REQUEST" });
+  try {
+    await setMarketingEmails(session.sub, req.body.enabled);
     return res.json({ settings: await privacySettings(session.sub) });
   } catch (error) { return fail(res, error); }
 });

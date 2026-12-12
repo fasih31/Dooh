@@ -73,17 +73,7 @@ import { Link, Route, Switch, useLocation, useParams } from "wouter";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Planner } from "@/pages/planner";
-import { ApprovalsQueuePage, AreaReportsPage, EmergencyPage, HelpPage, PricingAiPage, ResultsPage, ScreenHealthPage, SendAdPage, SupportInboxPage } from "@/pages/market";
-import { AdminOverviewPage, BillingPage, EarningsPage, ListingsPage, TeamPage } from "@/pages/market-commerce";
 import { spaceOf } from "@/lib/market-client";
-import { BrandHome, MyAdsPage, OwnerHome } from "@/pages/my-ads";
-import { MarketMapPage } from "@/pages/market-map";
-import { Moments } from "@/pages/moments";
-import { RegulatorConsole } from "@/pages/regulator";
-import { ScreenPlayer } from "@/pages/screen-player";
-import { CampaignBuilder } from "@/pages/campaign-builder";
-import { ScreenOS } from "@/pages/screenos";
 import {
   WorkspaceProvider,
   useWorkspace,
@@ -94,26 +84,52 @@ import { PortalShell } from "@/components/portal-shell";
 import { PrivacySecurity, SecurityRecord } from "@/components/privacy-security";
 import { PublicSite } from "@/pages/premium-public";
 import { AuthPage } from "@/pages/auth";
-import { PortalHome } from "@/pages/portal-home";
 import { PublicCatalogueRoute } from "@/pages/public-detail";
 import { AuthStatePage } from "@/pages/auth-state";
 import { AccountLinkPage } from "@/pages/account-pages";
-import { Onboarding } from "@/pages/onboarding";
-import { PublisherAssetBuilder } from "@/pages/publisher-asset-builder";
-import { PublisherAssetDetail } from "@/pages/publisher-asset-detail";
-import { TrustCenter } from "@/pages/trust-center";
-import { CreativeStudio } from "@/pages/creative-studio";
-import { Reports } from "@/pages/reports";
-import { Finance } from "@/pages/finance";
-import { WorkspaceAdmin } from "@/pages/workspace-admin";
-import { OperationsCenter } from "@/pages/operations-center";
-import { MobileCommandCenter, MobilePwaLanding } from "@/pages/mobile-command";
-import { PublicMarketplace } from "@/pages/public-marketplace";
-import { PublicDemo } from "@/pages/public-demo";
 import { getCampaignJourney, runCampaignJourneyAction, type CampaignJourneyAction } from "@/lib/campaign-journey";
 import { getWorkspacePreferences, updateWorkspacePreferences, type WorkspacePreferences } from "@/lib/screenos-client";
 
 const queryClient = new QueryClient();
+// Pages load when first opened, so the website and sign-in stay light.
+const Planner = lazy(() => import("@/pages/planner").then((m) => ({ default: m.Planner })));
+const ApprovalsQueuePage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ApprovalsQueuePage })));
+const AreaReportsPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.AreaReportsPage })));
+const EmergencyPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.EmergencyPage })));
+const HelpPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.HelpPage })));
+const PricingAiPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.PricingAiPage })));
+const ResultsPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ResultsPage })));
+const ScreenHealthPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ScreenHealthPage })));
+const SendAdPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.SendAdPage })));
+const SupportInboxPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.SupportInboxPage })));
+const AdminOverviewPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.AdminOverviewPage })));
+const BillingPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.BillingPage })));
+const EarningsPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.EarningsPage })));
+const ListingsPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.ListingsPage })));
+const TeamPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.TeamPage })));
+const BrandHome = lazy(() => import("@/pages/my-ads").then((m) => ({ default: m.BrandHome })));
+const MyAdsPage = lazy(() => import("@/pages/my-ads").then((m) => ({ default: m.MyAdsPage })));
+const OwnerHome = lazy(() => import("@/pages/my-ads").then((m) => ({ default: m.OwnerHome })));
+const MarketMapPage = lazy(() => import("@/pages/market-map").then((m) => ({ default: m.MarketMapPage })));
+const Moments = lazy(() => import("@/pages/moments").then((m) => ({ default: m.Moments })));
+const RegulatorConsole = lazy(() => import("@/pages/regulator").then((m) => ({ default: m.RegulatorConsole })));
+const ScreenPlayer = lazy(() => import("@/pages/screen-player").then((m) => ({ default: m.ScreenPlayer })));
+const CampaignBuilder = lazy(() => import("@/pages/campaign-builder").then((m) => ({ default: m.CampaignBuilder })));
+const ScreenOS = lazy(() => import("@/pages/screenos").then((m) => ({ default: m.ScreenOS })));
+const PortalHome = lazy(() => import("@/pages/portal-home").then((m) => ({ default: m.PortalHome })));
+const Onboarding = lazy(() => import("@/pages/onboarding").then((m) => ({ default: m.Onboarding })));
+const PublisherAssetBuilder = lazy(() => import("@/pages/publisher-asset-builder").then((m) => ({ default: m.PublisherAssetBuilder })));
+const PublisherAssetDetail = lazy(() => import("@/pages/publisher-asset-detail").then((m) => ({ default: m.PublisherAssetDetail })));
+const TrustCenter = lazy(() => import("@/pages/trust-center").then((m) => ({ default: m.TrustCenter })));
+const CreativeStudio = lazy(() => import("@/pages/creative-studio").then((m) => ({ default: m.CreativeStudio })));
+const Reports = lazy(() => import("@/pages/reports").then((m) => ({ default: m.Reports })));
+const Finance = lazy(() => import("@/pages/finance").then((m) => ({ default: m.Finance })));
+const WorkspaceAdmin = lazy(() => import("@/pages/workspace-admin").then((m) => ({ default: m.WorkspaceAdmin })));
+const OperationsCenter = lazy(() => import("@/pages/operations-center").then((m) => ({ default: m.OperationsCenter })));
+const MobileCommandCenter = lazy(() => import("@/pages/mobile-command").then((m) => ({ default: m.MobileCommandCenter })));
+const MobilePwaLanding = lazy(() => import("@/pages/mobile-command").then((m) => ({ default: m.MobilePwaLanding })));
+const PublicMarketplace = lazy(() => import("@/pages/public-marketplace").then((m) => ({ default: m.PublicMarketplace })));
+const PublicDemo = lazy(() => import("@/pages/public-demo").then((m) => ({ default: m.PublicDemo })));
 const LiveInventoryMap = lazy(() =>
   import("@/components/live-inventory-map").then((module) => ({
     default: module.LiveInventoryMap,
@@ -2558,9 +2574,10 @@ function MobileRoute() {
     );
   if (status === "anonymous") return <MobilePwaLanding />;
   return (
-    <ProtectedArea allowed={allHumanPortals}>
+    // The app itself works on phones, so signed-in people go to their own home page.
+    <Moved to={{}}><ProtectedArea allowed={allHumanPortals}>
       <MobileCommandCenter />
-    </ProtectedArea>
+    </ProtectedArea></Moved>
   );
 }
 
@@ -2599,6 +2616,8 @@ function Router() {
       "/security",
       "/legal/privacy",
       "/legal/security-disclosure",
+      "/legal/terms",
+      "/legal/cookies",
       "/trust-center",
       "/pricing",
       "/contact",
@@ -2651,6 +2670,7 @@ function Router() {
   ];
   return (
     <ErrorBoundary resetKey={location}>
+      <Suspense fallback={<PageLoading />}>
       <Switch>
         <Route path="/" component={() => <PublicSite page="home" />} />
         <Route
@@ -2675,6 +2695,8 @@ function Router() {
         />
         <Route path="/legal/privacy" component={() => <PublicSite page="privacy" />} />
         <Route path="/legal/security-disclosure" component={() => <PublicSite page="disclosure" />} />
+        <Route path="/legal/terms" component={() => <PublicSite page="terms" />} />
+        <Route path="/legal/cookies" component={() => <PublicSite page="cookies" />} />
         <Route
           path="/trust-center"
           component={() => <PublicSite page="trust" />}
@@ -2931,9 +2953,9 @@ function Router() {
         <Route
           path="/onboarding"
           component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
+            <Moved to={{}}><ProtectedArea allowed={allHumanPortals}>
               <Onboarding />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
@@ -2943,17 +2965,17 @@ function Router() {
         <Route
           path="/app/trust"
           component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
+            <Moved to={"/settings"}><ProtectedArea allowed={allHumanPortals}>
               <TrustCenter />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/operations"
           component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
+            <Moved to={{ brands: "/help", owners: "/help", government: "/help", team: "/support-inbox" }}><ProtectedArea allowed={allHumanPortals}>
               <OperationsCenter />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
@@ -2984,11 +3006,12 @@ function Router() {
         <Route
           path="/planner"
           component={() => (
-            <ProtectedArea
+            // Booking already plans from one sentence, so the older planner sends brands there.
+            <Moved to={{ brands: "/send-ad" }}><ProtectedArea
               allowed={["advertiser", "agency", "ai-admin", "admin"]}
             >
               <Planner />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
@@ -3022,9 +3045,9 @@ function Router() {
         <Route
           path="/reports"
           component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
+            <Moved to={{ brands: "/results", owners: "/earnings", government: "/area-reports", team: "/area-reports" }}><ProtectedArea allowed={allHumanPortals}>
               <Reports />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
@@ -3177,6 +3200,7 @@ function Router() {
         />
         <Route component={PublicCatalogueRoute} />
       </Switch>
+      </Suspense>
     </ErrorBoundary>
   );
 }
@@ -3195,3 +3219,11 @@ function App() {
 }
 
 export default App;
+
+function PageLoading() {
+  return (
+    <div role="status" aria-label="Loading" className="flex min-h-[40vh] items-center justify-center">
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-border border-t-foreground" />
+    </div>
+  );
+}

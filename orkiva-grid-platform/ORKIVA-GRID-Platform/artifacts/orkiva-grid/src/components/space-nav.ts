@@ -1,6 +1,6 @@
 import {
   Activity, BarChart3, Bot, CircleDollarSign, ClipboardCheck, Compass, Gauge, Headphones, HeartPulse, Home, Inbox,
-  Map, Monitor, Palette, Radio, Send, Settings2, ShieldCheck, Siren, Sparkles, Tags, Target, TrendingUp, Users, Wallet, Zap,
+  Map, Monitor, Palette, Radio, Send, Settings2, ShieldCheck, Siren, Tags, Target, TrendingUp, Users, Wallet, Zap,
 } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
 import type { Space } from '@/lib/market-client';
@@ -41,9 +41,8 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/campaigns', label: 'Your ads', labelAr: 'إعلاناتك', icon: Target, allowed: ['advertiser', 'agency', 'creative', 'approver', 'publisher', 'admin'] },
     { href: '/results', label: 'Results', labelAr: 'النتائج', icon: TrendingUp },
     { href: '/billing', label: 'Bills', labelAr: 'الفواتير', icon: CircleDollarSign },
-    { href: '/planner', label: 'Plan with AI', labelAr: 'خطط بالذكاء الاصطناعي', icon: Sparkles, allowed: ['advertiser', 'agency', 'ai-admin', 'admin'], more: true },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', icon: Map, more: true },
-    { href: '/studio', label: 'AI ad maker', labelAr: 'صانع الإعلانات', icon: Palette, allowed: ['advertiser', 'agency', 'publisher', 'creative', 'approver', 'compliance', 'admin'], more: true },
+    { href: '/studio', label: 'Ad studio', labelAr: 'استوديو الإعلانات', icon: Palette, allowed: ['advertiser', 'agency', 'publisher', 'creative', 'approver', 'compliance', 'admin'], more: true },
     { href: '/moments', label: 'Moments', labelAr: 'اللحظات', icon: Zap, allowed: ['advertiser', 'agency', 'publisher', 'ai-admin', 'admin'], more: true },
     { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['advertiser', 'agency', 'workspace-admin'], more: true },
   ],
@@ -53,7 +52,7 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/earnings', label: 'Bookings and money', labelAr: 'الحجوزات والأرباح', icon: Wallet },
     { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', icon: HeartPulse },
     { href: '/pricing-ai', label: 'AI pricing', labelAr: 'التسعير الذكي', icon: Tags, more: true },
-    { href: '/market-map', label: 'Map', labelAr: 'الخريطة', icon: Map, more: true },
+    { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', icon: Map, more: true },
     { href: '/app/regulator', label: 'Permits and player', labelAr: 'التصاريح والمشغل', icon: ShieldCheck, allowed: ['compliance', 'publisher', 'operations', 'admin'], more: true },
     { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['publisher', 'workspace-admin'], more: true },
   ],
@@ -62,6 +61,7 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/approvals-queue', label: 'Ads to approve', labelAr: 'إعلانات للموافقة', icon: ClipboardCheck },
     { href: '/emergency', label: 'Emergency messages', labelAr: 'رسائل الطوارئ', icon: Siren },
     { href: '/area-reports', label: 'Reports', labelAr: 'التقارير', icon: BarChart3 },
+    { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', icon: Map, more: true },
   ],
   team: [
     { href: '/admin-overview', label: 'Admin', labelAr: 'الإدارة', icon: Gauge, exact: true },

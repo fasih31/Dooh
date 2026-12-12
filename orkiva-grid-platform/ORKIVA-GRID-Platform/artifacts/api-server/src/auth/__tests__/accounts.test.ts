@@ -32,7 +32,7 @@ function linkToken(to: string, path: string): string {
   return match[1]!;
 }
 async function signUp(email: string, accountType: "advertiser" | "agency" | "publisher", company = "Acme Media") {
-  await startSignup({ name: "Sara Khan", email, company, accountType, password: GOOD });
+  await startSignup({ name: "Sara Khan", email, company, accountType, password: GOOD, acceptTerms: true });
   return finishSignup({ token: linkToken(email, "/auth/verify-email"), password: GOOD });
 }
 
@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 
 test("signing up creates nothing until the email is confirmed with the same password", async () => {
-  await startSignup({ name: "Sara Khan", email: "Sara@Example.com", company: "Acme Media", accountType: "publisher", password: GOOD });
+  await startSignup({ name: "Sara Khan", email: "Sara@Example.com", company: "Acme Media", accountType: "publisher", password: GOOD, acceptTerms: true });
   assert.deepEqual(await signInWithPassword("sara@example.com", GOOD), { ok: false, code: "EMAIL_NOT_VERIFIED" });
   assert.deepEqual(await signInWithPassword("sara@example.com", "wrong-password-123"), { ok: false, code: "INVALID_CREDENTIALS" });
   const token = linkToken("sara@example.com", "/auth/verify-email");
@@ -63,18 +63,18 @@ test("signing up creates nothing until the email is confirmed with the same pass
 });
 
 test("sign-up rejects weak passwords and bad details before sending anything", async () => {
-  await assert.rejects(startSignup({ name: "Sara", email: "s@example.com", company: "Acme", accountType: "advertiser", password: "short" }), /at least 10/);
-  await assert.rejects(startSignup({ name: "Sara", email: "s@example.com", company: "Acme", accountType: "advertiser", password: "password123" }), /too easy/);
-  await assert.rejects(startSignup({ name: "Sara", email: "sara.long@example.com", company: "Acme", accountType: "advertiser", password: "sara.long-is-me" }), /email address/);
-  await assert.rejects(startSignup({ name: "Sara", email: "not-an-email", company: "Acme", accountType: "advertiser", password: GOOD }), /valid email/);
-  await assert.rejects(startSignup({ name: "Sara", email: "s@example.com", company: "Acme", accountType: "regulator", password: GOOD }), /brand, agency or screen owner/);
+  await assert.rejects(startSignup({ name: "Sara", email: "s@example.com", company: "Acme", accountType: "advertiser", password: "short", acceptTerms: true }), /at least 10/);
+  await assert.rejects(startSignup({ name: "Sara", email: "s@example.com", company: "Acme", accountType: "advertiser", password: "password123", acceptTerms: true }), /too easy/);
+  await assert.rejects(startSignup({ name: "Sara", email: "sara.long@example.com", company: "Acme", accountType: "advertiser", password: "sara.long-is-me", acceptTerms: true }), /email address/);
+  await assert.rejects(startSignup({ name: "Sara", email: "not-an-email", company: "Acme", accountType: "advertiser", password: GOOD, acceptTerms: true }), /valid email/);
+  await assert.rejects(startSignup({ name: "Sara", email: "s@example.com", company: "Acme", accountType: "regulator", password: GOOD, acceptTerms: true }), /brand, agency or screen owner/);
   assert.equal(memoryOutboxForTests().length, 0);
 });
 
 test("a sign-up for an address that already has an account emails the owner instead", async () => {
   await signUp("taken@example.com", "advertiser");
   clearMemoryOutboxForTests();
-  await startSignup({ name: "Someone Else", email: "taken@example.com", company: "Other", accountType: "publisher", password: "different-pass-77" });
+  await startSignup({ name: "Someone Else", email: "taken@example.com", company: "Other", accountType: "publisher", password: "different-pass-77", acceptTerms: true });
   const mails = mailsTo("taken@example.com");
   assert.equal(mails.length, 1);
   assert.match(mails[0]!.subject, /tried to sign up/);
@@ -82,7 +82,7 @@ test("a sign-up for an address that already has an account emails the owner inst
 });
 
 test("someone else's sign-up link can't be finished without their password, and dies after five tries", async () => {
-  await startSignup({ name: "Attacker", email: "victim@example.com", company: "Evil", accountType: "advertiser", password: "attacker-pass-991" });
+  await startSignup({ name: "Attacker", email: "victim@example.com", company: "Evil", accountType: "advertiser", password: "attacker-pass-991", acceptTerms: true });
   const token = linkToken("victim@example.com", "/auth/verify-email");
   for (let i = 0; i < 4; i += 1)
     await assert.rejects(finishSignup({ token, password: "victim-own-pass-55" }), (error: AccountError) => error.code === "PASSWORD_MISMATCH");
@@ -91,7 +91,7 @@ test("someone else's sign-up link can't be finished without their password, and 
 });
 
 test("a fresh confirmation link can be sent, and HTML in a name is escaped", async () => {
-  await startSignup({ name: "<b>Sara</b>", email: "resend@example.com", company: "Acme", accountType: "agency", password: GOOD });
+  await startSignup({ name: "<b>Sara</b>", email: "resend@example.com", company: "Acme", accountType: "agency", password: GOOD, acceptTerms: true });
   assert.match(mailsTo("resend@example.com")[0]!.html, /&lt;b&gt;Sara&lt;\/b&gt;/);
   await resendSignup("resend@example.com");
   assert.equal(mailsTo("resend@example.com").length, 2);
@@ -124,12 +124,12 @@ test("the first administrator is invited from ORKIVA_ADMIN_EMAIL and can invite 
   await bootstrapAdministrator();
   assert.equal(mailsTo("boss@orkiva.io").length, 1, "invited once");
   assert.equal((await signInWithPassword("boss@orkiva.io", GOOD)).ok, false);
-  const admin = await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD }, "invite");
+  const admin = await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite");
   assert.equal(admin.session.role, "Super Admin");
   assert.equal(spaceOf(admin.session), "team");
   await assert.rejects(inviteMember(admin.session, { email: "boss@orkiva.io", name: "Dup", kind: "team" }), (error: AccountError) => error.code === "ACCOUNT_EXISTS");
   await inviteMember(admin.session, { email: "reviewer@authority.ae", name: "Khalid Reviewer", kind: "regulator", organizationName: "Dubai Municipality" });
-  const reviewer = await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD }, "invite");
+  const reviewer = await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite");
   assert.equal(reviewer.session.role, "Regulator");
   assert.equal(reviewer.session.homePath, "/app/regulator");
   assert.equal(spaceOf(reviewer.session), "government");
@@ -139,9 +139,9 @@ test("from sign-up to a paid booking: everyone gets the right emails", async () 
   const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
   process.env["ORKIVA_ADMIN_EMAIL"] = "boss@orkiva.io";
   await bootstrapAdministrator();
-  const admin = (await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD }, "invite")).session;
+  const admin = (await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite")).session;
   await inviteMember(admin, { email: "reviewer@authority.ae", name: "Khalid Reviewer", kind: "regulator", organizationName: "Dubai Municipality" });
-  const regulator = (await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD }, "invite")).session;
+  const regulator = (await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite")).session;
   const owner: SessionClaims = (await signUp("owner@screens.ae", "publisher", "Marina Screens")).session;
   const brand: SessionClaims = (await signUp("brand@coffee.ae", "advertiser", "Harbor Coffee")).session;
 
@@ -179,11 +179,11 @@ test("a new ad is emailed only to the reviewers of its country", async () => {
   const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
   process.env["ORKIVA_ADMIN_EMAIL"] = "boss@orkiva.io";
   await bootstrapAdministrator();
-  const admin = (await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD }, "invite")).session;
+  const admin = (await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite")).session;
   await inviteMember(admin, { email: "reviewer@authority.ae", name: "Khalid Reviewer", kind: "regulator", organizationName: "Dubai Municipality" });
-  const uae = (await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD }, "invite")).session;
+  const uae = (await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite")).session;
   await inviteMember(admin, { email: "reviewer@gcam.sa", name: "Noura Reviewer", kind: "regulator", organizationName: "GCAM" });
-  const ksa = (await finishPasswordLink({ token: linkToken("reviewer@gcam.sa", "/auth/accept-invite"), password: GOOD }, "invite")).session;
+  const ksa = (await finishPasswordLink({ token: linkToken("reviewer@gcam.sa", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite")).session;
   await recordRegulator(ksa.organizationId, "GCAM", ["SA"], admin.name);
   const owner = (await signUp("owner@screens.ae", "publisher", "Gulf Screens")).session;
   const brand = (await signUp("brand@games.sa", "advertiser", "Pixel Quest")).session;
@@ -204,7 +204,7 @@ test("a new ad is emailed only to the reviewers of its country", async () => {
 test("ORKIVA staff and reviewers confirm each sign-in with an emailed code", async () => {
   process.env["ORKIVA_ADMIN_EMAIL"] = "boss@orkiva.io";
   await bootstrapAdministrator();
-  await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD }, "invite");
+  await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite");
   const first = await signInWithPassword("boss@orkiva.io", GOOD);
   assert.equal(first.ok, false);
   assert.equal(!first.ok && first.code, "CODE_REQUIRED");
@@ -231,7 +231,7 @@ test("ORKIVA staff and reviewers confirm each sign-in with an emailed code", asy
 test("a company owner invites colleagues, and nobody can lock an address out by inviting it", async () => {
   const owner = (await signUp("owner@screens.ae", "publisher", "Marina Screens")).session;
   await inviteMember(owner, { email: "ops@screens.ae", name: "Omar Ops", kind: "colleague" });
-  const colleague = await finishPasswordLink({ token: linkToken("ops@screens.ae", "/auth/accept-invite"), password: GOOD }, "invite");
+  const colleague = await finishPasswordLink({ token: linkToken("ops@screens.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite");
   assert.equal(colleague.session.organizationId, owner.organizationId);
   assert.equal(colleague.session.portal, "publisher");
   await assert.rejects(inviteMember(colleague.session, { email: "x@screens.ae", name: "Xena", kind: "colleague" }), (error: AccountError) => error.code === "ROLE_FORBIDDEN", "only the owner invites");
@@ -241,11 +241,11 @@ test("a company owner invites colleagues, and nobody can lock an address out by 
 
   const rival = (await signUp("boss@rival.ae", "advertiser", "Rival Ads")).session;
   await inviteMember(rival, { email: "ceo@target.ae", name: "Target CEO", kind: "colleague" });
-  await startSignup({ name: "Real CEO", email: "ceo@target.ae", company: "Target Co", accountType: "advertiser", password: GOOD });
+  await startSignup({ name: "Real CEO", email: "ceo@target.ae", company: "Target Co", accountType: "advertiser", password: GOOD, acceptTerms: true });
   assert.ok(mailsTo("ceo@target.ae").some((m) => m.text.includes("/auth/verify-email")), "the real owner can still sign up");
   const real = await finishSignup({ token: linkToken("ceo@target.ae", "/auth/verify-email"), password: GOOD });
   assert.notEqual(real.session.organizationId, rival.organizationId);
-  await assert.rejects(finishPasswordLink({ token: linkToken("ceo@target.ae", "/auth/accept-invite"), password: GOOD }, "invite"), (error: AccountError) => error.code === "LINK_EXPIRED", "the rival's invitation no longer works");
+  await assert.rejects(finishPasswordLink({ token: linkToken("ceo@target.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), (error: AccountError) => error.code === "LINK_EXPIRED", "the rival's invitation no longer works");
 });
 
 test("a person can turn on sign-in codes, sign out other devices, download their data and ask for deletion", async () => {
@@ -279,10 +279,37 @@ test("staff can't turn sign-in codes off, and AI requests never carry contact de
   process.env["ORKIVA_ADMIN_EMAIL"] = "boss@example.com";
   await bootstrapAdministrator();
   const token = linkToken("boss@example.com", "/auth/accept-invite");
-  const boss = await finishPasswordLink({ token, password: GOOD }, "invite");
+  const boss = await finishPasswordLink({ token, password: GOOD, acceptTerms: true }, "invite");
   await assert.rejects(setSignInCode(boss.session.sub, false, GOOD), (error: AccountError) => error.code === "CODE_REQUIRED_BY_ROLE");
   const result = await signInWithPassword("boss@example.com", GOOD);
   assert.equal((result as { code?: string }).code, "CODE_REQUIRED");
   assert.equal(redactPersonalDetails("Call +971 50 123 4567 or mail me@x.ae about 12-17 year olds, AED 50000"),
     "Call [phone removed] or mail [email removed] about 12-17 year olds, AED 50000");
+});
+
+test("sign-up needs a yes to the terms, and email offers stay off unless chosen", async () => {
+  await assert.rejects(startSignup({ name: "Mona Aziz", email: "mona@example.com", company: "Desert Juice", accountType: "advertiser", password: GOOD }),
+    (error: AccountError) => error.code === "TERMS_REQUIRED");
+  const { privacySettings: settingsOf, setMarketingEmails, acceptCurrentTerms } = await import("../accounts");
+  await startSignup({ name: "Mona Aziz", email: "mona@example.com", company: "Desert Juice", accountType: "advertiser", password: GOOD, acceptTerms: true });
+  const issued = await finishSignup({ token: linkToken("mona@example.com", "/auth/verify-email"), password: GOOD });
+  let settings = await settingsOf(issued.session.sub);
+  assert.equal(settings?.termsVersion, TERMS_VERSION);
+  assert.equal(settings?.marketingEmails, false, "no offers by email without a yes");
+  await setMarketingEmails(issued.session.sub, true);
+  settings = await settingsOf(issued.session.sub);
+  assert.equal(settings?.marketingEmails, true);
+  assert.ok(settings?.marketingEmailsAt, "the time of the choice is kept");
+  await setMarketingEmails(issued.session.sub, false);
+  assert.equal((await settingsOf(issued.session.sub))?.marketingEmails, false, "the yes can be taken back");
+  await acceptCurrentTerms(issued.session.sub);
+  const exported = await exportAccountData(issued.session.sub);
+  assert.equal(exported.account.marketingEmails, false);
+});
+
+test("an invitation can't be accepted without a yes to the terms", async () => {
+  process.env["ORKIVA_ADMIN_EMAIL"] = "boss2@orkiva.io";
+  await bootstrapAdministrator();
+  await assert.rejects(finishPasswordLink({ token: linkToken("boss2@orkiva.io", "/auth/accept-invite"), password: GOOD }, "invite"),
+    (error: AccountError) => error.code === "TERMS_REQUIRED");
 });

@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, KeyRound, LogOut, Trash2 } from "lucide-react";
-import { downloadMyData, getPrivacy, getSecurityEvents, requestDeletion, setSignInCodes, signOutOtherDevices } from "@/lib/account-client";
+import { Download, FileCheck2, KeyRound, LogOut, Mail, Trash2 } from "lucide-react";
+import { Link } from "wouter";
+import { acceptCurrentTerms, downloadMyData, getPrivacy, setMarketingEmails, getSecurityEvents, requestDeletion, setSignInCodes, signOutOtherDevices } from "@/lib/account-client";
 import { useWorkspace } from "@/lib/workspace-context";
 
 /**
@@ -48,10 +49,17 @@ export function PrivacySecurity() {
     mutationFn: signOutOtherDevices,
     onSuccess: (data) => setNote(data.signedOut ? `Signed out ${data.signedOut} other ${data.signedOut === 1 ? "device" : "devices"}.` : "No other devices were signed in."),
   });
+  const marketing = useMutation({
+    mutationFn: () => setMarketingEmails(!settings?.marketingEmails),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: data.settings });
+      setNote(data.settings.marketingEmails ? "You'll get news and offers by email." : "No more news and offers by email. Account emails still come.");
+    },
+  });
   const download = useMutation({ mutationFn: downloadMyData, onSuccess: () => setNote("Your data file is downloading.") });
   const removal = useMutation({ mutationFn: () => requestDeletion(password), onSuccess: () => { void logout(); } });
 
-  const error = (codes.error ?? others.error ?? download.error ?? removal.error) as Error | null;
+  const error = (codes.error ?? marketing.error ?? others.error ?? download.error ?? removal.error) as Error | null;
   const minutes = privacy.data?.sessionMinutes;
 
   return (
@@ -80,6 +88,22 @@ export function PrivacySecurity() {
             <button type="button" className="px-2 text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setAsking(null)}>Cancel</button>
           </form>
         )}
+        <Row icon={<Mail size={17} strokeWidth={1.6} />} title="News and offers by email"
+          text={settings?.marketingEmails
+            ? "On. You said yes to these. Emails about your account, bookings and bills always come."
+            : "Off. We only email you about your account, bookings and bills."}>
+          {settings && (
+            <button type="button" data-testid="button-toggle-marketing" className={button} disabled={marketing.isPending} onClick={() => { setNote(null); marketing.mutate(); }}>
+              {settings.marketingEmails ? "Turn off" : "Turn on"}
+            </button>
+          )}
+        </Row>
+        <Row icon={<FileCheck2 size={17} strokeWidth={1.6} />} title="Terms and privacy notice"
+          text={settings?.termsAcceptedAt
+            ? `You agreed on ${new Date(settings.termsAcceptedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`
+            : "You haven't agreed to the current version yet."}>
+          <Link href="/legal/terms" className={button}>Read</Link>
+        </Row>
         <Row icon={<LogOut size={17} strokeWidth={1.6} />} title="Other devices" text="Sign out everywhere else, for example a shared or lost computer. This device stays signed in.">
           <button type="button" data-testid="button-sign-out-others" className={button} disabled={others.isPending} onClick={() => { setNote(null); others.mutate(); }}>
             {others.isPending ? "Signing out…" : "Sign out others"}
@@ -135,6 +159,7 @@ const EVENT_WORDS: Record<string, string> = {
   "security.sessions.revoked_others": "Other devices signed out",
   "privacy.export.downloaded": "Data downloaded",
   "privacy.deletion.requested": "Deletion requested",
+  "privacy.consent.recorded": "Consent recorded",
 };
 
 /** The sign-in and security record, for ORKIVA administrators and company owners. */
@@ -162,5 +187,29 @@ export function SecurityRecord() {
         </ul>
       )}
     </section>
+  );
+}
+
+/** Shown at the top of the app when the terms changed since this person last agreed. */
+export function TermsUpdateBanner() {
+  const queryClient = useQueryClient();
+  const privacy = useQuery({ queryKey: ["privacy-settings"], queryFn: getPrivacy, retry: false, staleTime: 5 * 60_000 });
+  const settings = privacy.data?.settings;
+  const accept = useMutation({
+    mutationFn: acceptCurrentTerms,
+    onSuccess: (data) => queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: data.settings }),
+  });
+  if (!settings || settings.termsVersion === settings.currentTermsVersion) return null;
+  return (
+    <div role="region" aria-label="Updated terms" data-testid="terms-update" className="mb-4 flex flex-col gap-3 rounded-xl border border-border bg-muted/50 px-4 py-3 text-[14px] sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-foreground/80">
+        {settings.termsVersion ? "We've updated our terms and privacy notice." : "Please read and agree to our terms and privacy notice."}{" "}
+        <Link href="/legal/terms" className="font-medium text-foreground underline">Terms</Link> ·{" "}
+        <Link href="/legal/privacy" className="font-medium text-foreground underline">Privacy notice</Link>
+      </p>
+      <button type="button" data-testid="button-accept-terms" className={button} disabled={accept.isPending} onClick={() => accept.mutate()}>
+        {accept.isPending ? "Saving…" : "I agree"}
+      </button>
+    </div>
   );
 }

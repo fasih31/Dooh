@@ -25,7 +25,8 @@ Chambers Data Protection and Privacy 2026 (UAE chapter).
 | Passwords | IA access control | scrypt hashing, strength check, never stored or logged in plain text | `api-server/src/auth/passwords.ts`, logger redaction |
 | Sign-in protection | IA access control | Lock-out per account and per network address; rate limits | `routes/auth.ts`, `app.ts` |
 | Two-step sign-in | IA access control, CSC cloud policy | Emailed code always on for ORKIVA staff, admins and government reviewers; anyone can turn it on in Settings | `auth/accounts.ts` `needsSignInCode`, `POST /api/auth/privacy/signin-code` |
-| Optional company single sign-on | IA access control | Microsoft Entra ID with MFA required (`ENTRA_REQUIRE_MFA`) | `auth/oidc` |
+| Optional company single sign-on | IA access control | Microsoft Entra ID, or any OpenID Connect server the organisation runs itself (AD FS, Keycloak, UAE PASS) through `OIDC_ISSUER`; RS256 tokens only, issuer and audience checked, MFA required (`ENTRA_REQUIRE_MFA`) | `auth/oidc.ts` |
+| On-premises install | CSC cloud policy (sovereign data) | Docker files for the database, API and website; the database has no outside route; maps, email, sign-in, weather and AI can all point at services inside the organisation's network, or be off | `deploy/onprem/`, `docs/deploy/ON-PREMISES.md` |
 | Sessions | IA access control | Signed sessions, 45 minutes idle, 2 hours at most, rotated on role switch, all ended on password reset or deletion request, "sign out other devices" | `auth/session.ts`, `POST /api/auth/sessions/sign-out-others` |
 | Least privilege | IA access control, PDPL security duty | Each company sees only its own data; roles decide pages and actions; server checks every request | `requireSession`, `requireRoles`, marketplace spaces |
 | Security record (logging and monitoring) | IA operations monitoring and incident management, CSC incident framework | Every sign-in, failed try, lock-out, security change and data request is kept in `security_events`, with the network address only as a keyed hash; kept 365 days (`ORKIVA_SECURITY_LOG_DAYS`), then removed; administrators and company owners can read it | `src/security/events.ts`, migration `0009`, `GET /api/security/events` |
@@ -36,7 +37,9 @@ Chambers Data Protection and Privacy 2026 (UAE chapter).
 | AI | CSC AI policy, PDPL minimisation | Email addresses and phone numbers removed from briefs before any AI call; AI only suggests, people decide bookings and payments; every AI answer carries a trace | `ai/gateway.ts` |
 | PDPL right of access and portability | PDPL access and portability | Download my data as JSON (Settings) | `GET /api/auth/my-data` |
 | PDPL right to erasure | PDPL erasure | Delete my account: signs out everywhere, emails the person and ORKIVA admins, 30-day deadline | `POST /api/auth/privacy/delete` |
-| Lawful basis and terms | PDPL lawful processing | The terms version and time are recorded when an account is created | `identities.terms_version` |
+| Consent and terms | PDPL lawful processing and consent | Sign-up and invitations need a ticked, never pre-ticked box for the Terms and Privacy Notice; the version and time are recorded and logged. Email offers are a separate, optional box, off by default, that can be turned off any time in Settings. People are asked again when the terms change. | `identities.terms_version`, `identities.marketing_emails` (migration `0010`), `POST /api/auth/privacy/accept-terms`, `POST /api/auth/privacy/marketing` |
+| Cookies and tracking | PDPL transparency | No tracking or advertising cookies; sign-in is kept in the browser tab; a cookie notice explains the rest | `/legal/cookies` |
+| Supply chain | IA operations security | `pnpm audit` shows no known vulnerable packages (December 2026); new package versions must be a day old before install | `pnpm-workspace.yaml` |
 | Transparency | PDPL transparency | Plain Privacy Notice and a security disclosure page | `/legal/privacy`, `/legal/security-disclosure` |
 | Vulnerability reports | IA incident management, CSC incident framework | `/.well-known/security.txt` and a disclosure policy with a 3-working-day reply promise | `public/.well-known/security.txt` |
 
@@ -46,6 +49,8 @@ Chambers Data Protection and Privacy 2026 (UAE chapter).
    government reviewer work may be partial sovereign. Decide this with the government customer.
 2. **Host in the UAE** if a customer needs it: move the database and API to a UAE region
    (for example Azure UAE North) and keep the signing and encryption keys in a UAE key vault.
+   For sovereign data, install on the government's own servers with `deploy/onprem/`
+   (see `docs/deploy/ON-PREMISES.md`).
 3. **Turn on encryption at rest** in the hosting account (managed disk and database encryption,
    customer-managed keys where sovereign data is held), and keep secrets in a key vault.
 4. **Name a Data Protection Officer** if processing is high-risk, and keep a record of processing.

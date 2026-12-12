@@ -35,7 +35,9 @@ async function liveWeather(place: SignalPlace): Promise<Weather | null> {
   const cached = weatherCache.get(key) ?? null;
   if (cached && Date.now() - cached.at < 10 * 60_000) return cached;
   try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude.toFixed(4)}&longitude=${place.longitude.toFixed(4)}&current=temperature_2m,relative_humidity_2m,precipitation&timezone=${encodeURIComponent(place.timeZone)}`;
+    // On-premises installs can point this at a weather service inside their own network.
+    const base = (process.env["ORKIVA_WEATHER_URL"]?.trim() || "https://api.open-meteo.com/v1/forecast").replace(/\?+$/, "");
+    const url = `${base}?latitude=${place.latitude.toFixed(4)}&longitude=${place.longitude.toFixed(4)}&current=temperature_2m,relative_humidity_2m,precipitation&timezone=${encodeURIComponent(place.timeZone)}`;
     const response = await fetch(url, { signal: AbortSignal.timeout(4_000) });
     if (!response.ok) return cached;
     const body = (await response.json()) as { current?: { temperature_2m?: number; relative_humidity_2m?: number; precipitation?: number } };

@@ -26,13 +26,13 @@ async function call<T>(path: string, body: unknown, withSession = false): Promis
   return data as T;
 }
 
-export const signUp = (input: { name: string; email: string; company: string; accountType: AccountType; password: string }) =>
+export const signUp = (input: { name: string; email: string; company: string; accountType: AccountType; password: string; acceptTerms: boolean; marketingEmails: boolean }) =>
   call<{ ok: true; message: string }>('/api/auth/signup', input);
 export const resendConfirmation = (email: string) => call<{ ok: true; message: string }>('/api/auth/signup/resend', { email });
 export const confirmSignUp = (token: string, password: string) => call<Issued>('/api/auth/signup/confirm', { token, password });
 export const forgotPassword = (email: string) => call<{ ok: true; message: string }>('/api/auth/password/forgot', { email });
 export const resetPassword = (token: string, password: string) => call<Issued>('/api/auth/password/reset', { token, password });
-export const acceptInvite = (token: string, password: string) => call<Issued>('/api/auth/invitations/accept', { token, password });
+export const acceptInvite = (token: string, password: string, acceptTerms: boolean) => call<Issued>('/api/auth/invitations/accept', { token, password, acceptTerms });
 export const invitePerson = (input: { email: string; name: string; kind: 'regulator' | 'team' | 'colleague'; organizationName?: string; countries?: Array<'AE' | 'SA' | 'QA'> }) =>
   call<{ email: string; kind: string }>('/api/auth/invitations', input, true);
 
@@ -65,6 +65,7 @@ export function takeTokenFromUrl(): string {
 export type PrivacySettings = {
   signinCode: boolean; signinCodeChosen: boolean; signinCodeRequiredByRole: boolean;
   termsVersion: string | null; termsAcceptedAt: string | null; deletionRequestedAt: string | null; currentTermsVersion: string;
+  marketingEmails: boolean; marketingEmailsAt: string | null;
 };
 async function read<T>(path: string): Promise<T> {
   const token = getStoredSessionToken();
@@ -76,6 +77,8 @@ async function read<T>(path: string): Promise<T> {
 export const getPrivacy = () => read<{ settings: PrivacySettings | null; sessionMinutes: { idle: number; longest: number } }>('/api/auth/privacy');
 export const setSignInCodes = (enabled: boolean, password: string) =>
   call<{ settings: PrivacySettings }>('/api/auth/privacy/signin-code', { enabled, password }, true);
+export const acceptCurrentTerms = () => call<{ settings: PrivacySettings }>('/api/auth/privacy/accept-terms', {}, true);
+export const setMarketingEmails = (enabled: boolean) => call<{ settings: PrivacySettings }>('/api/auth/privacy/marketing', { enabled }, true);
 export const signOutOtherDevices = () => call<{ signedOut: number }>('/api/auth/sessions/sign-out-others', {}, true);
 export const requestDeletion = (password: string) => call<{ requestedAt: string }>('/api/auth/privacy/delete', { password }, true);
 /** Saves everything ORKIVA keeps about this account as a JSON file on this device. */
