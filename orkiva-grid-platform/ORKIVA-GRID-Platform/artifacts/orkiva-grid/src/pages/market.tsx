@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { AlertTriangle, CheckCircle2, Loader2, Send, ShieldCheck, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { Link } from 'wouter';
 import {
-  aed, aiLabel, askSupport, percentText, bookableScreens, describeScreen, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
+  aed, aiLabel, askSupport, percentText, views, bookableScreens, describeScreen, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
   listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
   type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
   type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
@@ -164,7 +164,7 @@ export function SendAdPage() {
           {shown.map((s: BookableScreen) => <label key={s.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-[12px] ${picked.includes(s.id) ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
             <input type="checkbox" checked={picked.includes(s.id)} onChange={() => toggle(s.id)} />
             <span className="min-w-0 flex-1"><span className="block truncate font-bold">{s.name}</span><span className="text-muted-foreground">{s.area} · {s.venue} · {s.owner}</span>{describeScreen(s.details) && <span className="block text-[11px] text-muted-foreground">{describeScreen(s.details)}</span>}</span>
-            <span className="shrink-0 font-bold">{aed(s.dailyAed)}<span className="font-normal text-muted-foreground"> a day</span></span>
+            <span className="shrink-0 text-right font-bold">{aed(s.dailyAed)}<span className="font-normal text-muted-foreground"> a day</span><span className="block text-[11px] font-normal text-muted-foreground">{views(s.dailyViews)} people a day</span></span>
           </label>)}
         </div>}
         {shown.length > 0 && <button type="button" className="text-[11px] font-bold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
@@ -174,6 +174,7 @@ export function SendAdPage() {
           {price.serviceFeeAed > 0 && <div className="flex justify-between"><span className="text-muted-foreground">ORKIVA service fee {percentText(price.brandFeeRate)}</span><span>{aed(price.serviceFeeAed)}</span></div>}
           <div className="flex justify-between"><span className="text-muted-foreground">VAT 5%</span><span>{aed(price.vatAed)}</span></div>
           <div className="mt-1 flex justify-between border-t border-border pt-1 font-extrabold"><span>Total</span><span>{aed(price.totalAed)}</span></div>
+          {price.views > 0 && <div className="mt-1 flex justify-between text-muted-foreground" data-testid="send-ad-views"><span>Expected views{price.lines.some((l) => l.audienceSource === 'estimate') ? ' (partly ORKIVA estimates)' : ''}</span><span>{views(price.views)}{price.cpmAed !== null ? ` · ${aed(price.cpmAed)} per 1000` : ''}</span></div>}
           <p className="mt-1 text-muted-foreground">The slots are held while the regulator reviews it. You get the invoice when it's approved, and pay nothing if it's refused.</p>
         </div>}
         <Problem text={error} />
@@ -394,12 +395,12 @@ export function ResultsPage() {
       <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
         <Stat name="Ads running" value={`${t.running} of ${t.ads}`} />
         <Stat name="Plays" value={t.plays.toLocaleString()} />
-        <Stat name="Hours on screen" value={t.hours} />
+        <Stat name="Views (estimated)" value={views(t.views)} hint={`${t.hours} hours on screen`} />
       </div>
       {results.data.ads.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">No approved ads yet. <Link href="/send-ad" className="font-bold text-primary">Send an ad</Link> to get started.</p></div>
         : results.data.ads.map((ad) => <section key={ad.tid} className={card}>
           <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[15px] font-extrabold">{ad.title}</h2><span className={`text-[11px] font-bold ${ad.state === 'pulled' ? 'text-destructive' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{stateText[ad.state]}</span></div>
-          <div className="mt-1 text-[12px] text-muted-foreground">{ad.plays.toLocaleString()} plays · {ad.hours} hours · on {ad.screensPlayed} of {ad.screensBooked} screens · last played {when(ad.lastPlayedAt)}</div>
+          <div className="mt-1 text-[12px] text-muted-foreground">{ad.plays.toLocaleString()} plays · about {views(ad.views)} views · {ad.hours} hours · on {ad.screensPlayed} of {ad.screensBooked} screens · last played {when(ad.lastPlayedAt)}</div>
           {ad.pullReason && <div className="mt-2 text-[12px] text-destructive">Reason: {ad.pullReason}</div>}
           {ad.topScreens.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{ad.topScreens.map((s) => <span key={s.screenId} className="rounded-full bg-muted px-3 py-1 text-[11px]">{s.name}, {s.area}: {s.plays}</span>)}</div>}
         </section>)}

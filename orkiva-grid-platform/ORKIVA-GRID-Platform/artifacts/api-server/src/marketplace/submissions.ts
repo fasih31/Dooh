@@ -11,7 +11,8 @@ import { validDailyHours, type DailyHours } from "../governance/token";
 import { notifyAdReceived, notifyAdWaiting, notifyCancelled, notifyDecision } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
-import { cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
+import { loadCounts, reachFor } from "./audience";
+import { audienceView, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
 
 /**
  * A brand sends an ad to the regulator in one step. ORKIVA checks it against
@@ -48,12 +49,15 @@ const MAX_DAYS = 366;
 export async function bookableScreens() {
   const now = new Date();
   const listings = new Map((await recordStore().list<Listing>("listing", { statuses: ["active"], limit: 2_000 })).map((row) => [row.id, row.data]));
-  return (await governanceStore().listScreens())
+  const counts = await loadCounts(now);
+  const rows = await Promise.all((await governanceStore().listScreens())
     .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id) && !listings.get(screen.id)!.paused)
-    .map((screen) => {
+    .map(async (screen) => {
       const listing = listings.get(screen.id)!;
-      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, details: detailsOf(listing) };
-    })
+      const reach = await reachFor(screen, listing.audience, detailsOf(listing).openHours, now, counts);
+      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, details: detailsOf(listing), ...audienceView(reach, listing) };
+    }));
+  return rows
     .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
 }
 

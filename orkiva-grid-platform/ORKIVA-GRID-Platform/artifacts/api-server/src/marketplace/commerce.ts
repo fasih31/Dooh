@@ -8,6 +8,7 @@ import { recordStore, type StoredRecord, withLock } from "./records";
 import { notifyPayment, notifyPayout } from "./notify";
 import { spaceOf } from "./spaces";
 import { brandRateFor, commissionSettings, ownerRateFor } from "./commission";
+import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type ListingAudience, type Reach } from "./audience";
 
 /**
  * The money side of the simple marketplace, on real screens:
@@ -48,6 +49,8 @@ export type Listing = {
   pausedNote?: string;
   /** Where the screen is and what it is, so a brand knows exactly what they book. */
   details?: ScreenDetails;
+  /** The owner's own audience figure and, when they price by views, their price per 1000 views. */
+  audience?: ListingAudience;
   updatedBy: { name: string; at: string };
 };
 
@@ -149,8 +152,6 @@ export async function setListing(session: SessionClaims, screenId: string, input
   const screen = await governanceStore().getScreen(clean(screenId, 20));
   if (!screen || !canManageScreen(session, screen)) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
   const existing = await getListing(screen.id);
-  const dailyAed = input.dailyAed === undefined && existing ? existing.data.dailyAed : Math.round(Number(input.dailyAed));
-  if (!Number.isFinite(dailyAed) || dailyAed < 10 || dailyAed > 100_000) throw new GovernanceError(422, "PRICE_INVALID", "Set a price per day between AED 10 and AED 100,000");
   const slots = input.slots === undefined ? existing?.data.slots ?? 6 : Math.round(Number(input.slots));
   if (!Number.isFinite(slots) || slots < 1 || slots > 20) throw new GovernanceError(422, "SLOTS_INVALID", "A screen can rotate between 1 and 20 ads");
   let latitude = existing?.data.latitude ?? null;
@@ -165,6 +166,16 @@ export async function setListing(session: SessionClaims, screenId: string, input
   }
   const paused = typeof input.paused === "boolean" ? input.paused : existing?.data.paused ?? false;
   const details = readDetails(input, detailsOf(existing?.data));
+  const audience = readAudience(input, existing?.data.audience);
+  // A daily price sent on its own means the owner prices by day again.
+  if (input.dailyAed !== undefined && input.cpmAed === undefined) audience.cpmAed = null;
+  let dailyAed: number;
+  if (audience.cpmAed && (input.cpmAed !== undefined || input.dailyViews !== undefined || input.slots !== undefined || input.openFrom !== undefined)) {
+    // Priced per 1000 views: the daily price follows the audience and the slots.
+    const reach = await reachFor(screen, audience, details.openHours);
+    dailyAed = dailyFromCpm(audience.cpmAed, reach.dailyViews, slots);
+  } else dailyAed = input.dailyAed === undefined && existing ? existing.data.dailyAed : Math.round(Number(input.dailyAed));
+  if (!Number.isFinite(dailyAed) || dailyAed < 10 || dailyAed > 100_000) throw new GovernanceError(422, "PRICE_INVALID", "Set a price per day between AED 10 and AED 100,000");
   const at = now().toISOString();
   const record: StoredRecord<Listing> = {
     kind: "listing", id: screen.id, organizationId: screen.ownerOrganizationId, status: paused ? "paused" : "active",
@@ -174,12 +185,12 @@ export async function setListing(session: SessionClaims, screenId: string, input
       ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
       dailyAed, slots, latitude, longitude, paused,
       pausedNote: paused ? clean(input.pausedNote, 200) || existing?.data.pausedNote || undefined : undefined,
-      details,
+      details, audience,
       updatedBy: { name: session.name, at },
     },
   };
   await recordStore().put(record);
-  await logAction(session, "listing.saved", screen.id, { dailyAed, slots, paused });
+  await logAction(session, "listing.saved", screen.id, { dailyAed, slots, paused, cpmAed: audience.cpmAed });
   return record;
 }
 
@@ -191,16 +202,18 @@ export async function listListings(session: SessionClaims) {
   const listings = new Map((await recordStore().list<Listing>("listing", { limit: 2_000 })).map((row) => [row.id, row.data]));
   const active = await activeBookings();
   const at = now();
-  return screens.map((screen) => {
+  const counts = await loadCounts(at);
+  return Promise.all(screens.map(async (screen) => {
     const listing = listings.get(screen.id) ?? null;
     return {
       screenId: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName,
       permitStatus: permitStatus(screen, at), permitRef: screen.permitRef, permitExpiresOn: screen.permitExpiresOn,
       permitReviewNote: screen.permitReview === "refused" ? screen.permitReviewNote ?? null : null, listing,
       bookedNow: slotsTaken(active, screen.id, at, new Date(at.getTime() + DAY)),
+      reach: await reachFor(screen, listing?.audience, detailsOf(listing).openHours, at, counts),
       ...placeFor(screen, listing),
     };
-  });
+  }));
 }
 
 // ------------------------------------------------------------------ bookings
@@ -210,6 +223,9 @@ export type BookingLine = {
   dailyAed: number; days: number; amountAed: number;
   /** ORKIVA's share of this line, kept from when it was booked. Older bookings use the invoice's feeRate. */
   ownerFeeRate?: number;
+  /** Views this ad should get on the screen, and where the audience figure came from. */
+  views?: number;
+  audienceSource?: Reach["source"];
 };
 export type Booking = {
   submissionId: string | null;
@@ -227,7 +243,11 @@ export type Booking = {
   brandFeeRate?: number;
   invoiceId?: string;
 };
-export type Quote = Omit<Booking, "submissionId" | "title" | "brandName" | "invoiceId"> & { serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number };
+export type Quote = Omit<Booking, "submissionId" | "title" | "brandName" | "invoiceId"> & {
+  serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number;
+  /** Expected views across all screens, and the screen-time price per 1000 of them. */
+  views: number; cpmAed: number | null;
+};
 
 /** What the brand pays for a booking: screen time, the brand fee, and VAT on both. */
 export function billFor(subtotalAed: number, brandFeeRate: number) {
@@ -270,16 +290,19 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
     if (listing.paused) throw new GovernanceError(422, "SCREEN_PAUSED", `${screen.name} is not taking bookings right now`);
     const open = detailsOf(listing).openHours;
     if (!hoursFit(open, dailyHours)) throw new GovernanceError(422, "OUTSIDE_SCREEN_HOURS", `${screen.name} is on from ${open!.start} to ${open!.end} each day. Pick daily hours inside that, or leave them empty.`);
+    const reach = await reachFor(screen, listing.audience, open);
     if (slotsTaken(active, id, from, to) >= listing.slots) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is fully booked for some of those dates. Pick other dates or another screen.`);
     lines.push({
       screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
       dailyAed: listing.dailyAed, days, amountAed: round2(listing.dailyAed * days * dayShare),
       ownerFeeRate: await ownerRateFor(screen.ownerOrganizationId, commission),
+      views: viewsFor(reach, days, dayShare, listing.slots), audienceSource: reach.source,
     });
   }
   const subtotalAed = round2(lines.reduce((sum, line) => sum + line.amountAed, 0));
   const brandFeeRate = brandOrganizationId ? await brandRateFor(brandOrganizationId, commission) : commission.brandPercent / 100;
-  return { from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), lines, subtotalAed, brandFeeRate, ...billFor(subtotalAed, brandFeeRate) };
+  const views = lines.reduce((sum, line) => sum + (line.views ?? 0), 0);
+  return { from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), lines, subtotalAed, brandFeeRate, ...billFor(subtotalAed, brandFeeRate), views, cpmAed: cpmOf(subtotalAed, views) };
 }
 
 export async function quoteFor(session: SessionClaims, input: Record<string, unknown>) {
@@ -568,18 +591,27 @@ async function decidePayoutNow(session: SessionClaims, id: string, input: Record
 
 // ------------------------------------------------------------------ map and admin
 
+/** The audience fields a screen shows: people a day, where that figure comes from, and the price per 1000 views. */
+export function audienceView(reach: Reach, listing: Pick<Listing, "dailyAed" | "slots" | "audience"> | null) {
+  const perAd = listing ? reach.dailyViews / Math.max(1, listing.slots) : 0;
+  return {
+    dailyViews: reach.dailyViews, audienceSource: reach.source,
+    cpmAed: listing ? listing.audience?.cpmAed ?? cpmOf(listing.dailyAed, perAd) : null,
+    pricedByViews: Boolean(listing?.audience?.cpmAed),
+  };
+}
+
 export async function marketMap(session: SessionClaims) {
   const space = spaceOf(session);
   const at = now();
   const [screens, listingRows, active] = await Promise.all([governanceStore().listScreens(), recordStore().list<Listing>("listing", { limit: 2_000 }), activeBookings()]);
   const listings = new Map(listingRows.map((row) => [row.id, row.data]));
   const nextDay = new Date(at.getTime() + DAY);
-  return {
-    space,
-    screens: screens
+  const counts = await loadCounts(at);
+  const rows = await Promise.all(screens
       // Brands only see screens they could book; the rest see every screen they look after.
       .filter((screen) => space !== "owners" || screen.ownerOrganizationId === session.organizationId || listings.get(screen.id))
-      .map((screen) => {
+      .map(async (screen) => {
         const listing = listings.get(screen.id) ?? null;
         const permit = permitStatus(screen, at);
         const taken = slotsTaken(active, screen.id, at, nextDay);
@@ -590,11 +622,11 @@ export async function marketMap(session: SessionClaims) {
           dailyAed: listing?.dailyAed ?? null, slots: listing?.slots ?? null, freeSlots: listing ? Math.max(0, listing.slots - taken) : null,
           online: Boolean(screen.lastSeenAt && at.getTime() - Date.parse(screen.lastSeenAt) < ONLINE_WINDOW_MS),
           permitStatus: permit, paused: listing?.paused ?? false, bookable, details: detailsOf(listing),
+          ...audienceView(await reachFor(screen, listing?.audience, detailsOf(listing).openHours, at, counts), listing),
           ...placeFor(screen, listing),
         };
-      })
-      .filter((screen) => space !== "brands" || screen.bookable),
-  };
+      }));
+  return { space, screens: rows.filter((screen) => space !== "brands" || screen.bookable) };
 }
 
 /**
@@ -606,9 +638,10 @@ export async function publicMarketScreens() {
   const [screens, listingRows, active] = await Promise.all([governanceStore().listScreens(), recordStore().list<Listing>("listing", { statuses: ["active"], limit: 2_000 }), activeBookings()]);
   const listings = new Map(listingRows.map((row) => [row.id, row.data]));
   const nextDay = new Date(at.getTime() + DAY);
-  return screens
+  const counts = await loadCounts(at);
+  const rows = await Promise.all(screens
     .filter((screen) => { const listing = listings.get(screen.id); return Boolean(listing && !listing.paused && permitStatus(screen, at) === "valid"); })
-    .map((screen) => {
+    .map(async (screen) => {
       const listing = listings.get(screen.id)!;
       const free = Math.max(0, listing.slots - slotsTaken(active, screen.id, at, nextDay));
       const online = Boolean(screen.lastSeenAt && at.getTime() - Date.parse(screen.lastSeenAt) < ONLINE_WINDOW_MS);
@@ -621,10 +654,11 @@ export async function publicMarketScreens() {
         size: detailsOf(listing).widthM && detailsOf(listing).heightM ? `${detailsOf(listing).widthM} m x ${detailsOf(listing).heightM} m` : "",
         capabilities: ["Permit checked by government", "Signed ad approvals", "Proof of play"],
         availability: free > 0 ? "Openings detected" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} slots free` : "Check availability",
+        ...(({ dailyViews, audienceSource }) => ({ dailyViews, audienceSource }))(audienceView(await reachFor(screen, listing.audience, detailsOf(listing).openHours, at, counts), listing)),
         ...placeFor(screen, listing),
       };
-    })
-    .sort((a, b) => a.location.localeCompare(b.location) || a.name.localeCompare(b.name));
+    }));
+  return rows.sort((a, b) => a.location.localeCompare(b.location) || a.name.localeCompare(b.name));
 }
 
 export async function adminOverview(session: SessionClaims) {

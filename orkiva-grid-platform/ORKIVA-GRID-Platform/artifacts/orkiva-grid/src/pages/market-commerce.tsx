@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import {
   adminOverview, aed, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
-  requestPayout, saveListing, when, type InvoiceRow, type ListingRow,
+  requestPayout, saveListing, when, type InvoiceRow, type ListingRow, audienceWords, views,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { registerScreen, updatePermit } from '@/lib/governance-client';
@@ -62,6 +62,9 @@ function PermitForm({ row, onSaved }: { row: ListingRow; onSaved: () => void }) 
 function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
   const current = row.listing;
   const [dailyAed, setDaily] = useState(String(current?.dailyAed ?? ''));
+  const [priceBy, setPriceBy] = useState<'day' | 'views'>(current?.audience?.cpmAed ? 'views' : 'day');
+  const [cpm, setCpm] = useState(current?.audience?.cpmAed != null ? String(current.audience.cpmAed) : '');
+  const [dailyViews, setViews] = useState(current?.audience?.dailyViews != null ? String(current.audience.dailyViews) : '');
   const [slots, setSlots] = useState(String(current?.slots ?? 6));
   const [lat, setLat] = useState(current?.latitude != null ? String(current.latitude) : '');
   const [lng, setLng] = useState(current?.longitude != null ? String(current.longitude) : '');
@@ -81,7 +84,8 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     setBusy(true); setProblem(''); setMessage('');
     try {
       await saveListing(row.screenId, {
-        dailyAed: Number(dailyAed), slots: Number(slots), paused, pausedNote: paused ? pausedNote : '',
+        ...(priceBy === 'views' ? { cpmAed: Number(cpm) } : { dailyAed: Number(dailyAed) }),
+        dailyViews: dailyViews.trim() ? Number(dailyViews.replace(/,/g, '')) : null, slots: Number(slots), paused, pausedNote: paused ? pausedNote : '',
         latitude: lat.trim() ? Number(lat) : null, longitude: lng.trim() ? Number(lng) : null,
         building: details.building.trim(), street: details.street.trim(),
         widthM: details.widthM.trim() ? Number(details.widthM) : null, heightM: details.heightM.trim() ? Number(details.heightM) : null,
@@ -103,8 +107,15 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       </div>
     </div>
     <div className="mt-3 grid gap-3 sm:grid-cols-4">
-      <label><span className={label}>Price per day (AED)</span><input className={field} inputMode="decimal" value={dailyAed} onChange={(e) => setDaily(e.target.value)} /></label>
+      <label><span className={label}>Price by</span><select className={field} value={priceBy} onChange={(e) => setPriceBy(e.target.value as 'day' | 'views')} data-testid={`select-price-by-${row.screenId}`}><option value="day">Day</option><option value="views">1000 views</option></select></label>
+      {priceBy === 'day'
+        ? <label><span className={label}>Price per day (AED)</span><input className={field} inputMode="decimal" value={dailyAed} onChange={(e) => setDaily(e.target.value)} /></label>
+        : <label><span className={label}>Price per 1000 views (AED)</span><input className={field} inputMode="decimal" value={cpm} onChange={(e) => setCpm(e.target.value)} data-testid={`input-cpm-${row.screenId}`} /></label>}
+      <label><span className={label}>People who see it a day</span><input className={field} inputMode="numeric" placeholder={`${views(row.reach.dailyViews)} (${audienceWords[row.reach.source]})`} value={dailyViews} onChange={(e) => setViews(e.target.value)} data-testid={`input-views-${row.screenId}`} /></label>
       <label><span className={label}>Ads at once (slots)</span><input className={field} inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} /></label>
+    </div>
+    <p className="mt-1 text-[11px] text-muted-foreground">{row.reach.source === 'counter' ? `Your people counter reported an average of ${views(row.reach.dailyViews)} a day over ${row.reach.countedDays} days, so brands see that figure.` : 'Give your own footfall figure if you have one; otherwise brands see the ORKIVA estimate. A people counter connected to the player replaces both.'}{priceBy === 'views' ? ' Priced by views, the day price follows the audience and the number of slots.' : ''}</p>
+    <div className="mt-3 grid gap-3 sm:grid-cols-4">
       <label><span className={label}>Latitude</span><input className={field} placeholder={row.latitude.toFixed(4)} value={lat} onChange={(e) => setLat(e.target.value)} /></label>
       <label><span className={label}>Longitude</span><input className={field} placeholder={row.longitude.toFixed(4)} value={lng} onChange={(e) => setLng(e.target.value)} /></label>
     </div>
@@ -130,7 +141,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     <Problem text={problem} />
     {message && <p className="mt-2 text-[12px] text-emerald-600">{message}</p>}
     <div className="mt-3 flex flex-wrap gap-2">
-      <button className={primary} disabled={busy || !dailyAed} onClick={save}>{busy ? 'Saving…' : current ? 'Save' : 'List this screen'}</button>
+      <button className={primary} disabled={busy || (priceBy === 'day' ? !dailyAed : !cpm)} onClick={save}>{busy ? 'Saving…' : current ? 'Save' : 'List this screen'}</button>
       <Link href="/pricing-ai" className={quiet}>Suggest a price with AI</Link>
     </div>
   </div>;
