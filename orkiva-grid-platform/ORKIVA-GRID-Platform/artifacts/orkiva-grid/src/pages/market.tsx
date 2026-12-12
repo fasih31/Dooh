@@ -299,7 +299,7 @@ export function SendAdPage() {
           <div className="flex justify-between"><span className="text-muted-foreground" data-testid="send-ad-vat">{vatLabel(price.vatRate)}{price.country && price.country !== 'AE' ? ` (${countryName(price.country)})` : ''}</span><span>{aed(price.vatAed, price.currency)}</span></div>
           <div className="mt-1 flex justify-between border-t border-border pt-1 font-extrabold"><span>Total</span><span data-testid="send-ad-total">{aed(price.totalAed, price.currency)}</span></div>
           {price.views > 0 && <div className="mt-1 flex justify-between text-muted-foreground" data-testid="send-ad-views"><span>Expected views{price.lines.some((l) => l.audienceSource === 'estimate') ? ' (partly ORKIVA estimates)' : ''}</span><span>{views(price.views)}{price.cpmAed !== null ? ` · ${aed(price.cpmAed, price.currency)} per 1000` : ''}</span></div>}
-          <p className="mt-1 text-muted-foreground">The slots are held while the regulator reviews it. You get the invoice when it's approved, and pay nothing if it's refused.</p>
+          <p className="mt-1 text-muted-foreground">The slots are held while the regulator reviews it. You get the invoice when it's approved and pay before it starts; the ad plays only once paid. You pay nothing if it's refused.</p>
         </div>}
         <Problem text={error} />
         <button className={`${primary} w-full`} disabled={busy} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Check and send</button>

@@ -158,7 +158,7 @@ export const emails = {
       { text: `Your ad "${oneLine(title, 80)}" was approved by the government.` },
       ...(invoice ? [
         { rows: [["Invoice", invoice.id], ["Total with VAT", aed(invoice.totalAed, invoice.currency)]] as Array<[string, string]> },
-        { text: "Pay the invoice before the ad starts so it keeps playing." },
+        { text: "Your ad plays only after the invoice is paid. Pay before the start date so it starts on time." },
         { button: "Pay the invoice", href: `${siteUrl()}/billing` },
       ] : [{ button: "See your ads", href: `${siteUrl()}/campaigns` }]),
     ]);

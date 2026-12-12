@@ -51,8 +51,12 @@ function Pill({ tone, children }: { tone: 'good' | 'bad' | 'wait' | 'plain'; chi
 function payWords(invoice?: InvoiceRow) {
   if (!invoice || invoice.status === 'void') return null;
   if (invoice.status === 'paid') return <Pill tone="good">Paid</Pill>;
-  return <Pill tone={invoice.overdue ? 'bad' : 'wait'}>{invoice.overdue ? 'Payment overdue' : `To pay by ${day(invoice.data.dueOn)}`}</Pill>;
+  return <Pill tone={invoice.overdue ? 'bad' : 'wait'}>{invoice.overdue ? 'Not paid: not playing' : `Pay by ${day(invoice.data.dueOn)} to start`}</Pill>;
 }
+
+/** An approved ad plays only after its invoice is paid. */
+const unpaid = (ad: Ad) => ad.invoice?.status === 'due';
+const playingNow = (ad: Ad) => ad.result?.state === 'running' && !unpaid(ad);
 
 function AdRow({ ad }: { ad: Ad }) {
   const s = ad.submission;
@@ -62,7 +66,7 @@ function AdRow({ ad }: { ad: Ad }) {
     <span className="flex flex-wrap gap-1.5">
       <Pill tone={s.status === 'approved' ? 'good' : s.status === 'refused' ? 'bad' : s.status === 'cancelled' ? 'plain' : 'wait'}>{reviewWords(s.status)}</Pill>
       {payWords(ad.invoice)}
-      {ad.result && <Pill tone={ad.result.state === 'pulled' ? 'bad' : ad.result.state === 'running' ? 'good' : 'plain'}>{playText[ad.result.state]}</Pill>}
+      {ad.result && !unpaid(ad) && <Pill tone={ad.result.state === 'pulled' ? 'bad' : ad.result.state === 'running' ? 'good' : 'plain'}>{playText[ad.result.state]}</Pill>}
     </span>
   </Link>;
 }
@@ -73,7 +77,7 @@ export function MyAdsPage({ focus }: { focus?: string }) {
   const list = ads ?? [];
   const waiting = list.filter((a) => a.submission.status === 'waiting').length;
   const toPay = list.filter((a) => a.invoice && a.invoice.status !== 'paid');
-  const playing = list.filter((a) => a.result?.state === 'running').length;
+  const playing = list.filter(playingNow).length;
   return <Page testId="my-ads" title="Your ads" intro="Every ad you've sent, with where it is: the regulator's review, the booking, the invoice and how often it has played.">
     <div className="flex flex-wrap gap-2"><Link href="/send-ad" className={primary} data-testid="button-new-ad"><Send size={14} /> Send a new ad</Link><Link href="/market-map" className={quiet}><Map size={14} /> Find screens</Link></div>
     <Problem text={error} onRetry={refresh} />
@@ -103,7 +107,7 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     { name: 'Booking', state: ad.booking ? (ad.booking.status === 'held' ? 'Slots held' : ad.booking.status === 'confirmed' ? 'Booked' : 'Released') : 'None', detail: ad.booking ? ad.booking.data.lines.map((l) => `${l.screenName} (${l.area}): ${l.days} ${l.days === 1 ? 'day' : 'days'} × ${aed(l.dailyAed, ad.booking!.data.currency)}${ad.booking!.data.dayShare < 1 ? `, ${Math.round(ad.booking!.data.dayShare * 100)}% of each day` : ''} = ${aed(l.amountAed, ad.booking!.data.currency)}`).join('; ') : 'Slots are held when you send the ad.' },
     ...(s.status === 'cancelled' && s.data.cancelled ? [{ name: 'Cancelled', state: 'Yes', detail: `${s.data.cancelled.name}, ${when(s.data.cancelled.at)}` }] : []),
     { name: 'Invoice', state: ad.invoice ? (ad.invoice.status === 'void' ? 'Cancelled' : ad.invoice.status === 'paid' ? 'Paid' : ad.invoice.overdue ? 'Overdue' : 'To pay') : 'Not yet', detail: ad.invoice ? <>{aed(ad.invoice.data.totalAed, ad.invoice.data.currency)} · due {day(ad.invoice.data.dueOn)} · <Link href="/billing" className="font-bold text-primary">Open bills</Link></> : 'An invoice is made when the regulator approves the ad.' },
-    { name: 'Plays', state: ad.result ? playText[ad.result.state] : s.status === 'approved' ? 'No plays yet' : 'Not playing', detail: ad.result ? `${ad.result.plays.toLocaleString()} plays · ${ad.result.hours} hours · on ${ad.result.screensPlayed} of ${ad.result.screensBooked} screens · last played ${when(ad.result.lastPlayedAt)}${ad.result.pullReason ? ` · Reason: ${ad.result.pullReason}` : ''}` : 'Plays are counted from what the screens report.' },
+    { name: 'Plays', state: unpaid(ad) ? 'Starts once paid' : ad.result ? playText[ad.result.state] : s.status === 'approved' ? 'No plays yet' : 'Not playing', detail: ad.result ? `${ad.result.plays.toLocaleString()} plays · ${ad.result.hours} hours · on ${ad.result.screensPlayed} of ${ad.result.screensBooked} screens · last played ${when(ad.result.lastPlayedAt)}${ad.result.pullReason ? ` · Reason: ${ad.result.pullReason}` : ''}` : 'Plays are counted from what the screens report.' },
   ];
   return <div className="mx-auto max-w-[1080px] space-y-5" data-testid="ad-detail">
     {back}
