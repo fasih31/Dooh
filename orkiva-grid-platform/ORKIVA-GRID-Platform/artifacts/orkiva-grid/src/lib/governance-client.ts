@@ -15,6 +15,7 @@ export type ApprovalClaims = {
   dailyHours?: { start: string; end: string }; permitRef?: string; campaignId?: string; issuedBy: { name: string; organization: string }; issuedAt: string;
   moment?: { action: 'show' | 'pause' | 'boost'; conditions: { signal: string; op: string; value: number | string | boolean }[]; description: string };
   liveLine?: { template: string; position: 'top' | 'bottom' };
+  utcOffsetMinutes?: number;
 };
 export type ApprovalView = {
   tid: string; claims: ApprovalClaims; status: 'active' | 'pulled'; issuedBy: string; issuedAt: string;

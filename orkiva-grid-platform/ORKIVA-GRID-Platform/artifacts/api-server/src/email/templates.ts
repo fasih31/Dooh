@@ -48,7 +48,7 @@ function render(to: string, subject: string, blocks: Block[]): OutgoingEmail {
   return { to, subject, text: text.join("\n\n"), html: body };
 }
 
-const aed = (value: number) => `AED ${Math.round(value).toLocaleString("en-US")}`;
+const aed = (value: number, currency = "AED") => `${/^[A-Z]{3}$/.test(currency) ? currency : "AED"} ${Math.round(value).toLocaleString("en-US")}`;
 
 export const emails = {
   verify(to: string, name: string, token: string) {
@@ -132,10 +132,10 @@ export const emails = {
         { button: "Fix the permit", href: `${siteUrl()}/listings` },
       ]);
   },
-  adReceived(to: string, title: string, screens: string[], from: string, toDate: string, totalAed: number) {
+  adReceived(to: string, title: string, screens: string[], from: string, toDate: string, totalAed: number, currency = "AED") {
     return render(to, `Order received: ${oneLine(title, 80)}`, [
       { text: `We received your ad "${oneLine(title, 80)}". The screens are held for you while the government reviews it.` },
-      { rows: [["Screens", screens.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`], ["Total with VAT if approved", aed(totalAed)]] },
+      { rows: [["Screens", screens.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`], ["Total with VAT if approved", aed(totalAed, currency)]] },
       { text: "You pay nothing unless it's approved. You can cancel it until it starts, as long as it isn't paid yet." },
       { button: "See your ads", href: `${siteUrl()}/campaigns` },
     ]);
@@ -153,11 +153,11 @@ export const emails = {
       { button: "See your bookings", href: `${siteUrl()}/earnings` },
     ]);
   },
-  adApproved(to: string, title: string, invoice?: { id: string; totalAed: number }) {
+  adApproved(to: string, title: string, invoice?: { id: string; totalAed: number; currency?: string }) {
     return render(to, `Approved: ${oneLine(title, 80)}`, [
       { text: `Your ad "${oneLine(title, 80)}" was approved by the government.` },
       ...(invoice ? [
-        { rows: [["Invoice", invoice.id], ["Total with VAT", aed(invoice.totalAed)]] as Array<[string, string]> },
+        { rows: [["Invoice", invoice.id], ["Total with VAT", aed(invoice.totalAed, invoice.currency)]] as Array<[string, string]> },
         { text: "Pay the invoice before the ad starts so it keeps playing." },
         { button: "Pay the invoice", href: `${siteUrl()}/billing` },
       ] : [{ button: "See your ads", href: `${siteUrl()}/campaigns` }]),
@@ -171,23 +171,23 @@ export const emails = {
       { button: "Send the ad again", href: `${siteUrl()}/send-ad` },
     ]);
   },
-  screenBooked(to: string, title: string, screens: string[], from: string, toDate: string, earnedAed: number) {
+  screenBooked(to: string, title: string, screens: string[], from: string, toDate: string, earnedAed: number, currency = "AED") {
     return render(to, `Booked: ${oneLine(title, 80)} on your screens`, [
       { text: `An approved ad was booked on your screens.` },
-      { rows: [["Ad", oneLine(title, 80)], ["Screens", screens.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`], ["Your share before VAT", aed(earnedAed)]] },
+      { rows: [["Ad", oneLine(title, 80)], ["Screens", screens.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`], ["Your share before VAT", aed(earnedAed, currency)]] },
       { button: "See your earnings", href: `${siteUrl()}/earnings` },
     ]);
   },
-  paymentReceipt(to: string, invoiceId: string, totalAed: number, reference: string, provider: string) {
+  paymentReceipt(to: string, invoiceId: string, totalAed: number, reference: string, provider: string, currency = "AED") {
     return render(to, `Payment received for ${invoiceId}`, [
       { text: "Thank you, your payment was received." },
-      { rows: [["Invoice", invoiceId], ["Amount", aed(totalAed)], ["Paid by", provider], ["Reference", oneLine(reference, 80)]] },
+      { rows: [["Invoice", invoiceId], ["Amount", aed(totalAed, currency)], ["Paid by", provider], ["Reference", oneLine(reference, 80)]] },
       { button: "See your bills", href: `${siteUrl()}/billing` },
     ]);
   },
-  payoutDecided(to: string, amountAed: number, paid: boolean, note: string, reference?: string) {
-    return render(to, paid ? `Payout sent: ${aed(amountAed)}` : `Payout not sent: ${aed(amountAed)}`, [
-      { text: paid ? `Your payout of ${aed(amountAed)} has been sent.` : `Your payout request of ${aed(amountAed)} was not sent.` },
+  payoutDecided(to: string, amountAed: number, paid: boolean, note: string, reference?: string, currency = "AED") {
+    return render(to, paid ? `Payout sent: ${aed(amountAed, currency)}` : `Payout not sent: ${aed(amountAed, currency)}`, [
+      { text: paid ? `Your payout of ${aed(amountAed, currency)} has been sent.` : `Your payout request of ${aed(amountAed, currency)} was not sent.` },
       ...(note ? [{ rows: [["Note", oneLine(note, 300)]] as Array<[string, string]> }] : []),
       ...(reference ? [{ rows: [["Reference", oneLine(reference, 80)]] as Array<[string, string]> }] : []),
       { button: "See your earnings", href: `${siteUrl()}/earnings` },

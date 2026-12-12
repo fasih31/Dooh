@@ -33,7 +33,7 @@ export const confirmSignUp = (token: string, password: string) => call<Issued>('
 export const forgotPassword = (email: string) => call<{ ok: true; message: string }>('/api/auth/password/forgot', { email });
 export const resetPassword = (token: string, password: string) => call<Issued>('/api/auth/password/reset', { token, password });
 export const acceptInvite = (token: string, password: string) => call<Issued>('/api/auth/invitations/accept', { token, password });
-export const invitePerson = (input: { email: string; name: string; kind: 'regulator' | 'team' | 'colleague'; organizationName?: string }) =>
+export const invitePerson = (input: { email: string; name: string; kind: 'regulator' | 'team' | 'colleague'; organizationName?: string; countries?: Array<'AE' | 'SA' | 'QA'> }) =>
   call<{ email: string; kind: string }>('/api/auth/invitations', input, true);
 
 /** Where to land after an account is created: owners add screens, brands pick screens. */

@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, CircleDollarSign, HeartPulse, Map, Monitor, Send, Sparkles, Wallet } from 'lucide-react';
 import { Link } from 'wouter';
 import {
-  aed, brandResults, cancelAd, downloadExposure, listStudies, requestStudy, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when,
+  aed, moneyTotal, brandResults, cancelAd, downloadExposure, listStudies, requestStudy, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when,
   type AdResult, type Booking, type InvoiceRow, type Stored, type Submission,
 } from '@/lib/market-client';
 import { card, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
@@ -58,7 +58,7 @@ function AdRow({ ad }: { ad: Ad }) {
   const s = ad.submission;
   return <Link href={`/campaigns/${encodeURIComponent(s.id)}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 text-[12px] hover:bg-muted/40 sm:px-2" data-testid={`row-ad-${s.id}`}>
     <span className="min-w-0 flex-1 basis-[180px]"><span className="block truncate text-[13px] font-bold">{s.data.title}</span>
-      <span className="text-muted-foreground">{day(s.data.validFrom)} to {day(s.data.validTo)} · {s.data.screens.length} {s.data.screens.length === 1 ? 'screen' : 'screens'}{s.data.price ? ` · ${aed(s.data.price.totalAed)}` : ''}</span></span>
+      <span className="text-muted-foreground">{day(s.data.validFrom)} to {day(s.data.validTo)} · {s.data.screens.length} {s.data.screens.length === 1 ? 'screen' : 'screens'}{s.data.price ? ` · ${aed(s.data.price.totalAed, s.data.price.currency)}` : ''}</span></span>
     <span className="flex flex-wrap gap-1.5">
       <Pill tone={s.status === 'approved' ? 'good' : s.status === 'refused' ? 'bad' : s.status === 'cancelled' ? 'plain' : 'wait'}>{reviewWords(s.status)}</Pill>
       {payWords(ad.invoice)}
@@ -81,7 +81,7 @@ export function MyAdsPage({ focus }: { focus?: string }) {
       <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
         <Stat name="Waiting for review" value={waiting} tone={waiting ? 'warn' : undefined} />
         <Stat name="Playing now" value={playing} tone={playing ? 'good' : undefined} />
-        <Stat name="To pay" value={aed(toPay.reduce((sum, a) => sum + (a.invoice?.data.totalAed ?? 0), 0))} tone={toPay.some((a) => a.invoice?.overdue) ? 'bad' : undefined} />
+        <Stat name="To pay" value={moneyTotal(toPay.map((a) => ({ amount: a.invoice?.data.totalAed ?? 0, currency: a.invoice?.data.currency })))} tone={toPay.some((a) => a.invoice?.overdue) ? 'bad' : undefined} />
       </div>
       <section className={card}>
         {list.length === 0 ? <p className="text-[13px] text-muted-foreground" data-testid="empty-ads">You haven't sent an ad yet. <Link href="/send-ad" className="font-bold text-primary">Send your first one</Link>; it goes to the regulator for approval before it can play.</p>
@@ -100,9 +100,9 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
   const steps: Array<{ name: string; state: ReactNode; detail: ReactNode }> = [
     { name: 'Content check', state: verdictText[s.data.check.verdict], detail: s.data.check.summary },
     { name: "Regulator's review", state: reviewWords(s.status), detail: s.data.decision ? `${s.data.decision.name}, ${when(s.data.decision.at)}${s.data.decision.note ? `: ${s.data.decision.note}` : ''}` : 'Sent ' + when(s.createdAt) },
-    { name: 'Booking', state: ad.booking ? (ad.booking.status === 'held' ? 'Slots held' : ad.booking.status === 'confirmed' ? 'Booked' : 'Released') : 'None', detail: ad.booking ? ad.booking.data.lines.map((l) => `${l.screenName} (${l.area}): ${l.days} ${l.days === 1 ? 'day' : 'days'} × ${aed(l.dailyAed)}${ad.booking!.data.dayShare < 1 ? `, ${Math.round(ad.booking!.data.dayShare * 100)}% of each day` : ''} = ${aed(l.amountAed)}`).join('; ') : 'Slots are held when you send the ad.' },
+    { name: 'Booking', state: ad.booking ? (ad.booking.status === 'held' ? 'Slots held' : ad.booking.status === 'confirmed' ? 'Booked' : 'Released') : 'None', detail: ad.booking ? ad.booking.data.lines.map((l) => `${l.screenName} (${l.area}): ${l.days} ${l.days === 1 ? 'day' : 'days'} × ${aed(l.dailyAed, ad.booking!.data.currency)}${ad.booking!.data.dayShare < 1 ? `, ${Math.round(ad.booking!.data.dayShare * 100)}% of each day` : ''} = ${aed(l.amountAed, ad.booking!.data.currency)}`).join('; ') : 'Slots are held when you send the ad.' },
     ...(s.status === 'cancelled' && s.data.cancelled ? [{ name: 'Cancelled', state: 'Yes', detail: `${s.data.cancelled.name}, ${when(s.data.cancelled.at)}` }] : []),
-    { name: 'Invoice', state: ad.invoice ? (ad.invoice.status === 'void' ? 'Cancelled' : ad.invoice.status === 'paid' ? 'Paid' : ad.invoice.overdue ? 'Overdue' : 'To pay') : 'Not yet', detail: ad.invoice ? <>{aed(ad.invoice.data.totalAed)} · due {day(ad.invoice.data.dueOn)} · <Link href="/billing" className="font-bold text-primary">Open bills</Link></> : 'An invoice is made when the regulator approves the ad.' },
+    { name: 'Invoice', state: ad.invoice ? (ad.invoice.status === 'void' ? 'Cancelled' : ad.invoice.status === 'paid' ? 'Paid' : ad.invoice.overdue ? 'Overdue' : 'To pay') : 'Not yet', detail: ad.invoice ? <>{aed(ad.invoice.data.totalAed, ad.invoice.data.currency)} · due {day(ad.invoice.data.dueOn)} · <Link href="/billing" className="font-bold text-primary">Open bills</Link></> : 'An invoice is made when the regulator approves the ad.' },
     { name: 'Plays', state: ad.result ? playText[ad.result.state] : s.status === 'approved' ? 'No plays yet' : 'Not playing', detail: ad.result ? `${ad.result.plays.toLocaleString()} plays · ${ad.result.hours} hours · on ${ad.result.screensPlayed} of ${ad.result.screensBooked} screens · last played ${when(ad.result.lastPlayedAt)}${ad.result.pullReason ? ` · Reason: ${ad.result.pullReason}` : ''}` : 'Plays are counted from what the screens report.' },
   ];
   return <div className="mx-auto max-w-[1080px] space-y-5" data-testid="ad-detail">
@@ -167,7 +167,7 @@ export function BrandHome() {
     {!ads ? (error ? null : <Loading />) : <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
       <Stat name="Ads sent" value={list.length} />
       <Stat name="Waiting for review" value={list.filter((a) => a.submission.status === 'waiting').length} />
-      <Stat name="To pay" value={aed(toPay.reduce((sum, a) => sum + (a.invoice?.data.totalAed ?? 0), 0))} tone={toPay.some((a) => a.invoice?.overdue) ? 'bad' : undefined} />
+      <Stat name="To pay" value={moneyTotal(toPay.map((a) => ({ amount: a.invoice?.data.totalAed ?? 0, currency: a.invoice?.data.currency })))} tone={toPay.some((a) => a.invoice?.overdue) ? 'bad' : undefined} />
     </div>}
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Shortcut href="/send-ad" icon={<Send size={18} />} title="Send an ad" text="Upload it, pick screens and dates, see the price." />
@@ -196,7 +196,7 @@ export function OwnerHome() {
       <Stat name="Screens" value={rows.length} />
       <Stat name="Open for booking" value={bookable} tone={bookable ? 'good' : undefined} />
       <Stat name="Need your attention" value={needsWork} tone={needsWork ? 'warn' : undefined} />
-      <Stat name="Ready to pay out" value={money.data ? aed(money.data.totals.availableAed) : '…'} />
+      <Stat name="Ready to pay out" value={money.data ? aed(money.data.totals.availableAed, money.data.currency) : '…'} />
     </div>}
     {screens.data && rows.length === 0 && <div className={card}><p className="text-[13px]">You have no screens yet. <Link href="/listings" className="font-bold text-primary">Add your first screen</Link> with its permit number and a daily price.</p></div>}
     {screens.data && needsWork > 0 && rows.length > 0 && <div className={card}><p className="text-[13px]">{needsWork === 1 ? 'One screen is' : `${needsWork} screens are`} not open for booking yet. Each one needs a checked permit and a price. <Link href="/listings" className="font-bold text-primary">See what's missing</Link>.</p></div>}

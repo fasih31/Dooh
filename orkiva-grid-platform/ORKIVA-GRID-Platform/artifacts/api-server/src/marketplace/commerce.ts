@@ -7,6 +7,7 @@ import { validDailyHours, type DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { notifyPayment, notifyPayout } from "./notify";
 import { spaceOf } from "./spaces";
+import { COUNTRIES, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
 import { brandRateFor, commissionSettings, ownerRateFor } from "./commission";
 import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type ListingAudience, type Reach } from "./audience";
 
@@ -45,6 +46,8 @@ export type Listing = {
   slots: number;
   latitude: number | null;
   longitude: number | null;
+  /** Country the screen is in; older listings are in the UAE. Its price is in that country's currency. */
+  country?: Country;
   paused: boolean;
   pausedNote?: string;
   /** Where the screen is and what it is, so a brand knows exactly what they book. */
@@ -154,13 +157,16 @@ export async function setListing(session: SessionClaims, screenId: string, input
   const existing = await getListing(screen.id);
   const slots = input.slots === undefined ? existing?.data.slots ?? 6 : Math.round(Number(input.slots));
   if (!Number.isFinite(slots) || slots < 1 || slots > 20) throw new GovernanceError(422, "SLOTS_INVALID", "A screen can rotate between 1 and 20 ads");
+  if (input.country !== undefined && !isCountry(input.country)) throw new GovernanceError(422, "COUNTRY_INVALID", "ORKIVA sells screens in the UAE, Saudi Arabia and Qatar");
+  const country = isCountry(input.country) ? input.country : countryOr(existing?.data.country);
+  const place = COUNTRIES[country];
   let latitude = existing?.data.latitude ?? null;
   let longitude = existing?.data.longitude ?? null;
   if (input.latitude !== undefined || input.longitude !== undefined) {
     const lat = input.latitude === null || input.latitude === "" ? null : Number(input.latitude);
     const lng = input.longitude === null || input.longitude === "" ? null : Number(input.longitude);
     if ((lat === null) !== (lng === null)) throw new GovernanceError(422, "PLACE_INCOMPLETE", "Give both latitude and longitude, or neither");
-    if (lat !== null && lng !== null && (!(lat >= 22 && lat <= 27) || !(lng >= 51 && lng <= 57))) throw new GovernanceError(422, "PLACE_OUTSIDE_UAE", "That point is outside the UAE");
+    if (lat !== null && lng !== null && !insideCountry(country, lat, lng)) throw new GovernanceError(422, country === "AE" ? "PLACE_OUTSIDE_UAE" : "PLACE_OUTSIDE_COUNTRY", `That point is outside ${country === "AE" ? "the UAE" : place.name}`);
     latitude = lat === null ? null : round6(lat);
     longitude = lng === null ? null : round6(lng!);
   }
@@ -175,7 +181,12 @@ export async function setListing(session: SessionClaims, screenId: string, input
     const reach = await reachFor(screen, audience, details.openHours);
     dailyAed = dailyFromCpm(audience.cpmAed, reach.dailyViews, slots);
   } else dailyAed = input.dailyAed === undefined && existing ? existing.data.dailyAed : Math.round(Number(input.dailyAed));
-  if (!Number.isFinite(dailyAed) || dailyAed < 10 || dailyAed > 100_000) throw new GovernanceError(422, "PRICE_INVALID", "Set a price per day between AED 10 and AED 100,000");
+  if (!Number.isFinite(dailyAed) || dailyAed < 10 || dailyAed > 100_000) throw new GovernanceError(422, "PRICE_INVALID", `Set a price per day between ${place.currency} 10 and ${place.currency} 100,000`);
+  if (latitude !== null && longitude !== null && !insideCountry(country, latitude, longitude))
+    throw new GovernanceError(422, "PLACE_OUTSIDE_COUNTRY", `The pin on the map is outside ${place.name}. Move it, or clear it, when you change the country.`);
+  // Area names are only known for the UAE, so a screen elsewhere needs its pin to show on the map.
+  if (country !== "AE" && (latitude === null || longitude === null))
+    throw new GovernanceError(422, "PLACE_NEEDED", `Put a pin on the map for a screen in ${place.name}`);
   const at = now().toISOString();
   const record: StoredRecord<Listing> = {
     kind: "listing", id: screen.id, organizationId: screen.ownerOrganizationId, status: paused ? "paused" : "active",
@@ -183,7 +194,7 @@ export async function setListing(session: SessionClaims, screenId: string, input
     data: {
       screenId: screen.id, screenName: screen.name, area: screen.area, venue: screen.venue,
       ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
-      dailyAed, slots, latitude, longitude, paused,
+      dailyAed, slots, latitude, longitude, country, paused,
       pausedNote: paused ? clean(input.pausedNote, 200) || existing?.data.pausedNote || undefined : undefined,
       details, audience,
       updatedBy: { name: session.name, at },
@@ -241,18 +252,23 @@ export type Booking = {
   /** The ORKIVA brand fee on this booking and its rate. Older bookings have none. */
   serviceFeeAed?: number;
   brandFeeRate?: number;
+  /** Country, currency and VAT of the booking. Amounts named ...Aed are in this currency; older bookings are AED. */
+  country?: Country;
+  currency?: string;
+  vatRate?: number;
   invoiceId?: string;
 };
 export type Quote = Omit<Booking, "submissionId" | "title" | "brandName" | "invoiceId"> & {
   serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number;
+  country: Country; currency: string; vatRate: number;
   /** Expected views across all screens, and the screen-time price per 1000 of them. */
   views: number; cpmAed: number | null;
 };
 
 /** What the brand pays for a booking: screen time, the brand fee, and VAT on both. */
-export function billFor(subtotalAed: number, brandFeeRate: number) {
+export function billFor(subtotalAed: number, brandFeeRate: number, vatRate = VAT_RATE) {
   const serviceFeeAed = round2(subtotalAed * brandFeeRate);
-  const vatAed = round2((subtotalAed + serviceFeeAed) * VAT_RATE);
+  const vatAed = round2((subtotalAed + serviceFeeAed) * vatRate);
   return { serviceFeeAed, vatAed, totalAed: round2(subtotalAed + serviceFeeAed + vatAed) };
 }
 
@@ -282,12 +298,16 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
   const dayShare = Math.max(0.25, Math.min(1, hoursOf(dailyHours) / 24));
   const active = await activeBookings();
   const lines: BookingLine[] = [];
+  let country: Country | null = null;
   for (const id of screenIds) {
     const screen = await store.getScreen(id);
     if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", `Screen ${id} is not registered`);
     const listing = (await getListing(id))?.data;
     if (!listing) throw new GovernanceError(422, "SCREEN_NOT_LISTED", `${screen.name} has no price yet, so it can't be booked`);
     if (listing.paused) throw new GovernanceError(422, "SCREEN_PAUSED", `${screen.name} is not taking bookings right now`);
+    const here = countryOr(listing.country);
+    if (country && here !== country) throw new GovernanceError(422, "MIXED_COUNTRIES", "Book screens in one country at a time. Each country has its own currency, VAT and regulator.");
+    country = here;
     const open = detailsOf(listing).openHours;
     if (!hoursFit(open, dailyHours)) throw new GovernanceError(422, "OUTSIDE_SCREEN_HOURS", `${screen.name} is on from ${open!.start} to ${open!.end} each day. Pick daily hours inside that, or leave them empty.`);
     const reach = await reachFor(screen, listing.audience, open);
@@ -302,7 +322,11 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
   const subtotalAed = round2(lines.reduce((sum, line) => sum + line.amountAed, 0));
   const brandFeeRate = brandOrganizationId ? await brandRateFor(brandOrganizationId, commission) : commission.brandPercent / 100;
   const views = lines.reduce((sum, line) => sum + (line.views ?? 0), 0);
-  return { from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), lines, subtotalAed, brandFeeRate, ...billFor(subtotalAed, brandFeeRate), views, cpmAed: cpmOf(subtotalAed, views) };
+  const where = country ?? "AE";
+  return {
+    from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), lines, subtotalAed, brandFeeRate,
+    country: where, currency: currencyOf(where), vatRate: vatOf(where), ...billFor(subtotalAed, brandFeeRate, vatOf(where)), views, cpmAed: cpmOf(subtotalAed, views),
+  };
 }
 
 export async function quoteFor(session: SessionClaims, input: Record<string, unknown>) {
@@ -336,7 +360,7 @@ async function holdBookingNow(session: SessionClaims, submissionId: string, titl
   const at = now().toISOString();
   const record: StoredRecord<Booking> = {
     kind: "booking", id: `bk-${randomBytes(6).toString("hex")}`, organizationId: session.organizationId, status: "held", createdAt: at, updatedAt: at,
-    data: { submissionId, title, brandName: session.organizationName, from: quote.from, to: quote.to, days: quote.days, dayShare: quote.dayShare, lines: quote.lines, subtotalAed: quote.subtotalAed, serviceFeeAed: quote.serviceFeeAed, brandFeeRate: quote.brandFeeRate },
+    data: { submissionId, title, brandName: session.organizationName, from: quote.from, to: quote.to, days: quote.days, dayShare: quote.dayShare, lines: quote.lines, subtotalAed: quote.subtotalAed, serviceFeeAed: quote.serviceFeeAed, brandFeeRate: quote.brandFeeRate, country: quote.country, currency: quote.currency, vatRate: quote.vatRate },
   };
   await recordStore().put(record);
   return record;
@@ -385,7 +409,8 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
   if (!found || found.status !== "held") return null;
   const issued = now();
   const brandFeeRate = found.data.brandFeeRate ?? 0;
-  const bill = billFor(found.data.subtotalAed, brandFeeRate);
+  const vatRate = found.data.vatRate ?? VAT_RATE;
+  const bill = billFor(found.data.subtotalAed, brandFeeRate, vatRate);
   const start = Date.parse(found.data.from);
   const dueMs = start > issued.getTime() + DAY ? Math.min(start, issued.getTime() + 7 * DAY) : issued.getTime() + 3 * DAY;
   const invoice: StoredRecord<Invoice> = {
@@ -395,6 +420,7 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
       bookingId: found.id, submissionId: found.data.submissionId, title: found.data.title, brandName: found.data.brandName,
       from: found.data.from, to: found.data.to, lines: found.data.lines,
       subtotalAed: found.data.subtotalAed, serviceFeeAed: bill.serviceFeeAed, brandFeeRate, vatAed: bill.vatAed, totalAed: bill.totalAed,
+      country: countryOr(found.data.country), currency: found.data.currency ?? "AED", vatRate,
       feeRate: (await commissionSettings()).ownerPercent / 100, issuedAt: issued.toISOString(), dueOn: new Date(dueMs).toISOString().slice(0, 10),
     },
   };
@@ -425,6 +451,8 @@ export type Invoice = {
   /** The standard owner commission when issued; each line's own ownerFeeRate wins. */
   feeRate: number;
   serviceFeeAed?: number; brandFeeRate?: number;
+  /** Amounts are in this currency; older invoices are AED at 5% VAT. */
+  country?: Country; currency?: string; vatRate?: number;
   issuedAt: string; dueOn: string;
   payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
 };
@@ -450,7 +478,7 @@ async function payInvoiceNow(session: SessionClaims, id: string) {
   if (found.status !== "due") throw new GovernanceError(409, "INVOICE_NOT_DUE", `This invoice is already ${found.status}`);
   let result;
   try {
-    result = await authorizePayment({ orderId: found.id, amount: found.data.totalAed, currency: "AED", organizationId: session.organizationId });
+    result = await authorizePayment({ orderId: found.id, amount: found.data.totalAed, currency: found.data.currency ?? "AED", organizationId: session.organizationId });
   } catch (error) {
     const code = (error as { code?: string }).code;
     if (code === "PAYMENT_PROVIDER_NOT_CONFIGURED") throw new GovernanceError(503, code, "Online payment isn't switched on yet. The ORKIVA team can take a bank transfer for this invoice.");
@@ -493,23 +521,36 @@ async function markInvoicePaidNow(session: SessionClaims, id: string, input: Rec
 
 export type Payout = {
   ownerOrganizationId: string; ownerName: string; amountAed: number; requestedBy: string; requestedAt: string;
+  /** The payout's currency; amountAed is in it. Older payouts are AED. */
+  currency?: string;
   decision?: { by: string; at: string; note: string; provider?: string; reference?: string; live?: boolean };
 };
 
-async function earningsOf(organizationId: string) {
+async function earningsOf(organizationId: string, wanted?: string) {
   const paid = await recordStore().list<Invoice>("invoice", { statuses: ["paid"], limit: 2_000 });
   const rows = paid.flatMap((invoice) => invoice.data.lines
     .filter((line) => line.ownerOrganizationId === organizationId)
     .map((line) => {
       const fee = round2(line.amountAed * (line.ownerFeeRate ?? invoice.data.feeRate));
-      return { invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName, screenName: line.screenName, from: invoice.data.from, to: invoice.data.to, paidAt: invoice.data.payment?.at ?? invoice.updatedAt, grossAed: line.amountAed, feeAed: fee, netAed: round2(line.amountAed - fee) };
+      return { invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName, screenName: line.screenName, from: invoice.data.from, to: invoice.data.to, paidAt: invoice.data.payment?.at ?? invoice.updatedAt, currency: invoice.data.currency ?? "AED", grossAed: line.amountAed, feeAed: fee, netAed: round2(line.amountAed - fee) };
     }));
   const payouts = await recordStore().list<Payout>("payout", { organizationId, limit: 500 });
-  const earned = round2(rows.reduce((sum, row) => sum + row.netAed, 0));
-  const committed = round2(payouts.filter((row) => row.status === "requested" || row.status === "paid").reduce((sum, row) => sum + row.data.amountAed, 0));
-  const paidOut = round2(payouts.filter((row) => row.status === "paid").reduce((sum, row) => sum + row.data.amountAed, 0));
+  // Money in each currency is kept apart: an owner with screens in two countries is paid in each currency.
+  const currencies = [...new Set(["AED", ...rows.map((row) => row.currency), ...payouts.map((row) => row.data.currency ?? "AED")])];
+  const byCurrency = Object.fromEntries(currencies.map((currency) => {
+    const own = rows.filter((row) => row.currency === currency);
+    const theirs = payouts.filter((row) => (row.data.currency ?? "AED") === currency);
+    const earned = round2(own.reduce((sum, row) => sum + row.netAed, 0));
+    const committed = round2(theirs.filter((row) => row.status === "requested" || row.status === "paid").reduce((sum, row) => sum + row.data.amountAed, 0));
+    const paidOut = round2(theirs.filter((row) => row.status === "paid").reduce((sum, row) => sum + row.data.amountAed, 0));
+    return [currency, { grossAed: round2(own.reduce((s, r) => s + r.grossAed, 0)), feeAed: round2(own.reduce((s, r) => s + r.feeAed, 0)), earnedAed: earned, paidOutAed: paidOut, availableAed: round2(earned - committed) }];
+  })) as Record<string, { grossAed: number; feeAed: number; earnedAed: number; paidOutAed: number; availableAed: number }>;
+  // The main currency is the one asked for, else the one with the most earned.
+  const currency = wanted && byCurrency[wanted] ? wanted : currencies.reduce((best, c) => (byCurrency[c]!.earnedAed > byCurrency[best]!.earnedAed ? c : best), "AED");
   return {
-    totals: { grossAed: round2(rows.reduce((s, r) => s + r.grossAed, 0)), feeAed: round2(rows.reduce((s, r) => s + r.feeAed, 0)), earnedAed: earned, paidOutAed: paidOut, availableAed: round2(earned - committed) },
+    currency,
+    totals: byCurrency[currency]!,
+    byCurrency,
     feePercent: Math.round((await ownerRateFor(organizationId)) * 10_000) / 100,
     earnings: rows.sort((a, b) => b.paidAt.localeCompare(a.paidAt)),
     payouts,
@@ -527,14 +568,14 @@ export async function requestPayout(session: SessionClaims, input: Record<string
 
 async function requestPayoutNow(session: SessionClaims, input: Record<string, unknown>) {
   if (spaceOf(session) !== "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only screen owners ask for payouts");
-  const { totals } = await earningsOf(session.organizationId);
+  const { totals, currency } = await earningsOf(session.organizationId, typeof input.currency === "string" ? clean(input.currency, 3).toUpperCase() : undefined);
   const amount = input.amountAed === undefined ? totals.availableAed : round2(Number(input.amountAed));
   if (!Number.isFinite(amount) || amount < 1) throw new GovernanceError(422, "AMOUNT_INVALID", "There's nothing to pay out yet");
-  if (amount > totals.availableAed) throw new GovernanceError(422, "AMOUNT_TOO_HIGH", `You can ask for up to AED ${totals.availableAed.toLocaleString("en-US")}`);
+  if (amount > totals.availableAed) throw new GovernanceError(422, "AMOUNT_TOO_HIGH", `You can ask for up to ${currency} ${totals.availableAed.toLocaleString("en-US")}`);
   const at = now().toISOString();
   const record: StoredRecord<Payout> = {
     kind: "payout", id: `po-${randomBytes(6).toString("hex")}`, organizationId: session.organizationId, status: "requested", createdAt: at, updatedAt: at,
-    data: { ownerOrganizationId: session.organizationId, ownerName: session.organizationName, amountAed: amount, requestedBy: session.name, requestedAt: at },
+    data: { ownerOrganizationId: session.organizationId, ownerName: session.organizationName, amountAed: amount, currency, requestedBy: session.name, requestedAt: at },
   };
   await recordStore().put(record);
   await logAction(session, "payout.requested", record.id, { amountAed: amount });
@@ -575,7 +616,7 @@ async function decidePayoutNow(session: SessionClaims, id: string, input: Record
   }
   let result;
   try {
-    result = await transferSettlement({ settlementId: found.id, amount: found.data.amountAed, currency: "AED", organizationId: found.data.ownerOrganizationId });
+    result = await transferSettlement({ settlementId: found.id, amount: found.data.amountAed, currency: found.data.currency ?? "AED", organizationId: found.data.ownerOrganizationId });
   } catch (error) {
     const code = (error as { code?: string }).code;
     if (code === "PAYMENT_PROVIDER_NOT_CONFIGURED") throw new GovernanceError(503, code, "Payouts aren't connected to a bank yet, so nothing was sent");
@@ -624,6 +665,7 @@ export async function marketMap(session: SessionClaims) {
           permitStatus: permit, paused: listing?.paused ?? false, bookable, details: detailsOf(listing),
           ...audienceView(await reachFor(screen, listing?.audience, detailsOf(listing).openHours, at, counts), listing),
           ...placeFor(screen, listing),
+          country: countryOr(listing?.country), currency: currencyOf(listing?.country),
         };
       }));
   return { space, screens: rows.filter((screen) => space !== "brands" || screen.bookable) };
@@ -656,6 +698,7 @@ export async function publicMarketScreens() {
         availability: free > 0 ? "Openings detected" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} slots free` : "Check availability",
         ...(({ dailyViews, audienceSource }) => ({ dailyViews, audienceSource }))(audienceView(await reachFor(screen, listing.audience, detailsOf(listing).openHours, at, counts), listing)),
         ...placeFor(screen, listing),
+        country: countryOr(listing.country),
       };
     }));
   return rows.sort((a, b) => a.location.localeCompare(b.location) || a.name.localeCompare(b.name));
@@ -674,8 +717,10 @@ export async function adminOverview(session: SessionClaims) {
     records.list("support", { statuses: ["open"], limit: 2_000 }),
   ]);
   const at = now();
-  const paid = invoices.filter((row) => row.status === "paid");
-  const due = invoices.filter((row) => row.status === "due");
+  const inAed = (row: StoredRecord<Invoice>) => (row.data.currency ?? "AED") === "AED";
+  const paidAll = invoices.filter((row) => row.status === "paid");
+  const paid = paidAll.filter(inAed);
+  const due = invoices.filter((row) => row.status === "due" && inAed(row));
   const ownerFees = round2(paid.reduce((sum, row) => sum + row.data.lines.reduce((s, line) => s + line.amountAed * (line.ownerFeeRate ?? row.data.feeRate), 0), 0));
   const brandFees = round2(paid.reduce((sum, row) => sum + (row.data.serviceFeeAed ?? 0), 0));
   const commission = await commissionSettings();
@@ -695,6 +740,17 @@ export async function adminOverview(session: SessionClaims) {
     const org = organizations.get(invoice.organizationId);
     if (org) org.spentAed = round2(org.spentAed + invoice.data.totalAed);
   }
+  // Saudi and Qatari money is reported in its own currency, never added to AED.
+  const otherCurrencies: Record<string, { paid: number; due: number; fees: number }> = {};
+  for (const row of invoices.filter((r) => !inAed(r) && (r.status === "paid" || r.status === "due"))) {
+    const entry = (otherCurrencies[row.data.currency!] ??= { paid: 0, due: 0, fees: 0 });
+    if (row.status === "due") entry.due = round2(entry.due + row.data.totalAed);
+    else {
+      entry.paid = round2(entry.paid + row.data.totalAed);
+      entry.fees = round2(entry.fees + (row.data.serviceFeeAed ?? 0) + row.data.lines.reduce((s, line) => s + line.amountAed * (line.ownerFeeRate ?? row.data.feeRate), 0));
+    }
+  }
+  const payoutsAed = payouts.filter((row) => (row.data.currency ?? "AED") === "AED");
   return {
     totals: {
       screens: screens.length,
@@ -709,11 +765,12 @@ export async function adminOverview(session: SessionClaims) {
       invoicesOverdue: due.filter((row) => overdue(row, at)).length,
       paidAed: sum(paid), feesAed: round2(ownerFees + brandFees), ownerFeesAed: ownerFees, brandFeesAed: brandFees,
       payoutsRequested: payouts.filter((row) => row.status === "requested").length,
-      payoutsRequestedAed: round2(payouts.filter((row) => row.status === "requested").reduce((s, r) => s + r.data.amountAed, 0)),
-      payoutsPaidAed: round2(payouts.filter((row) => row.status === "paid").reduce((s, r) => s + r.data.amountAed, 0)),
+      payoutsRequestedAed: round2(payoutsAed.filter((row) => row.status === "requested").reduce((s, r) => s + r.data.amountAed, 0)),
+      payoutsPaidAed: round2(payoutsAed.filter((row) => row.status === "paid").reduce((s, r) => s + r.data.amountAed, 0)),
       openTickets: tickets.length,
       feePercent: commission.ownerPercent, ownerPercent: commission.ownerPercent, brandPercent: commission.brandPercent,
     },
+    otherCurrencies,
     payouts: payouts.slice(0, 50),
     invoices: invoices.slice(0, 50).map(withState),
     organizations: [...organizations.entries()].map(([id, org]) => ({ id, ...org })).sort((a, b) => a.name.localeCompare(b.name)),
