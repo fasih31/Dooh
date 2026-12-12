@@ -25,7 +25,9 @@ export type PublicPage =
   | "pricing"
   | "contact"
   | "privacy"
-  | "disclosure";
+  | "disclosure"
+  | "terms"
+  | "cookies";
 
 export type PublicExperiencePage = PublicPage | "marketplace" | "demo";
 
@@ -92,6 +94,16 @@ const pageNavigation: Record<
     { label: "Your rights", href: "#rights" },
     { label: "Security", href: "/security" },
     { label: "Report a problem", href: "/legal/security-disclosure" },
+  ],
+  terms: [
+    { label: "Booking", href: "#booking" },
+    { label: "Payments", href: "#payments" },
+    { label: "Cancelling", href: "#cancel" },
+    { label: "Ad rules", href: "#content" },
+  ],
+  cookies: [
+    { label: "Privacy", href: "/legal/privacy" },
+    { label: "Terms", href: "/legal/terms" },
   ],
   disclosure: [
     { label: "How to report", href: "#report" },
@@ -359,7 +371,7 @@ export function PublicSite({ page = "home" }: { page?: PublicPage }) {
   return (
     <PublicFrame page={page}>
       <SitePageContent page={page} />
-      {page !== "contact" && <SiteClosing />}
+      {!["contact", "privacy", "disclosure", "terms", "cookies"].includes(page) && <SiteClosing />}
     </PublicFrame>
   );
 }
@@ -382,6 +394,22 @@ export function PublicFrame({
       <SiteHeader page={page} light={light} />
       <main id="main-content">{children}</main>
       <SiteFooter light={light} />
+      <CookieNote />
+    </div>
+  );
+}
+
+/** A one-time note: we store only what the site needs, so there's nothing to consent to. */
+function CookieNote() {
+  const [open, setOpen] = useState(() => {
+    try { return typeof window !== "undefined" && window.localStorage.getItem("orkiva-cookie-note") !== "seen"; } catch { return false; }
+  });
+  if (!open) return null;
+  const close = () => { try { window.localStorage.setItem("orkiva-cookie-note", "seen"); } catch { /* private mode */ } setOpen(false); };
+  return (
+    <div role="region" aria-label="Cookies" data-testid="cookie-note" className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-[560px] items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-[13px] leading-5 text-neutral-700 shadow-lg sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2">
+      <p className="flex-1">We don't use tracking cookies. We only keep what's needed to sign you in and remember your choices. <Link href="/legal/cookies" className="font-medium text-neutral-900 underline">More</Link></p>
+      <button type="button" onClick={close} data-testid="button-cookie-ok" className="shrink-0 rounded-full bg-neutral-900 px-4 py-1.5 text-[13px] font-medium text-white">OK</button>
     </div>
   );
 }
@@ -404,8 +432,9 @@ function SiteFooter({ light }: { light: boolean }) {
       [
         ["Security", "/security"],
         ["Privacy", "/legal/privacy"],
+        ["Terms", "/legal/terms"],
+        ["Cookies", "/legal/cookies"],
         ["Report a problem", "/legal/security-disclosure"],
-        ["Pricing", "/pricing"],
       ],
     ],
     [

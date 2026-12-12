@@ -30,13 +30,14 @@ export type Account = {
   /** The person chose to confirm every sign-in with an emailed code. */
   signinCodeRequired?: boolean;
   termsVersion?: string | null; termsAcceptedAt?: string | null; deletionRequestedAt?: string | null;
+  marketingEmails?: boolean; marketingEmailsAt?: string | null;
 };
 
 /** The version of the Terms and Privacy Notice a new account agrees to. Change it when either page changes. */
 export const TERMS_VERSION = "2026-12";
-type PrivacyPatch = { signinCodeRequired?: boolean; termsVersion?: string; deletionRequested?: boolean };
+type PrivacyPatch = { signinCodeRequired?: boolean; termsVersion?: string; deletionRequested?: boolean; marketingEmails?: boolean };
 type Purpose = "signup" | "reset" | "invite" | "signin";
-type SignupPayload = { name: string; company: string; accountType: AccountType; passwordHash: string; codeHash?: string };
+type SignupPayload = { name: string; company: string; accountType: AccountType; passwordHash: string; codeHash?: string; marketingEmails?: boolean };
 type TokenRow = { tokenHash: string; purpose: Purpose; email: string; identityId: string | null; payload: SignupPayload | null; failedAttempts: number; expiresAt: number; usedAt: number | null; createdAt: number };
 
 const HOUR = 3_600_000;
@@ -107,6 +108,7 @@ class MemoryAccounts implements AccountStore {
     if (patch.signinCodeRequired !== undefined) account.signinCodeRequired = patch.signinCodeRequired;
     if (patch.termsVersion) { account.termsVersion = patch.termsVersion; account.termsAcceptedAt = new Date().toISOString(); }
     if (patch.deletionRequested) account.deletionRequestedAt ??= new Date().toISOString();
+    if (patch.marketingEmails !== undefined) { account.marketingEmails = patch.marketingEmails; account.marketingEmailsAt = new Date().toISOString(); }
   }
   async addToken(row: TokenRow) { this.tokens.set(row.tokenHash, { ...row }); }
   async getToken(hash: string, purpose: Purpose) {
@@ -158,8 +160,10 @@ class PostgresAccounts implements AccountStore {
   private async load(where: string, value: string): Promise<Account | null> {
     const pool = getPool();
     const found = await pool.query<{ id: string; email: string; display_name: string; password_hash: string | null; status: string; email_verified_at: Date | null;
-      signin_code_required: boolean | null; terms_version: string | null; terms_accepted_at: Date | null; deletion_requested_at: Date | null }>(
-      `select id, email, display_name, password_hash, status, email_verified_at, signin_code_required, terms_version, terms_accepted_at, deletion_requested_at
+      signin_code_required: boolean | null; terms_version: string | null; terms_accepted_at: Date | null; deletion_requested_at: Date | null;
+      marketing_emails: boolean | null; marketing_emails_at: Date | null }>(
+      `select id, email, display_name, password_hash, status, email_verified_at, signin_code_required, terms_version, terms_accepted_at, deletion_requested_at,
+              marketing_emails, marketing_emails_at
        from identities where ${where} limit 1`, [value]);
     const row = found.rows[0];
     if (!row) return null;
@@ -172,6 +176,7 @@ class PostgresAccounts implements AccountStore {
       emailVerifiedAt: row.email_verified_at?.toISOString() ?? null,
       signinCodeRequired: Boolean(row.signin_code_required), termsVersion: row.terms_version,
       termsAcceptedAt: row.terms_accepted_at?.toISOString() ?? null, deletionRequestedAt: row.deletion_requested_at?.toISOString() ?? null,
+      marketingEmails: Boolean(row.marketing_emails), marketingEmailsAt: row.marketing_emails_at?.toISOString() ?? null,
       memberships: memberships.rows.map((m) => ({ organizationId: m.organization_id, organizationName: m.name, portal: m.portal, role: m.role, profile: m.profile })),
     };
   }
@@ -225,8 +230,10 @@ class PostgresAccounts implements AccountStore {
     await getPool().query(
       `update identities set signin_code_required=coalesce($2,signin_code_required),
          terms_version=coalesce($3,terms_version), terms_accepted_at=case when $3::text is null then terms_accepted_at else now() end,
-         deletion_requested_at=case when $4 then coalesce(deletion_requested_at,now()) else deletion_requested_at end, updated_at=now() where id=$1`,
-      [id, patch.signinCodeRequired ?? null, patch.termsVersion ?? null, Boolean(patch.deletionRequested)]);
+         deletion_requested_at=case when $4 then coalesce(deletion_requested_at,now()) else deletion_requested_at end,
+         marketing_emails=coalesce($5,marketing_emails), marketing_emails_at=case when $5::boolean is null then marketing_emails_at else now() end,
+         updated_at=now() where id=$1`,
+      [id, patch.signinCodeRequired ?? null, patch.termsVersion ?? null, Boolean(patch.deletionRequested), patch.marketingEmails ?? null]);
   }
   async addToken(row: TokenRow) {
     await getPool().query(
@@ -343,6 +350,8 @@ export async function startSignup(input: Record<string, unknown>): Promise<void>
   if (!isEmailAddress(email)) throw new AccountError(422, "EMAIL_INVALID", "Enter a valid email address.");
   if (company.length < 2) throw new AccountError(422, "COMPANY_REQUIRED", "Enter your company or network name.");
   if (!ACCOUNT_TYPES[accountType]) throw new AccountError(422, "ACCOUNT_TYPE_INVALID", "Choose brand, agency or screen owner.");
+  if (input.acceptTerms !== true) throw new AccountError(422, "TERMS_REQUIRED", "Tick the box to agree to the terms and the privacy notice.");
+  const marketingEmails = input.marketingEmails === true;
   const problem = passwordProblem(password, email, name);
   if (problem) throw new AccountError(422, "PASSWORD_WEAK", problem);
   // Hash before looking the email up, so both answers take the same time.
@@ -355,7 +364,7 @@ export async function startSignup(input: Record<string, unknown>): Promise<void>
   const token = newToken();
   await store().addToken({
     tokenHash: tokenHash(token), purpose: "signup", email, identityId: null,
-    payload: { name, company, accountType, passwordHash }, failedAttempts: 0,
+    payload: { name, company, accountType, passwordHash, marketingEmails }, failedAttempts: 0,
     expiresAt: Date.now() + LIFETIME.signup, usedAt: null, createdAt: Date.now(),
   });
   await queueEmail(emails.verify(email, name, token));
@@ -400,7 +409,10 @@ export async function finishSignup(input: Record<string, unknown>): Promise<{ to
     status: "active", emailVerifiedAt: new Date().toISOString(), memberships,
   };
   await store().create(account, type.kind);
-  await store().updatePrivacy(account.id, { termsVersion: TERMS_VERSION });
+  const marketingEmails = row.payload.marketingEmails === true;
+  await store().updatePrivacy(account.id, { termsVersion: TERMS_VERSION, marketingEmails });
+  logger.info({ event: "privacy.consent.recorded", actorId: account.id, kind: "terms", target: TERMS_VERSION }, "Terms and privacy notice accepted");
+  logger.info({ event: "privacy.consent.recorded", actorId: account.id, kind: "marketing", enabled: marketingEmails }, "Email offers choice recorded");
   await store().dropTokens(row.email, "signup");
   await queueEmail(emails.welcome(account.email, account.name, row.payload.accountType));
   logger.info({ event: "auth.signup.completed", actorId: account.id, organizationId }, "Account created after email confirmation");
@@ -494,7 +506,24 @@ export async function privacySettings(sub: string) {
     signinCodeRequiredByRole: needsSignInCode({ memberships: account.memberships }),
     termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
     deletionRequestedAt: account.deletionRequestedAt ?? null, currentTermsVersion: TERMS_VERSION,
+    marketingEmails: Boolean(account.marketingEmails), marketingEmailsAt: account.marketingEmailsAt ?? null,
   };
+}
+
+/** Records that the person agreed to the current terms and privacy notice (after we change them). */
+export async function acceptCurrentTerms(sub: string): Promise<void> {
+  const account = await store().findById(sub);
+  if (!account) throw new AccountError(404, "ACCOUNT_NOT_FOUND", "This account can't be found. Sign in again.");
+  await store().updatePrivacy(sub, { termsVersion: TERMS_VERSION });
+  logger.info({ event: "privacy.consent.recorded", actorId: sub, kind: "terms", target: TERMS_VERSION }, "Terms and privacy notice accepted");
+}
+
+/** News and offers by email: only with the person's yes, and they can take it back at any time. */
+export async function setMarketingEmails(sub: string, enabled: boolean): Promise<void> {
+  const account = await store().findById(sub);
+  if (!account) throw new AccountError(404, "ACCOUNT_NOT_FOUND", "This account can't be found. Sign in again.");
+  await store().updatePrivacy(sub, { marketingEmails: enabled });
+  logger.info({ event: "privacy.consent.recorded", actorId: sub, kind: "marketing", enabled }, "Email offers choice changed");
 }
 
 /** Turns the emailed sign-in code on or off for one person. Staff always keep it. */
@@ -521,6 +550,7 @@ export async function exportAccountData(sub: string) {
       id: account.id, name: account.name, email: account.email, status: account.status, emailVerifiedAt: account.emailVerifiedAt,
       signinCode: needsSignInCode(account), termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
       deletionRequestedAt: account.deletionRequestedAt ?? null,
+      marketingEmails: Boolean(account.marketingEmails), marketingEmailsAt: account.marketingEmailsAt ?? null,
     },
     memberships: account.memberships.map((m) => ({ organization: m.organizationName, portal: m.portal, role: m.role })),
     securityRecord: events.map((e) => ({ at: e.at, event: e.event, detail: e.detail })),
@@ -562,10 +592,16 @@ export async function finishPasswordLink(input: Record<string, unknown>, purpose
     throw new AccountError(410, "LINK_EXPIRED", purpose === "invite" ? "This invitation has expired or was already used. Ask for a new one." : "This reset link has expired or was already used. Ask for a new one.");
   const problem = passwordProblem(password, account.email, account.name);
   if (problem) throw new AccountError(422, "PASSWORD_WEAK", problem);
+  if (purpose === "invite" && input.acceptTerms !== true)
+    throw new AccountError(422, "TERMS_REQUIRED", "Tick the box to agree to the terms and the privacy notice.");
   if (!(await store().useToken(hash))) throw new AccountError(410, "LINK_EXPIRED", "This link was already used. Ask for a new one.");
   const hadPassword = Boolean(account.passwordHash);
   await store().update(account.id, { passwordHash: await hashPassword(password), status: "active", verified: true });
   await store().dropTokens(account.email, purpose);
+  if (purpose === "invite") {
+    await store().updatePrivacy(account.id, { termsVersion: TERMS_VERSION });
+    logger.info({ event: "privacy.consent.recorded", actorId: account.id, kind: "terms", target: TERMS_VERSION }, "Terms and privacy notice accepted");
+  }
   await revokeAllSessionsFor(account.id);
   if (hadPassword) await queueEmail(emails.passwordChanged(account.email));
   logger.info({ event: `auth.${purpose}.completed`, actorId: account.id }, "Password set from a one-time link");

@@ -1,0 +1,44 @@
+# Serves the website and portals, and forwards /api to the API inside the same network.
+# ${MAP_ORIGINS} is filled in by the nginx image when the container starts.
+server {
+  listen 8080;
+  server_name _;
+  root /usr/share/nginx/html;
+  server_tokens off;
+  client_max_body_size 30m;
+
+  add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: ${MAP_ORIGINS}; media-src 'self' blob:; connect-src 'self' ${MAP_ORIGINS}; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests" always;
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "DENY" always;
+  add_header Cross-Origin-Opener-Policy "same-origin" always;
+  add_header Cross-Origin-Resource-Policy "same-site" always;
+  add_header X-Permitted-Cross-Domain-Policies "none" always;
+
+  location /api/ {
+    proxy_pass http://api:5000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 120s;
+  }
+
+  # "expires" sets Cache-Control without dropping the security headers above.
+  location /assets/ {
+    expires max;
+    try_files $uri =404;
+  }
+
+  location = /sw.js {
+    expires -1;
+    try_files $uri =404;
+  }
+
+  location / {
+    expires -1;
+    try_files $uri $uri/index.html /index.html;
+  }
+}

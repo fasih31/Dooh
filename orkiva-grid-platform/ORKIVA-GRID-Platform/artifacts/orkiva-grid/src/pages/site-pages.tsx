@@ -47,7 +47,9 @@ export type SitePage =
   | "pricing"
   | "contact"
   | "privacy"
-  | "disclosure";
+  | "disclosure"
+  | "terms"
+  | "cookies";
 
 type Feature = [LucideIcon, string, string];
 
@@ -556,6 +558,118 @@ function DocPart({ id, title, children }: { id?: string; title: string; children
   );
 }
 
+function TermsPage() {
+  return (
+    <DocPage
+      title="Terms of Service"
+      line="The agreement between you and ORKIVA when you use ORKIVA GRID to book screens or list them."
+      updated="December 2026"
+    >
+      <DocPart title="1. Who these terms are for">
+        <p>These terms apply to everyone with an ORKIVA GRID account: brands and agencies that book screens, screen owners that list them, and the people they invite. You must be at least 18 and able to act for the company you sign up for. If you sign up for a company, the company is bound by these terms.</p>
+        <p>A signed contract with ORKIVA, such as an enterprise or government agreement, wins where it says something different.</p>
+      </DocPart>
+      <DocPart id="account" title="2. Your account">
+        <ul>
+          <li>Give true details and keep them current.</li>
+          <li>Keep your password to yourself. Use sign-in codes if you can. Tell us at once if you think someone else got in.</li>
+          <li>You're responsible for what happens in your account, including what people you invite do.</li>
+          <li>We may pause an account that puts others at risk, breaks the law or breaks these terms. We tell you why, unless the law stops us.</li>
+        </ul>
+      </DocPart>
+      <DocPart id="booking" title="3. Booking screens">
+        <ul>
+          <li>A booking is a request for named screens, dates and hours at the price shown when you book.</li>
+          <li>Every ad is checked before it runs: by the screen owner and, where the law asks, by a government reviewer. Either can turn an ad down. If it's turned down, you can change it and send it again.</li>
+          <li>You pay before your ad starts. An ad that isn't paid doesn't run.</li>
+          <li>Screens can go dark for reasons nobody controls, such as power cuts or repairs. When a booked slot doesn't play, you get a credit or a refund for that slot, as shown in your results.</li>
+        </ul>
+      </DocPart>
+      <DocPart id="payments" title="4. Prices, fees and payment">
+        <ul>
+          <li>Brands pay the screen price plus the ORKIVA service fee. The fee is shown as its own line before you book and on the bill.</li>
+          <li>Screen owners receive what brands paid for their screens, less the ORKIVA commission shown on the earnings page.</li>
+          <li>VAT and other taxes are added as the law of the screen's country asks.</li>
+          <li>Each booking keeps the prices and rates it was made with, even if they change later.</li>
+          <li>Payments go through our payment provider. We never see or keep full card numbers.</li>
+        </ul>
+      </DocPart>
+      <DocPart id="cancel" title="5. Cancelling and refunds">
+        <ul>
+          <li>You can cancel a booking that isn't paid yet, before it starts, at no cost. The screens go back on sale.</li>
+          <li>To cancel a paid booking before it starts, ask us from Help. We cancel it and refund what you paid, less any amount the screen owner's terms keep and that you saw before booking.</li>
+          <li>Once an ad has started, the hours that already played are not refunded.</li>
+        </ul>
+      </DocPart>
+      <DocPart id="content" title="6. What ads may show">
+        <p>Your ads must follow the law of the country where the screen is and the media rules of its authorities. You may not show ads that:</p>
+        <ul>
+          <li>break the law, or the rules on alcohol, tobacco, vaping, gambling, medicine or finance;</li>
+          <li>target children with products that aren't suitable for them;</li>
+          <li>offend religion, public morals or the national identity of the country;</li>
+          <li>mislead people, copy someone else's brand or work without permission, or contain someone's image without their consent.</li>
+        </ul>
+        <p>You must own or have permission for everything in your ad. You're responsible for its content.</p>
+      </DocPart>
+      <DocPart id="owners" title="7. Listing screens">
+        <ul>
+          <li>List only screens you own or may sell, with true locations, sizes, photos and hours.</li>
+          <li>Play approved ads as booked. Tell us quickly if a screen stops working.</li>
+          <li>Keep the permits your screens need.</li>
+        </ul>
+      </DocPart>
+      <DocPart id="ai" title="8. AI suggestions">
+        <p>The AI planner and other AI features suggest screens, prices and ad versions. They can be wrong. A person always decides: nothing is booked, approved or paid by the AI alone. Check a suggestion before you rely on it.</p>
+      </DocPart>
+      <DocPart title="9. Your data and ours">
+        <p>Your ads, bookings and results belong to your company. You let us use them to run the service. How we handle personal data is in our <a href="/legal/privacy">Privacy Notice</a>. The ORKIVA GRID software, design and brand belong to ORKIVA.</p>
+      </DocPart>
+      <DocPart title="10. Using the platform fairly">
+        <p>Don't try to get into accounts or data that aren't yours, test our security without following our <a href="/legal/security-disclosure">disclosure rules</a>, overload the service, copy it with automated tools, or resell access without our written agreement.</p>
+      </DocPart>
+      <DocPart title="11. Our responsibility">
+        <p>We work hard to keep ORKIVA GRID available and correct, but we can't promise it will never fail. As far as the law allows, we're not liable for indirect losses such as lost profit, and our total liability for a claim is limited to what you paid us in the 12 months before it. Nothing here limits liability the law doesn't let us limit.</p>
+      </DocPart>
+      <DocPart title="12. Ending your account">
+        <p>You can delete your account any time in Settings. Bookings already paid still run unless you cancel them. We may end accounts as section 2 says. Sections on payment, content, data and responsibility still apply after an account ends.</p>
+      </DocPart>
+      <DocPart title="13. Changes to these terms">
+        <p>We may change these terms. We tell you before a change that matters takes effect, and we ask you to agree again when you next sign in. Bookings keep the terms they were made under.</p>
+      </DocPart>
+      <DocPart title="14. Law and disputes">
+        <p>These terms follow the laws of the United Arab Emirates. If we can't settle a dispute by talking, it goes to the courts of Dubai, unless your contract with us names another place.</p>
+      </DocPart>
+      <DocPart title="15. Contact">
+        <p>Questions about these terms: write to us from the <a href="/contact">contact page</a>.</p>
+      </DocPart>
+    </DocPage>
+  );
+}
+
+function CookiesPage() {
+  return (
+    <DocPage
+      title="Cookies"
+      line="What ORKIVA GRID stores on your device, and why. No tracking, no advertising cookies."
+      updated="December 2026"
+    >
+      <DocPart title="What we store">
+        <ul>
+          <li><b>Your sign-in.</b> Kept for this browser tab only, and gone when you close it or sign out. Needed to use your account.</li>
+          <li><b>Your choices.</b> Light or dark look, language, whether the side menu is open, and whether you closed the guide or this notice. Kept on your device so you don't have to choose again.</li>
+          <li><b>Single sign-on.</b> When you sign in through your organisation, a short-lived cookie protects the sign-in from being hijacked. It's removed after 10 minutes.</li>
+        </ul>
+      </DocPart>
+      <DocPart title="What we don't do">
+        <p>We use no analytics, tracking or advertising cookies, and no third-party scripts that follow you to other sites. Because everything we store is needed for the site to work or to remember a choice you made, we don't ask for cookie consent. If we ever add anything else, we'll ask you first.</p>
+      </DocPart>
+      <DocPart title="Removing them">
+        <p>You can clear them in your browser's settings at any time. You'll be signed out and your choices reset.</p>
+      </DocPart>
+    </DocPage>
+  );
+}
+
 function PrivacyPage() {
   return (
     <DocPage
@@ -576,7 +690,13 @@ function PrivacyPage() {
         <p>We don't sell personal data, and we don't use it for advertising profiles.</p>
       </DocPart>
       <DocPart title="Why we use it">
-        <p>To run the service you signed up for, to keep accounts safe, to send emails about your bookings, and to meet legal duties such as tax records and government approval of ads. When you create an account you agree to our Terms and this notice.</p>
+        <ul>
+          <li>To run the service you signed up for: your account, bookings, bills and payouts.</li>
+          <li>To meet legal duties, such as tax records and government approval of ads.</li>
+          <li>To keep accounts and the platform safe, such as the sign-in record.</li>
+          <li>To send news and offers by email, only if you said yes. You can stop them any time in Settings, and it doesn't affect your account.</li>
+        </ul>
+        <p>When you create an account, you tick a box to agree to our <a href="/legal/terms">Terms</a> and this notice, and we keep the date and version you agreed to. If we change them, we ask you again.</p>
       </DocPart>
       <DocPart title="AI">
         <p>The AI planner reads your brief to suggest screens. Email addresses and phone numbers are removed before a brief reaches the AI, and the AI only suggests: you decide every booking and payment.</p>
@@ -593,6 +713,9 @@ function PrivacyPage() {
           <li>Object to a decision made only by a computer. Nothing on ORKIVA is booked or charged by the AI alone.</li>
           <li>Complain to the UAE Data Office if you're not happy with our answer.</li>
         </ul>
+      </DocPart>
+      <DocPart title="Cookies">
+        <p>We use no tracking or advertising cookies. See <a href="/legal/cookies">Cookies</a> for the little we store on your device.</p>
       </DocPart>
       <DocPart title="If something goes wrong">
         <p>If a breach could put your data at risk, we tell you and the authorities as the law requires, and say what we're doing about it.</p>
@@ -816,6 +939,10 @@ export function SitePageContent({ page }: { page: SitePage }) {
       return <PrivacyPage />;
     case "disclosure":
       return <DisclosurePage />;
+    case "terms":
+      return <TermsPage />;
+    case "cookies":
+      return <CookiesPage />;
   }
 }
 

@@ -53,7 +53,7 @@ export function PasswordSignup() {
   const [form, setForm] = useState(() => {
     const wanted = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("as");
     const accountType: AccountType = wanted === "publisher" || wanted === "agency" ? wanted : "advertiser";
-    return { name: "", email: "", company: "", accountType, password: "" };
+    return { name: "", email: "", company: "", accountType, password: "", acceptTerms: false, marketingEmails: false };
   });
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState("");
@@ -116,14 +116,32 @@ export function PasswordSignup() {
         <input required minLength={2} autoComplete="organization" value={form.company} onChange={(e) => set({ company: e.target.value })} className="auth-field" placeholder={form.accountType === "publisher" ? "e.g. Marina Screens" : "e.g. Harbor Coffee"} />
       </label>
       <PasswordField value={form.password} onChange={(password) => set({ password })} hint="At least 10 characters." />
+      <ConsentBox
+        checked={form.acceptTerms} onChange={(acceptTerms) => set({ acceptTerms })} required testId="checkbox-accept-terms"
+      >
+        I agree to the <Link href="/legal/terms" className="font-semibold text-foreground underline">terms</Link> and have read the <Link href="/legal/privacy" className="font-semibold text-foreground underline">privacy notice</Link>.
+      </ConsentBox>
+      <ConsentBox checked={form.marketingEmails} onChange={(marketingEmails) => set({ marketingEmails })} testId="checkbox-marketing-emails">
+        Send me news and offers by email. You can stop them any time in Settings.
+      </ConsentBox>
       <Problem text={problem} />
       <button disabled={pending} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[14px] font-semibold disabled:opacity-60">
         {pending ? "Creating your account…" : "Create account"} <ArrowRight size={15} />
       </button>
-      <p className="mt-4 text-[14px] leading-5 text-muted-foreground">
-        By creating an account you agree to the <Link href="/legal/terms" className="font-semibold text-foreground/80 underline">terms</Link> and <Link href="/legal/privacy" className="font-semibold text-foreground/80 underline">privacy policy</Link>.
-      </p>
     </form>
+  );
+}
+
+/** A tick box for a yes the person gives themselves. Never ticked in advance. */
+function ConsentBox({ checked, onChange, required, testId, children }: { checked: boolean; onChange: (value: boolean) => void; required?: boolean; testId: string; children: ReactNode }) {
+  return (
+    <label className="mt-4 flex cursor-pointer items-start gap-3 text-[14px] leading-5 text-foreground/80">
+      <input
+        type="checkbox" required={required} checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={testId}
+        className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-foreground"
+      />
+      <span>{children}</span>
+    </label>
   );
 }
 
@@ -161,6 +179,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
   const [problem, setProblem] = useState("");
   const [expired, setExpired] = useState(false);
   const [sent, setSent] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const copy = COPY[kind];
   const Icon = copy.icon;
 
@@ -171,7 +190,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
     setPending(true); setProblem("");
     try {
       if (kind === "forgot") { setSent((await forgotPassword(value)).message); return; }
-      const issued = kind === "verify" ? await confirmSignUp(token, value) : kind === "reset" ? await resetPassword(token, value) : await acceptInvite(token, value);
+      const issued = kind === "verify" ? await confirmSignUp(token, value) : kind === "reset" ? await resetPassword(token, value) : await acceptInvite(token, value, agreed);
       const session = adoptSession(issued);
       navigate(kind === "verify" ? landingFor(session) : session.homePath);
     } catch (error) {
@@ -215,6 +234,11 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
                   autoComplete={kind === "verify" ? "current-password" : "new-password"}
                   hint={kind === "verify" ? undefined : "At least 10 characters."}
                 />
+              )}
+              {kind === "invite" && (
+                <ConsentBox checked={agreed} onChange={setAgreed} required testId="checkbox-accept-terms">
+                  I agree to the <Link href="/legal/terms" className="font-semibold text-foreground underline">terms</Link> and have read the <Link href="/legal/privacy" className="font-semibold text-foreground underline">privacy notice</Link>.
+                </ConsentBox>
               )}
               <Problem text={problem} />
               {expired ? (

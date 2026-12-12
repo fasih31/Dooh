@@ -76,5 +76,17 @@
     "metaTitle": "Report a security problem | ORKIVA GRID",
     "metaDescription": "How to report a security weakness in ORKIVA GRID safely, what we promise in return, and how fast we answer.",
     "priority": "0.4"
+  },
+  "terms": {
+    "path": "/legal/terms",
+    "metaTitle": "Terms of Service | ORKIVA GRID",
+    "metaDescription": "The agreement for booking and listing screens on ORKIVA GRID: accounts, payment before ads run, cancelling, ad rules and AI.",
+    "priority": "0.5"
+  },
+  "cookies": {
+    "path": "/legal/cookies",
+    "metaTitle": "Cookies | ORKIVA GRID",
+    "metaDescription": "What ORKIVA GRID stores on your device and why. No tracking or advertising cookies.",
+    "priority": "0.3"
   }
 }

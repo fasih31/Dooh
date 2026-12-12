@@ -1,3 +1,4 @@
+import { TermsUpdateBanner } from "@/components/privacy-security";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Activity,
@@ -15,7 +16,6 @@ import {
   FileCheck2,
   Gauge,
   Headphones,
-  HelpCircle,
   Layers3,
   Loader2,
   LogOut,
@@ -35,8 +35,6 @@ import {
   X,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import { GlobalCommand } from "@/components/global-command";
-import { ProductGuide } from "@/components/product-guide";
 import { useWorkspace, type PortalId } from "@/lib/workspace-context";
 import { AskOrkiva } from "@/components/ask-orkiva";
 import { navigationFor, spaceNames } from "@/components/space-nav";
@@ -119,10 +117,6 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const { session, portal, identity, logout, switchPerspective } =
     useWorkspace();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [overlay, setOverlay] = useState<"search" | "notifications" | null>(
-    null,
-  );
   const [perspectiveOpen, setPerspectiveOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [switchingPerspective, setSwitchingPerspective] = useState<
@@ -172,24 +166,19 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const mobileMoreActive = nav
     .filter((item) => !mobileNav.includes(item))
     .some((item) => activePath(location, item));
-  const profileLinks = nav
-    .filter(
-      (item, index, items) =>
-        items.findIndex(
-          (candidate) =>
-            candidate.href.split("?")[0] === item.href.split("?")[0],
-        ) === index,
-    )
-    .slice(0, 6);
+  // The profile panel holds account things; the menu already lists the pages.
+  const profileLinks = nav.filter((item) => ["/settings", "/team", "/help"].includes(item.href));
+  // Where the things that wait on this person are listed.
+  const needsYouPath =
+    space === "government" ? "/approvals-queue" : space === "team" ? "/admin-overview" : session?.homePath ?? "/";
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOverlay("search");
+        setAskOpen(true);
       }
       if (event.key === "Escape") {
-        setOverlay(null);
         setMobileOpen(false);
       }
     };
@@ -381,22 +370,15 @@ export function PortalShell({ children }: { children: ReactNode }) {
               ⌘K
             </kbd>
           </button>
-          <button
-            onClick={() => setGuideOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg p-2.5 text-muted-foreground hover:bg-muted hover:text-foreground md:p-2 md:px-2.5"
-            aria-label="Open product guide"
-            data-testid="button-product-guide"
-          >
-            <HelpCircle size={15} />
-            <span className="hidden text-[14px] font-semibold lg:inline">Guide</span>
-          </button>
-          <button
-            onClick={() => setOverlay("notifications")}
+          <Link
+            href={needsYouPath}
             className="rounded-lg p-2.5 text-muted-foreground hover:bg-muted hover:text-foreground md:p-2"
-            aria-label="Open notifications"
+            aria-label={rtl ? "ما ينتظرك" : "What needs you"}
+            title={rtl ? "ما ينتظرك" : "What needs you"}
+            data-testid="link-needs-you"
           >
             <Bell size={15} />
-          </button>
+          </Link>
           <button
             onClick={toggleLanguage}
             className="hidden rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:block"
@@ -413,6 +395,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           </button>
         </header>
         <main className="grid-shell min-h-[calc(100dvh-56px)] px-5 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-10 md:py-10 md:pb-12">
+          <TermsUpdateBanner />
           {children}
         </main>
       </div>
@@ -439,10 +422,6 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <span>{rtl ? "المزيد" : "More"}</span>
         </button>
       </nav>
-      {overlay && (
-        <GlobalCommand mode={overlay} onClose={() => setOverlay(null)} />
-      )}
-      <ProductGuide open={guideOpen} onOpenChange={setGuideOpen} />
       <AskOrkiva open={askOpen} onClose={closeAsk} space={space} rtl={rtl} />
       {profileOpen && (
         <div
