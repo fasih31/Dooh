@@ -36,6 +36,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 const post = <T>(url: string, body: unknown) => request<T>(url, { method: 'POST', body: JSON.stringify(body) });
 const put = <T>(url: string, body: unknown) => request<T>(url, { method: 'PUT', body: JSON.stringify(body) });
+const remove = <T>(url: string) => request<T>(url, { method: 'DELETE' });
 
 export type Stored<T> = { kind: string; id: string; organizationId: string; status: string; data: T; createdAt: string; updatedAt: string };
 
@@ -151,15 +152,15 @@ export type DetailsInput = { building?: string; street?: string; widthM?: number
 export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'paused' | 'pausedNote'>> & DetailsInput) =>
   put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
 
-export type BookingLine = { screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number };
-export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; vatAed: number; totalAed: number };
+export type BookingLine = { screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number; ownerFeeRate?: number };
+export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number };
 export const quote = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Quote>('/api/market/quote', input);
 export type Booking = { submissionId: string | null; title: string; brandName: string; from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; invoiceId?: string };
 export const listBookings = () => request<{ bookings: Array<Stored<Booking>> }>('/api/market/bookings');
 
 export type Invoice = {
   bookingId: string; submissionId: string | null; title: string; brandName: string; from: string; to: string; lines: BookingLine[];
-  subtotalAed: number; vatAed: number; totalAed: number; feeRate: number; issuedAt: string; dueOn: string;
+  subtotalAed: number; serviceFeeAed?: number; brandFeeRate?: number; vatAed: number; totalAed: number; feeRate: number; issuedAt: string; dueOn: string;
   payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
 };
 export type InvoiceRow = Stored<Invoice> & { overdue: boolean };
@@ -191,13 +192,25 @@ export const marketMap = () => request<{ space: Space; screens: MapScreen[] }>('
 export type AdminOverview = {
   totals: {
     screens: number; online: number; listed: number; paused: number; unlisted: number; bookingsHeld: number; bookingsConfirmed: number; adsWaiting: number;
-    invoicesDue: number; dueAed: number; invoicesOverdue: number; paidAed: number; feesAed: number;
-    payoutsRequested: number; payoutsRequestedAed: number; payoutsPaidAed: number; openTickets: number; feePercent: number;
+    invoicesDue: number; dueAed: number; invoicesOverdue: number; paidAed: number; feesAed: number; ownerFeesAed: number; brandFeesAed: number;
+    payoutsRequested: number; payoutsRequestedAed: number; payoutsPaidAed: number; openTickets: number; feePercent: number; ownerPercent: number; brandPercent: number;
   };
   payouts: Array<Stored<Payout>>;
   invoices: InvoiceRow[];
   organizations: Array<{ id: string; name: string; kind: 'owner' | 'brand'; screens: number; bookings: number; spentAed: number }>;
 };
 export const adminOverview = () => request<AdminOverview>('/api/market/admin');
+
+export type CommissionDeal = { organizationId: string; name: string; kind: 'owner' | 'brand'; percent: number; note: string; setBy: string; setAt: string };
+export type CommissionSettings = { ownerPercent: number; brandPercent: number; deals: CommissionDeal[]; updatedBy: { name: string; at: string } | null };
+export const commissionSettings = () => request<CommissionSettings>('/api/market/commission');
+export const myCommission = () => request<{ ownerPercent?: number; brandPercent?: number; ownDeal: boolean }>('/api/market/commission');
+export const saveCommission = (input: { ownerPercent?: number; brandPercent?: number }) => put<CommissionSettings>('/api/market/commission', input);
+export const saveCommissionDeal = (organizationId: string, input: { kind: 'owner' | 'brand'; percent: number; name: string; note?: string }) =>
+  put<CommissionSettings>(`/api/market/commission/deals/${encodeURIComponent(organizationId)}`, input);
+export const removeCommissionDeal = (kind: 'owner' | 'brand', organizationId: string) =>
+  remove<CommissionSettings>(`/api/market/commission/deals/${kind}/${encodeURIComponent(organizationId)}`);
+const percentText = (rate: number) => `${Math.round(rate * 10_000) / 100}%`;
+export { percentText };
 
 export const aed = (value: number) => `AED ${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;

@@ -7,6 +7,7 @@ import { validDailyHours, type DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { notifyPayment, notifyPayout } from "./notify";
 import { spaceOf } from "./spaces";
+import { brandRateFor, commissionSettings, ownerRateFor } from "./commission";
 
 /**
  * The money side of the simple marketplace, on real screens:
@@ -16,19 +17,17 @@ import { spaceOf } from "./spaces";
  * - Sending an ad books the screens: the slots are held while the regulator
  *   decides, confirmed on approval and released on refusal. A screen that is
  *   full for those dates can't be booked again.
- * - Approval issues the brand an invoice (5% UAE VAT). The brand pays it
- *   through the payment provider.
- * - Paid invoices become owner earnings, less the ORKIVA fee. Owners ask for
- *   a payout and the ORKIVA team sends it through the payment provider.
+ * - Approval issues the brand an invoice: the screen time, the ORKIVA brand
+ *   fee, and 5% UAE VAT on both. The brand pays it through the payment provider.
+ * - Paid invoices become owner earnings, less the ORKIVA owner commission.
+ *   Owners ask for a payout and the ORKIVA team sends it.
+ * - Both rates come from commission.ts and are kept on each booking, so a
+ *   later change of rate never changes an existing bill.
  */
 
 export const VAT_RATE = 0.05;
 const DAY = 86_400_000;
 
-export const platformFeeRate = () => {
-  const value = Number(process.env.ORKIVA_PLATFORM_FEE_PERCENT ?? 15);
-  return Number.isFinite(value) && value >= 0 && value <= 50 ? value / 100 : 0.15;
-};
 const round2 = (value: number) => Math.round(value * 100) / 100;
 const now = () => new Date();
 
@@ -209,6 +208,8 @@ export async function listListings(session: SessionClaims) {
 export type BookingLine = {
   screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string;
   dailyAed: number; days: number; amountAed: number;
+  /** ORKIVA's share of this line, kept from when it was booked. Older bookings use the invoice's feeRate. */
+  ownerFeeRate?: number;
 };
 export type Booking = {
   submissionId: string | null;
@@ -221,9 +222,19 @@ export type Booking = {
   dayShare: number;
   lines: BookingLine[];
   subtotalAed: number;
+  /** The ORKIVA brand fee on this booking and its rate. Older bookings have none. */
+  serviceFeeAed?: number;
+  brandFeeRate?: number;
   invoiceId?: string;
 };
-export type Quote = Omit<Booking, "submissionId" | "title" | "brandName" | "invoiceId"> & { vatAed: number; totalAed: number };
+export type Quote = Omit<Booking, "submissionId" | "title" | "brandName" | "invoiceId"> & { serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number };
+
+/** What the brand pays for a booking: screen time, the brand fee, and VAT on both. */
+export function billFor(subtotalAed: number, brandFeeRate: number) {
+  const serviceFeeAed = round2(subtotalAed * brandFeeRate);
+  const vatAed = round2((subtotalAed + serviceFeeAed) * VAT_RATE);
+  return { serviceFeeAed, vatAed, totalAed: round2(subtotalAed + serviceFeeAed + vatAed) };
+}
 
 async function activeBookings() {
   return recordStore().list<Booking>("booking", { statuses: ["held", "confirmed"], limit: 2_000 });
@@ -243,8 +254,9 @@ const hoursOf = (hours?: DailyHours) => {
 };
 
 /** Prices the booking and checks every screen is listed, open and has a free slot for those dates. */
-export async function quoteBooking(screenIds: string[], from: Date, to: Date, dailyHours?: DailyHours): Promise<Quote> {
+export async function quoteBooking(screenIds: string[], from: Date, to: Date, dailyHours?: DailyHours, brandOrganizationId?: string): Promise<Quote> {
   const store = governanceStore();
+  const commission = await commissionSettings();
   // A part day counts as a whole day, but a few seconds over (clock drift between the two dates) doesn't.
   const days = Math.max(1, Math.ceil((to.getTime() - from.getTime() - 60_000) / DAY));
   const dayShare = Math.max(0.25, Math.min(1, hoursOf(dailyHours) / 24));
@@ -262,11 +274,12 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
     lines.push({
       screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
       dailyAed: listing.dailyAed, days, amountAed: round2(listing.dailyAed * days * dayShare),
+      ownerFeeRate: await ownerRateFor(screen.ownerOrganizationId, commission),
     });
   }
   const subtotalAed = round2(lines.reduce((sum, line) => sum + line.amountAed, 0));
-  const vatAed = round2(subtotalAed * VAT_RATE);
-  return { from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), lines, subtotalAed, vatAed, totalAed: round2(subtotalAed + vatAed) };
+  const brandFeeRate = brandOrganizationId ? await brandRateFor(brandOrganizationId, commission) : commission.brandPercent / 100;
+  return { from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), lines, subtotalAed, brandFeeRate, ...billFor(subtotalAed, brandFeeRate) };
 }
 
 export async function quoteFor(session: SessionClaims, input: Record<string, unknown>) {
@@ -277,7 +290,7 @@ export async function quoteFor(session: SessionClaims, input: Record<string, unk
   const to = new Date(clean(input.validTo, 40));
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to <= from) throw new GovernanceError(422, "WINDOW_INVALID", "Give a start and an end after it");
   const raw = input.dailyHours as Partial<DailyHours> | undefined;
-  return quoteBooking(screens, from, to, raw?.start && raw.end ? { start: clean(raw.start, 5), end: clean(raw.end, 5) } : undefined);
+  return quoteBooking(screens, from, to, raw?.start && raw.end ? { start: clean(raw.start, 5), end: clean(raw.end, 5) } : undefined, session.organizationId);
 }
 
 /** Holds the slots while the regulator decides. */
@@ -290,7 +303,7 @@ export async function holdBooking(
   request: { screens: string[]; from: Date; to: Date; dailyHours?: DailyHours },
 ): Promise<{ booking: StoredRecord<Booking>; quote: Quote }> {
   return withLock("bookings", async () => {
-    const quote = await quoteBooking(request.screens, request.from, request.to, request.dailyHours);
+    const quote = await quoteBooking(request.screens, request.from, request.to, request.dailyHours, session.organizationId);
     const booking = await holdBookingNow(session, submissionId, title, quote);
     return { booking, quote };
   });
@@ -300,7 +313,7 @@ async function holdBookingNow(session: SessionClaims, submissionId: string, titl
   const at = now().toISOString();
   const record: StoredRecord<Booking> = {
     kind: "booking", id: `bk-${randomBytes(6).toString("hex")}`, organizationId: session.organizationId, status: "held", createdAt: at, updatedAt: at,
-    data: { submissionId, title, brandName: session.organizationName, from: quote.from, to: quote.to, days: quote.days, dayShare: quote.dayShare, lines: quote.lines, subtotalAed: quote.subtotalAed },
+    data: { submissionId, title, brandName: session.organizationName, from: quote.from, to: quote.to, days: quote.days, dayShare: quote.dayShare, lines: quote.lines, subtotalAed: quote.subtotalAed, serviceFeeAed: quote.serviceFeeAed, brandFeeRate: quote.brandFeeRate },
   };
   await recordStore().put(record);
   return record;
@@ -348,7 +361,8 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
   const found = await records.get<Booking>("booking", bookingId);
   if (!found || found.status !== "held") return null;
   const issued = now();
-  const vatAed = round2(found.data.subtotalAed * VAT_RATE);
+  const brandFeeRate = found.data.brandFeeRate ?? 0;
+  const bill = billFor(found.data.subtotalAed, brandFeeRate);
   const start = Date.parse(found.data.from);
   const dueMs = start > issued.getTime() + DAY ? Math.min(start, issued.getTime() + 7 * DAY) : issued.getTime() + 3 * DAY;
   const invoice: StoredRecord<Invoice> = {
@@ -357,8 +371,8 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
     data: {
       bookingId: found.id, submissionId: found.data.submissionId, title: found.data.title, brandName: found.data.brandName,
       from: found.data.from, to: found.data.to, lines: found.data.lines,
-      subtotalAed: found.data.subtotalAed, vatAed, totalAed: round2(found.data.subtotalAed + vatAed),
-      feeRate: platformFeeRate(), issuedAt: issued.toISOString(), dueOn: new Date(dueMs).toISOString().slice(0, 10),
+      subtotalAed: found.data.subtotalAed, serviceFeeAed: bill.serviceFeeAed, brandFeeRate, vatAed: bill.vatAed, totalAed: bill.totalAed,
+      feeRate: (await commissionSettings()).ownerPercent / 100, issuedAt: issued.toISOString(), dueOn: new Date(dueMs).toISOString().slice(0, 10),
     },
   };
   await records.put(invoice);
@@ -384,7 +398,10 @@ export async function listBookings(session: SessionClaims) {
 
 export type Invoice = {
   bookingId: string; submissionId: string | null; title: string; brandName: string; from: string; to: string;
-  lines: BookingLine[]; subtotalAed: number; vatAed: number; totalAed: number; feeRate: number;
+  lines: BookingLine[]; subtotalAed: number; vatAed: number; totalAed: number;
+  /** The standard owner commission when issued; each line's own ownerFeeRate wins. */
+  feeRate: number;
+  serviceFeeAed?: number; brandFeeRate?: number;
   issuedAt: string; dueOn: string;
   payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
 };
@@ -461,7 +478,7 @@ async function earningsOf(organizationId: string) {
   const rows = paid.flatMap((invoice) => invoice.data.lines
     .filter((line) => line.ownerOrganizationId === organizationId)
     .map((line) => {
-      const fee = round2(line.amountAed * invoice.data.feeRate);
+      const fee = round2(line.amountAed * (line.ownerFeeRate ?? invoice.data.feeRate));
       return { invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName, screenName: line.screenName, from: invoice.data.from, to: invoice.data.to, paidAt: invoice.data.payment?.at ?? invoice.updatedAt, grossAed: line.amountAed, feeAed: fee, netAed: round2(line.amountAed - fee) };
     }));
   const payouts = await recordStore().list<Payout>("payout", { organizationId, limit: 500 });
@@ -470,7 +487,7 @@ async function earningsOf(organizationId: string) {
   const paidOut = round2(payouts.filter((row) => row.status === "paid").reduce((sum, row) => sum + row.data.amountAed, 0));
   return {
     totals: { grossAed: round2(rows.reduce((s, r) => s + r.grossAed, 0)), feeAed: round2(rows.reduce((s, r) => s + r.feeAed, 0)), earnedAed: earned, paidOutAed: paidOut, availableAed: round2(earned - committed) },
-    feePercent: Math.round(platformFeeRate() * 100),
+    feePercent: Math.round((await ownerRateFor(organizationId)) * 10_000) / 100,
     earnings: rows.sort((a, b) => b.paidAt.localeCompare(a.paidAt)),
     payouts,
   };
@@ -625,7 +642,9 @@ export async function adminOverview(session: SessionClaims) {
   const at = now();
   const paid = invoices.filter((row) => row.status === "paid");
   const due = invoices.filter((row) => row.status === "due");
-  const fees = round2(paid.reduce((sum, row) => sum + row.data.subtotalAed * row.data.feeRate, 0));
+  const ownerFees = round2(paid.reduce((sum, row) => sum + row.data.lines.reduce((s, line) => s + line.amountAed * (line.ownerFeeRate ?? row.data.feeRate), 0), 0));
+  const brandFees = round2(paid.reduce((sum, row) => sum + (row.data.serviceFeeAed ?? 0), 0));
+  const commission = await commissionSettings();
   const sum = (rows: Array<StoredRecord<Invoice>>) => round2(rows.reduce((s, r) => s + r.data.totalAed, 0));
   const organizations = new Map<string, { name: string; kind: "owner" | "brand"; screens: number; bookings: number; spentAed: number }>();
   for (const screen of screens) {
@@ -654,12 +673,12 @@ export async function adminOverview(session: SessionClaims) {
       adsWaiting: submissions.length,
       invoicesDue: due.length, dueAed: sum(due),
       invoicesOverdue: due.filter((row) => overdue(row, at)).length,
-      paidAed: sum(paid), feesAed: fees,
+      paidAed: sum(paid), feesAed: round2(ownerFees + brandFees), ownerFeesAed: ownerFees, brandFeesAed: brandFees,
       payoutsRequested: payouts.filter((row) => row.status === "requested").length,
       payoutsRequestedAed: round2(payouts.filter((row) => row.status === "requested").reduce((s, r) => s + r.data.amountAed, 0)),
       payoutsPaidAed: round2(payouts.filter((row) => row.status === "paid").reduce((s, r) => s + r.data.amountAed, 0)),
       openTickets: tickets.length,
-      feePercent: Math.round(platformFeeRate() * 100),
+      feePercent: commission.ownerPercent, ownerPercent: commission.ownerPercent, brandPercent: commission.brandPercent,
     },
     payouts: payouts.slice(0, 50),
     invoices: invoices.slice(0, 50).map(withState),

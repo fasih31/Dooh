@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import {
-  adminOverview, aed, decidePayout, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
+  adminOverview, aed, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
   requestPayout, saveListing, when, type InvoiceRow, type ListingRow,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
@@ -234,6 +234,7 @@ export function BillingPage() {
           </div>
           <table className="mt-3 w-full text-[12px]"><tbody>
             {row.data.lines.map((line) => <tr key={line.screenId} className="border-t border-border"><td className="py-1.5">{line.screenName}<span className="text-muted-foreground"> · {line.area}</span></td><td className="whitespace-nowrap py-1.5 pl-2 text-right">{line.days} days × {aed(line.dailyAed)}</td><td className="whitespace-nowrap py-1.5 pl-2 text-right font-bold">{aed(line.amountAed)}</td></tr>)}
+            {(row.data.serviceFeeAed ?? 0) > 0 && <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right text-muted-foreground">ORKIVA service fee{row.data.brandFeeRate !== undefined ? ` ${percentText(row.data.brandFeeRate)}` : ''}</td><td className="py-1.5 text-right">{aed(row.data.serviceFeeAed ?? 0)}</td></tr>}
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right text-muted-foreground">VAT 5%</td><td className="py-1.5 text-right">{aed(row.data.vatAed)}</td></tr>
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right font-bold">Total</td><td className="py-1.5 text-right text-[14px] font-extrabold">{aed(row.data.totalAed)}</td></tr>
           </tbody></table>
@@ -406,7 +407,7 @@ export function AdminOverviewPage() {
           <Stat name="Ads waiting for approval" value={t.adsWaiting} tone={t.adsWaiting ? 'warn' : undefined} />
           <Stat name="Owed by brands" value={aed(t.dueAed)} tone={t.invoicesOverdue ? 'bad' : undefined} />
           <Stat name="Paid by brands" value={aed(t.paidAed)} />
-          <Stat name={`ORKIVA fees (${t.feePercent}%)`} value={aed(t.feesAed)} tone="good" />
+          <Stat name="ORKIVA earned" value={aed(t.feesAed)} hint={`${aed(t.ownerFeesAed)} from owners (${t.ownerPercent}%), ${aed(t.brandFeesAed)} from brands (${t.brandPercent}%)`} tone="good" />
           <Stat name="Payouts to send" value={`${t.payoutsRequested} · ${aed(t.payoutsRequestedAed)}`} tone={t.payoutsRequested ? 'warn' : undefined} />
         </div>
         <div className="flex flex-wrap gap-2 text-[12px]">
@@ -439,6 +440,8 @@ export function AdminOverviewPage() {
           </div>
         </div>)}</div>}
 
+        <CommissionPanel organizations={data.data.organizations} onSaved={data.refresh} />
+
         <InvitePeople />
 
         <h2 className="pt-2 text-[15px] font-extrabold">Companies</h2>
@@ -448,4 +451,67 @@ export function AdminOverviewPage() {
       </>;
     })()}
   </Page>;
+}
+
+/** The team sets what ORKIVA keeps from owners and adds for brands, and gives one company its own rate. */
+function CommissionPanel({ organizations, onSaved }: { organizations: AdminOverview['organizations']; onSaved: () => Promise<unknown> | void }) {
+  const settings = useLoad(() => commissionSettings());
+  const [rates, setRates] = useState<{ owner: string; brand: string } | null>(null);
+  const [deal, setDeal] = useState({ organizationId: '', percent: '', note: '' });
+  const [busy, setBusy] = useState('');
+  const [problem, setProblem] = useState('');
+  const [message, setMessage] = useState('');
+  const current = settings.data;
+  const shown = rates ?? (current ? { owner: String(current.ownerPercent), brand: String(current.brandPercent) } : { owner: '', brand: '' });
+  const picked = organizations.find((o) => o.id === deal.organizationId);
+
+  const run = async (id: string, action: () => Promise<unknown>, done: string) => {
+    setBusy(id); setProblem(''); setMessage('');
+    try { await action(); await settings.refresh(); await onSaved(); setMessage(done); return true; }
+    catch (error) { setProblem(errorText(error)); return false; } finally { setBusy(''); }
+  };
+  const saveRates = async (event: FormEvent) => {
+    event.preventDefault();
+    if (await run('rates', () => saveCommission({ ownerPercent: Number(shown.owner), brandPercent: Number(shown.brand) }), 'Saved. New bookings use these rates; bills that already exist keep theirs.')) setRates(null);
+  };
+  const saveDeal = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!picked) { setProblem('Pick a company'); return; }
+    if (await run('deal', () => saveCommissionDeal(picked.id, { kind: picked.kind, percent: Number(deal.percent), name: picked.name, note: deal.note.trim() }), `${picked.name} now has its own rate.`))
+      setDeal({ organizationId: '', percent: '', note: '' });
+  };
+
+  return <div className={card} data-testid="commission-panel">
+    <b className="text-[14px]">Commission</b>
+    <p className="mt-1 text-[12px] text-muted-foreground">ORKIVA keeps a share of what screen owners earn, and adds a service fee to what brands pay. VAT is charged on the fee too. Each booking keeps the rates it was made with.</p>
+    <Problem text={settings.error || problem} />
+    {message && <p className="mt-2 text-[12px] text-emerald-600">{message}</p>}
+    {!current ? (settings.error ? null : <Loading />) : <>
+      <form className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={saveRates}>
+        <label><span className={label}>From screen owners (% of their earnings)</span><input className={field} inputMode="decimal" value={shown.owner} onChange={(e) => setRates({ ...shown, owner: e.target.value })} data-testid="input-owner-percent" /></label>
+        <label><span className={label}>From brands (% added to their bill)</span><input className={field} inputMode="decimal" value={shown.brand} onChange={(e) => setRates({ ...shown, brand: e.target.value })} data-testid="input-brand-percent" /></label>
+        <button className={primary} disabled={busy === 'rates'} data-testid="button-save-commission">{busy === 'rates' ? 'Saving…' : 'Save rates'}</button>
+      </form>
+      {current.updatedBy && <p className="mt-2 text-[11px] text-muted-foreground">Last changed by {current.updatedBy.name}, {when(current.updatedBy.at)}</p>}
+
+      <div className="mt-4 text-[13px] font-extrabold">Companies with their own rate</div>
+      {current.deals.length === 0 ? <p className="mt-1 text-[12px] text-muted-foreground">None yet. Everyone pays the rates above.</p> : <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[480px] text-[12px]"><tbody>
+        {current.deals.map((d) => <tr key={`${d.kind}-${d.organizationId}`} className="border-t border-border">
+          <td className="py-2 font-bold">{d.name}</td><td className="py-2">{d.kind === 'owner' ? 'Screen owner' : 'Brand'}</td>
+          <td className="py-2 text-right font-bold">{d.percent}%</td><td className="py-2 pl-3 text-muted-foreground">{d.note}</td>
+          <td className="py-2 text-right"><button type="button" className="text-[11px] font-bold text-primary" disabled={busy === d.organizationId} onClick={() => void run(d.organizationId, () => removeCommissionDeal(d.kind, d.organizationId), `${d.name} is back on the standard rate.`)}>Use standard rate</button></td>
+        </tr>)}
+      </tbody></table></div>}
+      <form className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_2fr_auto] sm:items-end" onSubmit={saveDeal}>
+        <label><span className={label}>Company</span><select className={field} value={deal.organizationId} onChange={(e) => setDeal({ ...deal, organizationId: e.target.value })} data-testid="select-deal-company">
+          <option value="">Pick a company</option>
+          {organizations.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.kind === 'owner' ? 'screen owner' : 'brand'})</option>)}
+        </select></label>
+        <label><span className={label}>{picked?.kind === 'brand' ? 'Brand fee %' : 'Owner commission %'}</span><input className={field} inputMode="decimal" required value={deal.percent} onChange={(e) => setDeal({ ...deal, percent: e.target.value })} data-testid="input-deal-percent" /></label>
+        <label><span className={label}>Note (optional)</span><input className={field} maxLength={200} placeholder="e.g. 12-month launch deal" value={deal.note} onChange={(e) => setDeal({ ...deal, note: e.target.value })} /></label>
+        <button className={quiet} disabled={busy === 'deal'} data-testid="button-save-deal">{busy === 'deal' ? 'Saving…' : 'Set rate'}</button>
+      </form>
+      <p className="mt-2 text-[11px] text-muted-foreground">Example at these rates: a brand books AED 1,000 of screen time. The brand pays {aed(1000 * (1 + current.brandPercent / 100) * 1.05)} with VAT, the owner earns {aed(1000 * (1 - current.ownerPercent / 100))}, and ORKIVA keeps {aed(1000 * (current.brandPercent + current.ownerPercent) / 100)} before VAT.</p>
+    </>}
+  </div>;
 }

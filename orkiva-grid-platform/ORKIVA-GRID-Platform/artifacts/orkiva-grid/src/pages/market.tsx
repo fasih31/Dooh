@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { AlertTriangle, CheckCircle2, Loader2, Send, ShieldCheck, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { Link } from 'wouter';
 import {
-  aed, aiLabel, askSupport, bookableScreens, describeScreen, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
+  aed, aiLabel, askSupport, percentText, bookableScreens, describeScreen, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
   listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
   type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
   type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
@@ -52,9 +52,9 @@ function Summary({ written }: { written: Written }) {
   </section>;
 }
 
-export function Stat({ name, value, tone }: { name: string; value: ReactNode; tone?: 'good' | 'bad' | 'warn' }) {
+export function Stat({ name, value, tone, hint }: { name: string; value: ReactNode; tone?: 'good' | 'bad' | 'warn'; hint?: string }) {
   const color = tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-amber-500' : tone === 'good' ? 'text-emerald-500' : '';
-  return <div className={card}><div className="text-[11px] font-bold text-muted-foreground">{name}</div><div className={`mt-1 break-words text-[22px] font-extrabold tracking-[-.04em] sm:text-[26px] ${color}`}>{value}</div></div>;
+  return <div className={card}><div className="text-[11px] font-bold text-muted-foreground">{name}</div><div className={`mt-1 break-words text-[22px] font-extrabold tracking-[-.04em] sm:text-[26px] ${color}`}>{value}</div>{hint && <div className="mt-1 text-[11px] text-muted-foreground">{hint}</div>}</div>;
 }
 
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
@@ -171,6 +171,7 @@ export function SendAdPage() {
         <Problem text={priceProblem} />
         {price && <div className="rounded-lg border border-border p-3 text-[12px]" data-testid="send-ad-quote">
           <div className="flex justify-between gap-3"><span className="text-muted-foreground">{price.days} {price.days === 1 ? 'day' : 'days'} on {price.lines.length} {price.lines.length === 1 ? 'screen' : 'screens'}{price.dayShare < 1 ? `, ${Math.round(price.dayShare * 100)}% of each day` : ''}</span><span className="whitespace-nowrap">{aed(price.subtotalAed)}</span></div>
+          {price.serviceFeeAed > 0 && <div className="flex justify-between"><span className="text-muted-foreground">ORKIVA service fee {percentText(price.brandFeeRate)}</span><span>{aed(price.serviceFeeAed)}</span></div>}
           <div className="flex justify-between"><span className="text-muted-foreground">VAT 5%</span><span>{aed(price.vatAed)}</span></div>
           <div className="mt-1 flex justify-between border-t border-border pt-1 font-extrabold"><span>Total</span><span>{aed(price.totalAed)}</span></div>
           <p className="mt-1 text-muted-foreground">The slots are held while the regulator reviews it. You get the invoice when it's approved, and pay nothing if it's refused.</p>
