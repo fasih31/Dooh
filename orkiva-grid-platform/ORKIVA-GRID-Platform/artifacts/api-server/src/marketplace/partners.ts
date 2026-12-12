@@ -86,7 +86,8 @@ export async function revokePartner(session: SessionClaims, id: string) {
 
 /** Checks "Partner opk_<id>.<secret>" and returns the partner, or null. */
 export async function authenticatePartner(header: string | undefined): Promise<StoredRecord<Partner> | null> {
-  const match = /^Partner (opk_(ptn-[0-9a-f]{10})\.([A-Za-z0-9_-]{32}))$/.exec(header ?? "");
+  // "Partner" is ours; "Bearer" is what most ad platforms send by default.
+  const match = /^(?:Partner|Bearer) (opk_(ptn-[0-9a-f]{10})\.([A-Za-z0-9_-]{32}))$/.exec(header ?? "");
   if (!match) return null;
   const row = await recordStore().get<Partner>("partner", match[2]!);
   if (!row || row.data.revokedAt) return null;
