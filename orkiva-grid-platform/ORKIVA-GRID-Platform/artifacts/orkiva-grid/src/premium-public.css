@@ -3817,7 +3817,7 @@
 @media(max-width:720px){.pg-site{--type-display:clamp(2.5rem,12vw,4rem);--type-section:clamp(1.85rem,8vw,2.6rem);--type-body:1rem;--type-nav:.875rem}.pg-site .pg-display{line-height:.98!important}.pg-site .pm-card p,.pg-site .pm-card span,.pg-site .pd-role-card p{font-size:.8125rem!important}}
 
 /* Mobile overflow correction: section navigation must never widen the document */
-html,body,#root{max-width:100%;overflow-x:hidden}
+html,body,#root{max-width:100%;overflow-x:hidden;overflow-x:clip}
 .pg-site{width:100%;max-width:100%;overflow-x:clip}
 .pg-subnav{width:100%;max-width:100%;overflow:hidden}
 .pg-subnav-inner{width:100%;max-width:100%;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}

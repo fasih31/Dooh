@@ -30,6 +30,9 @@ const aiCrawlers = JSON.parse(await readFile(resolve(process.cwd(), "..", "api-s
 const seoConfigPath = resolve(process.cwd(), "src", "lib", "public-seo.json");
 const seoPages = JSON.parse(await readFile(seoConfigPath, "utf8"));
 const pageEntries = Object.values(seoPages);
+// The help content (guides and common questions) is written once, in guides.json.
+const helpContent = JSON.parse(await readFile(resolve(process.cwd(), "src", "lib", "guides.json"), "utf8"));
+const lastModified = new Date().toISOString().slice(0, 10);
 const privateRoutes = [
   "/api/",
   "/app/",
@@ -79,6 +82,34 @@ function upsertMeta(html, attribute, name, content) {
   return matcher.test(html)
     ? html.replace(matcher, tag)
     : html.replace("</head>", `    ${tag}\n  </head>`);
+}
+
+// Plain HTML for each public page, put inside #root. Search engines and people without
+// JavaScript see the heading, the summary and the links; the app replaces it when it starts.
+const mainLinks = [
+  ["Book screens", "/solutions/advertisers"], ["For agencies", "/solutions/agencies"],
+  ["List your screens", "/solutions/publishers"], ["Browse screens", "/marketplace"],
+  ["Pricing", "/pricing"], ["Government: UAE", "/government/uae"], ["Government: Saudi Arabia", "/government/saudi"],
+  ["Guides", "/guides"], ["Support", "/support"], ["Contact", "/contact"],
+];
+
+function renderBody(page) {
+  const parts = [`<h1>${escapeHtml(page.h1 ?? page.metaTitle)}</h1>`, `<p>${escapeHtml(page.summary ?? page.metaDescription)}</p>`];
+  const guide = helpContent.guides.find((item) => item.path === page.path);
+  if (guide) {
+    for (const section of guide.sections) {
+      parts.push(`<h2 id="${escapeHtml(section.id)}">${escapeHtml(section.title)}</h2>`);
+      if (section.intro) parts.push(`<p>${escapeHtml(section.intro)}</p>`);
+      parts.push(`<ol>${section.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>`);
+    }
+  } else if (page.path === "/guides") {
+    parts.push(`<ul>${helpContent.guides.map((item) => `<li><a href="${escapeHtml(item.path)}">${escapeHtml(item.title)}</a>: ${escapeHtml(item.summary)}</li>`).join("")}</ul>`);
+  } else if (page.path === "/support") {
+    parts.push("<h2>Common questions</h2>");
+    for (const faq of helpContent.faq) parts.push(`<h3>${escapeHtml(faq.q)}</h3><p>${escapeHtml(faq.a)}</p>`);
+  }
+  const nav = mainLinks.filter(([, href]) => href !== page.path).map(([label, href]) => `<a href="${href}">${escapeHtml(label)}</a>`).join(" · ");
+  return `<main id="prerendered">${parts.join("")}<nav aria-label="Site">${nav}</nav></main>`;
 }
 
 function renderRouteHtml(template, page) {
@@ -140,16 +171,37 @@ function renderRouteHtml(template, page) {
         url: canonical,
         description: page.metaDescription,
       },
+      ...(page.path === "/support"
+        ? [{
+            "@type": "FAQPage",
+            mainEntity: helpContent.faq.map((faq) => ({
+              "@type": "Question",
+              name: faq.q,
+              acceptedAnswer: { "@type": "Answer", text: faq.a },
+            })),
+          }]
+        : []),
+      ...(page.path.startsWith("/guides/")
+        ? [{
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Home", item: `${base}/` },
+              { "@type": "ListItem", position: 2, name: "Guides", item: `${base}/guides` },
+              { "@type": "ListItem", position: 3, name: page.h1 ?? page.metaTitle, item: canonical },
+            ],
+          }]
+        : []),
     ],
   };
+  html = html.replace('<div id="root"></div>', `<div id="root">${renderBody(page)}</div>`);
   return html.replace(
     "</head>",
-    `    <script id="orkiva-public-schema" type="application/ld+json">${JSON.stringify(schema)}</script>\n  </head>`,
+    `    <style>#prerendered{max-width:760px;margin:0 auto;padding:48px 20px;font:16px/1.6 system-ui,sans-serif;color:#1a1a1a}#prerendered a{color:#6b5cf0}</style>\n    <script id="orkiva-public-schema" type="application/ld+json">${JSON.stringify(schema).replaceAll("<", "\\u003c")}</script>\n  </head>`,
   );
 }
 
 await mkdir(output, { recursive: true });
-const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pageEntries.map((page) => `  <url><loc>${base}${page.path}</loc><priority>${page.priority}</priority></url>`).join("\n")}\n</urlset>\n`;
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pageEntries.map((page) => `  <url><loc>${base}${page.path}</loc><lastmod>${lastModified}</lastmod><priority>${page.priority}</priority></url>`).join("\n")}\n</urlset>\n`;
 const robots = `# AI crawlers may not read or copy this site.\n${aiCrawlers.map((agent) => `User-agent: ${agent}`).join("\n")}\nDisallow: /\n\n# Search engines may index the public pages.\nUser-agent: *\nAllow: /\n${privateRoutes.map((route) => `Disallow: ${route}`).join("\n")}\n\nSitemap: ${base}/sitemap.xml\n`;
 const crawlerPattern = aiCrawlers.map((agent) => agent.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\ ")).join("|");
 const securityExpiry = new Date(Date.now() + 180 * 24 * 60 * 60 * 1_000).toISOString();
@@ -167,6 +219,8 @@ RewriteRule ^ - [F,L]
 RewriteRule (^|/)\\.(?!well-known/) - [F,L]
 # Source maps are never published.
 RewriteRule \\.map$ - [F,L]
+# One address per page: /government has moved to /government/uae.
+RewriteRule ^government/?$ /government/uae [R=301,L]
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]

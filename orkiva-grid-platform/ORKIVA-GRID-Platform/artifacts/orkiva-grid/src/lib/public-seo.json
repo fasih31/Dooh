@@ -1,104 +1,194 @@
 {
   "home": {
     "path": "/",
-    "metaTitle": "ORKIVA GRID | AI-First Physical Advertising Platform",
-    "metaDescription": "Discover live out-of-home inventory, plan with governed AI, manage ScreenOS operations, and verify campaign evidence in one secure platform.",
-    "priority": "1.0"
+    "metaTitle": "ORKIVA GRID | Book Digital Billboards in the UAE and Saudi Arabia",
+    "metaDescription": "Book digital billboards and city screens in Dubai, Abu Dhabi, Riyadh and Jeddah. See prices in AED or SAR, get your ad approved, pay online and see where it played.",
+    "priority": "1.0",
+    "h1": "Book city screens in the UAE and Saudi Arabia",
+    "summary": "Find digital billboards and screens, plan with AI, get approval and pay before your ad runs."
   },
   "product": {
     "path": "/product",
-    "metaTitle": "ORKIVA GRID Product | Marketplace, ScreenOS and Governed AI",
-    "metaDescription": "Explore the ORKIVA GRID product: live inventory marketplace, governed AI planning, campaign operations, ScreenOS Edge, measurement and audit.",
-    "priority": "0.9"
+    "metaTitle": "How ORKIVA GRID Works | DOOH Booking, Approval and Payment",
+    "metaDescription": "How ORKIVA GRID works: find screens, plan with built-in AI, send your ad for government approval, pay the invoice and see proof of play.",
+    "priority": "0.9",
+    "h1": "How ORKIVA GRID works",
+    "summary": "From finding a screen to seeing where your ad played."
   },
   "advertisers": {
     "path": "/solutions/advertisers",
-    "metaTitle": "ORKIVA GRID for Advertisers | Plan and Measure DOOH",
-    "metaDescription": "Plan, buy and measure digital out-of-home campaigns with live inventory, transparent pricing, governed AI and verifiable evidence.",
-    "priority": "0.8"
+    "metaTitle": "Digital Billboard Advertising for Brands | UAE and Saudi Arabia",
+    "metaDescription": "Plan and book digital out-of-home (DOOH) ads on screens in malls, roads and airports across the UAE and Saudi Arabia. Clear prices, VAT shown, pay before it runs.",
+    "priority": "0.8",
+    "h1": "Digital screen advertising for brands",
+    "summary": "Book screens, get approval and see where your ad played."
   },
   "agencies": {
     "path": "/solutions/agencies",
-    "metaTitle": "ORKIVA GRID for Agencies | Governed Multi-Client DOOH",
-    "metaDescription": "Manage DOOH plans, approvals, campaigns, reports and billing across clients with isolated data and role-based authority.",
-    "priority": "0.8"
+    "metaTitle": "DOOH Platform for Agencies | Book Screens for Every Client",
+    "metaDescription": "Book digital billboards for many clients from one account, with separate client spaces, approvals, invoices and play reports in the UAE and Saudi Arabia.",
+    "priority": "0.8",
+    "h1": "Book screens for every client",
+    "summary": "One account for all your clients' screen campaigns."
   },
   "publishers": {
     "path": "/solutions/publishers",
-    "metaTitle": "ORKIVA GRID for Publishers | Inventory and ScreenOS",
-    "metaDescription": "Manage OOH inventory, pricing, bookings, ScreenOS Edge devices, proof-of-play and publisher settlements in one platform.",
-    "priority": "0.8"
+    "metaTitle": "List Your Digital Screens | Earn from Billboards in the UAE and KSA",
+    "metaDescription": "List your digital billboards and indoor screens, upload the permit, set prices with AI help, accept bookings and get paid by bank transfer.",
+    "priority": "0.8",
+    "h1": "Earn from your screens",
+    "summary": "List screens, get bookings and receive payouts."
   },
   "security": {
     "path": "/security",
-    "metaTitle": "ORKIVA GRID Security | RBAC, AI Governance and Audit",
-    "metaDescription": "Review ORKIVA GRID security controls, including multi-role RBAC, session isolation, organization boundaries, AI governance and audit evidence.",
-    "priority": "0.8"
+    "metaTitle": "Security | How ORKIVA GRID Protects Your Account and Data",
+    "metaDescription": "How ORKIVA GRID keeps accounts and ads safe: separate spaces for each role, sign-in codes for staff, records that can't be changed, and no outside AI.",
+    "priority": "0.8",
+    "h1": "Security at ORKIVA GRID",
+    "summary": "How we protect your account, your ads and your data."
   },
   "government-uae": {
     "path": "/government/uae",
-    "metaTitle": "ORKIVA GRID for the UAE Government | Licensed, Approved, Counted",
-    "metaDescription": "How ORKIVA GRID gives UAE regulators control of every city screen: licence checks, ad approvals, live view, a share of every booking and on-premises install.",
-    "priority": "0.8"
+    "metaTitle": "For UAE Regulators | Screen Permits and Ad Approvals",
+    "metaDescription": "How UAE authorities check screen permits, approve ads in Arabic and English, watch live screens and send emergency messages on ORKIVA GRID.",
+    "priority": "0.8",
+    "h1": "For UAE regulators",
+    "summary": "Permit checks, ad approvals and a live view of every screen."
   },
   "government-saudi": {
     "path": "/government/saudi",
-    "metaTitle": "ORKIVA GRID for the Saudi Government | Licensed, Approved, Counted",
-    "metaDescription": "How ORKIVA GRID gives Saudi regulators control of every city screen: licence checks, ad approvals, live view, a share of every booking and in-Kingdom hosting.",
-    "priority": "0.8"
+    "metaTitle": "For Saudi Regulators | Screen Permits and Ad Approvals",
+    "metaDescription": "How Saudi authorities check screen permits, approve ads, watch live screens and keep data hosted in the Kingdom on ORKIVA GRID.",
+    "priority": "0.8",
+    "h1": "For Saudi regulators",
+    "summary": "Permit checks, ad approvals and in-Kingdom hosting."
   },
   "trust": {
     "path": "/trust-center",
-    "metaTitle": "ORKIVA GRID Trust Center | Controls, Evidence and Boundaries",
-    "metaDescription": "Inspect ORKIVA GRID reference security controls, evidence boundaries and the identity, infrastructure and assurance work required for production.",
-    "priority": "0.8"
+    "metaTitle": "Trust Center | ORKIVA GRID Security Controls and Evidence",
+    "metaDescription": "See the security controls ORKIVA GRID has in place, what is recorded for every action, and what still needs review before launch.",
+    "priority": "0.8",
+    "h1": "Trust center",
+    "summary": "The controls we run and the records we keep."
   },
   "pricing": {
     "path": "/pricing",
-    "metaTitle": "ORKIVA GRID Pricing | Advertiser, Agency and Publisher Plans",
-    "metaDescription": "Compare ORKIVA GRID commercial models for advertisers, agencies and media owners, with transparent provider and media boundaries.",
-    "priority": "0.8"
+    "metaTitle": "Pricing | Book Screens in AED or SAR, VAT Included",
+    "metaDescription": "See how ORKIVA GRID pricing works: free to join, pay per booking in AED or SAR with VAT shown, and a clear fee for screen owners.",
+    "priority": "0.8",
+    "h1": "Pricing",
+    "summary": "Free to join. Pay only for what you book."
   },
   "contact": {
     "path": "/contact",
-    "metaTitle": "Contact ORKIVA GRID | Plan Your Physical Media Platform",
-    "metaDescription": "Contact ORKIVA GRID to map your advertising workflows, user portals, inventory, integrations, security controls and rollout.",
-    "priority": "0.8"
+    "metaTitle": "Contact ORKIVA GRID | Talk to Our Team",
+    "metaDescription": "Questions about booking screens, listing your billboards or government access? Send a message and a person replies by email.",
+    "priority": "0.8",
+    "h1": "Contact us",
+    "summary": "A person on our team will reply by email."
   },
   "marketplace": {
     "path": "/marketplace",
-    "metaTitle": "ORKIVA GRID Marketplace | Explore Verified Physical Media",
-    "metaDescription": "Explore verified physical advertising sites by district, venue, format and availability. Sign in to access commercial terms and planning tools.",
-    "priority": "0.9"
+    "metaTitle": "Browse Digital Billboards | Screens in Dubai, Abu Dhabi, Riyadh",
+    "metaDescription": "Browse available digital screens by city, area, venue, size and price. Sign in to book.",
+    "priority": "0.9",
+    "h1": "Browse screens",
+    "summary": "See available screens by city, venue and size."
   },
   "demo": {
     "path": "/demo",
-    "metaTitle": "ORKIVA GRID Interactive Demo | Explore Every Perspective",
-    "metaDescription": "Follow a guided ORKIVA GRID product journey and launch role-aware reference demos for advertisers, agencies, publishers and platform operators.",
-    "priority": "0.8"
+    "metaTitle": "ORKIVA GRID Demo | See Every Role in Action",
+    "metaDescription": "Try a guided demo of ORKIVA GRID for brands, agencies, screen owners and government reviewers.",
+    "priority": "0.8",
+    "h1": "Guided demo",
+    "summary": "See how each role uses ORKIVA GRID."
   },
   "privacy": {
     "path": "/legal/privacy",
     "metaTitle": "Privacy Notice | ORKIVA GRID",
     "metaDescription": "What ORKIVA GRID collects, why, where it is kept, how long, and how to use your rights under the UAE data protection law.",
-    "priority": "0.5"
+    "priority": "0.5",
+    "h1": "Privacy Notice",
+    "summary": "What ORKIVA GRID collects, why, where it is kept, how long, and how to use your rights under the UAE data protection law."
   },
   "disclosure": {
     "path": "/legal/security-disclosure",
     "metaTitle": "Report a security problem | ORKIVA GRID",
     "metaDescription": "How to report a security weakness in ORKIVA GRID safely, what we promise in return, and how fast we answer.",
-    "priority": "0.4"
+    "priority": "0.4",
+    "h1": "Report a security problem",
+    "summary": "How to report a security weakness in ORKIVA GRID safely, what we promise in return, and how fast we answer."
   },
   "terms": {
     "path": "/legal/terms",
     "metaTitle": "Terms of Service | ORKIVA GRID",
     "metaDescription": "The agreement for booking and listing screens on ORKIVA GRID: accounts, payment before ads run, cancelling, ad rules and AI.",
-    "priority": "0.5"
+    "priority": "0.5",
+    "h1": "Terms of Service",
+    "summary": "The agreement for booking and listing screens on ORKIVA GRID: accounts, payment before ads run, cancelling, ad rules and AI."
   },
   "cookies": {
     "path": "/legal/cookies",
     "metaTitle": "Cookies | ORKIVA GRID",
     "metaDescription": "What ORKIVA GRID stores on your device and why. No tracking or advertising cookies.",
-    "priority": "0.3"
+    "priority": "0.3",
+    "h1": "Cookies",
+    "summary": "What ORKIVA GRID stores on your device and why. No tracking or advertising cookies."
+  },
+  "support": {
+    "path": "/support",
+    "metaTitle": "Help and Support | ORKIVA GRID",
+    "metaDescription": "Answers to common questions about booking screens, ad approval, payment, cancelling and listing your screens, plus an assistant that answers from our guides.",
+    "priority": "0.7",
+    "h1": "How can we help?",
+    "summary": "Ask a question or browse common answers. Answers come only from our own guides."
+  },
+  "guides": {
+    "path": "/guides",
+    "metaTitle": "User Guides | ORKIVA GRID",
+    "metaDescription": "Step-by-step guides for brands, agencies, screen owners, government reviewers and the ORKIVA team.",
+    "priority": "0.6",
+    "h1": "How to use ORKIVA GRID",
+    "summary": "Step-by-step guides for each kind of user."
+  },
+  "guide-brands": {
+    "path": "/guides/brands",
+    "metaTitle": "Guide for brands | ORKIVA GRID Help",
+    "metaDescription": "Book digital screens in the UAE and Saudi Arabia, get your ad approved, pay, and see what played.",
+    "priority": "0.5",
+    "h1": "Guide for brands",
+    "summary": "Book digital screens in the UAE and Saudi Arabia, get your ad approved, pay, and see what played."
+  },
+  "guide-agencies": {
+    "path": "/guides/agencies",
+    "metaTitle": "Guide for agencies | ORKIVA GRID Help",
+    "metaDescription": "Book screens for several clients from one login, keep each client apart, and pay each client's bills.",
+    "priority": "0.5",
+    "h1": "Guide for agencies",
+    "summary": "Book screens for several clients from one login, keep each client apart, and pay each client's bills."
+  },
+  "guide-screen-owners": {
+    "path": "/guides/screen-owners",
+    "metaTitle": "Guide for screen owners | ORKIVA GRID Help",
+    "metaDescription": "List your screens with their permits, set prices with AI help, accept bookings and get paid.",
+    "priority": "0.5",
+    "h1": "Guide for screen owners",
+    "summary": "List your screens with their permits, set prices with AI help, accept bookings and get paid."
+  },
+  "guide-government": {
+    "path": "/guides/government",
+    "metaTitle": "Guide for government reviewers | ORKIVA GRID Help",
+    "metaDescription": "Check permits, approve or refuse ads, see every screen live, pull an ad and send emergency messages.",
+    "priority": "0.5",
+    "h1": "Guide for government reviewers",
+    "summary": "Check permits, approve or refuse ads, see every screen live, pull an ad and send emergency messages."
+  },
+  "guide-orkiva-team": {
+    "path": "/guides/orkiva-team",
+    "metaTitle": "Guide for the ORKIVA team | ORKIVA GRID Help",
+    "metaDescription": "Run the platform: people and companies, government reviewers, commission rates, bills, payouts and support.",
+    "priority": "0.5",
+    "h1": "Guide for the ORKIVA team",
+    "summary": "Run the platform: people and companies, government reviewers, commission rates, bills, payouts and support."
   }
 }

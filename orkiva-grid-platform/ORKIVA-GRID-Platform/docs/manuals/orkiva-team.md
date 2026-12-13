@@ -1,0 +1,58 @@
+# ORKIVA GRID: Guide for the ORKIVA team
+
+For: The ORKIVA team. Last updated 13 December 2026.
+
+Run the platform: people and companies, government reviewers, commission rates, bills, payouts and support.
+
+Online version: https://digital.orkiva.io/guides/orkiva-team
+
+## Contents
+
+1. [Your access](#access)
+2. [The admin page](#admin)
+3. [Commission rates](#rates)
+4. [Bills and payouts](#money)
+5. [Support inbox](#support)
+6. [Screens and health](#screens)
+
+<a id="access"></a>
+## 1. Your access
+
+1. The first administrator is invited by email when the platform starts for the first time; that person invites the rest of the team.
+2. Team members sign in with a password and then a 6-digit code sent by email.
+
+<a id="admin"></a>
+## 2. The admin page
+
+1. Open Admin for screens, bookings, money and people at a glance, per country and currency.
+2. Invite government reviewers here and choose the country each one reviews ads for.
+
+<a id="rates"></a>
+## 3. Commission rates
+
+1. Set the brand fee (added to brands' bills), the owner commission (taken from owners' earnings) and the government share (part of ORKIVA's fees paid to each country's regulator).
+2. You can agree a different rate with one company.
+3. Each booking keeps the rates it was made with, so a change never alters an existing bill.
+
+<a id="money"></a>
+## 4. Bills and payouts
+
+1. When a brand pays by bank transfer, find the bill and press Mark paid by bank transfer with the transfer reference.
+2. Owners' payout requests appear on the admin page. Send the money, then mark it paid with the reference, or refuse it with a note.
+3. Paid bills and refunds after an ad started are handled here on the brand's request through Help.
+
+<a id="support"></a>
+## 5. Support inbox
+
+1. Questions the help answers didn't cover arrive in Support inbox as tickets.
+2. Reply in the ticket. The customer gets an email and sees the reply in Help. Close the ticket when it is done.
+
+<a id="screens"></a>
+## 6. Screens and health
+
+1. All screens and Screen health show every screen, its permit state and when it was last seen.
+2. Activity lists every action taken on the platform, for audits.
+
+## Need help?
+
+Ask the support assistant at https://digital.orkiva.io/support, or send a message at https://digital.orkiva.io/contact and a person will reply by email.

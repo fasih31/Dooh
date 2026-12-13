@@ -36,7 +36,16 @@ export type PublicPage =
   | "government-uae"
   | "government-saudi";
 
-export type PublicExperiencePage = PublicPage | "marketplace" | "demo";
+export type HelpPage =
+  | "support"
+  | "guides"
+  | "guide-brands"
+  | "guide-agencies"
+  | "guide-screen-owners"
+  | "guide-government"
+  | "guide-orkiva-team";
+
+export type PublicExperiencePage = PublicPage | HelpPage | "marketplace" | "demo";
 
 type SeoEntry = {
   path: string;
@@ -126,6 +135,36 @@ const pageNavigation: Record<
     { label: "UAE", href: "/government/uae" },
     { label: "Security", href: "/security" },
     { label: "Contact", href: "/contact" },
+  ],
+  support: [
+    { label: "Ask a question", href: "#main-content" },
+    { label: "Guides", href: "/guides" },
+    { label: "Common questions", href: "/support#questions" },
+  ],
+  guides: [
+    { label: "Brands", href: "/guides/brands" },
+    { label: "Screen owners", href: "/guides/screen-owners" },
+    { label: "Support", href: "/support" },
+  ],
+  "guide-brands": [
+    { label: "All guides", href: "/guides" },
+    { label: "Support", href: "/support" },
+  ],
+  "guide-agencies": [
+    { label: "All guides", href: "/guides" },
+    { label: "Support", href: "/support" },
+  ],
+  "guide-screen-owners": [
+    { label: "All guides", href: "/guides" },
+    { label: "Support", href: "/support" },
+  ],
+  "guide-government": [
+    { label: "All guides", href: "/guides" },
+    { label: "Support", href: "/support" },
+  ],
+  "guide-orkiva-team": [
+    { label: "All guides", href: "/guides" },
+    { label: "Support", href: "/support" },
   ],
   marketplace: [
     { label: "Explore", href: "#inventory" },
@@ -362,7 +401,7 @@ function SiteHeader({
             { label: "For government", href: "/government/uae" },
             { label: "Screens", href: "/marketplace" },
             { label: "Pricing", href: "/pricing" },
-            { label: "Help", href: "/help" },
+            { label: "Help", href: "/support" },
             { label: "Contact", href: "/contact" },
           ].map((item) => (
             <Link key={`mobile-${item.label}`} href={item.href}>
@@ -477,6 +516,15 @@ function SiteFooter({ light }: { light: boolean }) {
         ["Terms", "/legal/terms"],
         ["Cookies", "/legal/cookies"],
         ["Report a problem", "/legal/security-disclosure"],
+      ],
+    ],
+    [
+      "Help",
+      [
+        ["Support", "/support"],
+        ["Guides", "/guides"],
+        ["Guide for brands", "/guides/brands"],
+        ["Guide for screen owners", "/guides/screen-owners"],
       ],
     ],
     [

@@ -69,7 +69,7 @@ import type {
   CampaignInput,
   GridOverview,
 } from "@workspace/api-client-react";
-import { Link, Route, Switch, useLocation, useParams } from "wouter";
+import { Link, Redirect, Route, Switch, useLocation, useParams } from "wouter";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -82,7 +82,9 @@ import {
 import { GlobalCommand } from "@/components/global-command";
 import { PortalShell } from "@/components/portal-shell";
 import { PrivacySecurity, SecurityRecord } from "@/components/privacy-security";
-import { PublicSite } from "@/pages/premium-public";
+import { PublicFrame, PublicSite, type HelpPage } from "@/pages/premium-public";
+import { GuidePage, GuidesIndexPage, SupportPage } from "@/pages/site-help";
+import { guides as helpGuides } from "@/lib/support-answer";
 import { AuthPage } from "@/pages/auth";
 import { PublicCatalogueRoute } from "@/pages/public-detail";
 import { AuthStatePage } from "@/pages/auth-state";
@@ -2700,7 +2702,13 @@ function Router() {
         />
         <Route path="/government/uae" component={() => <PublicSite page="government-uae" />} />
         <Route path="/government/saudi" component={() => <PublicSite page="government-saudi" />} />
-        <Route path="/government" component={() => <PublicSite page="government-uae" />} />
+        <Route path="/government">{() => <Redirect to="/government/uae" />}</Route>
+        <Route path="/support" component={() => <PublicFrame page="support"><SupportPage /></PublicFrame>} />
+        <Route path="/guides" component={() => <PublicFrame page="guides"><GuidesIndexPage /></PublicFrame>} />
+        <Route path="/guides/:id">{(params: { id: string }) => {
+          const guide = helpGuides.find((item) => item.id === params.id);
+          return guide ? <PublicFrame page={`guide-${guide.id}` as HelpPage}><GuidePage guide={guide} /></PublicFrame> : <Redirect to="/guides" />;
+        }}</Route>
         <Route path="/legal/privacy" component={() => <PublicSite page="privacy" />} />
         <Route path="/legal/security-disclosure" component={() => <PublicSite page="disclosure" />} />
         <Route path="/legal/terms" component={() => <PublicSite page="terms" />} />
