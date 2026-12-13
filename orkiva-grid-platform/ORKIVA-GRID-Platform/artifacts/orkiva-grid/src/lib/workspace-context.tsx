@@ -213,7 +213,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     queryClient.clear();
     setSession(null);
     setStatus('anonymous');
-    if (token) void fetch(apiUrl('/api/auth/logout'), { method: 'POST', headers: { authorization: `Bearer ${token}` } }).catch(() => undefined);
+    const viaUaePass = typeof window !== 'undefined' && window.sessionStorage.getItem('orkiva-signed-in-via') === 'uaepass';
+    if (viaUaePass) window.sessionStorage.removeItem('orkiva-signed-in-via');
+    if (token) await fetch(apiUrl('/api/auth/logout'), { method: 'POST', headers: { authorization: `Bearer ${token}` } }).catch(() => undefined);
+    // UAE PASS asks every service to end its session too when a person signs out.
+    if (viaUaePass) window.location.assign(apiUrl('/api/auth/uaepass/logout'));
   }, [queryClient]);
 
   const switchPerspective = useCallback(async (perspectiveId: string) => {

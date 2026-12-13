@@ -708,3 +708,7 @@ export async function membersWithRole(roles: string[]): Promise<Array<{ email: s
 export async function emailOfIdentity(identityId: string): Promise<string | null> {
   return store().emailOf(identityId);
 }
+
+/** For sign-in through another provider (UAE PASS): look an account up without a password. */
+export const accountByEmail = (email: string) => store().findByEmail(normalizeEmail(email));
+export const accountById = (id: string) => store().findById(id);

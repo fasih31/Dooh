@@ -36,7 +36,7 @@ export function notifyAdWaiting(submission: StoredRecord<Submission>) {
     const to = new Set<string>();
     for (const member of await membersWithRole(["Regulator"]))
       if ((await regulatorCountries(member.organizationId)).includes(country)) to.add(member.email);
-    return [...to].map((email) => emails.adWaiting(email, submission.data.title, submission.data.submittedBy.organization, submission.data.screens.length));
+    return [...to].map((email) => emails.adWaiting(email, submission.data.title, submission.data.submittedBy.organization, submission.data.screens.length, country));
   });
 }
 

@@ -5,7 +5,7 @@ import {
   requestPayout, saveListing, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, type ListingRow, audienceWords, views,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
-import { registerScreen, updatePermit } from '@/lib/governance-client';
+import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
 import { invitePerson, listTeam, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
 
@@ -29,31 +29,74 @@ const permitWords: Record<string, string> = {
   missing: 'No permit yet',
 };
 
+/** Picks the permit document: a PDF, or a clear photo of it. It goes to the government office with the number. */
+function PermitFilePicker({ value, onChange, onProblem, onRead, testId }: { value: PermitUpload | null; onChange: (file: PermitUpload | null) => void; onProblem: (text: string) => void; onRead: (found: { permitRef: string | null; expiresOn: string | null }) => void; testId: string }) {
+  const [reading, setReading] = useState(false);
+  const [note, setNote] = useState('');
+  const picked = async (file: File | undefined) => {
+    onProblem(''); setNote('');
+    if (!file) { onChange(null); return; }
+    try {
+      const upload = await readPermitUpload(file);
+      onChange(upload);
+      setReading(true);
+      const found = await readPermit(upload);
+      setNote(found.note);
+      onRead(found);
+    } catch (error) { onChange(null); onProblem(errorText(error)); } finally { setReading(false); }
+  };
+  return <label className="block">
+    <span className={label}>Permit document (PDF or photo)</span>
+    <span className={`${field} flex cursor-pointer items-center gap-2 text-muted-foreground focus-within:ring-2 focus-within:ring-primary/30`}>
+      <span aria-hidden className="grid h-6 w-6 place-items-center rounded-md bg-primary/10 text-[11px] font-semibold text-primary">PDF</span>
+      <span className="truncate">{value ? value.name : 'Choose a file'}</span>
+      <input type="file" className="sr-only" accept="application/pdf,image/png,image/jpeg,image/webp" data-testid={testId}
+        onChange={(e) => void picked(e.target.files?.[0])} />
+    </span>
+    {(reading || note) && <span className="mt-1.5 flex items-start gap-1.5 text-[13px] text-muted-foreground" data-testid={`${testId}-note`}>
+      <span aria-hidden className="mt-[3px] h-2 w-2 shrink-0 rounded-full bg-primary" />{reading ? 'Reading the permit…' : note}
+    </span>}
+  </label>;
+}
+
+/** Opens a permit document inside the page, fetched with the person's own session. */
+function PermitFileLink({ screenId, name }: { screenId: string; name: string }) {
+  const [problem, setProblem] = useState('');
+  const open = async () => {
+    setProblem('');
+    try { const { url } = await openPermitFile(screenId); window.open(url, '_blank', 'noopener'); } catch (error) { setProblem(errorText(error)); }
+  };
+  return <span><button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => void open()}>{name}</button>{problem && <span className="ml-2 text-destructive">{problem}</span>}</span>;
+}
+
 /** Shown until a screen's permit is checked: send a permit number, or a new one after a refusal. */
 function PermitForm({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
   const [permitRef, setRef] = useState(row.permitStatus === 'refused' || row.permitStatus === 'expired' ? '' : row.permitRef ?? '');
   const [permitExpiresOn, setExpires] = useState(row.permitStatus === 'refused' || row.permitStatus === 'expired' ? '' : row.permitExpiresOn ?? '');
+  const [file, setFile] = useState<PermitUpload | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [message, setMessage] = useState('');
   const send = async () => {
     setBusy(true); setProblem(''); setMessage('');
     try {
-      await updatePermit(row.screenId, { permitRef: permitRef.trim(), permitExpiresOn });
+      await updatePermit(row.screenId, { permitRef: permitRef.trim(), permitExpiresOn, ...(file ? { permitFile: file } : {}) });
       setMessage("Sent. We email you when it's checked.");
       onSaved();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
-  if (row.permitStatus === 'unchecked') return <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[14px]">Permit {row.permitRef} is waiting for a government check. Brands can book this screen once it's accepted, and you'll get an email.</p>;
+  if (row.permitStatus === 'unchecked') return <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[14px]">Permit {row.permitRef} is waiting for a government check{row.permitFile ? <>, with <PermitFileLink screenId={row.screenId} name={row.permitFile.name} /> attached</> : ''}. Brands can book this screen once it's accepted, and you'll get an email.</p>;
   return <div className="mt-3 rounded-lg border border-amber-500/30 p-3 text-[14px]">
     {row.permitStatus === 'refused' && <p className="mb-2"><b>The reviewer didn't accept permit {row.permitRef}.</b>{row.permitReviewNote ? ` Their note: “${row.permitReviewNote}”` : ''} Send the right permit below.</p>}
     {row.permitStatus === 'expired' && <p className="mb-2"><b>Permit {row.permitRef} ended on {row.permitExpiresOn}.</b> Send the renewed permit below.</p>}
     {row.permitStatus === 'missing' && <p className="mb-2">Bookable once the permit is checked.</p>}
-    <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end">
-      <label><span className={label}>Permit number</span><input className={field} value={permitRef} onChange={(e) => setRef(e.target.value)} maxLength={80} /></label>
-      <label><span className={label}>Valid until</span><input className={field} type="date" value={permitExpiresOn} onChange={(e) => setExpires(e.target.value)} /></label>
-      <button className={primary} disabled={busy || !permitRef.trim() || !permitExpiresOn} onClick={send}>{busy ? 'Sending…' : 'Send for checking'}</button>
+    <div className="grid gap-3 sm:grid-cols-[1fr_170px_1fr_auto] sm:items-end">
+      <label><span className={label}>Permit number</span><input className={field} value={permitRef} onChange={(e) => setRef(e.target.value)} maxLength={80} data-testid={`permit-ref-${row.screenId}`} /></label>
+      <label><span className={label}>Valid until</span><input className={field} type="date" value={permitExpiresOn} onChange={(e) => setExpires(e.target.value)} data-testid={`permit-date-${row.screenId}`} /></label>
+      <PermitFilePicker value={file} onChange={setFile} onProblem={setProblem} onRead={(found) => { if (found.permitRef) setRef(found.permitRef); if (found.expiresOn) setExpires(found.expiresOn); }} testId={`permit-file-${row.screenId}`} />
+      <button className={primary} disabled={busy || !permitRef.trim() || !permitExpiresOn} onClick={send} data-testid={`permit-send-${row.screenId}`}>{busy ? 'Sending…' : 'Send for checking'}</button>
     </div>
+    <p className="mt-2 text-[13px] text-muted-foreground">The document goes only to the government office that checks screens in {countryName(row.country ?? 'AE')}.</p>
     <Problem text={problem} />
     {message && <p className="mt-2 text-emerald-600">{message}</p>}
   </div>;
@@ -66,7 +109,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
   const [cpm, setCpm] = useState(current?.audience?.cpmAed != null ? String(current.audience.cpmAed) : '');
   const [dailyViews, setViews] = useState(current?.audience?.dailyViews != null ? String(current.audience.dailyViews) : '');
   const [slots, setSlots] = useState(String(current?.slots ?? 6));
-  const [country, setCountry] = useState<Country>(current?.country ?? 'AE');
+  const [country, setCountry] = useState<Country>(current?.country ?? row.country ?? 'AE');
   const money = currencyOf(country);
   const [lat, setLat] = useState(current?.latitude != null ? String(current.latitude) : '');
   const [lng, setLng] = useState(current?.longitude != null ? String(current.longitude) : '');
@@ -159,7 +202,8 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
 
 function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
   const [shown, setShown] = useState(open);
-  const [form, setForm] = useState({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '' });
+  const [form, setForm] = useState({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '', country: 'AE' as Country });
+  const [file, setFile] = useState<PermitUpload | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [added, setAdded] = useState<{ name: string; deviceKey: string } | null>(null);
@@ -171,11 +215,13 @@ function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
     setBusy(true); setProblem('');
     try {
       const result = await registerScreen({
-        name: form.name.trim(), area: form.area.trim(), venue: form.venue.trim() || undefined,
+        name: form.name.trim(), area: form.area.trim(), venue: form.venue.trim() || undefined, country: form.country,
         permitRef: form.permitRef.trim() || undefined, permitExpiresOn: form.permitExpiresOn || undefined,
+        ...(file ? { permitFile: file } : {}),
       });
       setAdded({ name: result.screen.name, deviceKey: result.deviceKey });
-      setForm({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '' });
+      setForm({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '', country: form.country });
+      setFile(null);
       onAdded();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
@@ -200,9 +246,12 @@ function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
       <label><span className={label}>Screen name</span><input className={field} required minLength={2} placeholder="e.g. Marina Walk north" value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
       <label><span className={label}>Area</span><input className={field} required minLength={2} placeholder="e.g. Dubai Marina" value={form.area} onChange={(e) => set({ area: e.target.value })} /></label>
       <label><span className={label}>Venue (optional)</span><input className={field} placeholder="Mall, roadside, lobby…" value={form.venue} onChange={(e) => set({ venue: e.target.value })} /></label>
-      <label><span className={label}>Permit number (optional)</span><input className={field} value={form.permitRef} onChange={(e) => set({ permitRef: e.target.value })} /></label>
-      <label><span className={label}>Permit expiry</span><input className={field} type="date" value={form.permitExpiresOn} onChange={(e) => set({ permitExpiresOn: e.target.value })} /></label>
+      <label><span className={label}>Country</span><select className={field} value={form.country} onChange={(e) => set({ country: e.target.value as Country })} data-testid="add-screen-country">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+      <div className="sm:col-span-2"><PermitFilePicker value={file} onChange={setFile} onProblem={setProblem} onRead={(found) => set({ ...(found.permitRef ? { permitRef: found.permitRef } : {}), ...(found.expiresOn ? { permitExpiresOn: found.expiresOn } : {}) })} testId="add-screen-permit-file" /></div>
+      <label><span className={label}>Permit number (optional)</span><input className={field} value={form.permitRef} onChange={(e) => set({ permitRef: e.target.value })} data-testid="add-screen-permit" /></label>
+      <label><span className={label}>Permit expiry</span><input className={field} type="date" value={form.permitExpiresOn} onChange={(e) => set({ permitExpiresOn: e.target.value })} data-testid="add-screen-permit-date" /></label>
     </div>
+    <p className="mt-2 text-[13px] text-muted-foreground">The permit goes to the screen regulator for {countryName(form.country)}, who checks it in their own portal.</p>
     <Problem text={problem} />
     <div className="mt-3 flex flex-wrap gap-2">
       <button className={primary} disabled={busy}>{busy ? 'Adding…' : 'Add screen'}</button>

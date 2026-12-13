@@ -1,5 +1,21 @@
 import type { OutgoingEmail } from "./mailer";
 
+/** Which country an email is about. Commerce emails go by their currency, permit and approval emails by the screen. */
+export type EmailCountry = "AE" | "SA" | "QA";
+
+/** A thin line of muted flag colours at the top of the email, and the country's name beside the logo. Never the flag itself. */
+const COUNTRY_LOOK: Record<EmailCountry, { name: string; stripe: string[] }> = {
+  AE: { name: "United Arab Emirates", stripe: ["#b8323f", "#2e7d4f", "#e9e6df", "#2b2b2b"] },
+  SA: { name: "Saudi Arabia", stripe: ["#1f6b45", "#3f8f63", "#e9efe9", "#1f6b45"] },
+  QA: { name: "Qatar", stripe: ["#7a2338", "#e9e6df", "#7a2338", "#e9e6df"] },
+};
+
+export function countryOfCurrency(currency: string | undefined): EmailCountry | undefined {
+  return currency === "AED" ? "AE" : currency === "SAR" ? "SA" : currency === "QAR" ? "QA" : undefined;
+}
+
+const asCountry = (value: unknown): EmailCountry | undefined => (value === "AE" || value === "SA" || value === "QA" ? value : undefined);
+
 /**
  * The emails ORKIVA sends. Each is short, says what happened and what to do,
  * and has a plain-text twin. Every value from a person is escaped in HTML.
@@ -18,7 +34,8 @@ function oneLine(value: string, max = 160): string {
 
 type Block = { text: string } | { button: string; href: string } | { small: string } | { rows: Array<[string, string]> };
 
-function render(to: string, subject: string, blocks: Block[]): OutgoingEmail {
+function render(to: string, subject: string, blocks: Block[], countryCode?: unknown): OutgoingEmail {
+  const look = COUNTRY_LOOK[asCountry(countryCode) ?? ("" as EmailCountry)];
   const text: string[] = [];
   const html: string[] = [];
   for (const block of blocks) {
@@ -36,12 +53,18 @@ function render(to: string, subject: string, blocks: Block[]): OutgoingEmail {
       html.push(`<table role="presentation" style="border-collapse:collapse;margin:0 0 14px;font-size:14px;color:#1d2133">${block.rows.map(([name, value]) => `<tr><td style="padding:4px 16px 4px 0;color:#6b7083">${escapeHtml(name)}</td><td style="padding:4px 0;font-weight:600">${escapeHtml(value)}</td></tr>`).join("")}</table>`);
     }
   }
-  text.push("", "ORKIVA GRID", siteUrl());
+  text.push("", look ? `ORKIVA GRID · ${look.name}` : "ORKIVA GRID", siteUrl());
+  const stripe = look
+    ? `<tr><td style="padding:0;line-height:0;font-size:0"><table role="presentation" width="100%" style="border-collapse:collapse;border-radius:14px 14px 0 0;overflow:hidden"><tr>${look.stripe.map((color) => `<td style="height:5px;background:${color};font-size:0;line-height:0">&nbsp;</td>`).join("")}</tr></table></td></tr>`
+    : "";
+  const header = look
+    ? `<table role="presentation" width="100%" style="border-collapse:collapse"><tr><td style="font-size:13px;font-weight:800;letter-spacing:.14em;color:#6247f5">ORKIVA GRID</td><td align="right" style="font-size:12px;color:#6b7083">${escapeHtml(look.name)}</td></tr></table>`
+    : "ORKIVA GRID";
   const body = `<!doctype html><html><body style="margin:0;background:#f3f4f8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
 <table role="presentation" width="100%" style="padding:28px 12px"><tr><td align="center">
-<table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:14px;padding:28px">
-<tr><td style="font-size:13px;font-weight:800;letter-spacing:.14em;color:#6247f5;padding-bottom:18px">ORKIVA GRID</td></tr>
-<tr><td>${html.join("\n")}</td></tr>
+<table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:14px;border-collapse:separate">
+${stripe}<tr><td style="font-size:13px;font-weight:800;letter-spacing:.14em;color:#6247f5;padding:26px 28px 18px">${header}</td></tr>
+<tr><td style="padding:0 28px 28px">${html.join("\n")}</td></tr>
 </table>
 <p style="font-size:11px;color:#8a8fa3;margin:14px 0 0">${escapeHtml(siteUrl())}</p>
 </td></tr></table></body></html>`;
@@ -100,11 +123,12 @@ export const emails = {
       { small: "This link works once and expires in 7 days." },
     ]);
   },
-  adWaiting(to: string, title: string, brand: string, screens: number) {
+  adWaiting(to: string, title: string, brand: string, screens: number, country?: EmailCountry) {
     return render(to, `New ad to review: ${oneLine(title, 80)}`, [
       { text: `${oneLine(brand, 80)} sent an ad for approval on ${screens} screen${screens === 1 ? "" : "s"}.` },
+      { text: "The automatic content check has already run, and its notes are next to the ad." },
       { button: "Open the approvals queue", href: `${siteUrl()}/approvals-queue` },
-    ]);
+    ], country);
   },
   signInCode(to: string, code: string) {
     return render(to, `Your ORKIVA sign-in code: ${code}`, [
@@ -113,13 +137,14 @@ export const emails = {
       { small: "If you didn't just sign in, someone has your password. Reset it now and tell the ORKIVA team." },
     ]);
   },
-  permitWaiting(to: string, screen: string, area: string, owner: string) {
+  permitWaiting(to: string, screen: string, area: string, owner: string, country?: EmailCountry, hasFile = false) {
     return render(to, `Permit to check: ${oneLine(screen, 80)}`, [
       { text: `${oneLine(owner, 80)} listed the screen "${oneLine(screen, 80)}" in ${oneLine(area, 60)}. Ads can't be booked on it until you check its permit.` },
-      { button: "Check the permit", href: `${siteUrl()}/approvals-queue` },
-    ]);
+      { text: hasFile ? "The permit document is attached in the portal, with automatic checks already run on it." : "No permit document was attached, so you may want to ask the owner for one." },
+      { button: "Open the permit", href: `${siteUrl()}/approvals-queue` },
+    ], country);
   },
-  permitDecided(to: string, screen: string, accepted: boolean, note: string) {
+  permitDecided(to: string, screen: string, accepted: boolean, note: string, country?: EmailCountry) {
     return render(to, accepted ? `Permit accepted: ${oneLine(screen, 80)}` : `Permit not accepted: ${oneLine(screen, 80)}`, accepted
       ? [
         { text: `The government accepted the permit for "${oneLine(screen, 80)}". Brands can now book it.` },
@@ -130,7 +155,7 @@ export const emails = {
         { rows: [["Reason given", oneLine(note, 400)]] },
         { text: "Correct the permit number or expiry date and it will be checked again." },
         { button: "Fix the permit", href: `${siteUrl()}/listings` },
-      ]);
+      ], country);
   },
   adReceived(to: string, title: string, screens: string[], from: string, toDate: string, totalAed: number, currency = "AED") {
     return render(to, `Order received: ${oneLine(title, 80)}`, [
@@ -138,7 +163,7 @@ export const emails = {
       { rows: [["Screens", screens.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`], ["Total with VAT if approved", aed(totalAed, currency)]] },
       { text: "You pay nothing unless it's approved. You can cancel it until it starts, as long as it isn't paid yet." },
       { button: "See your ads", href: `${siteUrl()}/campaigns` },
-    ]);
+    ], countryOfCurrency(currency));
   },
   adCancelled(to: string, title: string, voided: boolean) {
     return render(to, `Cancelled: ${oneLine(title, 80)}`, [
@@ -161,7 +186,7 @@ export const emails = {
         { text: "Your ad plays only after the invoice is paid. Pay before the start date so it starts on time." },
         { button: "Pay the invoice", href: `${siteUrl()}/billing` },
       ] : [{ button: "See your ads", href: `${siteUrl()}/campaigns` }]),
-    ]);
+    ], countryOfCurrency(invoice?.currency));
   },
   adRefused(to: string, title: string, note: string) {
     return render(to, `Not approved: ${oneLine(title, 80)}`, [
@@ -176,14 +201,14 @@ export const emails = {
       { text: `An approved ad was booked on your screens.` },
       { rows: [["Ad", oneLine(title, 80)], ["Screens", screens.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`], ["Your share before VAT", aed(earnedAed, currency)]] },
       { button: "See your earnings", href: `${siteUrl()}/earnings` },
-    ]);
+    ], countryOfCurrency(currency));
   },
   paymentReceipt(to: string, invoiceId: string, totalAed: number, reference: string, provider: string, currency = "AED") {
     return render(to, `Payment received for ${invoiceId}`, [
       { text: "Thank you, your payment was received." },
       { rows: [["Invoice", invoiceId], ["Amount", aed(totalAed, currency)], ["Paid by", provider], ["Reference", oneLine(reference, 80)]] },
       { button: "See your bills", href: `${siteUrl()}/billing` },
-    ]);
+    ], countryOfCurrency(currency));
   },
   payoutDecided(to: string, amountAed: number, paid: boolean, note: string, reference?: string, currency = "AED") {
     return render(to, paid ? `Payout sent: ${aed(amountAed, currency)}` : `Payout not sent: ${aed(amountAed, currency)}`, [
@@ -191,7 +216,7 @@ export const emails = {
       ...(note ? [{ rows: [["Note", oneLine(note, 300)]] as Array<[string, string]> }] : []),
       ...(reference ? [{ rows: [["Reference", oneLine(reference, 80)]] as Array<[string, string]> }] : []),
       { button: "See your earnings", href: `${siteUrl()}/earnings` },
-    ]);
+    ], countryOfCurrency(currency));
   },
   securityChanged(to: string, what: string) {
     return render(to, "A security setting on your ORKIVA GRID account changed", [

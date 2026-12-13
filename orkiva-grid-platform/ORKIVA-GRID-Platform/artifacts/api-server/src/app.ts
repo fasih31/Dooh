@@ -14,6 +14,11 @@ import {
 } from "./security/middleware";
 import { validateSecurityConfiguration } from "./security/config";
 import { resolveRequestSession } from "./auth/session";
+import { setRegulatorCountryLookup } from "./governance/service";
+import { regulatorCountries } from "./marketplace/regulators";
+
+// A government office reviews permits only for its own countries.
+setRegulatorCountryLookup(regulatorCountries);
 
 const securityConfiguration = validateSecurityConfiguration();
 const app: Express = express();
@@ -115,7 +120,8 @@ app.use("/api", apiNoStore, apiRateLimit, mutationOriginGuard);
 // Screen photos and ad images for the AI checks need a larger body; everything else stays at 1 MB.
 app.use(["/api/ai/screen-passport", "/api/ai/content-check"], express.json({ limit: "24mb", strict: true, type: "application/json" }));
 // Ad files sent to the regulator for approval: up to 8 MB, which is about 11 MB as base64.
-app.use(["/api/governance/creatives", "/api/market/submissions"], express.json({ limit: "12mb", strict: true, type: "application/json" }));
+// Permit files (PDF or photo, up to 8 MB) come with a new screen or a permit update.
+app.use(["/api/governance/creatives", "/api/market/submissions", "/api/governance/screens", "/api/governance/permit-read"], express.json({ limit: "12mb", strict: true, type: "application/json" }));
 app.use(express.json({ limit: "1mb", strict: true, type: "application/json" }));
 app.use("/api", resolveRequestSession);
 

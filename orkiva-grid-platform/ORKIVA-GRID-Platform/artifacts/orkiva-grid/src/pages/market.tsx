@@ -7,7 +7,7 @@ import {
   type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
   type CampaignPlan, type Country, type PlanResult, type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
 } from '@/lib/market-client';
-import { getOverview, reviewPermit } from '@/lib/governance-client';
+import { getPermitsToCheck, openPermitFile, reviewPermit, type PermitToCheck } from '@/lib/governance-client';
 import { useWorkspace } from '@/lib/workspace-context';
 import { ScreenScene } from '@/components/motion';
 
@@ -450,28 +450,68 @@ export function ApprovalsQueuePage() {
 }
 
 /** Owners' screen permits waiting for a government check. A screen can't be booked until its permit is accepted. */
+const checkTone = (ok: boolean | null) => (ok === true ? 'text-emerald-600' : ok === false ? 'text-destructive' : 'text-amber-600');
+
+/** The permit document, shown inside the portal. It's fetched with the reviewer's own session and never leaves the page. */
+function PermitViewer({ screenId, name, onClose }: { screenId: string; name: string; onClose: () => void }) {
+  const [file, setFile] = useState<{ url: string; mime: string } | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let url = '';
+    openPermitFile(screenId).then((f) => { url = f.url; setFile(f); }, (problem) => setError(problem instanceof Error ? problem.message : 'The file could not be opened'));
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [screenId]);
+  return <div className="mt-3 overflow-hidden rounded-lg border border-border" data-testid={`permit-viewer-${screenId}`}>
+    <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2 text-[13px]">
+      <span className="truncate font-medium">{name}</span>
+      <button type="button" className="text-muted-foreground hover:text-foreground" onClick={onClose}>Close</button>
+    </div>
+    {error ? <p className="p-3 text-[14px] text-destructive">{error}</p>
+      : !file ? <div className="grid h-40 place-items-center text-muted-foreground"><Loader2 className="animate-spin" size={18} /></div>
+      : file.mime === 'application/pdf' ? <iframe title={`Permit document ${name}`} src={file.url} className="h-[420px] w-full bg-white" />
+      : <img src={file.url} alt={`Permit document ${name}`} className="max-h-[420px] w-full bg-white object-contain" />}
+  </div>;
+}
+
 function PermitsToCheck() {
   const { session } = useWorkspace();
   const reviewer = session?.portal === 'compliance';
-  const screens = useLoad(() => (reviewer ? getOverview().then((o) => o.screens.filter((s) => s.permitStatus === 'unchecked')) : Promise.resolve([])), [reviewer]);
+  const permits = useLoad(() => (reviewer ? getPermitsToCheck().then((r) => r.permits) : Promise.resolve([] as PermitToCheck[])), [reviewer]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
-  if (!reviewer || !screens.data || screens.data.length === 0) return screens.error ? <Problem text={screens.error} onRetry={screens.refresh} /> : null;
+  const [open, setOpen] = useState('');
+  if (!reviewer || !permits.data || permits.data.length === 0) return permits.error ? <Problem text={permits.error} onRetry={permits.refresh} /> : null;
   const act = async (id: string, decision: 'accept' | 'refuse') => {
     setBusy(id);
-    try { await reviewPermit(id, decision, notes[id] ?? ''); await screens.refresh(); } catch (problem) { screens.setError(problem instanceof Error ? problem.message : 'That did not work'); } finally { setBusy(''); }
+    try { await reviewPermit(id, decision, notes[id] ?? ''); setOpen(''); await permits.refresh(); } catch (problem) { permits.setError(problem instanceof Error ? problem.message : 'That did not work'); } finally { setBusy(''); }
   };
   return <section className={card} data-testid="permits-to-check">
-    <h2 className="text-[17px] font-semibold tracking-[-.02em]">Permits to check ({screens.data.length})</h2>
-    <p className="mt-1 text-[14px] text-muted-foreground">Check each permit. The owner gets an email.</p>
+    <h2 className="text-[17px] font-semibold tracking-[-.02em]">Permits to check ({permits.data.length})</h2>
+    <p className="mt-1 text-[14px] text-muted-foreground">Open each document here. Automatic checks point things out; you decide, and the owner gets an email.</p>
     <div className="mt-3 space-y-3">
-      {screens.data.map((s) => <div key={s.id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`permit-${s.id}`}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><b className="text-[13px]">{s.name}</b><span className="text-muted-foreground">{s.ownerOrganizationName} · {s.area}</span></div>
-        <div className="mt-1">Permit <b className="">{s.permitRef}</b>, valid until {s.permitExpiresOn}</div>
+      {permits.data.map((p) => <div key={p.id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`permit-${p.id}`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <b className="text-[14px]">{p.name}</b>
+          <span className="text-muted-foreground">{p.ownerOrganizationName} · {p.area} <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-[12px] font-medium text-foreground">{p.countryName}</span></span>
+        </div>
+        <div className="mt-1">Permit <b>{p.permitRef}</b>, valid until {p.permitExpiresOn}</div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder="Note for the owner (needed to refuse)" value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
-          <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'accept')}><CheckCircle2 size={14} /> Accept</button>
-          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')}><XCircle size={14} /> Refuse</button>
+          {p.file
+            ? <button type="button" className={quiet} onClick={() => setOpen(open === p.id ? '' : p.id)} data-testid={`permit-open-${p.id}`}>{open === p.id ? 'Hide permit' : 'Open permit'}</button>
+            : <span className="text-amber-600">No document attached</span>}
+          <span className={`text-[13px] ${p.flagged ? 'text-destructive' : 'text-emerald-600'}`}>{p.flagged ? `${p.flagged} thing${p.flagged === 1 ? '' : 's'} to look at` : 'Automatic checks found nothing wrong'}</span>
+        </div>
+        {open === p.id && p.file && <PermitViewer screenId={p.id} name={p.file.name} onClose={() => setOpen('')} />}
+        <ul className="mt-3 grid gap-1.5 sm:grid-cols-2" data-testid={`permit-checks-${p.id}`}>
+          {p.checks.map((c) => <li key={c.id} className="flex gap-2">
+            {c.ok === true ? <CheckCircle2 size={15} className={`mt-0.5 shrink-0 ${checkTone(c.ok)}`} /> : c.ok === false ? <XCircle size={15} className={`mt-0.5 shrink-0 ${checkTone(c.ok)}`} /> : <AlertTriangle size={15} className={`mt-0.5 shrink-0 ${checkTone(c.ok)}`} />}
+            <span><span className="font-medium">{c.title}</span><span className="block text-[13px] text-muted-foreground">{c.detail}</span></span>
+          </li>)}
+        </ul>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder="Note for the owner (needed to refuse)" value={notes[p.id] ?? ''} onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })} maxLength={400} data-testid={`permit-note-${p.id}`} />
+          <button className={primary} disabled={busy === p.id} onClick={() => void act(p.id, 'accept')} data-testid={`permit-accept-${p.id}`}><CheckCircle2 size={14} /> Accept</button>
+          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === p.id} onClick={() => void act(p.id, 'refuse')} data-testid={`permit-refuse-${p.id}`}><XCircle size={14} /> Refuse</button>
         </div>
       </div>)}
     </div>

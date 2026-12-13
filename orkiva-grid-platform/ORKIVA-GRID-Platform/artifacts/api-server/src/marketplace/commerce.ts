@@ -163,7 +163,7 @@ export async function setListing(session: SessionClaims, screenId: string, input
   const slots = input.slots === undefined ? existing?.data.slots ?? 6 : Math.round(Number(input.slots));
   if (!Number.isFinite(slots) || slots < 1 || slots > 20) throw new GovernanceError(422, "SLOTS_INVALID", "A screen can rotate between 1 and 20 ads");
   if (input.country !== undefined && !isCountry(input.country)) throw new GovernanceError(422, "COUNTRY_INVALID", "ORKIVA sells screens in the UAE, Saudi Arabia and Qatar");
-  const country = isCountry(input.country) ? input.country : countryOr(existing?.data.country);
+  const country = isCountry(input.country) ? input.country : countryOr(existing?.data.country ?? screen.country);
   const place = COUNTRIES[country];
   let latitude = existing?.data.latitude ?? null;
   let longitude = existing?.data.longitude ?? null;
@@ -219,12 +219,14 @@ export async function listListings(session: SessionClaims) {
   const active = await activeBookings();
   const at = now();
   const counts = await loadCounts(at);
+  const files = new Map((await governanceStore().listPermitFiles()).map((f) => [f.screenId, { name: f.fileName, mime: f.mime, size: f.size, uploadedAt: f.uploadedAt }]));
   return Promise.all(screens.map(async (screen) => {
     const listing = listings.get(screen.id) ?? null;
     return {
       screenId: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName,
       permitStatus: permitStatus(screen, at), permitRef: screen.permitRef, permitExpiresOn: screen.permitExpiresOn,
       permitReviewNote: screen.permitReview === "refused" ? screen.permitReviewNote ?? null : null, listing,
+      country: screen.country, permitFile: files.get(screen.id) ?? null,
       bookedNow: slotsTaken(active, screen.id, at, new Date(at.getTime() + DAY)),
       reach: await reachFor(screen, listing?.audience, detailsOf(listing).openHours, at, counts),
       ...placeFor(screen, listing),

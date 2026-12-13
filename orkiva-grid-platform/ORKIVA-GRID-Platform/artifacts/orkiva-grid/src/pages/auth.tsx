@@ -112,6 +112,34 @@ function AuthMark() {
   );
 }
 
+/**
+ * The second way in: Sign in with UAE PASS. Shown only once UAE PASS has approved ORKIVA and the server is set up.
+ * It uses the official button artwork from the UAE PASS developer kit (public/uaepass/), as its design guidelines require,
+ * and falls back to the plain label while that file isn't there.
+ */
+function UaePassButton() {
+  const [artwork, setArtwork] = useState(true);
+  return (
+    <div className="mt-5" data-testid="uaepass">
+      <div className="mb-4 flex items-center gap-3 text-[13px] text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" />
+      </div>
+      <a
+        href={apiUrl("/api/auth/uaepass/start?lang=en")}
+        className="flex min-h-12 w-full items-center justify-center rounded-xl border border-foreground/80 bg-background px-4 py-2 text-[14px] font-semibold text-foreground hover:bg-muted"
+        aria-label="Sign in with UAE PASS"
+        data-testid="button-uaepass"
+      >
+        {artwork ? (
+          <img src="/uaepass/sign-in-with-uaepass-en.svg" alt="Sign in with UAE PASS" className="h-8" onError={() => setArtwork(false)} />
+        ) : (
+          "Sign in with UAE PASS"
+        )}
+      </a>
+    </div>
+  );
+}
+
 export function AuthPage({
   mode = "sign-in",
 }: {
@@ -170,6 +198,10 @@ export function AuthPage({
     );
     if (!token) return;
     window.sessionStorage.setItem("orkiva-session-token", token);
+    // Signing out later also ends the UAE PASS session, as UAE PASS asks of every service.
+    if (new URLSearchParams(window.location.hash.slice(1)).get("via") === "uaepass")
+      window.sessionStorage.setItem("orkiva-signed-in-via", "uaepass");
+    else window.sessionStorage.removeItem("orkiva-signed-in-via");
     window.history.replaceState(
       {},
       document.title,
@@ -191,10 +223,30 @@ export function AuthPage({
       .catch(() => {
         window.sessionStorage.removeItem("orkiva-session-token");
         setError(
-          "Microsoft sign-in completed, but the ORKIVA session could not be verified. Please try again.",
+          "You signed in, but the ORKIVA session could not be verified. Please try again.",
         );
       });
   }, [authEntry.returnTo]);
+  const [uaePassOn, setUaePassOn] = useState(false);
+  useEffect(() => {
+    fetch(apiUrl("/api/auth/options"))
+      .then((response) => (response.ok ? response.json() : null))
+      .then((options: { uaePass?: boolean } | null) => setUaePassOn(Boolean(options?.uaePass)))
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    // UAE PASS's own wording for each case, from its design guidelines.
+    const code = new URLSearchParams(window.location.search).get("uaepass_error");
+    if (!code) return;
+    const messages: Record<string, string> = {
+      cancelled: "User cancelled the login.",
+      sop1: "You are not eligible to access this service. Your account is either not upgraded or you have a visitor account. Please contact ORKIVA GRID to access the services.",
+      not_registered: "This Service is only for registered users, please contact ORKIVA GRID in order to access the services",
+      suspended: "This ORKIVA GRID account is suspended. Contact ORKIVA support.",
+    };
+    setError(messages[code] ?? "Something went wrong during the login, please try again later!");
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }, []);
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("oidc_error");
     if (!code) return;
@@ -478,6 +530,7 @@ export function AuthPage({
                           Forgot password?
                         </Link>
                       </div>
+                      {uaePassOn && !challenge && <UaePassButton />}
                       {isReferenceSandbox ? (
                         <div className="mt-4 grid grid-cols-2 gap-2">
                           <Link
