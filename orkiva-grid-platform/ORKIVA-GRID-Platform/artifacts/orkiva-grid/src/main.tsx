@@ -1,3 +1,4 @@
+import '@fontsource-variable/inter';
 import { createRoot } from 'react-dom/client';
 
 import App from './App';
@@ -9,7 +10,7 @@ import { setBaseUrl } from '@workspace/api-client-react';
 import './index.css';
 
 const storedTheme = window.localStorage.getItem('orkiva-theme');
-document.documentElement.classList.toggle('dark', storedTheme !== 'light');
+document.documentElement.classList.toggle('dark', storedTheme === 'dark');
 setBaseUrl(apiOrigin || null);
 initializePwa();
 

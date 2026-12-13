@@ -1,0 +1,467 @@
+import { databaseConfigured, getPool } from "@workspace/db";
+import type { ApprovalClaims } from "./token";
+import { chainEntries, type LedgerEntry, type LedgerFields } from "./ledger";
+
+export type ScreenRecord = {
+  id: string;
+  name: string;
+  area: string;
+  venue: string;
+  ownerOrganizationId: string;
+  ownerOrganizationName: string;
+  permitRef: string | null;
+  permitExpiresOn: string | null;
+  deviceSecretHash: string;
+  registeredAt: string;
+  registeredBy: string;
+  lastSeenAt: string | null;
+  lastReport: { playingTid: string | null; playerVersion: string | null; canVerify: boolean | null } | null;
+  /** A government reviewer checks the permit before ads can be booked on the screen. */
+  permitReview: "pending" | "accepted" | "refused";
+  permitReviewedAt: string | null;
+  permitReviewedBy: string | null;
+  permitReviewNote: string | null;
+  /** The country the screen is in. Its government office checks the permit. */
+  country: "AE" | "SA" | "QA";
+};
+
+/** The permit itself, as the owner sent it: a PDF or a photo. */
+export type PermitFile = {
+  screenId: string;
+  fileName: string;
+  mime: "application/pdf" | "image/png" | "image/jpeg" | "image/webp";
+  sha256: string;
+  size: number;
+  bytes: Buffer;
+  uploadedAt: string;
+  uploadedBy: string;
+};
+export type PermitFileInfo = Omit<PermitFile, "bytes">;
+
+export type PermitReview = Pick<ScreenRecord, "permitReview" | "permitReviewedAt" | "permitReviewedBy" | "permitReviewNote">;
+
+export type CreativeRecord = {
+  id: string;
+  title: string;
+  mime: string;
+  sha256: string;
+  bytes: Buffer;
+  organizationId: string;
+  uploadedBy: string;
+  uploadedAt: string;
+};
+
+export type ApprovalRecord = {
+  tid: string;
+  token: string;
+  claims: ApprovalClaims;
+  status: "active" | "pulled";
+  issuedBy: string;
+  issuedAt: string;
+  pulledBy: string | null;
+  pulledAt: string | null;
+  pullReason: string | null;
+};
+
+export type GovernanceAction = {
+  id: string;
+  actorId: string;
+  actorName: string;
+  action: string;
+  subject: string;
+  detail: Record<string, unknown>;
+  at: string;
+};
+
+export interface GovernanceStore {
+  mode: "postgresql" | "memory";
+  insertScreen(screen: ScreenRecord): Promise<void>;
+  getScreen(id: string): Promise<ScreenRecord | null>;
+  listScreens(): Promise<ScreenRecord[]>;
+  touchScreen(id: string, at: string, report: ScreenRecord["lastReport"]): Promise<void>;
+  /** A new permit number and expiry; the check starts again. */
+  setPermit(id: string, permitRef: string | null, permitExpiresOn: string | null): Promise<void>;
+  reviewPermit(id: string, review: PermitReview): Promise<void>;
+  /** One file per screen; a new one replaces the old. */
+  putPermitFile(file: PermitFile): Promise<void>;
+  getPermitFile(screenId: string): Promise<PermitFile | null>;
+  /** Every permit file's details, without the bytes. */
+  listPermitFiles(): Promise<PermitFileInfo[]>;
+  insertCreative(creative: CreativeRecord): Promise<void>;
+  getCreative(id: string): Promise<CreativeRecord | null>;
+  /** Newest first. With an organization, every creative it owns (no global cap pushes them out). */
+  listCreatives(organizationId?: string): Promise<Array<Omit<CreativeRecord, "bytes">>>;
+  insertApproval(approval: ApprovalRecord): Promise<void>;
+  getApproval(tid: string): Promise<ApprovalRecord | null>;
+  /** Every approval still in force, plus the most recent others (for the regulator's view). */
+  listApprovals(): Promise<ApprovalRecord[]>;
+  /** Every approval that names this screen, with no cap, for what the screen may play. */
+  listApprovalsForScreen(screenId: string): Promise<ApprovalRecord[]>;
+  pullApproval(tid: string, by: string, at: string, reason: string): Promise<ApprovalRecord | null>;
+  appendLedger(drafts: LedgerFields[]): Promise<LedgerEntry[]>;
+  listLedger(filter: { screenId?: string; tid?: string; afterSeq?: number; limit: number; order: "asc" | "desc" }): Promise<LedgerEntry[]>;
+  recordAction(action: GovernanceAction): Promise<void>;
+  listActions(limit: number): Promise<GovernanceAction[]>;
+  /** Plays added up by screen, approval and outcome, for results and reports. */
+  playTotals(filter: { from?: string; to?: string; tids?: string[] }): Promise<PlayTotal[]>;
+}
+
+export type PlayTotal = { screenId: string; tid: string | null; outcome: "played" | "violation"; plays: number; durationMs: number; lastPlayedAt: string };
+
+function addUp(entries: LedgerEntry[]): PlayTotal[] {
+  const totals = new Map<string, PlayTotal>();
+  for (const entry of entries) {
+    const key = `${entry.screenId}|${entry.tid ?? ""}|${entry.outcome}`;
+    const found = totals.get(key) ?? { screenId: entry.screenId, tid: entry.tid, outcome: entry.outcome, plays: 0, durationMs: 0, lastPlayedAt: entry.playedAt };
+    found.plays += 1;
+    found.durationMs += entry.durationMs;
+    if (entry.playedAt > found.lastPlayedAt) found.lastPlayedAt = entry.playedAt;
+    totals.set(key, found);
+  }
+  return [...totals.values()];
+}
+
+// ------------------------------------------------------------------ memory
+
+export function createMemoryStore(): GovernanceStore {
+  const screens = new Map<string, ScreenRecord>();
+  const creatives = new Map<string, CreativeRecord>();
+  const permitFiles = new Map<string, PermitFile>();
+  const approvals = new Map<string, ApprovalRecord>();
+  const ledger: LedgerEntry[] = [];
+  const actions: GovernanceAction[] = [];
+  return {
+    mode: "memory",
+    async insertScreen(screen) {
+      if (screens.has(screen.id)) throw new Error("A screen with this id is already registered");
+      screens.set(screen.id, { ...screen });
+    },
+    async getScreen(id) {
+      const found = screens.get(id);
+      return found ? { ...found } : null;
+    },
+    async listScreens() {
+      return [...screens.values()].map((screen) => ({ ...screen }));
+    },
+    async touchScreen(id, at, report) {
+      const found = screens.get(id);
+      if (found) screens.set(id, { ...found, lastSeenAt: at, lastReport: report ?? found.lastReport });
+    },
+    async setPermit(id, permitRef, permitExpiresOn) {
+      const found = screens.get(id);
+      if (found) screens.set(id, { ...found, permitRef, permitExpiresOn, permitReview: "pending", permitReviewedAt: null, permitReviewedBy: null, permitReviewNote: null });
+    },
+    async reviewPermit(id, review) {
+      const found = screens.get(id);
+      if (found) screens.set(id, { ...found, ...review });
+    },
+    async putPermitFile(file) {
+      if (screens.has(file.screenId)) permitFiles.set(file.screenId, { ...file });
+    },
+    async getPermitFile(screenId) {
+      const found = permitFiles.get(screenId);
+      return found ? { ...found } : null;
+    },
+    async listPermitFiles() {
+      return [...permitFiles.values()].map(({ bytes: _bytes, ...rest }) => rest);
+    },
+    async insertCreative(creative) {
+      creatives.set(creative.id, creative);
+    },
+    async getCreative(id) {
+      return creatives.get(id) ?? null;
+    },
+    async listCreatives(organizationId) {
+      return [...creatives.values()].filter((c) => !organizationId || c.organizationId === organizationId).map(({ bytes: _bytes, ...rest }) => rest);
+    },
+    async insertApproval(approval) {
+      approvals.set(approval.tid, { ...approval });
+    },
+    async getApproval(tid) {
+      const found = approvals.get(tid);
+      return found ? { ...found } : null;
+    },
+    async listApprovals() {
+      return [...approvals.values()].map((approval) => ({ ...approval })).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+    },
+    async listApprovalsForScreen(screenId) {
+      return [...approvals.values()]
+        .filter((approval) => approval.claims.screens.includes(screenId))
+        .map((approval) => ({ ...approval }))
+        .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+    },
+    async pullApproval(tid, by, at, reason) {
+      const found = approvals.get(tid);
+      if (!found || found.status !== "active") return null;
+      const updated: ApprovalRecord = { ...found, status: "pulled", pulledBy: by, pulledAt: at, pullReason: reason };
+      approvals.set(tid, updated);
+      return { ...updated };
+    },
+    async appendLedger(drafts) {
+      const last = ledger.at(-1) ?? null;
+      const entries = chainEntries(last, drafts);
+      ledger.push(...entries);
+      return entries;
+    },
+    async listLedger({ screenId, tid, afterSeq, limit, order }) {
+      const filtered = ledger.filter((entry) =>
+        (!screenId || entry.screenId === screenId) && (!tid || entry.tid === tid) && (afterSeq === undefined || entry.seq > afterSeq));
+      const sorted = order === "desc" ? [...filtered].reverse() : filtered;
+      return sorted.slice(0, limit).map((entry) => ({ ...entry }));
+    },
+    async recordAction(action) {
+      actions.push(action);
+    },
+    async listActions(limit) {
+      return [...actions].reverse().slice(0, limit);
+    },
+    async playTotals({ from, to, tids }) {
+      return addUp(ledger.filter((entry) =>
+        (!from || entry.playedAt >= from) && (!to || entry.playedAt < to) && (!tids || (entry.tid !== null && tids.includes(entry.tid)))));
+    },
+  };
+}
+
+// ------------------------------------------------------------------ postgres
+
+type Row = Record<string, unknown>;
+const iso = (value: unknown): string | null => (value instanceof Date ? value.toISOString() : value == null ? null : String(value));
+const dateOnly = (value: unknown): string | null => {
+  if (value == null) return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+};
+
+function screenFromRow(row: Row): ScreenRecord {
+  return {
+    id: String(row.id), name: String(row.name), area: String(row.area), venue: String(row.venue),
+    ownerOrganizationId: String(row.owner_organization_id), ownerOrganizationName: String(row.owner_organization_name),
+    permitRef: (row.permit_ref as string | null) ?? null, permitExpiresOn: dateOnly(row.permit_expires_on),
+    deviceSecretHash: String(row.device_secret_hash), registeredAt: iso(row.registered_at) ?? "", registeredBy: String(row.registered_by),
+    lastSeenAt: iso(row.last_seen_at), lastReport: (row.last_report as ScreenRecord["lastReport"]) ?? null,
+    permitReview: (row.permit_review as ScreenRecord["permitReview"]) ?? "pending",
+    permitReviewedAt: iso(row.permit_reviewed_at), permitReviewedBy: (row.permit_reviewed_by as string | null) ?? null,
+    permitReviewNote: (row.permit_review_note as string | null) ?? null,
+    country: row.country === "SA" || row.country === "QA" ? row.country : "AE",
+  };
+}
+
+function permitFileInfo(row: Row): PermitFileInfo {
+  return {
+    screenId: String(row.screen_id), fileName: String(row.file_name), mime: row.mime as PermitFile["mime"], sha256: String(row.sha256),
+    size: Number(row.size), uploadedAt: iso(row.uploaded_at) ?? "", uploadedBy: String(row.uploaded_by),
+  };
+}
+
+function approvalFromRow(row: Row): ApprovalRecord {
+  return {
+    tid: String(row.tid), token: String(row.token), claims: row.claims as ApprovalClaims, status: row.status as ApprovalRecord["status"],
+    issuedBy: String(row.issued_by), issuedAt: iso(row.issued_at) ?? "", pulledBy: (row.pulled_by as string | null) ?? null,
+    pulledAt: iso(row.pulled_at), pullReason: (row.pull_reason as string | null) ?? null,
+  };
+}
+
+function ledgerFromRow(row: Row): LedgerEntry {
+  return {
+    seq: Number(row.seq), screenId: String(row.screen_id), tid: (row.tid as string | null) ?? null, creativeSha256: String(row.creative_sha256),
+    playedAt: String(row.played_at), durationMs: Number(row.duration_ms), outcome: row.outcome as LedgerEntry["outcome"],
+    reason: (row.reason as string | null) ?? null, recordedAt: String(row.recorded_at), prevHash: String(row.prev_hash), hash: String(row.hash),
+  };
+}
+
+export function createPostgresStore(): GovernanceStore {
+  const pool = () => getPool();
+  return {
+    mode: "postgresql",
+    async insertScreen(s) {
+      await pool().query(
+        `insert into governance_screens(id,name,area,venue,owner_organization_id,owner_organization_name,permit_ref,permit_expires_on,device_secret_hash,registered_at,registered_by,
+           permit_review,permit_reviewed_at,permit_reviewed_by,permit_review_note,country)
+         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+        [s.id, s.name, s.area, s.venue, s.ownerOrganizationId, s.ownerOrganizationName, s.permitRef, s.permitExpiresOn, s.deviceSecretHash, s.registeredAt, s.registeredBy,
+          s.permitReview, s.permitReviewedAt, s.permitReviewedBy, s.permitReviewNote, s.country],
+      );
+    },
+    async getScreen(id) {
+      const result = await pool().query(`select * from governance_screens where id=$1`, [id]);
+      return result.rows[0] ? screenFromRow(result.rows[0]) : null;
+    },
+    async listScreens() {
+      const result = await pool().query(`select * from governance_screens order by registered_at`);
+      return result.rows.map(screenFromRow);
+    },
+    async touchScreen(id, at, report) {
+      await pool().query(
+        `update governance_screens set last_seen_at=$2, last_report=coalesce($3::jsonb,last_report) where id=$1`,
+        [id, at, report ? JSON.stringify(report) : null],
+      );
+    },
+    async setPermit(id, permitRef, permitExpiresOn) {
+      await pool().query(
+        `update governance_screens set permit_ref=$2, permit_expires_on=$3, permit_review='pending',
+           permit_reviewed_at=null, permit_reviewed_by=null, permit_review_note=null where id=$1`,
+        [id, permitRef, permitExpiresOn],
+      );
+    },
+    async reviewPermit(id, review) {
+      await pool().query(
+        `update governance_screens set permit_review=$2, permit_reviewed_at=$3, permit_reviewed_by=$4, permit_review_note=$5 where id=$1`,
+        [id, review.permitReview, review.permitReviewedAt, review.permitReviewedBy, review.permitReviewNote],
+      );
+    },
+    async putPermitFile(f) {
+      await pool().query(
+        `insert into governance_permit_files(screen_id,file_name,mime,sha256,size,bytes,uploaded_at,uploaded_by) values($1,$2,$3,$4,$5,$6,$7,$8)
+         on conflict (screen_id) do update set file_name=excluded.file_name, mime=excluded.mime, sha256=excluded.sha256, size=excluded.size,
+           bytes=excluded.bytes, uploaded_at=excluded.uploaded_at, uploaded_by=excluded.uploaded_by`,
+        [f.screenId, f.fileName, f.mime, f.sha256, f.size, f.bytes, f.uploadedAt, f.uploadedBy],
+      );
+    },
+    async getPermitFile(screenId) {
+      const result = await pool().query(`select * from governance_permit_files where screen_id=$1`, [screenId]);
+      const row = result.rows[0];
+      return row ? { ...permitFileInfo(row), bytes: row.bytes as Buffer } : null;
+    },
+    async listPermitFiles() {
+      const result = await pool().query(`select screen_id,file_name,mime,sha256,size,uploaded_at,uploaded_by from governance_permit_files`);
+      return result.rows.map(permitFileInfo);
+    },
+    async insertCreative(c) {
+      await pool().query(
+        `insert into governance_creatives(id,title,mime,sha256,bytes,organization_id,uploaded_by,uploaded_at) values($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [c.id, c.title, c.mime, c.sha256, c.bytes, c.organizationId, c.uploadedBy, c.uploadedAt],
+      );
+    },
+    async getCreative(id) {
+      const result = await pool().query(`select * from governance_creatives where id=$1`, [id]);
+      const row = result.rows[0];
+      if (!row) return null;
+      return {
+        id: String(row.id), title: String(row.title), mime: String(row.mime), sha256: String(row.sha256), bytes: row.bytes as Buffer,
+        organizationId: String(row.organization_id), uploadedBy: String(row.uploaded_by), uploadedAt: iso(row.uploaded_at) ?? "",
+      };
+    },
+    async listCreatives(organizationId) {
+      const result = organizationId
+        ? await pool().query(`select id,title,mime,sha256,organization_id,uploaded_by,uploaded_at from governance_creatives where organization_id=$1 order by uploaded_at desc`, [organizationId])
+        : await pool().query(`select id,title,mime,sha256,organization_id,uploaded_by,uploaded_at from governance_creatives order by uploaded_at desc limit 500`);
+      return result.rows.map((row) => ({
+        id: String(row.id), title: String(row.title), mime: String(row.mime), sha256: String(row.sha256),
+        organizationId: String(row.organization_id), uploadedBy: String(row.uploaded_by), uploadedAt: iso(row.uploaded_at) ?? "",
+      }));
+    },
+    async insertApproval(a) {
+      await pool().query(
+        `insert into governance_approvals(tid,token,claims,status,issued_by,issued_at) values($1,$2,$3::jsonb,$4,$5,$6)`,
+        [a.tid, a.token, JSON.stringify(a.claims), a.status, a.issuedBy, a.issuedAt],
+      );
+    },
+    async getApproval(tid) {
+      const result = await pool().query(`select * from governance_approvals where tid=$1`, [tid]);
+      return result.rows[0] ? approvalFromRow(result.rows[0]) : null;
+    },
+    async listApprovals() {
+      // Approvals still in force are never cut off by the cap, so the regulator can always see and pull them.
+      const result = await pool().query(
+        `select * from governance_approvals where status='active' and (claims->>'validTo')::timestamptz > now()
+         union all
+         (select * from governance_approvals where not (status='active' and (claims->>'validTo')::timestamptz > now())
+          order by issued_at desc limit 1000)`,
+      );
+      return result.rows.map(approvalFromRow).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+    },
+    async listApprovalsForScreen(screenId) {
+      const result = await pool().query(
+        `select * from governance_approvals where claims->'screens' ? $1 order by issued_at desc`,
+        [screenId],
+      );
+      return result.rows.map(approvalFromRow);
+    },
+    async pullApproval(tid, by, at, reason) {
+      const result = await pool().query(
+        `update governance_approvals set status='pulled',pulled_by=$2,pulled_at=$3,pull_reason=$4 where tid=$1 and status='active' returning *`,
+        [tid, by, at, reason],
+      );
+      return result.rows[0] ? approvalFromRow(result.rows[0]) : null;
+    },
+    async appendLedger(drafts) {
+      if (!drafts.length) return [];
+      const client = await pool().connect();
+      try {
+        await client.query("begin");
+        // One writer at a time keeps the chain in order.
+        await client.query("select pg_advisory_xact_lock($1)", [731946377]);
+        const head = await client.query(`select seq,hash from governance_ledger order by seq desc limit 1`);
+        const previous = head.rows[0] ? { seq: Number(head.rows[0].seq), hash: String(head.rows[0].hash) } : null;
+        const entries = chainEntries(previous, drafts);
+        for (const e of entries) {
+          await client.query(
+            `insert into governance_ledger(seq,screen_id,tid,creative_sha256,played_at,duration_ms,outcome,reason,recorded_at,prev_hash,hash)
+             values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            [e.seq, e.screenId, e.tid, e.creativeSha256, e.playedAt, e.durationMs, e.outcome, e.reason, e.recordedAt, e.prevHash, e.hash],
+          );
+        }
+        await client.query("commit");
+        return entries;
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+    async listLedger({ screenId, tid, afterSeq, limit, order }) {
+      const where: string[] = [];
+      const params: unknown[] = [];
+      if (screenId) { params.push(screenId); where.push(`screen_id=$${params.length}`); }
+      if (tid) { params.push(tid); where.push(`tid=$${params.length}`); }
+      if (afterSeq !== undefined) { params.push(afterSeq); where.push(`seq>$${params.length}`); }
+      params.push(limit);
+      const result = await pool().query(
+        `select * from governance_ledger ${where.length ? `where ${where.join(" and ")}` : ""} order by seq ${order === "desc" ? "desc" : "asc"} limit $${params.length}`,
+        params,
+      );
+      return result.rows.map(ledgerFromRow);
+    },
+    async recordAction(a) {
+      await pool().query(
+        `insert into governance_actions(id,actor_id,actor_name,action,subject,detail,at) values($1,$2,$3,$4,$5,$6::jsonb,$7)`,
+        [a.id, a.actorId, a.actorName, a.action, a.subject, JSON.stringify(a.detail), a.at],
+      );
+    },
+    async listActions(limit) {
+      const result = await pool().query(`select * from governance_actions order by at desc limit $1`, [limit]);
+      return result.rows.map((row) => ({
+        id: String(row.id), actorId: String(row.actor_id), actorName: String(row.actor_name), action: String(row.action),
+        subject: String(row.subject), detail: row.detail as Record<string, unknown>, at: iso(row.at) ?? "",
+      }));
+    },
+    async playTotals({ from, to, tids }) {
+      const where: string[] = [];
+      const params: unknown[] = [];
+      if (from) { params.push(from); where.push(`played_at >= $${params.length}`); }
+      if (to) { params.push(to); where.push(`played_at < $${params.length}`); }
+      if (tids) { params.push(tids); where.push(`tid = any($${params.length})`); }
+      const result = await pool().query(
+        `select screen_id, tid, outcome, count(*)::int plays, coalesce(sum(duration_ms),0)::bigint duration_ms, max(played_at) last_played_at
+         from governance_ledger ${where.length ? `where ${where.join(" and ")}` : ""} group by screen_id, tid, outcome`,
+        params,
+      );
+      return result.rows.map((row) => ({
+        screenId: String(row.screen_id), tid: (row.tid as string | null) ?? null, outcome: row.outcome as PlayTotal["outcome"],
+        plays: Number(row.plays), durationMs: Number(row.duration_ms), lastPlayedAt: String(row.last_played_at),
+      }));
+    },
+  };
+}
+
+let store: GovernanceStore | null = null;
+
+export function governanceStore(): GovernanceStore {
+  if (!store) store = databaseConfigured() ? createPostgresStore() : createMemoryStore();
+  return store;
+}
+
+export function setGovernanceStoreForTests(next: GovernanceStore | null): void {
+  store = next;
+}

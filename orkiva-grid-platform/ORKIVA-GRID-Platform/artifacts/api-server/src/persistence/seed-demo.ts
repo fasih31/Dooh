@@ -13,6 +13,7 @@ const organizationNames: Record<string, [string, string]> = {
   "org-assembly-house": ["Assembly House", "publisher"],
   "org-downtown": ["Downtown Screen Network", "publisher"],
   "org-towergrid": ["TowerGrid Media", "publisher"],
+  "org-demo-authority": ["Demo Advertising Authority", "regulator"],
 };
 
 const places = [

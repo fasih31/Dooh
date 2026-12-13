@@ -21,13 +21,13 @@ type PublicSurface = {
 
 const sharedProductOutcomes = [
   "Role-specific operating views",
-  "Governed AI with human authority",
+  "AI suggests, a person decides",
   "Evidence-linked audit trail",
 ];
 const sharedLegalOutcomes = [
   "Plain-language summary",
   "Version and effective date",
-  "Downloadable governed record",
+  "A copy you can download",
 ];
 
 export const publicSurfaces: Record<string, PublicSurface> = {
@@ -78,7 +78,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
   "/solutions/venue-owners": {
     code: "W-010",
     category: "Solution",
-    title: "Turn venue attention into governed revenue",
+    title: "Turn venue attention into steady income",
     description:
       "List venue media, control availability and content, monitor delivery and reconcile revenue.",
     outcomes: [
@@ -140,7 +140,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Infrastructure",
     title: "ORKIVA Exchange",
     description:
-      "A governed transaction layer for direct, guaranteed, private-marketplace and programmatic physical media.",
+      "One place to buy for direct, guaranteed, private-marketplace and programmatic physical media.",
     outcomes: [
       "Deal and order lifecycle",
       "Approval and reservation policy",
@@ -188,7 +188,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Measurement",
     title: "Physical-to-Digital Commerce",
     description:
-      "Create governed QR, NFC and WebAR journeys, then measure interaction and conversion without unnecessary identity.",
+      "Create QR, NFC and WebAR journeys, then measure interaction and conversion without unnecessary identity.",
     outcomes: [
       "Dynamic entry points",
       "Consent-aware handoff",
@@ -248,7 +248,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Platform",
     title: "Integrations",
     description:
-      "Connect CMS, identity, CRM, commerce, data, payment and measurement providers through governed contracts.",
+      "Connect CMS, identity, CRM, commerce, data, payment and measurement providers with clear agreements.",
     outcomes: [
       "Provider health and scope",
       "Credential isolation",
@@ -296,7 +296,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Publisher",
     title: "Become a publisher",
     description:
-      "Create a media-owner workspace, verify your organization and prepare inventory for governed demand.",
+      "Create a media-owner workspace, verify your organization and prepare inventory for brands to book.",
     outcomes: [
       "KYB and contract readiness",
       "Asset onboarding plan",
@@ -332,7 +332,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Resources",
     title: "ORKIVA GRID Journal",
     description:
-      "Perspectives on physical advertising infrastructure, governed AI, media operations and measurable outcomes.",
+      "Perspectives on physical advertising infrastructure, careful AI, media operations and measurable outcomes.",
     outcomes: ["Product thinking", "Market analysis", "Engineering and trust"],
   },
   "/case-studies": {
@@ -364,7 +364,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Company",
     title: "About ORKIVA GRID",
     description:
-      "We are building the governed operating infrastructure for intelligent physical advertising.",
+      "We are building the operating system for intelligent physical advertising.",
     outcomes: [
       "Mission and principles",
       "Platform and market perspective",
@@ -575,138 +575,86 @@ export function PublicCatalogueRoute() {
         ? BookOpen
         : Layers3;
   return (
-    <div className="min-h-screen bg-[#070812] text-white">
-      <header className="border-b border-white/[.08] bg-[#070812]/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-[70px] max-w-[1440px] items-center justify-between px-5 lg:px-8">
-          <Link href="/">
-            <DetailLogo />
-          </Link>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/product"
-              className="hidden text-[10px] font-bold text-white/45 hover:text-white sm:block"
+    <CalmFrame>
+      <article className="mx-auto max-w-[720px] px-5 py-16 sm:py-24">
+        <p className="text-[13px] text-neutral-500">{surface.category}</p>
+        <h1 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-.02em] text-neutral-900 sm:text-[42px]">
+          {surface.title}
+        </h1>
+        <p className="mt-4 text-[16px] leading-7 text-neutral-600">
+          {surface.description}
+        </p>
+        <ul className="mt-8 space-y-3">
+          {surface.outcomes.map((outcome) => (
+            <li
+              key={outcome}
+              className="flex items-start gap-3 text-[15px] text-neutral-800"
             >
-              Product
-            </Link>
+              <CheckCircle2
+                size={18}
+                className="mt-0.5 shrink-0 text-neutral-400"
+              />
+              {outcome}
+            </li>
+          ))}
+        </ul>
+        {isLegal && (
+          <p className="mt-10 rounded-xl bg-neutral-50 p-4 text-[14px] leading-6 text-neutral-600">
+            This is a short summary. The full text is being finalised. If you
+            have a question about it, write to us and we&apos;ll answer.
+          </p>
+        )}
+        <div className="mt-10 flex flex-wrap gap-3">
+          <Link
+            href={isLegal ? "/contact" : "/create-account"}
+            className="inline-flex items-center gap-2 rounded-full bg-neutral-900 px-5 py-2.5 text-[14px] font-medium text-white"
+          >
+            {isLegal ? "Ask a question" : "Get started"}{" "}
+            <ArrowRight size={15} />
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 rounded-full border border-neutral-200 px-5 py-2.5 text-[14px] font-medium text-neutral-700"
+          >
+            Back to home
+          </Link>
+        </div>
+      </article>
+    </CalmFrame>
+  );
+}
+
+function CalmFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen flex-col bg-white text-neutral-900">
+      <header className="border-b border-neutral-100">
+        <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between px-5">
+          <Link href="/" className="text-[15px] font-semibold tracking-[-.02em]">
+            ORKIVA GRID
+          </Link>
+          <div className="flex items-center gap-2">
             <Link
               href="/sign-in"
-              className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold text-white/70"
+              className="rounded-full px-3 py-2 text-[14px] text-neutral-600 hover:text-neutral-900"
             >
               Sign in
             </Link>
             <Link
-              href="/contact"
-              className="rounded-lg bg-[#7457ff] px-3 py-2 text-[10px] font-bold"
+              href="/create-account"
+              className="rounded-full bg-neutral-900 px-4 py-2 text-[14px] font-medium text-white"
             >
-              Talk to ORKIVA
+              Get started
             </Link>
           </div>
         </div>
       </header>
-      <main>
-        <section className="relative overflow-hidden border-b border-white/[.08]">
-          <div className="absolute inset-0 opacity-[.14] [background-image:linear-gradient(rgba(255,255,255,.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.08)_1px,transparent_1px)] [background-size:48px_48px]" />
-          <div className="absolute right-[10%] top-[10%] h-96 w-96 rounded-full bg-[#7457ff]/20 blur-3xl" />
-          <div className="relative mx-auto grid max-w-[1440px] items-center gap-14 px-5 py-20 lg:grid-cols-[1.08fr_.92fr] lg:px-8 lg:py-28">
-            <div>
-              <div className="font-mono text-[9px] uppercase tracking-[.2em] text-[#2dd4bf]">
-                {surface.code} · {surface.category}
-              </div>
-              <h1 className="mt-5 max-w-3xl text-[clamp(42px,6vw,76px)] font-extrabold leading-[.98] tracking-[-.07em]">
-                {surface.title}
-              </h1>
-              <p className="mt-6 max-w-2xl text-[15px] leading-7 text-white/48">
-                {surface.description}
-              </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link
-                  href={isLegal ? "/contact-us" : "/create-account"}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#7457ff] px-5 py-3 text-[11px] font-extrabold"
-                >
-                  {isLegal
-                    ? "Contact the responsible team"
-                    : "Create your workspace"}{" "}
-                  <ArrowRight size={14} />
-                </Link>
-                <Link
-                  href="/book-demo"
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/12 px-5 py-3 text-[11px] font-bold text-white/65"
-                >
-                  Book a walkthrough <ChevronRight size={14} />
-                </Link>
-              </div>
-            </div>
-            <div className="rounded-3xl border border-white/[.1] bg-[#0d0f1d] p-5 shadow-[0_32px_90px_rgba(0,0,0,.5)]">
-              <div className="flex items-center justify-between border-b border-white/[.08] pb-4">
-                <span className="font-mono text-[8px] tracking-[.16em] text-white/30">
-                  GOVERNED SURFACE
-                </span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#7457ff]/15 text-[#9b8aff]">
-                  <VisualIcon size={18} />
-                </span>
-              </div>
-              <div className="mt-5 space-y-3">
-                {surface.outcomes.map((outcome, index) => (
-                  <div
-                    key={outcome}
-                    className="flex items-center gap-3 rounded-xl border border-white/[.07] bg-white/[.025] p-4"
-                  >
-                    <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg ${index === 1 ? "bg-[#2dd4bf]/10 text-[#2dd4bf]" : "bg-[#7457ff]/12 text-[#9b8aff]"}`}
-                    >
-                      {index === 1 ? (
-                        <ShieldCheck size={15} />
-                      ) : (
-                        <CheckCircle2 size={15} />
-                      )}
-                    </span>
-                    <span className="text-[11px] font-semibold text-white/72">
-                      {outcome}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-5 grid grid-cols-3 gap-2">
-                {[
-                  ["DESKTOP", "Ready"],
-                  ["MOBILE", "Ready"],
-                  ["THEMES", "Light / Dark"],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg bg-[#090b15] p-3">
-                    <div className="font-mono text-[6px] text-white/25">
-                      {label}
-                    </div>
-                    <div className="mt-2 text-[8px] font-bold text-[#2dd4bf]">
-                      {value}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-        <section className="mx-auto max-w-[1100px] px-5 py-20 text-center">
-          <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#7457ff]/12 text-[#9b8aff]">
-            <Sparkles size={20} />
-          </span>
-          <h2 className="mt-5 text-[30px] font-extrabold tracking-[-.05em]">
-            Connected to the same governed GRID
-          </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-[12px] leading-6 text-white/42">
-            This surface inherits the ORKIVA design system, localization and
-            accessibility foundations, responsive behavior, permission model and
-            audit vocabulary.
-          </p>
-        </section>
-      </main>
-      <footer className="border-t border-white/[.08] px-5 py-8">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <DetailLogo />
-          <div className="flex flex-wrap gap-4 text-[9px] text-white/30">
-            <Link href="/legal/privacy">Privacy</Link>
-            <Link href="/legal/terms">Terms</Link>
-            <Link href="/legal/security-disclosure">Security disclosure</Link>
-          </div>
+      <main className="flex-1">{children}</main>
+      <footer className="border-t border-neutral-100">
+        <div className="mx-auto flex max-w-[1100px] flex-wrap gap-5 px-5 py-6 text-[13px] text-neutral-500">
+          <Link href="/legal/privacy">Privacy</Link>
+          <Link href="/legal/terms">Terms</Link>
+          <Link href="/legal/security-disclosure">Report a problem</Link>
+          <Link href="/contact">Contact</Link>
         </div>
       </footer>
     </div>
@@ -715,32 +663,30 @@ export function PublicCatalogueRoute() {
 
 function PublicNotFound() {
   return (
-    <div className="pg-404-page">
-      <header>
-        <Link href="/">
-          <DetailLogo />
-        </Link>
-        <span className="pg-live">Grid online</span>
-      </header>
-      <main>
-        <div className="pg-radar" aria-hidden="true">
-          <span className="pg-radar-sweep" />
-          <span className="pg-lost-node" />
+    <CalmFrame>
+      <div className="mx-auto max-w-[560px] px-5 py-24 text-center sm:py-32">
+        <p className="text-[13px] text-neutral-500">Page not found</p>
+        <h1 className="mt-2 text-[32px] font-semibold tracking-[-.02em] text-neutral-900">
+          We couldn&apos;t find that page.
+        </h1>
+        <p className="mt-3 text-[16px] leading-7 text-neutral-600">
+          The link may be old or mistyped.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link
+            href="/"
+            className="rounded-full bg-neutral-900 px-5 py-2.5 text-[14px] font-medium text-white"
+          >
+            Go to home
+          </Link>
+          <Link
+            href="/sign-in"
+            className="rounded-full border border-neutral-200 px-5 py-2.5 text-[14px] font-medium text-neutral-700"
+          >
+            Sign in
+          </Link>
         </div>
-        <div className="pg-404-copy">
-          <span>GRID / 404 / SIGNAL LOST</span>
-          <h1>This route went dark.</h1>
-          <p>The network is live. Let’s return you to a known coordinate.</p>
-          <div>
-            <Link className="pg-button" href="/">
-              Return home
-            </Link>
-            <Link className="pg-button-ghost" href="/sign-in">
-              Open marketplace
-            </Link>
-          </div>
-        </div>
-      </main>
-    </div>
+      </div>
+    </CalmFrame>
   );
 }

@@ -3,6 +3,9 @@ import { logger } from "./lib/logger";
 import { closeDatabase } from "@workspace/db";
 import { initializeDatabase } from "./persistence/database";
 import { initializeScreenOSPersistence } from "./routes/screenos";
+import { startEmailWorker } from "./email/mailer";
+import { bootstrapAdministrator } from "./auth/accounts";
+import { purgeOldSecurityEvents, securityRecordDays } from "./security/events";
 
 const rawPort = process.env["PORT"] ?? "5000";
 
@@ -14,6 +17,15 @@ if (Number.isNaN(port) || port <= 0) {
 
 await initializeDatabase();
 await initializeScreenOSPersistence();
+await bootstrapAdministrator().catch((error) => logger.error({ err: error, event: "auth.bootstrap.failed" }, "Could not invite the first administrator"));
+startEmailWorker();
+
+// The security record is kept for a set time (one year unless ORKIVA_SECURITY_LOG_DAYS says otherwise), then removed.
+const purgeSecurityRecord = () => purgeOldSecurityEvents()
+  .then((removed) => { if (removed) logger.info({ event: "security.record.purged", count: removed, days: securityRecordDays() }, "Old security events removed"); })
+  .catch((error) => logger.error({ err: error, event: "security.record.purge_failed" }, "Old security events could not be removed"));
+void purgeSecurityRecord();
+setInterval(() => void purgeSecurityRecord(), 24 * 3_600_000).unref();
 
 const server = app.listen(port, (err) => {
   if (err) {
