@@ -22,6 +22,10 @@ import "@/site-pages.css";
 import "@/site-dark.css";
 import "@/site-rtl.css";
 import { useSiteTheme } from "@/lib/site-theme";
+import { SITE_COUNTRY } from "@/lib/site-country";
+
+/** The government page a country site points to first. */
+const GOV_PAGE = SITE_COUNTRY === "SA" ? "/government/saudi" : "/government/uae";
 import { SiteClosing, SitePageContent } from "@/pages/site-pages";
 
 export type PublicPage =
@@ -383,7 +387,7 @@ function SiteHeader({
         <a href={lh("/#how-it-works")}>{t("How it works")}</a>
         <Link href={lh("/solutions/advertisers")}>{t("For brands")}</Link>
         <Link href={lh("/solutions/publishers")}>{t("For screen owners")}</Link>
-        <Link href={lh("/government/uae")}>{t("For government")}</Link>
+        <Link href={lh(GOV_PAGE)}>{t("For government")}</Link>
         <Link href={lh("/marketplace")}>{t("Screens")}</Link>
         <Link href={lh("/pricing")}>{t("Pricing")}</Link>
       </nav>
@@ -426,7 +430,7 @@ function SiteHeader({
             { label: "How it works", href: "/#how-it-works" },
             { label: "For brands", href: "/solutions/advertisers" },
             { label: "For screen owners", href: "/solutions/publishers" },
-            { label: "For government", href: "/government/uae" },
+            { label: "For government", href: GOV_PAGE },
             { label: "Screens", href: "/marketplace" },
             { label: "Pricing", href: "/pricing" },
             { label: "Help", href: "/support" },
