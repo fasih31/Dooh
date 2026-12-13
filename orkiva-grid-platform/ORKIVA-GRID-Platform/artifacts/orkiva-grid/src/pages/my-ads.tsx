@@ -7,6 +7,8 @@ import {
 } from '@/lib/market-client';
 import { card, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { useWorkspace } from '@/lib/workspace-context';
+import { PosterProgress, ScanResults } from '@/pages/print-jobs';
+import { listInstalls } from '@/lib/market-client';
 
 /**
  * "Campaigns" for a brand is simply the ads they sent through the marketplace:
@@ -112,12 +114,15 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
   return <div className="mx-auto max-w-[1080px] space-y-5" data-testid="ad-detail">
     {back}
     <header><h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">{s.data.title}</h1>
-      <p className="mt-1 text-[13px] text-muted-foreground">{day(s.data.validFrom)} to {day(s.data.validTo)}{s.data.dailyHours ? `, ${s.data.dailyHours.start} to ${s.data.dailyHours.end} each day` : ''} · sent by {s.data.submittedBy.name}</p></header>
+      <p className="mt-1 text-[13px] text-muted-foreground">{day(s.data.validFrom)} to {day(s.data.validTo)}{s.data.dailyHours ? `, ${s.data.dailyHours.start} to ${s.data.dailyHours.end} each day` : ''} · sent by {s.data.submittedBy.name}</p>
+      {s.data.landingUrl && <p className="mt-1 break-all text-[13px] text-muted-foreground">QR codes go to {s.data.landingUrl}</p>}</header>
     <section className={`${card} divide-y divide-border p-0`}>
       {steps.map((step) => <div key={step.name} className="grid gap-1 p-4 sm:grid-cols-[180px_160px_1fr] sm:gap-4"><b className="text-[13px]">{step.name}</b><span className="text-[13px] font-semibold">{step.state}</span><span className="text-[14px] text-muted-foreground">{step.detail}</span></div>)}
     </section>
     {s.data.check.findings.length > 0 && <section className={card}><b className="text-[13px]">What the content check found</b><ul className="mt-2 space-y-2 text-[14px]">{s.data.check.findings.map((f) => <li key={f.ruleId}><b>{f.title}.</b> <span className="text-muted-foreground">{f.detail} Fix: {f.fix}</span></li>)}</ul></section>}
     {(s.status === 'refused' || s.status === 'cancelled') && <Link href="/send-ad" className={primary}><Send size={14} /> Send a new version</Link>}
+    {s.status === 'approved' && <PosterProgress submissionId={s.id} />}
+    {s.status !== 'refused' && s.data.links?.length ? <ScanResults submissionId={s.id} /> : null}
     {s.status === 'approved' && <Measure submissionId={s.id} />}
     <CancelAd ad={ad} onDone={refresh} />
   </div>;
@@ -258,6 +263,8 @@ export function OwnerHome() {
   const screens = useLoad(() => listListings().then((r) => r.screens));
   const money = useLoad(() => ownerEarnings());
   const bookings = useLoad(() => listBookings().then((r) => r.bookings));
+  const jobs = useLoad(() => listInstalls());
+  const jobsToDo = (jobs.data ?? []).filter((j) => j.status === 'to_print' || j.status === 'printed' || (j.status === 'up' && j.canTakeDown));
   const rows = screens.data ?? [];
   const bookable = rows.filter((r) => r.listing && !r.listing.paused && r.permitStatus === 'valid').length;
   const waitingWork = rows.filter((r) => !(r.listing && !r.listing.paused && r.permitStatus === 'valid'));
@@ -273,6 +280,7 @@ export function OwnerHome() {
     <Problem text={screens.error || money.error || bookings.error} onRetry={() => Promise.all([screens.refresh(), money.refresh(), bookings.refresh()])} />
     {!screens.data ? (screens.error ? null : <Loading />) : <>
       <NeedsYou empty={rows.length ? 'All your screens are open for booking.' : 'Add a screen above to start.'}>
+        {jobsToDo.length > 0 && <Todo key="print-jobs" href="/print-jobs" title={`${jobsToDo.length} ${jobsToDo.length === 1 ? 'poster' : 'posters'} to print or put up`} text={`First by ${day(jobsToDo.map((j) => j.data.from).sort()[0]!)}. Add a photo when it's up.`} action="Open" />}
         {waitingWork.slice(0, 5).map((r) => <Todo key={r.screenId} href="/listings" title={r.name} tone={r.permitStatus !== 'valid' && r.permitStatus !== 'pending' ? 'bad' : undefined}
           text={!r.listing ? 'Set a daily price.' : r.listing.paused ? 'Paused.' : r.permitStatus === 'pending' ? 'Permit being checked.' : 'Fix the permit.'} action="Open" />)}
       </NeedsYou>

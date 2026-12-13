@@ -21,6 +21,7 @@ const migrations = [
   "0010_consent.sql",
   "0011_permit_files.sql",
   "0012_append_only_records.sql",
+  "0013_printed_boards_and_links.sql",
 ] as const;
 
 /**

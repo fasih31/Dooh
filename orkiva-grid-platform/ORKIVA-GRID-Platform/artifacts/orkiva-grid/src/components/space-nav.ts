@@ -1,6 +1,6 @@
 import {
   Activity, BarChart3, Bot, CircleDollarSign, ClipboardCheck, Compass, Gauge, Headphones, HeartPulse, Home, Inbox,
-  Map, Monitor, Palette, Radio, Send, Settings2, ShieldCheck, Siren, Tags, Target, TrendingUp, Users, Wallet, Zap,
+  Map, Monitor, Palette, Printer, Radio, Send, Settings2, ShieldCheck, Siren, Tags, Target, TrendingUp, Users, Wallet, Zap,
 } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
 import type { Space } from '@/lib/market-client';
@@ -54,6 +54,7 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/listings', label: 'My screens', labelAr: 'شاشاتي', icon: Monitor, allowed: ['publisher', 'admin'] },
     { href: '/earnings', label: 'Bookings and money', labelAr: 'الحجوزات والأرباح', icon: Wallet },
     { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', icon: HeartPulse },
+    { href: '/print-jobs', label: 'Print jobs', labelAr: 'أعمال الطباعة', icon: Printer, more: true },
     { href: '/pricing-ai', label: 'AI pricing', labelAr: 'التسعير الذكي', icon: Tags, more: true },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', icon: Map, more: true },
     { href: '/app/regulator', label: 'Permits and player', labelAr: 'التصاريح والمشغل', icon: ShieldCheck, allowed: ['compliance', 'publisher', 'operations', 'admin'], more: true },
@@ -70,6 +71,7 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/admin-overview', label: 'Admin', labelAr: 'الإدارة', icon: Gauge, exact: true },
     { href: '/app/regulator', label: 'All screens', labelAr: 'كل الشاشات', icon: Monitor, allowed: ['compliance', 'publisher', 'operations', 'admin'] },
     { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', icon: HeartPulse, more: true },
+    { href: '/print-jobs', label: 'Print jobs', labelAr: 'أعمال الطباعة', icon: Printer, more: true },
     { href: '/area-reports', label: 'Reports', labelAr: 'التقارير', icon: BarChart3 },
     { href: '/support-inbox', label: 'Support inbox', labelAr: 'صندوق الدعم', icon: Headphones },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', icon: Map, more: true },

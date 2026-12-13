@@ -37,6 +37,7 @@ export const ACTIONS: Record<Space, Action[]> = {
     { id: "listings", label: "Set prices and slots for my screens", path: "/listings", words: ["list", "listing", "slots", "price per day", "pause", "location", "pin", "قائمة", "موقع"] },
     { id: "bookings", label: "See bookings and earnings", path: "/earnings", words: ["booking", "bookings", "request", "order", "accept", "حجز", "طلب"] },
     { id: "health", label: "Check screen health", path: "/screen-health", words: ["health", "offline", "broken", "not playing", "down", "problem", "عطل", "متوقف", "صحة"] },
+    { id: "print-jobs", label: "Print and put up posters", path: "/print-jobs", words: ["print", "poster", "billboard", "install", "put up", "take down", "photo", "طباعة", "لوحة", "ملصق"] },
     { id: "earnings", label: "See earnings and payouts", path: "/earnings", words: ["earnings", "payout", "paid", "money", "revenue", "أرباح", "دفعات"] },
     { id: "permits", label: "Permits and player", path: "/app/regulator", words: ["permit", "player", "device key", "approval", "تصريح", "مشغل"] },
     { id: "help", label: "Ask support", path: "/help", words: ["help", "support", "contact", "مساعدة", "دعم"] },
