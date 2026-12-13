@@ -185,7 +185,8 @@
 .sx-side .sx-qa { margin-top: 0; max-width: none; }
 @media (max-width: 960px) { .sx-side { grid-template-columns: 1fr; gap: var(--sx-4); } }
 @media (max-width: 640px) { .pg-site .sx-lead { font-size: 18px; } }
-.pg-site .pg-footer-links { grid-template-columns: repeat(3, 1fr); }
+.pg-site .pg-footer-links { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 760px) { .pg-site .pg-footer-links { grid-template-columns: repeat(2, 1fr); } }
 
 /* Marketplace heading, in line with the rest of the site */
 .pg-site .pm-section-heading { font-size: 16px !important; line-height: 1.5 !important; letter-spacing: 0 !important; align-items: end; }
@@ -421,3 +422,57 @@
 .sx-money-note { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--sx-line); color: var(--sx-body); font-size: 15px; line-height: 1.55; }
 @media (max-width: 640px) { .sx-money { padding: 20px; } .sx-money-legend { grid-template-columns: 1fr 1fr; } }
 @media (prefers-reduced-motion: reduce) { .sx-money-bar span { animation: none; } }
+
+/* Guides and Support (site-help.tsx). Colours come from the --sx vars, so dark mode follows. */
+.sx-guide-grid { margin-top: var(--sx-5); display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.sx-guide-grid.is-compact { margin-top: var(--sx-3); }
+.sx-guide-card { display: flex; flex-direction: column; gap: 8px; padding: 22px; border: 1px solid var(--sx-line); border-radius: var(--sx-radius); background: var(--sx-surface, #fff); color: var(--sx-ink); transition: border-color .2s, transform .2s; }
+.sx-guide-card:hover { border-color: var(--pg-violet); transform: translateY(-2px); }
+.sx-guide-card strong { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.sx-guide-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--sx-tint); color: var(--pg-violet); }
+.sx-guide-audience { font-size: 13px; font-weight: 600; color: var(--sx-body); }
+.sx-guide-summary { font-size: 15px; line-height: 1.55; color: var(--sx-body); }
+.sx-guide-more { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--pg-violet); }
+.pg-site .sx-guide-foot { margin-top: var(--sx-5); color: var(--sx-body); font-size: 16px; }
+.pg-site .sx-guide-next { margin-top: var(--sx-5); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; color: var(--sx-body); font-size: 16px; }
+.pg-site .sx-guide-foot a, .pg-site .sx-guide-next span a { color: var(--pg-violet); font-weight: 600; text-decoration: underline; }
+.sx-guide-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; align-items: start; }
+.sx-guide-toc { position: sticky; top: 96px; display: grid; gap: 12px; font-size: 14px; }
+.sx-guide-toc ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; border-left: 2px solid var(--sx-line); }
+.sx-guide-toc ol a { display: block; padding: 4px 12px; color: var(--sx-body); }
+.sx-guide-toc ol a:hover { color: var(--pg-violet); }
+.pg-site .sx-guide-back { color: var(--pg-violet); font-weight: 700; }
+.sx-guide-part { scroll-margin-top: 96px; padding-top: var(--sx-2); border-top: 1px solid var(--sx-line); }
+.pg-site .sx-guide-part h2 { display: flex; align-items: center; gap: 12px; }
+.sx-guide-num { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 999px; background: var(--sx-tint); color: var(--pg-violet); font-size: 14px; font-weight: 800; }
+.sx-guide-steps { margin: 0 0 8px; padding-left: 22px; list-style: decimal; display: grid; gap: 6px; }
+.sx-guide-steps li::marker { color: var(--pg-violet); font-weight: 700; }
+.pg-site .sx-guide-tips { margin: 8px 0 0; padding: 14px 16px 14px 34px; border-radius: 14px; background: var(--sx-tint); list-style: disc; }
+.pg-site .sx-guide-tips li { font-size: 15px; }
+@media (max-width: 860px) {
+  .sx-guide-layout { grid-template-columns: 1fr; gap: 24px; }
+  .sx-guide-toc { position: static; }
+  .sx-guide-toc ol { display: flex; flex-wrap: wrap; border-left: 0; gap: 6px; }
+  .sx-guide-toc ol a { padding: 6px 12px; border: 1px solid var(--sx-line); border-radius: 999px; }
+}
+.sx-assist { max-width: 760px; margin-top: var(--sx-4); border: 1px solid var(--sx-line); border-radius: var(--sx-radius); background: var(--sx-surface, #fff); overflow: hidden; }
+.sx-assist-log { max-height: 520px; min-height: 220px; overflow-y: auto; padding: 20px; display: grid; gap: 18px; align-content: start; }
+.sx-assist-empty { display: grid; justify-items: start; gap: 10px; color: var(--sx-body); }
+.sx-assist-empty p { margin: 0; }
+.sx-assist-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sx-assist-chips button { padding: 8px 14px; border: 1px solid var(--sx-line); border-radius: 999px; background: transparent; color: var(--sx-ink); font-size: 14px; font-weight: 600; cursor: pointer; }
+.sx-assist-chips button:hover { border-color: var(--pg-violet); color: var(--pg-violet); }
+.sx-assist-turn { display: grid; gap: 10px; }
+.sx-assist-q { justify-self: end; max-width: 85%; margin: 0; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--pg-violet); color: #fff; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.sx-assist-a { max-width: 92%; padding: 14px 16px; border-radius: 16px 16px 16px 4px; background: var(--sx-tint); color: var(--sx-ink); font-size: 15px; line-height: 1.6; display: grid; gap: 8px; }
+.sx-assist-a p { margin: 0; }
+.sx-assist-a ol { margin: 0; padding-left: 20px; list-style: decimal; display: grid; gap: 4px; color: var(--sx-body); }
+.pg-site .sx-assist-link { display: inline-flex; align-items: center; gap: 4px; color: var(--pg-violet); font-weight: 700; font-size: 14px; }
+.sx-assist-related { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--sx-body); }
+.sx-assist-related span { font-weight: 700; }
+.pg-site .sx-assist-related a { color: var(--sx-body); text-decoration: underline; }
+.sx-assist-form { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 18px; border-top: 1px solid var(--sx-line); color: var(--sx-body); }
+.sx-assist-form input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; color: var(--sx-ink); font-size: 16px; outline: none; }
+.sx-assist-form button { min-height: 44px; padding: 0 20px; border-radius: 12px; }
+.sx-assist-form button:disabled { opacity: .5; }
+.pg-site .sx-assist .sx-form-fine { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 18px 14px; }

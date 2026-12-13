@@ -12,8 +12,9 @@
     "test:marketplace": "node ./scripts/test-governance.mjs src/marketplace/__tests__/marketplace.test.ts && node ./scripts/test-governance.mjs src/marketplace/__tests__/commerce.test.ts",
     "test:accounts": "node ./scripts/test-governance.mjs src/auth/__tests__/accounts.test.ts",
     "test:ai": "node ./scripts/test-governance.mjs src/ai/__tests__/brief-merge.test.ts && node ./scripts/test-governance.mjs src/ai/__tests__/creative-content.test.ts && node ./scripts/test-governance.mjs src/ai/__tests__/onboarding-triggers.test.ts && node ./scripts/test-governance.mjs src/ai/__tests__/planning.test.ts",
-    "test": "pnpm run test:governance && pnpm run test:marketplace && pnpm run test:accounts && pnpm run test:ai && pnpm run test:security",
-    "test:security": "node ./scripts/test-governance.mjs src/security/__tests__/security.test.ts"
+    "test": "pnpm run test:governance && pnpm run test:marketplace && pnpm run test:accounts && pnpm run test:ai && pnpm run test:security && pnpm run test:support",
+    "test:security": "node ./scripts/test-governance.mjs src/security/__tests__/security.test.ts",
+    "test:support": "node ./scripts/test-governance.mjs src/support/__tests__/support-answer.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

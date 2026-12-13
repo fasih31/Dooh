@@ -1,0 +1,135 @@
+# ORKIVA GRID: common questions
+
+Last updated 13 December 2026.
+
+## What is ORKIVA GRID?
+
+ORKIVA GRID is a marketplace for digital screens (DOOH) in the UAE and Saudi Arabia. Brands and agencies book screens, screen owners list them, and government reviewers approve every ad before it plays.
+
+More: https://digital.orkiva.io/product
+
+## What does it cost?
+
+Joining is free. Brands pay the screen owner's price for the days booked, plus the ORKIVA service fee and VAT, shown before you send. Screen owners pay a commission on what they earn. There is no monthly fee.
+
+More: https://digital.orkiva.io/pricing
+
+## Which countries and currencies?
+
+Screens are listed in the UAE and Saudi Arabia. UAE screens are priced in AED with 5% VAT; Saudi screens in SAR with 15% VAT. Book one country at a time, because each country's regulator approves its own ads.
+
+More: https://digital.orkiva.io/guides/brands#book
+
+## How do I create an account?
+
+Press Get started, choose Brand, Agency or Screen owner, fill in your details and confirm your email from the link we send. Government and ORKIVA team accounts are by invitation only.
+
+More: https://digital.orkiva.io/guides/brands#start
+
+## I didn't get the confirmation email.
+
+Check your spam folder first. The link works for a limited time; on the sign-in page you can ask for a new one. If it still doesn't arrive, contact us.
+
+More: https://digital.orkiva.io/contact
+
+## I forgot my password.
+
+Press Forgot password on the sign-in page and enter your email. We send a link to set a new password. For your safety the page runs a short security check in the background first.
+
+More: https://digital.orkiva.io/auth/forgot-password
+
+## How do I book screens?
+
+Open Book screens, pick screens or an audience, choose dates and hours, upload your ad and send it. Your slots are held while the government reviewer decides.
+
+More: https://digital.orkiva.io/guides/brands#book
+
+## Can AI plan my campaign?
+
+Yes. Describe your product, audience, budget and dates in one line on your Home page. ORKIVA suggests the screens where that audience is, such as near schools, malls or family areas. You choose; nothing is booked by the AI.
+
+More: https://digital.orkiva.io/guides/brands#plan
+
+## Who approves ads and how long does it take?
+
+The government reviewer of the screens' country approves or refuses every ad, with a reason if refused. ORKIVA checks the ad against the content rules first so you can fix problems before sending. You get an email with the decision.
+
+More: https://digital.orkiva.io/guides/brands#approval
+
+## Does my ad need Arabic?
+
+Yes. Ads on screens in the UAE and Saudi Arabia need Arabic text. ORKIVA's check tells you before you send.
+
+More: https://digital.orkiva.io/guides/brands#book
+
+## When and how do I pay?
+
+After your ad is approved, a bill appears in Bills. Pay it before the ad starts; the ad plays only once it is paid. If the ad is refused you pay nothing.
+
+More: https://digital.orkiva.io/guides/brands#pay
+
+## Can I cancel a booking?
+
+Yes. Cancel from Your ads (Cancel this ad) at no cost before you pay and before the ad starts. After payment or after the start, ask the ORKIVA team from Help and they handle it under the terms.
+
+More: https://digital.orkiva.io/guides/brands#cancel
+
+## How do I know my ad played?
+
+Results shows plays, air time and best screens for each ad. Plays are counted by the screens themselves and kept in a record that can't be changed.
+
+More: https://digital.orkiva.io/guides/brands#results
+
+## How do I list my screen?
+
+Create a screen owner account, add the screen with its location and details, send its permit, and set a price. Brands can book it once the government has checked the permit.
+
+More: https://digital.orkiva.io/guides/screen-owners#add
+
+## What permit do I need for my screen?
+
+The advertising permit from the local authority. Enter its number and expiry date and attach it as a PDF or photo. The government reviewer checks it in the portal before brands can book the screen.
+
+More: https://digital.orkiva.io/guides/screen-owners#permit
+
+## How should I price my screen?
+
+Open AI pricing for a suggested price per hour based on similar screens and busy times. You set the final price per day and the number of ad slots.
+
+More: https://digital.orkiva.io/guides/screen-owners#price
+
+## When do screen owners get paid?
+
+Once brands have paid, your earnings after the ORKIVA commission show in Bookings and money. Press Ask for payout and the ORKIVA team sends it to your bank.
+
+More: https://digital.orkiva.io/guides/screen-owners#payout
+
+## How do I connect my screen?
+
+Copy the screen's device key from Permits and player, open the ORKIVA player link in a browser on the screen and enter the key. The screen then plays only approved, paid ads.
+
+More: https://digital.orkiva.io/guides/screen-owners#player
+
+## How does ORKIVA work for government?
+
+Government reviewers check screen permits, approve or refuse every ad, see every screen live, can pull any ad within seconds and can send emergency messages. Every action is kept in a record that can't be changed.
+
+More: https://digital.orkiva.io/guides/government
+
+## Is my data safe?
+
+Each company sees only its own work, every action is recorded, staff sign in with a code by email, and the website has its own bot protection with no outside service. Read more on the Security page.
+
+More: https://digital.orkiva.io/security
+
+## Does the AI act on its own?
+
+No. The AI suggests plans, checks ads against the rules, reads permits and suggests prices. A person always books, pays, approves or changes anything.
+
+More: https://digital.orkiva.io/security
+
+## How do I talk to a person?
+
+Use the contact form and the ORKIVA team replies by email. If you already have an account, send a ticket from Help after signing in.
+
+More: https://digital.orkiva.io/contact
