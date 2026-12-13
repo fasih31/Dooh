@@ -82,7 +82,8 @@ router.get("/ai/status", async (req, res, next) => {
     return res.json({
       aiConfigured: aiConfigured(),
       model: aiConfigured() ? AI_MODEL : null,
-      fallback: "Every feature also works on ORKIVA's rules when no AI key is set.",
+      engine: aiConfigured() ? "outside model, checked by ORKIVA's rules" : "built-in, runs on the platform's own data with no outside service",
+      fallback: "Every feature works on ORKIVA's built-in engine. An outside model is used only if an operator opts in.",
       inventorySource: inventory.source,
       screens: inventory.screens.length,
       contentRulePack: CONTENT_RULE_PACK_VERSION,
@@ -106,7 +107,7 @@ router.post("/ai/brief-plan", async (req, res, next) => {
     const brief = clean["brief"] ?? briefText;
     const rules = parseBriefWithRules(brief, locations, Number.isFinite(fallbackBudget) && fallbackBudget >= 500 && fallbackBudget <= 10_000_000 ? fallbackBudget : undefined);
     let structured = rules;
-    let trace = rulesTrace("brief_plan", aiConfigured() ? "AI budget for this period is used up; rules used." : "No AI key configured; rules used.");
+    let trace = rulesTrace("brief_plan", aiConfigured() ? "AI budget for this period is used up; rules used." : "ORKIVA's built-in engine, using only the platform's own data.");
     if (aiConfigured() && aiBudgetLeft(session)) {
       const answer = await askForJson<ModelBrief>({
         feature: "brief_plan",
@@ -172,7 +173,7 @@ function templateVariants(product: string, offer: string, languages: Array<"en" 
     { language: "en", headline: offer ? `${product}. ${offer}` : `Meet ${product}`, supportingText: "", callToAction: "Visit today", venueFit: "Any venue", rationale: "Short product-first line from a template; edit it to sound like your brand." },
     { language: "en", headline: `${product}, close by`, supportingText: offer, callToAction: "Find us nearby", venueFit: "Retail and community screens", rationale: "Template that points people to a nearby store." },
   ];
-  if (languages.includes("ar")) base.push({ language: "ar", headline: "", supportingText: "", callToAction: "", venueFit: "Any venue", rationale: "Add the Arabic headline. ORKIVA does not machine-translate copy without an AI key." });
+  if (languages.includes("ar")) base.push({ language: "ar", headline: "", supportingText: "", callToAction: "", venueFit: "Any venue", rationale: "Add the Arabic headline. The built-in engine does not machine-translate, so a person checks the wording." });
   return base;
 }
 
@@ -187,7 +188,7 @@ router.post("/ai/creative/variants", async (req, res, next) => {
   const count = Math.max(2, Math.min(6, Number(req.body?.count) || 4));
   try {
     let variants = templateVariants(clean["product"] ?? product, clean["offer"] ?? "", languages);
-    let trace = rulesTrace("creative_variants", aiConfigured() ? "AI budget for this period is used up; templates used." : "No AI key configured; templates used.", 40);
+    let trace = rulesTrace("creative_variants", aiConfigured() ? "AI budget for this period is used up; templates used." : "ORKIVA's built-in writer, run on the platform.", 40);
     if (aiConfigured() && aiBudgetLeft(session)) {
       const answer = await askForJson<{ variants: ModelVariant[] }>({
         feature: "creative_variants",
@@ -249,7 +250,7 @@ router.post("/ai/content-check", async (req, res, next) => {
   try {
     const input = { headline: clean["headline"] ?? headline, body: clean["body"], imageDescription: clean["imageDescription"], advertiserCategory: clean["advertiserCategory"], flightStart, flightEnd };
     const useModel = aiConfigured() && aiBudgetLeft(session);
-    const checked = await runContentCheck(input, { photo, useModel, skipReason: aiConfigured() ? "AI budget for this period is used up; rule pack only." : "No AI key configured; rule pack only." });
+    const checked = await runContentCheck(input, { photo, useModel, skipReason: aiConfigured() ? "AI budget for this period is used up; rule pack only." : "ORKIVA's built-in checks, run on the platform." });
     const { findings, imageText, trace } = checked;
     const verdict = verdictFor(findings);
     const screenCount = Math.max(1, Math.min(500, Number(req.body?.screenCount) || 1));
@@ -306,7 +307,7 @@ router.post("/ai/screen-passport", async (req, res, next) => {
   }
   try {
     let extracted: Partial<ModelPassport> = {};
-    let trace = rulesTrace("screen_passport", aiConfigured() ? "AI budget for this period is used up; owner's entries and notes only." : "No AI key configured; owner's entries and notes only.", 50);
+    let trace = rulesTrace("screen_passport", aiConfigured() ? "AI budget for this period is used up; owner's entries and notes only." : "ORKIVA's built-in engine, from the owner's entries and notes.", 50);
     if (aiConfigured() && (photos.length || clean["notes"]) && aiBudgetLeft(session)) {
       const answer = await askForJson<ModelPassport>({
         feature: "screen_passport",
@@ -403,7 +404,7 @@ router.post("/ai/triggers/parse", async (req, res, next) => {
   try {
     const sentence = clean["text"] ?? ruleText;
     let { rule, unmatched } = parseRuleWithPatterns(sentence);
-    let trace = rulesTrace("trigger_parse", aiConfigured() ? "AI budget for this period is used up; phrase patterns used." : "No AI key configured; phrase patterns used.", rule ? 75 : 20);
+    let trace = rulesTrace("trigger_parse", aiConfigured() ? "AI budget for this period is used up; phrase patterns used." : "ORKIVA's built-in engine read the phrase.", rule ? 75 : 20);
     if (aiConfigured() && aiBudgetLeft(session)) {
       const signalList = Object.entries(SIGNALS).map(([name, definition]) => `${name} (${definition.kind}): ${definition.label}`).join("\n");
       const answer = await askForJson<{ understood: boolean } & Record<string, unknown>>({

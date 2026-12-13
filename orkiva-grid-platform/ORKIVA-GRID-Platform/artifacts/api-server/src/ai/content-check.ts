@@ -43,7 +43,7 @@ export async function runContentCheck(input: ContentCheckInput, options: { photo
   const ruleFindings = runContentRules(input);
   let modelFindings: ContentFinding[] = [];
   let imageText: string | null = null;
-  let trace = rulesTrace("content_check", options.skipReason ?? "No AI key configured; rule pack only.", 60);
+  let trace = rulesTrace("content_check", options.skipReason ?? "ORKIVA's built-in checks, run on the platform.", 60);
   if (options.useModel) {
     const ruleList = CONTENT_RULES.map((rule) => `${rule.id}: ${rule.title}. ${rule.detail}`).join("\n");
     const answer = await askForJson<{ findings: ModelFinding[]; imageText: string }>({

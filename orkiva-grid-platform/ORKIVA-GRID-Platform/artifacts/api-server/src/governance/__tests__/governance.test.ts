@@ -1,6 +1,9 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
+import { deflateSync } from "node:zlib";
+import { emails } from "../../email/templates";
+import { permitFileFor, permitsToCheck, readPermitDetails } from "../permits";
 import type { SessionClaims } from "../../auth/session";
 import { signApproval, verifyApproval, playBlockedReason, publicKeyFromRaw, type ApprovalClaims } from "../token";
 import { chainEntries, verifyChain, type LedgerFields } from "../ledger";
@@ -9,7 +12,7 @@ import { subscribeScreen } from "../events";
 import { signingKey } from "../keys";
 import {
   GovernanceError, authenticateDevice, canSeeAllScreens, issueApproval, manifestFor, pullApproval,
-  recordPlays, registerScreen, reviewPermit, updatePermit, uploadCreative, verifyWholeLedger,
+  recordPlays, registerScreen, reviewPermit, setRegulatorCountryLookup, updatePermit, uploadCreative, verifyWholeLedger,
 } from "../service";
 
 const session = (over: Partial<SessionClaims>): SessionClaims => ({
@@ -171,4 +174,139 @@ test("a government reviewer checks each owner's permit before the screen can be 
   assert.equal(accepted.permitStatus, "valid");
   const byRegulator = await registerScreen(regulator, { name: "Gov Screen", area: "Deira", ownerOrganizationId: "org-marina", permitRef: "G-1", permitExpiresOn: "2030-01-01" }, true);
   assert.equal(byRegulator.screen.permitStatus, "valid", "a reviewer's own registration counts as checked");
+});
+
+test("moment rules and live text are signed into the approval and steer the screen's list", async () => {
+  const { setManualSignal, clearManualSignal } = await import("../../ai/signals");
+  const { readLiveLine, readMoment } = await import("../moments");
+  const { screen, deviceKey } = await setUpScreen();
+  const device = (await authenticateDevice(`Device ${deviceKey}`))!;
+  const window = { validFrom: new Date(Date.now() - 3_600_000).toISOString(), validTo: new Date(Date.now() + 30 * 86_400_000).toISOString() };
+  const hot = await uploadCreative(regulator, { title: "Cold drinks", dataUrl: png });
+  const plain = await uploadCreative(regulator, { title: "Always on", dataUrl: `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("other")]).toString("base64")}` });
+
+  await assert.rejects(issueApproval(regulator, { creativeId: hot.id, screens: [screen.id], ...window, moment: { action: "show", text: "whenever the vibes are right" } }), (e: unknown) => e instanceof GovernanceError && e.code === "MOMENT_NOT_UNDERSTOOD");
+  await assert.rejects(issueApproval(regulator, { creativeId: hot.id, screens: [screen.id], ...window, liveLine: "Only {price} today" }), (e: unknown) => e instanceof GovernanceError && e.code === "LIVE_TOKEN_UNKNOWN");
+  assert.throws(() => readLiveLine("No values here"), (e: unknown) => e instanceof GovernanceError && e.code === "LIVE_LINE_NO_VALUE");
+  assert.throws(() => readLiveLine("Ends in {countdown}"), (e: unknown) => e instanceof GovernanceError && e.code === "LIVE_TOKEN_TARGET");
+  assert.throws(() => readLiveLine("<b>{temperature}</b>"), (e: unknown) => e instanceof GovernanceError && e.code === "LIVE_LINE_INVALID");
+  assert.equal(readMoment({ action: "pause", text: "after iftar" })!.description.startsWith("Pause the ad when"), true);
+
+  const approval = await issueApproval(regulator, { creativeId: hot.id, screens: [screen.id], ...window, moment: { action: "show", text: "when it's above 35°C" }, liveLine: { template: "{temperature} in Dubai. Sale ends in {countdown:2030-01-01T00:00}", position: "top" } });
+  await issueApproval(regulator, { creativeId: plain.id, screens: [screen.id], ...window });
+  assert.equal(approval.claims.moment?.action, "show");
+  assert.equal(approval.claims.liveLine?.position, "top");
+  // The rule travels inside the signed token, so a screen can't be told otherwise.
+  const verified = verifyApproval(approval.token, publicKeyFromRaw(signingKey().publicRaw));
+  assert.ok(verified.ok && verified.claims.moment?.conditions[0]?.signal === "temperature_c");
+
+  try {
+    setManualSignal("temperature_c", 30, "test");
+    let manifest = await manifestFor(device);
+    assert.deepEqual(manifest.items.map((i) => i.title), ["Always on"]);
+    assert.equal(manifest.live?.temperature, 30);
+    setManualSignal("temperature_c", 41, "test");
+    manifest = await manifestFor(device);
+    assert.deepEqual(manifest.items.map((i) => i.title).sort(), ["Always on", "Cold drinks"]);
+
+    const boosted = await uploadCreative(regulator, { title: "Heat deal", dataUrl: `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("boost")]).toString("base64")}` });
+    await issueApproval(regulator, { creativeId: boosted.id, screens: [screen.id], ...window, moment: { action: "boost", text: "above 35 degrees" } });
+    const paused = await uploadCreative(regulator, { title: "Hot coffee", dataUrl: `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("pause")]).toString("base64")}` });
+    await issueApproval(regulator, { creativeId: paused.id, screens: [screen.id], ...window, moment: { action: "pause", text: "above 35 degrees" } });
+    manifest = await manifestFor(device);
+    const titles = manifest.items.map((i) => i.title);
+    assert.equal(titles.filter((t) => t === "Heat deal").length, 2);
+    assert.equal(titles.includes("Hot coffee"), false);
+    setManualSignal("temperature_c", 20, "test");
+    manifest = await manifestFor(device);
+    assert.deepEqual(manifest.items.map((i) => i.title).sort(), ["Always on", "Heat deal", "Hot coffee"]);
+  } finally {
+    clearManualSignal("temperature_c");
+  }
+});
+
+// ------------------------------------------------------------------ permit files and countries
+
+const pdfWith = (text: string, zipped = true) => {
+  const content = Buffer.from(`BT /F1 12 Tf 72 700 Td (${text}) Tj ET`);
+  const body = zipped ? deflateSync(content) : content;
+  const pdf = Buffer.concat([Buffer.from(`%PDF-1.4\n4 0 obj << /Length ${body.length}${zipped ? " /Filter /FlateDecode" : ""} >>\nstream\n`), body, Buffer.from("\nendstream\nendobj\n%%EOF")]);
+  return { name: "permit.pdf", dataUrl: `data:application/pdf;base64,${pdf.toString("base64")}` };
+};
+const saudi = session({ sub: "usr-gcam", organizationId: "org-gcam", organizationName: "Saudi reviewer" });
+
+test("an owner attaches a permit file, and only that country's reviewer sees and opens it", async () => {
+  setRegulatorCountryLookup(async (orgId) => (orgId === "org-gcam" ? ["SA"] : ["AE"]));
+  try {
+    const uae = await registerScreen(owner, { name: "Marina Gate", area: "Dubai Marina", permitRef: "DM-555", permitExpiresOn: "2030-01-01", permitFile: pdfWith("Permit DM-555 valid until 2030-01-01") }, false);
+    const ksa = await registerScreen(owner, { name: "Olaya Tower", area: "Riyadh", country: "SA", permitRef: "RY-77", permitExpiresOn: "2030-01-01", permitFile: pdfWith("Licence RY-77", false) }, false);
+    assert.equal(ksa.screen.country, "SA");
+
+    const forUae = await permitsToCheck(regulator);
+    assert.deepEqual(forUae.permits.map((p) => p.name), ["Marina Gate"], "the UAE office sees only UAE permits");
+    const checks = Object.fromEntries(forUae.permits[0]!.checks.map((c) => [c.id, c.ok]));
+    assert.equal(checks["file"], true);
+    assert.equal(checks["number-in-file"], true, "the number is read out of a zipped PDF");
+    assert.equal(checks["date-in-file"], true);
+    assert.equal(checks["duplicate-number"], true);
+    assert.equal(forUae.permits[0]!.flagged, 0);
+
+    const forKsa = await permitsToCheck(saudi);
+    assert.deepEqual(forKsa.permits.map((p) => p.name), ["Olaya Tower"]);
+    assert.equal(forKsa.permits[0]!.checks.find((c) => c.id === "date-in-file")?.ok, null, "a date it can't find is left to the reviewer");
+
+    assert.equal((await permitFileFor(owner, uae.screen.id)).mime, "application/pdf", "the owner can open their own file");
+    assert.equal((await permitFileFor(regulator, uae.screen.id)).fileName, "permit.pdf");
+    await assert.rejects(permitFileFor(saudi, uae.screen.id), (error: GovernanceError) => error.code === "PERMIT_FILE_NOT_FOUND", "another country's reviewer can't open it");
+    await assert.rejects(permitFileFor(session({ role: "Advertiser", organizationId: "org-brand" }), uae.screen.id), (error: GovernanceError) => error.code === "PERMIT_FILE_NOT_FOUND");
+    await assert.rejects(permitsToCheck(owner), (error: GovernanceError) => error.code === "ROLE_FORBIDDEN");
+
+    await assert.rejects(reviewPermit(saudi, uae.screen.id, { decision: "accept" }), (error: GovernanceError) => error.code === "SCREEN_NOT_FOUND", "a Saudi reviewer can't decide a UAE permit");
+    assert.equal((await reviewPermit(saudi, ksa.screen.id, { decision: "accept" })).permitStatus, "valid");
+  } finally {
+    setRegulatorCountryLookup(async () => ["AE"]);
+  }
+});
+
+test("automatic checks point out a reused permit, a wrong number and a fake file", async () => {
+  await registerScreen(owner, { name: "First", area: "Deira", permitRef: "DX-1", permitExpiresOn: "2030-01-01", permitFile: pdfWith("Permit DX-1") }, false);
+  const copy = await registerScreen(owner, { name: "Second", area: "Deira", permitRef: "dx 1", permitExpiresOn: "2030-01-01", permitFile: pdfWith("Permit DX-1") }, false);
+  const wrong = await registerScreen(owner, { name: "Third", area: "Deira", permitRef: "DX-3", permitExpiresOn: "2030-01-01", permitFile: pdfWith("Permit DX-9") }, false);
+  const { permits } = await permitsToCheck(regulator);
+  const of = (id: string) => Object.fromEntries(permits.find((p) => p.id === id)!.checks.map((c) => [c.id, c.ok]));
+  assert.equal(of(copy.screen.id)["duplicate-number"], false);
+  assert.equal(of(copy.screen.id)["duplicate-file"], false);
+  assert.equal(of(wrong.screen.id)["number-in-file"], false);
+  await assert.rejects(registerScreen(owner, { name: "Fake", area: "Deira", permitRef: "F-1", permitExpiresOn: "2030-01-01", permitFile: { name: "x.pdf", dataUrl: `data:application/pdf;base64,${Buffer.from("<html>not a pdf").toString("base64")}` } }, false),
+    (error: GovernanceError) => error.code === "PERMIT_FILE_CONTENT");
+  await assert.rejects(registerScreen(owner, { name: "Word", area: "Deira", permitRef: "F-2", permitExpiresOn: "2030-01-01", permitFile: { name: "x.docx", dataUrl: "data:application/msword;base64,AAAA" } }, false),
+    (error: GovernanceError) => error.code === "PERMIT_FILE_TYPE");
+  await assert.rejects(registerScreen(owner, { name: "Nowhere", area: "X", country: "FR" }, false), (error: GovernanceError) => error.code === "COUNTRY_INVALID");
+  const renewed = await updatePermit(owner, wrong.screen.id, { permitRef: "DX-9", permitExpiresOn: "2030-01-01" });
+  assert.equal(renewed.permitStatus, "unchecked");
+  const after = (await permitsToCheck(regulator)).permits.find((p) => p.id === wrong.screen.id)!;
+  assert.equal(after.checks.find((c) => c.id === "number-in-file")?.ok, true, "the file kept from before now matches the new number");
+});
+
+test("branded emails carry a thin country line and the country's name", () => {
+  const uae = emails.adReceived("a@x.example", "Brunch", ["Marina"], "2027-01-01", "2027-01-05", 1000, "AED");
+  assert.match(uae.html, /#b8323f/);
+  assert.match(uae.html, /United Arab Emirates/);
+  assert.match(uae.text, /AED 1,000/);
+  const ksa = emails.paymentReceipt("a@x.example", "INV-1", 2300, "REF", "Bank transfer", "SAR");
+  assert.match(ksa.html, /Saudi Arabia/);
+  assert.match(ksa.text, /SAR 2,300/);
+  const plain = emails.verify("a@x.example", "Sara", "t");
+  assert.doesNotMatch(plain.html, /United Arab Emirates|Saudi Arabia/);
+  const permit = emails.permitWaiting("r@x.example", "Olaya <Tower>", "Riyadh", "Gulf", "SA", true);
+  assert.match(permit.html, /Olaya &lt;Tower&gt;/);
+  assert.match(permit.text, /automatic checks/);
+});
+
+test("the permit reader fills the number and expiry from the document, and leaves scans to the owner", () => {
+  const read = readPermitDetails(pdfWith("Dubai Municipality. Advertising Permit No: DM-ADV-20431. Issued 01/02/2026. Valid until 31/01/2027."));
+  assert.deepEqual([read.permitRef, read.expiresOn, read.readable], ["DM-ADV-20431", "2027-01-31", true]);
+  const saudiRead = readPermitDetails(pdfWith("Licence number RY-7781 expires 15 Mar 2028", false));
+  assert.deepEqual([saudiRead.permitRef, saudiRead.expiresOn], ["RY-7781", "2028-03-15"]);
+  assert.equal(readPermitDetails({ name: "p.png", dataUrl: png }).readable, false);
 });

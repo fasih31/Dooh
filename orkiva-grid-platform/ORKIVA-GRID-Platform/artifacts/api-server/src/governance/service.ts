@@ -3,8 +3,11 @@ import { effectiveRoleOf, type SessionClaims } from "../auth/session";
 import { signingKey } from "./keys";
 import { notifyScreens } from "./events";
 import { verifyChain, type ChainCheck, type LedgerEntry, type LedgerFields } from "./ledger";
-import { governanceStore, type ApprovalRecord, type ScreenRecord } from "./store";
+import { governanceStore, type ApprovalRecord, type PermitFile, type ScreenRecord } from "./store";
 import { notifyPermitDecision, notifyPermitWaiting } from "./permit-notices";
+import { liveValues, momentWeight, readLiveLine, readMoment, signalsIfNeeded } from "./moments";
+import { isCountry, signalPlaceOf, type Country } from "../marketplace/countries";
+import { recordStore } from "../marketplace/records";
 import { playBlockedReason, sha256Hex, signApproval, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
 
 /**
@@ -47,18 +50,20 @@ export async function updatePermit(session: SessionClaims, screenId: string, inp
   const store = governanceStore();
   const screen = await store.getScreen(clean(screenId, 20));
   const regulator = REGULATOR_ROLES.includes(session.role as (typeof REGULATOR_ROLES)[number]);
-  if (!screen || (!regulator && screen.ownerOrganizationId !== session.organizationId))
+  if (!screen || (regulator ? !(await reviewsCountry(session, screen.country)) : screen.ownerOrganizationId !== session.organizationId))
     throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
   const permitRef = clean(input.permitRef, 80);
   const permitExpiresOn = clean(input.permitExpiresOn, 10);
   if (!permitRef || !/^\d{4}-\d{2}-\d{2}$/.test(permitExpiresOn))
     throw new GovernanceError(422, "PERMIT_INCOMPLETE", "Give the permit number and its expiry date, like 2027-06-30");
   if (permitExpiresOn < uaeToday()) throw new GovernanceError(422, "PERMIT_EXPIRED", "That permit has already expired");
+  const file = input.permitFile ? readPermitFile(input.permitFile) : null;
   await store.setPermit(screen.id, permitRef, permitExpiresOn);
-  await logAction(session, "screen.permit_updated", screen.id, { permitRef, permitExpiresOn });
+  if (file) await storePermitFile(session, screen.id, file);
+  await logAction(session, "screen.permit_updated", screen.id, { permitRef, permitExpiresOn, file: file ? { name: file.fileName, sha256: file.sha256 } : null });
   const updated = (await store.getScreen(screen.id))!;
   if (regulator) return reviewPermit(session, screen.id, { decision: "accept" });
-  await notifyPermitWaiting(updated);
+  await notifyPermitWaiting(updated, Boolean(file) || Boolean(await store.getPermitFile(screen.id)));
   return screenView(updated, []);
 }
 
@@ -70,6 +75,7 @@ export async function reviewPermit(session: SessionClaims, screenId: string, inp
   const screen = await store.getScreen(clean(screenId, 20));
   if (!screen) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen was not found");
   if (!screen.permitRef || !screen.permitExpiresOn) throw new GovernanceError(422, "PERMIT_MISSING", "This screen has no permit to check yet");
+  if (!(await reviewsCountry(session, screen.country))) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is checked by another country's office");
   const decision = input.decision === "accept" ? "accepted" : input.decision === "refuse" ? "refused" : null;
   if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose accept or refuse");
   const note = clean(input.note, 400);
@@ -79,6 +85,40 @@ export async function reviewPermit(session: SessionClaims, screenId: string, inp
   const updated = (await store.getScreen(screen.id))!;
   await notifyPermitDecision(updated);
   return screenView(updated, []);
+}
+
+/** Which countries a government office reviews. Set by the marketplace at start-up, so this file stays free of it. */
+let countryCheck: (organizationId: string) => Promise<Country[]> = async () => ["AE"];
+export function setRegulatorCountryLookup(lookup: (organizationId: string) => Promise<Country[]>) { countryCheck = lookup; }
+export async function reviewsCountry(session: SessionClaims, country: Country): Promise<boolean> {
+  return (await countryCheck(session.organizationId)).includes(country);
+}
+
+// ------------------------------------------------------------------ permit files
+
+export const PERMIT_MIME = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp"]);
+
+/** Reads { name, dataUrl } from a form: a PDF or photo of the permit, up to 8 MB, whose contents match its type. */
+export function readPermitFile(input: unknown): Omit<PermitFile, "screenId" | "uploadedAt" | "uploadedBy"> {
+  const value = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const dataUrl = typeof value.dataUrl === "string" ? value.dataUrl : "";
+  const match = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
+  if (!match) throw new GovernanceError(422, "PERMIT_FILE_INVALID", "Attach the permit as a PDF or a photo");
+  const mime = match[1]!;
+  if (!PERMIT_MIME.has(mime)) throw new GovernanceError(415, "PERMIT_FILE_TYPE", "The permit must be a PDF, PNG, JPEG or WebP file");
+  const bytes = Buffer.from(match[2]!.replace(/\s/g, ""), "base64");
+  if (!bytes.length || bytes.length > MAX_MEDIA_BYTES) throw new GovernanceError(413, "PERMIT_FILE_SIZE", "The permit file must be under 8 MB");
+  const isPdf = bytes.subarray(0, 5).toString("latin1") === "%PDF-";
+  if (mime === "application/pdf" ? !isPdf : !contentMatchesType(bytes, mime))
+    throw new GovernanceError(415, "PERMIT_FILE_CONTENT", "The file's contents don't match its type. Send a real PDF or photo");
+  const extension = mime === "application/pdf" ? "pdf" : mime.split("/")[1]!.replace("jpeg", "jpg");
+  const base = clean(value.name, 120).replace(/[^\p{L}\p{N} ._()-]/gu, "").replace(/\.[a-z0-9]{2,5}$/i, "").trim() || "permit";
+  return { fileName: `${base.slice(0, 90)}.${extension}`, mime: mime as PermitFile["mime"], sha256: sha256Hex(bytes), size: bytes.length, bytes };
+}
+
+async function storePermitFile(session: SessionClaims, screenId: string, file: Omit<PermitFile, "screenId" | "uploadedAt" | "uploadedBy">) {
+  await governanceStore().putPermitFile({ ...file, screenId, uploadedAt: new Date().toISOString(), uploadedBy: session.sub });
+  await logAction(session, "screen.permit_file_attached", screenId, { name: file.fileName, mime: file.mime, size: file.size, sha256: file.sha256 });
 }
 
 export type ScreenView = Omit<ScreenRecord, "deviceSecretHash"> & {
@@ -127,6 +167,10 @@ export async function registerScreen(session: SessionClaims, input: Record<strin
   if (!name || !area) throw new GovernanceError(422, "SCREEN_FIELDS_REQUIRED", "A screen needs a name and an area");
   if (permitExpiresOn && !/^\d{4}-\d{2}-\d{2}$/.test(permitExpiresOn)) throw new GovernanceError(422, "PERMIT_DATE_INVALID", "Permit expiry must be a date like 2027-06-30");
   if (Boolean(permitRef) !== Boolean(permitExpiresOn)) throw new GovernanceError(422, "PERMIT_INCOMPLETE", "Give both the permit number and its expiry date, or neither");
+  const country: Country = input.country === undefined || input.country === "" ? "AE" : isCountry(input.country) ? input.country : (() => { throw new GovernanceError(422, "COUNTRY_INVALID", "Pick the UAE, Saudi Arabia or Qatar"); })();
+  const file = input.permitFile ? readPermitFile(input.permitFile) : null;
+  if (file && !permitRef) throw new GovernanceError(422, "PERMIT_INCOMPLETE", "Add the permit number and expiry with the permit file");
+  if (asRegulator && !(await reviewsCountry(session, country))) throw new GovernanceError(403, "COUNTRY_FORBIDDEN", "Your office doesn't review screens in that country");
   // A regulator may register a screen on an owner's behalf; an owner registers its own.
   const ownerOrganizationId = asRegulator ? clean(input.ownerOrganizationId, 80) || session.organizationId : session.organizationId;
   const ownerOrganizationName = asRegulator ? clean(input.ownerOrganizationName, 120) || session.organizationName : session.organizationName;
@@ -143,10 +187,12 @@ export async function registerScreen(session: SessionClaims, input: Record<strin
     ...(asRegulator && permitRef
       ? { permitReview: "accepted" as const, permitReviewedAt: new Date().toISOString(), permitReviewedBy: session.sub, permitReviewNote: null }
       : { permitReview: "pending" as const, permitReviewedAt: null, permitReviewedBy: null, permitReviewNote: null }),
+    country,
   };
   await governanceStore().insertScreen(screen);
-  if (permitRef && !asRegulator) await notifyPermitWaiting(screen);
-  await logAction(session, "screen.registered", screen.id, { name, area, permitRef });
+  if (file) await storePermitFile(session, screen.id, file);
+  if (permitRef && !asRegulator) await notifyPermitWaiting(screen, Boolean(file));
+  await logAction(session, "screen.registered", screen.id, { name, area, permitRef, country });
   return { screen: screenView(screen, []), deviceKey: `${screen.id}.${secret}` };
 }
 
@@ -226,6 +272,10 @@ export async function issueApproval(session: SessionClaims, input: Record<string
   const rawHours = input.dailyHours as Partial<DailyHours> | undefined;
   const dailyHours = rawHours && rawHours.start && rawHours.end ? { start: clean(rawHours.start, 5), end: clean(rawHours.end, 5) } : undefined;
   if (!validDailyHours(dailyHours)) throw new GovernanceError(422, "HOURS_INVALID", "Hours must look like 07:00 and 23:00, and differ");
+  const moment = readMoment(input.moment);
+  const liveLine = readLiveLine(input.liveLine);
+  const offset = Number(input.utcOffsetMinutes);
+  const utcOffsetMinutes = input.utcOffsetMinutes !== undefined && Number.isInteger(offset) && offset >= -720 && offset <= 840 && offset !== 240 ? offset : undefined;
   const key = signingKey();
   const claims: ApprovalClaims = {
     tid: `apr-${randomBytes(8).toString("hex")}`,
@@ -239,6 +289,9 @@ export async function issueApproval(session: SessionClaims, input: Record<string
     dailyHours,
     permitRef: clean(input.permitRef, 80) || undefined,
     campaignId: clean(input.campaignId, 80) || undefined,
+    ...(moment ? { moment } : {}),
+    ...(liveLine ? { liveLine } : {}),
+    ...(utcOffsetMinutes !== undefined ? { utcOffsetMinutes } : {}),
     issuedBy: { name: session.name, organization: session.organizationName },
     issuedAt: now.toISOString(),
   };
@@ -265,25 +318,59 @@ export async function pullApproval(session: SessionClaims, tid: string, reasonIn
 
 // ------------------------------------------------------------------ player
 
+/**
+ * An ad booked through the marketplace plays only once its invoice is paid.
+ * The regulator's approval is signed at once, but screens don't get it until
+ * the money is in. Approvals the government issues directly have no invoice
+ * and play as before.
+ */
+export async function awaitingPayment(approval: ApprovalRecord): Promise<boolean> {
+  const ref = approval.claims.permitRef;
+  if (!ref || !ref.startsWith("sub-")) return false;
+  const records = recordStore();
+  const submission = await records.get<{ invoiceId?: string }>("submission", ref);
+  const invoiceId = submission?.data.invoiceId;
+  if (!invoiceId) return false;
+  const invoice = await records.get<{ totalAed?: number }>("invoice", invoiceId);
+  return Boolean(invoice && invoice.status !== "paid" && (invoice.data.totalAed ?? 0) > 0);
+}
+
+async function playable(approvals: ApprovalRecord[], now: Date): Promise<ApprovalRecord[]> {
+  const live = approvals.filter((a) => a.status === "active" && Date.parse(a.claims.validTo) > now.getTime());
+  const held = await Promise.all(live.map(awaitingPayment));
+  return live.filter((_, index) => !held[index]);
+}
+
 export async function manifestFor(screen: ScreenRecord) {
   const now = new Date();
   const approvals = await governanceStore().listApprovalsForScreen(screen.id);
-  const active = approvals.filter((a) => a.status === "active" && Date.parse(a.claims.validTo) > now.getTime());
+  const active = await playable(approvals, now);
   const key = signingKey();
+  const valid = permitStatus(screen, now) === "valid";
+  // Live signals are read only when an ad on this screen depends on them.
+  // They are read for the screen's own place and time zone, from its listing.
+  const signals = await signalsIfNeeded(valid && active.some((a) => a.claims.moment || a.claims.liveLine), async () =>
+    signalPlaceOf((await recordStore().get<{ country?: unknown; latitude?: number | null; longitude?: number | null; area?: string }>("listing", screen.id))?.data));
+  const items = valid
+    ? active.flatMap((a) => {
+        const item = { tid: a.tid, token: a.token, title: a.claims.title, mediaPath: `/api/player/media/${a.claims.creativeId}`, sha256: a.claims.creativeSha256 };
+        const weight = momentWeight(a.claims.moment as Parameters<typeof momentWeight>[0], signals);
+        return Array.from({ length: weight }, () => item);
+      })
+    : [];
   return {
     screen: { id: screen.id, name: screen.name, area: screen.area, permitStatus: permitStatus(screen, now) },
     serverTime: now.toISOString(),
     signingKey: { alg: "Ed25519", kid: key.kid, x: key.publicRaw },
-    items: permitStatus(screen, now) === "valid"
-      ? active.map((a) => ({ tid: a.tid, token: a.token, title: a.claims.title, mediaPath: `/api/player/media/${a.claims.creativeId}`, sha256: a.claims.creativeSha256 }))
-      : [],
+    items,
+    ...(signals ? { live: liveValues(signals) } : {}),
     pulled: approvals.filter((a) => a.status === "pulled").map((a) => a.tid),
   };
 }
 
 export async function mediaFor(screen: ScreenRecord, creativeId: string) {
   const approvals = await governanceStore().listApprovalsForScreen(screen.id);
-  const allowed = approvals.some((a) => a.status === "active" && a.claims.creativeId === creativeId);
+  const allowed = (await playable(approvals, new Date())).some((a) => a.claims.creativeId === creativeId);
   if (!allowed) throw new GovernanceError(403, "MEDIA_NOT_APPROVED", "This screen has no active approval for that file");
   const creative = await governanceStore().getCreative(creativeId);
   if (!creative) throw new GovernanceError(404, "CREATIVE_NOT_FOUND", "File not found");

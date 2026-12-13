@@ -1,0 +1,113 @@
+# ORKIVA GRID technical document
+
+Last updated 13 December 2026. This is the current reference for developers and the people who run the platform. Older documents in `docs/deliverables` describe an earlier version; where they disagree, this file is right.
+
+## 1. What it is
+
+ORKIVA GRID is a marketplace for digital screens (DOOH) in the UAE and Saudi Arabia. Brands and agencies book screens, the government reviews permits and ads, screen owners earn from bookings, and the ORKIVA team runs the platform. Ads play only after the government approves them and the brand has paid.
+
+## 2. Repository layout
+
+| Path | What it holds |
+|---|---|
+| `artifacts/orkiva-grid` | The website and the signed-in app (React 18, Vite, wouter, Tailwind). |
+| `artifacts/api-server` | The API (Node 20 or 22, Express, TypeScript bundled with esbuild). |
+| `lib/db` | Database schema (Drizzle), SQL migrations `0001` to `0012`, and `security/least-privilege.sql`. |
+| `lib/api-spec`, `lib/api-zod`, `lib/api-client-react` | The API contract and the generated client. |
+| `scripts` | SEO and manual generators, release checks (`verify-orkiva-*.mjs`). |
+| `deploy` | Hostinger environment templates and the on-premises Docker set-up (`deploy/onprem`). |
+| `docs/manuals` | User manuals for each role, made from the website's guides. |
+| `docs/SECURITY-AUDIT.md`, `docs/SEO-AUDIT.md` | The December 2026 audits. |
+
+## 3. How it fits together
+
+```
+Browser ── https://digital.orkiva.io (static files on Hostinger, .htaccess rules)
+   │
+   └── https://api.digital.orkiva.io/api  (Node app)
+          crawler guard → rate limit → browser guard → origin check → session → idempotency → routes
+          │
+          ├── PostgreSQL (app runs as the limited orkiva_app account)
+          ├── SMTP (sign-up, sign-in codes, invoices, approvals)
+          └── Screen players (/api/player, device keys)
+```
+
+- **Website**: public pages are pre-written as HTML at build time (title, description, heading, summary, links and structured data), then the React app takes over. The signed-in pages are `noindex`.
+- **Roles and spaces**: four spaces, each with its own menu (`src/components/space-nav.ts`): brands (advertiser and agency accounts), screen owners (publisher accounts), government reviewers, and the ORKIVA team. The API checks the role on every request; the menu is only a convenience.
+- **AI**: all AI runs inside the API (`src/ai`, `src/marketplace/planner.ts`, `audience.ts`, `pricing.ts`). It calls no outside AI service. The AI suggests plans, prices and checks; a person always confirms bookings, approvals and payments.
+- **Support assistant**: the public Support page answers in the visitor's browser only, from `src/lib/guides.json`. Nothing typed is sent anywhere.
+
+## 4. Main flows
+
+1. **Sign up**: own human check, email confirmation link, password of at least 10 characters. Government and ORKIVA staff also get a 6-digit sign-in code by email. Optional single sign-on: Microsoft Entra (OIDC) and UAE PASS (off until credentials are issued).
+2. **Screen listing**: owner adds a screen, uploads the permit (PDF or photo, read by the AI), sends it for checking; the government approves or refuses in the permits queue. Only approved screens can be booked.
+3. **Booking**: Book screens in four steps; the ad file (image or video, up to 8 MB) is checked, Arabic text is required in the UAE and Saudi Arabia, and slots are held during review.
+4. **Approval and payment**: the regulator approves, then an invoice appears in Bills (VAT 5% UAE in AED, 15% Saudi Arabia in SAR). It is due by the start date or 7 days after approval, whichever comes first. The ad plays only once paid. A refused ad costs nothing.
+5. **Cancelling**: free before payment and before the start; after that the ORKIVA team handles it.
+6. **Proof of play and payouts**: players report plays into append-only records; owners ask for payouts, and the team marks them paid by bank transfer.
+
+Card payments need a payment provider (`PAYMENT_PROVIDER_*`); until one is set, bills are paid by bank transfer.
+
+## 5. Data
+
+Main tables: `organizations`, `identities`, `memberships`, `sessions`, `auth_tokens`, `inventory_sites`, `campaigns`, `campaign_inventory`, `bookings`, `approvals`, `orkiva_records` (marketplace records), `governance_screens`, `governance_permit_files`, `governance_creatives`, `governance_approvals`, `governance_ledger`, `governance_actions`, `evidence_events`, `audit_events`, `security_events`, `email_outbox`, `contact_requests`, `ai_plans`, `user_preferences`, `orkiva_schema_migrations`, `orkiva_environment_registry`.
+
+- `governance_ledger`, `governance_actions`, `audit_events` and `evidence_events` are append-only: a database trigger refuses any change or delete (migration `0012`).
+- Each migration runs once and is recorded in `orkiva_schema_migrations`.
+- A database can be claimed by only one environment (production or demo); the API refuses to start against the other's database.
+
+## 6. Configuration
+
+Templates: `.env.production.example`, `deploy/PRODUCTION-ENVIRONMENT.txt`, `deploy/DEMO-ENVIRONMENT.txt`. Never commit real values.
+
+| Group | Variables |
+|---|---|
+| Runtime | `NODE_ENV`, `ORKIVA_ENVIRONMENT`, `PORT`, `ORKIVA_TRUST_PROXY`, `ORKIVA_ALLOWED_ORIGINS`, `PUBLIC_SITE_URL`, `PUBLIC_API_URL` |
+| Database | `DATABASE_URL`, `DB_SSL`, `DB_SSL_REJECT_UNAUTHORIZED`, `DB_POOL_MAX`, `ORKIVA_AUTO_MIGRATE`, `ORKIVA_DB_STRICT` |
+| Secrets | `ORKIVA_SESSION_SECRET`, `ORKIVA_APPROVAL_SIGNING_KEY`, `ORKIVA_HUMAN_CHECK_KEY` |
+| Protection | `ORKIVA_HUMAN_CHECK`, `ORKIVA_HUMAN_CHECK_BITS`, `ORKIVA_BROWSER_ONLY`, `ORKIVA_SECURITY_LOG_DAYS` |
+| Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`, `EMAIL_REPLY_TO` |
+| First admin | `ORKIVA_ADMIN_EMAIL`, `ORKIVA_ADMIN_NAME`, `ORKIVA_SIGNUP_ENABLED` |
+| Sign-on | `ENTRA_*`, `ORKIVA_SUPER_ADMIN_GROUP_ID`, `ORKIVA_REQUIRE_SSO`, `UAEPASS_*` |
+| Payments | `PAYMENT_PROVIDER_NAME`, `PAYMENT_PROVIDER_URL`, `PAYMENT_PROVIDER_API_KEY`, `PAYMENT_PROVIDER_WEBHOOK_SECRET` |
+| Website build | `VITE_API_ORIGIN`, `VITE_MAP_STYLE_URL`, `BASE_PATH` |
+
+## 7. Build and run locally
+
+```bash
+pnpm install
+# API
+cd artifacts/api-server && pnpm run build && DATABASE_URL=postgres://... ORKIVA_AUTO_MIGRATE=true pnpm start
+# Website
+cd artifacts/orkiva-grid && PUBLIC_SITE_URL=http://localhost:5173 VITE_API_ORIGIN=http://localhost:5057 pnpm run build
+```
+
+For local testing, `ORKIVA_HUMAN_CHECK=off` and `ORKIVA_BROWSER_ONLY=off` switch off the bot checks. Never set these in production.
+
+## 8. Deploy on Hostinger
+
+1. **Database**: run migrations once as the database owner (`ORKIVA_AUTO_MIGRATE=true` for one start, or run the SQL files in order). Then create the limited account: `psql -v app_password="'a-long-random-password'" -f lib/db/security/least-privilege.sql`.
+2. **API**: run `pnpm run build:orkiva-packages` from the repository root; it writes the upload archives to `release/ORKIVA-GRID-FINAL` (not committed). Follow `deploy/UPLOAD-README.txt`: upload the API archive, set the variables in Hostinger, start with `npm start`. Use the `orkiva_app` account in `DATABASE_URL`, `ORKIVA_AUTO_MIGRATE=false` and `ORKIVA_DB_STRICT=true`. Check `/api/healthz` and `/api/readyz`.
+3. **Website**: upload the web archive (or `artifacts/orkiva-grid/dist/public` built with the production URLs) into `public_html`, keeping `.htaccess`. Clear the CDN cache after each release.
+4. **Database firewall**: allow connections only from the API server.
+
+On-premises (government data centre): `deploy/onprem/docker-compose.yml` runs the database, API and website; see `docs/deploy/ON-PREMISES.md`.
+
+## 9. Security in short
+
+Full details in `docs/SECURITY-AUDIT.md`. Own human check (no outside CAPTCHA), AI crawlers and scripts blocked on both the website and the API, API answers only to real browsers in production, origin and idempotency checks on changes, rate limits, staff sign-in codes, append-only records, limited database account, strict security headers, no source maps published.
+
+## 10. Content and SEO
+
+- Page titles and descriptions: `artifacts/orkiva-grid/src/lib/public-seo.json`.
+- Guides, common questions and the support assistant: `artifacts/orkiva-grid/src/lib/guides.json`. After editing it, run `node scripts/build-orkiva-manuals.mjs` to refresh `docs/manuals`.
+- `scripts/generate-orkiva-seo.mjs` (run by the website build) writes the per-page HTML, `sitemap.xml`, `robots.txt`, `.htaccess` and `security.txt`.
+
+## 11. Tests and checks
+
+| Command | Checks |
+|---|---|
+| `cd artifacts/api-server && pnpm run test` | 10 suites: governance, marketplace, commerce, accounts, AI (4), security, support assistant |
+| `pnpm run -s typecheck` (API) and `npx tsc -p tsconfig.json --noEmit` (website) | Types |
+| `node scripts/verify-orkiva-security.mjs` | 36 security checks on the source |
+| `pnpm audit --prod` | Known vulnerable packages |
