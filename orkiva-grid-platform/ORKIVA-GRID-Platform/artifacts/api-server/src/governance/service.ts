@@ -3,13 +3,13 @@ import { effectiveRoleOf, type SessionClaims } from "../auth/session";
 import { signingKey } from "./keys";
 import { notifyScreens } from "./events";
 import { verifyChain, type ChainCheck, type LedgerEntry, type LedgerFields } from "./ledger";
-import { governanceStore, type ApprovalRecord, type PermitFile, type ScreenRecord } from "./store";
+import { governanceStore, type ApprovalRecord, type CreativeRecord, type PermitFile, type ScreenRecord } from "./store";
 import { notifyPermitDecision, notifyPermitWaiting } from "./permit-notices";
 import { liveValues, momentWeight, readLiveLine, readMoment, signalsIfNeeded } from "./moments";
 import { isCountry, signalPlaceOf, type Country } from "../marketplace/countries";
 import { recordStore } from "../marketplace/records";
 import { qrRows, shortLinkFor } from "../marketplace/links";
-import { playBlockedReason, sha256Hex, signApproval, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
+import { fileFor, playBlockedReason, sha256Hex, signApproval, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
 
 /**
  * Screen governance rules. Who may do what:
@@ -277,6 +277,7 @@ export async function issueApproval(session: SessionClaims, input: Record<string
   const liveLine = readLiveLine(input.liveLine);
   const offset = Number(input.utcOffsetMinutes);
   const utcOffsetMinutes = input.utcOffsetMinutes !== undefined && Number.isInteger(offset) && offset >= -720 && offset <= 840 && offset !== 240 ? offset : undefined;
+  const versions = await readVersions(input.versions, creative, screenIds);
   const key = signingKey();
   const claims: ApprovalClaims = {
     tid: `apr-${randomBytes(8).toString("hex")}`,
@@ -293,6 +294,7 @@ export async function issueApproval(session: SessionClaims, input: Record<string
     ...(moment ? { moment } : {}),
     ...(liveLine ? { liveLine } : {}),
     ...(utcOffsetMinutes !== undefined ? { utcOffsetMinutes } : {}),
+    ...(versions.length ? { versions } : {}),
     issuedBy: { name: session.name, organization: session.organizationName },
     issuedAt: now.toISOString(),
   };
@@ -304,6 +306,23 @@ export async function issueApproval(session: SessionClaims, input: Record<string
   await logAction(session, "approval.issued", record.tid, { creativeId: creative.id, screens: screenIds.length, validTo: claims.validTo });
   notifyScreens(screenIds, { type: "manifest", at: now.toISOString() });
   return record;
+}
+
+/** Resized versions of the approved file: images from the same organisation, each for screens in this approval, each screen at most once. */
+async function readVersions(input: unknown, main: CreativeRecord, screenIds: string[]): Promise<NonNullable<ApprovalClaims["versions"]>> {
+  if (input === undefined || input === null) return [];
+  if (!Array.isArray(input) || input.length > 12) throw new GovernanceError(422, "VERSIONS_INVALID", "Send at most 12 versions");
+  const taken = new Set<string>();
+  const out: NonNullable<ApprovalClaims["versions"]> = [];
+  for (const raw of input as Array<Record<string, unknown>>) {
+    const creative = await governanceStore().getCreative(clean(raw?.creativeId, 40));
+    if (!creative || creative.organizationId !== main.organizationId || !creative.mime.startsWith("image/")) throw new GovernanceError(422, "VERSION_NOT_FOUND", "A resized version was not found");
+    const screens = Array.isArray(raw.screens) ? [...new Set(raw.screens.map((id) => clean(id, 20)).filter(Boolean))] : [];
+    if (!screens.length || screens.some((id) => !screenIds.includes(id) || taken.has(id))) throw new GovernanceError(422, "VERSION_SCREENS", "Each version must be for screens in this approval, each screen once");
+    screens.forEach((id) => taken.add(id));
+    out.push({ creativeId: creative.id, sha256: creative.sha256, screens });
+  }
+  return out;
 }
 
 export async function pullApproval(session: SessionClaims, tid: string, reasonInput: unknown) {
@@ -385,7 +404,8 @@ export async function manifestFor(screen: ScreenRecord) {
   const items = valid
     ? active.flatMap((a, index) => {
         const qr = qrs[index];
-        const item = { tid: a.tid, token: a.token, title: a.claims.title, mediaPath: `/api/player/media/${a.claims.creativeId}`, sha256: a.claims.creativeSha256, ...(qr ? { qr } : {}) };
+        const file = fileFor(a.claims, screen.id);
+        const item = { tid: a.tid, token: a.token, title: a.claims.title, mediaPath: `/api/player/media/${file.creativeId}`, sha256: file.sha256, ...(qr ? { qr } : {}) };
         const weight = momentWeight(a.claims.moment as Parameters<typeof momentWeight>[0], signals);
         return Array.from({ length: weight }, () => item);
       })
@@ -402,7 +422,7 @@ export async function manifestFor(screen: ScreenRecord) {
 
 export async function mediaFor(screen: ScreenRecord, creativeId: string) {
   const approvals = await governanceStore().listApprovalsForScreen(screen.id);
-  const allowed = (await playableOn(approvals, new Date(), screen.id)).some((a) => a.claims.creativeId === creativeId);
+  const allowed = (await playableOn(approvals, new Date(), screen.id)).some((a) => fileFor(a.claims, screen.id).creativeId === creativeId);
   if (!allowed) throw new GovernanceError(403, "MEDIA_NOT_APPROVED", "This screen has no active approval for that file");
   const creative = await governanceStore().getCreative(creativeId);
   if (!creative) throw new GovernanceError(404, "CREATIVE_NOT_FOUND", "File not found");
@@ -451,7 +471,7 @@ export async function recordPlays(screen: ScreenRecord, plays: unknown): Promise
       else {
         const verified = verifyApproval(approval.token, key.publicKey);
         if (!verified.ok) reason = `approval did not verify: ${verified.reason}`;
-        else if (verified.claims.creativeSha256 !== sha) reason = "the file played is not the approved file";
+        else if (fileFor(verified.claims, screen.id).sha256 !== sha) reason = "the file played is not the approved file";
         else if (approval.pulledAt && Date.parse(approval.pulledAt) <= started.getTime()) reason = "played after the regulator pulled it";
         else reason = playBlockedReason(verified.claims, screen.id, started);
       }

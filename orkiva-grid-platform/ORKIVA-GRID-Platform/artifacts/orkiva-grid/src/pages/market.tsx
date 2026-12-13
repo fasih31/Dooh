@@ -3,10 +3,11 @@ import { AlertTriangle, CheckCircle2, Loader2, Send, Siren, Sparkles, Upload, XC
 import { Link } from 'wouter';
 import {
   aed, aiLabel, askSupport, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
-  audiencePackages, checkAd, planCampaign, COUNTRIES, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
+  audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
   type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
   type CampaignPlan, type Country, type PlanResult, type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
 } from '@/lib/market-client';
+import { drawVersion, loadImage, shapeGroups, shapeWord, type FitMode, type MadeVersion, type ShapeGroup } from '@/lib/ad-resize';
 import { getPermitsToCheck, openPermitFile, reviewPermit, type PermitToCheck } from '@/lib/governance-client';
 import { useWorkspace } from '@/lib/workspace-context';
 import { ScreenScene } from '@/components/motion';
@@ -165,6 +166,10 @@ export function SendAdPage() {
   const [media, setMedia] = useState<{ kind: 'image' | 'video'; width: number; height: number; seconds?: number } | null>(null);
   const [adCheck, setAdCheck] = useState<AdCheck | null>(null);
   const [checking, setChecking] = useState(false);
+  // Resized versions for screens of another shape, made in this browser.
+  const [fits, setFits] = useState<Record<string, FitMode>>({});
+  const [made, setMade] = useState<MadeVersion[]>([]);
+  const [resizeProblem, setResizeProblem] = useState('');
   // A screen picked on the link, or while browsing before signing in.
   const [carried] = useState(() => {
     let wanted = new URLSearchParams(window.location.search).get('screen') ?? '';
@@ -242,6 +247,11 @@ export function SendAdPage() {
     if (!file || !title.trim() || !picked.length) { setError('Add the file, a name and at least one screen.'); return; }
     setBusy(true);
     try {
+      const versions: Array<{ creativeId: string; screens: string[]; fit: 'fill' | 'crop' }> = [];
+      for (const version of made.filter((v) => v.screens.some((id) => picked.includes(id)))) {
+        const uploaded = await uploadAdVersion({ title: `${title.trim()} ${version.width}×${version.height}`, dataUrl: version.dataUrl });
+        versions.push({ creativeId: uploaded.id, screens: version.screens.filter((id) => picked.includes(id)), fit: version.fit });
+      }
       const result = await sendAd({
         title, copy, dataUrl: file.dataUrl, screens: picked,
         validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(),
@@ -249,9 +259,10 @@ export function SendAdPage() {
         moment: !anyPrinted && momentAction !== 'always' && momentText.trim() ? { action: momentAction, text: momentText.trim() } : undefined,
         liveLine: !anyPrinted && liveText.trim() ? { template: liveText.trim(), position: livePosition } : undefined,
         landingUrl: landingUrl.trim() || undefined, qrOnScreen: anyDigital ? qrOnScreen : undefined,
+        versions: versions.length ? versions : undefined,
       });
       setSent(result);
-      setFile(null); setPicked([]); setCopy(''); setLandingUrl('');
+      setFile(null); setPicked([]); setCopy(''); setLandingUrl(''); setMade([]); setFits({});
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'The ad could not be sent');
     } finally {
@@ -265,14 +276,33 @@ export function SendAdPage() {
     let live = true;
     setChecking(true);
     const timer = window.setTimeout(() => {
-      checkAd({ screens: picked, title, copy, media })
+      checkAd({ screens: picked, title, copy, media, versions: made.map((v) => ({ width: v.width, height: v.height, screens: v.screens })) })
         .then((result) => { if (live) setAdCheck(result); })
         .catch(() => { if (live) setAdCheck(null); })
         .finally(() => { if (live) setChecking(false); });
     }, 250);
     return () => { live = false; window.clearTimeout(timer); };
-  }, [step, picked, title, copy, media, file]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [step, picked, title, copy, media, file, made]); // eslint-disable-line react-hooks/exhaustive-deps
   const blocked = adCheck?.blockedScreens ?? [];
+
+  const groups: ShapeGroup[] = useMemo(() => (media?.kind === 'image' ? shapeGroups((screens.data ?? []).filter((s) => picked.includes(s.id)), media) : []), [media, screens.data, picked]);
+  useEffect(() => {
+    if (!file || media?.kind !== 'image' || !groups.length) { setMade([]); return; }
+    let live = true;
+    setResizeProblem('');
+    void loadImage(file.dataUrl).then((img) => {
+      if (!live) return;
+      const next: MadeVersion[] = [];
+      for (const group of groups) {
+        const mode = fits[group.key] ?? 'fill';
+        if (mode === 'off') continue;
+        const version = drawVersion(img, group, mode);
+        next.push({ key: group.key, ...version, screens: group.screens.map((s) => s.id), fit: mode });
+      }
+      setMade(next);
+    }).catch((problem) => { if (live) { setMade([]); setResizeProblem(problem instanceof Error ? problem.message : 'The picture could not be resized'); } });
+    return () => { live = false; };
+  }, [file, media, groups, fits]);
 
   const steps = ['Who and where', 'When', 'Your ad', 'Check and send'] as const;
   const stepsShort = ['Screens', 'When', 'Ad', 'Send'] as const;
@@ -399,6 +429,8 @@ export function SendAdPage() {
           {file ? <span className="font-semibold text-foreground">{file.name}</span> : <span>{anyPrinted ? 'Image, up to 8 MB. Printed billboards need a picture.' : 'Image or video, up to 8 MB'}</span>}
           <input type="file" accept={anyPrinted ? 'image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp,video/mp4,video/webm'} className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
         </label>
+        {groups.length > 0 && <FitToScreens groups={groups} made={made} fits={fits} onChange={(key, mode) => setFits({ ...fits, [key]: mode })} problem={resizeProblem} />}
+        {media?.kind === 'video' && anyDigital && <p className="text-[13px] text-muted-foreground" data-testid="resize-video-note">Videos are sent as they are. Automatic resizing works on pictures.</p>}
         <div><span className={label}>Name</span><input className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-testid="input-ad-title" /></div>
         <div><span className={label}>Words on the ad (helps the check)</span><textarea className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} placeholder="e.g. Winter sale, 30% off at Northstar" /></div>
         <div data-testid="landing-url">
@@ -416,6 +448,7 @@ export function SendAdPage() {
         <div><span className="text-muted-foreground">Dates: </span>{fmtDay(from)} to {fmtDay(to)}{hours.start && hours.end ? `, ${hours.start} to ${hours.end} daily` : ''}</div>
         <div className="sm:col-span-2"><span className="text-muted-foreground">Screens: </span>{pickedScreens.map((s) => `${s.name} (${s.area}${isPrinted(s.details) ? ', printed' : ''})`).join(', ')}</div>
         {landingUrl.trim() && <div className="sm:col-span-2"><span className="text-muted-foreground">QR codes to: </span>{landingUrl.trim()}</div>}
+        {made.length > 0 && <div className="sm:col-span-2" data-testid="send-ad-versions"><span className="text-muted-foreground">Resized: </span>{made.map((v) => `${v.width}×${v.height} for ${v.screens.length} ${v.screens.length === 1 ? 'screen' : 'screens'}`).join(', ')}. The reviewer approves each one.</div>}
       </div>
       <Problem text={priceProblem} />
       <AdCheckPanel check={adCheck} checking={checking} onRemove={(ids) => { setPicked(picked.filter((id) => !ids.includes(id))); setAdCheck(null); }} />
@@ -438,6 +471,37 @@ export function SendAdPage() {
     </div>}
     {step === 3 && <button type="button" className={quiet} onClick={() => setStep(2)}>Back</button>}
   </Page>;
+}
+
+/** One row per screen shape the picture doesn't fit, with a preview of the version made for it. */
+function FitToScreens({ groups, made, fits, onChange, problem }: { groups: ShapeGroup[]; made: MadeVersion[]; fits: Record<string, FitMode>; onChange: (key: string, mode: FitMode) => void; problem: string }) {
+  const modes: Array<[FitMode, string]> = [['fill', 'Fit'], ['crop', 'Crop'], ['off', 'Off']];
+  return <div className="space-y-3 rounded-xl border border-border p-3" data-testid="fit-to-screens">
+    <div>
+      <div className="text-[15px] font-semibold">Fit to each screen</div>
+      <p className="text-[13px] text-muted-foreground">Some screens you picked are a different shape. We made a version for each shape here in your browser. Fit keeps your whole ad on a soft background; Crop fills the screen and trims the edges.</p>
+    </div>
+    <ul className="space-y-3">
+      {groups.map((group) => {
+        const mode = fits[group.key] ?? 'fill';
+        const version = made.find((v) => v.key === group.key);
+        const box = group.width >= group.height ? { width: 168, height: Math.round(168 * group.height / group.width) } : { width: Math.round(120 * group.width / group.height), height: 120 };
+        return <li key={group.key} className="flex flex-wrap items-center gap-3" data-testid={`fit-group-${group.key}`}>
+          <div className="flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted" style={{ width: box.width, height: box.height }}>
+            {mode !== 'off' && version ? <img src={version.dataUrl} alt={`Your ad shaped for ${shapeWord(group).toLowerCase()} screens`} className="h-full w-full object-contain" /> : <span className="px-2 text-center text-[12px] text-muted-foreground">{mode === 'off' ? 'Sent as it is' : '…'}</span>}
+          </div>
+          <div className="min-w-0 flex-1 text-[13px]">
+            <div className="font-semibold">{shapeWord(group)}, {version && mode !== 'off' ? `${version.width}×${version.height}` : `${group.width}×${group.height}`}</div>
+            <div className="text-muted-foreground">{group.screens.slice(0, 3).map((s) => s.name).join(', ')}{group.screens.length > 3 ? ` and ${group.screens.length - 3} more` : ''}</div>
+            <div className="mt-1.5 inline-flex overflow-hidden rounded-full border border-border" role="radiogroup" aria-label={`How to fit ${shapeWord(group).toLowerCase()} screens`}>
+              {modes.map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => onChange(group.key, value)} className={`px-3 py-1 text-[13px] font-medium ${mode === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`} data-testid={`fit-${group.key}-${value}`}>{text}</button>)}
+            </div>
+          </div>
+        </li>;
+      })}
+    </ul>
+    {problem && <p className="text-[13px] text-destructive">{problem}</p>}
+  </div>;
 }
 
 /** Reads the picture's or video's size in the browser, so the check doesn't need the file sent twice. */
@@ -495,14 +559,15 @@ function AdCheckPanel({ check, checking, onRemove }: { check: AdCheck | null; ch
 
 // ------------------------------------------------------------------ government: approvals queue
 
-function Preview({ creativeId, mime }: { creativeId: string; mime: string }) {
+function Preview({ creativeId, mime, small }: { creativeId: string; mime: string; small?: boolean }) {
   const [url, setUrl] = useState('');
   useEffect(() => {
     let made = '';
     creativeBlobUrl(creativeId).then((next) => { made = next; setUrl(next); }).catch(() => setUrl(''));
     return () => { if (made) URL.revokeObjectURL(made); };
   }, [creativeId]);
-  if (!url) return <div className="flex h-40 items-center justify-center rounded-lg bg-muted text-[13px] text-muted-foreground">Loading the file…</div>;
+  if (!url) return <div className={`flex ${small ? 'h-24' : 'h-40'} items-center justify-center rounded-lg bg-muted text-[13px] text-muted-foreground`}>Loading the file…</div>;
+  if (small) return <img src={url} alt="" className="h-24 w-full rounded-md bg-black object-contain" />;
   return mime.startsWith('video/')
     ? <video src={url} controls muted className="max-h-56 w-full rounded-lg bg-black object-contain" />
     : <img src={url} alt="" className="max-h-56 w-full rounded-lg bg-black object-contain" />;
@@ -536,6 +601,14 @@ export function ApprovalsQueuePage() {
         <div className={`font-semibold ${verdictTone[s.data.check.verdict]}`}>Content check: {verdictText[s.data.check.verdict]}</div>
         <p className="text-muted-foreground">{s.data.check.summary}</p>
         {s.data.check.findings.length > 0 && <ul className="space-y-1">{s.data.check.findings.slice(0, 5).map((f) => <li key={f.ruleId + f.detail} className="flex gap-2"><AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-500" /><span><b>{f.title}.</b> {f.detail}</span></li>)}</ul>}
+        {(s.data.versions ?? []).length > 0 && <div className="rounded-lg border border-border p-2.5" data-testid={`versions-${s.id}`}>
+          <div className="font-semibold">Resized versions ({s.data.versions!.length})</div>
+          <p className="text-[13px] text-muted-foreground">The same ad, reshaped for some screens. Approving approves each version, and each screen plays only its own.</p>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{s.data.versions!.map((v) => <div key={v.creativeId} className="space-y-1 text-[12px]">
+            <Preview creativeId={v.creativeId} mime={v.mime} small />
+            <div>{v.width}×{v.height}, {v.fit === 'crop' ? 'cropped' : 'fitted'} · {v.screens.length} {v.screens.length === 1 ? 'screen' : 'screens'}</div>
+          </div>)}</div>
+        </div>}
         {(s.data.check.fit ?? []).length > 0 && <details className="rounded-lg border border-border p-2.5" data-testid={`fit-${s.id}`}>
           <summary className="cursor-pointer font-semibold">How it fits the screens ({s.data.check.fit!.length})</summary>
           <div className="mt-2"><FitList findings={s.data.check.fit!} /></div>
