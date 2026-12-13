@@ -1,0 +1,83 @@
+// Test site only: fills an empty test database with demo screens, owners, brands and reviewers,
+// through the API itself. Runs once inside the API container; emails are read from the outbox
+// because the test site sends no real email. Every account uses TEST_PASSWORD.
+import pg from 'pg';
+import { createHash, randomUUID } from 'node:crypto';
+const B = `http://127.0.0.1:${process.env.PORT || 5000}`, PW = process.env.TEST_PASSWORD, SITE = process.env.PUBLIC_SITE_URL;
+if (!PW) { console.log('seed: TEST_PASSWORD not set, skipping'); process.exit(0); }
+const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+await db.connect();
+const done = await db.query("select 1 from identities where email='ops@gulfscreens.example' limit 1").catch(() => ({ rowCount: 0 }));
+if (done.rowCount) { console.log('seed: already seeded'); await db.end(); process.exit(0); }
+let ip = 1;
+async function call(token, method, path, body) {
+  // The live API answers web browsers only; this seed runs beside the API on its own server and says what it is.
+  const headers = { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (ORKIVA test-site seed)', accept: 'application/json', 'accept-language': 'en', origin: SITE, 'x-forwarded-for': `10.7.0.${ip++ % 250}, 10.0.0.1, 10.0.0.2`, 'idempotency-key': 'k-' + randomUUID() };
+  if (token) headers.authorization = `Bearer ${token}`;
+  const r = await fetch(B + path, { method, headers, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) });
+  let j = null; try { j = await r.json(); } catch {} if (r.status >= 400) console.log('seed !!', method, path, r.status, JSON.stringify(j).slice(0, 200)); return { s: r.status, j };
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function mail(email, re) { for (let i = 0; i < 60; i++) { const { rows } = await db.query("select subject || ' ' || replace(body_text, chr(10), ' ') as t from email_outbox where to_email=$1 order by created_at desc limit 8", [email]); for (const row of rows) { const m = re.exec(row.t); if (m) return m[1] ?? m[0]; } await sleep(500); } throw new Error('no mail ' + email); }
+const link = (email, kind) => mail(email, new RegExp(`/auth/${kind}#token=([A-Za-z0-9_-]+)`));
+async function staff(email) { const f = await call(null, 'POST', '/api/auth/login', { email, password: PW }); if (f.s === 200) return f.j.token; const code = await mail(email, /sign-in code: (\d{6})/); return (await call(null, 'POST', '/api/auth/login/code', { challenge: f.j.challenge, code })).j?.token; }
+async function human(purpose) {
+  const c = (await call(null, 'GET', `/api/public/human-check?purpose=${purpose}`)).j;
+  for (let n = 0; ; n++) {
+    const d = createHash('sha256').update(`${c.salt}:${n}`).digest();
+    let bits = 0; for (const byte of d) { if (byte === 0) { bits += 8; continue; } bits += Math.clz32(byte) - 24; break; }
+    if (bits >= c.bits) return { token: c.token, nonce: String(n) };
+  }
+}
+async function signup(email, accountType, company, name) { await call(null, 'POST', '/api/auth/signup', { name, email, company, accountType, password: PW, acceptTerms: true, humanCheck: await human('signup') }); return (await call(null, 'POST', '/api/auth/signup/confirm', { token: await link(email, 'verify-email'), password: PW })).j?.token; }
+
+await call(null, 'POST', '/api/auth/invitations/accept', { token: await link('admin@example.com', 'accept-invite'), password: PW, acceptTerms: true });
+const admin = await staff('admin@example.com');
+await call(admin, 'POST', '/api/auth/invitations', { email: 'officer@dubaimunicipality.example', name: 'Mariam Al Suwaidi', kind: 'regulator', organizationName: 'Dubai Municipality' });
+await call(null, 'POST', '/api/auth/invitations/accept', { token: await link('officer@dubaimunicipality.example', 'accept-invite'), password: PW, acceptTerms: true });
+const uae = await staff('officer@dubaimunicipality.example');
+await call(admin, 'POST', '/api/auth/invitations', { kind: 'regulator', email: 'reviewer@gcam.example', name: 'Khalid Al Harbi', organizationName: 'GCAM', countries: ['SA'] });
+await call(null, 'POST', '/api/auth/invitations/accept', { token: await link('reviewer@gcam.example', 'accept-invite'), password: PW, acceptTerms: true });
+const ksa = await staff('reviewer@gcam.example');
+const owner = await signup('ops@gulfscreens.example', 'publisher', 'Gulf Screens', 'Omar Haddad');
+const screens = [
+  ['Al Noor School Road', 'Riyadh Al Malqa', 'Roadside', { country: 'SA', latitude: 24.80, longitude: 46.62, dailyAed: 900, dailyViews: 18000, street: 'King Fahd Road', building: '', widthM: 8, heightM: 4, resolution: '1920x960', openFrom: '06:00', openTo: '23:00', nearby: ['road'] }],
+  ['Riyadh Park Atrium', 'Riyadh Al Aqiq', 'Mall', { country: 'SA', latitude: 24.756, longitude: 46.630, dailyAed: 1200, dailyViews: 35000, building: 'Riyadh Park Mall', street: 'Northern Ring Road', widthM: 5, heightM: 3, resolution: '1920x1080', openFrom: '10:00', openTo: '23:59', nearby: ['mall', 'cinema'] }],
+  ['Fun City Play Zone', 'Jeddah Al Rawdah', 'Kids play area', { country: 'SA', latitude: 21.62, longitude: 39.15, dailyAed: 700, dailyViews: 12000, building: 'Red Sea Mall', street: 'King Abdulaziz Road', widthM: 3, heightM: 2, resolution: '1920x1080', openFrom: '10:00', openTo: '23:00', nearby: ['kids', 'mall'] }],
+  ['Boulevard Gaming Arena', 'Riyadh Hittin', 'Gaming arena', { country: 'SA', latitude: 24.77, longitude: 46.60, dailyAed: 800, dailyViews: 15000, building: 'Riyadh Boulevard', street: 'Prince Turki Road', widthM: 4, heightM: 2.5, resolution: '1920x1080', openFrom: '14:00', openTo: '23:59', nearby: ['cinema'] }],
+  ['KAFD Tower Lobby', 'Riyadh KAFD', 'Office tower', { country: 'SA', latitude: 24.76, longitude: 46.64, dailyAed: 1500, dailyViews: 9000, building: 'KAFD Tower 2', street: 'King Fahd Road', widthM: 3, heightM: 5, resolution: '1080x1920', openFrom: '07:00', openTo: '20:00', nearby: ['office'] }],
+  ['Marina Walk', 'Dubai Marina', 'Mall', { country: 'AE', dailyAed: 400, dailyViews: 22000, building: 'Marina Mall', street: 'Sheikh Zayed Road', widthM: 6, heightM: 3, resolution: '1920x1080', openFrom: '08:00', openTo: '23:00' }],
+  ['Downtown Fashion Avenue', 'Downtown Dubai', 'Mall', { country: 'AE', dailyAed: 2500, dailyViews: 60000, building: 'The Dubai Mall', street: 'Financial Centre Road', widthM: 10, heightM: 4, resolution: '3840x1536', openFrom: '10:00', openTo: '23:59' }],
+  ['Yas Mall Grand Atrium', 'Abu Dhabi Yas Island', 'Mall', { country: 'AE', latitude: 24.489, longitude: 54.608, dailyAed: 1100, dailyViews: 30000, building: 'Yas Mall', street: 'Yas Leisure Drive', widthM: 7, heightM: 4, resolution: '1920x1080', openFrom: '10:00', openTo: '23:59', nearby: ['mall', 'kids', 'cinema'] }],
+  ['Corniche Road Tower', 'Abu Dhabi Corniche', 'Roadside', { country: 'AE', latitude: 24.476, longitude: 54.336, dailyAed: 1300, dailyViews: 45000, street: 'Corniche Road', widthM: 12, heightM: 5, resolution: '2880x1200', openFrom: '06:00', openTo: '23:59', nearby: ['road'] }],
+  ['DXB Terminal 3 Arrivals', 'Dubai Airport', 'Airport', { country: 'AE', latitude: 25.248, longitude: 55.364, dailyAed: 2200, dailyViews: 55000, building: 'Dubai International Terminal 3', street: 'Airport Road', widthM: 8, heightM: 3, resolution: '3840x1440', openFrom: '00:00', openTo: '23:59', nearby: ['airport'] }],
+  ['Sahara Centre Food Court', 'Sharjah Al Nahda', 'Mall', { country: 'AE', latitude: 25.298, longitude: 55.374, dailyAed: 500, dailyViews: 16000, building: 'Sahara Centre', street: 'Al Nahda Road', widthM: 4, heightM: 2.5, resolution: '1920x1080', openFrom: '10:00', openTo: '23:00', nearby: ['mall', 'kids'] }],
+  ['Union Metro Concourse', 'Dubai Deira', 'Metro', { country: 'AE', latitude: 25.266, longitude: 55.314, dailyAed: 650, dailyViews: 40000, building: 'Union Metro Station', street: 'Al Rigga Road', widthM: 3, heightM: 2, resolution: '1080x1920', openFrom: '05:00', openTo: '23:59', nearby: ['metro'] }],
+  ['Red Sea Waterfront LED', 'Jeddah Corniche', 'Roadside', { country: 'SA', latitude: 21.54, longitude: 39.15, dailyAed: 950, dailyViews: 26000, street: 'Corniche Road', widthM: 10, heightM: 4, resolution: '2560x1024', openFrom: '06:00', openTo: '23:59', nearby: ['road'] }],
+];
+const ids = {};
+for (const [name, area, venue, l] of screens) {
+  const r = await call(owner, 'POST', '/api/governance/screens', { name, area, venue, country: l.country, permitRef: 'P-' + Math.floor(Math.random() * 9000 + 1000), permitExpiresOn: '2027-12-31' });
+  const id = r.j.screen.id; ids[name] = id;
+  await call(owner, 'PUT', `/api/market/listings/${id}`, { slots: 4, spotSeconds: 15, ...l });
+  await call(l.country === 'SA' ? ksa : uae, 'POST', `/api/governance/screens/${id}/permit-review`, { decision: 'accept' });
+}
+// one older booking so the owner has earnings: a Dubai brand ad, approved and paid
+const old = await signup('media@desertcafe.example', 'advertiser', 'Desert Cafe', 'Lina Saeed');
+const sara = await signup('sara@pixelquest.example', 'advertiser', 'Pixel Quest Games', 'Sara Malik');
+// Brands send a trade licence before their first ad, and the ORKIVA team checks it. A placeholder file stands in.
+const licence = Buffer.from('%PDF-1.4\n% ORKIVA test site placeholder trade licence. Not a real document.\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n').toString('base64');
+for (const [token, legalName, number] of [[old, 'Desert Cafe LLC', 'DCL204511'], [sara, 'Pixel Quest Games FZ LLC', 'PQG880214']]) {
+  await call(token, 'PUT', '/api/market/company-check', { country: 'AE', legalName, number, authority: 'Dubai Department of Economy and Tourism', expiresOn: '2027-12-31', file: { name: 'trade-licence.pdf', mimeType: 'application/pdf', dataBase64: licence } });
+}
+for (const row of (await call(admin, 'GET', '/api/market/company-checks')).j?.checks ?? []) {
+  if (row.status === 'waiting') await call(admin, 'POST', `/api/market/company-checks/${row.organizationId}/decision`, { decision: 'verify', note: 'Test site placeholder' });
+}
+const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const day = 86400000;
+const sub = await call(old, 'POST', '/api/market/submissions', { title: 'Iced coffee summer', copy: 'Cool off with Desert Cafe', dataUrl: png, screens: [ids['Marina Walk']], validFrom: new Date(Date.now() + day).toISOString(), validTo: new Date(Date.now() + 8 * day).toISOString() });
+await call(uae, 'POST', `/api/market/submissions/${sub.j.id}/decision`, { decision: 'approve', note: 'Meets the rules' });
+const sub2 = await call(old, 'POST', '/api/market/submissions', { title: 'Weekend brunch promotion', copy: 'Brunch at Desert Cafe, every Friday and Saturday', dataUrl: png, screens: [ids['Downtown Fashion Avenue']], validFrom: new Date(Date.now() + 10 * day).toISOString(), validTo: new Date(Date.now() + 13 * day).toISOString() });
+console.log('brunch', sub2.s, sub2.j?.id);
+await db.end();
+console.log('seeded', Object.keys(ids).length);
