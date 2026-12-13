@@ -1,0 +1,6 @@
+# How to report a security problem in ORKIVA GRID (RFC 9116).
+Contact: https://digital.orkiva.io/contact
+Policy: https://digital.orkiva.io/legal/security-disclosure
+Preferred-Languages: en, ar
+Canonical: https://digital.orkiva.io/.well-known/security.txt
+Expires: 2027-12-31T23:59:59.000Z

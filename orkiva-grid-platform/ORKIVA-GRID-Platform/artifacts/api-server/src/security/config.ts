@@ -1,3 +1,4 @@
+import { createPrivateKey } from "node:crypto";
 type SecurityEnvironment = NodeJS.ProcessEnv;
 
 export type SecurityConfiguration = {
@@ -43,6 +44,20 @@ function validateProductionOrigin(candidate: string): void {
     );
 }
 
+/** Every ad approval is signed with this key, so the live API must not start without a valid one. */
+function validateApprovalSigningKey(value: string | undefined) {
+  const configured = value?.trim();
+  if (!configured)
+    throw new Error("ORKIVA_APPROVAL_SIGNING_KEY is required in production. Create one with: openssl genpkey -algorithm ed25519 | base64 -w0");
+  let key;
+  try {
+    key = createPrivateKey(configured.includes("BEGIN") ? configured : Buffer.from(configured, "base64").toString("utf8"));
+  } catch {
+    throw new Error("ORKIVA_APPROVAL_SIGNING_KEY could not be read. Create one with: openssl genpkey -algorithm ed25519 | base64 -w0");
+  }
+  if (key.asymmetricKeyType !== "ed25519") throw new Error("ORKIVA_APPROVAL_SIGNING_KEY must be an Ed25519 private key");
+}
+
 export function validateSecurityConfiguration(
   environment: SecurityEnvironment = process.env,
 ): SecurityConfiguration {
@@ -62,6 +77,7 @@ export function validateSecurityConfiguration(
       "ORKIVA_ALLOWED_ORIGINS must contain at least one trusted HTTPS origin in production",
     );
   allowedOrigins.forEach(validateProductionOrigin);
+  if (environment["ORKIVA_REFERENCE_BUILD"] !== "true") validateApprovalSigningKey(environment["ORKIVA_APPROVAL_SIGNING_KEY"]);
   const paymentConfiguration = [
     environment["PAYMENT_PROVIDER_URL"],
     environment["PAYMENT_PROVIDER_API_KEY"],

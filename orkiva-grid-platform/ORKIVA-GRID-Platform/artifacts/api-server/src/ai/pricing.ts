@@ -15,14 +15,14 @@ export type ScreenDraft = {
   orientation?: string;
 };
 
-function family(category: string): string {
+export function family(category: string): string {
   const lower = category.toLowerCase();
   if (/transit|airport|metro/.test(lower)) return "transit";
   if (/luxury|premium/.test(lower)) return "luxury";
   if (/office|business/.test(lower)) return "office";
   if (/fitness|gym/.test(lower)) return "fitness";
   if (/retail|mall/.test(lower)) return "retail";
-  return /outdoor/.test(lower) ? "outdoor" : "indoor";
+  return /outdoor|roadside|road|highway|billboard|plaza/.test(lower) ? "outdoor" : "indoor";
 }
 
 function percentile(sorted: number[], p: number): number {

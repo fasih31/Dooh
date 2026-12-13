@@ -4,9 +4,49 @@ import { createOidcIdentity, createSession, persistSession } from "./session";
 import { provisionOidcSuperAdmin } from "../persistence/auth-repository";
 
 const tenantId = () => process.env["ENTRA_TENANT_ID"]?.trim();
-const clientId = () => process.env["ENTRA_CLIENT_ID"]?.trim();
-const clientSecret = () => process.env["ENTRA_CLIENT_SECRET"]?.trim();
-const redirectUri = () => process.env["ENTRA_REDIRECT_URI"]?.trim() || `${process.env["PUBLIC_API_URL"]?.trim() || "https://api-digital.orkiva.io"}/api/auth/oidc/callback`;
+// On-premises: point OIDC_ISSUER at the organisation's own sign-in server (AD FS, Keycloak, UAE PASS or any
+// OpenID Connect provider). The Microsoft cloud is then never called.
+const issuerOverride = () => process.env["OIDC_ISSUER"]?.trim().replace(/\/$/, "") || "";
+const clientId = () => (process.env["OIDC_CLIENT_ID"] ?? process.env["ENTRA_CLIENT_ID"])?.trim();
+const clientSecret = () => (process.env["OIDC_CLIENT_SECRET"] ?? process.env["ENTRA_CLIENT_SECRET"])?.trim();
+
+type Provider = { issuer: string; authorize: string; token: string; jwks: string; scope: string; microsoft: boolean };
+let discovered: { issuer: string; value: Provider; at: number } | null = null;
+
+/** Where to send people to sign in, from the Microsoft cloud tenant or from the issuer's own discovery document. */
+async function provider(): Promise<Provider> {
+  const issuer = issuerOverride();
+  if (!issuer) {
+    const tid = tenantId()!;
+    return {
+      issuer: `https://login.microsoftonline.com/${tid}/v2.0`,
+      authorize: `https://login.microsoftonline.com/${tid}/oauth2/v2.0/authorize`,
+      token: `https://login.microsoftonline.com/${tid}/oauth2/v2.0/token`,
+      jwks: `https://login.microsoftonline.com/${tid}/discovery/v2.0/keys`,
+      scope: "openid profile email User.Read",
+      microsoft: true,
+    };
+  }
+  if (discovered && discovered.issuer === issuer && Date.now() - discovered.at < 60 * 60 * 1000) return discovered.value;
+  const response = await fetch(`${issuer}/.well-known/openid-configuration`);
+  if (!response.ok) throw new Error("Unable to load the sign-in server's settings");
+  const doc = await response.json() as Record<string, unknown>;
+  const pick = (key: string) => {
+    const value = doc[key];
+    if (typeof value !== "string" || !/^https:\/\//.test(value)) throw new Error(`Sign-in server settings lack ${key}`);
+    return value;
+  };
+  if (String(doc["issuer"] ?? "").replace(/\/$/, "") !== issuer) throw new Error("Sign-in server issuer does not match OIDC_ISSUER");
+  const value: Provider = { issuer: String(doc["issuer"]), authorize: pick("authorization_endpoint"), token: pick("token_endpoint"), jwks: pick("jwks_uri"), scope: "openid profile email", microsoft: false };
+  discovered = { issuer, value, at: Date.now() };
+  return value;
+}
+
+/** True when single sign-on is set up, through the Microsoft cloud or an on-premises issuer. */
+export function oidcConfigured(): boolean {
+  return Boolean((tenantId() || issuerOverride()) && clientId() && clientSecret());
+}
+const redirectUri = () => (process.env["OIDC_REDIRECT_URI"] ?? process.env["ENTRA_REDIRECT_URI"])?.trim() || `${process.env["PUBLIC_API_URL"]?.trim() || "https://api-digital.orkiva.io"}/api/auth/oidc/callback`;
 const siteUrl = () => process.env["PUBLIC_SITE_URL"]?.trim() || "https://digital.orkiva.io";
 const requiredGroupId = () => (process.env["ORKIVA_SUPER_ADMIN_GROUP_ID"]?.trim() || "9ee8c31f-440d-4642-8c89-aee2c06609c7").toLowerCase();
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -36,9 +76,7 @@ function verifyState(token: string): { nonce: string; issuedAt: number } | null 
   } catch { return null; }
 }
 
-function configured(): boolean {
-  return Boolean(tenantId() && clientId() && clientSecret());
-}
+const configured = oidcConfigured;
 
 function mfaSatisfied(claims: Record<string, unknown>): boolean {
   if (process.env.ENTRA_REQUIRE_MFA !== "true") return true;
@@ -70,16 +108,16 @@ function b64Json(value: string): Record<string, unknown> {
   return JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as Record<string, unknown>;
 }
 
-async function validateIdToken(token: string, nonce: string): Promise<Record<string, unknown>> {
+async function validateIdToken(token: string, nonce: string, idp: Provider): Promise<Record<string, unknown>> {
   const parts = token.split(".");
   if (parts.length !== 3) throw new Error("Malformed identity token");
   const header = b64Json(parts[0]);
   const claims = b64Json(parts[1]);
-  const tid = tenantId()!;
-  const expectedIssuer = `https://login.microsoftonline.com/${tid}/v2.0`;
-  if (claims.iss !== expectedIssuer || claims.aud !== clientId() || claims.nonce !== nonce) throw new Error("Identity token claims rejected");
+  const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (claims.iss !== idp.issuer || !audience.includes(clientId()) || claims.nonce !== nonce) throw new Error("Identity token claims rejected");
   if (typeof claims.exp !== "number" || claims.exp <= Math.floor(Date.now() / 1000)) throw new Error("Identity token expired");
-  const jwks = await fetch(`https://login.microsoftonline.com/${tid}/discovery/v2.0/keys`).then(async (response) => {
+  if (header.alg !== "RS256") throw new Error("Identity token algorithm rejected");
+  const jwks = await fetch(idp.jwks).then(async (response) => {
     if (!response.ok) throw new Error("Unable to load identity provider keys");
     return response.json() as Promise<{ keys?: Array<Record<string, unknown>> }>;
   });
@@ -97,22 +135,25 @@ function cryptoKeyFromJwk(jwk: Record<string, unknown>) {
   return createPublicKey({ key: jwk, format: "jwk" });
 }
 
-async function hasRequiredGroup(claims: Record<string, unknown>, accessToken: string): Promise<boolean> {
+async function hasRequiredGroup(claims: Record<string, unknown>, accessToken: string, idp: Provider): Promise<boolean> {
   const expected = requiredGroupId();
   const groups = Array.isArray(claims.groups) ? claims.groups.filter((item): item is string => typeof item === "string") : [];
   if (groups.some((item) => item.toLowerCase() === expected)) return true;
-  // Group overage tokens omit groups and require a Graph lookup.
+  // Group overage tokens omit groups and require a Graph lookup. Other sign-in servers must put groups in the token.
+  if (!idp.microsoft) return false;
   const response = await fetch("https://graph.microsoft.com/v1.0/me/transitiveMemberOf/microsoft.graph.group?$select=id", { headers: { authorization: `Bearer ${accessToken}` } });
   if (!response.ok) return false;
   const data = await response.json() as { value?: Array<{ id?: string }> };
   return Boolean(data.value?.some((item) => item.id?.toLowerCase() === expected));
 }
 
-export function startOidc(req: Request, res: Response) {
-  if (!configured()) return res.status(503).json({ error: "Entra ID is not commissioned", code: "OIDC_NOT_CONFIGURED" });
+export async function startOidc(req: Request, res: Response) {
+  if (!configured()) return res.status(503).json({ error: "Single sign-on is not set up", code: "OIDC_NOT_CONFIGURED" });
+  let idp: Provider;
+  try { idp = await provider(); } catch { return res.status(503).json({ error: "The sign-in server can't be reached", code: "OIDC_UNREACHABLE" }); }
   const { token: state, nonce } = issueState();
-  const authorize = new URL(`https://login.microsoftonline.com/${tenantId()}/oauth2/v2.0/authorize`);
-  authorize.search = new URLSearchParams({ client_id: clientId()!, response_type: "code", response_mode: "query", redirect_uri: redirectUri(), scope: "openid profile email User.Read", state, nonce, prompt: "select_account" }).toString();
+  const authorize = new URL(idp.authorize);
+  authorize.search = new URLSearchParams({ client_id: clientId()!, response_type: "code", response_mode: "query", redirect_uri: redirectUri(), scope: idp.scope, state, nonce, prompt: "select_account" }).toString();
   res.setHeader("Set-Cookie", `orkiva_oidc_state=${encodeURIComponent(state)}; Max-Age=600; Path=/api/auth; HttpOnly; SameSite=Lax${stateCookieSecurity()}`);
   return res.redirect(302, authorize.toString());
 }
@@ -125,13 +166,14 @@ export async function finishOidc(req: Request, res: Response) {
   clearStateCookie(res);
   if (!state || !code || !expected || cookieValue(req, "orkiva_oidc_state") !== state) return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=state`);
   try {
-    const tokenResponse = await fetch(`https://login.microsoftonline.com/${tenantId()}/oauth2/v2.0/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: clientId()!, client_secret: clientSecret()!, grant_type: "authorization_code", code, redirect_uri: redirectUri(), scope: "openid profile email User.Read" }) });
+    const idp = await provider();
+    const tokenResponse = await fetch(idp.token, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: clientId()!, client_secret: clientSecret()!, grant_type: "authorization_code", code, redirect_uri: redirectUri(), scope: idp.scope }) });
     if (!tokenResponse.ok) throw new Error("Code exchange failed");
     const tokens = await tokenResponse.json() as { id_token?: string; access_token?: string };
     if (!tokens.id_token || !tokens.access_token) throw new Error("Identity provider response incomplete");
-    const claims = await validateIdToken(tokens.id_token, expected.nonce);
+    const claims = await validateIdToken(tokens.id_token, expected.nonce, idp);
     if (!mfaSatisfied(claims)) return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=mfa_required`);
-    if (!(await hasRequiredGroup(claims, tokens.access_token))) return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=not_authorized`);
+    if (!(await hasRequiredGroup(claims, tokens.access_token, idp))) return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=not_authorized`);
     const email = String(claims.email || claims.preferred_username || "").trim().toLowerCase();
     const name = String(claims.name || email).trim();
     const sub = String(claims.oid || claims.sub || "").trim();

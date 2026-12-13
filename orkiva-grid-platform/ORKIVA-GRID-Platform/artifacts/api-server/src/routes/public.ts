@@ -1,12 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter } from "express";
 import { databaseConfigured, getPool } from "@workspace/db";
+import { issueChallenge, readPurpose, requireHumanCheck } from "../security/human-check";
 
 const router: IRouter = Router();
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const clean = (value: unknown, max: number) => typeof value === "string" ? value.normalize("NFKC").trim().slice(0, max) : "";
 
-router.post("/public/contact", async (req, res, next) => {
+/** A fresh human-check challenge for a form. The browser solves it before it sends the form. */
+router.get("/public/human-check", (req, res) => {
+  const purpose = readPurpose(req.query["purpose"]);
+  if (!purpose) return res.status(400).json({ error: "Unknown form", code: "HUMAN_CHECK_PURPOSE" });
+  return res.json(issueChallenge(purpose));
+});
+
+router.post("/public/contact", requireHumanCheck("contact"), async (req, res, next) => {
   if (!databaseConfigured()) return res.status(503).json({ error: "Contact intake is temporarily unavailable", code: "CONTACT_UNAVAILABLE" });
   if (clean(req.body?.website, 200)) return res.status(202).json({ accepted: true });
   const request = {

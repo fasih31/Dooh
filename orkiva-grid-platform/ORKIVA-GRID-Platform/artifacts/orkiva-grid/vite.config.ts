@@ -1,7 +1,8 @@
 import path from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vite';
+import fs from 'fs';
+import { defineConfig, type Plugin } from 'vite';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 
@@ -15,11 +16,56 @@ if (Number.isNaN(port) || port <= 0) {
 
 const basePath = process.env.BASE_PATH ?? '/';
 
+
+// The site's security policy must allow the API and map servers, which can live on
+// other hosts (or inside a government network for an on-premises install).
+function originOf(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function securityHeadersForThisBuild(): Plugin {
+  let outDir = '';
+  return {
+    name: 'orkiva-security-headers',
+    apply: 'build',
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    closeBundle() {
+      const file = path.join(outDir, '_headers');
+      if (!fs.existsSync(file)) return;
+      const extra = [
+        originOf(process.env.VITE_API_ORIGIN),
+        originOf(process.env.VITE_MAP_STYLE_URL),
+        ...(process.env.VITE_EXTRA_CONNECT_ORIGINS ?? '').split(/[\s,]+/).map(originOf),
+      ].filter((origin): origin is string => Boolean(origin) && origin !== 'null');
+      if (extra.length === 0) return;
+      const unique = [...new Set(extra)];
+      const text = fs.readFileSync(file, 'utf8').replace(
+        /(connect-src|img-src)([^;]*);/g,
+        (_match, directive: string, sources: string) => {
+          const have = new Set(sources.trim().split(/\s+/));
+          const add = unique.filter((origin) => !have.has(origin));
+          return `${directive}${sources}${add.length ? ' ' + add.join(' ') : ''};`;
+        },
+      );
+      fs.writeFileSync(file, text);
+    },
+  };
+}
+
 export default defineConfig({
   base: basePath,
   plugins: [
     react(),
     tailwindcss(),
+    securityHeadersForThisBuild(),
     runtimeErrorOverlay(),
     ...(process.env.NODE_ENV !== 'production' &&
     process.env.REPL_ID !== undefined
@@ -55,7 +101,6 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const normalized = id.replaceAll('\\', '/');
-          if (normalized.includes('/artifacts/orkiva-grid/src/pages/')) return 'product-pages';
           if (normalized.includes('/artifacts/orkiva-grid/src/components/ui/')) return 'ui-components';
           if (normalized.includes('/lib/api-client-react/')) return 'api-client';
           if (normalized.includes('/maplibre-gl/') || normalized.includes('/@mapbox/')) return 'map-engine';
