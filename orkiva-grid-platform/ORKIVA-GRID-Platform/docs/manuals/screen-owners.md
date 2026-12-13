@@ -12,9 +12,11 @@ Online version: https://digital.orkiva.io/guides/screen-owners
 2. [Add a screen](#add)
 3. [Send your screen permit](#permit)
 4. [Set the price](#price)
-5. [Connect the screen](#player)
-6. [Bookings and earnings](#bookings)
-7. [Get paid](#payout)
+5. [List a printed billboard](#printed)
+6. [Connect the screen](#player)
+7. [Bookings and earnings](#bookings)
+8. [Print jobs](#print-jobs)
+9. [Get paid](#payout)
 
 <a id="start"></a>
 ## 1. Create your account
@@ -52,8 +54,15 @@ Good to know:
 2. On the screen, set the price per day (or per 1000 views) and how many ads it rotates at once, which are its slots.
 3. Prices are in the screen's currency: AED in the UAE, SAR in Saudi Arabia. You always set the final price.
 
+<a id="printed"></a>
+## 5. List a printed billboard
+
+1. In My screens, choose Printed billboard under What kind of board.
+2. Set the daily price, the print and put-up charge, the shortest booking and the days you need to print and put up.
+3. A printed billboard takes one brand at a time. It needs a government-checked permit like any screen.
+
 <a id="player"></a>
-## 5. Connect the screen
+## 6. Connect the screen
 
 1. Open Permits and player under More and copy the screen's device key.
 2. On the screen's computer or media player, open the ORKIVA player link in a browser and enter the key.
@@ -64,13 +73,21 @@ Good to know:
 - If a screen shows offline, check its power and internet, then reload the player page.
 
 <a id="bookings"></a>
-## 6. Bookings and earnings
+## 7. Bookings and earnings
 
 1. Open Bookings and money to see each booking on your screens, what the brand paid, and what you earn after the ORKIVA commission.
 2. Tick Stop taking new bookings on a screen to pause it, for example for maintenance; bookings already made still play.
 
+<a id="print-jobs"></a>
+## 8. Print jobs
+
+1. When a booking is approved and paid, it appears in Print jobs with the artwork to download and, if the brand gave a website, a QR code to add.
+2. Mark it printed, then add a photo when the poster is up. Let your phone share where you are so the brand sees it was taken at the board.
+3. Each photo can be used once. Add the take-down photo from the day before the booking ends.
+4. Jobs waiting for payment show the artwork only once the brand pays. We email you when one is ready to print.
+
 <a id="payout"></a>
-## 7. Get paid
+## 9. Get paid
 
 1. When brands have paid, the money shows as ready in Bookings and money.
 2. Press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it was sent and the reference.

@@ -203,6 +203,19 @@ export const emails = {
       { button: "See your earnings", href: `${siteUrl()}/earnings` },
     ], countryOfCurrency(currency));
   },
+  printJob(to: string, title: string, boards: string[], from: string, toDate: string) {
+    return render(to, `Print and put up: ${oneLine(title, 80)}`, [
+      { text: "A brand paid for a poster on your printed billboards. Print it and put it up before the start date, then add a photo of the board as proof." },
+      { rows: [["Ad", oneLine(title, 80)], ["Boards", boards.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`]] },
+      { button: "Open print jobs", href: `${siteUrl()}/print-jobs` },
+    ]);
+  },
+  posterUp(to: string, title: string, board: string, late: boolean) {
+    return render(to, `Your poster is up: ${oneLine(title, 80)}`, [
+      { text: `The owner of ${oneLine(board, 80)} put up your poster and added a photo as proof.${late ? " It went up after the start date." : ""}` },
+      { button: "See the photo", href: `${siteUrl()}/campaigns` },
+    ]);
+  },
   paymentReceipt(to: string, invoiceId: string, totalAed: number, reference: string, provider: string, currency = "AED") {
     return render(to, `Payment received for ${invoiceId}`, [
       { text: "Thank you, your payment was received." },

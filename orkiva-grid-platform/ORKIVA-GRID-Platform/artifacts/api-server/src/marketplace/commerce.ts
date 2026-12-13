@@ -8,6 +8,7 @@ import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus } fro
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { notifyPayment, notifyPayout } from "./notify";
+import { installsPaid } from "./installs";
 import { spaceOf } from "./spaces";
 import { COUNTRIES, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
 import { brandRateFor, commissionSettings, governmentRateFor, ownerRateFor } from "./commission";
@@ -74,10 +75,24 @@ export type ScreenDetails = {
   spotSeconds: number;
   /** What is around the screen (schools, malls, kids areas...), ticked by the owner. */
   nearby?: NearbyTag[];
+  /** A digital screen plays ads from the player; a printed billboard shows one printed poster at a time. */
+  format?: ScreenFormat;
+  /** Printed boards: what the owner charges once per booking to print and put up the poster. 0 means the brand sends the print. */
+  printAed?: number;
+  /** Printed boards: the shortest booking, in days. */
+  minDays?: number;
+  /** Printed boards: days the owner needs, after payment, to print and put up the poster. */
+  leadDays?: number;
+  /** Printed boards: lit at night. */
+  lit?: boolean;
 };
 
+export type ScreenFormat = "digital" | "printed";
+export const isPrinted = (details: Pick<ScreenDetails, "format"> | null | undefined) => details?.format === "printed";
+
 const SPOT_LENGTHS = [5, 10, 15, 20, 30, 60];
-export const noDetails: ScreenDetails = { building: "", street: "", widthM: null, heightM: null, resolution: "", orientation: null, openHours: null, spotSeconds: 10, nearby: [] };
+export const noDetails: ScreenDetails = { building: "", street: "", widthM: null, heightM: null, resolution: "", orientation: null, openHours: null, spotSeconds: 10, nearby: [], format: "digital" };
+const PRINTED_DEFAULTS = { printAed: 0, minDays: 7, leadDays: 3, lit: false };
 export const detailsOf = (listing: Pick<Listing, "details"> | null | undefined): ScreenDetails => ({ ...noDetails, ...(listing?.details ?? {}) });
 
 function sizeOf(value: unknown, keep: number | null, name: string): number | null {
@@ -111,7 +126,23 @@ function readDetails(input: Record<string, unknown>, existing: ScreenDetails): S
   const spotSeconds = input.spotSeconds === undefined ? existing.spotSeconds : Number(input.spotSeconds);
   if (!SPOT_LENGTHS.includes(spotSeconds)) throw new GovernanceError(422, "SPOT_INVALID", "An ad can show for 5, 10, 15, 20, 30 or 60 seconds at a time");
   const nearby = input.nearby === undefined ? existing.nearby ?? [] : readNearby(input.nearby);
-  return { building: text("building", existing.building, 120), street: text("street", existing.street, 120), widthM, heightM, resolution, orientation, openHours, spotSeconds, nearby };
+  if (input.format !== undefined && input.format !== "digital" && input.format !== "printed") throw new GovernanceError(422, "FORMAT_INVALID", "A screen is either a digital screen or a printed billboard");
+  const format: ScreenFormat = input.format === undefined ? existing.format ?? "digital" : (input.format as ScreenFormat);
+  const base = { building: text("building", existing.building, 120), street: text("street", existing.street, 120), widthM, heightM, resolution, orientation, openHours, spotSeconds, nearby, format };
+  if (format !== "printed") return base;
+  // A printed board is on all day and shows one poster: no hours, no rotation length.
+  const whole = (key: "printAed" | "minDays" | "leadDays", min: number, max: number, problem: string) => {
+    const value = input[key] === undefined || input[key] === "" ? existing[key] ?? PRINTED_DEFAULTS[key] : Number(input[key]);
+    if (!Number.isFinite(value) || value < min || value > max) throw new GovernanceError(422, `${key.toUpperCase()}_INVALID`, problem);
+    return Math.round(value);
+  };
+  return {
+    ...base, openHours: null, resolution: "",
+    printAed: whole("printAed", 0, 1_000_000, "Give the print and put-up charge as a number, or 0 if the brand sends the print"),
+    minDays: whole("minDays", 1, 90, "The shortest booking can be 1 to 90 days"),
+    leadDays: whole("leadDays", 0, 30, "Days to print and put up the poster can be 0 to 30"),
+    lit: typeof input.lit === "boolean" ? input.lit : existing.lit ?? PRINTED_DEFAULTS.lit,
+  };
 }
 
 const minuteOf = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number) as [number, number]; return h * 60 + m; };
@@ -160,7 +191,7 @@ export async function setListing(session: SessionClaims, screenId: string, input
   const screen = await governanceStore().getScreen(clean(screenId, 20));
   if (!screen || !canManageScreen(session, screen)) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
   const existing = await getListing(screen.id);
-  const slots = input.slots === undefined ? existing?.data.slots ?? 6 : Math.round(Number(input.slots));
+  let slots = input.slots === undefined ? existing?.data.slots ?? 6 : Math.round(Number(input.slots));
   if (!Number.isFinite(slots) || slots < 1 || slots > 20) throw new GovernanceError(422, "SLOTS_INVALID", "A screen can rotate between 1 and 20 ads");
   if (input.country !== undefined && !isCountry(input.country)) throw new GovernanceError(422, "COUNTRY_INVALID", "ORKIVA sells screens in the UAE, Saudi Arabia and Qatar");
   const country = isCountry(input.country) ? input.country : countryOr(existing?.data.country ?? screen.country);
@@ -177,6 +208,12 @@ export async function setListing(session: SessionClaims, screenId: string, input
   }
   const paused = typeof input.paused === "boolean" ? input.paused : existing?.data.paused ?? false;
   const details = readDetails(input, detailsOf(existing?.data));
+  // A printed billboard shows one poster at a time.
+  if (isPrinted(details)) slots = 1;
+  if (existing && (detailsOf(existing.data).format ?? "digital") !== details.format) {
+    const later = (await activeBookings()).filter((row) => Date.parse(row.data.to) > Date.now() && row.data.lines.some((line) => line.screenId === screen.id));
+    if (later.length) throw new GovernanceError(409, "FORMAT_LOCKED", "This screen has bookings still to run, so it can't change between digital and printed until they end");
+  }
   const audience = readAudience(input, existing?.data.audience);
   // A daily price sent on its own means the owner prices by day again.
   if (input.dailyAed !== undefined && input.cpmAed === undefined) audience.cpmAed = null;
@@ -244,6 +281,10 @@ export type BookingLine = {
   /** Views this ad should get on the screen, and where the audience figure came from. */
   views?: number;
   audienceSource?: Reach["source"];
+  /** Printed billboards: the line includes this one-off print and put-up charge, and the owner needs leadDays to put the poster up. */
+  format?: ScreenFormat;
+  printAed?: number;
+  leadDays?: number;
 };
 export type Booking = {
   submissionId: string | null;
@@ -328,7 +369,29 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
     const here = countryOr(listing.country);
     if (country && here !== country) throw new GovernanceError(422, "MIXED_COUNTRIES", "Book screens in one country at a time. Each country has its own currency, VAT and regulator.");
     country = here;
-    const open = detailsOf(listing).openHours;
+    const details = detailsOf(listing);
+    const open = details.openHours;
+    if (isPrinted(details)) {
+      const lead = details.leadDays ?? 0;
+      if (dailyHours) throw new GovernanceError(422, "PRINTED_ALL_DAY", `${screen.name} is a printed billboard, so it shows your poster all day. Clear the daily hours.`);
+      if (days < (details.minDays ?? 1)) throw new GovernanceError(422, "PRINTED_MIN_DAYS", `${screen.name} is a printed billboard and takes bookings of at least ${details.minDays} days`);
+      // An hour of slack, so a start picked "today + lead days" in the morning still fits.
+      if (from.getTime() < Date.now() + lead * DAY - 3_600_000) {
+        const earliest = new Date(Date.now() + lead * DAY).toISOString().slice(0, 10);
+        throw new GovernanceError(422, "PRINTED_LEAD_TIME", `${screen.name} needs ${lead} ${lead === 1 ? "day" : "days"} to print and put up the poster, so start on ${earliest} or later`);
+      }
+      if (slotsTaken(active, id, from, to) >= 1) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is booked for some of those dates. Pick other dates or another board.`);
+      const reach = await reachFor(screen, listing.audience, null);
+      const printAed = details.printAed ?? 0;
+      lines.push({
+        screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
+        dailyAed: listing.dailyAed, days, amountAed: round2(listing.dailyAed * days + printAed),
+        ownerFeeRate: await ownerRateFor(screen.ownerOrganizationId, commission),
+        views: viewsFor(reach, days, 1, 1), audienceSource: reach.source,
+        format: "printed", printAed, leadDays: lead,
+      });
+      continue;
+    }
     if (!hoursFit(open, dailyHours)) throw new GovernanceError(422, "OUTSIDE_SCREEN_HOURS", `${screen.name} is on from ${open!.start} to ${open!.end} each day. Pick daily hours inside that, or leave them empty.`);
     const reach = await reachFor(screen, listing.audience, open);
     if (slotsTaken(active, id, from, to) >= listing.slots) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is fully booked for some of those dates. Pick other dates or another screen.`);
@@ -433,7 +496,9 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
   const bill = billFor(found.data.subtotalAed, brandFeeRate, vatRate);
   const start = Date.parse(found.data.from);
   // Paid before it starts: the ad doesn't play until the invoice is paid.
-  const dueMs = Math.max(issued.getTime(), Math.min(start, issued.getTime() + 7 * DAY));
+  // A printed board also needs its lead time to print and put the poster up.
+  const lead = Math.max(0, ...found.data.lines.map((line) => line.leadDays ?? 0));
+  const dueMs = Math.max(issued.getTime(), Math.min(start - lead * DAY, issued.getTime() + 7 * DAY));
   const invoice: StoredRecord<Invoice> = {
     kind: "invoice", id: `inv-${issued.getUTCFullYear()}-${randomBytes(4).toString("hex")}`, organizationId: found.organizationId, status: "due",
     createdAt: issued.toISOString(), updatedAt: issued.toISOString(),
@@ -517,6 +582,7 @@ async function payInvoiceNow(session: SessionClaims, id: string) {
   await records.put(paid);
   await logAction(session, "invoice.paid", found.id, { totalAed: found.data.totalAed, live: result.live });
   startPlaying(paid);
+  await installsPaid(paid.data.submissionId);
   await notifyPayment(paid);
   return withState(paid);
 }
@@ -544,6 +610,7 @@ async function markInvoicePaidNow(session: SessionClaims, id: string, input: Rec
   await records.put(paid);
   await logAction(session, "invoice.marked_paid", found.id, { reference });
   startPlaying(paid);
+  await installsPaid(paid.data.submissionId);
   await notifyPayment(paid);
   return withState(paid);
 }
@@ -718,14 +785,16 @@ export async function publicMarketScreens() {
       const listing = listings.get(screen.id)!;
       const free = Math.max(0, listing.slots - slotsTaken(active, screen.id, at, nextDay));
       const online = Boolean(screen.lastSeenAt && at.getTime() - Date.parse(screen.lastSeenAt) < ONLINE_WINDOW_MS);
+      const printed = isPrinted(detailsOf(listing));
       return {
         id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, category: screen.venue || "Screen",
-        imageUrl: "/images/orkiva-grid-city-network-v1.jpg", status: online ? "Live" : "Available", score: 0,
-        orientation: detailsOf(listing).orientation === "portrait" ? "Portrait" : detailsOf(listing).orientation === "landscape" ? "Landscape" : "Digital screen",
-        resolution: detailsOf(listing).resolution || screen.ownerOrganizationName, verified: true,
+        imageUrl: "/images/orkiva-grid-city-network-v1.jpg", status: printed ? "Printed" : online ? "Live" : "Available", score: 0, format: printed ? "printed" : "digital",
+        orientation: printed ? "Printed billboard" : detailsOf(listing).orientation === "portrait" ? "Portrait" : detailsOf(listing).orientation === "landscape" ? "Landscape" : "Digital screen",
+        resolution: printed ? screen.ownerOrganizationName : detailsOf(listing).resolution || screen.ownerOrganizationName, verified: true,
+        ...(printed ? { minDays: detailsOf(listing).minDays ?? 7 } : {}),
         building: detailsOf(listing).building, street: detailsOf(listing).street,
         size: detailsOf(listing).widthM && detailsOf(listing).heightM ? `${detailsOf(listing).widthM} m x ${detailsOf(listing).heightM} m` : "",
-        capabilities: ["Permit checked by government", "Signed ad approvals", "Proof of play"],
+        capabilities: printed ? ["Permit checked by government", "Signed ad approvals", "Photo proof when the poster goes up"] : ["Permit checked by government", "Signed ad approvals", "Proof of play"],
         availability: free > 0 ? "Free to book" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} slots free` : "Check availability",
         ...(({ dailyViews, audienceSource }) => ({ dailyViews, audienceSource }))(audienceView(await reachFor(screen, listing.audience, detailsOf(listing).openHours, at, counts), listing)),
         ...placeFor(screen, listing),

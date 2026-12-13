@@ -18,7 +18,25 @@ const QUEUE_STORE = 'orkiva.player.playQueue';
 const IMAGE_SECONDS = 10;
 const VIDEO_MAX_SECONDS = 60;
 
-type Playable = { tid: string; title: string; claims: ApprovalClaims; url: string; mime: string };
+type Playable = { tid: string; title: string; claims: ApprovalClaims; url: string; mime: string; qr?: { link: string; rows: string[] } };
+
+/** Only a well-formed QR code for one of our short links is drawn: square, 21 to 177 modules, ones and zeros. */
+function cleanQr(qr: { link: string; rows: string[] } | undefined): Playable['qr'] {
+  if (!qr || typeof qr.link !== 'string' || !Array.isArray(qr.rows)) return undefined;
+  const size = qr.rows.length;
+  if (size < 21 || size > 177 || !/^[\w.-]+(:\d+)?\/go\/[2-9a-km-zA-HJ-NP-Z]{7}$/.test(qr.link)) return undefined;
+  return qr.rows.every((row) => typeof row === 'string' && row.length === size && /^[01]+$/.test(row)) ? { link: qr.link, rows: qr.rows } : undefined;
+}
+
+/** The ad's QR code in a corner, with its short link under it for people who type. */
+function QrCorner({ qr }: { qr: NonNullable<Playable['qr']> }) {
+  const size = qr.rows.length + 8;
+  const path = qr.rows.flatMap((row, y) => [...row].map((bit, x) => (bit === '1' ? `M${x + 4} ${y + 4}h1v1h-1z` : ''))).join('');
+  return <div className="pointer-events-none absolute right-[2.5vmin] top-[2.5vmin] flex flex-col items-center gap-1 rounded-xl bg-white p-[1vmin] text-black shadow-lg" data-testid="player-qr">
+    <svg viewBox={`0 0 ${size} ${size}`} className="h-[18vmin] w-[18vmin]" shapeRendering="crispEdges" role="img" aria-label={`QR code for ${qr.link}`}><rect width={size} height={size} fill="#fff" /><path d={path} fill="#000" /></svg>
+    <span className="max-w-[18vmin] truncate font-mono text-[clamp(9px,1.4vmin,16px)] font-semibold">{qr.link}</span>
+  </div>;
+}
 type PlayReport = { tid: string; creativeSha256: string; startedAt: string; durationMs: number };
 type Pin = { kid: string; x: string };
 
@@ -201,7 +219,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
           media = { url: URL.createObjectURL(new Blob([bytes], { type: mime })), mime };
           mediaCache.current.set(claims.creativeSha256, media);
         }
-        next.push({ tid: item.tid, title: claims.title, claims, url: media.url, mime: media.mime });
+        next.push({ tid: item.tid, title: claims.title, claims, url: media.url, mime: media.mime, qr: cleanQr(item.qr) });
       }
       playlistRef.current = next;
       setPlaylist(next);
@@ -319,6 +337,8 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
         <span className="rounded-xl bg-black/70 px-5 py-2 text-center text-[clamp(1rem,3.2vw,2.75rem)] font-bold leading-tight text-white shadow-lg">{line}</span>
       </div> : null;
     })()}
+
+    {current && !problem && !alert && current.item.qr && <QrCorner qr={current.item.qr} />}
 
     {alert && <AlertOverlay alert={alert} />}
 

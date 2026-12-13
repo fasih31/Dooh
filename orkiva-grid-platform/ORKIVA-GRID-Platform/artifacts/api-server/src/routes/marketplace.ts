@@ -13,6 +13,8 @@ import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, s
 import { endAlert, issueAlert, listAlerts } from "../marketplace/alerts";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../marketplace/commission";
 import { listRegulators, setRegulatorCountries } from "../marketplace/regulators";
+import { advanceInstall, artworkFor, listInstalls, proofPhoto } from "../marketplace/installs";
+import { linkResults, linkResultsCsv, qrFor } from "../marketplace/links";
 import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../marketplace/insights";
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
 import {
@@ -93,6 +95,59 @@ router.get("/market/creatives/:id/file", async (req, res) => {
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Content-Type-Options", "nosniff");
     return res.send(creative.bytes);
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+// Printed billboards: print jobs, proof photos and the artwork to print
+router.get("/market/installs", handle(async (req, _res, session) => ({ installs: await listInstalls(session, typeof req.query.submission === "string" ? req.query.submission.slice(0, 40) : undefined) })));
+router.post("/market/installs/:id/step", handle(async (req, _res, session) => ({ install: await advanceInstall(session, String(req.params.id), body(req)) })));
+router.get("/market/installs/:id/artwork", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return undefined;
+  try {
+    const creative = await artworkFor(session, String(req.params.id));
+    res.setHeader("Content-Type", creative.mime);
+    res.setHeader("Cache-Control", "private, max-age=300");
+    res.setHeader("Content-Disposition", `attachment; filename="artwork-${creative.id}.${creative.mime.split("/")[1]}"`);
+    return res.send(creative.bytes);
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+router.get("/market/proof-photos/:id", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return undefined;
+  try {
+    const photo = await proofPhoto(session, String(req.params.id));
+    res.setHeader("Content-Type", photo.mime);
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.send(photo.bytes);
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+
+// Short links and QR codes
+router.get("/market/submissions/:id/links", handle(async (req, res, session) => {
+  const results = await linkResults(session, String(req.params.id));
+  if (req.query.format !== "csv") return results;
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="scans-${results.submissionId}.csv"`);
+  res.send(linkResultsCsv(results));
+  return undefined;
+}));
+router.get("/market/links/:code/qr.svg", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return undefined;
+  try {
+    const svg = await qrFor(session, String(req.params.code));
+    res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader("Content-Disposition", `inline; filename="qr-${String(req.params.code).replace(/[^\w]/g, "")}.svg"`);
+    return res.send(svg);
   } catch (error) {
     return fail(res, error);
   }

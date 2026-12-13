@@ -51,12 +51,19 @@ export type Submission = {
   bookingId?: string; invoiceId?: string; country?: Country; price?: { subtotalAed: number; serviceFeeAed?: number; vatAed: number; totalAed: number; days: number; currency?: string; vatRate?: number };
   decision?: { by: string; name: string; at: string; note: string; tid?: string };
   cancelled?: { by: string; name: string; at: string };
+  /** The brand's website. Each screen gets its own short link and QR code that forwards there once approved. */
+  landingUrl?: string; qrOnScreen?: boolean; links?: Array<{ screenId: string; code: string }>;
 };
 export type ScreenDetails = {
   building: string; street: string; widthM: number | null; heightM: number | null; resolution: string;
   orientation: 'landscape' | 'portrait' | null; openHours: { start: string; end: string } | null; spotSeconds: number;
   nearby?: NearbyTag[];
+  /** A digital screen, or a printed (static) billboard that shows one poster all day. */
+  format?: 'digital' | 'printed';
+  /** Printed boards: one-off print and put-up charge, shortest booking in days, days needed to print and put up, lit at night. */
+  printAed?: number; minDays?: number; leadDays?: number; lit?: boolean;
 };
+export const isPrinted = (d: Pick<ScreenDetails, 'format'> | null | undefined) => d?.format === 'printed';
 /** Kinds of place a screen can be next to. The AI planner matches these to the audience a brand describes. */
 export const NEARBY = [
   ['school', 'Schools or a school route'], ['university', 'University or college'], ['kids', 'Kids play area or family fun'], ['mall', 'Shopping mall'],
@@ -73,6 +80,12 @@ export const views = (value: number) => value.toLocaleString('en-US');
 /** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
 export function describeScreen(d: ScreenDetails | undefined): string {
   if (!d) return '';
+  if (isPrinted(d)) return [
+    [d.building, d.street].filter(Boolean).join(', '),
+    d.widthM && d.heightM ? `${d.widthM} × ${d.heightM} m` : '',
+    'printed billboard', d.lit ? 'lit at night' : '',
+    `${d.minDays ?? 7}+ days`, `${d.leadDays ?? 3} days to put up`,
+  ].filter(Boolean).join(' · ');
   return [
     [d.building, d.street].filter(Boolean).join(', '),
     d.widthM && d.heightM ? `${d.widthM} × ${d.heightM} m` : '',
@@ -87,7 +100,7 @@ export const bookableScreens = () => request<{ screens: BookableScreen[] }>('/ap
 export const listSubmissions = (status?: string) => request<{ submissions: Array<Stored<Submission>> }>(`/api/market/submissions${status ? `?status=${status}` : ''}`);
 export type AudiencePackage = { id: string; name: string; description: string; hours: { start: string; end: string } | null; screens: string[]; areas: string[]; dailyViews: number; dailyAed: number };
 export const audiencePackages = () => request<{ packages: AudiencePackage[] }>('/api/market/packages').then((r) => r.packages);
-export const sendAd = (input: { title: string; copy: string; dataUrl: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string }; liveLine?: { template: string; position: 'top' | 'bottom' } }) =>
+export const sendAd = (input: { title: string; copy: string; dataUrl: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string }; liveLine?: { template: string; position: 'top' | 'bottom' }; landingUrl?: string; qrOnScreen?: boolean }) =>
   post<Stored<Submission>>('/api/market/submissions', input);
 export const cancelAd = (id: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/cancel`, {});
 export const decide = (id: string, decision: 'approve' | 'refuse', note: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/decision`, { decision, note });
@@ -129,12 +142,13 @@ export type AdResult = {
   tid: string; title: string; state: 'running' | 'scheduled' | 'finished' | 'pulled'; validFrom: string; validTo: string;
   screensBooked: number; screensPlayed: number; plays: number; hours: number; lastPlayedAt: string | null; pullReason: string | null;
   views: number;
+  posters?: { boards: number; up: number; daysOnDisplay: number } | null;
   topScreens: Array<{ screenId: string; name: string; area: string; plays: number; hours: number; views: number }>;
 };
 export type BrandResults = Written & { period: { from: string; to: string; days: number }; totals: { ads: number; running: number; plays: number; views: number; hours: number }; ads: AdResult[] };
 export const brandResults = (days: number) => request<BrandResults>(`/api/market/results?days=${days}`);
 
-export type HealthRow = { id: string; name: string; area: string; owner: string; state: 'good' | 'attention' | 'problem'; reasons: Array<{ code: string; level: string; text: string; fix: string }>; lastSeenAt: string | null; playsThisWeek: number };
+export type HealthRow = { id: string; name: string; area: string; owner: string; format?: 'digital' | 'printed'; state: 'good' | 'attention' | 'problem'; reasons: Array<{ code: string; level: string; text: string; fix: string }>; lastSeenAt: string | null; playsThisWeek: number };
 export type Health = Written & { counts: { good: number; attention: number; problem: number }; screens: HealthRow[] };
 export const screenHealth = () => request<Health>('/api/market/health');
 
@@ -176,11 +190,11 @@ export type ListingRow = {
   reach: { dailyViews: number; source: AudienceSource; countedDays?: number };
 };
 export const listListings = () => request<{ screens: ListingRow[] }>('/api/market/listings');
-export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number; nearby?: NearbyTag[] };
+export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number; nearby?: NearbyTag[]; format?: 'digital' | 'printed'; printAed?: number; minDays?: number; leadDays?: number; lit?: boolean };
 export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'country' | 'paused' | 'pausedNote'>> & DetailsInput & { dailyViews?: number | null; cpmAed?: number | null }) =>
   put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
 
-export type BookingLine = { screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number; ownerFeeRate?: number; views?: number; audienceSource?: AudienceSource };
+export type BookingLine = { screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number; ownerFeeRate?: number; views?: number; audienceSource?: AudienceSource; format?: 'digital' | 'printed'; printAed?: number; leadDays?: number };
 export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number; views: number; cpmAed: number | null; country?: Country; currency?: string; vatRate?: number };
 export type PlannerAsk = {
   product: string; ageMin: number | null; ageMax: number | null; interests: string[]; places: NearbyTag[]; country: Country;
@@ -312,4 +326,48 @@ export async function downloadExposure(submissionId: string) {
   link.download = `exposure-${submissionId}.csv`;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+// ------------------------------------------------------------------ printed billboards and tracked links
+
+export type InstallStatus = 'awaiting_payment' | 'to_print' | 'printed' | 'up' | 'down' | 'cancelled';
+export type InstallStep = { step: InstallStatus; at: string; by: { id: string; name: string }; note?: string; photoId?: string; distanceM?: number | null };
+export type Install = {
+  submissionId: string; bookingId: string; screenId: string; screenName: string; area: string; country: Country;
+  ownerOrganizationId: string; ownerName: string; brandOrganizationId: string; brandName: string; title: string;
+  creativeId: string; mime: string; from: string; to: string; printAed: number; leadDays: number;
+  link?: { code: string; url: string }; steps: InstallStep[]; late?: boolean;
+};
+export type InstallRow = Stored<Install> & { status: InstallStatus; printBy: string; daysOnDisplay: number; pulled: boolean; canTakeDown: boolean };
+export const listInstalls = (submissionId?: string) => request<{ installs: InstallRow[] }>(`/api/market/installs${submissionId ? `?submission=${encodeURIComponent(submissionId)}` : ''}`).then((r) => r.installs);
+export const advanceInstall = (id: string, input: { step: 'printed' | 'up' | 'down'; note?: string; photo?: string; latitude?: number; longitude?: number }) =>
+  post<{ install: InstallRow & { far?: boolean } }>(`/api/market/installs/${encodeURIComponent(id)}/step`, input).then((r) => r.install);
+export const installStepWords: Record<InstallStatus, string> = {
+  awaiting_payment: 'Waiting for the brand to pay', to_print: 'Ready to print', printed: 'Printed', up: 'Poster up', down: 'Taken down', cancelled: 'Cancelled',
+};
+
+/** Fetches a file the API serves only to signed-in people, as a local URL for an <img> or a download. */
+async function privateBlobUrl(path: string): Promise<string> {
+  const response = await fetch(apiUrl(path), { headers: getWorkspaceRequestHeaders() });
+  if (!response.ok) throw new Error(response.status === 404 ? 'That file is not available to you.' : 'The file could not be loaded');
+  return URL.createObjectURL(await response.blob());
+}
+export const proofPhotoUrl = (photoId: string) => privateBlobUrl(`/api/market/proof-photos/${encodeURIComponent(photoId)}`);
+export const artworkUrl = (installId: string) => privateBlobUrl(`/api/market/installs/${encodeURIComponent(installId)}/artwork`);
+export const qrSvgUrl = (code: string) => privateBlobUrl(`/api/market/links/${encodeURIComponent(code)}/qr.svg`);
+
+export type LinkRow = { screenId: string; screenName: string; area: string; code: string; link: string; scans: number; visitors: number; views: number; perThousandViews: number | null };
+export type LinkResults = {
+  submissionId: string; title: string; landingUrl: string | null; live: boolean; utm: Record<string, string>;
+  screens: LinkRow[]; days: Array<{ day: string; scans: number }>; totalScans: number; totalViews: number;
+};
+export const linkResults = (submissionId: string) => request<LinkResults>(`/api/market/submissions/${encodeURIComponent(submissionId)}/links`);
+export const linkResultsCsvUrl = (submissionId: string) => privateBlobUrl(`/api/market/submissions/${encodeURIComponent(submissionId)}/links?format=csv`);
+
+/** Saves a local blob URL as a file, then frees it. */
+export function saveBlob(url: string, name: string) {
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2_000);
 }

@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import router from "./routes";
 import playerRouter from "./routes/player";
 import partnerRouter from "./routes/partner";
+import goRouter from "./routes/go";
 import { logger } from "./lib/logger";
 import {
   apiNoStore,
@@ -112,6 +113,8 @@ app.use(
     maxAge: 600,
   }),
 );
+// Short links behind printed and on-screen QR codes. Open to anyone; only approved ads forward.
+app.use("/go", goRouter);
 app.use("/api", crawlerGuard);
 // Screens sign in with their own device key and have their own limits, so the
 // player API sits outside the session-based chain below.
@@ -123,7 +126,7 @@ app.use("/api", apiNoStore, apiRateLimit, browserGuard, mutationOriginGuard);
 app.use(["/api/ai/screen-passport", "/api/ai/content-check"], express.json({ limit: "24mb", strict: true, type: "application/json" }));
 // Ad files sent to the regulator for approval: up to 8 MB, which is about 11 MB as base64.
 // Permit files (PDF or photo, up to 8 MB) come with a new screen or a permit update.
-app.use(["/api/governance/creatives", "/api/market/submissions", "/api/governance/screens", "/api/governance/permit-read"], express.json({ limit: "12mb", strict: true, type: "application/json" }));
+app.use(["/api/governance/creatives", "/api/market/submissions", "/api/governance/screens", "/api/governance/permit-read", "/api/market/installs"], express.json({ limit: "12mb", strict: true, type: "application/json" }));
 app.use(express.json({ limit: "1mb", strict: true, type: "application/json" }));
 app.use("/api", resolveRequestSession);
 

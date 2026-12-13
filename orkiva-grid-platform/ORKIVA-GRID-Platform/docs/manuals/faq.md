@@ -133,3 +133,15 @@ More: https://digital.orkiva.io/security
 Use the contact form and the ORKIVA team replies by email. If you already have an account, send a ticket from Help after signing in.
 
 More: https://digital.orkiva.io/contact
+
+## Can I book printed (static) billboards?
+
+Yes. Printed billboards show one poster all day for a set number of days. The price includes the owner's print and put-up charge, and the owner adds a photo when your poster is up.
+
+More: https://digital.orkiva.io/guides/brands
+
+## How do QR codes and scans work?
+
+Add your website when you book. Each screen gets its own QR code and short link. Scans are counted per screen once the ad is approved, each phone once every 30 minutes, and bots are left out. No personal data is kept.
+
+More: https://digital.orkiva.io/guides/brands
