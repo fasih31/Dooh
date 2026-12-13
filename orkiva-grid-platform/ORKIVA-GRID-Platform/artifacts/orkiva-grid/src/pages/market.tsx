@@ -13,6 +13,8 @@ import { getPermitsToCheck, openPermitFile, reviewPermit, type PermitToCheck } f
 import { useWorkspace } from '@/lib/workspace-context';
 import { ScreenScene } from '@/components/motion';
 import { FreeDaysCalendar, SwapSuggestions } from '@/pages/market-extras';
+import { ApprovalMeter } from '@/components/approval-meter';
+import { WhatChanged } from '@/components/what-changed';
 
 /**
  * The simple marketplace's own pages. Each one does one job in plain words,
@@ -198,6 +200,27 @@ export function SendAdPage() {
   const [price, setPrice] = useState<Quote | null>(null);
   const [priceProblem, setPriceProblem] = useState('');
   const [outlook, setOutlook] = useState<Forecast | null>(null);
+  // Fixing a refused ad: start from it, keep its file unless a new one is added, and tell the reviewer what changed.
+  const [fixesId] = useState(() => { const id = new URLSearchParams(window.location.search).get('fixes') ?? ''; return /^[\w-]{1,40}$/.test(id) ? id : ''; });
+  const [fixing, setFixing] = useState<Stored<Submission> | null>(null);
+  const [fixNote, setFixNote] = useState('');
+  useEffect(() => {
+    if (!fixesId) return;
+    let live = true;
+    listSubmissions('refused').then(({ submissions }) => {
+      const found = submissions.find((row) => row.id === fixesId);
+      if (!live || !found) return;
+      setFixing(found);
+      setPicked(found.data.screens); setTitle(found.data.title); setCopy(found.data.copy);
+      if (Date.parse(found.data.validFrom) > Date.now()) { setFrom(localInput(new Date(found.data.validFrom))); setTo(localInput(new Date(found.data.validTo))); }
+      if (found.data.dailyHours) setHours(found.data.dailyHours);
+      if (found.data.moment) { setMomentAction(found.data.moment.action); setMomentText(found.data.moment.description); }
+      if (found.data.liveLine) { setLiveText(found.data.liveLine.template); setLivePosition(found.data.liveLine.position); }
+      if (found.data.landingUrl) { setLandingUrl(found.data.landingUrl); setQrOnScreen(found.data.qrOnScreen !== false); }
+      setStep(2);
+    }).catch(() => undefined);
+    return () => { live = false; };
+  }, [fixesId]);
 
   // Printed billboards show one poster all day: no daily hours, moments or live text, and no video.
   const anyPrinted = (screens.data ?? []).some((s) => picked.includes(s.id) && isPrinted(s.details));
@@ -250,7 +273,7 @@ export function SendAdPage() {
 
   const submit = async () => {
     setError('');
-    if (!file || !title.trim() || !picked.length) { setError('Add the file, a name and at least one screen.'); return; }
+    if ((!file && !fixing) || !title.trim() || !picked.length) { setError('Add the file, a name and at least one screen.'); return; }
     setBusy(true);
     try {
       const versions: Array<{ creativeId: string; screens: string[]; fit: 'fill' | 'crop' }> = [];
@@ -259,7 +282,8 @@ export function SendAdPage() {
         versions.push({ creativeId: uploaded.id, screens: version.screens.filter((id) => picked.includes(id)), fit: version.fit });
       }
       const result = await sendAd({
-        title, copy, dataUrl: file.dataUrl, screens: picked,
+        title, copy, dataUrl: file?.dataUrl, screens: picked,
+        ...(fixing ? { fixes: fixing.id, fixNote: fixNote.trim() || undefined } : {}),
         validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(),
         dailyHours,
         moment: !anyPrinted && momentAction !== 'always' && momentText.trim() ? { action: momentAction, text: momentText.trim() } : undefined,
@@ -268,7 +292,7 @@ export function SendAdPage() {
         versions: versions.length ? versions : undefined,
       });
       setSent(result);
-      setFile(null); setPicked([]); setCopy(''); setLandingUrl(''); setMade([]); setFits({});
+      setFile(null); setPicked([]); setCopy(''); setLandingUrl(''); setMade([]); setFits({}); setFixing(null); setFixNote('');
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'The ad could not be sent');
     } finally {
@@ -278,7 +302,7 @@ export function SendAdPage() {
 
   // The ad check: owner rules, shape, length and words, run on ORKIVA's own servers.
   useEffect(() => {
-    if (step !== 3 || !picked.length || !file) return;
+    if (step !== 3 || !picked.length || (!file && !fixing)) return;
     let live = true;
     setChecking(true);
     const timer = window.setTimeout(() => {
@@ -312,7 +336,7 @@ export function SendAdPage() {
 
   const steps = ['Who and where', 'When', 'Your ad', 'Check and send'] as const;
   const stepsShort = ['Screens', 'When', 'Ad', 'Send'] as const;
-  const canNext = step === 0 ? picked.length > 0 : step === 1 ? Boolean(from && to) && !priceProblem : step === 2 ? Boolean(file && title.trim()) && !(anyPrinted && file?.dataUrl.startsWith('data:video/')) : true;
+  const canNext = step === 0 ? picked.length > 0 : step === 1 ? Boolean(from && to) && !priceProblem : step === 2 ? Boolean((file || fixing) && title.trim()) && !(anyPrinted && file?.dataUrl.startsWith('data:video/')) : true;
   const why = step === 0 ? 'Pick at least one screen, or use an AI plan.' : step === 1 ? (priceProblem || 'Set the dates.') : anyPrinted && file?.dataUrl.startsWith('data:video/') ? 'Printed billboards need a picture, not a video.' : 'Add the ad file and a name.';
   const pickedScreens = (screens.data ?? []).filter((s) => picked.includes(s.id));
   const pickedPrinted = pickedScreens.filter((s) => isPrinted(s.details));
@@ -335,8 +359,14 @@ export function SendAdPage() {
       </div>
     </section>
   </Page>;
-  return <Page testId="send-ad" title="Book screens">
+  const bookingCountry = picked.length ? screenCountry.get(picked[0]!) : undefined;
+  return <Page testId="send-ad" title={fixing ? 'Fix and send again' : 'Book screens'}>
     <CompanyCheckNotice />
+    {fixing && <div className="ox-fade space-y-1 rounded-2xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-[14px]" data-testid="fixing-banner">
+      <div><b className="font-semibold">Fixing “{fixing.data.title}”.</b> The regulator said:</div>
+      <div className="font-medium" dir="auto">“{fixing.data.decision?.note}”</div>
+      <div className="text-muted-foreground">Change what they asked for. Everything else is filled in from the refused ad, and the reviewer sees exactly what you changed.</div>
+    </div>}
     <ol className="grid grid-cols-4 gap-1.5" aria-label="Steps" data-testid="send-ad-steps">
       {steps.map((name, index) => <li key={name}>
         <button type="button" disabled={index > step} onClick={() => setStep(index)} aria-current={index === step ? 'step' : undefined} className="w-full text-left disabled:cursor-default">
@@ -412,6 +442,11 @@ export function SendAdPage() {
           <div><span className={label}>Daily end</span><input type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div></>}
         </div>
         <FreeDaysCalendar screens={picked} />
+        <ApprovalMeter country={bookingCountry} from={from} onUseStart={(iso) => {
+          const length = new Date(to).getTime() - new Date(from).getTime();
+          setFrom(localInput(new Date(iso)));
+          if (Number.isFinite(length) && length > 0 && new Date(to).getTime() <= Date.parse(iso)) setTo(localInput(new Date(Date.parse(iso) + length)));
+        }} />
         {anyPrinted && <p className="text-[14px] text-muted-foreground" data-testid="printed-dates-note">You picked a printed billboard. It shows your poster all day, for at least {Math.max(...pickedPrinted.map((s) => s.details.minDays ?? 7))} days, and the owner needs {Math.max(...pickedPrinted.map((s) => s.details.leadDays ?? 3))} days to print and put it up.</p>}
         {!anyPrinted && <details className="rounded-lg border border-border p-3 text-[14px]" data-testid="moment-options">
           <summary className="cursor-pointer font-semibold">Play at the right moment (optional)</summary>
@@ -440,7 +475,7 @@ export function SendAdPage() {
       <div className="text-[17px] font-semibold tracking-[-.02em]">Add your ad</div>
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[14px] text-muted-foreground hover:border-primary/40">
           <Upload size={18} />
-          {file ? <span className="font-semibold text-foreground">{file.name}</span> : <span>{anyPrinted ? 'Image, up to 8 MB. Printed billboards need a picture.' : 'Image or video, up to 8 MB'}</span>}
+          {file ? <span className="font-semibold text-foreground">{file.name}</span> : fixing ? <span data-testid="fix-keeps-file">Keeping the refused ad's file. Add a new file to replace it.</span> : <span>{anyPrinted ? 'Image, up to 8 MB. Printed billboards need a picture.' : 'Image or video, up to 8 MB'}</span>}
           <input type="file" accept={anyPrinted ? 'image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp,video/mp4,video/webm'} className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
         </label>
         {groups.length > 0 && <FitToScreens groups={groups} made={made} fits={fits} onChange={(key, mode) => setFits({ ...fits, [key]: mode })} problem={resizeProblem} />}
@@ -458,13 +493,15 @@ export function SendAdPage() {
     {step === 3 && <section className={`${card} ox-fade space-y-3`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">Check and send</div>
       <div className="grid gap-2 text-[13px] sm:grid-cols-2">
-        <div><span className="text-muted-foreground">Ad: </span><b>{title}</b>{file ? ` (${file.name})` : ''}</div>
+        <div><span className="text-muted-foreground">Ad: </span><b>{title}</b>{file ? ` (${file.name})` : fixing ? ' (same file as before)' : ''}</div>
         <div><span className="text-muted-foreground">Dates: </span>{fmtDay(from)} to {fmtDay(to)}{hours.start && hours.end ? `, ${hours.start} to ${hours.end} daily` : ''}</div>
         <div className="sm:col-span-2"><span className="text-muted-foreground">Screens: </span>{pickedScreens.map((s) => `${s.name} (${s.area}${isPrinted(s.details) ? ', printed' : ''})`).join(', ')}</div>
         {landingUrl.trim() && <div className="sm:col-span-2"><span className="text-muted-foreground">QR codes to: </span>{landingUrl.trim()}</div>}
         {made.length > 0 && <div className="sm:col-span-2" data-testid="send-ad-versions"><span className="text-muted-foreground">Resized: </span>{made.map((v) => `${v.width}×${v.height} for ${v.screens.length} ${v.screens.length === 1 ? 'screen' : 'screens'}`).join(', ')}. The reviewer approves each one.</div>}
       </div>
+      {fixing && <div data-testid="fix-note"><span className={label}>What you changed (optional, the reviewer sees it)</span><input className={field} value={fixNote} onChange={(e) => setFixNote(e.target.value)} maxLength={300} placeholder="e.g. Added the offer terms in Arabic" data-testid="input-fix-note" /></div>}
       <Problem text={priceProblem} />
+      <ApprovalMeter country={bookingCountry} from={from} />
       <AdCheckPanel check={adCheck} checking={checking} onRemove={(ids) => { setPicked(picked.filter((id) => !ids.includes(id))); setAdCheck(null); }} />
         {price && <div className="rounded-lg border border-border p-3 text-[14px]" data-testid="send-ad-quote">
           <div className="flex justify-between gap-3"><span className="text-muted-foreground">{price.days} {price.days === 1 ? 'day' : 'days'} on {price.lines.length} {price.lines.length === 1 ? 'screen' : 'screens'}{price.dayShare < 1 ? `, ${Math.round(price.dayShare * 100)}% of each day` : ''}</span><span className="whitespace-nowrap">{aed(price.subtotalAed, price.currency)}</span></div>
@@ -649,6 +686,7 @@ export function ApprovalsQueuePage() {
       <Preview creativeId={s.data.creativeId} mime={s.data.mime} />
       <div className="space-y-2.5 text-[14px]">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{s.data.title}</h2><span className="text-muted-foreground">from {s.data.submittedBy.organization} · {when(s.createdAt)}</span></div>
+        {s.data.fixOf && <WhatChanged fix={s.data.fixOf} after={{ creativeId: s.data.creativeId, mime: s.data.mime }} preview={(id, mime) => <Preview creativeId={id} mime={mime} />} />}
         <div className="text-muted-foreground">{countryName(s.data.country)} · {s.data.screens.length} screens · {when(s.data.validFrom)} to {when(s.data.validTo)}{s.data.dailyHours ? ` · ${s.data.dailyHours.start} to ${s.data.dailyHours.end} daily` : ''}</div>
         {s.data.copy && <div>Words on the ad: “{s.data.copy}”</div>}
         {s.data.moment && <div data-testid={`moment-${s.id}`}><b>Moment:</b> {s.data.moment.description}</div>}

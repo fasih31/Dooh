@@ -1,5 +1,6 @@
 import { TermsUpdateBanner } from "@/components/privacy-security";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { appLang, loadAppArabic, setAppLang, t } from "@/lib/site-lang";
 import {
   Activity,
   ArrowLeftRight,
@@ -133,12 +134,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
     // The sign-in pages are always dark; inside the app, use the person's own choice (light unless they picked dark).
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
-  const [language, setLanguage] = useState<"en" | "ar">(() =>
-    typeof window !== "undefined" &&
-    localStorage.getItem("orkiva-language") === "ar"
-      ? "ar"
-      : "en",
-  );
+  const [language, setLanguage] = useState<"en" | "ar">(() => appLang());
   const space = session ? spaceOf(session) : "brands";
   const spaceLabel = language === "ar" ? spaceNames[space].ar : spaceNames[space].en;
   const [askOpen, setAskOpen] = useState(false);
@@ -196,10 +192,13 @@ export function PortalShell({ children }: { children: ReactNode }) {
   };
   const toggleLanguage = () => {
     const next = language === "en" ? "ar" : "en";
-    setLanguage(next);
-    document.documentElement.lang = next;
-    document.documentElement.dir = next === "ar" ? "rtl" : "ltr";
-    localStorage.setItem("orkiva-language", next);
+    // Arabic is loaded first, so the page never shows half translated.
+    void (next === "ar" ? loadAppArabic() : Promise.resolve()).catch(() => undefined).then(() => {
+      setAppLang(next);
+      setLanguage(next);
+      document.documentElement.lang = next;
+      document.documentElement.dir = next === "ar" ? "rtl" : "ltr";
+    });
   };
   useEffect(() => {
     document.documentElement.lang = language;
@@ -398,7 +397,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
         </header>
         <main className="grid-shell min-h-[calc(100dvh-56px)] px-5 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-10 md:py-10 md:pb-12">
           <TermsUpdateBanner />
-          {children}
+          {/* Keyed by language, so the page redraws in the new language when it's switched. */}
+          <Fragment key={language}>{children}</Fragment>
         </main>
       </div>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-5 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">

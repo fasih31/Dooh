@@ -6,6 +6,8 @@
  * signage rules of thumb, stated in LEGIBILITY_RULES so they can be tuned.
  */
 
+import { ARABIC_SIZE_FACTOR, checkArabicText, hasArabic } from "../marketplace/arabic-text";
+
 export const LEGIBILITY_RULES = {
   /** Minimum capital-letter height per metre of viewing distance (about 1 inch per 10 feet). */
   capHeightMmPerMetre: 8.3,
@@ -146,13 +148,19 @@ export function checkLegibility(input: LegibilityInput): LegibilityResult {
     });
   }
 
-  if (/[؀-ۿ]/.test(allText)) {
+  if (hasArabic(allText)) {
+    const neededArabicMm = neededMm * ARABIC_SIZE_FACTOR;
+    const arabicRatio = capHeightMm / neededArabicMm;
     checks.push({
       id: "arabic",
-      label: "Arabic text",
-      status: "warn",
-      detail: "Arabic needs a font with full Arabic support and about 10% more size than Latin text to read as clearly.",
+      label: "Arabic text size",
+      status: arabicRatio >= 1 ? "pass" : arabicRatio >= 0.8 ? "warn" : "fail",
+      detail: `Arabic letters sit smaller than Latin capitals, so at ${viewingDistanceM} m the Arabic needs about ${Math.round(neededArabicMm)} mm; yours is about ${Math.round(capHeightMm)} mm. Use a font with full Arabic support.`,
     });
+    const broken = checkArabicText(allText).filter((issue) => issue.level === "fix");
+    if (broken.length) {
+      checks.push({ id: "arabic-shape", label: "Arabic letters", status: "fail", detail: broken.map((issue) => issue.title).join("; ") + "." });
+    }
   }
 
   const points = checks.reduce((sum, check) => sum + (check.status === "pass" ? 1 : check.status === "warn" ? 0.5 : 0), 0);

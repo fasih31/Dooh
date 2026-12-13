@@ -18,6 +18,7 @@ import { advanceInstall, artworkFor, listInstalls, proofPhoto } from "../marketp
 import { linkResults, linkResultsCsv, qrFor } from "../marketplace/links";
 import { pacingFor, pauseScreen, setAutoPause } from "../marketplace/pacing";
 import { myRules, previewAdCheck, setMyRules } from "../marketplace/brand-safety";
+import { approvalTimes } from "../marketplace/approval-times";
 import { einvoiceQrSvg, einvoiceXml, sendEInvoice, verifyChain } from "../marketplace/einvoice";
 import { issueCreditNote, listCreditNotes } from "../marketplace/credit-notes";
 import { myTaxDetails, setMyTaxDetails } from "../marketplace/tax-details";
@@ -92,6 +93,7 @@ router.post("/market/plan", handle(async (req, _res, session) => planCampaign(se
 router.get("/market/submissions", handle(async (req, _res, session) => ({ submissions: await listSubmissions(session, statuses(req.query.status) as SubmissionStatus[] | undefined) })));
 router.post("/market/submissions", handle(async (req, _res, session) => submitAd(session, body(req)), 201));
 router.post("/market/ad-versions", handle(async (req, _res, session) => uploadAdVersion(session, body(req)), 201));
+router.get("/market/approval-times", handle(async (req, _res, session) => approvalTimes(session, req.query.country)));
 router.post("/market/ad-check", handle(async (req, _res, session) => previewAdCheck(session, body(req))));
 router.get("/market/brand-rules", handle(async (_req, _res, session) => myRules(session)));
 router.put("/market/brand-rules", handle(async (req, _res, session) => setMyRules(session, body(req))));

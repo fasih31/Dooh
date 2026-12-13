@@ -8,6 +8,7 @@ import { apiOrigin } from '@/lib/api-url';
 import { setBaseUrl } from '@workspace/api-client-react';
 import { installWakeRetry, warmApi } from '@/lib/wake-retry';
 import { WakeNotice } from '@/components/wake-notice';
+import { isArabicPath, loadAppArabic, siteLang } from '@/lib/site-lang';
 
 import './index.css';
 
@@ -18,7 +19,10 @@ installWakeRetry();
 warmApi();
 initializePwa();
 
-createRoot(document.getElementById('root')!, {
+// Someone who picked Arabic inside the app gets it from the first paint.
+const arabicApp = siteLang() === 'ar' && !isArabicPath(window.location.pathname);
+if (siteLang() === 'ar') { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }
+void (arabicApp ? loadAppArabic().catch(() => undefined) : Promise.resolve()).then(() => createRoot(document.getElementById('root')!, {
   // Keeps caught errors off reportError(), which would raise the dev overlay.
   onCaughtError: (error, errorInfo) => {
     console.error(error, errorInfo.componentStack);
@@ -28,4 +32,4 @@ createRoot(document.getElementById('root')!, {
     <App />
     <WakeNotice />
   </ErrorBoundary>,
-);
+));
