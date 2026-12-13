@@ -4,7 +4,7 @@ import { readNearby, type NearbyTag } from "./places";
 import type { SessionClaims } from "../auth/session";
 import { authorizePayment, transferSettlement } from "../integrations/payment-provider";
 import { governanceStore, type ScreenRecord } from "../governance/store";
-import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus } from "../governance/service";
+import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus, renewalRefused, renewalWaiting } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { stampInvoice, type BuyerAddress, type EInvoiceStamp } from "./einvoice";
@@ -12,6 +12,7 @@ import { buyerFieldsFor } from "./tax-details";
 import { notifyPayment, notifyPayout } from "./notify";
 import { installsPaid } from "./installs";
 import { spaceOf } from "./spaces";
+import { requireCompanyCheck } from "./company-checks";
 import { COUNTRIES, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
 import { brandRateFor, commissionSettings, governmentRateFor, ownerRateFor } from "./commission";
 import { audienceDays, audienceDayTotal, profileFor } from "./footfall";
@@ -278,6 +279,8 @@ export async function listListings(session: SessionClaims) {
       permitStatus: permitStatus(screen, at), permitRef: screen.permitRef, permitExpiresOn: screen.permitExpiresOn,
       permitReviewNote: screen.permitReview === "refused" ? screen.permitReviewNote ?? null : null, listing,
       country: screen.country, permitFile: files.get(screen.id) ?? null,
+      // A renewed permit waiting for the reviewer, while the screen runs on the current one until acceptedUntil.
+      renewalWaiting: renewalWaiting(screen, at), renewalRefused: renewalRefused(screen, at), acceptedUntil: screen.acceptedUntil ?? null,
       bookedNow: slotsTaken(active, screen.id, at, new Date(at.getTime() + DAY)),
       reach: await reachFor(screen, listing?.audience, detailsOf(listing).openHours, at, counts),
       ...placeFor(screen, listing),
@@ -704,6 +707,7 @@ export async function requestPayout(session: SessionClaims, input: Record<string
 
 async function requestPayoutNow(session: SessionClaims, input: Record<string, unknown>) {
   if (spaceOf(session) !== "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only screen owners ask for payouts");
+  await requireCompanyCheck(session, "owner");
   const { totals, currency } = await earningsOf(session.organizationId, typeof input.currency === "string" ? clean(input.currency, 3).toUpperCase() : undefined);
   const amount = input.amountAed === undefined ? totals.availableAed : round2(Number(input.amountAed));
   if (!Number.isFinite(amount) || amount < 1) throw new GovernanceError(422, "AMOUNT_INVALID", "There's nothing to pay out yet");

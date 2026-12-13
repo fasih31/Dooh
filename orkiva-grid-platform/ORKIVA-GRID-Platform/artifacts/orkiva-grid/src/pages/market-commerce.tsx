@@ -8,6 +8,7 @@ import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLo
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
 import { invitePerson, listTeam, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
+import { CompanyCheckCard, CompanyChecksPanel } from '@/pages/company-check';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' });
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : 'Something went wrong');
@@ -102,9 +103,15 @@ function PermitFileLink({ screenId, name }: { screenId: string; name: string }) 
 }
 
 /** Shown until a screen's permit is checked: send a permit number, or a new one after a refusal. */
+/** Days until a permit's last day, counted in UAE dates. */
+const permitDaysLeft = (expiresOn: string | null) => expiresOn ? Math.round((Date.parse(`${expiresOn}T00:00:00Z`) - Date.parse(`${new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10)}T00:00:00Z`)) / 86_400_000) : null;
+/** A checked permit that ends within 30 days, which the owner can renew now without stopping bookings. */
+const renewSoon = (row: ListingRow) => row.permitStatus === 'valid' && !row.renewalWaiting && (permitDaysLeft(row.permitExpiresOn) ?? 999) <= 30;
+
 function PermitForm({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
-  const [permitRef, setRef] = useState(row.permitStatus === 'refused' || row.permitStatus === 'expired' ? '' : row.permitRef ?? '');
-  const [permitExpiresOn, setExpires] = useState(row.permitStatus === 'refused' || row.permitStatus === 'expired' ? '' : row.permitExpiresOn ?? '');
+  const fresh = row.permitStatus === 'refused' || row.permitStatus === 'expired' || renewSoon(row) || Boolean(row.renewalRefused);
+  const [permitRef, setRef] = useState(fresh ? '' : row.permitRef ?? '');
+  const [permitExpiresOn, setExpires] = useState(fresh ? '' : row.permitExpiresOn ?? '');
   const [file, setFile] = useState<PermitUpload | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -117,16 +124,19 @@ function PermitForm({ row, onSaved }: { row: ListingRow; onSaved: () => void }) 
       onSaved();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
+  if (row.renewalWaiting) return <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[14px]" data-testid={`permit-renewal-${row.screenId}`}>New permit {row.permitRef}, valid until {row.permitExpiresOn}, is waiting for a government check. Brands can still book this screen up to {row.acceptedUntil} meanwhile, and you'll get an email.</p>;
   if (row.permitStatus === 'unchecked') return <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[14px]">Permit {row.permitRef} is waiting for a government check{row.permitFile ? <>, with <PermitFileLink screenId={row.screenId} name={row.permitFile.name} /> attached</> : ''}. Brands can book this screen once it's accepted, and you'll get an email.</p>;
   return <div className="mt-3 rounded-lg border border-amber-500/30 p-3 text-[14px]">
     {row.permitStatus === 'refused' && <p className="mb-2"><b>The reviewer didn't accept permit {row.permitRef}.</b>{row.permitReviewNote ? ` Their note: “${row.permitReviewNote}”` : ''} Send the right permit below.</p>}
     {row.permitStatus === 'expired' && <p className="mb-2"><b>Permit {row.permitRef} ended on {row.permitExpiresOn}.</b> Send the renewed permit below.</p>}
+    {row.renewalRefused && <p className="mb-2" data-testid={`permit-renewal-refused-${row.screenId}`}><b>The reviewer didn't accept the new permit {row.permitRef}.</b>{row.permitReviewNote ? ` Their note: “${row.permitReviewNote}”` : ''} Brands can still book this screen up to {row.acceptedUntil}, when the current permit ends. Send the right permit below.</p>}
+    {renewSoon(row) && <p className="mb-2" data-testid={`permit-renew-${row.screenId}`}><b>Permit {row.permitRef} ends on {row.permitExpiresOn}{(() => { const left = permitDaysLeft(row.permitExpiresOn) ?? 0; return left <= 0 ? ', today' : left === 1 ? ', tomorrow' : `, in ${left} days`; })()}.</b> Send the renewed permit now. Brands can keep booking up to that date while the government checks it.</p>}
     {row.permitStatus === 'missing' && <p className="mb-2">Bookable once the permit is checked.</p>}
     <div className="grid gap-3 sm:grid-cols-[1fr_170px_1fr_auto] sm:items-end">
       <label><span className={label}>Permit number</span><input className={field} value={permitRef} onChange={(e) => setRef(e.target.value)} maxLength={80} data-testid={`permit-ref-${row.screenId}`} /></label>
       <label><span className={label}>Valid until</span><input className={field} type="date" value={permitExpiresOn} onChange={(e) => setExpires(e.target.value)} data-testid={`permit-date-${row.screenId}`} /></label>
       <PermitFilePicker value={file} onChange={setFile} onProblem={setProblem} onRead={(found) => { if (found.permitRef) setRef(found.permitRef); if (found.expiresOn) setExpires(found.expiresOn); }} testId={`permit-file-${row.screenId}`} />
-      <button className={primary} disabled={busy || !permitRef.trim() || !permitExpiresOn} onClick={send} data-testid={`permit-send-${row.screenId}`}>{busy ? 'Sending…' : 'Send for checking'}</button>
+      <button className={primary} disabled={busy || !permitRef.trim() || !permitExpiresOn} onClick={send} data-testid={`permit-send-${row.screenId}`}>{busy ? 'Sending…' : renewSoon(row) ? 'Renew the permit' : 'Send for checking'}</button>
     </div>
     <p className="mt-2 text-[13px] text-muted-foreground">The document goes only to the government office that checks screens in {countryName(row.country ?? 'AE')}.</p>
     <Problem text={problem} />
@@ -246,7 +256,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
           <input type="checkbox" className="sr-only" checked={nearby.includes(id)} onChange={() => setNearby((now) => now.includes(id) ? now.filter((x) => x !== id) : [...now, id])} data-testid={`nearby-${row.screenId}-${id}`} />{words}</label>)}</div>
       </fieldset>
     </details>
-    {row.permitStatus !== 'valid' && <PermitForm row={row} onSaved={onSaved} />}
+    {(row.permitStatus !== 'valid' || row.renewalWaiting || row.renewalRefused || renewSoon(row)) && <PermitForm row={row} onSaved={onSaved} />}
     <label className="mt-3 flex items-center gap-2 text-[14px]"><input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> Stop taking new bookings</label>
     {paused && <input className={`${field} mt-2`} placeholder="Why, for example: maintenance until 20 Dec" value={pausedNote} onChange={(e) => setNote(e.target.value)} />}
     <Problem text={problem} />
@@ -468,6 +478,7 @@ export function BillingPage() {
 
   return <Page testId="billing" title="Bills" intro="Pay each invoice before the ad starts.">
     <Problem text={invoices.error || bookings.error || problem} />
+    <CompanyCheckCard />
     <TaxDetailsForm />
     {!invoices.data ? (invoices.error ? null : <Loading />) : <>
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
@@ -535,6 +546,7 @@ export function EarningsPage() {
 
   return <Page testId="earnings" title="Bookings and earnings" intro="Bookings, earnings and payouts.">
     <Problem text={data.error || bookings.error || problem} />
+    <CompanyCheckCard />
     {!data.data || !totals ? (data.error ? null : <Loading />) : <>
       {currencies.length > 1 && <div className="flex flex-wrap gap-1.5" data-testid="earnings-currency">{currencies.map((c) => <button key={c} type="button" onClick={() => setPicked(c)}
         className={`rounded-full border px-3 py-1 text-[14px] font-medium ${c === currency ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>{c}</button>)}</div>}
@@ -812,6 +824,8 @@ export function AdminOverviewPage() {
           <Link href="/screen-health" className={quiet}>Screen health</Link>
           <Link href="/listings" className={quiet}>Prices and slots</Link>
         </div>
+
+        <CompanyChecksPanel />
 
         <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">Payouts to send</h2>
         {waiting.length === 0 ? <div className={card}>No payouts waiting.</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>

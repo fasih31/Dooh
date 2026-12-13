@@ -10,7 +10,7 @@ import { audiencePackages } from "../marketplace/packages";
 import { planCampaign } from "../marketplace/planner";
 import { createPartner, listPartners, revokePartner } from "../marketplace/partners";
 import { exposureCsv, exposureLog, listStudies, requestStudy, updateStudy } from "../marketplace/measurement";
-import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, submitAd, uploadAdVersion, type SubmissionStatus } from "../marketplace/submissions";
+import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, repeatAd, submitAd, uploadAdVersion, type SubmissionStatus } from "../marketplace/submissions";
 import { endAlert, issueAlert, listAlerts } from "../marketplace/alerts";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../marketplace/commission";
 import { listRegulators, setRegulatorCountries } from "../marketplace/regulators";
@@ -21,6 +21,7 @@ import { myRules, previewAdCheck, setMyRules } from "../marketplace/brand-safety
 import { einvoiceQrSvg, einvoiceXml, sendEInvoice, verifyChain } from "../marketplace/einvoice";
 import { issueCreditNote, listCreditNotes } from "../marketplace/credit-notes";
 import { myTaxDetails, setMyTaxDetails } from "../marketplace/tax-details";
+import { companyCheckFile, decideCompanyCheck, listCompanyChecks, myCompanyCheck, sendCompanyCheck, setCheckSettings } from "../marketplace/company-checks";
 import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../marketplace/insights";
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
 import {
@@ -88,6 +89,7 @@ router.post("/market/ad-versions", handle(async (req, _res, session) => uploadAd
 router.post("/market/ad-check", handle(async (req, _res, session) => previewAdCheck(session, body(req))));
 router.get("/market/brand-rules", handle(async (_req, _res, session) => myRules(session)));
 router.put("/market/brand-rules", handle(async (req, _res, session) => setMyRules(session, body(req))));
+router.post("/market/submissions/:id/repeat", handle(async (req, _res, session) => repeatAd(session, String(req.params.id), body(req)), 201));
 router.post("/market/submissions/:id/cancel", handle(async (req, _res, session) => cancelSubmission(session, String(req.params.id))));
 router.post("/market/submissions/:id/decision", handle(async (req, _res, session) => decideSubmission(session, String(req.params.id), body(req))));
 // Budget pacing: how a running ad is doing per screen, pausing weak screens, and automatic pausing.
@@ -240,6 +242,26 @@ router.get("/market/credit-notes", handle(async (_req, _res, session) => ({ cred
 router.post("/market/invoices/:id/credit-notes", handle(async (req, _res, session) => issueCreditNote(session, String(req.params.id), body(req)), 201));
 router.get("/market/tax-details", handle(async (_req, _res, session) => myTaxDetails(session)));
 router.put("/market/tax-details", handle(async (req, _res, session) => setMyTaxDetails(session, body(req))));
+router.get("/market/company-check", handle(async (_req, _res, session) => myCompanyCheck(session)));
+router.put("/market/company-check", handle(async (req, _res, session) => sendCompanyCheck(session, body(req))));
+router.get("/market/company-checks", handle(async (_req, _res, session) => listCompanyChecks(session)));
+router.put("/market/company-checks/settings", handle(async (req, _res, session) => ({ settings: await setCheckSettings(session, body(req)) })));
+router.post("/market/company-checks/:orgId/decision", handle(async (req, _res, session) => decideCompanyCheck(session, String(req.params.orgId), body(req))));
+/** The licence or registration itself, for the company that sent it and the ORKIVA team. */
+router.get("/market/company-checks/:orgId/file", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return undefined;
+  try {
+    const file = await companyCheckFile(session, String(req.params.orgId));
+    res.setHeader("Content-Type", file.mimeType);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Disposition", `inline; filename="${file.name.replace(/[^\w.-]+/g, "_")}"`);
+    return res.send(file.bytes);
+  } catch (error) {
+    return fail(res, error);
+  }
+});
 router.get("/market/einvoice/chain/:country", handle(async (req, _res, session) => verifyChain(session, String(req.params.country))));
 router.get("/market/earnings", handle(async (_req, _res, session) => ownerEarnings(session)));
 router.post("/market/payouts", handle(async (req, _res, session) => requestPayout(session, body(req)), 201));
