@@ -87,6 +87,8 @@ export type ScreenDetails = {
   leadDays?: number;
   /** Printed boards: lit at night. */
   lit?: boolean;
+  /** The screen's measured average power in watts, when the owner knows it. Used for carbon estimates. */
+  powerW?: number | null;
 };
 
 export type ScreenFormat = "digital" | "printed";
@@ -130,7 +132,16 @@ function readDetails(input: Record<string, unknown>, existing: ScreenDetails): S
   const nearby = input.nearby === undefined ? existing.nearby ?? [] : readNearby(input.nearby);
   if (input.format !== undefined && input.format !== "digital" && input.format !== "printed") throw new GovernanceError(422, "FORMAT_INVALID", "A screen is either a digital screen or a printed billboard");
   const format: ScreenFormat = input.format === undefined ? existing.format ?? "digital" : (input.format as ScreenFormat);
-  const base = { building: text("building", existing.building, 120), street: text("street", existing.street, 120), widthM, heightM, resolution, orientation, openHours, spotSeconds, nearby, format };
+  let powerW = existing.powerW ?? null;
+  if (input.powerW !== undefined) {
+    if (input.powerW === null || input.powerW === "") powerW = null;
+    else {
+      const watts = Number(input.powerW);
+      if (!Number.isFinite(watts) || watts < 5 || watts > 200_000) throw new GovernanceError(422, "POWER_INVALID", "Give the average power in watts, between 5 and 200,000, or leave it empty");
+      powerW = Math.round(watts);
+    }
+  }
+  const base = { building: text("building", existing.building, 120), street: text("street", existing.street, 120), widthM, heightM, resolution, orientation, openHours, spotSeconds, nearby, format, ...(powerW ? { powerW } : {}) };
   if (format !== "printed") return base;
   // A printed board is on all day and shows one poster: no hours, no rotation length.
   const whole = (key: "printAed" | "minDays" | "leadDays", min: number, max: number, problem: string) => {
