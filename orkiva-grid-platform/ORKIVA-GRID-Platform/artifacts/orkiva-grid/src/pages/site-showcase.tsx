@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { ScreenScene, prefersReducedMotion } from "@/components/motion";
 import "@/site-home.css";
+import { SITE_COUNTRY } from "@/lib/site-country";
 
 /**
  * Drawn previews of the product for the public website: a map of the
@@ -127,16 +128,30 @@ function Bar({ value, tone = "violet" }: { value: number; tone?: string }) {
 
 /* ---------- the four steps of a booking ---------- */
 
-const PLAN_ROWS: Array<[string, string, number, string]> = [
+// The UAE site shows a UAE example; the Saudi and two-country sites show the Riyadh one.
+const UAE_EXAMPLE = SITE_COUNTRY === "AE";
+const PLAN_ROWS: Array<[string, string, number, string]> = UAE_EXAMPLE ? [
+  ["Yas Mall Grand Atrium", "Mall · Abu Dhabi", 95, "Families at weekends"],
+  ["Downtown Fashion Avenue", "Mall · Dubai", 92, "Shoppers in the evening"],
+  ["Marina Walk", "Waterfront · Dubai", 87, "Visitors after work"],
+] : [
   ["Boulevard Gaming Arena", "Gaming arena · Riyadh", 96, "Teens after school"],
   ["Al Noor School Road", "Roadside · Riyadh", 91, "School route, 7 am and 2 pm"],
   ["Riyadh Park Atrium", "Mall · Riyadh", 88, "Families at weekends"],
 ];
+const PLAN_ASK = UAE_EXAMPLE ? "A winter sale for families in Dubai and Abu Dhabi malls. Budget AED 15,000." : "A new mobile game for teens 12 to 17 in Riyadh. Budget SAR 20,000.";
+const PLAN_TOTAL = UAE_EXAMPLE ? "AED 14,200" : "SAR 18,400";
+// The invoice example uses the country's currency and VAT (5% in the UAE, 15% in Saudi Arabia).
+const SA_MONEY = SITE_COUNTRY === "SA";
+const PAY_LINES: Array<[string, string]> = SA_MONEY
+  ? [["Screen time, 3 screens, 7 days", "SAR 14,000"], ["Platform fee (5%)", "SAR 700"], ["VAT (15%)", "SAR 2,205"]]
+  : [["Screen time, 3 screens, 7 days", "AED 14,000"], ["Platform fee (5%)", "AED 700"], ["VAT (5%)", "AED 735"]];
+const PAY_TOTAL = SA_MONEY ? "SAR 16,905" : "AED 15,435";
 
 function PlanPanel() {
   return (
     <div className="hm-panel hm-plan-panel">
-      <div className="hm-bubble is-me">{t("A new mobile game for teens 12 to 17 in Riyadh. Budget SAR 20,000.")}</div>
+      <div className="hm-bubble is-me">{t(PLAN_ASK)}</div>
       <div className="hm-bubble is-ai">
         <b><Sparkles size={14} /> {t("3 screens fit, from the platform's own data")}</b>
         <ul className="hm-rows">
@@ -148,7 +163,7 @@ function PlanPanel() {
             </li>
           ))}
         </ul>
-        <div className="hm-total"><span>{t("7 days · 3 screens")}</span><b>{t("SAR 18,400")}</b></div>
+        <div className="hm-total"><span>{t("7 days · 3 screens")}</span><b>{t(PLAN_TOTAL)}</b></div>
       </div>
     </div>
   );
@@ -182,13 +197,13 @@ function ApprovePanel() {
 }
 
 function PayPanel() {
-  const lines: Array<[string, string]> = [["Screen time, 3 screens, 7 days", "AED 14,000"], ["Platform fee (5%)", "AED 700"], ["VAT (5%)", "AED 735"]];
+  const lines = PAY_LINES;
   return (
     <div className="hm-panel hm-pay-panel">
       <div className="hm-invoice">
         <div className="hm-invoice-head"><b>{t("Invoice")}</b><span className="hm-paid">{t("Paid")}</span></div>
         {lines.map(([k, v]) => <div key={k} className="hm-line"><span>{t(k)}</span><b>{t(v)}</b></div>)}
-        <div className="hm-line is-total"><span>{t("Total")}</span><b>{t("AED 15,435")}</b></div>
+        <div className="hm-line is-total"><span>{t("Total")}</span><b>{t(PAY_TOTAL)}</b></div>
         <small>{t("Paid after approval, before the first play.")}</small>
       </div>
       <div className="hm-schedule">
@@ -209,7 +224,7 @@ function ResultsPanel() {
       <div className="hm-kpis">
         <div><small>{t("Plays")}</small><b>12,480</b></div>
         <div><small>{t("People passing")}</small><b>410k</b></div>
-        <div><small>{t("Cost per 1,000")}</small><b>{t("AED 37")}</b></div>
+        <div><small>{t("Cost per 1,000")}</small><b>{t(SA_MONEY ? "SAR 37" : "AED 37")}</b></div>
       </div>
       <div className="hm-chart" role="presentation">
         {DAYS.map((v, i) => <span key={i} style={{ height: `${v}%`, "--d": `${i * 70}ms` } as CSSProperties} />)}
@@ -271,7 +286,6 @@ const QUEUE: Array<[string, string, string]> = [
 ];
 
 export function ControlRoom({ country = "AE", pins, compact = false }: { country?: "AE" | "SA"; pins?: MapPin[]; compact?: boolean }) {
-  const currency = country === "SA" ? "SAR" : "AED";
   const fallback = useMemo<MapPin[]>(
     () =>
       country === "SA"
@@ -285,7 +299,7 @@ export function ControlRoom({ country = "AE", pins, compact = false }: { country
       <div className="hm-cr-stats">
         <div><small><Radio size={12} /> {t("Screens live")}</small><b>{shown.filter((p) => p.state !== "paused").length}</b></div>
         <div><small><Eye size={12} /> {t("Ads today")}</small><b>214</b></div>
-        <div><small><CircleDollarSign size={12} /> {t("Government share")}</small><b>{t(currency)} {t(country === "SA" ? "18,260" : "11,934")}</b></div>
+        <div><small><Clock3 size={12} /> {t("Waiting")}</small><b>{shown.filter((p) => p.state === "waiting").length}</b></div>
       </div>
       <div className="hm-cr-grid">
         <div className="hm-cr-map">

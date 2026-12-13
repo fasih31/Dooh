@@ -81,7 +81,7 @@ export const NEARBY = [
 export type NearbyTag = (typeof NEARBY)[number][0];
 export type AudienceSource = 'counter' | 'owner' | 'estimate';
 export type AudienceFields = { dailyViews: number; audienceSource: AudienceSource; cpmAed: number | null; pricedByViews: boolean };
-export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; country?: Country; currency?: string; details: ScreenDetails } & AudienceFields;
+export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; country?: Country; currency?: string; details: ScreenDetails; photos?: string[]; videoUrl?: string | null } & AudienceFields;
 export const audienceWords: Record<AudienceSource, string> = { counter: 'counted at the screen', owner: "owner's figure", estimate: 'ORKIVA estimate' };
 export const views = (value: number) => value.toLocaleString('en-US');
 /** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
@@ -214,8 +214,16 @@ export type ListingRow = {
   country?: Country; permitFile?: { name: string; mime: string; size: number; uploadedAt: string } | null;
   latitude: number; longitude: number; pinned: boolean;
   reach: { dailyViews: number; source: AudienceSource; countedDays?: number };
+  /** The owner's photos of the screen, and its video. */
+  photos?: string[]; videoUrl?: string | null;
 };
 export const listListings = () => request<{ screens: ListingRow[] }>('/api/market/listings');
+export type ScreenMediaResult = { photos: string[]; videoUrl: string | null };
+/** Adds a photo or the video of a screen. The file goes as a data URL, checked on the server. */
+export const addScreenMedia = (screenId: string, input: { kind: 'photo' | 'video'; name: string; dataUrl: string }) =>
+  post<ScreenMediaResult>(`/api/market/listings/${encodeURIComponent(screenId)}/media`, input);
+export const removeScreenMedia = (screenId: string, url: string) =>
+  remove<ScreenMediaResult>(`/api/market/listings/${encodeURIComponent(screenId)}/media/${encodeURIComponent(url.split('/').pop() ?? '')}`);
 export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number; nearby?: NearbyTag[]; format?: 'digital' | 'printed'; printAed?: number; minDays?: number; leadDays?: number; lit?: boolean; powerW?: number | null };
 export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'country' | 'paused' | 'pausedNote'>> & DetailsInput & { dailyViews?: number | null; cpmAed?: number | null }) =>
   put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);

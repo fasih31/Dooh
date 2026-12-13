@@ -25,6 +25,7 @@ import {
 import { Link, useLocation } from "wouter";
 import { apiUrl } from "@/lib/api-url";
 import { CITIES, cityOf } from "@/lib/cities";
+import { inSiteCountry, SITE_COUNTRY, siteCountryName, siteCurrency } from "@/lib/site-country";
 import { CountUp, ScreenScene, useTypedPlaceholder } from "@/components/motion";
 import { ControlRoom, HeroCards, NetworkMap, ProductShowcase } from "./site-showcase";
 
@@ -64,7 +65,7 @@ function usePublicSites() {
     const controller = new AbortController();
     fetch(apiUrl("/api/public/marketplace"), { headers: { accept: "application/json" }, signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => setSites(Array.isArray(data?.sites) ? data.sites : []))
+      .then((data) => setSites(Array.isArray(data?.sites) ? (data.sites as HomeSite[]).filter((s) => inSiteCountry(s.country)) : []))
       .catch(() => undefined);
     return () => controller.abort();
   }, []);
@@ -87,12 +88,16 @@ function Words({ text }: { text: string }) {
   );
 }
 
-const IDEAS = ["A new game for teens in Riyadh", "My café, near offices, mornings", "A sale in Dubai malls next week"];
-const IDEAS_LONG = [
-  "A new mobile game for teens 12 to 17 in Riyadh, 20,000 SAR",
-  "My café in Business Bay, office workers, weekday mornings",
-  "Winter sale in Dubai malls next week, families, 15,000 AED",
-];
+const IDEAS = SITE_COUNTRY === "SA"
+  ? ["A new game for teens in Riyadh", "My café near KAFD, mornings", "A sale in Jeddah next week"]
+  : SITE_COUNTRY === "AE"
+    ? ["A sale in Dubai malls next week", "My café, near offices, mornings", "A new game for teens in Abu Dhabi"]
+    : ["A new game for teens in Riyadh", "My café, near offices, mornings", "A sale in Dubai malls next week"];
+const IDEAS_LONG = SITE_COUNTRY === "SA"
+  ? ["A new mobile game for teens 12 to 17 in Riyadh, 20,000 SAR", "My café near KAFD, office workers, weekday mornings", "Weekend sale on the Jeddah waterfront, families, 30,000 SAR"]
+  : SITE_COUNTRY === "AE"
+    ? ["Winter sale in Dubai malls next week, families, 15,000 AED", "My café in Business Bay, office workers, weekday mornings", "A new mobile game for teens in Abu Dhabi, 12,000 AED"]
+    : ["A new mobile game for teens 12 to 17 in Riyadh, 20,000 SAR", "My café in Business Bay, office workers, weekday mornings", "Winter sale in Dubai malls next week, families, 15,000 AED"];
 
 /* ---------- hero ---------- */
 
@@ -117,7 +122,7 @@ function Hero({ sites }: { sites: HomeSite[] }) {
         <div className="hm-hero-copy">
           <span className="hm-pill">
             <i className="hm-live" aria-hidden />
-            {t(sites.length ? `${sites.length} screens open for booking` : "Screens across the UAE and Saudi Arabia")}
+            {t(sites.length ? `${sites.length} screens open for booking` : `Screens across ${siteCountryName}`)}
           </span>
           <h1 id="home-heading"><Words text={t("Your ad on city screens.")} /></h1>
           <p className="hm-hero-line ox-rise" style={{ "--d": "380ms" } as CSSProperties}>{t("Malls, roads, metros and airports. Tell us who to reach, and AI picks the screens.")}</p>
@@ -165,7 +170,7 @@ function Stats({ sites }: { sites: HomeSite[] }) {
     : [
         [Sparkles, "2 min", "to plan and price", "violet"],
         [Building2, "1 day", "shortest booking", "teal"],
-        [MapPin, "2", "countries", "amber"],
+        SITE_COUNTRY ? [MapPin, "24/7", "emergency messages", "amber"] : [MapPin, "2", "countries", "amber"],
         [Wallet, "0", "to pay if refused", "pink"],
       ];
   return (
@@ -227,7 +232,7 @@ function Places({ sites }: { sites: HomeSite[] }) {
 
 /* ---------- popular screens ---------- */
 
-const TABS = ["All", "Dubai", "Abu Dhabi", "Riyadh", "Jeddah"];
+const TABS = ["All", ...CITIES.filter((c) => c.country !== "QA" && inSiteCountry(c.country)).map((c) => c.name).slice(0, SITE_COUNTRY ? 3 : 5).filter((name) => SITE_COUNTRY || name !== "Sharjah")];
 
 function ScreenCard({ site }: { site: HomeSite }) {
   const full = /fully booked/i.test(site.availability ?? "");
@@ -297,8 +302,8 @@ function Network({ sites }: { sites: HomeSite[] }) {
   const pins = sites
     .filter((s) => typeof s.latitude === "number" && typeof s.longitude === "number")
     .map((s) => ({ lat: s.latitude!, lng: s.longitude!, state: /fully booked/i.test(s.availability ?? "") ? ("waiting" as const) : ("live" as const) }));
-  const shownPins = pins.length ? pins : CITIES.map((c) => ({ lat: c.lat, lng: c.lng }));
-  const rows = CITIES.map((city) => [city.name, sites.filter((s) => cityOf(s) === city.name).length, city.country] as const)
+  const shownPins = pins.length ? pins : CITIES.filter((c) => inSiteCountry(c.country)).map((c) => ({ lat: c.lat, lng: c.lng }));
+  const rows = CITIES.filter((city) => inSiteCountry(city.country)).map((city) => [city.name, sites.filter((s) => cityOf(s) === city.name).length, city.country] as const)
     .filter(([, n]) => n > 0 || !sites.length)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6);
@@ -307,11 +312,11 @@ function Network({ sites }: { sites: HomeSite[] }) {
     <section className="hm-section hm-network" aria-labelledby="network-heading">
       <div className="sx-wrap hm-network-grid">
         <div className="hm-network-map ox-reveal">
-          <NetworkMap pins={shownPins} label={`Map of ${sites.length || "the"} screens across the UAE, Saudi Arabia and Qatar`} />
+          <NetworkMap pins={shownPins} view={SITE_COUNTRY ?? "all"} label={`Map of ${sites.length || "the"} screens across ${SITE_COUNTRY ? siteCountryName : "the UAE, Saudi Arabia and Qatar"}`} />
         </div>
         <div className="hm-network-side">
           <span className="sx-eyebrow">{t("The network")}</span>
-          <h2 id="network-heading">{t("One booking. Two countries.")}</h2>
+          <h2 id="network-heading">{t(SITE_COUNTRY === "SA" ? "Screens across Saudi Arabia." : SITE_COUNTRY === "AE" ? "Screens across the UAE." : "One booking. Two countries.")}</h2>
           <ul className="hm-city-list">
             {rows.map(([name, n, country]) => (
               <li key={name}>
@@ -399,7 +404,7 @@ function Sides() {
             <figure>
               <img src={IMG.owner} alt={t("Technicians setting up a digital screen at sunset")} loading="lazy" decoding="async" />
               <div className="hm-side-chip is-earn" aria-hidden>
-                <span className="hm-earn-head"><small>{t("Earned this month")}</small><b>{t("AED 42,300")}</b><em><TrendingUp size={12} /> 18%</em></span>
+                <span className="hm-earn-head"><small>{t("Earned this month")}</small><b>{t(`${siteCurrency} 42,300`)}</b><em><TrendingUp size={12} /> 18%</em></span>
                 <span className="hm-earn-bars">{[40, 55, 48, 70, 62, 84, 92].map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}</span>
               </div>
             </figure>
@@ -423,7 +428,7 @@ function Sides() {
 
 function Government({ sites }: { sites: HomeSite[] }) {
   const pins = sites
-    .filter((s) => s.country === "AE" && typeof s.latitude === "number" && typeof s.longitude === "number")
+    .filter((s) => (s.country ?? "AE") === (SITE_COUNTRY ?? "AE") && typeof s.latitude === "number" && typeof s.longitude === "number")
     .map((s, i) => ({ lat: s.latitude!, lng: s.longitude!, state: i % 9 === 4 ? ("waiting" as const) : ("live" as const) }));
   return (
     <section className="hm-section hm-gov" aria-labelledby="gov-heading">
@@ -434,16 +439,16 @@ function Government({ sites }: { sites: HomeSite[] }) {
           <span className="hm-pill"><Landmark size={14} /> {t("For governments")}</span>
           <h2 id="gov-heading">{t("Every screen licensed. Every ad approved.")}</h2>
           <ul className="hm-gov-points">
-            <li><b>30%</b><span>{t("of platform fees to the government")}</span></li>
+            <li><b>1 tap</b><span>{t("to pull an ad or send an emergency message")}</span></li>
             <li><b>100%</b><span>{t("of ads approved before they play")}</span></li>
             <li><b>0</b><span>{t("middlemen between brand and owner")}</span></li>
           </ul>
           <div className="hm-hero-actions">
-            <Link className="pg-button sx-btn hm-btn-light" href={lh("/government/uae")} data-testid="home-government-uae">{t("UAE pitch")} <ArrowRight size={15} /></Link>
-            <Link className="hm-btn-glass" href={lh("/government/saudi")} data-testid="home-government-saudi">{t("Saudi Arabia pitch")}</Link>
+            {SITE_COUNTRY !== "SA" && <Link className="pg-button sx-btn hm-btn-light" href={lh("/government/uae")} data-testid="home-government-uae">{t("UAE pitch")} <ArrowRight size={15} /></Link>}
+            {SITE_COUNTRY !== "AE" && <Link className={SITE_COUNTRY === "SA" ? "pg-button sx-btn hm-btn-light" : "hm-btn-glass"} href={lh("/government/saudi")} data-testid="home-government-saudi">{t("Saudi Arabia pitch")}{SITE_COUNTRY === "SA" && <> <ArrowRight size={15} /></>}</Link>}
           </div>
         </div>
-        <ControlRoom country="AE" pins={pins} compact />
+        <ControlRoom country={SITE_COUNTRY ?? "AE"} pins={pins} compact />
       </div>
     </section>
   );
@@ -454,7 +459,7 @@ function Government({ sites }: { sites: HomeSite[] }) {
 const FAQ: Array<[string, string]> = [
   ["When do I pay?", "After the government approves your ad, and before it starts."],
   ["What if my ad is refused?", "You pay nothing. You see why and can send a new version."],
-  ["Which countries?", "The UAE and Saudi Arabia."],
+  ["Which countries?", SITE_COUNTRY === "SA" ? "Saudi Arabia. The same platform also runs in the UAE." : SITE_COUNTRY === "AE" ? "The UAE. The same platform also runs in Saudi Arabia." : "The UAE and Saudi Arabia."],
   ["How do screen owners get paid?", "After each booking, minus the ORKIVA commission."],
 ];
 
