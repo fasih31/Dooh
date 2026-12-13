@@ -170,6 +170,7 @@ export type Listing = {
 export type ListingRow = {
   screenId: string; name: string; area: string; venue: string; owner: string; permitStatus: string; listing: Listing | null; bookedNow: number;
   permitRef: string | null; permitExpiresOn: string | null; permitReviewNote: string | null;
+  country?: Country; permitFile?: { name: string; mime: string; size: number; uploadedAt: string } | null;
   latitude: number; longitude: number; pinned: boolean;
   reach: { dailyViews: number; source: AudienceSource; countedDays?: number };
 };

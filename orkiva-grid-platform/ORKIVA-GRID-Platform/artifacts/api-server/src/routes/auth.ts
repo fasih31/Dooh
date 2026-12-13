@@ -17,6 +17,7 @@ import {
 import { logger } from "../lib/logger";
 import { referenceAuthenticationEnabled } from "../security/config";
 import { finishOidc, startOidc } from "../auth/oidc";
+import { finishUaePass, startUaePass, uaePassConfigured, uaePassLogoutUrl } from "../auth/uaepass";
 import { databaseConfigured } from "@workspace/db";
 import { provisionReferenceIdentity } from "../persistence/auth-repository";
 import { AccountError, finishCodeSignIn, signInWithPassword } from "../auth/accounts";
@@ -30,6 +31,11 @@ const MAX_ACCOUNT_FAILURES = 6;
 const MAX_IP_FAILURES = 30;
 const MAX_FAILURE_BUCKETS = 5_000;
 
+router.get("/auth/uaepass/start", startUaePass);
+router.get("/auth/uaepass/callback", (req, res, next) => {
+  void finishUaePass(req, res).catch(next);
+});
+router.get("/auth/uaepass/logout", (_req, res) => (uaePassConfigured() ? res.redirect(302, uaePassLogoutUrl()) : res.status(404).end()));
 router.get("/auth/oidc/start", startOidc);
 router.get("/auth/oidc/callback", (req, res, next) => {
   void finishOidc(req, res).catch(next);

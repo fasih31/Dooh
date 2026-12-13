@@ -1,4 +1,5 @@
 import { oidcConfigured } from "../auth/oidc";
+import { uaePassConfigured } from "../auth/uaepass";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createHash } from "node:crypto";
 import {
@@ -54,6 +55,7 @@ router.get("/auth/options", async (_req, res) => {
     signup: signupEnabled(),
     passwordSignIn: true,
     microsoft: oidcConfigured(),
+    uaePass: uaePassConfigured(),
     email: { configured: email.configured },
   });
 });

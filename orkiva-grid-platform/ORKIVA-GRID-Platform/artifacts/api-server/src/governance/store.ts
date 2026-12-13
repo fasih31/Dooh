@@ -21,7 +21,22 @@ export type ScreenRecord = {
   permitReviewedAt: string | null;
   permitReviewedBy: string | null;
   permitReviewNote: string | null;
+  /** The country the screen is in. Its government office checks the permit. */
+  country: "AE" | "SA" | "QA";
 };
+
+/** The permit itself, as the owner sent it: a PDF or a photo. */
+export type PermitFile = {
+  screenId: string;
+  fileName: string;
+  mime: "application/pdf" | "image/png" | "image/jpeg" | "image/webp";
+  sha256: string;
+  size: number;
+  bytes: Buffer;
+  uploadedAt: string;
+  uploadedBy: string;
+};
+export type PermitFileInfo = Omit<PermitFile, "bytes">;
 
 export type PermitReview = Pick<ScreenRecord, "permitReview" | "permitReviewedAt" | "permitReviewedBy" | "permitReviewNote">;
 
@@ -67,6 +82,11 @@ export interface GovernanceStore {
   /** A new permit number and expiry; the check starts again. */
   setPermit(id: string, permitRef: string | null, permitExpiresOn: string | null): Promise<void>;
   reviewPermit(id: string, review: PermitReview): Promise<void>;
+  /** One file per screen; a new one replaces the old. */
+  putPermitFile(file: PermitFile): Promise<void>;
+  getPermitFile(screenId: string): Promise<PermitFile | null>;
+  /** Every permit file's details, without the bytes. */
+  listPermitFiles(): Promise<PermitFileInfo[]>;
   insertCreative(creative: CreativeRecord): Promise<void>;
   getCreative(id: string): Promise<CreativeRecord | null>;
   /** Newest first. With an organization, every creative it owns (no global cap pushes them out). */
@@ -106,6 +126,7 @@ function addUp(entries: LedgerEntry[]): PlayTotal[] {
 export function createMemoryStore(): GovernanceStore {
   const screens = new Map<string, ScreenRecord>();
   const creatives = new Map<string, CreativeRecord>();
+  const permitFiles = new Map<string, PermitFile>();
   const approvals = new Map<string, ApprovalRecord>();
   const ledger: LedgerEntry[] = [];
   const actions: GovernanceAction[] = [];
@@ -133,6 +154,16 @@ export function createMemoryStore(): GovernanceStore {
     async reviewPermit(id, review) {
       const found = screens.get(id);
       if (found) screens.set(id, { ...found, ...review });
+    },
+    async putPermitFile(file) {
+      if (screens.has(file.screenId)) permitFiles.set(file.screenId, { ...file });
+    },
+    async getPermitFile(screenId) {
+      const found = permitFiles.get(screenId);
+      return found ? { ...found } : null;
+    },
+    async listPermitFiles() {
+      return [...permitFiles.values()].map(({ bytes: _bytes, ...rest }) => rest);
     },
     async insertCreative(creative) {
       creatives.set(creative.id, creative);
@@ -211,6 +242,14 @@ function screenFromRow(row: Row): ScreenRecord {
     permitReview: (row.permit_review as ScreenRecord["permitReview"]) ?? "pending",
     permitReviewedAt: iso(row.permit_reviewed_at), permitReviewedBy: (row.permit_reviewed_by as string | null) ?? null,
     permitReviewNote: (row.permit_review_note as string | null) ?? null,
+    country: row.country === "SA" || row.country === "QA" ? row.country : "AE",
+  };
+}
+
+function permitFileInfo(row: Row): PermitFileInfo {
+  return {
+    screenId: String(row.screen_id), fileName: String(row.file_name), mime: row.mime as PermitFile["mime"], sha256: String(row.sha256),
+    size: Number(row.size), uploadedAt: iso(row.uploaded_at) ?? "", uploadedBy: String(row.uploaded_by),
   };
 }
 
@@ -237,10 +276,10 @@ export function createPostgresStore(): GovernanceStore {
     async insertScreen(s) {
       await pool().query(
         `insert into governance_screens(id,name,area,venue,owner_organization_id,owner_organization_name,permit_ref,permit_expires_on,device_secret_hash,registered_at,registered_by,
-           permit_review,permit_reviewed_at,permit_reviewed_by,permit_review_note)
-         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+           permit_review,permit_reviewed_at,permit_reviewed_by,permit_review_note,country)
+         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
         [s.id, s.name, s.area, s.venue, s.ownerOrganizationId, s.ownerOrganizationName, s.permitRef, s.permitExpiresOn, s.deviceSecretHash, s.registeredAt, s.registeredBy,
-          s.permitReview, s.permitReviewedAt, s.permitReviewedBy, s.permitReviewNote],
+          s.permitReview, s.permitReviewedAt, s.permitReviewedBy, s.permitReviewNote, s.country],
       );
     },
     async getScreen(id) {
@@ -269,6 +308,23 @@ export function createPostgresStore(): GovernanceStore {
         `update governance_screens set permit_review=$2, permit_reviewed_at=$3, permit_reviewed_by=$4, permit_review_note=$5 where id=$1`,
         [id, review.permitReview, review.permitReviewedAt, review.permitReviewedBy, review.permitReviewNote],
       );
+    },
+    async putPermitFile(f) {
+      await pool().query(
+        `insert into governance_permit_files(screen_id,file_name,mime,sha256,size,bytes,uploaded_at,uploaded_by) values($1,$2,$3,$4,$5,$6,$7,$8)
+         on conflict (screen_id) do update set file_name=excluded.file_name, mime=excluded.mime, sha256=excluded.sha256, size=excluded.size,
+           bytes=excluded.bytes, uploaded_at=excluded.uploaded_at, uploaded_by=excluded.uploaded_by`,
+        [f.screenId, f.fileName, f.mime, f.sha256, f.size, f.bytes, f.uploadedAt, f.uploadedBy],
+      );
+    },
+    async getPermitFile(screenId) {
+      const result = await pool().query(`select * from governance_permit_files where screen_id=$1`, [screenId]);
+      const row = result.rows[0];
+      return row ? { ...permitFileInfo(row), bytes: row.bytes as Buffer } : null;
+    },
+    async listPermitFiles() {
+      const result = await pool().query(`select screen_id,file_name,mime,sha256,size,uploaded_at,uploaded_by from governance_permit_files`);
+      return result.rows.map(permitFileInfo);
     },
     async insertCreative(c) {
       await pool().query(

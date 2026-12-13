@@ -14,6 +14,7 @@ import { setListing, markInvoicePaid } from "../../marketplace/commerce";
 import { decideSubmission, submitAd } from "../../marketplace/submissions";
 import { spaceOf } from "../../marketplace/spaces";
 import { recordRegulator } from "../../marketplace/regulators";
+import { accountForProfile, finishUaePass, profileFrom, startUaePass, UAEPASS_MESSAGES } from "../uaepass";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
 process.env["PUBLIC_SITE_URL"] = "https://digital.orkiva.io";
@@ -312,4 +313,58 @@ test("an invitation can't be accepted without a yes to the terms", async () => {
   await bootstrapAdministrator();
   await assert.rejects(finishPasswordLink({ token: linkToken("boss2@orkiva.io", "/auth/accept-invite"), password: GOOD }, "invite"),
     (error: AccountError) => error.code === "TERMS_REQUIRED");
+});
+
+// ------------------------------------------------------------------ UAE PASS
+
+test("UAE PASS signs in a verified person to their existing account, links it once by UUID, and turns away SOP1", async () => {
+  await signUp("lina@desertcafe.example", "advertiser");
+  assert.deepEqual(await accountForProfile(profileFrom({ uuid: "u-1", email: "lina@desertcafe.example", userType: "SOP1" })), { ok: false, reason: "sop1" });
+  const first = await accountForProfile(profileFrom({ uuid: "u-1", email: "LINA@desertcafe.example", userType: "SOP3", fullnameEN: "Lina Saeed" }));
+  assert.equal(first.ok && first.account.email, "lina@desertcafe.example");
+  const later = await accountForProfile(profileFrom({ uuid: "u-1", email: "new-address@other.example", userType: "SOP2" }));
+  assert.equal(later.ok && later.account.email, "lina@desertcafe.example", "after the first link, the UUID decides, not the email");
+  assert.deepEqual(await accountForProfile(profileFrom({ uuid: "u-2", email: "nobody@other.example", userType: "SOP2" })), { ok: false, reason: "not_registered" });
+  assert.match(UAEPASS_MESSAGES.sop1, /not eligible/);
+});
+
+test("the UAE PASS callback checks state, handles a cancel, and exchanges the code with the standard parameters", async () => {
+  process.env["UAEPASS_ENABLED"] = "true"; process.env["UAEPASS_CLIENT_ID"] = "orkiva_web_stage"; process.env["UAEPASS_CLIENT_SECRET"] = "s3cret";
+  process.env["UAEPASS_REDIRECT_URI"] = "https://api.digital.orkiva.io/api/auth/uaepass/callback"; process.env["ORKIVA_SESSION_SECRET"] ??= "test-session-secret-that-is-long-enough-123";
+  const realFetch = globalThis.fetch;
+  try {
+    await signUp("omar@gulfscreens.example", "publisher");
+    const fakeRes = () => { const r: { headers: Record<string, string>; location?: string; status?: number } = { headers: {} };
+      return Object.assign(r, { setHeader: (k: string, v: string) => { r.headers[k] = v; }, redirect: (s: number, l: string) => { r.status = s; r.location = l; return r; }, status: (s: number) => ({ json: () => { r.status = s; return r; } }) }); };
+    const start = fakeRes();
+    startUaePass({ query: { lang: "ar" } } as never, start as never);
+    const url = new URL(start.location!);
+    assert.equal(url.origin + url.pathname, "https://stg-id.uaepass.ae/idshub/authorize");
+    assert.deepEqual([url.searchParams.get("scope"), url.searchParams.get("acr_values"), url.searchParams.get("ui_locales"), url.searchParams.get("response_type")],
+      ["urn:uae:digitalid:profile:general", "urn:safelayer:tws:policies:authentication:level:low", "ar", "code"]);
+    const state = url.searchParams.get("state")!;
+    const cookie = `orkiva_uaepass_state=${encodeURIComponent(state)}`;
+
+    const cancelled = fakeRes();
+    await finishUaePass({ query: { error: "access_denied", state }, headers: { cookie } } as never, cancelled as never);
+    assert.match(cancelled.location!, /uaepass_error=cancelled/);
+    const forged = fakeRes();
+    await finishUaePass({ query: { code: "c", state: `${state}x` }, headers: { cookie } } as never, forged as never);
+    assert.match(forged.location!, /uaepass_error=failed/);
+
+    const calls: Array<{ url: string; auth: string }> = [];
+    globalThis.fetch = (async (input: string, init?: RequestInit) => {
+      calls.push({ url: String(input), auth: String((init?.headers as Record<string, string>)?.["authorization"] ?? "") });
+      if (String(input).endsWith("/token")) return new Response(JSON.stringify({ access_token: "at" }), { status: 200 });
+      return new Response(JSON.stringify({ uuid: "u-9", email: "omar@gulfscreens.example", userType: "SOP3" }), { status: 200 });
+    }) as typeof fetch;
+    const done = fakeRes();
+    await finishUaePass({ query: { code: "abc", state }, headers: { cookie } } as never, done as never);
+    assert.match(done.location!, /^https:\/\/digital\.orkiva\.io\/sign-in#orkiva_token=.+&via=uaepass$/);
+    assert.equal(calls[0]!.auth, `Basic ${Buffer.from("orkiva_web_stage:s3cret").toString("base64")}`);
+    assert.equal(calls[1]!.auth, "Bearer at");
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const k of ["UAEPASS_ENABLED", "UAEPASS_CLIENT_ID", "UAEPASS_CLIENT_SECRET", "UAEPASS_REDIRECT_URI"]) delete process.env[k];
+  }
 });
