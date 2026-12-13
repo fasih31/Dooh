@@ -20,7 +20,7 @@ capabilities and no privilege escalation.
 
 | Feature | Default | On-premises setting |
 | --- | --- | --- |
-| Maps | Public demo tiles | Run your own tile server (for example OpenMapTiles or TileServer GL) and set `VITE_MAP_STYLE_URL` and `MAP_ORIGINS`. |
+| Maps | Our own base map (land and sea, served by the website) | For streets and place names, run your own tile server (for example OpenMapTiles or TileServer GL) and set `VITE_MAP_STYLE_URL` and `MAP_ORIGINS`. |
 | Single sign-on | Off | Set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `OIDC_REDIRECT_URI` for AD FS, Keycloak, UAE PASS or any OpenID Connect server. These replace the `ENTRA_*` settings. Email and password sign-in works without it. |
 | Email | Queued until set | Point `SMTP_HOST` at the internal mail relay. |
 | AI planning and checks | Built-in engine | Nothing is sent outside by default: every AI feature runs on ORKIVA's built-in engine using the platform's own data. An outside model is used only if `ORKIVA_AI_PROVIDER=anthropic` and a key are set, which the organisation must approve. |

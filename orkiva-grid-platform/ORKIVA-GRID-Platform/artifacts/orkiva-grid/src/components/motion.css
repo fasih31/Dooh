@@ -149,6 +149,8 @@
 .ox-map-list small { color: #6b6b6b; font-size: 12.5px; }
 .ox-map-wrap { position: relative; min-height: 560px; overflow: hidden; border-radius: 18px; background: #0b0f1f; }
 .ox-map, .ox-map-canvas { position: absolute; inset: 0; }
+/* MapLibre sets .maplibregl-map to position: relative, which collapsed the map to no height. */
+.ox-map > .ox-map-canvas.maplibregl-map { position: absolute; inset: 0; }
 .ox-map-note { position: absolute; top: 12px; left: 12px; right: 56px; z-index: 2; padding: 9px 12px; border-radius: 10px; background: rgb(255 255 255 / .94); color: #444; font-size: 13px; }
 .ox-map-card { position: absolute; left: 16px; bottom: 16px; z-index: 2; display: flex; gap: 12px; width: min(420px, calc(100% - 32px)); padding: 10px; border-radius: 16px; background: rgb(255 255 255 / .97); box-shadow: 0 24px 50px -24px rgb(0 0 0 / .55); }
 .ox-map-card-media { flex: none; width: 140px; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 10px; }
