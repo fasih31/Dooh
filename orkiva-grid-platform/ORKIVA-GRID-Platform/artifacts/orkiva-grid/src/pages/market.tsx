@@ -117,7 +117,7 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
       <button type="button" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-60" onClick={() => void run()} disabled={busy} data-testid="button-plan">
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {busy ? 'Planning…' : 'Plan it'}
       </button>
-      {!brief && <button type="button" className="text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setBrief(PLANNER_EXAMPLE)}>Try the example</button>}
+      {!brief && <button type="button" className="inline-flex min-h-8 items-center text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setBrief(PLANNER_EXAMPLE)}>Try the example</button>}
     </div>
     <Problem text={error} />
     {result && ask && <div className="space-y-3" data-testid="plan-result">
@@ -393,7 +393,7 @@ export function SendAdPage() {
         </div>}
         <div className="flex flex-wrap items-center gap-4">
           {shown.length > 9 && !showAll && <button type="button" className="text-[13px] font-semibold text-primary" onClick={() => setShowAll(true)}>Show all {shown.length} screens</button>}
-          {shown.length > 0 && <button type="button" className="text-[13px] font-semibold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
+          {shown.length > 0 && <button type="button" className="inline-flex min-h-8 items-center text-[13px] font-semibold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
           {picked.length > 0 && <button type="button" className="text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setPicked([])}>Clear picks</button>}
         </div>
       </section>

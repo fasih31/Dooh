@@ -79,7 +79,7 @@ const workspaceManagerRoles = new Set([
 
 function Logo({ href }: { href: string }) {
   return (
-    <Link href={href} className="flex items-center gap-2.5">
+    <Link href={href} className="flex min-h-10 items-center gap-2.5">
       <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground">
         <span className="absolute h-4 w-4 rounded-full border border-current" />
         <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -239,7 +239,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <Logo href={session.homePath} />
           <button
             onClick={() => setMobileOpen(false)}
-            className="rounded-lg p-1.5 text-sidebar-foreground/45 md:hidden"
+            className="grid h-10 w-10 place-items-center rounded-lg text-sidebar-foreground/45 md:hidden"
             aria-label="Close navigation drawer"
           >
             <X size={17} />
@@ -330,7 +330,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             </button>
             <button
               onClick={signOut}
-              className="rounded-lg p-2 text-sidebar-foreground/35 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-sidebar-foreground/35 hover:bg-sidebar-accent hover:text-sidebar-foreground"
               aria-label="Sign out"
               data-testid="button-sign-out"
             >
