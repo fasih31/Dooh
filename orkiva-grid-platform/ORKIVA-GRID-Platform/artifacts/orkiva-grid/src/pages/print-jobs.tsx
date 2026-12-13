@@ -70,7 +70,7 @@ function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; o
   const [note, setNote] = useState('');
   const [warning, setWarning] = useState('');
   const [shareWhere, setShareWhere] = useState(true);
-  const next: 'printed' | 'up' | 'down' | null = job.status === 'to_print' ? 'printed' : job.status === 'printed' ? 'up' : job.status === 'up' && job.canTakeDown ? 'down' : null;
+  const next: 'printed' | 'up' | 'down' | null = job.pulled ? (job.status === 'up' ? 'down' : null) : job.status === 'to_print' ? 'printed' : job.status === 'printed' ? 'up' : job.status === 'up' && job.canTakeDown ? 'down' : null;
 
   const run = async (step: 'printed' | 'up' | 'down', file?: File) => {
     setBusy(true); setProblem(''); setWarning('');
@@ -87,7 +87,7 @@ function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; o
     setProblem('');
     try { saveBlob(await make(), name); } catch (error) { setProblem(errorText(error)); }
   };
-  const paid = job.status !== 'awaiting_payment' && job.status !== 'cancelled';
+  const paid = job.status !== 'awaiting_payment' && job.status !== 'cancelled' && !job.pulled;
 
   return <div className={card} data-testid={`job-${job.id}`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -104,6 +104,7 @@ function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; o
     </div>}
     {owner && job.status === 'awaiting_payment' && <p className="mt-3 text-[14px] text-muted-foreground">The brand hasn't paid yet. The artwork opens here once they do, and we'll email you.</p>}
     {owner && job.data.link && paid && <p className="mt-2 text-[13px] text-muted-foreground">Print the QR code on the poster where people can scan it. Scans are counted for this board only.</p>}
+    {job.pulled && job.status !== 'down' && job.status !== 'cancelled' && <p className="mt-3 text-[14px] font-medium text-red-600">{job.status === 'up' ? 'The regulator pulled this ad. Take the poster down now and add a photo.' : 'The regulator pulled this ad. Don\'t print it or put it up.'}</p>}
     <JobPhotos job={job} />
     {owner && next && <div className="mt-4 space-y-2 border-t border-border pt-4">
       {next !== 'printed' && <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={shareWhere} onChange={(e) => setShareWhere(e.target.checked)} /><MapPin size={14} aria-hidden /> Add where I'm standing, so the brand sees it was taken at the board</label>}
@@ -114,7 +115,7 @@ function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; o
         : <label className={`${primary} cursor-pointer`} data-testid={`photo-${next}-${job.id}`}><Camera size={15} aria-hidden /> {busy ? 'Sending…' : next === 'up' ? 'Poster is up: add a photo' : 'Poster is down: add a photo'}
           <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(next, f); }} /></label>}
     </div>}
-    {owner && job.status === 'up' && !job.canTakeDown && <p className="mt-3 text-[13px] text-muted-foreground">Leave it up until {day(job.data.to)}. You can add the take-down photo from the day before.</p>}
+    {owner && job.status === 'up' && !job.canTakeDown && !job.pulled && <p className="mt-3 text-[13px] text-muted-foreground">Leave it up until {day(job.data.to)}. You can add the take-down photo from the day before.</p>}
     {warning && <p className="mt-2 text-[14px] font-medium text-amber-600">{warning}</p>}
     <Problem text={problem} />
   </div>;
@@ -126,7 +127,7 @@ export function PrintJobsPage() {
   const owner = session ? spaceOf(session) === 'owners' : false;
   const data = useLoad(() => listInstalls());
   const jobs = data.data ?? [];
-  const open = jobs.filter((j) => j.status === 'to_print' || j.status === 'printed' || (j.status === 'up' && j.canTakeDown));
+  const open = jobs.filter((j) => ((j.status === 'to_print' || j.status === 'printed') && !j.pulled) || (j.status === 'up' && j.canTakeDown));
   const rest = jobs.filter((j) => !open.includes(j)).sort((a, b) => b.data.from.localeCompare(a.data.from));
   return <Page testId="print-jobs" title="Print jobs" intro="Posters booked on your printed billboards. Print, put up, add a photo.">
     <Problem text={data.error} onRetry={data.refresh} />

@@ -2,7 +2,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, setGovernanceStoreForTests, governanceStore } from "../../governance/store";
-import { manifestFor, registerScreen, reviewPermit } from "../../governance/service";
+import { manifestFor, pullApproval, registerScreen, reviewPermit } from "../../governance/service";
 import { setRecordStoreForTests } from "../records";
 import { setProofStoreForTests } from "../proof-store";
 import { cancelSubmission, decideSubmission, submitAd } from "../submissions";
@@ -44,6 +44,11 @@ async function screen(by = owner, area = "Dubai Marina") {
   const { screen: s } = await registerScreen(by, { name: `Board ${area}`, area, venue: "Highway", permitRef: "P-1", permitExpiresOn: inDays(300).slice(0, 10) }, false);
   await reviewPermit(regulator, s.id, { decision: "accept" });
   return s;
+}
+
+async function decisionTid(submissionId: string) {
+  const { recordStore } = await import("../records");
+  return (await recordStore().get<{ decision?: { tid?: string } }>("submission", submissionId))?.data.decision?.tid;
 }
 
 async function printedBoard(by = owner, area = "Dubai Marina") {
@@ -128,6 +133,32 @@ test("cancelling an approved, unpaid printed ad stops its print job", async () =
   assert.equal(job!.status, "cancelled");
 });
 
+test("when the regulator pulls a printed ad, nothing more goes up and a poster that is up comes down at once", async () => {
+  const s = await printedBoard();
+  const sent = await submitAd(brand, { title: "Pulled", dataUrl: png, screens: [s.id], validFrom: inDays(4), validTo: inDays(14) });
+  await decideSubmission(regulator, sent.id, { decision: "approve" });
+  await payInvoice(brand, (await listInvoices(brand)).find((row) => row.data.submissionId === sent.id)!.id);
+  let [job] = await listInstalls(owner, sent.id);
+  await advanceInstall(owner, job!.id, { step: "up", photo: pngOf(`pulled-up-${sent.id}`) });
+  [job] = await listInstalls(owner, sent.id);
+  assert.equal(job!.canTakeDown, false, "not before the last day");
+  await pullApproval(regulator, (await decisionTid(sent.id))!, "Breaks the content rules");
+  [job] = await listInstalls(owner, sent.id);
+  assert.equal(job!.pulled, true);
+  assert.equal(job!.canTakeDown, true, "it comes down now");
+  const down = await advanceInstall(owner, job!.id, { step: "down", photo: pngOf(`pulled-down-${sent.id}`) });
+  assert.equal(down.status, "down");
+
+  const other = await printedBoard(owner, "Jumeirah");
+  const next = await submitAd(brand, { title: "Pulled early", dataUrl: png, screens: [other.id], validFrom: inDays(4), validTo: inDays(14) });
+  await decideSubmission(regulator, next.id, { decision: "approve" });
+  await payInvoice(brand, (await listInvoices(brand)).find((row) => row.data.submissionId === next.id)!.id);
+  await pullApproval(regulator, (await decisionTid(next.id))!, "Breaks the content rules");
+  const [early] = await listInstalls(owner, next.id);
+  await assert.rejects(advanceInstall(owner, early!.id, { step: "printed" }), /pulled this ad/);
+  await assert.rejects(advanceInstall(owner, early!.id, { step: "up", photo: pngOf(`pulled-early-${next.id}`) }), /pulled this ad/);
+});
+
 test("a website must be a public https address", () => {
   assert.equal(readLandingUrl(""), null);
   assert.equal(readLandingUrl("northstar.example/sale"), "https://northstar.example/sale");
@@ -186,7 +217,12 @@ test("each screen gets its own short link, live only after approval, counting ea
   assert.ok(manifest.items[0]!.qr?.link.endsWith(`/go/${first!.code}`));
   assert.equal(manifest.items[0]!.qr!.rows.length, manifest.items[0]!.qr!.rows[0]!.length, "a square QR code");
 
-  await cancelSubmission(brand, sent.id).catch(() => undefined);
+  // Once the regulator pulls the ad, its codes stop working.
+  const tid = (await decisionTid(sent.id))!;
+  await pullApproval(regulator, tid, "Breaks the content rules");
+  assert.equal(await follow(first!.code, { ...phone, address: "198.51.100.77" }), null, "a pulled ad's code goes nowhere");
+  assert.equal((await linkResults(brand, sent.id)).live, false);
+  assert.equal((await linkResults(brand, sent.id)).totalScans, 2, "the pulled scan wasn't counted");
 });
 
 test("link helpers", () => {

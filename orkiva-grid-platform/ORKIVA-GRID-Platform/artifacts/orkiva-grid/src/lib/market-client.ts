@@ -338,7 +338,7 @@ export type Install = {
   creativeId: string; mime: string; from: string; to: string; printAed: number; leadDays: number;
   link?: { code: string; url: string }; steps: InstallStep[]; late?: boolean;
 };
-export type InstallRow = Stored<Install> & { status: InstallStatus; printBy: string; daysOnDisplay: number; canTakeDown: boolean };
+export type InstallRow = Stored<Install> & { status: InstallStatus; printBy: string; daysOnDisplay: number; pulled: boolean; canTakeDown: boolean };
 export const listInstalls = (submissionId?: string) => request<{ installs: InstallRow[] }>(`/api/market/installs${submissionId ? `?submission=${encodeURIComponent(submissionId)}` : ''}`).then((r) => r.installs);
 export const advanceInstall = (id: string, input: { step: 'printed' | 'up' | 'down'; note?: string; photo?: string; latitude?: number; longitude?: number }) =>
   post<{ install: InstallRow & { far?: boolean } }>(`/api/market/installs/${encodeURIComponent(id)}/step`, input).then((r) => r.install);

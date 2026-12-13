@@ -147,7 +147,18 @@ async function canSee(session: SessionClaims, job: StoredRecord<Install>) {
   return (await regulatorCountries(session.organizationId)).includes(job.data.country);
 }
 
-export function installView(job: StoredRecord<Install>, now = new Date()) {
+/** Whether the regulator has pulled the approved ad behind each submission. */
+async function pulledAds(submissionIds: Iterable<string>): Promise<Set<string>> {
+  const pulled = new Set<string>();
+  const records = recordStore();
+  for (const id of new Set(submissionIds)) {
+    const tid = (await records.get<Submission>("submission", id))?.data.decision?.tid;
+    if (tid && (await governanceStore().getApproval(tid))?.status === "pulled") pulled.add(id);
+  }
+  return pulled;
+}
+
+export function installView(job: StoredRecord<Install>, now = new Date(), pulled = false) {
   const up = job.data.steps.find((step) => step.step === "up");
   const down = job.data.steps.find((step) => step.step === "down");
   const start = Math.max(Date.parse(job.data.from), up ? Date.parse(up.at) : Infinity);
@@ -156,16 +167,20 @@ export function installView(job: StoredRecord<Install>, now = new Date()) {
     ...job,
     printBy: new Date(Date.parse(job.data.from)).toISOString().slice(0, 10),
     daysOnDisplay: up && end > start ? Math.max(1, Math.round((end - start) / DAY)) : 0,
-    canTakeDown: job.status === "up" && now.getTime() >= Date.parse(job.data.to) - DAY,
+    /** The regulator pulled the ad: nothing more goes up, and a poster that is up comes down now. */
+    pulled,
+    canTakeDown: job.status === "up" && (pulled || now.getTime() >= Date.parse(job.data.to) - DAY),
   };
 }
 
 export async function listInstalls(session: SessionClaims, submissionId?: string) {
   const space = spaceOf(session);
   const rows = await recordStore().list<Install>("install", { organizationId: space === "owners" ? session.organizationId : undefined, limit: 2_000 });
-  const visible = [];
-  for (const row of rows) if ((!submissionId || row.data.submissionId === submissionId) && await canSee(session, row)) visible.push(installView(row));
-  return visible;
+  const seen = [];
+  for (const row of rows) if ((!submissionId || row.data.submissionId === submissionId) && await canSee(session, row)) seen.push(row);
+  const pulled = await pulledAds(seen.filter((row) => row.status !== "cancelled" && row.status !== "down").map((row) => row.data.submissionId));
+  const now = new Date();
+  return seen.map((row) => installView(row, now, pulled.has(row.data.submissionId)));
 }
 
 function metresBetween(a: [number, number], b: [number, number]) {
@@ -206,8 +221,11 @@ async function advanceNow(session: SessionClaims, id: string, input: Record<stri
       : job.status === "cancelled" ? "This booking was cancelled." : `This job is already at "${job.status.replace("_", " ")}".`;
     throw new GovernanceError(409, "STEP_NOT_ALLOWED", why);
   }
+  const pulled = (await pulledAds([job.data.submissionId])).has(job.data.submissionId);
+  if (pulled && step !== "down")
+    throw new GovernanceError(409, "AD_PULLED", "The regulator pulled this ad, so don't print it or put it up.");
   const now = new Date();
-  if (step === "down" && now.getTime() < Date.parse(job.data.to) - DAY)
+  if (step === "down" && !pulled && now.getTime() < Date.parse(job.data.to) - DAY)
     throw new GovernanceError(409, "TOO_EARLY", `The booking runs until ${job.data.to.slice(0, 10)}. Take the poster down on its last day or after.`);
   const at = now.toISOString();
   const note = clean(input.note, 300) || undefined;
@@ -244,7 +262,7 @@ async function advanceNow(session: SessionClaims, id: string, input: Record<stri
       return to.map((address) => emails.posterUp(address, job.data.title, job.data.screenName, late));
     });
   }
-  return { ...installView(next), far: typeof entry.distanceM === "number" && entry.distanceM > FAR_METRES };
+  return { ...installView(next, now, pulled), far: typeof entry.distanceM === "number" && entry.distanceM > FAR_METRES };
 }
 
 /** A proof photo, for the board's owner, the brand, the country's regulator and the ORKIVA team. */
