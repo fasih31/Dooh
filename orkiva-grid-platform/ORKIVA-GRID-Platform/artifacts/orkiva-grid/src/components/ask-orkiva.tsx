@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Loader2, Sparkles, X } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { aiLabel, askOrkiva, type AskAnswer, type Space } from '@/lib/market-client';
+import { t } from '@/lib/site-lang';
 
 /**
  * The one box that answers "where do I do this?". It turns a plain question,
@@ -55,14 +56,14 @@ export function AskOrkiva({ open, onClose, space, rtl }: { open: boolean; onClos
     try {
       setAnswer(await askOrkiva(text));
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Ask ORKIVA could not answer');
+      setError(problem instanceof Error ? problem.message : t('Ask ORKIVA could not answer'));
     } finally {
       setBusy(false);
     }
   };
   const go = (path: string) => { onClose(); navigate(path); };
 
-  return <div className="fixed inset-0 z-[80] flex items-start justify-center bg-black/30 p-4 pt-[12vh] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Ask ORKIVA" dir={rtl ? 'rtl' : 'ltr'} onClick={onClose}>
+  return <div className="fixed inset-0 z-[80] flex items-start justify-center bg-black/30 p-4 pt-[12vh] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t("Ask ORKIVA")} dir={rtl ? 'rtl' : 'ltr'} onClick={onClose}>
     <div className="w-full max-w-[560px] rounded-2xl border border-border bg-card p-4 shadow-2xl" onClick={(event) => event.stopPropagation()} data-testid="ask-orkiva">
       <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); void ask(question); }}>
         <Sparkles size={16} className="shrink-0 text-primary" />
@@ -76,7 +77,7 @@ export function AskOrkiva({ open, onClose, space, rtl }: { open: boolean; onClos
           data-testid="input-ask-orkiva"
         />
         {busy ? <Loader2 size={16} className="animate-spin text-muted-foreground" /> : <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-[13px] font-semibold text-primary-foreground">{rtl ? 'اسأل' : 'Ask'}</button>}
-        <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground" aria-label="Close"><X size={15} /></button>
+        <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground" aria-label={t("Close")}><X size={15} /></button>
       </form>
       {!answer && !busy && <div className="mt-3 flex flex-wrap gap-2">
         {(rtl ? examples[space].ar : examples[space].en).map((example) => <button key={example} type="button" onClick={() => void ask(example)} className="rounded-full border border-border px-3 py-1.5 text-[13px] text-muted-foreground hover:border-primary/40 hover:text-foreground">{example}</button>)}
@@ -90,7 +91,7 @@ export function AskOrkiva({ open, onClose, space, rtl }: { open: boolean; onClos
           </button>)}
           <button type="button" onClick={() => go('/help')} className="rounded-lg border border-border px-3.5 py-2 text-[12px] font-semibold text-muted-foreground hover:text-foreground">{rtl ? 'اسأل الدعم' : 'Ask support'}</button>
         </div>
-        <div className="text-[13px] text-muted-foreground">{aiLabel(answer.ai)}</div>
+        <div className="text-[13px] text-muted-foreground">{t(aiLabel(answer.ai))}</div>
       </div>}
     </div>
   </div>;

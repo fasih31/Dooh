@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { READY_EVENT, SLOW_EVENT } from "@/lib/wake-retry";
+import { t } from "@/lib/site-lang";
 
 /** A small note shown while the server is starting up after a quiet spell. */
 export function WakeNotice() {
@@ -23,7 +24,7 @@ export function WakeNotice() {
     >
       <div className="pointer-events-auto flex items-center gap-3 rounded-full border bg-background/95 px-4 py-2 text-sm shadow-lg backdrop-blur">
         <span className="h-2 w-2 animate-pulse rounded-full bg-primary" aria-hidden />
-        <span>Getting things ready. This can take up to a minute after a quiet spell.</span>
+        <span>{t("Getting things ready. This can take up to a minute after a quiet spell.")}</span>
       </div>
     </div>
   );

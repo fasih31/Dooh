@@ -15,6 +15,7 @@ import { ScreenScene } from '@/components/motion';
 import { FreeDaysCalendar, SwapSuggestions } from '@/pages/market-extras';
 import { ApprovalMeter } from '@/components/approval-meter';
 import { WhatChanged } from '@/components/what-changed';
+import { t, tf } from '@/lib/site-lang';
 
 /**
  * The simple marketplace's own pages. Each one does one job in plain words,
@@ -41,20 +42,20 @@ export function Page({ title, intro, children, testId, bare }: { title: string; 
 export function Problem({ text, onRetry }: { text: string; onRetry?: () => unknown }) {
   return text ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[14px] text-destructive">
     <span>{text}</span>
-    {onRetry && <button type="button" className="rounded-md border border-destructive/30 px-3 py-1.5 font-semibold hover:bg-destructive/10" onClick={() => void onRetry()}>Try again</button>}
+    {onRetry && <button type="button" className="rounded-md border border-destructive/30 px-3 py-1.5 font-semibold hover:bg-destructive/10" onClick={() => void onRetry()}>{t('Try again')}</button>}
   </div> : null;
 }
 
 export function Loading() {
-  return <div role="status" aria-live="polite" className="flex items-center gap-2 text-[14px] text-muted-foreground"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading…</div>;
+  return <div role="status" aria-live="polite" className="flex items-center gap-2 text-[14px] text-muted-foreground"><Loader2 size={14} className="animate-spin" aria-hidden /> {t('Loading…')}</div>;
 }
 
 function Summary({ written }: { written: Written }) {
   return <section className={card}>
-    <div className="flex items-center gap-2 text-[13px] font-medium text-accent"><Sparkles size={14} /> Summary</div>
+    <div className="flex items-center gap-2 text-[13px] font-medium text-accent"><Sparkles size={14} /> {t('Summary')}</div>
     <p className="mt-2 text-[14px] leading-6">{written.summary}</p>
     {written.tips.length > 0 && <ul className="mt-3 space-y-1.5 text-[13px] text-muted-foreground">{written.tips.map((tip) => <li key={tip}>• {tip}</li>)}</ul>}
-    <div className="mt-3 text-[12px] text-muted-foreground">{aiLabel(written.ai)}</div>
+    <div className="mt-3 text-[12px] text-muted-foreground">{t(aiLabel(written.ai))}</div>
   </section>;
 }
 
@@ -67,7 +68,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
   const refresh = useCallback(async () => {
-    try { setData(await load()); setError(''); } catch (problem) { setError(problem instanceof Error ? problem.message : 'Could not load'); }
+    try { setData(await load()); setError(''); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Could not load')); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   useEffect(() => { void refresh(); }, [refresh]);
@@ -83,7 +84,7 @@ const MAX_FILE = 8 * 1024 * 1024;
 // ------------------------------------------------------------------ brands: the AI planner
 
 const PLANNER_EXAMPLE = 'I have a new mobile game for teens aged 12 to 17 in Saudi Arabia. Budget 20,000 SAR for 2 weeks, starting next Sunday.';
-const ageWords = (min: number | null, max: number | null) => min === null && max === null ? 'Anyone' : max === null ? `${min} and over` : `${min ?? 0} to ${max}`;
+const ageWords = (min: number | null, max: number | null) => min === null && max === null ? t('Anyone') : max === null ? tf('{min} and over', { min: min ?? 0 }) : `${min ?? 0}–${max}`;
 
 /** A brand says what it's advertising, to whom, where and for how much; the AI finds the screens across the country that fit. */
 function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) => void }) {
@@ -96,10 +97,10 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
 
   const run = async () => {
     setError(''); setUsed('');
-    if (brief.trim().length < 10) { setError("What, who for, and your budget."); return; }
+    if (brief.trim().length < 10) { setError(t("What, who for, and your budget.")); return; }
     setBusy(true);
     try { setResult(await planCampaign({ brief: brief.trim(), country: country || undefined })); }
-    catch (problem) { setResult(null); setError(problem instanceof Error ? problem.message : 'The planner could not run'); }
+    catch (problem) { setResult(null); setError(problem instanceof Error ? problem.message : t('The planner could not run')); }
     finally { setBusy(false); }
   };
 
@@ -110,49 +111,49 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
   const ask = result?.ask;
   const currency = ask ? COUNTRIES.find((c) => c.code === ask.country)?.currency ?? 'AED' : 'AED';
   return <section className={`${card} space-y-3`} data-testid="ai-planner">
-    <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><Sparkles size={15} className="text-accent" /> Ask the AI planner</div>
-    <p className="text-[14px] text-muted-foreground">Say what it is, who it's for and your budget. AI picks the screens.</p>
-    <textarea className={field} rows={3} maxLength={2000} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={PLANNER_EXAMPLE} data-testid="input-plan-brief" aria-label="What you're advertising" />
+    <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><Sparkles size={15} className="text-accent" /> {t('Ask the AI planner')}</div>
+    <p className="text-[14px] text-muted-foreground">{t("Say what it is, who it's for and your budget. AI picks the screens.")}</p>
+    <textarea className={field} rows={3} maxLength={2000} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={t(PLANNER_EXAMPLE)} data-testid="input-plan-brief" aria-label={t("What you're advertising")} />
     <div className="flex flex-wrap items-center gap-2">
-      <select className={`${field} sm:w-auto`} value={country} onChange={(e) => setCountry(e.target.value as '' | Country)} aria-label="Country" data-testid="select-plan-country">
-        <option value="">Country: work it out from my words</option>
-        {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+      <select className={`${field} sm:w-auto`} value={country} onChange={(e) => setCountry(e.target.value as '' | Country)} aria-label={t('Country')} data-testid="select-plan-country">
+        <option value="">{t('Country: work it out from my words')}</option>
+        {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}
       </select>
       <button type="button" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-60" onClick={() => void run()} disabled={busy} data-testid="button-plan">
-        {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {busy ? 'Planning…' : 'Plan it'}
+        {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {busy ? t('Planning…') : t('Plan it')}
       </button>
-      {!brief && <button type="button" className="inline-flex min-h-8 items-center text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setBrief(PLANNER_EXAMPLE)}>Try the example</button>}
+      {!brief && <button type="button" className="inline-flex min-h-8 items-center text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setBrief(t(PLANNER_EXAMPLE))}>{t('Try the example')}</button>}
     </div>
     <Problem text={error} />
     {result && ask && <div className="space-y-3" data-testid="plan-result">
       <div className="rounded-lg bg-muted/40 p-3 text-[14px]" data-testid="plan-understood">
-        <div className="mb-1 font-semibold">What I understood</div>
+        <div className="mb-1 font-semibold">{t('What I understood')}</div>
         <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-          {ask.product && <div><span className="text-muted-foreground">Advertising: </span>{ask.product}</div>}
-          <div><span className="text-muted-foreground">Ages: </span><span data-testid="plan-ages">{ageWords(ask.ageMin, ask.ageMax)}</span></div>
-          <div><span className="text-muted-foreground">Where: </span><span data-testid="plan-country">{countryName(ask.country)}</span>{ask.cities.length ? `, ${ask.cities.join(', ')}` : ', the whole country'}</div>
-          <div><span className="text-muted-foreground">Budget: </span><span data-testid="plan-budget">{ask.budget !== null ? `${aed(ask.budget, currency)} all in` : 'Not given'}</span></div>
-          <div><span className="text-muted-foreground">Dates: </span>{ask.days} {ask.days === 1 ? 'day' : 'days'} from {new Date(ask.startOn).toLocaleDateString('en-GB', { dateStyle: 'medium' })}</div>
-          <div><span className="text-muted-foreground">Hours: </span>{ask.hours ? `${ask.hours.start} to ${ask.hours.end}` : 'All day'}</div>
+          {ask.product && <div><span className="text-muted-foreground">{t('Advertising:')} </span>{ask.product}</div>}
+          <div><span className="text-muted-foreground">{t('Ages:')} </span><span data-testid="plan-ages">{ageWords(ask.ageMin, ask.ageMax)}</span></div>
+          <div><span className="text-muted-foreground">{t('Where:')} </span><span data-testid="plan-country">{t(countryName(ask.country))}</span>{ask.cities.length ? `, ${ask.cities.join(', ')}` : `, ${t('the whole country')}`}</div>
+          <div><span className="text-muted-foreground">{t('Budget:')} </span><span data-testid="plan-budget">{ask.budget !== null ? tf('{amount} all in', { amount: aed(ask.budget, currency) }) : t('Not given')}</span></div>
+          <div><span className="text-muted-foreground">{t('Dates:')} </span>{ask.days === 1 ? tf('1 day from {date}', { date: new Date(ask.startOn).toLocaleDateString('en-GB', { dateStyle: 'medium' }) }) : tf('{n} days from {date}', { n: ask.days, date: new Date(ask.startOn).toLocaleDateString('en-GB', { dateStyle: 'medium' }) })}</div>
+          <div><span className="text-muted-foreground">{t('Hours:')} </span>{ask.hours ? tf('{start} to {end} daily', { start: ask.hours.start, end: ask.hours.end }) : t('All day')}</div>
         </div>
         {ask.places.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="plan-places">{ask.places.map((p) => <span key={p} className="rounded-full bg-muted px-2.5 py-0.5 text-[13px] font-medium text-foreground">{result.placeLabels[p] ?? p}</span>)}</div>}
         {ask.notes.map((note) => <p key={note} className="mt-1 text-[13px] text-muted-foreground">{note}</p>)}
-        <div className="mt-2 text-[12px] text-muted-foreground">{aiLabel(result.trace)} · {result.considered} screens in {countryName(ask.country)} looked at</div>
+        <div className="mt-2 text-[12px] text-muted-foreground">{t(aiLabel(result.trace))} · {tf('{n} screens in {country} looked at', { n: result.considered, country: t(countryName(ask.country)) })}</div>
       </div>
       {result.message && <p className={`text-[14px] ${ask.blocked ? 'font-semibold text-destructive' : 'text-muted-foreground'}`} data-testid="plan-message">{result.message}</p>}
       {result.plans.map((plan) => <div key={plan.id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`plan-${plan.id}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div><div className="text-[13px] font-semibold">{plan.name}</div><div className="text-muted-foreground">{plan.summary}</div></div>
-          <div className="text-right"><div className="text-[14px] font-semibold" data-testid={`plan-${plan.id}-total`}>{aed(plan.quote.totalAed, plan.quote.currency)}</div>
-            <div className="text-[13px] text-muted-foreground">{views(plan.quote.views)} views{plan.quote.cpmAed !== null ? ` · ${aed(plan.quote.cpmAed, plan.quote.currency)} per 1000` : ''}</div></div>
+          <div className="text-end"><div className="text-[14px] font-semibold" data-testid={`plan-${plan.id}-total`}>{aed(plan.quote.totalAed, plan.quote.currency)}</div>
+            <div className="text-[13px] text-muted-foreground">{tf('About {n} views', { n: views(plan.quote.views) })}{plan.quote.cpmAed !== null ? ` · ${tf('{amount} per 1000', { amount: aed(plan.quote.cpmAed, plan.quote.currency) })}` : ''}</div></div>
         </div>
         <ul className="mt-2 space-y-1.5">{plan.screens.map((s) => <li key={s.id} className="rounded-md bg-muted/30 px-2 py-1.5">
           <div className="flex justify-between gap-2"><b className="truncate">{s.name}</b><span className="shrink-0 text-muted-foreground">{s.area}</span></div>
           <div className="text-[13px] text-muted-foreground">{s.why}</div>
         </li>)}</ul>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" className="rounded-lg border border-primary/50 px-3 py-1.5 text-[14px] font-semibold text-primary hover:bg-primary/10" onClick={() => { onUse(plan, result); setUsed(plan.id); }} data-testid={`button-use-${plan.id}`}>Use this plan</button>
-          {used === plan.id && <span className="text-[13px] text-emerald-600">Screens, dates and hours are picked. Press Next.</span>}
+          <button type="button" className="rounded-lg border border-primary/50 px-3 py-1.5 text-[14px] font-semibold text-primary hover:bg-primary/10" onClick={() => { onUse(plan, result); setUsed(plan.id); }} data-testid={`button-use-${plan.id}`}>{t('Use this plan')}</button>
+          {used === plan.id && <span className="text-[13px] text-emerald-600">{t('Screens, dates and hours are picked. Press Next.')}</span>}
         </div>
       </div>)}
     </div>}
@@ -231,7 +232,7 @@ export function SendAdPage() {
     const timer = window.setTimeout(() => {
       quote({ screens: picked, validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(), dailyHours })
         .then((next) => { setPrice(next); setPriceProblem(''); })
-        .catch((problem) => { setPrice(null); setPriceProblem(problem instanceof Error ? problem.message : 'Could not price this booking'); });
+        .catch((problem) => { setPrice(null); setPriceProblem(problem instanceof Error ? problem.message : t('Could not price this booking')); });
       // The forecast is extra: if it fails the booking still works, so it never shows an error.
       forecast({ screens: picked, validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(), dailyHours })
         .then(setOutlook).catch(() => setOutlook(null));
@@ -260,7 +261,7 @@ export function SendAdPage() {
 
   const choose = (input: File | undefined) => {
     if (!input) return;
-    if (input.size > MAX_FILE) { setError('The file is over 8 MB. Use a smaller image or video.'); return; }
+    if (input.size > MAX_FILE) { setError(t('The file is over 8 MB. Use a smaller image or video.')); return; }
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = String(reader.result);
@@ -273,7 +274,7 @@ export function SendAdPage() {
 
   const submit = async () => {
     setError('');
-    if ((!file && !fixing) || !title.trim() || !picked.length) { setError('Add the file, a name and at least one screen.'); return; }
+    if ((!file && !fixing) || !title.trim() || !picked.length) { setError(t('Add the file, a name and at least one screen.')); return; }
     setBusy(true);
     try {
       const versions: Array<{ creativeId: string; screens: string[]; fit: 'fill' | 'crop' }> = [];
@@ -294,7 +295,7 @@ export function SendAdPage() {
       setSent(result);
       setFile(null); setPicked([]); setCopy(''); setLandingUrl(''); setMade([]); setFits({}); setFixing(null); setFixNote('');
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'The ad could not be sent');
+      setError(problem instanceof Error ? problem.message : t('The ad could not be sent'));
     } finally {
       setBusy(false);
     }
@@ -330,48 +331,48 @@ export function SendAdPage() {
         next.push({ key: group.key, ...version, screens: group.screens.map((s) => s.id), fit: mode });
       }
       setMade(next);
-    }).catch((problem) => { if (live) { setMade([]); setResizeProblem(problem instanceof Error ? problem.message : 'The picture could not be resized'); } });
+    }).catch((problem) => { if (live) { setMade([]); setResizeProblem(problem instanceof Error ? problem.message : t('The picture could not be resized')); } });
     return () => { live = false; };
   }, [file, media, groups, fits]);
 
   const steps = ['Who and where', 'When', 'Your ad', 'Check and send'] as const;
   const stepsShort = ['Screens', 'When', 'Ad', 'Send'] as const;
   const canNext = step === 0 ? picked.length > 0 : step === 1 ? Boolean(from && to) && !priceProblem : step === 2 ? Boolean((file || fixing) && title.trim()) && !(anyPrinted && file?.dataUrl.startsWith('data:video/')) : true;
-  const why = step === 0 ? 'Pick at least one screen, or use an AI plan.' : step === 1 ? (priceProblem || 'Set the dates.') : anyPrinted && file?.dataUrl.startsWith('data:video/') ? 'Printed billboards need a picture, not a video.' : 'Add the ad file and a name.';
+  const why = step === 0 ? t('Pick at least one screen, or use an AI plan.') : step === 1 ? (priceProblem || t('Set the dates.')) : anyPrinted && file?.dataUrl.startsWith('data:video/') ? t('Printed billboards need a picture, not a video.') : t('Add the ad file and a name.');
   const pickedScreens = (screens.data ?? []).filter((s) => picked.includes(s.id));
   const pickedPrinted = pickedScreens.filter((s) => isPrinted(s.details));
-  if (sent) return <Page testId="send-ad" title="Sent for approval">
+  if (sent) return <Page testId="send-ad" title={t('Sent for approval')}>
     <section className={`${card} space-y-3`} data-testid="send-ad-done">
       <div className="text-[13px]">
-          <div className={`font-semibold ${verdictTone[sent.data.check.verdict]}`}>Sent. Content check: {verdictText[sent.data.check.verdict]}</div>
+          <div className={`font-semibold ${verdictTone[sent.data.check.verdict]}`}>{tf('Sent. Content check: {verdict}', { verdict: t(verdictText[sent.data.check.verdict]) })}</div>
           <p className="mt-1 text-muted-foreground">{sent.data.check.summary}</p>
-          {(sent.data.check.fit ?? []).some((f) => f.level === 'fix') && <p className="mt-1 text-amber-700 dark:text-amber-400" data-testid="sent-fit">{sent.data.check.fit!.filter((f) => f.level === 'fix').map((f) => f.title).join('. ')}. The reviewer sees these too.</p>}
+          {(sent.data.check.fit ?? []).some((f) => f.level === 'fix') && <p className="mt-1 text-amber-700 dark:text-amber-400" data-testid="sent-fit">{sent.data.check.fit!.filter((f) => f.level === 'fix').map((f) => f.title).join('. ')}. {t('The reviewer sees these too.')}</p>}
       </div>
       <ol className="space-y-1.5 text-[13px]">
-        <li><b>1.</b> Government review, usually within a day.</li>
-        <li><b>2.</b> Pay the invoice before the start.</li>
-        <li><b>3.</b> It plays once paid. Refused means nothing to pay.</li>
-        {sent.data.links?.length ? <li><b>4.</b> Each screen has its own QR code. Scans show under Results once it's approved.</li> : null}
+        <li><b>1.</b> {t('Government review, usually within a day.')}</li>
+        <li><b>2.</b> {t('Pay the invoice before the start.')}</li>
+        <li><b>3.</b> {t('It plays once paid. Refused means nothing to pay.')}</li>
+        {sent.data.links?.length ? <li><b>4.</b> {t("Each screen has its own QR code. Scans show under Results once it's approved.")}</li> : null}
       </ol>
       <div className="flex flex-wrap gap-2 pt-1">
-        <Link href="/campaigns" className={primary} data-testid="button-see-ads">See your ads</Link>
-        <button type="button" className={quiet} onClick={() => { setSent(null); setStep(0); }}>Book more screens</button>
+        <Link href="/campaigns" className={primary} data-testid="button-see-ads">{t('See your ads')}</Link>
+        <button type="button" className={quiet} onClick={() => { setSent(null); setStep(0); }}>{t('Book more screens')}</button>
       </div>
     </section>
   </Page>;
   const bookingCountry = picked.length ? screenCountry.get(picked[0]!) : undefined;
-  return <Page testId="send-ad" title={fixing ? 'Fix and send again' : 'Book screens'}>
+  return <Page testId="send-ad" title={fixing ? t('Fix and send again') : t('Book screens')}>
     <CompanyCheckNotice />
     {fixing && <div className="ox-fade space-y-1 rounded-2xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-[14px]" data-testid="fixing-banner">
-      <div><b className="font-semibold">Fixing “{fixing.data.title}”.</b> The regulator said:</div>
+      <div><b className="font-semibold">{tf('Fixing “{title}”.', { title: fixing.data.title })}</b> {t('The regulator said:')}</div>
       <div className="font-medium" dir="auto">“{fixing.data.decision?.note}”</div>
-      <div className="text-muted-foreground">Change what they asked for. Everything else is filled in from the refused ad, and the reviewer sees exactly what you changed.</div>
+      <div className="text-muted-foreground">{t('Change what they asked for. Everything else is filled in from the refused ad, and the reviewer sees exactly what you changed.')}</div>
     </div>}
-    <ol className="grid grid-cols-4 gap-1.5" aria-label="Steps" data-testid="send-ad-steps">
+    <ol className="grid grid-cols-4 gap-1.5" aria-label={t('Steps')} data-testid="send-ad-steps">
       {steps.map((name, index) => <li key={name}>
-        <button type="button" disabled={index > step} onClick={() => setStep(index)} aria-current={index === step ? 'step' : undefined} className="w-full text-left disabled:cursor-default">
+        <button type="button" disabled={index > step} onClick={() => setStep(index)} aria-current={index === step ? 'step' : undefined} className="w-full text-start disabled:cursor-default">
           <span className="block h-1.5 overflow-hidden rounded-full bg-muted"><span className={`block h-full origin-left rounded-full bg-primary transition-transform duration-500 ease-out ${index <= step ? 'scale-x-100' : 'scale-x-0'}`} /></span>
-          <span className={`mt-1.5 block truncate text-[14px] font-semibold ${index === step ? 'text-foreground' : 'text-muted-foreground'}`}><span className="hidden sm:inline">{index + 1}. {name}</span><span className="sm:hidden">{stepsShort[index]}</span></span>
+          <span className={`mt-1.5 block truncate text-[14px] font-semibold ${index === step ? 'text-foreground' : 'text-muted-foreground'}`}><span className="hidden sm:inline">{index + 1}. {t(name)}</span><span className="sm:hidden">{t(stepsShort[index] ?? '')}</span></span>
         </button>
       </li>)}
     </ol>
@@ -379,67 +380,67 @@ export function SendAdPage() {
       {carried && picked.includes(carried) && (() => {
         const chosen = (screens.data ?? []).find((s) => s.id === carried);
         return chosen ? <div className="ox-fade flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-[14px]" data-testid="carried-screen">
-          <span><b className="font-semibold">{chosen.name}</b> is picked from the screens you browsed. Add more, or go on to the dates.</span>
-          <button type="button" className="rounded-full bg-foreground px-4 py-1.5 text-[13px] font-semibold text-background" onClick={() => { setStep(1); window.scrollTo({ top: 0 }); }} data-testid="button-carried-next">Choose dates</button>
+          <span><b className="font-semibold">{chosen.name}</b> {t('is picked from the screens you browsed. Add more, or go on to the dates.')}</span>
+          <button type="button" className="rounded-full bg-foreground px-4 py-1.5 text-[13px] font-semibold text-background" onClick={() => { setStep(1); window.scrollTo({ top: 0 }); }} data-testid="button-carried-next">{t('Choose dates')}</button>
         </div> : null;
       })()}
       <AiPlanner onUse={usePlan} />
       <section className={`${card} space-y-3`}>
-        <div className="flex items-center justify-between"><div className="text-[17px] font-semibold tracking-[-.02em]">Or pick screens yourself</div><span className="text-[14px] text-muted-foreground" data-testid="picked-count">{picked.length} picked</span></div>
+        <div className="flex items-center justify-between"><div className="text-[17px] font-semibold tracking-[-.02em]">{t('Or pick screens yourself')}</div><span className="text-[14px] text-muted-foreground" data-testid="picked-count">{tf('Picked: {n}', { n: picked.length })}</span></div>
         {(packages.data ?? []).length > 0 && <div data-testid="audience-packages">
-          <span className={label}>Or reach an audience</span>
-          <div className="flex flex-wrap gap-1.5">{packages.data!.map((p) => <button key={p.id} type="button" title={`${p.description}. ${p.screens.length} screens in ${p.areas.join(', ')}`}
+          <span className={label}>{t('Or reach an audience')}</span>
+          <div className="flex flex-wrap gap-1.5">{packages.data!.map((p) => <button key={p.id} type="button" title={`${t(p.description)}. ${tf('{n} screens in {areas}', { n: p.screens.length, areas: p.areas.join(', ') })}`}
             className={`min-h-[40px] rounded-full border px-3 py-1.5 text-[13px] font-medium ${p.screens.every((id) => picked.includes(id)) ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/40'}`}
             onClick={() => { setPicked([...new Set([...picked, ...p.screens.filter((id) => !country || screenCountry.get(id) === country)])]); if (p.hours && !hours.start && !hours.end) setHours(p.hours); }} data-testid={`package-${p.id}`}>
-            {p.name} · {p.screens.length}</button>)}</div>
-          <p className="mt-1 text-[13px] text-muted-foreground">Tap one to add its screens.</p>
+            {t(p.name)} · {p.screens.length}</button>)}</div>
+          <p className="mt-1 text-[13px] text-muted-foreground">{t('Tap one to add its screens.')}</p>
         </div>}
         <div className={countries.length > 1 ? 'grid gap-2 sm:grid-cols-2' : ''}>
-          {countries.length > 1 && <select className={field} value={country} onChange={(e) => { setCountry(e.target.value); setArea(''); }} data-testid="select-country" aria-label="Country"><option value="">All countries</option>{countries.map((c) => <option key={c} value={c}>{countryName(c as 'AE')}</option>)}</select>}
-          <select className={field} value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area"><option value="">All areas</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
+          {countries.length > 1 && <select className={field} value={country} onChange={(e) => { setCountry(e.target.value); setArea(''); }} data-testid="select-country" aria-label={t('Country')}><option value="">{t('All countries')}</option>{countries.map((c) => <option key={c} value={c}>{t(countryName(c as 'AE'))}</option>)}</select>}
+          <select className={field} value={area} onChange={(e) => setArea(e.target.value)} aria-label={t('Area')}><option value="">{t('All areas')}</option>{areas.map((a) => <option key={a}>{a}</option>)}</select>
         </div>
-        <input className={field} value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search by name, building, street or place" aria-label="Search screens" data-testid="input-screen-search" />
-        {countries.length > 1 && <p className="text-[13px] text-muted-foreground">One country per booking.</p>}
+        <input className={field} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('Search by name, building, street or place')} aria-label={t('Search screens')} data-testid="input-screen-search" />
+        {countries.length > 1 && <p className="text-[13px] text-muted-foreground">{t('One country per booking.')}</p>}
         <Problem text={screens.error} onRetry={screens.refresh} />
-        {!screens.data ? (screens.error ? null : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="h-[260px] animate-pulse rounded-xl bg-muted" />)}</div>) : shown.length === 0 ? <p className="text-[14px] text-muted-foreground">{find ? 'No screens match that search.' : 'No screens open yet.'}</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 ox-stagger" key={`${country}|${area}|${find}`} data-testid="screen-picker">
+        {!screens.data ? (screens.error ? null : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="h-[260px] animate-pulse rounded-xl bg-muted" />)}</div>) : shown.length === 0 ? <p className="text-[14px] text-muted-foreground">{find ? t('No screens match that search.') : t('No screens open yet.')}</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 ox-stagger" key={`${country}|${area}|${find}`} data-testid="screen-picker">
           {shown.slice(0, showAll ? shown.length : 9).map((s: BookableScreen, i) => {
             const on = picked.includes(s.id);
             return <label key={s.id} style={{ '--ox-i': Math.min(i, 8) } as CSSProperties} className={`ox-pick group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-[14px] focus-within:ring-2 focus-within:ring-primary/40 ${on ? 'is-picked border-primary/60' : 'border-border'}`} data-testid={`pick-${s.id}`}>
               <span className="relative block aspect-[16/9] overflow-hidden bg-[#0b0f1f]">
-                {s.photos?.[0] ? <img src={apiUrl(s.photos[0])} alt={`${s.name} screen`} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-                  : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} label={`${s.name} screen`} />}
-                {s.videoUrl && <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur"><Play size={11} fill="currentColor" /> Video</span>}
-                <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur">{s.venue}</span>
-                {isPrinted(s.details) && <span className="absolute bottom-2.5 left-2.5 rounded-full bg-amber-400 px-2.5 py-1 text-[12px] font-semibold text-black" data-testid={`printed-badge-${s.id}`}>Printed billboard</span>}
-                <span className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full border-2 ${on ? 'border-white bg-primary text-primary-foreground' : 'border-white/80 bg-black/30'}`} aria-hidden><CheckCircle2 size={16} className="ox-check" /></span>
+                {s.photos?.[0] ? <img src={apiUrl(s.photos[0])} alt={tf('Photo of {name}', { name: s.name })} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                  : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} label={tf('Preview of {name}', { name: s.name })} />}
+                {s.videoUrl && <span className="absolute bottom-2.5 end-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur"><Play size={11} fill="currentColor" /> {t('Video')}</span>}
+                <span className="absolute start-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur">{s.venue}</span>
+                {isPrinted(s.details) && <span className="absolute bottom-2.5 start-2.5 rounded-full bg-amber-400 px-2.5 py-1 text-[12px] font-semibold text-black" data-testid={`printed-badge-${s.id}`}>{t('Printed billboard')}</span>}
+                <span className={`absolute end-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full border-2 ${on ? 'border-white bg-primary text-primary-foreground' : 'border-white/80 bg-black/30'}`} aria-hidden><CheckCircle2 size={16} className="ox-check" /></span>
               </span>
-              <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(s.id)} aria-label={`Pick ${s.name}`} />
+              <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(s.id)} aria-label={tf('Pick the screen {name}', { name: s.name })} />
               <span className="flex min-w-0 flex-1 flex-col gap-1 p-3.5">
                 <span className="truncate text-[15px] font-semibold">{s.name}</span>
                 <span className="truncate text-muted-foreground">{s.area} · {s.owner}</span>
                 {describeScreen(s.details) && <span className="line-clamp-2 text-[13px] text-muted-foreground">{describeScreen(s.details)}</span>}
                 <span className="mt-auto flex items-end justify-between gap-2 pt-2">
-                  <span className="font-semibold">{aed(s.dailyAed, s.currency)}<span className="font-normal text-muted-foreground"> a day{isPrinted(s.details) && s.details.printAed ? ` + ${aed(s.details.printAed, s.currency)} print` : ''}</span></span>
-                  <span className="text-[13px] text-muted-foreground">{views(s.dailyViews)} people a day</span>
+                  <span className="font-semibold">{aed(s.dailyAed, s.currency)}<span className="font-normal text-muted-foreground"> {t('a day')}{isPrinted(s.details) && s.details.printAed ? ` + ${tf('{amount} for printing', { amount: aed(s.details.printAed, s.currency) })}` : ''}</span></span>
+                  <span className="text-[13px] text-muted-foreground">{tf('{n} people a day', { n: views(s.dailyViews) })}</span>
                 </span>
               </span>
             </label>;
           })}
         </div>}
         <div className="flex flex-wrap items-center gap-4">
-          {shown.length > 9 && !showAll && <button type="button" className="text-[13px] font-semibold text-primary" onClick={() => setShowAll(true)}>Show all {shown.length} screens</button>}
-          {shown.length > 0 && <button type="button" className="inline-flex min-h-8 items-center text-[13px] font-semibold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>Pick all shown</button>}
-          {picked.length > 0 && <button type="button" className="text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setPicked([])}>Clear picks</button>}
+          {shown.length > 9 && !showAll && <button type="button" className="text-[13px] font-semibold text-primary" onClick={() => setShowAll(true)}>{tf('Show all {n} screens', { n: shown.length })}</button>}
+          {shown.length > 0 && <button type="button" className="inline-flex min-h-8 items-center text-[13px] font-semibold text-primary" onClick={() => setPicked([...new Set([...picked, ...shown.map((s) => s.id)])])}>{t('Pick all shown')}</button>}
+          {picked.length > 0 && <button type="button" className="text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setPicked([])}>{t('Clear picks')}</button>}
         </div>
       </section>
     </>}
     {step === 1 && <section className={`${card} ox-fade space-y-4`}>
-      <div className="text-[17px] font-semibold tracking-[-.02em]">When should it play?</div>
+      <div className="text-[17px] font-semibold tracking-[-.02em]">{t('When should it play?')}</div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><span className={label}>From</span><input type="datetime-local" className={field} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-          <div><span className={label}>To</span><input type="datetime-local" className={field} value={to} onChange={(e) => setTo(e.target.value)} /></div>
-          {!anyPrinted && <><div><span className={label}>Daily start (optional, screen's local time)</span><input type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
-          <div><span className={label}>Daily end</span><input type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div></>}
+          <div><span className={label}>{t('From')}</span><input type="datetime-local" className={field} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div><span className={label}>{t('To')}</span><input type="datetime-local" className={field} value={to} onChange={(e) => setTo(e.target.value)} /></div>
+          {!anyPrinted && <><div><span className={label}>{t("Daily start (optional, screen's local time)")}</span><input type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
+          <div><span className={label}>{t('Daily end')}</span><input type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div></>}
         </div>
         <FreeDaysCalendar screens={picked} />
         <ApprovalMeter country={bookingCountry} from={from} onUseStart={(iso) => {
@@ -447,23 +448,23 @@ export function SendAdPage() {
           setFrom(localInput(new Date(iso)));
           if (Number.isFinite(length) && length > 0 && new Date(to).getTime() <= Date.parse(iso)) setTo(localInput(new Date(Date.parse(iso) + length)));
         }} />
-        {anyPrinted && <p className="text-[14px] text-muted-foreground" data-testid="printed-dates-note">You picked a printed billboard. It shows your poster all day, for at least {Math.max(...pickedPrinted.map((s) => s.details.minDays ?? 7))} days, and the owner needs {Math.max(...pickedPrinted.map((s) => s.details.leadDays ?? 3))} days to print and put it up.</p>}
+        {anyPrinted && <p className="text-[14px] text-muted-foreground" data-testid="printed-dates-note">{tf('You picked a printed billboard. It shows your poster all day, for at least {days} days, and the owner needs {lead} days to print and put it up.', { days: Math.max(...pickedPrinted.map((s) => s.details.minDays ?? 7)), lead: Math.max(...pickedPrinted.map((s) => s.details.leadDays ?? 3)) })}</p>}
         {!anyPrinted && <details className="rounded-lg border border-border p-3 text-[14px]" data-testid="moment-options">
-          <summary className="cursor-pointer font-semibold">Play at the right moment (optional)</summary>
+          <summary className="cursor-pointer font-semibold">{t('Play at the right moment (optional)')}</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-[180px_1fr]">
-            <div><span className={label}>The ad</span><select className={field} value={momentAction} onChange={(e) => setMomentAction(e.target.value as typeof momentAction)} data-testid="select-moment-action">
-              <option value="always">Plays all the time</option>
-              <option value="show">Plays only when…</option>
-              <option value="pause">Pauses when…</option>
-              <option value="boost">Plays twice as often when…</option>
+            <div><span className={label}>{t('The ad')}</span><select className={field} value={momentAction} onChange={(e) => setMomentAction(e.target.value as typeof momentAction)} data-testid="select-moment-action">
+              <option value="always">{t('Plays all the time')}</option>
+              <option value="show">{t('Plays only when…')}</option>
+              <option value="pause">{t('Pauses when…')}</option>
+              <option value="boost">{t('Plays twice as often when…')}</option>
             </select></div>
-            <div><span className={label}>Moment, in plain words</span><input className={field} value={momentText} onChange={(e) => setMomentText(e.target.value)} disabled={momentAction === 'always'} maxLength={300} placeholder="e.g. it's above 35°C, after iftar, between 6pm and 10pm" data-testid="input-moment" /></div>
+            <div><span className={label}>{t('Moment, in plain words')}</span><input className={field} value={momentText} onChange={(e) => setMomentText(e.target.value)} disabled={momentAction === 'always'} maxLength={300} placeholder={t("e.g. it's above 35°C, after iftar, between 6pm and 10pm")} data-testid="input-moment" /></div>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_140px]">
-            <div><span className={label}>Live text over the ad</span><input className={field} value={liveText} onChange={(e) => setLiveText(e.target.value)} maxLength={90} placeholder="e.g. {temperature} in Dubai. Cool off inside." data-testid="input-live-line" /></div>
-            <div><span className={label}>Where</span><select className={field} value={livePosition} onChange={(e) => setLivePosition(e.target.value as 'top' | 'bottom')}><option value="bottom">Bottom</option><option value="top">Top</option></select></div>
+            <div><span className={label}>{t('Live text over the ad')}</span><input className={field} value={liveText} onChange={(e) => setLiveText(e.target.value)} maxLength={90} placeholder={t('e.g. {temperature} in Dubai. Cool off inside.')} data-testid="input-live-line" /></div>
+            <div><span className={label}>{t('Where')}</span><select className={field} value={livePosition} onChange={(e) => setLivePosition(e.target.value as 'top' | 'bottom')}><option value="bottom">{t('Bottom')}</option><option value="top">{t('Top')}</option></select></div>
           </div>
-          <p className="mt-2 text-muted-foreground">Live values: {'{temperature}'}, {'{time}'}, {'{iftar}'} (time to iftar), {'{score}'}, {'{countdown:2026-12-31T23:59}'}, {'{days_to:2026-12-31}'}. The regulator approves the wording and the moment with the ad; the screen fills in only the values.</p>
+          <p className="mt-2 text-muted-foreground">{t('Live values:')} {'{temperature}'}, {'{time}'}, {'{iftar}'} ({t('time to iftar')}), {'{score}'}, {'{countdown:2026-12-31T23:59}'}, {'{days_to:2026-12-31}'}. {t('The regulator approves the wording and the moment with the ad; the screen fills in only the values.')}</p>
         </details>}
       <Problem text={priceProblem} />
       <SwapSuggestions screens={picked} from={from} to={to} dailyHours={dailyHours} problem={priceProblem}
@@ -472,55 +473,55 @@ export function SendAdPage() {
       {outlook && <ForecastPanel outlook={outlook} />}
     </section>}
     {step === 2 && <section className={`${card} ox-fade space-y-4`}>
-      <div className="text-[17px] font-semibold tracking-[-.02em]">Add your ad</div>
+      <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Add your ad')}</div>
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[14px] text-muted-foreground hover:border-primary/40">
           <Upload size={18} />
-          {file ? <span className="font-semibold text-foreground">{file.name}</span> : fixing ? <span data-testid="fix-keeps-file">Keeping the refused ad's file. Add a new file to replace it.</span> : <span>{anyPrinted ? 'Image, up to 8 MB. Printed billboards need a picture.' : 'Image or video, up to 8 MB'}</span>}
+          {file ? <span className="font-semibold text-foreground">{file.name}</span> : fixing ? <span data-testid="fix-keeps-file">{t("Keeping the refused ad's file. Add a new file to replace it.")}</span> : <span>{anyPrinted ? t('Image, up to 8 MB. Printed billboards need a picture.') : t('Image or video, up to 8 MB')}</span>}
           <input type="file" accept={anyPrinted ? 'image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp,video/mp4,video/webm'} className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
         </label>
         {groups.length > 0 && <FitToScreens groups={groups} made={made} fits={fits} onChange={(key, mode) => setFits({ ...fits, [key]: mode })} problem={resizeProblem} />}
-        {media?.kind === 'video' && anyDigital && <p className="text-[13px] text-muted-foreground" data-testid="resize-video-note">Videos are sent as they are. Automatic resizing works on pictures.</p>}
-        <div><span className={label}>Name</span><input className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-testid="input-ad-title" /></div>
-        <div><span className={label}>Words on the ad (helps the check)</span><textarea className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} placeholder="e.g. Winter sale, 30% off at Northstar" /></div>
+        {media?.kind === 'video' && anyDigital && <p className="text-[13px] text-muted-foreground" data-testid="resize-video-note">{t('Videos are sent as they are. Automatic resizing works on pictures.')}</p>}
+        <div><span className={label}>{t('Name')}</span><input className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-testid="input-ad-title" /></div>
+        <div><span className={label}>{t('Words on the ad (helps the check)')}</span><textarea className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} placeholder={t('e.g. Winter sale, 30% off at Northstar')} /></div>
         <div data-testid="landing-url">
-          <span className={label}>Your website (optional)</span>
-          <input className={field} inputMode="url" value={landingUrl} onChange={(e) => setLandingUrl(e.target.value)} maxLength={500} placeholder="e.g. https://northstar.example/winter" data-testid="input-landing-url" />
-          <p className="mt-1 text-[13px] text-muted-foreground">Each screen gets its own QR code and short link to this page, so you can see which screens bring visits.{anyPrinted ? ' Owners print it on your poster.' : ''}</p>
-          {landingUrl.trim() && anyDigital && <label className="mt-2 flex items-center gap-2 text-[14px]"><input type="checkbox" checked={qrOnScreen} onChange={(e) => setQrOnScreen(e.target.checked)} data-testid="check-qr-on-screen" /> Show the QR code in the corner of digital screens</label>}
+          <span className={label}>{t('Your website (optional)')}</span>
+          <input className={field} inputMode="url" value={landingUrl} onChange={(e) => setLandingUrl(e.target.value)} maxLength={500} placeholder={t('e.g. https://northstar.example/winter')} data-testid="input-landing-url" />
+          <p className="mt-1 text-[13px] text-muted-foreground">{t('Each screen gets its own QR code and short link to this page, so you can see which screens bring visits.')}{anyPrinted ? ` ${t('Owners print it on your poster.')}` : ''}</p>
+          {landingUrl.trim() && anyDigital && <label className="mt-2 flex items-center gap-2 text-[14px]"><input type="checkbox" checked={qrOnScreen} onChange={(e) => setQrOnScreen(e.target.checked)} data-testid="check-qr-on-screen" /> {t('Show the QR code in the corner of digital screens')}</label>}
         </div>
-      <p className="text-[14px] text-muted-foreground">We check it first. UAE and Saudi ads need Arabic text.</p>
+      <p className="text-[14px] text-muted-foreground">{t('We check it first. UAE and Saudi ads need Arabic text.')}</p>
     </section>}
     {step === 3 && <section className={`${card} ox-fade space-y-3`}>
-      <div className="text-[17px] font-semibold tracking-[-.02em]">Check and send</div>
+      <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Check and send')}</div>
       <div className="grid gap-2 text-[13px] sm:grid-cols-2">
-        <div><span className="text-muted-foreground">Ad: </span><b>{title}</b>{file ? ` (${file.name})` : fixing ? ' (same file as before)' : ''}</div>
-        <div><span className="text-muted-foreground">Dates: </span>{fmtDay(from)} to {fmtDay(to)}{hours.start && hours.end ? `, ${hours.start} to ${hours.end} daily` : ''}</div>
-        <div className="sm:col-span-2"><span className="text-muted-foreground">Screens: </span>{pickedScreens.map((s) => `${s.name} (${s.area}${isPrinted(s.details) ? ', printed' : ''})`).join(', ')}</div>
-        {landingUrl.trim() && <div className="sm:col-span-2"><span className="text-muted-foreground">QR codes to: </span>{landingUrl.trim()}</div>}
-        {made.length > 0 && <div className="sm:col-span-2" data-testid="send-ad-versions"><span className="text-muted-foreground">Resized: </span>{made.map((v) => `${v.width}×${v.height} for ${v.screens.length} ${v.screens.length === 1 ? 'screen' : 'screens'}`).join(', ')}. The reviewer approves each one.</div>}
+        <div><span className="text-muted-foreground">{t('Ad:')} </span><b>{title}</b>{file ? ` (${file.name})` : fixing ? ` (${t('same file as before')})` : ''}</div>
+        <div><span className="text-muted-foreground">{t('Dates:')} </span>{tf('from {from} to {to}', { from: fmtDay(from), to: fmtDay(to) })}{hours.start && hours.end ? `, ${tf('{start} to {end} daily', { start: hours.start, end: hours.end })}` : ''}</div>
+        <div className="sm:col-span-2"><span className="text-muted-foreground">{t('Screens:')} </span>{pickedScreens.map((s) => `${s.name} (${s.area}${isPrinted(s.details) ? `, ${t('printed')}` : ''})`).join(', ')}</div>
+        {landingUrl.trim() && <div className="sm:col-span-2"><span className="text-muted-foreground">{t('QR codes to:')} </span>{landingUrl.trim()}</div>}
+        {made.length > 0 && <div className="sm:col-span-2" data-testid="send-ad-versions"><span className="text-muted-foreground">{t('Resized:')} </span>{made.map((v) => (v.screens.length === 1 ? tf('{size} version for 1 screen', { size: `${v.width}×${v.height}` }) : tf('{size} version for {n} screens', { size: `${v.width}×${v.height}`, n: v.screens.length }))).join(', ')}. {t('The reviewer approves each one.')}</div>}
       </div>
-      {fixing && <div data-testid="fix-note"><span className={label}>What you changed (optional, the reviewer sees it)</span><input className={field} value={fixNote} onChange={(e) => setFixNote(e.target.value)} maxLength={300} placeholder="e.g. Added the offer terms in Arabic" data-testid="input-fix-note" /></div>}
+      {fixing && <div data-testid="fix-note"><span className={label}>{t('What you changed (optional, the reviewer sees it)')}</span><input className={field} value={fixNote} onChange={(e) => setFixNote(e.target.value)} maxLength={300} placeholder={t('e.g. Added the offer terms in Arabic')} data-testid="input-fix-note" /></div>}
       <Problem text={priceProblem} />
       <ApprovalMeter country={bookingCountry} from={from} />
       <AdCheckPanel check={adCheck} checking={checking} onRemove={(ids) => { setPicked(picked.filter((id) => !ids.includes(id))); setAdCheck(null); }} />
         {price && <div className="rounded-lg border border-border p-3 text-[14px]" data-testid="send-ad-quote">
-          <div className="flex justify-between gap-3"><span className="text-muted-foreground">{price.days} {price.days === 1 ? 'day' : 'days'} on {price.lines.length} {price.lines.length === 1 ? 'screen' : 'screens'}{price.dayShare < 1 ? `, ${Math.round(price.dayShare * 100)}% of each day` : ''}</span><span className="whitespace-nowrap">{aed(price.subtotalAed, price.currency)}</span></div>
-          {price.lines.some((l) => l.printAed) && <div className="flex justify-between text-muted-foreground"><span>Includes printing and putting up</span><span>{aed(price.lines.reduce((sum, l) => sum + (l.printAed ?? 0), 0), price.currency)}</span></div>}
-          {price.serviceFeeAed > 0 && <div className="flex justify-between"><span className="text-muted-foreground">ORKIVA service fee {percentText(price.brandFeeRate)}</span><span>{aed(price.serviceFeeAed, price.currency)}</span></div>}
-          <div className="flex justify-between"><span className="text-muted-foreground" data-testid="send-ad-vat">{vatLabel(price.vatRate)}{price.country && price.country !== 'AE' ? ` (${countryName(price.country)})` : ''}</span><span>{aed(price.vatAed, price.currency)}</span></div>
-          <div className="mt-1 flex justify-between border-t border-border pt-1 font-semibold"><span>Total</span><span data-testid="send-ad-total">{aed(price.totalAed, price.currency)}</span></div>
-          {price.views > 0 && <div className="mt-1 flex justify-between text-muted-foreground" data-testid="send-ad-views"><span>Expected views{price.lines.some((l) => l.audienceSource === 'estimate') ? ' (partly ORKIVA estimates)' : ''}</span><span>{outlook && outlook.views.high > outlook.views.low ? `${views(outlook.views.low)} to ${views(outlook.views.high)}` : views(price.views)}{price.cpmAed !== null ? ` · ${aed(price.cpmAed, price.currency)} per 1000` : ''}</span></div>}
-          <p className="mt-1 text-muted-foreground">Slots held during review. Pay after approval, nothing if refused.</p>
+          <div className="flex justify-between gap-3"><span className="text-muted-foreground">{tf('{days} of play on {screens}', { days: price.days === 1 ? t('1 day') : tf('{n} days', { n: price.days }), screens: price.lines.length === 1 ? t('1 screen') : tf('{n} screens', { n: price.lines.length }) })}{price.dayShare < 1 ? `, ${tf('{pct}% of each day', { pct: Math.round(price.dayShare * 100) })}` : ''}</span><span className="whitespace-nowrap">{aed(price.subtotalAed, price.currency)}</span></div>
+          {price.lines.some((l) => l.printAed) && <div className="flex justify-between text-muted-foreground"><span>{t('Includes printing and putting up')}</span><span>{aed(price.lines.reduce((sum, l) => sum + (l.printAed ?? 0), 0), price.currency)}</span></div>}
+          {price.serviceFeeAed > 0 && <div className="flex justify-between"><span className="text-muted-foreground">{tf('ORKIVA service fee {pct}', { pct: percentText(price.brandFeeRate) })}</span><span>{aed(price.serviceFeeAed, price.currency)}</span></div>}
+          <div className="flex justify-between"><span className="text-muted-foreground" data-testid="send-ad-vat">{t(vatLabel(price.vatRate))}{price.country && price.country !== 'AE' ? ` (${t(countryName(price.country))})` : ''}</span><span>{aed(price.vatAed, price.currency)}</span></div>
+          <div className="mt-1 flex justify-between border-t border-border pt-1 font-semibold"><span>{t('Total')}</span><span data-testid="send-ad-total">{aed(price.totalAed, price.currency)}</span></div>
+          {price.views > 0 && <div className="mt-1 flex justify-between text-muted-foreground" data-testid="send-ad-views"><span>{t('Expected views')}{price.lines.some((l) => l.audienceSource === 'estimate') ? ` ${t('(partly ORKIVA estimates)')}` : ''}</span><span>{outlook && outlook.views.high > outlook.views.low ? tf('Likely {low} to {high}', { low: views(outlook.views.low), high: views(outlook.views.high) }) : views(price.views)}{price.cpmAed !== null ? ` · ${tf('{amount} per 1000', { amount: aed(price.cpmAed, price.currency) })}` : ''}</span></div>}
+          <p className="mt-1 text-muted-foreground">{t('Slots held during review. Pay after approval, nothing if refused.')}</p>
         </div>}
       <Problem text={error} />
-      <button className={`${primary} w-full py-3 text-[14px]`} disabled={busy || !price || blocked.length > 0 || !picked.length} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Send for approval</button>
+      <button className={`${primary} w-full py-3 text-[14px]`} disabled={busy || !price || blocked.length > 0 || !picked.length} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} {t('Send for approval')}</button>
     </section>}
     {step < 3 && <div className="sticky bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 rounded-xl border border-border bg-background/95 p-3 backdrop-blur md:bottom-4" data-testid="send-ad-footer">
-      {step > 0 && <button type="button" className={quiet} onClick={() => setStep(step - 1)}>Back</button>}
-      <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground">{canNext ? (price ? <>Total so far <b className="text-foreground">{aed(price.totalAed, price.currency)}</b></> : `${picked.length} ${picked.length === 1 ? 'screen' : 'screens'} picked`) : why}</span>
-      <button type="button" className={primary} disabled={!canNext} onClick={() => setStep(step + 1)} data-testid="button-next-step">Next</button>
+      {step > 0 && <button type="button" className={quiet} onClick={() => setStep(step - 1)}>{t('Back')}</button>}
+      <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground">{canNext ? (price ? <>{t('Total so far')} <b className="text-foreground">{aed(price.totalAed, price.currency)}</b></> : (picked.length === 1 ? t('1 screen picked') : tf('{n} screens picked', { n: picked.length }))) : why}</span>
+      <button type="button" className={primary} disabled={!canNext} onClick={() => setStep(step + 1)} data-testid="button-next-step">{t('Next')}</button>
     </div>}
-    {step === 3 && <button type="button" className={quiet} onClick={() => setStep(2)}>Back</button>}
+    {step === 3 && <button type="button" className={quiet} onClick={() => setStep(2)}>{t('Back')}</button>}
   </Page>;
 }
 
@@ -529,8 +530,8 @@ function FitToScreens({ groups, made, fits, onChange, problem }: { groups: Shape
   const modes: Array<[FitMode, string]> = [['fill', 'Fit'], ['crop', 'Crop'], ['off', 'Off']];
   return <div className="space-y-3 rounded-xl border border-border p-3" data-testid="fit-to-screens">
     <div>
-      <div className="text-[15px] font-semibold">Fit to each screen</div>
-      <p className="text-[13px] text-muted-foreground">Some screens you picked are a different shape. We made a version for each shape here in your browser. Fit keeps your whole ad on a soft background; Crop fills the screen and trims the edges.</p>
+      <div className="text-[15px] font-semibold">{t('Fit to each screen')}</div>
+      <p className="text-[13px] text-muted-foreground">{t('Some screens you picked are a different shape. We made a version for each shape here in your browser. Fit keeps your whole ad on a soft background; Crop fills the screen and trims the edges.')}</p>
     </div>
     <ul className="space-y-3">
       {groups.map((group) => {
@@ -539,13 +540,13 @@ function FitToScreens({ groups, made, fits, onChange, problem }: { groups: Shape
         const box = group.width >= group.height ? { width: 168, height: Math.round(168 * group.height / group.width) } : { width: Math.round(120 * group.width / group.height), height: 120 };
         return <li key={group.key} className="flex flex-wrap items-center gap-3" data-testid={`fit-group-${group.key}`}>
           <div className="flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted" style={{ width: box.width, height: box.height }}>
-            {mode !== 'off' && version ? <img src={version.dataUrl} alt={`Your ad shaped for ${shapeWord(group).toLowerCase()} screens`} className="h-full w-full object-contain" /> : <span className="px-2 text-center text-[12px] text-muted-foreground">{mode === 'off' ? 'Sent as it is' : '…'}</span>}
+            {mode !== 'off' && version ? <img src={version.dataUrl} alt={tf('Your ad shaped for {shape} screens', { shape: t(shapeWord(group)).toLowerCase() })} className="h-full w-full object-contain" /> : <span className="px-2 text-center text-[12px] text-muted-foreground">{mode === 'off' ? t('Sent as it is') : '…'}</span>}
           </div>
           <div className="min-w-0 flex-1 text-[13px]">
-            <div className="font-semibold">{shapeWord(group)}, {version && mode !== 'off' ? `${version.width}×${version.height}` : `${group.width}×${group.height}`}</div>
-            <div className="text-muted-foreground">{group.screens.slice(0, 3).map((s) => s.name).join(', ')}{group.screens.length > 3 ? ` and ${group.screens.length - 3} more` : ''}</div>
-            <div className="mt-1.5 inline-flex overflow-hidden rounded-full border border-border" role="radiogroup" aria-label={`How to fit ${shapeWord(group).toLowerCase()} screens`}>
-              {modes.map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => onChange(group.key, value)} className={`px-3 py-1 text-[13px] font-medium ${mode === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`} data-testid={`fit-${group.key}-${value}`}>{text}</button>)}
+            <div className="font-semibold">{t(shapeWord(group))}, {version && mode !== 'off' ? `${version.width}×${version.height}` : `${group.width}×${group.height}`}</div>
+            <div className="text-muted-foreground">{group.screens.slice(0, 3).map((s) => s.name).join(', ')}{group.screens.length > 3 ? ` ${tf('and {n} more', { n: group.screens.length - 3 })}` : ''}</div>
+            <div className="mt-1.5 inline-flex overflow-hidden rounded-full border border-border" role="radiogroup" aria-label={tf('How to fit {shape} screens', { shape: t(shapeWord(group)).toLowerCase() })}>
+              {modes.map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => onChange(group.key, value)} className={`px-3 py-1 text-[13px] font-medium ${mode === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`} data-testid={`fit-${group.key}-${value}`}>{t(text)}</button>)}
             </div>
           </div>
         </li>;
@@ -582,9 +583,9 @@ export function FitList({ findings, testId }: { findings: FitFinding[]; testId?:
   if (!findings.length) return null;
   return <ul className="space-y-2 text-[13px]" data-testid={testId}>
     {findings.map((finding) => <li key={finding.id} className="rounded-lg border border-border p-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3"><b className="font-semibold">{finding.title}</b><span className={`text-[12px] font-semibold ${levelTone[finding.level]}`}>{levelWord[finding.level]}</span></div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3"><b className="font-semibold">{finding.title}</b><span className={`text-[12px] font-semibold ${levelTone[finding.level]}`}>{t(levelWord[finding.level])}</span></div>
       <p className="mt-0.5 text-muted-foreground">{finding.detail}</p>
-      <p className="mt-0.5 text-muted-foreground">{finding.screens.length === 1 ? finding.screens[0]!.name : `${finding.screens.length} screens: ${finding.screens.slice(0, 4).map((s) => s.name).join(', ')}${finding.screens.length > 4 ? '…' : ''}`}{finding.matched?.length ? ` · "${finding.matched.join('", "')}"` : ''}</p>
+      <p className="mt-0.5 text-muted-foreground">{finding.screens.length === 1 ? finding.screens[0]!.name : `${tf('{n} screens: {names}', { n: finding.screens.length, names: finding.screens.slice(0, 4).map((s) => s.name).join(', ') })}${finding.screens.length > 4 ? '…' : ''}`}{finding.matched?.length ? ` · "${finding.matched.join('", "')}"` : ''}</p>
     </li>)}
   </ul>;
 }
@@ -603,36 +604,36 @@ function ForecastPanel({ outlook }: { outlook: Forecast }) {
   const top = Math.max(...daily.map((d) => d.views), 1);
   return <div className="space-y-3 rounded-lg border border-border p-3 text-[14px]" data-testid="view-forecast">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <div><div className="text-[13px] text-muted-foreground">Views you can expect</div>
+      <div><div className="text-[13px] text-muted-foreground">{t('Views you can expect')}</div>
         <div className="text-[22px] font-semibold tracking-[-.02em]" data-testid="forecast-expected">{views(v.expected)}</div></div>
-      <div className="text-right text-[13px] text-muted-foreground" data-testid="forecast-range">Likely {views(v.low)} to {views(v.high)}{outlook.cpmAed !== null ? <><br />{aed(outlook.cpmAed, outlook.currency)} per 1000 views</> : null}</div>
+      <div className="text-end text-[13px] text-muted-foreground" data-testid="forecast-range">{tf('Likely {low} to {high}', { low: views(v.low), high: views(v.high) })}{outlook.cpmAed !== null ? <><br />{tf('{amount} per 1000 views', { amount: aed(outlook.cpmAed, outlook.currency) })}</> : null}</div>
     </div>
-    {v.ifNoMoreBook > v.expected && <p className="text-[13px] text-emerald-600 dark:text-emerald-400" data-testid="forecast-upside">Up to {views(v.ifNoMoreBook)} if no other brand books the free slots.</p>}
+    {v.ifNoMoreBook > v.expected && <p className="text-[13px] text-emerald-600 dark:text-emerald-400" data-testid="forecast-upside">{tf('Up to {n} if no other brand books the free slots.', { n: views(v.ifNoMoreBook) })}</p>}
     {daily.length > 1 && <div>
-      <div className="flex h-16 items-end gap-[2px]" role="img" aria-label="Expected views each day" data-testid="forecast-days">
-        {daily.map((d) => <div key={d.date} title={`${shortDay(d.date)}: ${views(d.views)} views`} className={`min-w-[3px] flex-1 rounded-t-sm ${d.weekend ? 'bg-primary' : 'bg-primary/45'}`} style={{ height: `${Math.max(4, (d.views / top) * 100)}%` }} />)}
+      <div className="flex h-16 items-end gap-[2px]" role="img" aria-label={t('Expected views each day')} data-testid="forecast-days">
+        {daily.map((d) => <div key={d.date} title={tf('Views on {day}: {n}', { day: shortDay(d.date), n: views(d.views) })} className={`min-w-[3px] flex-1 rounded-t-sm ${d.weekend ? 'bg-primary' : 'bg-primary/45'}`} style={{ height: `${Math.max(4, (d.views / top) * 100)}%` }} />)}
       </div>
-      <div className="mt-1 flex justify-between text-[12px] text-muted-foreground"><span>{shortDay(daily[0].date)}</span><span>Darker bars are weekends</span><span>{shortDay(daily[daily.length - 1].date)}</span></div>
+      <div className="mt-1 flex justify-between text-[12px] text-muted-foreground"><span>{shortDay(daily[0].date)}</span><span>{t('Darker bars are weekends')}</span><span>{shortDay(daily[daily.length - 1].date)}</span></div>
     </div>}
-    {outlook.busiestHours && <p className="text-[13px] text-muted-foreground" data-testid="forecast-busiest">Busiest hours on your screens: <b className="text-foreground">{outlook.busiestHours.start} to {outlook.busiestHours.end}</b>, screen local time.</p>}
+    {outlook.busiestHours && <p className="text-[13px] text-muted-foreground" data-testid="forecast-busiest">{t('Busiest hours on your screens:')} <b className="text-foreground">{`${outlook.busiestHours.start}–${outlook.busiestHours.end}`}</b>, {t('screen local time.')}</p>}
     <ul className="divide-y divide-border" data-testid="forecast-screens">
       {rows.map((row) => <li key={row.id} className="py-2 first:pt-0">
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-semibold">{row.name}<span className="font-normal text-muted-foreground">, {row.area}</span></span><span className="text-[13px]">{views(row.viewsPerDay)} views a day</span></div>
-        <div className="mt-1 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: pct(row.share) }} /></div><span className="shrink-0 whitespace-nowrap text-right text-[12px] text-muted-foreground" data-testid={`forecast-share-${row.id}`}>{pct(row.share)} of screen time</span></div>
-        <div className="mt-1 text-[12px] text-muted-foreground">{row.format === 'printed' ? 'Your poster is the only ad on this board.' : <>{row.playsPerDay !== null ? `About ${row.playsPerDay.toLocaleString()} plays a day` : 'Plays in rotation'}. The screen takes turns between {row.slots} ads, and {row.otherAds === 0 ? 'no other brand has booked these dates yet' : `${row.otherAds} other ${row.otherAds === 1 ? 'brand has' : 'brands have'} booked these dates`}.</>} Views: {sourceText[row.source]}.</div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-semibold">{row.name}<span className="font-normal text-muted-foreground">, {row.area}</span></span><span className="text-[13px]">{tf('{n} views a day', { n: views(row.viewsPerDay) })}</span></div>
+        <div className="mt-1 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: pct(row.share) }} /></div><span className="shrink-0 whitespace-nowrap text-end text-[12px] text-muted-foreground" data-testid={`forecast-share-${row.id}`}>{tf('{pct} of screen time', { pct: pct(row.share) })}</span></div>
+        <div className="mt-1 text-[12px] text-muted-foreground">{row.format === 'printed' ? t('Your poster is the only ad on this board.') : <>{row.playsPerDay !== null ? tf('About {n} plays a day', { n: row.playsPerDay.toLocaleString() }) : t('Plays in rotation')}. {row.otherAds === 0 ? tf('The screen takes turns between {slots} ads, and no other brand has booked these dates yet.', { slots: row.slots }) : row.otherAds === 1 ? tf('The screen takes turns between {slots} ads, and 1 other brand has booked these dates.', { slots: row.slots }) : tf('The screen takes turns between {slots} ads, and {n} other brands have booked these dates.', { slots: row.slots, n: row.otherAds })}</>} {tf('Views: {source}.', { source: t(sourceText[row.source]) })}</div>
       </li>)}
     </ul>
     {outlook.carbon.kWh > 0 && <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-muted/60 px-3 py-2" data-testid="forecast-carbon">
-      <span><span className="text-muted-foreground">Estimated footprint: </span><b>{kg(outlook.carbon.kgCo2e)} CO₂e</b><span className="text-muted-foreground"> from {kwh(outlook.carbon.kWh)}</span></span>
-      {outlook.carbon.gramsPerThousandViews !== null && <span className="text-[13px] text-muted-foreground">{grams(outlook.carbon.gramsPerThousandViews)} per 1000 views</span>}
-      <span className="w-full text-[12px] text-muted-foreground">Your share of the screens' power, at {outlook.carbon.gridKgPerKwh} kg CO₂e per kWh{outlook.carbon.gridSource === 'default' ? ', the approximate grid average' : ''}.</span>
+      <span><span className="text-muted-foreground">{t('Estimated footprint:')} </span><b>{kg(outlook.carbon.kgCo2e)} CO₂e</b><span className="text-muted-foreground"> {tf('from {kwh} of power', { kwh: kwh(outlook.carbon.kWh) })}</span></span>
+      {outlook.carbon.gramsPerThousandViews !== null && <span className="text-[13px] text-muted-foreground">{tf('{amount} per 1000 views', { amount: grams(outlook.carbon.gramsPerThousandViews) })}</span>}
+      <span className="w-full text-[12px] text-muted-foreground">{tf("Your share of the screens' power, at {rate} kg CO₂e per kWh", { rate: outlook.carbon.gridKgPerKwh })}{outlook.carbon.gridSource === 'default' ? `, ${t('the approximate grid average')}` : ''}.</span>
     </div>}
     {outlook.notes.length > 0 && <ul className="space-y-1 text-[12px] text-muted-foreground">{outlook.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
   </div>;
 }
 
 function AdCheckPanel({ check, checking, onRemove }: { check: AdCheck | null; checking: boolean; onRemove: (ids: string[]) => void }) {
-  if (!check) return checking ? <div className="flex items-center gap-2 rounded-lg border border-border p-3 text-[14px] text-muted-foreground" data-testid="ad-check-loading"><Loader2 size={14} className="animate-spin" /> Checking your ad against each screen…</div> : null;
+  if (!check) return checking ? <div className="flex items-center gap-2 rounded-lg border border-border p-3 text-[14px] text-muted-foreground" data-testid="ad-check-loading"><Loader2 size={14} className="animate-spin" /> {t('Checking your ad against each screen…')}</div> : null;
   const blocked = check.blockedScreens;
   const others = check.findings.filter((finding) => finding.level !== 'blocked');
   const tone = blocked.length ? 'border-destructive/30 bg-destructive/5' : others.some((f) => f.level === 'fix') ? 'border-amber-500/30 bg-amber-500/5' : 'border-emerald-500/30 bg-emerald-500/5';
@@ -640,11 +641,11 @@ function AdCheckPanel({ check, checking, onRemove }: { check: AdCheck | null; ch
     <div className="flex items-start gap-2">
       {blocked.length ? <XCircle size={16} className="mt-0.5 shrink-0 text-destructive" /> : others.some((f) => f.level === 'fix') ? <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" /> : <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600" />}
       <div className="min-w-0"><div className="font-semibold" data-testid="ad-check-summary">{check.summary}</div>
-        <p className="text-[13px] text-muted-foreground">Checked on ORKIVA's own servers against each screen owner's rules, the screen's shape and slot length.{check.media?.width ? ` Your file: ${check.media.width}×${check.media.height}${check.media.seconds ? `, ${check.media.seconds} s` : ''}.` : ''}</p></div>
+        <p className="text-[13px] text-muted-foreground">{t("Checked on ORKIVA's own servers against each screen owner's rules, the screen's shape and slot length.")}{check.media?.width ? ` ${tf('Your file: {size}.', { size: `${check.media.width}×${check.media.height}${check.media.seconds ? `, ${tf('{n} sec', { n: check.media.seconds })}` : ''}` })}` : ''}</p></div>
     </div>
     {blocked.length > 0 && <div className="space-y-2" data-testid="ad-check-blocked">
       <ul className="space-y-1 text-[13px]">{blocked.map((screen) => <li key={screen.id}><b className="font-semibold">{screen.name}</b>: {screen.reasons.join('; ')}.</li>)}</ul>
-      <button type="button" className={quiet} onClick={() => onRemove(blocked.map((screen) => screen.id))} data-testid="button-remove-blocked">Remove {blocked.length === 1 ? 'this screen' : `these ${blocked.length} screens`}</button>
+      <button type="button" className={quiet} onClick={() => onRemove(blocked.map((screen) => screen.id))} data-testid="button-remove-blocked">{blocked.length === 1 ? t('Remove this screen') : tf('Remove these {n} screens', { n: blocked.length })}</button>
     </div>}
     <FitList findings={others} testId="ad-check-findings" />
   </div>;
@@ -659,7 +660,7 @@ function Preview({ creativeId, mime, small }: { creativeId: string; mime: string
     creativeBlobUrl(creativeId).then((next) => { made = next; setUrl(next); }).catch(() => setUrl(''));
     return () => { if (made) URL.revokeObjectURL(made); };
   }, [creativeId]);
-  if (!url) return <div className={`flex ${small ? 'h-24' : 'h-40'} items-center justify-center rounded-lg bg-muted text-[13px] text-muted-foreground`}>Loading the file…</div>;
+  if (!url) return <div className={`flex ${small ? 'h-24' : 'h-40'} items-center justify-center rounded-lg bg-muted text-[13px] text-muted-foreground`}>{t('Loading the file…')}</div>;
   if (small) return <img src={url} alt="" className="h-24 w-full rounded-md bg-black object-contain" />;
   return mime.startsWith('video/')
     ? <video src={url} controls muted className="max-h-56 w-full rounded-lg bg-black object-contain" />
@@ -673,46 +674,46 @@ export function ApprovalsQueuePage() {
   const [busy, setBusy] = useState('');
   const act = async (id: string, decision: 'approve' | 'refuse') => {
     setBusy(id);
-    try { await decide(id, decision, notes[id] ?? ''); await queue.refresh(); } catch (problem) { queue.setError(problem instanceof Error ? problem.message : 'That did not work'); } finally { setBusy(''); }
+    try { await decide(id, decision, notes[id] ?? ''); await queue.refresh(); } catch (problem) { queue.setError(problem instanceof Error ? problem.message : t('That did not work')); } finally { setBusy(''); }
   };
-  return <Page testId="approvals-queue" title="Ads to approve" intro="Already checked against the rules. Approve or refuse with a reason.">
+  return <Page testId="approvals-queue" title={t('Ads to approve')} intro={t('Already checked against the rules. Approve or refuse with a reason.')}>
     <PermitsToCheck />
     <div className="flex flex-wrap gap-2">
-      <button className={tab === 'waiting' ? primary : quiet} onClick={() => setTab('waiting')}>Waiting</button>
-      <button className={tab !== 'waiting' ? primary : quiet} onClick={() => setTab('approved,refused')}>Decided</button>
+      <button className={tab === 'waiting' ? primary : quiet} onClick={() => setTab('waiting')}>{t('Waiting')}</button>
+      <button className={tab !== 'waiting' ? primary : quiet} onClick={() => setTab('approved,refused')}>{t('Decided')}</button>
     </div>
     <Problem text={queue.error} onRetry={queue.refresh} />
-    {!queue.data ? (queue.error ? null : <Loading />) : queue.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{tab === 'waiting' ? 'Nothing is waiting. New ads appear here as brands send them.' : 'No decisions yet.'}</p></div> : queue.data.map((s) => <section key={s.id} className={`${card} grid gap-4 md:grid-cols-[260px_1fr]`} data-testid={`submission-${s.id}`}>
+    {!queue.data ? (queue.error ? null : <Loading />) : queue.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{tab === 'waiting' ? t('Nothing is waiting. New ads appear here as brands send them.') : t('No decisions yet.')}</p></div> : queue.data.map((s) => <section key={s.id} className={`${card} grid gap-4 md:grid-cols-[260px_1fr]`} data-testid={`submission-${s.id}`}>
       <Preview creativeId={s.data.creativeId} mime={s.data.mime} />
       <div className="space-y-2.5 text-[14px]">
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{s.data.title}</h2><span className="text-muted-foreground">from {s.data.submittedBy.organization} · {when(s.createdAt)}</span></div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{s.data.title}</h2><span className="text-muted-foreground">{tf('sent by {org}', { org: s.data.submittedBy.organization })} · {when(s.createdAt)}</span></div>
         {s.data.fixOf && <WhatChanged fix={s.data.fixOf} after={{ creativeId: s.data.creativeId, mime: s.data.mime }} preview={(id, mime) => <Preview creativeId={id} mime={mime} />} />}
-        <div className="text-muted-foreground">{countryName(s.data.country)} · {s.data.screens.length} screens · {when(s.data.validFrom)} to {when(s.data.validTo)}{s.data.dailyHours ? ` · ${s.data.dailyHours.start} to ${s.data.dailyHours.end} daily` : ''}</div>
-        {s.data.copy && <div>Words on the ad: “{s.data.copy}”</div>}
-        {s.data.moment && <div data-testid={`moment-${s.id}`}><b>Moment:</b> {s.data.moment.description}</div>}
-        {s.data.liveLine && <div data-testid={`live-line-${s.id}`}><b>Live text ({s.data.liveLine.position}):</b> “{s.data.liveLine.template}”</div>}
-        {s.data.landingUrl && <div data-testid={`landing-${s.id}`}><b>Website behind the QR codes:</b> <span className="break-all">{s.data.landingUrl}</span>{s.data.qrOnScreen ? ' · shown in the corner of digital screens' : ''}<div className="text-[13px] text-muted-foreground">Approving the ad also approves this page. The codes stop working if the ad is cancelled or pulled.</div></div>}
-        <div className={`font-semibold ${verdictTone[s.data.check.verdict]}`}>Content check: {verdictText[s.data.check.verdict]}</div>
+        <div className="text-muted-foreground">{t(countryName(s.data.country))} · {tf('{n} screens', { n: s.data.screens.length })} · {tf('from {from} to {to}', { from: when(s.data.validFrom), to: when(s.data.validTo) })}{s.data.dailyHours ? ` · ${tf('{start} to {end} daily', { start: s.data.dailyHours.start, end: s.data.dailyHours.end })}` : ''}</div>
+        {s.data.copy && <div>{t('Words on the ad')}: “{s.data.copy}”</div>}
+        {s.data.moment && <div data-testid={`moment-${s.id}`}><b>{t('Moment:')}</b> {s.data.moment.description}</div>}
+        {s.data.liveLine && <div data-testid={`live-line-${s.id}`}><b>{tf('Live text ({position}):', { position: t(s.data.liveLine.position) })}</b> “{s.data.liveLine.template}”</div>}
+        {s.data.landingUrl && <div data-testid={`landing-${s.id}`}><b>{t('Website behind the QR codes')}:</b> <span className="break-all">{s.data.landingUrl}</span>{s.data.qrOnScreen ? ` · ${t('shown in the corner of digital screens')}` : ''}<div className="text-[13px] text-muted-foreground">{t('Approving the ad also approves this page. The codes stop working if the ad is cancelled or pulled.')}</div></div>}
+        <div className={`font-semibold ${verdictTone[s.data.check.verdict]}`}>{tf('Content check: {verdict}', { verdict: t(verdictText[s.data.check.verdict]) })}</div>
         <p className="text-muted-foreground">{s.data.check.summary}</p>
         {s.data.check.findings.length > 0 && <ul className="space-y-1">{s.data.check.findings.slice(0, 5).map((f) => <li key={f.ruleId + f.detail} className="flex gap-2"><AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-500" /><span><b>{f.title}.</b> {f.detail}</span></li>)}</ul>}
         {(s.data.versions ?? []).length > 0 && <div className="rounded-lg border border-border p-2.5" data-testid={`versions-${s.id}`}>
-          <div className="font-semibold">Resized versions ({s.data.versions!.length})</div>
-          <p className="text-[13px] text-muted-foreground">The same ad, reshaped for some screens. Approving approves each version, and each screen plays only its own.</p>
+          <div className="font-semibold">{tf('Resized versions ({n})', { n: s.data.versions!.length })}</div>
+          <p className="text-[13px] text-muted-foreground">{t('The same ad, reshaped for some screens. Approving approves each version, and each screen plays only its own.')}</p>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{s.data.versions!.map((v) => <div key={v.creativeId} className="space-y-1 text-[12px]">
             <Preview creativeId={v.creativeId} mime={v.mime} small />
-            <div>{v.width}×{v.height}, {v.fit === 'crop' ? 'cropped' : 'fitted'} · {v.screens.length} {v.screens.length === 1 ? 'screen' : 'screens'}</div>
+            <div>{v.width}×{v.height}, {v.fit === 'crop' ? t('cropped') : t('fitted')} · {v.screens.length === 1 ? t('1 screen') : tf('{n} screens', { n: v.screens.length })}</div>
           </div>)}</div>
         </div>}
         {(s.data.check.fit ?? []).length > 0 && <details className="rounded-lg border border-border p-2.5" data-testid={`fit-${s.id}`}>
-          <summary className="cursor-pointer font-semibold">How it fits the screens ({s.data.check.fit!.length})</summary>
+          <summary className="cursor-pointer font-semibold">{tf('How it fits the screens ({n})', { n: s.data.check.fit!.length })}</summary>
           <div className="mt-2"><FitList findings={s.data.check.fit!} /></div>
         </details>}
-        <div className="text-[12px] text-muted-foreground">{aiLabel(s.data.check.ai)}</div>
+        <div className="text-[12px] text-muted-foreground">{t(aiLabel(s.data.check.ai))}</div>
         {s.status === 'waiting' ? <div className="flex flex-wrap items-center gap-2 pt-1">
-          <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder="Note for the brand (needed to refuse)" value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
-          <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} /> Approve</button>
-          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')}><XCircle size={14} /> Refuse</button>
-        </div> : <div className="font-semibold">{s.status === 'approved' ? 'Approved' : 'Refused'} by {s.data.decision?.name} on {when(s.data.decision?.at ?? null)}{s.data.decision?.note ? `: ${s.data.decision.note}` : ''}</div>}
+          <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the brand (needed to refuse)')} value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
+          <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} /> {t('Approve')}</button>
+          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')}><XCircle size={14} /> {t('Refuse')}</button>
+        </div> : <div className="font-semibold">{s.status === 'approved' ? tf('Approved by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) }) : tf('Refused by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) })}{s.data.decision?.note ? `: ${s.data.decision.note}` : ''}</div>}
       </div>
     </section>)}
   </Page>;
@@ -727,21 +728,21 @@ function PermitViewer({ screenId, name, onClose }: { screenId: string; name: str
   const [error, setError] = useState('');
   useEffect(() => {
     let url = '';
-    openPermitFile(screenId).then((f) => { url = f.url; setFile(f); }, (problem) => setError(problem instanceof Error ? problem.message : 'The file could not be opened'));
+    openPermitFile(screenId).then((f) => { url = f.url; setFile(f); }, (problem) => setError(problem instanceof Error ? problem.message : t('The file could not be opened')));
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [screenId]);
   return <div className="mt-3 overflow-hidden rounded-lg border border-border" data-testid={`permit-viewer-${screenId}`}>
     <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2 text-[13px]">
       <span className="truncate font-medium">{name}</span>
       <span className="flex shrink-0 items-center gap-3">
-        {file ? <a href={file.url} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground">Open in a new tab</a> : null}
-        <button type="button" className="text-muted-foreground hover:text-foreground" onClick={onClose}>Close</button>
+        {file ? <a href={file.url} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground">{t('Open in a new tab')}</a> : null}
+        <button type="button" className="text-muted-foreground hover:text-foreground" onClick={onClose}>{t('Close')}</button>
       </span>
     </div>
     {error ? <p className="p-3 text-[14px] text-destructive">{error}</p>
       : !file ? <div className="grid h-40 place-items-center text-muted-foreground"><Loader2 className="animate-spin" size={18} /></div>
-      : file.mime === 'application/pdf' ? <iframe title={`Permit document ${name}`} src={file.url} className="h-[420px] w-full bg-white" />
-      : <img src={file.url} alt={`Permit document ${name}`} className="max-h-[420px] w-full bg-white object-contain" />}
+      : file.mime === 'application/pdf' ? <iframe title={tf('Permit document {name}', { name })} src={file.url} className="h-[420px] w-full bg-white" />
+      : <img src={file.url} alt={tf('Permit document {name}', { name })} className="max-h-[420px] w-full bg-white object-contain" />}
   </div>;
 }
 
@@ -755,23 +756,23 @@ function PermitsToCheck() {
   if (!reviewer || !permits.data || permits.data.length === 0) return permits.error ? <Problem text={permits.error} onRetry={permits.refresh} /> : null;
   const act = async (id: string, decision: 'accept' | 'refuse') => {
     setBusy(id);
-    try { await reviewPermit(id, decision, notes[id] ?? ''); setOpen(''); await permits.refresh(); } catch (problem) { permits.setError(problem instanceof Error ? problem.message : 'That did not work'); } finally { setBusy(''); }
+    try { await reviewPermit(id, decision, notes[id] ?? ''); setOpen(''); await permits.refresh(); } catch (problem) { permits.setError(problem instanceof Error ? problem.message : t('That did not work')); } finally { setBusy(''); }
   };
   return <section className={card} data-testid="permits-to-check">
-    <h2 className="text-[17px] font-semibold tracking-[-.02em]">Permits to check ({permits.data.length})</h2>
-    <p className="mt-1 text-[14px] text-muted-foreground">Open each document here. Automatic checks point things out; you decide, and the owner gets an email.</p>
+    <h2 className="text-[17px] font-semibold tracking-[-.02em]">{tf('Permits to check ({n})', { n: permits.data.length })}</h2>
+    <p className="mt-1 text-[14px] text-muted-foreground">{t('Open each document here. Automatic checks point things out; you decide, and the owner gets an email.')}</p>
     <div className="mt-3 space-y-3">
       {permits.data.map((p) => <div key={p.id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`permit-${p.id}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <b className="text-[14px]">{p.name}</b>
-          <span className="text-muted-foreground">{p.ownerOrganizationName} · {p.area} <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-[12px] font-medium text-foreground">{p.countryName}</span></span>
+          <span className="text-muted-foreground">{p.ownerOrganizationName} · {p.area} <span className="ms-1 rounded-full bg-muted px-2 py-0.5 text-[12px] font-medium text-foreground">{p.countryName}</span></span>
         </div>
-        <div className="mt-1">{p.renewal && <span className="mr-2 rounded-full bg-primary/10 px-2 py-0.5 text-[12px] font-semibold text-primary" data-testid={`permit-renewal-tag-${p.id}`}>Renewal</span>}Permit <b>{p.permitRef}</b>, valid until {p.permitExpiresOn}{p.renewal && p.acceptedUntil ? <span className="text-muted-foreground"> · the current permit runs to {p.acceptedUntil}, so bookings continue until then</span> : null}</div>
+        <div className="mt-1">{p.renewal && <span className="me-2 rounded-full bg-primary/10 px-2 py-0.5 text-[12px] font-semibold text-primary" data-testid={`permit-renewal-tag-${p.id}`}>{t('Renewal')}</span>}{t('Permit')} <b>{p.permitRef}</b>, {tf('valid until {date}', { date: p.permitExpiresOn ?? '' })}{p.renewal && p.acceptedUntil ? <span className="text-muted-foreground"> · {tf('the current permit runs to {date}, so bookings continue until then', { date: p.acceptedUntil })}</span> : null}</div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {p.file
-            ? <button type="button" className={quiet} onClick={() => setOpen(open === p.id ? '' : p.id)} data-testid={`permit-open-${p.id}`}>{open === p.id ? 'Hide permit' : 'Open permit'}</button>
-            : <span className="text-amber-600">No document attached</span>}
-          <span className={`text-[13px] ${p.flagged ? 'text-destructive' : 'text-emerald-600'}`}>{p.flagged ? `${p.flagged} thing${p.flagged === 1 ? '' : 's'} to look at` : 'Automatic checks found nothing wrong'}</span>
+            ? <button type="button" className={quiet} onClick={() => setOpen(open === p.id ? '' : p.id)} data-testid={`permit-open-${p.id}`}>{open === p.id ? t('Hide permit') : t('Open permit')}</button>
+            : <span className="text-amber-600">{t('No document attached')}</span>}
+          <span className={`text-[13px] ${p.flagged ? 'text-destructive' : 'text-emerald-600'}`}>{p.flagged ? (p.flagged === 1 ? t('1 thing to look at') : tf('{n} things to look at', { n: p.flagged })) : t('Automatic checks found nothing wrong')}</span>
         </div>
         {open === p.id && p.file && <PermitViewer screenId={p.id} name={p.file.name} onClose={() => setOpen('')} />}
         <ul className="mt-3 grid gap-1.5 sm:grid-cols-2" data-testid={`permit-checks-${p.id}`}>
@@ -781,9 +782,9 @@ function PermitsToCheck() {
           </li>)}
         </ul>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder="Note for the owner (needed to refuse)" value={notes[p.id] ?? ''} onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })} maxLength={400} data-testid={`permit-note-${p.id}`} />
-          <button className={primary} disabled={busy === p.id} onClick={() => void act(p.id, 'accept')} data-testid={`permit-accept-${p.id}`}><CheckCircle2 size={14} /> Accept</button>
-          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === p.id} onClick={() => void act(p.id, 'refuse')} data-testid={`permit-refuse-${p.id}`}><XCircle size={14} /> Refuse</button>
+          <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the owner (needed to refuse)')} value={notes[p.id] ?? ''} onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })} maxLength={400} data-testid={`permit-note-${p.id}`} />
+          <button className={primary} disabled={busy === p.id} onClick={() => void act(p.id, 'accept')} data-testid={`permit-accept-${p.id}`}><CheckCircle2 size={14} /> {t('Accept')}</button>
+          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === p.id} onClick={() => void act(p.id, 'refuse')} data-testid={`permit-refuse-${p.id}`}><XCircle size={14} /> {t('Refuse')}</button>
         </div>
       </div>)}
     </div>
@@ -807,43 +808,43 @@ export function EmergencyPage() {
       await sendAlert({ ...form, messageAr: form.messageAr || undefined, areas: picked });
       setForm({ headline: '', message: '', messageAr: '', severity: 'emergency', minutes: 60 }); setPicked([]); setConfirm(false);
       await alerts.refresh();
-    } catch (problem) { setError(problem instanceof Error ? problem.message : 'The message could not be sent'); } finally { setBusy(false); }
+    } catch (problem) { setError(problem instanceof Error ? problem.message : t('The message could not be sent')); } finally { setBusy(false); }
   };
-  const stop = async (id: string) => { try { await endAlert(id); await alerts.refresh(); } catch (problem) { alerts.setError(problem instanceof Error ? problem.message : 'Could not end it'); } };
+  const stop = async (id: string) => { try { await endAlert(id); await alerts.refresh(); } catch (problem) { alerts.setError(problem instanceof Error ? problem.message : t('Could not end it')); } };
   const live = (alerts.data ?? []).filter((a) => a.status === 'live');
 
-  return <Page testId="emergency" title="Emergency messages" intro="Show a signed message on every screen, or chosen areas, in seconds.">
+  return <Page testId="emergency" title={t('Emergency messages')} intro={t('Show a signed message on every screen, or chosen areas, in seconds.')}>
     <section className={`${card} space-y-3 border-destructive/30`}>
       <div className="grid gap-3 sm:grid-cols-[1fr_180px_160px]">
-        <div><span className={label}>Headline (up to 80 characters)</span><input className={field} value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} maxLength={80} placeholder="Storm warning" data-testid="input-alert-headline" /></div>
-        <div><span className={label}>Type</span><select className={field} value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })}><option value="emergency">Emergency (red)</option><option value="warning">Warning (amber)</option><option value="information">Information (blue)</option></select></div>
-        <div><span className={label}>Show for</span><select className={field} value={form.minutes} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })}>{[15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutes` : m === 1440 ? '24 hours' : `${m / 60} hours`}</option>)}</select></div>
+        <div><span className={label}>{t('Headline (up to 80 characters)')}</span><input className={field} value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} maxLength={80} placeholder={t('Storm warning')} data-testid="input-alert-headline" /></div>
+        <div><span className={label}>{t('Type')}</span><select className={field} value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })}><option value="emergency">{t('Emergency (red)')}</option><option value="warning">{t('Warning (amber)')}</option><option value="information">{t('Information (blue)')}</option></select></div>
+        <div><span className={label}>{t('Show for')}</span><select className={field} value={form.minutes} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })}>{[15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{m < 60 ? tf('{n} minutes', { n: m }) : m === 1440 ? t('24 hours') : tf('{n} hours', { n: m / 60 })}</option>)}</select></div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div><span className={label}>Message in English (up to 280)</span><textarea className={field} rows={3} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} maxLength={280} data-testid="input-alert-message" /></div>
-        <div><span className={label}>Message in Arabic (optional)</span><textarea dir="rtl" className={field} rows={3} value={form.messageAr} onChange={(e) => setForm({ ...form, messageAr: e.target.value })} maxLength={280} /></div>
+        <div><span className={label}>{t('Message in English (up to 280)')}</span><textarea className={field} rows={3} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} maxLength={280} data-testid="input-alert-message" /></div>
+        <div><span className={label}>{t('Message in Arabic (optional)')}</span><textarea dir="rtl" className={field} rows={3} value={form.messageAr} onChange={(e) => setForm({ ...form, messageAr: e.target.value })} maxLength={280} /></div>
       </div>
       <div>
-        <span className={label}>Areas (none picked means every screen)</span>
+        <span className={label}>{t('Areas (none picked means every screen)')}</span>
         <div className="flex flex-wrap gap-2">{(areas.data ?? []).map((a) => <button key={a} type="button" onClick={() => setPicked(picked.includes(a) ? picked.filter((x) => x !== a) : [...picked, a])} className={`rounded-full border px-3 py-1.5 text-[13px] font-medium ${picked.includes(a) ? 'border-destructive bg-destructive/10 text-destructive' : 'border-border text-muted-foreground'}`}>{a}</button>)}</div>
       </div>
       <Problem text={error} />
       {!confirm
-        ? <button className={`${button} bg-destructive text-destructive-foreground`} disabled={!form.headline.trim() || !form.message.trim()} onClick={() => setConfirm(true)} data-testid="button-alert-review"><Siren size={14} /> Review and send</button>
+        ? <button className={`${button} bg-destructive text-destructive-foreground`} disabled={!form.headline.trim() || !form.message.trim()} onClick={() => setConfirm(true)} data-testid="button-alert-review"><Siren size={14} /> {t('Review and send')}</button>
         : <div className="flex flex-wrap items-center gap-3 rounded-lg bg-destructive/10 p-3 text-[14px]">
-          <span className="flex-1">This shows “{form.headline}” on {picked.length ? `screens in ${picked.join(', ')}` : 'every screen'} for {form.minutes >= 60 ? `${form.minutes / 60} hours` : `${form.minutes} minutes`}.</span>
-          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy} onClick={() => void send()} data-testid="button-alert-send">{busy ? <Loader2 size={14} className="animate-spin" /> : <Siren size={14} />} Send now</button>
-          <button className={quiet} onClick={() => setConfirm(false)}>Cancel</button>
+          <span className="flex-1">{tf('This shows “{headline}” on {where} for {duration}.', { headline: form.headline, where: picked.length ? tf('screens in {areas}', { areas: picked.join(', ') }) : t('every screen'), duration: form.minutes >= 60 ? tf('{n} hours', { n: form.minutes / 60 }) : tf('{n} minutes', { n: form.minutes }) })}</span>
+          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy} onClick={() => void send()} data-testid="button-alert-send">{busy ? <Loader2 size={14} className="animate-spin" /> : <Siren size={14} />} {t('Send now')}</button>
+          <button className={quiet} onClick={() => setConfirm(false)}>{t('Cancel')}</button>
         </div>}
     </section>
     <section className={card}>
-      <div className="text-[17px] font-semibold tracking-[-.02em]">On screens now: {live.length}</div>
+      <div className="text-[17px] font-semibold tracking-[-.02em]">{tf('On screens now: {n}', { n: live.length })}</div>
       <Problem text={alerts.error} onRetry={alerts.refresh} />
       {!alerts.data ? (alerts.error ? null : <Loading />) : <div className="mt-3 divide-y divide-border">{alerts.data.slice(0, 30).map((a: Stored<AlertRecord>) => <div key={a.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[14px]">
         <span className={`h-2 w-2 rounded-full ${a.status === 'live' ? 'animate-pulse bg-destructive' : 'bg-muted-foreground/40'}`} />
-        <span className="min-w-0 flex-1"><b>{a.data.claims.headline}</b> · {a.data.claims.screens.length} screens · {a.data.claims.areas.length ? a.data.claims.areas.join(', ') : 'all areas'}</span>
-        <span className="text-muted-foreground">{a.status === 'live' ? `until ${when(a.data.claims.validTo)}` : `ended ${when(a.data.endedBy?.at ?? a.data.claims.validTo)}`}</span>
-        {a.status === 'live' && <button className={quiet} onClick={() => void stop(a.id)}>End now</button>}
+        <span className="min-w-0 flex-1"><b>{a.data.claims.headline}</b> · {tf('{n} screens', { n: a.data.claims.screens.length })} · {a.data.claims.areas.length ? a.data.claims.areas.join(', ') : t('all areas')}</span>
+        <span className="text-muted-foreground">{a.status === 'live' ? tf('until {date}', { date: when(a.data.claims.validTo) }) : tf('ended {date}', { date: when(a.data.endedBy?.at ?? a.data.claims.validTo) })}</span>
+        {a.status === 'live' && <button className={quiet} onClick={() => void stop(a.id)}>{t('End now')}</button>}
       </div>)}</div>}
     </section>
   </Page>;
@@ -867,35 +868,35 @@ export function AreaReportsPage() {
     link.click();
     URL.revokeObjectURL(link.href);
   };
-  const t = report.data?.totals;
-  return <Page testId="area-reports" title="Reports" intro="Screens, permits, approvals and plays by area.">
-    <div className="flex flex-wrap gap-2">{[7, 30, 90, 365].map((d) => <button key={d} className={days === d ? primary : quiet} onClick={() => setDays(d)}>{d === 365 ? 'Last year' : `Last ${d} days`}</button>)}<button className={quiet} onClick={download} disabled={!report.data}>Download CSV</button></div>
+  const totals = report.data?.totals;
+  return <Page testId="area-reports" title={t('Reports')} intro={t('Screens, permits, approvals and plays by area.')}>
+    <div className="flex flex-wrap gap-2">{[7, 30, 90, 365].map((d) => <button key={d} className={days === d ? primary : quiet} onClick={() => setDays(d)}>{d === 365 ? t('Last year') : tf('Last {n} days', { n: d })}</button>)}<button className={quiet} onClick={download} disabled={!report.data}>{t('Download CSV')}</button></div>
     <Problem text={report.error} onRetry={report.refresh} />
-    {!report.data || !t ? <Loading /> : <>
+    {!report.data || !totals ? <Loading /> : <>
       <Summary written={report.data} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat name="Screens" value={`${t.online} of ${t.screens} online`} />
-        <Stat name="Permits needing action" value={t.permitsExpired + t.permitsMissing + t.permitsExpiringSoon} tone={t.permitsExpired + t.permitsMissing ? 'bad' : t.permitsExpiringSoon ? 'warn' : 'good'} />
-        <Stat name="Ads approved / pulled" value={`${t.approvalsIssued} / ${t.approvalsPulled}`} />
-        <Stat name="Plays without approval" value={t.violations} tone={t.violations ? 'bad' : 'good'} />
+        <Stat name={t('Screens')} value={tf('{online} of {total} online', { online: totals.online, total: totals.screens })} />
+        <Stat name={t('Permits needing action')} value={totals.permitsExpired + totals.permitsMissing + totals.permitsExpiringSoon} tone={totals.permitsExpired + totals.permitsMissing ? 'bad' : totals.permitsExpiringSoon ? 'warn' : 'good'} />
+        <Stat name={t('Ads approved / pulled')} value={`${totals.approvalsIssued} / ${totals.approvalsPulled}`} />
+        <Stat name={t('Plays without approval')} value={totals.violations} tone={totals.violations ? 'bad' : 'good'} />
       </div>
       {(report.data.revenue ?? []).map((r) => <section key={r.country} className={card} data-testid={`government-revenue-${r.country}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[17px] font-semibold tracking-[-.02em]">Revenue to government, {r.countryName}</h2>
-          <span className="text-[13px] text-muted-foreground">{r.bookingsPaid} paid bookings in this period</span>
+          <h2 className="text-[17px] font-semibold tracking-[-.02em]">{tf('Revenue to government, {country}', { country: r.countryName })}</h2>
+          <span className="text-[13px] text-muted-foreground">{tf('{n} paid bookings in this period', { n: r.bookingsPaid })}</span>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat name="Government share" value={`${r.currency} ${amount(r.governmentAed)}`} hint={`${r.governmentPercent}% of platform fees`} tone="good" />
-          <Stat name="VAT on these bookings" value={`${r.currency} ${amount(r.vatAed)}`} hint="Collected on every invoice" />
-          <Stat name="Paid for screen time" value={`${r.currency} ${amount(r.screenTimeAed)}`} hint={`Still owed: ${r.currency} ${amount(r.dueAed)}`} />
-          <Stat name="To building owners" value={`${r.currency} ${amount(r.toOwnersAed)}`} hint={`Owners keep ${r.ownersKeepPercent}% of each booking`} />
+          <Stat name={t('Government share')} value={`${r.currency} ${amount(r.governmentAed)}`} hint={tf('{pct}% of platform fees', { pct: r.governmentPercent })} tone="good" />
+          <Stat name={t('VAT on these bookings')} value={`${r.currency} ${amount(r.vatAed)}`} hint={t('Collected on every invoice')} />
+          <Stat name={t('Paid for screen time')} value={`${r.currency} ${amount(r.screenTimeAed)}`} hint={tf('Still owed: {amount}', { amount: `${r.currency} ${amount(r.dueAed)}` })} />
+          <Stat name={t('To building owners')} value={`${r.currency} ${amount(r.toOwnersAed)}`} hint={tf('Owners keep {pct}% of each booking', { pct: r.ownersKeepPercent })} />
         </div>
-        <p className="mt-3 text-[13px] text-muted-foreground">Your share comes out of ORKIVA's fees, so brands and owners pay nothing extra for it. Each invoice keeps the share it was issued with.</p>
+        <p className="mt-3 text-[13px] text-muted-foreground">{t("Your share comes out of ORKIVA's fees, so brands and owners pay nothing extra for it. Each invoice keeps the share it was issued with.")}</p>
       </section>)}
-      {report.data.fees && <div className={card}><span className="text-[14px] text-muted-foreground">Approval fees in this period: </span><b>AED {report.data.fees.totalAed.toLocaleString()}</b> <span className="text-[13px] text-muted-foreground">(AED {report.data.fees.perApprovalAed} per approval)</span></div>}
+      {report.data.fees && <div className={card}><span className="text-[14px] text-muted-foreground">{t('Approval fees in this period:')} </span><b>AED {report.data.fees.totalAed.toLocaleString()}</b> <span className="text-[13px] text-muted-foreground">{tf('(AED {n} per approval)', { n: report.data.fees.perApprovalAed })}</span></div>}
       <section className={`${card} overflow-x-auto`}>
-        <table className="w-full min-w-[720px] text-left text-[14px]">
-          <thead className="text-[13px] text-muted-foreground"><tr><th className="py-2">Area</th><th>Screens</th><th>Permits OK</th><th>Ending soon</th><th>No permit</th><th>Approved</th><th>Pulled</th><th>Plays</th><th>Without approval</th><th>Hours</th><th>Alerts</th></tr></thead>
+        <table className="w-full min-w-[720px] text-start text-[14px]">
+          <thead className="text-[13px] text-muted-foreground"><tr><th className="py-2">{t('Area')}</th><th>{t('Screens')}</th><th>{t('Permits OK')}</th><th>{t('Ending soon')}</th><th>{t('No permit')}</th><th>{t('Approved')}</th><th>{t('Pulled')}</th><th>{t('Plays')}</th><th>{t('Without approval')}</th><th>{t('Hours')}</th><th>{t('Alerts')}</th></tr></thead>
           <tbody className="divide-y divide-border">{report.data.areas.map((r) => <tr key={r.area}><td className="py-2 font-semibold">{r.area}</td><td>{r.online}/{r.screens}</td><td>{r.permits.valid}</td><td className={r.permits.expiringSoon ? 'text-amber-500' : ''}>{r.permits.expiringSoon}</td><td className={r.permits.expired + r.permits.missing ? 'text-destructive' : ''}>{r.permits.expired + r.permits.missing}</td><td>{r.approvalsIssued}</td><td>{r.approvalsPulled}</td><td>{r.plays}</td><td className={r.violations ? 'font-semibold text-destructive' : ''}>{r.violations}</td><td>{r.playHours}</td><td>{r.alerts}</td></tr>)}</tbody>
         </table>
       </section>
@@ -910,25 +911,25 @@ const stateText = { running: 'Running', scheduled: 'Starts soon', finished: 'Fin
 export function ResultsPage() {
   const [days, setDays] = useState(7);
   const results = useLoad<BrandResults>(() => brandResults(days), [days]);
-  const t = results.data?.totals;
-  return <Page testId="results" title="Results" intro="Plays counted by the screens, not estimated.">
-    <div className="flex flex-wrap gap-2">{[7, 30, 90].map((d) => <button key={d} className={days === d ? primary : quiet} onClick={() => setDays(d)}>{d === 7 ? 'This week' : `Last ${d} days`}</button>)}</div>
+  const totals = results.data?.totals;
+  return <Page testId="results" title={t('Results')} intro={t('Plays counted by the screens, not estimated.')}>
+    <div className="flex flex-wrap gap-2">{[7, 30, 90].map((d) => <button key={d} className={days === d ? primary : quiet} onClick={() => setDays(d)}>{d === 7 ? t('This week') : tf('Last {n} days', { n: d })}</button>)}</div>
     <Problem text={results.error} onRetry={results.refresh} />
-    {!results.data || !t ? <Loading /> : <>
+    {!results.data || !totals ? <Loading /> : <>
       <Summary written={results.data} />
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
-        <Stat name="Ads running" value={`${t.running} of ${t.ads}`} />
-        <Stat name="Plays" value={t.plays.toLocaleString()} />
-        <Stat name="Views (estimated)" value={views(t.views)} hint={`${t.hours} hours on screen`} />
+        <Stat name={t('Ads running')} value={tf('{running} of {ads} running', { running: totals.running, ads: totals.ads })} />
+        <Stat name={t('Plays')} value={totals.plays.toLocaleString()} />
+        <Stat name={t('Views (estimated)')} value={views(totals.views)} hint={tf('{n} hours on screen', { n: totals.hours })} />
       </div>
-      {results.data.ads.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">No approved ads yet. <Link href="/send-ad" className="font-semibold text-primary">Send an ad</Link> to get started.</p></div>
+      {results.data.ads.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{t('No approved ads yet.')} <Link href="/send-ad" className="font-semibold text-primary">{t('Send an ad')}</Link> {t('to get started.')}</p></div>
         : results.data.ads.map((ad) => <section key={ad.tid} className={card}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[13px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{stateText[ad.state]}</span></div>
-          <div className="mt-1 text-[14px] text-muted-foreground">{ad.plays.toLocaleString()} plays · about {views(ad.views)} views · {ad.hours} hours · on {ad.screensPlayed} of {ad.screensBooked} screens · last played {when(ad.lastPlayedAt)}</div>
-          {typeof ad.shareOfScreenTime === 'number' && <div className="mt-2 flex items-center gap-2 text-[13px]" data-testid={`share-of-time-${ad.tid}`}><div className="h-1.5 max-w-[220px] flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: pct(ad.shareOfScreenTime) }} /></div><span className="text-muted-foreground">{pct(ad.shareOfScreenTime)} of the play time on your screens</span></div>}
-          {ad.carbon && ad.carbon.kWh > 0 && <div className="mt-1 text-[13px] text-muted-foreground" data-testid={`carbon-${ad.tid}`}>Estimated footprint: {kg(ad.carbon.kgCo2e)} CO₂e from {kwh(ad.carbon.kWh)}{ad.carbon.gramsPerThousandViews !== null ? `, ${grams(ad.carbon.gramsPerThousandViews)} per 1000 views` : ''}</div>}
-          {ad.posters && <div className="mt-1 text-[14px] text-muted-foreground" data-testid={`posters-${ad.tid}`}>Printed billboards: {ad.posters.up} of {ad.posters.boards} up now · {ad.posters.daysOnDisplay} poster-days so far, with photos under Your ads</div>}
-          {ad.pullReason && <div className="mt-2 text-[14px] text-destructive">Reason: {ad.pullReason}</div>}
+          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[13px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{t(stateText[ad.state])}</span></div>
+          <div className="mt-1 text-[14px] text-muted-foreground">{tf('{plays} plays · about {views} views · {hours} hours · on {played} of {booked} screens · last played {date}', { plays: ad.plays.toLocaleString(), views: views(ad.views), hours: ad.hours, played: ad.screensPlayed, booked: ad.screensBooked, date: when(ad.lastPlayedAt) })}</div>
+          {typeof ad.shareOfScreenTime === 'number' && <div className="mt-2 flex items-center gap-2 text-[13px]" data-testid={`share-of-time-${ad.tid}`}><div className="h-1.5 max-w-[220px] flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: pct(ad.shareOfScreenTime) }} /></div><span className="text-muted-foreground">{tf('{pct} of the play time on your screens', { pct: pct(ad.shareOfScreenTime) })}</span></div>}
+          {ad.carbon && ad.carbon.kWh > 0 && <div className="mt-1 text-[13px] text-muted-foreground" data-testid={`carbon-${ad.tid}`}>{tf('Estimated footprint: {kg} CO₂e from {kwh}', { kg: kg(ad.carbon.kgCo2e), kwh: kwh(ad.carbon.kWh) })}{ad.carbon.gramsPerThousandViews !== null ? `, ${tf('{amount} per 1000 views', { amount: grams(ad.carbon.gramsPerThousandViews) })}` : ''}</div>}
+          {ad.posters && <div className="mt-1 text-[14px] text-muted-foreground" data-testid={`posters-${ad.tid}`}>{tf('Printed billboards: {up} of {boards} up now · {days} poster-days so far, with photos under Your ads', { up: ad.posters.up, boards: ad.posters.boards, days: ad.posters.daysOnDisplay })}</div>}
+          {ad.pullReason && <div className="mt-2 text-[14px] text-destructive">{tf('Reason: {reason}', { reason: ad.pullReason })}</div>}
           {ad.topScreens.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{ad.topScreens.map((s) => <span key={s.screenId} className="rounded-full bg-muted px-3 py-1 text-[13px]">{s.name}, {s.area}: {s.plays}</span>)}</div>}
         </section>)}
     </>}
@@ -969,36 +970,36 @@ export function PricingAiPage() {
   const [error, setError] = useState('');
   const run = async () => {
     setBusy(true); setError('');
-    try { setResult(await hourlyPricing(form)); } catch (problem) { setError(problem instanceof Error ? problem.message : 'Pricing failed'); } finally { setBusy(false); }
+    try { setResult(await hourlyPricing(form)); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Pricing failed')); } finally { setBusy(false); }
   };
   const bands = (hours: HourPrice[], band: HourPrice['band']) => {
     const picked = hours.filter((h) => h.band === band);
-    return picked.length ? `${result?.currency ?? 'AED'} ${Math.min(...picked.map((h) => h.cpm))} to ${Math.max(...picked.map((h) => h.cpm))}` : '—';
+    return picked.length ? `${result?.currency ?? 'AED'} ${Math.min(...picked.map((h) => h.cpm))}–${Math.max(...picked.map((h) => h.cpm))}` : '—';
   };
-  return <Page testId="pricing-ai" title="AI pricing" intro="Get a fair price for every hour. You set the final price.">
+  return <Page testId="pricing-ai" title={t('AI pricing')} intro={t('Get a fair price for every hour. You set the final price.')}>
     <section className={`${card} grid gap-3 sm:grid-cols-[1fr_1fr_140px_140px_auto] sm:items-end`}>
-      <div><span className={label}>Type of place</span><select className={field} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{['Retail / Indoor', 'Mall', 'Transit / Metro', 'Airport', 'Office / Business', 'Fitness / Gym', 'Luxury / Premium', 'Outdoor / Roadside'].map((c) => <option key={c}>{c}</option>)}</select></div>
-      <div><span className={label}>Area</span><input className={field} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} maxLength={80} /></div>
-      <div><span className={label}>People per day</span><input type="number" min={0} className={field} value={form.footfall} onChange={(e) => setForm({ ...form, footfall: Number(e.target.value) })} /></div>
-      <div><span className={label}>Resolution</span><select className={field} value={form.resolution} onChange={(e) => setForm({ ...form, resolution: e.target.value })}><option>1920x1080</option><option>3840x2160</option><option>1080x1920</option></select></div>
-      <button className={primary} disabled={busy} onClick={() => void run()} data-testid="button-price">{busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Suggest prices</button>
+      <div><span className={label}>{t('Type of place')}</span><select className={field} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{['Retail / Indoor', 'Mall', 'Transit / Metro', 'Airport', 'Office / Business', 'Fitness / Gym', 'Luxury / Premium', 'Outdoor / Roadside'].map((c) => <option key={c} value={c}>{t(c)}</option>)}</select></div>
+      <div><span className={label}>{t('Area')}</span><input className={field} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} maxLength={80} /></div>
+      <div><span className={label}>{t('People per day')}</span><input type="number" min={0} className={field} value={form.footfall} onChange={(e) => setForm({ ...form, footfall: Number(e.target.value) })} /></div>
+      <div><span className={label}>{t('Resolution')}</span><select className={field} value={form.resolution} onChange={(e) => setForm({ ...form, resolution: e.target.value })}><option>1920x1080</option><option>3840x2160</option><option>1080x1920</option></select></div>
+      <button className={primary} disabled={busy} onClick={() => void run()} data-testid="button-price">{busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {t('Suggest prices')}</button>
     </section>
     <Problem text={error} />
     {result && <>
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
-        <Stat name="Floor price per 1,000 views" value={result.floor.suggestedCpm ? `${result.currency ?? 'AED'} ${result.floor.suggestedCpm}` : 'Set by hand'} />
-        <Stat name="Busy hours (weekdays)" value={<span className="text-[18px]">{bands(result.weekday, 'peak')}</span>} />
-        <Stat name="Quiet hours (weekdays)" value={<span className="text-[18px]">{bands(result.weekday, 'quiet')}</span>} />
+        <Stat name={t('Floor price per 1,000 views')} value={result.floor.suggestedCpm ? `${result.currency ?? 'AED'} ${result.floor.suggestedCpm}` : t('Set by hand')} />
+        <Stat name={t('Busy hours (weekdays)')} value={<span className="text-[18px]">{bands(result.weekday, 'peak')}</span>} />
+        <Stat name={t('Quiet hours (weekdays)')} value={<span className="text-[18px]">{bands(result.weekday, 'quiet')}</span>} />
       </div>
       <section className={`${card} space-y-5`}>
-        <HourBars title="Monday to Friday" hours={result.weekday} currency={result.currency ?? 'AED'} />
-        <HourBars title="Saturday and Sunday" hours={result.weekend} currency={result.currency ?? 'AED'} />
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary" />Busy</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/55" />Normal</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/25" />Quiet</span></div>
+        <HourBars title={t('Monday to Friday')} hours={result.weekday} currency={result.currency ?? 'AED'} />
+        <HourBars title={t('Saturday and Sunday')} hours={result.weekend} currency={result.currency ?? 'AED'} />
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground"><span><i className="me-1 inline-block h-2 w-3 rounded bg-primary" />{t('Busy')}</span><span><i className="me-1 inline-block h-2 w-3 rounded bg-primary/55" />{t('Normal')}</span><span><i className="me-1 inline-block h-2 w-3 rounded bg-primary/25" />{t('Quiet')}</span></div>
       </section>
       <section className={card}>
         <p className="text-[13px] leading-6">{result.explanation}</p>
         <ul className="mt-3 space-y-1 text-[14px] text-muted-foreground">{result.floor.adjustments.map((a) => <li key={a}>• {a}</li>)}</ul>
-        <div className="mt-3 text-[13px] text-muted-foreground">{result.note} {aiLabel(result.ai)}</div>
+        <div className="mt-3 text-[13px] text-muted-foreground">{result.note} {t(aiLabel(result.ai))}</div>
       </section>
     </>}
   </Page>;
@@ -1011,17 +1012,17 @@ export function ScreenHealthPage() {
   useEffect(() => { const timer = window.setInterval(() => void health.refresh(), 30_000); return () => window.clearInterval(timer); }, [health.refresh]);
   const tone = { good: 'text-emerald-500', attention: 'text-amber-500', problem: 'text-destructive' } as const;
   const word = { good: 'Fine', attention: 'Needs a look', problem: 'Fix now' } as const;
-  return <Page testId="screen-health" title="Screen health" intro="Which screens need a look. Updates every 30 seconds.">
+  return <Page testId="screen-health" title={t('Screen health')} intro={t('Which screens need a look. Updates every 30 seconds.')}>
     <Problem text={health.error} onRetry={health.refresh} />
     {!health.data ? (health.error ? null : <Loading />) : <>
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
-        <Stat name="Fine" value={health.data.counts.good} tone="good" />
-        <Stat name="Need a look" value={health.data.counts.attention} tone={health.data.counts.attention ? 'warn' : undefined} />
-        <Stat name="Fix now" value={health.data.counts.problem} tone={health.data.counts.problem ? 'bad' : undefined} />
+        <Stat name={t('Fine')} value={health.data.counts.good} tone="good" />
+        <Stat name={t('Need a look')} value={health.data.counts.attention} tone={health.data.counts.attention ? 'warn' : undefined} />
+        <Stat name={t('Fix now')} value={health.data.counts.problem} tone={health.data.counts.problem ? 'bad' : undefined} />
       </div>
       <Summary written={health.data} />
       <section className={card}><div className="divide-y divide-border">{health.data.screens.map((s) => <div key={s.id} className="py-3 text-[14px]">
-        <div className="flex flex-wrap items-center gap-3"><b className="min-w-0 flex-1">{s.name}</b><span className="text-muted-foreground">{s.format === 'printed' ? <>{s.area} · printed billboard · <Link href="/print-jobs" className="font-semibold text-primary">print jobs</Link></> : `${s.area} · ${s.playsThisWeek} plays this week · seen ${when(s.lastSeenAt)}`}</span><span className={`font-semibold ${tone[s.state]}`}>{word[s.state]}</span></div>
+        <div className="flex flex-wrap items-center gap-3"><b className="min-w-0 flex-1">{s.name}</b><span className="text-muted-foreground">{s.format === 'printed' ? <>{s.area} · {t('printed billboard')} · <Link href="/print-jobs" className="font-semibold text-primary">{t('print jobs')}</Link></> : `${s.area} · ${tf('{n} plays this week · seen {date}', { n: s.playsThisWeek, date: when(s.lastSeenAt) })}`}</span><span className={`font-semibold ${tone[s.state]}`}>{t(word[s.state])}</span></div>
         {s.reasons.map((r) => <div key={r.code} className="mt-1.5 flex gap-2 text-muted-foreground"><AlertTriangle size={13} className={`mt-0.5 shrink-0 ${r.level === 'problem' ? 'text-destructive' : 'text-amber-500'}`} /><span>{r.text} <span className="text-foreground">{r.fix}</span></span></div>)}
       </div>)}</div></section>
     </>}
@@ -1035,9 +1036,9 @@ function TicketThread({ ticket, onReply, team }: { ticket: Stored<Ticket>; onRep
   const [busy, setBusy] = useState(false);
   const send = async (close = false) => { setBusy(true); try { await onReply(text, close); setText(''); } finally { setBusy(false); } };
   return <div className="rounded-lg border border-border p-3 text-[14px]">
-    <div className="flex flex-wrap items-baseline justify-between gap-2"><b>{ticket.data.subject}</b><span className="text-muted-foreground">{team ? `${ticket.data.organizationName} · ` : ''}{ticket.status === 'answered' ? 'Answered' : ticket.status === 'closed' ? 'Closed' : 'Open'} · {when(ticket.updatedAt)}</span></div>
+    <div className="flex flex-wrap items-baseline justify-between gap-2"><b>{ticket.data.subject}</b><span className="text-muted-foreground">{team ? `${ticket.data.organizationName} · ` : ''}{ticket.status === 'answered' ? t('Answered') : ticket.status === 'closed' ? t('Closed') : t('Still open')} · {when(ticket.updatedAt)}</span></div>
     <div className="mt-2 space-y-2">{ticket.data.messages.map((m, index) => <div key={index} className={`rounded-lg p-2.5 ${m.from === 'team' ? 'bg-primary/8' : 'bg-muted'}`}><div className="text-[12px] font-semibold text-muted-foreground">{m.from === 'team' ? `ORKIVA · ${m.name}` : m.name} · {when(m.at)}</div><div className="mt-1 whitespace-pre-wrap">{m.text}</div></div>)}</div>
-    {ticket.status !== 'closed' && <div className="mt-2 flex flex-wrap gap-2"><input className={`${field} flex-1`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a reply" maxLength={2000} /><button className={primary} disabled={busy || !text.trim()} onClick={() => void send()}>Reply</button><button className={quiet} disabled={busy} onClick={() => void send(true)}>Close</button></div>}
+    {ticket.status !== 'closed' && <div className="mt-2 flex flex-wrap gap-2"><input className={`${field} flex-1`} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Write a reply')} maxLength={2000} /><button className={primary} disabled={busy || !text.trim()} onClick={() => void send()}>{t('Reply')}</button><button className={quiet} disabled={busy} onClick={() => void send(true)}>{t('Close')}</button></div>}
   </div>;
 }
 
@@ -1051,32 +1052,32 @@ export function HelpPage() {
   const [ticket, setTicket] = useState({ subject: '', message: '' });
   const ask = async () => {
     setBusy(true); setError('');
-    try { const next = await askSupport(question); setAnswer(next); if (!next.answered) setTicket({ subject: question.slice(0, 120), message: question }); } catch (problem) { setError(problem instanceof Error ? problem.message : 'Support could not answer'); } finally { setBusy(false); }
+    try { const next = await askSupport(question); setAnswer(next); if (!next.answered) setTicket({ subject: question.slice(0, 120), message: question }); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Support could not answer')); } finally { setBusy(false); }
   };
   const open = async () => {
     setError('');
-    try { await openTicket(ticket.subject, ticket.message); setTicket({ subject: '', message: '' }); await tickets.refresh(); } catch (problem) { setError(problem instanceof Error ? problem.message : 'The ticket could not be sent'); }
+    try { await openTicket(ticket.subject, ticket.message); setTicket({ subject: '', message: '' }); await tickets.refresh(); } catch (problem) { setError(problem instanceof Error ? problem.message : t('The ticket could not be sent')); }
   };
-  return <Page testId="help" title="Help" intro="Ask in English or Arabic. A person replies if the answer isn't here.">
+  return <Page testId="help" title={t('Help')} intro={t("Ask in English or Arabic. A person replies if the answer isn't here.")}>
     <section className={`${card} space-y-3`}>
       <form className="flex flex-col gap-2 min-[480px]:flex-row" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
-        <input className={field} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="e.g. How long does approval take?" maxLength={600} data-testid="input-support-question" />
-        <button className={primary} disabled={busy || question.trim().length < 2}>{busy ? <Loader2 size={14} className="animate-spin" /> : 'Ask'}</button>
+        <input className={field} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t('e.g. How long does approval take?')} maxLength={600} data-testid="input-support-question" />
+        <button className={primary} disabled={busy || question.trim().length < 2}>{busy ? <Loader2 size={14} className="animate-spin" /> : t('Ask')}</button>
       </form>
       <Problem text={error} />
-      {answer && <div className="rounded-lg bg-muted p-3 text-[13px] leading-6">{answer.answer}<div className="mt-2 text-[12px] text-muted-foreground">{aiLabel(answer.ai)}</div></div>}
+      {answer && <div className="rounded-lg bg-muted p-3 text-[13px] leading-6">{t(answer.answer)}<div className="mt-2 text-[12px] text-muted-foreground">{t(aiLabel(answer.ai))}</div></div>}
     </section>
     <div className="grid gap-5 lg:grid-cols-2">
       <section className={`${card} space-y-3`}>
-        <div className="text-[17px] font-semibold tracking-[-.02em]">Send a ticket to the team</div>
-        <input className={field} value={ticket.subject} onChange={(e) => setTicket({ ...ticket, subject: e.target.value })} placeholder="Subject" maxLength={120} />
-        <textarea className={field} rows={4} value={ticket.message} onChange={(e) => setTicket({ ...ticket, message: e.target.value })} placeholder="What do you need?" maxLength={2000} />
-        <button className={primary} disabled={!ticket.subject.trim() || ticket.message.trim().length < 5} onClick={() => void open()}>Send ticket</button>
-        <div className="space-y-2 pt-2">{(tickets.data ?? []).map((t) => <TicketThread key={t.id} ticket={t} team={false} onReply={async (text, close) => { await replyTicket(t.id, text, close); await tickets.refresh(); }} />)}</div>
+        <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Send a ticket to the team')}</div>
+        <input className={field} value={ticket.subject} onChange={(e) => setTicket({ ...ticket, subject: e.target.value })} placeholder={t('Subject')} maxLength={120} />
+        <textarea className={field} rows={4} value={ticket.message} onChange={(e) => setTicket({ ...ticket, message: e.target.value })} placeholder={t('What do you need?')} maxLength={2000} />
+        <button className={primary} disabled={!ticket.subject.trim() || ticket.message.trim().length < 5} onClick={() => void open()}>{t('Send ticket')}</button>
+        <div className="space-y-2 pt-2">{(tickets.data ?? []).map((row) => <TicketThread key={row.id} ticket={row} team={false} onReply={async (text, close) => { await replyTicket(row.id, text, close); await tickets.refresh(); }} />)}</div>
       </section>
       <section className={card}>
-        <div className="text-[17px] font-semibold tracking-[-.02em]">Common questions</div>
-        <div className="mt-2 divide-y divide-border">{(articles.data ?? []).map((a) => <details key={a.id} className="py-2.5 text-[14px]"><summary className="cursor-pointer font-semibold">{a.question}</summary><p className="mt-1.5 leading-5 text-muted-foreground">{a.answer}</p></details>)}</div>
+        <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Common questions')}</div>
+        <div className="mt-2 divide-y divide-border">{(articles.data ?? []).map((a) => <details key={a.id} className="py-2.5 text-[14px]"><summary className="cursor-pointer font-semibold">{t(a.question)}</summary><p className="mt-1.5 leading-5 text-muted-foreground">{t(a.answer)}</p></details>)}</div>
       </section>
     </div>
   </Page>;
@@ -1087,11 +1088,11 @@ export function HelpPage() {
 export function SupportInboxPage() {
   const [status, setStatus] = useState('open');
   const tickets = useLoad(() => listTickets(status).then((r) => r.tickets), [status]);
-  return <Page testId="support-inbox" title="Support inbox" intro="Questions the help articles didn't answer.">
-    <div className="flex flex-wrap gap-2">{[['open', 'Waiting for us'], ['answered', 'Answered'], ['closed', 'Closed']].map(([value, name]) => <button key={value} className={status === value ? primary : quiet} onClick={() => setStatus(value!)}>{name}</button>)}</div>
+  return <Page testId="support-inbox" title={t('Support inbox')} intro={t("Questions the help articles didn't answer.")}>
+    <div className="flex flex-wrap gap-2">{[['open', 'Waiting for us'], ['answered', 'Answered'], ['closed', 'Closed']].map(([value, name]) => <button key={value} className={status === value ? primary : quiet} onClick={() => setStatus(value!)}>{t(name!)}</button>)}</div>
     <Problem text={tickets.error} onRetry={tickets.refresh} />
-    {!tickets.data ? (tickets.error ? null : <Loading />) : tickets.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">Nothing here.</p></div>
-      : <div className="space-y-3">{tickets.data.map((t) => <TicketThread key={t.id} ticket={t} team onReply={async (text, close) => { await replyTicket(t.id, text, close); await tickets.refresh(); }} />)}</div>}
+    {!tickets.data ? (tickets.error ? null : <Loading />) : tickets.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{t('Nothing here.')}</p></div>
+      : <div className="space-y-3">{tickets.data.map((row) => <TicketThread key={row.id} ticket={row} team onReply={async (text, close) => { await replyTicket(row.id, text, close); await tickets.refresh(); }} />)}</div>}
   </Page>;
 }
 
@@ -1101,9 +1102,9 @@ function CompanyCheckNotice() {
   const view = check.data;
   if (!view || !view.required || view.status === 'verified') return null;
   const text = view.status === 'waiting'
-    ? "The ORKIVA team is still checking your company. You can prepare the ad now and send it once it's verified."
-    : view.status === 'refused' ? "Your company document wasn't accepted. Send it again before you send ads."
-    : view.status === 'expired' ? 'Your company document has expired. Send the renewed one before you send ads.'
-    : 'Before your first ad, send your trade licence or commercial registration. The ORKIVA team checks it once.';
-  return <p className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-[14px]" data-testid="company-check-notice">{text} {view.status !== 'waiting' && <Link href="/billing" className="font-semibold text-primary">Send it under Bills</Link>}</p>;
+    ? t("The ORKIVA team is still checking your company. You can prepare the ad now and send it once it's verified.")
+    : view.status === 'refused' ? t("Your company document wasn't accepted. Send it again before you send ads.")
+    : view.status === 'expired' ? t('Your company document has expired. Send the renewed one before you send ads.')
+    : t('Before your first ad, send your trade licence or commercial registration. The ORKIVA team checks it once.');
+  return <p className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-[14px]" data-testid="company-check-notice">{text} {view.status !== 'waiting' && <Link href="/billing" className="font-semibold text-primary">{t('Send it under Bills')}</Link>}</p>;
 }

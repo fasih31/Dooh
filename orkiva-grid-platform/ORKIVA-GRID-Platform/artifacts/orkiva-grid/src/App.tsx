@@ -70,7 +70,7 @@ import type {
   GridOverview,
 } from "@workspace/api-client-react";
 import { Link, Redirect, Route, Switch, useLocation, useParams } from "wouter";
-import { basePath, dirOf, isArabicPath, isLocalized } from "@/lib/site-lang";
+import { basePath, dirOf, isArabicPath, isLocalized, t, tf } from "@/lib/site-lang";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -1015,7 +1015,7 @@ function ActivityList({
   compact?: boolean;
 }) {
   return (
-    <div className="relative space-y-1 before:absolute before:bottom-3 before:left-[13px] before:top-3 before:w-px before:bg-border">
+    <div className="relative space-y-1 before:absolute before:bottom-3 before:start-[13px] before:top-3 before:w-px before:bg-border">
       {items.map((item) => (
         <div
           key={item.id}
@@ -1703,8 +1703,8 @@ function Marketplace() {
     <div className="mx-auto max-w-[1440px]">
       <PageIntro
         eyebrow="Supply / live inventory discovery"
-        title="Marketplace"
-        description="Discover verified screens by real-world location, current openings, quality, and the conditions that make an impression count."
+        title={t("Marketplace")}
+        description={t("Discover verified screens by real-world location, current openings, quality, and the conditions that make an impression count.")}
         action={
           <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm">
             <button
@@ -1716,7 +1716,7 @@ function Marketplace() {
                   : "text-muted-foreground",
               )}
             >
-              Inventory cards
+              {t("Inventory cards")}
             </button>
             <button
               onClick={() => setView("map")}
@@ -1728,7 +1728,7 @@ function Marketplace() {
                   : "text-muted-foreground",
               )}
             >
-              Live map
+              {t("Live map")}
             </button>
           </div>
         }
@@ -1752,14 +1752,14 @@ function Marketplace() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 data-testid="input-search-assets"
-                placeholder="Search venue, city, or screen ID..."
+                placeholder={t("Search venue, city, or screen ID...")}
                 className="w-full bg-transparent text-[12px] outline-none placeholder:text-muted-foreground"
               />
             </div>
             <div className="flex items-center gap-2 overflow-x-auto rounded-lg border border-border bg-card p-1 shadow-sm">
               <SlidersHorizontal
                 size={14}
-                className="ml-2 text-muted-foreground"
+                className="ms-2 text-muted-foreground"
               />
               {categories.map((item) => (
                 <button
@@ -1775,7 +1775,7 @@ function Marketplace() {
                       : "text-muted-foreground hover:bg-secondary",
                   )}
                 >
-                  {item}
+                  {item === "All inventory" ? t("All inventory") : item}
                 </button>
               ))}
             </div>
@@ -1789,11 +1789,13 @@ function Marketplace() {
                 <Layers3 size={16} />
               </div>
               <div>
-                <div className="text-[12px] font-semibold">Plan basket</div>
+                <div className="text-[12px] font-semibold">{t("Plan basket")}</div>
                 <div className="mt-0.5 text-[13px] text-muted-foreground">
                   {plannedIds.length
-                    ? `${plannedIds.length} verified screen${plannedIds.length === 1 ? "" : "s"} selected for availability review.`
-                    : "Select verified screens to compare availability and build a plan."}
+                    ? plannedIds.length === 1
+                      ? t("1 verified screen selected for availability review.")
+                      : tf("{n} verified screens selected for availability review.", { n: plannedIds.length })
+                    : t("Select verified screens to compare availability and build a plan.")}
                 </div>
               </div>
             </div>
@@ -1803,7 +1805,7 @@ function Marketplace() {
                 data-testid="button-clear-plan"
                 className="self-start rounded-md border border-border bg-card px-3 py-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground sm:self-auto"
               >
-                Clear selection
+                {t("Clear selection")}
               </button>
             )}
           </div>
@@ -1812,8 +1814,7 @@ function Marketplace() {
               data-testid="status-assets-error"
               className="mb-4 rounded-lg border border-orange-500/20 bg-orange-500/10 px-4 py-3 text-[12px] text-orange-800 dark:text-orange-200"
             >
-              Inventory is unavailable. No unverified fallback supply is being
-              displayed.
+              {t("Inventory is unavailable. No unverified fallback supply is being displayed.")}
             </div>
           )}
           {assetsQuery.isLoading && (
@@ -1833,10 +1834,10 @@ function Marketplace() {
             >
               <Compass size={26} className="mx-auto text-muted-foreground" />
               <h3 className="mt-3 text-[14px] font-semibold">
-                No inventory matches that route
+                {t("No inventory matches that route")}
               </h3>
               <p className="mt-1 text-[13px] text-muted-foreground">
-                Try a different city, venue, or category.
+                {t("Try a different city, venue, or category.")}
               </p>
             </div>
           )}
@@ -1888,11 +1889,11 @@ function AssetArt({ asset }: { asset: Asset }) {
           </div>
         </div>
       </div>
-      <div className="absolute left-3 top-3 flex items-center gap-1.5 rounded bg-sidebar/80 px-2 py-1 text-[12px] text-sidebar-primary">
+      <div className="absolute start-3 top-3 flex items-center gap-1.5 rounded bg-sidebar/80 px-2 py-1 text-[12px] text-sidebar-primary">
         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
         {asset.status}
       </div>
-      <div className="absolute bottom-3 right-3 rounded bg-sidebar/80 px-2 py-1 text-[12px] text-sidebar-foreground/65">
+      <div className="absolute bottom-3 end-3 rounded bg-sidebar/80 px-2 py-1 text-[12px] text-sidebar-foreground/65">
         {asset.id}
       </div>
     </div>
@@ -1934,21 +1935,21 @@ function AssetCard({
           <div className="mt-4 grid grid-cols-3 gap-2 border-y border-border/70 py-3">
             <div>
               <div className="text-[13px]">{asset.uptime}%</div>
-              <div className="text-[12px] text-muted-foreground">uptime</div>
+              <div className="text-[12px] text-muted-foreground">{t("uptime")}</div>
             </div>
             <div>
               <div className="text-[13px]">
                 {formatCompact(asset.footfall)}
               </div>
               <div className="text-[12px] text-muted-foreground">
-                daily footfall
+                {t("daily footfall")}
               </div>
             </div>
             <div>
               <div className="text-[13px]">
                 AED {asset.cpm.toFixed(2)}
               </div>
-              <div className="text-[12px] text-muted-foreground">CPM</div>
+              <div className="text-[12px] text-muted-foreground">{t("CPM")}</div>
             </div>
           </div>
           <div className="mt-3 flex items-center justify-between">
@@ -1958,7 +1959,7 @@ function AssetCard({
             </span>
             {asset.verified && (
               <span className="flex items-center gap-1 text-[12px] font-medium text-emerald-700 dark:text-emerald-300">
-                <ShieldCheck size={12} /> verified
+                <ShieldCheck size={12} /> {t("verified")}
               </span>
             )}
           </div>
@@ -1977,7 +1978,7 @@ function AssetCard({
             )}
           >
             <Check size={13} />
-            {planned ? "Added to plan" : "Add to plan"}
+            {planned ? t("Added to plan") : t("Add to plan")}
           </button>
         </div>
       )}
@@ -2003,17 +2004,16 @@ function AssetDetail() {
         <div className="rounded-2xl border border-border bg-card p-8 text-center">
           <ShieldCheck size={24} className="mx-auto text-primary" />
           <h1 className="mt-4 text-[22px] font-semibold">
-            Screen Passport is unavailable
+            {t("Screen Passport is unavailable")}
           </h1>
           <p className="mt-2 text-[13px] leading-5 text-muted-foreground">
-            This inventory record does not exist or is not available to the
-            current marketplace session.
+            {t("This inventory record does not exist or is not available to the current marketplace session.")}
           </p>
           <Link
             href="/marketplace"
             className="mt-5 inline-flex rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground"
           >
-            Return to marketplace
+            {t("Return to marketplace")}
           </Link>
         </div>
       </div>
@@ -2026,10 +2026,10 @@ function AssetDetail() {
           data-testid="link-back-marketplace"
           className="hover:text-foreground"
         >
-          Marketplace
+          {t("Marketplace")}
         </Link>
-        <ChevronRight size={12} />
-        <span>Screen passport</span>
+        <ChevronRight size={12} className="rtl:rotate-180" />
+        <span>{t("Screen passport")}</span>
       </div>
       <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
@@ -2037,7 +2037,7 @@ function AssetDetail() {
             <StatusPill status={asset.status} />
             {asset.verified && (
               <span className="flex items-center gap-1 text-[12px] text-emerald-700 dark:text-emerald-300">
-                <ShieldCheck size={12} /> VERIFIED OWNER DATA
+                <ShieldCheck size={12} /> {t("VERIFIED OWNER DATA")}
               </span>
             )}
           </div>
@@ -2056,7 +2056,7 @@ function AssetDetail() {
           data-testid="button-request-asset"
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground"
         >
-          <Plus size={14} /> Add to plan
+          <Plus size={14} /> {t("Add to plan")}
         </button>
       </div>
       {assetQuery.isError && (
@@ -2064,7 +2064,7 @@ function AssetDetail() {
           data-testid="status-asset-error"
           className="mb-5 rounded-lg border border-orange-500/20 bg-orange-500/10 px-4 py-3 text-[12px] text-orange-800 dark:text-orange-200"
         >
-          Passport refresh delayed. Displaying indexed asset details.
+          {t("Passport refresh delayed. Displaying indexed asset details.")}
         </div>
       )}
       <div className="grid gap-5 lg:grid-cols-[.9fr_1.1fr]">
@@ -2072,14 +2072,14 @@ function AssetDetail() {
           <AssetArt asset={asset} />
           <div className="p-5 text-sidebar-foreground">
             <div className="text-[12px] font-medium text-sidebar-primary">
-              Passport confidence
+              {t("Passport confidence")}
             </div>
             <div className="mt-2 flex items-end gap-2">
               <div className="text-[30px] tracking-[-.12em] text-sidebar-primary">
                 {asset.score}
               </div>
               <div className="mb-2 text-[13px] text-sidebar-foreground/50">
-                / 100 quality score
+                {t("/ 100 quality score")}
               </div>
             </div>
             <div className="mt-4 h-1.5 rounded-full bg-sidebar-foreground/10">
@@ -2089,16 +2089,14 @@ function AssetDetail() {
               />
             </div>
             <p className="mt-5 text-[13px] leading-5 text-sidebar-foreground/60">
-              Score combines uptime, proof recency, environment quality, and
-              owner-supplied telemetry. It is not a forecast of campaign
-              outcomes.
+              {t("Score combines uptime, proof recency, environment quality, and owner-supplied telemetry. It is not a forecast of campaign outcomes.")}
             </p>
           </div>
         </section>
         <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-6">
           <SectionHeading
             eyebrow="Screen passport / technical record"
-            title="What this screen can prove"
+            title={t("What this screen can prove")}
           />
           <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
             {[
@@ -2107,11 +2105,11 @@ function AssetDetail() {
               ["Average uptime", `${asset.uptime}%`],
               ["Daily footfall", formatCompact(asset.footfall)],
               ["Indicative CPM", `AED ${asset.cpm.toFixed(2)}`],
-              ["Evidence freshness", "14 minutes"],
+              ["Evidence freshness", t("14 minutes")],
             ].map(([label, value]) => (
               <div key={label} className="border-b border-border/70 pb-3">
                 <div className="text-[12px] text-muted-foreground">
-                  {label}
+                  {t(label)}
                 </div>
                 <div
                   data-testid={`text-asset-${label.toLowerCase().replace(/\s/g, "-")}`}
@@ -2124,7 +2122,7 @@ function AssetDetail() {
           </div>
           <div className="mt-7">
             <div className="mb-3 text-[12px] text-muted-foreground">
-              Capabilities
+              {t("Capabilities")}
             </div>
             <div className="flex flex-wrap gap-2">
               {asset.capabilities.map((capability) => (
@@ -2141,10 +2139,10 @@ function AssetDetail() {
             <CheckCircle2 size={17} className="shrink-0 text-emerald-600" />
             <div>
               <div className="text-[13px] font-semibold">
-                Owner telemetry verified
+                {t("Owner telemetry verified")}
               </div>
               <div className="mt-1 text-[13px] text-muted-foreground">
-                Validated within the current evidence freshness window
+                {t("Validated within the current evidence freshness window")}
               </div>
             </div>
           </div>
@@ -2153,10 +2151,10 @@ function AssetDetail() {
       <section className="mt-5 rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-6">
         <SectionHeading
           eyebrow="Campaign-dependent intelligence"
-          title="Why this asset fits the Dubai Marina store-visit plan"
+          title={t("Why this asset fits the Dubai Marina store-visit plan")}
           action={
             <span className="rounded-full bg-accent/20 px-2.5 py-1 text-[12px] text-primary">
-              MATCH {Math.min(98, asset.score + 2)} / 100
+              {tf("MATCH {n} / 100", { n: Math.min(98, asset.score + 2) })}
             </span>
           }
         />
@@ -2170,7 +2168,7 @@ function AssetDetail() {
             <div key={label} className="rounded-lg bg-secondary/55 p-3">
               <div className="flex items-center justify-between">
                 <span className="text-[12px] text-muted-foreground">
-                  {label}
+                  {t(label)}
                 </span>
                 <span className="text-[12px] text-primary">
                   {score}
@@ -2183,24 +2181,22 @@ function AssetDetail() {
                 />
               </div>
               <div className="mt-2 text-[12px] text-muted-foreground">
-                {detail}
+                {t(detail)}
               </div>
             </div>
           ))}
         </div>
         <div className="mt-4 flex flex-col justify-between gap-3 rounded-lg border border-primary/20 bg-accent/10 p-4 sm:flex-row sm:items-center">
           <p className="max-w-3xl text-[13px] leading-5 text-muted-foreground">
-            <b className="text-foreground">Campaign-specific score.</b> This
-            rank applies to the current store-visit objective, Dubai Marina
-            geography, evening daypart, evidence requirements, and budget. A
-            different brief can produce a different rank.
+            <b className="text-foreground">{t("Campaign-specific score.")}</b>{" "}
+            {t("This rank applies to the current store-visit objective, Dubai Marina geography, evening daypart, evidence requirements, and budget. A different brief can produce a different rank.")}
           </p>
           <Link
             href="/planner"
             data-testid="link-asset-to-planner"
             className="shrink-0 text-[13px] font-semibold text-primary"
           >
-            Compare in planner →
+            {t("Compare in planner →")}
           </Link>
         </div>
       </section>
@@ -2219,8 +2215,8 @@ function ActivityPage() {
   return (
     <div className="mx-auto max-w-[1100px]">
       <PageIntro
-        title="Activity"
-        description="What happened, when, and how sure we are."
+        title={t("Activity")}
+        description={t("What happened, when, and how sure we are.")}
       />
       <div className="mb-5 flex items-center gap-2 overflow-x-auto">
         {["all", "evidence", "ai", "booking", "device"].map((item) => (
@@ -2235,7 +2231,7 @@ function ActivityPage() {
                 : "border border-border bg-card text-muted-foreground hover:bg-secondary",
             )}
           >
-            {item === "all" ? "All events" : item}
+            {t(({ all: "All events", evidence: "Evidence", ai: "AI", booking: "Booking", device: "Device" } as Record<string, string>)[item] ?? item)}
           </button>
         ))}
       </div>
@@ -2243,12 +2239,13 @@ function ActivityPage() {
         <div className="mb-7 flex items-center justify-between border-b border-border pb-4">
           <div>
             <h2 className="mt-1 text-[16px] font-semibold">
-              What happened
+              {t("What happened")}
             </h2>
           </div>
           <button
             onClick={() => activityQuery.refetch()}
             data-testid="button-refresh-activity"
+            aria-label={t("Refresh")}
             className="rounded-lg border border-border p-2 text-muted-foreground hover:text-foreground"
           >
             <RefreshCw
@@ -2273,7 +2270,7 @@ function ActivityPage() {
             data-testid="empty-activity"
             className="py-16 text-center text-[12px] text-muted-foreground"
           >
-            Nothing here yet for this filter.
+            {t("Nothing here yet for this filter.")}
           </div>
         )}
       </section>
@@ -2311,75 +2308,75 @@ function Settings() {
   return (
     <div className="mx-auto max-w-[980px]">
       <PageIntro
-        title="Settings"
-        description="Your account, your privacy, and how ORKIVA works for your company."
+        title={t("Settings")}
+        description={t("Your account, your privacy, and how ORKIVA works for your company.")}
         action={
           saved ? (
             <span data-testid="status-settings-saved" className="flex items-center gap-2 text-[13px] font-medium text-emerald-700 dark:text-emerald-300">
-              <Check size={15} /> Saved
+              <Check size={15} /> {t("Saved")}
             </span>
           ) : undefined
         }
       />
       <div className="grid gap-6 lg:grid-cols-[200px_1fr]">
-        <nav aria-label="Settings sections" className="hidden lg:block">
+        <nav aria-label={t("Settings sections")} className="hidden lg:block">
           <ul className="sticky top-20 space-y-0.5">
             {sections.map(([href, label]) => (
-              <li key={href}><a href={href} className="block rounded-lg px-3 py-2 text-[13px] text-muted-foreground transition hover:bg-muted hover:text-foreground">{label}</a></li>
+              <li key={href}><a href={href} className="block rounded-lg px-3 py-2 text-[13px] text-muted-foreground transition hover:bg-muted hover:text-foreground">{t(label)}</a></li>
             ))}
           </ul>
         </nav>
         <div className="space-y-5">
           <section id="profile" className={card} data-testid="profile-access-summary">
             <h2 className="text-[16px] font-semibold">{identity.name}</h2>
-            <p className="mt-1 text-[13px] text-muted-foreground">Your role is set by your company's owner or by ORKIVA, so it can't be changed here.</p>
+            <p className="mt-1 text-[13px] text-muted-foreground">{t("Your role is set by your company's owner or by ORKIVA, so it can't be changed here.")}</p>
             <dl className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
               {[
-                ["Email", identity.email || "Managed by your company"],
+                ["Email", identity.email || t("Managed by your company")],
                 ["Role", session?.role ?? role],
                 ["Company", session?.organizationName ?? identity.organization],
-                ["Area", session ? ({ brands: "Brand and campaigns", owners: "Screen owner", government: "Government review", team: "ORKIVA team" } as const)[spaceOf(session)] : "Not available"],
+                ["Area", session ? t(({ brands: "Brand and campaigns", owners: "Screen owner", government: "Government review", team: "ORKIVA team" } as const)[spaceOf(session)]) : t("Not available")],
               ].map(([label, value]) => (
                 <div key={label}>
-                  <dt className="text-[12px] text-muted-foreground">{label}</dt>
+                  <dt className="text-[12px] text-muted-foreground">{t(label)}</dt>
                   <dd className="mt-1 break-words text-[14px]">{value}</dd>
                 </div>
               ))}
             </dl>
             {portal === "admin" && (
               <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-[13px] leading-5 text-muted-foreground">You can open every part of the platform. Big changes ask you to confirm, and every change is recorded.</p>
-                <Link href="/activity" className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-primary hover:underline">See the record <ChevronRight size={13} /></Link>
+                <p className="text-[13px] leading-5 text-muted-foreground">{t("You can open every part of the platform. Big changes ask you to confirm, and every change is recorded.")}</p>
+                <Link href="/activity" className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-primary hover:underline">{t("See the record")} <ChevronRight size={13} className="rtl:rotate-180" /></Link>
               </div>
             )}
           </section>
           <PrivacySecurity />
           <section id="workspace" className={card}>
-            <h2 className="text-[16px] font-semibold">Company</h2>
+            <h2 className="text-[16px] font-semibold">{t("Company")}</h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <Field label="Company name">
+              <Field label={t("Company name")}>
                 <input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} data-testid="input-workspace-name" className="field" />
               </Field>
-              <Field label="Main country">
+              <Field label={t("Main country")}>
                 <input value={primaryMarket} onChange={(event) => setPrimaryMarket(event.target.value)} data-testid="input-primary-market" className="field" />
               </Field>
             </div>
           </section>
           <section id="ai" className={card}>
-            <h2 className="text-[16px] font-semibold">AI suggestions</h2>
-            <p className="mt-1 text-[13px] text-muted-foreground">The AI only suggests. You decide every booking and every payment.</p>
+            <h2 className="text-[16px] font-semibold">{t("AI suggestions")}</h2>
+            <p className="mt-1 text-[13px] text-muted-foreground">{t("The AI only suggests. You decide every booking and every payment.")}</p>
             <div className="mt-5 space-y-6">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-[14px] font-medium">Use only confirmed results</div>
-                  <div className="mt-1 text-[13px] leading-5 text-muted-foreground">Suggest changes only from plays the screens have confirmed, not from estimates.</div>
+                  <div className="text-[14px] font-medium">{t("Use only confirmed results")}</div>
+                  <div className="mt-1 text-[13px] leading-5 text-muted-foreground">{t("Suggest changes only from plays the screens have confirmed, not from estimates.")}</div>
                 </div>
-                <button type="button" onClick={() => setPolicy(!policy)} data-testid="button-toggle-evidence-policy" aria-pressed={policy} aria-label="Use only confirmed results" className={toggle(policy)}>
+                <button type="button" onClick={() => setPolicy(!policy)} data-testid="button-toggle-evidence-policy" aria-pressed={policy} aria-label={t("Use only confirmed results")} className={toggle(policy)}>
                   <span className={knob(policy)} />
                 </button>
               </div>
               <div>
-                <div className="text-[14px] font-medium">How sure the AI should be</div>
+                <div className="text-[14px] font-medium">{t("How sure the AI should be")}</div>
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   {[
                     ["conservative", "Careful", "Fewer, surer ideas"],
@@ -2392,10 +2389,10 @@ function Settings() {
                       onClick={() => setConfidence(value as WorkspacePreferences["confidence"])}
                       data-testid={`button-confidence-${value}`}
                       aria-pressed={confidence === value}
-                      className={cn("rounded-lg border p-3 text-left transition-colors", confidence === value ? "border-primary bg-primary/5" : "border-border hover:bg-muted")}
+                      className={cn("rounded-lg border p-3 text-start transition-colors", confidence === value ? "border-primary bg-primary/5" : "border-border hover:bg-muted")}
                     >
-                      <div className="text-[14px] font-medium">{label}</div>
-                      <div className="mt-1 text-[12px] text-muted-foreground">{detail}</div>
+                      <div className="text-[14px] font-medium">{t(label)}</div>
+                      <div className="mt-1 text-[12px] text-muted-foreground">{t(detail)}</div>
                     </button>
                   ))}
                 </div>
@@ -2403,7 +2400,7 @@ function Settings() {
             </div>
           </section>
           <section id="emails" className={card}>
-            <h2 className="text-[16px] font-semibold">Emails</h2>
+            <h2 className="text-[16px] font-semibold">{t("Emails")}</h2>
             <div className="mt-5 space-y-5">
               {[
                 ["An ad needs attention", "When an ad stops playing as planned"],
@@ -2414,8 +2411,8 @@ function Settings() {
                 return (
                   <label key={label} className="flex cursor-pointer items-center justify-between gap-4">
                     <div>
-                      <div className="text-[14px] font-medium">{label}</div>
-                      <div className="mt-1 text-[13px] text-muted-foreground">{detail}</div>
+                      <div className="text-[14px] font-medium">{t(label)}</div>
+                      <div className="mt-1 text-[13px] text-muted-foreground">{t(detail)}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -2440,9 +2437,9 @@ function Settings() {
               data-testid="button-save-settings"
               className="rounded-lg bg-primary px-5 py-2.5 text-[13px] font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
             >
-              {savePreferencesMutation.isPending ? "Saving…" : "Save changes"}
+              {savePreferencesMutation.isPending ? t("Saving…") : t("Save changes")}
             </button>
-            <span className="text-[12px] text-muted-foreground">Saves company, AI and email choices.</span>
+            <span className="text-[12px] text-muted-foreground">{t("Saves company, AI and email choices.")}</span>
           </div>
           {savePreferencesMutation.isError && <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-[13px] text-destructive">{savePreferencesMutation.error.message}</div>}
         </div>
@@ -2455,17 +2452,17 @@ function NotFound() {
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center">
       <h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
-        This page isn't here.
+        {t("This page isn't here.")}
       </h1>
       <p className="mt-2 text-[15px] text-muted-foreground">
-        The link may be old, or the page has moved.
+        {t("The link may be old, or the page has moved.")}
       </p>
       <Link
         href="/"
         data-testid="link-return-command-center"
         className="mt-6 rounded-lg bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground hover:opacity-90"
       >
-        Go to home
+        {t("Go to home")}
       </Link>
     </div>
   );
@@ -2533,7 +2530,7 @@ function ProtectedArea({
         <div className="text-center">
           <Loader2 className="mx-auto animate-spin text-muted-foreground" size={24} />
           <div className="mt-3 text-[13px] text-muted-foreground">
-            Verifying workspace authority
+            {t("Verifying workspace authority")}
           </div>
         </div>
       </div>
@@ -2549,16 +2546,16 @@ function ProtectedArea({
           <div className="w-full text-center">
             <ShieldCheck size={22} strokeWidth={1.6} className="mx-auto text-muted-foreground" />
             <h1 className="mt-4 text-[22px] font-semibold tracking-[-.02em]">
-              This page isn't part of your role
+              {t("This page isn't part of your role")}
             </h1>
             <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
-              You're signed in, but your role can't open this page. Ask your workspace owner if you need it.
+              {t("You're signed in, but your role can't open this page. Ask your workspace owner if you need it.")}
             </p>
             <Link
               href={session.homePath}
               className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground hover:opacity-90"
             >
-              Go to your home <ChevronRight size={14} />
+              {t("Go to your home")} <ChevronRight size={14} className="rtl:rotate-180" />
             </Link>
           </div>
         </div>
@@ -2573,7 +2570,7 @@ function MobileRoute() {
     return (
       <div className="mobile-pwa-loading">
         <Loader2 className="animate-spin text-primary" size={22} />
-        <span>Preparing mobile command</span>
+        <span>{t("Preparing mobile command")}</span>
       </div>
     );
   if (status === "anonymous") return <MobilePwaLanding />;
@@ -2593,7 +2590,7 @@ function MarketplaceExperience({ allowed }: { allowed: PortalId[] }) {
         <div className="text-center">
           <Loader2 className="mx-auto animate-spin text-muted-foreground" size={24} />
           <div className="mt-3 text-[13px] text-muted-foreground">
-            Preparing marketplace
+            {t("Preparing marketplace")}
           </div>
         </div>
       </div>
@@ -3272,7 +3269,7 @@ export default App;
 
 function PageLoading() {
   return (
-    <div role="status" aria-label="Loading" className="flex min-h-[40vh] items-center justify-center">
+    <div role="status" aria-label={t("Loading")} className="flex min-h-[40vh] items-center justify-center">
       <span className="h-5 w-5 animate-spin rounded-full border-2 border-border border-t-foreground" />
     </div>
   );

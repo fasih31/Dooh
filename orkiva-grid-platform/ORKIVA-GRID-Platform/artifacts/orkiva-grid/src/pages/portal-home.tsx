@@ -24,6 +24,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Link } from "wouter";
+import { t, tf } from "@/lib/site-lang";
 import { AccessDenied } from "@/components/portal-shell";
 import { getScreenOS, type ScreenOSState } from "@/lib/screenos-client";
 import {
@@ -737,56 +738,56 @@ function gridConfig(
     portal === "agency"
       ? [
           {
-            label: "Assigned campaigns",
+            label: t("Assigned campaigns"),
             value: String(campaigns.length),
-            delta: `${liveCampaigns} active or scheduled`,
+            delta: tf("{n} active or scheduled", { n: liveCampaigns }),
             icon: Target,
             tone: liveCampaigns ? "live" : undefined,
           },
           {
-            label: "Managed investment",
+            label: t("Managed investment"),
             value: compactMoney(totalBudget),
-            delta: "Verified relationship scope",
+            delta: t("Verified relationship scope"),
             icon: CircleDollarSign,
           },
           {
-            label: "Recorded spend",
+            label: t("Recorded spend"),
             value: compactMoney(overview?.totalSpend ?? 0),
-            delta: "Across visible campaigns",
+            delta: t("Across visible campaigns"),
             icon: BarChart3,
           },
           {
-            label: "Evidence rate",
+            label: t("Evidence rate"),
             value: `${(overview?.evidenceRate ?? 0).toFixed(1)}%`,
-            delta: `${campaigns.filter((campaign) => campaign.evidence === "Verified").length} verified`,
+            delta: tf("{n} verified", { n: campaigns.filter((campaign) => campaign.evidence === "Verified").length }),
             icon: ShieldCheck,
             tone: overview?.evidenceRate ? "live" : undefined,
           },
         ]
       : [
           {
-            label: "Active campaigns",
+            label: t("Active campaigns"),
             value: String(overview?.activeCampaigns ?? 0),
-            delta: `${campaigns.length} in ${session.organizationName}`,
+            delta: tf("Campaigns in {organization}: {n}", { n: campaigns.length, organization: session.organizationName }),
             icon: Target,
             tone: overview?.activeCampaigns ? "live" : undefined,
           },
           {
-            label: "Spend this month",
+            label: t("Spend this month"),
             value: compactMoney(overview?.totalSpend ?? 0),
-            delta: "Organization scoped",
+            delta: t("Organization scoped"),
             icon: CircleDollarSign,
           },
           {
-            label: "Verified reach",
+            label: t("Verified reach"),
             value: compact(overview?.totalReach ?? 0),
-            delta: `${overview?.liveScreens ?? 0} live screens`,
+            delta: tf("Live screens: {n}", { n: overview?.liveScreens ?? 0 }),
             icon: Radar,
           },
           {
-            label: "Evidence rate",
+            label: t("Evidence rate"),
             value: `${(overview?.evidenceRate ?? 0).toFixed(1)}%`,
-            delta: "Declared methodology",
+            delta: t("Declared methodology"),
             icon: ShieldCheck,
             tone: overview?.evidenceRate ? "live" : undefined,
           },
@@ -799,7 +800,7 @@ function gridConfig(
         ? overview.greeting
         : base.title,
     metrics,
-    columns: ["Campaign", "Status", "Investment", "Evidence"],
+    columns: [t("Campaign"), t("Status"), t("Investment"), t("Evidence")],
     rows: campaigns
       .slice(0, 6)
       .map((campaign) => [
@@ -832,7 +833,7 @@ function screenConfig(
     "metrics" | "columns" | "rows" | "intelligence" | "queue"
   > = {
     metrics: [],
-    columns: ["Item", "Scope", "Signal", "State"],
+    columns: [t("Item"), t("Scope"), t("Signal"), t("State")],
     rows: [],
     intelligence: [],
     queue: [],
@@ -844,37 +845,37 @@ function screenConfig(
     return {
       ...base,
       title: assets.length
-        ? `Your network is ${state.publisher.occupancy}% occupied.`
-        : "No inventory is assigned to this organization yet.",
+        ? tf("Your network is {n}% occupied.", { n: state.publisher.occupancy })
+        : t("No inventory is assigned to this organization yet."),
       metrics: [
         {
-          label: "Projected revenue",
+          label: t("Projected revenue"),
           value: compactMoney(state.publisher.projectedRevenue),
-          delta: "Visible inventory only",
+          delta: t("Visible inventory only"),
           icon: TrendingUp,
           tone: state.publisher.projectedRevenue ? "live" : undefined,
         },
         {
-          label: "Occupancy",
+          label: t("Occupancy"),
           value: `${state.publisher.occupancy}%`,
-          delta: `${state.publisher.fillRate}% modeled fill`,
+          delta: tf("{n}% modeled fill", { n: state.publisher.fillRate }),
           icon: Gauge,
         },
         {
-          label: "Network assets",
+          label: t("Network assets"),
           value: String(assets.length),
-          delta: `${state.edge.healthy} healthy edge nodes`,
+          delta: tf("Healthy edge nodes: {n}", { n: state.edge.healthy }),
           icon: Monitor,
           tone: state.edge.healthy ? "live" : undefined,
         },
         {
-          label: "Payout due",
+          label: t("Payout due"),
           value: compactMoney(state.publisher.payoutDue),
-          delta: `${state.transactions.settlements.length} settlements`,
+          delta: tf("Settlements: {n}", { n: state.transactions.settlements.length }),
           icon: CircleDollarSign,
         },
       ],
-      columns: ["Network asset", "Occupancy", "Revenue", "Status"],
+      columns: [t("Network asset"), t("Occupancy"), t("Revenue"), t("Status")],
       rows: assets
         .slice(0, 6)
         .map((asset) => [
@@ -920,35 +921,35 @@ function screenConfig(
     return {
       ...base,
       title: creatives.length
-        ? `${creatives.length} creative asset${creatives.length === 1 ? "" : "s"} are in your production scope.`
-        : "No creative assets are assigned yet.",
+        ? tf("Creative assets in your production scope: {n}", { n: creatives.length })
+        : t("No creative assets are assigned yet."),
       metrics: [
         {
-          label: "In production",
+          label: t("In production"),
           value: String(creatives.length),
-          delta: "Organization scoped",
+          delta: t("Organization scoped"),
           icon: Sparkles,
         },
         {
-          label: "Pre-check passed",
+          label: t("Pre-check passed"),
           value: String(passed),
-          delta: `${creatives.length ? Math.round((passed / creatives.length) * 100) : 0}% pass rate`,
+          delta: tf("{n}% pass rate", { n: creatives.length ? Math.round((passed / creatives.length) * 100) : 0 }),
           icon: CheckCircle2,
           tone: passed ? "live" : undefined,
         },
         {
-          label: "Awaiting review",
+          label: t("Awaiting review"),
           value: String(
             approvals.filter((item) => item.status === "Pending").length,
           ),
-          delta: "Human authority required",
+          delta: t("Human authority required"),
           icon: Clock3,
           tone: approvals.some((item) => item.status === "Pending")
             ? "warning"
             : undefined,
         },
         {
-          label: "Approved variants",
+          label: t("Approved variants"),
           value: String(
             creatives.filter(
               (item) =>
@@ -956,11 +957,11 @@ function screenConfig(
                 item.advertiserApproval === "Approved",
             ).length,
           ),
-          delta: "Advertiser and publisher",
+          delta: t("Advertiser and publisher"),
           icon: ShieldCheck,
         },
       ],
-      columns: ["Creative", "Format", "AI pre-check", "Approval"],
+      columns: [t("Creative"), t("Format"), t("AI pre-check"), t("Approval")],
       rows: creatives
         .slice(0, 6)
         .map((item) => [
@@ -975,9 +976,9 @@ function screenConfig(
         )
         .slice(0, 2)
         .map((item) => ({
-          title: `Review ${item.name}`,
+          title: tf("Review creative {name}", { name: item.name }),
           detail: item.compliance,
-          impact: `${item.aiScore}% pre-check`,
+          impact: tf("{n}% pre-check", { n: item.aiScore }),
         })),
       queue: approvals
         .slice(0, 3)
@@ -997,43 +998,43 @@ function screenConfig(
     return {
       ...base,
       title: pending.length
-        ? `${pending.length} decision${pending.length === 1 ? "" : "s"} need your authority.`
-        : "No decisions currently require your authority.",
+        ? tf("Decisions that need your authority: {n}", { n: pending.length })
+        : t("No decisions currently require your authority."),
       metrics: [
         {
-          label: "Pending decisions",
+          label: t("Pending decisions"),
           value: String(pending.length),
-          delta: "Inside your authority",
+          delta: t("Inside your authority"),
           icon: FileCheck2,
           tone: pending.length ? "warning" : undefined,
         },
         {
-          label: "Value awaiting",
+          label: t("Value awaiting"),
           value: compactMoney(
             pendingDeals.reduce((sum, item) => sum + item.amount, 0),
           ),
-          delta: `${pendingDeals.length} commercial approvals`,
+          delta: tf("Commercial approvals: {n}", { n: pendingDeals.length }),
           icon: CircleDollarSign,
         },
         {
-          label: "Approved records",
+          label: t("Approved records"),
           value: String(
             approvals.filter((item) => item.status === "Approved").length,
           ),
-          delta: "Audit retained",
+          delta: t("Audit retained"),
           icon: CheckCircle2,
           tone: "live",
         },
         {
-          label: "Policy exceptions",
+          label: t("Policy exceptions"),
           value: String(
             approvals.filter((item) => item.status === "Rejected").length,
           ),
-          delta: "Explicit outcomes",
+          delta: t("Explicit outcomes"),
           icon: TriangleAlert,
         },
       ],
-      columns: ["Decision", "Required authority", "Status", "Due"],
+      columns: [t("Decision"), t("Required authority"), t("Status"), t("Due")],
       rows: approvals
         .slice(0, 6)
         .map((item) => [
@@ -1071,43 +1072,43 @@ function screenConfig(
     return {
       ...base,
       title: ready.length
-        ? `${compactMoney(ready.reduce((sum, item) => sum + item.net, 0))} is ready to release.`
-        : "No settlement is ready to release.",
+        ? tf("{amount} is ready to release.", { amount: compactMoney(ready.reduce((sum, item) => sum + item.net, 0)) })
+        : t("No settlement is ready to release."),
       metrics: [
         {
-          label: "Net payable",
+          label: t("Net payable"),
           value: compactMoney(ready.reduce((sum, item) => sum + item.net, 0)),
-          delta: `${ready.length} ready settlements`,
+          delta: tf("Ready settlements: {n}", { n: ready.length }),
           icon: CircleDollarSign,
           tone: ready.length ? "live" : undefined,
         },
         {
-          label: "On hold",
+          label: t("On hold"),
           value: compactMoney(holds.reduce((sum, item) => sum + item.net, 0)),
-          delta: `${holds.length} evidence holds`,
+          delta: tf("Evidence holds: {n}", { n: holds.length }),
           icon: Clock3,
           tone: holds.length ? "warning" : undefined,
         },
         {
-          label: "Declared fees",
+          label: t("Declared fees"),
           value: compactMoney(fees),
-          delta: "Platform and measurement",
+          delta: t("Platform and measurement"),
           icon: BarChart3,
         },
         {
-          label: "Reconciled",
+          label: t("Reconciled"),
           value: String(
             settlements.filter((item) => item.evidenceStatus === "Reconciled")
               .length,
           ),
-          delta: `${settlements.length} scoped records`,
+          delta: tf("Scoped records: {n}", { n: settlements.length }),
           icon: CheckCircle2,
           tone: settlements.some((item) => item.evidenceStatus === "Reconciled")
             ? "live"
             : undefined,
         },
       ],
-      columns: ["Settlement", "Gross", "Net", "Status"],
+      columns: [t("Settlement"), t("Gross"), t("Net"), t("Status")],
       rows: settlements
         .slice(0, 6)
         .map((item) => [
@@ -1119,9 +1120,9 @@ function screenConfig(
       intelligence: holds
         .slice(0, 2)
         .map((item) => ({
-          title: `Resolve ${item.id}`,
+          title: tf("Resolve settlement {id}", { id: item.id }),
           detail: item.evidenceStatus,
-          impact: `Release ${money(item.net)}`,
+          impact: tf("To release: {amount}", { amount: money(item.net) }),
         })),
       queue: settlements
         .slice(0, 3)
@@ -1140,37 +1141,37 @@ function screenConfig(
     return {
       ...base,
       title: totalNodes
-        ? `${state.edge.healthy} of ${totalNodes} scoped edge nodes are healthy.`
-        : "No edge nodes are assigned to this operations scope.",
+        ? tf("{healthy} of {total} scoped edge nodes are healthy.", { healthy: state.edge.healthy, total: totalNodes })
+        : t("No edge nodes are assigned to this operations scope."),
       metrics: [
         {
-          label: "Fleet healthy",
+          label: t("Fleet healthy"),
           value: `${totalNodes ? ((state.edge.healthy / totalNodes) * 100).toFixed(1) : "0.0"}%`,
-          delta: `${state.edge.healthy} / ${totalNodes} nodes`,
+          delta: tf("{healthy} / {total} nodes", { healthy: state.edge.healthy, total: totalNodes }),
           icon: Radar,
           tone: state.edge.healthy ? "live" : undefined,
         },
         {
-          label: "Open incidents",
+          label: t("Open incidents"),
           value: String(incidents),
-          delta: `${state.edge.offlineSafe} offline safe`,
+          delta: tf("Offline safe: {n}", { n: state.edge.offlineSafe }),
           icon: TriangleAlert,
           tone: incidents ? "warning" : undefined,
         },
         {
-          label: "Commands pending",
+          label: t("Commands pending"),
           value: String(state.edge.commandsPending),
-          delta: "Audited remote actions",
+          delta: t("Audited remote actions"),
           icon: Zap,
         },
         {
-          label: "Evidence coverage",
+          label: t("Evidence coverage"),
           value: `${state.measure.evidenceCoverage}%`,
-          delta: `${state.measure.unresolved} unresolved levels`,
+          delta: tf("Unresolved levels: {n}", { n: state.measure.unresolved }),
           icon: ShieldCheck,
         },
       ],
-      columns: ["Node", "Heartbeat", "Uptime", "State"],
+      columns: [t("Node"), t("Heartbeat"), t("Uptime"), t("State")],
       rows: state.edge.nodes
         .slice(0, 6)
         .map((item) => [
@@ -1185,7 +1186,7 @@ function screenConfig(
         .map((item) => ({
           title: item.asset,
           detail: item.nextAction,
-          impact: item.status,
+          impact: t(item.status),
         })),
       queue: state.support.tickets
         .slice(0, 3)
@@ -1204,41 +1205,41 @@ function screenConfig(
     return {
       ...base,
       title: pending.length
-        ? `${pending.length} review${pending.length === 1 ? "" : "s"} waiting.`
-        : "Nothing to review right now.",
+        ? tf("Reviews waiting: {n}", { n: pending.length })
+        : t("Nothing to review right now."),
       metrics: [
         {
-          label: "Open reviews",
+          label: t("Open reviews"),
           value: String(pending.length),
-          delta: "Waiting for you",
+          delta: t("Waiting for you"),
           icon: FileCheck2,
           tone: pending.length ? "warning" : undefined,
         },
         {
-          label: "Refused",
+          label: t("Refused"),
           value: String(
             approvals.filter((item) => item.status === "Rejected").length,
           ),
-          delta: "Turned down",
+          delta: t("Turned down"),
           icon: ShieldCheck,
         },
         {
-          label: "Completed",
+          label: t("Completed"),
           value: String(
             approvals.filter((item) => item.status === "Approved").length,
           ),
-          delta: "Recorded",
+          delta: t("Recorded"),
           icon: CheckCircle2,
           tone: "live",
         },
         {
-          label: "Rules",
+          label: t("Rules"),
           value: String(state.control.policies.length),
-          delta: `${state.control.policies.filter((item) => item.enabled).length} enabled`,
+          delta: tf("Enabled: {n}", { n: state.control.policies.filter((item) => item.enabled).length }),
           icon: Gauge,
         },
       ],
-      columns: ["Item", "Who decides", "Status", "Due"],
+      columns: [t("Item"), t("Who decides"), t("Status"), t("Due")],
       rows: approvals
         .slice(0, 6)
         .map((item) => [
@@ -1253,7 +1254,7 @@ function screenConfig(
         .map((item) => ({
           title: item.name,
           detail: `${item.mode} / ${item.approval}`,
-          impact: item.risk,
+          impact: t(item.risk),
         })),
       queue: state.control.audit
         .slice(0, 3)
@@ -1278,37 +1279,37 @@ function screenConfig(
       ...base,
       metrics: [
         {
-          label: "Rules on",
+          label: t("Rules on"),
           value: String(enabled.length),
-          delta: `${policies.length} rules in all`,
+          delta: tf("Rules in all: {n}", { n: policies.length }),
           icon: Sparkles,
           tone: enabled.length ? "live" : undefined,
         },
         {
-          label: "Need a person",
+          label: t("Need a person"),
           value: String(
             policies.filter((item) => item.approval.toLowerCase() !== "none")
               .length,
           ),
-          delta: "A person must decide",
+          delta: t("A person must decide"),
           icon: Users,
         },
         {
-          label: "Sent to a person",
+          label: t("Sent to a person"),
           value: String(escalations.length),
-          delta: "Recently",
+          delta: t("Recently"),
           icon: TriangleAlert,
           tone: escalations.length ? "warning" : undefined,
         },
         {
-          label: "Emergency stop",
-          value: state.control.killSwitch === "Armed" ? "Ready" : state.control.killSwitch,
-          delta: `AI mode: ${state.control.autonomy}`,
+          label: t("Emergency stop"),
+          value: state.control.killSwitch === "Armed" ? t("Ready") : t(state.control.killSwitch),
+          delta: tf("AI mode: {mode}", { mode: t(state.control.autonomy) }),
           icon: ShieldCheck,
           tone: "live",
         },
       ],
-      columns: ["Rule", "Mode", "Limit", "State"],
+      columns: [t("Rule"), t("Mode"), t("Limit"), t("State")],
       rows: policies
         .slice(0, 6)
         .map((item) => [
@@ -1323,7 +1324,7 @@ function screenConfig(
         .map((item) => ({
           title: item.name,
           detail: item.approval,
-          impact: `${item.risk} risk`,
+          impact: tf("Risk: {risk}", { risk: t(item.risk) }),
         })),
       queue: state.control.audit
         .slice(0, 3)
@@ -1345,58 +1346,58 @@ function screenConfig(
     ...base,
     metrics: [
       {
-        label: "Connected assets",
+        label: t("Connected assets"),
         value: String(state.platform.connectedAssets),
-        delta: `${state.platform.markets.length} reference markets`,
+        delta: tf("Reference markets: {n}", { n: state.platform.markets.length }),
         icon: Monitor,
         tone: state.platform.connectedAssets ? "live" : undefined,
       },
       {
-        label: "Active deals",
+        label: t("Active deals"),
         value: String(state.platform.activeDeals),
-        delta: `${state.orders.length} scoped orders`,
+        delta: tf("Scoped orders: {n}", { n: state.orders.length }),
         icon: TrendingUp,
       },
       {
-        label: "Live edge nodes",
+        label: t("Live edge nodes"),
         value: String(state.platform.liveEdgeNodes),
-        delta: `${state.edge.nodes.length} visible nodes`,
+        delta: tf("Visible nodes: {n}", { n: state.edge.nodes.length }),
         icon: Radar,
         tone: state.platform.liveEdgeNodes ? "live" : undefined,
       },
       {
-        label: "Risk alerts",
+        label: t("Risk alerts"),
         value: String(riskAlerts),
-        delta: "Evidence-linked queues",
+        delta: t("Evidence-linked queues"),
         icon: TriangleAlert,
         tone: riskAlerts ? "warning" : undefined,
       },
     ],
-    columns: ["Domain", "Volume", "Control", "State"],
+    columns: [t("Domain"), t("Volume"), t("Control"), t("State")],
     rows: [
       [
-        "Demand and exchange",
-        `${state.deals.length} deals`,
-        "Role + organization",
+        t("Demand and exchange"),
+        tf("Deals: {n}", { n: state.deals.length }),
+        t("Role + organization"),
         state.deals.length ? "Operational" : "Ready",
       ],
       [
-        "Publisher inventory",
-        `${state.publisher.assets.length} assets`,
-        "Publisher relationship",
+        t("Publisher inventory"),
+        tf("Assets: {n}", { n: state.publisher.assets.length }),
+        t("Publisher relationship"),
         state.publisher.assets.length ? "Operational" : "Ready",
       ],
       [
-        "Edge fleet",
-        `${state.edge.nodes.length} nodes`,
-        "Audited commands",
+        t("Edge fleet"),
+        tf("Nodes: {n}", { n: state.edge.nodes.length }),
+        t("Audited commands"),
         state.edge.attention + state.edge.offlineSafe ? "Attention" : "Healthy",
       ],
       [
-        "Evidence pipeline",
-        `${state.measure.ladder.length} levels`,
-        "Declared methodology",
-        `${state.measure.evidenceCoverage}% covered`,
+        t("Evidence pipeline"),
+        tf("Levels: {n}", { n: state.measure.ladder.length }),
+        t("Declared methodology"),
+        tf("{n}% covered", { n: state.measure.evidenceCoverage }),
       ],
     ],
     intelligence: [
@@ -1421,6 +1422,9 @@ function screenConfig(
       })),
   };
 }
+
+/** A cell or status as shown: each part of "A / B" in the reader's language; logic keeps the English. */
+const shown = (value: string) => value.split(" / ").map((part) => t(part)).join(" / ");
 
 function toneClass(tone?: Tone) {
   if (tone === "live") return "text-[#2dd4bf]";
@@ -1473,21 +1477,21 @@ export function PortalHome({
       <div className="mb-7 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
         <div>
           <h1 className="mt-2 text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
-            {config.title}
+            {t(config.title)}
           </h1>
           <p className="mt-2 max-w-3xl text-[14px] leading-6 text-muted-foreground">
-            {config.description}
+            {t(config.description)}
           </p>
           <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-[12px] text-muted-foreground">
             <ShieldCheck size={11} className="text-emerald-600" />
-            {session.organizationName} / {session.role}
+            {session.organizationName} / {t(session.role)}
           </div>
         </div>
         <Link
           href={config.actionHref}
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground shadow-[0_12px_28px_hsl(var(--primary)/.18)]"
         >
-          {config.action} <ArrowRight size={13} />
+          {t(config.action)} <ArrowRight size={13} className="rtl:rotate-180" />
         </Link>
       </div>
 
@@ -1495,7 +1499,7 @@ export function PortalHome({
         <div className="mb-3 flex items-end justify-between gap-4">
           <div>
             <h2 className="mt-1 text-lg font-semibold tracking-[-.035em]">
-              What do you need to do?
+              {t("What do you need to do?")}
             </h2>
           </div>
         </div>
@@ -1512,11 +1516,11 @@ export function PortalHome({
               <span className="min-w-0 flex-1">
                 <span className="flex items-center justify-between gap-2">
                   <span className="text-[14px] font-semibold">
-                    {item.label}
+                    {t(item.label)}
                   </span>
                 </span>
                 <span className="mt-1.5 block text-[12px] leading-5 text-muted-foreground">
-                  {item.detail}
+                  {t(item.detail)}
                 </span>
               </span>
             </Link>
@@ -1532,17 +1536,15 @@ export function PortalHome({
           <div className="flex flex-col gap-4 border-b border-sidebar-border px-5 py-5 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="mt-1 text-xl font-semibold tracking-[-.035em]">
-                Every platform domain, without hidden menus
+                {t("Every platform domain, without hidden menus")}
               </h2>
               <p className="mt-2 max-w-3xl text-[12px] leading-5 text-sidebar-foreground/52">
-                Your Super Admin profile can enter every platform-level
-                operating and governance module. Customer workspace
-                impersonation remains separate and must be explicitly assigned.
+                {t("Your Super Admin profile can enter every platform-level operating and governance module. Customer workspace impersonation remains separate and must be explicitly assigned.")}
               </p>
             </div>
             <span className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[13px] font-semibold text-emerald-600">
               <ShieldCheck size={14} />
-              Full platform authority
+              {t("Full platform authority")}
             </span>
           </div>
           <div className="grid gap-px bg-sidebar-border sm:grid-cols-2 xl:grid-cols-3">
@@ -1558,18 +1560,18 @@ export function PortalHome({
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-3">
                     <span className="text-[13px] font-semibold">
-                      {item.label}
+                      {t(item.label)}
                     </span>
                     <ChevronRight
                       size={14}
-                      className="text-sidebar-foreground/24 transition group-hover:translate-x-0.5 group-hover:text-sidebar-primary"
+                      className="text-sidebar-foreground/24 transition group-hover:translate-x-0.5 group-hover:text-sidebar-primary rtl:rotate-180"
                     />
                   </span>
                   <span className="mt-1.5 block text-[13px] leading-4 text-sidebar-foreground/48">
-                    {item.detail}
+                    {t(item.detail)}
                   </span>
                   <span className="mt-3 inline-flex rounded-md bg-sidebar-accent px-2 py-1 text-[12px] text-sidebar-primary">
-                    {item.tone}
+                    {t(item.tone)}
                   </span>
                 </span>
               </Link>
@@ -1584,11 +1586,10 @@ export function PortalHome({
           className="mb-4 flex flex-col gap-2 rounded-xl border border-orange-500/25 bg-orange-500/10 px-4 py-3 text-[12px] text-orange-800 dark:text-orange-200 sm:flex-row sm:items-center sm:justify-between"
         >
           <span>
-            Live organization data is unavailable. No cross-tenant fallback data
-            is being shown.
+            {t("Live organization data is unavailable. No cross-tenant fallback data is being shown.")}
           </span>
           <button onClick={retry} className="font-semibold underline">
-            Retry
+            {t("Retry")}
           </button>
         </div>
       )}
@@ -1638,14 +1639,14 @@ export function PortalHome({
           <div className="flex items-end justify-between border-b border-border px-4 py-4">
             <div>
               <h2 className="text-[15px] font-semibold tracking-[-.02em]">
-                {config.boardTitle}
+                {t(config.boardTitle)}
               </h2>
             </div>
             <Link
               href={config.boardHref}
               className="text-[13px] font-semibold text-primary"
             >
-              See all <ChevronRight size={12} className="inline" />
+              {t("See all")} <ChevronRight size={12} className="inline rtl:rotate-180" />
             </Link>
           </div>
           <div className="hidden grid-cols-4 gap-3 border-b border-border bg-secondary/35 px-4 py-2.5 md:grid">
@@ -1675,11 +1676,11 @@ export function PortalHome({
                       }
                     >
                       {cellIndex > 0 && (
-                        <span className="mr-2 text-[12px] text-muted-foreground/50 md:hidden">
+                        <span className="me-2 text-[12px] text-muted-foreground/50 md:hidden">
                           {config.columns[cellIndex]} /
                         </span>
                       )}
-                      {cell}
+                      {cellIndex === 0 ? cell : shown(cell)}
                     </span>
                   ))}
                 </div>
@@ -1694,16 +1695,16 @@ export function PortalHome({
                   className="mx-auto text-muted-foreground"
                 />
                 <div className="mt-3 text-[13px] font-semibold">
-                  Nothing here yet
+                  {t("Nothing here yet")}
                 </div>
                 <p className="mt-1 text-[12px] text-muted-foreground">
-                  When there's something for you, it shows up here.
+                  {t("When there's something for you, it shows up here.")}
                 </p>
                 <Link
                   href={config.actionHref}
                   className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground"
                 >
-                  {config.action} <ChevronRight size={13} />
+                  {t(config.action)} <ChevronRight size={13} className="rtl:rotate-180" />
                 </Link>
               </div>
             )}
@@ -1714,7 +1715,7 @@ export function PortalHome({
           <div className="relative flex items-center justify-between">
             <div>
               <h2 className="mt-1 text-[15px] font-semibold">
-                Suggested next steps
+                {t("Suggested next steps")}
               </h2>
             </div>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-sidebar-primary/20 bg-sidebar-primary/10 text-sidebar-primary">
@@ -1738,7 +1739,7 @@ export function PortalHome({
                         {item.detail}
                       </p>
                       <div className="mt-2 inline-flex rounded-md bg-sidebar-primary/10 px-2 py-1 text-[12px] text-sidebar-primary">
-                        {item.impact}
+                        {shown(item.impact)}
                       </div>
                     </div>
                   </div>
@@ -1746,7 +1747,7 @@ export function PortalHome({
               ))
             ) : (
               <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/35 p-4 text-[13px] leading-5 text-sidebar-foreground/55">
-                No suggestions right now.
+                {t("No suggestions right now.")}
               </div>
             )}
           </div>
@@ -1755,7 +1756,7 @@ export function PortalHome({
               href={config.boardHref}
               className="relative mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary px-3 py-2.5 text-[13px] font-medium text-sidebar-primary-foreground"
             >
-              Open <ChevronRight size={12} />
+              {t("Open")} <ChevronRight size={12} className="rtl:rotate-180" />
             </Link>
           )}
         </section>
@@ -1766,7 +1767,7 @@ export function PortalHome({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="mt-1 text-[14px] font-semibold">
-                {config.queueTitle}
+                {t(config.queueTitle)}
               </h2>
             </div>
             <Activity size={16} className="text-muted-foreground" />
@@ -1790,13 +1791,13 @@ export function PortalHome({
                     </span>
                   </span>
                   <span className="text-[12px] text-muted-foreground">
-                    {item.status}
+                    {shown(item.status)}
                   </span>
                 </div>
               ))
             ) : (
               <div className="rounded-lg border border-dashed border-border p-6 text-center text-[13px] text-muted-foreground">
-                No priority item is assigned.
+                {t("No priority item is assigned.")}
               </div>
             )}
           </div>
@@ -1805,12 +1806,10 @@ export function PortalHome({
         <section className="grid min-h-[220px] overflow-hidden rounded-xl border border-card-border bg-card shadow-sm md:grid-cols-[1.2fr_.8fr]">
           <div className="p-4">
             <h2 className="mt-1 text-[14px] font-semibold">
-              Evidence and authority are connected
+              {t("Evidence and authority are connected")}
             </h2>
             <p className="mt-2 max-w-lg text-[13px] leading-5 text-muted-foreground">
-              Every recommendation, approval, state change and operational
-              action retains its actor, organization, reason, policy context and
-              correlation ID.
+              {t("Every recommendation, approval, state change and operational action retains its actor, organization, reason, policy context and correlation ID.")}
             </p>
             <div className="mt-5 grid grid-cols-3 gap-2">
               {[
@@ -1820,23 +1819,23 @@ export function PortalHome({
               ].map(([label, value]) => (
                 <div key={label} className="rounded-lg bg-secondary/55 p-2.5">
                   <div className="text-[6px] text-muted-foreground">
-                    {label}
+                    {t(label)}
                   </div>
                   <div className="mt-2 text-[12px] font-semibold text-emerald-600">
-                    {value}
+                    {t(value)}
                   </div>
                 </div>
               ))}
             </div>
           </div>
-          <div className="relative flex items-center justify-center overflow-hidden border-t border-border bg-sidebar p-5 text-sidebar-foreground md:border-l md:border-t-0">
+          <div className="relative flex items-center justify-center overflow-hidden border-t border-border bg-sidebar p-5 text-sidebar-foreground md:border-s md:border-t-0">
             <div className="absolute inset-0 opacity-10 [background-image:linear-gradient(rgba(255,255,255,.15)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.15)_1px,transparent_1px)] [background-size:24px_24px]" />
             <div className="relative flex h-32 w-32 items-center justify-center rounded-full border border-sidebar-primary/20">
               <div className="absolute h-24 w-24 rounded-full border border-emerald-500/30" />
               <div className="absolute h-16 w-16 rounded-full border border-sidebar-primary/35" />
               <ShieldCheck size={25} className="text-sidebar-primary" />
-              <span className="absolute -right-3 top-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[6px] text-emerald-600">
-                POLICY OK
+              <span className="absolute -end-3 top-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[6px] text-emerald-600">
+                {t("POLICY OK")}
               </span>
             </div>
           </div>
