@@ -88,3 +88,49 @@ services:
       - key: SITE_USER
         value: orkiva
       - fromGroup: orkiva-test-shared
+
+  # The same website built for UAE only. It uses the test API above.
+  - type: web
+    name: orkiva-uae-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: test-site
+    rootDir: orkiva-grid-platform/ORKIVA-GRID-Platform
+    dockerfilePath: ./deploy/test-site/Dockerfile.web
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: VITE_SITE_COUNTRY
+        value: AE
+      - key: PUBLIC_SITE_URL
+        value: https://orkiva-uae-demo.onrender.com
+      - key: API_UPSTREAM
+        value: https://orkiva-test-api.onrender.com
+      - key: API_HOST
+        value: orkiva-test-api.onrender.com
+      - key: SITE_PUBLIC
+        value: "true"
+
+  # The same website built for Saudi Arabia only. It uses the test API above.
+  - type: web
+    name: orkiva-saudi-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: test-site
+    rootDir: orkiva-grid-platform/ORKIVA-GRID-Platform
+    dockerfilePath: ./deploy/test-site/Dockerfile.web
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: VITE_SITE_COUNTRY
+        value: SA
+      - key: PUBLIC_SITE_URL
+        value: https://orkiva-saudi-demo.onrender.com
+      - key: API_UPSTREAM
+        value: https://orkiva-test-api.onrender.com
+      - key: API_HOST
+        value: orkiva-test-api.onrender.com
+      - key: SITE_PUBLIC
+        value: "true"

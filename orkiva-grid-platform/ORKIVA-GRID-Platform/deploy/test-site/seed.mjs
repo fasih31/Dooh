@@ -8,7 +8,6 @@ if (!PW) { console.log('seed: TEST_PASSWORD not set, skipping'); process.exit(0)
 const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
 const done = await db.query("select 1 from identities where email='ops@gulfscreens.example' limit 1").catch(() => ({ rowCount: 0 }));
-if (done.rowCount) { console.log('seed: already seeded'); await db.end(); process.exit(0); }
 let ip = 1;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function call(token, method, path, body) {
@@ -35,6 +34,29 @@ async function human(purpose) {
   }
 }
 async function signup(email, accountType, company, name) { await call(null, 'POST', '/api/auth/signup', { name, email, company, accountType, password: PW, acceptTerms: true, humanCheck: await human('signup') }); return (await call(null, 'POST', '/api/auth/signup/confirm', { token: await link(email, 'verify-email'), password: PW })).j?.token; }
+
+// Pictures and a short video for each screen, drawn at build time by demo-media.mjs. Runs on every
+// start and only fills screens that have no photos yet, so it also reaches a database seeded earlier.
+async function addMedia() {
+  const { existsSync, readFileSync } = await import('node:fs');
+  const dir = '/app/demo-media';
+  if (!existsSync(dir)) { console.log('seed: no demo media in this image'); return; }
+  const owner = await staff('ops@gulfscreens.example');
+  if (!owner) { console.log('seed: owner sign-in failed, no media'); return; }
+  const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const file = (name, mime) => `data:${mime};base64,` + readFileSync(`${dir}/${name}`).toString('base64');
+  const rows = (await call(owner, 'GET', '/api/market/listings')).j?.screens ?? [];
+  let added = 0;
+  for (const row of rows) {
+    const id = slug(row.name || '');
+    if ((row.photos?.length ?? 0) > 0 || !existsSync(`${dir}/${id}-1.jpg`)) continue;
+    for (const n of [1, 2]) await call(owner, 'POST', `/api/market/listings/${row.screenId}/media`, { kind: 'photo', name: `${row.name} ${n}`, dataUrl: file(`${id}-${n}.jpg`, 'image/jpeg') });
+    if (existsSync(`${dir}/${id}.mp4`)) await call(owner, 'POST', `/api/market/listings/${row.screenId}/media`, { kind: 'video', name: `${row.name} video`, dataUrl: file(`${id}.mp4`, 'video/mp4') });
+    added++;
+  }
+  console.log('seed: media added to', added, 'screens');
+}
+if (done.rowCount) { console.log('seed: already seeded'); await addMedia(); await db.end(); process.exit(0); }
 
 await call(null, 'POST', '/api/auth/invitations/accept', { token: await link('admin@example.com', 'accept-invite'), password: PW, acceptTerms: true });
 const admin = await staff('admin@example.com');
@@ -84,5 +106,6 @@ const sub = await call(old, 'POST', '/api/market/submissions', { title: 'Iced co
 await call(uae, 'POST', `/api/market/submissions/${sub.j.id}/decision`, { decision: 'approve', note: 'Meets the rules' });
 const sub2 = await call(old, 'POST', '/api/market/submissions', { title: 'Weekend brunch promotion', copy: 'Brunch at Desert Cafe, every Friday and Saturday', dataUrl: png, screens: [ids['Downtown Fashion Avenue']], validFrom: new Date(Date.now() + 10 * day).toISOString(), validTo: new Date(Date.now() + 13 * day).toISOString() });
 console.log('brunch', sub2.s, sub2.j?.id);
-await db.end();
 console.log('seeded', Object.keys(ids).length);
+await addMedia();
+await db.end();
