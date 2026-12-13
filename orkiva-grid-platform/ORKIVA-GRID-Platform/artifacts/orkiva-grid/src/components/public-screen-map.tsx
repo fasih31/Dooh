@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import maplibregl, { type Map as MapLibreMap, type Marker } from "maplibre-gl";
+import { mapStyle } from "@/lib/map-style";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-const DEFAULT_STYLE = "https://demotiles.maplibre.org/style.json";
 
 export type MapSite = { id: string; name: string; latitude?: number; longitude?: number; full?: boolean };
 
@@ -23,7 +23,7 @@ export default function PublicScreenMap({ sites, selectedId, onSelect }: { sites
     if (!node.current || mapRef.current) return;
     const map = new maplibregl.Map({
       container: node.current,
-      style: (import.meta.env.VITE_MAP_STYLE_URL as string | undefined) || DEFAULT_STYLE,
+      style: mapStyle(),
       center: [52, 24.8],
       zoom: 4.6,
       attributionControl: false,

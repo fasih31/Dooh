@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl';
+import { mapStyle } from '@/lib/map-style';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapPin } from 'lucide-react';
 import { Link } from 'wouter';
@@ -12,7 +13,6 @@ import { card, field, Loading, Page, Problem, primary, quiet, useLoad } from '@/
  * the government and the ORKIVA team see the whole network.
  */
 
-const DEFAULT_STYLE = 'https://demotiles.maplibre.org/style.json';
 
 function colour(screen: MapScreen) {
   if (!screen.online && screen.permitStatus === 'valid') return '#f59e0b';
@@ -48,7 +48,7 @@ export function MarketMapPage() {
     try {
       map = new maplibregl.Map({
         container: node.current,
-        style: (import.meta.env.VITE_MAP_STYLE_URL as string | undefined) || DEFAULT_STYLE,
+        style: mapStyle(),
         center: [55.27, 25.2], zoom: 9.5, attributionControl: false,
       });
     } catch {
@@ -105,7 +105,7 @@ export function MarketMapPage() {
         </button>)}
       </aside>
       <div className="relative order-1 h-[55vh] min-h-[320px] lg:order-2 lg:h-auto lg:min-h-[560px]">
-        <div ref={node} className="absolute inset-0" />
+        <div ref={node} className="absolute inset-0" style={{ position: 'absolute', inset: 0 }} />
         {selected && <div className="absolute bottom-3 left-3 right-3 max-h-[70%] overflow-y-auto rounded-xl bg-card/95 p-4 text-[14px] shadow-lg backdrop-blur sm:right-auto sm:w-[320px]">
           <div className="flex items-start gap-2"><MapPin size={14} className="mt-0.5 text-primary" /><div><b className="text-[14px]">{selected.name}</b><div className="text-muted-foreground">{selected.area} · {selected.venue} · {selected.owner}</div></div></div>
           {describeScreen(selected.details) && <div className="mt-2 text-muted-foreground">{describeScreen(selected.details)}</div>}
