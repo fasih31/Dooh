@@ -882,7 +882,7 @@ export function AreaReportsPage() {
       </div>
       {(report.data.revenue ?? []).map((r) => <section key={r.country} className={card} data-testid={`government-revenue-${r.country}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[17px] font-semibold tracking-[-.02em]">{tf('Revenue to government, {country}', { country: r.countryName })}</h2>
+          <h2 className="text-[17px] font-semibold tracking-[-.02em]">{tf('Revenue to government, {country}', { country: t(r.countryName) })}</h2>
           <span className="text-[13px] text-muted-foreground">{tf('{n} paid bookings in this period', { n: r.bookingsPaid })}</span>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
