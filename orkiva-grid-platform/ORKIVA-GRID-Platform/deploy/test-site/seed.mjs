@@ -10,14 +10,19 @@ await db.connect();
 const done = await db.query("select 1 from identities where email='ops@gulfscreens.example' limit 1").catch(() => ({ rowCount: 0 }));
 if (done.rowCount) { console.log('seed: already seeded'); await db.end(); process.exit(0); }
 let ip = 1;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function call(token, method, path, body) {
   // The live API answers web browsers only; this seed runs beside the API on its own server and says what it is.
   const headers = { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (ORKIVA test-site seed)', accept: 'application/json', 'accept-language': 'en', origin: SITE, 'x-forwarded-for': `10.7.0.${ip++ % 250}, 10.0.0.1, 10.0.0.2`, 'idempotency-key': 'k-' + randomUUID() };
   if (token) headers.authorization = `Bearer ${token}`;
-  const r = await fetch(B + path, { method, headers, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) });
+  // A slow step (the human check) can outlast the API's idle connection, so a closed socket is tried again.
+  let r;
+  for (let attempt = 1; ; attempt++) {
+    try { r = await fetch(B + path, { method, headers, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) }); break; }
+    catch (error) { if (attempt >= 3) throw error; await sleep(1000); }
+  }
   let j = null; try { j = await r.json(); } catch {} if (r.status >= 400) console.log('seed !!', method, path, r.status, JSON.stringify(j).slice(0, 200)); return { s: r.status, j };
 }
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function mail(email, re) { for (let i = 0; i < 60; i++) { const { rows } = await db.query("select subject || ' ' || replace(body_text, chr(10), ' ') as t from email_outbox where to_email=$1 order by created_at desc limit 8", [email]); for (const row of rows) { const m = re.exec(row.t); if (m) return m[1] ?? m[0]; } await sleep(500); } throw new Error('no mail ' + email); }
 const link = (email, kind) => mail(email, new RegExp(`/auth/${kind}#token=([A-Za-z0-9_-]+)`));
 async function staff(email) { const f = await call(null, 'POST', '/api/auth/login', { email, password: PW }); if (f.s === 200) return f.j.token; const code = await mail(email, /sign-in code: (\d{6})/); return (await call(null, 'POST', '/api/auth/login/code', { challenge: f.j.challenge, code })).j?.token; }
