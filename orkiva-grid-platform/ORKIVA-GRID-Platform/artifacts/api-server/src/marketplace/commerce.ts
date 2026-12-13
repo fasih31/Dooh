@@ -13,6 +13,7 @@ import { installsPaid } from "./installs";
 import { spaceOf } from "./spaces";
 import { COUNTRIES, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
 import { brandRateFor, commissionSettings, governmentRateFor, ownerRateFor } from "./commission";
+import { audienceDays, audienceDayTotal, profileFor } from "./footfall";
 import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type ListingAudience, type Reach } from "./audience";
 
 /**
@@ -338,6 +339,12 @@ async function activeBookings() {
   return recordStore().list<Booking>("booking", { statuses: ["held", "confirmed"], limit: 2_000 });
 }
 
+/** How many ads are already booked on each screen for those dates. */
+export async function adsBookedOn(screenIds: string[], from: Date, to: Date): Promise<Map<string, number>> {
+  const active = await activeBookings();
+  return new Map(screenIds.map((id) => [id, slotsTaken(active, id, from, to)]));
+}
+
 function slotsTaken(bookings: Array<StoredRecord<Booking>>, screenId: string, from: Date, to: Date) {
   return bookings.filter((row) => row.data.lines.some((line) => line.screenId === screenId)
     && Date.parse(row.data.from) < to.getTime() && Date.parse(row.data.to) > from.getTime()).length;
@@ -400,7 +407,8 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
       screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
       dailyAed: listing.dailyAed, days, amountAed: round2(listing.dailyAed * days * dayShare),
       ownerFeeRate: await ownerRateFor(screen.ownerOrganizationId, commission),
-      views: viewsFor(reach, days, dayShare, listing.slots), audienceSource: reach.source,
+      // Views follow how busy the booked hours are, not just how long they are.
+      views: viewsFor(reach, audienceDayTotal(audienceDays(profileFor(screen), open, dailyHours, from, days, here), days), 1, listing.slots), audienceSource: reach.source,
     });
   }
   const subtotalAed = round2(lines.reduce((sum, line) => sum + line.amountAed, 0));

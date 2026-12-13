@@ -15,6 +15,7 @@ import { listInstalls } from "./installs";
 import { cpmOf } from "./audience";
 import type { InventoryScreen } from "../ai/types";
 import { commissionSettings } from "./commission";
+import { PROFILES } from "./footfall";
 import { COUNTRIES, countryOr, type Country } from "./countries";
 import { regulatorCountries } from "./regulators";
 
@@ -190,6 +191,8 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const mine = new Set(creatives.filter((creative) => creative.organizationId === session.organizationId).map((creative) => creative.id));
   const ads = approvals.filter((approval) => mine.has(approval.claims.creativeId));
   const totals = ads.length ? await store.playTotals({ from: range.from, to: range.to, tids: ads.map((ad) => ad.tid) }) : [];
+  // Every play on the same screens in the period, so each ad's share of screen time can be shown.
+  const everyone = ads.length ? (await store.playTotals({ from: range.from, to: range.to })).filter((total) => total.outcome === "played") : [];
   const screenName = new Map(screens.map((screen) => [screen.id, screen]));
   const listings = new Map((await recordStore().list<Listing>("listing", { limit: 2_000 })).map((row) => [row.id, row.data]));
   const counts = await loadCounts();
@@ -218,6 +221,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
       hours: hours(played.reduce((sum, total) => sum + total.durationMs, 0)),
       lastPlayedAt: played.map((total) => total.lastPlayedAt).sort().at(-1) ?? null,
       pullReason: ad.pullReason, topScreens: perScreen.slice(0, 5), posters,
+      shareOfScreenTime: shareOf(played, everyone, ad.claims.screens),
     };
   })).then((rows) => rows.sort((a, b) => b.plays - a.plays || a.title.localeCompare(b.title)));
   const plays = byAd.reduce((sum, ad) => sum + ad.plays, 0);
@@ -237,6 +241,15 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   };
   const written = await summarise(session, "brand_weekly_summary", "You write a short weekly summary of a brand's ads on digital screens in the UAE, then up to three practical tips for next week.", { period: range, ads: byAd.slice(0, 20) }, fallback);
   return { period: range, totals: { ads: byAd.length, running: byAd.filter((ad) => ad.state === "running").length, plays, views, hours: hours(byAd.reduce((sum, ad) => sum + ad.hours * 3_600_000, 0)) }, ads: byAd, ...written };
+}
+
+/** An ad's share of everything played on its screens: its seconds over all seconds played there. */
+function shareOf(own: PlayTotal[], everyone: PlayTotal[], screens: string[]): number | null {
+  const on = new Set(screens);
+  const all = everyone.filter((total) => on.has(total.screenId)).reduce((sum, total) => sum + total.durationMs, 0);
+  if (!all) return null;
+  const mine = own.filter((total) => on.has(total.screenId)).reduce((sum, total) => sum + total.durationMs, 0);
+  return Math.round((mine / all) * 1000) / 1000;
 }
 
 // ------------------------------------------------------------------ screen health
@@ -299,30 +312,6 @@ export async function screenHealth(session: SessionClaims) {
 }
 
 // ------------------------------------------------------------------ hourly pricing
-
-/** How busy each kind of venue is through the day, as a share of its busiest hour. */
-const PROFILES: Record<string, { weekday: number[]; weekend: number[] }> = {
-  retail: { weekday: curve([[0, 0.1], [9, 0.3], [11, 0.55], [14, 0.65], [17, 0.85], [19, 1], [21, 0.9], [23, 0.35]]), weekend: curve([[0, 0.15], [9, 0.3], [11, 0.65], [14, 0.9], [17, 1], [20, 1], [22, 0.75], [23, 0.45]]) },
-  transit: { weekday: curve([[0, 0.15], [5, 0.25], [7, 1], [9, 0.8], [12, 0.5], [16, 0.75], [18, 1], [20, 0.6], [23, 0.25]]), weekend: curve([[0, 0.2], [7, 0.3], [10, 0.6], [14, 0.7], [18, 0.75], [21, 0.55], [23, 0.3]]) },
-  office: { weekday: curve([[0, 0.05], [6, 0.15], [8, 0.9], [9, 1], [12, 0.85], [13, 0.9], [17, 0.85], [19, 0.3], [23, 0.05]]), weekend: curve([[0, 0.05], [10, 0.15], [14, 0.2], [18, 0.15], [23, 0.05]]) },
-  fitness: { weekday: curve([[0, 0.05], [5, 0.5], [7, 0.9], [9, 0.5], [12, 0.45], [17, 0.9], [19, 1], [21, 0.6], [23, 0.15]]), weekend: curve([[0, 0.05], [7, 0.5], [9, 0.9], [11, 0.8], [16, 0.6], [19, 0.6], [23, 0.15]]) },
-  luxury: { weekday: curve([[0, 0.05], [10, 0.4], [13, 0.6], [17, 0.8], [20, 1], [22, 0.6], [23, 0.2]]), weekend: curve([[0, 0.1], [10, 0.5], [13, 0.8], [17, 1], [20, 1], [22, 0.7], [23, 0.3]]) },
-  outdoor: { weekday: curve([[0, 0.2], [6, 0.45], [8, 0.95], [10, 0.7], [13, 0.65], [17, 1], [19, 0.9], [22, 0.5], [23, 0.3]]), weekend: curve([[0, 0.3], [8, 0.4], [11, 0.7], [16, 0.85], [19, 1], [22, 0.75], [23, 0.45]]) },
-  indoor: { weekday: curve([[0, 0.1], [8, 0.4], [12, 0.7], [17, 0.85], [19, 1], [22, 0.6], [23, 0.25]]), weekend: curve([[0, 0.15], [10, 0.5], [14, 0.85], [18, 1], [21, 0.85], [23, 0.4]]) },
-};
-
-function curve(points: Array<[number, number]>): number[] {
-  const out: number[] = [];
-  for (let hour = 0; hour < 24; hour += 1) {
-    const after = points.findIndex(([h]) => h >= hour);
-    if (after === -1) { out.push(points.at(-1)![1]); continue; }
-    const [h1, v1] = points[after]!;
-    if (h1 === hour || after === 0) { out.push(v1); continue; }
-    const [h0, v0] = points[after - 1]!;
-    out.push(v0 + ((v1 - v0) * (hour - h0)) / (h1 - h0));
-  }
-  return out;
-}
 
 export type HourPrice = { hour: number; busy: number; cpm: number; band: "peak" | "normal" | "quiet" };
 
