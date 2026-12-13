@@ -12,7 +12,46 @@ const migrations = [
   "0001_production_foundation.sql",
   "0002_plans_and_preferences.sql",
   "0003_screen_governance.sql",
+  "0004_marketplace_records.sql",
+  "0005_marketplace_commerce.sql",
+  "0006_password_accounts_and_email.sql",
+  "0007_permit_review.sql",
+  "0008_marketplace_settings_partners.sql",
+  "0009_security_and_privacy.sql",
+  "0010_consent.sql",
+  "0011_permit_files.sql",
+  "0012_append_only_records.sql",
 ] as const;
+
+/**
+ * The API should reach the database with an account that can only read and
+ * write rows (see lib/db/security/least-privilege.sql), over an encrypted
+ * connection. On the live site a too-powerful account or an unencrypted remote
+ * connection is logged as a security problem, and refused when
+ * ORKIVA_DB_STRICT=true.
+ */
+async function checkDatabaseAccount(pool: ReturnType<typeof getPool>): Promise<void> {
+  const problems: string[] = [];
+  try {
+    const role = await pool.query<{ rolsuper: boolean; rolcreaterole: boolean; rolcreatedb: boolean; rolbypassrls: boolean; ssl: boolean | null; local: boolean }>(
+      `select r.rolsuper, r.rolcreaterole, r.rolcreatedb, r.rolbypassrls,
+              (select s.ssl from pg_stat_ssl s where s.pid = pg_backend_pid()) ssl,
+              (inet_server_addr() is null or host(inet_server_addr()) in ('127.0.0.1','::1')) local
+         from pg_roles r where r.rolname = current_user`,
+    );
+    const row = role.rows[0];
+    if (row?.rolsuper) problems.push("the API signs in to the database as a superuser");
+    if (row?.rolcreaterole || row?.rolcreatedb) problems.push("the API's database account can create roles or databases");
+    if (row?.rolbypassrls) problems.push("the API's database account bypasses row security");
+    if (row && !row.local && row.ssl === false) problems.push("the database connection is not encrypted");
+  } catch {
+    problems.push("the database account could not be checked");
+  }
+  if (!problems.length) return;
+  logger.warn({ event: "database.account.too_powerful", problems }, "Database access is wider than ORKIVA needs");
+  if (production && process.env.ORKIVA_DB_STRICT === "true")
+    throw new Error(`Database access is wider than ORKIVA allows: ${problems.join("; ")}. See lib/db/security/least-privilege.sql`);
+}
 
 export function persistenceMode(): "postgresql" | "reference-memory" {
   return databaseConfigured() ? "postgresql" : "reference-memory";
@@ -41,21 +80,25 @@ export async function initializeDatabase(): Promise<void> {
   if (!databaseConfigured()) return;
   const pool = getPool();
   await pool.query("select 1 as ok");
+  await checkDatabaseAccount(pool);
   if (process.env.ORKIVA_AUTO_MIGRATE === "true") {
     const client = await pool.connect();
     try {
       await client.query("select pg_advisory_lock($1)", [731946102]);
+      // Remembers which migrations ran, so each runs once. (Every migration is also safe to run again.)
+      await client.query("create table if not exists orkiva_schema_migrations(version text primary key, applied_at timestamptz not null default now())");
       for (const filename of migrations) {
         const version = filename.replace(/\.sql$/u, "");
         const applied = await client.query(
           "select 1 from orkiva_schema_migrations where version = $1",
           [version],
-        ).catch(() => ({ rowCount: 0 }));
+        );
         if (applied.rowCount) continue;
         const migration = await readFile(resolve(apiSourceDir, filename), "utf8");
         await client.query("begin");
         try {
           await client.query(migration);
+          await client.query("insert into orkiva_schema_migrations(version) values ($1) on conflict do nothing", [version]);
           await client.query("commit");
         } catch (error) {
           await client.query("rollback");
@@ -63,16 +106,22 @@ export async function initializeDatabase(): Promise<void> {
         }
       }
     } catch (error) {
+      if ((error as { code?: string }).code === "42501") {
+        throw new Error(
+          "ORKIVA_AUTO_MIGRATE is on, but the database account is not allowed to change tables. " +
+            "Run upgrades once with the database owner account, then start the website with ORKIVA_AUTO_MIGRATE=false.",
+        );
+      }
       throw error;
     } finally {
       await client.query("select pg_advisory_unlock($1)", [731946102]);
       client.release();
     }
   }
-  const required = await pool.query<{ organizations: string | null; plans: string | null; preferences: string | null; ledger: string | null }>(
-    "select to_regclass('public.organizations')::text organizations, to_regclass('public.ai_plans')::text plans, to_regclass('public.user_preferences')::text preferences, to_regclass('public.governance_ledger')::text ledger",
+  const required = await pool.query<{ organizations: string | null; plans: string | null; preferences: string | null; ledger: string | null; records: string | null }>(
+    "select to_regclass('public.organizations')::text organizations, to_regclass('public.ai_plans')::text plans, to_regclass('public.user_preferences')::text preferences, to_regclass('public.governance_ledger')::text ledger, to_regclass('public.orkiva_records')::text records",
   );
-  if (!required.rows[0]?.organizations || !required.rows[0]?.plans || !required.rows[0]?.preferences || !required.rows[0]?.ledger)
+  if (!required.rows[0]?.organizations || !required.rows[0]?.plans || !required.rows[0]?.preferences || !required.rows[0]?.ledger || !required.rows[0]?.records)
     throw new Error("ORKIVA database schema is incomplete; run every bundled migration before accepting traffic");
   await pool.query(
     `insert into orkiva_environment_registry(singleton, environment) values (true, $1)

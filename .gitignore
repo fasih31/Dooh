@@ -31,3 +31,8 @@ tmp_*.zip
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Build packages are made at release time, not kept in the repository
+orkiva-grid-platform/ORKIVA-GRID-Platform/output/
+orkiva-grid-platform/ORKIVA-GRID-Platform/release/
+*.zip

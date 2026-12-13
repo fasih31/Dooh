@@ -103,7 +103,7 @@ export async function toggleCampaignPause(session: SessionClaims, id: string): P
 
 export async function listPublicSites() {
   const result = await getPool().query(`select id, name, venue, location, category, image_url as "imageUrl", initcap(status) as status,
-    score, orientation, resolution, verified, capabilities, case when available_slots > 0 then 'Openings detected' else 'Available for review' end as availability,
+    score, orientation, resolution, verified, capabilities, case when available_slots > 0 then 'Free to book' else 'Available for review' end as availability,
     coalesce(next_window, 'Check availability') as "nextWindow"
     from inventory_sites where verified = true and published_at is not null order by score desc nulls last, name`);
   return result.rows;

@@ -1,0 +1,113 @@
+import { apiUrl } from '@/lib/api-url';
+import { getStoredSessionToken, type SessionIdentity } from '@/lib/workspace-context';
+import { needsHumanCheck, takeHumanCheck, type HumanCheckPurpose } from '@/lib/human-check';
+
+export type AccountType = 'advertiser' | 'agency' | 'publisher';
+export type Issued = { token: string; session: SessionIdentity };
+export type AccountFailure = Error & { code?: string; status?: number };
+
+async function call<T>(path: string, body: unknown, withSession = false, humanCheck?: HumanCheckPurpose): Promise<T> {
+  if (!humanCheck) return send<T>(path, body, withSession);
+  const first = { ...(body as object), humanCheck: await takeHumanCheck(humanCheck) };
+  try {
+    return await send<T>(path, first, withSession);
+  } catch (error) {
+    // A check started long ago may have run out; solve a new one once.
+    if (!needsHumanCheck((error as AccountFailure).code)) throw error;
+    return send<T>(path, { ...(body as object), humanCheck: await takeHumanCheck(humanCheck) }, withSession);
+  }
+}
+
+async function send<T>(path: string, body: unknown, withSession = false): Promise<T> {
+  let response: Response;
+  try {
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    const token = withSession ? getStoredSessionToken() : null;
+    if (token) headers.authorization = `Bearer ${token}`;
+    response = await fetch(apiUrl(path), { method: 'POST', headers, body: JSON.stringify(body) });
+  } catch {
+    throw Object.assign(new Error("Couldn't reach ORKIVA. Check your connection and try again."), { code: 'NETWORK' });
+  }
+  const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+  if (!response.ok) {
+    const message = typeof data.error === 'string' ? data.error
+      : response.status === 429 ? 'Too many tries. Wait a few minutes and try again.'
+      : response.status >= 500 ? 'Something went wrong on our side. Try again in a minute.'
+      : 'That could not be completed.';
+    throw Object.assign(new Error(message), { code: typeof data.code === 'string' ? data.code : undefined, status: response.status });
+  }
+  return data as T;
+}
+
+export const signUp = (input: { name: string; email: string; company: string; accountType: AccountType; password: string; acceptTerms: boolean; marketingEmails: boolean }) =>
+  call<{ ok: true; message: string }>('/api/auth/signup', input, false, 'signup');
+export const resendConfirmation = (email: string) => call<{ ok: true; message: string }>('/api/auth/signup/resend', { email }, false, 'resend');
+export const confirmSignUp = (token: string, password: string) => call<Issued>('/api/auth/signup/confirm', { token, password });
+export const forgotPassword = (email: string) => call<{ ok: true; message: string }>('/api/auth/password/forgot', { email }, false, 'forgot');
+export const resetPassword = (token: string, password: string) => call<Issued>('/api/auth/password/reset', { token, password });
+export const acceptInvite = (token: string, password: string, acceptTerms: boolean) => call<Issued>('/api/auth/invitations/accept', { token, password, acceptTerms });
+export const invitePerson = (input: { email: string; name: string; kind: 'regulator' | 'team' | 'colleague'; organizationName?: string; countries?: Array<'AE' | 'SA' | 'QA'> }) =>
+  call<{ email: string; kind: string }>('/api/auth/invitations', input, true);
+
+/** Where to land after an account is created: owners add screens, brands pick screens. */
+export type TeamMember = { name: string; email: string; role: 'Owner' | 'Member'; status: 'active' | 'invited' };
+export async function listTeam(): Promise<TeamMember[]> {
+  const token = getStoredSessionToken();
+  const response = await fetch(apiUrl('/api/auth/team'), { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  const data = await response.json().catch(() => ({})) as { members?: TeamMember[]; error?: string };
+  if (!response.ok) throw new Error(data.error ?? 'Your team could not be loaded.');
+  return data.members ?? [];
+}
+
+export function landingFor(session: SessionIdentity): string {
+  if (session.portal === 'publisher') return '/listings';
+  if (session.portal === 'advertiser' || session.portal === 'agency') {
+    // A screen picked on the public site before signing up goes straight into booking.
+    let picked = '';
+    try { picked = window.localStorage.getItem('orkiva.screen') ?? ''; } catch { /* storage blocked */ }
+    return picked ? '/send-ad' : '/market-map';
+  }
+  return session.homePath;
+}
+
+/** Reads the one-time token from the link's #token= and removes it from the address bar. */
+export function takeTokenFromUrl(): string {
+  if (typeof window === 'undefined') return '';
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';
+  if (token) window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
+  return token;
+}
+
+// ------------------------------------------------------------------ privacy and security
+
+export type PrivacySettings = {
+  signinCode: boolean; signinCodeChosen: boolean; signinCodeRequiredByRole: boolean;
+  termsVersion: string | null; termsAcceptedAt: string | null; deletionRequestedAt: string | null; currentTermsVersion: string;
+  marketingEmails: boolean; marketingEmailsAt: string | null;
+};
+async function read<T>(path: string): Promise<T> {
+  const token = getStoredSessionToken();
+  const response = await fetch(apiUrl(path), { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  const data = await response.json().catch(() => ({})) as T & { error?: string };
+  if (!response.ok) throw new Error(data.error ?? 'This could not be loaded.');
+  return data;
+}
+export const getPrivacy = () => read<{ settings: PrivacySettings | null; sessionMinutes: { idle: number; longest: number } }>('/api/auth/privacy');
+export const setSignInCodes = (enabled: boolean, password: string) =>
+  call<{ settings: PrivacySettings }>('/api/auth/privacy/signin-code', { enabled, password }, true);
+export const acceptCurrentTerms = () => call<{ settings: PrivacySettings }>('/api/auth/privacy/accept-terms', {}, true);
+export const setMarketingEmails = (enabled: boolean) => call<{ settings: PrivacySettings }>('/api/auth/privacy/marketing', { enabled }, true);
+export const signOutOtherDevices = () => call<{ signedOut: number }>('/api/auth/sessions/sign-out-others', {}, true);
+export const requestDeletion = (password: string) => call<{ requestedAt: string }>('/api/auth/privacy/delete', { password }, true);
+/** Saves everything ORKIVA keeps about this account as a JSON file on this device. */
+export async function downloadMyData(): Promise<void> {
+  const data = await read<unknown>('/api/auth/my-data');
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: 'orkiva-my-data.json' });
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export type SecurityEvent = { id: number; at: string; event: string; actorId: string | null; organizationId: string | null; source: string | null; detail: Record<string, string | number | boolean> };
+export const getSecurityEvents = () => read<{ events: SecurityEvent[] }>('/api/security/events?limit=50');

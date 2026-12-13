@@ -37,7 +37,7 @@ export function Finance() {
     );
   if (!state)
     return (
-      <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-5 text-[10px] text-destructive">
+      <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-5 text-[13px] text-destructive">
         Finance state is unavailable.
       </div>
     );
@@ -53,13 +53,13 @@ export function Finance() {
     <div className="mx-auto max-w-[1180px] space-y-6">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <div className="font-mono text-[9px] uppercase tracking-[.18em] text-muted-foreground">
+          <div className="text-[12px] font-medium text-muted-foreground">
             Finance & billing / F-001 - F-025
           </div>
-          <h1 className="mt-2 text-[clamp(30px,4vw,48px)] font-extrabold tracking-[-.06em]">
+          <h1 className="mt-2 text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
             Every dirham stays explainable.
           </h1>
-          <p className="mt-3 max-w-3xl text-[11px] leading-5 text-muted-foreground">
+          <p className="mt-3 max-w-3xl text-[13px] leading-5 text-muted-foreground">
             Advertiser cost, platform economics, measurement fees, tax,
             publisher net, evidence reconciliation, and payout state remain
             separate and visible.
@@ -69,7 +69,7 @@ export function Finance() {
           <button
             onClick={() => setView("advertiser")}
             className={cn(
-              "rounded-lg px-4 py-2 text-[10px] font-bold",
+              "rounded-lg px-4 py-2 text-[13px] font-semibold",
               view === "advertiser"
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground",
@@ -80,7 +80,7 @@ export function Finance() {
           <button
             onClick={() => setView("publisher")}
             className={cn(
-              "rounded-lg px-4 py-2 text-[10px] font-bold",
+              "rounded-lg px-4 py-2 text-[13px] font-semibold",
               view === "publisher"
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground",
@@ -90,7 +90,7 @@ export function Finance() {
           </button>
         </div>
       </header>
-      <div className="flex gap-3 rounded-xl border border-sky-600/20 bg-sky-500/10 p-4 text-[10px] leading-5 text-sky-900 dark:text-sky-200">
+      <div className="flex gap-3 rounded-xl border border-sky-600/20 bg-sky-500/10 p-4 text-[13px] leading-5 text-sky-900 dark:text-sky-200">
         <ShieldCheck size={16} className="shrink-0" />
         <span>
           <b>Finance control boundary.</b> Payment authorization and settlement
@@ -139,29 +139,29 @@ export function Finance() {
                     className="grid gap-3 border-t border-border px-5 py-4 first:border-0 md:grid-cols-[1fr_.55fr_.65fr_.65fr] md:items-center"
                   >
                     <div>
-                      <div className="text-[11px] font-bold">
+                      <div className="text-[13px] font-semibold">
                         {deal?.name ?? order.id}
                       </div>
-                      <div className="mt-1 font-mono text-[8px] text-muted-foreground">
+                      <div className="mt-1 text-[12px] text-muted-foreground">
                         {order.id}
                       </div>
                     </div>
                     <div>
-                      <div className="font-mono text-[11px]">
+                      <div className="text-[13px]">
                         {money(order.amount)}
                       </div>
-                      <div className="text-[8px] text-muted-foreground">
+                      <div className="text-[12px] text-muted-foreground">
                         order amount
                       </div>
                     </div>
                     <div>
                       <State value={order.state} />
-                      <div className="mt-1 text-[8px] text-muted-foreground">
+                      <div className="mt-1 text-[12px] text-muted-foreground">
                         {order.payment}
                       </div>
                     </div>
                     <div className="md:text-right">
-                      <span className="inline-flex rounded-md border border-border px-2.5 py-2 text-[9px] font-bold text-muted-foreground">
+                      <span className="inline-flex rounded-md border border-border px-2.5 py-2 text-[12px] font-semibold text-muted-foreground">
                         Receipt pending payment connection
                       </span>
                     </div>
@@ -177,16 +177,16 @@ export function Finance() {
                   <CreditCard size={18} />
                 </span>
                 <div>
-                  <div className="text-[12px] font-extrabold">
+                  <div className="text-[12px] font-semibold">
                     Payment methods and billing profile
                   </div>
-                  <div className="mt-1 text-[9px] text-muted-foreground">
+                  <div className="mt-1 text-[12px] text-muted-foreground">
                     Card vault, bank transfer, purchase order, enterprise terms,
                     and tax documents.
                   </div>
                 </div>
               </div>
-              <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-2.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-2.5 text-[13px] font-semibold text-amber-800 dark:text-amber-200">
                 Payment provider connection pending
               </div>
             </div>
@@ -227,8 +227,8 @@ export function Finance() {
                 className="grid gap-3 border-t border-border px-5 py-4 first:border-0 md:grid-cols-[1fr_.55fr_.55fr_.55fr_.65fr] md:items-center"
               >
                 <div>
-                  <div className="text-[11px] font-bold">{item.publisher}</div>
-                  <div className="mt-1 font-mono text-[8px] text-muted-foreground">
+                  <div className="text-[13px] font-semibold">{item.publisher}</div>
+                  <div className="mt-1 text-[12px] text-muted-foreground">
                     {item.id} · due {item.due}
                   </div>
                 </div>
@@ -240,7 +240,7 @@ export function Finance() {
                 <Amount label="Publisher net" value={item.net} accent />
                 <div className="md:text-right">
                   <State value={item.status} />
-                  <div className="mt-1 text-[8px] text-muted-foreground">
+                  <div className="mt-1 text-[12px] text-muted-foreground">
                     Evidence: {item.evidenceStatus}
                   </div>
                 </div>
@@ -252,33 +252,33 @@ export function Finance() {
               <div className="flex items-center gap-3">
                 <Landmark size={18} className="text-primary" />
                 <div>
-                  <div className="text-[12px] font-extrabold">
+                  <div className="text-[12px] font-semibold">
                     Settlement account
                   </div>
-                  <div className="mt-1 text-[9px] text-muted-foreground">
+                  <div className="mt-1 text-[12px] text-muted-foreground">
                     Changing bank details requires reauthentication, approval,
                     reason, and audit.
                   </div>
                 </div>
               </div>
-              <div className="mt-5 w-full rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-2.5 text-center text-[10px] font-bold text-amber-800 dark:text-amber-200">
+              <div className="mt-5 w-full rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-2.5 text-center text-[13px] font-semibold text-amber-800 dark:text-amber-200">
                 Bank changes open after identity and bank verification are connected
               </div>
             </section>
             <section className="rounded-xl border border-sidebar-border bg-sidebar p-5 text-sidebar-foreground">
-              <div className="font-mono text-[8px] uppercase tracking-[.15em] text-sidebar-primary">
+              <div className="text-[12px] text-sidebar-primary">
                 Finance authority
               </div>
-              <div className="mt-2 text-[13px] font-extrabold">
+              <div className="mt-2 text-[13px] font-semibold">
                 Publisher Finance or ORKIVA Admin
               </div>
-              <p className="mt-3 text-[9px] leading-4 text-sidebar-foreground/55">
+              <p className="mt-3 text-[12px] leading-4 text-sidebar-foreground/55">
                 Only reconciled evidence in Ready state can release a settlement.
                 Pricing AI cannot cross a publisher floor.
               </p>
               <Link
                 href="/screenos/transactions"
-                className="mt-5 inline-block text-[9px] font-bold text-sidebar-primary"
+                className="mt-5 inline-block text-[12px] font-semibold text-sidebar-primary"
               >
                 Open settlement controls →
               </Link>
@@ -313,30 +313,30 @@ function FeeComposition({
   ] as const;
   return (
     <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm">
-      <div className="font-mono text-[8px] uppercase tracking-[.15em] text-muted-foreground">
+      <div className="text-[12px] text-muted-foreground">
         CO-005 / fee composition
       </div>
-      <h2 className="mt-1 text-[14px] font-extrabold">
+      <h2 className="mt-1 text-[14px] font-semibold">
         Advertiser transaction
       </h2>
       <div className="mt-5 space-y-3">
         {rows.map(([label, value]) => (
           <div
             key={label}
-            className="flex items-center justify-between text-[10px]"
+            className="flex items-center justify-between text-[13px]"
           >
             <span className="text-muted-foreground">{label}</span>
-            <span className="font-mono">{money(value)}</span>
+            <span className="">{money(value)}</span>
           </div>
         ))}
       </div>
       <div className="mt-4 flex items-center justify-between border-t border-border pt-4">
-        <span className="text-[11px] font-extrabold">Total</span>
-        <span className="font-mono text-[17px] text-primary">
+        <span className="text-[13px] font-semibold">Total</span>
+        <span className="text-[17px] text-primary">
           {money(state.total)}
         </span>
       </div>
-      <div className="mt-4 rounded-lg bg-secondary/45 p-3 text-[9px] text-muted-foreground">
+      <div className="mt-4 rounded-lg bg-secondary/45 p-3 text-[12px] text-muted-foreground">
         {state.paymentMode}
       </div>
     </section>
@@ -355,11 +355,11 @@ function Metric({
     <div className="rounded-xl border border-card-border bg-card p-4 shadow-sm">
       <div className="flex items-center justify-between">
         <Icon size={16} className="text-primary" />
-        <span className="font-mono text-[8px] uppercase tracking-[.12em] text-muted-foreground">
+        <span className="text-[12px] text-muted-foreground">
           {label}
         </span>
       </div>
-      <div className="mt-4 text-[18px] font-extrabold tracking-[-.03em]">
+      <div className="mt-4 text-[18px] font-semibold tracking-[-.03em]">
         {value}
       </div>
     </div>
@@ -368,10 +368,7 @@ function Metric({
 function Header({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
     <div className="border-b border-border bg-secondary/30 px-5 py-4">
-      <div className="font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground">
-        {eyebrow}
-      </div>
-      <h2 className="mt-1 text-[14px] font-extrabold">{title}</h2>
+      <h2 className="mt-1 text-[14px] font-semibold">{title}</h2>
     </div>
   );
 }
@@ -381,7 +378,7 @@ function State({ value }: { value: string }) {
   return (
     <span
       className={cn(
-        "inline-flex rounded-full px-2 py-1 font-mono text-[8px] uppercase",
+        "inline-flex rounded-full px-2 py-1 text-[12px]",
         good
           ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
           : warning
@@ -404,10 +401,10 @@ function Amount({
 }) {
   return (
     <div>
-      <div className={cn("font-mono text-[11px]", accent && "text-primary")}>
+      <div className={cn("text-[13px]", accent && "text-primary")}>
         {money(value)}
       </div>
-      <div className="mt-1 text-[8px] text-muted-foreground">{label}</div>
+      <div className="mt-1 text-[12px] text-muted-foreground">{label}</div>
     </div>
   );
 }
