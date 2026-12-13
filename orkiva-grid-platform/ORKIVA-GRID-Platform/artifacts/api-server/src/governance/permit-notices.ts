@@ -28,3 +28,21 @@ export function notifyPermitDecision(screen: ScreenRecord) {
   return send(async () => (await emailsForOrganization(screen.ownerOrganizationId, ["publisher", "workspace-admin"]))
     .map((to) => emails.permitDecided(to, screen.name, screen.permitReview === "accepted", screen.permitReviewNote ?? "", screen.country)));
 }
+
+/** One email per reviewer for many screens added at once, in place of one email per screen. */
+export function notifyPermitsWaiting(screens: ScreenRecord[]) {
+  return send(async () => {
+    const { regulatorCountries } = await import("../marketplace/regulators");
+    const byCountry = new Map<ScreenRecord["country"], ScreenRecord[]>();
+    for (const screen of screens) byCountry.set(screen.country, [...(byCountry.get(screen.country) ?? []), screen]);
+    const out = [];
+    for (const member of await membersWithRole(["Regulator"])) {
+      const countries = await regulatorCountries(member.organizationId);
+      for (const [country, list] of byCountry)
+        if (countries.includes(country)) out.push(list.length === 1
+          ? emails.permitWaiting(member.email, list[0]!.name, list[0]!.area, list[0]!.ownerOrganizationName, country)
+          : emails.permitsWaiting(member.email, list.length, list[0]!.ownerOrganizationName, country));
+    }
+    return out;
+  });
+}

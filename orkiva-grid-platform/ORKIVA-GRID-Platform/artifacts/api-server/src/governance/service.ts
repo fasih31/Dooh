@@ -177,7 +177,7 @@ export async function listScreensFor(session: SessionClaims, seeAll: boolean): P
     .map((screen) => screenView(screen, approvals, now));
 }
 
-export async function registerScreen(session: SessionClaims, input: Record<string, unknown>, asRegulator: boolean) {
+export async function registerScreen(session: SessionClaims, input: Record<string, unknown>, asRegulator: boolean, options: { notify?: boolean } = {}) {
   const name = clean(input.name, 120);
   const area = clean(input.area, 80);
   const venue = clean(input.venue, 80) || "Outdoor";
@@ -210,7 +210,7 @@ export async function registerScreen(session: SessionClaims, input: Record<strin
   };
   await governanceStore().insertScreen(screen);
   if (file) await storePermitFile(session, screen.id, file);
-  if (permitRef && !asRegulator) await notifyPermitWaiting(screen, Boolean(file));
+  if (permitRef && !asRegulator && options.notify !== false) await notifyPermitWaiting(screen, Boolean(file));
   await logAction(session, "screen.registered", screen.id, { name, area, permitRef, country });
   return { screen: screenView(screen, []), deviceKey: `${screen.id}.${secret}` };
 }

@@ -11,6 +11,7 @@ import { drawVersion, loadImage, shapeGroups, shapeWord, type FitMode, type Made
 import { getPermitsToCheck, openPermitFile, reviewPermit, type PermitToCheck } from '@/lib/governance-client';
 import { useWorkspace } from '@/lib/workspace-context';
 import { ScreenScene } from '@/components/motion';
+import { FreeDaysCalendar } from '@/pages/market-extras';
 
 /**
  * The simple marketplace's own pages. Each one does one job in plain words,
@@ -407,6 +408,7 @@ export function SendAdPage() {
           {!anyPrinted && <><div><span className={label}>Daily start (optional, screen's local time)</span><input type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
           <div><span className={label}>Daily end</span><input type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div></>}
         </div>
+        <FreeDaysCalendar screens={picked} />
         {anyPrinted && <p className="text-[14px] text-muted-foreground" data-testid="printed-dates-note">You picked a printed billboard. It shows your poster all day, for at least {Math.max(...pickedPrinted.map((s) => s.details.minDays ?? 7))} days, and the owner needs {Math.max(...pickedPrinted.map((s) => s.details.leadDays ?? 3))} days to print and put it up.</p>}
         {!anyPrinted && <details className="rounded-lg border border-border p-3 text-[14px]" data-testid="moment-options">
           <summary className="cursor-pointer font-semibold">Play at the right moment (optional)</summary>
