@@ -15,6 +15,7 @@ import { Link } from "wouter";
 import publicSeoData from "@/lib/public-seo.json";
 import publicSeoArabic from "@/lib/public-seo.ar.json";
 import { LanguageSwitch } from "@/components/language-switch";
+import { SiteChat } from "@/components/site-chat";
 import { canInstallPwa, installPwa, isStandalonePwa, subscribePwa } from "@/lib/pwa";
 import "@/premium-public.css";
 import "@/site-pages.css";
@@ -502,6 +503,7 @@ export function PublicFrame({
       <main id="main-content" ref={mainRef}>{children}</main>
       <SiteFooter light={light} />
       <CookieNote />
+      <SiteChat />
     </div>
   );
 }

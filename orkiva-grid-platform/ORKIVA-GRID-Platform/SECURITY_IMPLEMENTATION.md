@@ -75,7 +75,7 @@ Before a public or customer deployment:
 | `SCREENOS_STATE_PATH`    | API reference build | Optional local durable-state path; replace with transactional storage in production                   |
 | `LOG_LEVEL`              | API                 | Structured logger threshold                                                                           |
 | `PUBLIC_SITE_URL`        | Website build       | Canonical public origin used by generated robots and sitemap files                                    |
-| `VITE_MAP_STYLE_URL`     | Website build       | Contracted MapLibre style URL; also add every style/tile/font host to the deployed CSP                |
+| `VITE_MAP_STYLE_URL`     | Website build       | Optional. Unset, maps use our own land-and-sea base map with no outside requests. Set it to a contracted or on-prem MapLibre style; the build adds its host to the CSP |
 | `BASE_PATH`              | Website build       | Optional hosting base path                                                                            |
 
 Google Maps is not enabled by pretending that a key exists. If selected, commission a billing account, restrict the browser key by domain and API, apply quotas, and update the CSP. The included MapLibre demonstration style is for local evaluation only.
