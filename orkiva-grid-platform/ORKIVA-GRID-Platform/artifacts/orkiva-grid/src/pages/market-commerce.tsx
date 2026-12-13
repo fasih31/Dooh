@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import {
   adminOverview, aed, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
-  requestPayout, saveListing, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, type ListingRow, audienceWords, views,
+  requestPayout, saveListing, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
@@ -321,10 +321,60 @@ export function ListingsPage() {
   return <Page testId="listings" title="Your screens" intro="Add screens, set a price, add the permit.">
     <Problem text={data.error} onRetry={data.refresh} />
     {canAdd && data.data && <AddScreen open={data.data.length === 0} onAdded={() => void data.refresh()} />}
+    {session?.portal === 'publisher' && data.data && data.data.length > 0 && <BrandSafety />}
     {!data.data ? (data.error ? null : <Loading />) : data.data.length === 0 ? <div className={card}>You have no screens yet. Add your first one above.</div> : <div className="space-y-3">
       {data.data.map((row) => <ListingEditor key={row.screenId} row={row} onSaved={() => void data.refresh()} />)}
     </div>}
   </Page>;
+}
+
+/** What the owner won't show on their screens. Brands see it before they send, and can't send past it. */
+function BrandSafety() {
+  const loaded = useLoad(() => getBrandRules());
+  const [topics, setTopics] = useState<TopicId[]>([]);
+  const [words, setWords] = useState('');
+  const [protectKids, setProtectKids] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [saved, setSaved] = useState('');
+  const take = (view: BrandRulesView) => { setTopics(view.rules.topics); setWords(view.rules.words.join('\n')); setProtectKids(view.rules.protectKids); };
+  useEffect(() => { if (loaded.data) take(loaded.data); }, [loaded.data]);
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaving(true); setProblem(''); setSaved('');
+    try {
+      const view = await saveBrandRules({ topics, words: words.split(/[\n,]+/).map((w) => w.trim()).filter(Boolean), protectKids });
+      take(view); setSaved('Saved. Brands see these before they send.');
+    } catch (error) { setProblem(errorText(error)); } finally { setSaving(false); }
+  };
+  if (!loaded.data) return loaded.error ? <Problem text={loaded.error} onRetry={loaded.refresh} /> : null;
+  const count = topics.length + (words.trim() ? words.split(/[\n,]+/).filter((w) => w.trim()).length : 0);
+  return <details className={card} data-testid="brand-safety">
+    <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
+      <span className="text-[17px] font-semibold tracking-[-.02em]">What your screens won't show</span>
+      <span className="text-[14px] text-muted-foreground">{count ? `${count} ${count === 1 ? 'rule' : 'rules'}` : 'No rules yet'}{protectKids ? ' · kids areas protected' : ''}</span>
+    </summary>
+    <form className="mt-4 space-y-4" onSubmit={(event) => void save(event)}>
+      <p className="text-[14px] text-muted-foreground">These apply to all your screens. Every ad is checked against them on ORKIVA's own servers before a brand can send it.</p>
+      <fieldset>
+        <legend className={label}>Topics you don't show</legend>
+        <div className="grid gap-1.5 sm:grid-cols-2">{loaded.data.topics.map((topic) => <label key={topic.id} className="flex items-center gap-2 text-[14px]">
+          <input type="checkbox" checked={topics.includes(topic.id)} onChange={() => setTopics(topics.includes(topic.id) ? topics.filter((t) => t !== topic.id) : [...topics, topic.id])} data-testid={`topic-${topic.id}`} /> {topic.label}
+        </label>)}</div>
+      </fieldset>
+      <div>
+        <span className={label}>Brands or words you don't accept</span>
+        <textarea className={field} rows={3} value={words} onChange={(e) => setWords(e.target.value)} maxLength={2200} placeholder={'One per line, e.g. a tenant\'s competitors'} data-testid="input-brand-words" />
+        <p className="mt-1 text-[13px] text-muted-foreground">Up to 50. Whole words only, so "Centre" doesn't stop "Centrepoint".</p>
+      </div>
+      <label className="flex items-start gap-2 text-[14px]"><input type="checkbox" className="mt-1" checked={protectKids} onChange={(e) => setProtectKids(e.target.checked)} data-testid="check-protect-kids" />
+        <span>Keep products that can't be advertised to children off screens near schools and kids areas<span className="block text-[13px] text-muted-foreground">Uses the "Nearby" places on each screen. Covers {loaded.data.topics.filter((t) => t.kids).map((t) => t.label.toLowerCase()).join(', ')}.</span></span>
+      </label>
+      <Problem text={problem} />
+      {saved && <p className="text-[14px] text-emerald-700 dark:text-emerald-400" role="status">{saved}</p>}
+      <button className={primary} disabled={saving} data-testid="button-save-brand-rules">Save rules</button>
+    </form>
+  </details>;
 }
 
 // ------------------------------------------------------------------ brands: invoices and bookings

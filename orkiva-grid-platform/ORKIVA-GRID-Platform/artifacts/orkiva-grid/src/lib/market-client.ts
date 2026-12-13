@@ -46,7 +46,7 @@ export type Submission = {
   dailyHours?: { start: string; end: string }; copy: string;
   moment?: { action: 'show' | 'pause' | 'boost'; description: string };
   liveLine?: { template: string; position: 'top' | 'bottom' };
-  check: { verdict: 'clear' | 'needs_changes' | 'likely_refused'; summary: string; findings: Finding[]; imageText: string | null; ai: AiTrace };
+  check: { verdict: 'clear' | 'needs_changes' | 'likely_refused'; summary: string; findings: Finding[]; imageText: string | null; ai: AiTrace; fit?: FitFinding[]; media?: MediaFacts | null };
   submittedBy: { id: string; name: string; organization: string };
   bookingId?: string; invoiceId?: string; country?: Country; price?: { subtotalAed: number; serviceFeeAed?: number; vatAed: number; totalAed: number; days: number; currency?: string; vatRate?: number };
   decision?: { by: string; name: string; at: string; note: string; tid?: string };
@@ -96,6 +96,15 @@ export function describeScreen(d: ScreenDetails | undefined): string {
   ].filter(Boolean).join(' · ');
 }
 
+export type MediaFacts = { kind: 'image' | 'video' | 'unknown'; width: number | null; height: number | null; seconds: number | null; bytes: number };
+export type FitFinding = { id: string; level: 'blocked' | 'fix' | 'tip'; from: 'owner' | 'screen' | 'country'; title: string; detail: string; screens: Array<{ id: string; name: string }>; matched?: string[] };
+export type AdCheck = { blockedScreens: Array<{ id: string; name: string; owner: string; reasons: string[] }>; findings: FitFinding[]; media: MediaFacts | null; summary: string };
+export const checkAd = (input: { screens: string[]; title: string; copy: string; media: { kind: 'image' | 'video'; width: number; height: number; seconds?: number } | null }) => post<AdCheck>('/api/market/ad-check', input);
+export type TopicId = 'alcohol' | 'gambling' | 'tobacco' | 'pork' | 'revealing' | 'dating' | 'politics-religion' | 'energy-drinks' | 'fast-food' | 'weight-loss' | 'crypto' | 'weapons';
+export type BrandRules = { topics: TopicId[]; words: string[]; protectKids: boolean; updatedBy?: { name: string; at: string } };
+export type BrandRulesView = { rules: BrandRules; topics: Array<{ id: TopicId; label: string; kids: boolean }> };
+export const getBrandRules = () => request<BrandRulesView>('/api/market/brand-rules');
+export const saveBrandRules = (rules: Pick<BrandRules, 'topics' | 'words' | 'protectKids'>) => put<BrandRulesView>('/api/market/brand-rules', rules);
 export const bookableScreens = () => request<{ screens: BookableScreen[] }>('/api/market/screens');
 export const listSubmissions = (status?: string) => request<{ submissions: Array<Stored<Submission>> }>(`/api/market/submissions${status ? `?status=${status}` : ''}`);
 export type AudiencePackage = { id: string; name: string; description: string; hours: { start: string; end: string } | null; screens: string[]; areas: string[]; dailyViews: number; dailyAed: number };
