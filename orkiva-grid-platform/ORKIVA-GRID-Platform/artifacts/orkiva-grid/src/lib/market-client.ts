@@ -140,6 +140,7 @@ export const screenHealth = () => request<Health>('/api/market/health');
 
 export type HourPrice = { hour: number; busy: number; cpm: number; band: 'peak' | 'normal' | 'quiet' };
 export type Pricing = {
+  country?: string; currency?: string;
   venueType: string; floor: { suggestedCpm: number; rangeLow: number; rangeHigh: number; adjustments: string[]; basis: string; comparables: Array<{ id: string; name: string; location: string; cpm: number; footfall: number }> };
   weekday: HourPrice[]; weekend: HourPrice[]; adjustPercent: { peak: number; normal: number; quiet: number }; explanation: string; note: string; ai: AiTrace;
 };
