@@ -1,3 +1,4 @@
+import { lh, t, tf } from "@/lib/site-lang";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import {
   BadgeCheck,
@@ -73,7 +74,7 @@ export function NetworkMap({ pins, view = "all", className = "", label }: {
 }) {
   const zoom = view === "AE" ? 0.4 : view === "SA" ? 1 : 1;
   return (
-    <svg viewBox={VIEWS[view]} className={`hm-map ${className}`} role="img" aria-label={label ?? "Map of the screens"} preserveAspectRatio="xMidYMid meet">
+    <svg viewBox={VIEWS[view]} className={`hm-map ${className}`} role="img" aria-label={t(label ?? "Map of the screens")} preserveAspectRatio="xMidYMid meet">
       <defs>
         <pattern id={`hm-dots-${view}`} width={8 * zoom} height={8 * zoom} patternUnits="userSpaceOnUse">
           <circle cx={4 * zoom} cy={4 * zoom} r={0.9 * zoom} className="hm-map-dot" />
@@ -95,7 +96,7 @@ export function NetworkMap({ pins, view = "all", className = "", label }: {
       ))}
       {LABELS.filter(([, , , c]) => view === "all" || c === view).map(([name, lng, lat, , dx, dy]) => (
         <text key={name} x={px(lng) + dx * zoom} y={py(lat) + dy * zoom} className="hm-map-label" style={{ fontSize: `${11 * zoom}px` }}>
-          {name}
+          {t(name)}
         </text>
       ))}
     </svg>
@@ -109,7 +110,7 @@ export function Frame({ title, children, className = "", dark = false }: { title
     <div className={`hm-frame ${dark ? "is-dark" : ""} ${className}`}>
       <div className="hm-frame-bar" aria-hidden>
         <i /><i /><i />
-        <span>{title}</span>
+        <span>{t(title)}</span>
       </div>
       <div className="hm-frame-body">{children}</div>
     </div>
@@ -135,19 +136,19 @@ const PLAN_ROWS: Array<[string, string, number, string]> = [
 function PlanPanel() {
   return (
     <div className="hm-panel hm-plan-panel">
-      <div className="hm-bubble is-me">A new mobile game for teens 12 to 17 in Riyadh. Budget SAR 20,000.</div>
+      <div className="hm-bubble is-me">{t("A new mobile game for teens 12 to 17 in Riyadh. Budget SAR 20,000.")}</div>
       <div className="hm-bubble is-ai">
-        <b><Sparkles size={14} /> 3 screens fit, from the platform's own data</b>
+        <b><Sparkles size={14} /> {t("3 screens fit, from the platform's own data")}</b>
         <ul className="hm-rows">
           {PLAN_ROWS.map(([name, place, match, why], i) => (
             <li key={name}>
               <span className="hm-thumb"><ScreenScene id={`plan-${i}`} venue={place} playing={false} /></span>
-              <span className="hm-row-main"><b>{name}</b><small>{place}</small><em>{why}</em></span>
+              <span className="hm-row-main"><b>{t(name)}</b><small>{t(place)}</small><em>{t(why)}</em></span>
               <span className="hm-row-side"><b>{match}%</b><Bar value={match} tone="green" /></span>
             </li>
           ))}
         </ul>
-        <div className="hm-total"><span>7 days · 3 screens</span><b>SAR 18,400</b></div>
+        <div className="hm-total"><span>{t("7 days · 3 screens")}</span><b>{t("SAR 18,400")}</b></div>
       </div>
     </div>
   );
@@ -165,13 +166,13 @@ function ApprovePanel() {
     <div className="hm-panel hm-approve-panel">
       <div className="hm-approve-ad">
         <ScreenScene id="approve-ad" venue="Mall" resolution="1920x1080" />
-        <span className="hm-stamp"><BadgeCheck size={16} /> Approved</span>
+        <span className="hm-stamp"><BadgeCheck size={16} /> {t("Approved")}</span>
       </div>
       <ol className="hm-timeline">
         {CHECKS.map(([Icon, title, line, state]) => (
           <li key={title} className={`is-${state}`}>
             <span className="hm-tl-icon"><Icon size={15} /></span>
-            <span><b>{title}</b><small>{line}</small></span>
+            <span><b>{t(title)}</b><small>{t(line)}</small></span>
             {state !== "next" && <Check size={15} className="hm-tl-ok" />}
           </li>
         ))}
@@ -185,16 +186,16 @@ function PayPanel() {
   return (
     <div className="hm-panel hm-pay-panel">
       <div className="hm-invoice">
-        <div className="hm-invoice-head"><b>Invoice</b><span className="hm-paid">Paid</span></div>
-        {lines.map(([k, v]) => <div key={k} className="hm-line"><span>{k}</span><b>{v}</b></div>)}
-        <div className="hm-line is-total"><span>Total</span><b>AED 15,435</b></div>
-        <small>Paid after approval, before the first play.</small>
+        <div className="hm-invoice-head"><b>{t("Invoice")}</b><span className="hm-paid">{t("Paid")}</span></div>
+        {lines.map(([k, v]) => <div key={k} className="hm-line"><span>{t(k)}</span><b>{t(v)}</b></div>)}
+        <div className="hm-line is-total"><span>{t("Total")}</span><b>{t("AED 15,435")}</b></div>
+        <small>{t("Paid after approval, before the first play.")}</small>
       </div>
       <div className="hm-schedule">
-        <b><Clock3 size={14} /> When it plays</b>
-        <div className="hm-days">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <span key={d} className={d === "Fri" ? "is-off" : ""}>{d}</span>)}</div>
+        <b><Clock3 size={14} /> {t("When it plays")}</b>
+        <div className="hm-days">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <span key={d} className={d === "Fri" ? "is-off" : ""}>{t(d)}</span>)}</div>
         <div className="hm-hours"><span style={{ left: "62%", width: "30%" }} /></div>
-        <small>4 pm to 11 pm · every 2 minutes</small>
+        <small>{t("4 pm to 11 pm · every 2 minutes")}</small>
       </div>
     </div>
   );
@@ -206,14 +207,14 @@ function ResultsPanel() {
   return (
     <div className="hm-panel hm-results-panel">
       <div className="hm-kpis">
-        <div><small>Plays</small><b>12,480</b></div>
-        <div><small>People passing</small><b>410k</b></div>
-        <div><small>Cost per 1,000</small><b>AED 37</b></div>
+        <div><small>{t("Plays")}</small><b>12,480</b></div>
+        <div><small>{t("People passing")}</small><b>410k</b></div>
+        <div><small>{t("Cost per 1,000")}</small><b>{t("AED 37")}</b></div>
       </div>
       <div className="hm-chart" role="presentation">
         {DAYS.map((v, i) => <span key={i} style={{ height: `${v}%`, "--d": `${i * 70}ms` } as CSSProperties} />)}
       </div>
-      <div className="hm-proof"><ShieldCheck size={14} /> Every play signed by the screen and kept for audit</div>
+      <div className="hm-proof"><ShieldCheck size={14} /> {t("Every play signed by the screen and kept for audit")}</div>
     </div>
   );
 }
@@ -236,7 +237,7 @@ export function ProductShowcase() {
   const [, , Panel, url] = STEPS[step]!;
   return (
     <div className="hm-showcase" data-testid="home-showcase">
-      <div className="hm-tabs" role="tablist" aria-label="How a booking works">
+      <div className="hm-tabs" role="tablist" aria-label={t("How a booking works")}>
         {STEPS.map(([name, Icon], i) => (
           <button
             key={name}
@@ -247,13 +248,13 @@ export function ProductShowcase() {
             onClick={() => { setStep(i); setHeld(true); }}
           >
             <span className="hm-tab-n">{i + 1}</span>
-            <Icon size={16} /> {name}
+            <Icon size={16} /> {t(name)}
             {i === step && !held && <span className="hm-tab-timer" aria-hidden />}
           </button>
         ))}
       </div>
-      <Frame title={url} className="hm-showcase-frame">
-        <div key={step} className="hm-swap" role="tabpanel" aria-label={STEPS[step]![0]}>
+      <Frame title={t(url)} className="hm-showcase-frame">
+        <div key={step} className="hm-swap" role="tabpanel" aria-label={t(STEPS[step]![0])}>
           <Panel />
         </div>
       </Frame>
@@ -282,29 +283,29 @@ export function ControlRoom({ country = "AE", pins, compact = false }: { country
   return (
     <Frame title={`Regulator · ${country === "SA" ? "Saudi Arabia" : "UAE"}`} dark className={`hm-control ${compact ? "is-compact" : ""}`}>
       <div className="hm-cr-stats">
-        <div><small><Radio size={12} /> Screens live</small><b>{shown.filter((p) => p.state !== "paused").length}</b></div>
-        <div><small><Eye size={12} /> Ads today</small><b>214</b></div>
-        <div><small><CircleDollarSign size={12} /> Government share</small><b>{currency} {country === "SA" ? "18,260" : "11,934"}</b></div>
+        <div><small><Radio size={12} /> {t("Screens live")}</small><b>{shown.filter((p) => p.state !== "paused").length}</b></div>
+        <div><small><Eye size={12} /> {t("Ads today")}</small><b>214</b></div>
+        <div><small><CircleDollarSign size={12} /> {t("Government share")}</small><b>{t(currency)} {t(country === "SA" ? "18,260" : "11,934")}</b></div>
       </div>
       <div className="hm-cr-grid">
         <div className="hm-cr-map">
-          <NetworkMap pins={shown} view={country} label="Map of licensed screens" />
-          <span className="hm-cr-legend"><i className="is-live" /> Playing <i className="is-waiting" /> Waiting <i className="is-paused" /> Paused</span>
+          <NetworkMap pins={shown} view={country} label={t("Map of licensed screens")} />
+          <span className="hm-cr-legend"><i className="is-live" /> {t("Playing")} <i className="is-waiting" /> {t("Waiting")} <i className="is-paused" /> {t("Paused")}</span>
         </div>
         <div className="hm-cr-queue">
-          <b>Waiting for approval</b>
+          <b>{t("Waiting for approval")}</b>
           <ul>
             {QUEUE.slice(0, compact ? 2 : 3).map(([ad, brand, screens]) => (
               <li key={ad}>
                 <span className="hm-q-thumb"><ScreenScene id={`q-${ad}`} venue="Mall" playing={false} /></span>
-                <span><b>{ad}</b><small>{brand} · {screens}</small></span>
+                <span><b>{t(ad)}</b><small>{t(brand)} · {t(screens)}</small></span>
                 <span className="hm-q-actions"><i className="is-yes"><Check size={12} /></i><i className="is-no">×</i></span>
               </li>
             ))}
           </ul>
           <div className="hm-cr-buttons">
-            <span className="hm-cr-pull"><PauseCircle size={14} /> Pull an ad</span>
-            <span className="hm-cr-alert"><Siren size={14} /> Emergency message</span>
+            <span className="hm-cr-pull"><PauseCircle size={14} /> {t("Pull an ad")}</span>
+            <span className="hm-cr-alert"><Siren size={14} /> {t("Emergency message")}</span>
           </div>
         </div>
       </div>
@@ -318,19 +319,19 @@ export function HeroCards({ views }: { views: number }) {
   return (
     <div className="hm-float-stack" aria-hidden>
       <div className="hm-float hm-float-plan">
-        <div className="hm-float-head"><Sparkles size={14} /> AI plan <span>Example</span></div>
+        <div className="hm-float-head"><Sparkles size={14} /> {t("AI plan")} <span>{t("Example")}</span></div>
         <ul className="hm-rows is-small">
           {PLAN_ROWS.map(([name, place, match], i) => (
             <li key={name}>
               <span className="hm-thumb"><ScreenScene id={`hero-${i}`} venue={place} /></span>
-              <span className="hm-row-main"><b>{name}</b><small><MapPin size={11} /> {place}</small></span>
+              <span className="hm-row-main"><b>{t(name)}</b><small><MapPin size={11} /> {t(place)}</small></span>
               <span className="hm-row-side"><b>{match}%</b><Bar value={match} tone="green" /></span>
             </li>
           ))}
         </ul>
       </div>
-      <div className="hm-float hm-float-toast"><span className="hm-ok"><BadgeCheck size={16} /></span><span><b>Approved</b><small>by the media regulator</small></span></div>
-      <div className="hm-float hm-float-views"><Users size={16} /><span><b>{views >= 1_000_000 ? `${(views / 1_000_000).toFixed(1).replace(/\.0$/, "")}M` : views >= 1000 ? `${Math.round(views / 1000)}k` : "1.2M"}</b><small>people pass a day</small></span></div>
+      <div className="hm-float hm-float-toast"><span className="hm-ok"><BadgeCheck size={16} /></span><span><b>{t("Approved")}</b><small>{t("by the media regulator")}</small></span></div>
+      <div className="hm-float hm-float-views"><Users size={16} /><span><b>{t(views >= 1_000_000 ? `${(views / 1_000_000).toFixed(1).replace(/\.0$/, "")}M` : views >= 1000 ? `${Math.round(views / 1000)}k` : "1.2M")}</b><small>{t("people pass a day")}</small></span></div>
     </div>
   );
 }

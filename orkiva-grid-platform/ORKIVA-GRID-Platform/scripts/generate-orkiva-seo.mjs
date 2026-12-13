@@ -29,9 +29,18 @@ const output = resolve(process.cwd(), "dist", "public");
 const aiCrawlers = JSON.parse(await readFile(resolve(process.cwd(), "..", "api-server", "src", "security", "ai-crawlers.json"), "utf8")).agents;
 const seoConfigPath = resolve(process.cwd(), "src", "lib", "public-seo.json");
 const seoPages = JSON.parse(await readFile(seoConfigPath, "utf8"));
-const pageEntries = Object.values(seoPages);
-// The help content (guides and common questions) is written once, in guides.json.
-const helpContent = JSON.parse(await readFile(resolve(process.cwd(), "src", "lib", "guides.json"), "utf8"));
+// Every public page also has an Arabic version under /ar, with its own titles (public-seo.ar.json).
+const seoPagesAr = JSON.parse(await readFile(resolve(process.cwd(), "src", "lib", "public-seo.ar.json"), "utf8"));
+const pageEntries = [
+  ...Object.entries(seoPages).map(([key, page]) => ({ ...page, lang: "en", enPath: page.path, key })),
+  ...Object.entries(seoPagesAr).map(([key, page]) => ({ ...page, lang: "ar", enPath: seoPages[key].path, key })),
+];
+// The help content (guides and common questions) is written once per language, in guides.json and guides.ar.json.
+const helpContentByLang = {
+  en: JSON.parse(await readFile(resolve(process.cwd(), "src", "lib", "guides.json"), "utf8")),
+  ar: JSON.parse(await readFile(resolve(process.cwd(), "src", "lib", "guides.ar.json"), "utf8")),
+};
+const arPath = (path) => (path === "/" ? "/ar" : `/ar${path}`);
 const lastModified = new Date().toISOString().slice(0, 10);
 const privateRoutes = [
   "/api/",
@@ -39,6 +48,8 @@ const privateRoutes = [
   "/auth/",
   "/sign-in",
   "/create-account",
+  "/ar/sign-in",
+  "/ar/create-account",
   "/mobile",
   "/planner",
   "/campaigns",
@@ -92,33 +103,58 @@ const mainLinks = [
   ["Pricing", "/pricing"], ["Government: UAE", "/government/uae"], ["Government: Saudi Arabia", "/government/saudi"],
   ["Guides", "/guides"], ["Support", "/support"], ["Contact", "/contact"],
 ];
+const mainLinksAr = [
+  ["احجز الشاشات", "/solutions/advertisers"], ["للوكالات", "/solutions/agencies"],
+  ["أدرج شاشاتك", "/solutions/publishers"], ["تصفح الشاشات", "/marketplace"],
+  ["الأسعار", "/pricing"], ["الجهات الحكومية: الإمارات", "/government/uae"], ["الجهات الحكومية: السعودية", "/government/saudi"],
+  ["الأدلة", "/guides"], ["الدعم", "/support"], ["تواصل معنا", "/contact"],
+];
 
 function renderBody(page) {
+  const ar = page.lang === "ar";
+  const helpContent = helpContentByLang[page.lang];
+  const link = (path) => (ar ? arPath(path) : path);
   const parts = [`<h1>${escapeHtml(page.h1 ?? page.metaTitle)}</h1>`, `<p>${escapeHtml(page.summary ?? page.metaDescription)}</p>`];
-  const guide = helpContent.guides.find((item) => item.path === page.path);
+  const guide = helpContent.guides.find((item) => item.path === page.enPath);
   if (guide) {
     for (const section of guide.sections) {
       parts.push(`<h2 id="${escapeHtml(section.id)}">${escapeHtml(section.title)}</h2>`);
       if (section.intro) parts.push(`<p>${escapeHtml(section.intro)}</p>`);
       parts.push(`<ol>${section.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>`);
     }
-  } else if (page.path === "/guides") {
-    parts.push(`<ul>${helpContent.guides.map((item) => `<li><a href="${escapeHtml(item.path)}">${escapeHtml(item.title)}</a>: ${escapeHtml(item.summary)}</li>`).join("")}</ul>`);
-  } else if (page.path === "/support") {
-    parts.push("<h2>Common questions</h2>");
+  } else if (page.enPath === "/guides") {
+    parts.push(`<ul>${helpContent.guides.map((item) => `<li><a href="${escapeHtml(link(item.path))}">${escapeHtml(item.title)}</a>: ${escapeHtml(item.summary)}</li>`).join("")}</ul>`);
+  } else if (page.enPath === "/support") {
+    parts.push(ar ? "<h2>أسئلة شائعة</h2>" : "<h2>Common questions</h2>");
     for (const faq of helpContent.faq) parts.push(`<h3>${escapeHtml(faq.q)}</h3><p>${escapeHtml(faq.a)}</p>`);
   }
-  const nav = mainLinks.filter(([, href]) => href !== page.path).map(([label, href]) => `<a href="${href}">${escapeHtml(label)}</a>`).join(" · ");
-  return `<main id="prerendered">${parts.join("")}<nav aria-label="Site">${nav}</nav></main>`;
+  const nav = (ar ? mainLinksAr : mainLinks).filter(([, href]) => href !== page.enPath).map(([label, href]) => `<a href="${link(href)}">${escapeHtml(label)}</a>`).join(" · ");
+  const other = ar ? `<a href="${page.enPath}" hreflang="en" lang="en">English</a>` : `<a href="${arPath(page.enPath)}" hreflang="ar" lang="ar">العربية</a>`;
+  return `<main id="prerendered">${parts.join("")}<nav aria-label="${ar ? "الموقع" : "Site"}">${nav} · ${other}</nav></main>`;
 }
 
 function renderRouteHtml(template, page) {
+  const ar = page.lang === "ar";
+  const helpContent = helpContentByLang[page.lang];
   const canonical = `${base}${page.path}`;
   const image = `${base}/images/orkiva-grid-city-network-v1.jpg`;
   let html = template.replace(
     /<title>[^<]*<\/title>/i,
     `<title>${escapeHtml(page.metaTitle)}</title>`,
   );
+  html = html.replace(/<html[^>]*>/i, ar ? '<html lang="ar" dir="rtl">' : '<html lang="en" dir="ltr">');
+  if (ar) {
+    html = html.replace(
+      "<noscript>Turn on JavaScript to sign in, book screens and manage your account on ORKIVA GRID.</noscript>",
+      "<noscript>فعّل JavaScript لتسجيل الدخول وحجز الشاشات وإدارة حسابك على ORKIVA GRID.</noscript>",
+    );
+  }
+  html = upsertMeta(html, "property", "og:locale", ar ? "ar_AE" : "en_AE");
+  // Each page names its English and Arabic versions, so search engines show the right one.
+  const alternates = [["en", page.enPath], ["ar", arPath(page.enPath)], ["x-default", page.enPath]]
+    .map(([lang, path]) => `<link rel="alternate" hreflang="${lang}" href="${escapeHtml(`${base}${path}`)}" />`)
+    .join("\n    ");
+  html = html.replace("</head>", `    ${alternates}\n  </head>`);
   html = upsertMeta(html, "name", "description", page.metaDescription);
   html = upsertMeta(
     html,
@@ -171,7 +207,7 @@ function renderRouteHtml(template, page) {
         url: canonical,
         description: page.metaDescription,
       },
-      ...(page.path === "/support"
+      ...(page.enPath === "/support"
         ? [{
             "@type": "FAQPage",
             mainEntity: helpContent.faq.map((faq) => ({
@@ -181,12 +217,12 @@ function renderRouteHtml(template, page) {
             })),
           }]
         : []),
-      ...(page.path.startsWith("/guides/")
+      ...(page.enPath.startsWith("/guides/")
         ? [{
             "@type": "BreadcrumbList",
             itemListElement: [
-              { "@type": "ListItem", position: 1, name: "Home", item: `${base}/` },
-              { "@type": "ListItem", position: 2, name: "Guides", item: `${base}/guides` },
+              { "@type": "ListItem", position: 1, name: ar ? "الرئيسية" : "Home", item: `${base}${ar ? "/ar" : "/"}` },
+              { "@type": "ListItem", position: 2, name: ar ? "الأدلة" : "Guides", item: `${base}${ar ? "/ar" : ""}/guides` },
               { "@type": "ListItem", position: 3, name: page.h1 ?? page.metaTitle, item: canonical },
             ],
           }]
@@ -201,11 +237,13 @@ function renderRouteHtml(template, page) {
 }
 
 await mkdir(output, { recursive: true });
-const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pageEntries.map((page) => `  <url><loc>${base}${page.path}</loc><lastmod>${lastModified}</lastmod><priority>${page.priority}</priority></url>`).join("\n")}\n</urlset>\n`;
+const sitemapAlternates = (page) =>
+  `<xhtml:link rel="alternate" hreflang="en" href="${base}${page.enPath}"/><xhtml:link rel="alternate" hreflang="ar" href="${base}${arPath(page.enPath)}"/>`;
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${pageEntries.map((page) => `  <url><loc>${base}${page.path}</loc><lastmod>${lastModified}</lastmod><priority>${page.priority}</priority>${sitemapAlternates(page)}</url>`).join("\n")}\n</urlset>\n`;
 const robots = `# AI crawlers may not read or copy this site.\n${aiCrawlers.map((agent) => `User-agent: ${agent}`).join("\n")}\nDisallow: /\n\n# Search engines may index the public pages.\nUser-agent: *\nAllow: /\n${privateRoutes.map((route) => `Disallow: ${route}`).join("\n")}\n\nSitemap: ${base}/sitemap.xml\n`;
 const crawlerPattern = aiCrawlers.map((agent) => agent.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\ ")).join("|");
 const securityExpiry = new Date(Date.now() + 180 * 24 * 60 * 60 * 1_000).toISOString();
-const securityTxt = `Contact: ${base}/contact\nPolicy: ${base}/security\nCanonical: ${base}/.well-known/security.txt\nExpires: ${securityExpiry}\nPreferred-Languages: en\n`;
+const securityTxt = `Contact: ${base}/contact\nPolicy: ${base}/security\nCanonical: ${base}/.well-known/security.txt\nExpires: ${securityExpiry}\nPreferred-Languages: en, ar\n`;
 const htaccess = `Options -Indexes
 DirectoryIndex index.html
 RewriteEngine On
@@ -222,6 +260,7 @@ RewriteRule \\.map$ - [F,L]
 # Short links printed on posters and shown on screens: the API counts the scan and forwards to the brand's site.
 ${apiOrigin ? `RewriteRule ^go/([2-9a-km-zA-HJ-NP-Z]{7})$ ${apiOrigin}/go/$1 [R=302,L]\n` : ""}# One address per page: /government has moved to /government/uae.
 RewriteRule ^government/?$ /government/uae [R=301,L]
+RewriteRule ^ar/government/?$ /ar/government/uae [R=301,L]
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
@@ -280,7 +319,7 @@ const mobileHtml = template
 // navigation never produces a 404 in production. The client router still owns
 // the actual screen and server auth remains the security boundary.
 const protectedRouteEntries = [
-  "/sign-in", "/create-account", "/onboarding", "/planner", "/campaigns",
+  "/sign-in", "/create-account", "/ar/sign-in", "/ar/create-account", "/onboarding", "/planner", "/campaigns",
   "/screenos", "/studio", "/reports", "/finance", "/operations", "/workspace", "/team",
   "/activity", "/settings", "/app/advertiser", "/app/agency", "/app/publisher",
   "/app/creative", "/app/approvals", "/app/finance", "/app/operations",

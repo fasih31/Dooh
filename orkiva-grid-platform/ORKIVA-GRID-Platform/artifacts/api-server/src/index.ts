@@ -6,6 +6,7 @@ import { initializeScreenOSPersistence } from "./routes/screenos";
 import { startEmailWorker } from "./email/mailer";
 import { bootstrapAdministrator } from "./auth/accounts";
 import { purgeOldSecurityEvents, securityRecordDays } from "./security/events";
+import { runPacingSweep } from "./marketplace/pacing";
 
 const rawPort = process.env["PORT"] ?? "5000";
 
@@ -26,6 +27,12 @@ const purgeSecurityRecord = () => purgeOldSecurityEvents()
   .catch((error) => logger.error({ err: error, event: "security.record.purge_failed" }, "Old security events could not be removed"));
 void purgeSecurityRecord();
 setInterval(() => void purgeSecurityRecord(), 24 * 3_600_000).unref();
+
+// Budget pacing: every 6 hours, pause weak screens on ads whose brand turned automatic pausing on.
+const pace = () => runPacingSweep()
+  .then((paused) => { if (paused.length) logger.info({ event: "pacing.sweep", paused: paused.length }, "Weak screens paused"); })
+  .catch((error) => logger.error({ err: error, event: "pacing.sweep_failed" }, "Pacing sweep failed"));
+setInterval(() => void pace(), 6 * 3_600_000).unref();
 
 const server = app.listen(port, (err) => {
   if (err) {

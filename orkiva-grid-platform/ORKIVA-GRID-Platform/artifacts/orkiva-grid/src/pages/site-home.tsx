@@ -1,3 +1,4 @@
+import { lh, t, tf } from "@/lib/site-lang";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -75,11 +76,11 @@ const compact = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).r
 function Words({ text }: { text: string }) {
   return (
     <span className="ox-words">
-      <span className="sr-only">{text}</span>
+      <span className="sr-only">{t(text)}</span>
       {text.split(" ").map((word, i) => (
         <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>
-          {word}
-          {" "}
+          {t(word)}
+          {t(" ")}
         </span>
       ))}
     </span>
@@ -99,12 +100,13 @@ function Hero({ sites }: { sites: HomeSite[] }) {
   const [, navigate] = useLocation();
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
-  const typed = useTypedPlaceholder(IDEAS_LONG, !text && !focused, "What are you advertising, who for, and your budget?");
+  const ideasLong = useMemo(() => IDEAS_LONG.map((idea) => t(idea)), []);
+  const typed = useTypedPlaceholder(ideasLong, !text && !focused, t("What are you advertising, who for, and your budget?"));
   const views = sites.reduce((sum, site) => sum + (site.dailyViews ?? 0), 0);
   // Keep their words for after sign-up: the brand home opens with them in the box.
   const go = (words: string) => {
     try { if (words.trim()) localStorage.setItem("orkiva.ask", words.trim().slice(0, 2000)); } catch { /* private mode */ }
-    navigate("/create-account");
+    navigate(lh("/create-account"));
   };
   return (
     <section className="hm-hero" aria-labelledby="home-heading">
@@ -115,10 +117,10 @@ function Hero({ sites }: { sites: HomeSite[] }) {
         <div className="hm-hero-copy">
           <span className="hm-pill">
             <i className="hm-live" aria-hidden />
-            {sites.length ? `${sites.length} screens open for booking` : "Screens across the UAE and Saudi Arabia"}
+            {t(sites.length ? `${sites.length} screens open for booking` : "Screens across the UAE and Saudi Arabia")}
           </span>
-          <h1 id="home-heading"><Words text="Your ad on city screens." /></h1>
-          <p className="hm-hero-line ox-rise" style={{ "--d": "380ms" } as CSSProperties}>Malls, roads, metros and airports. Tell us who to reach, and AI picks the screens.</p>
+          <h1 id="home-heading"><Words text={t("Your ad on city screens.")} /></h1>
+          <p className="hm-hero-line ox-rise" style={{ "--d": "380ms" } as CSSProperties}>{t("Malls, roads, metros and airports. Tell us who to reach, and AI picks the screens.")}</p>
           <form className="hm-ask ox-rise" style={{ "--d": "520ms" } as CSSProperties} onSubmit={(e) => { e.preventDefault(); go(text); }}>
             <Sparkles size={18} className="hm-ask-icon" aria-hidden />
             <textarea
@@ -130,16 +132,16 @@ function Hero({ sites }: { sites: HomeSite[] }) {
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               placeholder={typed}
-              aria-label="What you want to advertise"
+              aria-label={t("What you want to advertise")}
             />
-            <button type="submit" aria-label="Plan it" disabled={!text.trim()}><ArrowUp size={18} /></button>
+            <button type="submit" aria-label={t("Plan it")} disabled={!text.trim()}><ArrowUp size={18} /></button>
           </form>
           <div className="hm-chips ox-rise" style={{ "--d": "640ms" } as CSSProperties}>
-            {IDEAS.map((idea) => <button key={idea} type="button" onClick={() => setText(idea)}>{idea}</button>)}
+            {IDEAS.map((idea) => <button key={idea} type="button" onClick={() => setText(idea)}>{t(idea)}</button>)}
           </div>
           <div className="hm-hero-actions ox-rise" style={{ "--d": "740ms" } as CSSProperties}>
-            <Link className="pg-button sx-btn hm-btn-light" href="/create-account" data-testid="home-start-advertising">Start advertising <ArrowRight size={16} /></Link>
-            <Link className="hm-btn-glass" href="/create-account?as=publisher" data-testid="home-list-screens">List your screens</Link>
+            <Link className="pg-button sx-btn hm-btn-light" href={lh("/create-account")} data-testid="home-start-advertising">{t("Start advertising")} <ArrowRight size={16} /></Link>
+            <Link className="hm-btn-glass" href={lh("/create-account?as=publisher")} data-testid="home-list-screens">{t("List your screens")}</Link>
           </div>
         </div>
         <HeroCards views={views} />
@@ -172,7 +174,7 @@ function Stats({ sites }: { sites: HomeSite[] }) {
         {cells.map(([Icon, value, label, tone]) => (
           <div key={label} className={`is-${tone}`}>
             <span className="hm-stat-icon"><Icon size={18} /></span>
-            <span><b>{value}</b><small>{label}</small></span>
+            <span><b>{value}</b><small>{t(label)}</small></span>
           </div>
         ))}
       </div>
@@ -200,8 +202,8 @@ function Places({ sites }: { sites: HomeSite[] }) {
       <div className="sx-wrap">
         <div className="hm-head">
           <div>
-            <span className="sx-eyebrow">Browse by place</span>
-            <h2 id="places-heading">Where should your ad play?</h2>
+            <span className="sx-eyebrow">{t("Browse by place")}</span>
+            <h2 id="places-heading">{t("Where should your ad play?")}</h2>
           </div>
         </div>
         <div className="hm-places">
@@ -212,7 +214,7 @@ function Places({ sites }: { sites: HomeSite[] }) {
                 <ScreenScene id={`place-${word}-7`} venue={venue} className="hm-place-scene" />
                 <span className="hm-place-shade" aria-hidden />
                 <span className="hm-place-icon"><Icon size={18} /></span>
-                <span className="hm-place-text"><b>{label}</b><small>{count ? `${count} ${count === 1 ? "screen" : "screens"}` : "Browse"}</small></span>
+                <span className="hm-place-text"><b>{t(label)}</b><small>{count ? (count === 1 ? t("1 screen") : tf("{n} screens", { n: count })) : t("Browse")}</small></span>
                 <ArrowRight size={16} className="hm-place-go" />
               </Link>
             );
@@ -234,17 +236,17 @@ function ScreenCard({ site }: { site: HomeSite }) {
     <Link href={`/marketplace?q=${encodeURIComponent(site.name)}`} className="hm-card" data-testid={`home-screen-${site.id}`}>
       <span className="hm-card-media">
         <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={`${site.name}, ${site.venue} screen`} />
-        <span className={`hm-tag ${full ? "is-muted" : ""}`}>{full ? "Fully booked" : <><i className="hm-live" aria-hidden /> Free to book</>}</span>
-        {city && <span className="hm-tag is-right">{city}</span>}
+        <span className={`hm-tag ${full ? "is-muted" : ""}`}>{full ? "Fully booked" : <><i className="hm-live" aria-hidden /> {t("Free to book")}</>}</span>
+        {city && <span className="hm-tag is-right">{t(city)}</span>}
       </span>
       <span className="hm-card-body">
-        <b>{site.name}</b>
-        <small><MapPin size={12} /> {[site.building, site.location].filter(Boolean).join(", ")}</small>
+        <b>{t(site.name)}</b>
+        <small><MapPin size={12} /> {t([site.building, site.location].filter(Boolean).join(", "))}</small>
         <span className="hm-card-facts">
-          <span><Users size={13} /> {site.dailyViews ? `${compact(site.dailyViews)} a day` : site.venue}</span>
-          {site.size && <span><Maximize2 size={13} /> {site.size}</span>}
+          <span><Users size={13} /> {t(site.dailyViews ? `${compact(site.dailyViews)} a day` : site.venue)}</span>
+          {site.size && <span><Maximize2 size={13} /> {t(site.size)}</span>}
         </span>
-        <span className="hm-card-cta">See dates and price <ArrowRight size={14} /></span>
+        <span className="hm-card-cta">{t("See dates and price")} <ArrowRight size={14} /></span>
       </span>
     </Link>
   );
@@ -266,17 +268,17 @@ function PopularScreens({ sites }: { sites: HomeSite[] }) {
       <div className="sx-wrap">
         <div className="hm-head">
           <div>
-            <span className="sx-eyebrow"><i className="hm-live" aria-hidden /> Open for booking</span>
-            <h2 id="popular-heading">Popular screens</h2>
+            <span className="sx-eyebrow"><i className="hm-live" aria-hidden /> {t("Open for booking")}</span>
+            <h2 id="popular-heading">{t("Popular screens")}</h2>
           </div>
-          <Link className="hm-more" href="/marketplace" data-testid="home-see-screens">See every screen <ArrowRight size={15} /></Link>
+          <Link className="hm-more" href={lh("/marketplace")} data-testid="home-see-screens">{t("See every screen")} <ArrowRight size={15} /></Link>
         </div>
-        <div className="hm-tabs-row" role="tablist" aria-label="City">
+        <div className="hm-tabs-row" role="tablist" aria-label={t("City")}>
           {TABS.map((name) => {
             const count = name === "All" ? sites.length : sites.filter((s) => cityOf(s) === name).length;
             return (
               <button key={name} type="button" role="tab" aria-selected={tab === name} className={tab === name ? "is-active" : ""} onClick={() => setTab(name)} disabled={!count}>
-                {name} <small>{count}</small>
+                {t(name)} <small>{count}</small>
               </button>
             );
           })}
@@ -308,14 +310,14 @@ function Network({ sites }: { sites: HomeSite[] }) {
           <NetworkMap pins={shownPins} label={`Map of ${sites.length || "the"} screens across the UAE, Saudi Arabia and Qatar`} />
         </div>
         <div className="hm-network-side">
-          <span className="sx-eyebrow">The network</span>
-          <h2 id="network-heading">One booking. Two countries.</h2>
+          <span className="sx-eyebrow">{t("The network")}</span>
+          <h2 id="network-heading">{t("One booking. Two countries.")}</h2>
           <ul className="hm-city-list">
             {rows.map(([name, n, country]) => (
               <li key={name}>
                 <Link href={`/marketplace?city=${encodeURIComponent(name)}`}>
-                  <span className="hm-flag">{country}</span>
-                  <b>{name}</b>
+                  <span className="hm-flag">{t(country)}</span>
+                  <b>{t(name)}</b>
                   <span className="hm-city-bar"><span style={{ width: `${sites.length ? (n / top) * 100 : 40}%` }} /></span>
                   <small>{sites.length ? n : ""}</small>
                 </Link>
@@ -343,8 +345,8 @@ function HowItWorks() {
       <div className="sx-wrap">
         <div className="hm-head is-center">
           <div>
-            <span className="sx-eyebrow">How it works</span>
-            <h2 id="how-heading">From idea to on-screen.</h2>
+            <span className="sx-eyebrow">{t("How it works")}</span>
+            <h2 id="how-heading">{t("From idea to on-screen.")}</h2>
           </div>
         </div>
         <ol className="hm-how">
@@ -352,7 +354,7 @@ function HowItWorks() {
             <li key={title}>
               <span className="hm-how-n">{i + 1}</span>
               <Icon size={18} />
-              <span><b>{title}</b><small>{line}</small></span>
+              <span><b>{t(title)}</b><small>{t(line)}</small></span>
             </li>
           ))}
         </ol>
@@ -370,45 +372,45 @@ function Sides() {
       <div className="sx-wrap">
         <div className="hm-head">
           <div>
-            <span className="sx-eyebrow">Who it's for</span>
-            <h2 id="sides-heading">Two sides. One marketplace.</h2>
+            <span className="sx-eyebrow">{t("Who it's for")}</span>
+            <h2 id="sides-heading">{t("Two sides. One marketplace.")}</h2>
           </div>
         </div>
         <div className="hm-sides">
           <article className="hm-side">
             <figure>
-              <img src={IMG.brand} alt="People walking past a large advertising screen at night" loading="lazy" decoding="async" />
+              <img src={IMG.brand} alt={t("People walking past a large advertising screen at night")} loading="lazy" decoding="async" />
               <div className="hm-side-chip" aria-hidden>
                 <span className="hm-ok"><Check size={14} /></span>
-                <span><b>Booked</b><small>3 screens · 7 days</small></span>
+                <span><b>{t("Booked")}</b><small>{t("3 screens · 7 days")}</small></span>
               </div>
             </figure>
             <div className="hm-side-body">
-              <h3>For brands and agencies</h3>
+              <h3>{t("For brands and agencies")}</h3>
               <ul>
-                <li><Sparkles size={15} /> AI picks screens for your audience</li>
-                <li><Wallet size={15} /> Pay only after approval</li>
-                <li><BarChart3 size={15} /> Results for every screen</li>
+                <li><Sparkles size={15} /> {t("AI picks screens for your audience")}</li>
+                <li><Wallet size={15} /> {t("Pay only after approval")}</li>
+                <li><BarChart3 size={15} /> {t("Results for every screen")}</li>
               </ul>
-              <Link className="pg-button sx-btn" href="/create-account">Start advertising <ArrowRight size={15} /></Link>
+              <Link className="pg-button sx-btn" href={lh("/create-account")}>{t("Start advertising")} <ArrowRight size={15} /></Link>
             </div>
           </article>
           <article className="hm-side">
             <figure>
-              <img src={IMG.owner} alt="Technicians setting up a digital screen at sunset" loading="lazy" decoding="async" />
+              <img src={IMG.owner} alt={t("Technicians setting up a digital screen at sunset")} loading="lazy" decoding="async" />
               <div className="hm-side-chip is-earn" aria-hidden>
-                <span className="hm-earn-head"><small>Earned this month</small><b>AED 42,300</b><em><TrendingUp size={12} /> 18%</em></span>
+                <span className="hm-earn-head"><small>{t("Earned this month")}</small><b>{t("AED 42,300")}</b><em><TrendingUp size={12} /> 18%</em></span>
                 <span className="hm-earn-bars">{[40, 55, 48, 70, 62, 84, 92].map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}</span>
               </div>
             </figure>
             <div className="hm-side-body">
-              <h3>For screen owners</h3>
+              <h3>{t("For screen owners")}</h3>
               <ul>
-                <li><Building2 size={15} /> List a screen in minutes</li>
-                <li><ShieldCheck size={15} /> Brands pay before ads play</li>
-                <li><Wallet size={15} /> Keep 85% of every booking</li>
+                <li><Building2 size={15} /> {t("List a screen in minutes")}</li>
+                <li><ShieldCheck size={15} /> {t("Brands pay before ads play")}</li>
+                <li><Wallet size={15} /> {t("Keep 85% of every booking")}</li>
               </ul>
-              <Link className="pg-button sx-btn" href="/create-account?as=publisher">List your screens <ArrowRight size={15} /></Link>
+              <Link className="pg-button sx-btn" href={lh("/create-account?as=publisher")}>{t("List your screens")} <ArrowRight size={15} /></Link>
             </div>
           </article>
         </div>
@@ -429,16 +431,16 @@ function Government({ sites }: { sites: HomeSite[] }) {
       <div className="hm-gov-shade" aria-hidden />
       <div className="sx-wrap hm-gov-grid">
         <div>
-          <span className="hm-pill"><Landmark size={14} /> For governments</span>
-          <h2 id="gov-heading">Every screen licensed. Every ad approved.</h2>
+          <span className="hm-pill"><Landmark size={14} /> {t("For governments")}</span>
+          <h2 id="gov-heading">{t("Every screen licensed. Every ad approved.")}</h2>
           <ul className="hm-gov-points">
-            <li><b>30%</b><span>of platform fees to the government</span></li>
-            <li><b>100%</b><span>of ads approved before they play</span></li>
-            <li><b>0</b><span>middlemen between brand and owner</span></li>
+            <li><b>30%</b><span>{t("of platform fees to the government")}</span></li>
+            <li><b>100%</b><span>{t("of ads approved before they play")}</span></li>
+            <li><b>0</b><span>{t("middlemen between brand and owner")}</span></li>
           </ul>
           <div className="hm-hero-actions">
-            <Link className="pg-button sx-btn hm-btn-light" href="/government/uae" data-testid="home-government-uae">UAE pitch <ArrowRight size={15} /></Link>
-            <Link className="hm-btn-glass" href="/government/saudi" data-testid="home-government-saudi">Saudi Arabia pitch</Link>
+            <Link className="pg-button sx-btn hm-btn-light" href={lh("/government/uae")} data-testid="home-government-uae">{t("UAE pitch")} <ArrowRight size={15} /></Link>
+            <Link className="hm-btn-glass" href={lh("/government/saudi")} data-testid="home-government-saudi">{t("Saudi Arabia pitch")}</Link>
           </div>
         </div>
         <ControlRoom country="AE" pins={pins} compact />
@@ -461,14 +463,14 @@ function Questions() {
     <section className="hm-section" id="questions" aria-labelledby="faq-heading">
       <div className="sx-wrap hm-faq">
         <div>
-          <span className="sx-eyebrow">Questions</span>
-          <h2 id="faq-heading">Good to know.</h2>
+          <span className="sx-eyebrow">{t("Questions")}</span>
+          <h2 id="faq-heading">{t("Good to know.")}</h2>
         </div>
         <div className="sx-qa">
           {FAQ.map(([q, a]) => (
             <details key={q}>
-              <summary>{q}</summary>
-              <p>{a}</p>
+              <summary>{t(q)}</summary>
+              <p>{t(a)}</p>
             </details>
           ))}
         </div>

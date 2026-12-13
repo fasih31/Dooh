@@ -1,3 +1,4 @@
+import { lh, t, tf } from "@/lib/site-lang";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Eye, EyeOff, KeyRound, Layers3, LockKeyhole, Mail, MonitorUp, Target } from "lucide-react";
 import { Link, useLocation } from "wouter";
@@ -10,7 +11,7 @@ import { primeHumanCheck } from "@/lib/human-check";
 
 /** Says that the form is protected by ORKIVA's own human check, which runs by itself. */
 function HumanCheckNote() {
-  return <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground"><ShieldCheck size={13} aria-hidden /> Protected by ORKIVA's own security check. No outside service.</p>;
+  return <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground"><ShieldCheck size={13} aria-hidden /> {t("Protected by ORKIVA's own security check. No outside service.")}</p>;
 }
 
 const problemOf = (error: unknown) => (error instanceof Error ? error.message : "That could not be completed.");
@@ -19,7 +20,7 @@ function PasswordField({ value, onChange, label = "Password", autoComplete = "ne
   const [show, setShow] = useState(false);
   return (
     <label className="mt-4 block">
-      <span className="auth-label">{label}</span>
+      <span className="auth-label">{t(label)}</span>
       <span className="relative block">
         <input
           type={show ? "text" : "password"}
@@ -30,18 +31,18 @@ function PasswordField({ value, onChange, label = "Password", autoComplete = "ne
           onChange={(event) => onChange(event.target.value)}
           className="auth-field pr-12"
         />
-        <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground" aria-label={show ? "Hide password" : "Show password"}>
+        <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground" aria-label={t(show ? "Hide password" : "Show password")}>
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </span>
-      {hint && <span className="mt-1.5 block text-[14px] text-muted-foreground">{hint}</span>}
+      {hint && <span className="mt-1.5 block text-[14px] text-muted-foreground">{t(hint)}</span>}
     </label>
   );
 }
 
 function Problem({ text }: { text: string }) {
   if (!text) return null;
-  return <div role="alert" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5 text-destructive">{text}</div>;
+  return <div role="alert" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5 text-destructive">{t(text)}</div>;
 }
 
 function Note({ children }: { children: ReactNode }) {
@@ -85,25 +86,25 @@ export function PasswordSignup() {
   if (sentTo) return (
     <section className="mx-auto w-full max-w-[520px]" data-testid="signup-check-email">
       <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600"><Mail size={22} /></span>
-      <h2 className="mt-5 text-[30px] font-semibold tracking-[-.02em]">Check your email</h2>
+      <h2 className="mt-5 text-[30px] font-semibold tracking-[-.02em]">{t("Check your email")}</h2>
       <p className="mt-3 text-[15px] leading-6 text-foreground/80">
-        We sent a link to <b className="text-foreground">{sentTo}</b>. Open it to finish.
+        {t("We sent a link to")} <b className="text-foreground">{t(sentTo)}</b>{t(". Open it to finish.")}
       </p>
-      <p className="mt-3 text-[13px] leading-5 text-muted-foreground">Not there? Check spam.</p>
+      <p className="mt-3 text-[13px] leading-5 text-muted-foreground">{t("Not there? Check spam.")}</p>
       <div className="mt-5 flex flex-wrap gap-2">
-        <button type="button" onClick={resend} className="min-h-11 rounded-xl border border-border px-4 text-[13px] font-semibold hover:bg-muted">Send the link again</button>
-        <button type="button" onClick={() => { setSentTo(""); setResent(""); }} className="min-h-11 rounded-xl px-4 text-[13px] font-semibold text-foreground/80 hover:text-foreground">Use a different email</button>
+        <button type="button" onClick={resend} className="min-h-11 rounded-xl border border-border px-4 text-[13px] font-semibold hover:bg-muted">{t("Send the link again")}</button>
+        <button type="button" onClick={() => { setSentTo(""); setResent(""); }} className="min-h-11 rounded-xl px-4 text-[13px] font-semibold text-foreground/80 hover:text-foreground">{t("Use a different email")}</button>
       </div>
-      {resent && <Note>{resent}</Note>}
-      <Problem text={problem} />
+      {resent && <Note>{t(resent)}</Note>}
+      <Problem text={t(problem)} />
     </section>
   );
 
   return (
     <form onSubmit={submit} className="mx-auto w-full max-w-[560px]" data-testid="signup-form">
-      <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">Create your account</h2>
-      <p className="mt-3 text-[16px] leading-6 text-foreground/80">Free to join. Pick what fits you.</p>
-      <div className="mt-6 grid grid-cols-1 gap-2 min-[480px]:grid-cols-3" role="radiogroup" aria-label="Account type">
+      <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">{t("Create your account")}</h2>
+      <p className="mt-3 text-[16px] leading-6 text-foreground/80">{t("Free to join. Pick what fits you.")}</p>
+      <div className="mt-6 grid grid-cols-1 gap-2 min-[480px]:grid-cols-3" role="radiogroup" aria-label={t("Account type")}>
         {ACCOUNT_TYPES.map(({ type, label, detail, icon: Icon }) => (
           <button
             type="button" key={type} role="radio" aria-checked={form.accountType === type}
@@ -111,30 +112,30 @@ export function PasswordSignup() {
             className={`flex min-h-[76px] items-start gap-3 rounded-xl border px-3 py-3 text-left transition ${form.accountType === type ? "border-foreground bg-muted text-foreground" : "border-border bg-muted/50 text-foreground/80 hover:border-border"}`}
           >
             <Icon size={20} className="mt-0.5 shrink-0" />
-            <span><strong className="block text-[14px]">{label}</strong><small className="block text-[14px] leading-4 text-muted-foreground">{detail}</small></span>
+            <span><strong className="block text-[14px]">{t(label)}</strong><small className="block text-[14px] leading-4 text-muted-foreground">{t(detail)}</small></span>
           </button>
         ))}
       </div>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <label><span className="auth-label">Full name</span><input required minLength={2} autoComplete="name" value={form.name} onChange={(e) => set({ name: e.target.value })} className="auth-field" placeholder="Your name" /></label>
-        <label><span className="auth-label">Email</span><input required type="email" autoComplete="email" value={form.email} onChange={(e) => set({ email: e.target.value })} className="auth-field" placeholder="you@company.com" /></label>
+        <label><span className="auth-label">{t("Full name")}</span><input required minLength={2} autoComplete="name" value={form.name} onChange={(e) => set({ name: e.target.value })} className="auth-field" placeholder={t("Your name")} /></label>
+        <label><span className="auth-label">{t("Email")}</span><input required type="email" autoComplete="email" value={form.email} onChange={(e) => set({ email: e.target.value })} className="auth-field" placeholder={t("you@company.com")} /></label>
       </div>
       <label className="mt-4 block">
-        <span className="auth-label">{form.accountType === "publisher" ? "Company or screen network" : "Company or brand"}</span>
-        <input required minLength={2} autoComplete="organization" value={form.company} onChange={(e) => set({ company: e.target.value })} className="auth-field" placeholder={form.accountType === "publisher" ? "e.g. Marina Screens" : "e.g. Harbor Coffee"} />
+        <span className="auth-label">{t(form.accountType === "publisher" ? "Company or screen network" : "Company or brand")}</span>
+        <input required minLength={2} autoComplete="organization" value={form.company} onChange={(e) => set({ company: e.target.value })} className="auth-field" placeholder={t(form.accountType === "publisher" ? "e.g. Marina Screens" : "e.g. Harbor Coffee")} />
       </label>
-      <PasswordField value={form.password} onChange={(password) => set({ password })} hint="At least 10 characters." />
+      <PasswordField value={form.password} onChange={(password) => set({ password })} hint={t("At least 10 characters.")} />
       <ConsentBox
         checked={form.acceptTerms} onChange={(acceptTerms) => set({ acceptTerms })} required testId="checkbox-accept-terms"
       >
-        I agree to the <Link href="/legal/terms" className="font-semibold text-foreground underline">terms</Link> and have read the <Link href="/legal/privacy" className="font-semibold text-foreground underline">privacy notice</Link>.
+        {t("I agree to the")} <Link href={lh("/legal/terms")} className="font-semibold text-foreground underline">{t("terms")}</Link> {t("and have read the")} <Link href={lh("/legal/privacy")} className="font-semibold text-foreground underline">{t("privacy notice")}</Link>.
       </ConsentBox>
       <ConsentBox checked={form.marketingEmails} onChange={(marketingEmails) => set({ marketingEmails })} testId="checkbox-marketing-emails">
-        Send me news and offers by email. You can stop them any time in Settings.
+        {t("Send me news and offers by email. You can stop them any time in Settings.")}
       </ConsentBox>
-      <Problem text={problem} />
+      <Problem text={t(problem)} />
       <button disabled={pending} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[14px] font-semibold disabled:opacity-60">
-        {pending ? "Creating your account…" : "Create account"} <ArrowRight size={15} />
+        {t(pending ? "Creating your account…" : "Create account")} <ArrowRight size={15} />
       </button>
       <HumanCheckNote />
     </form>
@@ -164,9 +165,9 @@ export function ResendConfirmation({ email }: { email: string }) {
         setBusy(true);
         try { setMessage((await resendConfirmation(email)).message); } catch (error) { setMessage(problemOf(error)); } finally { setBusy(false); }
       }} className="min-h-11 rounded-xl border border-border px-4 text-[13px] font-semibold hover:bg-muted disabled:opacity-60">
-        {busy ? "Sending…" : "Send a new confirmation link"}
+        {t(busy ? "Sending…" : "Send a new confirmation link")}
       </button>
-      {message && <Note>{message}</Note>}
+      {message && <Note>{t(message)}</Note>}
     </div>
   );
 }
@@ -214,57 +215,57 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
   return (
     <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-background px-5 py-12 text-foreground" data-testid={`account-${kind}`}>
             <div className="relative w-full max-w-[480px]">
-        <Link href="/sign-in" className="mb-6 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> Back to sign in</Link>
+        <Link href={lh("/sign-in")} className="mb-6 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> {t("Back to sign in")}</Link>
         <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-foreground"><Icon size={20} /></span>
-          <h1 className="mt-5 text-[28px] font-semibold leading-[1.1] tracking-[-.02em]">{copy.title}</h1>
+          <h1 className="mt-5 text-[28px] font-semibold leading-[1.1] tracking-[-.02em]">{t(copy.title)}</h1>
           {missingToken ? (
             <>
-              <p className="mt-3 text-[14px] leading-6 text-foreground/80">This page needs the link from your email. Open the newest email from ORKIVA GRID and tap its button again.</p>
+              <p className="mt-3 text-[14px] leading-6 text-foreground/80">{t("This page needs the link from your email. Open the newest email from ORKIVA GRID and tap its button again.")}</p>
               <div className="mt-5 flex flex-wrap gap-2">
-                <Link href="/sign-in" className="inline-flex min-h-11 items-center rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[13px] font-semibold">Go to sign in</Link>
-                <Link href="/auth/forgot-password" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[13px] font-semibold">Reset my password</Link>
+                <Link href={lh("/sign-in")} className="inline-flex min-h-11 items-center rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[13px] font-semibold">{t("Go to sign in")}</Link>
+                <Link href={lh("/auth/forgot-password")} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[13px] font-semibold">{t("Reset my password")}</Link>
               </div>
             </>
           ) : sent ? (
             <div className="mt-5">
               <CheckCircle2 size={20} className="text-emerald-600" />
-              <p className="mt-3 text-[14px] leading-6 text-foreground/80">{sent} The link works for 1 hour.</p>
-              <Link href="/sign-in" className="mt-5 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-accent">Back to sign in <ArrowRight size={13} /></Link>
+              <p className="mt-3 text-[14px] leading-6 text-foreground/80">{t(sent)} {t("The link works for 1 hour.")}</p>
+              <Link href={lh("/sign-in")} className="mt-5 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-accent">{t("Back to sign in")} <ArrowRight size={13} /></Link>
             </div>
           ) : (
             <form onSubmit={submit}>
-              <p className="mt-3 text-[14px] leading-6 text-foreground/80">{copy.intro}</p>
+              <p className="mt-3 text-[14px] leading-6 text-foreground/80">{t(copy.intro)}</p>
               {kind === "forgot" ? (
-                <label className="mt-5 block"><span className="auth-label">Email</span><input required type="email" autoComplete="email" value={value} onChange={(e) => setValue(e.target.value)} className="auth-field" /></label>
+                <label className="mt-5 block"><span className="auth-label">{t("Email")}</span><input required type="email" autoComplete="email" value={value} onChange={(e) => setValue(e.target.value)} className="auth-field" /></label>
               ) : (
                 <PasswordField
                   value={value} onChange={setValue}
-                  label={kind === "verify" ? "Your password" : "New password"}
+                  label={t(kind === "verify" ? "Your password" : "New password")}
                   autoComplete={kind === "verify" ? "current-password" : "new-password"}
-                  hint={kind === "verify" ? undefined : "At least 10 characters."}
+                  hint={t(kind === "verify" ? undefined : "At least 10 characters.")}
                 />
               )}
               {kind === "invite" && (
                 <ConsentBox checked={agreed} onChange={setAgreed} required testId="checkbox-accept-terms">
-                  I agree to the <Link href="/legal/terms" className="font-semibold text-foreground underline">terms</Link> and have read the <Link href="/legal/privacy" className="font-semibold text-foreground underline">privacy notice</Link>.
+                  {t("I agree to the")} <Link href={lh("/legal/terms")} className="font-semibold text-foreground underline">{t("terms")}</Link> {t("and have read the")} <Link href={lh("/legal/privacy")} className="font-semibold text-foreground underline">{t("privacy notice")}</Link>.
                 </ConsentBox>
               )}
-              <Problem text={problem} />
+              <Problem text={t(problem)} />
               {expired ? (
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Link href={kind === "verify" ? "/create-account" : "/auth/forgot-password"} className="inline-flex min-h-11 items-center rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[13px] font-semibold">{kind === "verify" ? "Sign up again" : "Get a new link"}</Link>
-                  <Link href="/sign-in" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[13px] font-semibold">Sign in</Link>
+                  <Link href={lh(kind === "verify" ? "/create-account" : "/auth/forgot-password")} className="inline-flex min-h-11 items-center rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[13px] font-semibold">{t(kind === "verify" ? "Sign up again" : "Get a new link")}</Link>
+                  <Link href={lh("/sign-in")} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[13px] font-semibold">{t("Sign in")}</Link>
                 </div>
               ) : (
                 <button disabled={pending} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[14px] font-semibold disabled:opacity-60">
-                  {pending ? "One moment…" : copy.action} <ArrowRight size={15} />
+                  {t(pending ? "One moment…" : copy.action)} <ArrowRight size={15} />
                 </button>
               )}
               {kind === "forgot" && !sent && <HumanCheckNote />}
             </form>
           )}
-          <p className="mt-6 border-t border-border pt-4 text-[14px] leading-5 text-muted-foreground">We never ask for your password by email or phone.</p>
+          <p className="mt-6 border-t border-border pt-4 text-[14px] leading-5 text-muted-foreground">{t("We never ask for your password by email or phone.")}</p>
         </div>
       </div>
     </div>

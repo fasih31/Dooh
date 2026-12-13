@@ -1,3 +1,4 @@
+import { lh, t, tf } from "@/lib/site-lang";
 import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -88,22 +89,22 @@ function ScreenCard({ site, onMap }: { site: PublicMarketplaceSite; onMap: () =>
       <div className="ox-card-media">
         <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={`${site.name}, ${site.venue} screen`} />
         <span className={`ox-chip ${full ? "is-muted" : ""}`}>
-          {full ? "Fully booked" : <><i className="ox-live" aria-hidden /> Free to book</>}
+          {full ? "Fully booked" : <><i className="ox-live" aria-hidden /> {t("Free to book")}</>}
         </span>
-        {site.verified && <span className="ox-chip is-right"><ShieldCheck size={12} /> Permit checked</span>}
-        <span className="ox-chip is-bottom"><MonitorUp size={12} /> {site.orientation}{/\d/.test(site.resolution) ? ` · ${pixels(site.resolution)}` : ""}</span>
+        {site.verified && <span className="ox-chip is-right"><ShieldCheck size={12} /> {t("Permit checked")}</span>}
+        <span className="ox-chip is-bottom"><MonitorUp size={12} /> {t(site.orientation)}{t(/\d/.test(site.resolution) ? ` · ${pixels(site.resolution)}` : "")}</span>
       </div>
       <div className="ox-card-body">
-        <h3>{site.name}</h3>
-        <p className="ox-card-place"><MapPin size={13} /> {[site.building, site.location].filter(Boolean).join(", ")} · {site.venue}</p>
+        <h3>{t(site.name)}</h3>
+        <p className="ox-card-place"><MapPin size={13} /> {t([site.building, site.location].filter(Boolean).join(", "))} · {t(site.venue)}</p>
         <dl className="ox-facts">
-          {site.dailyViews ? <div><dt><Users size={13} /> People a day</dt><dd>{compact(site.dailyViews)}</dd></div> : null}
-          {site.size ? <div><dt><Maximize2 size={13} /> Size</dt><dd>{site.size}</dd></div> : null}
-          {site.format === "printed" ? <div><dt><CalendarClock size={13} /> Shortest booking</dt><dd>{site.minDays ?? 7} days</dd></div>
-          : <div><dt><CalendarClock size={13} /> Free slots</dt><dd>{slots ? `${slots.free} of ${slots.total}` : full ? "None" : "Ask"}</dd></div>}
+          {site.dailyViews ? <div><dt><Users size={13} /> {t("People a day")}</dt><dd>{t(compact(site.dailyViews))}</dd></div> : null}
+          {site.size ? <div><dt><Maximize2 size={13} /> {t("Size")}</dt><dd>{t(site.size)}</dd></div> : null}
+          {site.format === "printed" ? <div><dt><CalendarClock size={13} /> {t("Shortest booking")}</dt><dd>{site.minDays ?? 7} {t("days")}</dd></div>
+          : <div><dt><CalendarClock size={13} /> {t("Free slots")}</dt><dd>{t(slots ? `${slots.free} of ${slots.total}` : full ? "None" : "Ask")}</dd></div>}
         </dl>
         {slots && (
-          <div className="ox-meter" role="img" aria-label={`${slots.free} of ${slots.total} slots free`}>
+          <div className="ox-meter" role="img" aria-label={tf("{free} of {total} slots free", { free: slots.free, total: slots.total })}>
             <span style={{ width: `${slots.total ? (slots.free / slots.total) * 100 : 0}%` }} />
           </div>
         )}
@@ -111,14 +112,14 @@ function ScreenCard({ site, onMap }: { site: PublicMarketplaceSite; onMap: () =>
           <button
             type="button"
             className="pg-button sx-btn ox-book"
-            onClick={() => { rememberScreen(site.id); navigate("/create-account"); }}
+            onClick={() => { rememberScreen(site.id); navigate(lh("/create-account")); }}
             data-testid={`book-${site.id}`}
             disabled={full}
           >
-            {full ? "Fully booked" : "Book this screen"} {!full && <ArrowRight size={14} />}
+            {t(full ? "Fully booked" : "Book this screen")} {!full && <ArrowRight size={14} />}
           </button>
           {site.latitude !== undefined && (
-            <button type="button" className="ox-ghost" onClick={onMap} aria-label={`Show ${site.name} on the map`}>
+            <button type="button" className="ox-ghost" onClick={onMap} aria-label={tf("Show {name} on the map", { name: site.name })}>
               <Map size={15} />
             </button>
           )}
@@ -163,14 +164,14 @@ export function PublicMarketplace() {
         <div className="hm-hero-shade" aria-hidden />
         <div className="hm-hero-scan" aria-hidden />
         <div className="sx-wrap hm-short">
-          <span className="hm-pill"><i className="hm-live" aria-hidden /> {sites.length ? `${sites.length} screens free to book` : "Screens you can book"}</span>
-          <h1 id="marketplace-title"><span className="ox-words"><span className="sr-only">Find a screen. Book it in minutes.</span>{"Find a screen. Book it in minutes.".split(" ").map((w, i) => <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>{w}{"\u00a0"}</span>)}</span></h1>
+          <span className="hm-pill"><i className="hm-live" aria-hidden /> {t(sites.length ? `${sites.length} screens free to book` : "Screens you can book")}</span>
+          <h1 id="marketplace-title"><span className="ox-words"><span className="sr-only">{t("Find a screen. Book it in minutes.")}</span>{t("Find a screen. Book it in minutes.").split(" ").map((w, i) => <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>{w}{"\u00a0"}</span>)}</span></h1>
           <p className="hm-hero-line ox-rise" style={{ "--d": "420ms" } as CSSProperties}>
-            Every screen has a checked permit.{people ? ` Together they reach about ${compact(people)} people a day.` : ""}
+            {t("Every screen has a checked permit.")}{t(people ? ` Together they reach about ${compact(people)} people a day.` : "")}
           </p>
           <div className="hm-hero-actions ox-rise" style={{ "--d": "560ms" } as CSSProperties}>
-            <a className="pg-button sx-btn hm-btn-light" href="#inventory">See the screens</a>
-            <Link className="hm-btn-glass" href="/create-account">Create a free account</Link>
+            <a className="pg-button sx-btn hm-btn-light" href="#inventory">{t("See the screens")}</a>
+            <Link className="hm-btn-glass" href={lh("/create-account")}>{t("Create a free account")}</Link>
           </div>
         </div>
       </section>
@@ -178,16 +179,16 @@ export function PublicMarketplace() {
       <section id="inventory" className="pm-marketplace" aria-labelledby="inventory-title">
         <div className="pm-section-heading">
           <div>
-            <span className="sx-eyebrow">All screens</span>
-            <h2 id="inventory-title">Browse the screens.</h2>
+            <span className="sx-eyebrow">{t("All screens")}</span>
+            <h2 id="inventory-title">{t("Browse the screens.")}</h2>
           </div>
-          <div className="pm-view-switch ox-switch" aria-label="Marketplace view" data-view={view}>
+          <div className="pm-view-switch ox-switch" aria-label={t("Marketplace view")} data-view={view}>
             <span className="ox-switch-thumb" aria-hidden />
             <button type="button" className={view === "cards" ? "is-active" : ""} onClick={() => setView("cards")} aria-pressed={view === "cards"}>
-              <Grid2X2 size={14} /> Cards
+              <Grid2X2 size={14} /> {t("Cards")}
             </button>
             <button type="button" className={view === "map" ? "is-active" : ""} onClick={() => setView("map")} aria-pressed={view === "map"} data-testid="public-marketplace-map-toggle">
-              <Map size={14} /> Map
+              <Map size={14} /> {t("Map")}
             </button>
           </div>
         </div>
@@ -195,23 +196,23 @@ export function PublicMarketplace() {
         <div className="pm-filterbar">
           <label className="pm-search">
             <Search size={16} />
-            <span className="sr-only">Search screens</span>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search area, building or venue" data-testid="public-marketplace-search" />
+            <span className="sr-only">{t("Search screens")}</span>
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Search area, building or venue")} data-testid="public-marketplace-search" />
           </label>
           {cities.length > 1 && (
-            <div className="pm-categories is-cities" aria-label="Filter by city">
+            <div className="pm-categories is-cities" aria-label={t("Filter by city")}>
               {[["All", sites.length] as const, ...cities].map(([name, n]) => (
                 <button type="button" key={name} className={city === name ? "is-active" : ""} onClick={() => setCity(name)} aria-pressed={city === name} data-testid={`public-marketplace-city-${name.toLowerCase().replace(/\s+/g, "-")}`}>
-                  {name === "All" ? "All cities" : name}
+                  {t(name === "All" ? "All cities" : name)}
                   <small>{n}</small>
                 </button>
               ))}
             </div>
           )}
-          <div className="pm-categories" aria-label="Filter by place">
+          <div className="pm-categories" aria-label={t("Filter by place")}>
             {categories.map((item) => (
               <button type="button" key={item} className={category === item ? "is-active" : ""} onClick={() => setCategory(item)} aria-pressed={category === item}>
-                {item}
+                {t(item)}
                 <small>{item === "All" ? sites.length : sites.filter((s) => s.category === item).length}</small>
               </button>
             ))}
@@ -219,7 +220,7 @@ export function PublicMarketplace() {
         </div>
 
         {marketplace.isLoading && (
-          <div className="pm-card-grid" role="status" aria-label="Loading screens">
+          <div className="pm-card-grid" role="status" aria-label={t("Loading screens")}>
             {[0, 1, 2, 3].map((i) => <div key={i} className="ox-skeleton" />)}
           </div>
         )}
@@ -227,16 +228,16 @@ export function PublicMarketplace() {
           <div className="pm-error" role="alert">
             <ShieldCheck size={20} />
             <div>
-              <strong>We couldn't load the screens just now.</strong>
-              <span>{marketplace.error.message}</span>
+              <strong>{t("We couldn't load the screens just now.")}</strong>
+              <span>{t(marketplace.error.message)}</span>
             </div>
-            <button type="button" onClick={() => marketplace.refetch()}>Try again</button>
+            <button type="button" onClick={() => marketplace.refetch()}>{t("Try again")}</button>
           </div>
         )}
 
         {!marketplace.isLoading && !marketplace.isError && view === "cards" && visibleSites.length > 0 && (
           <>
-            <p className="ox-count" aria-live="polite">{visibleSites.length} {visibleSites.length === 1 ? "screen" : "screens"}{category !== "All" ? ` in ${category.toLowerCase()}` : ""}{city !== "All" ? ` in ${city}` : ""}</p>
+            <p className="ox-count" aria-live="polite">{visibleSites.length === 1 ? t("1 screen") : tf("{n} screens", { n: visibleSites.length })}{category !== "All" ? ` ${tf("in {place}", { place: t(category.toLowerCase()) })}` : ""}{city !== "All" ? ` ${tf("in {place}", { place: t(city) })}` : ""}</p>
             <div className="pm-card-grid ox-grid" key={`${category}|${query}|${city}`}>
               {visibleSites.map((site, i) => (
                 <div key={site.id} className="ox-grid-item" style={{ "--ox-i": Math.min(i, 8) } as CSSProperties}>
@@ -255,7 +256,7 @@ export function PublicMarketplace() {
                   <li key={site.id}>
                     <button type="button" className={selected?.id === site.id ? "is-active" : ""} onClick={() => setSelectedId(site.id)}>
                       <span className="ox-map-thumb"><ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} playing={selected?.id === site.id} /></span>
-                      <span><b>{site.name}</b><small>{site.location} · {site.venue}</small></span>
+                      <span><b>{t(site.name)}</b><small>{t(site.location)} · {t(site.venue)}</small></span>
                     </button>
                   </li>
                 ))}
@@ -273,11 +274,11 @@ export function PublicMarketplace() {
                 <div className="ox-map-card ox-fade" key={selected.id}>
                   <div className="ox-map-card-media"><ScreenScene id={selected.id} venue={selected.venue} resolution={selected.resolution} orientation={selected.orientation} /></div>
                   <div>
-                    <b>{selected.name}</b>
-                    <small>{[selected.building, selected.location].filter(Boolean).join(", ")}</small>
-                    <small>{selected.dailyViews ? `${compact(selected.dailyViews)} people a day · ` : ""}{selected.nextWindow}</small>
-                    <button type="button" className="pg-button sx-btn" onClick={() => { rememberScreen(selected.id); navigate("/create-account"); }} disabled={isFull(selected)}>
-                      {isFull(selected) ? "Fully booked" : "Book this screen"}
+                    <b>{t(selected.name)}</b>
+                    <small>{t([selected.building, selected.location].filter(Boolean).join(", "))}</small>
+                    <small>{t(selected.dailyViews ? `${compact(selected.dailyViews)} people a day · ` : "")}{t(selected.nextWindow)}</small>
+                    <button type="button" className="pg-button sx-btn" onClick={() => { rememberScreen(selected.id); navigate(lh("/create-account")); }} disabled={isFull(selected)}>
+                      {t(isFull(selected) ? "Fully booked" : "Book this screen")}
                     </button>
                   </div>
                 </div>
@@ -289,15 +290,15 @@ export function PublicMarketplace() {
         {!marketplace.isLoading && !marketplace.isError && visibleSites.length === 0 && (
           <div className="pm-empty">
             <Compass size={25} />
-            <h3>{sites.length ? "No screens match that search." : "No screens are open for booking yet."}</h3>
+            <h3>{t(sites.length ? "No screens match that search." : "No screens are open for booking yet.")}</h3>
             {sites.length > 0 && (
-              <button type="button" onClick={() => { setQuery(""); setCategory("All"); }}>Clear filters</button>
+              <button type="button" onClick={() => { setQuery(""); setCategory("All"); }}>{t("Clear filters")}</button>
             )}
           </div>
         )}
 
         <p className="ox-signin-note">
-          Prices show once you're signed in. <Link href="/sign-in?returnTo=/send-ad">I have an account <ArrowRight size={13} /></Link>
+          {t("Prices show once you're signed in.")} <Link href={lh("/sign-in?returnTo=/send-ad")}>{t("I have an account")} <ArrowRight size={13} /></Link>
         </p>
       </section>
 

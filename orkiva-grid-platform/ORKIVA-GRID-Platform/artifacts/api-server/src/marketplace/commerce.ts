@@ -7,6 +7,7 @@ import { governanceStore, type ScreenRecord } from "../governance/store";
 import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord, withLock } from "./records";
+import { stampInvoice, type EInvoiceStamp } from "./einvoice";
 import { notifyPayment, notifyPayout } from "./notify";
 import { installsPaid } from "./installs";
 import { spaceOf } from "./spaces";
@@ -511,6 +512,7 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
       governmentShareRate: await governmentRateFor(countryOr(found.data.country)),
     },
   };
+  invoice.data.einvoice = await stampInvoice(invoice);
   await records.put(invoice);
   await records.put({ ...found, status: "confirmed", updatedAt: issued.toISOString(), data: { ...found.data, invoiceId: invoice.id } });
   await logAction(session, "invoice.issued", invoice.id, { bookingId: found.id, totalAed: invoice.data.totalAed });
@@ -543,6 +545,14 @@ export type Invoice = {
   /** Amounts are in this currency; older invoices are AED at 5% VAT. */
   country?: Country; currency?: string; vatRate?: number;
   issuedAt: string; dueOn: string;
+  /** The buyer's VAT number, when they gave one: makes a Saudi invoice a standard tax invoice. */
+  buyerVatNumber?: string;
+  /** E-invoice number, counter, hash chain and ZATCA QR, given when issued. */
+  einvoice?: EInvoiceStamp;
+  /** Screens paused part-way, with the unused days going back to the brand. See pacing.ts. */
+  paused?: Record<string, { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string }>;
+  /** The brand asked for weak screens to be paused automatically. */
+  autoPause?: boolean;
   payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
 };
 
@@ -629,8 +639,10 @@ async function earningsOf(organizationId: string, wanted?: string) {
   const rows = paid.flatMap((invoice) => invoice.data.lines
     .filter((line) => line.ownerOrganizationId === organizationId)
     .map((line) => {
-      const fee = round2(line.amountAed * (line.ownerFeeRate ?? invoice.data.feeRate));
-      return { invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName, screenName: line.screenName, from: invoice.data.from, to: invoice.data.to, paidAt: invoice.data.payment?.at ?? invoice.updatedAt, currency: invoice.data.currency ?? "AED", grossAed: line.amountAed, feeAed: fee, netAed: round2(line.amountAed - fee) };
+      // Days the brand paused aren't earned: they go back to the brand.
+      const gross = round2(line.amountAed - (invoice.data.paused?.[line.screenId]?.unusedAed ?? 0));
+      const fee = round2(gross * (line.ownerFeeRate ?? invoice.data.feeRate));
+      return { invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName, screenName: line.screenName, from: invoice.data.from, to: invoice.data.to, paidAt: invoice.data.payment?.at ?? invoice.updatedAt, currency: invoice.data.currency ?? "AED", grossAed: gross, feeAed: fee, netAed: round2(gross - fee) };
     }));
   const payouts = await recordStore().list<Payout>("payout", { organizationId, limit: 500 });
   // Money in each currency is kept apart: an owner with screens in two countries is paid in each currency.
