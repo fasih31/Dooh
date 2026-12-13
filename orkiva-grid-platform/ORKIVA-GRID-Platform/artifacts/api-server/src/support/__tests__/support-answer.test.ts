@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerQuestion, faqs, guides, isOwnPage } from "../../../../orkiva-grid/src/lib/support-answer";
+import { answerQuestion, faqs, faqsFor, guides, guidesFor, isOwnPage } from "../../../../orkiva-grid/src/lib/support-answer";
 
 const cases: Array<[string, string]> = [
   ["how much does it cost?", "/pricing"],
@@ -49,4 +49,37 @@ test("every link the assistant can show is a page on this website", () => {
   assert.equal(isOwnPage("https://example.com"), false);
   assert.equal(isOwnPage("//evil.example"), false);
   assert.equal(isOwnPage("javascript:alert(1)"), false);
+});
+
+const arabicCases: Array<[string, string]> = [
+  ["كم التكلفة؟", "/pricing"],
+  ["نسيت كلمة المرور", "/auth/forgot-password"],
+  ["كيف ألغي الحجز", "/guides/brands#cancel"],
+  ["كيف أحجز الشاشات", "/guides/brands#book"],
+  ["ما التصريح الذي أحتاجه لشاشتي", "/guides/screen-owners#permit"],
+  ["متى أستلم مستحقاتي", "/guides/screen-owners#payout"],
+  ["أريد التحدث مع شخص", "/contact"],
+  ["من يوافق على الإعلانات", "/guides/brands#approval"],
+  ["هل بياناتي آمنة", "/security"],
+  ["كيف أدرج شاشتي", "/guides/screen-owners#add"],
+];
+
+test("the Arabic website's assistant answers Arabic questions from the Arabic guides", () => {
+  const misses: string[] = [];
+  for (const [question, href] of arabicCases) {
+    const answer = answerQuestion(question, "ar");
+    if (!answer.found || !answer.link?.href.startsWith(href.split("#")[0]!)) misses.push(`${question} -> ${answer.link?.href ?? "none"}`);
+  }
+  assert.deepEqual(misses, []);
+  const unknown = answerQuestion("اكتب لي قصيدة عن البحر", "ar");
+  assert.equal(unknown.found, false);
+  assert.match(unknown.text, /لم أجد/);
+});
+
+test("the Arabic guides match the English ones: same pages, sections and links", () => {
+  const en = guidesFor("en");
+  const ar = guidesFor("ar");
+  assert.deepEqual(ar.map((g) => [g.id, g.path, g.sections.map((s) => s.id)]), en.map((g) => [g.id, g.path, g.sections.map((s) => s.id)]));
+  assert.deepEqual(faqsFor("ar").map((f) => [f.id, f.link]), faqsFor("en").map((f) => [f.id, f.link]));
+  for (const guide of ar) assert.match(guide.title, /[؀-ۿ]/, guide.id);
 });

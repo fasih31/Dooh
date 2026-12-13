@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import {
   adminOverview, aed, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
-  requestPayout, saveListing, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, type ListingRow, audienceWords, views,
+  requestPayout, saveListing, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, type ListingRow, audienceWords, views,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
@@ -11,6 +11,37 @@ import { useWorkspace } from '@/lib/workspace-context';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' });
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : 'Something went wrong');
+
+/** The e-invoice part of a bill: its number, the ZATCA QR for Saudi invoices, and the XML file. */
+function EInvoiceBox({ row }: { row: InvoiceRow }) {
+  const stamp = row.data.einvoice;
+  const [qr, setQr] = useState('');
+  const [problem, setProblem] = useState('');
+  useEffect(() => {
+    if (!stamp?.qr) return undefined;
+    let url = '';
+    let live = true;
+    einvoiceQrUrl(row.id).then((made) => { url = made; if (live) setQr(made); else URL.revokeObjectURL(made); }).catch(() => undefined);
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+  }, [row.id, stamp?.qr]);
+  if (!stamp) return null;
+  const download = async () => {
+    setProblem('');
+    try { const url = await einvoiceXmlUrl(row.id); saveBlob(url, `${stamp.number}.xml`); window.setTimeout(() => URL.revokeObjectURL(url), 10_000); } catch (error) { setProblem(errorText(error)); }
+  };
+  const sent = stamp.clearance.status === 'accepted' ? (stamp.profile === 'zatca' ? 'Reported to ZATCA' : 'Sent to the tax system')
+    : stamp.clearance.status === 'rejected' ? 'Returned by the tax system, the ORKIVA team is fixing it' : 'Not yet sent to the tax system';
+  return <div className="mt-3 flex flex-wrap items-center gap-4 rounded-xl border border-border p-3" data-testid={`einvoice-${row.id}`}>
+    {qr && <img src={qr} alt={`ZATCA QR code for invoice ${stamp.number}`} className="h-24 w-24 rounded bg-white p-1" />}
+    <div className="min-w-0 flex-1 text-[14px]">
+      <div className="font-semibold">Tax invoice {stamp.number}</div>
+      <div className="text-muted-foreground">{stamp.profile === 'zatca' ? (stamp.type === 'standard' ? 'Saudi standard tax invoice' : 'Saudi simplified tax invoice') : stamp.profile === 'pint-ae' ? 'UAE e-invoice' : 'Invoice'} · {sent}</div>
+      {stamp.sampleSeller && <div className="text-muted-foreground">Sample seller VAT number, for testing</div>}
+      {problem && <div className="text-destructive">{problem}</div>}
+    </div>
+    <button type="button" className={quiet} onClick={() => void download()}>Download e-invoice (XML)</button>
+  </div>;
+}
 
 function InvoiceState({ row }: { row: InvoiceRow }) {
   if (row.status === 'void') return <span className="rounded-full bg-muted px-2 py-0.5 text-[13px] font-medium text-muted-foreground">Cancelled, nothing to pay</span>;
@@ -331,6 +362,7 @@ export function BillingPage() {
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right text-muted-foreground">{vatLabel(row.data.vatRate)}{row.data.country && row.data.country !== 'AE' ? ` (${countryName(row.data.country)})` : ''}</td><td className="py-1.5 text-right">{aed(row.data.vatAed, row.data.currency)}</td></tr>
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right font-semibold">Total</td><td className="py-1.5 text-right text-[14px] font-semibold">{aed(row.data.totalAed, row.data.currency)}</td></tr>
           </tbody></table>
+          <EInvoiceBox row={row} />
           {row.status === 'paid' && row.data.payment && <p className="mt-2 text-[14px] text-muted-foreground">Paid {when(row.data.payment.at)} · reference {row.data.payment.reference}{row.data.payment.live ? '' : ' (test ledger, no real money moved)'}</p>}
           {row.status === 'due' && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? 'Paying…' : `Pay ${aed(row.data.totalAed, row.data.currency)}`}</button>}
         </div>)}

@@ -1,0 +1,112 @@
+/*
+ * The Arabic public website (/ar/...). The page sets <html lang="ar" dir="rtl">,
+ * so flex and grid layouts already run right to left. These rules fix the parts
+ * that were written for left-to-right text, and use fonts that have Arabic.
+ * Only fonts already on the reader's device are used: nothing is loaded from outside.
+ */
+html[lang="ar"] :is(.pg-site, .pg-auth-page),
+html[lang="ar"] :is(.pg-site, .pg-auth-page) input,
+html[lang="ar"] :is(.pg-site, .pg-auth-page) textarea,
+html[lang="ar"] :is(.pg-site, .pg-auth-page) button,
+html[lang="ar"] :is(.pg-site, .pg-auth-page) select {
+  font-family: "Segoe UI", "Geeza Pro", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, "Arial", var(--app-font-sans), sans-serif;
+}
+
+/* Arabic letters join, so tight or wide letter spacing breaks words apart. */
+html[lang="ar"] :is(.pg-site, .pg-auth-page) *,
+html[lang="ar"] :is(.pg-site, .pg-auth-page) *::before,
+html[lang="ar"] :is(.pg-site, .pg-auth-page) *::after {
+  letter-spacing: normal !important;
+  text-transform: none !important;
+}
+
+/* Arabic needs more room between lines than the tight English headlines. */
+html[lang="ar"] :is(.pg-site, .pg-auth-page) h1,
+html[lang="ar"] :is(.pg-site, .pg-auth-page) h2,
+html[lang="ar"] :is(.pg-site, .pg-auth-page) h3 {
+  line-height: 1.3 !important;
+}
+html[lang="ar"] :is(.pg-site, .pg-auth-page) p,
+html[lang="ar"] :is(.pg-site, .pg-auth-page) li {
+  line-height: 1.75;
+}
+
+/* Small labels set in a code font have no Arabic letters. */
+html[lang="ar"] :is(.pg-site, .pg-auth-page) .pg-subnav-label,
+html[lang="ar"] :is(.pg-site, .pg-auth-page) [class*="eyebrow"],
+html[lang="ar"] :is(.pg-site, .pg-auth-page) [class*="kicker"] {
+  font-family: inherit !important;
+}
+
+/* Arrows point the way you read. */
+html[dir="rtl"] :is(.pg-site, .pg-auth-page) .lucide-arrow-right,
+html[dir="rtl"] :is(.pg-site, .pg-auth-page) .lucide-chevron-right,
+html[dir="rtl"] :is(.pg-site, .pg-auth-page) .lucide-arrow-left,
+html[dir="rtl"] :is(.pg-site, .pg-auth-page) .lucide-chevron-left,
+html[dir="rtl"] :is(.pg-site, .pg-auth-page) .lucide-arrow-up-right,
+html[dir="rtl"] .pg-auth-page .lucide-arrow-left {
+  transform: scaleX(-1);
+}
+
+/* Text and lists that were set to the left. */
+html[dir="rtl"] :is(.pg-site, .pg-auth-page) .sx-steps,
+html[dir="rtl"] :is(.pg-site, .pg-auth-page) .sx-stats,
+html[dir="rtl"] :is(.pg-site, .pg-auth-page) .sx-ask {
+  text-align: right;
+}
+html[dir="rtl"] .sx-ask { padding: 10px 18px 10px 10px; }
+html[dir="rtl"] .sx-doc-part ul,
+html[dir="rtl"] .sx-assist-a ol { padding-left: 0; padding-right: 20px; }
+html[dir="rtl"] .sx-guide-steps { padding-left: 0; padding-right: 22px; }
+html[dir="rtl"] .sx-guide-toc ol { border-left: 0; border-right: 2px solid var(--sx-line); }
+html[dir="rtl"] .pg-subnav-label { margin-right: 0 !important; margin-left: auto !important; }
+html[dir="rtl"] .sx-gallery figcaption { left: auto; right: var(--sx-3); }
+@media (max-width: 640px) {
+  html[dir="rtl"] .sx-strip-grid { padding-left: 0; padding-right: 24px; }
+}
+@media (max-width: 960px) {
+  html[dir="rtl"] .sx-steps::before { left: auto; right: 27px; }
+  html[dir="rtl"] :is(.pg-site, .pg-auth-page) .sx-steps { text-align: right; }
+}
+@media (max-width: 640px) {
+  html[dir="rtl"] :is(.pg-site, .pg-auth-page) .sx-strip-grid { padding-right: 0; }
+}
+
+/* Phone numbers, emails, prices and codes stay left to right inside Arabic text. */
+html[dir="rtl"] :is(.pg-site, .pg-auth-page) input[type="email"],
+html[dir="rtl"] :is(.pg-site, .pg-auth-page) input[type="tel"],
+html[dir="rtl"] :is(.pg-site, .pg-auth-page) input[type="url"],
+html[dir="rtl"] :is(.pg-site, .pg-auth-page) code {
+  direction: ltr;
+  text-align: right;
+}
+
+/* The language link in the header and the phone menu. */
+.pg-lang {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  opacity: 0.85;
+}
+.pg-lang:hover,
+.pg-lang:focus-visible { opacity: 1; text-decoration: underline; }
+.pg-lang:lang(ar) { font-family: "Segoe UI", "Geeza Pro", "Noto Sans Arabic", Tahoma, sans-serif; }
+.pg-mobile-lang {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 4px;
+  color: var(--sx-body, #5f5f5f);
+  font-size: 15px;
+  text-decoration: none;
+}
+@media (max-width: 820px) {
+  .pg-nav-actions .pg-lang { display: none; }
+}

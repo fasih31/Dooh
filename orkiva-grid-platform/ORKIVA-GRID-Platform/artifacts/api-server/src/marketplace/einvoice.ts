@@ -1,0 +1,376 @@
+/**
+ * Electronic invoices for Saudi Arabia and the UAE.
+ *
+ * Every invoice ORKIVA issues gets, at the moment it is issued:
+ * - a UUID and a running counter per country (ZATCA's ICV), so numbers never repeat or skip;
+ * - the hash of the previous invoice in that country, so the chain shows if one is removed or changed;
+ * - the invoice as a UBL 2.1 XML file: ZATCA's format for Saudi Arabia, PINT AE for the UAE;
+ * - for Saudi Arabia, the QR code ZATCA requires on every printed or shown invoice.
+ *
+ * Built to be aligned with ZATCA Phase 1 (generation) and the data ZATCA Phase 2 and the UAE's
+ * Peppol-based system need. Signing the XML and sending it to ZATCA, or to a UAE accredited
+ * service provider, needs credentials that only the business can get: see
+ * integrations/einvoice-provider.ts. Until then each invoice is kept with status "not_sent".
+ */
+import { createHash, randomUUID } from "node:crypto";
+import type { SessionClaims } from "../auth/session";
+import { clean, GovernanceError, logAction } from "../governance/service";
+import { submitEInvoice } from "../integrations/einvoice-provider";
+import { COUNTRIES, countryOr, type Country } from "./countries";
+import { qrSvg } from "./links";
+import { recordStore, type StoredRecord, withLock } from "./records";
+import { spaceOf } from "./spaces";
+
+/** ZATCA's starting "previous invoice hash": base64 of the hex SHA-256 of "0". */
+export const FIRST_PREVIOUS_HASH = "NWZlY2ViNjZmZmM4NmYzOGQ5NTI3ODZjNmQ2OTZjNzljMmRiYzIzOWRkNGU5MWI0NjcyOWQ3M2EyN2ZiNTdlOQ==";
+
+export type EInvoiceStamp = {
+  /** The human invoice number, like SA-2026-000042. */
+  number: string;
+  uuid: string;
+  /** Invoice counter for this country, starting at 1. */
+  icv: number;
+  previousHash: string;
+  /** Base64 SHA-256 of this invoice's XML. */
+  hash: string;
+  /** "zatca" for Saudi Arabia, "pint-ae" for the UAE, "basic" elsewhere. */
+  profile: "zatca" | "pint-ae" | "basic";
+  /** Saudi invoices: simplified (to a buyer with no VAT number) or standard. */
+  type: "simplified" | "standard";
+  /** ZATCA QR, base64 TLV. Saudi invoices only. */
+  qr?: string;
+  /** True when the seller's VAT number is a sample, because none is set up yet. */
+  sampleSeller: boolean;
+  /** The seller's details as they were when issued, so later changes to settings don't change old invoices. */
+  seller: Seller;
+  /** Sending to the tax authority: not yet, because no provider is connected. */
+  clearance: { status: "not_sent" | "sent" | "accepted" | "rejected"; at?: string; reference?: string };
+};
+
+export type Seller = { name: string; nameAr: string; vatNumber: string; street: string; city: string; postalCode: string; sample: boolean };
+
+/** Sample VAT numbers, used only when the real one isn't set: 15 digits, starting and ending with 3 for ZATCA. */
+const SAMPLE_VAT: Partial<Record<Country, string>> = { SA: "399999999900003", AE: "100000000000003" };
+const SAMPLE_ADDRESS: Partial<Record<Country, { street: string; city: string; postalCode: string }>> = {
+  SA: { street: "King Fahd Road", city: "Riyadh", postalCode: "12271" },
+  AE: { street: "Sheikh Zayed Road", city: "Dubai", postalCode: "00000" },
+};
+
+/** ORKIVA's own details as the seller in a country, from settings, or samples until they are set. */
+export function sellerFor(country: Country): Seller {
+  const env = (name: string) => process.env[`${name}_${country}`]?.trim() || process.env[name]?.trim() || "";
+  const vatNumber = env("ORKIVA_VAT_NUMBER");
+  const fallback = SAMPLE_ADDRESS[country] ?? { street: "", city: "", postalCode: "" };
+  return {
+    name: env("ORKIVA_SELLER_NAME") || "ORKIVA GRID",
+    nameAr: env("ORKIVA_SELLER_NAME_AR") || "أوركيفا جريد",
+    vatNumber: vatNumber || SAMPLE_VAT[country] || "",
+    street: env("ORKIVA_SELLER_STREET") || fallback.street,
+    city: env("ORKIVA_SELLER_CITY") || fallback.city,
+    postalCode: env("ORKIVA_SELLER_POSTAL_CODE") || fallback.postalCode,
+    sample: !vatNumber,
+  };
+}
+
+/** A valid VAT number: Saudi numbers are 15 digits starting and ending with 3; UAE TRNs are 15 digits. */
+export function validVatNumber(country: Country, value: string) {
+  if (country === "SA") return /^3\d{13}3$/u.test(value);
+  if (country === "AE") return /^\d{15}$/u.test(value);
+  return value.length > 0;
+}
+
+// ------------------------------------------------------------------ ZATCA QR
+
+function tlv(tag: number, value: string) {
+  const bytes = Buffer.from(value, "utf8");
+  if (bytes.length > 255) throw new Error(`QR field ${tag} is too long`);
+  return Buffer.concat([Buffer.from([tag, bytes.length]), bytes]);
+}
+
+/** ZATCA's QR: seller name, VAT number, time, total with VAT, VAT, as base64 tag-length-value. */
+export function zatcaQr(input: { seller: string; vatNumber: string; timestamp: string; total: number; vat: number }) {
+  return Buffer.concat([
+    tlv(1, input.seller),
+    tlv(2, input.vatNumber),
+    tlv(3, input.timestamp),
+    tlv(4, money(input.total)),
+    tlv(5, money(input.vat)),
+  ]).toString("base64");
+}
+
+/** Reads a ZATCA QR back into its fields, for checks and tests. */
+export function readZatcaQr(base64: string): Record<number, string> {
+  const bytes = Buffer.from(base64, "base64");
+  const out: Record<number, string> = {};
+  for (let at = 0; at < bytes.length;) {
+    const tag = bytes[at]!;
+    const length = bytes[at + 1]!;
+    out[tag] = bytes.subarray(at + 2, at + 2 + length).toString("utf8");
+    at += 2 + length;
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ the invoice as UBL XML
+
+const money = (value: number) => (Math.round(value * 100) / 100).toFixed(2);
+const xml = (value: unknown) => String(value ?? "").replace(/[&<>"']/gu, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
+
+/** What an invoice needs for its XML. Matches the stored invoice's fields. */
+export type InvoiceForXml = {
+  brandName: string; buyerVatNumber?: string; title: string; from: string; to: string;
+  lines: Array<{ screenName: string; area: string; dailyAed: number; days: number; amountAed: number; format?: string; printAed?: number }>;
+  subtotalAed: number; serviceFeeAed?: number; vatAed: number; totalAed: number;
+  currency?: string; vatRate?: number; country?: Country; issuedAt: string; dueOn: string;
+};
+
+/**
+ * UBL 2.1 invoice. Saudi invoices follow ZATCA's data dictionary (with the invoice counter and
+ * previous hash ZATCA asks for); UAE invoices use the PINT AE profile. The parts that a signature
+ * or a provider adds (UBLExtensions, Signature, the QR reference) are left out here, which is also
+ * what ZATCA's invoice hash is computed over.
+ */
+export function buildInvoiceXml(invoice: InvoiceForXml, stamp: Omit<EInvoiceStamp, "hash" | "qr" | "clearance">, seller: Seller) {
+  const country = countryOr(invoice.country);
+  const currency = invoice.currency ?? COUNTRIES[country].currency;
+  const ratePercent = money((invoice.vatRate ?? COUNTRIES[country].vatRate) * 100);
+  const issued = new Date(invoice.issuedAt);
+  const issueDate = issued.toISOString().slice(0, 10);
+  const issueTime = issued.toISOString().slice(11, 19);
+  const zatca = stamp.profile === "zatca";
+  const amount = (value: number) => `currencyID="${xml(currency)}">${money(value)}`;
+  const items = [
+    // The price per day is what was charged for the booked hours, and a printed board's print and
+    // put-up charge is its own line. The price is given for the whole run (BaseQuantity = days), so
+    // quantity × price ÷ base quantity equals the line total exactly, with no rounding.
+    ...invoice.lines.flatMap((line) => {
+      const print = line.printAed ?? 0;
+      const screen = Math.round((line.amountAed - print) * 100) / 100;
+      return [
+        { name: `${line.screenName}, ${line.area}`, quantity: line.days, unit: "DAY", price: screen, base: line.days, total: screen },
+        ...(print > 0 ? [{ name: `Printing and putting up the poster, ${line.screenName}`, quantity: 1, unit: "C62", price: print, total: print }] : []),
+      ];
+    }),
+    ...(invoice.serviceFeeAed ? [{ name: "ORKIVA service fee", quantity: 1, unit: "C62", price: invoice.serviceFeeAed, total: invoice.serviceFeeAed }] : []),
+  ];
+  const taxable = items.reduce((sum, item) => sum + item.total, 0);
+  const lineXml = items.map((item, index) => `
+  <cac:InvoiceLine>
+    <cbc:ID>${index + 1}</cbc:ID>
+    <cbc:InvoicedQuantity unitCode="${item.unit}">${item.quantity}</cbc:InvoicedQuantity>
+    <cbc:LineExtensionAmount ${amount(item.total)}</cbc:LineExtensionAmount>${zatca ? `
+    <cac:TaxTotal>
+      <cbc:TaxAmount ${amount(item.total * Number(ratePercent) / 100)}</cbc:TaxAmount>
+      <cbc:RoundingAmount ${amount(item.total * (1 + Number(ratePercent) / 100))}</cbc:RoundingAmount>
+    </cac:TaxTotal>` : ""}
+    <cac:Item>
+      <cbc:Name>${xml(item.name)}</cbc:Name>
+      <cac:ClassifiedTaxCategory>
+        <cbc:ID>S</cbc:ID>
+        <cbc:Percent>${ratePercent}</cbc:Percent>
+        <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>
+      </cac:ClassifiedTaxCategory>
+    </cac:Item>
+    <cac:Price>
+      <cbc:PriceAmount ${amount(item.price)}</cbc:PriceAmount>${"base" in item && item.base && item.base !== 1 ? `
+      <cbc:BaseQuantity unitCode="${item.unit}">${item.base}</cbc:BaseQuantity>` : ""}
+    </cac:Price>
+  </cac:InvoiceLine>`).join("");
+  const header = zatca
+    ? `<cbc:ProfileID>reporting:1.0</cbc:ProfileID>
+  <cbc:ID>${xml(stamp.number)}</cbc:ID>
+  <cbc:UUID>${stamp.uuid}</cbc:UUID>
+  <cbc:IssueDate>${issueDate}</cbc:IssueDate>
+  <cbc:IssueTime>${issueTime}</cbc:IssueTime>
+  <cbc:InvoiceTypeCode name="${stamp.type === "simplified" ? "0200000" : "0100000"}">388</cbc:InvoiceTypeCode>
+  <cbc:DocumentCurrencyCode>${xml(currency)}</cbc:DocumentCurrencyCode>
+  <cbc:TaxCurrencyCode>${xml(currency)}</cbc:TaxCurrencyCode>
+  <cac:AdditionalDocumentReference>
+    <cbc:ID>ICV</cbc:ID>
+    <cbc:UUID>${stamp.icv}</cbc:UUID>
+  </cac:AdditionalDocumentReference>
+  <cac:AdditionalDocumentReference>
+    <cbc:ID>PIH</cbc:ID>
+    <cac:Attachment>
+      <cbc:EmbeddedDocumentBinaryObject mimeCode="text/plain">${stamp.previousHash}</cbc:EmbeddedDocumentBinaryObject>
+    </cac:Attachment>
+  </cac:AdditionalDocumentReference>`
+    : `<cbc:CustomizationID>urn:peppol:pint:billing-1@ae-1</cbc:CustomizationID>
+  <cbc:ProfileID>urn:peppol:bis:billing</cbc:ProfileID>
+  <cbc:ID>${xml(stamp.number)}</cbc:ID>
+  <cbc:UUID>${stamp.uuid}</cbc:UUID>
+  <cbc:IssueDate>${issueDate}</cbc:IssueDate>
+  <cbc:IssueTime>${issueTime}</cbc:IssueTime>
+  <cbc:DueDate>${xml(invoice.dueOn)}</cbc:DueDate>
+  <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+  <cbc:DocumentCurrencyCode>${xml(currency)}</cbc:DocumentCurrencyCode>
+  <cbc:TaxCurrencyCode>${xml(currency)}</cbc:TaxCurrencyCode>
+  <cbc:BuyerReference>${xml(invoice.title.slice(0, 120))}</cbc:BuyerReference>`;
+  const party = (name: string, vat: string | undefined, address?: { street: string; city: string; postalCode: string }) => `
+    <cac:Party>${address ? `
+      <cac:PostalAddress>
+        <cbc:StreetName>${xml(address.street)}</cbc:StreetName>
+        <cbc:CityName>${xml(address.city)}</cbc:CityName>
+        <cbc:PostalZone>${xml(address.postalCode)}</cbc:PostalZone>
+        <cac:Country><cbc:IdentificationCode>${country}</cbc:IdentificationCode></cac:Country>
+      </cac:PostalAddress>` : ""}${vat ? `
+      <cac:PartyTaxScheme>
+        <cbc:CompanyID>${xml(vat)}</cbc:CompanyID>
+        <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>
+      </cac:PartyTaxScheme>` : ""}
+      <cac:PartyLegalEntity>
+        <cbc:RegistrationName>${xml(name)}</cbc:RegistrationName>
+      </cac:PartyLegalEntity>
+    </cac:Party>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  ${header}
+  <cac:AccountingSupplierParty>${party(seller.name, seller.vatNumber, seller)}
+  </cac:AccountingSupplierParty>
+  <cac:AccountingCustomerParty>${party(invoice.brandName, invoice.buyerVatNumber)}
+  </cac:AccountingCustomerParty>
+  <cac:Delivery>
+    <cbc:ActualDeliveryDate>${xml(invoice.from.slice(0, 10))}</cbc:ActualDeliveryDate>${zatca ? `
+    <cbc:LatestDeliveryDate>${xml(invoice.to.slice(0, 10))}</cbc:LatestDeliveryDate>` : ""}
+  </cac:Delivery>
+  <cac:PaymentMeans>
+    <cbc:PaymentMeansCode>${zatca ? "10" : "30"}</cbc:PaymentMeansCode>
+  </cac:PaymentMeans>
+  <cac:TaxTotal>
+    <cbc:TaxAmount ${amount(invoice.vatAed)}</cbc:TaxAmount>
+    <cac:TaxSubtotal>
+      <cbc:TaxableAmount ${amount(taxable)}</cbc:TaxableAmount>
+      <cbc:TaxAmount ${amount(invoice.vatAed)}</cbc:TaxAmount>
+      <cac:TaxCategory>
+        <cbc:ID>S</cbc:ID>
+        <cbc:Percent>${ratePercent}</cbc:Percent>
+        <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>
+      </cac:TaxCategory>
+    </cac:TaxSubtotal>
+  </cac:TaxTotal>
+  <cac:LegalMonetaryTotal>
+    <cbc:LineExtensionAmount ${amount(taxable)}</cbc:LineExtensionAmount>
+    <cbc:TaxExclusiveAmount ${amount(taxable)}</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount ${amount(invoice.totalAed)}</cbc:TaxInclusiveAmount>
+    <cbc:PayableAmount ${amount(invoice.totalAed)}</cbc:PayableAmount>
+  </cac:LegalMonetaryTotal>${lineXml}
+</Invoice>
+`;
+}
+
+export const hashOf = (text: string) => createHash("sha256").update(text, "utf8").digest("base64");
+
+// ------------------------------------------------------------------ issuing: number, counter and chain
+
+type Chain = { icv: number; lastHash: string; year: number; yearCount: number };
+const profileOf = (country: Country): EInvoiceStamp["profile"] => (country === "SA" ? "zatca" : country === "AE" ? "pint-ae" : "basic");
+
+/**
+ * Gives a new invoice its number, counter, previous hash, XML hash and QR. Runs inside a lock per
+ * country, so two invoices issued at once can't take the same counter or break the chain.
+ */
+export async function stampInvoice(invoice: StoredRecord<InvoiceForXml & { einvoice?: EInvoiceStamp }>): Promise<EInvoiceStamp> {
+  const country = countryOr(invoice.data.country);
+  return withLock(`einvoice:${country}`, async () => {
+    const records = recordStore();
+    const chainId = `einvoice-chain-${country}`;
+    const stored = await records.get<Chain>("setting", chainId);
+    const year = new Date(invoice.data.issuedAt).getUTCFullYear();
+    const chain: Chain = stored?.data ?? { icv: 0, lastHash: FIRST_PREVIOUS_HASH, year, yearCount: 0 };
+    const yearCount = chain.year === year ? chain.yearCount + 1 : 1;
+    const seller = sellerFor(country);
+    const profile = profileOf(country);
+    const base = {
+      number: `${country}-${year}-${String(yearCount).padStart(6, "0")}`,
+      uuid: randomUUID(),
+      icv: chain.icv + 1,
+      previousHash: chain.lastHash,
+      profile,
+      type: (invoice.data.buyerVatNumber ? "standard" : "simplified") as EInvoiceStamp["type"],
+      sampleSeller: seller.sample,
+      seller,
+    };
+    const hash = hashOf(buildInvoiceXml(invoice.data, base, seller));
+    const stamp: EInvoiceStamp = {
+      ...base, hash, clearance: { status: "not_sent" },
+      ...(profile === "zatca" ? { qr: zatcaQr({ seller: seller.name, vatNumber: seller.vatNumber, timestamp: invoice.data.issuedAt.replace(/\.\d{3}Z$/u, "Z"), total: invoice.data.totalAed, vat: invoice.data.vatAed }) } : {}),
+    };
+    const at = new Date().toISOString();
+    await records.put({
+      kind: "setting", id: chainId, organizationId: "orkiva", status: "active",
+      createdAt: stored?.createdAt ?? at, updatedAt: at,
+      data: { icv: stamp.icv, lastHash: hash, year, yearCount },
+    });
+    return stamp;
+  });
+}
+
+// ------------------------------------------------------------------ reading them back
+
+async function ownInvoice(session: SessionClaims, id: string) {
+  const space = spaceOf(session);
+  if (space !== "brands" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Invoices are for brands and the ORKIVA team");
+  const found = await recordStore().get<InvoiceForXml & { einvoice?: EInvoiceStamp }>("invoice", clean(id, 40));
+  if (!found || (space === "brands" && found.organizationId !== session.organizationId)) throw new GovernanceError(404, "INVOICE_NOT_FOUND", "That invoice was not found");
+  if (!found.data.einvoice) throw new GovernanceError(404, "EINVOICE_NOT_FOUND", "This invoice was issued before e-invoices were switched on");
+  return { ...found, data: { ...found.data, einvoice: found.data.einvoice } };
+}
+
+/** The invoice's XML, rebuilt from what was stored when it was issued, with its hash checked. */
+export async function einvoiceXml(session: SessionClaims, id: string) {
+  const found = await ownInvoice(session, id);
+  const stamp = found.data.einvoice;
+  const text = buildInvoiceXml(found.data, stamp, stamp.seller);
+  if (hashOf(text) !== stamp.hash) throw new GovernanceError(409, "EINVOICE_CHANGED", "This invoice no longer matches what was issued. The ORKIVA team has been told.");
+  return { filename: `${stamp.number}.xml`, xml: text };
+}
+
+/** The ZATCA QR as an SVG picture, for the invoice page and the PDF. */
+export async function einvoiceQrSvg(session: SessionClaims, id: string) {
+  const found = await ownInvoice(session, id);
+  if (!found.data.einvoice.qr) throw new GovernanceError(404, "EINVOICE_NO_QR", "Only Saudi invoices carry a ZATCA QR code");
+  return qrSvg(found.data.einvoice.qr);
+}
+
+/** Checks the whole chain for a country: counters in order and every hash linking to the one before. */
+export async function verifyChain(session: SessionClaims, countryInput: unknown) {
+  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team can check the invoice chain");
+  const country = countryOr(countryInput);
+  const all = (await recordStore().list<InvoiceForXml & { einvoice?: EInvoiceStamp }>("invoice", { limit: 10_000 }))
+    .filter((row) => row.data.einvoice && countryOr(row.data.country) === country)
+    .sort((a, b) => a.data.einvoice!.icv - b.data.einvoice!.icv);
+  const problems: string[] = [];
+  let previous = FIRST_PREVIOUS_HASH;
+  all.forEach((row, index) => {
+    const stamp = row.data.einvoice!;
+    if (stamp.icv !== index + 1) problems.push(`${stamp.number}: counter ${stamp.icv}, expected ${index + 1}`);
+    if (stamp.previousHash !== previous) problems.push(`${stamp.number}: does not link to the invoice before it`);
+    if (hashOf(buildInvoiceXml(row.data, stamp, stamp.seller)) !== stamp.hash) problems.push(`${stamp.number}: changed after it was issued`);
+    previous = stamp.hash;
+  });
+  return { country, invoices: all.length, ok: problems.length === 0, problems };
+}
+
+/** Sends an issued invoice to ZATCA or the UAE service provider. Off until a provider is connected. */
+export async function sendEInvoice(session: SessionClaims, id: string) {
+  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team can send invoices to the tax authority");
+  return withLock(`invoice:${clean(id, 40)}`, async () => {
+    const found = await ownInvoice(session, id);
+    const stamp = found.data.einvoice;
+    if (stamp.clearance.status === "accepted") throw new GovernanceError(409, "EINVOICE_ALREADY_SENT", "This invoice was already accepted");
+    if (stamp.sampleSeller) throw new GovernanceError(409, "EINVOICE_SELLER_MISSING", "Set ORKIVA's real VAT number for this country before sending invoices");
+    const { xml: text } = await einvoiceXml(session, id);
+    let result;
+    try {
+      result = await submitEInvoice({ country: countryOr(found.data.country), number: stamp.number, uuid: stamp.uuid, hash: stamp.hash, type: stamp.type, xml: text });
+    } catch (error) {
+      if ((error as { code?: string }).code === "EINVOICE_PROVIDER_NOT_CONFIGURED") throw new GovernanceError(503, "EINVOICE_PROVIDER_NOT_CONFIGURED", "No e-invoicing provider is connected yet. The invoice is kept and can be sent later.");
+      throw new GovernanceError(502, "EINVOICE_PROVIDER_FAILED", "The e-invoicing provider didn't answer. Nothing changed; try again shortly.");
+    }
+    const at = new Date().toISOString();
+    const clearance: EInvoiceStamp["clearance"] = { status: result.status, at, reference: result.reference };
+    await recordStore().put({ ...found, updatedAt: at, data: { ...found.data, einvoice: { ...stamp, clearance } } });
+    await logAction(session, `einvoice.${result.status}`, found.id, { number: stamp.number, provider: result.provider });
+    return { number: stamp.number, clearance, messages: result.messages };
+  });
+}

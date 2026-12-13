@@ -336,6 +336,24 @@ export async function awaitingPayment(approval: ApprovalRecord): Promise<boolean
   return Boolean(invoice && invoice.status !== "paid" && (invoice.data.totalAed ?? 0) > 0);
 }
 
+/** Whether the brand (or automatic pacing) paused this ad on this screen for the rest of its run. */
+export async function pausedOnScreen(approval: ApprovalRecord, screenId: string): Promise<boolean> {
+  const ref = approval.claims.permitRef;
+  if (!ref || !ref.startsWith("sub-")) return false;
+  const records = recordStore();
+  const submission = await records.get<{ invoiceId?: string }>("submission", ref);
+  const invoiceId = submission?.data.invoiceId;
+  if (!invoiceId) return false;
+  const invoice = await records.get<{ paused?: Record<string, unknown> }>("invoice", invoiceId);
+  return Boolean(invoice?.data.paused?.[screenId]);
+}
+
+async function playableOn(approvals: ApprovalRecord[], now: Date, screenId: string): Promise<ApprovalRecord[]> {
+  const live = await playable(approvals, now);
+  const paused = await Promise.all(live.map((approval) => pausedOnScreen(approval, screenId)));
+  return live.filter((_, index) => !paused[index]);
+}
+
 async function playable(approvals: ApprovalRecord[], now: Date): Promise<ApprovalRecord[]> {
   const live = approvals.filter((a) => a.status === "active" && Date.parse(a.claims.validTo) > now.getTime());
   const held = await Promise.all(live.map(awaitingPayment));
@@ -356,7 +374,7 @@ async function qrForScreen(approval: ApprovalRecord, screenId: string): Promise<
 export async function manifestFor(screen: ScreenRecord) {
   const now = new Date();
   const approvals = await governanceStore().listApprovalsForScreen(screen.id);
-  const active = await playable(approvals, now);
+  const active = await playableOn(approvals, now, screen.id);
   const key = signingKey();
   const valid = permitStatus(screen, now) === "valid";
   // Live signals are read only when an ad on this screen depends on them.
@@ -384,7 +402,7 @@ export async function manifestFor(screen: ScreenRecord) {
 
 export async function mediaFor(screen: ScreenRecord, creativeId: string) {
   const approvals = await governanceStore().listApprovalsForScreen(screen.id);
-  const allowed = (await playable(approvals, new Date())).some((a) => a.claims.creativeId === creativeId);
+  const allowed = (await playableOn(approvals, new Date(), screen.id)).some((a) => a.claims.creativeId === creativeId);
   if (!allowed) throw new GovernanceError(403, "MEDIA_NOT_APPROVED", "This screen has no active approval for that file");
   const creative = await governanceStore().getCreative(creativeId);
   if (!creative) throw new GovernanceError(404, "CREATIVE_NOT_FOUND", "File not found");

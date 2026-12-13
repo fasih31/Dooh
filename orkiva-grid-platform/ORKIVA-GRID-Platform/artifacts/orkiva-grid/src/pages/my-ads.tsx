@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowUp, Check, Map, Monitor, Send, Wallet } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import {
-  aed, moneyTotal, brandResults, cancelAd, downloadExposure, listStudies, requestStudy, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when,
+  aed, moneyTotal, brandResults, cancelAd, downloadExposure, listStudies, requestStudy, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when, pacingFor, pauseScreen, setAutoPause, type ScreenPace,
   type AdResult, type Booking, type InvoiceRow, type Stored, type Submission,
 } from '@/lib/market-client';
 import { card, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
@@ -123,9 +123,72 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     {(s.status === 'refused' || s.status === 'cancelled') && <Link href="/send-ad" className={primary}><Send size={14} /> Send a new version</Link>}
     {s.status === 'approved' && <PosterProgress submissionId={s.id} />}
     {s.status !== 'refused' && s.data.links?.length ? <ScanResults submissionId={s.id} /> : null}
+    {s.status === 'approved' && ad.invoice?.status === 'paid' && <Pacing submissionId={s.id} />}
     {s.status === 'approved' && <Measure submissionId={s.id} />}
     <CancelAd ad={ad} onDone={refresh} />
   </div>;
+}
+
+const paceWords: Record<ScreenPace['status'], string> = {
+  waiting: 'Too early to tell', strong: 'Better than booked', on_pace: 'On pace', behind: 'Behind', weak: 'Well behind', paused: 'Paused', printed: 'Printed board, checked by photo proof',
+};
+const paceTone: Record<ScreenPace['status'], 'good' | 'bad' | 'wait' | 'plain'> = { waiting: 'plain', strong: 'good', on_pace: 'good', behind: 'wait', weak: 'bad', paused: 'plain', printed: 'plain' };
+
+/**
+ * Budget pacing for a paid ad: spend so far against an even spread, each screen's views against
+ * what it should have delivered by now, pausing a weak screen, and automatic pausing.
+ */
+function Pacing({ submissionId }: { submissionId: string }) {
+  const pace = useLoad(() => pacingFor(submissionId));
+  const [busy, setBusy] = useState('');
+  const [asking, setAsking] = useState('');
+  const [problem, setProblem] = useState('');
+  const [message, setMessage] = useState('');
+  const data = pace.data;
+  if (!data) return pace.error ? <Problem text={pace.error} onRetry={pace.refresh} /> : null;
+  if (data.state === 'not_running') return null;
+  const money = (value?: number) => aed(value ?? 0, data.currency);
+  const playing = data.screens.filter((row) => row.status !== 'paused').length;
+  const pause = async (row: ScreenPace) => {
+    setBusy(row.screenId); setProblem(''); setMessage('');
+    try {
+      const done = await pauseScreen(submissionId, row.screenId);
+      setMessage(`${row.name} is paused. ${done.unusedDays} unused days, ${aed(done.refundAed, done.currency)} with fees and VAT, go back to you. Our team will confirm the refund.`);
+      setAsking(''); await pace.refresh();
+    } catch (error) { setProblem(error instanceof Error ? error.message : 'Could not pause'); } finally { setBusy(''); }
+  };
+  const toggle = async () => {
+    setBusy('auto'); setProblem('');
+    try { await setAutoPause(submissionId, !data.autoPause); await pace.refresh(); } catch (error) { setProblem(error instanceof Error ? error.message : 'Could not change'); } finally { setBusy(''); }
+  };
+  return <section className={`${card} space-y-3 text-[14px]`} data-testid="ad-pacing">
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div><b className="text-[13px]">Budget pacing</b>
+        <p className="mt-1 text-muted-foreground">{data.state === 'scheduled' ? 'Starts soon. Pacing begins on the first day.' : data.state === 'finished' ? 'This ad has finished.' : `Day ${Math.ceil(data.elapsedDays ?? 0)} of ${Math.round(data.totalDays ?? 0)}. Your budget is spread evenly, about ${money(data.dailySpendAed)} a day.`}</p></div>
+      {data.status && data.state === 'running' && <Pill tone={data.status === 'weak' || data.status === 'behind' ? 'wait' : data.status === 'waiting' ? 'plain' : 'good'}>{paceWords[data.status as ScreenPace['status']] ?? data.status}</Pill>}
+    </div>
+    <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-4">
+      <Stat name="Spent so far" value={money(data.plannedSpendAed)} />
+      <Stat name="Budget" value={money(data.budgetAed)} />
+      <Stat name="Views so far" value={(data.deliveredViews ?? 0).toLocaleString()} />
+      <Stat name="Views expected by now" value={(data.expectedViews ?? 0).toLocaleString()} />
+    </div>
+    {(data.tips ?? []).length > 0 && <ul className="space-y-1">{data.tips!.map((tip) => <li key={tip}>{tip}</li>)}</ul>}
+    <div className="overflow-x-auto"><table className="w-full min-w-[520px]"><thead><tr className="text-left text-muted-foreground"><th className="py-1.5">Screen</th><th className="py-1.5 text-right">Views / expected</th><th className="py-1.5 pl-3">Pace</th><th /></tr></thead><tbody>
+      {data.screens.map((row) => <tr key={row.screenId} className="border-t border-border" data-testid={`pace-${row.screenId}`}>
+        <td className="py-2">{row.name}<span className="text-muted-foreground"> · {row.area}</span></td>
+        <td className="whitespace-nowrap py-2 text-right">{row.deliveredViews.toLocaleString()} / {row.expectedViews.toLocaleString()}</td>
+        <td className="py-2 pl-3"><Pill tone={paceTone[row.status]}>{paceWords[row.status]}</Pill>{row.paused && <div className="mt-1 text-[13px] text-muted-foreground">{row.paused.auto ? 'Paused automatically' : `Paused by ${row.paused.by}`} · {aed(row.paused.refundAed, data.currency)} back to you</div>}</td>
+        <td className="py-2 text-right">{data.state === 'running' && row.status !== 'paused' && row.status !== 'printed' && playing > 1 && (asking === row.screenId
+          ? <span className="inline-flex gap-1.5"><button className={primary} disabled={busy === row.screenId} onClick={() => void pause(row)} data-testid={`button-confirm-pause-${row.screenId}`}>{busy === row.screenId ? 'Pausing…' : 'Pause for the rest of the run'}</button><button className={quiet} onClick={() => setAsking('')}>Keep it</button></span>
+          : <button className={quiet} onClick={() => setAsking(row.screenId)} data-testid={`button-pause-${row.screenId}`}>Pause</button>)}</td>
+      </tr>)}
+    </tbody></table></div>
+    {data.state === 'running' && <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={Boolean(data.autoPause)} disabled={busy === 'auto'} onChange={() => void toggle()} data-testid="toggle-auto-pause" />
+      <span>Pause screens that deliver under half their booked views, automatically. We check every 6 hours, never before day 2, and always keep one screen playing.</span></label>}
+    {message && <p className="text-emerald-600">{message}</p>}
+    <Problem text={problem} />
+  </section>;
 }
 
 /** Retargeting and footfall: the exposure log to hand to a data partner, and a footfall study request. */
