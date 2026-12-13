@@ -1,3 +1,4 @@
+import { forecastFor } from "../marketplace/forecast";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { requireSession } from "../auth/session";
 import { logger } from "../lib/logger";
@@ -198,6 +199,7 @@ router.get("/market/map", handle(async (_req, _res, session) => marketMap(sessio
 router.get("/market/listings", handle(async (_req, _res, session) => ({ screens: await listListings(session) })));
 router.put("/market/listings/:screenId", handle(async (req, _res, session) => setListing(session, String(req.params.screenId), body(req))));
 router.post("/market/quote", handle(async (req, _res, session) => quoteFor(session, body(req))));
+router.post("/market/forecast", handle(async (req, _res, session) => forecastFor(session, body(req))));
 router.get("/market/bookings", handle(async (_req, _res, session) => ({ bookings: await listBookings(session) })));
 router.get("/market/invoices", handle(async (_req, _res, session) => ({ invoices: await listInvoices(session) })));
 router.post("/market/invoices/:id/pay", handle(async (req, _res, session) => payInvoice(session, String(req.params.id))));

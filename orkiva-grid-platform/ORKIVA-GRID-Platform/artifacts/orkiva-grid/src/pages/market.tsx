@@ -3,8 +3,8 @@ import { AlertTriangle, CheckCircle2, Loader2, Send, Siren, Sparkles, Upload, XC
 import { Link } from 'wouter';
 import {
   aed, aiLabel, askSupport, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
-  audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
-  type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
+  audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, forecast, replyTicket, screenHealth, sendAd, sendAlert, when,
+  type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote, type Forecast,
   type CampaignPlan, type Country, type PlanResult, type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
 } from '@/lib/market-client';
 import { drawVersion, loadImage, shapeGroups, shapeWord, type FitMode, type MadeVersion, type ShapeGroup } from '@/lib/ad-resize';
@@ -195,17 +195,21 @@ export function SendAdPage() {
   const [step, setStep] = useState(0);
   const [price, setPrice] = useState<Quote | null>(null);
   const [priceProblem, setPriceProblem] = useState('');
+  const [outlook, setOutlook] = useState<Forecast | null>(null);
 
   // Printed billboards show one poster all day: no daily hours, moments or live text, and no video.
   const anyPrinted = (screens.data ?? []).some((s) => picked.includes(s.id) && isPrinted(s.details));
   const anyDigital = (screens.data ?? []).some((s) => picked.includes(s.id) && !isPrinted(s.details));
   const dailyHours = !anyPrinted && hours.start && hours.end ? hours : undefined;
   useEffect(() => {
-    if (!picked.length || !from || !to) { setPrice(null); setPriceProblem(''); return; }
+    if (!picked.length || !from || !to) { setPrice(null); setPriceProblem(''); setOutlook(null); return; }
     const timer = window.setTimeout(() => {
       quote({ screens: picked, validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(), dailyHours })
         .then((next) => { setPrice(next); setPriceProblem(''); })
         .catch((problem) => { setPrice(null); setPriceProblem(problem instanceof Error ? problem.message : 'Could not price this booking'); });
+      // The forecast is extra: if it fails the booking still works, so it never shows an error.
+      forecast({ screens: picked, validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(), dailyHours })
+        .then(setOutlook).catch(() => setOutlook(null));
     }, 350);
     return () => window.clearTimeout(timer);
   }, [picked, from, to, dailyHours?.start, dailyHours?.end]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -421,6 +425,7 @@ export function SendAdPage() {
           <p className="mt-2 text-muted-foreground">Live values: {'{temperature}'}, {'{time}'}, {'{iftar}'} (time to iftar), {'{score}'}, {'{countdown:2026-12-31T23:59}'}, {'{days_to:2026-12-31}'}. The regulator approves the wording and the moment with the ad; the screen fills in only the values.</p>
         </details>}
       <Problem text={priceProblem} />
+      {outlook && <ForecastPanel outlook={outlook} />}
     </section>}
     {step === 2 && <section className={`${card} ox-fade space-y-4`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">Add your ad</div>
@@ -458,7 +463,7 @@ export function SendAdPage() {
           {price.serviceFeeAed > 0 && <div className="flex justify-between"><span className="text-muted-foreground">ORKIVA service fee {percentText(price.brandFeeRate)}</span><span>{aed(price.serviceFeeAed, price.currency)}</span></div>}
           <div className="flex justify-between"><span className="text-muted-foreground" data-testid="send-ad-vat">{vatLabel(price.vatRate)}{price.country && price.country !== 'AE' ? ` (${countryName(price.country)})` : ''}</span><span>{aed(price.vatAed, price.currency)}</span></div>
           <div className="mt-1 flex justify-between border-t border-border pt-1 font-semibold"><span>Total</span><span data-testid="send-ad-total">{aed(price.totalAed, price.currency)}</span></div>
-          {price.views > 0 && <div className="mt-1 flex justify-between text-muted-foreground" data-testid="send-ad-views"><span>Expected views{price.lines.some((l) => l.audienceSource === 'estimate') ? ' (partly ORKIVA estimates)' : ''}</span><span>{views(price.views)}{price.cpmAed !== null ? ` · ${aed(price.cpmAed, price.currency)} per 1000` : ''}</span></div>}
+          {price.views > 0 && <div className="mt-1 flex justify-between text-muted-foreground" data-testid="send-ad-views"><span>Expected views{price.lines.some((l) => l.audienceSource === 'estimate') ? ' (partly ORKIVA estimates)' : ''}</span><span>{outlook && outlook.views.high > outlook.views.low ? `${views(outlook.views.low)} to ${views(outlook.views.high)}` : views(price.views)}{price.cpmAed !== null ? ` · ${aed(price.cpmAed, price.currency)} per 1000` : ''}</span></div>}
           <p className="mt-1 text-muted-foreground">Slots held during review. Pay after approval, nothing if refused.</p>
         </div>}
       <Problem text={error} />
@@ -536,6 +541,40 @@ export function FitList({ findings, testId }: { findings: FitFinding[]; testId?:
       <p className="mt-0.5 text-muted-foreground">{finding.screens.length === 1 ? finding.screens[0]!.name : `${finding.screens.length} screens: ${finding.screens.slice(0, 4).map((s) => s.name).join(', ')}${finding.screens.length > 4 ? '…' : ''}`}{finding.matched?.length ? ` · "${finding.matched.join('", "')}"` : ''}</p>
     </li>)}
   </ul>;
+}
+
+const pct = (share: number) => `${Math.round(share * 1000) / 10}%`;
+const shortDay = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+const sourceText = { counter: 'counted by a sensor', owner: "owner's count", estimate: 'ORKIVA estimate' } as const;
+
+/** What a brand can expect before booking: views per day, the likely range, and its share of each screen's time. */
+function ForecastPanel({ outlook }: { outlook: Forecast }) {
+  const { views: v, daily, screens: rows } = outlook;
+  if (v.expected <= 0 && !rows.length) return null;
+  const top = Math.max(...daily.map((d) => d.views), 1);
+  return <div className="space-y-3 rounded-lg border border-border p-3 text-[14px]" data-testid="view-forecast">
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div><div className="text-[13px] text-muted-foreground">Views you can expect</div>
+        <div className="text-[22px] font-semibold tracking-[-.02em]" data-testid="forecast-expected">{views(v.expected)}</div></div>
+      <div className="text-right text-[13px] text-muted-foreground" data-testid="forecast-range">Likely {views(v.low)} to {views(v.high)}{outlook.cpmAed !== null ? <><br />{aed(outlook.cpmAed, outlook.currency)} per 1000 views</> : null}</div>
+    </div>
+    {v.ifNoMoreBook > v.expected && <p className="text-[13px] text-emerald-600 dark:text-emerald-400" data-testid="forecast-upside">Up to {views(v.ifNoMoreBook)} if no other brand books the free slots.</p>}
+    {daily.length > 1 && <div>
+      <div className="flex h-16 items-end gap-[2px]" role="img" aria-label="Expected views each day" data-testid="forecast-days">
+        {daily.map((d) => <div key={d.date} title={`${shortDay(d.date)}: ${views(d.views)} views`} className={`min-w-[3px] flex-1 rounded-t-sm ${d.weekend ? 'bg-primary' : 'bg-primary/45'}`} style={{ height: `${Math.max(4, (d.views / top) * 100)}%` }} />)}
+      </div>
+      <div className="mt-1 flex justify-between text-[12px] text-muted-foreground"><span>{shortDay(daily[0].date)}</span><span>Darker bars are weekends</span><span>{shortDay(daily[daily.length - 1].date)}</span></div>
+    </div>}
+    {outlook.busiestHours && <p className="text-[13px] text-muted-foreground" data-testid="forecast-busiest">Busiest hours on your screens: <b className="text-foreground">{outlook.busiestHours.start} to {outlook.busiestHours.end}</b>, screen local time.</p>}
+    <ul className="divide-y divide-border" data-testid="forecast-screens">
+      {rows.map((row) => <li key={row.id} className="py-2 first:pt-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-semibold">{row.name}<span className="font-normal text-muted-foreground">, {row.area}</span></span><span className="text-[13px]">{views(row.viewsPerDay)} views a day</span></div>
+        <div className="mt-1 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: pct(row.share) }} /></div><span className="shrink-0 whitespace-nowrap text-right text-[12px] text-muted-foreground" data-testid={`forecast-share-${row.id}`}>{pct(row.share)} of screen time</span></div>
+        <div className="mt-1 text-[12px] text-muted-foreground">{row.format === 'printed' ? 'Your poster is the only ad on this board.' : <>{row.playsPerDay !== null ? `About ${row.playsPerDay.toLocaleString()} plays a day` : 'Plays in rotation'}. The screen takes turns between {row.slots} ads, and {row.otherAds === 0 ? 'no other brand has booked these dates yet' : `${row.otherAds} other ${row.otherAds === 1 ? 'brand has' : 'brands have'} booked these dates`}.</>} Views: {sourceText[row.source]}.</div>
+      </li>)}
+    </ul>
+    {outlook.notes.length > 0 && <ul className="space-y-1 text-[12px] text-muted-foreground">{outlook.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
+  </div>;
 }
 
 function AdCheckPanel({ check, checking, onRemove }: { check: AdCheck | null; checking: boolean; onRemove: (ids: string[]) => void }) {
@@ -831,6 +870,7 @@ export function ResultsPage() {
         : results.data.ads.map((ad) => <section key={ad.tid} className={card}>
           <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[13px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{stateText[ad.state]}</span></div>
           <div className="mt-1 text-[14px] text-muted-foreground">{ad.plays.toLocaleString()} plays · about {views(ad.views)} views · {ad.hours} hours · on {ad.screensPlayed} of {ad.screensBooked} screens · last played {when(ad.lastPlayedAt)}</div>
+          {typeof ad.shareOfScreenTime === 'number' && <div className="mt-2 flex items-center gap-2 text-[13px]" data-testid={`share-of-time-${ad.tid}`}><div className="h-1.5 max-w-[220px] flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: pct(ad.shareOfScreenTime) }} /></div><span className="text-muted-foreground">{pct(ad.shareOfScreenTime)} of the play time on your screens</span></div>}
           {ad.posters && <div className="mt-1 text-[14px] text-muted-foreground" data-testid={`posters-${ad.tid}`}>Printed billboards: {ad.posters.up} of {ad.posters.boards} up now · {ad.posters.daysOnDisplay} poster-days so far, with photos under Your ads</div>}
           {ad.pullReason && <div className="mt-2 text-[14px] text-destructive">Reason: {ad.pullReason}</div>}
           {ad.topScreens.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{ad.topScreens.map((s) => <span key={s.screenId} className="rounded-full bg-muted px-3 py-1 text-[13px]">{s.name}, {s.area}: {s.plays}</span>)}</div>}
