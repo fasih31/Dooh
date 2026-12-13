@@ -32,6 +32,7 @@ Online version: https://digital.orkiva.io/guides/screen-owners
 1. Open My screens and press Add a screen.
 2. Enter the screen name, the country, the area, the building or mall, and the street. Put a pin on the map or type the latitude and longitude.
 3. Add the size in metres, the resolution, the shape, the hours it is on, and how many people see it a day if you know.
+   - Average power (optional): the screen's average power in watts, from its meter or spec sheet. Brands see an estimate of each booking's energy and CO₂; with your figure it is more accurate, and without it ORKIVA works it out from the size. For a lit printed billboard, give the power of its lights.
 4. Save. The screen is listed but can't be booked until it has a price and a checked permit.
 
 <a id="permit"></a>

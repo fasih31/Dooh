@@ -56,6 +56,7 @@ Book screens opens in four steps: Who and where, When, Your ad, and Check and se
 1. Who and where: pick screens yourself by country and area, or tap an audience to add its screens. Each screen shows its price per day and free slots.
 2. When: choose the start and end dates. You can also set daily hours in the screen's local time, and an optional moment, such as playing only when it is hot or during a match.
    - Views you can expect: as soon as you pick dates, ORKIVA shows the views you can expect, a likely range, the views for each day (weekends are darker), the busiest hours on your screens, and your share of each screen's time. Your ad takes one turn in each screen's rotation, so a screen that takes turns between 4 ads gives you a quarter of its time. If no other brand books the free turns, you get more, and the forecast says up to how much. Screens with a sensor or an owner's count give a narrower range than screens ORKIVA estimates.
+   - Estimated footprint: the forecast also shows the energy and CO₂ for your share of the screens' time, and the grams of CO₂ for every 1000 views. It uses the owner's measured power where they gave it, otherwise the screen's size, and the country's approximate grid average. It is an estimate for your reports, not a certified figure.
 3. Your ad: upload an image or video up to 8 MB and type the words that are on it. Ads in the UAE and Saudi Arabia need Arabic text.
    - Fit to each screen: if you upload a picture and some screens you picked are a different shape, ORKIVA makes a version of your ad for each shape, right in your browser. Fit keeps your whole ad on a soft, blurred background; Crop fills the screen and trims the edges; Off sends the picture as it is. Nothing leaves your browser until you press Send. A version is never made sharper than your picture allows, so the check still tells you if a screen needs a bigger file. Videos and printed billboards are not resized.
 4. Check and send: ORKIVA checks your ad against the content rules and against each screen: the owner's own rules, the screen's shape, the length of each ad slot and how many words people can read. A screen whose owner doesn't accept your ad is shown with the reason; remove it to send. Anything to fix is listed with the screens it applies to. You see the total with the ORKIVA service fee and VAT before you send.
@@ -104,6 +105,7 @@ Your ad plays only after its bill is paid.
 1. Open Results to see each ad's plays, air time and best screens.
 2. Plays are counted by the screens themselves and kept in a record that can't be changed, so the numbers are proof, not estimates.
 3. Each ad also shows its share of the play time on its screens: how much of everything those screens played was your ad.
+4. Each ad also shows an estimated footprint for the time it actually played: energy, CO₂ and grams per 1000 views.
 
 <a id="qr"></a>
 ## 9. Track visits with QR codes

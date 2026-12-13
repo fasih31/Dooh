@@ -150,6 +150,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
   const [details, setDetails] = useState({
     building: d?.building ?? '', street: d?.street ?? '', widthM: d?.widthM != null ? String(d.widthM) : '', heightM: d?.heightM != null ? String(d.heightM) : '',
     resolution: d?.resolution ?? '', orientation: d?.orientation ?? '', openFrom: d?.openHours?.start ?? '', openTo: d?.openHours?.end ?? '', spotSeconds: String(d?.spotSeconds ?? 10),
+    powerW: d?.powerW != null ? String(d.powerW) : '',
   });
   const [nearby, setNearby] = useState<NearbyTag[]>(d?.nearby ?? []);
   const [format, setFormat] = useState<'digital' | 'printed'>(d?.format ?? 'digital');
@@ -170,7 +171,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
         building: details.building.trim(), street: details.street.trim(),
         widthM: details.widthM.trim() ? Number(details.widthM) : null, heightM: details.heightM.trim() ? Number(details.heightM) : null,
         resolution: details.resolution.trim(), orientation: details.orientation === 'landscape' || details.orientation === 'portrait' ? details.orientation : null,
-        nearby, format,
+        nearby, format, powerW: details.powerW.trim() ? Number(details.powerW.replace(/,/g, '')) : null,
         ...(printed
           ? { printAed: Number(print.printAed || 0), minDays: Number(print.minDays || 1), leadDays: Number(print.leadDays || 0), lit: print.lit }
           : { openFrom: details.openFrom, openTo: details.openTo, spotSeconds: Number(details.spotSeconds) }),
@@ -234,8 +235,10 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
         <label><span className={label}>On from (local time)</span><input className={field} type="time" value={details.openFrom} onChange={(e) => setDetail({ openFrom: e.target.value })} /></label>
         <label><span className={label}>Off at</span><input className={field} type="time" value={details.openTo} onChange={(e) => setDetail({ openTo: e.target.value })} /></label>
         <label><span className={label}>Each ad shows for</span><select className={field} value={details.spotSeconds} onChange={(e) => setDetail({ spotSeconds: e.target.value })}>{[5, 10, 15, 20, 30, 60].map((n) => <option key={n} value={n}>{n} seconds</option>)}</select></label></>}
+        {(!printed || print.lit) && <label><span className={label}>Average power (watts)</span><input className={field} inputMode="numeric" placeholder="From the meter or spec sheet" value={details.powerW} onChange={(e) => setDetail({ powerW: e.target.value })} data-testid={`input-power-${row.screenId}`} /></label>}
       </div>
-      {!printed && <p className="mt-2 text-[13px] text-muted-foreground">Empty means on all day.</p>}
+      {!printed && <p className="mt-2 text-[13px] text-muted-foreground">Empty hours mean on all day.</p>}
+      {(!printed || print.lit) && <p className="mt-1 text-[13px] text-muted-foreground">Brands see an estimate of each booking's energy and CO₂. With the average power it uses your figure; without it, we work it out from the size.</p>}
       <fieldset className="mt-3" data-testid={`nearby-${row.screenId}`}>
         <legend className={label}>What's nearby</legend>
         <div className="flex flex-wrap gap-1.5">{NEARBY.map(([id, words]) => <label key={id} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] focus-within:ring-2 focus-within:ring-primary/30 ${nearby.includes(id) ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border'}`}>

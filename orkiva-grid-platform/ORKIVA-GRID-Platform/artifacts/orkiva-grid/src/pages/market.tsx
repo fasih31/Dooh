@@ -545,6 +545,9 @@ export function FitList({ findings, testId }: { findings: FitFinding[]; testId?:
 
 const pct = (share: number) => `${Math.round(share * 1000) / 10}%`;
 const shortDay = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+const kg = (value: number) => (value >= 1000 ? `${(value / 1000).toLocaleString('en-US', { maximumFractionDigits: 2 })} t` : `${value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 2 : 0 })} kg`);
+const grams = (value: number) => `${value.toLocaleString('en-US', { maximumFractionDigits: value < 100 ? 1 : 0 })} g`;
+const kwh = (value: number) => `${value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 2 : 0 })} kWh`;
 const sourceText = { counter: 'counted by a sensor', owner: "owner's count", estimate: 'ORKIVA estimate' } as const;
 
 /** What a brand can expect before booking: views per day, the likely range, and its share of each screen's time. */
@@ -573,6 +576,11 @@ function ForecastPanel({ outlook }: { outlook: Forecast }) {
         <div className="mt-1 text-[12px] text-muted-foreground">{row.format === 'printed' ? 'Your poster is the only ad on this board.' : <>{row.playsPerDay !== null ? `About ${row.playsPerDay.toLocaleString()} plays a day` : 'Plays in rotation'}. The screen takes turns between {row.slots} ads, and {row.otherAds === 0 ? 'no other brand has booked these dates yet' : `${row.otherAds} other ${row.otherAds === 1 ? 'brand has' : 'brands have'} booked these dates`}.</>} Views: {sourceText[row.source]}.</div>
       </li>)}
     </ul>
+    {outlook.carbon.kWh > 0 && <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-muted/60 px-3 py-2" data-testid="forecast-carbon">
+      <span><span className="text-muted-foreground">Estimated footprint: </span><b>{kg(outlook.carbon.kgCo2e)} CO₂e</b><span className="text-muted-foreground"> from {kwh(outlook.carbon.kWh)}</span></span>
+      {outlook.carbon.gramsPerThousandViews !== null && <span className="text-[13px] text-muted-foreground">{grams(outlook.carbon.gramsPerThousandViews)} per 1000 views</span>}
+      <span className="w-full text-[12px] text-muted-foreground">Your share of the screens' power, at {outlook.carbon.gridKgPerKwh} kg CO₂e per kWh{outlook.carbon.gridSource === 'default' ? ', the approximate grid average' : ''}.</span>
+    </div>}
     {outlook.notes.length > 0 && <ul className="space-y-1 text-[12px] text-muted-foreground">{outlook.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
   </div>;
 }
@@ -871,6 +879,7 @@ export function ResultsPage() {
           <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[13px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{stateText[ad.state]}</span></div>
           <div className="mt-1 text-[14px] text-muted-foreground">{ad.plays.toLocaleString()} plays · about {views(ad.views)} views · {ad.hours} hours · on {ad.screensPlayed} of {ad.screensBooked} screens · last played {when(ad.lastPlayedAt)}</div>
           {typeof ad.shareOfScreenTime === 'number' && <div className="mt-2 flex items-center gap-2 text-[13px]" data-testid={`share-of-time-${ad.tid}`}><div className="h-1.5 max-w-[220px] flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: pct(ad.shareOfScreenTime) }} /></div><span className="text-muted-foreground">{pct(ad.shareOfScreenTime)} of the play time on your screens</span></div>}
+          {ad.carbon && ad.carbon.kWh > 0 && <div className="mt-1 text-[13px] text-muted-foreground" data-testid={`carbon-${ad.tid}`}>Estimated footprint: {kg(ad.carbon.kgCo2e)} CO₂e from {kwh(ad.carbon.kWh)}{ad.carbon.gramsPerThousandViews !== null ? `, ${grams(ad.carbon.gramsPerThousandViews)} per 1000 views` : ''}</div>}
           {ad.posters && <div className="mt-1 text-[14px] text-muted-foreground" data-testid={`posters-${ad.tid}`}>Printed billboards: {ad.posters.up} of {ad.posters.boards} up now · {ad.posters.daysOnDisplay} poster-days so far, with photos under Your ads</div>}
           {ad.pullReason && <div className="mt-2 text-[14px] text-destructive">Reason: {ad.pullReason}</div>}
           {ad.topScreens.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{ad.topScreens.map((s) => <span key={s.screenId} className="rounded-full bg-muted px-3 py-1 text-[13px]">{s.name}, {s.area}: {s.plays}</span>)}</div>}
