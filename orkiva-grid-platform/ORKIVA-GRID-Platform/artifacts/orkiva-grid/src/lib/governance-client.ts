@@ -90,7 +90,7 @@ export const pullApproval = (tid: string, reason: string) => post<{ approval: Ap
 
 // ------------------------------------------------------------------ player (device key, no session)
 
-export type ManifestItem = { tid: string; token: string; title: string; mediaPath: string; sha256: string };
+export type ManifestItem = { tid: string; token: string; title: string; mediaPath: string; sha256: string; qr?: { link: string; rows: string[] } };
 export type Manifest = {
   screen: { id: string; name: string; area: string; permitStatus: string }; serverTime: string;
   signingKey: { alg: 'Ed25519'; kid: string; x: string }; items: ManifestItem[]; pulled: string[];

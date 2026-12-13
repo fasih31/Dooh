@@ -8,6 +8,7 @@ import { notifyPermitDecision, notifyPermitWaiting } from "./permit-notices";
 import { liveValues, momentWeight, readLiveLine, readMoment, signalsIfNeeded } from "./moments";
 import { isCountry, signalPlaceOf, type Country } from "../marketplace/countries";
 import { recordStore } from "../marketplace/records";
+import { qrRows, shortLinkFor } from "../marketplace/links";
 import { playBlockedReason, sha256Hex, signApproval, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
 
 /**
@@ -341,6 +342,17 @@ async function playable(approvals: ApprovalRecord[], now: Date): Promise<Approva
   return live.filter((_, index) => !held[index]);
 }
 
+/** The screen's own QR code for an ad, when the brand gave a website and asked for it on screens. */
+async function qrForScreen(approval: ApprovalRecord, screenId: string): Promise<{ link: string; rows: string[] } | null> {
+  const ref = approval.claims.permitRef;
+  if (!ref || !ref.startsWith("sub-")) return null;
+  const submission = await recordStore().get<{ qrOnScreen?: boolean; links?: Array<{ screenId: string; code: string }> }>("submission", ref);
+  const code = submission?.data.qrOnScreen ? submission.data.links?.find((link) => link.screenId === screenId)?.code : undefined;
+  if (!code) return null;
+  const link = shortLinkFor(code);
+  return { link: link.replace(/^https:\/\//, ""), rows: qrRows(link) };
+}
+
 export async function manifestFor(screen: ScreenRecord) {
   const now = new Date();
   const approvals = await governanceStore().listApprovalsForScreen(screen.id);
@@ -351,9 +363,11 @@ export async function manifestFor(screen: ScreenRecord) {
   // They are read for the screen's own place and time zone, from its listing.
   const signals = await signalsIfNeeded(valid && active.some((a) => a.claims.moment || a.claims.liveLine), async () =>
     signalPlaceOf((await recordStore().get<{ country?: unknown; latitude?: number | null; longitude?: number | null; area?: string }>("listing", screen.id))?.data));
+  const qrs = valid ? await Promise.all(active.map((a) => qrForScreen(a, screen.id))) : [];
   const items = valid
-    ? active.flatMap((a) => {
-        const item = { tid: a.tid, token: a.token, title: a.claims.title, mediaPath: `/api/player/media/${a.claims.creativeId}`, sha256: a.claims.creativeSha256 };
+    ? active.flatMap((a, index) => {
+        const qr = qrs[index];
+        const item = { tid: a.tid, token: a.token, title: a.claims.title, mediaPath: `/api/player/media/${a.claims.creativeId}`, sha256: a.claims.creativeSha256, ...(qr ? { qr } : {}) };
         const weight = momentWeight(a.claims.moment as Parameters<typeof momentWeight>[0], signals);
         return Array.from({ length: weight }, () => item);
       })

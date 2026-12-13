@@ -1,0 +1,189 @@
+import { useEffect, useState } from 'react';
+import { Camera, Download, MapPin, QrCode } from 'lucide-react';
+import {
+  advanceInstall, artworkUrl, installStepWords, linkResults, linkResultsCsvUrl, listInstalls, proofPhotoUrl, qrSvgUrl, saveBlob, views,
+  type InstallRow, type InstallStatus,
+} from '@/lib/market-client';
+import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
+import { useWorkspace } from '@/lib/workspace-context';
+import { spaceOf } from '@/lib/market-client';
+
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short' });
+const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : 'Something went wrong');
+
+const tone: Record<InstallStatus, string> = {
+  awaiting_payment: 'bg-muted text-muted-foreground', to_print: 'bg-amber-500/10 text-amber-600', printed: 'bg-sky-500/10 text-sky-600',
+  up: 'bg-emerald-500/10 text-emerald-600', down: 'bg-muted text-muted-foreground', cancelled: 'bg-muted text-muted-foreground',
+};
+export function InstallBadge({ status }: { status: InstallStatus }) {
+  return <span className={`rounded-full px-2 py-0.5 text-[13px] font-medium ${tone[status]}`}>{installStepWords[status]}</span>;
+}
+
+/**
+ * A phone photo, re-drawn at up to 2400 px as JPEG. That keeps uploads small
+ * and drops the photo's hidden details (camera, GPS) before it leaves the phone.
+ */
+async function shrinkPhoto(file: File): Promise<string> {
+  if (!/^image\/(png|jpeg|webp|heic|heif)$/.test(file.type)) throw new Error('Choose a photo (JPEG, PNG or WebP).');
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error("That photo can't be opened here. Try a JPEG."); });
+  const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+function whereAmI(): Promise<{ latitude: number; longitude: number } | null> {
+  if (!('geolocation' in navigator)) return Promise.resolve(null);
+  return new Promise((resolve) => navigator.geolocation.getCurrentPosition(
+    (p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude }),
+    () => resolve(null), { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
+  ));
+}
+
+function ProofPhoto({ photoId, alt }: { photoId: string; alt: string }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    let made = '';
+    proofPhotoUrl(photoId).then((u) => { made = u; setUrl(u); }).catch(() => setUrl(''));
+    return () => { if (made) URL.revokeObjectURL(made); };
+  }, [photoId]);
+  return url ? <a href={url} target="_blank" rel="noopener"><img src={url} alt={alt} className="h-28 w-40 rounded-lg border border-border object-cover" /></a>
+    : <div className="flex h-28 w-40 items-center justify-center rounded-lg border border-dashed border-border text-[13px] text-muted-foreground">Photo</div>;
+}
+
+/** The photos a job has so far, with when and how close to the board each was taken. */
+export function JobPhotos({ job }: { job: InstallRow }) {
+  const shots = job.data.steps.filter((s) => s.photoId);
+  if (!shots.length) return null;
+  return <div className="mt-3 flex flex-wrap gap-3">{shots.map((s) => <figure key={s.photoId} className="space-y-1">
+    <ProofPhoto photoId={s.photoId!} alt={`${job.data.screenName}: ${installStepWords[s.step]}`} />
+    <figcaption className="text-[12px] text-muted-foreground">{installStepWords[s.step]}, {day(s.at)}{s.distanceM != null ? ` · ${s.distanceM < 1000 ? `${s.distanceM} m` : `${(s.distanceM / 1000).toFixed(1)} km`} from the pin` : ''}</figcaption>
+  </figure>)}</div>;
+}
+
+function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [note, setNote] = useState('');
+  const [warning, setWarning] = useState('');
+  const [shareWhere, setShareWhere] = useState(true);
+  const next: 'printed' | 'up' | 'down' | null = job.pulled ? (job.status === 'up' ? 'down' : null) : job.status === 'to_print' ? 'printed' : job.status === 'printed' ? 'up' : job.status === 'up' && job.canTakeDown ? 'down' : null;
+
+  const run = async (step: 'printed' | 'up' | 'down', file?: File) => {
+    setBusy(true); setProblem(''); setWarning('');
+    try {
+      const photo = file ? await shrinkPhoto(file) : undefined;
+      const where = file && shareWhere ? await whereAmI() : null;
+      const done = await advanceInstall(job.id, { step, note: note.trim() || undefined, photo, ...(where ?? {}) });
+      if (done.far) setWarning('This photo was taken more than 300 m from the board\'s pin. The brand can see the distance.');
+      setNote('');
+      onChanged();
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+  const download = async (make: () => Promise<string>, name: string) => {
+    setProblem('');
+    try { saveBlob(await make(), name); } catch (error) { setProblem(errorText(error)); }
+  };
+  const paid = job.status !== 'awaiting_payment' && job.status !== 'cancelled' && !job.pulled;
+
+  return <div className={card} data-testid={`job-${job.id}`}>
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="min-w-0">
+        <b className="text-[15px]">{job.data.title}</b>
+        <div className="text-[14px] text-muted-foreground">{job.data.screenName} · {job.data.area} · for {owner ? job.data.brandName : job.data.ownerName}</div>
+        <div className="text-[14px] text-muted-foreground">On display {day(job.data.from)} to {day(job.data.to)}{job.status === 'to_print' || job.status === 'printed' ? ` · put up by ${day(job.data.from)}` : ''}</div>
+      </div>
+      <div className="flex flex-col items-end gap-1"><InstallBadge status={job.status} />{job.data.late && <span className="text-[13px] font-medium text-amber-600">Went up late</span>}{job.daysOnDisplay > 0 && <span className="text-[13px] text-muted-foreground">{job.daysOnDisplay} days on display</span>}</div>
+    </div>
+    {owner && paid && <div className="mt-3 flex flex-wrap gap-2">
+      <button type="button" className={quiet} onClick={() => void download(() => artworkUrl(job.id), `artwork-${job.data.screenName}.${job.data.mime.split('/')[1] ?? 'png'}`)} data-testid={`artwork-${job.id}`}><Download size={15} aria-hidden /> Artwork to print</button>
+      {job.data.link && <button type="button" className={quiet} onClick={() => void download(() => qrSvgUrl(job.data.link!.code), `qr-${job.data.link!.code}.svg`)}><QrCode size={15} aria-hidden /> QR code to add</button>}
+    </div>}
+    {owner && job.status === 'awaiting_payment' && <p className="mt-3 text-[14px] text-muted-foreground">The brand hasn't paid yet. The artwork opens here once they do, and we'll email you.</p>}
+    {owner && job.data.link && paid && <p className="mt-2 text-[13px] text-muted-foreground">Print the QR code on the poster where people can scan it. Scans are counted for this board only.</p>}
+    {job.pulled && job.status !== 'down' && job.status !== 'cancelled' && <p className="mt-3 text-[14px] font-medium text-red-600">{job.status === 'up' ? 'The regulator pulled this ad. Take the poster down now and add a photo.' : 'The regulator pulled this ad. Don\'t print it or put it up.'}</p>}
+    <JobPhotos job={job} />
+    {owner && next && <div className="mt-4 space-y-2 border-t border-border pt-4">
+      {next !== 'printed' && <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={shareWhere} onChange={(e) => setShareWhere(e.target.checked)} /><MapPin size={14} aria-hidden /> Add where I'm standing, so the brand sees it was taken at the board</label>}
+      <input className={field} maxLength={300} placeholder="Note for the brand (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      {next === 'printed'
+        ? <div className="flex flex-wrap gap-2"><button className={primary} disabled={busy} onClick={() => void run('printed')} data-testid={`printed-${job.id}`}>{busy ? 'Saving…' : 'Mark as printed'}</button>
+          <label className={`${quiet} cursor-pointer`}><Camera size={15} aria-hidden /> It's already up: add the photo<input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run('up', f); }} /></label></div>
+        : <label className={`${primary} cursor-pointer`} data-testid={`photo-${next}-${job.id}`}><Camera size={15} aria-hidden /> {busy ? 'Sending…' : next === 'up' ? 'Poster is up: add a photo' : 'Poster is down: add a photo'}
+          <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run(next, f); }} /></label>}
+    </div>}
+    {owner && job.status === 'up' && !job.canTakeDown && !job.pulled && <p className="mt-3 text-[13px] text-muted-foreground">Leave it up until {day(job.data.to)}. You can add the take-down photo from the day before.</p>}
+    {warning && <p className="mt-2 text-[14px] font-medium text-amber-600">{warning}</p>}
+    <Problem text={problem} />
+  </div>;
+}
+
+/** Owners: posters to print and put up. Team and government see every job they may. */
+export function PrintJobsPage() {
+  const { session } = useWorkspace();
+  const owner = session ? spaceOf(session) === 'owners' : false;
+  const data = useLoad(() => listInstalls());
+  const jobs = data.data ?? [];
+  const open = jobs.filter((j) => ((j.status === 'to_print' || j.status === 'printed') && !j.pulled) || (j.status === 'up' && j.canTakeDown));
+  const rest = jobs.filter((j) => !open.includes(j)).sort((a, b) => b.data.from.localeCompare(a.data.from));
+  return <Page testId="print-jobs" title="Print jobs" intro="Posters booked on your printed billboards. Print, put up, add a photo.">
+    <Problem text={data.error} onRetry={data.refresh} />
+    {!data.data ? (data.error ? null : <Loading />) : <>
+      <div className="grid grid-cols-2 gap-x-6 sm:grid-cols-4">
+        <Stat name="To do now" value={open.length} tone={open.length ? 'warn' : undefined} />
+        <Stat name="Up now" value={jobs.filter((j) => j.status === 'up').length} tone="good" />
+        <Stat name="Waiting for payment" value={jobs.filter((j) => j.status === 'awaiting_payment').length} />
+        <Stat name="Finished" value={jobs.filter((j) => j.status === 'down').length} />
+      </div>
+      {jobs.length === 0 ? <div className={card}>No print jobs yet. When a brand books one of your printed billboards and the ad is approved, the job appears here.</div> : <div className="space-y-3">
+        {[...open, ...rest].map((job) => <JobCard key={job.id} job={job} owner={owner} onChanged={() => void data.refresh()} />)}
+      </div>}
+    </>}
+  </Page>;
+}
+
+/** Brands: progress and photos for the posters in one ad. */
+export function PosterProgress({ submissionId }: { submissionId: string }) {
+  const data = useLoad(() => listInstalls(submissionId), [submissionId]);
+  if (!data.data?.length) return null;
+  return <section className={`${card} space-y-2`} data-testid={`posters-${submissionId}`}>
+    <h2 className="text-[15px] font-semibold">Printed billboards</h2>
+    {data.data.map((job) => <div key={job.id} className="rounded-lg border border-border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[14px]"><span>{job.data.screenName} · {job.data.area}</span><InstallBadge status={job.status} /></div>
+      {job.status === 'awaiting_payment' && <p className="mt-1 text-[13px] text-muted-foreground">Pay the bill by its due date so the owner has time to print.</p>}
+      {job.data.late && <p className="mt-1 text-[13px] text-amber-600">The poster went up after the start date.</p>}
+      <JobPhotos job={job} />
+    </div>)}
+  </section>;
+}
+
+/** Brands: scans of each screen's QR code for one ad. */
+export function ScanResults({ submissionId }: { submissionId: string }) {
+  const data = useLoad(() => linkResults(submissionId), [submissionId]);
+  const [problem, setProblem] = useState('');
+  const results = data.data;
+  if (!results || !results.screens.length) return null;
+  const saveQr = async (code: string) => { setProblem(''); try { saveBlob(await qrSvgUrl(code), `qr-${code}.svg`); } catch (error) { setProblem(errorText(error)); } };
+  const saveCsv = async () => { setProblem(''); try { saveBlob(await linkResultsCsvUrl(submissionId), `scans-${submissionId}.csv`); } catch (error) { setProblem(errorText(error)); } };
+  return <section className={`${card} space-y-2`} data-testid={`scans-${submissionId}`}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-[15px] font-semibold">QR scans: {views(results.totalScans)}{results.totalViews ? ` from about ${views(results.totalViews)} views` : ''}</h2>
+      <button type="button" className={quiet} onClick={() => void saveCsv()}><Download size={15} aria-hidden /> Scans as CSV</button>
+    </div>
+    {!results.live && <p className="text-[13px] text-muted-foreground">The links start working once the ad is approved.</p>}
+    <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-[14px]">
+      <thead><tr className="text-left text-[13px] text-muted-foreground"><th className="py-1.5 font-medium">Screen</th><th className="font-medium">Scans</th><th className="font-medium">Per 1000 views</th><th className="font-medium"><span className="sr-only">QR code</span></th></tr></thead>
+      <tbody>{results.screens.map((row) => <tr key={row.code} className="border-t border-border">
+        <td className="py-2">{row.screenName}<div className="text-[12px] text-muted-foreground">{row.area} · {row.link.replace(/^https:\/\//, '')}</div></td>
+        <td className="tabular-nums">{views(row.scans)}</td>
+        <td className="tabular-nums">{row.perThousandViews ?? '—'}</td>
+        <td className="text-right"><button type="button" className="rounded-md px-2 py-1 text-[13px] font-medium text-primary hover:bg-muted" onClick={() => void saveQr(row.code)}>QR code</button></td>
+      </tr>)}</tbody>
+    </table></div>
+    <p className="text-[12px] text-muted-foreground">Each phone counts once every 30 minutes. Link previews and bots aren't counted. Visits carry utm_source=orkiva and utm_campaign={results.utm.campaign} for your own analytics.</p>
+    <Problem text={problem} />
+  </section>;
+}

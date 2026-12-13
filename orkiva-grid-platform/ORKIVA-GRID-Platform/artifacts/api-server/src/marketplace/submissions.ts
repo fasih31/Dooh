@@ -15,6 +15,8 @@ import { spaceOf } from "./spaces";
 import { loadCounts, reachFor } from "./audience";
 import { countryOr, currencyOf, utcOffsetMinutesOf, type Country } from "./countries";
 import { recordRegulator, regulatorCountries } from "./regulators";
+import { cancelInstalls, createInstalls } from "./installs";
+import { createLinks, readLandingUrl } from "./links";
 import { audienceView, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
 
 /**
@@ -48,6 +50,11 @@ export type Submission = {
   price?: { subtotalAed: number; serviceFeeAed?: number; vatAed: number; totalAed: number; days: number; currency?: string; vatRate?: number };
   decision?: { by: string; name: string; at: string; note: string; tid?: string };
   cancelled?: { by: string; name: string; at: string };
+  /** The brand's website: each screen gets its own short link and QR code to it. Approved with the ad. */
+  landingUrl?: string;
+  /** Digital screens draw the screen's QR code in a corner of the ad. */
+  qrOnScreen?: boolean;
+  links?: Array<{ screenId: string; code: string }>;
 };
 
 export type SubmissionStatus = "waiting" | "approved" | "refused" | "cancelled";
@@ -93,8 +100,15 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const title = clean(input.title, 120);
   const moment = readMoment(input.moment);
   const liveLine = readLiveLine(input.liveLine);
+  const landingUrl = readLandingUrl(input.landingUrl);
   // Price it and check every screen has room before anything is uploaded.
   const quote: Quote = await quoteBooking(screens, validFrom, validTo, dailyHours, session.organizationId);
+  const printed = quote.lines.filter((line) => line.format === "printed");
+  if (printed.length) {
+    const names = printed.map((line) => line.screenName).join(", ");
+    if (typeof input.dataUrl === "string" && /^data:video\//.test(input.dataUrl)) throw new GovernanceError(422, "PRINTED_NEEDS_PICTURE", `${names} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so send a picture, not a video`);
+    if (moment || liveLine) throw new GovernanceError(422, "PRINTED_NO_MOMENTS", `${names} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so moments and live text can't be used. Book printed boards in a separate ad.`);
+  }
 
   const creative = await uploadCreative(session, { title, dataUrl: input.dataUrl });
   const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof input.dataUrl === "string"
@@ -120,6 +134,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
       campaignId: clean(input.campaignId, 80) || undefined, copy,
       ...(moment ? { moment } : {}),
       ...(liveLine ? { liveLine } : {}),
+      ...(landingUrl ? { landingUrl, qrOnScreen: input.qrOnScreen !== false && printed.length < quote.lines.length } : {}),
       country: quote.country,
       check: { ...verdict, findings: checked.findings, imageText: checked.imageText, ai: checked.trace },
       submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
@@ -129,6 +144,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const { booking, quote: held } = await holdBooking(session, record.id, creative.title, { screens, from: validFrom, to: validTo, dailyHours });
   record.data.bookingId = booking.id;
   record.data.price = { subtotalAed: held.subtotalAed, serviceFeeAed: held.serviceFeeAed, vatAed: held.vatAed, totalAed: held.totalAed, days: held.days, currency: held.currency, vatRate: held.vatRate };
+  if (landingUrl) record.data.links = await createLinks(record.id, session.organizationId, screens, landingUrl);
   await recordStore().put(record);
   await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict });
   await notifyAdWaiting(record);
@@ -181,6 +197,7 @@ async function cancelSubmissionNow(session: SessionClaims, id: string) {
     catch (error) { if ((error as { code?: string }).code !== "APPROVAL_NOT_ACTIVE") throw error; }
   }
   const lines = await cancelBooking(found.data.bookingId);
+  if (wasApproved) await cancelInstalls(session, found.id);
   const at = new Date().toISOString();
   const updated: StoredRecord<Submission> = { ...found, status: "cancelled", updatedAt: at, data: { ...found.data, cancelled: { by: session.sub, name: session.name, at } } };
   await records.put(updated);
@@ -230,6 +247,7 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
     data: { ...found.data, invoiceId, decision: { by: session.sub, name: session.name, at, note, tid } },
   };
   await records.put(updated);
+  if (decision === "approve") await createInstalls(session, updated, invoice);
   await logAction(session, `submission.${updated.status}`, found.id, { tid: tid ?? null, note: note || null });
   await notifyDecision(updated, invoice, invoice?.data.lines ?? []);
   return updated;

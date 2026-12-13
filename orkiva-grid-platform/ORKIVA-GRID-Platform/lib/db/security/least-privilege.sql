@@ -40,7 +40,7 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO orkiva_app;
 REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM orkiva_app;
 
 -- Add-only tables: no changes or deletions.
-REVOKE UPDATE, DELETE ON governance_ledger, governance_actions, audit_events, evidence_events FROM orkiva_app;
+REVOKE UPDATE, DELETE ON governance_ledger, governance_actions, audit_events, evidence_events, orkiva_proof_photos, orkiva_link_scans FROM orkiva_app;
 -- Upgrade bookkeeping is read-only to the website.
 REVOKE INSERT, UPDATE, DELETE ON orkiva_schema_migrations FROM orkiva_app;
 

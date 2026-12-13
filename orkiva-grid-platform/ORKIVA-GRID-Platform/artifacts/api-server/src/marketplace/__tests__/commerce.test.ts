@@ -227,7 +227,7 @@ test("an owner lists where the screen is and what it is, and bookings must fall 
   await assert.rejects(setListing(owner, s.id, { dailyAed: 300, spotSeconds: 7 }), /seconds/);
   await setListing(owner, s.id, { dailyAed: 300, building: "Marina Mall", street: "Sheikh Zayed Road", widthM: 6, heightM: 3, resolution: "1920 × 1080", openFrom: "08:00", openTo: "23:00", spotSeconds: 15 });
   const listed = (await bookableScreens())[0]!;
-  assert.deepEqual(listed.details, { building: "Marina Mall", street: "Sheikh Zayed Road", widthM: 6, heightM: 3, resolution: "1920x1080", orientation: "landscape", openHours: { start: "08:00", end: "23:00" }, spotSeconds: 15, nearby: [] });
+  assert.deepEqual(listed.details, { building: "Marina Mall", street: "Sheikh Zayed Road", widthM: 6, heightM: 3, resolution: "1920x1080", orientation: "landscape", openHours: { start: "08:00", end: "23:00" }, spotSeconds: 15, nearby: [], format: "digital" });
   // A price-only save keeps the details.
   await setListing(owner, s.id, { dailyAed: 350 });
   assert.equal((await bookableScreens())[0]!.details.building, "Marina Mall");

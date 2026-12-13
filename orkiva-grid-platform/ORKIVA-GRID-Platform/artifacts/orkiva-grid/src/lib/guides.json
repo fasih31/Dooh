@@ -55,6 +55,17 @@
           ]
         },
         {
+          "id": "printed",
+          "title": "Book printed billboards",
+          "steps": [
+            "Printed billboards carry a yellow Printed billboard tag when you pick screens.",
+            "They show one poster all day. Each has a shortest booking and a few days to print and put up, shown on the card.",
+            "Send a picture, not a video. Daily hours, moments and live text are for digital screens only.",
+            "The price adds the owner's one-off print and put-up charge. Pay the bill by its due date so the owner has time to print.",
+            "Under Your ads you'll see when the poster is up, with the owner's photo and how far from the board it was taken."
+          ]
+        },
+        {
           "id": "approval",
           "title": "Approval",
           "steps": [
@@ -88,6 +99,17 @@
           "steps": [
             "Open Results to see each ad's plays, air time and best screens.",
             "Plays are counted by the screens themselves and kept in a record that can't be changed, so the numbers are proof, not estimates."
+          ]
+        },
+        {
+          "id": "qr",
+          "title": "Track visits with QR codes",
+          "steps": [
+            "In Your ad, add your website. Each screen gets its own QR code and short link to it.",
+            "Choose whether digital screens show the QR code in a corner. Owners of printed billboards print it on your poster.",
+            "The links work only once the regulator approves the ad, and stop if the ad is cancelled or pulled.",
+            "Open the ad in Your ads to see scans per screen, download each QR code, or get the scans as a CSV.",
+            "Visits carry utm_source=orkiva and your ad's id as utm_campaign, so your own analytics can count them."
           ]
         },
         {
@@ -207,6 +229,15 @@
           ]
         },
         {
+          "id": "printed",
+          "title": "List a printed billboard",
+          "steps": [
+            "In My screens, choose Printed billboard under What kind of board.",
+            "Set the daily price, the print and put-up charge, the shortest booking and the days you need to print and put up.",
+            "A printed billboard takes one brand at a time. It needs a government-checked permit like any screen."
+          ]
+        },
+        {
           "id": "player",
           "title": "Connect the screen",
           "steps": [
@@ -224,6 +255,16 @@
           "steps": [
             "Open Bookings and money to see each booking on your screens, what the brand paid, and what you earn after the ORKIVA commission.",
             "Tick Stop taking new bookings on a screen to pause it, for example for maintenance; bookings already made still play."
+          ]
+        },
+        {
+          "id": "print-jobs",
+          "title": "Print jobs",
+          "steps": [
+            "When a booking is approved and paid, it appears in Print jobs with the artwork to download and, if the brand gave a website, a QR code to add.",
+            "Mark it printed, then add a photo when the poster is up. Let your phone share where you are so the brand sees it was taken at the board.",
+            "Each photo can be used once. Add the take-down photo from the day before the booking ends.",
+            "Jobs waiting for payment show the artwork only once the brand pays. We email you when one is ready to print."
           ]
         },
         {
@@ -272,6 +313,14 @@
             "Open Ads to approve. Each ad has already been checked against the content rules, and the result is shown.",
             "Look at the ad, its screens and its dates.",
             "Press Approve, or Refuse with a reason the brand will read. Every decision is signed and kept in a record that can't be changed."
+          ]
+        },
+        {
+          "id": "websites",
+          "title": "Websites behind QR codes",
+          "steps": [
+            "If a brand adds a website, it shows on the ad under Website behind the QR codes.",
+            "Approving the ad approves that page too. The short links only forward while the ad stays approved."
           ]
         },
         {
@@ -739,6 +788,46 @@
         "agent",
         "support",
         "help"
+      ]
+    },
+    {
+      "id": "printed-billboards",
+      "q": "Can I book printed (static) billboards?",
+      "a": "Yes. Printed billboards show one poster all day for a set number of days. The price includes the owner's print and put-up charge, and the owner adds a photo when your poster is up.",
+      "link": "/guides/brands",
+      "words": [
+        "printed",
+        "static",
+        "billboard",
+        "poster",
+        "vinyl",
+        "print",
+        "install",
+        "photo",
+        "proof",
+        "لوحة",
+        "ملصق",
+        "طباعة"
+      ]
+    },
+    {
+      "id": "qr-codes",
+      "q": "How do QR codes and scans work?",
+      "a": "Add your website when you book. Each screen gets its own QR code and short link. Scans are counted per screen once the ad is approved, each phone once every 30 minutes, and bots are left out. No personal data is kept.",
+      "link": "/guides/brands",
+      "words": [
+        "qr",
+        "scan",
+        "scans",
+        "short link",
+        "link",
+        "website",
+        "utm",
+        "tracking",
+        "visits",
+        "clicks",
+        "رمز",
+        "مسح"
       ]
     }
   ]
