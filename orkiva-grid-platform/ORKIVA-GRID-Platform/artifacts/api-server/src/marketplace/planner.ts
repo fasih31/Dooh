@@ -11,6 +11,7 @@ import { billFor, hoursFit, quoteBooking, type Quote } from "./commerce";
 import { NEARBY_IDS, isNearbyTag, nearbyLabel, placesOf, type NearbyTag } from "./places";
 import { spaceOf } from "./spaces";
 import { bookableScreens } from "./submissions";
+import { checkAd } from "./brand-safety";
 
 /**
  * The AI campaign planner. A brand describes what it sells, who it wants to
@@ -369,9 +370,16 @@ export async function planCampaign(session: SessionClaims, input: Record<string,
 
   const all = (await bookableScreens()).filter((screen) => countryOr(screen.country) === ask.country);
   const open = all.filter((screen) => hoursFit(screen.details.openHours, ask.hours ?? undefined));
-  const pool = open.length ? open : all;
+  let pool = open.length ? open : all;
   if (open.length < all.length && open.length === 0) ask.hours = null;
-  if (!pool.length) return { ...base, plans: [] as Plan[], considered: 0, message: `No screens in ${COUNTRIES[ask.country].name} are open for booking yet.` };
+  // Leave out screens whose owners don't show this kind of ad.
+  const owners = await checkAd({ screens: pool.map((screen) => screen.id), text: [ask.product, brief].filter(Boolean).join(" \n ") });
+  if (owners.blockedScreens.length) {
+    const left = new Set(owners.blockedScreens.map((screen) => screen.id));
+    pool = pool.filter((screen) => !left.has(screen.id));
+    ask.notes.push(`${owners.blockedScreens.length} ${owners.blockedScreens.length === 1 ? "screen was" : "screens were"} left out because the owner doesn't show this kind of ad.`);
+  }
+  if (!pool.length) return { ...base, plans: [] as Plan[], considered: 0, message: owners.blockedScreens.length ? `The screen owners in ${COUNTRIES[ask.country].name} don't show this kind of ad.` : `No screens in ${COUNTRIES[ask.country].name} are open for booking yet.` };
 
   const maxViews = Math.max(0, ...pool.map((screen) => screen.dailyViews ?? 0));
   const scored = pool.map((screen) => {

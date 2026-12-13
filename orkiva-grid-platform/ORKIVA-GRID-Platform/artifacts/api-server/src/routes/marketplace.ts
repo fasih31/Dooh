@@ -16,6 +16,7 @@ import { listRegulators, setRegulatorCountries } from "../marketplace/regulators
 import { advanceInstall, artworkFor, listInstalls, proofPhoto } from "../marketplace/installs";
 import { linkResults, linkResultsCsv, qrFor } from "../marketplace/links";
 import { pacingFor, pauseScreen, setAutoPause } from "../marketplace/pacing";
+import { myRules, previewAdCheck, setMyRules } from "../marketplace/brand-safety";
 import { einvoiceQrSvg, einvoiceXml, sendEInvoice, verifyChain } from "../marketplace/einvoice";
 import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../marketplace/insights";
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
@@ -80,6 +81,9 @@ router.get("/market/packages", handle(async () => ({ packages: await audiencePac
 router.post("/market/plan", handle(async (req, _res, session) => planCampaign(session, body(req))));
 router.get("/market/submissions", handle(async (req, _res, session) => ({ submissions: await listSubmissions(session, statuses(req.query.status) as SubmissionStatus[] | undefined) })));
 router.post("/market/submissions", handle(async (req, _res, session) => submitAd(session, body(req)), 201));
+router.post("/market/ad-check", handle(async (req, _res, session) => previewAdCheck(session, body(req))));
+router.get("/market/brand-rules", handle(async (_req, _res, session) => myRules(session)));
+router.put("/market/brand-rules", handle(async (req, _res, session) => setMyRules(session, body(req))));
 router.post("/market/submissions/:id/cancel", handle(async (req, _res, session) => cancelSubmission(session, String(req.params.id))));
 router.post("/market/submissions/:id/decision", handle(async (req, _res, session) => decideSubmission(session, String(req.params.id), body(req))));
 // Budget pacing: how a running ad is doing per screen, pausing weak screens, and automatic pausing.

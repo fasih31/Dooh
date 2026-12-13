@@ -17,6 +17,7 @@ import { countryOr, currencyOf, utcOffsetMinutesOf, type Country } from "./count
 import { recordRegulator, regulatorCountries } from "./regulators";
 import { cancelInstalls, createInstalls } from "./installs";
 import { createLinks, readLandingUrl } from "./links";
+import { checkAd, bytesOfDataUrl, mediaFacts, type AdCheckFinding, type MediaFacts } from "./brand-safety";
 import { audienceView, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
 
 /**
@@ -42,7 +43,12 @@ export type Submission = {
   liveLine?: LiveLine;
   /** Country of the screens; its regulator decides. Older ads are in the UAE. */
   country?: Country;
-  check: { verdict: "clear" | "needs_changes" | "likely_refused"; summary: string; findings: ContentFinding[]; imageText: string | null; ai: AiTrace };
+  check: {
+    verdict: "clear" | "needs_changes" | "likely_refused"; summary: string; findings: ContentFinding[]; imageText: string | null; ai: AiTrace;
+    /** How the ad fits each screen (shape, length, words) and the file's own size. */
+    fit?: AdCheckFinding[];
+    media?: MediaFacts | null;
+  };
   submittedBy: { id: string; name: string; organization: string };
   /** The booking holding these screens, and the invoice once approved. */
   bookingId?: string;
@@ -110,6 +116,13 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
     if (moment || liveLine) throw new GovernanceError(422, "PRINTED_NO_MOMENTS", `${names} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so moments and live text can't be used. Book printed boards in a separate ad.`);
   }
 
+  // The screen owners' own rules, checked before anything is uploaded.
+  const file = bytesOfDataUrl(input.dataUrl);
+  const media = file ? mediaFacts(file.bytes, file.mime) : null;
+  const adWords = [title, copy, liveLine?.template ?? ""].filter(Boolean).join(" \n ");
+  const ownerCheck = await checkAd({ screens, text: adWords, media });
+  refuseBlocked(ownerCheck.blockedScreens);
+
   const creative = await uploadCreative(session, { title, dataUrl: input.dataUrl });
   const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof input.dataUrl === "string"
     ? [{ mediaType: creative.mime as "image/png" | "image/jpeg" | "image/webp", data: input.dataUrl.replace(/^data:[^,]+,/, "") }]
@@ -120,6 +133,9 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
     { photo: useModel ? photo : [], useModel, skipReason: aiConfigured() ? "AI budget for this period is used up; rule pack only." : "ORKIVA's built-in checks, run on the platform." },
   );
   const verdict = verdictFor(checked.findings);
+  // Words read from the picture itself count too.
+  const fitCheck = checked.imageText ? await checkAd({ screens, text: `${adWords} \n ${checked.imageText}`, media }) : ownerCheck;
+  refuseBlocked(fitCheck.blockedScreens);
   const at = now.toISOString();
   const record: StoredRecord<Submission> = {
     kind: "submission",
@@ -136,7 +152,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
       ...(liveLine ? { liveLine } : {}),
       ...(landingUrl ? { landingUrl, qrOnScreen: input.qrOnScreen !== false && printed.length < quote.lines.length } : {}),
       country: quote.country,
-      check: { ...verdict, findings: checked.findings, imageText: checked.imageText, ai: checked.trace },
+      check: { ...verdict, findings: checked.findings, imageText: checked.imageText, ai: checked.trace, fit: fitCheck.findings, media },
       submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
     },
   };
@@ -150,6 +166,13 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   await notifyAdWaiting(record);
   await notifyAdReceived(record, held.lines);
   return record;
+}
+
+function refuseBlocked(blocked: Array<{ name: string; reasons: string[] }>) {
+  if (!blocked.length) return;
+  const lines = blocked.slice(0, 5).map((screen) => `${screen.name}: ${screen.reasons[0]}`).join("; ");
+  const more = blocked.length > 5 ? ` and ${blocked.length - 5} more` : "";
+  throw new GovernanceError(422, "OWNER_RULES", `${blocked.length === 1 ? "One screen doesn't" : `${blocked.length} screens don't`} accept this ad. ${lines}${more}. Remove ${blocked.length === 1 ? "it" : "them"} and send again.`);
 }
 
 export async function listSubmissions(session: SessionClaims, statuses?: SubmissionStatus[]) {

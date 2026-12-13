@@ -17,6 +17,7 @@ Online version: https://digital.orkiva.io/guides/screen-owners
 7. [Bookings and earnings](#bookings)
 8. [Print jobs](#print-jobs)
 9. [Get paid](#payout)
+10. [What your screens won't show](#brand-safety)
 
 <a id="start"></a>
 ## 1. Create your account
@@ -92,6 +93,15 @@ Good to know:
 1. When brands have paid, the money shows as ready in Bookings and money.
 2. Press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it was sent and the reference.
 3. You are paid in the currency your screens earned.
+
+<a id="brand-safety"></a>
+## 10. What your screens won't show
+
+1. Open Your screens and then What your screens won't show.
+2. Tick the topics you don't show, such as alcohol, fast food or gambling.
+3. List any brands or words you don't accept, one per line, such as a tenant's competitors. Only whole words count.
+4. Keep "kids areas protected" on to keep products that can't be advertised to children off screens marked near a school or kids area.
+5. Press Save rules. Every ad is checked against them on ORKIVA's own servers. A brand sees which of your screens won't take their ad before sending, and can't send it to them.
 
 ## Need help?
 

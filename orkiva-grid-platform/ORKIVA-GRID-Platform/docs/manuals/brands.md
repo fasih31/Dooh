@@ -56,7 +56,7 @@ Book screens opens in four steps: Who and where, When, Your ad, and Check and se
 1. Who and where: pick screens yourself by country and area, or tap an audience to add its screens. Each screen shows its price per day and free slots.
 2. When: choose the start and end dates. You can also set daily hours in the screen's local time, and an optional moment, such as playing only when it is hot or during a match.
 3. Your ad: upload an image or video up to 8 MB and type the words that are on it. Ads in the UAE and Saudi Arabia need Arabic text.
-4. Check and send: ORKIVA checks your ad against the content rules and shows anything to fix. You see the total with the ORKIVA service fee and VAT before you send.
+4. Check and send: ORKIVA checks your ad against the content rules and against each screen: the owner's own rules, the screen's shape, the length of each ad slot and how many words people can read. A screen whose owner doesn't accept your ad is shown with the reason; remove it to send. Anything to fix is listed with the screens it applies to. You see the total with the ORKIVA service fee and VAT before you send.
 5. Press Send. Your slots are held while the government reviewer decides.
 
 Good to know:
