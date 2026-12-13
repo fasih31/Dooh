@@ -3,7 +3,7 @@ import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapPin } from 'lucide-react';
 import { Link } from 'wouter';
-import { aed, describeScreen, marketMap, type MapScreen } from '@/lib/market-client';
+import { aed, audienceWords, describeScreen, marketMap, views, type MapScreen } from '@/lib/market-client';
 import { card, field, Loading, Page, Problem, primary, quiet, useLoad } from '@/pages/market';
 
 /**
@@ -58,7 +58,7 @@ export function MarketMapPage() {
     }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
-    map.on('error', (event) => setMapError(event.error?.message || 'The base map could not load. The list still works.'));
+    map.on('error', () => setMapError('The map pictures could not load right now. The list of screens still works.'));
     mapRef.current = map;
     return () => { markers.current.forEach((m) => m.remove()); markers.current = []; map.remove(); mapRef.current = null; };
   }, [data.data]);
@@ -88,27 +88,30 @@ export function MarketMapPage() {
   };
 
   return <Page testId="market-map" title="Screen map" intro={brand ? 'Every screen you can book today, with its price per day and free slots. Pick one to send an ad to it.' : 'Every screen, where it is and how it is doing. Green is open for bookings, amber is offline, red has a permit or booking problem.'}>
-    <Problem text={data.error || mapError} />
+    <Problem text={data.error} />
+    {mapError && <p className="text-[13px] text-muted-foreground">{mapError}</p>}
     {!data.data ? (data.error ? null : <Loading />) : <div className={`${card} grid gap-0 overflow-hidden p-0 lg:grid-cols-[340px_1fr]`}>
       <aside className="order-2 max-h-[45vh] space-y-2 overflow-y-auto lg:max-h-[620px] border-t border-border p-4 lg:order-1 lg:border-r lg:border-t-0">
         <select aria-label="Area" className={field} value={area} onChange={(e) => { setArea(e.target.value); setSelectedId(''); }}>
           <option value="">All areas ({data.data.screens.length})</option>
           {areas.map((a) => <option key={a}>{a}</option>)}
         </select>
-        {screens.length === 0 && <p className="text-[12px] text-muted-foreground">{brand ? 'No screens are open for booking yet.' : 'No screens here yet.'}</p>}
-        {screens.map((s) => <button key={s.id} onClick={() => focus(s)} className={`w-full rounded-lg border p-3 text-left text-[12px] ${s.id === selectedId ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
+        {screens.length === 0 && <p className="text-[14px] text-muted-foreground">{brand ? 'No screens are open for booking yet.' : 'No screens here yet.'}</p>}
+        {screens.map((s) => <button key={s.id} onClick={() => focus(s)} className={`w-full rounded-lg border p-3 text-left text-[14px] ${s.id === selectedId ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
           <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour(s) }} /><b className="truncate">{s.name}</b></div>
           <div className="mt-1 text-muted-foreground">{s.area} · {s.venue}{s.mine ? ' · yours' : ''}</div>
-          <div className="mt-1">{s.dailyAed !== null ? `${aed(s.dailyAed)} a day · ` : ''}{stateText(s)}</div>
+          <div className="mt-1">{s.dailyAed !== null ? `${aed(s.dailyAed, s.currency)} a day · ` : ''}{stateText(s)}</div>
+          <div className="mt-1 text-muted-foreground">About {views(s.dailyViews)} people a day{s.cpmAed !== null ? ` · ${aed(s.cpmAed, s.currency)} per 1000 views` : ''}</div>
         </button>)}
       </aside>
       <div className="relative order-1 h-[55vh] min-h-[320px] lg:order-2 lg:h-auto lg:min-h-[560px]">
         <div ref={node} className="absolute inset-0" />
-        {selected && <div className="absolute bottom-3 left-3 right-3 max-h-[70%] overflow-y-auto rounded-xl bg-card/95 p-4 text-[12px] shadow-lg backdrop-blur sm:right-auto sm:w-[320px]">
+        {selected && <div className="absolute bottom-3 left-3 right-3 max-h-[70%] overflow-y-auto rounded-xl bg-card/95 p-4 text-[14px] shadow-lg backdrop-blur sm:right-auto sm:w-[320px]">
           <div className="flex items-start gap-2"><MapPin size={14} className="mt-0.5 text-primary" /><div><b className="text-[14px]">{selected.name}</b><div className="text-muted-foreground">{selected.area} · {selected.venue} · {selected.owner}</div></div></div>
           {describeScreen(selected.details) && <div className="mt-2 text-muted-foreground">{describeScreen(selected.details)}</div>}
-          <div className="mt-2">{selected.dailyAed !== null ? `${aed(selected.dailyAed)} a day. ` : ''}{stateText(selected)}. {selected.online ? 'Online now.' : 'Offline.'}</div>
-          {!selected.pinned && <div className="mt-1 text-[11px] text-muted-foreground">Shown at the centre of {selected.area}; the owner hasn't pinned the exact spot.</div>}
+          <div className="mt-2">{selected.dailyAed !== null ? `${aed(selected.dailyAed, selected.currency)} a day. ` : ''}{stateText(selected)}. {selected.online ? 'Online now.' : 'Offline.'}</div>
+          <div className="mt-1">About {views(selected.dailyViews)} people see it a day ({audienceWords[selected.audienceSource]}){selected.cpmAed !== null ? `, so ${aed(selected.cpmAed, selected.currency)} per 1000 views for one ad slot` : ''}.</div>
+          {!selected.pinned && <div className="mt-1 text-[13px] text-muted-foreground">Shown at the centre of {selected.area}; the owner hasn't pinned the exact spot.</div>}
           <div className="mt-3 flex flex-wrap gap-2">
             {brand && selected.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(selected.id)}`} className={primary}>Send an ad here</Link>}
             {selected.mine && <Link href="/listings" className={quiet}>Edit price and slots</Link>}

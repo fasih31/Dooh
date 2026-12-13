@@ -1,22 +1,24 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
-  CheckCircle2,
-  Clock3,
+  CalendarClock,
   Compass,
   Grid2X2,
-  LockKeyhole,
   Map,
   MapPin,
+  Maximize2,
   MonitorUp,
   Search,
   ShieldCheck,
-  Sparkles,
+  Users,
 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
+import { ScreenScene } from "@/components/motion";
 import { PublicFrame } from "@/pages/premium-public";
+import { SiteClosing } from "@/pages/site-pages";
 import { apiUrl } from "@/lib/api-url";
+import { CITIES, cityOf } from "@/lib/cities";
 
 type PublicMarketplaceSite = {
   id: string;
@@ -33,6 +35,13 @@ type PublicMarketplaceSite = {
   capabilities: string[];
   availability: string;
   nextWindow: string;
+  building?: string;
+  street?: string;
+  size?: string;
+  dailyViews?: number;
+  latitude?: number;
+  longitude?: number;
+  country?: string;
 };
 
 type PublicMarketplaceResponse = {
@@ -53,12 +62,68 @@ async function getPublicMarketplace(): Promise<PublicMarketplaceResponse> {
   return body as PublicMarketplaceResponse;
 }
 
-const mapPositions = [
-  { left: "21%", top: "62%" },
-  { left: "57%", top: "38%" },
-  { left: "73%", top: "25%" },
-  { left: "34%", top: "31%" },
-];
+const PublicScreenMap = lazy(() => import("@/components/public-screen-map"));
+
+const compact = (n: number) => (n >= 1000 ? `${Math.round(n / 1000).toLocaleString("en-GB")}k` : n.toLocaleString("en-GB"));
+const slotsOf = (site: PublicMarketplaceSite) => {
+  const m = /(\d+) of (\d+)/.exec(site.nextWindow);
+  return m ? { free: Number(m[1]), total: Number(m[2]) } : null;
+};
+const isFull = (site: PublicMarketplaceSite) => /fully booked/i.test(site.availability);
+const pixels = (r: string) => r.replace(/x/i, " × ");
+
+/** Remember the screen they liked, so booking opens with it picked after they sign up or sign in. */
+function rememberScreen(id: string) {
+  try { localStorage.setItem("orkiva.screen", id); } catch { /* private mode */ }
+}
+
+function ScreenCard({ site, onMap }: { site: PublicMarketplaceSite; onMap: () => void }) {
+  const [, navigate] = useLocation();
+  const slots = slotsOf(site);
+  const full = isFull(site);
+  return (
+    <article className="pm-card ox-card" data-testid={`public-site-${site.id}`}>
+      <div className="ox-card-media">
+        <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={`${site.name}, ${site.venue} screen`} />
+        <span className={`ox-chip ${full ? "is-muted" : ""}`}>
+          {full ? "Fully booked" : <><i className="ox-live" aria-hidden /> Free to book</>}
+        </span>
+        {site.verified && <span className="ox-chip is-right"><ShieldCheck size={12} /> Permit checked</span>}
+        <span className="ox-chip is-bottom"><MonitorUp size={12} /> {site.orientation}{/\d/.test(site.resolution) ? ` · ${pixels(site.resolution)}` : ""}</span>
+      </div>
+      <div className="ox-card-body">
+        <h3>{site.name}</h3>
+        <p className="ox-card-place"><MapPin size={13} /> {[site.building, site.location].filter(Boolean).join(", ")} · {site.venue}</p>
+        <dl className="ox-facts">
+          {site.dailyViews ? <div><dt><Users size={13} /> People a day</dt><dd>{compact(site.dailyViews)}</dd></div> : null}
+          {site.size ? <div><dt><Maximize2 size={13} /> Size</dt><dd>{site.size}</dd></div> : null}
+          <div><dt><CalendarClock size={13} /> Free slots</dt><dd>{slots ? `${slots.free} of ${slots.total}` : full ? "None" : "Ask"}</dd></div>
+        </dl>
+        {slots && (
+          <div className="ox-meter" role="img" aria-label={`${slots.free} of ${slots.total} slots free`}>
+            <span style={{ width: `${slots.total ? (slots.free / slots.total) * 100 : 0}%` }} />
+          </div>
+        )}
+        <div className="ox-card-actions">
+          <button
+            type="button"
+            className="pg-button sx-btn ox-book"
+            onClick={() => { rememberScreen(site.id); navigate("/create-account"); }}
+            data-testid={`book-${site.id}`}
+            disabled={full}
+          >
+            {full ? "Fully booked" : "Book this screen"} {!full && <ArrowRight size={14} />}
+          </button>
+          {site.latitude !== undefined && (
+            <button type="button" className="ox-ghost" onClick={onMap} aria-label={`Show ${site.name} on the map`}>
+              <Map size={15} />
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
 
 export function PublicMarketplace() {
   const marketplace = useQuery({
@@ -66,75 +131,43 @@ export function PublicMarketplace() {
     queryFn: getPublicMarketplace,
     staleTime: 60_000,
   });
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All formats");
+  const params = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
+  const [query, setQuery] = useState(() => (params.get("q") ?? "").slice(0, 80));
+  const [city, setCity] = useState(() => CITIES.find((c) => c.name === params.get("city"))?.name ?? "All");
+  const [category, setCategory] = useState("All");
   const [view, setView] = useState<"cards" | "map">("cards");
   const [selectedId, setSelectedId] = useState("");
   const sites = marketplace.data?.sites ?? [];
-  const categories = useMemo(
-    () => [
-      "All formats",
-      ...Array.from(new Set(sites.map((site) => site.category))),
-    ],
-    [sites],
-  );
+  const categories = useMemo(() => ["All", ...Array.from(new Set(sites.map((site) => site.category)))], [sites]);
   const visibleSites = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return sites.filter((site) => {
-      const categoryMatch =
-        category === "All formats" || site.category === category;
-      const queryMatch =
-        !normalized ||
-        [site.name, site.venue, site.location, site.category]
-          .join(" ")
-          .toLowerCase()
-          .includes(normalized);
+      const categoryMatch = (category === "All" || site.category === category) && (city === "All" || cityOf(site) === city);
+      const queryMatch = !normalized || [site.name, site.venue, site.location, site.category, site.building, site.street]
+        .filter(Boolean).join(" ").toLowerCase().includes(normalized);
       return categoryMatch && queryMatch;
     });
-  }, [sites, query, category]);
-  const selected =
-    visibleSites.find((site) => site.id === selectedId) ?? visibleSites[0];
-  const signInHref = `/sign-in?returnTo=${encodeURIComponent("/marketplace")}`;
+  }, [sites, query, category, city]);
+  const selected = visibleSites.find((site) => site.id === selectedId) ?? visibleSites[0];
+  const people = sites.reduce((sum, s) => sum + (s.dailyViews ?? 0), 0);
+  const cities = CITIES.map((c) => [c.name, sites.filter((s) => cityOf(s) === c.name).length] as const).filter(([, n]) => n > 0);
+  const [, navigate] = useLocation();
 
   return (
     <PublicFrame page="marketplace">
-      <section className="pm-hero" aria-labelledby="marketplace-title">
-        <img
-          className="pm-hero-image"
-          src="/images/hfd-all-advertiser-v1.jpg"
-          alt="Connected premium outdoor media screens across a modern city district"
-        />
-        <div className="pm-hero-shade" />
-        <div className="pm-hero-content">
-          <span className="pg-eyebrow pg-live">PUBLIC INVENTORY PREVIEW</span>
-          <h1 id="marketplace-title" className="pg-display">
-            Explore the city.
-            <br />
-            <em>Plan after sign-in.</em>
-          </h1>
-          <p>
-            Discover verified physical media by district, venue and format.
-            Commercial terms, exact planning controls and checkout remain
-            protected inside an authorized workspace.
+      <section className="hm-hero is-short" aria-labelledby="marketplace-title">
+        <img className="hm-hero-bg" src="/images/hfd-all-advertiser-v1.jpg" alt="" fetchPriority="high" />
+        <div className="hm-hero-shade" aria-hidden />
+        <div className="hm-hero-scan" aria-hidden />
+        <div className="sx-wrap hm-short">
+          <span className="hm-pill"><i className="hm-live" aria-hidden /> {sites.length ? `${sites.length} screens free to book` : "Screens you can book"}</span>
+          <h1 id="marketplace-title"><span className="ox-words"><span className="sr-only">Find a screen. Book it in minutes.</span>{"Find a screen. Book it in minutes.".split(" ").map((w, i) => <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>{w}{"\u00a0"}</span>)}</span></h1>
+          <p className="hm-hero-line ox-rise" style={{ "--d": "420ms" } as CSSProperties}>
+            Every screen has a checked permit.{people ? ` Together they reach about ${compact(people)} people a day.` : ""}
           </p>
-          <div className="pm-hero-actions">
-            <a className="pg-button" href="#inventory">
-              Explore inventory <Compass size={15} />
-            </a>
-            <Link className="pg-button-ghost" href={signInHref}>
-              Sign in to plan <ArrowRight size={15} />
-            </Link>
-          </div>
-          <div className="pm-trust-strip" aria-label="Marketplace boundaries">
-            <span>
-              <ShieldCheck size={14} /> Verified inventory only
-            </span>
-            <span>
-              <LockKeyhole size={14} /> Commercial terms protected
-            </span>
-            <span>
-              <Sparkles size={14} /> AI planning after sign-in
-            </span>
+          <div className="hm-hero-actions ox-rise" style={{ "--d": "560ms" } as CSSProperties}>
+            <a className="pg-button sx-btn hm-btn-light" href="#inventory">See the screens</a>
+            <Link className="hm-btn-glass" href="/create-account">Create a free account</Link>
           </div>
         </div>
       </section>
@@ -142,28 +175,16 @@ export function PublicMarketplace() {
       <section id="inventory" className="pm-marketplace" aria-labelledby="inventory-title">
         <div className="pm-section-heading">
           <div>
-            <span className="pg-eyebrow">DUBAI INVENTORY INDEX</span>
-            <h2 id="inventory-title">Find the right physical context.</h2>
-            <p>
-              Basic site information is public. Pricing, detailed audience
-              evidence, availability holds and plan building require sign-in.
-            </p>
+            <span className="sx-eyebrow">All screens</span>
+            <h2 id="inventory-title">Browse the screens.</h2>
           </div>
-          <div className="pm-view-switch" aria-label="Marketplace view">
-            <button
-              type="button"
-              className={view === "cards" ? "is-active" : ""}
-              onClick={() => setView("cards")}
-            >
+          <div className="pm-view-switch ox-switch" aria-label="Marketplace view" data-view={view}>
+            <span className="ox-switch-thumb" aria-hidden />
+            <button type="button" className={view === "cards" ? "is-active" : ""} onClick={() => setView("cards")} aria-pressed={view === "cards"}>
               <Grid2X2 size={14} /> Cards
             </button>
-            <button
-              type="button"
-              className={view === "map" ? "is-active" : ""}
-              onClick={() => setView("map")}
-              data-testid="public-marketplace-map-toggle"
-            >
-              <Map size={14} /> District map
+            <button type="button" className={view === "map" ? "is-active" : ""} onClick={() => setView("map")} aria-pressed={view === "map"} data-testid="public-marketplace-map-toggle">
+              <Map size={14} /> Map
             </button>
           </div>
         </div>
@@ -171,150 +192,93 @@ export function PublicMarketplace() {
         <div className="pm-filterbar">
           <label className="pm-search">
             <Search size={16} />
-            <span className="sr-only">Search public marketplace</span>
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search district, venue or format"
-              data-testid="public-marketplace-search"
-            />
+            <span className="sr-only">Search screens</span>
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search area, building or venue" data-testid="public-marketplace-search" />
           </label>
-          <div className="pm-categories" aria-label="Filter by format">
+          {cities.length > 1 && (
+            <div className="pm-categories is-cities" aria-label="Filter by city">
+              {[["All", sites.length] as const, ...cities].map(([name, n]) => (
+                <button type="button" key={name} className={city === name ? "is-active" : ""} onClick={() => setCity(name)} aria-pressed={city === name} data-testid={`public-marketplace-city-${name.toLowerCase().replace(/\s+/g, "-")}`}>
+                  {name === "All" ? "All cities" : name}
+                  <small>{n}</small>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="pm-categories" aria-label="Filter by place">
             {categories.map((item) => (
-              <button
-                type="button"
-                key={item}
-                className={category === item ? "is-active" : ""}
-                onClick={() => setCategory(item)}
-              >
+              <button type="button" key={item} className={category === item ? "is-active" : ""} onClick={() => setCategory(item)} aria-pressed={category === item}>
                 {item}
+                <small>{item === "All" ? sites.length : sites.filter((s) => s.category === item).length}</small>
               </button>
             ))}
           </div>
         </div>
 
         {marketplace.isLoading && (
-          <div className="pm-loading" role="status">
-            Loading verified public inventory…
+          <div className="pm-card-grid" role="status" aria-label="Loading screens">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="ox-skeleton" />)}
           </div>
         )}
         {marketplace.isError && (
           <div className="pm-error" role="alert">
             <ShieldCheck size={20} />
             <div>
-              <strong>Verified inventory is not available right now.</strong>
+              <strong>We couldn't load the screens just now.</strong>
               <span>{marketplace.error.message}</span>
             </div>
-            <button type="button" onClick={() => marketplace.refetch()}>
-              Retry
-            </button>
+            <button type="button" onClick={() => marketplace.refetch()}>Try again</button>
           </div>
         )}
 
-        {!marketplace.isLoading && !marketplace.isError && view === "cards" && (
-          <div className="pm-card-grid">
-            {visibleSites.map((site) => (
-              <article className="pm-card" key={site.id} data-testid={`public-site-${site.id}`}>
-                <div className="pm-card-media">
-                  <img src={site.imageUrl} alt={`${site.name} media environment`} />
-                  <span className="pm-card-status">{site.availability}</span>
-                  {site.verified && (
-                    <span className="pm-card-verified">
-                      <ShieldCheck size={12} /> Verified
-                    </span>
-                  )}
+        {!marketplace.isLoading && !marketplace.isError && view === "cards" && visibleSites.length > 0 && (
+          <>
+            <p className="ox-count" aria-live="polite">{visibleSites.length} {visibleSites.length === 1 ? "screen" : "screens"}{category !== "All" ? ` in ${category.toLowerCase()}` : ""}{city !== "All" ? ` in ${city}` : ""}</p>
+            <div className="pm-card-grid ox-grid" key={`${category}|${query}|${city}`}>
+              {visibleSites.map((site, i) => (
+                <div key={site.id} className="ox-grid-item" style={{ "--ox-i": Math.min(i, 8) } as CSSProperties}>
+                  <ScreenCard site={site} onMap={() => { setSelectedId(site.id); setView("map"); }} />
                 </div>
-                <div className="pm-card-body">
-                  <div className="pm-card-title">
-                    <div>
-                      <h3>{site.name}</h3>
-                      <span>
-                        <MapPin size={11} /> {site.location} · {site.venue}
-                      </span>
-                    </div>
-                    {site.score > 0 && <strong>{site.score}</strong>}
-                  </div>
-                  <div className="pm-card-specs">
-                    <span>
-                      <MonitorUp size={13} /> {site.orientation}
-                    </span>
-                    <span>{site.resolution}</span>
-                    <span>
-                      <Clock3 size={13} /> {site.nextWindow}
-                    </span>
-                  </div>
-                  <div className="pm-capabilities">
-                    {site.capabilities.slice(0, 3).map((capability) => (
-                      <span key={capability}>{capability}</span>
-                    ))}
-                  </div>
-                  <div className="pm-card-action">
-                    <span>
-                      <LockKeyhole size={13} /> Commercial details hidden
-                    </span>
-                    <Link href={signInHref}>
-                      Sign in to view and plan <ArrowRight size={13} />
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-
-        {!marketplace.isLoading && !marketplace.isError && view === "map" && (
-          <div className="pm-map-layout" data-testid="public-marketplace-map">
-            <aside>
-              <span className="pg-eyebrow">APPROXIMATE DISTRICT VIEW</span>
-              <h3>{selected?.name ?? "Select a verified site"}</h3>
-              {selected && (
-                <>
-                  <p>
-                    {selected.location} · {selected.venue}
-                  </p>
-                  <dl>
-                    <div>
-                      <dt>Format</dt>
-                      <dd>{selected.category}</dd>
-                    </div>
-                    <div>
-                      <dt>Screen</dt>
-                      <dd>{selected.orientation}</dd>
-                    </div>
-                    <div>
-                      <dt>Readiness</dt>
-                      <dd>{selected.availability}</dd>
-                    </div>
-                  </dl>
-                  <Link className="pg-button" href={signInHref}>
-                    Sign in for exact planning <ArrowRight size={14} />
-                  </Link>
-                </>
-              )}
-            </aside>
-            <div className="pm-map-canvas" aria-label="Approximate public inventory map">
-              <span className="pm-road pm-road-one" />
-              <span className="pm-road pm-road-two" />
-              <span className="pm-road pm-road-three" />
-              <span className="pm-water" />
-              <span className="pm-district pm-district-one">MARINA</span>
-              <span className="pm-district pm-district-two">BUSINESS BAY</span>
-              <span className="pm-district pm-district-three">DOWNTOWN</span>
-              {visibleSites.map((site, index) => (
-                <button
-                  type="button"
-                  key={site.id}
-                  className={`pm-map-pin ${selected?.id === site.id ? "is-active" : ""}`}
-                  style={mapPositions[index % mapPositions.length]}
-                  onClick={() => setSelectedId(site.id)}
-                  aria-label={`View basic details for ${site.name}`}
-                >
-                  <MapPin size={18} />
-                </button>
               ))}
-              <div className="pm-map-boundary">
-                Approximate public view · exact placement available after sign-in
-              </div>
+            </div>
+          </>
+        )}
+
+        {!marketplace.isLoading && !marketplace.isError && view === "map" && visibleSites.length > 0 && (
+          <div className="ox-map-layout" data-testid="public-marketplace-map">
+            <aside>
+              <ul className="ox-map-list">
+                {visibleSites.map((site) => (
+                  <li key={site.id}>
+                    <button type="button" className={selected?.id === site.id ? "is-active" : ""} onClick={() => setSelectedId(site.id)}>
+                      <span className="ox-map-thumb"><ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} playing={selected?.id === site.id} /></span>
+                      <span><b>{site.name}</b><small>{site.location} · {site.venue}</small></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </aside>
+            <div className="ox-map-wrap">
+              <Suspense fallback={<div className="ox-map ox-skeleton" />}>
+                <PublicScreenMap
+                  sites={visibleSites.map((s) => ({ id: s.id, name: s.name, latitude: s.latitude, longitude: s.longitude, full: isFull(s) }))}
+                  selectedId={selected?.id}
+                  onSelect={setSelectedId}
+                />
+              </Suspense>
+              {selected && (
+                <div className="ox-map-card ox-fade" key={selected.id}>
+                  <div className="ox-map-card-media"><ScreenScene id={selected.id} venue={selected.venue} resolution={selected.resolution} orientation={selected.orientation} /></div>
+                  <div>
+                    <b>{selected.name}</b>
+                    <small>{[selected.building, selected.location].filter(Boolean).join(", ")}</small>
+                    <small>{selected.dailyViews ? `${compact(selected.dailyViews)} people a day · ` : ""}{selected.nextWindow}</small>
+                    <button type="button" className="pg-button sx-btn" onClick={() => { rememberScreen(selected.id); navigate("/create-account"); }} disabled={isFull(selected)}>
+                      {isFull(selected) ? "Fully booked" : "Book this screen"}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -322,60 +286,19 @@ export function PublicMarketplace() {
         {!marketplace.isLoading && !marketplace.isError && visibleSites.length === 0 && (
           <div className="pm-empty">
             <Compass size={25} />
-            <h3>No public sites match that search.</h3>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                setCategory("All formats");
-              }}
-            >
-              Clear filters
-            </button>
+            <h3>{sites.length ? "No screens match that search." : "No screens are open for booking yet."}</h3>
+            {sites.length > 0 && (
+              <button type="button" onClick={() => { setQuery(""); setCategory("All"); }}>Clear filters</button>
+            )}
           </div>
         )}
+
+        <p className="ox-signin-note">
+          Prices show once you're signed in. <Link href="/sign-in?returnTo=/send-ad">I have an account <ArrowRight size={13} /></Link>
+        </p>
       </section>
 
-      <section id="how-it-works" className="pm-how" aria-labelledby="marketplace-how-title">
-        <div className="pm-section-heading">
-          <div>
-            <span className="pg-eyebrow">FROM DISCOVERY TO EVIDENCE</span>
-            <h2 id="marketplace-how-title">Public to protected, by design.</h2>
-          </div>
-        </div>
-        <div className="pm-how-grid">
-          {[
-            [Compass, "1", "Explore", "Browse verified location, venue and format information without exposing commercial terms."],
-            [Sparkles, "2", "Sign in and plan", "Unlock authorized pricing, governed AI recommendations and availability comparison."],
-            [CheckCircle2, "3", "Approve and prove", "Move through approvals, activation and evidence inside your role-scoped workspace."],
-          ].map(([Icon, number, title, detail]) => {
-            const StepIcon = Icon as typeof Compass;
-            return (
-              <article key={String(number)}>
-                <span>
-                  <StepIcon size={18} /> {String(number)}
-                </span>
-                <h3>{String(title)}</h3>
-                <p>{String(detail)}</p>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="pm-final">
-        <div>
-          <span className="pg-eyebrow">READY TO BUILD A REAL PLAN?</span>
-          <h2>Move from public discovery to a governed workspace.</h2>
-          <p>
-            Sign in to see commercial terms, compare availability and begin a
-            role-authorized campaign plan.
-          </p>
-        </div>
-        <Link className="pg-button-light" href={signInHref}>
-          Sign in to ORKIVA GRID <ArrowRight size={15} />
-        </Link>
-      </section>
+      <SiteClosing />
     </PublicFrame>
   );
 }

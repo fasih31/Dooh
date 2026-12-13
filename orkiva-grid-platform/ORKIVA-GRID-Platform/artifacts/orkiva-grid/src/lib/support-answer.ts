@@ -1,0 +1,127 @@
+import content from './guides.json';
+
+/**
+ * The support assistant on the public Support page. It answers only from the
+ * website's own guides and questions (guides.json), in the visitor's browser.
+ * Nothing the visitor types is sent anywhere, and no outside AI service is
+ * used, so it can't be steered into saying something the guides don't say.
+ */
+
+export type GuideSection = { id: string; title: string; intro?: string; steps: string[]; tips?: string[] };
+export type Guide = { id: string; path: string; audience: string; title: string; summary: string; sections: GuideSection[] };
+export type Faq = { id: string; q: string; a: string; link: string; words: string[] };
+
+export const guides = content.guides as Guide[];
+export const faqs = content.faq as Faq[];
+export const guidesUpdated = content.updated;
+
+export type SupportAnswer = {
+  /** True when the guides hold an answer; false means "ask a person". */
+  found: boolean;
+  text: string;
+  /** Where to read more, always a page on this website. */
+  link?: { label: string; href: string };
+  steps?: string[];
+  related: Array<{ label: string; href: string }>;
+};
+
+const STOP = new Set(
+  'a an and are as at be but by can do does for from have how i if in into is it its me my of on or our so that the their them then there these they this to was we what when where which who why will with you your please hi hello thanks want need get about tell know like write'.split(' '),
+);
+
+/** Lower case, plain words, with simple endings removed so "booking" finds "book". */
+export function terms(text: string): string[] {
+  return text
+    .toLowerCase()
+    .normalize('NFKC')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 1 && !STOP.has(word))
+    .map(stem);
+}
+
+function stem(word: string): string {
+  if (word.length > 5 && word.endsWith('ing')) return word.slice(0, -3);
+  if (word.length > 4 && word.endsWith('ed')) return word.slice(0, -2);
+  if (word.length > 4 && /(ch|sh|x|ss)es$/.test(word)) return word.slice(0, -2);
+  if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+  return word;
+}
+
+/** strong: the question's own keywords and a section's title. medium: the question as written and who a guide is for. weak: the answer text. */
+type Words = { strong: Set<string>; medium: Set<string>; weak: Set<string> };
+type Entry = ({ kind: 'faq'; faq: Faq } | { kind: 'section'; guide: Guide; section: GuideSection }) & Words;
+
+const entries: Entry[] = [
+  ...faqs.map((faq): Entry => ({ kind: 'faq', faq, strong: new Set(faq.words.flatMap(terms)), medium: new Set(terms(faq.q)), weak: new Set(terms(faq.a)) })),
+  ...guides.flatMap((guide) =>
+    guide.sections.map((section): Entry => ({
+      kind: 'section',
+      guide,
+      section,
+      strong: new Set(terms(section.title)),
+      medium: new Set(terms(guide.audience)),
+      weak: new Set(terms([section.intro ?? '', ...section.steps, ...(section.tips ?? [])].join(' '))),
+    })),
+  ),
+];
+
+// Topic words that many answers share ("book", "screen") say less than rare ones ("permit", "team"),
+// so each word counts between 1 and 2 times, the rarer the more.
+const rarity = new Map<string, number>();
+for (const entry of entries) for (const word of new Set([...entry.strong, ...entry.medium])) rarity.set(word, (rarity.get(word) ?? 0) + 1);
+const weight = (word: string) => 1 + Math.log(entries.length / (rarity.get(word) ?? 1)) / Math.log(entries.length);
+
+function score(entry: Entry, asked: string[]): number {
+  let total = 0;
+  let body = 0;
+  for (const word of asked) {
+    if (entry.strong.has(word)) total += 2 * weight(word);
+    else if (entry.medium.has(word)) total += 1 * weight(word);
+    else if (entry.weak.has(word)) body += 0.5;
+  }
+  // The answer text only breaks ties, so a long section can't win on many small matches.
+  total += Math.min(body, 1);
+  // Questions are the friendliest answer when the match is as good.
+  return entry.kind === 'faq' ? total * 1.1 : total;
+}
+
+const MAX_QUESTION = 300;
+
+export function answerQuestion(question: string): SupportAnswer {
+  const asked = [...new Set(terms(question.slice(0, MAX_QUESTION)))];
+  const ranked = entries
+    .map((entry) => ({ entry, score: score(entry, asked) }))
+    .filter((item) => item.score >= 2)
+    .sort((a, b) => b.score - a.score);
+  const related = ranked.slice(1, 4).map(({ entry }) => linkOf(entry));
+  const best = ranked[0]?.entry;
+  if (!best)
+    return {
+      found: false,
+      text: "I couldn't find that in our guides. Try other words, or send your question to the ORKIVA team and a person will reply by email.",
+      related: [],
+    };
+  if (best.kind === 'faq') return { found: true, text: best.faq.a, link: linkOf(best), related: dedupe(related, best.faq.link) };
+  return {
+    found: true,
+    text: best.section.intro ?? `Here's how, from the ${best.guide.title.toLowerCase()}:`,
+    steps: best.section.steps,
+    link: linkOf(best),
+    related: dedupe(related, `${best.guide.path}#${best.section.id}`),
+  };
+}
+
+function linkOf(entry: Entry): { label: string; href: string } {
+  return entry.kind === 'faq'
+    ? { label: entry.faq.q, href: entry.faq.link }
+    : { label: `${entry.guide.title}: ${entry.section.title}`, href: `${entry.guide.path}#${entry.section.id}` };
+}
+
+function dedupe(links: Array<{ label: string; href: string }>, shown: string) {
+  return links.filter((link, index) => link.href !== shown && links.findIndex((other) => other.href === link.href) === index);
+}
+
+/** Only links to this website's own pages are ever shown. */
+export function isOwnPage(href: string): boolean {
+  return /^\/(?!\/)[\w\-/#.?=&]*$/.test(href);
+}

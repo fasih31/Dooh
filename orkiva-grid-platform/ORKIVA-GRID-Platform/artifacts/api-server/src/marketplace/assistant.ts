@@ -7,6 +7,7 @@ import { clean, GovernanceError, logAction } from "../governance/service";
 import { notifyTicketReply } from "./notify";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf, type Space } from "./spaces";
+import { dataAnswer, type DataScreen } from "./data-answers";
 
 /**
  * Ask ORKIVA and AI support. Ask ORKIVA turns a plain question ("I want 50
@@ -95,7 +96,7 @@ export async function askOrkiva(session: SessionClaims, question: string) {
   let answer = picked.length
     ? arabic ? "هذا هو المكان المناسب:" : brief ? "I can turn that into a plan. Open the planner and I'll fill in your brief." : "Here's where to do that."
     : arabic ? "لم أفهم تماماً. جرّب كلمات أخرى أو اسأل الدعم." : "I'm not sure where that is. Try other words, or ask support.";
-  let trace: AiTrace = rulesTrace("ask_orkiva", aiConfigured() ? "AI budget for this period is used up; rules used." : "No AI key configured; rules used.");
+  let trace: AiTrace = rulesTrace("ask_orkiva", aiConfigured() ? "AI budget for this period is used up; rules used." : "ORKIVA's built-in engine, using only the platform's own data.");
   if (aiConfigured() && aiBudgetLeft(session)) {
     const result = await askForJson<{ answer: string; actionIds: string[] }>({
       feature: "ask_orkiva",
@@ -111,9 +112,20 @@ export async function askOrkiva(session: SessionClaims, question: string) {
       if (typeof result.value.answer === "string" && result.value.answer.trim()) answer = result.value.answer.slice(0, 400);
     }
   }
+  // Questions about the platform's own numbers get exact figures from the database, whatever the model said.
+  let screens: DataScreen[] = [];
+  const data = /[؀-ۿ]/.test(question) ? null : await dataAnswer(session, question).catch(() => null);
+  if (data) {
+    answer = data.answer;
+    screens = data.screens;
+    trace = { ...trace, reason: "ORKIVA's built-in engine read the figures from the platform's own data." };
+    const follow = catalog.find((action) => action.id === (data.follow ?? (space === "government" ? "reports" : space === "owners" ? "listings" : "map")));
+    if (follow && !picked.some((action) => action.id === follow.id)) picked = [follow, ...picked].slice(0, 2);
+  }
   return {
     space,
     answer,
+    screens,
     actions: picked.map((action) => ({
       id: action.id,
       label: action.label,
@@ -128,22 +140,24 @@ export async function askOrkiva(session: SessionClaims, question: string) {
 export type HelpArticle = { id: string; spaces: Space[] | "all"; question: string; answer: string; words: string[] };
 
 export const HELP: HelpArticle[] = [
-  { id: "how-approval", spaces: ["brands"], question: "How does an ad get approved?", answer: "Open Send an ad, pick the screens and dates, and upload the file. ORKIVA checks it against the UAE content rules first and tells you anything to fix. The regulator then approves or refuses it, usually within one working day, and only approved ads can play.", words: ["approve", "approval", "regulator", "send", "permit", "how long", "موافقة"] },
+  { id: "how-approval", spaces: ["brands"], question: "How does an ad get approved?", answer: "Open Send an ad, pick the screens and dates, and upload the file. ORKIVA checks it against the content rules of the screens' country (UAE or Saudi Arabia) first and tells you anything to fix. The regulator then approves or refuses it, usually within one working day, and only approved ads can play.", words: ["approve", "approval", "regulator", "send", "permit", "how long", "موافقة"] },
   { id: "refused", spaces: ["brands"], question: "My ad was refused. What now?", answer: "The regulator's note says why. Fix that part, then send the ad again as a new request. ORKIVA's content check shows the most common reasons before you send.", words: ["refused", "rejected", "declined", "why", "مرفوض"] },
   { id: "results", spaces: ["brands"], question: "Where do I see how my ads did?", answer: "Open Results. It shows each approved ad's plays, air time and best screens, from records the screens themselves send, with a short weekly summary.", words: ["results", "plays", "report", "performance", "proof", "نتائج"] },
-  { id: "pay", spaces: ["brands"], question: "How do I pay?", answer: "When the regulator approves your ad, the screens are booked and an invoice appears in Bills with the price per day, 5% VAT and the due date. Press Pay on it. If the ad is refused, the slots are released and you pay nothing.", words: ["pay", "payment", "invoice", "card", "bank", "دفع", "فاتورة"] },
+  { id: "pay", spaces: ["brands"], question: "How do I pay?", answer: "When the regulator approves your ad, the screens are booked and an invoice appears in Bills with the price per day, the ORKIVA service fee, VAT for the screens' country and the due date. Press Pay on it before the ad starts: it plays only once the bill is paid. If the ad is refused, the slots are released and you pay nothing.", words: ["pay", "payment", "invoice", "card", "bank", "دفع", "فاتورة"] },
   { id: "plan", spaces: ["brands"], question: "Can ORKIVA plan a campaign for me?", answer: "Yes. Type what you want in one line, for example \"50 screens in Dubai Marina for two weeks, AED 40,000\", in Plan with AI. You get three plans to compare, and nothing is booked until you choose.", words: ["plan", "campaign", "budget", "planner", "خطة"] },
-  { id: "add-screen", spaces: ["owners"], question: "How do I add a screen?", answer: "Open Add a screen and fill in the name, area and permit. You get a device key; open the player link on the screen and enter the key. The screen then plays only ads the regulator approved.", words: ["add", "register", "screen", "new", "device key", "player", "إضافة"] },
+  { id: "add-screen", spaces: ["owners"], question: "How do I add a screen?", answer: "Open Add a screen and fill in the name, area and size. Then on Your screens add the permit number, its valid-until date and a PDF or photo of the permit; the AI reads it and you press Send for checking so the government can review it. You get a device key; open the player link on the screen and enter the key. The screen then plays only ads the regulator approved.", words: ["add", "register", "screen", "new", "device key", "player", "إضافة"] },
   { id: "offline", spaces: ["owners", "team"], question: "My screen shows offline.", answer: "Check the screen has power and internet, then reload the player page. Screen health shows when it was last seen and what else may be wrong.", words: ["offline", "not playing", "black", "down", "broken", "متوقف"] },
   { id: "pricing", spaces: ["owners"], question: "How should I price my screen?", answer: "Open AI pricing for a suggested price from similar screens and busy hours. Then set the price per day and how many ads it shows at once in Prices and slots. Brands can only book a screen once it has a price.", words: ["price", "pricing", "cpm", "rate", "سعر"] },
   { id: "payouts", spaces: ["owners"], question: "When do I get paid?", answer: "Bookings and earnings shows what brands paid for ads on your screens and what you get after the ORKIVA fee. Press Ask for payout to request what is ready; the ORKIVA team sends it to your bank and the page shows when it went.", words: ["paid", "payout", "earnings", "money", "أرباح"] },
   { id: "permit-expired", spaces: ["owners", "government"], question: "What happens when a permit expires?", answer: "No new ads can be approved for that screen until the permit is renewed and its new expiry date is added. Ads already approved stop at their own end date.", words: ["permit", "expired", "expire", "renew", "تصريح"] },
   { id: "pull", spaces: ["government"], question: "How do I take an ad off screens?", answer: "Open Live view, find the ad and press Pull. Every screen showing it stops within seconds, and the pull is written to the tamper-proof record.", words: ["pull", "remove", "stop", "take down", "سحب"] },
   { id: "emergency", spaces: ["government"], question: "How do emergency messages work?", answer: "Open Emergency, write a short headline and message (Arabic too if you like), pick the areas and how long it shows. It appears over the ads on those screens within seconds, signed so screens know it came from you.", words: ["emergency", "alert", "warning", "طوارئ"] },
+  { id: "commission", spaces: ["team", "owners", "brands"], question: "How does the ORKIVA commission work?", answer: "ORKIVA earns on both sides of a booking. Screen owners get what brands paid for their screens, less the owner commission, and the rate shows on Bookings and earnings. Brands pay the screen price plus the ORKIVA service fee, shown as its own line on the price and the bill, with VAT on both. The ORKIVA team sets the rates on the admin page and can agree a different rate with one company. Each booking keeps the rates it was made with.", words: ["commission", "fee", "fees", "service fee", "percent", "rate", "عمولة", "رسوم"] },
   { id: "record", spaces: ["government", "team"], question: "Can the play record be changed?", answer: "No. Each play is chained to the one before it with a hash, so any change breaks the chain and the check in Live view shows where.", words: ["record", "ledger", "tamper", "audit", "سجل"] },
   { id: "language", spaces: "all", question: "Can I use ORKIVA in Arabic?", answer: "Yes. Press العربية at the top of the page to switch, and press English to switch back.", words: ["arabic", "language", "english", "عربي", "العربية"] },
   { id: "ai", spaces: "all", question: "What does the AI do, and can it act on its own?", answer: "The AI writes, checks and suggests: plans, ad copy, rule checks, prices and summaries. It never books, pays, approves or changes a screen by itself; a person always does that.", words: ["ai", "automatic", "claude", "ذكاء"] },
-  { id: "book-screen", spaces: ["brands"], question: "How do I pick screens and see the price?", answer: "Open Map to see every screen you can book, with its price per day and free slots, or pick screens in Send an ad. The total with VAT shows before you send, and a full screen cannot be double booked.", words: ["map", "book", "booking", "price", "cost", "slots", "where", "خريطة", "حجز"] },
+  { id: "countries", spaces: ["team", "owners", "brands", "government"], question: "Can I book screens in Saudi Arabia or Qatar?", answer: "Yes. Screens are listed in the UAE, Saudi Arabia and Qatar. Each country has its own currency and VAT: AED with 5% VAT in the UAE, SAR with 15% in Saudi Arabia and QAR with no VAT in Qatar. Book one country at a time, because each booking is approved by that country's regulator. Screen owners pick the country and put the screen on the map when they list it, and hours are the screen's local time. Owners are paid in the currency their screens earned.", words: ["saudi", "ksa", "riyadh", "jeddah", "qatar", "doha", "country", "countries", "sar", "qar", "riyal", "currency", "vat", "السعودية", "قطر"] },
+  { id: "book-screen", spaces: ["brands"], question: "How do I pick screens and see the price?", answer: "Open Map to see every screen you can book, with its price per day and free slots, or pick screens in Send an ad. The total, with the ORKIVA service fee and VAT, shows before you send, and a full screen cannot be double booked.", words: ["map", "book", "booking", "price", "cost", "slots", "where", "خريطة", "حجز"] },
   { id: "person", spaces: "all", question: "How do I reach a person?", answer: "Send your question as a ticket from Help. The ORKIVA team replies there.", words: ["person", "human", "contact", "call", "ticket", "شخص", "تواصل"] },
 ];
 
@@ -175,7 +189,7 @@ export async function askSupport(session: SessionClaims, question: string) {
   let answer = found[0]?.answer ?? "I don't have an answer for that yet. Send it as a ticket and the ORKIVA team will reply.";
   let answered = found.length > 0;
   let articles = found;
-  let trace: AiTrace = rulesTrace("ai_support", aiConfigured() ? "AI budget for this period is used up; rules used." : "No AI key configured; rules used.");
+  let trace: AiTrace = rulesTrace("ai_support", aiConfigured() ? "AI budget for this period is used up; rules used." : "ORKIVA's built-in engine, using only the platform's own data.");
   if (aiConfigured() && aiBudgetLeft(session)) {
     const pool = helpFor(space);
     const result = await askForJson<{ answer: string; answered: boolean; articleIds: string[] }>({

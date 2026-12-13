@@ -4,6 +4,7 @@ import pinoHttp from "pino-http";
 import { randomUUID } from "node:crypto";
 import router from "./routes";
 import playerRouter from "./routes/player";
+import partnerRouter from "./routes/partner";
 import { logger } from "./lib/logger";
 import {
   apiNoStore,
@@ -12,7 +13,13 @@ import {
   mutationOriginGuard,
 } from "./security/middleware";
 import { validateSecurityConfiguration } from "./security/config";
+import { browserGuard, crawlerGuard } from "./security/bot-guard";
 import { resolveRequestSession } from "./auth/session";
+import { setRegulatorCountryLookup } from "./governance/service";
+import { regulatorCountries } from "./marketplace/regulators";
+
+// A government office reviews permits only for its own countries.
+setRegulatorCountryLookup(regulatorCountries);
 
 const securityConfiguration = validateSecurityConfiguration();
 const app: Express = express();
@@ -105,14 +112,18 @@ app.use(
     maxAge: 600,
   }),
 );
+app.use("/api", crawlerGuard);
 // Screens sign in with their own device key and have their own limits, so the
 // player API sits outside the session-based chain below.
 app.use("/api/player", playerRouter);
-app.use("/api", apiNoStore, apiRateLimit, mutationOriginGuard);
+// Programmatic partners sign in with their own key, the same way.
+app.use("/api/partner", partnerRouter);
+app.use("/api", apiNoStore, apiRateLimit, browserGuard, mutationOriginGuard);
 // Screen photos and ad images for the AI checks need a larger body; everything else stays at 1 MB.
 app.use(["/api/ai/screen-passport", "/api/ai/content-check"], express.json({ limit: "24mb", strict: true, type: "application/json" }));
 // Ad files sent to the regulator for approval: up to 8 MB, which is about 11 MB as base64.
-app.use(["/api/governance/creatives", "/api/market/submissions"], express.json({ limit: "12mb", strict: true, type: "application/json" }));
+// Permit files (PDF or photo, up to 8 MB) come with a new screen or a permit update.
+app.use(["/api/governance/creatives", "/api/market/submissions", "/api/governance/screens", "/api/governance/permit-read"], express.json({ limit: "12mb", strict: true, type: "application/json" }));
 app.use(express.json({ limit: "1mb", strict: true, type: "application/json" }));
 app.use("/api", resolveRequestSession);
 

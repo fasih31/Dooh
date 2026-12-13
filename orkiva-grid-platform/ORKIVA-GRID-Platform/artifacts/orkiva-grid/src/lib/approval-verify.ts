@@ -63,10 +63,10 @@ export function playBlockedReason(claims: ApprovalClaims, screenId: string, at =
     const start = minutes(claims.dailyHours.start);
     const end = minutes(claims.dailyHours.end);
     if (start === null || end === null) return 'unreadable hours';
-    const local = new Date(time + 4 * 3_600_000);
+    const local = new Date(time + (claims.utcOffsetMinutes ?? 240) * 60_000);
     const now = local.getUTCHours() * 60 + local.getUTCMinutes();
     const inside = start < end ? now >= start && now < end : now >= start || now < end;
-    if (!inside) return `outside ${claims.dailyHours.start} to ${claims.dailyHours.end} UAE time`;
+    if (!inside) return `outside ${claims.dailyHours.start} to ${claims.dailyHours.end} ${claims.utcOffsetMinutes === undefined ? 'UAE' : 'local'} time`;
   }
   return null;
 }
@@ -83,7 +83,7 @@ export function msUntilPlayEnds(claims: ApprovalClaims, at = new Date()): number
     const end = minutes(claims.dailyHours.end);
     if (end === null) return 0;
     const day = 86_400_000;
-    const localMs = (((time + 4 * 3_600_000) % day) + day) % day;
+    const localMs = (((time + (claims.utcOffsetMinutes ?? 240) * 60_000) % day) + day) % day;
     const untilEnd = (end * 60_000 - localMs + day) % day;
     remaining = Math.min(remaining, untilEnd);
   }

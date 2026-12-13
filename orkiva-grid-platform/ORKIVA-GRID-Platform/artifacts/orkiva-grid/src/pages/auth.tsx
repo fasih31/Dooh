@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
-  KeyRound,
   Layers3,
   LockKeyhole,
   MonitorUp,
@@ -50,6 +49,7 @@ function readAuthEntry() {
   const requestedReturn = params.get("returnTo") ?? "";
   const permittedReturns = new Set([
     "/marketplace",
+    "/send-ad",
     "/app/advertiser",
     "/app/agency",
     "/app/publisher",
@@ -78,6 +78,9 @@ function authorizedReturnPath(
     ["advertiser", "agency", "admin"].includes(session.portal)
   )
     return requestedReturn;
+  // Brands who picked a screen while browsing go straight to booking it.
+  if (requestedReturn === "/send-ad" && ["advertiser", "agency"].includes(session.portal))
+    return requestedReturn;
   return session.homePath;
 }
 
@@ -98,14 +101,42 @@ const portalLabels: Record<PortalId, string> = {
 function AuthMark() {
   return (
     <span className="flex items-center gap-2.5">
-      <span className="relative flex h-9 w-9 items-center justify-center rounded-[11px] bg-[#7457ff] text-white shadow-[0_0_28px_rgba(116,87,255,.42)]">
+      <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-background">
         <span className="absolute h-4 w-4 rounded-full border border-current" />
         <span className="h-1.5 w-1.5 rounded-full bg-current" />
       </span>
-      <span className="text-[16px] font-extrabold tracking-[-.055em] text-white">
-        ORKIVA <span className="text-[#9b8aff]">GRID</span>
+      <span className="text-[16px] font-semibold tracking-[-.02em] text-foreground">
+        Orkiva <span className="font-normal text-muted-foreground">Grid</span>
       </span>
     </span>
+  );
+}
+
+/**
+ * The second way in: Sign in with UAE PASS. Shown only once UAE PASS has approved ORKIVA and the server is set up.
+ * It uses the official button artwork from the UAE PASS developer kit (public/uaepass/), as its design guidelines require,
+ * and falls back to the plain label while that file isn't there.
+ */
+function UaePassButton() {
+  const [artwork, setArtwork] = useState(true);
+  return (
+    <div className="mt-5" data-testid="uaepass">
+      <div className="mb-4 flex items-center gap-3 text-[13px] text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" />
+      </div>
+      <a
+        href={apiUrl("/api/auth/uaepass/start?lang=en")}
+        className="flex min-h-12 w-full items-center justify-center rounded-xl border border-foreground/80 bg-background px-4 py-2 text-[14px] font-semibold text-foreground hover:bg-muted"
+        aria-label="Sign in with UAE PASS"
+        data-testid="button-uaepass"
+      >
+        {artwork ? (
+          <img src="/uaepass/sign-in-with-uaepass-en.svg" alt="Sign in with UAE PASS" className="h-8" onError={() => setArtwork(false)} />
+        ) : (
+          "Sign in with UAE PASS"
+        )}
+      </a>
+    </div>
   );
 }
 
@@ -135,7 +166,7 @@ export function AuthPage({
   });
 
   useEffect(() => {
-    document.documentElement.classList.add("dark");
+    document.documentElement.classList.remove("dark");
     if (!isReferenceSandbox) return;
     fetch(apiUrl("/api/auth/demo-accounts"))
       .then((response) => (response.ok ? response.json() : null))
@@ -167,6 +198,10 @@ export function AuthPage({
     );
     if (!token) return;
     window.sessionStorage.setItem("orkiva-session-token", token);
+    // Signing out later also ends the UAE PASS session, as UAE PASS asks of every service.
+    if (new URLSearchParams(window.location.hash.slice(1)).get("via") === "uaepass")
+      window.sessionStorage.setItem("orkiva-signed-in-via", "uaepass");
+    else window.sessionStorage.removeItem("orkiva-signed-in-via");
     window.history.replaceState(
       {},
       document.title,
@@ -188,10 +223,30 @@ export function AuthPage({
       .catch(() => {
         window.sessionStorage.removeItem("orkiva-session-token");
         setError(
-          "Microsoft sign-in completed, but the ORKIVA session could not be verified. Please try again.",
+          "You signed in, but the ORKIVA session could not be verified. Please try again.",
         );
       });
   }, [authEntry.returnTo]);
+  const [uaePassOn, setUaePassOn] = useState(false);
+  useEffect(() => {
+    fetch(apiUrl("/api/auth/options"))
+      .then((response) => (response.ok ? response.json() : null))
+      .then((options: { uaePass?: boolean } | null) => setUaePassOn(Boolean(options?.uaePass)))
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    // UAE PASS's own wording for each case, from its design guidelines.
+    const code = new URLSearchParams(window.location.search).get("uaepass_error");
+    if (!code) return;
+    const messages: Record<string, string> = {
+      cancelled: "User cancelled the login.",
+      sop1: "You are not eligible to access this service. Your account is either not upgraded or you have a visitor account. Please contact ORKIVA GRID to access the services.",
+      not_registered: "This Service is only for registered users, please contact ORKIVA GRID in order to access the services",
+      suspended: "This ORKIVA GRID account is suspended. Contact ORKIVA support.",
+    };
+    setError(messages[code] ?? "Something went wrong during the login, please try again later!");
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }, []);
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("oidc_error");
     if (!code) return;
@@ -270,96 +325,45 @@ export function AuthPage({
     {
       type: "advertiser" as const,
       label: "Advertiser",
-      detail: "Find, plan, approve and prove campaigns.",
+      detail: "Book screens for your ads.",
       icon: Target,
     },
     {
       type: "agency" as const,
       label: "Agency",
-      detail: "Operate separate client portfolios and approvals.",
+      detail: "Book for your clients.",
       icon: Layers3,
     },
     {
       type: "publisher" as const,
-      label: "Media owner",
-      detail: "Publish inventory, operate screens and reconcile revenue.",
+      label: "Screen owner",
+      detail: "List screens and earn.",
       icon: MonitorUp,
     },
   ];
 
   return (
-    <div className="pg-auth-page min-h-[100dvh] bg-[#070812] text-white">
-      <div className="grid min-h-[100dvh] lg:grid-cols-[.92fr_1.08fr]">
-        <aside className="relative hidden overflow-hidden border-r border-white/[.08] bg-[#0a0c17] p-12 lg:flex lg:flex-col">
-          <div className="absolute inset-0 opacity-[.13] [background-image:linear-gradient(rgba(255,255,255,.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.08)_1px,transparent_1px)] [background-size:52px_52px]" />
-          <div className="absolute -left-40 top-1/3 h-96 w-96 rounded-full bg-[#7457ff]/25 blur-3xl" />
-          <div className="absolute -right-40 bottom-0 h-96 w-96 rounded-full bg-[#2dd4bf]/10 blur-3xl" />
-          <div className="relative">
-            <Link href="/">
-              <AuthMark />
-            </Link>
-          </div>
-          <div className="relative my-auto max-w-xl">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#7457ff]/30 bg-[#7457ff]/10 px-3 py-1.5 font-mono text-[9px] tracking-[.16em] text-[#a99cff]">
-              <Sparkles size={12} /> ONE IDENTITY · ASSIGNED PERSPECTIVES
-            </div>
-            <h1 className="text-[clamp(44px,5vw,68px)] font-extrabold leading-[.95] tracking-[-.07em]">
-              Enter your role.
-              <br />
-              <span className="text-[#42e2d0]">
-                Not someone else’s dashboard.
-              </span>
-            </h1>
-            <p className="mt-6 max-w-lg text-[15px] leading-7 text-white/48">
-              Your session opens only the perspectives your organization
-              assigned. Every switch is authorized, rotated and written to the
-              audit trail.
-            </p>
-            <div className="mt-10 grid gap-3 sm:grid-cols-2">
-              {[
-                ["Server-verified role", ShieldCheck],
-                ["Organization boundary", Building2],
-                ["Audited actions", KeyRound],
-                ["Governed AI authority", Sparkles],
-              ].map(([label, Icon]) => (
-                <div
-                  key={String(label)}
-                  className="flex items-center gap-3 rounded-xl border border-white/[.08] bg-white/[.025] px-3 py-3 text-[11px] font-semibold text-white/62"
-                >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#7457ff]/12 text-[#9b8aff]">
-                    <Icon size={15} />
-                  </span>
-                  {String(label)}
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="relative flex items-center gap-2 font-mono text-[8px] uppercase tracking-[.14em] text-white/25">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#2dd4bf]" />{" "}
-            {isReferenceSandbox
-              ? "Reference environment · sample accounts only"
-              : "Passwords are stored hashed · sessions expire after 2 hours"}
-          </div>
-        </aside>
+    <div className="pg-auth-page min-h-[100dvh] bg-background text-foreground">
+      <div className="grid min-h-[100dvh]">
 
         <main className="flex min-h-screen flex-col">
-          <div className="flex h-[72px] items-center justify-between border-b border-white/[.08] px-5 sm:px-8">
-            <Link href="/" className="flex min-h-11 items-center lg:hidden">
+          <div className="flex h-[72px] items-center justify-between border-b border-border px-5 sm:px-8">
+            <Link href="/" className="flex min-h-11 items-center">
               <AuthMark />
             </Link>
             <Link
               href="/"
-              className="inline-flex min-h-11 items-center gap-2 text-[11px] font-bold text-white/48 hover:text-white"
+              className="inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-foreground/80 hover:text-foreground"
             >
               <ArrowLeft size={14} /> Back to website
             </Link>
-            <span className="hidden text-[10px] text-white/34 sm:block">
+            <span className="hidden text-[12px] text-foreground/80 sm:block">
               {mode === "sign-in" ? (
                 <>
                   New to GRID?{" "}
                   <Link
                     href="/create-account"
-                    className="ml-1 font-bold text-[#9b8aff]"
+                    className="ml-1 font-semibold text-accent"
                   >
                     Create account
                   </Link>
@@ -369,7 +373,7 @@ export function AuthPage({
                   Already have an account?{" "}
                   <Link
                     href="/sign-in"
-                    className="ml-1 font-bold text-[#9b8aff]"
+                    className="ml-1 font-semibold text-accent"
                   >
                     Sign in
                   </Link>
@@ -379,26 +383,21 @@ export function AuthPage({
           </div>
           <div className="mx-auto flex w-full max-w-[860px] flex-1 items-center px-5 py-12 sm:px-8">
             {mode === "sign-in" ? (
-              <div className="grid w-full gap-10 xl:grid-cols-[.84fr_1.16fr]">
+              <div className={isReferenceSandbox ? "grid w-full gap-10 xl:grid-cols-[.84fr_1.16fr]" : "mx-auto w-full max-w-[420px]"}>
                 <form
                   onSubmit={submitLogin}
                   className="auth-signin-panel self-start"
                 >
-                  <div className="font-mono text-[9px] uppercase tracking-[.18em] text-[#2dd4bf]">
-                    SECURE ACCESS
-                  </div>
-                  <h2 className="mt-3 text-[32px] font-extrabold tracking-[-.055em]">
-                    Sign in to your portal
+                  <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">
+                    Welcome back
                   </h2>
-                  <p className="mt-2 text-[12px] leading-5 text-white/58">
-                    {isReferenceSandbox
-                      ? "Choose a local reference persona or enter assigned credentials."
-                      : "Use the email and password you signed up with."}
+                  <p className="mt-3 text-[16px] leading-6 text-foreground/80">
+                    {isReferenceSandbox ? "Pick a sample account or sign in." : "Sign in with your email."}
                   </p>
                   {challenge ? (
                     <div className="mt-7">
-                      <p className="text-[13px] leading-5 text-white/70">
-                        We emailed a 6-digit code to <b>{email}</b>. Enter it to finish signing in. It works once and expires in 10 minutes.
+                      <p className="text-[13px] leading-5 text-foreground/80">
+                        We emailed a 6-digit code to <b>{email}</b>. It expires in 10 minutes.
                       </p>
                       <label className="mt-4 block">
                         <span className="auth-label">Sign-in code</span>
@@ -412,25 +411,25 @@ export function AuthPage({
                           autoFocus
                           value={signInCode}
                           onChange={(event) => setSignInCode(event.target.value)}
-                          className="auth-field font-mono tracking-[.4em]"
+                          className="auth-field"
                         />
                       </label>
                       {error && (
-                        <div role="alert" className="mt-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2.5 text-[13px] leading-5 text-red-200">
+                        <div role="alert" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5 text-destructive">
                           {error}
                         </div>
                       )}
                       <button
                         data-testid="button-sign-in-code"
                         disabled={pending}
-                        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7457ff] px-4 py-3.5 text-[14px] font-extrabold disabled:opacity-60"
+                        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 py-3.5 text-[14px] font-semibold disabled:opacity-60"
                       >
                         {pending ? "Checking…" : "Finish signing in"} <ArrowRight size={14} />
                       </button>
                       <button
                         type="button"
                         onClick={() => { setChallenge(""); setSignInCode(""); setError(""); }}
-                        className="mt-3 w-full text-center text-[12px] text-white/52 underline-offset-4 hover:underline"
+                        className="mt-3 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline"
                       >
                         Start again
                       </button>
@@ -466,7 +465,7 @@ export function AuthPage({
                           <button
                             type="button"
                             onClick={() => setShowPassword((value) => !value)}
-                            className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-white/35 hover:bg-white/[.04] hover:text-white"
+                            className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
                             aria-label={
                               showPassword ? "Hide password" : "Show password"
                             }
@@ -480,17 +479,17 @@ export function AuthPage({
                         </span>
                       </label>
                       {selected && (
-                        <div className="mt-4 rounded-xl border border-[#7457ff]/22 bg-[#7457ff]/[.07] p-3">
+                        <div className="mt-4 rounded-xl border border-foreground/25 bg-muted p-3">
                           <div className="flex items-center justify-between gap-3">
                             <div>
-                              <div className="text-[11px] font-bold">
+                              <div className="text-[13px] font-semibold">
                                 {selected.organizationName}
                               </div>
-                              <div className="mt-1 text-[9px] text-white/38">
+                              <div className="mt-1 text-[13px] text-muted-foreground">
                                 {selected.role}
                               </div>
                             </div>
-                            <span className="rounded-md bg-[#7457ff]/15 px-2 py-1 font-mono text-[8px] uppercase text-[#aa9dff]">
+                            <span className="rounded-md bg-muted px-2 py-1 text-[13px] text-muted-foreground">
                               {portalLabels[selected.portal]}
                             </span>
                           </div>
@@ -499,7 +498,7 @@ export function AuthPage({
                       {error && (
                         <div
                           role="alert"
-                          className="mt-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2.5 text-[13px] leading-5 text-red-200"
+                          className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5 text-destructive"
                         >
                           {error}
                         </div>
@@ -510,38 +509,39 @@ export function AuthPage({
                       <button
                         data-testid="button-sign-in"
                         disabled={pending}
-                        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7457ff] px-4 py-3.5 text-[14px] font-extrabold shadow-[0_14px_40px_rgba(116,87,255,.25)] disabled:opacity-60"
+                        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 py-3.5 text-[14px] font-semibold disabled:opacity-60"
                       >
                         {pending ? "Verifying…" : "Sign in"}{" "}
                         <ArrowRight size={14} />
                       </button>
-                      <div className="mt-4 flex items-center justify-between gap-3 text-[12px] text-white/52">
+                      <div className="mt-4 flex items-center justify-between gap-3 text-[14px] text-muted-foreground">
                         {isReferenceSandbox && (
                           <span>
                             Reference password:{" "}
-                            <b className="font-mono text-white/70">
+                            <b className="text-foreground/80">
                               {referencePassword || "provided by the sandbox"}
                             </b>
                           </span>
                         )}
                         <Link
                           href="/auth/forgot-password"
-                          className="inline-flex min-h-11 items-center font-semibold text-[#9b8aff]"
+                          className="inline-flex min-h-11 items-center font-semibold text-accent"
                         >
                           Forgot password?
                         </Link>
                       </div>
+                      {uaePassOn && !challenge && <UaePassButton />}
                       {isReferenceSandbox ? (
                         <div className="mt-4 grid grid-cols-2 gap-2">
                           <Link
                             href="/auth/passwordless"
-                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/[.08] px-3 py-2 text-center text-[11px] font-bold text-white/45 hover:text-white"
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 py-2 text-center text-[13px] font-semibold text-muted-foreground hover:text-foreground"
                           >
                             Email sign-in link
                           </Link>
                           <a
                             href={apiUrl("/api/auth/oidc/start")}
-                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/[.08] px-3 py-2 text-center text-[11px] font-bold text-white/45 hover:text-white"
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 py-2 text-center text-[13px] font-semibold text-muted-foreground hover:text-foreground"
                           >
                             Organization SSO
                           </a>
@@ -549,11 +549,19 @@ export function AuthPage({
                       ) : (
                         <a
                           href={apiUrl("/api/auth/oidc/start")}
-                          className="mt-4 inline-flex min-h-11 items-center gap-2 text-[12px] font-bold text-white/45 hover:text-white"
+                          className="mt-4 inline-flex min-h-11 items-center gap-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground"
                         >
                           <LockKeyhole size={13} /> ORKIVA team? Sign in with
                           Microsoft
                         </a>
+                      )}
+                      {!isReferenceSandbox && (
+                        <p className="mt-8 border-t border-border pt-6 text-[15px] text-foreground/80">
+                          New here?{" "}
+                          <Link href="/create-account" className="font-semibold text-accent">
+                            Create a free account
+                          </Link>
+                        </p>
                       )}
                   </>
                   )}
@@ -562,14 +570,14 @@ export function AuthPage({
                   <section className="auth-perspective-panel">
                     <div className="mb-3 flex items-center justify-between">
                       <div>
-                        <div className="text-[12px] font-bold">
+                        <div className="text-[14px] font-semibold">
                           Enter by responsibility
                         </div>
-                        <div className="mt-1 text-[9px] text-white/32">
+                        <div className="mt-1 text-[13px] text-muted-foreground">
                           Each account opens a different portal and navigation.
                         </div>
                       </div>
-                      <Users size={18} className="text-white/25" />
+                      <Users size={18} className="text-muted-foreground" />
                     </div>
                     <div className="grid max-h-[530px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-1">
                       {accounts.map((account) => (
@@ -580,9 +588,9 @@ export function AuthPage({
                             setEmail(account.email);
                             setPassword(referencePassword);
                           }}
-                          className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition ${email === account.email ? "border-[#7457ff]/55 bg-[#7457ff]/10" : "border-white/[.08] bg-white/[.025] hover:border-white/20 hover:bg-white/[.04]"}`}
+                          className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition ${email === account.email ? "border-foreground/25 bg-muted" : "border-border bg-muted/50 hover:border-border hover:bg-muted"}`}
                         >
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[.05] font-mono text-[9px] text-white/55">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-[13px] text-muted-foreground">
                             {account.name
                               .split(" ")
                               .map((part) => part[0])
@@ -590,68 +598,39 @@ export function AuthPage({
                               .slice(0, 2)}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[10px] font-bold text-white/80">
+                            <span className="block truncate text-[12px] font-semibold text-foreground/80">
                               {account.name} · {portalLabels[account.portal]}
                             </span>
-                            <span className="mt-1 block truncate text-[8px] text-white/30">
+                            <span className="mt-1 block truncate text-[13px] text-muted-foreground">
                               {account.organizationName} · {account.role}
                             </span>
                           </span>
                           {email === account.email ? (
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#7457ff] text-white">
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background">
                               <Check size={11} />
                             </span>
                           ) : (
                             <ChevronRight
                               size={13}
-                              className="text-white/18 transition group-hover:translate-x-0.5"
+                              className="text-muted-foreground transition group-hover:translate-x-0.5"
                             />
                           )}
                         </button>
                       ))}
                     </div>
                   </section>
-                ) : (
-                  <section className="self-start rounded-2xl border border-white/[.08] bg-white/[.025] p-6">
-                    <Sparkles size={22} className="text-[#42e2d0]" />
-                    <h3 className="mt-5 text-xl font-extrabold">
-                      New to ORKIVA GRID?
-                    </h3>
-                    <ul className="mt-4 space-y-3 text-[14px] leading-6 text-white/65">
-                      <li className="flex gap-2">
-                        <Check size={16} className="mt-1 shrink-0 text-[#2dd4bf]" />
-                        Brands pick screens on the map, upload an ad and pay
-                        once it is approved.
-                      </li>
-                      <li className="flex gap-2">
-                        <Check size={16} className="mt-1 shrink-0 text-[#2dd4bf]" />
-                        Screen owners list their screens, set a daily price
-                        and get paid for each booking.
-                      </li>
-                    </ul>
-                    <Link
-                      href="/create-account"
-                      className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-5 text-[13px] font-extrabold text-[#090b15]"
-                    >
-                      Create a free account <ArrowRight size={14} />
-                    </Link>
-                  </section>
-                )}
+                ) : null}
               </div>
             ) : isReferenceSandbox ? (
               <form
                 onSubmit={submitRegistration}
                 className="mx-auto w-full max-w-[560px]"
               >
-                <div className="font-mono text-[9px] uppercase tracking-[.18em] text-[#2dd4bf]">
-                  CREATE ORGANIZATION
-                </div>
-                <h2 className="mt-3 text-[34px] font-extrabold tracking-[-.055em]">
-                  Build your GRID workspace
+                <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">
+                  Create your workspace
                 </h2>
-                <p className="mt-2 text-[12px] leading-5 text-white/42">
-                  Start with the operating perspective your organization needs.
-                  Your first user becomes its administrator.
+                <p className="mt-3 text-[16px] leading-6 text-foreground/80">
+                  You become its first admin.
                 </p>
                 <div className="auth-role-doorways mt-7 grid grid-cols-3 gap-2">
                   {accountTypeOptions.map(
@@ -666,7 +645,7 @@ export function AuthPage({
                           }))
                         }
                         aria-pressed={registration.accountType === type}
-                        className={`auth-role-door rounded-xl border px-3 py-3 text-left ${registration.accountType === type ? "border-[#42e2d0] bg-[#7457ff]/12 text-white" : "border-white/[.09] bg-white/[.025] text-white/55"}`}
+                        className={`auth-role-door rounded-xl border px-3 py-3 text-left ${registration.accountType === type ? "border-foreground bg-muted text-foreground" : "border-border bg-muted/50 text-muted-foreground"}`}
                       >
                         <span className="auth-role-visual">
                           <Icon size={22} />
@@ -727,23 +706,21 @@ export function AuthPage({
                     placeholder="Company or network"
                   />
                 </label>
-                <div className="mt-5 rounded-xl border border-white/[.08] bg-white/[.025] p-4 text-[10px] leading-5 text-white/42">
-                  <LockKeyhole size={15} className="mb-2 text-[#9b8aff]" />
-                  This creates a functional reference workspace and signed
-                  session. Production activation additionally requires email
-                  verification, MFA/SSO, KYB and billing-provider commissioning.
+                <div className="mt-5 rounded-xl border border-border bg-muted/50 p-4 text-[12px] leading-5 text-muted-foreground">
+                  <LockKeyhole size={15} className="mb-2 text-accent" />
+                  Sample workspace for testing. Live accounts confirm their email first.
                 </div>
                 {error && (
                   <div
                     role="alert"
-                    className="mt-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2.5 text-[10px] text-red-200"
+                    className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[12px] text-destructive"
                   >
                     {error}
                   </div>
                 )}
                 <button
                   disabled={pending}
-                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#7457ff] px-4 py-3.5 text-[12px] font-extrabold disabled:opacity-60"
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 py-3.5 text-[14px] font-semibold disabled:opacity-60"
                 >
                   {pending ? "Creating workspace…" : "Create workspace"}{" "}
                   <ArrowRight size={14} />

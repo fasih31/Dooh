@@ -20,6 +20,7 @@ import {
   uploadCreative,
   verifyWholeLedger,
 } from "../governance/service";
+import { permitFileFor, permitsToCheck, readPermitDetails } from "../governance/permits";
 
 /** Regulator console and screen-owner registration: /api/governance/... */
 const router: IRouter = Router();
@@ -43,12 +44,16 @@ router.get("/governance/overview", async (req, res) => {
     const approvals = (await governanceStore().listApprovals())
       .filter((a) => seeAll || a.claims.screens.some((id) => ids.has(id)))
       .map(approvalView);
+    const files = new Map((await governanceStore().listPermitFiles()).map((f) => [f.screenId, f]));
     const live = connectedScreens();
     const key = signingKey();
     res.json({
       viewer: { role: session.role, organizationName: session.organizationName, canApprove: isRegulator(session.role), seesAllScreens: seeAll },
       signingKey: { alg: "Ed25519", kid: key.kid, temporary: key.ephemeral },
-      screens: screens.map((s) => ({ ...s, liveConnection: live.has(s.id) })),
+      screens: screens.map((s) => {
+        const file = files.get(s.id);
+        return { ...s, liveConnection: live.has(s.id), permitFile: file ? { name: file.fileName, mime: file.mime, size: file.size, uploadedAt: file.uploadedAt } : null };
+      }),
       approvals,
     });
   } catch (error) {
@@ -76,6 +81,36 @@ router.post("/governance/screens/:id/permit-review", async (req, res) => {
   const session = requireRoles(req, res, [...REGULATOR_ROLES]);
   if (!session) return;
   try { res.json(await reviewPermit(session, String(req.params.id), body(req))); } catch (error) { fail(res, error); }
+});
+
+/** Reads a permit document the owner picked and suggests its number and expiry. Nothing is saved. */
+router.post("/governance/permit-read", async (req, res) => {
+  const session = requireRoles(req, res, [...REGULATOR_ROLES, ...SCREEN_OWNER_ROLES]);
+  if (!session) return;
+  try { res.json(readPermitDetails(body(req).permitFile)); } catch (error) { fail(res, error); }
+});
+
+router.get("/governance/permits", async (req, res) => {
+  const session = requireRoles(req, res, [...REGULATOR_ROLES]);
+  if (!session) return;
+  try { res.json(await permitsToCheck(session)); } catch (error) { fail(res, error); }
+});
+
+/** The permit document itself, shown inside the portal. Sandboxed so a crafted file can't run anything. */
+router.get("/governance/screens/:id/permit-file", async (req, res) => {
+  const session = requireRoles(req, res, [...OBSERVER_ROLES, ...SCREEN_OWNER_ROLES]);
+  if (!session) return;
+  try {
+    const file = await permitFileFor(session, String(req.params.id));
+    res.setHeader("Content-Type", file.mime);
+    res.setHeader("Content-Disposition", `inline; filename="${file.fileName.replace(/[^A-Za-z0-9._-]/g, "_")}"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.end(file.bytes);
+  } catch (error) {
+    fail(res, error);
+  }
 });
 
 router.get("/governance/creatives", async (req, res) => {

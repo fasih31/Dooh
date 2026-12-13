@@ -17,9 +17,11 @@ import {
 import { logger } from "../lib/logger";
 import { referenceAuthenticationEnabled } from "../security/config";
 import { finishOidc, startOidc } from "../auth/oidc";
+import { finishUaePass, startUaePass, uaePassConfigured, uaePassLogoutUrl } from "../auth/uaepass";
 import { databaseConfigured } from "@workspace/db";
 import { provisionReferenceIdentity } from "../persistence/auth-repository";
 import { AccountError, finishCodeSignIn, signInWithPassword } from "../auth/accounts";
+import { humanCheckProblem } from "../security/human-check";
 
 const router: IRouter = Router();
 type LoginFailure = { count: number; windowStartedAt: number };
@@ -29,7 +31,14 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const MAX_ACCOUNT_FAILURES = 6;
 const MAX_IP_FAILURES = 30;
 const MAX_FAILURE_BUCKETS = 5_000;
+/** After this many wrong passwords for one account or one address, sign-in also needs the human check. */
+const HUMAN_CHECK_AFTER = 3;
 
+router.get("/auth/uaepass/start", startUaePass);
+router.get("/auth/uaepass/callback", (req, res, next) => {
+  void finishUaePass(req, res).catch(next);
+});
+router.get("/auth/uaepass/logout", (_req, res) => (uaePassConfigured() ? res.redirect(302, uaePassLogoutUrl()) : res.status(404).end()));
 router.get("/auth/oidc/start", startOidc);
 router.get("/auth/oidc/callback", (req, res, next) => {
   void finishOidc(req, res).catch(next);
@@ -125,6 +134,13 @@ router.post("/auth/login", async (req, res, next) => {
       error: "Too many unsuccessful attempts. Wait 15 minutes, or reset your password.",
       code: "LOGIN_RATE_LIMITED",
     });
+  }
+  const doubtful =
+    (accountRecord && now - accountRecord.windowStartedAt < LOGIN_WINDOW_MS && accountRecord.count >= HUMAN_CHECK_AFTER) ||
+    (ipRecord && now - ipRecord.windowStartedAt < LOGIN_WINDOW_MS && ipRecord.count >= HUMAN_CHECK_AFTER);
+  if (doubtful) {
+    const problem = humanCheckProblem(req.body?.humanCheck, "login");
+    if (problem) return res.status(problem.status).json({ error: problem.error, code: problem.code });
   }
   try {
     // Reference builds keep their demo personas; everyone else signs in with

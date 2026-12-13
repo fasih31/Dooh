@@ -1,4 +1,4 @@
-import { emailsForOrganization, emailsForRole } from "../auth/accounts";
+import { emailsForOrganization, membersWithRole } from "../auth/accounts";
 import { queueEmails } from "../email/mailer";
 import { emails } from "../email/templates";
 import { logger } from "../lib/logger";
@@ -13,12 +13,18 @@ async function send(work: () => Promise<Parameters<typeof queueEmails>[0]>) {
   }
 }
 
-export function notifyPermitWaiting(screen: ScreenRecord) {
-  return send(async () => (await emailsForRole(["Regulator"]))
-    .map((to) => emails.permitWaiting(to, screen.name, screen.area, screen.ownerOrganizationName)));
+/** Only the office that checks the screen's country hears about it: a Saudi permit never reaches the UAE reviewer. */
+export function notifyPermitWaiting(screen: ScreenRecord, hasFile = false) {
+  return send(async () => {
+    const { regulatorCountries } = await import("../marketplace/regulators");
+    const to = new Set<string>();
+    for (const member of await membersWithRole(["Regulator"]))
+      if ((await regulatorCountries(member.organizationId)).includes(screen.country)) to.add(member.email);
+    return [...to].map((email) => emails.permitWaiting(email, screen.name, screen.area, screen.ownerOrganizationName, screen.country, hasFile));
+  });
 }
 
 export function notifyPermitDecision(screen: ScreenRecord) {
   return send(async () => (await emailsForOrganization(screen.ownerOrganizationId, ["publisher", "workspace-admin"]))
-    .map((to) => emails.permitDecided(to, screen.name, screen.permitReview === "accepted", screen.permitReviewNote ?? "")));
+    .map((to) => emails.permitDecided(to, screen.name, screen.permitReview === "accepted", screen.permitReviewNote ?? "", screen.country)));
 }
