@@ -6,12 +6,16 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { initializePwa } from '@/lib/pwa';
 import { apiOrigin } from '@/lib/api-url';
 import { setBaseUrl } from '@workspace/api-client-react';
+import { installWakeRetry, warmApi } from '@/lib/wake-retry';
+import { WakeNotice } from '@/components/wake-notice';
 
 import './index.css';
 
 const storedTheme = window.localStorage.getItem('orkiva-theme');
 document.documentElement.classList.toggle('dark', storedTheme === 'dark');
 setBaseUrl(apiOrigin || null);
+installWakeRetry();
+warmApi();
 initializePwa();
 
 createRoot(document.getElementById('root')!, {
@@ -22,5 +26,6 @@ createRoot(document.getElementById('root')!, {
 }).render(
   <ErrorBoundary>
     <App />
+    <WakeNotice />
   </ErrorBoundary>,
 );

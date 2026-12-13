@@ -298,7 +298,7 @@ export function PublicMarketplace() {
             <Compass size={25} />
             <h3>{t(sites.length ? "No screens match that search." : "No screens are open for booking yet.")}</h3>
             {sites.length > 0 && (
-              <button type="button" onClick={() => { setQuery(""); setCategory("All"); }}>{t("Clear filters")}</button>
+              <button type="button" onClick={() => { setQuery(""); setCategory("All"); setCity("All"); }}>{t("Clear filters")}</button>
             )}
           </div>
         )}

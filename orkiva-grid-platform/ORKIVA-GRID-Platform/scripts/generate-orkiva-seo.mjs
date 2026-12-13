@@ -28,7 +28,19 @@ const output = resolve(process.cwd(), "dist", "public");
 // AI crawlers are kept out of the whole site. The same list guards the API.
 const aiCrawlers = JSON.parse(await readFile(resolve(process.cwd(), "..", "api-server", "src", "security", "ai-crawlers.json"), "utf8")).agents;
 const seoConfigPath = resolve(process.cwd(), "src", "lib", "public-seo.json");
-const seoPages = JSON.parse(await readFile(seoConfigPath, "utf8"));
+const seoPagesBoth = JSON.parse(await readFile(seoConfigPath, "utf8"));
+// A website built for one country (VITE_SITE_COUNTRY=AE or SA) names only that country in its titles.
+// The same table is used by the pages themselves (src/lib/seo-country.ts).
+const siteCountry = String(process.env.VITE_SITE_COUNTRY ?? "").trim().toUpperCase();
+const countryRows = JSON.parse(await readFile(resolve(process.cwd(), "src", "lib", "seo-country.json"), "utf8")).rows;
+const forSiteCountry = (text) => {
+  const col = siteCountry === "AE" ? 1 : siteCountry === "SA" ? 2 : 0;
+  if (!col || typeof text !== "string") return text;
+  return countryRows.reduce((out, row) => out.split(row[0]).join(row[col]), text);
+};
+const seoPages = Object.fromEntries(
+  Object.entries(seoPagesBoth).map(([key, page]) => [key, { ...page, metaTitle: forSiteCountry(page.metaTitle), metaDescription: forSiteCountry(page.metaDescription), h1: forSiteCountry(page.h1), summary: forSiteCountry(page.summary) }]),
+);
 // Every public page also has an Arabic version under /ar, with its own titles (public-seo.ar.json).
 const seoPagesAr = JSON.parse(await readFile(resolve(process.cwd(), "src", "lib", "public-seo.ar.json"), "utf8"));
 const pageEntries = [

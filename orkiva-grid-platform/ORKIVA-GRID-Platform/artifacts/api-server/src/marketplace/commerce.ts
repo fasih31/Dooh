@@ -111,6 +111,13 @@ function sizeOf(value: unknown, keep: number | null, name: string): number | nul
   return Math.round(metres * 100) / 100;
 }
 
+/** Portrait or landscape: the pixel size decides when it is known, since that is how an ad is shown; otherwise the owner's choice. */
+export function shapeOf(details: Pick<ScreenDetails, "resolution" | "orientation">): ScreenDetails["orientation"] {
+  const m = /^(\d{2,5})x(\d{2,5})$/.exec(details.resolution || "");
+  if (m) return Number(m[1]) >= Number(m[2]) ? "landscape" : "portrait";
+  return details.orientation;
+}
+
 /** Reads the screen details an owner sent, keeping what they didn't send. */
 function readDetails(input: Record<string, unknown>, existing: ScreenDetails): ScreenDetails {
   const text = (key: string, keep: string, max: number) => (input[key] === undefined ? keep : clean(input[key], max));
@@ -120,6 +127,7 @@ function readDetails(input: Record<string, unknown>, existing: ScreenDetails): S
   if (resolution && !/^\d{2,5}x\d{2,5}$/.test(resolution)) throw new GovernanceError(422, "RESOLUTION_INVALID", "Write the resolution like 1920x1080");
   let orientation = input.orientation === undefined ? existing.orientation
     : input.orientation === "landscape" || input.orientation === "portrait" ? input.orientation : null;
+  if (!orientation && resolution) orientation = shapeOf({ resolution, orientation: null });
   if (!orientation && widthM && heightM) orientation = widthM >= heightM ? "landscape" : "portrait";
   let openHours = existing.openHours;
   if (input.openFrom !== undefined || input.openTo !== undefined) {
@@ -859,7 +867,7 @@ export async function publicMarketScreens() {
       return {
         id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, category: screen.venue || "Screen",
         ...(({ photos, videoUrl }) => ({ imageUrl: photos[0] ?? "/images/orkiva-grid-city-network-v1.jpg", photos, videoUrl }))(mediaView(media.get(screen.id))), status: printed ? "Printed" : online ? "Live" : "Available", score: 0, format: printed ? "printed" : "digital",
-        orientation: printed ? "Printed billboard" : detailsOf(listing).orientation === "portrait" ? "Portrait" : detailsOf(listing).orientation === "landscape" ? "Landscape" : "Digital screen",
+        orientation: printed ? "Printed billboard" : shapeOf(detailsOf(listing)) === "portrait" ? "Portrait" : shapeOf(detailsOf(listing)) === "landscape" ? "Landscape" : "Digital screen",
         resolution: printed ? screen.ownerOrganizationName : detailsOf(listing).resolution || screen.ownerOrganizationName, verified: true,
         ...(printed ? { minDays: detailsOf(listing).minDays ?? 7 } : {}),
         building: detailsOf(listing).building, street: detailsOf(listing).street,

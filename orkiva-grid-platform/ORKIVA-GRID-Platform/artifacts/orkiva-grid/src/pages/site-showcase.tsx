@@ -56,7 +56,6 @@ const LABELS: Array<[string, number, number, "AE" | "SA" | "QA", number, number]
   ["Riyadh", 46.68, 24.72, "SA", 8, -6],
   ["Jeddah", 39.17, 21.54, "SA", 8, -6],
   ["Dammam", 50.1, 26.42, "SA", -50, -6],
-  ["Doha", 51.53, 25.29, "QA", 8, 10],
 ];
 
 const VIEWS = {

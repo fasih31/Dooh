@@ -1,0 +1,12 @@
+{
+  "_about": "Wording swapped into page titles and descriptions when a website is built for one country (VITE_SITE_COUNTRY). Each row: text on the two-country site, then the UAE site, then the Saudi site.",
+  "rows": [
+    ["in Dubai, Abu Dhabi, Riyadh and Jeddah", "in Dubai, Abu Dhabi and Sharjah", "in Riyadh and Jeddah"],
+    ["Screens in Dubai, Abu Dhabi, Riyadh", "Screens in Dubai, Abu Dhabi and Sharjah", "Screens in Riyadh and Jeddah"],
+    ["in AED or SAR, VAT Included", "in AED, VAT Included", "in SAR, VAT Included"],
+    ["in AED or SAR", "in AED", "in SAR"],
+    ["the UAE and Saudi Arabia", "the UAE", "Saudi Arabia"],
+    ["UAE and Saudi Arabia", "UAE", "Saudi Arabia"],
+    ["the UAE and KSA", "the UAE", "Saudi Arabia"]
+  ]
+}
