@@ -91,6 +91,8 @@ Your ad plays only after its bill is paid.
 1. When your ad is approved, a bill appears in Bills. It shows the screen time, the ORKIVA service fee and VAT: 5% in the UAE and 15% in Saudi Arabia.
 2. Press Pay before the due date, which is the start date or 7 days after approval, whichever comes first.
 3. If you pay by bank transfer, the ORKIVA team marks the bill paid when the money arrives. Put the bill number in the transfer reference.
+4. If your company is registered for VAT, open Your company's tax details at the top of Bills. Add your registered company name, your VAT number and your registered address for each country you're registered in. Bills issued after you save are full tax invoices with your VAT number, so you can claim the VAT back. In Saudi Arabia that makes it a standard tax invoice, which needs your national address: building number, street, district, city and 5-digit postal code. A bill that was already issued doesn't change.
+5. When the ORKIVA team gives money back, for a screen you paused or for another reason, you get an email and a credit note appears under the bill. It shows the amount with VAT and the reason, and you can download it as an e-invoice file like the bill.
 
 <a id="cancel"></a>
 ## 7. Cancel a booking

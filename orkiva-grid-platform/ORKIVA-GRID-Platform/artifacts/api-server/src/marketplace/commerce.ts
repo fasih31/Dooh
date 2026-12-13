@@ -7,7 +7,8 @@ import { governanceStore, type ScreenRecord } from "../governance/store";
 import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord, withLock } from "./records";
-import { stampInvoice, type EInvoiceStamp } from "./einvoice";
+import { stampInvoice, type BuyerAddress, type EInvoiceStamp } from "./einvoice";
+import { buyerFieldsFor } from "./tax-details";
 import { notifyPayment, notifyPayout } from "./notify";
 import { installsPaid } from "./installs";
 import { spaceOf } from "./spaces";
@@ -529,6 +530,8 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
       country: countryOr(found.data.country), currency: found.data.currency ?? "AED", vatRate,
       feeRate: (await commissionSettings()).ownerPercent / 100, issuedAt: issued.toISOString(), dueOn: new Date(dueMs).toISOString().slice(0, 10),
       governmentShareRate: await governmentRateFor(countryOr(found.data.country)),
+      // A business brand that saved its VAT number gets a full tax invoice.
+      ...await buyerFieldsFor(found.organizationId, countryOr(found.data.country)),
     },
   };
   invoice.data.einvoice = await stampInvoice(invoice);
@@ -566,6 +569,10 @@ export type Invoice = {
   issuedAt: string; dueOn: string;
   /** The buyer's VAT number, when they gave one: makes a Saudi invoice a standard tax invoice. */
   buyerVatNumber?: string;
+  /** The buyer's registered name and address, from their tax details when the invoice was issued. */
+  buyerLegalName?: string; buyerAddress?: BuyerAddress;
+  /** Credit notes issued on this invoice, giving money back. See credit-notes.ts. */
+  credits?: Array<{ id: string; number: string; totalAed: number; at: string; screenId?: string }>;
   /** E-invoice number, counter, hash chain and ZATCA QR, given when issued. */
   einvoice?: EInvoiceStamp;
   /** Screens paused part-way, with the unused days going back to the brand. See pacing.ts. */
