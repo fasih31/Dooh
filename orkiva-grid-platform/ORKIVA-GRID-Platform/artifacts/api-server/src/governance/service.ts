@@ -132,8 +132,26 @@ export type ScreenView = Omit<ScreenRecord, "deviceSecretHash"> & {
 export function permitStatus(screen: ScreenRecord, now = new Date()): ScreenView["permitStatus"] {
   if (!screen.permitRef || !screen.permitExpiresOn) return "missing";
   if (screen.permitExpiresOn < uaeToday(now)) return "expired";
+  // While a renewal is checked, or after one is refused, the last accepted permit still counts until it ends.
+  if (oldPermitRuns(screen, now)) return "valid";
   if (screen.permitReview === "refused") return "refused";
   return screen.permitReview === "accepted" ? "valid" : "unchecked";
+}
+
+/** True when a new permit was sent after an accepted one, and the accepted one hasn't ended. Bookings stop at its end. */
+export function oldPermitRuns(screen: ScreenRecord, now = new Date()): boolean {
+  return (screen.permitReview === "pending" || screen.permitReview === "refused") && Boolean(screen.acceptedUntil)
+    && screen.acceptedUntil! >= uaeToday(now) && screen.acceptedUntil !== screen.permitExpiresOn;
+}
+
+/** True when a renewed permit waits for the reviewer while the last accepted one still runs. */
+export function renewalWaiting(screen: ScreenRecord, now = new Date()): boolean {
+  return screen.permitReview === "pending" && oldPermitRuns(screen, now);
+}
+
+/** True when the reviewer refused a renewed permit; the last accepted one still runs until it ends. */
+export function renewalRefused(screen: ScreenRecord, now = new Date()): boolean {
+  return screen.permitReview === "refused" && oldPermitRuns(screen, now);
 }
 
 export function screenView(screen: ScreenRecord, approvals: ApprovalRecord[], now = new Date()): ScreenView {
