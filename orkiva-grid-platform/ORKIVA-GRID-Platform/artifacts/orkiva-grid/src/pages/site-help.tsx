@@ -1,7 +1,8 @@
+import { lh, siteLang, t, tf } from "@/lib/site-lang";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { ArrowRight, BookOpen, Building2, Landmark, LifeBuoy, Megaphone, MessageCircle, Monitor, Search, ShieldCheck, Users } from "lucide-react";
-import { answerQuestion, faqs, guides, guidesUpdated, isOwnPage, type Guide, type SupportAnswer } from "@/lib/support-answer";
+import { answerQuestion, faqsFor, guidesFor, guidesUpdatedFor, isOwnPage, type Guide, type SupportAnswer } from "@/lib/support-answer";
 
 /* Public Guides and Support pages. Everything here comes from lib/guides.json. */
 
@@ -25,7 +26,7 @@ function useHashScroll(key: string) {
 
 function OwnLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
   if (!isOwnPage(href)) return null;
-  return <Link className={className} href={href}>{children}</Link>;
+  return <Link className={className} href={lh(href)}>{children}</Link>;
 }
 
 export function GuidesIndexPage() {
@@ -33,26 +34,26 @@ export function GuidesIndexPage() {
     <section className="sx-section">
       <div className="sx-wrap">
         <header className="sx-head sx-doc-head">
-          <span className="sx-eyebrow">Guides</span>
-          <h1>How to use ORKIVA GRID</h1>
-          <p>Step-by-step guides for each kind of user. Pick yours.</p>
+          <span className="sx-eyebrow">{t("Guides")}</span>
+          <h1>{t("How to use ORKIVA GRID")}</h1>
+          <p>{t("Step-by-step guides for each kind of user. Pick yours.")}</p>
         </header>
         <div className="sx-guide-grid">
-          {guides.map((guide) => {
+          {guidesFor(siteLang()).map((guide) => {
             const Icon = guideIcons[guide.id] ?? BookOpen;
             return (
-              <Link key={guide.id} className="sx-guide-card" href={guide.path} data-testid={`guide-card-${guide.id}`}>
+              <Link key={guide.id} className="sx-guide-card" href={lh(guide.path)} data-testid={`guide-card-${guide.id}`}>
                 <span className="sx-guide-icon" aria-hidden><Icon size={20} /></span>
-                <span className="sx-guide-audience">{guide.audience}</span>
-                <strong>{guide.title}</strong>
-                <span className="sx-guide-summary">{guide.summary}</span>
-                <span className="sx-guide-more">Read the guide <ArrowRight size={14} /></span>
+                <span className="sx-guide-audience">{t(guide.audience)}</span>
+                <strong>{t(guide.title)}</strong>
+                <span className="sx-guide-summary">{t(guide.summary)}</span>
+                <span className="sx-guide-more">{t("Read the guide")} <ArrowRight size={14} /></span>
               </Link>
             );
           })}
         </div>
         <p className="sx-guide-foot">
-          Can't find it? <Link href="/support">Ask the support assistant</Link> or <Link href="/contact">contact a person</Link>.
+          {t("Can't find it?")} <Link href={lh("/support")}>{t("Ask the support assistant")}</Link> {t("or")} <Link href={lh("/contact")}>{t("contact a person")}</Link>.
         </p>
       </div>
     </section>
@@ -64,40 +65,40 @@ export function GuidePage({ guide }: { guide: Guide }) {
   return (
     <section className="sx-section">
       <div className="sx-wrap sx-guide-layout">
-        <nav className="sx-guide-toc" aria-label="In this guide">
-          <Link className="sx-guide-back" href="/guides">All guides</Link>
+        <nav className="sx-guide-toc" aria-label={t("In this guide")}>
+          <Link className="sx-guide-back" href={lh("/guides")}>{t("All guides")}</Link>
           <ol>
             {guide.sections.map((section) => (
-              <li key={section.id}><a href={`#${section.id}`}>{section.title}</a></li>
+              <li key={section.id}><a href={`#${section.id}`}>{t(section.title)}</a></li>
             ))}
           </ol>
         </nav>
         <article>
           <header className="sx-head sx-doc-head">
-            <span className="sx-eyebrow">{guide.audience}</span>
-            <h1>{guide.title}</h1>
-            <p>{guide.summary}</p>
-            <p className="sx-doc-date">Last updated {guidesUpdated}</p>
+            <span className="sx-eyebrow">{t(guide.audience)}</span>
+            <h1>{t(guide.title)}</h1>
+            <p>{t(guide.summary)}</p>
+            <p className="sx-doc-date">{t("Last updated")} {guidesUpdatedFor(siteLang())}</p>
           </header>
           <div className="sx-doc">
             {guide.sections.map((section, index) => (
               <section key={section.id} id={section.id} className="sx-doc-part sx-guide-part">
-                <h2><span className="sx-guide-num">{index + 1}</span>{section.title}</h2>
-                {section.intro && <p>{section.intro}</p>}
+                <h2><span className="sx-guide-num">{index + 1}</span>{t(section.title)}</h2>
+                {section.intro && <p>{t(section.intro)}</p>}
                 <ol className="sx-guide-steps">
-                  {section.steps.map((step) => <li key={step}>{step}</li>)}
+                  {section.steps.map((step) => <li key={step}>{t(step)}</li>)}
                 </ol>
                 {section.tips && section.tips.length > 0 && (
-                  <ul className="sx-guide-tips" aria-label="Good to know">
-                    {section.tips.map((tip) => <li key={tip}>{tip}</li>)}
+                  <ul className="sx-guide-tips" aria-label={t("Good to know")}>
+                    {section.tips.map((tip) => <li key={tip}>{t(tip)}</li>)}
                   </ul>
                 )}
               </section>
             ))}
           </div>
           <div className="sx-guide-next">
-            <Link className="pg-button sx-btn" href="/create-account">Get started <ArrowRight size={16} /></Link>
-            <Link className="sx-link" href="/support">Still stuck? Ask support <ArrowRight size={15} /></Link>
+            <Link className="pg-button sx-btn" href={lh("/create-account")}>{t("Get started")} <ArrowRight size={16} /></Link>
+            <Link className="sx-link" href={lh("/support")}>{t("Still stuck? Ask support")} <ArrowRight size={15} /></Link>
           </div>
         </article>
       </div>
@@ -119,7 +120,7 @@ export function SupportPage() {
   const ask = (text: string) => {
     const clean = text.trim().slice(0, 300);
     if (!clean) return;
-    setTurns((current) => [...current.slice(-9), { question: clean, answer: answerQuestion(clean) }]);
+    setTurns((current) => [...current.slice(-9), { question: clean, answer: answerQuestion(clean, siteLang()) }]);
     setQuestion("");
   };
   const submit = (event: FormEvent) => { event.preventDefault(); ask(question); };
@@ -129,33 +130,33 @@ export function SupportPage() {
       <section className="sx-section">
         <div className="sx-wrap">
           <header className="sx-head sx-doc-head">
-            <span className="sx-eyebrow">Support</span>
-            <h1>How can we help?</h1>
-            <p>Ask a question. Answers come only from our own guides on this website.</p>
+            <span className="sx-eyebrow">{t("Support")}</span>
+            <h1>{t("How can we help?")}</h1>
+            <p>{t("Ask a question. Answers come only from our own guides on this website.")}</p>
           </header>
           <div className="sx-assist" data-testid="support-assistant">
             <div className="sx-assist-log" aria-live="polite">
               {turns.length === 0 && (
                 <div className="sx-assist-empty">
                   <MessageCircle size={20} aria-hidden />
-                  <p>Try one of these, or type your own question.</p>
+                  <p>{t("Try one of these, or type your own question.")}</p>
                   <div className="sx-assist-chips">
-                    {suggestions.map((text) => <button key={text} type="button" onClick={() => ask(text)}>{text}</button>)}
+                    {suggestions.map((text) => <button key={text} type="button" onClick={() => ask(t(text))}>{t(text)}</button>)}
                   </div>
                 </div>
               )}
               {turns.map((turn, index) => (
                 <div key={`${index}-${turn.question}`} className="sx-assist-turn">
-                  <p className="sx-assist-q">{turn.question}</p>
+                  <p className="sx-assist-q">{t(turn.question)}</p>
                   <div className="sx-assist-a" data-testid="support-answer">
-                    <p>{turn.answer.text}</p>
-                    {turn.answer.steps && <ol>{turn.answer.steps.map((step) => <li key={step}>{step}</li>)}</ol>}
-                    {turn.answer.link && <OwnLink className="sx-assist-link" href={turn.answer.link.href}>{turn.answer.found ? "Read more: " : ""}{turn.answer.link.label} <ArrowRight size={13} /></OwnLink>}
-                    {!turn.answer.found && <Link className="sx-assist-link" href="/contact">Contact a person <ArrowRight size={13} /></Link>}
+                    <p>{t(turn.answer.text)}</p>
+                    {turn.answer.steps && <ol>{turn.answer.steps.map((step) => <li key={step}>{t(step)}</li>)}</ol>}
+                    {turn.answer.link && <OwnLink className="sx-assist-link" href={lh(turn.answer.link.href)}>{t(turn.answer.found ? "Read more: " : "")}{t(turn.answer.link.label)} <ArrowRight size={13} /></OwnLink>}
+                    {!turn.answer.found && <Link className="sx-assist-link" href={lh("/contact")}>{t("Contact a person")} <ArrowRight size={13} /></Link>}
                     {turn.answer.related.length > 0 && (
                       <div className="sx-assist-related">
-                        <span>Related</span>
-                        {turn.answer.related.map((link) => <OwnLink key={link.href} href={link.href}>{link.label}</OwnLink>)}
+                        <span>{t("Related")}</span>
+                        {turn.answer.related.map((link) => <OwnLink key={link.href} href={lh(link.href)}>{t(link.label)}</OwnLink>)}
                       </div>
                     )}
                   </div>
@@ -165,11 +166,11 @@ export function SupportPage() {
             </div>
             <form className="sx-assist-form" onSubmit={submit}>
               <Search size={17} aria-hidden />
-              <label className="sr-only" htmlFor="support-question">Your question</label>
-              <input id="support-question" value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={300} placeholder="Type your question" autoComplete="off" data-testid="support-question" />
-              <button type="submit" className="pg-button" disabled={!question.trim()} data-testid="support-ask">Ask</button>
+              <label className="sr-only" htmlFor="support-question">{t("Your question")}</label>
+              <input id="support-question" value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={300} placeholder={t("Type your question")} autoComplete="off" data-testid="support-question" />
+              <button type="submit" className="pg-button" disabled={!question.trim()} data-testid="support-ask">{t("Ask")}</button>
             </form>
-            <p className="sx-form-fine"><ShieldCheck size={13} aria-hidden /> Your question stays in your browser. It isn't sent or stored.</p>
+            <p className="sx-form-fine"><ShieldCheck size={13} aria-hidden /> {t("Your question stays in your browser. It isn't sent or stored.")}</p>
           </div>
         </div>
       </section>
@@ -177,16 +178,16 @@ export function SupportPage() {
       <section className="sx-section is-tint" id="guides">
         <div className="sx-wrap">
           <header className="sx-head">
-            <h2>Guides for every role</h2>
+            <h2>{t("Guides for every role")}</h2>
           </header>
           <div className="sx-guide-grid is-compact">
-            {guides.map((guide) => {
+            {guidesFor(siteLang()).map((guide) => {
               const Icon = guideIcons[guide.id] ?? BookOpen;
               return (
-                <Link key={guide.id} className="sx-guide-card" href={guide.path}>
+                <Link key={guide.id} className="sx-guide-card" href={lh(guide.path)}>
                   <span className="sx-guide-icon" aria-hidden><Icon size={18} /></span>
-                  <strong>{guide.title}</strong>
-                  <span className="sx-guide-summary">{guide.summary}</span>
+                  <strong>{t(guide.title)}</strong>
+                  <span className="sx-guide-summary">{t(guide.summary)}</span>
                 </Link>
               );
             })}
@@ -197,19 +198,19 @@ export function SupportPage() {
       <section className="sx-section" id="questions">
         <div className="sx-wrap">
           <header className="sx-head">
-            <h2>Common questions</h2>
+            <h2>{t("Common questions")}</h2>
           </header>
           <div className="sx-qa">
-            {faqs.map((faq) => (
+            {faqsFor(siteLang()).map((faq) => (
               <details key={faq.id} id={`q-${faq.id}`}>
-                <summary>{faq.q}</summary>
-                <p>{faq.a} <OwnLink href={faq.link}>Read more</OwnLink></p>
+                <summary>{t(faq.q)}</summary>
+                <p>{t(faq.a)} <OwnLink href={lh(faq.link)}>{t("Read more")}</OwnLink></p>
               </details>
             ))}
           </div>
           <div className="sx-guide-next">
             <LifeBuoy size={18} aria-hidden />
-            <span>Need a person? <Link href="/contact">Send us a message</Link>. Customers can also send a ticket from Help after signing in.</span>
+            <span>{t("Need a person?")} <Link href={lh("/contact")}>{t("Send us a message")}</Link>{t(". Customers can also send a ticket from Help after signing in.")}</span>
           </div>
         </div>
       </section>

@@ -1,3 +1,4 @@
+import { lh, t, tf } from "@/lib/site-lang";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import "./motion.css";
 
@@ -106,7 +107,7 @@ export function CountUp({ value, format = (n) => Math.round(n).toLocaleString("e
     io.observe(node);
     return () => { io.disconnect(); cancelAnimationFrame(frame); };
   }, [value, ms]);
-  return <span ref={ref} className="tabular-nums">{format(shown)}</span>;
+  return <span ref={ref} className="tabular-nums">{t(format(shown))}</span>;
 }
 
 /* ---------- a placeholder that types example asks ---------- */
@@ -209,7 +210,7 @@ export function ScreenScene({ id, venue, resolution, orientation, playing = true
   });
 
   return (
-    <svg viewBox="0 0 320 200" className={`ox-scene ${playing ? "is-playing" : ""} ${className}`} style={{ "--ox-shift": `-${seed % 12}s` } as CSSProperties} role="img" aria-label={label ?? `${venue} screen`} preserveAspectRatio="xMidYMid slice">
+    <svg viewBox="0 0 320 200" className={`ox-scene ${playing ? "is-playing" : ""} ${className}`} style={{ "--ox-shift": `-${seed % 12}s` } as CSSProperties} role="img" aria-label={t(label ?? `${venue} screen`)} preserveAspectRatio="xMidYMid slice">
       <defs>
         <linearGradient id={`${uid}-sky`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={sky[0]} />
@@ -313,14 +314,14 @@ export function ScreenTicker({ sites, style }: { sites: TickerSite[]; style?: CS
   if (!sites.length) return null;
   const row = sites.length < 6 ? [...sites, ...sites, ...sites].slice(0, Math.max(6, sites.length)) : sites;
   return (
-    <div className="ox-ticker" style={style} aria-label="Screens you can book now">
+    <div className="ox-ticker" style={style} aria-label={t("Screens you can book now")}>
       <div className="ox-ticker-track">
         {[...row, ...row].map((site, i) => (
-          <a key={`${site.id}-${i}`} className="ox-ticker-card" href="/marketplace" aria-hidden={i >= row.length} tabIndex={i >= row.length ? -1 : undefined}>
+          <a key={`${site.id}-${i}`} className="ox-ticker-card" href={lh("/marketplace")} aria-hidden={i >= row.length} tabIndex={i >= row.length ? -1 : undefined}>
             <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={`${site.name} screen`} />
             <span className="ox-ticker-meta">
-              <b>{site.name}</b>
-              <span><i className="ox-live" aria-hidden /> {site.location} · {site.venue}</span>
+              <b>{t(site.name)}</b>
+              <span><i className="ox-live" aria-hidden /> {t(site.location)} · {t(site.venue)}</span>
             </span>
           </a>
         ))}

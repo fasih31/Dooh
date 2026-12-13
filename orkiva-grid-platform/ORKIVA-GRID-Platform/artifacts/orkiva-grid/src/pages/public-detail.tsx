@@ -1,3 +1,4 @@
+import { lh, t, tf } from "@/lib/site-lang";
 import {
   ArrowRight,
   BookOpen,
@@ -553,7 +554,7 @@ function DetailLogo() {
         <span className="h-1.5 w-1.5 rounded-full bg-current" />
       </span>
       <span className="text-[14px] font-extrabold tracking-[-.055em]">
-        ORKIVA <span className="text-[#9b8aff]">GRID</span>
+        {t("ORKIVA")} <span className="text-[#9b8aff]">{t("GRID")}</span>
       </span>
     </span>
   );
@@ -577,12 +578,12 @@ export function PublicCatalogueRoute() {
   return (
     <CalmFrame>
       <article className="mx-auto max-w-[720px] px-5 py-16 sm:py-24">
-        <p className="text-[13px] text-neutral-500">{surface.category}</p>
+        <p className="text-[13px] text-neutral-500">{t(surface.category)}</p>
         <h1 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-.02em] text-neutral-900 sm:text-[42px]">
-          {surface.title}
+          {t(surface.title)}
         </h1>
         <p className="mt-4 text-[16px] leading-7 text-neutral-600">
-          {surface.description}
+          {t(surface.description)}
         </p>
         <ul className="mt-8 space-y-3">
           {surface.outcomes.map((outcome) => (
@@ -594,29 +595,28 @@ export function PublicCatalogueRoute() {
                 size={18}
                 className="mt-0.5 shrink-0 text-neutral-400"
               />
-              {outcome}
+              {t(outcome)}
             </li>
           ))}
         </ul>
         {isLegal && (
           <p className="mt-10 rounded-xl bg-neutral-50 p-4 text-[14px] leading-6 text-neutral-600">
-            This is a short summary. The full text is being finalised. If you
-            have a question about it, write to us and we&apos;ll answer.
+            {t("This is a short summary. The full text is being finalised. If you have a question about it, write to us and we'll answer.")}
           </p>
         )}
         <div className="mt-10 flex flex-wrap gap-3">
           <Link
-            href={isLegal ? "/contact" : "/create-account"}
+            href={lh(isLegal ? "/contact" : "/create-account")}
             className="inline-flex items-center gap-2 rounded-full bg-neutral-900 px-5 py-2.5 text-[14px] font-medium text-white"
           >
-            {isLegal ? "Ask a question" : "Get started"}{" "}
+            {t(isLegal ? "Ask a question" : "Get started")}{t(" ")}
             <ArrowRight size={15} />
           </Link>
           <Link
-            href="/"
+            href={lh("/")}
             className="inline-flex items-center gap-2 rounded-full border border-neutral-200 px-5 py-2.5 text-[14px] font-medium text-neutral-700"
           >
-            Back to home
+            {t("Back to home")}
           </Link>
         </div>
       </article>
@@ -629,21 +629,21 @@ function CalmFrame({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col bg-white text-neutral-900">
       <header className="border-b border-neutral-100">
         <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between px-5">
-          <Link href="/" className="text-[15px] font-semibold tracking-[-.02em]">
-            ORKIVA GRID
+          <Link href={lh("/")} className="text-[15px] font-semibold tracking-[-.02em]">
+            {t("ORKIVA GRID")}
           </Link>
           <div className="flex items-center gap-2">
             <Link
-              href="/sign-in"
+              href={lh("/sign-in")}
               className="rounded-full px-3 py-2 text-[14px] text-neutral-600 hover:text-neutral-900"
             >
-              Sign in
+              {t("Sign in")}
             </Link>
             <Link
-              href="/create-account"
+              href={lh("/create-account")}
               className="rounded-full bg-neutral-900 px-4 py-2 text-[14px] font-medium text-white"
             >
-              Get started
+              {t("Get started")}
             </Link>
           </div>
         </div>
@@ -651,10 +651,10 @@ function CalmFrame({ children }: { children: React.ReactNode }) {
       <main className="flex-1">{children}</main>
       <footer className="border-t border-neutral-100">
         <div className="mx-auto flex max-w-[1100px] flex-wrap gap-5 px-5 py-6 text-[13px] text-neutral-500">
-          <Link href="/legal/privacy">Privacy</Link>
-          <Link href="/legal/terms">Terms</Link>
-          <Link href="/legal/security-disclosure">Report a problem</Link>
-          <Link href="/contact">Contact</Link>
+          <Link href={lh("/legal/privacy")}>{t("Privacy")}</Link>
+          <Link href={lh("/legal/terms")}>{t("Terms")}</Link>
+          <Link href={lh("/legal/security-disclosure")}>{t("Report a problem")}</Link>
+          <Link href={lh("/contact")}>{t("Contact")}</Link>
         </div>
       </footer>
     </div>
@@ -665,25 +665,25 @@ function PublicNotFound() {
   return (
     <CalmFrame>
       <div className="mx-auto max-w-[560px] px-5 py-24 text-center sm:py-32">
-        <p className="text-[13px] text-neutral-500">Page not found</p>
+        <p className="text-[13px] text-neutral-500">{t("Page not found")}</p>
         <h1 className="mt-2 text-[32px] font-semibold tracking-[-.02em] text-neutral-900">
-          We couldn&apos;t find that page.
+          {t("We couldn't find that page.")}
         </h1>
         <p className="mt-3 text-[16px] leading-7 text-neutral-600">
-          The link may be old or mistyped.
+          {t("The link may be old or mistyped.")}
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link
-            href="/"
+            href={lh("/")}
             className="rounded-full bg-neutral-900 px-5 py-2.5 text-[14px] font-medium text-white"
           >
-            Go to home
+            {t("Go to home")}
           </Link>
           <Link
-            href="/sign-in"
+            href={lh("/sign-in")}
             className="rounded-full border border-neutral-200 px-5 py-2.5 text-[14px] font-medium text-neutral-700"
           >
-            Sign in
+            {t("Sign in")}
           </Link>
         </div>
       </div>
