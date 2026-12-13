@@ -34,6 +34,7 @@ export function loadAppArabic(): Promise<void> {
     const parts = await Promise.all(Object.values(files).map((load) => load()));
     appDictionary = Object.assign({}, ...parts.map((part) => part.default));
     patterns = buildPatterns({ ...appDictionary, ...dictionary });
+    shownCache.clear();
   })();
   return appLoaded;
 }
@@ -93,6 +94,7 @@ const buildPatterns = (entries: Record<string, string>) => Object.entries(entrie
   .filter(([key]) => /\{\w+\}/.test(key))
   .map(([key, value]) => {
     const names: string[] = [];
+    const fixed = key.replace(/\{\w+\}/g, " ");
     const source = key
       .split(/(\{\w+\})/)
       .map((part) => {
@@ -104,24 +106,48 @@ const buildPatterns = (entries: Record<string, string>) => Object.entries(entrie
         return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       })
       .join("");
-    return { regex: new RegExp(`^${source}$`), names, value };
-  });
+    // How much fixed text the key has: the longest, most specific key wins, and only keys
+    // with at least three fixed words are used on text from the server.
+    const words = (fixed.match(/[A-Za-z]{2,}/g) ?? []).length;
+    return { regex: new RegExp(`^${source}$`), names, value, length: fixed.replace(/\s+/g, "").length, words };
+  })
+  .sort((a, b) => b.length - a.length);
 let patterns = buildPatterns(dictionary);
 
-function lookup(key: string): string | undefined {
-  const exact = dictionary[key] ?? appDictionary[key];
+function lookup(key: string, shown = false): string | undefined {
+  // Text from the server prefers the app's own words ("Open" as a status, not the verb).
+  const exact = shown ? appDictionary[key] ?? dictionary[key] : dictionary[key] ?? appDictionary[key];
   if (exact !== undefined) return exact;
-  for (const { regex, names, value } of patterns) {
+  for (const { regex, names, value, words } of patterns) {
+    if (shown && words < 3) continue;
     const match = regex.exec(key);
     if (!match) continue;
     return value.replace(/\{(\w+)\}/g, (whole, name: string) => {
       const index = names.indexOf(name);
       if (index < 0) return whole;
       const part = match[index + 1] ?? "";
-      return dictionary[part] ?? appDictionary[part] ?? part;
+      return (shown ? appDictionary[part] ?? dictionary[part] : dictionary[part] ?? appDictionary[part]) ?? part;
     });
   }
   return undefined;
+}
+
+/**
+ * The Arabic for a piece of text shown on the page, or undefined when there is none.
+ * Used to translate text that comes from the server (summaries, check results, errors)
+ * when the app is in Arabic. Results are cached, since the same text repeats.
+ */
+const shownCache = new Map<string, string | null>();
+export function arabicFor(text: string): string | undefined {
+  const key = normalize(text);
+  if (!key) return undefined;
+  let found = shownCache.get(key);
+  if (found === undefined) {
+    found = lookup(key, true) ?? null;
+    if (shownCache.size > 5000) shownCache.clear();
+    shownCache.set(key, found);
+  }
+  return found ?? undefined;
 }
 
 /** Text in the reader's language. */

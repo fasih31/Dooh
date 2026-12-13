@@ -4,13 +4,10 @@
   "Close": "إغلاق",
   "Outside AI, rules checked": "ذكاء اصطناعي خارجي، مع التحقق من القواعد",
   "ORKIVA AI, on-platform": "ذكاء ORKIVA الاصطناعي، داخل المنصة",
-
   "Getting things ready. This can take up to a minute after a quiet spell.": "جارٍ تجهيز كل شيء. قد يستغرق ذلك حتى دقيقة بعد فترة من عدم النشاط.",
-
   "Something went wrong": "حدث خطأ ما",
   "This part of the app hit an error. The rest of the app is still running.": "حدث خطأ في هذا الجزء من التطبيق. بقية التطبيق لا تزال تعمل.",
   "Try again": "حاول مرة أخرى",
-
   "Build my campaign": "أنشئ حملتي",
   "Open AI campaign planner": "افتح مخطط الحملات بالذكاء الاصطناعي",
   "Generate creatives": "أنشئ محتوى إبداعيًا",
@@ -69,7 +66,6 @@
   "No notification is assigned": "لا توجد إشعارات لك",
   "This organization and role currently have no open item.": "لا توجد حاليًا عناصر مفتوحة لهذه المؤسسة وهذا الدور.",
   "Notifications come only from the verified organization relationship.": "تصل الإشعارات فقط من علاقة المؤسسة المتحقَّق منها.",
-
   "Sign-in codes are on. We've emailed you to confirm.": "رموز الدخول مفعّلة. أرسلنا إليك بريدًا إلكترونيًا للتأكيد.",
   "Sign-in codes are off.": "رموز الدخول متوقفة.",
   "Signed out 1 other device.": "تم تسجيل الخروج من جهاز آخر واحد.",
@@ -142,7 +138,6 @@
   "Terms": "الشروط",
   "Privacy notice": "إشعار الخصوصية",
   "I agree": "أوافق",
-
   "Write variants": "اكتب نسخًا",
   "Check on screens": "تحقّق على الشاشات",
   "Pre-check content": "افحص المحتوى مسبقًا",
@@ -182,7 +177,6 @@
   "Found: {items}": "تم العثور على: {items}",
   "Permit pack checklist": "قائمة مستندات ملف التصريح",
   "Rule pack {pack}.": "حزمة القواعد {pack}.",
-
   "A photo could not be read": "تعذّرت قراءة إحدى الصور",
   "The passport could not be drafted": "تعذّرت صياغة الجواز",
   "Start from photos": "ابدأ من الصور",
@@ -219,7 +213,6 @@
   "Add the type, area and daily footfall to get a floor price suggestion.": "أضف النوع والمنطقة وعدد المارة يوميًا للحصول على اقتراح للحد الأدنى للسعر.",
   "Copied into the form": "تم النسخ إلى النموذج",
   "Copy into the form below": "انسخ إلى النموذج أدناه",
-
   "Close navigation drawer": "إغلاق القائمة الجانبية",
   "{space} navigation": "قائمة {space}",
   "Toggle theme in navigation": "تبديل المظهر من القائمة",
@@ -259,5 +252,10 @@
   "You cannot create or impersonate a perspective here. An authorized workspace administrator must assign it first.": "لا يمكنك إنشاء منظور أو انتحاله هنا. يجب أن يسنده إليك أولًا مسؤول مساحة عمل مخوّل.",
   "This portal is not assigned to you": "هذه البوابة غير مسندة إليك",
   "Your signed session grants the {current} perspective. The requested {portal} workspace remains isolated.": "تمنحك جلستك الموثَّقة منظور {current}. وتبقى مساحة العمل المطلوبة {portal} معزولة.",
-  "Return to your workspace": "العودة إلى مساحة عملك"
+  "Return to your workspace": "العودة إلى مساحة عملك",
+  "Close the video": "إغلاق الفيديو",
+  "photo": "صورة",
+  "Play the video of": "تشغيل فيديو",
+  "Previous photo": "الصورة السابقة",
+  "Next photo": "الصورة التالية"
 }
