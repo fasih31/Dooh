@@ -140,3 +140,39 @@ test("pacing waits until the ad is paid", async () => {
   assert.equal((await pacingFor(brand, sent.id)).state, "not_running");
   await assert.rejects(pauseScreen(brand, sent.id, a.id), /isn't booked yet|paid ad/);
 });
+
+test("a part-day booking refunds what was charged per day, and a printed board is left out of pacing and pausing", async () => {
+  const a = await listedScreen(owner, "Dubai Marina", 1000);
+  const b = await listedScreen(otherOwner, "Deira", 1000);
+  const ad = await runningAd([a.id, b.id]);
+  // Treat Marina as a printed board with a print charge, and Deira as booked for a quarter of each day.
+  const [first] = await listInvoices(brand);
+  const stored = (await recordStore().get<any>("invoice", first!.id))!;
+  const lines = stored.data.lines.map((line: any) => line.screenId === a.id
+    ? { ...line, format: "printed", printAed: 1200, amountAed: line.amountAed + 1200 }
+    : { ...line, amountAed: Math.round(line.dailyAed * line.days * 0.25 * 100) / 100 });
+  await recordStore().put({ ...stored, data: { ...stored.data, lines } });
+  const deira = lines.find((line: any) => line.screenId === b.id);
+  const grossBefore = (await ownerEarnings(otherOwner)).totals.grossAed;
+  const at = new Date(startedAt + 3 * DAY);
+
+  const pace = await pacingFor(brand, ad.id, at);
+  const board = pace.screens.find((row) => row.screenId === a.id)!;
+  assert.equal(board.status, "printed");
+  assert.equal(board.expectedViews, 0);
+  await assert.rejects(pauseScreen(brand, ad.id, a.id, {}, { at }), /printed billboard/);
+
+  const paused = await pauseScreen(brand, ad.id, b.id, {}, { at });
+  assert.equal(paused.unusedDays, 7);
+  assert.equal(paused.unusedAed, Math.round((deira.amountAed / deira.days) * 7 * 100) / 100);
+  assert.ok(paused.unusedAed < deira.amountAed);
+  const gross = (await ownerEarnings(otherOwner)).totals.grossAed;
+  assert.ok(gross >= 0);
+  assert.equal(Math.round((grossBefore - gross) * 100) / 100, paused.unusedAed);
+
+  // The sweep never pauses a printed board.
+  await setAutoPause(brand, ad.id, { autoPause: true });
+  await runPacingSweep(new Date(startedAt + 4 * DAY));
+  const after = await pacingFor(brand, ad.id, new Date(startedAt + 4 * DAY));
+  assert.equal(after.screens.find((row) => row.screenId === a.id)!.status, "printed");
+});
