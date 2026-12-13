@@ -19,6 +19,8 @@ export type PermitCheck = { id: string; ok: boolean | null; title: string; detai
 export type PermitToCheck = {
   id: string; name: string; area: string; venue: string; ownerOrganizationName: string; country: CountryCode; countryName: string;
   permitRef: string | null; permitExpiresOn: string | null; registeredAt: string; file: PermitFileInfo | null; checks: PermitCheck[]; flagged: number;
+  /** A renewal of a permit that was accepted before; the screen stays bookable up to acceptedUntil. */
+  renewal?: boolean; acceptedUntil?: string | null;
 };
 export type ApprovalClaims = {
   tid: string; kid: string; creativeId: string; creativeSha256: string; title: string; screens: string[]; validFrom: string; validTo: string;

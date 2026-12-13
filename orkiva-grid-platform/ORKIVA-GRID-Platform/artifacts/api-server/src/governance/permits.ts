@@ -1,7 +1,7 @@
 import { inflateSync } from "node:zlib";
 import type { SessionClaims } from "../auth/session";
 import { COUNTRIES } from "../marketplace/countries";
-import { canSeeAllScreens, clean, GovernanceError, permitStatus, readPermitFile, REGULATOR_ROLES, reviewsCountry, uaeToday } from "./service";
+import { canSeeAllScreens, clean, GovernanceError, permitStatus, readPermitFile, renewalWaiting, REGULATOR_ROLES, reviewsCountry, uaeToday } from "./service";
 import { governanceStore, type PermitFile, type PermitFileInfo, type ScreenRecord } from "./store";
 
 /**
@@ -104,7 +104,7 @@ export async function permitsToCheck(session: SessionClaims) {
   const now = new Date();
   const waiting: Array<{ screen: ScreenRecord; file: PermitFileInfo | null; checks: PermitCheck[] }> = [];
   for (const screen of screens) {
-    if (permitStatus(screen, now) !== "unchecked" || !(await reviewsCountry(session, screen.country))) continue;
+    if ((permitStatus(screen, now) !== "unchecked" && !renewalWaiting(screen, now)) || !(await reviewsCountry(session, screen.country))) continue;
     const file = await fileWithText(screen.id);
     const checks = permitChecks(screen, file, screens, files);
     const { text: _text, ...info } = file ?? ({} as PermitFileInfo & { text?: string });
@@ -115,6 +115,8 @@ export async function permitsToCheck(session: SessionClaims) {
       id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, ownerOrganizationName: screen.ownerOrganizationName,
       country: screen.country, countryName: COUNTRIES[screen.country].name, permitRef: screen.permitRef, permitExpiresOn: screen.permitExpiresOn,
       registeredAt: screen.registeredAt,
+      // A renewal: the screen stays bookable on its current permit, which ends on acceptedUntil.
+      renewal: renewalWaiting(screen, now), acceptedUntil: screen.acceptedUntil ?? null,
       file: file ? { name: file.fileName, mime: file.mime, size: file.size, uploadedAt: file.uploadedAt } : null,
       checks, flagged: checks.filter((c) => c.ok === false).length,
     })),

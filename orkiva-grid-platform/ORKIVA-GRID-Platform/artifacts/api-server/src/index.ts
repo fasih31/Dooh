@@ -7,6 +7,7 @@ import { startEmailWorker } from "./email/mailer";
 import { bootstrapAdministrator } from "./auth/accounts";
 import { purgeOldSecurityEvents, securityRecordDays } from "./security/events";
 import { runPacingSweep } from "./marketplace/pacing";
+import { runPermitReminders } from "./marketplace/permit-reminders";
 
 const rawPort = process.env["PORT"] ?? "5000";
 
@@ -33,6 +34,12 @@ const pace = () => runPacingSweep()
   .then((paused) => { if (paused.length) logger.info({ event: "pacing.sweep", paused: paused.length }, "Weak screens paused"); })
   .catch((error) => logger.error({ err: error, event: "pacing.sweep_failed" }, "Pacing sweep failed"));
 setInterval(() => void pace(), 6 * 3_600_000).unref();
+
+// Permit reminders: owners hear 30 and 7 days before a screen's permit ends, and once after.
+const remind = () => runPermitReminders()
+  .catch((error) => logger.error({ err: error, event: "permit.reminders_failed" }, "Permit reminders failed"));
+void remind();
+setInterval(() => void remind(), 6 * 3_600_000).unref();
 
 const server = app.listen(port, (err) => {
   if (err) {

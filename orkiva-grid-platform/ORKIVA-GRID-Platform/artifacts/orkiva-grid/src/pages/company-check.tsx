@@ -1,0 +1,188 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { AlertTriangle, BadgeCheck, CheckCircle2, FileText, XCircle } from 'lucide-react';
+import {
+  COUNTRIES, spaceOf, companyCheckFileUrl, countryName, decideCompanyCheck, listCompanyChecks, myCompanyCheck, saveCompanyCheckSettings, sendCompanyCheck,
+  type CompanyCheck, type CompanyCheckStatus, type Country, type MyCompanyCheck,
+} from '@/lib/market-client';
+import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
+import { useWorkspace } from '@/lib/workspace-context';
+
+/**
+ * Company checks: a brand's or owner's trade licence (UAE, Qatar) or
+ * commercial registration (Saudi Arabia), checked once by the ORKIVA team
+ * before the first ad or the first payout.
+ */
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong');
+const statusWords: Record<CompanyCheckStatus, string> = {
+  missing: 'Not sent yet', waiting: 'Being checked', verified: 'Verified', refused: 'Not accepted', expired: 'Expired',
+};
+const tone = (status: CompanyCheckStatus) => status === 'verified' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+  : status === 'waiting' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-destructive/10 text-destructive';
+
+function StatusPill({ status }: { status: CompanyCheckStatus }) {
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${tone(status)}`}>{statusWords[status]}</span>;
+}
+
+function readFile(file: File): Promise<{ name: string; mimeType: string; dataBase64: string }> {
+  if (!['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return Promise.reject(new Error('Send the document as a PDF or a photo'));
+  if (file.size > 8 * 1024 * 1024) return Promise.reject(new Error('The document can be up to 8 MB'));
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name: file.name, mimeType: file.type, dataBase64: String(reader.result).replace(/^data:[^,]*,/, '') });
+    reader.onerror = () => reject(new Error('The file could not be read'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function Checks({ check }: { check: CompanyCheck }) {
+  return <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+    {check.checks.map((c) => <li key={c.name} className="flex gap-2 text-[14px]">
+      {c.passed ? <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" /> : c.blocking ? <XCircle size={15} className="mt-0.5 shrink-0 text-destructive" /> : <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600" />}
+      <span><span className="font-medium">{c.name}</span><span className="block text-[13px] text-muted-foreground">{c.detail}</span></span>
+    </li>)}
+  </ul>;
+}
+
+/** On Bills for brands and Earnings for owners: send the document, and see where the check stands. */
+export function CompanyCheckCard() {
+  const { session } = useWorkspace();
+  const space = session ? spaceOf(session) : null;
+  return space === 'brands' || space === 'owners' ? <MyCompanyCheckCard /> : null;
+}
+
+function MyCompanyCheckCard() {
+  const loaded = useLoad(() => myCompanyCheck());
+  const [editing, setEditing] = useState(false);
+  if (!loaded.data) return loaded.error ? <Problem text={loaded.error} onRetry={loaded.refresh} /> : null;
+  const view = loaded.data;
+  const what = view.kind === 'brand' ? 'send ads' : 'take payouts';
+  if (view.status === 'verified' && !editing) {
+    return <section className={`${card} flex flex-wrap items-center justify-between gap-3 py-4`} data-testid="company-check">
+      <p className="flex items-center gap-2 text-[14px]"><BadgeCheck size={18} className="text-emerald-600" /> <span><b>Company verified.</b> <span className="text-muted-foreground">{view.check?.number} until {view.check?.expiresOn}</span></span></p>
+      <button className={quiet} onClick={() => setEditing(true)} data-testid="button-company-renew">Send a renewed document</button>
+    </section>;
+  }
+  if (view.status === 'waiting' && !editing && view.check) {
+    return <section className={card} data-testid="company-check">
+      <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[15px]">Company check</b><StatusPill status="waiting" /></div>
+      <p className="mt-1 text-[14px] text-muted-foreground">The ORKIVA team is checking {view.check.legalName}'s {view.check.country === 'AE' ? 'trade licence' : 'commercial registration'} {view.check.number}. You get an email when it's done, usually within one working day.{view.required ? ` You can ${what} once it's verified.` : ''}</p>
+      <Checks check={view.check} />
+      <button className={`${quiet} mt-3`} onClick={() => setEditing(true)}>Send it again</button>
+    </section>;
+  }
+  return <CompanyCheckForm view={view} onDone={async () => { setEditing(false); await loaded.refresh(); }} onCancel={view.status === 'verified' || view.status === 'waiting' ? () => setEditing(false) : undefined} />;
+}
+
+function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; onDone: () => Promise<unknown>; onCancel?: () => void }) {
+  const previous = view.check;
+  const [country, setCountry] = useState<Country>(previous?.country ?? 'AE');
+  const [legalName, setLegalName] = useState(previous?.legalName ?? '');
+  const [number, setNumber] = useState(view.status === 'refused' || view.status === 'verified' ? '' : previous?.number ?? '');
+  const docs = view.documents[country];
+  const [authority, setAuthority] = useState(previous?.authority ?? docs.authorities[0] ?? '');
+  const [expiresOn, setExpiresOn] = useState('');
+  const [file, setFile] = useState<{ name: string; mimeType: string; dataBase64: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  useEffect(() => { if (!docs.authorities.includes(authority)) setAuthority(docs.authorities[0] ?? ''); }, [country]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const what = view.kind === 'brand' ? 'send ads' : 'take payouts';
+  const send = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!file) { setProblem(`Add a copy of the ${docs.document.toLowerCase()}`); return; }
+    setBusy(true); setProblem('');
+    try { await sendCompanyCheck({ country, legalName: legalName.trim(), number: number.trim(), authority, expiresOn, file }); await onDone(); }
+    catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+
+  return <form className={card} onSubmit={send} data-testid="company-check-form">
+    <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[15px]">Verify your company</b><StatusPill status={view.status} /></div>
+    {view.status === 'refused' && previous?.decision && <p className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-[14px]"><b>The team couldn't accept it.</b> {previous.decision.note}</p>}
+    {view.status === 'expired' && <p className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-[14px]"><b>Your document ended on {previous?.expiresOn}.</b> Send the renewed one.</p>}
+    <p className="mt-1 text-[14px] text-muted-foreground">{view.required ? `Before you ${what}, the ORKIVA team checks your company once.` : 'The ORKIVA team checks your company once.'} Send the details as they're printed on the document, with a copy.</p>
+    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 [&>label]:min-w-0">
+      <label><span className={label}>Issued in</span>
+        <select className={field} value={country} onChange={(e) => setCountry(e.target.value as Country)} data-testid="company-country">
+          {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+        </select></label>
+      <label><span className={label}>Registered company name</span><input className={field} value={legalName} onChange={(e) => setLegalName(e.target.value)} maxLength={120} required autoComplete="organization" data-testid="company-legal-name" /></label>
+      <label><span className={label}>{docs.document} number</span><input className={field} value={number} onChange={(e) => setNumber(e.target.value)} maxLength={30} required placeholder={docs.numberHint} inputMode={country === 'SA' ? 'numeric' : 'text'} data-testid="company-number" /></label>
+      <label><span className={label}>Issued by</span>
+        <select className={field} value={authority} onChange={(e) => setAuthority(e.target.value)} data-testid="company-authority">
+          {docs.authorities.map((a) => <option key={a} value={a}>{a}</option>)}
+        </select></label>
+      <label><span className={label}>Valid until</span><input className={field} type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} required data-testid="company-expires" /></label>
+      <label><span className={label}>Copy of the {docs.document.toLowerCase()}</span>
+        <span className={`${field} flex items-center gap-2`}><FileText size={16} className="shrink-0 text-muted-foreground" />
+          <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="min-w-0 flex-1 text-[14px] file:mr-2 file:rounded-md file:border-0 file:bg-muted file:px-2 file:py-1 file:text-[13px]"
+            onChange={(e) => { const picked = e.target.files?.[0]; setProblem(''); if (!picked) { setFile(null); return; } readFile(picked).then(setFile).catch((error) => { setFile(null); setProblem(errorText(error)); }); }} data-testid="company-file" />
+        </span></label>
+    </div>
+    <p className="mt-2 text-[13px] text-muted-foreground">PDF or photo, up to 8 MB. Only the ORKIVA team sees it. Issued in {countryName(country)}.</p>
+    <Problem text={problem} />
+    <div className="mt-4 flex flex-wrap gap-2">
+      <button className={primary} disabled={busy} data-testid="button-company-send">{busy ? 'Sending…' : 'Send for checking'}</button>
+      {onCancel && <button type="button" className={quiet} disabled={busy} onClick={onCancel}>Not now</button>}
+    </div>
+  </form>;
+}
+
+/** For the ORKIVA team on the admin page: open each document, then verify or refuse it. */
+export function CompanyChecksPanel() {
+  const loaded = useLoad(() => listCompanyChecks());
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState('');
+  const [problem, setProblem] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const [preview, setPreview] = useState<{ id: string; url: string; mime: string } | null>(null);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
+  if (!loaded.data) return loaded.error ? <Problem text={loaded.error} onRetry={loaded.refresh} /> : <Loading />;
+  const { checks, settings, off } = loaded.data;
+  const waiting = checks.filter((c) => c.status === 'waiting');
+  const shown = showAll ? checks : waiting;
+
+  const act = async (id: string, work: () => Promise<unknown>) => {
+    setBusy(id); setProblem('');
+    try { await work(); await loaded.refresh(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
+  };
+  const open = async (id: string, mime: string) => {
+    if (preview?.id === id) { setPreview(null); return; }
+    try { setPreview({ id, url: await companyCheckFileUrl(id), mime }); } catch (error) { setProblem(errorText(error)); }
+  };
+
+  return <section className={card} data-testid="company-checks">
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 className="text-[17px] font-semibold tracking-[-.02em]">Company checks ({waiting.length} waiting)</h2>
+      {checks.length > waiting.length && <button className="text-[13px] font-semibold text-primary" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show waiting only' : `Show all ${checks.length}`}</button>}
+    </div>
+    <p className="mt-1 text-[14px] text-muted-foreground">Trade licences and commercial registrations. Open the document, compare it with what they typed, then decide. The company gets an email.</p>
+    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
+      <label className="flex items-center gap-2"><input type="checkbox" checked={settings.brandsBeforeAd} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ brandsBeforeAd: e.target.checked }))} data-testid="toggle-brands-check" /> Brands need it before their first ad</label>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={settings.ownersBeforePayout} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ ownersBeforePayout: e.target.checked }))} data-testid="toggle-owners-check" /> Owners need it before their first payout</label>
+    </div>
+    {off && <p className="mt-2 text-[13px] text-amber-600">Checks are switched off on this server, so nothing is held.</p>}
+    <Problem text={problem} />
+    {shown.length === 0 ? <p className="mt-3 text-[14px] text-muted-foreground">Nothing waiting.</p> : <div className="mt-3 space-y-3">
+      {shown.map(({ organizationId: id, status, check }) => <div key={id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`company-check-${id}`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <b>{check.organizationName}</b>
+          <span className="flex items-center gap-2 text-muted-foreground">{check.kind === 'brand' ? 'Brand' : 'Screen owner'} · {countryName(check.country)} <StatusPill status={status} /></span>
+        </div>
+        <div className="mt-1">{check.legalName} · {check.country === 'AE' ? 'Trade licence' : 'Commercial registration'} <b>{check.number}</b> · {check.authority} · valid until {check.expiresOn}</div>
+        <div className="mt-1 text-[13px] text-muted-foreground">Sent by {check.sentBy.name}{check.decision ? ` · ${status === 'verified' ? 'Verified' : 'Refused'} by ${check.decision.by}${check.decision.note ? `: ${check.decision.note}` : ''}` : ''}</div>
+        <Checks check={check} />
+        {check.file.size > 0 && <button className={`${quiet} mt-3`} onClick={() => void open(id, check.file.mimeType)} data-testid={`company-open-${id}`}><FileText size={14} /> {preview?.id === id ? 'Hide document' : 'Open document'}</button>}
+        {preview?.id === id && (preview.mime === 'application/pdf'
+          ? <iframe title={`${check.organizationName} document`} src={preview.url} className="mt-3 h-[480px] w-full rounded-lg border border-border bg-white" />
+          : <img src={preview.url} alt={`${check.organizationName} document`} className="mt-3 max-h-[480px] w-auto max-w-full rounded-lg border border-border" />)}
+        {preview?.id === id && <a href={preview.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[13px] font-semibold text-primary">Open full size in a new tab</a>}
+        {status === 'waiting' && <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder="Note for the company (needed to refuse)" value={notes[id] ?? ''} onChange={(e) => setNotes({ ...notes, [id]: e.target.value })} maxLength={500} data-testid={`company-note-${id}`} />
+          <button className={primary} disabled={busy === id || check.checks.some((c) => c.blocking && !c.passed)} onClick={() => void act(id, () => decideCompanyCheck(id, 'verify', notes[id] ?? ''))} data-testid={`company-verify-${id}`}><CheckCircle2 size={14} /> Verify</button>
+          <button className={`${primary} bg-destructive`} disabled={busy === id} onClick={() => void act(id, () => decideCompanyCheck(id, 'refuse', notes[id] ?? ''))} data-testid={`company-refuse-${id}`}><XCircle size={14} /> Refuse</button>
+        </div>}
+      </div>)}
+    </div>}
+  </section>;
+}

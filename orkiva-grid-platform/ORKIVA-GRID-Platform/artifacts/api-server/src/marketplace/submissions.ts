@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { requireCompanyCheck } from "./company-checks";
 import type { SessionClaims } from "../auth/session";
 import { aiConfigured } from "../ai/gateway";
 import { aiBudgetLeft } from "../ai/budget";
@@ -6,7 +7,7 @@ import { runContentCheck } from "../ai/content-check";
 import { verdictFor, type ContentFinding } from "../ai/content-rules";
 import type { AiTrace } from "../ai/types";
 import { governanceStore } from "../governance/store";
-import { clean, GovernanceError, issueApproval, logAction, permitStatus, pullApproval, uploadCreative } from "../governance/service";
+import { clean, GovernanceError, issueApproval, logAction, oldPermitRuns, permitStatus, pullApproval, uploadCreative } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { readLiveLine, readMoment, type LiveLine, type MomentRule } from "../governance/moments";
 import { notifyAdReceived, notifyAdWaiting, notifyCancelled, notifyDecision } from "./notify";
@@ -63,6 +64,8 @@ export type Submission = {
   links?: Array<{ screenId: string; code: string }>;
   /** The same ad resized for screens of another shape. The reviewer approves every version. */
   versions?: AdVersion[];
+  /** "Book again": the earlier ad this one repeats, with the same file and words on new dates. */
+  repeatOf?: { id: string; title: string };
 };
 
 export type AdVersion = { creativeId: string; sha256: string; mime: string; width: number; height: number; screens: string[]; fit: "fill" | "crop" };
@@ -87,8 +90,9 @@ export async function bookableScreens() {
     .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
 }
 
-export async function submitAd(session: SessionClaims, input: Record<string, unknown>): Promise<StoredRecord<Submission>> {
+export async function submitAd(session: SessionClaims, input: Record<string, unknown>, extra: Pick<Submission, "repeatOf"> = {}): Promise<StoredRecord<Submission>> {
   if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only brands and agencies send ads for approval");
+  await requireCompanyCheck(session, "brand");
   const store = governanceStore();
   const screens = Array.isArray(input.screens) ? [...new Set(input.screens.map((id) => clean(id, 20)).filter(Boolean))] : [];
   if (!screens.length || screens.length > 500) throw new GovernanceError(422, "SCREENS_REQUIRED", "Pick at least one screen, and at most 500");
@@ -98,11 +102,20 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
     if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", `Screen ${id} is not registered`);
     if (permitStatus(screen, now) !== "valid") throw new GovernanceError(422, "SCREEN_PERMIT", `${screen.name} has no valid permit, so ads can't be approved for it`);
   }
+  const renewing = [];
+  for (const id of screens) { const screen = (await store.getScreen(id))!; if (oldPermitRuns(screen, now)) renewing.push(screen); }
   const validFrom = new Date(clean(input.validFrom, 40) || now.toISOString());
   const validTo = new Date(clean(input.validTo, 40));
   if (Number.isNaN(validFrom.getTime()) || Number.isNaN(validTo.getTime())) throw new GovernanceError(422, "WINDOW_INVALID", "Give the start and end dates");
   if (validTo <= validFrom || validTo <= now) throw new GovernanceError(422, "WINDOW_INVALID", "The end must be after the start and in the future");
   if (validTo.getTime() - validFrom.getTime() > MAX_DAYS * 86_400_000) throw new GovernanceError(422, "WINDOW_TOO_LONG", "An ad can run for at most one year per approval");
+  // While a renewed permit waits for the reviewer, a screen can be booked only until its current permit ends.
+  for (const screen of renewing) {
+    const lastMoment = Date.parse(`${screen.acceptedUntil}T20:00:00Z`); // midnight UAE time at the end of that day
+    if (validTo.getTime() > lastMoment) throw new GovernanceError(422, "SCREEN_PERMIT_RENEWING", screen.permitReview === "refused"
+      ? `${screen.name}'s new permit wasn't accepted, so it can be booked only up to ${screen.acceptedUntil}, when its current permit ends`
+      : `${screen.name}'s new permit is still being checked, so it can be booked up to ${screen.acceptedUntil} for now`);
+  }
   const rawHours = input.dailyHours as Partial<DailyHours> | undefined;
   const dailyHours = rawHours?.start && rawHours.end ? { start: clean(rawHours.start, 5), end: clean(rawHours.end, 5) } : undefined;
   if (!validDailyHours(dailyHours)) throw new GovernanceError(422, "HOURS_INVALID", "Hours must look like 07:00 and 23:00, and differ");
@@ -161,6 +174,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
       country: quote.country,
       check: { ...verdict, findings: checked.findings, imageText: checked.imageText, ai: checked.trace, fit: fitCheck.findings, media },
       ...(versions.length ? { versions } : {}),
+      ...(extra.repeatOf ? { repeatOf: extra.repeatOf } : {}),
       submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
     },
   };
@@ -245,6 +259,49 @@ export async function listSubmissions(session: SessionClaims, statuses?: Submiss
  * the slots are released and the invoice is cancelled. A paid ad is cancelled
  * and refunded by the ORKIVA team.
  */
+/**
+ * "Book again": the same ad, on the same screens, on new dates. The file,
+ * words, hours, moments, QR link and resized versions are reused, so nothing
+ * is uploaded again. It is a new order: the content check runs again, the
+ * regulator approves it again, and it is paid before it plays, like any ad.
+ * Screens that can't be booked any more (no valid permit, unlisted, paused)
+ * are left out and named.
+ */
+export async function repeatAd(session: SessionClaims, id: string, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only brands and agencies book ads");
+  const found = await recordStore().get<Submission>("submission", clean(id, 40));
+  if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That ad was not found");
+  if (found.status === "refused") throw new GovernanceError(409, "REPEAT_REFUSED", "This ad wasn't approved. Change it and send it as a new ad");
+  if (found.status === "waiting") throw new GovernanceError(409, "REPEAT_WAITING", "This ad is still waiting for review. Book it again once it's decided");
+  const creative = await governanceStore().getCreative(found.data.creativeId);
+  if (!creative || creative.organizationId !== session.organizationId) throw new GovernanceError(410, "REPEAT_FILE_GONE", "The ad's file is no longer stored. Send it as a new ad");
+  const open = new Set((await bookableScreens()).map((screen) => screen.id));
+  const kept = found.data.screens.filter((screenId) => open.has(screenId));
+  const left = found.data.screens.filter((screenId) => !open.has(screenId));
+  if (!kept.length) throw new GovernanceError(422, "REPEAT_NO_SCREENS", "None of this ad's screens can be booked right now. Pick new screens and send it as a new ad");
+  const versions = (found.data.versions ?? [])
+    .map((version) => ({ creativeId: version.creativeId, fit: version.fit, screens: version.screens.filter((screenId) => kept.includes(screenId)) }))
+    .filter((version) => version.screens.length > 0);
+  const record = await submitAd(session, {
+    title: found.data.title,
+    copy: found.data.copy,
+    dataUrl: `data:${creative.mime};base64,${creative.bytes.toString("base64")}`,
+    screens: kept,
+    validFrom: input.validFrom,
+    validTo: input.validTo,
+    dailyHours: found.data.dailyHours,
+    campaignId: found.data.campaignId,
+    moment: found.data.moment,
+    liveLine: found.data.liveLine,
+    landingUrl: found.data.landingUrl,
+    qrOnScreen: found.data.qrOnScreen,
+    ...(versions.length ? { versions } : {}),
+  }, { repeatOf: { id: found.id, title: found.data.title } });
+  const names = new Map((await governanceStore().listScreens()).map((screen) => [screen.id, screen.name]));
+  await logAction(session, "submission.repeated", record.id, { from: found.id, screens: kept.length, leftOut: left.length });
+  return { submission: record, leftOut: left.map((screenId) => ({ id: screenId, name: names.get(screenId) ?? screenId })) };
+}
+
 export async function cancelSubmission(session: SessionClaims, id: string) {
   return withLock(`submission:${clean(id, 40)}`, () => cancelSubmissionNow(session, id));
 }

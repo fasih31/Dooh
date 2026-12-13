@@ -55,6 +55,8 @@ export type Submission = {
   landingUrl?: string; qrOnScreen?: boolean; links?: Array<{ screenId: string; code: string }>;
   /** The same ad resized for screens of another shape. The reviewer approves every version. */
   versions?: AdVersion[];
+  /** Set when the brand booked an earlier ad again. */
+  repeatOf?: { id: string; title: string };
 };
 export type AdVersion = { creativeId: string; sha256: string; mime: string; width: number; height: number; screens: string[]; fit: 'fill' | 'crop' };
 export type ScreenDetails = {
@@ -118,6 +120,8 @@ export const sendAd = (input: { title: string; copy: string; dataUrl: string; sc
   post<Stored<Submission>>('/api/market/submissions', input);
 /** Uploads one resized version of a picture ad, before the ad is sent. */
 export const uploadAdVersion = (input: { title: string; dataUrl: string }) => post<{ id: string; sha256: string; width: number | null; height: number | null }>('/api/market/ad-versions', input);
+export const repeatAd = (id: string, input: { validFrom: string; validTo: string }) =>
+  post<{ submission: Stored<Submission>; leftOut: Array<{ id: string; name: string }> }>(`/api/market/submissions/${encodeURIComponent(id)}/repeat`, input);
 export const cancelAd = (id: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/cancel`, {});
 export const decide = (id: string, decision: 'approve' | 'refuse', note: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/decision`, { decision, note });
 export const creativeFileUrl = (id: string) => `/api/market/creatives/${encodeURIComponent(id)}/file`;
@@ -205,6 +209,8 @@ export type Listing = {
 export type ListingRow = {
   screenId: string; name: string; area: string; venue: string; owner: string; permitStatus: string; listing: Listing | null; bookedNow: number;
   permitRef: string | null; permitExpiresOn: string | null; permitReviewNote: string | null;
+  /** A new permit is being checked; the screen can still be booked up to acceptedUntil. */
+  renewalWaiting?: boolean; renewalRefused?: boolean; acceptedUntil?: string | null;
   country?: Country; permitFile?: { name: string; mime: string; size: number; uploadedAt: string } | null;
   latitude: number; longitude: number; pinned: boolean;
   reach: { dailyViews: number; source: AudienceSource; countedDays?: number };
@@ -461,4 +467,30 @@ export function saveBlob(url: string, name: string) {
   a.href = url; a.download = name; a.rel = 'noopener';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2_000);
+}
+
+// Company checks: the trade licence or commercial registration, checked once before ads or payouts.
+export type CompanyCheckStatus = 'missing' | 'waiting' | 'verified' | 'refused' | 'expired';
+export type CompanyCheck = {
+  kind: 'brand' | 'owner'; organizationName: string; legalName: string; country: Country; number: string; authority: string; expiresOn: string;
+  file: { name: string; mimeType: string; size: number; uploadedAt: string };
+  checks: Array<{ name: string; passed: boolean; blocking: boolean; detail: string }>;
+  sentBy: { name: string; at: string }; decision?: { by: string; at: string; note: string };
+};
+export type CompanyDocuments = Record<Country, { document: string; numberHint: string; authorities: string[] }>;
+export type MyCompanyCheck = { status: CompanyCheckStatus; check: CompanyCheck | null; updatedAt: string | null; kind: 'brand' | 'owner'; required: boolean; documents: CompanyDocuments };
+export type CompanyCheckRow = { organizationId: string; status: CompanyCheckStatus; check: CompanyCheck; updatedAt: string };
+export type CompanyCheckSettings = { brandsBeforeAd: boolean; ownersBeforePayout: boolean; updatedBy?: { name: string; at: string } };
+export const myCompanyCheck = () => request<MyCompanyCheck>('/api/market/company-check');
+export const sendCompanyCheck = (input: { country: Country; legalName: string; number: string; authority: string; expiresOn: string; file: { name: string; mimeType: string; dataBase64: string } }) =>
+  put<{ status: CompanyCheckStatus; check: CompanyCheck }>('/api/market/company-check', input);
+export const listCompanyChecks = () => request<{ checks: CompanyCheckRow[]; settings: CompanyCheckSettings; off: boolean }>('/api/market/company-checks');
+export const decideCompanyCheck = (organizationId: string, decision: 'verify' | 'refuse', note: string) =>
+  post<{ status: CompanyCheckStatus }>(`/api/market/company-checks/${encodeURIComponent(organizationId)}/decision`, { decision, note });
+export const saveCompanyCheckSettings = (input: Partial<Pick<CompanyCheckSettings, 'brandsBeforeAd' | 'ownersBeforePayout'>>) =>
+  put<{ settings: CompanyCheckSettings }>('/api/market/company-checks/settings', input);
+export async function companyCheckFileUrl(organizationId: string): Promise<string> {
+  const response = await fetch(apiUrl(`/api/market/company-checks/${encodeURIComponent(organizationId)}/file`), { headers: getWorkspaceRequestHeaders() });
+  if (!response.ok) throw new Error('The document could not be loaded');
+  return URL.createObjectURL(await response.blob());
 }
