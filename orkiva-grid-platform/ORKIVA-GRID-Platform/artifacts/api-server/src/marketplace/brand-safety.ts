@@ -210,6 +210,13 @@ function wordPattern(word: string): RegExp {
 }
 const matchesOf = (pattern: RegExp, text: string) => [...new Set([...text.matchAll(new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`))].map((m) => m[0].trim()).filter(Boolean))].slice(0, 5);
 
+/** The size an ad should be for a screen: its resolution, or a common size for its orientation. */
+export function targetOf(details: ScreenDetails): { width: number; height: number } | null {
+  const exact = parseResolution(details.resolution);
+  if (exact) return exact;
+  return details.orientation === "portrait" ? { width: 1080, height: 1920 } : details.orientation === "landscape" ? { width: 1920, height: 1080 } : null;
+}
+
 const parseResolution = (value: string) => {
   const match = /(\d{2,5})\s*[x×*]\s*(\d{2,5})/i.exec(value);
   return match ? { width: Number(match[1]), height: Number(match[2]) } : null;
@@ -226,7 +233,7 @@ function addTo(list: AdCheckFinding[], finding: Omit<AdCheckFinding, "screens">,
  * Checks an ad against the picked screens. `text` is everything known about
  * what the ad says and shows: its name, its words and any text read from it.
  */
-export async function checkAd(input: { screens: string[]; text: string; media?: MediaFacts | null }): Promise<AdCheck> {
+export async function checkAd(input: { screens: string[]; text: string; media?: MediaFacts | null; screenMedia?: Map<string, MediaFacts> }): Promise<AdCheck> {
   const screens = await screenInfo(input.screens);
   const text = input.text.slice(0, 4_000);
   const rulesByOwner = new Map<string, BrandRules>();
@@ -258,8 +265,8 @@ export async function checkAd(input: { screens: string[]; text: string; media?: 
     }
     if (reasons.length) blocked.push({ id: screen.id, name: screen.name, owner: screen.owner, reasons });
 
-    // How it will look on this screen.
-    const media = input.media;
+    // How it will look on this screen: its own resized version, if it has one.
+    const media = input.screenMedia?.get(screen.id) ?? input.media;
     const target = parseResolution(screen.details.resolution);
     const shape = target ? target.width / target.height : screen.details.orientation === "portrait" ? 9 / 16 : screen.details.orientation === "landscape" ? 16 / 9 : null;
     if (media?.width && media.height && shape) {
@@ -309,5 +316,11 @@ export async function previewAdCheck(session: SessionClaims, input: Record<strin
   if (!screens.length) throw new GovernanceError(422, "SCREENS_REQUIRED", "Pick at least one screen");
   const file = bytesOfDataUrl(input.dataUrl);
   const media = file ? mediaFacts(file.bytes, file.mime) : readMedia(input.media);
-  return checkAd({ screens, text: [clean(input.title, 120), clean(input.copy, 600)].filter(Boolean).join(" \n "), media });
+  const screenMedia = new Map<string, MediaFacts>();
+  if (Array.isArray(input.versions)) for (const raw of input.versions.slice(0, 12) as Array<Record<string, unknown>>) {
+    const facts = readMedia({ kind: "image", width: raw?.width, height: raw?.height });
+    if (!facts?.width || !Array.isArray(raw.screens)) continue;
+    for (const id of raw.screens) if (typeof id === "string" && screens.includes(id)) screenMedia.set(id, facts);
+  }
+  return checkAd({ screens, text: [clean(input.title, 120), clean(input.copy, 600)].filter(Boolean).join(" \n "), media, screenMedia });
 }
