@@ -71,7 +71,12 @@ export function MarketMapPage() {
       const dot = document.createElement('button');
       dot.type = 'button';
       dot.setAttribute('aria-label', screen.name);
-      dot.style.cssText = `width:${screen.id === selectedId ? 22 : 16}px;height:${screen.id === selectedId ? 22 : 16}px;border-radius:999px;border:3px solid white;box-shadow:0 1px 6px rgba(0,0,0,.35);background:${colour(screen)};cursor:pointer`;
+      // A 36px invisible tap area around the small coloured dot, so the pin is easy to hit on a phone.
+      dot.style.cssText = 'width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;background:transparent;cursor:pointer';
+      const pin = document.createElement('span');
+      const size = screen.id === selectedId ? 22 : 16;
+      pin.style.cssText = `width:${size}px;height:${size}px;border-radius:999px;border:3px solid white;box-shadow:0 1px 6px rgba(0,0,0,.35);background:${colour(screen)}`;
+      dot.appendChild(pin);
       dot.addEventListener('click', () => setSelectedId(screen.id));
       return new maplibregl.Marker({ element: dot }).setLngLat([screen.longitude, screen.latitude]).addTo(map);
     });

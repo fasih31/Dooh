@@ -277,10 +277,10 @@ function AskBox() {
   </>;
 }
 
-const quietLink = 'inline-flex items-center gap-1.5 text-[14px] text-muted-foreground transition hover:text-foreground';
+const quietLink = 'inline-flex min-h-8 items-center gap-1.5 text-[14px] text-muted-foreground transition hover:text-foreground';
 
 function Heading({ children, href, more }: { children: ReactNode; href?: string; more?: string }) {
-  return <div className="flex items-baseline justify-between border-b border-border pb-3"><h3 className="text-[15px] font-semibold">{children}</h3>{href && <Link href={href} className="text-[13px] text-muted-foreground hover:text-foreground">{more ?? 'See all'}</Link>}</div>;
+  return <div className="flex items-center justify-between border-b border-border pb-2"><h3 className="text-[15px] font-semibold">{children}</h3>{href && <Link href={href} className="inline-flex min-h-8 items-center text-[13px] text-muted-foreground hover:text-foreground">{more ?? 'See all'}</Link>}</div>;
 }
 
 export function BrandHome() {
