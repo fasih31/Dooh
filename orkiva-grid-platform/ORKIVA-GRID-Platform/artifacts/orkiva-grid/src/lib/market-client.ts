@@ -57,7 +57,19 @@ export type Submission = {
   versions?: AdVersion[];
   /** Set when the brand booked an earlier ad again. */
   repeatOf?: { id: string; title: string };
+  /** Set when the brand fixed a refused ad and sent it again: the refusal note and what changed. */
+  fixOf?: FixOf;
+  /** On a refused ad: the new ad sent to fix it. */
+  fixedBy?: { id: string; title: string; at: string };
 };
+export type WordPart = { text: string; kind: 'same' | 'added' | 'removed' };
+export type AdChange = { what: 'file' | 'name' | 'words' | 'screens' | 'dates' | 'hours' | 'website' | 'moment' | 'live'; label: string; before?: string; after?: string; parts?: WordPart[]; added?: string[]; removed?: string[] };
+export type FixOf = { id: string; title: string; note: string; refusedBy: string; refusedAt: string; before: { creativeId: string; mime: string }; changes: AdChange[]; sameFile: boolean; brandNote?: string };
+export type ApprovalTimes = {
+  country: Country; countryName: string; decided: number; days: number; typicalHours: number | null; mostHours: number | null; approvedPercent: number | null;
+  waiting: number; oldestWaitingHours: number | null; slowerThanUsual: boolean; suggestedStart: string; summary: string;
+};
+export const approvalTimes = (country?: string) => request<{ countries: ApprovalTimes[]; measuredAt: string }>(`/api/market/approval-times${country ? `?country=${encodeURIComponent(country)}` : ''}`);
 export type AdVersion = { creativeId: string; sha256: string; mime: string; width: number; height: number; screens: string[]; fit: 'fill' | 'crop' };
 export type ScreenDetails = {
   building: string; street: string; widthM: number | null; heightM: number | null; resolution: string;
@@ -116,7 +128,7 @@ export const bookableScreens = () => request<{ screens: BookableScreen[] }>('/ap
 export const listSubmissions = (status?: string) => request<{ submissions: Array<Stored<Submission>> }>(`/api/market/submissions${status ? `?status=${status}` : ''}`);
 export type AudiencePackage = { id: string; name: string; description: string; hours: { start: string; end: string } | null; screens: string[]; areas: string[]; dailyViews: number; dailyAed: number };
 export const audiencePackages = () => request<{ packages: AudiencePackage[] }>('/api/market/packages').then((r) => r.packages);
-export const sendAd = (input: { title: string; copy: string; dataUrl: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string }; liveLine?: { template: string; position: 'top' | 'bottom' }; landingUrl?: string; qrOnScreen?: boolean; versions?: Array<{ creativeId: string; screens: string[]; fit: 'fill' | 'crop' }> }) =>
+export const sendAd = (input: { title: string; copy: string; dataUrl?: string; fixes?: string; fixNote?: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string }; liveLine?: { template: string; position: 'top' | 'bottom' }; landingUrl?: string; qrOnScreen?: boolean; versions?: Array<{ creativeId: string; screens: string[]; fit: 'fill' | 'crop' }> }) =>
   post<Stored<Submission>>('/api/market/submissions', input);
 /** Uploads one resized version of a picture ad, before the ad is sent. */
 export const uploadAdVersion = (input: { title: string; dataUrl: string }) => post<{ id: string; sha256: string; width: number | null; height: number | null }>('/api/market/ad-versions', input);

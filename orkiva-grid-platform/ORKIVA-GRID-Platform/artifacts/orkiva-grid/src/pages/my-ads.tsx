@@ -9,6 +9,7 @@ import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } fr
 import { useWorkspace } from '@/lib/workspace-context';
 import { PosterProgress, ScanResults } from '@/pages/print-jobs';
 import { listInstalls } from '@/lib/market-client';
+import { ApprovalEta } from '@/components/approval-meter';
 
 /**
  * "Campaigns" for a brand is simply the ads they sent through the marketplace:
@@ -116,12 +117,17 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     <header><h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">{s.data.title}</h1>
       <p className="mt-1 text-[13px] text-muted-foreground">{day(s.data.validFrom)} to {day(s.data.validTo)}{s.data.dailyHours ? `, ${s.data.dailyHours.start} to ${s.data.dailyHours.end} each day` : ''} · sent by {s.data.submittedBy.name}</p>
       {s.data.landingUrl && <p className="mt-1 break-all text-[13px] text-muted-foreground">QR codes go to {s.data.landingUrl}</p>}
+      {s.data.fixOf && <p className="mt-1 text-[13px] text-muted-foreground" data-testid="fix-of">A fixed version of <Link href={`/campaigns/${s.data.fixOf.id}`} className="font-semibold text-primary">{s.data.fixOf.title}</Link>, which was refused.</p>}
+      {s.status === 'waiting' && <div className="mt-1"><ApprovalEta country={s.data.country ?? 'AE'} sentAt={s.createdAt} /></div>}
       {s.data.repeatOf && <p className="mt-1 text-[13px] text-muted-foreground">Booked again from <Link href={`/campaigns/${s.data.repeatOf.id}`} className="font-semibold text-primary">{s.data.repeatOf.title}</Link></p>}</header>
     <section className={`${card} divide-y divide-border p-0`}>
       {steps.map((step) => <div key={step.name} className="grid gap-1 p-4 sm:grid-cols-[180px_160px_1fr] sm:gap-4"><b className="text-[13px]">{step.name}</b><span className="text-[13px] font-semibold">{step.state}</span><span className="text-[14px] text-muted-foreground">{step.detail}</span></div>)}
     </section>
     {s.data.check.findings.length > 0 && <section className={card}><b className="text-[13px]">What the content check found</b><ul className="mt-2 space-y-2 text-[14px]">{s.data.check.findings.map((f) => <li key={f.ruleId}><b>{f.title}.</b> <span className="text-muted-foreground">{f.detail} Fix: {f.fix}</span></li>)}</ul></section>}
-    {(s.status === 'refused' || s.status === 'cancelled') && <Link href="/send-ad" className={primary}><Send size={14} /> Send a new version</Link>}
+    {s.status === 'refused' && (s.data.fixedBy
+      ? <p className="text-[14px]" data-testid="fixed-by">Sent again as <Link href={`/campaigns/${s.data.fixedBy.id}`} className="font-semibold text-primary">{s.data.fixedBy.title}</Link>, {when(s.data.fixedBy.at)}.</p>
+      : <Link href={`/send-ad?fixes=${encodeURIComponent(s.id)}`} className={primary} data-testid="button-fix-ad"><Send size={14} /> Fix and send again</Link>)}
+    {s.status === 'cancelled' && <Link href="/send-ad" className={primary}><Send size={14} /> Send a new version</Link>}
     {(s.status === 'approved' || s.status === 'cancelled') && <BookAgain ad={ad} onDone={refresh} />}
     {s.status === 'approved' && <PosterProgress submissionId={s.id} />}
     {s.status !== 'refused' && s.data.links?.length ? <ScanResults submissionId={s.id} /> : null}

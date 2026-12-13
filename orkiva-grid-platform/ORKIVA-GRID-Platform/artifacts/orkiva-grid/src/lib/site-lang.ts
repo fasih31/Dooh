@@ -9,6 +9,34 @@ import arabic from "@/lib/site-ar.json";
 export type SiteLang = "en" | "ar";
 
 const dictionary = arabic as Record<string, string>;
+/** The signed-in app's Arabic, loaded only when someone picks Arabic there. */
+let appDictionary: Record<string, string> = {};
+const LANG_KEY = "orkiva-language";
+let appPreference: SiteLang | null = null;
+
+/** The language picked inside the signed-in app (the switch in its header). */
+export function appLang(): SiteLang {
+  if (appPreference) return appPreference;
+  try { appPreference = typeof window !== "undefined" && window.localStorage.getItem(LANG_KEY) === "ar" ? "ar" : "en"; } catch { appPreference = "en"; }
+  return appPreference;
+}
+
+export function setAppLang(lang: SiteLang) {
+  appPreference = lang;
+  try { window.localStorage.setItem(LANG_KEY, lang); } catch { /* private mode */ }
+}
+
+let appLoaded: Promise<void> | null = null;
+/** Loads the app's Arabic once. Call before showing the app in Arabic. */
+export function loadAppArabic(): Promise<void> {
+  appLoaded ??= (async () => {
+    const files = import.meta.glob<{ default: Record<string, string> }>("./app-ar/*.json");
+    const parts = await Promise.all(Object.values(files).map((load) => load()));
+    appDictionary = Object.assign({}, ...parts.map((part) => part.default));
+    patterns = buildPatterns({ ...appDictionary, ...dictionary });
+  })();
+  return appLoaded;
+}
 
 /** Pages that exist in both languages. Everything else (the signed-in app, files) has one address. */
 const LOCALIZED = [
@@ -22,7 +50,12 @@ export function isArabicPath(pathname: string): boolean {
 }
 
 export function siteLang(): SiteLang {
-  return typeof window !== "undefined" && isArabicPath(window.location.pathname) ? "ar" : "en";
+  if (typeof window === "undefined") return "en";
+  const path = window.location.pathname;
+  if (isArabicPath(path)) return "ar";
+  // Public pages have an address per language; inside the app, the person's own choice counts.
+  if (isLocalized(path)) return "en";
+  return appLang();
 }
 
 /** The path without its language prefix: /ar/pricing becomes /pricing. */
@@ -56,7 +89,7 @@ const missing = new Set<string>();
  * "{n} screens open for booking" also covers "12 screens open for booking".
  * Each value is looked up too, so a city name inside a sentence is translated.
  */
-const patterns = Object.entries(dictionary)
+const buildPatterns = (entries: Record<string, string>) => Object.entries(entries)
   .filter(([key]) => /\{\w+\}/.test(key))
   .map(([key, value]) => {
     const names: string[] = [];
@@ -73,9 +106,10 @@ const patterns = Object.entries(dictionary)
       .join("");
     return { regex: new RegExp(`^${source}$`), names, value };
   });
+let patterns = buildPatterns(dictionary);
 
 function lookup(key: string): string | undefined {
-  const exact = dictionary[key];
+  const exact = dictionary[key] ?? appDictionary[key];
   if (exact !== undefined) return exact;
   for (const { regex, names, value } of patterns) {
     const match = regex.exec(key);
@@ -84,7 +118,7 @@ function lookup(key: string): string | undefined {
       const index = names.indexOf(name);
       if (index < 0) return whole;
       const part = match[index + 1] ?? "";
-      return dictionary[part] ?? part;
+      return dictionary[part] ?? appDictionary[part] ?? part;
     });
   }
   return undefined;

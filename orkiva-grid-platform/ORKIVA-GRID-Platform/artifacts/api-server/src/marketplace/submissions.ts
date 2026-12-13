@@ -1,5 +1,6 @@
 import { mediaView, screenMediaMap } from "./screen-media";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { adChanges, type AdSnapshot, type FixOf } from "./what-changed";
 import { requireCompanyCheck } from "./company-checks";
 import type { SessionClaims } from "../auth/session";
 import { aiConfigured } from "../ai/gateway";
@@ -67,6 +68,10 @@ export type Submission = {
   versions?: AdVersion[];
   /** "Book again": the earlier ad this one repeats, with the same file and words on new dates. */
   repeatOf?: { id: string; title: string };
+  /** A refused ad sent again: the refusal note and what changed, for the reviewer. */
+  fixOf?: FixOf;
+  /** On a refused ad: the ad that was sent again to fix it. */
+  fixedBy?: { id: string; title: string; at: string };
 };
 
 export type AdVersion = { creativeId: string; sha256: string; mime: string; width: number; height: number; screens: string[]; fit: "fill" | "crop" };
@@ -126,28 +131,41 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const moment = readMoment(input.moment);
   const liveLine = readLiveLine(input.liveLine);
   const landingUrl = readLandingUrl(input.landingUrl);
+  // A refused ad sent again with changes: the reviewer sees what changed. With no new file, the old one is kept.
+  const fixing = await refusedAdToFix(session, input.fixes);
+  let dataUrl: unknown = input.dataUrl;
+  if (fixing && typeof dataUrl !== "string") {
+    const old = await store.getCreative(fixing.data.creativeId);
+    if (!old || old.organizationId !== session.organizationId) throw new GovernanceError(410, "FIX_FILE_GONE", "The refused ad's file is no longer stored. Add the file again");
+    dataUrl = `data:${old.mime};base64,${old.bytes.toString("base64")}`;
+  }
   // Price it and check every screen has room before anything is uploaded.
   const quote: Quote = await quoteBooking(screens, validFrom, validTo, dailyHours, session.organizationId);
   const printed = quote.lines.filter((line) => line.format === "printed");
   if (printed.length) {
     const names = printed.map((line) => line.screenName).join(", ");
-    if (typeof input.dataUrl === "string" && /^data:video\//.test(input.dataUrl)) throw new GovernanceError(422, "PRINTED_NEEDS_PICTURE", `${names} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so send a picture, not a video`);
+    if (typeof dataUrl === "string" && /^data:video\//.test(dataUrl)) throw new GovernanceError(422, "PRINTED_NEEDS_PICTURE", `${names} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so send a picture, not a video`);
     if (moment || liveLine) throw new GovernanceError(422, "PRINTED_NO_MOMENTS", `${names} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so moments and live text can't be used. Book printed boards in a separate ad.`);
   }
 
   const versions = await readAdVersions(session, input.versions, screens, quote);
   // The screen owners' own rules, checked before anything is uploaded.
-  const file = bytesOfDataUrl(input.dataUrl);
+  const file = bytesOfDataUrl(dataUrl);
   const media = file ? mediaFacts(file.bytes, file.mime) : null;
   const screenMedia = new Map<string, MediaFacts>();
   for (const version of versions) for (const id of version.screens) screenMedia.set(id, { kind: "image", width: version.width, height: version.height, seconds: null, bytes: 0 });
   const adWords = [title, copy, liveLine?.template ?? ""].filter(Boolean).join(" \n ");
   const ownerCheck = await checkAd({ screens, text: adWords, media, screenMedia });
   refuseBlocked(ownerCheck.blockedScreens);
+  const fixOf = fixing ? await fixDetails(fixing, {
+    title, copy, sha256: file ? createHash("sha256").update(file.bytes).digest("hex") : "", creativeId: "", mime: file?.mime ?? "",
+    screens: await screenNames(screens), validFrom: validFrom.toISOString(), validTo: validTo.toISOString(), dailyHours,
+    landingUrl: landingUrl ?? undefined, moment: moment?.description, liveLine: liveLine?.template,
+  }, clean(input.fixNote, 300)) : undefined;
 
-  const creative = await uploadCreative(session, { title, dataUrl: input.dataUrl });
-  const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof input.dataUrl === "string"
-    ? [{ mediaType: creative.mime as "image/png" | "image/jpeg" | "image/webp", data: input.dataUrl.replace(/^data:[^,]+,/, "") }]
+  const creative = await uploadCreative(session, { title, dataUrl });
+  const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof dataUrl === "string"
+    ? [{ mediaType: creative.mime as "image/png" | "image/jpeg" | "image/webp", data: dataUrl.replace(/^data:[^,]+,/, "") }]
     : [];
   const useModel = aiConfigured() && aiBudgetLeft(session) && (photo.length === 0 || photo[0]!.data.length < 5 * 1024 * 1024 * 1.37);
   const checked = await runContentCheck(
@@ -177,6 +195,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
       check: { ...verdict, findings: checked.findings, imageText: checked.imageText, ai: checked.trace, fit: fitCheck.findings, media },
       ...(versions.length ? { versions } : {}),
       ...(extra.repeatOf ? { repeatOf: extra.repeatOf } : {}),
+      ...(fixOf ? { fixOf } : {}),
       submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
     },
   };
@@ -186,10 +205,42 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   record.data.price = { subtotalAed: held.subtotalAed, serviceFeeAed: held.serviceFeeAed, vatAed: held.vatAed, totalAed: held.totalAed, days: held.days, currency: held.currency, vatRate: held.vatRate };
   if (landingUrl) record.data.links = await createLinks(record.id, session.organizationId, screens, landingUrl);
   await recordStore().put(record);
-  await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict });
+  if (fixing) await recordStore().put({ ...fixing, updatedAt: at, data: { ...fixing.data, fixedBy: { id: record.id, title: record.data.title, at } } });
+  await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict, fixes: fixing?.id ?? null });
   await notifyAdWaiting(record);
   await notifyAdReceived(record, held.lines);
   return record;
+}
+
+/** The refused ad a brand is fixing: its own, and refused. */
+async function refusedAdToFix(session: SessionClaims, raw: unknown): Promise<StoredRecord<Submission> | null> {
+  const id = clean(raw, 40);
+  if (!id) return null;
+  const found = await recordStore().get<Submission>("submission", id);
+  if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "The refused ad was not found");
+  if (found.status !== "refused") throw new GovernanceError(409, "FIX_NOT_REFUSED", "Only a refused ad can be fixed and sent again");
+  return found;
+}
+
+async function screenNames(ids: string[]) {
+  const store = governanceStore();
+  const out: Array<{ id: string; name: string }> = [];
+  for (const id of ids) out.push({ id, name: (await store.getScreen(id))?.name ?? id });
+  return out;
+}
+
+async function fixDetails(refused: StoredRecord<Submission>, after: AdSnapshot, brandNote: string): Promise<FixOf> {
+  const old = refused.data;
+  const before: AdSnapshot = {
+    title: old.title, copy: old.copy, sha256: old.sha256, creativeId: old.creativeId, mime: old.mime, screens: await screenNames(old.screens),
+    validFrom: old.validFrom, validTo: old.validTo, dailyHours: old.dailyHours, landingUrl: old.landingUrl, moment: old.moment?.description, liveLine: old.liveLine?.template,
+  };
+  const changes = adChanges(before, after);
+  if (!changes.length) throw new GovernanceError(422, "FIX_NOTHING_CHANGED", "Nothing is different from the refused ad. Change what the regulator asked for, then send it");
+  return {
+    id: refused.id, title: old.title, note: old.decision?.note ?? "", refusedBy: old.decision?.name ?? "", refusedAt: old.decision?.at ?? refused.updatedAt,
+    before: { creativeId: old.creativeId, mime: old.mime }, changes, sameFile: before.sha256 === after.sha256, ...(brandNote ? { brandNote } : {}),
+  };
 }
 
 /** A brand uploads a resized version of its ad before sending it. Pictures only. */
