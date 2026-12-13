@@ -232,6 +232,21 @@ export async function seedDemoDatabase(): Promise<void> {
         );
       }
     }
+    // Demo companies start verified, so their ads and payouts aren't held for a company check.
+    const seededAt = new Date().toISOString();
+    for (const [id, [name, kind]] of Object.entries(organizationNames)) {
+      if (!["advertiser", "agency", "publisher"].includes(kind)) continue;
+      const check = {
+        kind: kind === "publisher" ? "owner" : "brand", organizationName: name, legalName: name, country: "AE",
+        number: `DEMO${id.replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 12)}`, authority: "Demo licence", expiresOn: "2099-12-31",
+        file: { name: "demo.pdf", mimeType: "application/pdf", size: 0, sha256: "", uploadedAt: seededAt }, checks: [],
+        sentBy: { name: "Demo data", at: seededAt }, decision: { by: "Demo data", at: seededAt, note: "Demo company" },
+      };
+      await client.query(
+        `insert into orkiva_records(kind,id,organization_id,status,data,created_at,updated_at) values('company_check',$1,$1,'verified',$2::jsonb,$3,$3) on conflict do nothing`,
+        [id, JSON.stringify(check), seededAt],
+      );
+    }
     await client.query(
       `insert into audit_events(id,organization_id,actor_identity_id,action,resource_type,resource_id,outcome,metadata) values($1,'org-orkiva','usr-admin','demo.seeded','environment','demo','success',$2::jsonb)`,
       [

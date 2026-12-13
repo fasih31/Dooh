@@ -157,6 +157,39 @@ export const emails = {
         { button: "Fix the permit", href: `${siteUrl()}/listings` },
       ], country);
   },
+  permitExpiring(to: string, screen: string, expiresOn: string, daysLeft: number, adsAfter: number, country?: EmailCountry) {
+    const left = daysLeft === 0 ? "today" : daysLeft === 1 ? "tomorrow" : `in ${daysLeft} days`;
+    return render(to, `Permit ends ${left}: ${oneLine(screen, 80)}`, [
+      { text: `The permit for "${oneLine(screen, 80)}" ends ${left}, on ${expiresOn}. After that, brands can't book the screen and new ads can't be approved for it.` },
+      ...(adsAfter > 0 ? [{ text: `${adsAfter} booked ${adsAfter === 1 ? "ad runs" : "ads run"} past that date. Renew the permit to keep ${adsAfter === 1 ? "it" : "them"} playing.` }] : []),
+      { text: "Add the new permit number, expiry date and document. The government checks it again." },
+      { button: "Renew the permit", href: `${siteUrl()}/listings` },
+    ], country);
+  },
+  permitExpired(to: string, screen: string, expiredOn: string, adsAfter: number, country?: EmailCountry) {
+    return render(to, `Permit ended: ${oneLine(screen, 80)}`, [
+      { text: `The permit for "${oneLine(screen, 80)}" ended on ${expiredOn}. Brands can't book the screen until a new permit is added and checked.` },
+      ...(adsAfter > 0 ? [{ text: `${adsAfter} booked ${adsAfter === 1 ? "ad was" : "ads were"} due to run after that date.` }] : []),
+      { button: "Add the new permit", href: `${siteUrl()}/listings` },
+    ], country);
+  },
+  companyCheckSent(to: string, company: string, kind: "brand" | "owner", country: string) {
+    return render(to, `Company check to review: ${oneLine(company, 80)}`, [
+      { text: `${oneLine(company, 80)} sent its ${country === "SA" || country === "QA" ? "commercial registration" : "trade licence"} for checking. It can't ${kind === "brand" ? "send ads" : "take payouts"} until someone on the team verifies it.` },
+      { text: "Open the document, compare it with the details they typed, then verify or refuse it." },
+      { button: "Review it", href: `${siteUrl()}/admin-overview` },
+    ]);
+  },
+  companyCheckDecided(to: string, verified: boolean, note: string, kind: "brand" | "owner") {
+    return render(to, verified ? "Your company is verified" : "Your company document needs another look", [
+      { text: verified
+        ? `The ORKIVA team checked your company document. You can now ${kind === "brand" ? "book screens and send ads" : "ask for payouts"}.`
+        : "The ORKIVA team couldn't accept the company document you sent." },
+      ...(note ? [{ text: `${verified ? "Note" : "Reason"}: ${oneLine(note, 400)}` }] : []),
+      ...(verified ? [] : [{ text: `Fix what's listed and send it again under ${kind === "brand" ? "Bills" : "Earnings"}.` }]),
+      { button: verified ? "Open ORKIVA" : "Send it again", href: `${siteUrl()}/${kind === "brand" ? "billing" : "earnings"}` },
+    ]);
+  },
   adReceived(to: string, title: string, screens: string[], from: string, toDate: string, totalAed: number, currency = "AED") {
     return render(to, `Order received: ${oneLine(title, 80)}`, [
       { text: `We received your ad "${oneLine(title, 80)}". The screens are held for you while the government reviews it.` },

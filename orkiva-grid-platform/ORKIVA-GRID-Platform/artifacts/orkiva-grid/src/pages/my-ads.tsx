@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowUp, Check, Map, Monitor, Send, Wallet } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Check, Map, Monitor, Repeat, Send, Wallet } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import {
-  aed, moneyTotal, brandResults, cancelAd, downloadExposure, listStudies, requestStudy, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when, pacingFor, pauseScreen, setAutoPause, type ScreenPace,
+  aed, moneyTotal, brandResults, cancelAd, repeatAd, quote, type Quote, downloadExposure, listStudies, requestStudy, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when, pacingFor, pauseScreen, setAutoPause, type ScreenPace,
   type AdResult, type Booking, type InvoiceRow, type Stored, type Submission,
 } from '@/lib/market-client';
-import { card, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
+import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { useWorkspace } from '@/lib/workspace-context';
 import { PosterProgress, ScanResults } from '@/pages/print-jobs';
 import { listInstalls } from '@/lib/market-client';
@@ -115,12 +115,14 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     {back}
     <header><h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">{s.data.title}</h1>
       <p className="mt-1 text-[13px] text-muted-foreground">{day(s.data.validFrom)} to {day(s.data.validTo)}{s.data.dailyHours ? `, ${s.data.dailyHours.start} to ${s.data.dailyHours.end} each day` : ''} · sent by {s.data.submittedBy.name}</p>
-      {s.data.landingUrl && <p className="mt-1 break-all text-[13px] text-muted-foreground">QR codes go to {s.data.landingUrl}</p>}</header>
+      {s.data.landingUrl && <p className="mt-1 break-all text-[13px] text-muted-foreground">QR codes go to {s.data.landingUrl}</p>}
+      {s.data.repeatOf && <p className="mt-1 text-[13px] text-muted-foreground">Booked again from <Link href={`/campaigns/${s.data.repeatOf.id}`} className="font-semibold text-primary">{s.data.repeatOf.title}</Link></p>}</header>
     <section className={`${card} divide-y divide-border p-0`}>
       {steps.map((step) => <div key={step.name} className="grid gap-1 p-4 sm:grid-cols-[180px_160px_1fr] sm:gap-4"><b className="text-[13px]">{step.name}</b><span className="text-[13px] font-semibold">{step.state}</span><span className="text-[14px] text-muted-foreground">{step.detail}</span></div>)}
     </section>
     {s.data.check.findings.length > 0 && <section className={card}><b className="text-[13px]">What the content check found</b><ul className="mt-2 space-y-2 text-[14px]">{s.data.check.findings.map((f) => <li key={f.ruleId}><b>{f.title}.</b> <span className="text-muted-foreground">{f.detail} Fix: {f.fix}</span></li>)}</ul></section>}
     {(s.status === 'refused' || s.status === 'cancelled') && <Link href="/send-ad" className={primary}><Send size={14} /> Send a new version</Link>}
+    {(s.status === 'approved' || s.status === 'cancelled') && <BookAgain ad={ad} onDone={refresh} />}
     {s.status === 'approved' && <PosterProgress submissionId={s.id} />}
     {s.status !== 'refused' && s.data.links?.length ? <ScanResults submissionId={s.id} /> : null}
     {s.status === 'approved' && ad.invoice?.status === 'paid' && <Pacing submissionId={s.id} />}
@@ -376,6 +378,69 @@ function CancelAd({ ad, onDone }: { ad: Ad; onDone: () => unknown }) {
       <p className="text-[13px]"><b>Cancel "{s.data.title}"?</b> {s.status === 'approved' ? 'The invoice is cancelled. You pay nothing.' : 'The screens are released. You pay nothing.'} This can't be undone.</p>
       <div className="mt-3 flex flex-wrap gap-2"><button className={`${primary} bg-destructive`} disabled={busy} onClick={cancel} data-testid="button-confirm-cancel">{busy ? 'Cancelling…' : 'Yes, cancel it'}</button><button className={quiet} disabled={busy} onClick={() => setAsking(false)}>Keep it</button></div>
     </>}
+    <Problem text={problem} />
+  </section>;
+}
+
+const dayInput = (date: Date) => new Date(date.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);
+const startOf = (dayText: string) => new Date(`${dayText}T00:00:00+04:00`).toISOString();
+const endOf = (dayText: string) => new Date(`${dayText}T23:59:00+04:00`).toISOString();
+
+/** Runs the same ad again on new dates: same file, words and screens, one press. It goes to the regulator like any ad. */
+function BookAgain({ ad, onDone }: { ad: Ad; onDone: () => unknown }) {
+  const s = ad.submission;
+  const [, navigate] = useLocation();
+  const length = Math.max(1, Math.round((Date.parse(s.data.validTo) - Date.parse(s.data.validFrom)) / 86_400_000));
+  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState(() => dayInput(new Date(Date.now() + 86_400_000)));
+  const [to, setTo] = useState(() => dayInput(new Date(Date.now() + length * 86_400_000)));
+  const [price, setPrice] = useState<Quote | null>(null);
+  const [priceProblem, setPriceProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [sent, setSent] = useState<{ id: string; leftOut: string[] } | null>(null);
+  const datesOk = Boolean(from && to && to >= from);
+
+  useEffect(() => {
+    if (!open || !datesOk) { setPrice(null); return; }
+    let live = true;
+    setPriceProblem('');
+    quote({ screens: s.data.screens, validFrom: startOf(from), validTo: endOf(to), dailyHours: s.data.dailyHours })
+      .then((result) => { if (live) setPrice(result); })
+      .catch((error) => { if (live) { setPrice(null); setPriceProblem(error instanceof Error ? error.message : 'No price for these dates'); } });
+    return () => { live = false; };
+  }, [open, from, to, datesOk, s.data.screens, s.data.dailyHours]);
+
+  const send = async () => {
+    setBusy(true); setProblem('');
+    try {
+      const result = await repeatAd(s.id, { validFrom: startOf(from), validTo: endOf(to) });
+      setSent({ id: result.submission.id, leftOut: result.leftOut.map((screen) => screen.name) });
+    } catch (error) { setProblem(error instanceof Error ? error.message : 'Could not book it again'); } finally { setBusy(false); }
+  };
+
+  if (sent) return <section className={card} data-testid="book-again-sent">
+    <p className="text-[15px] font-semibold">Sent for review.</p>
+    <p className="mt-1 text-[14px] text-muted-foreground">The regulator checks it like any ad. Once it's approved, pay the bill and it starts playing on {day(startOf(from))}.{sent.leftOut.length ? ` Left out because they can't be booked now: ${sent.leftOut.join(', ')}.` : ''}</p>
+    <button className={`${primary} mt-3`} onClick={async () => { const id = sent.id; await onDone(); setSent(null); setOpen(false); navigate(`/campaigns/${id}`); }} data-testid="button-open-repeat">Open the new ad</button>
+  </section>;
+
+  if (!open) return <button className={quiet} onClick={() => setOpen(true)} data-testid="button-book-again"><Repeat size={14} /> Book again</button>;
+
+  return <section className={card} data-testid="book-again">
+    <b className="text-[15px]">Book "{s.data.title}" again</b>
+    <p className="mt-1 text-[14px] text-muted-foreground">Same file, words and {s.data.screens.length === 1 ? 'screen' : `${s.data.screens.length} screens`}{s.data.dailyHours ? `, ${s.data.dailyHours.start} to ${s.data.dailyHours.end} each day` : ''}. Pick the new dates.</p>
+    <div className="mt-3 grid gap-3 sm:max-w-[420px] sm:grid-cols-2">
+      <label className="grid gap-1 text-[13px] font-semibold">Starts<input type="date" className={field} value={from} min={dayInput(new Date())} onChange={(e) => setFrom(e.target.value)} data-testid="input-repeat-from" /></label>
+      <label className="grid gap-1 text-[13px] font-semibold">Ends<input type="date" className={field} value={to} min={from} onChange={(e) => setTo(e.target.value)} data-testid="input-repeat-to" /></label>
+    </div>
+    {!datesOk && <p className="mt-2 text-[13px] text-destructive">The end date is before the start date.</p>}
+    {price && <p className="mt-3 text-[14px]" data-testid="repeat-price"><b>{aed(price.totalAed, price.currency)}</b> <span className="text-muted-foreground">for {price.days} {price.days === 1 ? 'day' : 'days'}, with fees and VAT. You pay once it's approved, before it plays.</span></p>}
+    {priceProblem && <p className="mt-3 text-[13px] text-muted-foreground">{priceProblem}</p>}
+    <div className="mt-4 flex flex-wrap gap-2">
+      <button className={primary} disabled={busy || !datesOk} onClick={send} data-testid="button-send-repeat"><Send size={14} /> {busy ? 'Sending…' : 'Send for review'}</button>
+      <button className={quiet} disabled={busy} onClick={() => setOpen(false)}>Not now</button>
+    </div>
     <Problem text={problem} />
   </section>;
 }

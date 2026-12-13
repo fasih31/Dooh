@@ -1,4 +1,5 @@
 import { emailOfIdentity, emailsForOrganization, membersWithRole } from "../auth/accounts";
+import type { CompanyCheck } from "./company-checks";
 import { countryOr } from "./countries";
 import { regulatorCountries } from "./regulators";
 import { queueEmails, type OutgoingEmail } from "../email/mailer";
@@ -106,4 +107,19 @@ export function notifyTicketReply(ticket: StoredRecord<Ticket>, reply: string) {
     const to = await emailOfIdentity(ticket.data.createdBy.id);
     return to ? [emails.ticketReply(to, ticket.data.subject, reply)] : [];
   });
+}
+
+const TEAM_REVIEWERS = ["ORKIVA Platform Administrator", "Internal ORKIVA Admin", "ORKIVA Admin", "Super Admin", "ORKIVA Compliance Admin", "Compliance Reviewer"];
+
+/** The ORKIVA team hears when a company sends its licence or registration. */
+export function notifyCompanyCheckSent(check: StoredRecord<CompanyCheck>) {
+  return send(async () => {
+    const team = (await membersWithRole(TEAM_REVIEWERS)).filter((member) => member.organizationId.startsWith("org-orkiva")).map((member) => member.email);
+    return [...new Set(team)].map((to) => emails.companyCheckSent(to, check.data.organizationName, check.data.kind, check.data.country));
+  });
+}
+
+export function notifyCompanyCheckDecided(check: StoredRecord<CompanyCheck>) {
+  return send(async () => (await emailsForOrganization(check.organizationId, check.data.kind === "brand" ? [...BRAND_PORTALS] : [...OWNER_PORTALS]))
+    .map((to) => emails.companyCheckDecided(to, check.status === "verified", check.data.decision?.note ?? "", check.data.kind)));
 }

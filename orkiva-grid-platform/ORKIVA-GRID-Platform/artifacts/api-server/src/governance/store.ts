@@ -23,6 +23,8 @@ export type ScreenRecord = {
   permitReviewNote: string | null;
   /** The country the screen is in. Its government office checks the permit. */
   country: "AE" | "SA" | "QA";
+  /** Last day of the most recently accepted permit. A renewal waiting for review keeps the screen bookable until then. */
+  acceptedUntil?: string | null;
 };
 
 /** The permit itself, as the owner sent it: a PDF or a photo. */
@@ -153,7 +155,7 @@ export function createMemoryStore(): GovernanceStore {
     },
     async reviewPermit(id, review) {
       const found = screens.get(id);
-      if (found) screens.set(id, { ...found, ...review });
+      if (found) screens.set(id, { ...found, ...review, ...(review.permitReview === "accepted" ? { acceptedUntil: found.permitExpiresOn } : {}) });
     },
     async putPermitFile(file) {
       if (screens.has(file.screenId)) permitFiles.set(file.screenId, { ...file });
@@ -243,6 +245,7 @@ function screenFromRow(row: Row): ScreenRecord {
     permitReviewedAt: iso(row.permit_reviewed_at), permitReviewedBy: (row.permit_reviewed_by as string | null) ?? null,
     permitReviewNote: (row.permit_review_note as string | null) ?? null,
     country: row.country === "SA" || row.country === "QA" ? row.country : "AE",
+    acceptedUntil: dateOnly(row.accepted_until),
   };
 }
 
@@ -305,7 +308,8 @@ export function createPostgresStore(): GovernanceStore {
     },
     async reviewPermit(id, review) {
       await pool().query(
-        `update governance_screens set permit_review=$2, permit_reviewed_at=$3, permit_reviewed_by=$4, permit_review_note=$5 where id=$1`,
+        `update governance_screens set permit_review=$2, permit_reviewed_at=$3, permit_reviewed_by=$4, permit_review_note=$5,
+           accepted_until = case when $2 = 'accepted' then permit_expires_on else accepted_until end where id=$1`,
         [id, review.permitReview, review.permitReviewedAt, review.permitReviewedBy, review.permitReviewNote],
       );
     },

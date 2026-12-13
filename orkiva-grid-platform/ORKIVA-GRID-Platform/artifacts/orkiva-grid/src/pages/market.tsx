@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type Rea
 import { AlertTriangle, CheckCircle2, Loader2, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { Link } from 'wouter';
 import {
-  aed, aiLabel, askSupport, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
+  aed, aiLabel, myCompanyCheck, askSupport, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
   audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, forecast, replyTicket, screenHealth, sendAd, sendAlert, when,
   type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote, type Forecast,
   type CampaignPlan, type Country, type PlanResult, type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
@@ -334,6 +334,7 @@ export function SendAdPage() {
     </section>
   </Page>;
   return <Page testId="send-ad" title="Book screens">
+    <CompanyCheckNotice />
     <ol className="grid grid-cols-4 gap-1.5" aria-label="Steps" data-testid="send-ad-steps">
       {steps.map((name, index) => <li key={name}>
         <button type="button" disabled={index > step} onClick={() => setStep(index)} aria-current={index === step ? 'step' : undefined} className="w-full text-left disabled:cursor-default">
@@ -719,7 +720,7 @@ function PermitsToCheck() {
           <b className="text-[14px]">{p.name}</b>
           <span className="text-muted-foreground">{p.ownerOrganizationName} · {p.area} <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-[12px] font-medium text-foreground">{p.countryName}</span></span>
         </div>
-        <div className="mt-1">Permit <b>{p.permitRef}</b>, valid until {p.permitExpiresOn}</div>
+        <div className="mt-1">{p.renewal && <span className="mr-2 rounded-full bg-primary/10 px-2 py-0.5 text-[12px] font-semibold text-primary" data-testid={`permit-renewal-tag-${p.id}`}>Renewal</span>}Permit <b>{p.permitRef}</b>, valid until {p.permitExpiresOn}{p.renewal && p.acceptedUntil ? <span className="text-muted-foreground"> · the current permit runs to {p.acceptedUntil}, so bookings continue until then</span> : null}</div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {p.file
             ? <button type="button" className={quiet} onClick={() => setOpen(open === p.id ? '' : p.id)} data-testid={`permit-open-${p.id}`}>{open === p.id ? 'Hide permit' : 'Open permit'}</button>
@@ -1046,4 +1047,17 @@ export function SupportInboxPage() {
     {!tickets.data ? (tickets.error ? null : <Loading />) : tickets.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">Nothing here.</p></div>
       : <div className="space-y-3">{tickets.data.map((t) => <TicketThread key={t.id} ticket={t} team onReply={async (text, close) => { await replyTicket(t.id, text, close); await tickets.refresh(); }} />)}</div>}
   </Page>;
+}
+
+/** Tells a brand before it starts that ads wait for the company check, and where to send it. */
+function CompanyCheckNotice() {
+  const check = useLoad(() => myCompanyCheck().catch(() => null));
+  const view = check.data;
+  if (!view || !view.required || view.status === 'verified') return null;
+  const text = view.status === 'waiting'
+    ? "The ORKIVA team is still checking your company. You can prepare the ad now and send it once it's verified."
+    : view.status === 'refused' ? "Your company document wasn't accepted. Send it again before you send ads."
+    : view.status === 'expired' ? 'Your company document has expired. Send the renewed one before you send ads.'
+    : 'Before your first ad, send your trade licence or commercial registration. The ORKIVA team checks it once.';
+  return <p className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-[14px]" data-testid="company-check-notice">{text} {view.status !== 'waiting' && <Link href="/billing" className="font-semibold text-primary">Send it under Bills</Link>}</p>;
 }
