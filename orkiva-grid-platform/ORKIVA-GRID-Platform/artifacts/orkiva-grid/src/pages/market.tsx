@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type Rea
 import { AlertTriangle, CheckCircle2, Loader2, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { Link } from 'wouter';
 import {
-  aed, aiLabel, askSupport, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
+  aed, aiLabel, askSupport, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
   audiencePackages, planCampaign, COUNTRIES, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
   type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
   type CampaignPlan, type Country, type PlanResult, type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
@@ -464,7 +464,10 @@ function PermitViewer({ screenId, name, onClose }: { screenId: string; name: str
   return <div className="mt-3 overflow-hidden rounded-lg border border-border" data-testid={`permit-viewer-${screenId}`}>
     <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2 text-[13px]">
       <span className="truncate font-medium">{name}</span>
-      <button type="button" className="text-muted-foreground hover:text-foreground" onClick={onClose}>Close</button>
+      <span className="flex shrink-0 items-center gap-3">
+        {file ? <a href={file.url} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground">Open in a new tab</a> : null}
+        <button type="button" className="text-muted-foreground hover:text-foreground" onClick={onClose}>Close</button>
+      </span>
     </div>
     {error ? <p className="p-3 text-[14px] text-destructive">{error}</p>
       : !file ? <div className="grid h-40 place-items-center text-muted-foreground"><Loader2 className="animate-spin" size={18} /></div>
@@ -662,21 +665,33 @@ export function ResultsPage() {
 
 // ------------------------------------------------------------------ owners: AI pricing
 
-function HourBars({ title, hours }: { title: string; hours: HourPrice[] }) {
+function HourBars({ title, hours, currency }: { title: string; hours: HourPrice[]; currency: string }) {
   const max = Math.max(...hours.map((h) => h.cpm), 1);
   const tone = { peak: 'bg-primary', normal: 'bg-primary/55', quiet: 'bg-primary/25' } as const;
   return <div>
     <div className="mb-2 text-[14px] font-semibold">{title}</div>
     <div className="flex h-32 items-end gap-[3px]">{hours.map((h) => <div key={h.hour} className="group relative flex-1">
       <div className={`${tone[h.band]} rounded-t`} style={{ height: `${Math.max(6, (h.cpm / max) * 120)}px` }} />
-      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-2 py-1 text-[12px] text-background group-hover:block">{String(h.hour).padStart(2, '0')}:00 · AED {h.cpm}</div>
+      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-2 py-1 text-[12px] text-background group-hover:block">{String(h.hour).padStart(2, '0')}:00 · {currency} {h.cpm}</div>
     </div>)}</div>
     <div className="mt-1 flex justify-between text-[12px] text-muted-foreground"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
   </div>;
 }
 
 export function PricingAiPage() {
-  const [form, setForm] = useState({ category: 'Retail / Indoor', location: 'Dubai Marina', footfall: 15000, resolution: '1920x1080' });
+  const [form, setForm] = useState({ category: 'Retail / Indoor', location: '', footfall: 15000, resolution: '1920x1080' });
+  // Start from the owner's newest screen, so the area and audience are theirs.
+  useEffect(() => {
+    let live = true;
+    listListings().then(({ screens }) => {
+      const last = screens[screens.length - 1];
+      if (!live || !last) return;
+      const venue = (last.venue || '').toLowerCase();
+      const category = /airport/.test(venue) ? 'Airport' : /metro|transit/.test(venue) ? 'Transit / Metro' : /mall/.test(venue) ? 'Mall' : /office/.test(venue) ? 'Office / Business' : /road|outdoor|plaza/.test(venue) ? 'Outdoor / Roadside' : 'Retail / Indoor';
+      setForm((f) => (f.location ? f : { ...f, category, location: last.area, footfall: last.reach?.dailyViews ?? f.footfall }));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
   const [result, setResult] = useState<Pricing | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -686,7 +701,7 @@ export function PricingAiPage() {
   };
   const bands = (hours: HourPrice[], band: HourPrice['band']) => {
     const picked = hours.filter((h) => h.band === band);
-    return picked.length ? `AED ${Math.min(...picked.map((h) => h.cpm))} to ${Math.max(...picked.map((h) => h.cpm))}` : '—';
+    return picked.length ? `${result?.currency ?? 'AED'} ${Math.min(...picked.map((h) => h.cpm))} to ${Math.max(...picked.map((h) => h.cpm))}` : '—';
   };
   return <Page testId="pricing-ai" title="AI pricing" intro="Get a fair price for every hour. You set the final price.">
     <section className={`${card} grid gap-3 sm:grid-cols-[1fr_1fr_140px_140px_auto] sm:items-end`}>
@@ -699,13 +714,13 @@ export function PricingAiPage() {
     <Problem text={error} />
     {result && <>
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
-        <Stat name="Floor price per 1,000 views" value={result.floor.suggestedCpm ? `AED ${result.floor.suggestedCpm}` : 'Set by hand'} />
+        <Stat name="Floor price per 1,000 views" value={result.floor.suggestedCpm ? `${result.currency ?? 'AED'} ${result.floor.suggestedCpm}` : 'Set by hand'} />
         <Stat name="Busy hours (weekdays)" value={<span className="text-[18px]">{bands(result.weekday, 'peak')}</span>} />
         <Stat name="Quiet hours (weekdays)" value={<span className="text-[18px]">{bands(result.weekday, 'quiet')}</span>} />
       </div>
       <section className={`${card} space-y-5`}>
-        <HourBars title="Monday to Friday" hours={result.weekday} />
-        <HourBars title="Saturday and Sunday" hours={result.weekend} />
+        <HourBars title="Monday to Friday" hours={result.weekday} currency={result.currency ?? 'AED'} />
+        <HourBars title="Saturday and Sunday" hours={result.weekend} currency={result.currency ?? 'AED'} />
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground"><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary" />Busy</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/55" />Normal</span><span><i className="mr-1 inline-block h-2 w-3 rounded bg-primary/25" />Quiet</span></div>
       </section>
       <section className={card}>

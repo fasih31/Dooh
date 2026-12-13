@@ -576,6 +576,7 @@ export function AdminOverviewPage() {
   };
   const note = (id: string) => notes[id] ?? '';
   const setNoteFor = (id: string, value: string) => setNotes((all) => ({ ...all, [id]: value }));
+  const [picked, setPicked] = useState<string | null>(null);
 
   return <Page testId="admin-overview" title="Admin" intro="Screens, bookings, money and people.">
     <Problem text={data.error || problem} />
@@ -589,13 +590,35 @@ export function AdminOverviewPage() {
           <Stat name="Listed for booking" value={`${t.listed}${t.paused ? ` (${t.paused} paused)` : ''}`} />
           <Stat name="Bookings" value={`${t.bookingsConfirmed} booked, ${t.bookingsHeld} waiting`} />
           <Stat name="Ads waiting for approval" value={t.adsWaiting} tone={t.adsWaiting ? 'warn' : undefined} />
-          <Stat name="Owed by brands" value={aed(t.dueAed)} tone={t.invoicesOverdue ? 'bad' : undefined} />
-          <Stat name="Paid by brands" value={aed(t.paidAed)} />
-          <Stat name="Platform fees" value={aed(t.feesAed)} hint={`${aed(t.ownerFeesAed)} from owners (${t.ownerPercent}%), ${aed(t.brandFeesAed)} from brands (${t.brandPercent}%)`} tone="good" />
-          <Stat name="Government share" value={aed(t.governmentShareAed ?? 0)} hint={`${t.governmentPercent?.AE ?? 0}% of UAE fees goes to the regulator. ORKIVA keeps ${aed(t.orkivaNetAed ?? t.feesAed)}.`} />
-          <Stat name="Payouts to send" value={`${t.payoutsRequested} · ${aed(t.payoutsRequestedAed)}`} tone={t.payoutsRequested ? 'warn' : undefined} />
         </div>
-        {Object.keys(data.data.otherCurrencies ?? {}).length > 0 && <p className="text-[14px] text-muted-foreground" data-testid="admin-other-currencies">The figures above are in AED. Saudi and Qatari bookings: {Object.entries(data.data.otherCurrencies!).map(([c, v]) => `${aed(v.paid, c)} paid, ${aed(v.due, c)} owed, ${aed(v.fees, c)} in platform fees, ${aed(v.government ?? 0, c)} of it to the government`).join('; ')}.</p>}
+        {(() => {
+          // Money is kept per currency. Show AED, or the currency with bookings when there are no AED ones.
+          const others = data.data.otherCurrencies ?? {};
+          const codes = ['AED', ...Object.keys(others)];
+          const aedQuiet = !t.paidAed && !t.dueAed;
+          const cur = picked && codes.includes(picked) ? picked : aedQuiet && codes.length > 1 ? codes[1]! : 'AED';
+          const o = others[cur];
+          return <>
+            {codes.length > 1 && <div className="flex flex-wrap items-center gap-2 text-[14px]" data-testid="admin-currency">
+              <span className="text-muted-foreground">Money in</span>
+              {codes.map((c) => <button key={c} type="button" className={c === cur ? primary : quiet} onClick={() => setPicked(c)} data-testid={`admin-currency-${c}`}>{c}</button>)}
+            </div>}
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4" data-testid="admin-money">
+              {cur === 'AED' || !o ? <>
+                <Stat name="Owed by brands" value={aed(t.dueAed)} tone={t.invoicesOverdue ? 'bad' : undefined} />
+                <Stat name="Paid by brands" value={aed(t.paidAed)} />
+                <Stat name="Platform fees" value={aed(t.feesAed)} hint={`${aed(t.ownerFeesAed)} from owners (${t.ownerPercent}%), ${aed(t.brandFeesAed)} from brands (${t.brandPercent}%)`} tone="good" />
+                <Stat name="Government share" value={aed(t.governmentShareAed ?? 0)} hint={`${t.governmentPercent?.AE ?? 0}% of UAE fees goes to the regulator. ORKIVA keeps ${aed(t.orkivaNetAed ?? t.feesAed)}.`} />
+                <Stat name="Payouts to send" value={`${t.payoutsRequested} · ${aed(t.payoutsRequestedAed)}`} tone={t.payoutsRequested ? 'warn' : undefined} />
+              </> : <>
+                <Stat name="Owed by brands" value={aed(o.due, cur)} />
+                <Stat name="Paid by brands" value={aed(o.paid, cur)} />
+                <Stat name="Platform fees" value={aed(o.fees, cur)} hint={`Owners ${t.ownerPercent}%, brands ${t.brandPercent}%`} tone="good" />
+                <Stat name="Government share" value={aed(o.government ?? 0, cur)} hint={`ORKIVA keeps ${aed(Math.round(((o.fees ?? 0) - (o.government ?? 0)) * 100) / 100, cur)}.`} />
+              </>}
+            </div>
+          </>;
+        })()}
         <div className="flex flex-wrap gap-2 text-[14px]">
           <Link href="/approvals-queue" className={quiet}>Ads to approve</Link>
           <Link href="/support-inbox" className={quiet}>Support ({t.openTickets} open)</Link>

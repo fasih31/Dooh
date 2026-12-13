@@ -11,6 +11,8 @@ import { spaceOf } from "./spaces";
 import { loadCounts, reachFor, viewsFromPlays } from "./audience";
 import { recordStore } from "./records";
 import { detailsOf, splitOf, type Invoice, type Listing } from "./commerce";
+import { cpmOf } from "./audience";
+import type { InventoryScreen } from "../ai/types";
 import { commissionSettings } from "./commission";
 import { COUNTRIES, countryOr, type Country } from "./countries";
 import { regulatorCountries } from "./regulators";
@@ -334,6 +336,23 @@ const PRICING_SCHEMA = {
   },
 };
 
+/** Listed screens with an accepted permit in one country, as pricing comparables (price per 1,000 views from the owner's own price). */
+async function marketComparables(screens: ScreenRecord[], country: Country): Promise<InventoryScreen[]> {
+  const listings = new Map((await recordStore().list<Listing>("listing", { limit: 2_000 })).map((row) => [row.id, row.data]));
+  const counts = await loadCounts(new Date());
+  const out: InventoryScreen[] = [];
+  for (const screen of screens) {
+    const listing = listings.get(screen.id);
+    if (!listing || listing.paused || screen.permitReview !== "accepted" || countryOr(listing.country ?? screen.country) !== country) continue;
+    const reach = await reachFor(screen, listing.audience, detailsOf(listing).openHours, new Date(), counts);
+    const cpm = listing.audience?.cpmAed ?? cpmOf(listing.dailyAed, reach.dailyViews / Math.max(1, listing.slots));
+    if (!cpm || !Number.isFinite(cpm)) continue;
+    out.push({ id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, category: screen.venue || "indoor", imageUrl: null, status: "live", score: 0, uptime: 100,
+      footfall: reach.dailyViews, cpm, orientation: "", resolution: "", verified: true, capabilities: [], latitude: null, longitude: null, availableSlots: listing.slots });
+  }
+  return out;
+}
+
 export async function hourlyPricing(session: SessionClaims, input: Record<string, unknown>) {
   if (spaceOf(session) !== "owners" && spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "AI pricing is for screen owners");
   const draft: ScreenDraft = {
@@ -344,8 +363,16 @@ export async function hourlyPricing(session: SessionClaims, input: Record<string
     uptime: Number.isFinite(Number(input.uptime)) && input.uptime !== undefined ? Number(input.uptime) : undefined,
   };
   if (!draft.location) throw new GovernanceError(422, "PRICING_FIELDS", "Say where the screen is");
-  const inventory = await loadInventory();
-  const floor = suggestFloorPrice(draft, inventory.screens);
+  // Compare with the listed screens of the owner's country; the older inventory table is UAE only.
+  const screens = await governanceStore().listScreens();
+  const own = screens.filter((screen) => screen.ownerOrganizationId === session.organizationId);
+  const mostOwn = own.length ? [...own.reduce((m, sc) => m.set(sc.country, (m.get(sc.country) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1])[0]![0] : "AE";
+  const country: Country = typeof input.country === "string" && input.country in COUNTRIES ? input.country as Country : countryOr(mostOwn);
+  const currency = COUNTRIES[country].currency;
+  const listed = await marketComparables(screens, country);
+  const inventory = country === "AE" ? (await loadInventory()).screens : [];
+  const floor = suggestFloorPrice(draft, [...listed, ...inventory]);
+  floor.adjustments = floor.adjustments.map((line) => line.replace(/\bAED\b/g, currency));
   const kind = family(draft.category);
   const profile = PROFILES[kind] ?? PROFILES["indoor"]!;
   let adjust: Record<string, number> = {};
@@ -354,7 +381,7 @@ export async function hourlyPricing(session: SessionClaims, input: Record<string
   if (floor.suggestedCpm > 0 && aiConfigured() && aiBudgetLeft(session)) {
     const answer = await askForJson<{ explanation: string; peakPercent: number; normalPercent: number; quietPercent: number }>({
       feature: "hourly_pricing",
-      system: `You help a screen owner in the UAE price digital screen time by hour. ORKIVA has already set a floor price and a busy-hours curve. You may nudge each band by -10 to +10 percent if the venue type and area justify it, and explain the prices in two or three plain sentences. ${NUMBERS_NOTE}`,
+      system: `You help a screen owner in ${COUNTRIES[country].name} price digital screen time by hour, in ${currency}. ORKIVA has already set a floor price and a busy-hours curve. You may nudge each band by -10 to +10 percent if the venue type and area justify it, and explain the prices in two or three plain sentences. ${NUMBERS_NOTE}`,
       prompt: `<numbers>\n${JSON.stringify({ screen: draft, venueType: kind, floor, weekdayBusy: profile.weekday, weekendBusy: profile.weekend })}\n</numbers>`,
       schema: PRICING_SCHEMA,
       maxTokens: 1_500,
@@ -369,6 +396,7 @@ export async function hourlyPricing(session: SessionClaims, input: Record<string
   const applied = { peak: clamp(adjust.peak), normal: clamp(adjust.normal), quiet: clamp(adjust.quiet) };
   return {
     venueType: kind,
+    country, currency,
     floor,
     weekday: hourlyPrices(floor.suggestedCpm, profile.weekday, applied),
     weekend: hourlyPrices(floor.suggestedCpm, profile.weekend, applied),
