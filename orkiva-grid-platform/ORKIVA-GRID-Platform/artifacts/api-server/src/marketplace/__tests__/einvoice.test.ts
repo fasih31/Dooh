@@ -76,7 +76,7 @@ test("each country numbers its invoices in order, and each one carries the hash 
   assert.notEqual(sa1.uuid, sa2.uuid);
   assert.equal(ae1.qr, undefined, "UAE invoices go through a provider, with no ZATCA QR");
   assert.equal(sa1.clearance.status, "not_sent");
-  assert.deepEqual(await verifyChain(team, "SA"), { country: "SA", invoices: 2, ok: true, problems: [] });
+  assert.deepEqual(await verifyChain(team, "SA"), { country: "SA", invoices: 2, creditNotes: 0, ok: true, problems: [] });
 });
 
 test("invoices issued at the same moment still get different counters", async () => {
