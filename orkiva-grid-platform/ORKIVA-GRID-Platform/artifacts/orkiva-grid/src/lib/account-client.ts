@@ -1,11 +1,24 @@
 import { apiUrl } from '@/lib/api-url';
 import { getStoredSessionToken, type SessionIdentity } from '@/lib/workspace-context';
+import { needsHumanCheck, takeHumanCheck, type HumanCheckPurpose } from '@/lib/human-check';
 
 export type AccountType = 'advertiser' | 'agency' | 'publisher';
 export type Issued = { token: string; session: SessionIdentity };
 export type AccountFailure = Error & { code?: string; status?: number };
 
-async function call<T>(path: string, body: unknown, withSession = false): Promise<T> {
+async function call<T>(path: string, body: unknown, withSession = false, humanCheck?: HumanCheckPurpose): Promise<T> {
+  if (!humanCheck) return send<T>(path, body, withSession);
+  const first = { ...(body as object), humanCheck: await takeHumanCheck(humanCheck) };
+  try {
+    return await send<T>(path, first, withSession);
+  } catch (error) {
+    // A check started long ago may have run out; solve a new one once.
+    if (!needsHumanCheck((error as AccountFailure).code)) throw error;
+    return send<T>(path, { ...(body as object), humanCheck: await takeHumanCheck(humanCheck) }, withSession);
+  }
+}
+
+async function send<T>(path: string, body: unknown, withSession = false): Promise<T> {
   let response: Response;
   try {
     const headers: Record<string, string> = { 'content-type': 'application/json' };
@@ -27,10 +40,10 @@ async function call<T>(path: string, body: unknown, withSession = false): Promis
 }
 
 export const signUp = (input: { name: string; email: string; company: string; accountType: AccountType; password: string; acceptTerms: boolean; marketingEmails: boolean }) =>
-  call<{ ok: true; message: string }>('/api/auth/signup', input);
-export const resendConfirmation = (email: string) => call<{ ok: true; message: string }>('/api/auth/signup/resend', { email });
+  call<{ ok: true; message: string }>('/api/auth/signup', input, false, 'signup');
+export const resendConfirmation = (email: string) => call<{ ok: true; message: string }>('/api/auth/signup/resend', { email }, false, 'resend');
 export const confirmSignUp = (token: string, password: string) => call<Issued>('/api/auth/signup/confirm', { token, password });
-export const forgotPassword = (email: string) => call<{ ok: true; message: string }>('/api/auth/password/forgot', { email });
+export const forgotPassword = (email: string) => call<{ ok: true; message: string }>('/api/auth/password/forgot', { email }, false, 'forgot');
 export const resetPassword = (token: string, password: string) => call<Issued>('/api/auth/password/reset', { token, password });
 export const acceptInvite = (token: string, password: string, acceptTerms: boolean) => call<Issued>('/api/auth/invitations/accept', { token, password, acceptTerms });
 export const invitePerson = (input: { email: string; name: string; kind: 'regulator' | 'team' | 'colleague'; organizationName?: string; countries?: Array<'AE' | 'SA' | 'QA'> }) =>

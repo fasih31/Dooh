@@ -25,6 +25,8 @@ if (apiCandidate) {
 }
 const apiSource = apiOrigin ? ` ${apiOrigin}` : "";
 const output = resolve(process.cwd(), "dist", "public");
+// AI crawlers are kept out of the whole site. The same list guards the API.
+const aiCrawlers = JSON.parse(await readFile(resolve(process.cwd(), "..", "api-server", "src", "security", "ai-crawlers.json"), "utf8")).agents;
 const seoConfigPath = resolve(process.cwd(), "src", "lib", "public-seo.json");
 const seoPages = JSON.parse(await readFile(seoConfigPath, "utf8"));
 const pageEntries = Object.values(seoPages);
@@ -148,12 +150,23 @@ function renderRouteHtml(template, page) {
 
 await mkdir(output, { recursive: true });
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pageEntries.map((page) => `  <url><loc>${base}${page.path}</loc><priority>${page.priority}</priority></url>`).join("\n")}\n</urlset>\n`;
-const robots = `User-agent: *\nAllow: /\n${privateRoutes.map((route) => `Disallow: ${route}`).join("\n")}\n\nSitemap: ${base}/sitemap.xml\n`;
+const robots = `# AI crawlers may not read or copy this site.\n${aiCrawlers.map((agent) => `User-agent: ${agent}`).join("\n")}\nDisallow: /\n\n# Search engines may index the public pages.\nUser-agent: *\nAllow: /\n${privateRoutes.map((route) => `Disallow: ${route}`).join("\n")}\n\nSitemap: ${base}/sitemap.xml\n`;
+const crawlerPattern = aiCrawlers.map((agent) => agent.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\ ")).join("|");
 const securityExpiry = new Date(Date.now() + 180 * 24 * 60 * 60 * 1_000).toISOString();
 const securityTxt = `Contact: ${base}/contact\nPolicy: ${base}/security\nCanonical: ${base}/.well-known/security.txt\nExpires: ${securityExpiry}\nPreferred-Languages: en\n`;
 const htaccess = `Options -Indexes
 DirectoryIndex index.html
 RewriteEngine On
+# AI crawlers are turned away, not just asked to stay out.
+RewriteCond %{HTTP_USER_AGENT} (${crawlerPattern}) [NC]
+RewriteRule ^ - [F,L]
+# Only normal page loads: no TRACE, PUT, DELETE or other methods on the website.
+RewriteCond %{REQUEST_METHOD} !^(GET|HEAD|OPTIONS)$
+RewriteRule ^ - [F,L]
+# Hidden files stay hidden, except security.txt.
+RewriteRule (^|/)\\.(?!well-known/) - [F,L]
+# Source maps are never published.
+RewriteRule \\.map$ - [F,L]
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
@@ -169,6 +182,7 @@ RewriteRule ^ index.html [L]
   Header always set Cross-Origin-Opener-Policy "same-origin"
   Header always set Cross-Origin-Resource-Policy "same-site"
   Header always set X-Permitted-Cross-Domain-Policies "none"
+  Header always set X-Robots-Tag "noai, noimageai"
   <FilesMatch "^(sw\\.js|index\\.html)$">
     Header always set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>

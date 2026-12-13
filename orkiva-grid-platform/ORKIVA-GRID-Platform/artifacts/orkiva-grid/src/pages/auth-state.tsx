@@ -331,18 +331,30 @@ export function AuthStatePage() {
             <ShieldCheck size={22} />
           </span>
           <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-.02em]">
-            Managed by your organization.
+            This page isn't used.
           </h1>
           <p className="mt-4 text-[14px] leading-6 text-muted-foreground">
-            Password recovery, verification, invitations, MFA and device
-            challenges are completed through Microsoft Entra. ORKIVA does not
-            simulate or locally complete this security action in production.
+            Sign in with your email and password. If you forgot it, we'll email
+            you a link to set a new one. Staff of organizations with their own
+            sign-in use the organization button.
           </p>
+          <Link
+            href="/sign-in"
+            className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-5 py-3 text-[14px] font-semibold text-background"
+          >
+            Sign in <ArrowRight size={16} />
+          </Link>
+          <Link
+            href="/auth/forgot-password"
+            className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border px-5 py-3 text-[13px] font-semibold"
+          >
+            Forgot password
+          </Link>
           <a
             href={apiUrl("/api/auth/oidc/start")}
-            className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-5 py-3 text-[14px] font-semibold"
+            className="mt-3 inline-flex w-full items-center justify-center text-[13px] font-semibold text-muted-foreground hover:text-foreground"
           >
-            Continue with organization SSO <ArrowRight size={16} />
+            Sign in with your organization
           </a>
           <Link
             href="/"

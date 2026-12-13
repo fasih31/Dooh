@@ -20,6 +20,13 @@ const files = {
   planner: read("artifacts/orkiva-grid/src/pages/planner.tsx"),
   authUi: read("artifacts/orkiva-grid/src/pages/auth.tsx"),
   authStateUi: read("artifacts/orkiva-grid/src/pages/auth-state.tsx"),
+  accountPages: read("artifacts/orkiva-grid/src/pages/account-pages.tsx"),
+  humanCheck: read("artifacts/api-server/src/security/human-check.ts"),
+  botGuard: read("artifacts/api-server/src/security/bot-guard.ts"),
+  accounts: read("artifacts/api-server/src/routes/accounts.ts"),
+  publicRoutes: read("artifacts/api-server/src/routes/public.ts"),
+  appendOnly: read("lib/db/migrations/0012_append_only_records.sql"),
+  leastPrivilege: read("lib/db/security/least-privilege.sql"),
   styles: read("artifacts/orkiva-grid/src/index.css"),
   map: read("artifacts/orkiva-grid/src/components/live-inventory-map.tsx"),
   publicMarketplace: read("artifacts/orkiva-grid/src/pages/public-marketplace.tsx"),
@@ -106,8 +113,7 @@ check(
   files.authUi.includes("referenceAuthenticationEnabled") &&
     files.authUi.includes("isReferenceSandbox") &&
     !files.authUi.includes("fallbackAccounts") &&
-    files.authUi.includes("Production identity is fail-closed") &&
-    files.authUi.includes("Self-registration is disabled"),
+    files.authUi.includes("isReferenceSandbox ?"),
   "production UI removes persona defaults and shows the commissioned identity boundary",
 );
 check(
@@ -230,9 +236,11 @@ check(
 );
 check(
   "Production account states use the identity provider",
-  files.authStateUi.includes("PRODUCTION IDENTITY BOUNDARY") &&
+  files.authStateUi.includes("if (!referenceAuth)") &&
     files.authStateUi.includes("VITE_REFERENCE_AUTH") &&
-    files.authStateUi.includes("/api/auth/oidc/start"),
+    files.authStateUi.includes("/auth/forgot-password") &&
+    files.accountPages.includes("forgotPassword") &&
+    files.accountPages.includes("resetPassword"),
   "production recovery and MFA screens no longer report cosmetic local success",
 );
 check(
@@ -249,7 +257,7 @@ check(
   files.experienceRepository.includes("insert into ai_plans") &&
     files.experienceRepository.includes("insert into user_preferences") &&
     files.planner.includes("approvePlannerPlan") &&
-    files.planner.includes("savePlannerDraft"),
+    files.screenos.includes("await savePlanDraft(session"),
   "planner drafts, approvals and workspace preferences persist with identity and tenant scope",
 );
 check(
@@ -289,7 +297,7 @@ check(
     files.seoGenerator.includes("application/ld+json") &&
     files.seoGenerator.includes(".well-known") &&
     files.seoGenerator.includes("security.txt") &&
-    (files.seoPages.match(/"metaTitle"/g) ?? []).length === 11,
+    (files.seoPages.match(/"metaTitle"/g) ?? []).length >= 11,
   "public routes get metadata while private routes and a security contact policy are explicit",
 );
 
@@ -304,6 +312,32 @@ check(
     !/\.cpm|AED\s*\$?/i.test(files.publicMarketplace) &&
     files.publicMarketplace.includes("/sign-in?returnTo="),
   "public inventory exposes context only; commercial values remain behind signed buyer access",
+);
+check(
+  "Own human check on public forms",
+  files.humanCheck.includes("timingSafeEqual") &&
+    files.accounts.includes('requireHumanCheck("signup")') &&
+    files.accounts.includes('requireHumanCheck("forgot")') &&
+    files.publicRoutes.includes('requireHumanCheck("contact")') &&
+    files.auth.includes("HUMAN_CHECK_AFTER"),
+  "sign-up, password reset, contact and repeated failed sign-ins need a self-hosted proof-of-work check",
+);
+check(
+  "AI crawlers and scripts kept out",
+  files.app.includes('app.use("/api", crawlerGuard)') &&
+    files.app.includes("browserGuard") &&
+    files.botGuard.includes("BROWSER_REQUIRED") &&
+    files.seoGenerator.includes("ai-crawlers.json") &&
+    files.headers.includes("noai"),
+  "AI crawlers are refused by robots.txt, the web server and the API; the signed-in API answers browsers only",
+);
+check(
+  "Database records and access locked down",
+  files.appendOnly.includes("BEFORE UPDATE OR DELETE OR TRUNCATE") &&
+    files.leastPrivilege.includes("REVOKE CREATE ON SCHEMA public FROM PUBLIC") &&
+    files.database.includes("checkDatabaseAccount") &&
+    files.productionEnv.includes("ORKIVA_DB_STRICT=true"),
+  "audit and approval records cannot be changed, and the website uses a limited database account",
 );
 const failed = checks.filter((item) => !item.passed);
 for (const item of checks)

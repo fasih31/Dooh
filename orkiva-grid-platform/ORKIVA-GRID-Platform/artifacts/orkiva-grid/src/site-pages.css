@@ -134,6 +134,7 @@
 .sx-form input:focus, .sx-form select:focus, .sx-form textarea:focus { outline: none; border-color: var(--pg-violet); box-shadow: 0 0 0 4px rgb(106 77 255 / 0.14); }
 .sx-form .is-wide { grid-column: 1 / -1; }
 .sx-note { display: flex; align-items: center; gap: var(--sx-1); padding: 12px var(--sx-2); border-radius: 12px; background: rgb(15 184 166 / 0.1); color: #0b7d70; font-size: 15px; font-weight: 600; }
+.sx-form-fine { margin: 0; font-size: 13px; color: var(--sx-muted, #6b7280); text-align: center; }
 .sx-note.is-bad { background: rgb(240 86 110 / 0.1); color: #c12e48; }
 
 /* Closing */

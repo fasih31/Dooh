@@ -1,11 +1,17 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Layers3, LockKeyhole, Mail, MonitorUp, Target } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Eye, EyeOff, KeyRound, Layers3, LockKeyhole, Mail, MonitorUp, Target } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   acceptInvite, confirmSignUp, forgotPassword, landingFor, resendConfirmation, resetPassword, signUp, takeTokenFromUrl,
   type AccountFailure, type AccountType,
 } from "@/lib/account-client";
 import { useWorkspace } from "@/lib/workspace-context";
+import { primeHumanCheck } from "@/lib/human-check";
+
+/** Says that the form is protected by ORKIVA's own human check, which runs by itself. */
+function HumanCheckNote() {
+  return <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground"><ShieldCheck size={13} aria-hidden /> Protected by ORKIVA's own security check. No outside service.</p>;
+}
 
 const problemOf = (error: unknown) => (error instanceof Error ? error.message : "That could not be completed.");
 
@@ -60,6 +66,8 @@ export function PasswordSignup() {
   const [sentTo, setSentTo] = useState("");
   const [resent, setResent] = useState("");
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
+  // The human check runs in the background while the form is filled in.
+  useEffect(() => { primeHumanCheck("signup"); }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -128,6 +136,7 @@ export function PasswordSignup() {
       <button disabled={pending} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[14px] font-semibold disabled:opacity-60">
         {pending ? "Creating your account…" : "Create account"} <ArrowRight size={15} />
       </button>
+      <HumanCheckNote />
     </form>
   );
 }
@@ -184,6 +193,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
   const Icon = copy.icon;
 
   useEffect(() => { document.documentElement.classList.remove("dark"); }, []);
+  useEffect(() => { if (kind === "forgot") primeHumanCheck("forgot"); }, [kind]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -251,6 +261,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
                   {pending ? "One moment…" : copy.action} <ArrowRight size={15} />
                 </button>
               )}
+              {kind === "forgot" && !sent && <HumanCheckNote />}
             </form>
           )}
           <p className="mt-6 border-t border-border pt-4 text-[14px] leading-5 text-muted-foreground">We never ask for your password by email or phone.</p>
