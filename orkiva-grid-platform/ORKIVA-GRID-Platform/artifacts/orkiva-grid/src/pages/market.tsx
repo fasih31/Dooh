@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type Rea
 import { AlertTriangle, CheckCircle2, Loader2, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { Link } from 'wouter';
 import {
-  aed, aiLabel, askSupport, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
+  aed, aiLabel, askSupport, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
   audiencePackages, planCampaign, COUNTRIES, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, replyTicket, screenHealth, sendAd, sendAlert, when,
   type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote,
   type CampaignPlan, type Country, type PlanResult, type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
@@ -179,6 +179,8 @@ export function SendAdPage() {
   const [momentText, setMomentText] = useState('');
   const [liveText, setLiveText] = useState('');
   const [livePosition, setLivePosition] = useState<'top' | 'bottom'>('bottom');
+  const [landingUrl, setLandingUrl] = useState('');
+  const [qrOnScreen, setQrOnScreen] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState<Stored<Submission> | null>(null);
@@ -186,15 +188,19 @@ export function SendAdPage() {
   const [price, setPrice] = useState<Quote | null>(null);
   const [priceProblem, setPriceProblem] = useState('');
 
+  // Printed billboards show one poster all day: no daily hours, moments or live text, and no video.
+  const anyPrinted = (screens.data ?? []).some((s) => picked.includes(s.id) && isPrinted(s.details));
+  const anyDigital = (screens.data ?? []).some((s) => picked.includes(s.id) && !isPrinted(s.details));
+  const dailyHours = !anyPrinted && hours.start && hours.end ? hours : undefined;
   useEffect(() => {
     if (!picked.length || !from || !to) { setPrice(null); setPriceProblem(''); return; }
     const timer = window.setTimeout(() => {
-      quote({ screens: picked, validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(), dailyHours: hours.start && hours.end ? hours : undefined })
+      quote({ screens: picked, validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(), dailyHours })
         .then((next) => { setPrice(next); setPriceProblem(''); })
         .catch((problem) => { setPrice(null); setPriceProblem(problem instanceof Error ? problem.message : 'Could not price this booking'); });
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [picked, from, to, hours]);
+  }, [picked, from, to, dailyHours?.start, dailyHours?.end]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const countries = useMemo(() => [...new Set((screens.data ?? []).map((s) => s.country ?? 'AE'))], [screens.data]);
   const inCountry = (s: BookableScreen) => !country || (s.country ?? 'AE') === country;
@@ -231,12 +237,13 @@ export function SendAdPage() {
       const result = await sendAd({
         title, copy, dataUrl: file.dataUrl, screens: picked,
         validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(),
-        dailyHours: hours.start && hours.end ? hours : undefined,
-        moment: momentAction !== 'always' && momentText.trim() ? { action: momentAction, text: momentText.trim() } : undefined,
-        liveLine: liveText.trim() ? { template: liveText.trim(), position: livePosition } : undefined,
+        dailyHours,
+        moment: !anyPrinted && momentAction !== 'always' && momentText.trim() ? { action: momentAction, text: momentText.trim() } : undefined,
+        liveLine: !anyPrinted && liveText.trim() ? { template: liveText.trim(), position: livePosition } : undefined,
+        landingUrl: landingUrl.trim() || undefined, qrOnScreen: anyDigital ? qrOnScreen : undefined,
       });
       setSent(result);
-      setFile(null); setPicked([]); setCopy('');
+      setFile(null); setPicked([]); setCopy(''); setLandingUrl('');
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : 'The ad could not be sent');
     } finally {
@@ -246,9 +253,10 @@ export function SendAdPage() {
 
   const steps = ['Who and where', 'When', 'Your ad', 'Check and send'] as const;
   const stepsShort = ['Screens', 'When', 'Ad', 'Send'] as const;
-  const canNext = step === 0 ? picked.length > 0 : step === 1 ? Boolean(from && to) && !priceProblem : step === 2 ? Boolean(file && title.trim()) : true;
-  const why = step === 0 ? 'Pick at least one screen, or use an AI plan.' : step === 1 ? (priceProblem || 'Set the dates.') : 'Add the ad file and a name.';
+  const canNext = step === 0 ? picked.length > 0 : step === 1 ? Boolean(from && to) && !priceProblem : step === 2 ? Boolean(file && title.trim()) && !(anyPrinted && file?.dataUrl.startsWith('data:video/')) : true;
+  const why = step === 0 ? 'Pick at least one screen, or use an AI plan.' : step === 1 ? (priceProblem || 'Set the dates.') : anyPrinted && file?.dataUrl.startsWith('data:video/') ? 'Printed billboards need a picture, not a video.' : 'Add the ad file and a name.';
   const pickedScreens = (screens.data ?? []).filter((s) => picked.includes(s.id));
+  const pickedPrinted = pickedScreens.filter((s) => isPrinted(s.details));
   if (sent) return <Page testId="send-ad" title="Sent for approval">
     <section className={`${card} space-y-3`} data-testid="send-ad-done">
       <div className="text-[13px]">
@@ -259,6 +267,7 @@ export function SendAdPage() {
         <li><b>1.</b> Government review, usually within a day.</li>
         <li><b>2.</b> Pay the invoice before the start.</li>
         <li><b>3.</b> It plays once paid. Refused means nothing to pay.</li>
+        {sent.data.links?.length ? <li><b>4.</b> Each screen has its own QR code. Scans show under Results once it's approved.</li> : null}
       </ol>
       <div className="flex flex-wrap gap-2 pt-1">
         <Link href="/campaigns" className={primary} data-testid="button-see-ads">See your ads</Link>
@@ -308,6 +317,7 @@ export function SendAdPage() {
               <span className="relative block aspect-[16/9] overflow-hidden bg-[#0b0f1f]">
                 <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} label={`${s.name} screen`} />
                 <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur">{s.venue}</span>
+                {isPrinted(s.details) && <span className="absolute bottom-2.5 left-2.5 rounded-full bg-amber-400 px-2.5 py-1 text-[12px] font-semibold text-black" data-testid={`printed-badge-${s.id}`}>Printed billboard</span>}
                 <span className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full border-2 ${on ? 'border-white bg-primary text-primary-foreground' : 'border-white/80 bg-black/30'}`} aria-hidden><CheckCircle2 size={16} className="ox-check" /></span>
               </span>
               <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(s.id)} aria-label={`Pick ${s.name}`} />
@@ -316,7 +326,7 @@ export function SendAdPage() {
                 <span className="truncate text-muted-foreground">{s.area} · {s.owner}</span>
                 {describeScreen(s.details) && <span className="line-clamp-2 text-[13px] text-muted-foreground">{describeScreen(s.details)}</span>}
                 <span className="mt-auto flex items-end justify-between gap-2 pt-2">
-                  <span className="font-semibold">{aed(s.dailyAed, s.currency)}<span className="font-normal text-muted-foreground"> a day</span></span>
+                  <span className="font-semibold">{aed(s.dailyAed, s.currency)}<span className="font-normal text-muted-foreground"> a day{isPrinted(s.details) && s.details.printAed ? ` + ${aed(s.details.printAed, s.currency)} print` : ''}</span></span>
                   <span className="text-[13px] text-muted-foreground">{views(s.dailyViews)} people a day</span>
                 </span>
               </span>
@@ -335,10 +345,11 @@ export function SendAdPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div><span className={label}>From</span><input type="datetime-local" className={field} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
           <div><span className={label}>To</span><input type="datetime-local" className={field} value={to} onChange={(e) => setTo(e.target.value)} /></div>
-          <div><span className={label}>Daily start (optional, screen's local time)</span><input type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
-          <div><span className={label}>Daily end</span><input type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div>
+          {!anyPrinted && <><div><span className={label}>Daily start (optional, screen's local time)</span><input type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
+          <div><span className={label}>Daily end</span><input type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div></>}
         </div>
-        <details className="rounded-lg border border-border p-3 text-[14px]" data-testid="moment-options">
+        {anyPrinted && <p className="text-[14px] text-muted-foreground" data-testid="printed-dates-note">You picked a printed billboard. It shows your poster all day, for at least {Math.max(...pickedPrinted.map((s) => s.details.minDays ?? 7))} days, and the owner needs {Math.max(...pickedPrinted.map((s) => s.details.leadDays ?? 3))} days to print and put it up.</p>}
+        {!anyPrinted && <details className="rounded-lg border border-border p-3 text-[14px]" data-testid="moment-options">
           <summary className="cursor-pointer font-semibold">Play at the right moment (optional)</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-[180px_1fr]">
             <div><span className={label}>The ad</span><select className={field} value={momentAction} onChange={(e) => setMomentAction(e.target.value as typeof momentAction)} data-testid="select-moment-action">
@@ -354,18 +365,24 @@ export function SendAdPage() {
             <div><span className={label}>Where</span><select className={field} value={livePosition} onChange={(e) => setLivePosition(e.target.value as 'top' | 'bottom')}><option value="bottom">Bottom</option><option value="top">Top</option></select></div>
           </div>
           <p className="mt-2 text-muted-foreground">Live values: {'{temperature}'}, {'{time}'}, {'{iftar}'} (time to iftar), {'{score}'}, {'{countdown:2026-12-31T23:59}'}, {'{days_to:2026-12-31}'}. The regulator approves the wording and the moment with the ad; the screen fills in only the values.</p>
-        </details>
+        </details>}
       <Problem text={priceProblem} />
     </section>}
     {step === 2 && <section className={`${card} ox-fade space-y-4`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">Add your ad</div>
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[14px] text-muted-foreground hover:border-primary/40">
           <Upload size={18} />
-          {file ? <span className="font-semibold text-foreground">{file.name}</span> : <span>Image or video, up to 8 MB</span>}
-          <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
+          {file ? <span className="font-semibold text-foreground">{file.name}</span> : <span>{anyPrinted ? 'Image, up to 8 MB. Printed billboards need a picture.' : 'Image or video, up to 8 MB'}</span>}
+          <input type="file" accept={anyPrinted ? 'image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp,video/mp4,video/webm'} className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
         </label>
         <div><span className={label}>Name</span><input className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-testid="input-ad-title" /></div>
         <div><span className={label}>Words on the ad (helps the check)</span><textarea className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} placeholder="e.g. Winter sale, 30% off at Northstar" /></div>
+        <div data-testid="landing-url">
+          <span className={label}>Your website (optional)</span>
+          <input className={field} inputMode="url" value={landingUrl} onChange={(e) => setLandingUrl(e.target.value)} maxLength={500} placeholder="e.g. https://northstar.example/winter" data-testid="input-landing-url" />
+          <p className="mt-1 text-[13px] text-muted-foreground">Each screen gets its own QR code and short link to this page, so you can see which screens bring visits.{anyPrinted ? ' Owners print it on your poster.' : ''}</p>
+          {landingUrl.trim() && anyDigital && <label className="mt-2 flex items-center gap-2 text-[14px]"><input type="checkbox" checked={qrOnScreen} onChange={(e) => setQrOnScreen(e.target.checked)} data-testid="check-qr-on-screen" /> Show the QR code in the corner of digital screens</label>}
+        </div>
       <p className="text-[14px] text-muted-foreground">We check it first. UAE and Saudi ads need Arabic text.</p>
     </section>}
     {step === 3 && <section className={`${card} ox-fade space-y-3`}>
@@ -373,11 +390,13 @@ export function SendAdPage() {
       <div className="grid gap-2 text-[13px] sm:grid-cols-2">
         <div><span className="text-muted-foreground">Ad: </span><b>{title}</b>{file ? ` (${file.name})` : ''}</div>
         <div><span className="text-muted-foreground">Dates: </span>{fmtDay(from)} to {fmtDay(to)}{hours.start && hours.end ? `, ${hours.start} to ${hours.end} daily` : ''}</div>
-        <div className="sm:col-span-2"><span className="text-muted-foreground">Screens: </span>{pickedScreens.map((s) => `${s.name} (${s.area})`).join(', ')}</div>
+        <div className="sm:col-span-2"><span className="text-muted-foreground">Screens: </span>{pickedScreens.map((s) => `${s.name} (${s.area}${isPrinted(s.details) ? ', printed' : ''})`).join(', ')}</div>
+        {landingUrl.trim() && <div className="sm:col-span-2"><span className="text-muted-foreground">QR codes to: </span>{landingUrl.trim()}</div>}
       </div>
       <Problem text={priceProblem} />
         {price && <div className="rounded-lg border border-border p-3 text-[14px]" data-testid="send-ad-quote">
           <div className="flex justify-between gap-3"><span className="text-muted-foreground">{price.days} {price.days === 1 ? 'day' : 'days'} on {price.lines.length} {price.lines.length === 1 ? 'screen' : 'screens'}{price.dayShare < 1 ? `, ${Math.round(price.dayShare * 100)}% of each day` : ''}</span><span className="whitespace-nowrap">{aed(price.subtotalAed, price.currency)}</span></div>
+          {price.lines.some((l) => l.printAed) && <div className="flex justify-between text-muted-foreground"><span>Includes printing and putting up</span><span>{aed(price.lines.reduce((sum, l) => sum + (l.printAed ?? 0), 0), price.currency)}</span></div>}
           {price.serviceFeeAed > 0 && <div className="flex justify-between"><span className="text-muted-foreground">ORKIVA service fee {percentText(price.brandFeeRate)}</span><span>{aed(price.serviceFeeAed, price.currency)}</span></div>}
           <div className="flex justify-between"><span className="text-muted-foreground" data-testid="send-ad-vat">{vatLabel(price.vatRate)}{price.country && price.country !== 'AE' ? ` (${countryName(price.country)})` : ''}</span><span>{aed(price.vatAed, price.currency)}</span></div>
           <div className="mt-1 flex justify-between border-t border-border pt-1 font-semibold"><span>Total</span><span data-testid="send-ad-total">{aed(price.totalAed, price.currency)}</span></div>
@@ -435,6 +454,7 @@ export function ApprovalsQueuePage() {
         {s.data.copy && <div>Words on the ad: “{s.data.copy}”</div>}
         {s.data.moment && <div data-testid={`moment-${s.id}`}><b>Moment:</b> {s.data.moment.description}</div>}
         {s.data.liveLine && <div data-testid={`live-line-${s.id}`}><b>Live text ({s.data.liveLine.position}):</b> “{s.data.liveLine.template}”</div>}
+        {s.data.landingUrl && <div data-testid={`landing-${s.id}`}><b>Website behind the QR codes:</b> <span className="break-all">{s.data.landingUrl}</span>{s.data.qrOnScreen ? ' · shown in the corner of digital screens' : ''}<div className="text-[13px] text-muted-foreground">Approving the ad also approves this page. The codes stop working if the ad is cancelled or pulled.</div></div>}
         <div className={`font-semibold ${verdictTone[s.data.check.verdict]}`}>Content check: {verdictText[s.data.check.verdict]}</div>
         <p className="text-muted-foreground">{s.data.check.summary}</p>
         {s.data.check.findings.length > 0 && <ul className="space-y-1">{s.data.check.findings.slice(0, 5).map((f) => <li key={f.ruleId + f.detail} className="flex gap-2"><AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-500" /><span><b>{f.title}.</b> {f.detail}</span></li>)}</ul>}
@@ -656,6 +676,7 @@ export function ResultsPage() {
         : results.data.ads.map((ad) => <section key={ad.tid} className={card}>
           <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[13px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{stateText[ad.state]}</span></div>
           <div className="mt-1 text-[14px] text-muted-foreground">{ad.plays.toLocaleString()} plays · about {views(ad.views)} views · {ad.hours} hours · on {ad.screensPlayed} of {ad.screensBooked} screens · last played {when(ad.lastPlayedAt)}</div>
+          {ad.posters && <div className="mt-1 text-[14px] text-muted-foreground" data-testid={`posters-${ad.tid}`}>Printed billboards: {ad.posters.up} of {ad.posters.boards} up now · {ad.posters.daysOnDisplay} poster-days so far, with photos under Your ads</div>}
           {ad.pullReason && <div className="mt-2 text-[14px] text-destructive">Reason: {ad.pullReason}</div>}
           {ad.topScreens.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{ad.topScreens.map((s) => <span key={s.screenId} className="rounded-full bg-muted px-3 py-1 text-[13px]">{s.name}, {s.area}: {s.plays}</span>)}</div>}
         </section>)}
@@ -749,7 +770,7 @@ export function ScreenHealthPage() {
       </div>
       <Summary written={health.data} />
       <section className={card}><div className="divide-y divide-border">{health.data.screens.map((s) => <div key={s.id} className="py-3 text-[14px]">
-        <div className="flex flex-wrap items-center gap-3"><b className="min-w-0 flex-1">{s.name}</b><span className="text-muted-foreground">{s.area} · {s.playsThisWeek} plays this week · seen {when(s.lastSeenAt)}</span><span className={`font-semibold ${tone[s.state]}`}>{word[s.state]}</span></div>
+        <div className="flex flex-wrap items-center gap-3"><b className="min-w-0 flex-1">{s.name}</b><span className="text-muted-foreground">{s.format === 'printed' ? <>{s.area} · printed billboard · <Link href="/print-jobs" className="font-semibold text-primary">print jobs</Link></> : `${s.area} · ${s.playsThisWeek} plays this week · seen ${when(s.lastSeenAt)}`}</span><span className={`font-semibold ${tone[s.state]}`}>{word[s.state]}</span></div>
         {s.reasons.map((r) => <div key={r.code} className="mt-1.5 flex gap-2 text-muted-foreground"><AlertTriangle size={13} className={`mt-0.5 shrink-0 ${r.level === 'problem' ? 'text-destructive' : 'text-amber-500'}`} /><span>{r.text} <span className="text-foreground">{r.fix}</span></span></div>)}
       </div>)}</div></section>
     </>}

@@ -121,6 +121,9 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     resolution: d?.resolution ?? '', orientation: d?.orientation ?? '', openFrom: d?.openHours?.start ?? '', openTo: d?.openHours?.end ?? '', spotSeconds: String(d?.spotSeconds ?? 10),
   });
   const [nearby, setNearby] = useState<NearbyTag[]>(d?.nearby ?? []);
+  const [format, setFormat] = useState<'digital' | 'printed'>(d?.format ?? 'digital');
+  const printed = format === 'printed';
+  const [print, setPrint] = useState({ printAed: String(d?.printAed ?? 0), minDays: String(d?.minDays ?? 7), leadDays: String(d?.leadDays ?? 3), lit: d?.lit ?? false });
   const setDetail = (patch: Partial<typeof details>) => setDetails((now) => ({ ...now, ...patch }));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -131,12 +134,15 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     try {
       await saveListing(row.screenId, {
         ...(priceBy === 'views' ? { cpmAed: Number(cpm) } : { dailyAed: Number(dailyAed) }),
-        dailyViews: dailyViews.trim() ? Number(dailyViews.replace(/,/g, '')) : null, slots: Number(slots), paused, pausedNote: paused ? pausedNote : '',
+        dailyViews: dailyViews.trim() ? Number(dailyViews.replace(/,/g, '')) : null, slots: printed ? 1 : Number(slots), paused, pausedNote: paused ? pausedNote : '',
         country, latitude: lat.trim() ? Number(lat) : null, longitude: lng.trim() ? Number(lng) : null,
         building: details.building.trim(), street: details.street.trim(),
         widthM: details.widthM.trim() ? Number(details.widthM) : null, heightM: details.heightM.trim() ? Number(details.heightM) : null,
         resolution: details.resolution.trim(), orientation: details.orientation === 'landscape' || details.orientation === 'portrait' ? details.orientation : null,
-        openFrom: details.openFrom, openTo: details.openTo, spotSeconds: Number(details.spotSeconds), nearby,
+        nearby, format,
+        ...(printed
+          ? { printAed: Number(print.printAed || 0), minDays: Number(print.minDays || 1), leadDays: Number(print.leadDays || 0), lit: print.lit }
+          : { openFrom: details.openFrom, openTo: details.openTo, spotSeconds: Number(details.spotSeconds) }),
       });
       setMessage('Saved. Brands see the new price straight away.');
       onSaved();
@@ -152,13 +158,30 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
         {!current && <div className="font-semibold text-amber-600">Not listed yet, brands can't book it</div>}
       </div>
     </div>
+    <fieldset className="mt-3" data-testid={`format-${row.screenId}`}>
+      <legend className={label}>What kind of board</legend>
+      <div className="flex flex-wrap gap-2">
+        {([['digital', 'Digital screen', 'Plays ads in turn, with a player'], ['printed', 'Printed billboard', 'One poster at a time, put up by you']] as const).map(([value, title, hint]) =>
+          <label key={value} className={`flex min-w-[200px] flex-1 cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-[14px] focus-within:ring-2 focus-within:ring-primary/30 ${format === value ? 'border-primary bg-primary/5' : 'border-border'}`}>
+            <input type="radio" name={`format-${row.screenId}`} className="mt-1" checked={format === value} onChange={() => setFormat(value)} data-testid={`format-${row.screenId}-${value}`} />
+            <span><b className="block">{title}</b><span className="text-[13px] text-muted-foreground">{hint}</span></span>
+          </label>)}
+      </div>
+    </fieldset>
+    {printed && <div className="mt-3 grid gap-3 sm:grid-cols-4" data-testid={`printed-${row.screenId}`}>
+      <label><span className={label}>Print and put-up charge ({money})</span><input className={field} inputMode="decimal" value={print.printAed} onChange={(e) => setPrint({ ...print, printAed: e.target.value })} data-testid={`input-print-${row.screenId}`} /></label>
+      <label><span className={label}>Shortest booking (days)</span><input className={field} inputMode="numeric" value={print.minDays} onChange={(e) => setPrint({ ...print, minDays: e.target.value })} data-testid={`input-min-days-${row.screenId}`} /></label>
+      <label><span className={label}>Days to print and put up</span><input className={field} inputMode="numeric" value={print.leadDays} onChange={(e) => setPrint({ ...print, leadDays: e.target.value })} data-testid={`input-lead-${row.screenId}`} /></label>
+      <label className="flex items-end gap-2 pb-2 text-[14px]"><input type="checkbox" checked={print.lit} onChange={(e) => setPrint({ ...print, lit: e.target.checked })} /> Lit at night</label>
+    </div>}
+    {printed && <p className="mt-1 text-[13px] text-muted-foreground">One brand at a time, all day. The charge is added once per booking. Brands must pay before the print date.</p>}
     <div className="mt-3 grid gap-3 sm:grid-cols-4">
       <label><span className={label}>Price by</span><select className={field} value={priceBy} onChange={(e) => setPriceBy(e.target.value as 'day' | 'views')} data-testid={`select-price-by-${row.screenId}`}><option value="day">Day</option><option value="views">1000 views</option></select></label>
       {priceBy === 'day'
         ? <label><span className={label}>Price per day ({money})</span><input className={field} inputMode="decimal" value={dailyAed} onChange={(e) => setDaily(e.target.value)} /></label>
         : <label><span className={label}>Price per 1000 views ({money})</span><input className={field} inputMode="decimal" value={cpm} onChange={(e) => setCpm(e.target.value)} data-testid={`input-cpm-${row.screenId}`} /></label>}
       <label><span className={label}>People who see it a day</span><input className={field} inputMode="numeric" placeholder={`${views(row.reach.dailyViews)} (${audienceWords[row.reach.source]})`} value={dailyViews} onChange={(e) => setViews(e.target.value)} data-testid={`input-views-${row.screenId}`} /></label>
-      <label><span className={label}>Ads at once (slots)</span><input className={field} inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} /></label>
+      {!printed && <label><span className={label}>Ads at once (slots)</span><input className={field} inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} /></label>}
     </div>
     <p className="mt-1 text-[13px] text-muted-foreground">{row.reach.source === 'counter' ? `Counted: ${views(row.reach.dailyViews)} a day over ${row.reach.countedDays} days.` : 'Leave people empty to use our estimate.'}</p>
     <div className="mt-3 grid gap-3 sm:grid-cols-4">
@@ -175,13 +198,13 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
         <label><span className={label}>Street</span><input className={field} maxLength={120} placeholder="e.g. Sheikh Zayed Road" value={details.street} onChange={(e) => setDetail({ street: e.target.value })} /></label>
         <label><span className={label}>Width (metres)</span><input className={field} inputMode="decimal" placeholder="e.g. 6" value={details.widthM} onChange={(e) => setDetail({ widthM: e.target.value })} /></label>
         <label><span className={label}>Height (metres)</span><input className={field} inputMode="decimal" placeholder="e.g. 3" value={details.heightM} onChange={(e) => setDetail({ heightM: e.target.value })} /></label>
-        <label><span className={label}>Resolution (pixels)</span><input className={field} maxLength={20} placeholder="e.g. 1920x1080" value={details.resolution} onChange={(e) => setDetail({ resolution: e.target.value })} /></label>
+        {!printed && <><label><span className={label}>Resolution (pixels)</span><input className={field} maxLength={20} placeholder="e.g. 1920x1080" value={details.resolution} onChange={(e) => setDetail({ resolution: e.target.value })} /></label>
         <label><span className={label}>Shape</span><select className={field} value={details.orientation} onChange={(e) => setDetail({ orientation: e.target.value as typeof details.orientation })}><option value="">Work it out from the size</option><option value="landscape">Landscape (wide)</option><option value="portrait">Portrait (tall)</option></select></label>
         <label><span className={label}>On from (local time)</span><input className={field} type="time" value={details.openFrom} onChange={(e) => setDetail({ openFrom: e.target.value })} /></label>
         <label><span className={label}>Off at</span><input className={field} type="time" value={details.openTo} onChange={(e) => setDetail({ openTo: e.target.value })} /></label>
-        <label><span className={label}>Each ad shows for</span><select className={field} value={details.spotSeconds} onChange={(e) => setDetail({ spotSeconds: e.target.value })}>{[5, 10, 15, 20, 30, 60].map((n) => <option key={n} value={n}>{n} seconds</option>)}</select></label>
+        <label><span className={label}>Each ad shows for</span><select className={field} value={details.spotSeconds} onChange={(e) => setDetail({ spotSeconds: e.target.value })}>{[5, 10, 15, 20, 30, 60].map((n) => <option key={n} value={n}>{n} seconds</option>)}</select></label></>}
       </div>
-      <p className="mt-2 text-[13px] text-muted-foreground">Empty means on all day.</p>
+      {!printed && <p className="mt-2 text-[13px] text-muted-foreground">Empty means on all day.</p>}
       <fieldset className="mt-3" data-testid={`nearby-${row.screenId}`}>
         <legend className={label}>What's nearby</legend>
         <div className="flex flex-wrap gap-1.5">{NEARBY.map(([id, words]) => <label key={id} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] focus-within:ring-2 focus-within:ring-primary/30 ${nearby.includes(id) ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border'}`}>

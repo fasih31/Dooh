@@ -11,11 +11,13 @@ Online version: https://digital.orkiva.io/guides/brands
 1. [Create your account](#start)
 2. [Plan with AI](#plan)
 3. [Book screens](#book)
-4. [Approval](#approval)
-5. [Pay before your ad starts](#pay)
-6. [Cancel a booking](#cancel)
-7. [See results](#results)
-8. [Add or invite your team](#team)
+4. [Book printed billboards](#printed)
+5. [Approval](#approval)
+6. [Pay before your ad starts](#pay)
+7. [Cancel a booking](#cancel)
+8. [See results](#results)
+9. [Track visits with QR codes](#qr)
+10. [Add or invite your team](#team)
 
 <a id="start"></a>
 ## 1. Create your account
@@ -62,15 +64,24 @@ Good to know:
 - A screen that is full for your dates can't be booked twice.
 - Book one country at a time, because each country's regulator approves its own ads.
 
+<a id="printed"></a>
+## 4. Book printed billboards
+
+1. Printed billboards carry a yellow Printed billboard tag when you pick screens.
+2. They show one poster all day. Each has a shortest booking and a few days to print and put up, shown on the card.
+3. Send a picture, not a video. Daily hours, moments and live text are for digital screens only.
+4. The price adds the owner's one-off print and put-up charge. Pay the bill by its due date so the owner has time to print.
+5. Under Your ads you'll see when the poster is up, with the owner's photo and how far from the board it was taken.
+
 <a id="approval"></a>
-## 4. Approval
+## 5. Approval
 
 1. Your ad appears in Your ads as Waiting.
 2. The government reviewer approves it or refuses it with a reason. You get an email either way.
 3. If it is refused, the slots are released and you pay nothing. Fix what the note says and book again.
 
 <a id="pay"></a>
-## 5. Pay before your ad starts
+## 6. Pay before your ad starts
 
 Your ad plays only after its bill is paid.
 
@@ -79,20 +90,29 @@ Your ad plays only after its bill is paid.
 3. If you pay by bank transfer, the ORKIVA team marks the bill paid when the money arrives. Put the bill number in the transfer reference.
 
 <a id="cancel"></a>
-## 6. Cancel a booking
+## 7. Cancel a booking
 
 1. Open Your ads, open the ad and press Cancel this ad.
 2. Before approval, or after approval but before you pay and before it starts, cancelling is free and the slots are released.
 3. If you have already paid, or the ad has started, ask the ORKIVA team from Help. They stop it and handle any refund under the terms.
 
 <a id="results"></a>
-## 7. See results
+## 8. See results
 
 1. Open Results to see each ad's plays, air time and best screens.
 2. Plays are counted by the screens themselves and kept in a record that can't be changed, so the numbers are proof, not estimates.
 
+<a id="qr"></a>
+## 9. Track visits with QR codes
+
+1. In Your ad, add your website. Each screen gets its own QR code and short link to it.
+2. Choose whether digital screens show the QR code in a corner. Owners of printed billboards print it on your poster.
+3. The links work only once the regulator approves the ad, and stop if the ad is cancelled or pulled.
+4. Open the ad in Your ads to see scans per screen, download each QR code, or get the scans as a CSV.
+5. Visits carry utm_source=orkiva and your ad's id as utm_campaign, so your own analytics can count them.
+
 <a id="team"></a>
-## 8. Add or invite your team
+## 10. Add or invite your team
 
 1. Open Team under More.
 2. Enter a colleague's name and email and press Invite. They get an email to set their password.

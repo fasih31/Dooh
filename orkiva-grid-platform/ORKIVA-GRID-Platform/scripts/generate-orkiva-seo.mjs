@@ -57,7 +57,7 @@ const privateRoutes = [
 
 function marketplaceRoutes() {
   return [
-    "/send-ad", "/approvals-queue", "/emergency", "/area-reports", "/results", "/pricing-ai", "/screen-health", "/help", "/support-inbox", "/market-map", "/listings", "/billing", "/earnings", "/admin-overview", "/screen-player",
+    "/send-ad", "/approvals-queue", "/emergency", "/area-reports", "/results", "/pricing-ai", "/screen-health", "/help", "/support-inbox", "/market-map", "/listings", "/billing", "/earnings", "/admin-overview", "/screen-player", "/print-jobs", "/go/",
   ];
 }
 
@@ -219,7 +219,8 @@ RewriteRule ^ - [F,L]
 RewriteRule (^|/)\\.(?!well-known/) - [F,L]
 # Source maps are never published.
 RewriteRule \\.map$ - [F,L]
-# One address per page: /government has moved to /government/uae.
+# Short links printed on posters and shown on screens: the API counts the scan and forwards to the brand's site.
+${apiOrigin ? `RewriteRule ^go/([2-9a-km-zA-HJ-NP-Z]{7})$ ${apiOrigin}/go/$1 [R=302,L]\n` : ""}# One address per page: /government has moved to /government/uae.
 RewriteRule ^government/?$ /government/uae [R=301,L]
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d

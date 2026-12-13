@@ -47,6 +47,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.pathname.startsWith("/api/")) return;
+  // Short links on posters and screens go to the server, which forwards to the brand's site.
+  if (url.pathname.startsWith("/go/")) return;
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).catch(() => caches.match("/offline.html")),

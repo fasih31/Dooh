@@ -10,7 +10,8 @@ import { listAlerts } from "./alerts";
 import { spaceOf } from "./spaces";
 import { loadCounts, reachFor, viewsFromPlays } from "./audience";
 import { recordStore } from "./records";
-import { detailsOf, splitOf, type Invoice, type Listing } from "./commerce";
+import { detailsOf, isPrinted, splitOf, type Invoice, type Listing } from "./commerce";
+import { listInstalls } from "./installs";
 import { cpmOf } from "./audience";
 import type { InventoryScreen } from "../ai/types";
 import { commissionSettings } from "./commission";
@@ -192,6 +193,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const screenName = new Map(screens.map((screen) => [screen.id, screen]));
   const listings = new Map((await recordStore().list<Listing>("listing", { limit: 2_000 })).map((row) => [row.id, row.data]));
   const counts = await loadCounts();
+  const jobs = await listInstalls(session);
   // People who saw each play: the screen's audience while the spot shows. An estimate, said so on the page.
   const viewsOf = async (screenId: string, plays: number, durationMs: number) => {
     const screen = screenName.get(screenId);
@@ -206,6 +208,8 @@ export async function brandResults(session: SessionClaims, input: Record<string,
       .sort((a, b) => b.plays - a.plays);
     const now = Date.now();
     const state = ad.status === "pulled" ? "pulled" : Date.parse(ad.claims.validTo) <= now ? "finished" : Date.parse(ad.claims.validFrom) > now ? "scheduled" : "running";
+    const ownJobs = jobs.filter((job) => job.data.submissionId === ad.claims.permitRef && job.status !== "cancelled");
+    const posters = ownJobs.length ? { boards: ownJobs.length, up: ownJobs.filter((job) => job.status === "up").length, daysOnDisplay: ownJobs.reduce((sum, job) => sum + job.daysOnDisplay, 0) } : null;
     return {
       tid: ad.tid, title: ad.claims.title, state, validFrom: ad.claims.validFrom, validTo: ad.claims.validTo,
       screensBooked: ad.claims.screens.length, screensPlayed: perScreen.length,
@@ -213,13 +217,13 @@ export async function brandResults(session: SessionClaims, input: Record<string,
       views: perScreen.reduce((sum, row) => sum + row.views, 0),
       hours: hours(played.reduce((sum, total) => sum + total.durationMs, 0)),
       lastPlayedAt: played.map((total) => total.lastPlayedAt).sort().at(-1) ?? null,
-      pullReason: ad.pullReason, topScreens: perScreen.slice(0, 5),
+      pullReason: ad.pullReason, topScreens: perScreen.slice(0, 5), posters,
     };
   })).then((rows) => rows.sort((a, b) => b.plays - a.plays || a.title.localeCompare(b.title)));
   const plays = byAd.reduce((sum, ad) => sum + ad.plays, 0);
   const views = byAd.reduce((sum, ad) => sum + ad.views, 0);
   const tips: string[] = [];
-  const silent = byAd.filter((ad) => ad.state === "running" && ad.plays === 0);
+  const silent = byAd.filter((ad) => ad.state === "running" && ad.plays === 0 && (!ad.posters || ad.posters.boards < ad.screensBooked));
   if (silent.length) tips.push(`${silent.length} running ads have no plays yet. The screens may be offline; we can check with the owners.`);
   const pulled = byAd.filter((ad) => ad.state === "pulled");
   if (pulled.length) tips.push(`${pulled.length} ads were pulled by the regulator. Their reasons are listed under each ad.`);
@@ -239,21 +243,29 @@ export async function brandResults(session: SessionClaims, input: Record<string,
 
 export type HealthReason = { code: string; level: "problem" | "attention"; text: string; fix: string };
 
-export function healthReasons(screen: ScreenRecord, approvals: ApprovalRecord[], totals: PlayTotal[], now = new Date()): HealthReason[] {
+function permitReasons(screen: ScreenRecord, now: Date): HealthReason[] {
   const reasons: HealthReason[] = [];
-  const seen = screen.lastSeenAt ? Date.parse(screen.lastSeenAt) : null;
-  if (seen === null) reasons.push({ code: "never_connected", level: "problem", text: "This screen has never connected.", fix: "Open the player link on the screen and enter its device key." });
-  else if (now.getTime() - seen >= ONLINE_WINDOW_MS) {
-    const minutes = Math.round((now.getTime() - seen) / 60_000);
-    reasons.push({ code: "offline", level: minutes > 60 ? "problem" : "attention", text: `Offline for ${minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} minutes`}.`, fix: "Check the screen has power and internet, then reload the player." });
-  }
-  if (screen.lastReport?.canVerify === false) reasons.push({ code: "cannot_verify", level: "problem", text: "The player can't check approval signatures, so it plays nothing.", fix: "Use a current browser on the screen; it needs Ed25519 support." });
   const permit = permitStatus(screen, now);
   if (permit === "missing") reasons.push({ code: "permit_missing", level: "problem", text: "No permit on file, so no ad can be approved for it.", fix: "Add the permit number and expiry date." });
   else if (permit === "unchecked") reasons.push({ code: "permit_unchecked", level: "attention", text: "The permit is waiting for a government check, so brands can't book this screen yet.", fix: "Nothing to do; you'll get an email when it's checked." });
   else if (permit === "refused") reasons.push({ code: "permit_refused", level: "problem", text: `The government did not accept the permit${screen.permitReviewNote ? `: ${screen.permitReviewNote}` : "."}`, fix: "Correct the permit number or expiry date so it's checked again." });
   else if (permit === "expired") reasons.push({ code: "permit_expired", level: "problem", text: `The permit ended on ${screen.permitExpiresOn}.`, fix: "Renew the permit and update its expiry date." });
   else if (screen.permitExpiresOn && screen.permitExpiresOn <= uaeToday(new Date(now.getTime() + 30 * DAY_MS))) reasons.push({ code: "permit_expiring", level: "attention", text: `The permit ends on ${screen.permitExpiresOn}.`, fix: "Start the renewal now so ads don't stop." });
+  return reasons;
+}
+
+export function healthReasons(screen: ScreenRecord, approvals: ApprovalRecord[], totals: PlayTotal[], now = new Date(), printed = false): HealthReason[] {
+  const reasons: HealthReason[] = [];
+  const seen = screen.lastSeenAt ? Date.parse(screen.lastSeenAt) : null;
+  // A printed billboard has no player: only its permit matters here. Its posters are tracked as print jobs.
+  if (printed) return permitReasons(screen, now);
+  if (seen === null) reasons.push({ code: "never_connected", level: "problem", text: "This screen has never connected.", fix: "Open the player link on the screen and enter its device key." });
+  else if (now.getTime() - seen >= ONLINE_WINDOW_MS) {
+    const minutes = Math.round((now.getTime() - seen) / 60_000);
+    reasons.push({ code: "offline", level: minutes > 60 ? "problem" : "attention", text: `Offline for ${minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} minutes`}.`, fix: "Check the screen has power and internet, then reload the player." });
+  }
+  if (screen.lastReport?.canVerify === false) reasons.push({ code: "cannot_verify", level: "problem", text: "The player can't check approval signatures, so it plays nothing.", fix: "Use a current browser on the screen; it needs Ed25519 support." });
+  reasons.push(...permitReasons(screen, now));
   const active = approvals.filter((a) => a.status === "active" && a.claims.screens.includes(screen.id) && Date.parse(a.claims.validFrom) <= now.getTime() && Date.parse(a.claims.validTo) > now.getTime());
   const own = totals.filter((total) => total.screenId === screen.id);
   const playedRecently = own.some((total) => total.outcome === "played" && now.getTime() - Date.parse(total.lastPlayedAt) < DAY_MS);
@@ -270,11 +282,12 @@ export async function screenHealth(session: SessionClaims) {
   const now = new Date();
   const [all, approvals, totals] = await Promise.all([store.listScreens(), store.listApprovals(), store.playTotals({ from: new Date(now.getTime() - 7 * DAY_MS).toISOString() })]);
   const screens = space === "owners" ? all.filter((screen) => screen.ownerOrganizationId === session.organizationId) : all;
+  const printed = new Set((await recordStore().list<Listing>("listing", { limit: 2_000 })).filter((row) => isPrinted(row.data.details)).map((row) => row.id));
   const rows = screens.map((screen) => {
-    const reasons = healthReasons(screen, approvals, totals, now);
+    const reasons = healthReasons(screen, approvals, totals, now, printed.has(screen.id));
     const state = reasons.some((r) => r.level === "problem") ? "problem" : reasons.length ? "attention" : "good";
     const played = totals.filter((total) => total.screenId === screen.id && total.outcome === "played");
-    return { id: screen.id, name: screen.name, area: screen.area, owner: screen.ownerOrganizationName, state, reasons, lastSeenAt: screen.lastSeenAt, playsThisWeek: played.reduce((sum, total) => sum + total.plays, 0) };
+    return { id: screen.id, name: screen.name, area: screen.area, owner: screen.ownerOrganizationName, format: printed.has(screen.id) ? "printed" : "digital", state, reasons, lastSeenAt: screen.lastSeenAt, playsThisWeek: played.reduce((sum, total) => sum + total.plays, 0) };
   }).sort((a, b) => ["problem", "attention", "good"].indexOf(a.state) - ["problem", "attention", "good"].indexOf(b.state) || a.name.localeCompare(b.name));
   const counts = { good: rows.filter((r) => r.state === "good").length, attention: rows.filter((r) => r.state === "attention").length, problem: rows.filter((r) => r.state === "problem").length };
   const fallback = {

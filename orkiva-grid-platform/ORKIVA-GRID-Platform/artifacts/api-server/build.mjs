@@ -167,6 +167,10 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     path.resolve(artifactDir, "../../lib/db/migrations/0012_append_only_records.sql"),
     path.resolve(distDir, "0012_append_only_records.sql"),
   );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0013_printed_boards_and_links.sql"),
+    path.resolve(distDir, "0013_printed_boards_and_links.sql"),
+  );
 }
 
 buildAll().catch((err) => {

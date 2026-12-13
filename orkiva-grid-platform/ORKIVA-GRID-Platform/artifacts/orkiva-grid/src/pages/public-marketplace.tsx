@@ -42,6 +42,8 @@ type PublicMarketplaceSite = {
   latitude?: number;
   longitude?: number;
   country?: string;
+  format?: "digital" | "printed";
+  minDays?: number;
 };
 
 type PublicMarketplaceResponse = {
@@ -97,7 +99,8 @@ function ScreenCard({ site, onMap }: { site: PublicMarketplaceSite; onMap: () =>
         <dl className="ox-facts">
           {site.dailyViews ? <div><dt><Users size={13} /> People a day</dt><dd>{compact(site.dailyViews)}</dd></div> : null}
           {site.size ? <div><dt><Maximize2 size={13} /> Size</dt><dd>{site.size}</dd></div> : null}
-          <div><dt><CalendarClock size={13} /> Free slots</dt><dd>{slots ? `${slots.free} of ${slots.total}` : full ? "None" : "Ask"}</dd></div>
+          {site.format === "printed" ? <div><dt><CalendarClock size={13} /> Shortest booking</dt><dd>{site.minDays ?? 7} days</dd></div>
+          : <div><dt><CalendarClock size={13} /> Free slots</dt><dd>{slots ? `${slots.free} of ${slots.total}` : full ? "None" : "Ask"}</dd></div>}
         </dl>
         {slots && (
           <div className="ox-meter" role="img" aria-label={`${slots.free} of ${slots.total} slots free`}>

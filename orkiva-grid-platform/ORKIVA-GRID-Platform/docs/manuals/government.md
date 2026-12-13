@@ -11,9 +11,10 @@ Online version: https://digital.orkiva.io/guides/government
 1. [Your access](#access)
 2. [Check permits](#permits)
 3. [Approve or refuse ads](#ads)
-4. [Live view and pulling an ad](#live)
-5. [Emergency messages](#emergency)
-6. [Reports](#reports)
+4. [Websites behind QR codes](#websites)
+5. [Live view and pulling an ad](#live)
+6. [Emergency messages](#emergency)
+7. [Reports](#reports)
 
 <a id="access"></a>
 ## 1. Your access
@@ -40,22 +41,28 @@ Good to know:
 2. Look at the ad, its screens and its dates.
 3. Press Approve, or Refuse with a reason the brand will read. Every decision is signed and kept in a record that can't be changed.
 
+<a id="websites"></a>
+## 4. Websites behind QR codes
+
+1. If a brand adds a website, it shows on the ad under Website behind the QR codes.
+2. Approving the ad approves that page too. The short links only forward while the ad stays approved.
+
 <a id="live"></a>
-## 4. Live view and pulling an ad
+## 5. Live view and pulling an ad
 
 1. Open Live view to see every screen in your country and what it is playing.
 2. To take an ad down, find it and press Pull. Every screen showing it stops within seconds.
 3. The pull is written to the same tamper-proof record. Use the record check to confirm nothing was changed.
 
 <a id="emergency"></a>
-## 5. Emergency messages
+## 6. Emergency messages
 
 1. Open Emergency messages.
 2. Write a short headline and message, in Arabic too if you like, choose the areas (or all screens) and how long it shows.
 3. Confirm. It appears over the ads on those screens within seconds, signed so screens know it came from you. Press End now to stop it early.
 
 <a id="reports"></a>
-## 6. Reports
+## 7. Reports
 
 1. Open Reports for screens, permits, approvals and plays by area.
 2. The revenue section shows the government's share of ORKIVA's fees in your country.
