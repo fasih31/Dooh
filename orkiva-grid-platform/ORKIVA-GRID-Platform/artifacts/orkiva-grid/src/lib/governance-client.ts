@@ -7,11 +7,25 @@ export type ScreenView = {
   id: string; name: string; area: string; venue: string; ownerOrganizationId: string; ownerOrganizationName: string;
   permitRef: string | null; permitExpiresOn: string | null; registeredAt: string; registeredBy: string; lastSeenAt: string | null;
   lastReport: { playingTid: string | null; playerVersion: string | null; canVerify: boolean | null } | null;
-  online: boolean; liveConnection: boolean; permitStatus: 'valid' | 'expired' | 'missing'; activeApprovals: number;
+  online: boolean; liveConnection: boolean; permitStatus: 'valid' | 'expired' | 'missing' | 'unchecked' | 'refused'; activeApprovals: number;
+  permitReview?: 'pending' | 'accepted' | 'refused'; permitReviewNote?: string | null;
+  country?: CountryCode; permitFile?: PermitFileInfo | null;
+};
+export type CountryCode = 'AE' | 'SA' | 'QA';
+export type PermitFileInfo = { name: string; mime: string; size: number; uploadedAt: string };
+/** A permit document picked in a form, read as a data URL so it travels with the request. */
+export type PermitUpload = { name: string; dataUrl: string };
+export type PermitCheck = { id: string; ok: boolean | null; title: string; detail: string };
+export type PermitToCheck = {
+  id: string; name: string; area: string; venue: string; ownerOrganizationName: string; country: CountryCode; countryName: string;
+  permitRef: string | null; permitExpiresOn: string | null; registeredAt: string; file: PermitFileInfo | null; checks: PermitCheck[]; flagged: number;
 };
 export type ApprovalClaims = {
   tid: string; kid: string; creativeId: string; creativeSha256: string; title: string; screens: string[]; validFrom: string; validTo: string;
   dailyHours?: { start: string; end: string }; permitRef?: string; campaignId?: string; issuedBy: { name: string; organization: string }; issuedAt: string;
+  moment?: { action: 'show' | 'pause' | 'boost'; conditions: { signal: string; op: string; value: number | string | boolean }[]; description: string };
+  liveLine?: { template: string; position: 'top' | 'bottom' };
+  utcOffsetMinutes?: number;
 };
 export type ApprovalView = {
   tid: string; claims: ApprovalClaims; status: 'active' | 'pulled'; issuedBy: string; issuedAt: string;
@@ -42,8 +56,33 @@ export const getOverview = () => request<Overview>('/api/governance/overview');
 export const getLedger = (screenId?: string) => request<{ entries: LedgerEntry[] }>(`/api/governance/ledger${screenId ? `?screenId=${encodeURIComponent(screenId)}` : ''}`);
 export const verifyLedger = () => post<ChainCheck>('/api/governance/ledger/verify', {});
 export const listCreatives = () => request<{ creatives: CreativeSummary[] }>('/api/governance/creatives');
-export const registerScreen = (input: { name: string; area: string; venue?: string; permitRef?: string; permitExpiresOn?: string; ownerOrganizationName?: string }) =>
+export const registerScreen = (input: { name: string; area: string; venue?: string; country?: CountryCode; permitRef?: string; permitExpiresOn?: string; permitFile?: PermitUpload; ownerOrganizationName?: string }) =>
   post<{ screen: ScreenView; deviceKey: string }>('/api/governance/screens', input);
+export const updatePermit = (screenId: string, input: { permitRef: string; permitExpiresOn: string; permitFile?: PermitUpload }) =>
+  post<ScreenView>(`/api/governance/screens/${encodeURIComponent(screenId)}/permit`, input);
+export const reviewPermit = (screenId: string, decision: 'accept' | 'refuse', note = '') =>
+  post<ScreenView>(`/api/governance/screens/${encodeURIComponent(screenId)}/permit-review`, { decision, note });
+/** Reads the number and expiry out of a permit PDF on the platform, so the form can fill itself. Nothing is saved. */
+export const readPermit = (permitFile: PermitUpload) => post<{ permitRef: string | null; expiresOn: string | null; readable: boolean; note: string }>('/api/governance/permit-read', { permitFile });
+export const getPermitsToCheck = () => request<{ permits: PermitToCheck[] }>('/api/governance/permits');
+/** The permit document as a local link, fetched with the reviewer's session so it never needs a public address. */
+export async function openPermitFile(screenId: string): Promise<{ url: string; mime: string }> {
+  const response = await fetch(apiUrl(`/api/governance/screens/${encodeURIComponent(screenId)}/permit-file`), { headers: getWorkspaceRequestHeaders() });
+  if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? 'The permit file could not be opened');
+  const blob = await response.blob();
+  return { url: URL.createObjectURL(blob), mime: blob.type };
+}
+/** Reads a picked file for upload, refusing anything that isn't a PDF or photo under 8 MB. */
+export function readPermitUpload(file: File): Promise<PermitUpload> {
+  if (!['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return Promise.reject(new Error('Attach the permit as a PDF or a photo'));
+  if (file.size > 8 * 1024 * 1024) return Promise.reject(new Error('The permit file must be under 8 MB'));
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name: file.name, dataUrl: String(reader.result) });
+    reader.onerror = () => reject(new Error('The file could not be read'));
+    reader.readAsDataURL(file);
+  });
+}
 export const uploadCreative = (input: { title: string; dataUrl: string }) => post<CreativeSummary>('/api/governance/creatives', input);
 export const issueApproval = (input: { creativeId: string; screens: string[]; validFrom?: string; validTo: string; dailyHours?: { start: string; end: string }; permitRef?: string }) =>
   post<ApprovalView>('/api/governance/approvals', input);
@@ -55,6 +94,10 @@ export type ManifestItem = { tid: string; token: string; title: string; mediaPat
 export type Manifest = {
   screen: { id: string; name: string; area: string; permitStatus: string }; serverTime: string;
   signingKey: { alg: 'Ed25519'; kid: string; x: string }; items: ManifestItem[]; pulled: string[];
+  /** Live emergency messages for this screen, each signed like an approval. */
+  alerts?: Array<{ aid: string; token: string }>;
+  /** Live values for approved live text, sent only when an ad here uses them. */
+  live?: { temperature: number | null; time: string | null; iftarMinutes: number | null; score: string | null };
 };
 
 export function deviceFetch(deviceKey: string, path: string, init?: RequestInit) {

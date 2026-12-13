@@ -1,0 +1,74 @@
+# ORKIVA GRID on the organisation's own servers: database, API and website.
+# 1. cp deploy/onprem/.env.onprem.example deploy/onprem/.env and fill it in.
+# 2. docker compose -f deploy/onprem/docker-compose.yml --env-file deploy/onprem/.env up -d --build
+# 3. Put the organisation's TLS proxy or load balancer in front of port 8080.
+name: orkiva-grid
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: orkiva
+      POSTGRES_USER: orkiva
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - orkiva-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orkiva -d orkiva"]
+      interval: 10s
+      retries: 10
+    networks: [internal]
+
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/onprem/Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "5000"
+      DATABASE_URL: postgres://orkiva:${DB_PASSWORD}@db:5432/orkiva
+      DB_SSL: "false"
+      ORKIVA_AUTO_MIGRATE: "true"
+      ORKIVA_TRUST_PROXY: "1"
+      PUBLIC_API_URL: ${PUBLIC_SITE_URL}
+      ORKIVA_ALLOWED_ORIGINS: ${PUBLIC_SITE_URL}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [internal, outbound]
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/onprem/Dockerfile.web
+      args:
+        PUBLIC_SITE_URL: ${PUBLIC_SITE_URL}
+        VITE_MAP_STYLE_URL: ${VITE_MAP_STYLE_URL:-}
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      MAP_ORIGINS: ${MAP_ORIGINS:-}
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    security_opt: ["no-new-privileges:true"]
+    # "public" lets people reach port 8080; "internal" lets nginx reach the API.
+    networks: [internal, public]
+
+networks:
+  # The database has no route outside this network.
+  internal:
+    internal: true
+  public: {}
+  # Only the API joins this one, for email, the sign-in server and payments.
+  # Remove it from the API if those all live inside the organisation's network too.
+  outbound: {}
+
+volumes:
+  orkiva-db:

@@ -404,26 +404,25 @@ export function MobileCommandCenter() {
 
   return (
     <div className="mx-auto max-w-xl pb-3" data-testid="mobile-command-center">
-      <section className="relative overflow-hidden rounded-[28px] border border-white/[.09] bg-[#0b0d18] p-5 text-white shadow-2xl">
-        <div className="absolute -right-16 -top-20 h-48 w-48 rounded-full bg-[#7457ff]/25 blur-3xl" />
+      <section className="relative overflow-hidden rounded-[28px] border border-border bg-card p-5 text-foreground shadow-2xl">
         <div className="relative">
           <div className="flex items-center justify-between">
-            <div className="font-mono text-[8px] uppercase tracking-[.17em] text-[#8f7aff]">
+            <div className="text-[12px] text-accent">
               MOBILE COMMAND / {session.profile}
             </div>
             <span
-              className={`flex items-center gap-1.5 rounded-full px-2 py-1 font-mono text-[7px] ${online ? "bg-[#2dd4bf]/10 text-[#2dd4bf]" : "bg-amber-500/10 text-amber-300"}`}
+              className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[12px] ${online ? "bg-emerald-500/10 text-emerald-600": "bg-amber-500/10 text-amber-300"}`}
             >
               {online ? <Wifi size={10} /> : <WifiOff size={10} />}
               {online ? "LIVE" : "OFFLINE SAFE"}
             </span>
           </div>
-          <h1 className="mt-5 text-[30px] font-extrabold leading-[.98] tracking-[-.055em]">
+          <h1 className="mt-5 text-[30px] font-semibold leading-[.98] tracking-[-.02em]">
             Good morning,
             <br />
             {identity.name.split(" ")[0]}.
           </h1>
-          <p className="mt-3 max-w-sm text-[10px] leading-5 text-white/45">
+          <p className="mt-3 max-w-sm text-[13px] leading-5 text-muted-foreground">
             {session.organizationName} · {session.role}. Actions stay inside
             this active perspective.
           </p>
@@ -446,10 +445,7 @@ export function MobileCommandCenter() {
 
       <div className="mt-6 flex items-center justify-between">
         <div>
-          <div className="font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground">
-            ONE-HANDED ACTIONS
-          </div>
-          <h2 className="mt-1 text-[17px] font-extrabold">
+          <h2 className="mt-1 text-[17px] font-semibold">
             What needs you now
           </h2>
         </div>
@@ -471,8 +467,8 @@ export function MobileCommandCenter() {
             </span>
             <div className="mt-5 flex items-end justify-between gap-2">
               <div>
-                <div className="text-[12px] font-extrabold">{action.label}</div>
-                <div className="mt-1 text-[8px] text-muted-foreground">
+                <div className="text-[12px] font-semibold">{action.label}</div>
+                <div className="mt-1 text-[12px] text-muted-foreground">
                   {action.detail}
                 </div>
               </div>
@@ -491,10 +487,10 @@ export function MobileCommandCenter() {
             <ShieldCheck size={16} />
           </span>
           <div>
-            <div className="text-[11px] font-extrabold">
+            <div className="text-[13px] font-semibold">
               Secure by active perspective
             </div>
-            <p className="mt-1 text-[9px] leading-4 text-muted-foreground">
+            <p className="mt-1 text-[12px] leading-4 text-muted-foreground">
               The PWA never caches authenticated API responses. Reconnect to
               validate authority before reading live data or changing state.
             </p>
@@ -508,7 +504,7 @@ export function MobileCommandCenter() {
               setInstalled(result === "accepted" || isStandalonePwa());
             }}
             disabled={!installable}
-            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-[10px] font-bold text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground"
+            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-[13px] font-semibold text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground"
           >
             <Download size={14} />
             {installable
@@ -594,12 +590,12 @@ function Pulse({
   live?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-white/[.08] bg-white/[.025] p-3">
-      <div className="font-mono text-[6px] uppercase tracking-[.12em] text-white/30">
+    <div className="rounded-xl border border-border bg-muted/50 p-3">
+      <div className="text-[6px] text-muted-foreground">
         {label}
       </div>
       <div
-        className={`mt-2 font-mono text-[17px] ${live ? "text-[#2dd4bf]" : "text-white"}`}
+        className={`mt-2 text-[17px] ${live ? "text-emerald-600": "text-foreground"}`}
       >
         {value}
       </div>

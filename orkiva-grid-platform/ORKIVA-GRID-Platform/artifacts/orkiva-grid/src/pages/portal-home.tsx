@@ -75,7 +75,7 @@ type PortalCopy = Pick<
 const portalCopy: Record<PortalId, PortalCopy> = {
   advertiser: {
     eyebrow: "ADVERTISER / COMMAND CENTER",
-    title: "Your media workspace is ready.",
+    title: "Your ads.",
     description:
       "Campaigns, approvals, investment and evidence are limited to your verified organization.",
     action: "Build campaign",
@@ -87,7 +87,7 @@ const portalCopy: Record<PortalId, PortalCopy> = {
   },
   agency: {
     eyebrow: "AGENCY / CLIENT PORTFOLIO",
-    title: "Your assigned client work is in view.",
+    title: "Your clients' ads.",
     description:
       "Plans, approvals, delivery and commercial health stay inside assigned client relationships.",
     action: "Create client plan",
@@ -99,11 +99,11 @@ const portalCopy: Record<PortalId, PortalCopy> = {
   },
   publisher: {
     eyebrow: "MY SCREENS / REVENUE",
-    title: "Your screens, bookings, and payouts are in one place.",
+    title: "Your screens and money.",
     description:
       "See what is available, approve suitable advertising, check screen health, and follow venue revenue.",
     action: "Add a screen",
-    actionHref: "/screenos/publisher/assets/new",
+    actionHref: "/listings",
     boardEyebrow: "NETWORK INVENTORY",
     boardTitle: "Asset yield and availability",
     boardHref: "/screenos/publisher",
@@ -111,7 +111,7 @@ const portalCopy: Record<PortalId, PortalCopy> = {
   },
   creative: {
     eyebrow: "CREATIVE / PRODUCTION",
-    title: "Creative work is ready to advance.",
+    title: "Your ad designs.",
     description:
       "Build, localize, pre-check and route creative without crossing approval authority.",
     action: "Open Creative Studio",
@@ -123,7 +123,7 @@ const portalCopy: Record<PortalId, PortalCopy> = {
   },
   approver: {
     eyebrow: "CLIENT APPROVAL / DECISIONS",
-    title: "Decisions requiring your authority are isolated here.",
+    title: "Things waiting for your OK.",
     description:
       "Budget, inventory, creative and activation include impact and evidence before you decide.",
     action: "Review next decision",
@@ -135,7 +135,7 @@ const portalCopy: Record<PortalId, PortalCopy> = {
   },
   finance: {
     eyebrow: "FINANCE / SETTLEMENT",
-    title: "Evidence-linked finance is ready for review.",
+    title: "Money in and out.",
     description:
       "Reconcile media, fees, evidence and exceptions before funds move.",
     action: "Open finance",
@@ -147,7 +147,7 @@ const portalCopy: Record<PortalId, PortalCopy> = {
   },
   operations: {
     eyebrow: "NOC / LIVE OPERATIONS",
-    title: "Live operations are inside the control boundary.",
+    title: "Screens right now.",
     description:
       "Fleet, campaign, integration, queue and evidence health with safe operational actions.",
     action: "Open incident desk",
@@ -159,99 +159,99 @@ const portalCopy: Record<PortalId, PortalCopy> = {
   },
   compliance: {
     eyebrow: "COMPLIANCE / POLICY",
-    title: "Policy reviews are prioritized by risk.",
+    title: "Reviews, riskiest first.",
     description:
-      "Content, market, privacy and evidence decisions retain rationale and audit context.",
-    action: "Open review queue",
+      "Every decision keeps its reason and is recorded.",
+    action: "Start reviewing",
     actionHref: "/screenos/transactions",
     boardEyebrow: "POLICY REVIEW",
-    boardTitle: "Assigned review queue",
+    boardTitle: "Reviews",
     boardHref: "/screenos/transactions",
-    queueTitle: "Policy signals",
+    queueTitle: "Recent decisions",
   },
   "ai-admin": {
     eyebrow: "AI CONTROL / AUTHORITY",
-    title: "AI authority is visible and bounded.",
+    title: "What the AI may do.",
     description:
-      "Model access, tools, autonomy, thresholds and human escalation share one control plane.",
-    action: "Review authority policy",
+      "See and set what the AI can suggest, and when a person must decide.",
+    action: "See AI rules",
     actionHref: "/screenos/control",
     boardEyebrow: "AGENT AUTHORITY",
-    boardTitle: "Policy-constrained automation",
+    boardTitle: "AI rules",
     boardHref: "/screenos/control",
-    queueTitle: "AI governance",
+    queueTitle: "Recent AI actions",
   },
   "workspace-admin": {
     eyebrow: "ORGANIZATION ADMIN / ACCESS",
-    title: "People and authority remain explicit.",
+    title: "People and access.",
     description:
-      "Assign practical profiles, review combined authority and keep each active perspective isolated.",
-    action: "Manage access profiles",
+      "Invite people and choose what each one can do.",
+    action: "Manage people",
     actionHref: "/workspace",
     boardEyebrow: "MEMBERSHIP CONTROL",
-    boardTitle: "Organization access posture",
+    boardTitle: "People",
     boardHref: "/workspace",
-    queueTitle: "Access governance",
+    queueTitle: "Recent access changes",
   },
   admin: {
     eyebrow: "PLATFORM ADMIN / CONTROL",
-    title: "The platform control plane is operating.",
+    title: "Everything on the platform.",
     description:
-      "Supply, demand, AI, finance, risk and infrastructure are visible without tenant impersonation.",
+      "Screens, bookings, money, AI and security in one place.",
     action: "Manage organizations",
     actionHref: "/workspace",
     boardEyebrow: "PLATFORM OPERATIONS",
-    boardTitle: "Domain health",
+    boardTitle: "Platform health",
     boardHref: "/screenos",
-    queueTitle: "Platform controls",
+    queueTitle: "Recent changes",
   },
 };
 
 const roleCopy: Record<string, Partial<PortalCopy>> = {
   "Advertiser — Individual / SMB": {
     eyebrow: "SMB ADVERTISER / LOCAL GROWTH",
-    title: "Your next local campaign is ready to shape.",
+    title: "Your next ad.",
     description:
       "Start from a business goal, compare clear packages and keep every decision understandable.",
     action: "Plan a local campaign",
   },
   "Advertiser — Brand": {
     eyebrow: "BRAND / PORTFOLIO",
-    title: "Your brand portfolio is in one governed view.",
+    title: "All your brands.",
     description:
       "Coordinate campaigns, variants, approvals and evidence across brand and market teams.",
     action: "Create brand campaign",
   },
   "Advertiser — Enterprise": {
     eyebrow: "ENTERPRISE / GLOBAL CONTROL",
-    title: "Your markets remain separated by policy.",
+    title: "Your countries.",
     description:
       "Global visibility respects market, currency, data, approval and AI authority boundaries.",
     action: "Open market planner",
   },
   "Agency User": {
     eyebrow: "AGENCY / ASSIGNED WORK",
-    title: "Only your assigned client work is visible.",
+    title: "Your clients' ads.",
     description:
       "Plans, campaigns and approvals follow the client relationships granted by agency policy.",
   },
   "Agency Administrator": {
     eyebrow: "AGENCY ADMIN / GOVERNANCE",
-    title: "Agency workspace boundaries are visible.",
+    title: "Your agency.",
     description:
       "Review assigned client work while team, billing and integration policy remain controlled.",
   },
   "Publisher / Media Owner": {
     eyebrow: "MEDIA OWNER / PORTFOLIO",
-    title: "Your media portfolio is ready for executive review.",
+    title: "Your screens.",
   },
   "Publisher Administrator": {
     eyebrow: "PUBLISHER ADMIN / CONTROL",
-    title: "Network access and inventory policy are in view.",
+    title: "Your network.",
   },
   "Venue Owner / Partner": {
     eyebrow: "BUILDING OWNER / DIRECT ADVERTISING",
-    title: "Your venue advertising is ready to manage.",
+    title: "Ads in your building.",
     description:
       "See every screen, approve content that suits your venue, manage open slots, and follow what you will be paid.",
     action: "See my screens",
@@ -259,29 +259,29 @@ const roleCopy: Record<string, Partial<PortalCopy>> = {
   },
   "Finance / Billing User": {
     eyebrow: "ADVERTISER FINANCE / BILLING",
-    title: "Your organization billing state is ready for review.",
+    title: "Your bills.",
   },
   "ORKIVA Finance Admin": {
     eyebrow: "PLATFORM FINANCE / OPERATIONS",
-    title: "Platform settlement is visible with evidence state.",
+    title: "Platform money.",
   },
   "Compliance Reviewer": {
     eyebrow: "COMPLIANCE REVIEWER / ASSIGNED QUEUE",
-    title: "Only assigned policy reviews are shown.",
+    title: "Your reviews.",
   },
   "Support Agent": {
     eyebrow: "SUPPORT / CUSTOMER OPERATIONS",
-    title: "Customer escalations are linked to operational context.",
+    title: "Customer questions.",
   },
   "Internal ORKIVA Admin": {
     eyebrow: "INTERNAL ADMIN / TENANT OPERATIONS",
-    title: "Tenant operations are available through assigned authority.",
+    title: "Customer workspaces you look after.",
   },
   "Super Admin": {
     eyebrow: "ORKIVA OWNER / PLATFORM CONTROL",
-    title: "Your complete platform is in view.",
+    title: "Everything on the platform.",
     description:
-      "Organizations, marketplace, operations, finance, AI, security and evidence are available from one owner control plane. Critical actions remain explicitly confirmed and audited.",
+      "Screens, bookings, money, AI and security in one place. Big changes ask you to confirm and are recorded.",
   },
 };
 
@@ -448,8 +448,8 @@ const quickActions: Record<PortalId, QuickAction[]> = {
     },
     {
       label: "Add a screen",
-      detail: "Create a listing for verification.",
-      href: "/screenos/publisher/assets/new",
+      detail: "Add a screen, then set its price.",
+      href: "/listings",
       icon: Gauge,
     },
     {
@@ -571,52 +571,52 @@ const quickActions: Record<PortalId, QuickAction[]> = {
   ],
   compliance: [
     {
-      label: "Review pending items",
-      detail: "Start with the highest-risk decision.",
+      label: "Review waiting items",
+      detail: "The riskiest ones come first.",
       href: "/screenos/transactions",
       icon: FileCheck2,
     },
     {
-      label: "Inspect creative",
-      detail: "Check content, market, and venue rules.",
+      label: "Check ad designs",
+      detail: "Against country and venue rules.",
       href: "/studio",
       icon: Sparkles,
     },
     {
-      label: "Verify screen listings",
-      detail: "Review inventory before publication.",
+      label: "Check screen listings",
+      detail: "Before brands can book them.",
       href: "/screenos/publisher",
       icon: Monitor,
     },
     {
-      label: "Review data rights",
-      detail: "Handle privacy and evidence requests.",
+      label: "Privacy requests",
+      detail: "Download and deletion requests.",
       href: "/app/trust",
       icon: ShieldCheck,
     },
   ],
   "ai-admin": [
     {
-      label: "Review AI limits",
-      detail: "See what models may recommend or do.",
+      label: "AI rules",
+      detail: "What the AI may suggest.",
       href: "/screenos/control",
       icon: ShieldCheck,
     },
     {
-      label: "Test planning",
-      detail: "Evaluate output before wider use.",
+      label: "Try the planner",
+      detail: "See what it suggests.",
       href: "/planner",
       icon: Sparkles,
     },
     {
-      label: "Review data terms",
-      detail: "Check permitted inputs and retention.",
+      label: "What the AI may read",
+      detail: "And how long it's kept.",
       href: "/app/trust",
       icon: FileCheck2,
     },
     {
-      label: "Inspect AI history",
-      detail: "Trace model and human actions.",
+      label: "AI history",
+      detail: "Every suggestion and who decided.",
       href: "/activity",
       icon: Activity,
     },
@@ -624,19 +624,19 @@ const quickActions: Record<PortalId, QuickAction[]> = {
   "workspace-admin": [
     {
       label: "Manage people",
-      detail: "Invite members and assign job profiles.",
+      detail: "Invite people and set their role.",
       href: "/workspace",
       icon: Users,
     },
     {
-      label: "Check sign-in security",
-      detail: "Review identity and session controls.",
+      label: "Sign-in safety",
+      detail: "Sign-in codes and sessions.",
       href: "/app/trust",
       icon: ShieldCheck,
     },
     {
-      label: "Review access history",
-      detail: "See permission and membership changes.",
+      label: "Access history",
+      detail: "Who changed what, and when.",
       href: "/activity",
       icon: Activity,
     },
@@ -1204,22 +1204,22 @@ function screenConfig(
     return {
       ...base,
       title: pending.length
-        ? `${pending.length} policy review${pending.length === 1 ? "" : "s"} need attention.`
-        : "No scoped policy review is waiting.",
+        ? `${pending.length} review${pending.length === 1 ? "" : "s"} waiting.`
+        : "Nothing to review right now.",
       metrics: [
         {
           label: "Open reviews",
           value: String(pending.length),
-          delta: "Assigned organization scope",
+          delta: "Waiting for you",
           icon: FileCheck2,
           tone: pending.length ? "warning" : undefined,
         },
         {
-          label: "Blocked",
+          label: "Refused",
           value: String(
             approvals.filter((item) => item.status === "Rejected").length,
           ),
-          delta: "Explicit policy outcomes",
+          delta: "Turned down",
           icon: ShieldCheck,
         },
         {
@@ -1227,18 +1227,18 @@ function screenConfig(
           value: String(
             approvals.filter((item) => item.status === "Approved").length,
           ),
-          delta: "Audit retained",
+          delta: "Recorded",
           icon: CheckCircle2,
           tone: "live",
         },
         {
-          label: "Policy controls",
+          label: "Rules",
           value: String(state.control.policies.length),
           delta: `${state.control.policies.filter((item) => item.enabled).length} enabled`,
           icon: Gauge,
         },
       ],
-      columns: ["Subject", "Authority", "Signal", "Due"],
+      columns: ["Item", "Who decides", "Status", "Due"],
       rows: approvals
         .slice(0, 6)
         .map((item) => [
@@ -1278,44 +1278,44 @@ function screenConfig(
       ...base,
       metrics: [
         {
-          label: "Enabled policies",
+          label: "Rules on",
           value: String(enabled.length),
-          delta: `${policies.length} declared controls`,
+          delta: `${policies.length} rules in all`,
           icon: Sparkles,
           tone: enabled.length ? "live" : undefined,
         },
         {
-          label: "Human approval",
+          label: "Need a person",
           value: String(
             policies.filter((item) => item.approval.toLowerCase() !== "none")
               .length,
           ),
-          delta: "Policy-required gates",
+          delta: "A person must decide",
           icon: Users,
         },
         {
-          label: "Escalations",
+          label: "Sent to a person",
           value: String(escalations.length),
-          delta: "Visible audit events",
+          delta: "Recently",
           icon: TriangleAlert,
           tone: escalations.length ? "warning" : undefined,
         },
         {
-          label: "Kill switch",
-          value: state.control.killSwitch,
-          delta: `Autonomy: ${state.control.autonomy}`,
+          label: "Emergency stop",
+          value: state.control.killSwitch === "Armed" ? "Ready" : state.control.killSwitch,
+          delta: `AI mode: ${state.control.autonomy}`,
           icon: ShieldCheck,
           tone: "live",
         },
       ],
-      columns: ["Policy", "Mode", "Authority limit", "State"],
+      columns: ["Rule", "Mode", "Limit", "State"],
       rows: policies
         .slice(0, 6)
         .map((item) => [
           item.name,
           item.mode,
           item.limit,
-          item.enabled ? "Enabled" : "Disabled",
+          item.enabled ? "On" : "Off",
         ]),
       intelligence: policies
         .filter((item) => ["High", "Critical"].includes(item.risk))
@@ -1456,7 +1456,8 @@ export function PortalHome({
 
   const copy = {
     ...portalCopy[expectedPortal],
-    ...(roleCopy[session.role] ?? {}),
+    // A Super Admin opening a specialist area (AI, reviews, people) sees that area's words, not the platform-wide ones.
+    ...(session.role === "Super Admin" && expectedPortal !== "admin" ? {} : roleCopy[session.role] ?? {}),
   };
   const config = usesGrid
     ? gridConfig(copy, overviewQuery.data, expectedPortal, session)
@@ -1471,23 +1472,20 @@ export function PortalHome({
     <div className="mx-auto max-w-[1500px]" data-portal={expectedPortal}>
       <div className="mb-7 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
         <div>
-          <div className="font-mono text-[10px] uppercase tracking-[.18em] text-primary">
-            {config.eyebrow}
-          </div>
-          <h1 className="mt-2 text-[clamp(27px,4vw,42px)] font-extrabold tracking-[-.06em]">
+          <h1 className="mt-2 text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
             {config.title}
           </h1>
           <p className="mt-2 max-w-3xl text-[14px] leading-6 text-muted-foreground">
             {config.description}
           </p>
-          <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 font-mono text-[9px] uppercase tracking-[.1em] text-muted-foreground">
-            <ShieldCheck size={11} className="text-[#2dd4bf]" />
+          <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-[12px] text-muted-foreground">
+            <ShieldCheck size={11} className="text-emerald-600" />
             {session.organizationName} / {session.role}
           </div>
         </div>
         <Link
           href={config.actionHref}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-extrabold text-primary-foreground shadow-[0_12px_28px_hsl(var(--primary)/.18)]"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground shadow-[0_12px_28px_hsl(var(--primary)/.18)]"
         >
           {config.action} <ArrowRight size={13} />
         </Link>
@@ -1496,35 +1494,25 @@ export function PortalHome({
       <section className="mb-5" data-testid="role-start-here">
         <div className="mb-3 flex items-end justify-between gap-4">
           <div>
-            <div className="font-mono text-[10px] uppercase tracking-[.16em] text-primary">
-              START HERE
-            </div>
-            <h2 className="mt-1 text-lg font-extrabold tracking-[-.035em]">
+            <h2 className="mt-1 text-lg font-semibold tracking-[-.035em]">
               What do you need to do?
             </h2>
           </div>
-          <span className="hidden text-[12px] text-muted-foreground sm:block">
-            Choose one task; the workspace keeps your role and organization in
-            scope.
-          </span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {quickActions[expectedPortal].map((item, index) => (
             <Link
               key={item.label}
               href={item.href}
-              className="group flex min-h-[116px] items-start gap-3 rounded-xl border border-card-border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-md"
+              className="group flex items-start gap-3 rounded-xl border border-card-border bg-card p-4 transition hover:bg-muted/50"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground">
-                <item.icon size={18} />
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground/70">
+                <item.icon size={17} strokeWidth={1.6} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="text-[14px] font-extrabold">
+                  <span className="text-[14px] font-semibold">
                     {item.label}
-                  </span>
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    0{index + 1}
                   </span>
                 </span>
                 <span className="mt-1.5 block text-[12px] leading-5 text-muted-foreground">
@@ -1543,10 +1531,7 @@ export function PortalHome({
         >
           <div className="flex flex-col gap-4 border-b border-sidebar-border px-5 py-5 md:flex-row md:items-center md:justify-between">
             <div>
-              <div className="font-mono text-[10px] uppercase tracking-[.17em] text-sidebar-primary">
-                OWNER CONTROL MAP
-              </div>
-              <h2 className="mt-1 text-xl font-extrabold tracking-[-.035em]">
+              <h2 className="mt-1 text-xl font-semibold tracking-[-.035em]">
                 Every platform domain, without hidden menus
               </h2>
               <p className="mt-2 max-w-3xl text-[12px] leading-5 text-sidebar-foreground/52">
@@ -1555,7 +1540,7 @@ export function PortalHome({
                 impersonation remains separate and must be explicitly assigned.
               </p>
             </div>
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#2dd4bf]/20 bg-[#2dd4bf]/10 px-3 py-2 text-[10px] font-bold text-[#2dd4bf]">
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[13px] font-semibold text-emerald-600">
               <ShieldCheck size={14} />
               Full platform authority
             </span>
@@ -1567,12 +1552,12 @@ export function PortalHome({
                 href={item.href}
                 className="group flex min-h-[118px] items-start gap-3 bg-sidebar p-4 transition hover:bg-sidebar-accent/65"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary/12 text-sidebar-primary transition group-hover:bg-sidebar-primary group-hover:text-white">
-                  <item.icon size={18} />
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary/12 text-sidebar-primary transition group-hover:bg-sidebar-primary group-hover:text-foreground">
+                  <item.icon size={17} strokeWidth={1.6} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-3">
-                    <span className="text-[13px] font-extrabold">
+                    <span className="text-[13px] font-semibold">
                       {item.label}
                     </span>
                     <ChevronRight
@@ -1580,10 +1565,10 @@ export function PortalHome({
                       className="text-sidebar-foreground/24 transition group-hover:translate-x-0.5 group-hover:text-sidebar-primary"
                     />
                   </span>
-                  <span className="mt-1.5 block text-[10px] leading-4 text-sidebar-foreground/48">
+                  <span className="mt-1.5 block text-[13px] leading-4 text-sidebar-foreground/48">
                     {item.detail}
                   </span>
-                  <span className="mt-3 inline-flex rounded-md bg-sidebar-accent px-2 py-1 font-mono text-[8px] uppercase tracking-[.1em] text-sidebar-primary">
+                  <span className="mt-3 inline-flex rounded-md bg-sidebar-accent px-2 py-1 text-[12px] text-sidebar-primary">
                     {item.tone}
                   </span>
                 </span>
@@ -1602,7 +1587,7 @@ export function PortalHome({
             Live organization data is unavailable. No cross-tenant fallback data
             is being shown.
           </span>
-          <button onClick={retry} className="font-bold underline">
+          <button onClick={retry} className="font-semibold underline">
             Retry
           </button>
         </div>
@@ -1628,7 +1613,7 @@ export function PortalHome({
               className="relative overflow-hidden rounded-xl border border-card-border bg-card p-4 shadow-sm"
             >
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[9px] uppercase tracking-[.13em] text-muted-foreground">
+                <span className="text-[12px] text-muted-foreground">
                   {metric.label}
                 </span>
                 <span
@@ -1637,13 +1622,12 @@ export function PortalHome({
                   <metric.icon size={14} />
                 </span>
               </div>
-              <div className="mt-5 font-mono text-[24px] tracking-[-.065em]">
+              <div className="mt-5 text-[24px] tracking-[-.02em]">
                 {metric.value}
               </div>
-              <div className={`mt-1 text-[10px] ${toneClass(metric.tone)}`}>
+              <div className={`mt-1 text-[13px] ${toneClass(metric.tone)}`}>
                 {metric.delta}
               </div>
-              <div className="absolute -bottom-10 -right-8 h-24 w-24 rounded-full border border-primary/[.08]" />
             </div>
           ))}
         </div>
@@ -1653,25 +1637,22 @@ export function PortalHome({
         <section className="overflow-hidden rounded-xl border border-card-border bg-card shadow-sm">
           <div className="flex items-end justify-between border-b border-border px-4 py-4">
             <div>
-              <div className="font-mono text-[9px] uppercase tracking-[.16em] text-muted-foreground">
-                {config.boardEyebrow}
-              </div>
-              <h2 className="mt-1 text-[15px] font-extrabold tracking-[-.035em]">
+              <h2 className="text-[15px] font-semibold tracking-[-.02em]">
                 {config.boardTitle}
               </h2>
             </div>
             <Link
               href={config.boardHref}
-              className="text-[11px] font-bold text-primary"
+              className="text-[13px] font-semibold text-primary"
             >
-              Open full view <ChevronRight size={12} className="inline" />
+              See all <ChevronRight size={12} className="inline" />
             </Link>
           </div>
           <div className="hidden grid-cols-4 gap-3 border-b border-border bg-secondary/35 px-4 py-2.5 md:grid">
             {config.columns.map((column) => (
               <span
                 key={column}
-                className="font-mono text-[9px] uppercase tracking-[.1em] text-muted-foreground"
+                className="text-[12px] text-muted-foreground"
               >
                 {column}
               </span>
@@ -1689,12 +1670,12 @@ export function PortalHome({
                       key={`${cell}-${cellIndex}`}
                       className={
                         cellIndex === 0
-                          ? "text-[12px] font-bold"
+                          ? "text-[12px] font-semibold"
                           : `text-[11px] ${cellIndex === row.length - 1 && toneForStatus(cell) === "live" ? "text-[#2dd4bf]" : "text-muted-foreground"}`
                       }
                     >
                       {cellIndex > 0 && (
-                        <span className="mr-2 font-mono text-[8px] uppercase text-muted-foreground/50 md:hidden">
+                        <span className="mr-2 text-[12px] text-muted-foreground/50 md:hidden">
                           {config.columns[cellIndex]} /
                         </span>
                       )}
@@ -1712,17 +1693,15 @@ export function PortalHome({
                   size={22}
                   className="mx-auto text-muted-foreground"
                 />
-                <div className="mt-3 text-[13px] font-bold">
-                  No records in this verified scope
+                <div className="mt-3 text-[13px] font-semibold">
+                  Nothing here yet
                 </div>
                 <p className="mt-1 text-[12px] text-muted-foreground">
-                  Nothing is assigned to this organization yet. Start with the
-                  primary task above or ask your workspace administrator to
-                  check access.
+                  When there's something for you, it shows up here.
                 </p>
                 <Link
                   href={config.actionHref}
-                  className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-bold text-primary-foreground"
+                  className="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground"
                 >
                   {config.action} <ChevronRight size={13} />
                 </Link>
@@ -1732,14 +1711,10 @@ export function PortalHome({
         </section>
 
         <section className="relative overflow-hidden rounded-xl border border-sidebar-border bg-sidebar p-4 text-sidebar-foreground shadow-sm">
-          <div className="absolute -right-16 -top-16 h-44 w-44 rounded-full bg-sidebar-primary/12 blur-2xl" />
           <div className="relative flex items-center justify-between">
             <div>
-              <div className="font-mono text-[9px] uppercase tracking-[.16em] text-sidebar-primary">
-                ORKIVA INTELLIGENCE
-              </div>
-              <h2 className="mt-1 text-[15px] font-extrabold">
-                Recommended next moves
+              <h2 className="mt-1 text-[15px] font-semibold">
+                Suggested next steps
               </h2>
             </div>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-sidebar-primary/20 bg-sidebar-primary/10 text-sidebar-primary">
@@ -1756,13 +1731,13 @@ export function PortalHome({
                   <div className="flex items-start gap-2">
                     <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[#2dd4bf]" />
                     <div>
-                      <div className="text-[12px] font-bold leading-5">
+                      <div className="text-[12px] font-semibold leading-5">
                         {item.title}
                       </div>
-                      <p className="mt-1 text-[10px] leading-4 text-sidebar-foreground/55">
+                      <p className="mt-1 text-[13px] leading-4 text-sidebar-foreground/55">
                         {item.detail}
                       </p>
-                      <div className="mt-2 inline-flex rounded-md bg-sidebar-primary/10 px-2 py-1 font-mono text-[9px] text-sidebar-primary">
+                      <div className="mt-2 inline-flex rounded-md bg-sidebar-primary/10 px-2 py-1 text-[12px] text-sidebar-primary">
                         {item.impact}
                       </div>
                     </div>
@@ -1770,17 +1745,19 @@ export function PortalHome({
                 </div>
               ))
             ) : (
-              <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/35 p-4 text-[11px] leading-5 text-sidebar-foreground/55">
-                No governed recommendation is ready for this scope.
+              <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/35 p-4 text-[13px] leading-5 text-sidebar-foreground/55">
+                No suggestions right now.
               </div>
             )}
           </div>
-          <Link
-            href={config.boardHref}
-            className="relative mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary px-3 py-2.5 text-[11px] font-bold text-white"
-          >
-            Review scoped work <ChevronRight size={12} />
-          </Link>
+          {config.intelligence.length > 0 && (
+            <Link
+              href={config.boardHref}
+              className="relative mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary px-3 py-2.5 text-[13px] font-medium text-sidebar-primary-foreground"
+            >
+              Open <ChevronRight size={12} />
+            </Link>
+          )}
         </section>
       </div>
 
@@ -1788,10 +1765,7 @@ export function PortalHome({
         <section className="rounded-xl border border-card-border bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
-              <div className="font-mono text-[9px] uppercase tracking-[.16em] text-muted-foreground">
-                PRIORITY QUEUE
-              </div>
-              <h2 className="mt-1 text-[14px] font-extrabold">
+              <h2 className="mt-1 text-[14px] font-semibold">
                 {config.queueTitle}
               </h2>
             </div>
@@ -1805,23 +1779,23 @@ export function PortalHome({
                   className="flex items-center gap-3 rounded-lg border border-border/70 p-3"
                 >
                   <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${item.tone === "live" ? "bg-[#2dd4bf]" : item.tone === "warning" ? "bg-orange-400" : "bg-primary"}`}
+                    className={`h-2 w-2 shrink-0 rounded-full ${item.tone === "live"? "bg-[#2dd4bf]": item.tone === "warning"? "bg-orange-400": "bg-primary"}`}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[11px] font-bold">
+                    <span className="block truncate text-[13px] font-semibold">
                       {item.title}
                     </span>
-                    <span className="mt-0.5 block truncate text-[9px] text-muted-foreground">
+                    <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">
                       {item.detail}
                     </span>
                   </span>
-                  <span className="font-mono text-[9px] text-muted-foreground">
+                  <span className="text-[12px] text-muted-foreground">
                     {item.status}
                   </span>
                 </div>
               ))
             ) : (
-              <div className="rounded-lg border border-dashed border-border p-6 text-center text-[11px] text-muted-foreground">
+              <div className="rounded-lg border border-dashed border-border p-6 text-center text-[13px] text-muted-foreground">
                 No priority item is assigned.
               </div>
             )}
@@ -1830,13 +1804,10 @@ export function PortalHome({
 
         <section className="grid min-h-[220px] overflow-hidden rounded-xl border border-card-border bg-card shadow-sm md:grid-cols-[1.2fr_.8fr]">
           <div className="p-4">
-            <div className="font-mono text-[9px] uppercase tracking-[.16em] text-muted-foreground">
-              GOVERNED SIGNAL
-            </div>
-            <h2 className="mt-1 text-[14px] font-extrabold">
+            <h2 className="mt-1 text-[14px] font-semibold">
               Evidence and authority are connected
             </h2>
-            <p className="mt-2 max-w-lg text-[11px] leading-5 text-muted-foreground">
+            <p className="mt-2 max-w-lg text-[13px] leading-5 text-muted-foreground">
               Every recommendation, approval, state change and operational
               action retains its actor, organization, reason, policy context and
               correlation ID.
@@ -1848,10 +1819,10 @@ export function PortalHome({
                 ["Audit trail", "Recorded"],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-lg bg-secondary/55 p-2.5">
-                  <div className="font-mono text-[6px] uppercase text-muted-foreground">
+                  <div className="text-[6px] text-muted-foreground">
                     {label}
                   </div>
-                  <div className="mt-2 text-[9px] font-bold text-[#2dd4bf]">
+                  <div className="mt-2 text-[12px] font-semibold text-emerald-600">
                     {value}
                   </div>
                 </div>
@@ -1861,10 +1832,10 @@ export function PortalHome({
           <div className="relative flex items-center justify-center overflow-hidden border-t border-border bg-sidebar p-5 text-sidebar-foreground md:border-l md:border-t-0">
             <div className="absolute inset-0 opacity-10 [background-image:linear-gradient(rgba(255,255,255,.15)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.15)_1px,transparent_1px)] [background-size:24px_24px]" />
             <div className="relative flex h-32 w-32 items-center justify-center rounded-full border border-sidebar-primary/20">
-              <div className="absolute h-24 w-24 rounded-full border border-[#2dd4bf]/20" />
+              <div className="absolute h-24 w-24 rounded-full border border-emerald-500/30" />
               <div className="absolute h-16 w-16 rounded-full border border-sidebar-primary/35" />
               <ShieldCheck size={25} className="text-sidebar-primary" />
-              <span className="absolute -right-3 top-4 rounded-md border border-[#2dd4bf]/20 bg-[#2dd4bf]/10 px-2 py-1 font-mono text-[6px] text-[#2dd4bf]">
+              <span className="absolute -right-3 top-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[6px] text-emerald-600">
                 POLICY OK
               </span>
             </div>

@@ -63,10 +63,10 @@ export function playBlockedReason(claims: ApprovalClaims, screenId: string, at =
     const start = minutes(claims.dailyHours.start);
     const end = minutes(claims.dailyHours.end);
     if (start === null || end === null) return 'unreadable hours';
-    const local = new Date(time + 4 * 3_600_000);
+    const local = new Date(time + (claims.utcOffsetMinutes ?? 240) * 60_000);
     const now = local.getUTCHours() * 60 + local.getUTCMinutes();
     const inside = start < end ? now >= start && now < end : now >= start || now < end;
-    if (!inside) return `outside ${claims.dailyHours.start} to ${claims.dailyHours.end} UAE time`;
+    if (!inside) return `outside ${claims.dailyHours.start} to ${claims.dailyHours.end} ${claims.utcOffsetMinutes === undefined ? 'UAE' : 'local'} time`;
   }
   return null;
 }
@@ -83,9 +83,29 @@ export function msUntilPlayEnds(claims: ApprovalClaims, at = new Date()): number
     const end = minutes(claims.dailyHours.end);
     if (end === null) return 0;
     const day = 86_400_000;
-    const localMs = (((time + 4 * 3_600_000) % day) + day) % day;
+    const localMs = (((time + (claims.utcOffsetMinutes ?? 240) * 60_000) % day) + day) % day;
     const untilEnd = (end * 60_000 - localMs + day) % day;
     remaining = Math.min(remaining, untilEnd);
   }
   return Math.max(0, remaining);
+}
+
+export type ScreenAlert = {
+  aid: string; kind: 'alert'; severity: 'emergency' | 'warning' | 'information'; headline: string; message: string; messageAr?: string;
+  screens: string[]; validFrom: string; validTo: string; issuedBy: { name: string; organization: string };
+};
+
+/** Checks an emergency message ("oga1") with the same pinned regulator key. */
+export async function verifyAlertToken(token: string, key: CryptoKey): Promise<ScreenAlert | null> {
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'oga1') return null;
+  const [prefix, payload, signature] = parts as [string, string, string];
+  try {
+    const ok = await crypto.subtle.verify({ name: 'Ed25519' }, key, b64urlToBytes(signature) as BufferSource, new TextEncoder().encode(`${prefix}.${payload}`));
+    if (!ok) return null;
+    const claims = JSON.parse(new TextDecoder().decode(b64urlToBytes(payload))) as ScreenAlert;
+    return claims.kind === 'alert' && claims.aid && Array.isArray(claims.screens) ? claims : null;
+  } catch {
+    return null;
+  }
 }

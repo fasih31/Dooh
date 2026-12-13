@@ -234,11 +234,11 @@ export function ScreenOS() {
     <div className="mx-auto max-w-[1480px]">
       <div className="mb-7 flex flex-col justify-between gap-5 md:flex-row md:items-end">
         <div>
-          <div className="mb-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.2em] text-muted-foreground">
+          <div className="mb-2 flex items-center gap-2 text-[13px] text-muted-foreground">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             ScreenOS / {state.platform.region}
           </div>
-          <h1 className="text-[clamp(28px,4vw,42px)] font-extrabold tracking-[-.055em]">
+          <h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
             Physical media, operating as one system.
           </h1>
           <p className="mt-2 max-w-3xl text-[13px] leading-6 text-muted-foreground">
@@ -249,7 +249,7 @@ export function ScreenOS() {
         <button
           onClick={() => stateQuery.refetch()}
           data-testid="button-refresh-screenos"
-          className="flex items-center gap-2 self-start rounded-lg border border-border bg-card px-3 py-2.5 text-[10px] font-bold text-muted-foreground hover:text-foreground md:self-auto"
+          className="flex items-center gap-2 self-start rounded-lg border border-border bg-card px-3 py-2.5 text-[13px] font-semibold text-muted-foreground hover:text-foreground md:self-auto"
         >
           <RefreshCw
             size={14}
@@ -268,7 +268,7 @@ export function ScreenOS() {
             href={tab.href}
             data-testid={`link-screenos-${tab.key}`}
             className={cn(
-              "whitespace-nowrap rounded-lg px-3 py-2 text-[10px] font-bold transition-colors",
+              "whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-semibold transition-colors",
               section === tab.key
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground",
@@ -278,12 +278,9 @@ export function ScreenOS() {
           </Link>
         ))}
       </nav>
-      <div className="mb-5 flex flex-col justify-between gap-2 rounded-lg border border-border bg-card px-4 py-3 text-[10px] sm:flex-row sm:items-center">
+      <div className="mb-5 flex flex-col justify-between gap-2 rounded-lg border border-border bg-card px-4 py-3 text-[13px] sm:flex-row sm:items-center">
         <span>
           <b>{identity.name}</b> is viewing ScreenOS as <b>{role}</b>.
-        </span>
-        <span className="font-mono text-[9px] text-muted-foreground">
-          ACTION PERMISSIONS FOLLOW THIS ROLE
         </span>
       </div>
       <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-sidebar-border bg-sidebar px-4 py-3 text-sidebar-foreground">
@@ -307,7 +304,7 @@ export function ScreenOS() {
           label="Evidence coverage"
           value={`${state.platform.evidenceCoverage}%`}
         />
-        <span className="ml-auto font-mono text-[9px] text-sidebar-foreground/45">
+        <span className="ml-auto text-[12px] text-sidebar-foreground/45">
           SYNC{" "}
           {new Date(state.generatedAt).toLocaleTimeString([], {
             hour: "2-digit",
@@ -504,18 +501,18 @@ function PlatformOverview({
               <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/20 text-primary">
                 <Icon size={17} />
               </span>
-              <span className="font-mono text-[9px] uppercase text-emerald-700 dark:text-emerald-300">
+              <span className="text-[12px] text-emerald-700 dark:text-emerald-300">
                 {domainState}
               </span>
             </div>
-            <h2 className="mt-5 text-[15px] font-extrabold">{name}</h2>
-            <div className="mt-2 font-mono text-[22px] tracking-[-.06em]">
+            <h2 className="mt-5 text-[15px] font-semibold">{name}</h2>
+            <div className="mt-2 text-[22px] tracking-[-.02em]">
               {metric}
             </div>
-            <p className="mt-2 text-[10px] leading-5 text-muted-foreground">
+            <p className="mt-2 text-[13px] leading-5 text-muted-foreground">
               {detail}
             </p>
-            <div className="mt-4 flex items-center gap-1 text-[10px] font-bold text-primary">
+            <div className="mt-4 flex items-center gap-1 text-[13px] font-semibold text-primary">
               Open domain{" "}
               <ArrowRight
                 size={13}
@@ -598,13 +595,13 @@ function Exchange({
                   className="rounded-lg border border-border p-3"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px]">{order.id}</span>
+                    <span className="text-[13px]">{order.id}</span>
                     <Pill value={order.state} />
                   </div>
-                  <div className="mt-3 font-mono text-[17px]">
+                  <div className="mt-3 text-[17px]">
                     {money(order.amount)}
                   </div>
-                  <div className="mt-2 space-y-1 text-[9px] text-muted-foreground">
+                  <div className="mt-2 space-y-1 text-[12px] text-muted-foreground">
                     <div>Payment · {order.payment}</div>
                     <div>Activation · {order.activation}</div>
                     <div>Reservation · {order.reservationExpires}</div>
@@ -634,10 +631,10 @@ function Exchange({
               key={label}
               className="rounded-lg border border-sidebar-border bg-sidebar-accent/40 p-3"
             >
-              <div className="font-mono text-[9px] uppercase text-sidebar-foreground/45">
+              <div className="text-[12px] text-sidebar-foreground/45">
                 {label}
               </div>
-              <div className="mt-2 font-mono text-[13px] text-sidebar-primary">
+              <div className="mt-2 text-[13px] text-sidebar-primary">
                 {value}
               </div>
             </div>
@@ -664,17 +661,17 @@ function DealRow({
       <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[12px] font-bold">{deal.name}</span>
+            <span className="text-[12px] font-semibold">{deal.name}</span>
             <Pill value={deal.status} />
           </div>
-          <div className="mt-1 text-[10px] text-muted-foreground">
+          <div className="mt-1 text-[13px] text-muted-foreground">
             {deal.type} · {deal.inventory} screens · {deal.publisher}
           </div>
         </div>
         <div className="flex items-center gap-3">
           <div className="text-right">
-            <div className="font-mono text-[13px]">{money(deal.amount)}</div>
-            <div className="text-[9px] text-muted-foreground">
+            <div className="text-[13px]">{money(deal.amount)}</div>
+            <div className="text-[12px] text-muted-foreground">
               {deal.evidenceScope}
             </div>
           </div>
@@ -688,7 +685,7 @@ function DealRow({
                   ? "Approve reservation"
                   : "Campaign Manager, Client Approver, or ORKIVA Admin required"
               }
-              className="rounded-lg bg-primary px-3 py-2 text-[10px] font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-45"
+              className="rounded-lg bg-primary px-3 py-2 text-[13px] font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-45"
             >
               {canApprove ? "Approve reservation" : "Approval role required"}
             </button>
@@ -754,7 +751,7 @@ function Transactions({
               className="relative rounded-lg border border-border bg-card p-3"
             >
               <FlowIcon size={15} className="text-primary" />
-              <div className="mt-2 text-[10px] font-bold">
+              <div className="mt-2 text-[13px] font-semibold">
                 {index + 1}. {label as string}
               </div>
               {index < 4 && (
@@ -832,20 +829,20 @@ function Transactions({
               ].map(([label, value]) => (
                 <div
                   key={label as string}
-                  className="flex items-center justify-between text-[10px]"
+                  className="flex items-center justify-between text-[13px]"
                 >
                   <span className="text-sidebar-foreground/55">
                     {label as string}
                   </span>
-                  <span className="font-mono">
+                  <span className="">
                     {checkoutOrder ? money(value as number) : "—"}
                   </span>
                 </div>
               ))}
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-sidebar-border pt-4">
-              <span className="text-[11px] font-bold">Total authorization</span>
-              <span className="font-mono text-[18px] text-sidebar-primary">
+              <span className="text-[13px] font-semibold">Total authorization</span>
+              <span className="text-[18px] text-sidebar-primary">
                 {checkoutOrder ? money(transactions.checkout.total) : "—"}
               </span>
             </div>
@@ -853,7 +850,7 @@ function Transactions({
               onClick={() => checkoutOrder && checkout(checkoutOrder.id)}
               disabled={pending || !permissions.canCheckout || !checkoutOrder}
               data-testid="button-checkout-order"
-              className="mt-5 w-full rounded-lg bg-sidebar-primary px-4 py-2.5 text-[10px] font-bold text-sidebar-primary-foreground disabled:cursor-not-allowed disabled:opacity-45"
+              className="mt-5 w-full rounded-lg bg-sidebar-primary px-4 py-2.5 text-[13px] font-semibold text-sidebar-primary-foreground disabled:cursor-not-allowed disabled:opacity-45"
             >
               {!checkoutOrder
                 ? "No eligible order in scope"
@@ -861,7 +858,7 @@ function Transactions({
                   ? "Authorize checkout"
                   : "Campaign or approver role required"}
             </button>
-            <p className="mt-3 text-[9px] leading-4 text-sidebar-foreground/45">
+            <p className="mt-3 text-[12px] leading-4 text-sidebar-foreground/45">
               {transactions.checkout.paymentMode}. No payment credentials or
               real funds are used.
             </p>
@@ -927,22 +924,22 @@ function CreativeRow({
   return (
     <div className="grid gap-3 border-t border-border px-4 py-4 first:border-0 md:grid-cols-[1.1fr_.6fr_.65fr_auto] md:items-center md:px-5">
       <div>
-        <div className="text-[11px] font-bold">{item.name}</div>
-        <div className="mt-1 text-[9px] text-muted-foreground">
+        <div className="text-[13px] font-semibold">{item.name}</div>
+        <div className="mt-1 text-[12px] text-muted-foreground">
           {item.locale} · {item.format} · {item.checksum}
         </div>
       </div>
       <div>
         <Pill value={item.aiPrecheck} />
-        <div className="mt-1 font-mono text-[9px] text-muted-foreground">
+        <div className="mt-1 text-[12px] text-muted-foreground">
           AI score {item.aiScore}
         </div>
       </div>
       <div>
-        <div className="text-[10px] font-bold">
+        <div className="text-[13px] font-semibold">
           Publisher · {item.publisherApproval}
         </div>
-        <div className="mt-1 text-[9px] text-muted-foreground">
+        <div className="mt-1 text-[12px] text-muted-foreground">
           {item.compliance}
         </div>
       </div>
@@ -950,7 +947,7 @@ function CreativeRow({
         onClick={run}
         disabled={pending || !allowed}
         data-testid={`button-precheck-${item.id}`}
-        className="rounded-lg border border-border px-3 py-2 text-[10px] font-bold hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-45"
+        className="rounded-lg border border-border px-3 py-2 text-[13px] font-semibold hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-45"
       >
         {allowed ? "Run pre-check" : "Creative role required"}
       </button>
@@ -972,20 +969,20 @@ function ApprovalRow({
   return (
     <div className="grid gap-3 border-t border-border px-4 py-4 first:border-0 md:grid-cols-[1fr_.7fr_.5fr_auto] md:items-center md:px-5">
       <div>
-        <div className="text-[11px] font-bold">{item.subject}</div>
-        <div className="mt-1 text-[9px] text-muted-foreground">
+        <div className="text-[13px] font-semibold">{item.subject}</div>
+        <div className="mt-1 text-[12px] text-muted-foreground">
           {item.kind} · {item.reason}
         </div>
       </div>
       <div>
-        <div className="text-[10px] font-bold">{item.assignee}</div>
-        <div className="mt-1 text-[9px] text-muted-foreground">
+        <div className="text-[13px] font-semibold">{item.assignee}</div>
+        <div className="mt-1 text-[12px] text-muted-foreground">
           requires {item.requiredRole}
         </div>
       </div>
       <div>
         <Pill value={item.status} />
-        <div className="mt-1 text-[9px] text-muted-foreground">{item.due}</div>
+        <div className="mt-1 text-[12px] text-muted-foreground">{item.due}</div>
       </div>
       {item.status === "Pending" ? (
         <div className="flex gap-1.5">
@@ -993,7 +990,7 @@ function ApprovalRow({
             onClick={() => decide("Rejected")}
             disabled={pending || !allowed}
             data-testid={`button-reject-${item.id}`}
-            className="rounded-md border border-border px-2.5 py-2 text-[9px] font-bold text-muted-foreground disabled:opacity-40"
+            className="rounded-md border border-border px-2.5 py-2 text-[12px] font-semibold text-muted-foreground disabled:opacity-40"
           >
             Reject
           </button>
@@ -1001,7 +998,7 @@ function ApprovalRow({
             onClick={() => decide("Approved")}
             disabled={pending || !allowed}
             data-testid={`button-approve-${item.id}`}
-            className="rounded-md bg-primary px-2.5 py-2 text-[9px] font-bold text-primary-foreground disabled:opacity-40"
+            className="rounded-md bg-primary px-2.5 py-2 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
           >
             {allowed ? "Approve" : "Role required"}
           </button>
@@ -1027,15 +1024,15 @@ function BookingRow({
     <div className="border-t border-border px-4 py-4 first:border-0">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-[11px] font-bold">{item.publisher}</div>
-          <div className="mt-1 text-[9px] text-muted-foreground">
+          <div className="text-[13px] font-semibold">{item.publisher}</div>
+          <div className="mt-1 text-[12px] text-muted-foreground">
             {item.slots} slots · {item.start} – {item.end}
           </div>
         </div>
         <Pill value={item.status} />
       </div>
       <div className="mt-3 flex items-center justify-between">
-        <div className="text-[9px] text-muted-foreground">
+        <div className="text-[12px] text-muted-foreground">
           {item.evidence} · {item.activation}
         </div>
         {item.status === "Confirmed" && (
@@ -1043,7 +1040,7 @@ function BookingRow({
             onClick={activate}
             disabled={pending || !allowed}
             data-testid={`button-activate-${item.id}`}
-            className="rounded-md border border-border px-2.5 py-2 text-[9px] font-bold disabled:opacity-40"
+            className="rounded-md border border-border px-2.5 py-2 text-[12px] font-semibold disabled:opacity-40"
           >
             {allowed ? "Activate" : "NOC role required"}
           </button>
@@ -1066,26 +1063,26 @@ function SettlementRow({
   return (
     <div className="grid gap-3 border-t border-border px-4 py-4 first:border-0 md:grid-cols-[1fr_.55fr_.55fr_.55fr_auto] md:items-center md:px-5">
       <div>
-        <div className="text-[11px] font-bold">{item.publisher}</div>
-        <div className="mt-1 font-mono text-[9px] text-muted-foreground">
+        <div className="text-[13px] font-semibold">{item.publisher}</div>
+        <div className="mt-1 text-[12px] text-muted-foreground">
           {item.id} · {item.due}
         </div>
       </div>
       <div>
-        <div className="font-mono text-[12px]">{money(item.gross)}</div>
-        <div className="text-[9px] text-muted-foreground">gross media</div>
+        <div className="text-[12px]">{money(item.gross)}</div>
+        <div className="text-[12px] text-muted-foreground">gross media</div>
       </div>
       <div>
-        <div className="font-mono text-[12px]">
+        <div className="text-[12px]">
           {money(item.platformFee + item.measurementFee)}
         </div>
-        <div className="text-[9px] text-muted-foreground">fees</div>
+        <div className="text-[12px] text-muted-foreground">fees</div>
       </div>
       <div>
-        <div className="font-mono text-[12px] text-primary">
+        <div className="text-[12px] text-primary">
           {money(item.net)}
         </div>
-        <div className="text-[9px] text-muted-foreground">publisher net</div>
+        <div className="text-[12px] text-muted-foreground">publisher net</div>
       </div>
       <div className="flex items-center gap-2">
         <Pill value={item.status} />
@@ -1094,7 +1091,7 @@ function SettlementRow({
             onClick={release}
             disabled={pending || !allowed}
             data-testid={`button-release-${item.id}`}
-            className="rounded-md bg-primary px-2.5 py-2 text-[9px] font-bold text-primary-foreground disabled:opacity-40"
+            className="rounded-md bg-primary px-2.5 py-2 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
           >
             {allowed ? "Release settlement" : "Finance role required"}
           </button>
@@ -1170,11 +1167,11 @@ function Publisher({ state }: { state: ScreenOSState }) {
                       className="mt-0.5 shrink-0 text-sidebar-primary"
                     />
                     <div>
-                      <div className="text-[11px] font-bold">{item.title}</div>
-                      <div className="mt-2 font-mono text-[13px] text-sidebar-primary">
+                      <div className="text-[13px] font-semibold">{item.title}</div>
+                      <div className="mt-2 text-[13px] text-sidebar-primary">
                         {item.impact}
                       </div>
-                      <div className="mt-2 text-[9px] leading-4 text-sidebar-foreground/55">
+                      <div className="mt-2 text-[12px] leading-4 text-sidebar-foreground/55">
                         {item.confidence}% confidence · {item.boundary}
                       </div>
                     </div>
@@ -1182,7 +1179,7 @@ function Publisher({ state }: { state: ScreenOSState }) {
                 </div>
               ))
             ) : (
-              <p className="text-[10px] leading-5 text-sidebar-foreground/55">
+              <p className="text-[13px] leading-5 text-sidebar-foreground/55">
                 Revenue recommendations stay unavailable until this organization
                 owns a verified Screen Passport.
               </p>
@@ -1199,25 +1196,25 @@ function PublisherAssetRow({ asset }: { asset: PublisherAsset }) {
       <div>
         <Link
           href={`/screenos/publisher/assets/${asset.id}`}
-          className="text-[11px] font-bold hover:text-primary"
+          className="text-[13px] font-semibold hover:text-primary"
         >
           {asset.name}
         </Link>
-        <div className="mt-1 text-[9px] text-muted-foreground">
+        <div className="mt-1 text-[12px] text-muted-foreground">
           {asset.network} · passport {asset.passport}
         </div>
       </div>
       <div>
-        <div className="font-mono text-[12px]">{asset.occupancy}%</div>
-        <div className="text-[9px] text-muted-foreground">occupancy</div>
+        <div className="text-[12px]">{asset.occupancy}%</div>
+        <div className="text-[12px] text-muted-foreground">occupancy</div>
       </div>
       <div>
-        <div className="font-mono text-[12px]">{money(asset.revenue)}</div>
-        <div className="text-[9px] text-muted-foreground">projected</div>
+        <div className="text-[12px]">{money(asset.revenue)}</div>
+        <div className="text-[12px] text-muted-foreground">projected</div>
       </div>
       <div>
-        <div className="font-mono text-[12px]">AED {asset.floor}</div>
-        <div className="text-[9px] text-muted-foreground">publisher floor</div>
+        <div className="text-[12px]">AED {asset.floor}</div>
+        <div className="text-[12px] text-muted-foreground">publisher floor</div>
       </div>
     </div>
   );
@@ -1299,30 +1296,30 @@ function EdgeRow({
   return (
     <div className="grid gap-3 border-t border-border px-4 py-4 first:border-0 lg:grid-cols-[1.1fr_.8fr_.5fr_.5fr_.7fr_auto] lg:items-center lg:px-5">
       <div>
-        <div className="text-[11px] font-bold">{node.asset}</div>
-        <div className="mt-1 font-mono text-[9px] text-muted-foreground">
+        <div className="text-[13px] font-semibold">{node.asset}</div>
+        <div className="mt-1 text-[12px] text-muted-foreground">
           {node.id}
         </div>
       </div>
       <div>
-        <div className="text-[10px] font-bold">{node.cms}</div>
-        <div className="mt-1 text-[9px] text-muted-foreground">
+        <div className="text-[13px] font-semibold">{node.cms}</div>
+        <div className="mt-1 text-[12px] text-muted-foreground">
           {node.firmware}
         </div>
       </div>
       <div>
         <Pill value={node.status} />
-        <div className="mt-1 text-[9px] text-muted-foreground">
+        <div className="mt-1 text-[12px] text-muted-foreground">
           {node.heartbeat}
         </div>
       </div>
       <div>
-        <div className="font-mono text-[12px]">{node.uptime}%</div>
-        <div className="text-[9px] text-muted-foreground">uptime</div>
+        <div className="text-[12px]">{node.uptime}%</div>
+        <div className="text-[12px] text-muted-foreground">uptime</div>
       </div>
       <div>
-        <div className="font-mono text-[12px]">{node.cache}%</div>
-        <div className="text-[9px] text-muted-foreground">
+        <div className="text-[12px]">{node.cache}%</div>
+        <div className="text-[12px] text-muted-foreground">
           cache · {node.nextAction}
         </div>
       </div>
@@ -1335,7 +1332,7 @@ function EdgeRow({
             ? "Queue diagnostics"
             : "Operations / NOC or ORKIVA Admin required"
         }
-        className="rounded-lg border border-border px-3 py-2 text-[10px] font-bold hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-45"
+        className="rounded-lg border border-border px-3 py-2 text-[13px] font-semibold hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-45"
       >
         {canDiagnose ? "Diagnose" : "NOC role required"}
       </button>
@@ -1365,10 +1362,10 @@ function Measure({ state }: { state: ScreenOSState }) {
         </section>
         <aside className="space-y-5">
           <section className="scanline rounded-xl border border-sidebar-border bg-sidebar p-5 text-sidebar-foreground">
-            <div className="font-mono text-[9px] uppercase tracking-[.16em] text-sidebar-primary">
+            <div className="text-[12px] text-sidebar-primary">
               Coverage
             </div>
-            <div className="mt-2 font-mono text-[47px] tracking-[-.1em] text-sidebar-primary">
+            <div className="mt-2 text-[30px] tracking-[-.1em] text-sidebar-primary">
               {state.measure.evidenceCoverage}%
             </div>
             <div className="mt-4 h-1.5 rounded-full bg-sidebar-foreground/10">
@@ -1377,7 +1374,7 @@ function Measure({ state }: { state: ScreenOSState }) {
                 style={{ width: `${state.measure.evidenceCoverage}%` }}
               />
             </div>
-            <p className="mt-4 text-[10px] leading-5 text-sidebar-foreground/55">
+            <p className="mt-4 text-[13px] leading-5 text-sidebar-foreground/55">
               {state.measure.unresolved} evidence items require reconciliation.
               Higher-level outcomes never overwrite lower-level playback facts.
             </p>
@@ -1387,7 +1384,7 @@ function Measure({ state }: { state: ScreenOSState }) {
               eyebrow="Method boundary"
               title="How to read these claims"
             />
-            <p className="mt-3 text-[10px] leading-5 text-muted-foreground">
+            <p className="mt-3 text-[13px] leading-5 text-muted-foreground">
               Verified and observed values come from direct events. Modeled and
               directional values remain estimates with explicit confidence and
               methodology.
@@ -1402,18 +1399,18 @@ function EvidenceRow({ item }: { item: EvidenceLevel }) {
   return (
     <details className="group rounded-lg border border-border bg-secondary/25 p-3">
       <summary className="flex cursor-pointer list-none items-center gap-3">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary font-mono text-[10px] text-primary-foreground">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] text-primary-foreground">
           {item.level}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-bold">{item.name}</div>
-          <div className="mt-0.5 text-[9px] text-muted-foreground">
+          <div className="text-[13px] font-semibold">{item.name}</div>
+          <div className="mt-0.5 text-[12px] text-muted-foreground">
             {item.provider} · {item.freshness}
           </div>
         </div>
         <div className="text-right">
-          <div className="font-mono text-[11px]">{item.value}</div>
-          <div className="mt-0.5 font-mono text-[9px] text-emerald-700 dark:text-emerald-300">
+          <div className="text-[13px]">{item.value}</div>
+          <div className="mt-0.5 text-[12px] text-emerald-700 dark:text-emerald-300">
             {item.confidence}% · {item.status}
           </div>
         </div>
@@ -1422,7 +1419,7 @@ function EvidenceRow({ item }: { item: EvidenceLevel }) {
           className="text-muted-foreground transition-transform group-open:rotate-90"
         />
       </summary>
-      <div className="ml-10 mt-3 border-t border-border pt-3 text-[10px] leading-5 text-muted-foreground">
+      <div className="ml-10 mt-3 border-t border-border pt-3 text-[13px] leading-5 text-muted-foreground">
         Methodology: {item.methodology}
       </div>
     </details>
@@ -1474,8 +1471,8 @@ function Commerce({ state }: { state: ScreenOSState }) {
         <div className="flex gap-3">
           <ShieldCheck size={17} className="mt-0.5 shrink-0 text-primary" />
           <div>
-            <div className="text-[11px] font-bold">Minimal-Use boundary</div>
-            <p className="mt-1 text-[10px] leading-5 text-muted-foreground">
+            <div className="text-[13px] font-semibold">Minimal-Use boundary</div>
+            <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
               Use the minimum identity, data, sharing, retention, and autonomous
               authority required for the campaign purpose. Sensitive inference
               and biometric recognition are not enabled.
@@ -1497,10 +1494,10 @@ function CommerceRow({ journey }: { journey: CommerceJourney }) {
       <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold">{journey.name}</span>
+            <span className="text-[13px] font-semibold">{journey.name}</span>
             <Pill value={journey.status} />
           </div>
-          <div className="mt-1 text-[9px] text-muted-foreground">
+          <div className="mt-1 text-[12px] text-muted-foreground">
             {journey.entry} · {journey.privacy}
           </div>
         </div>
@@ -1508,10 +1505,10 @@ function CommerceRow({ journey }: { journey: CommerceJourney }) {
           {stages.map(([label, value], index) => (
             <div key={label} className="flex items-center gap-3">
               <div>
-                <div className="font-mono text-[12px]">
+                <div className="text-[12px]">
                   {value.toLocaleString()}
                 </div>
-                <div className="text-[9px] text-muted-foreground">{label}</div>
+                <div className="text-[12px] text-muted-foreground">{label}</div>
               </div>
               {index < stages.length - 1 && (
                 <ChevronRight size={13} className="text-border" />
@@ -1519,10 +1516,10 @@ function CommerceRow({ journey }: { journey: CommerceJourney }) {
             </div>
           ))}
           <div>
-            <div className="font-mono text-[12px]">
+            <div className="text-[12px]">
               {money(journey.revenue)}
             </div>
-            <div className="text-[9px] text-muted-foreground">Revenue</div>
+            <div className="text-[12px] text-muted-foreground">Revenue</div>
           </div>
         </div>
       </div>
@@ -1612,21 +1609,21 @@ function PolicyRow({
   return (
     <div className="grid gap-3 border-t border-border px-4 py-4 first:border-0 md:grid-cols-[1fr_.7fr_.7fr_auto] md:items-center md:px-5">
       <div>
-        <div className="flex items-center gap-2 text-[11px] font-bold">
+        <div className="flex items-center gap-2 text-[13px] font-semibold">
           {policy.name}
           {locked && <LockKeyhole size={12} className="text-destructive" />}
         </div>
-        <div className="mt-1 text-[9px] text-muted-foreground">
+        <div className="mt-1 text-[12px] text-muted-foreground">
           {policy.mode} · {policy.lastChange}
         </div>
       </div>
       <div>
-        <div className="text-[10px] font-bold">{policy.limit}</div>
-        <div className="text-[9px] text-muted-foreground">limit</div>
+        <div className="text-[13px] font-semibold">{policy.limit}</div>
+        <div className="text-[12px] text-muted-foreground">limit</div>
       </div>
       <div>
-        <div className="text-[10px] font-bold">{policy.approval}</div>
-        <div className="text-[9px] text-muted-foreground">approval</div>
+        <div className="text-[13px] font-semibold">{policy.approval}</div>
+        <div className="text-[12px] text-muted-foreground">approval</div>
       </div>
       <button
         onClick={toggle}
@@ -1640,7 +1637,7 @@ function PolicyRow({
               ? "Change policy"
               : "AI Administrator or ORKIVA Admin required"
         }
-        className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-[10px] font-bold disabled:cursor-not-allowed disabled:opacity-45"
+        className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-45"
       >
         {policy.enabled ? (
           <ToggleRight size={17} className="text-emerald-600" />
@@ -1662,19 +1659,19 @@ function AuditRow({ item }: { item: AuditEvent }) {
   return (
     <div className="border-b border-sidebar-border py-3 last:border-0">
       <div className="flex items-start justify-between gap-2">
-        <div className="text-[10px] font-bold">{item.action}</div>
-        <span className="shrink-0 font-mono text-[8px] text-sidebar-foreground/40">
+        <div className="text-[13px] font-semibold">{item.action}</div>
+        <span className="shrink-0 text-[12px] text-sidebar-foreground/40">
           {item.time}
         </span>
       </div>
-      <div className="mt-1 text-[9px] text-sidebar-foreground/50">
+      <div className="mt-1 text-[12px] text-sidebar-foreground/50">
         {item.actor} · {item.authority}
       </div>
       <div className="mt-2 flex items-center justify-between">
-        <span className="font-mono text-[9px] text-sidebar-primary">
+        <span className="text-[12px] text-sidebar-primary">
           {item.result}
         </span>
-        <span className="text-[8px] text-sidebar-foreground/40">
+        <span className="text-[12px] text-sidebar-foreground/40">
           {item.reversible ? "Reversible" : "Final event"}
         </span>
       </div>
@@ -1686,10 +1683,10 @@ function Loading() {
   return (
     <div className="flex min-h-[65vh] flex-col items-center justify-center text-center">
       <Loader2 size={25} className="animate-spin text-primary" />
-      <div className="mt-4 text-[13px] font-bold">
+      <div className="mt-4 text-[13px] font-semibold">
         Reading ScreenOS control state
       </div>
-      <div className="mt-1 text-[10px] text-muted-foreground">
+      <div className="mt-1 text-[13px] text-muted-foreground">
         Deals, edge telemetry, evidence, and policy are being reconciled.
       </div>
     </div>
@@ -1699,15 +1696,15 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="flex min-h-[65vh] flex-col items-center justify-center text-center">
       <CircleAlert size={25} className="text-destructive" />
-      <div className="mt-4 text-[13px] font-bold">
+      <div className="mt-4 text-[13px] font-semibold">
         ScreenOS state is unavailable
       </div>
-      <div className="mt-1 text-[10px] text-muted-foreground">
+      <div className="mt-1 text-[13px] text-muted-foreground">
         No action was executed. Restore the API connection and retry.
       </div>
       <button
         onClick={onRetry}
-        className="mt-4 rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground"
+        className="mt-4 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground"
       >
         Retry
       </button>
@@ -1726,8 +1723,8 @@ function Signal({
   return (
     <div className="flex items-center gap-2">
       <Icon size={14} className="text-sidebar-primary" />
-      <span className="text-[9px] text-sidebar-foreground/50">{label}</span>
-      <span className="font-mono text-[10px] text-sidebar-primary">
+      <span className="text-[12px] text-sidebar-foreground/50">{label}</span>
+      <span className="text-[13px] text-sidebar-primary">
         {value}
       </span>
     </div>
@@ -1744,13 +1741,10 @@ function Intro({
 }) {
   return (
     <div>
-      <div className="font-mono text-[9px] uppercase tracking-[.18em] text-muted-foreground">
-        {eyebrow}
-      </div>
-      <h2 className="mt-1 text-[22px] font-extrabold tracking-[-.04em]">
+      <h2 className="mt-1 text-[22px] font-semibold tracking-[-.02em]">
         {title}
       </h2>
-      <p className="mt-2 max-w-3xl text-[11px] leading-5 text-muted-foreground">
+      <p className="mt-2 max-w-3xl text-[13px] leading-5 text-muted-foreground">
         {description}
       </p>
     </div>
@@ -1759,15 +1753,15 @@ function Intro({
 function Header({ label, count }: { label: string; count: string }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-border bg-secondary/30 px-4 py-3 md:px-5">
-      <span className="font-mono text-[9px] uppercase tracking-[.16em] text-muted-foreground">
+      <span className="text-[12px] text-muted-foreground">
         {label}
       </span>
-      <span className="ml-auto font-mono text-[9px] text-primary">{count}</span>
+      <span className="ml-auto text-[12px] text-primary">{count}</span>
       {label === "Publisher inventory" && (
         <Link
           href="/screenos/publisher/assets/new"
           data-testid="link-create-publisher-asset"
-          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1.5 text-[9px] font-bold normal-case text-primary-foreground"
+          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1.5 text-[12px] font-semibold normal-case text-primary-foreground"
         >
           Add asset <ArrowRight size={11} />
         </Link>
@@ -1786,17 +1780,9 @@ function SmallTitle({
 }) {
   return (
     <div>
-      <div
-        className={cn(
-          "font-mono text-[9px] uppercase tracking-[.16em]",
-          inverse ? "text-sidebar-primary" : "text-muted-foreground",
-        )}
-      >
-        {eyebrow}
-      </div>
       <h3
         className={cn(
-          "mt-1 text-[15px] font-extrabold",
+          "mt-1 text-[15px] font-semibold",
           inverse && "text-sidebar-foreground",
         )}
       >
@@ -1814,7 +1800,7 @@ function Pill({ value }: { value: string }) {
   return (
     <span
       className={cn(
-        "inline-flex rounded-full border px-2 py-1 font-mono text-[8px] uppercase tracking-[.08em]",
+        "inline-flex rounded-full border px-2 py-1 text-[12px]",
         positive
           ? "border-emerald-600/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
           : caution
@@ -1838,12 +1824,12 @@ function Kpi({
   return (
     <div className="rounded-xl border border-card-border bg-card p-4 shadow-sm">
       <div className="flex items-center justify-between">
-        <span className="font-mono text-[9px] uppercase tracking-[.13em] text-muted-foreground">
+        <span className="text-[12px] text-muted-foreground">
           {label}
         </span>
         <Icon size={15} className="text-primary" />
       </div>
-      <div className="mt-4 font-mono text-[24px] tracking-[-.07em]">
+      <div className="mt-4 text-[24px] tracking-[-.02em]">
         {value}
       </div>
     </div>
@@ -1868,8 +1854,8 @@ function EmptyCollection({
       <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-secondary/45 text-primary">
         <ShieldCheck size={15} />
       </div>
-      <div className="mt-3 text-[11px] font-bold">{title}</div>
-      <p className="mt-1 max-w-xl text-[9px] leading-4 text-muted-foreground">
+      <div className="mt-3 text-[13px] font-semibold">{title}</div>
+      <p className="mt-1 max-w-xl text-[12px] leading-4 text-muted-foreground">
         {detail}
       </p>
     </div>
@@ -1879,7 +1865,7 @@ function InlineError({ message }: { message: string }) {
   return (
     <div
       role="alert"
-      className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-[10px] text-destructive"
+      className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-[13px] text-destructive"
     >
       {message}
     </div>

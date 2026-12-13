@@ -81,7 +81,7 @@ export function OperationsCenter() {
     );
   if (!state)
     return (
-      <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-5 text-[10px] text-destructive">
+      <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-5 text-[13px] text-destructive">
         Operations state is unavailable.
       </div>
     );
@@ -89,13 +89,13 @@ export function OperationsCenter() {
   return (
     <div className="mx-auto max-w-[1180px] space-y-6">
       <header>
-        <div className="font-mono text-[9px] uppercase tracking-[.18em] text-muted-foreground">
+        <div className="text-[12px] font-medium text-muted-foreground">
           Support, compliance, admin, and NOC
         </div>
-        <h1 className="mt-2 text-[clamp(30px,4vw,48px)] font-extrabold tracking-[-.06em]">
+        <h1 className="mt-2 text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
           One queue for decisions that need people.
         </h1>
-        <p className="mt-3 max-w-3xl text-[11px] leading-5 text-muted-foreground">
+        <p className="mt-3 max-w-3xl text-[13px] leading-5 text-muted-foreground">
           Approvals, incidents, privacy requests, finance holds, and support
           tickets remain linked to the role, authority, evidence, and recovery
           path that can resolve them.
@@ -146,19 +146,19 @@ export function OperationsCenter() {
                       item.priority === "High" ? "bg-red-500" : "bg-sky-500",
                     )}
                   />
-                  <div className="text-[11px] font-bold">{item.subject}</div>
+                  <div className="text-[13px] font-semibold">{item.subject}</div>
                 </div>
-                <p className="mt-2 text-[9px] leading-4 text-muted-foreground">
+                <p className="mt-2 text-[12px] leading-4 text-muted-foreground">
                   {item.detail}
                 </p>
-                <div className="mt-2 font-mono text-[8px] text-muted-foreground">
+                <div className="mt-2 text-[12px] text-muted-foreground">
                   {item.id} · {new Date(item.createdAt).toLocaleDateString()} ·{" "}
                   {item.requester}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] font-bold">{item.category}</div>
-                <div className="mt-1 text-[8px] text-muted-foreground">
+                <div className="text-[13px] font-semibold">{item.category}</div>
+                <div className="mt-1 text-[12px] text-muted-foreground">
                   Owner: {item.owner}
                 </div>
               </div>
@@ -169,7 +169,7 @@ export function OperationsCenter() {
                     onClick={() => resolveMutation.mutate(item.id)}
                     disabled={!canResolve || resolveMutation.isPending}
                     data-testid={`button-resolve-ticket-${item.id}`}
-                    className="rounded-md border border-border px-2.5 py-2 text-[9px] font-bold disabled:opacity-40"
+                    className="rounded-md border border-border px-2.5 py-2 text-[12px] font-semibold disabled:opacity-40"
                   >
                     {canResolve ? "Resolve" : "NOC/Admin"}
                   </button>
@@ -184,10 +184,10 @@ export function OperationsCenter() {
               <MessageSquarePlus size={18} />
             </span>
             <div>
-              <div className="font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground">
+              <div className="text-[12px] text-muted-foreground">
                 S-005 / create ticket
               </div>
-              <div className="mt-1 text-[13px] font-extrabold">
+              <div className="mt-1 text-[13px] font-semibold">
                 Request help with context
               </div>
             </div>
@@ -250,7 +250,7 @@ export function OperationsCenter() {
                 createMutation.isPending
               }
               data-testid="button-create-support-ticket"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground disabled:opacity-40"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-40"
             >
               {createMutation.isPending ? (
                 <Loader2 size={13} className="animate-spin" />
@@ -260,12 +260,12 @@ export function OperationsCenter() {
               Create ticket
             </button>
             {createMutation.isError && (
-              <div className="text-[9px] text-destructive">
+              <div className="text-[12px] text-destructive">
                 {createMutation.error.message}
               </div>
             )}
             {createMutation.isSuccess && (
-              <div className="flex gap-2 text-[9px] text-emerald-700 dark:text-emerald-300">
+              <div className="flex gap-2 text-[12px] text-emerald-700 dark:text-emerald-300">
                 <Check size={13} />
                 Ticket persisted and added to the authority ledger.
               </div>
@@ -275,7 +275,7 @@ export function OperationsCenter() {
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="rounded-xl border border-sidebar-border bg-sidebar p-5 text-sidebar-foreground">
-          <div className="font-mono text-[8px] uppercase tracking-[.15em] text-sidebar-primary">
+          <div className="text-[12px] text-sidebar-primary">
             Compliance path
           </div>
           <div className="mt-4 space-y-3">
@@ -290,10 +290,10 @@ export function OperationsCenter() {
                   className="rounded-lg border border-sidebar-border bg-sidebar-accent/35 p-3"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <div className="text-[10px] font-bold">{item.subject}</div>
+                    <div className="text-[13px] font-semibold">{item.subject}</div>
                     <State value={item.status} />
                   </div>
-                  <div className="mt-2 text-[8px] text-sidebar-foreground/45">
+                  <div className="mt-2 text-[12px] text-sidebar-foreground/45">
                     {item.kind} · {item.requiredRole} · {item.reason}
                   </div>
                 </div>
@@ -301,7 +301,7 @@ export function OperationsCenter() {
           </div>
           <Link
             href="/screenos/transactions"
-            className="mt-5 inline-block text-[9px] font-bold text-sidebar-primary"
+            className="mt-5 inline-block text-[12px] font-semibold text-sidebar-primary"
           >
             Open decision queue →
           </Link>
@@ -312,17 +312,17 @@ export function OperationsCenter() {
               <ShieldAlert size={18} />
             </span>
             <div>
-              <div className="text-[13px] font-extrabold">
+              <div className="text-[13px] font-semibold">
                 Critical action safeguards
               </div>
-              <p className="mt-2 text-[9px] leading-4 text-muted-foreground">
+              <p className="mt-2 text-[12px] leading-4 text-muted-foreground">
                 Deletion, large refund, settlement account changes, financial
                 authority increases, full Autopilot, emergency display override,
                 asset decommissioning, owner revocation, and evidence deletion
                 require confirmation phrase, reason, reauthentication/MFA, and
                 audit.
               </p>
-              <div className="mt-4 flex gap-2 rounded-lg border border-amber-600/20 bg-amber-500/10 p-3 text-[9px] text-amber-900 dark:text-amber-200">
+              <div className="mt-4 flex gap-2 rounded-lg border border-amber-600/20 bg-amber-500/10 p-3 text-[12px] text-amber-900 dark:text-amber-200">
                 <CircleAlert size={13} className="shrink-0" />
                 These destructive operations remain unavailable until a
                 production identity provider and recovery controls are
@@ -354,21 +354,18 @@ function QueueMetric({
     >
       <div className="flex items-center justify-between">
         <Icon size={16} className="text-primary" />
-        <span className="font-mono text-[8px] uppercase tracking-[.12em] text-muted-foreground">
+        <span className="text-[12px] text-muted-foreground">
           {label}
         </span>
       </div>
-      <div className="mt-4 text-[22px] font-extrabold">{value}</div>
+      <div className="mt-4 text-[22px] font-semibold">{value}</div>
     </Link>
   );
 }
 function Header({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
     <div className="border-b border-border bg-secondary/30 px-5 py-4">
-      <div className="font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground">
-        {eyebrow}
-      </div>
-      <h2 className="mt-1 text-[14px] font-extrabold">{title}</h2>
+      <h2 className="mt-1 text-[14px] font-semibold">{title}</h2>
     </div>
   );
 }
@@ -378,7 +375,7 @@ function State({ value }: { value: string }) {
   return (
     <span
       className={cn(
-        "inline-flex rounded-full px-2 py-1 font-mono text-[8px] uppercase",
+        "inline-flex rounded-full px-2 py-1 text-[12px]",
         good
           ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
           : warn
@@ -393,7 +390,7 @@ function State({ value }: { value: string }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground">
+      <span className="mb-1.5 block text-[12px] text-muted-foreground">
         {label}
       </span>
       {children}

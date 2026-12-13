@@ -48,37 +48,54 @@ export function Moments() {
 
   return <div className="mx-auto max-w-[1180px] space-y-5">
     <header>
-      <div className="font-mono text-[9px] uppercase tracking-[.18em] text-muted-foreground">Gulf moments / context-triggered playback</div>
-      <h1 className="mt-2 text-[clamp(30px,4vw,44px)] font-extrabold tracking-[-.06em]">Play the right ad at the right moment.</h1>
+      <h1 className="mt-2 text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">Play the right ad at the right moment.</h1>
       <p className="mt-3 max-w-3xl text-[12px] leading-5 text-muted-foreground">Say when an ad should play, in plain words: heat, time of day, Ramadan and iftar, prayer times, match results, traffic or events. ORKIVA turns it into a rule you can read, checks it against the current conditions, and sends it to the publisher for approval before any screen uses it.</p>
     </header>
 
     <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm">
       <textarea value={text} onChange={(event) => setText(event.target.value)} dir="auto" maxLength={400} data-testid="input-moment-text" className="field min-h-20" />
-      <div className="mt-3 flex flex-wrap gap-2">{EXAMPLES.map((example) => <button key={example} onClick={() => setText(example)} className="rounded-full border border-border px-3 py-1 text-[10px] text-muted-foreground hover:bg-secondary">{example}</button>)}</div>
-      <div className="mt-4 flex justify-end"><button onClick={() => void run()} disabled={busy || text.trim().length < 6} data-testid="button-parse-moment" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[11px] font-bold text-primary-foreground disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}Make it a rule</button></div>
+      <div className="mt-3 flex flex-wrap gap-2">{EXAMPLES.map((example) => <button key={example} onClick={() => setText(example)} className="rounded-full border border-border px-3 py-1 text-[13px] text-muted-foreground hover:bg-secondary">{example}</button>)}</div>
+      <div className="mt-4 flex justify-end"><button onClick={() => void run()} disabled={busy || text.trim().length < 6} data-testid="button-parse-moment" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}Make it a rule</button></div>
       <ErrorNote message={error} />
       {parsed && <div className="mt-5 space-y-3 border-t border-border pt-4" data-testid="moment-preview">
-        <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-[13px] font-extrabold">{parsed.description ?? parsed.message}</div><AiTraceBadge trace={parsed.ai} /></div>
-        {parsed.unmatched.length > 0 && parsed.rule && <p className="text-[11px] text-amber-700 dark:text-amber-300">Not part of the rule: {parsed.unmatched.join('; ')}</p>}
-        {parsed.preview && <div className="space-y-1.5">{parsed.preview.results.map((result, index) => <div key={index} className="flex items-start gap-2 text-[11px]">{result.met ? <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-emerald-600" /> : <CircleDashed size={13} className="mt-0.5 shrink-0 text-muted-foreground" />}<span><b>{signalLabel(result.condition.signal)}</b> {result.condition.op} {String(result.condition.value)} · now: {result.actual === null ? 'no reading yet' : String(result.actual)}</span></div>)}
-          <div className="mt-2 text-[11px] font-bold">{parsed.preview.fires ? 'This rule would play right now.' : 'This rule would not play right now.'}</div></div>}
-        {parsed.rule && <div className="flex justify-end"><button onClick={() => void save()} data-testid="button-save-moment" className="rounded-lg border border-primary/40 px-3.5 py-2 text-[11px] font-bold text-primary">Save and send for publisher approval</button></div>}
+        <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-[13px] font-semibold">{parsed.description ?? parsed.message}</div><AiTraceBadge trace={parsed.ai} /></div>
+        {parsed.unmatched.length > 0 && parsed.rule && <p className="text-[13px] text-amber-700 dark:text-amber-300">Not part of the rule: {parsed.unmatched.join('; ')}</p>}
+        {parsed.preview && <div className="space-y-1.5">{parsed.preview.results.map((result, index) => <div key={index} className="flex items-start gap-2 text-[13px]">{result.met ? <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-emerald-600" /> : <CircleDashed size={13} className="mt-0.5 shrink-0 text-muted-foreground" />}<span><b>{signalLabel(result.condition.signal)}</b> {opWord(result.condition.op)} {plainValue(result.condition.value)} · now: {result.actual === null ? 'no reading yet' : plainValue(result.actual)}</span></div>)}
+          <div className="mt-2 text-[13px] font-semibold">{parsed.preview.fires ? 'This rule would play right now.' : 'This rule would not play right now.'}</div></div>}
+        {parsed.rule && <div className="flex justify-end"><button onClick={() => void save()} data-testid="button-save-moment" className="rounded-lg border border-primary/40 px-3.5 py-2 text-[13px] font-semibold text-primary">Save and send for publisher approval</button></div>}
       </div>}
     </section>
 
     <div className="grid gap-5 lg:grid-cols-[1fr_.6fr]">
       <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm">
-        <div className="flex items-center gap-2 text-[13px] font-extrabold"><Zap size={15} className="text-primary" />Saved rules</div>
-        {saved.length === 0 ? <p className="mt-3 text-[11px] text-muted-foreground">No rules yet.</p> : <div className="mt-3 space-y-2">{saved.map((rule) => <div key={rule.id} className="flex items-start justify-between gap-3 rounded-lg border border-border p-3 text-[11px]"><div><div className="font-bold">{rule.description}</div><div className="mt-1 text-[10px] text-muted-foreground">{rule.status === 'awaiting_publisher_approval' ? 'Waiting for publisher approval' : rule.status} · waits {rule.cooldownMinutes} min before playing again</div></div><button onClick={() => void remove(rule.id)} aria-label="Delete rule" className="rounded p-1 text-muted-foreground hover:text-destructive"><Trash2 size={14} /></button></div>)}</div>}
-        <p className="mt-3 text-[10px] text-muted-foreground">Rules are kept in memory on this server for now and reset when it restarts.</p>
+        <div className="flex items-center gap-2 text-[13px] font-semibold"><Zap size={15} className="text-primary" />Saved rules</div>
+        {saved.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">No rules yet.</p> : <div className="mt-3 space-y-2">{saved.map((rule) => <div key={rule.id} className="flex items-start justify-between gap-3 rounded-lg border border-border p-3 text-[13px]"><div><div className="font-semibold">{rule.description}</div><div className="mt-1 text-[13px] text-muted-foreground">{rule.status === 'awaiting_publisher_approval' ? 'Waiting for publisher approval' : rule.status} · waits {rule.cooldownMinutes} min before playing again</div></div><button onClick={() => void remove(rule.id)} aria-label="Delete rule" className="rounded p-1 text-muted-foreground hover:text-destructive"><Trash2 size={14} /></button></div>)}</div>}
+        <p className="mt-3 text-[13px] text-muted-foreground">Rules are kept in memory on this server for now and reset when it restarts.</p>
       </section>
       <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm">
-        <div className="text-[13px] font-extrabold">Conditions right now</div>
-        {signals ? <div className="mt-3 space-y-1.5 text-[11px]">{Object.entries(signals).filter(([key]) => key !== 'observedAt' && key !== 'sources').map(([key, value]) => <div key={key} className="flex justify-between gap-3"><span className="text-muted-foreground">{signalLabel(key)}</span><span className="font-mono">{String(value)}</span></div>)}
-          <div className="mt-3 border-t border-border pt-2 text-[9px] text-muted-foreground">{Object.entries(signals.sources).map(([key, source]) => <div key={key}>{signalLabel(key)}: {source}</div>)}</div>
-          <p className="mt-2 text-[9px] text-muted-foreground">Signals with no reading never trigger a rule. Iftar, prayer times, match results and traffic need a connected feed or an operator to set them.</p></div> : <p className="mt-3 text-[11px] text-muted-foreground">Loading…</p>}
+        <div className="text-[13px] font-semibold">Conditions right now</div>
+        {signals ? <div className="mt-3 space-y-1.5 text-[13px]">{Object.entries(signals).filter(([key]) => key !== 'observedAt' && key !== 'sources').map(([key, value]) => <div key={key} className="flex justify-between gap-3"><span className="text-muted-foreground">{signalLabel(key)}</span><span className="">{plainValue(value)}</span></div>)}
+          <div className="mt-3 border-t border-border pt-2 text-[12px] text-muted-foreground">{Object.entries(signals.sources).map(([key, source]) => <div key={key}>{signalLabel(key)}: {source}</div>)}</div>
+          <p className="mt-2 text-[12px] text-muted-foreground">Signals with no reading never trigger a rule. Iftar, prayer times, match results and traffic need a connected feed or an operator to set them.</p></div> : <p className="mt-3 text-[13px] text-muted-foreground">Loading…</p>}
       </section>
     </div>
   </div>;
+}
+
+const VALUE_WORDS: Record<string, string> = {
+  sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday',
+  sunny: 'Sunny', clear: 'Clear', cloud: 'Cloudy', clouds: 'Cloudy', rain: 'Rain', dust: 'Dusty', fog: 'Foggy', storm: 'Storm',
+  low: 'Light', medium: 'Moderate', high: 'Heavy', morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', night: 'Night',
+};
+function plainValue(value: unknown): string {
+  if (value === true) return 'Yes';
+  if (value === false) return 'No';
+  if (value === null || value === undefined) return 'No reading yet';
+  if (typeof value === 'string') return VALUE_WORDS[value.toLowerCase()] ?? value.charAt(0).toUpperCase() + value.slice(1);
+  if (Array.isArray(value)) return value.map(plainValue).join(', ');
+  if (typeof value === 'object') return 'Set';
+  return String(value);
+}
+function opWord(op: string): string {
+  return ({ '==': 'is', '=': 'is', '!=': 'is not', '>': 'above', '>=': 'at least', '<': 'below', '<=': 'at most', in: 'is one of' } as Record<string, string>)[op] ?? op;
 }
