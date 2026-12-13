@@ -494,3 +494,38 @@ export async function companyCheckFileUrl(organizationId: string): Promise<strin
   if (!response.ok) throw new Error('The document could not be loaded');
   return URL.createObjectURL(await response.blob());
 }
+
+// Bulk screen upload: a CSV checked first, then every row added or none.
+export type BulkRow = { row: number; name: string; area: string; problems: string[]; warnings: string[] };
+export type BulkResult = { rows: BulkRow[]; ready: boolean; ignored: string | null; added: Array<{ row: number; screenId: string; name: string; deviceKey: string }> };
+export const bulkScreens = (csv: string, dryRun: boolean) => post<BulkResult>('/api/market/screens/bulk', { csv, dryRun });
+export const BULK_TEMPLATE = [
+  'name,area,venue,country,building,street,latitude,longitude,price per day,slots,format,width m,height m,resolution,on from,off at,spot seconds,permit number,permit expiry',
+  'Lift Lobby Screen,Dubai Marina,Marina Mall,UAE,Marina Mall,Al Marsa Street,25.0772,55.1403,800,6,digital,1.2,2.1,1080x1920,08:00,23:00,10,DM-12345,2027-06-30',
+  'Olaya Tower Billboard,Olaya,Olaya Tower,Saudi Arabia,,King Fahd Road,24.6905,46.6851,1500,1,printed,12,4,,,,,,',
+].join('\r\n');
+
+// Owner calendar: closed days per screen, and how full each day is.
+export type CalendarDay = { date: string; booked: number; full: boolean; past: boolean; closed: { id: string; note: string } | null };
+export type ScreenCalendar = { screenId: string; name: string; country: Country; month: string; today: string; slots: number; listed: boolean; paused: boolean; days: CalendarDay[]; blocks: Array<{ id: string; from: string; to: string; note: string; by: string }> };
+export const screenCalendar = (screenId: string, month?: string) => request<ScreenCalendar>(`/api/market/screens/${encodeURIComponent(screenId)}/calendar${month ? `?month=${encodeURIComponent(month)}` : ''}`);
+export const closeDays = (screenId: string, input: { from: string; to: string; note?: string }) => post<Stored<{ screenId: string; from: string; to: string; note: string }>>(`/api/market/screens/${encodeURIComponent(screenId)}/closed-days`, input);
+export const openDays = (screenId: string, blockId: string) => remove<{ opened: string }>(`/api/market/screens/${encodeURIComponent(screenId)}/closed-days/${encodeURIComponent(blockId)}`);
+
+// Brand view: which days are free on the screens they picked.
+export type FreeDay = { date: string; state: 'past' | 'free' | 'some' | 'full'; notFree: string[] };
+export const availability = (screens: string[], month?: string) => post<{ month: string; today: string; country: Country; days: FreeDay[] }>('/api/market/availability', { screens, month });
+
+// Refund requests: the brand asks, the ORKIVA team decides, and a credit note pays it back.
+export type RefundReason = 'cancel' | 'not_shown' | 'other';
+export const refundReasonWords: Record<RefundReason, string> = { cancel: 'Cancel the ad', not_shown: "The ad didn't play as booked", other: 'Something else' };
+export type RefundRequest = {
+  invoiceId: string; invoiceNumber: string | null; submissionId: string | null; title: string; brandName: string; currency: string; from: string; to: string;
+  reason: RefundReason; note: string; suggestedAed: number | null; beforeStart: boolean; requestedBy: string; requestedAt: string;
+  decision?: { by: string; at: string; approved: boolean; amountAed?: number; note: string; creditNoteId?: string; creditNoteNumber?: string };
+};
+export type RefundEstimate = { invoiceId: string; currency: string; remaining: number; beforeStart: boolean; finished: boolean; suggestedAed: number; lines: Array<{ screenId: string; screenName: string; unusedDays: number; unusedAed: number; refundAed: number }> };
+export const refundEstimate = (invoiceId: string) => request<RefundEstimate>(`/api/market/invoices/${encodeURIComponent(invoiceId)}/refund-estimate`);
+export const requestRefund = (invoiceId: string, input: { reason: RefundReason; note?: string }) => post<Stored<RefundRequest>>(`/api/market/invoices/${encodeURIComponent(invoiceId)}/refund-request`, input);
+export const listRefunds = () => request<{ requests: Array<Stored<RefundRequest>> }>('/api/market/refund-requests').then((r) => r.requests);
+export const decideRefund = (id: string, input: { decision: 'approve' | 'refuse'; amountAed?: number; note?: string }) => post<Stored<RefundRequest>>(`/api/market/refund-requests/${encodeURIComponent(id)}/decision`, input);

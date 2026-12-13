@@ -1,0 +1,191 @@
+import { randomBytes } from "node:crypto";
+import type { SessionClaims } from "../auth/session";
+import { governanceStore, type ScreenRecord } from "../governance/store";
+import { clean, GovernanceError, logAction } from "../governance/service";
+import { countryOr, type Country } from "./countries";
+import { recordStore, type StoredRecord, withLock } from "./records";
+import { spaceOf } from "./spaces";
+
+/**
+ * The availability calendar.
+ *
+ * Owners see, day by day, how many ads are booked on each screen, and close
+ * days when the screen can't play ads (maintenance, a private event, works on
+ * the building). A closed day can't be booked. Days a brand has already booked
+ * can't be closed, so a paid booking is never broken from this page.
+ *
+ * Brands see the same days for the screens they pick, but only whether each day
+ * is free, partly booked, full or closed. They never see who booked or why the
+ * owner closed a day.
+ *
+ * Days are counted in the screen's own country. The Gulf countries ORKIVA sells
+ * in have no daylight saving, so each has one fixed offset from UTC.
+ */
+
+export type ScreenBlock = { screenId: string; screenName: string; from: string; to: string; note: string; by: string };
+type Booked = { from: string; to: string; lines: Array<{ screenId: string }> };
+type ListingLite = { slots: number; paused: boolean; country?: Country };
+
+const DAY = 86_400_000;
+const OFFSET_HOURS: Record<Country, number> = { AE: 4, SA: 3, QA: 3 };
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH = /^\d{4}-\d{2}$/;
+
+/** The instant a local date starts in the screen's country. */
+export const dayStart = (date: string, country: Country) => Date.parse(`${date}T00:00:00Z`) - OFFSET_HOURS[country] * 3_600_000;
+/** The local date of an instant in the screen's country. */
+export const localDate = (ms: number, country: Country) => new Date(ms + OFFSET_HOURS[country] * 3_600_000).toISOString().slice(0, 10);
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+const validDate = (date: string) => DATE.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
+const nice = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+
+export async function activeBlocks(): Promise<Array<StoredRecord<ScreenBlock>>> {
+  return recordStore().list<ScreenBlock>("screen_block", { statuses: ["active"], limit: 5_000 });
+}
+
+/** A closed stretch on the screen that overlaps the booking, if any. */
+export function blockOverlapping(blocks: Array<StoredRecord<ScreenBlock>>, screenId: string, country: Country, from: Date, to: Date) {
+  return blocks.find((row) => row.data.screenId === screenId
+    && dayStart(row.data.from, country) < to.getTime() && dayStart(addDays(row.data.to, 1), country) > from.getTime()) ?? null;
+}
+
+async function bookingsOn(screenIds: string[]) {
+  const wanted = new Set(screenIds);
+  return (await recordStore().list<Booked>("booking", { statuses: ["held", "confirmed"], limit: 5_000 }))
+    .filter((row) => row.data.lines.some((line) => wanted.has(line.screenId)));
+}
+
+const bookedThatDay = (bookings: Array<StoredRecord<Booked>>, screenId: string, start: number) => bookings.filter((row) =>
+  row.data.lines.some((line) => line.screenId === screenId) && Date.parse(row.data.from) < start + DAY && Date.parse(row.data.to) > start).length;
+
+function monthOf(input: unknown, country: Country) {
+  const month = clean(input, 7) || localDate(Date.now(), country).slice(0, 7);
+  if (!MONTH.test(month) || Number(month.slice(5)) < 1 || Number(month.slice(5)) > 12) throw new GovernanceError(422, "MONTH_INVALID", "Give the month like 2027-01");
+  const first = `${month}-01`;
+  const next = Number(month.slice(5)) === 12 ? `${Number(month.slice(0, 4)) + 1}-01-01` : `${month.slice(0, 5)}${String(Number(month.slice(5)) + 1).padStart(2, "0")}-01`;
+  const days: string[] = [];
+  for (let date = first; date < next; date = addDays(date, 1)) days.push(date);
+  return { month, days };
+}
+
+async function screenFor(session: SessionClaims, screenId: string) {
+  const screen = await governanceStore().getScreen(clean(screenId, 20));
+  const space = spaceOf(session);
+  if (!screen || !(space === "team" || (space === "owners" && screen.ownerOrganizationId === session.organizationId)))
+    throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
+  return screen;
+}
+
+async function listingOf(screen: ScreenRecord) {
+  return (await recordStore().get<ListingLite>("listing", screen.id))?.data ?? null;
+}
+
+/** Owners and the team: one screen's month, with booked ads and closed days. */
+export async function screenCalendar(session: SessionClaims, screenId: string, monthInput: unknown) {
+  const screen = await screenFor(session, screenId);
+  const listing = await listingOf(screen);
+  const country = countryOr(listing?.country ?? screen.country);
+  const { month, days } = monthOf(monthInput, country);
+  const slots = listing?.slots ?? 0;
+  const bookings = await bookingsOn([screen.id]);
+  const blocks = (await activeBlocks()).filter((row) => row.data.screenId === screen.id);
+  const today = localDate(Date.now(), country);
+  return {
+    screenId: screen.id, name: screen.name, country, month, today, slots, listed: Boolean(listing), paused: listing?.paused ?? false,
+    days: days.map((date) => {
+      const block = blocks.find((row) => row.data.from <= date && row.data.to >= date);
+      const booked = bookedThatDay(bookings, screen.id, dayStart(date, country));
+      return { date, booked, full: slots > 0 && booked >= slots, past: date < today, closed: block ? { id: block.id, note: block.data.note } : null };
+    }),
+    // Closed stretches that haven't ended yet, soonest first.
+    blocks: blocks.filter((row) => row.data.to >= today).sort((a, b) => a.data.from.localeCompare(b.data.from))
+      .map((row) => ({ id: row.id, from: row.data.from, to: row.data.to, note: row.data.note, by: row.data.by })),
+  };
+}
+
+/** Owners: close a stretch of days on one screen. */
+export async function closeDays(session: SessionClaims, screenId: string, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the screen's owner closes days on it");
+  const screen = await screenFor(session, screenId);
+  const listing = await listingOf(screen);
+  const country = countryOr(listing?.country ?? screen.country);
+  const from = clean(input.from, 10);
+  const to = clean(input.to, 10) || from;
+  const note = clean(input.note, 120).replace(/\s+/gu, " ");
+  if (!validDate(from) || !validDate(to)) throw new GovernanceError(422, "DATES_INVALID", "Give the first and last day like 2027-01-20");
+  if (to < from) throw new GovernanceError(422, "DATES_INVALID", "The last day must be on or after the first day");
+  if (from < localDate(Date.now(), country)) throw new GovernanceError(422, "DATES_PAST", "Days that have passed can't be closed");
+  if (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 365 * DAY) throw new GovernanceError(422, "DATES_TOO_LONG", "Close at most a year at a time. To stop all bookings, tick Stop taking new bookings instead.");
+  // Inside the bookings lock, so a brand can't take one of these days at the same moment.
+  const record = await withLock("bookings", async () => {
+    const start = dayStart(from, country);
+    const end = dayStart(addDays(to, 1), country);
+    const clash = (await bookingsOn([screen.id])).filter((row) => Date.parse(row.data.from) < end && Date.parse(row.data.to) > start);
+    if (clash.length) {
+      const booked = new Set<string>();
+      for (const row of clash)
+        for (let date = from; date <= to; date = addDays(date, 1))
+          if (Date.parse(row.data.from) < dayStart(date, country) + DAY && Date.parse(row.data.to) > dayStart(date, country)) booked.add(date);
+      const list = [...booked].sort().slice(0, 5).map(nice).join(", ");
+      throw new GovernanceError(409, "DAYS_BOOKED", `Brands have booked this screen on ${list}${booked.size > 5 ? " and more" : ""}. Close the days around them, or ask the ORKIVA team from Help.`);
+    }
+    const overlap = (await activeBlocks()).find((row) => row.data.screenId === screen.id && row.data.from <= to && row.data.to >= from);
+    if (overlap) throw new GovernanceError(409, "DAYS_CLOSED", `Some of those days are already closed (${nice(overlap.data.from)} to ${nice(overlap.data.to)})`);
+    const at = new Date().toISOString();
+    const row: StoredRecord<ScreenBlock> = {
+      kind: "screen_block", id: `blk-${randomBytes(6).toString("hex")}`, organizationId: screen.ownerOrganizationId, status: "active", createdAt: at, updatedAt: at,
+      data: { screenId: screen.id, screenName: screen.name, from, to, note, by: session.name },
+    };
+    await recordStore().put(row);
+    return row;
+  });
+  await logAction(session, "screen.days_closed", screen.id, { from, to });
+  return record;
+}
+
+/** Owners: open closed days again. */
+export async function openDays(session: SessionClaims, screenId: string, blockId: string) {
+  if (spaceOf(session) !== "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the screen's owner opens days on it");
+  const screen = await screenFor(session, screenId);
+  const found = await recordStore().get<ScreenBlock>("screen_block", clean(blockId, 40));
+  if (!found || found.data.screenId !== screen.id || found.status !== "active") throw new GovernanceError(404, "BLOCK_NOT_FOUND", "Those closed days were not found");
+  await recordStore().put({ ...found, status: "removed", updatedAt: new Date().toISOString() });
+  await logAction(session, "screen.days_opened", screen.id, { from: found.data.from, to: found.data.to });
+  return { opened: found.id };
+}
+
+/**
+ * Brands: for the screens they picked, whether each day of the month is free.
+ * "some" means at least one screen is full or closed that day.
+ */
+export async function availabilityFor(session: SessionClaims, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Free days are for brands booking screens");
+  const ids = Array.isArray(input.screens) ? [...new Set(input.screens.map((id) => clean(id, 20)).filter(Boolean))].slice(0, 100) : [];
+  if (!ids.length) throw new GovernanceError(422, "SCREENS_REQUIRED", "Pick at least one screen");
+  const store = governanceStore();
+  const screens: Array<{ screen: ScreenRecord; listing: ListingLite; country: Country }> = [];
+  for (const id of ids) {
+    const screen = await store.getScreen(id);
+    const listing = screen ? await listingOf(screen) : null;
+    if (screen && listing && !listing.paused) screens.push({ screen, listing, country: countryOr(listing.country ?? screen.country) });
+  }
+  if (!screens.length) throw new GovernanceError(422, "SCREENS_REQUIRED", "None of those screens is taking bookings");
+  const country = screens[0]!.country;
+  const { month, days } = monthOf(input.month, country);
+  const bookings = await bookingsOn(screens.map((row) => row.screen.id));
+  const blocks = await activeBlocks();
+  const today = localDate(Date.now(), country);
+  return {
+    month, today, country,
+    days: days.map((date) => {
+      const busy: string[] = [];
+      for (const { screen, listing, country: here } of screens) {
+        const start = dayStart(date, here);
+        const closed = blocks.some((row) => row.data.screenId === screen.id && row.data.from <= date && row.data.to >= date);
+        if (closed || bookedThatDay(bookings, screen.id, start) >= listing.slots) busy.push(screen.name);
+      }
+      const state = date < today ? "past" : busy.length === 0 ? "free" : busy.length === screens.length ? "full" : "some";
+      return { date, state, notFree: busy };
+    }),
+  };
+}

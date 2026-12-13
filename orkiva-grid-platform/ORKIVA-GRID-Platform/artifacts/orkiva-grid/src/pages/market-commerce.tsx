@@ -9,6 +9,7 @@ import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePer
 import { invitePerson, listTeam, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
 import { CompanyCheckCard, CompanyChecksPanel } from '@/pages/company-check';
+import { BulkUpload, RefundBox, RefundRequestsPanel, ScreenCalendarPanel, useRefunds } from '@/pages/market-extras';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' });
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : 'Something went wrong');
@@ -35,7 +36,7 @@ function EInvoiceBox({ id, stamp, credit }: { id: string; stamp?: EInvoiceStamp;
     : stamp.clearance.status === 'rejected' ? 'Returned by the tax system, the ORKIVA team is fixing it' : 'Not yet sent to the tax system';
   return <div className="mt-3 flex flex-wrap items-center gap-4 rounded-xl border border-border p-3" data-testid={`einvoice-${id}`}>
     {qr && <img src={qr} alt={`ZATCA QR code for ${credit ? 'credit note' : 'invoice'} ${stamp.number}`} className="h-24 w-24 rounded bg-white p-1" />}
-    <div className="min-w-0 flex-1 text-[14px]">
+    <div className="min-w-[12rem] flex-1 text-[14px]">
       <div className="font-semibold">{credit ? 'Credit note' : 'Tax invoice'} {stamp.number}</div>
       <div className="text-muted-foreground">{kind} · {sent}</div>
       {stamp.sampleSeller && <div className="text-muted-foreground">Sample seller VAT number, for testing</div>}
@@ -257,6 +258,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       </fieldset>
     </details>
     {(row.permitStatus !== 'valid' || row.renewalWaiting || row.renewalRefused || renewSoon(row)) && <PermitForm row={row} onSaved={onSaved} />}
+    <CalendarDetails screenId={row.screenId} />
     <label className="mt-3 flex items-center gap-2 text-[14px]"><input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> Stop taking new bookings</label>
     {paused && <input className={`${field} mt-2`} placeholder="Why, for example: maintenance until 20 Dec" value={pausedNote} onChange={(e) => setNote(e.target.value)} />}
     <Problem text={problem} />
@@ -266,6 +268,16 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       <Link href="/pricing-ai" className={quiet}>Suggest a price with AI</Link>
     </div>
   </div>;
+}
+
+/** Opens the screen's month view only when asked, so a long list of screens loads fast. */
+function CalendarDetails({ screenId }: { screenId: string }) {
+  const [open, setOpen] = useState(false);
+  const { session } = useWorkspace();
+  return <details className="mt-3 rounded-lg border border-border p-3" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} data-testid={`calendar-open-${screenId}`}>
+    <summary className="cursor-pointer text-[14px] font-medium">Calendar and closed days</summary>
+    {open && <ScreenCalendarPanel screenId={screenId} canClose={session?.portal === 'publisher'} />}
+  </details>;
 }
 
 function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
@@ -334,7 +346,10 @@ export function ListingsPage() {
   const canAdd = session?.portal === 'publisher' || session?.portal === 'compliance';
   return <Page testId="listings" title="Your screens" intro="Add screens, set a price, add the permit.">
     <Problem text={data.error} onRetry={data.refresh} />
-    {canAdd && data.data && <AddScreen open={data.data.length === 0} onAdded={() => void data.refresh()} />}
+    {canAdd && data.data && <div className="flex flex-wrap items-start gap-2 [&>.rounded-xl]:min-w-0 [&>.rounded-xl]:basis-full">
+      <AddScreen open={data.data.length === 0} onAdded={() => void data.refresh()} />
+      {session?.portal === 'publisher' && <BulkUpload onAdded={() => void data.refresh()} />}
+    </div>}
     {session?.portal === 'publisher' && data.data && data.data.length > 0 && <BrandSafety />}
     {!data.data ? (data.error ? null : <Loading />) : data.data.length === 0 ? <div className={card}>You have no screens yet. Add your first one above.</div> : <div className="space-y-3">
       {data.data.map((row) => <ListingEditor key={row.screenId} row={row} onSaved={() => void data.refresh()} />)}
@@ -467,6 +482,7 @@ export function BillingPage() {
   const invoices = useLoad(() => listInvoices().then((r) => r.invoices));
   const credits = useLoad(() => listCreditNotes().then((r) => r.creditNotes));
   const bookings = useLoad(() => listBookings().then((r) => r.bookings));
+  const refunds = useRefunds();
   const [paying, setPaying] = useState('');
   const [problem, setProblem] = useState('');
 
@@ -507,6 +523,7 @@ export function BillingPage() {
             <EInvoiceBox id={note.id} stamp={note.data.einvoice} credit />
           </div>)}
           {row.status === 'paid' && row.data.payment && <p className="mt-2 text-[14px] text-muted-foreground">Paid {when(row.data.payment.at)} · reference {row.data.payment.reference}{row.data.payment.live ? '' : ' (test ledger, no real money moved)'}</p>}
+          {row.status === 'paid' && <RefundBox row={row} requests={refunds.data ?? []} onChanged={() => { void refunds.refresh(); void credits.refresh(); void invoices.refresh(); }} />}
           {row.status === 'due' && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? 'Paying…' : `Pay ${aed(row.data.totalAed, row.data.currency)}`}</button>}
         </div>)}
       </div>
@@ -849,6 +866,8 @@ export function AdminOverviewPage() {
             <button className={quiet} data-testid={`button-mark-paid-${row.id}`} disabled={busy === row.id || note(row.id).trim().length < 4} onClick={() => run(row.id, () => markInvoicePaid(row.id, note(row.id)))}>Mark paid by bank transfer</button>
           </div>
         </div>)}</div>}
+
+        <RefundRequestsPanel />
 
         <CreditNotesPanel />
 

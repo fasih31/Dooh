@@ -13,6 +13,7 @@ import { notifyPayment, notifyPayout } from "./notify";
 import { installsPaid } from "./installs";
 import { spaceOf } from "./spaces";
 import { requireCompanyCheck } from "./company-checks";
+import { activeBlocks, blockOverlapping } from "./availability";
 import { COUNTRIES, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
 import { brandRateFor, commissionSettings, governmentRateFor, ownerRateFor } from "./commission";
 import { audienceDays, audienceDayTotal, profileFor } from "./footfall";
@@ -198,6 +199,27 @@ function canManageScreen(session: SessionClaims, screen: ScreenRecord) {
   return space === "team" || (space === "owners" && screen.ownerOrganizationId === session.organizationId);
 }
 
+/**
+ * Checks a new listing the way setListing would, without a screen or saving
+ * anything. Used to check every row of a bulk upload before any is added.
+ */
+export function checkListingInput(input: Record<string, unknown>) {
+  if (input.country !== undefined && input.country !== "" && !isCountry(input.country)) throw new GovernanceError(422, "COUNTRY_INVALID", "ORKIVA sells screens in the UAE, Saudi Arabia and Qatar");
+  const country: Country = isCountry(input.country) ? input.country : "AE";
+  const place = COUNTRIES[country];
+  const lat = input.latitude === undefined || input.latitude === null || input.latitude === "" ? null : Number(input.latitude);
+  const lng = input.longitude === undefined || input.longitude === null || input.longitude === "" ? null : Number(input.longitude);
+  if ((lat === null) !== (lng === null)) throw new GovernanceError(422, "PLACE_INCOMPLETE", "Give both latitude and longitude, or neither");
+  if (lat !== null && lng !== null && !insideCountry(country, lat, lng)) throw new GovernanceError(422, "PLACE_OUTSIDE_COUNTRY", `That point is outside ${place.name}`);
+  if (country !== "AE" && lat === null) throw new GovernanceError(422, "PLACE_NEEDED", `Give the latitude and longitude for a screen in ${place.name}`);
+  const details = readDetails(input, noDetails);
+  const slots = isPrinted(details) ? 1 : input.slots === undefined || input.slots === "" ? 6 : Math.round(Number(input.slots));
+  if (!Number.isFinite(slots) || slots < 1 || slots > 20) throw new GovernanceError(422, "SLOTS_INVALID", "A screen can rotate between 1 and 20 ads");
+  const dailyAed = Math.round(Number(input.dailyAed));
+  if (input.dailyAed === undefined || input.dailyAed === "" || !Number.isFinite(dailyAed) || dailyAed < 10 || dailyAed > 100_000) throw new GovernanceError(422, "PRICE_INVALID", `Set a price per day between ${place.currency} 10 and ${place.currency} 100,000`);
+  return { country, dailyAed, slots, latitude: lat, longitude: lng, details };
+}
+
 export async function getListing(screenId: string) {
   return recordStore().get<Listing>("listing", screenId);
 }
@@ -381,6 +403,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
   const days = Math.max(1, Math.ceil((to.getTime() - from.getTime() - 60_000) / DAY));
   const dayShare = Math.max(0.25, Math.min(1, hoursOf(dailyHours) / 24));
   const active = await activeBookings();
+  const blocks = await activeBlocks();
   const lines: BookingLine[] = [];
   let country: Country | null = null;
   for (const id of screenIds) {
@@ -392,6 +415,8 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
     const here = countryOr(listing.country);
     if (country && here !== country) throw new GovernanceError(422, "MIXED_COUNTRIES", "Book screens in one country at a time. Each country has its own currency, VAT and regulator.");
     country = here;
+    // The owner closed some of these days on the screen's calendar.
+    if (blockOverlapping(blocks, id, here, from, to)) throw new GovernanceError(409, "SCREEN_CLOSED", `${screen.name} is closed on some of those days. Pick other dates or another screen.`);
     const details = detailsOf(listing);
     const open = details.openHours;
     if (isPrinted(details)) {
@@ -498,7 +523,7 @@ export async function voidInvoice(session: SessionClaims, id: string | undefined
   if (!id) { check(); return; }
   await withLock(`invoice:${clean(id, 40)}`, async () => {
     const found = await recordStore().get<Invoice>("invoice", id);
-    if (found?.status === "paid") throw new GovernanceError(409, "INVOICE_PAID", "This ad is paid, so the ORKIVA team cancels it and refunds you. Ask them from Help.");
+    if (found?.status === "paid") throw new GovernanceError(409, "INVOICE_PAID", "This ad is paid, so ask for a refund from Bills. The ORKIVA team checks it and cancels the ad.");
     check();
     if (found && found.status === "due") {
       const at = now().toISOString();

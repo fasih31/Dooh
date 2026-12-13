@@ -317,7 +317,7 @@ async function cancelSubmissionNow(session: SessionClaims, id: string) {
   let voided = false;
   await voidInvoice(session, wasApproved ? found.data.invoiceId : undefined, () => {
     if (wasApproved && Date.parse(found.data.validFrom) <= Date.now())
-      throw new GovernanceError(409, "ALREADY_STARTED", "This ad has already started. Ask the ORKIVA team from Help to stop it.");
+      throw new GovernanceError(409, "ALREADY_STARTED", "This ad has already started. Ask for a refund of the days left from Bills.");
     voided = wasApproved && Boolean(found.data.invoiceId);
   });
   if (wasApproved && found.data.decision?.tid) {
@@ -332,6 +332,30 @@ async function cancelSubmissionNow(session: SessionClaims, id: string) {
   await logAction(session, "submission.cancelled", found.id, { wasApproved, invoiceVoided: voided });
   await notifyCancelled(updated, lines, wasApproved, voided);
   return updated;
+}
+
+/**
+ * The ORKIVA team approved a refund on a paid ad that hasn't started: the
+ * approval is pulled, the slots go back on sale and the ad is cancelled.
+ */
+export async function cancelPaidBeforeStart(session: SessionClaims, submissionId: string | null) {
+  if (!submissionId) return;
+  await withLock(`submission:${submissionId}`, async () => {
+    const records = recordStore();
+    const found = await records.get<Submission>("submission", submissionId);
+    if (!found || found.status !== "approved") return;
+    if (found.data.decision?.tid) {
+      try { await pullApproval(session, found.data.decision.tid, "Cancelled with a refund before it started"); }
+      catch (error) { if ((error as { code?: string }).code !== "APPROVAL_NOT_ACTIVE") throw error; }
+    }
+    const lines = await cancelBooking(found.data.bookingId);
+    await cancelInstalls(session, found.id);
+    const at = new Date().toISOString();
+    const updated: StoredRecord<Submission> = { ...found, status: "cancelled", updatedAt: at, data: { ...found.data, cancelled: { by: session.sub, name: session.name, at } } };
+    await records.put(updated);
+    await logAction(session, "submission.cancelled", found.id, { wasApproved: true, refunded: true });
+    await notifyCancelled(updated, lines, true, false);
+  });
 }
 
 export async function decideSubmission(session: SessionClaims, id: string, input: Record<string, unknown>) {

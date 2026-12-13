@@ -24,6 +24,7 @@ const migrations = [
   "0013_printed_boards_and_links.sql",
   "0014_credit_notes.sql",
   "0015_renewals_and_company_checks.sql",
+  "0016_screen_blocks_and_refunds.sql",
 ] as const;
 
 /**

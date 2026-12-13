@@ -261,7 +261,7 @@ test("a brand can cancel its ad before it starts unless it's paid, and the slots
   // Paid: only the ORKIVA team can cancel and refund it.
   const paidAd = await decideSubmission(regulator, next.id, { decision: "approve" });
   await payInvoice(otherBrand, paidAd.data.invoiceId!);
-  await assert.rejects(cancelSubmission(otherBrand, next.id), /ORKIVA team cancels it and refunds you/);
+  await assert.rejects(cancelSubmission(otherBrand, next.id), /ask for a refund from Bills/);
   // Refused ads have nothing to cancel.
   const refused = await submitAd(brand, { title: "Later", dataUrl: png, screens: [s.id], validFrom: inDays(10), validTo: inDays(12) });
   await decideSubmission(regulator, refused.id, { decision: "refuse", note: "Missing licence" });
