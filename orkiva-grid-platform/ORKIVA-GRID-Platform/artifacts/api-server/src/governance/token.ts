@@ -33,9 +33,17 @@ export type ApprovalClaims = {
   liveLine?: { template: string; position: "top" | "bottom" };
   /** Minutes ahead of UTC for dailyHours: the screen's local time. Absent means UAE time (240). */
   utcOffsetMinutes?: number;
+  /** Versions of the same ad resized for some screens. Each listed screen plays its version instead of the main file. */
+  versions?: Array<{ creativeId: string; sha256: string; screens: string[] }>;
   issuedBy: { name: string; organization: string };
   issuedAt: string;
 };
+
+/** The file a screen plays under this approval: its own resized version, or the main file. */
+export function fileFor(claims: Pick<ApprovalClaims, "creativeId" | "creativeSha256" | "versions">, screenId: string): { creativeId: string; sha256: string } {
+  const version = claims.versions?.find((v) => Array.isArray(v.screens) && v.screens.includes(screenId));
+  return version ? { creativeId: version.creativeId, sha256: version.sha256 } : { creativeId: claims.creativeId, sha256: claims.creativeSha256 };
+}
 
 /** JSON with sorted keys, so the same claims always produce the same bytes. */
 export function canonicalJson(value: unknown): string {

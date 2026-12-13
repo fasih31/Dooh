@@ -17,7 +17,7 @@ import { countryOr, currencyOf, utcOffsetMinutesOf, type Country } from "./count
 import { recordRegulator, regulatorCountries } from "./regulators";
 import { cancelInstalls, createInstalls } from "./installs";
 import { createLinks, readLandingUrl } from "./links";
-import { checkAd, bytesOfDataUrl, mediaFacts, type AdCheckFinding, type MediaFacts } from "./brand-safety";
+import { checkAd, bytesOfDataUrl, mediaFacts, targetOf, type AdCheckFinding, type MediaFacts } from "./brand-safety";
 import { audienceView, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
 
 /**
@@ -61,7 +61,11 @@ export type Submission = {
   /** Digital screens draw the screen's QR code in a corner of the ad. */
   qrOnScreen?: boolean;
   links?: Array<{ screenId: string; code: string }>;
+  /** The same ad resized for screens of another shape. The reviewer approves every version. */
+  versions?: AdVersion[];
 };
+
+export type AdVersion = { creativeId: string; sha256: string; mime: string; width: number; height: number; screens: string[]; fit: "fill" | "crop" };
 
 export type SubmissionStatus = "waiting" | "approved" | "refused" | "cancelled";
 
@@ -116,11 +120,14 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
     if (moment || liveLine) throw new GovernanceError(422, "PRINTED_NO_MOMENTS", `${names} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so moments and live text can't be used. Book printed boards in a separate ad.`);
   }
 
+  const versions = await readAdVersions(session, input.versions, screens, quote);
   // The screen owners' own rules, checked before anything is uploaded.
   const file = bytesOfDataUrl(input.dataUrl);
   const media = file ? mediaFacts(file.bytes, file.mime) : null;
+  const screenMedia = new Map<string, MediaFacts>();
+  for (const version of versions) for (const id of version.screens) screenMedia.set(id, { kind: "image", width: version.width, height: version.height, seconds: null, bytes: 0 });
   const adWords = [title, copy, liveLine?.template ?? ""].filter(Boolean).join(" \n ");
-  const ownerCheck = await checkAd({ screens, text: adWords, media });
+  const ownerCheck = await checkAd({ screens, text: adWords, media, screenMedia });
   refuseBlocked(ownerCheck.blockedScreens);
 
   const creative = await uploadCreative(session, { title, dataUrl: input.dataUrl });
@@ -134,7 +141,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   );
   const verdict = verdictFor(checked.findings);
   // Words read from the picture itself count too.
-  const fitCheck = checked.imageText ? await checkAd({ screens, text: `${adWords} \n ${checked.imageText}`, media }) : ownerCheck;
+  const fitCheck = checked.imageText ? await checkAd({ screens, text: `${adWords} \n ${checked.imageText}`, media, screenMedia }) : ownerCheck;
   refuseBlocked(fitCheck.blockedScreens);
   const at = now.toISOString();
   const record: StoredRecord<Submission> = {
@@ -153,6 +160,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
       ...(landingUrl ? { landingUrl, qrOnScreen: input.qrOnScreen !== false && printed.length < quote.lines.length } : {}),
       country: quote.country,
       check: { ...verdict, findings: checked.findings, imageText: checked.imageText, ai: checked.trace, fit: fitCheck.findings, media },
+      ...(versions.length ? { versions } : {}),
       submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
     },
   };
@@ -166,6 +174,46 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   await notifyAdWaiting(record);
   await notifyAdReceived(record, held.lines);
   return record;
+}
+
+/** A brand uploads a resized version of its ad before sending it. Pictures only. */
+export async function uploadAdVersion(session: SessionClaims, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only brands and agencies upload ads");
+  if (typeof input.dataUrl !== "string" || !/^data:image\/(png|jpeg|webp);base64,/.test(input.dataUrl.slice(0, 40))) throw new GovernanceError(415, "VERSION_TYPE", "A resized version must be a PNG, JPEG or WebP picture");
+  const creative = await uploadCreative(session, { title: clean(input.title, 120) || "Resized version", dataUrl: input.dataUrl });
+  const stored = await governanceStore().getCreative(creative.id);
+  const facts = stored ? mediaFacts(stored.bytes, stored.mime) : null;
+  return { id: creative.id, sha256: creative.sha256, mime: creative.mime, width: facts?.width ?? null, height: facts?.height ?? null };
+}
+
+const sameShape = (a: { width: number; height: number }, b: { width: number; height: number }) => Math.abs(Math.log((a.width / a.height) / (b.width / b.height))) < 0.04;
+
+/** Versions the brand made for some screens: its own pictures, shaped like each screen they're for, digital screens only, each screen once. */
+async function readAdVersions(session: SessionClaims, input: unknown, screens: string[], quote: Quote): Promise<AdVersion[]> {
+  if (input === undefined || input === null) return [];
+  if (!Array.isArray(input) || input.length > 12) throw new GovernanceError(422, "VERSIONS_INVALID", "Send at most 12 resized versions");
+  const store = governanceStore();
+  const printed = new Set(quote.lines.filter((line) => line.format === "printed").map((line) => line.screenId));
+  const taken = new Set<string>();
+  const out: AdVersion[] = [];
+  for (const raw of input as Array<Record<string, unknown>>) {
+    const creative = await store.getCreative(clean(raw?.creativeId, 40));
+    if (!creative || creative.organizationId !== session.organizationId || !creative.mime.startsWith("image/")) throw new GovernanceError(422, "VERSION_NOT_FOUND", "A resized version was not found. Upload it again");
+    const facts = mediaFacts(creative.bytes, creative.mime);
+    if (!facts.width || !facts.height) throw new GovernanceError(422, "VERSION_UNREADABLE", "A resized version couldn't be read");
+    const ids = Array.isArray(raw.screens) ? [...new Set(raw.screens.map((id) => clean(id, 20)).filter(Boolean))] : [];
+    if (!ids.length) throw new GovernanceError(422, "VERSION_SCREENS", "Say which screens each version is for");
+    for (const id of ids) {
+      if (!screens.includes(id) || taken.has(id)) throw new GovernanceError(422, "VERSION_SCREENS", "Each version must be for screens you picked, each screen once");
+      if (printed.has(id)) throw new GovernanceError(422, "VERSION_PRINTED", "Printed billboards use the full-size print file, not a resized version");
+      const listing = await recordStore().get<Listing>("listing", id);
+      const target = targetOf(detailsOf(listing?.data));
+      if (target && !sameShape({ width: facts.width, height: facts.height }, target)) throw new GovernanceError(422, "VERSION_SHAPE", `A resized version doesn't match the shape of ${listing?.data.screenName ?? id}`);
+      taken.add(id);
+    }
+    out.push({ creativeId: creative.id, sha256: creative.sha256, mime: creative.mime, width: facts.width, height: facts.height, screens: ids, fit: raw.fit === "crop" ? "crop" : "fill" });
+  }
+  return out;
 }
 
 function refuseBlocked(blocked: Array<{ name: string; reasons: string[] }>) {
@@ -256,6 +304,7 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
       validFrom: found.data.validFrom > at ? found.data.validFrom : at,
       validTo: found.data.validTo, dailyHours: found.data.dailyHours, campaignId: found.data.campaignId, permitRef: found.id,
       moment: found.data.moment, liveLine: found.data.liveLine, utcOffsetMinutes: utcOffsetMinutesOf(found.data.country),
+      versions: found.data.versions?.map((version) => ({ creativeId: version.creativeId, screens: version.screens })),
     });
     tid = approval.tid;
   }

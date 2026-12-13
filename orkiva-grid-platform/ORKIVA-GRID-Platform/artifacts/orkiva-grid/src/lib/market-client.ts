@@ -53,7 +53,10 @@ export type Submission = {
   cancelled?: { by: string; name: string; at: string };
   /** The brand's website. Each screen gets its own short link and QR code that forwards there once approved. */
   landingUrl?: string; qrOnScreen?: boolean; links?: Array<{ screenId: string; code: string }>;
+  /** The same ad resized for screens of another shape. The reviewer approves every version. */
+  versions?: AdVersion[];
 };
+export type AdVersion = { creativeId: string; sha256: string; mime: string; width: number; height: number; screens: string[]; fit: 'fill' | 'crop' };
 export type ScreenDetails = {
   building: string; street: string; widthM: number | null; heightM: number | null; resolution: string;
   orientation: 'landscape' | 'portrait' | null; openHours: { start: string; end: string } | null; spotSeconds: number;
@@ -99,7 +102,7 @@ export function describeScreen(d: ScreenDetails | undefined): string {
 export type MediaFacts = { kind: 'image' | 'video' | 'unknown'; width: number | null; height: number | null; seconds: number | null; bytes: number };
 export type FitFinding = { id: string; level: 'blocked' | 'fix' | 'tip'; from: 'owner' | 'screen' | 'country'; title: string; detail: string; screens: Array<{ id: string; name: string }>; matched?: string[] };
 export type AdCheck = { blockedScreens: Array<{ id: string; name: string; owner: string; reasons: string[] }>; findings: FitFinding[]; media: MediaFacts | null; summary: string };
-export const checkAd = (input: { screens: string[]; title: string; copy: string; media: { kind: 'image' | 'video'; width: number; height: number; seconds?: number } | null }) => post<AdCheck>('/api/market/ad-check', input);
+export const checkAd = (input: { screens: string[]; title: string; copy: string; media: { kind: 'image' | 'video'; width: number; height: number; seconds?: number } | null; versions?: Array<{ width: number; height: number; screens: string[] }> }) => post<AdCheck>('/api/market/ad-check', input);
 export type TopicId = 'alcohol' | 'gambling' | 'tobacco' | 'pork' | 'revealing' | 'dating' | 'politics-religion' | 'energy-drinks' | 'fast-food' | 'weight-loss' | 'crypto' | 'weapons';
 export type BrandRules = { topics: TopicId[]; words: string[]; protectKids: boolean; updatedBy?: { name: string; at: string } };
 export type BrandRulesView = { rules: BrandRules; topics: Array<{ id: TopicId; label: string; kids: boolean }> };
@@ -109,8 +112,10 @@ export const bookableScreens = () => request<{ screens: BookableScreen[] }>('/ap
 export const listSubmissions = (status?: string) => request<{ submissions: Array<Stored<Submission>> }>(`/api/market/submissions${status ? `?status=${status}` : ''}`);
 export type AudiencePackage = { id: string; name: string; description: string; hours: { start: string; end: string } | null; screens: string[]; areas: string[]; dailyViews: number; dailyAed: number };
 export const audiencePackages = () => request<{ packages: AudiencePackage[] }>('/api/market/packages').then((r) => r.packages);
-export const sendAd = (input: { title: string; copy: string; dataUrl: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string }; liveLine?: { template: string; position: 'top' | 'bottom' }; landingUrl?: string; qrOnScreen?: boolean }) =>
+export const sendAd = (input: { title: string; copy: string; dataUrl: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string }; liveLine?: { template: string; position: 'top' | 'bottom' }; landingUrl?: string; qrOnScreen?: boolean; versions?: Array<{ creativeId: string; screens: string[]; fit: 'fill' | 'crop' }> }) =>
   post<Stored<Submission>>('/api/market/submissions', input);
+/** Uploads one resized version of a picture ad, before the ad is sent. */
+export const uploadAdVersion = (input: { title: string; dataUrl: string }) => post<{ id: string; sha256: string; width: number | null; height: number | null }>('/api/market/ad-versions', input);
 export const cancelAd = (id: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/cancel`, {});
 export const decide = (id: string, decision: 'approve' | 'refuse', note: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/decision`, { decision, note });
 export const creativeFileUrl = (id: string) => `/api/market/creatives/${encodeURIComponent(id)}/file`;
