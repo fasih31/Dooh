@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl';
+import { mapStyle } from '@/lib/map-style';
+// Base map: our own by default; VITE_MAP_STYLE_URL swaps in a contracted tile server.
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Crosshair, ExternalLink, Layers3, Loader2, MapPin, RefreshCw, ShieldCheck, Signal, TriangleAlert } from 'lucide-react';
 import { Link } from 'wouter';
 import { getLiveSites, type LiveSite } from '@/lib/live-sites';
 
-const DEFAULT_STYLE = 'https://demotiles.maplibre.org/style.json';
 
 function popupContent(site: LiveSite) {
   const root = document.createElement('div');
@@ -34,7 +35,7 @@ export function LiveInventoryMap() {
     if (!mapNode.current || mapRef.current || !sites.length) return;
     const map = new maplibregl.Map({
       container: mapNode.current,
-      style: (import.meta.env.VITE_MAP_STYLE_URL as string | undefined) || DEFAULT_STYLE,
+      style: mapStyle(),
       center: [55.214, 25.135],
       zoom: 10.7,
       attributionControl: false,
