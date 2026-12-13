@@ -116,9 +116,20 @@ export function readZatcaQr(base64: string): Record<number, string> {
 const money = (value: number) => (Math.round(value * 100) / 100).toFixed(2);
 const xml = (value: unknown) => String(value ?? "").replace(/[&<>"']/gu, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
 
+/** A business buyer's address, as ZATCA asks for it on a standard tax invoice. */
+export type BuyerAddress = { building?: string; street: string; district?: string; city: string; postalCode: string };
+
+/** What a credit note adds: the invoice it corrects and why. */
+export type CreditFor = { invoiceNumber: string; invoiceIssuedAt: string; reason: string; itemName: string };
+
 /** What an invoice needs for its XML. Matches the stored invoice's fields. */
 export type InvoiceForXml = {
-  brandName: string; buyerVatNumber?: string; title: string; from: string; to: string;
+  brandName: string; buyerVatNumber?: string;
+  /** A business buyer's registered name and address, from their tax details. Only on invoices issued after they were saved. */
+  buyerLegalName?: string; buyerAddress?: BuyerAddress;
+  /** Set on a credit note: the invoice it gives money back on. */
+  credit?: CreditFor;
+  title: string; from: string; to: string;
   lines: Array<{ screenName: string; area: string; dailyAed: number; days: number; amountAed: number; format?: string; printAed?: number }>;
   subtotalAed: number; serviceFeeAed?: number; vatAed: number; totalAed: number;
   currency?: string; vatRate?: number; country?: Country; issuedAt: string; dueOn: string;
@@ -138,8 +149,16 @@ export function buildInvoiceXml(invoice: InvoiceForXml, stamp: Omit<EInvoiceStam
   const issueDate = issued.toISOString().slice(0, 10);
   const issueTime = issued.toISOString().slice(11, 19);
   const zatca = stamp.profile === "zatca";
+  const credit = invoice.credit;
+  // A credit note for the UAE uses UBL's own CreditNote document; ZATCA keeps the Invoice
+  // document and marks it with type 381.
+  const root = credit && !zatca ? "CreditNote" : "Invoice";
+  const lineTag = credit && !zatca ? "CreditNoteLine" : "InvoiceLine";
+  const quantityTag = credit && !zatca ? "CreditedQuantity" : "InvoicedQuantity";
   const amount = (value: number) => `currencyID="${xml(currency)}">${money(value)}`;
-  const items = [
+  const items = credit ? [
+    { name: credit.itemName, quantity: 1, unit: "C62", price: invoice.subtotalAed, total: invoice.subtotalAed },
+  ] : [
     // The price per day is what was charged for the booked hours, and a printed board's print and
     // put-up charge is its own line. The price is given for the whole run (BaseQuantity = days), so
     // quantity × price ÷ base quantity equals the line total exactly, with no rounding.
@@ -155,9 +174,9 @@ export function buildInvoiceXml(invoice: InvoiceForXml, stamp: Omit<EInvoiceStam
   ];
   const taxable = items.reduce((sum, item) => sum + item.total, 0);
   const lineXml = items.map((item, index) => `
-  <cac:InvoiceLine>
+  <cac:${lineTag}>
     <cbc:ID>${index + 1}</cbc:ID>
-    <cbc:InvoicedQuantity unitCode="${item.unit}">${item.quantity}</cbc:InvoicedQuantity>
+    <cbc:${quantityTag} unitCode="${item.unit}">${item.quantity}</cbc:${quantityTag}>
     <cbc:LineExtensionAmount ${amount(item.total)}</cbc:LineExtensionAmount>${zatca ? `
     <cac:TaxTotal>
       <cbc:TaxAmount ${amount(item.total * Number(ratePercent) / 100)}</cbc:TaxAmount>
@@ -175,16 +194,23 @@ export function buildInvoiceXml(invoice: InvoiceForXml, stamp: Omit<EInvoiceStam
       <cbc:PriceAmount ${amount(item.price)}</cbc:PriceAmount>${"base" in item && item.base && item.base !== 1 ? `
       <cbc:BaseQuantity unitCode="${item.unit}">${item.base}</cbc:BaseQuantity>` : ""}
     </cac:Price>
-  </cac:InvoiceLine>`).join("");
+  </cac:${lineTag}>`).join("");
+  const billing = credit ? `
+  <cac:BillingReference>
+    <cac:InvoiceDocumentReference>
+      <cbc:ID>${xml(credit.invoiceNumber)}</cbc:ID>
+      <cbc:IssueDate>${xml(credit.invoiceIssuedAt.slice(0, 10))}</cbc:IssueDate>
+    </cac:InvoiceDocumentReference>
+  </cac:BillingReference>` : "";
   const header = zatca
     ? `<cbc:ProfileID>reporting:1.0</cbc:ProfileID>
   <cbc:ID>${xml(stamp.number)}</cbc:ID>
   <cbc:UUID>${stamp.uuid}</cbc:UUID>
   <cbc:IssueDate>${issueDate}</cbc:IssueDate>
   <cbc:IssueTime>${issueTime}</cbc:IssueTime>
-  <cbc:InvoiceTypeCode name="${stamp.type === "simplified" ? "0200000" : "0100000"}">388</cbc:InvoiceTypeCode>
+  <cbc:InvoiceTypeCode name="${stamp.type === "simplified" ? "0200000" : "0100000"}">${credit ? "381" : "388"}</cbc:InvoiceTypeCode>
   <cbc:DocumentCurrencyCode>${xml(currency)}</cbc:DocumentCurrencyCode>
-  <cbc:TaxCurrencyCode>${xml(currency)}</cbc:TaxCurrencyCode>
+  <cbc:TaxCurrencyCode>${xml(currency)}</cbc:TaxCurrencyCode>${billing}
   <cac:AdditionalDocumentReference>
     <cbc:ID>ICV</cbc:ID>
     <cbc:UUID>${stamp.icv}</cbc:UUID>
@@ -200,16 +226,19 @@ export function buildInvoiceXml(invoice: InvoiceForXml, stamp: Omit<EInvoiceStam
   <cbc:ID>${xml(stamp.number)}</cbc:ID>
   <cbc:UUID>${stamp.uuid}</cbc:UUID>
   <cbc:IssueDate>${issueDate}</cbc:IssueDate>
-  <cbc:IssueTime>${issueTime}</cbc:IssueTime>
+  <cbc:IssueTime>${issueTime}</cbc:IssueTime>${credit ? `
+  <cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>` : `
   <cbc:DueDate>${xml(invoice.dueOn)}</cbc:DueDate>
-  <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>
+  <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>`}
   <cbc:DocumentCurrencyCode>${xml(currency)}</cbc:DocumentCurrencyCode>
   <cbc:TaxCurrencyCode>${xml(currency)}</cbc:TaxCurrencyCode>
-  <cbc:BuyerReference>${xml(invoice.title.slice(0, 120))}</cbc:BuyerReference>`;
-  const party = (name: string, vat: string | undefined, address?: { street: string; city: string; postalCode: string }) => `
+  <cbc:BuyerReference>${xml(invoice.title.slice(0, 120))}</cbc:BuyerReference>${billing}`;
+  const party = (name: string, vat: string | undefined, address?: { building?: string; street: string; district?: string; city: string; postalCode: string }) => `
     <cac:Party>${address ? `
       <cac:PostalAddress>
-        <cbc:StreetName>${xml(address.street)}</cbc:StreetName>
+        <cbc:StreetName>${xml(address.street)}</cbc:StreetName>${address.building ? `
+        <cbc:BuildingNumber>${xml(address.building)}</cbc:BuildingNumber>` : ""}${address.district ? `
+        <cbc:CitySubdivisionName>${xml(address.district)}</cbc:CitySubdivisionName>` : ""}
         <cbc:CityName>${xml(address.city)}</cbc:CityName>
         <cbc:PostalZone>${xml(address.postalCode)}</cbc:PostalZone>
         <cac:Country><cbc:IdentificationCode>${country}</cbc:IdentificationCode></cac:Country>
@@ -223,18 +252,19 @@ export function buildInvoiceXml(invoice: InvoiceForXml, stamp: Omit<EInvoiceStam
       </cac:PartyLegalEntity>
     </cac:Party>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
-<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+<${root} xmlns="urn:oasis:names:specification:ubl:schema:xsd:${root}-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
   ${header}
   <cac:AccountingSupplierParty>${party(seller.name, seller.vatNumber, seller)}
   </cac:AccountingSupplierParty>
-  <cac:AccountingCustomerParty>${party(invoice.brandName, invoice.buyerVatNumber)}
+  <cac:AccountingCustomerParty>${party(invoice.buyerLegalName ?? invoice.brandName, invoice.buyerVatNumber, invoice.buyerAddress)}
   </cac:AccountingCustomerParty>
   <cac:Delivery>
     <cbc:ActualDeliveryDate>${xml(invoice.from.slice(0, 10))}</cbc:ActualDeliveryDate>${zatca ? `
     <cbc:LatestDeliveryDate>${xml(invoice.to.slice(0, 10))}</cbc:LatestDeliveryDate>` : ""}
   </cac:Delivery>
   <cac:PaymentMeans>
-    <cbc:PaymentMeansCode>${zatca ? "10" : "30"}</cbc:PaymentMeansCode>
+    <cbc:PaymentMeansCode>${zatca ? "10" : "30"}</cbc:PaymentMeansCode>${credit ? `
+    <cbc:InstructionNote>${xml(credit.reason)}</cbc:InstructionNote>` : ""}
   </cac:PaymentMeans>
   <cac:TaxTotal>
     <cbc:TaxAmount ${amount(invoice.vatAed)}</cbc:TaxAmount>
@@ -254,7 +284,7 @@ export function buildInvoiceXml(invoice: InvoiceForXml, stamp: Omit<EInvoiceStam
     <cbc:TaxInclusiveAmount ${amount(invoice.totalAed)}</cbc:TaxInclusiveAmount>
     <cbc:PayableAmount ${amount(invoice.totalAed)}</cbc:PayableAmount>
   </cac:LegalMonetaryTotal>${lineXml}
-</Invoice>
+</${root}>
 `;
 }
 
@@ -262,12 +292,14 @@ export const hashOf = (text: string) => createHash("sha256").update(text, "utf8"
 
 // ------------------------------------------------------------------ issuing: number, counter and chain
 
-type Chain = { icv: number; lastHash: string; year: number; yearCount: number };
+/** Credit notes share the counter and hash chain with invoices, but have their own numbers (SA-CN-2026-000001). */
+type Chain = { icv: number; lastHash: string; year: number; yearCount: number; creditYear?: number; creditCount?: number };
 const profileOf = (country: Country): EInvoiceStamp["profile"] => (country === "SA" ? "zatca" : country === "AE" ? "pint-ae" : "basic");
 
 /**
- * Gives a new invoice its number, counter, previous hash, XML hash and QR. Runs inside a lock per
- * country, so two invoices issued at once can't take the same counter or break the chain.
+ * Gives a new invoice or credit note its number, counter, previous hash, XML hash and QR. Runs
+ * inside a lock per country, so two documents issued at once can't take the same counter or break
+ * the chain. A credit note is told apart by its `credit` field.
  */
 export async function stampInvoice(invoice: StoredRecord<InvoiceForXml & { einvoice?: EInvoiceStamp }>): Promise<EInvoiceStamp> {
   const country = countryOr(invoice.data.country);
@@ -277,11 +309,16 @@ export async function stampInvoice(invoice: StoredRecord<InvoiceForXml & { einvo
     const stored = await records.get<Chain>("setting", chainId);
     const year = new Date(invoice.data.issuedAt).getUTCFullYear();
     const chain: Chain = stored?.data ?? { icv: 0, lastHash: FIRST_PREVIOUS_HASH, year, yearCount: 0 };
-    const yearCount = chain.year === year ? chain.yearCount + 1 : 1;
+    const isCredit = Boolean(invoice.data.credit);
+    // Invoices and credit notes each count from 1 every year; the counter (ICV) never resets.
+    const yearCount = isCredit ? chain.yearCount : chain.year === year ? chain.yearCount + 1 : 1;
+    const creditCount = isCredit ? (chain.creditYear === year ? (chain.creditCount ?? 0) + 1 : 1) : chain.creditCount;
     const seller = sellerFor(country);
     const profile = profileOf(country);
     const base = {
-      number: `${country}-${year}-${String(yearCount).padStart(6, "0")}`,
+      number: isCredit
+        ? `${country}-CN-${year}-${String(creditCount).padStart(6, "0")}`
+        : `${country}-${year}-${String(yearCount).padStart(6, "0")}`,
       uuid: randomUUID(),
       icv: chain.icv + 1,
       previousHash: chain.lastHash,
@@ -299,7 +336,12 @@ export async function stampInvoice(invoice: StoredRecord<InvoiceForXml & { einvo
     await records.put({
       kind: "setting", id: chainId, organizationId: "orkiva", status: "active",
       createdAt: stored?.createdAt ?? at, updatedAt: at,
-      data: { icv: stamp.icv, lastHash: hash, year, yearCount },
+      data: {
+        icv: stamp.icv, lastHash: hash,
+        // A credit note leaves the invoice numbers where they were.
+        year: isCredit ? chain.year : year, yearCount,
+        ...(isCredit ? { creditYear: year, creditCount } : chain.creditYear !== undefined ? { creditYear: chain.creditYear, creditCount: chain.creditCount } : {}),
+      },
     });
     return stamp;
   });
@@ -307,18 +349,22 @@ export async function stampInvoice(invoice: StoredRecord<InvoiceForXml & { einvo
 
 // ------------------------------------------------------------------ reading them back
 
-async function ownInvoice(session: SessionClaims, id: string) {
+type Document = "invoice" | "credit_note";
+
+async function ownInvoice(session: SessionClaims, id: string, kind: Document = "invoice") {
   const space = spaceOf(session);
   if (space !== "brands" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Invoices are for brands and the ORKIVA team");
-  const found = await recordStore().get<InvoiceForXml & { einvoice?: EInvoiceStamp }>("invoice", clean(id, 40));
-  if (!found || (space === "brands" && found.organizationId !== session.organizationId)) throw new GovernanceError(404, "INVOICE_NOT_FOUND", "That invoice was not found");
+  const found = await recordStore().get<InvoiceForXml & { einvoice?: EInvoiceStamp }>(kind, clean(id, 40));
+  if (!found || (space === "brands" && found.organizationId !== session.organizationId)) {
+    throw new GovernanceError(404, kind === "invoice" ? "INVOICE_NOT_FOUND" : "CREDIT_NOTE_NOT_FOUND", kind === "invoice" ? "That invoice was not found" : "That credit note was not found");
+  }
   if (!found.data.einvoice) throw new GovernanceError(404, "EINVOICE_NOT_FOUND", "This invoice was issued before e-invoices were switched on");
   return { ...found, data: { ...found.data, einvoice: found.data.einvoice } };
 }
 
-/** The invoice's XML, rebuilt from what was stored when it was issued, with its hash checked. */
-export async function einvoiceXml(session: SessionClaims, id: string) {
-  const found = await ownInvoice(session, id);
+/** The invoice's or credit note's XML, rebuilt from what was stored when it was issued, with its hash checked. */
+export async function einvoiceXml(session: SessionClaims, id: string, kind: Document = "invoice") {
+  const found = await ownInvoice(session, id, kind);
   const stamp = found.data.einvoice;
   const text = buildInvoiceXml(found.data, stamp, stamp.seller);
   if (hashOf(text) !== stamp.hash) throw new GovernanceError(409, "EINVOICE_CHANGED", "This invoice no longer matches what was issued. The ORKIVA team has been told.");
@@ -326,8 +372,8 @@ export async function einvoiceXml(session: SessionClaims, id: string) {
 }
 
 /** The ZATCA QR as an SVG picture, for the invoice page and the PDF. */
-export async function einvoiceQrSvg(session: SessionClaims, id: string) {
-  const found = await ownInvoice(session, id);
+export async function einvoiceQrSvg(session: SessionClaims, id: string, kind: Document = "invoice") {
+  const found = await ownInvoice(session, id, kind);
   if (!found.data.einvoice.qr) throw new GovernanceError(404, "EINVOICE_NO_QR", "Only Saudi invoices carry a ZATCA QR code");
   return qrSvg(found.data.einvoice.qr);
 }
@@ -336,7 +382,12 @@ export async function einvoiceQrSvg(session: SessionClaims, id: string) {
 export async function verifyChain(session: SessionClaims, countryInput: unknown) {
   if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team can check the invoice chain");
   const country = countryOr(countryInput);
-  const all = (await recordStore().list<InvoiceForXml & { einvoice?: EInvoiceStamp }>("invoice", { limit: 10_000 }))
+  const records = recordStore();
+  // Invoices and credit notes share one counter and one chain per country.
+  const all = [
+    ...await records.list<InvoiceForXml & { einvoice?: EInvoiceStamp }>("invoice", { limit: 10_000 }),
+    ...await records.list<InvoiceForXml & { einvoice?: EInvoiceStamp }>("credit_note", { limit: 10_000 }),
+  ]
     .filter((row) => row.data.einvoice && countryOr(row.data.country) === country)
     .sort((a, b) => a.data.einvoice!.icv - b.data.einvoice!.icv);
   const problems: string[] = [];
@@ -348,18 +399,19 @@ export async function verifyChain(session: SessionClaims, countryInput: unknown)
     if (hashOf(buildInvoiceXml(row.data, stamp, stamp.seller)) !== stamp.hash) problems.push(`${stamp.number}: changed after it was issued`);
     previous = stamp.hash;
   });
-  return { country, invoices: all.length, ok: problems.length === 0, problems };
+  const creditNotes = all.filter((row) => row.data.credit).length;
+  return { country, invoices: all.length - creditNotes, creditNotes, ok: problems.length === 0, problems };
 }
 
 /** Sends an issued invoice to ZATCA or the UAE service provider. Off until a provider is connected. */
-export async function sendEInvoice(session: SessionClaims, id: string) {
+export async function sendEInvoice(session: SessionClaims, id: string, kind: Document = "invoice") {
   if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team can send invoices to the tax authority");
-  return withLock(`invoice:${clean(id, 40)}`, async () => {
-    const found = await ownInvoice(session, id);
+  return withLock(`${kind}:${clean(id, 40)}`, async () => {
+    const found = await ownInvoice(session, id, kind);
     const stamp = found.data.einvoice;
-    if (stamp.clearance.status === "accepted") throw new GovernanceError(409, "EINVOICE_ALREADY_SENT", "This invoice was already accepted");
+    if (stamp.clearance.status === "accepted") throw new GovernanceError(409, "EINVOICE_ALREADY_SENT", `This ${kind === "invoice" ? "invoice" : "credit note"} was already accepted`);
     if (stamp.sampleSeller) throw new GovernanceError(409, "EINVOICE_SELLER_MISSING", "Set ORKIVA's real VAT number for this country before sending invoices");
-    const { xml: text } = await einvoiceXml(session, id);
+    const { xml: text } = await einvoiceXml(session, id, kind);
     let result;
     try {
       result = await submitEInvoice({ country: countryOr(found.data.country), number: stamp.number, uuid: stamp.uuid, hash: stamp.hash, type: stamp.type, xml: text });

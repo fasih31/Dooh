@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import {
   adminOverview, aed, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
-  requestPayout, saveListing, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
+  requestPayout, saveListing, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
@@ -12,30 +12,31 @@ import { useWorkspace } from '@/lib/workspace-context';
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' });
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : 'Something went wrong');
 
-/** The e-invoice part of a bill: its number, the ZATCA QR for Saudi invoices, and the XML file. */
-function EInvoiceBox({ row }: { row: InvoiceRow }) {
-  const stamp = row.data.einvoice;
+/** The e-invoice part of a bill or credit note: its number, the ZATCA QR in Saudi Arabia, and the XML file. */
+function EInvoiceBox({ id, stamp, credit }: { id: string; stamp?: EInvoiceStamp; credit?: boolean }) {
   const [qr, setQr] = useState('');
   const [problem, setProblem] = useState('');
   useEffect(() => {
     if (!stamp?.qr) return undefined;
     let url = '';
     let live = true;
-    einvoiceQrUrl(row.id).then((made) => { url = made; if (live) setQr(made); else URL.revokeObjectURL(made); }).catch(() => undefined);
+    (credit ? creditNoteQrUrl : einvoiceQrUrl)(id).then((made) => { url = made; if (live) setQr(made); else URL.revokeObjectURL(made); }).catch(() => undefined);
     return () => { live = false; if (url) URL.revokeObjectURL(url); };
-  }, [row.id, stamp?.qr]);
+  }, [id, stamp?.qr, credit]);
   if (!stamp) return null;
   const download = async () => {
     setProblem('');
-    try { const url = await einvoiceXmlUrl(row.id); saveBlob(url, `${stamp.number}.xml`); window.setTimeout(() => URL.revokeObjectURL(url), 10_000); } catch (error) { setProblem(errorText(error)); }
+    try { const url = await (credit ? creditNoteXmlUrl : einvoiceXmlUrl)(id); saveBlob(url, `${stamp.number}.xml`); window.setTimeout(() => URL.revokeObjectURL(url), 10_000); } catch (error) { setProblem(errorText(error)); }
   };
+  const what = credit ? 'credit note' : 'invoice';
+  const kind = stamp.profile === 'zatca' ? `Saudi ${stamp.type} tax ${what}` : stamp.profile === 'pint-ae' ? `UAE e-${what}` : credit ? 'Credit note' : 'Invoice';
   const sent = stamp.clearance.status === 'accepted' ? (stamp.profile === 'zatca' ? 'Reported to ZATCA' : 'Sent to the tax system')
     : stamp.clearance.status === 'rejected' ? 'Returned by the tax system, the ORKIVA team is fixing it' : 'Not yet sent to the tax system';
-  return <div className="mt-3 flex flex-wrap items-center gap-4 rounded-xl border border-border p-3" data-testid={`einvoice-${row.id}`}>
-    {qr && <img src={qr} alt={`ZATCA QR code for invoice ${stamp.number}`} className="h-24 w-24 rounded bg-white p-1" />}
+  return <div className="mt-3 flex flex-wrap items-center gap-4 rounded-xl border border-border p-3" data-testid={`einvoice-${id}`}>
+    {qr && <img src={qr} alt={`ZATCA QR code for ${credit ? 'credit note' : 'invoice'} ${stamp.number}`} className="h-24 w-24 rounded bg-white p-1" />}
     <div className="min-w-0 flex-1 text-[14px]">
-      <div className="font-semibold">Tax invoice {stamp.number}</div>
-      <div className="text-muted-foreground">{stamp.profile === 'zatca' ? (stamp.type === 'standard' ? 'Saudi standard tax invoice' : 'Saudi simplified tax invoice') : stamp.profile === 'pint-ae' ? 'UAE e-invoice' : 'Invoice'} · {sent}</div>
+      <div className="font-semibold">{credit ? 'Credit note' : 'Tax invoice'} {stamp.number}</div>
+      <div className="text-muted-foreground">{kind} · {sent}</div>
       {stamp.sampleSeller && <div className="text-muted-foreground">Sample seller VAT number, for testing</div>}
       {problem && <div className="text-destructive">{problem}</div>}
     </div>
@@ -382,8 +383,79 @@ function BrandSafety() {
 
 // ------------------------------------------------------------------ brands: invoices and bookings
 
+type TaxRow = { vatNumber: string } & Required<TaxAddress>;
+const emptyTaxRow = (): TaxRow => ({ vatNumber: '', building: '', street: '', district: '', city: '', postalCode: '' });
+
+/** A business brand's VAT numbers and registered addresses, which go on invoices issued after saving. */
+function TaxDetailsForm() {
+  const loaded = useLoad(() => getTaxDetails());
+  const [legalName, setLegalName] = useState('');
+  const [rows, setRows] = useState<Partial<Record<Country, TaxRow>>>({});
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [saved, setSaved] = useState('');
+  const take = (view: TaxDetailsView) => {
+    setLegalName(view.details.legalName);
+    setRows(Object.fromEntries(view.countries.map(({ country }) => {
+      const found = view.details.registrations[country];
+      return [country, found ? { ...emptyTaxRow(), ...found.address, vatNumber: found.vatNumber } : emptyTaxRow()];
+    })));
+  };
+  useEffect(() => { if (loaded.data) take(loaded.data); }, [loaded.data]);
+  if (!loaded.data) return loaded.error ? <Problem text={loaded.error} onRetry={loaded.refresh} /> : null;
+  const view = loaded.data;
+  const registered = Object.keys(view.details.registrations) as Country[];
+  const change = (country: Country, key: keyof TaxRow, value: string) => setRows((all) => ({ ...all, [country]: { ...(all[country] ?? emptyTaxRow()), [key]: value } }));
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaving(true); setProblem(''); setSaved('');
+    try {
+      const registrations = Object.fromEntries(Object.entries(rows).map(([country, row]) => {
+        const { vatNumber, ...address } = row!;
+        return [country, { vatNumber, address }];
+      }));
+      const next = await saveTaxDetails({ legalName, registrations });
+      take(next);
+      setSaved(Object.keys(next.details.registrations).length ? 'Saved. New invoices will show your VAT number and address.' : 'Saved. Your invoices stay without a VAT number.');
+    } catch (error) { setProblem(errorText(error)); } finally { setSaving(false); }
+  };
+  return <details className={card} data-testid="tax-details">
+    <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
+      <span className="text-[17px] font-semibold tracking-[-.02em]">Your company's tax details</span>
+      <span className="text-[14px] text-muted-foreground">{registered.length ? `VAT number for ${registered.map((c) => countryName(c)).join(' and ')}` : 'None yet'}</span>
+    </summary>
+    <form className="mt-4 space-y-5" onSubmit={(event) => void save(event)}>
+      <p className="text-[14px] text-muted-foreground">If your company is registered for VAT, add your number so your invoices are full tax invoices you can claim the VAT back on. It applies to invoices issued after you save. Leave a country empty if you aren't registered there.</p>
+      <label className="block"><span className={label}>Registered company name</span>
+        <input className={field} value={legalName} onChange={(e) => setLegalName(e.target.value)} maxLength={120} placeholder="As it is on your VAT certificate" autoComplete="organization" data-testid="input-legal-name" />
+      </label>
+      {view.countries.map((info) => {
+        const row = rows[info.country] ?? emptyTaxRow();
+        const saudi = info.country === 'SA';
+        return <fieldset key={info.country} className="space-y-3 border-t border-border pt-4" data-testid={`tax-${info.country}`}>
+          <legend className="text-[15px] font-semibold">{info.name}</legend>
+          <label className="block"><span className={label}>VAT number</span>
+            <input className={field} inputMode="numeric" value={row.vatNumber} onChange={(e) => change(info.country, 'vatNumber', e.target.value)} maxLength={20} placeholder={info.vatNumber} data-testid={`input-vat-${info.country}`} />
+          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {saudi && <label className="block"><span className={label}>Building number</span><input className={field} inputMode="numeric" value={row.building} onChange={(e) => change(info.country, 'building', e.target.value)} maxLength={4} placeholder="4 digits" data-testid={`input-building-${info.country}`} /></label>}
+            <label className={`block ${saudi ? '' : 'sm:col-span-2'}`}><span className={label}>Street</span><input className={field} value={row.street} onChange={(e) => change(info.country, 'street', e.target.value)} maxLength={120} autoComplete="address-line1" data-testid={`input-street-${info.country}`} /></label>
+            {saudi && <label className="block"><span className={label}>District</span><input className={field} value={row.district} onChange={(e) => change(info.country, 'district', e.target.value)} maxLength={60} data-testid={`input-district-${info.country}`} /></label>}
+            <label className="block"><span className={label}>City</span><input className={field} value={row.city} onChange={(e) => change(info.country, 'city', e.target.value)} maxLength={60} autoComplete="address-level2" data-testid={`input-city-${info.country}`} /></label>
+            <label className="block"><span className={label}>{saudi ? 'Postal code' : 'Postal code or PO box'}</span><input className={field} value={row.postalCode} onChange={(e) => change(info.country, 'postalCode', e.target.value)} maxLength={12} placeholder={saudi ? '5 digits' : ''} autoComplete="postal-code" data-testid={`input-postal-${info.country}`} /></label>
+          </div>
+        </fieldset>;
+      })}
+      <Problem text={problem} />
+      {saved && <p className="text-[14px] text-emerald-700 dark:text-emerald-400" role="status">{saved}</p>}
+      <button className={primary} disabled={saving} data-testid="button-save-tax-details">{saving ? 'Saving…' : 'Save tax details'}</button>
+    </form>
+  </details>;
+}
+
 export function BillingPage() {
   const invoices = useLoad(() => listInvoices().then((r) => r.invoices));
+  const credits = useLoad(() => listCreditNotes().then((r) => r.creditNotes));
   const bookings = useLoad(() => listBookings().then((r) => r.bookings));
   const [paying, setPaying] = useState('');
   const [problem, setProblem] = useState('');
@@ -396,6 +468,7 @@ export function BillingPage() {
 
   return <Page testId="billing" title="Bills" intro="Pay each invoice before the ad starts.">
     <Problem text={invoices.error || bookings.error || problem} />
+    <TaxDetailsForm />
     {!invoices.data ? (invoices.error ? null : <Loading />) : <>
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
         <Stat name="To pay" value={moneyTotal(due.map((i) => ({ amount: i.data.totalAed, currency: i.data.currency })))} tone={due.some((i) => i.overdue) ? 'bad' : undefined} />
@@ -415,7 +488,13 @@ export function BillingPage() {
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right text-muted-foreground">{vatLabel(row.data.vatRate)}{row.data.country && row.data.country !== 'AE' ? ` (${countryName(row.data.country)})` : ''}</td><td className="py-1.5 text-right">{aed(row.data.vatAed, row.data.currency)}</td></tr>
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-right font-semibold">Total</td><td className="py-1.5 text-right text-[14px] font-semibold">{aed(row.data.totalAed, row.data.currency)}</td></tr>
           </tbody></table>
-          <EInvoiceBox row={row} />
+          <EInvoiceBox id={row.id} stamp={row.data.einvoice} />
+          {row.data.buyerVatNumber && <p className="mt-2 text-[14px] text-muted-foreground" data-testid={`invoice-buyer-${row.id}`}>Billed to {row.data.buyerLegalName ?? row.data.brandName} · VAT number {row.data.buyerVatNumber}</p>}
+          {(credits.data ?? []).filter((note) => note.data.invoiceId === row.id).map((note) => <div key={note.id} className="mt-3 rounded-xl bg-emerald-500/5 p-3 text-[14px]" data-testid={`credit-note-${note.id}`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2"><b>{aed(note.data.totalAed, note.data.currency)} back to you</b><span className="text-muted-foreground">{day(note.data.issuedAt)}</span></div>
+            <div className="text-muted-foreground">{note.data.credit.reason}</div>
+            <EInvoiceBox id={note.id} stamp={note.data.einvoice} credit />
+          </div>)}
           {row.status === 'paid' && row.data.payment && <p className="mt-2 text-[14px] text-muted-foreground">Paid {when(row.data.payment.at)} · reference {row.data.payment.reference}{row.data.payment.live ? '' : ' (test ledger, no real money moved)'}</p>}
           {row.status === 'due' && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? 'Paying…' : `Pay ${aed(row.data.totalAed, row.data.currency)}`}</button>}
         </div>)}
@@ -757,6 +836,8 @@ export function AdminOverviewPage() {
           </div>
         </div>)}</div>}
 
+        <CreditNotesPanel />
+
         <CommissionPanel organizations={data.data.organizations} onSaved={data.refresh} />
 
         <PartnersPanel />
@@ -774,6 +855,73 @@ export function AdminOverviewPage() {
       </>;
     })()}
   </Page>;
+}
+
+const creditedOn = (row: InvoiceRow) => Math.round((row.data.credits ?? []).reduce((sum, c) => sum + c.totalAed, 0) * 100) / 100;
+
+/**
+ * The team gives money back on paid invoices. Each refund gets a credit note: a paused screen's
+ * unused days with one press, or any other amount with a reason that goes on the credit note.
+ */
+function CreditNotesPanel() {
+  const invoices = useLoad(() => listInvoices().then((r) => r.invoices));
+  const notes = useLoad(() => listCreditNotes().then((r) => r.creditNotes));
+  const [busy, setBusy] = useState('');
+  const [problem, setProblem] = useState('');
+  const [done, setDone] = useState('');
+  const [invoiceId, setInvoiceId] = useState('');
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const paid = (invoices.data ?? []).filter((row) => row.status === 'paid' && row.data.einvoice);
+  const waiting = paid.flatMap((row) => Object.entries(row.data.paused ?? {})
+    .filter(([screenId, pause]) => pause.refundAed > 0 && !(row.data.credits ?? []).some((c) => c.screenId === screenId))
+    .map(([screenId, pause]) => ({ row, screenId, pause, screen: row.data.lines.find((line) => line.screenId === screenId)?.screenName ?? screenId })));
+  const open = paid.filter((row) => row.data.totalAed - creditedOn(row) > 0.004);
+  const picked = open.find((row) => row.id === invoiceId);
+  const issue = async (key: string, id: string, input: { screenId: string } | { totalAed: number; reason: string }) => {
+    setBusy(key); setProblem(''); setDone('');
+    try {
+      const note = await issueCreditNote(id, input);
+      setDone(`Credit note ${note.data.einvoice?.number ?? note.id} issued for ${aed(note.data.totalAed, note.data.currency)}. The brand was emailed. Send the money back the way they paid.`);
+      setAmount(''); setReason('');
+      await Promise.all([invoices.refresh(), notes.refresh()]);
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (picked) void issue('other', picked.id, { totalAed: Number(amount), reason });
+  };
+  return <section className="space-y-3" data-testid="credit-notes">
+    <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">Money back to brands</h2>
+    <Problem text={invoices.error || notes.error || problem} />
+    {done && <p className="text-[14px] text-emerald-700 dark:text-emerald-400" role="status">{done}</p>}
+    {waiting.length > 0 && <div className="space-y-3">{waiting.map(({ row, screenId, pause, screen }) => <div key={`${row.id}-${screenId}`} className={card}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div><b>{row.data.brandName}</b> · {row.data.title}<div className="text-[14px] text-muted-foreground">{screen} paused {day(pause.at)} · {pause.unusedDays} unused days · invoice {row.data.einvoice?.number}</div></div>
+        <b className="text-[16px]">{aed(pause.refundAed, row.data.currency)}</b>
+      </div>
+      <button className={`${primary} mt-3`} disabled={busy !== ''} onClick={() => void issue(`${row.id}-${screenId}`, row.id, { screenId })} data-testid={`button-credit-paused-${row.id}-${screenId}`}>{busy === `${row.id}-${screenId}` ? 'Issuing…' : 'Issue credit note'}</button>
+    </div>)}</div>}
+    <form className={`${card} space-y-3`} onSubmit={submit}>
+      <b className="text-[15px]">Give back another amount</b>
+      {open.length === 0 ? <p className="text-[14px] text-muted-foreground">No paid invoices with money left to give back.</p> : <>
+        <label className="block"><span className={label}>Paid invoice</span>
+          <select className={field} value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)} data-testid="select-credit-invoice">
+            <option value="">Pick an invoice</option>
+            {open.map((row) => <option key={row.id} value={row.id}>{row.data.einvoice?.number} · {row.data.brandName} · {aed(Math.round((row.data.totalAed - creditedOn(row)) * 100) / 100, row.data.currency)} left</option>)}
+          </select>
+        </label>
+        <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
+          <label className="block"><span className={label}>Amount with VAT{picked ? ` (${picked.data.currency ?? 'AED'})` : ''}</span><input className={field} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="input-credit-amount" /></label>
+          <label className="block"><span className={label}>Reason, shown on the credit note</span><input className={field} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="e.g. Screen was off for a day" data-testid="input-credit-reason" /></label>
+        </div>
+        <button className={quiet} disabled={busy !== '' || !picked || !(Number(amount) > 0) || reason.trim().length < 4} data-testid="button-credit-other">{busy === 'other' ? 'Issuing…' : 'Issue credit note'}</button>
+      </>}
+    </form>
+    {(notes.data ?? []).length > 0 && <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-left text-muted-foreground"><th className="p-3">Credit note</th><th className="p-3">Brand</th><th className="p-3">Reason</th><th className="p-3 text-right">Amount</th></tr></thead><tbody>
+      {notes.data!.slice(0, 20).map((note) => <tr key={note.id} className="border-t border-border"><td className="p-3 font-semibold">{note.data.einvoice?.number}<div className="font-normal text-muted-foreground">on {note.data.credit.invoiceNumber}</div></td><td className="p-3">{note.data.brandName}</td><td className="p-3">{note.data.credit.reason}</td><td className="whitespace-nowrap p-3 text-right">{aed(note.data.totalAed, note.data.currency)}</td></tr>)}
+    </tbody></table></div>}
+  </section>;
 }
 
 /** The team sets what ORKIVA keeps from owners and adds for brands, and gives one company its own rate. */

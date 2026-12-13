@@ -91,6 +91,11 @@ export function notifyPayment(invoice: StoredRecord<Invoice>) {
   });
 }
 
+export function notifyCreditNote(organizationId: string, number: string, invoiceNumber: string, totalAed: number, reason: string, currency?: string) {
+  return send(async () => (await emailsForOrganization(organizationId, [...BRAND_PORTALS]))
+    .map((to) => emails.creditNoteIssued(to, number, invoiceNumber, totalAed, reason, currency)));
+}
+
 export function notifyPayout(payout: StoredRecord<Payout>) {
   return send(async () => (await emailsForOrganization(payout.data.ownerOrganizationId, [...OWNER_PORTALS]))
     .map((to) => emails.payoutDecided(to, payout.data.amountAed, payout.status === "paid", payout.data.decision?.note ?? "", payout.data.decision?.reference, payout.data.currency)));
