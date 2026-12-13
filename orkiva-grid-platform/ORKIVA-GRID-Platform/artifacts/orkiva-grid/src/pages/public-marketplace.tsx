@@ -14,10 +14,11 @@ import {
   Users,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import { AmbientBackground, ScreenScene } from "@/components/motion";
+import { ScreenScene } from "@/components/motion";
 import { PublicFrame } from "@/pages/premium-public";
 import { SiteClosing } from "@/pages/site-pages";
 import { apiUrl } from "@/lib/api-url";
+import { CITIES, cityOf } from "@/lib/cities";
 
 type PublicMarketplaceSite = {
   id: string;
@@ -130,7 +131,9 @@ export function PublicMarketplace() {
     queryFn: getPublicMarketplace,
     staleTime: 60_000,
   });
-  const [query, setQuery] = useState("");
+  const params = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
+  const [query, setQuery] = useState(() => (params.get("q") ?? "").slice(0, 80));
+  const [city, setCity] = useState(() => CITIES.find((c) => c.name === params.get("city"))?.name ?? "All");
   const [category, setCategory] = useState("All");
   const [view, setView] = useState<"cards" | "map">("cards");
   const [selectedId, setSelectedId] = useState("");
@@ -139,31 +142,32 @@ export function PublicMarketplace() {
   const visibleSites = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return sites.filter((site) => {
-      const categoryMatch = category === "All" || site.category === category;
+      const categoryMatch = (category === "All" || site.category === category) && (city === "All" || cityOf(site) === city);
       const queryMatch = !normalized || [site.name, site.venue, site.location, site.category, site.building, site.street]
         .filter(Boolean).join(" ").toLowerCase().includes(normalized);
       return categoryMatch && queryMatch;
     });
-  }, [sites, query, category]);
+  }, [sites, query, category, city]);
   const selected = visibleSites.find((site) => site.id === selectedId) ?? visibleSites[0];
   const people = sites.reduce((sum, s) => sum + (s.dailyViews ?? 0), 0);
+  const cities = CITIES.map((c) => [c.name, sites.filter((s) => cityOf(s) === c.name).length] as const).filter(([, n]) => n > 0);
   const [, navigate] = useLocation();
 
   return (
     <PublicFrame page="marketplace">
-      <section className="sx-home2 is-short ox-ambient-host" aria-labelledby="marketplace-title">
-        <AmbientBackground />
-        <div className="sx-wrap sx-home2-inner">
-          <span className="sx-pill"><i className="ox-live" aria-hidden /> {sites.length ? `${sites.length} screens free to book` : "Screens you can book"}</span>
-          <h1 id="marketplace-title"><span className="ox-words"><span className="sr-only">Find a screen. Book it in minutes.</span>{"Find a screen. Book it in minutes.".split(" ").map((w, i) => <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>{w}{" "}</span>)}</span></h1>
-          <p className="sx-lead ox-rise" style={{ "--d": "420ms" } as CSSProperties}>
-            Every screen has a government-checked permit.{people ? ` Together they reach about ${compact(people)} people a day.` : ""}
+      <section className="hm-hero is-short" aria-labelledby="marketplace-title">
+        <img className="hm-hero-bg" src="/images/hfd-all-advertiser-v1.jpg" alt="" fetchPriority="high" />
+        <div className="hm-hero-shade" aria-hidden />
+        <div className="hm-hero-scan" aria-hidden />
+        <div className="sx-wrap hm-short">
+          <span className="hm-pill"><i className="hm-live" aria-hidden /> {sites.length ? `${sites.length} screens free to book` : "Screens you can book"}</span>
+          <h1 id="marketplace-title"><span className="ox-words"><span className="sr-only">Find a screen. Book it in minutes.</span>{"Find a screen. Book it in minutes.".split(" ").map((w, i) => <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>{w}{"\u00a0"}</span>)}</span></h1>
+          <p className="hm-hero-line ox-rise" style={{ "--d": "420ms" } as CSSProperties}>
+            Every screen has a checked permit.{people ? ` Together they reach about ${compact(people)} people a day.` : ""}
           </p>
-          <div className="sx-actions is-center ox-rise" style={{ "--d": "560ms" } as CSSProperties}>
-            <a className="pg-button sx-btn" href="#inventory">See the screens</a>
-            <Link className="sx-link" href="/create-account">
-              Create a free account <ArrowRight size={15} />
-            </Link>
+          <div className="hm-hero-actions ox-rise" style={{ "--d": "560ms" } as CSSProperties}>
+            <a className="pg-button sx-btn hm-btn-light" href="#inventory">See the screens</a>
+            <Link className="hm-btn-glass" href="/create-account">Create a free account</Link>
           </div>
         </div>
       </section>
@@ -191,6 +195,16 @@ export function PublicMarketplace() {
             <span className="sr-only">Search screens</span>
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search area, building or venue" data-testid="public-marketplace-search" />
           </label>
+          {cities.length > 1 && (
+            <div className="pm-categories is-cities" aria-label="Filter by city">
+              {[["All", sites.length] as const, ...cities].map(([name, n]) => (
+                <button type="button" key={name} className={city === name ? "is-active" : ""} onClick={() => setCity(name)} aria-pressed={city === name} data-testid={`public-marketplace-city-${name.toLowerCase().replace(/\s+/g, "-")}`}>
+                  {name === "All" ? "All cities" : name}
+                  <small>{n}</small>
+                </button>
+              ))}
+            </div>
+          )}
           <div className="pm-categories" aria-label="Filter by place">
             {categories.map((item) => (
               <button type="button" key={item} className={category === item ? "is-active" : ""} onClick={() => setCategory(item)} aria-pressed={category === item}>
@@ -219,8 +233,8 @@ export function PublicMarketplace() {
 
         {!marketplace.isLoading && !marketplace.isError && view === "cards" && visibleSites.length > 0 && (
           <>
-            <p className="ox-count" aria-live="polite">{visibleSites.length} {visibleSites.length === 1 ? "screen" : "screens"}{category !== "All" ? ` in ${category.toLowerCase()}` : ""}</p>
-            <div className="pm-card-grid ox-grid" key={`${category}|${query}`}>
+            <p className="ox-count" aria-live="polite">{visibleSites.length} {visibleSites.length === 1 ? "screen" : "screens"}{category !== "All" ? ` in ${category.toLowerCase()}` : ""}{city !== "All" ? ` in ${city}` : ""}</p>
+            <div className="pm-card-grid ox-grid" key={`${category}|${query}|${city}`}>
               {visibleSites.map((site, i) => (
                 <div key={site.id} className="ox-grid-item" style={{ "--ox-i": Math.min(i, 8) } as CSSProperties}>
                   <ScreenCard site={site} onMap={() => { setSelectedId(site.id); setView("map"); }} />

@@ -26,6 +26,12 @@ const REVEAL = [
   ".ox-reveal",
   ".sx-closing",
   ".sx-pricing > *",
+  ".hm-head",
+  ".hm-card",
+  ".hm-side",
+  ".hm-how > li",
+  ".gv-gets > li",
+  ".gv-chain",
 ].join(",");
 
 /**

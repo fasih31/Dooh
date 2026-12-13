@@ -33,7 +33,9 @@ import {
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { apiUrl } from "@/lib/api-url";
-import { AmbientBackground, CountUp, ScreenTicker, useTypedPlaceholder, type TickerSite } from "@/components/motion";
+import { AmbientBackground } from "@/components/motion";
+import { HomePage } from "./site-home";
+import { ControlRoom } from "./site-showcase";
 
 /**
  * The public website, one design system:
@@ -92,8 +94,10 @@ function Hero({
   alt: string;
 }) {
   return (
-    <section className="sx-hero ox-ambient-host">
-      <AmbientBackground />
+    <section className="sx-hero is-photo">
+      <img className="sx-hero-bg" src={image} alt={alt} fetchPriority="high" />
+      <div className="sx-hero-shade" aria-hidden />
+      <div className="hm-hero-scan" aria-hidden />
       <div className="sx-wrap sx-hero-grid">
         <div className="sx-hero-copy">
           <span className="sx-eyebrow">{eyebrow}</span>
@@ -112,9 +116,6 @@ function Hero({
             )}
           </div>
         </div>
-        <figure className="sx-hero-photo">
-          <img src={image} alt={alt} fetchPriority="high" />
-        </figure>
       </div>
     </section>
   );
@@ -230,214 +231,6 @@ function Questions({ items }: { items: Array<[string, string]> }) {
         </details>
       ))}
     </div>
-  );
-}
-
-/* ---------- home ---------- */
-
-type PublicSiteLite = TickerSite & { dailyViews?: number; country?: string };
-
-/** The screens open for booking now, shared by the home page's parts. */
-function usePublicSites() {
-  const [sites, setSites] = useState<PublicSiteLite[]>([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(apiUrl("/api/public/marketplace"), { headers: { accept: "application/json" }, signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => setSites(Array.isArray(data?.sites) ? data.sites : []))
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
-  return sites;
-}
-
-function Words({ text }: { text: string }) {
-  return (
-    <span className="ox-words">
-      <span className="sr-only">{text}</span>
-      {text.split(" ").map((word, i) => (
-        <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>
-          {word}
-          {"\u00a0"}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-const IDEAS = ["A new game for teens in Riyadh", "My café, near offices, mornings", "A sale in Dubai malls next week"];
-const IDEAS_LONG = [
-  "A new mobile game for teens 12 to 17 in Riyadh, 20,000 SAR",
-  "My café in Business Bay, office workers, weekday mornings",
-  "Winter sale in Dubai malls next week, families, 15,000 AED",
-];
-
-function HomePage() {
-  const sites = usePublicSites();
-  return <><HomeHero sites={sites} /><HomeBody sites={sites} /></>;
-}
-
-function HomeHero({ sites }: { sites: PublicSiteLite[] }) {
-  const count = sites.length;
-  const [, navigate] = useLocation();
-  const [text, setText] = useState("");
-  const [focused, setFocused] = useState(false);
-  const typed = useTypedPlaceholder(IDEAS_LONG, !text && !focused, "What are you advertising, who for, and your budget?");
-  // Keep their words for after sign-up: the brand home opens with them in the box.
-  const go = (words: string) => {
-    try { if (words.trim()) localStorage.setItem("orkiva.ask", words.trim().slice(0, 2000)); } catch { /* private mode */ }
-    navigate("/create-account");
-  };
-  return (
-    <section className="sx-home2 ox-ambient-host" aria-labelledby="home-heading">
-      <AmbientBackground />
-      <div className="sx-wrap sx-home2-inner">
-        <span className="sx-pill">
-          <span className="sx-dot" aria-hidden />
-          {count > 0 ? `${count} ${count === 1 ? "screen" : "screens"} open for booking` : "UAE and Saudi Arabia"}
-        </span>
-        <h1 id="home-heading"><Words text="Your ad on city screens." /></h1>
-        <p className="sx-lead ox-rise" style={{ "--d": "420ms" } as CSSProperties}>Tell us who to reach. AI picks the screens.</p>
-        <form className="sx-ask ox-rise" style={{ "--d": "560ms" } as CSSProperties} onSubmit={(e) => { e.preventDefault(); go(text); }}>
-          <textarea
-            rows={2}
-            value={text}
-            maxLength={2000}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(text); } }}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            placeholder={typed}
-            aria-label="What you want to advertise"
-          />
-          <button type="submit" aria-label="Plan it" disabled={!text.trim()}>
-            <ArrowUp size={18} />
-          </button>
-        </form>
-        <div className="sx-chips ox-rise" style={{ "--d": "680ms" } as CSSProperties}>
-          {IDEAS.map((idea) => (
-            <button key={idea} type="button" onClick={() => setText(idea)}>{idea}</button>
-          ))}
-        </div>
-        <div className="sx-actions is-center ox-rise" style={{ "--d": "780ms" } as CSSProperties}>
-          <Link className="pg-button sx-btn" href="/create-account" data-testid="home-start-advertising">
-            Start advertising
-          </Link>
-          <Link className="sx-link" href="/create-account?as=publisher" data-testid="home-list-screens">
-            List your screens <ArrowRight size={15} />
-          </Link>
-        </div>
-      </div>
-      <div className="sx-wrap">
-        <figure className="sx-home2-photo ox-rise" style={{ "--d": "900ms" } as CSSProperties}>
-          <img src={IMG.home} alt="Digital advertising screens on buildings at night" fetchPriority="high" />
-        </figure>
-      </div>
-    </section>
-  );
-}
-
-function TrustStrip() {
-  return (
-    <div className="sx-strip">
-      <div className="sx-wrap sx-strip-grid">
-        <span><ShieldCheck size={18} /> Government approved</span>
-        <span><Wallet size={18} /> Pay only when approved</span>
-        <span><BarChart3 size={18} /> Every play counted</span>
-      </div>
-    </div>
-  );
-}
-
-function LiveScreens({ sites }: { sites: PublicSiteLite[] }) {
-  if (!sites.length) return null;
-  return (
-    <section className="ox-live-section" aria-labelledby="live-heading">
-      <div className="sx-wrap ox-live-head ox-reveal">
-        <div>
-          <span className="sx-eyebrow"><i className="ox-live" aria-hidden /> Open for booking now</span>
-          <h2 id="live-heading">Screens playing right now.</h2>
-        </div>
-        <Link href="/marketplace" data-testid="home-see-screens">See every screen <ArrowRight size={15} /></Link>
-      </div>
-      <ScreenTicker sites={sites} />
-    </section>
-  );
-}
-
-function HomeStats({ sites }: { sites: PublicSiteLite[] }) {
-  const people = sites.reduce((sum, site) => sum + (site.dailyViews ?? 0), 0);
-  const cities = new Set(sites.map((site) => site.location)).size;
-  const compact = (n: number) => (n >= 1000 ? `${Math.round(n / 1000).toLocaleString("en-GB")}k` : Math.round(n).toString());
-  if (!sites.length)
-    return (
-      <div className="sx-stats">
-        <div><b>2 min</b><span>to plan and price</span></div>
-        <div><b>1 day</b><span>shortest booking</span></div>
-        <div><b>0</b><span>to pay if refused</span></div>
-        <div><b>2</b><span>countries</span></div>
-      </div>
-    );
-  return (
-    <div className="sx-stats" data-testid="home-stats">
-      <div><b><CountUp value={sites.length} /></b><span>screens open now</span></div>
-      <div><b>{people ? <CountUp value={people} format={compact} /> : "2 min"}</b><span>{people ? "people pass them a day" : "to plan and price"}</span></div>
-      <div><b><CountUp value={cities} /></b><span>{cities === 1 ? "area" : "areas"}</span></div>
-      <div><b>0</b><span>to pay if refused</span></div>
-    </div>
-  );
-}
-
-function HomeBody({ sites }: { sites: PublicSiteLite[] }) {
-  return (
-    <>
-      <TrustStrip />
-      <LiveScreens sites={sites} />
-      <Section eyebrow="How it works" title="Three steps. About two minutes." center id="how-it-works">
-        <Steps
-          items={[
-            ["Say who to reach", "Age, city and budget."],
-            ["Pick screens and dates", "See each screen and the full price."],
-            ["Approved, paid, playing", "Pay once the government says yes."],
-          ]}
-        />
-      </Section>
-      <Section eyebrow="Who it's for" title="Two sides. One marketplace." tint id="who-its-for">
-        <div className="sx-split-stack">
-          <Split
-            image={IMG.brand}
-            title="For brands and agencies"
-            points={["AI picks screens for your audience", "Book from one day", "Results for every screen"]}
-            cta={["Start advertising", "/create-account"]}
-          />
-          <Split
-            image={IMG.owner}
-            title="For screen owners"
-            points={["List a screen in minutes", "Brands pay before ads play", "Payouts after each booking"]}
-            cta={["List your screens", "/create-account?as=publisher"]}
-            flip
-          />
-        </div>
-      </Section>
-      <Section eyebrow="Where your ad plays" title="Real screens on real streets." id="where-ads-play">
-        <div className="sx-gallery">
-          <figure className="is-wide"><img src={IMG.city} alt="" decoding="async" /><figcaption>City centre towers</figcaption></figure>
-          <figure><img src={IMG.brand} alt="" decoding="async" /><figcaption>Malls and shopping streets</figcaption></figure>
-          <figure><img src={IMG.agency} alt="" decoding="async" /><figcaption>Planned with local teams</figcaption></figure>
-        </div>
-        <HomeStats sites={sites} />
-      </Section>
-      <Section eyebrow="Questions" title="Good to know" line="Short answers to what people ask first." tint side id="questions">
-        <Questions
-          items={[
-            ["When do I pay?", "After the government approves your ad, and before it starts."],
-            ["What if my ad is refused?", "You pay nothing. You see why and can send a new version."],
-            ["Which countries?", "The UAE and Saudi Arabia."],
-            ["How do screen owners get paid?", "After each booking, minus the ORKIVA commission."],
-          ]}
-        />
-      </Section>
-    </>
   );
 }
 
@@ -1057,29 +850,47 @@ function MoneySplit({ country }: { country: keyof typeof PITCH }) {
 
 function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
   const p = PITCH[country];
+  const gets: Array<[LucideIcon, string, string, string]> = [
+    [Landmark, `${RATES.government}%`, "of ORKIVA's fees, paid to the government on every invoice", "violet"],
+    [Receipt, `${p.vat}%`, "VAT on every booking, with a full record for the tax authority", "teal"],
+    [ShieldCheck, "100%", "of ads approved by your reviewers before they play", "amber"],
+    [BarChart3, "1", "dashboard for the whole market: screens, plays, spend and owners", "pink"],
+  ];
   return (
     <>
-      <Hero
-        eyebrow={`For the government of ${p.name}`}
-        title="Every city screen,"
-        accent="licensed, approved and counted."
-        line={`One platform for ${p.cities}: owners list licensed screens, brands book them directly, the regulator approves every ad, and a share of every booking goes to the government.`}
-        cta={["Book a briefing", "/contact?topic=government", "button-government-briefing"]}
-        second={[`The ${p.other[1]} pitch`, p.other[0]]}
-        image={IMG.city}
-        alt="City screens at night"
-      />
-      <Section eyebrow="What the government gets" title="New revenue, full control." center>
-        <Features
-          items={[
-            [Landmark, "A share of every booking", `${RATES.government}% of ORKIVA's fees goes to the government, paid per invoice.`],
-            [Receipt, "VAT on every booking", `${p.vat}% VAT on every invoice, with a full record for the tax authority.`],
-            [FileCheck2, "Licence fees, collected", "Permit and approval fees can be charged in the same flow."],
-            [BarChart3, "The whole market, measured", "Screens, plays, spend and owners, by area, any day."],
-          ]}
-          cols={4}
-        />
-      </Section>
+      <section className="gv-hero" aria-labelledby="gov-page-heading">
+        <img className="gv-hero-bg" src={IMG.city} alt="" fetchPriority="high" />
+        <div className="gv-hero-shade" aria-hidden />
+        <div className="sx-wrap gv-hero-grid">
+          <div className="gv-hero-copy">
+            <span className="hm-pill"><Landmark size={14} /> For the government of {p.name}</span>
+            <h1 id="gov-page-heading">Every city screen, <em>licensed, approved and counted.</em></h1>
+            <p>Owners list licensed screens, brands book them directly, your reviewers approve every ad, and a share of every booking goes to the government.</p>
+            <div className="hm-hero-actions">
+              <Link className="pg-button sx-btn hm-btn-light" href="/contact?topic=government" data-testid="button-government-briefing">Book a briefing <ArrowRight size={16} /></Link>
+              <Link className="hm-btn-glass" href={p.other[0]}>The {p.other[1]} pitch</Link>
+            </div>
+          </div>
+          <ControlRoom country={country} />
+        </div>
+      </section>
+      <section className="sx-section" aria-labelledby="gov-gets">
+        <div className="sx-wrap">
+          <header className="sx-head is-center">
+            <span className="sx-eyebrow">What the government gets</span>
+            <h2 id="gov-gets">New revenue, full control.</h2>
+          </header>
+          <ul className="gv-gets">
+            {gets.map(([Icon, big, line, tone]) => (
+              <li key={line} className={`is-${tone}`}>
+                <span className="gv-gets-icon"><Icon size={20} /></span>
+                <b>{big}</b>
+                <span>{line}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
       <Section eyebrow="Where the money goes" title="One booking, shared fairly." line="At standard rates. Each government agrees its own share." tint>
         <MoneySplit country={country} />
       </Section>
@@ -1095,15 +906,34 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
           ]}
         />
       </Section>
-      <Section eyebrow="Fair market" title="Brands book owners directly." center>
-        <Steps
-          items={[
-            ["Today", "A booking can pass through several resellers, each adding a margin."],
-            ["With ORKIVA", `Owners keep ${100 - RATES.owner}% of every booking and see every price.`],
-            ["For the market", "Small owners and local brands get the same access as large ones."],
-          ]}
-        />
-      </Section>
+      <section className="sx-section is-tint" aria-labelledby="gov-chain">
+        <div className="sx-wrap">
+          <header className="sx-head is-center">
+            <span className="sx-eyebrow">Fair market</span>
+            <h2 id="gov-chain">Brands book owners directly.</h2>
+          </header>
+          <div className="gv-chains">
+            <div className="gv-chain is-before">
+              <small>Today</small>
+              <ol>
+                <li><Target size={16} /> Brand</li>
+                <li className="is-cut"><Users size={16} /> Agency <em>margin</em></li>
+                <li className="is-cut"><Layers3 size={16} /> Reseller <em>margin</em></li>
+                <li className="is-cut"><Building2 size={16} /> Media company <em>margin</em></li>
+                <li><Monitor size={16} /> Screen owner</li>
+              </ol>
+            </div>
+            <div className="gv-chain is-after">
+              <small>With ORKIVA</small>
+              <ol>
+                <li><Target size={16} /> Brand</li>
+                <li className="is-platform"><Sparkles size={16} /> ORKIVA <em>{RATES.owner}% + {RATES.brand}%, shown on the bill</em></li>
+                <li><Monitor size={16} /> Screen owner <em>keeps {100 - RATES.owner}%</em></li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
       <Section eyebrow="Security" title="Runs inside the country." center>
         <Features
           items={[
