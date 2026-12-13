@@ -161,3 +161,32 @@ test("XML for a known invoice is stable, so the hash is reproducible", () => {
   assert.equal(hashOf(buildInvoiceXml(data, stamp, stamp.seller)), hashOf(buildInvoiceXml(data, stamp, stamp.seller)));
   assert.match(buildInvoiceXml(data, stamp, stamp.seller), /<cbc:IssueTime>10:00:00</);
 });
+
+test("each line's quantity, price and total agree, for part-day bookings and printed boards with a print charge", () => {
+  const data: InvoiceForXml = {
+    brandName: "B", title: "T", from: "2026-01-01", to: "2026-01-11",
+    lines: [
+      { screenName: "Part day", area: "A", dailyAed: 1000, days: 10, amountAed: 2916.67 },
+      { screenName: "Board", area: "B", dailyAed: 500, days: 7, amountAed: 4700, format: "printed", printAed: 1200 },
+    ],
+    subtotalAed: 7616.67, vatAed: 1142.5, totalAed: 8759.17, currency: "SAR", vatRate: 0.15, country: "SA", issuedAt: "2026-01-01T10:00:00.000Z", dueOn: "2026-01-01",
+  };
+  const stamp = { number: "SA-2026-000001", uuid: "00000000-0000-4000-8000-000000000000", icv: 1, previousHash: FIRST_PREVIOUS_HASH, profile: "zatca" as const, type: "simplified" as const, sampleSeller: true, seller: sellerFor("SA") };
+  const xml = buildInvoiceXml(data, stamp, stamp.seller);
+  const lines = [...xml.matchAll(/<cac:InvoiceLine>([\s\S]*?)<\/cac:InvoiceLine>/g)].map((m) => m[1]!);
+  assert.equal(lines.length, 3);
+  let sum = 0;
+  for (const line of lines) {
+    const quantity = Number(/<cbc:InvoicedQuantity[^>]*>([^<]+)</.exec(line)![1]);
+    const total = Number(/<cbc:LineExtensionAmount[^>]*>([^<]+)</.exec(line)![1]);
+    const price = Number(/<cbc:PriceAmount[^>]*>([^<]+)</.exec(line)![1]);
+    const base = Number(/<cbc:BaseQuantity[^>]*>([^<]+)</.exec(line)?.[1] ?? 1);
+    assert.equal(Math.round((quantity * price) / base * 100) / 100, total);
+    sum += total;
+  }
+  assert.equal(Math.round(sum * 100) / 100, 7616.67);
+  assert.match(lines[0]!, /<cbc:PriceAmount currencyID="SAR">2916.67<\/cbc:PriceAmount>\s*<cbc:BaseQuantity unitCode="DAY">10</);
+  assert.match(lines[1]!, /<cbc:LineExtensionAmount currencyID="SAR">3500.00</);
+  assert.match(lines[2]!, /<cbc:LineExtensionAmount currencyID="SAR">1200.00</);
+  assert.match(lines[2]!, /Printing and putting up the poster, Board/);
+});

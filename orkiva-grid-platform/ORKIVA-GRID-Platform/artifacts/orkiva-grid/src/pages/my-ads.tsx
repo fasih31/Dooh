@@ -130,9 +130,9 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
 }
 
 const paceWords: Record<ScreenPace['status'], string> = {
-  waiting: 'Too early to tell', strong: 'Better than booked', on_pace: 'On pace', behind: 'Behind', weak: 'Well behind', paused: 'Paused',
+  waiting: 'Too early to tell', strong: 'Better than booked', on_pace: 'On pace', behind: 'Behind', weak: 'Well behind', paused: 'Paused', printed: 'Printed board, checked by photo proof',
 };
-const paceTone: Record<ScreenPace['status'], 'good' | 'bad' | 'wait' | 'plain'> = { waiting: 'plain', strong: 'good', on_pace: 'good', behind: 'wait', weak: 'bad', paused: 'plain' };
+const paceTone: Record<ScreenPace['status'], 'good' | 'bad' | 'wait' | 'plain'> = { waiting: 'plain', strong: 'good', on_pace: 'good', behind: 'wait', weak: 'bad', paused: 'plain', printed: 'plain' };
 
 /**
  * Budget pacing for a paid ad: spend so far against an even spread, each screen's views against
@@ -179,7 +179,7 @@ function Pacing({ submissionId }: { submissionId: string }) {
         <td className="py-2">{row.name}<span className="text-muted-foreground"> · {row.area}</span></td>
         <td className="whitespace-nowrap py-2 text-right">{row.deliveredViews.toLocaleString()} / {row.expectedViews.toLocaleString()}</td>
         <td className="py-2 pl-3"><Pill tone={paceTone[row.status]}>{paceWords[row.status]}</Pill>{row.paused && <div className="mt-1 text-[13px] text-muted-foreground">{row.paused.auto ? 'Paused automatically' : `Paused by ${row.paused.by}`} · {aed(row.paused.refundAed, data.currency)} back to you</div>}</td>
-        <td className="py-2 text-right">{data.state === 'running' && row.status !== 'paused' && playing > 1 && (asking === row.screenId
+        <td className="py-2 text-right">{data.state === 'running' && row.status !== 'paused' && row.status !== 'printed' && playing > 1 && (asking === row.screenId
           ? <span className="inline-flex gap-1.5"><button className={primary} disabled={busy === row.screenId} onClick={() => void pause(row)} data-testid={`button-confirm-pause-${row.screenId}`}>{busy === row.screenId ? 'Pausing…' : 'Pause for the rest of the run'}</button><button className={quiet} onClick={() => setAsking('')}>Keep it</button></span>
           : <button className={quiet} onClick={() => setAsking(row.screenId)} data-testid={`button-pause-${row.screenId}`}>Pause</button>)}</td>
       </tr>)}

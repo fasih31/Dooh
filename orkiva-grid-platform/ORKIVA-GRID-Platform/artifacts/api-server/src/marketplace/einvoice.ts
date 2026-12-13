@@ -119,7 +119,7 @@ const xml = (value: unknown) => String(value ?? "").replace(/[&<>"']/gu, (c) => 
 /** What an invoice needs for its XML. Matches the stored invoice's fields. */
 export type InvoiceForXml = {
   brandName: string; buyerVatNumber?: string; title: string; from: string; to: string;
-  lines: Array<{ screenName: string; area: string; dailyAed: number; days: number; amountAed: number }>;
+  lines: Array<{ screenName: string; area: string; dailyAed: number; days: number; amountAed: number; format?: string; printAed?: number }>;
   subtotalAed: number; serviceFeeAed?: number; vatAed: number; totalAed: number;
   currency?: string; vatRate?: number; country?: Country; issuedAt: string; dueOn: string;
 };
@@ -140,7 +140,17 @@ export function buildInvoiceXml(invoice: InvoiceForXml, stamp: Omit<EInvoiceStam
   const zatca = stamp.profile === "zatca";
   const amount = (value: number) => `currencyID="${xml(currency)}">${money(value)}`;
   const items = [
-    ...invoice.lines.map((line) => ({ name: `${line.screenName}, ${line.area}`, quantity: line.days, unit: "DAY", price: line.dailyAed, total: line.amountAed })),
+    // The price per day is what was charged for the booked hours, and a printed board's print and
+    // put-up charge is its own line. The price is given for the whole run (BaseQuantity = days), so
+    // quantity × price ÷ base quantity equals the line total exactly, with no rounding.
+    ...invoice.lines.flatMap((line) => {
+      const print = line.printAed ?? 0;
+      const screen = Math.round((line.amountAed - print) * 100) / 100;
+      return [
+        { name: `${line.screenName}, ${line.area}`, quantity: line.days, unit: "DAY", price: screen, base: line.days, total: screen },
+        ...(print > 0 ? [{ name: `Printing and putting up the poster, ${line.screenName}`, quantity: 1, unit: "C62", price: print, total: print }] : []),
+      ];
+    }),
     ...(invoice.serviceFeeAed ? [{ name: "ORKIVA service fee", quantity: 1, unit: "C62", price: invoice.serviceFeeAed, total: invoice.serviceFeeAed }] : []),
   ];
   const taxable = items.reduce((sum, item) => sum + item.total, 0);
@@ -162,7 +172,8 @@ export function buildInvoiceXml(invoice: InvoiceForXml, stamp: Omit<EInvoiceStam
       </cac:ClassifiedTaxCategory>
     </cac:Item>
     <cac:Price>
-      <cbc:PriceAmount ${amount(item.price)}</cbc:PriceAmount>
+      <cbc:PriceAmount ${amount(item.price)}</cbc:PriceAmount>${"base" in item && item.base && item.base !== 1 ? `
+      <cbc:BaseQuantity unitCode="${item.unit}">${item.base}</cbc:BaseQuantity>` : ""}
     </cac:Price>
   </cac:InvoiceLine>`).join("");
   const header = zatca

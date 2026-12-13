@@ -229,7 +229,7 @@ export type InvoiceRow = Stored<Invoice> & { overdue: boolean };
 export type PausedScreen = { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string };
 export type ScreenPace = {
   screenId: string; name: string; area: string; plays: number; expectedViews: number; deliveredViews: number;
-  index: number | null; status: 'waiting' | 'strong' | 'on_pace' | 'behind' | 'weak' | 'paused'; paused?: PausedScreen;
+  index: number | null; status: 'waiting' | 'strong' | 'on_pace' | 'behind' | 'weak' | 'paused' | 'printed'; paused?: PausedScreen;
 };
 export type Pacing = {
   submissionId: string; state: 'not_running' | 'scheduled' | 'running' | 'finished'; note?: string; screens: ScreenPace[];
