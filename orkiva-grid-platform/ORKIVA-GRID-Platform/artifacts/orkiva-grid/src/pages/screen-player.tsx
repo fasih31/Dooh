@@ -18,7 +18,7 @@ const QUEUE_STORE = 'orkiva.player.playQueue';
 const IMAGE_SECONDS = 10;
 const VIDEO_MAX_SECONDS = 60;
 
-type Playable = { tid: string; title: string; claims: ApprovalClaims; url: string; mime: string; qr?: { link: string; rows: string[] } };
+type Playable = { tid: string; title: string; claims: ApprovalClaims; sha256: string; url: string; mime: string; qr?: { link: string; rows: string[] } };
 
 /** Only a well-formed QR code for one of our short links is drawn: square, 21 to 177 modules, ones and zeros. */
 function cleanQr(qr: { link: string; rows: string[] } | undefined): Playable['qr'] {
@@ -130,7 +130,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     if (!playing) return;
     currentRef.current = null;
     const durationMs = Date.now() - playing.startedAt;
-    if (durationMs >= 500) queue({ tid: playing.item.tid, creativeSha256: playing.item.claims.creativeSha256, startedAt: new Date(playing.startedAt).toISOString(), durationMs });
+    if (durationMs >= 500) queue({ tid: playing.item.tid, creativeSha256: playing.item.sha256, startedAt: new Date(playing.startedAt).toISOString(), durationMs });
   }, [queue]);
 
   // ---------------------------------------------------------------- choose what plays next
@@ -208,18 +208,20 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
         if (pulledRef.current.has(item.tid)) continue;
         const claims = await verifyToken(item.token, keyRef.current);
         if (!claims || claims.tid !== item.tid || !claims.screens.includes(manifest.screen.id)) continue;
-        let media = mediaCache.current.get(claims.creativeSha256);
+        // This screen may have its own resized version, approved with the ad.
+        const expected = claims.versions?.find((version) => Array.isArray(version.screens) && version.screens.includes(manifest.screen.id))?.sha256 ?? claims.creativeSha256;
+        let media = mediaCache.current.get(expected);
         if (!media) {
           const response = await deviceFetch(deviceKey, item.mediaPath).catch(() => null);
           if (!response?.ok) continue;
           const bytes = await response.arrayBuffer();
           // The file must be exactly the one the regulator approved.
-          if ((await sha256HexOf(bytes)) !== claims.creativeSha256) continue;
+          if ((await sha256HexOf(bytes)) !== expected) continue;
           const mime = response.headers.get('content-type') ?? 'application/octet-stream';
           media = { url: URL.createObjectURL(new Blob([bytes], { type: mime })), mime };
-          mediaCache.current.set(claims.creativeSha256, media);
+          mediaCache.current.set(expected, media);
         }
-        next.push({ tid: item.tid, title: claims.title, claims, url: media.url, mime: media.mime, qr: cleanQr(item.qr) });
+        next.push({ tid: item.tid, title: claims.title, claims, sha256: expected, url: media.url, mime: media.mime, qr: cleanQr(item.qr) });
       }
       playlistRef.current = next;
       setPlaylist(next);

@@ -26,6 +26,8 @@ export type ApprovalClaims = {
   moment?: { action: 'show' | 'pause' | 'boost'; conditions: { signal: string; op: string; value: number | string | boolean }[]; description: string };
   liveLine?: { template: string; position: 'top' | 'bottom' };
   utcOffsetMinutes?: number;
+  /** The same ad resized for screens of another shape; each screen plays only its own file. */
+  versions?: { creativeId: string; sha256: string; screens: string[] }[];
 };
 export type ApprovalView = {
   tid: string; claims: ApprovalClaims; status: 'active' | 'pulled'; issuedBy: string; issuedAt: string;

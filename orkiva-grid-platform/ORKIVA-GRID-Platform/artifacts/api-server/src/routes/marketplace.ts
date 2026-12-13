@@ -9,7 +9,7 @@ import { audiencePackages } from "../marketplace/packages";
 import { planCampaign } from "../marketplace/planner";
 import { createPartner, listPartners, revokePartner } from "../marketplace/partners";
 import { exposureCsv, exposureLog, listStudies, requestStudy, updateStudy } from "../marketplace/measurement";
-import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, submitAd, type SubmissionStatus } from "../marketplace/submissions";
+import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, submitAd, uploadAdVersion, type SubmissionStatus } from "../marketplace/submissions";
 import { endAlert, issueAlert, listAlerts } from "../marketplace/alerts";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../marketplace/commission";
 import { listRegulators, setRegulatorCountries } from "../marketplace/regulators";
@@ -81,6 +81,7 @@ router.get("/market/packages", handle(async () => ({ packages: await audiencePac
 router.post("/market/plan", handle(async (req, _res, session) => planCampaign(session, body(req))));
 router.get("/market/submissions", handle(async (req, _res, session) => ({ submissions: await listSubmissions(session, statuses(req.query.status) as SubmissionStatus[] | undefined) })));
 router.post("/market/submissions", handle(async (req, _res, session) => submitAd(session, body(req)), 201));
+router.post("/market/ad-versions", handle(async (req, _res, session) => uploadAdVersion(session, body(req)), 201));
 router.post("/market/ad-check", handle(async (req, _res, session) => previewAdCheck(session, body(req))));
 router.get("/market/brand-rules", handle(async (_req, _res, session) => myRules(session)));
 router.put("/market/brand-rules", handle(async (req, _res, session) => setMyRules(session, body(req))));

@@ -37,7 +37,7 @@ Good to know:
 <a id="ads"></a>
 ## 3. Approve or refuse ads
 
-1. Open Ads to approve. Each ad has already been checked against the content rules, and the result is shown. How it fits the screens lists anything about its shape, length, words or missing Arabic.
+1. Open Ads to approve. Each ad has already been checked against the content rules, and the result is shown. How it fits the screens lists anything about its shape, length, words or missing Arabic. If the brand resized the ad for some screens, every version is shown under Resized versions. Approving the ad approves each version, and each screen plays only the version made for it.
 2. Look at the ad, its screens and its dates.
 3. Press Approve, or Refuse with a reason the brand will read. Every decision is signed and kept in a record that can't be changed.
 
