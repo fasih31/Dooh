@@ -21,6 +21,7 @@ import { PublicFrame } from "@/pages/premium-public";
 import { SiteClosing } from "@/pages/site-pages";
 import { apiUrl } from "@/lib/api-url";
 import { CITIES, cityOf } from "@/lib/cities";
+import { inSiteCountry } from "@/lib/site-country";
 
 type PublicMarketplaceSite = {
   id: string;
@@ -66,7 +67,7 @@ async function getPublicMarketplace(): Promise<PublicMarketplaceResponse> {
   if (!response.ok || !Array.isArray(body.sites)) {
     throw new Error(body.error ?? "Marketplace preview is temporarily unavailable");
   }
-  return body as PublicMarketplaceResponse;
+  return { ...(body as PublicMarketplaceResponse), sites: body.sites.filter((site) => inSiteCountry(site.country)) };
 }
 
 const PublicScreenMap = lazy(() => import("@/components/public-screen-map"));
