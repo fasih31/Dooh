@@ -40,6 +40,8 @@ Online version: https://digital.orkiva.io/guides/orkiva-team
 1. When a brand pays by bank transfer, find the bill and press Mark paid by bank transfer with the transfer reference.
 2. Owners' payout requests appear on the admin page. Send the money, then mark it paid with the reference, or refuse it with a note.
 3. Paid bills and refunds after an ad started are handled here on the brand's request through Help.
+4. Every refund on a paid bill needs a credit note. Under Money back to brands, a screen a brand paused shows with its unused days and the amount with VAT: press Issue credit note. For any other refund, pick the paid bill, type the amount with VAT and the reason, which goes on the credit note. The total of credit notes can't go above the bill. The brand is emailed; then send the money back the way they paid.
+5. A credit note takes the next number in the country's e-invoice chain (for example AE-CN-2026-000001) and carries the same buyer details as the bill. A credit for a paused screen matches the days already taken off the owner's earnings. Any other credit comes out of ORKIVA's side and doesn't change what owners earn.
 
 <a id="support"></a>
 ## 5. Support inbox

@@ -223,6 +223,13 @@ export const emails = {
       { button: "See your bills", href: `${siteUrl()}/billing` },
     ], countryOfCurrency(currency));
   },
+  creditNoteIssued(to: string, number: string, invoiceNumber: string, totalAed: number, reason: string, currency = "AED") {
+    return render(to, `Credit note ${number}: ${aed(totalAed, currency)} back to you`, [
+      { text: `We issued a credit note on invoice ${invoiceNumber}. The ORKIVA team sends the money back the way you paid.` },
+      { rows: [["Credit note", number], ["On invoice", invoiceNumber], ["Amount, with VAT", aed(totalAed, currency)], ["Reason", oneLine(reason, 200)]] },
+      { button: "See your bills", href: `${siteUrl()}/billing` },
+    ], countryOfCurrency(currency));
+  },
   payoutDecided(to: string, amountAed: number, paid: boolean, note: string, reference?: string, currency = "AED") {
     return render(to, paid ? `Payout sent: ${aed(amountAed, currency)}` : `Payout not sent: ${aed(amountAed, currency)}`, [
       { text: paid ? `Your payout of ${aed(amountAed, currency)} has been sent.` : `Your payout request of ${aed(amountAed, currency)} was not sent.` },

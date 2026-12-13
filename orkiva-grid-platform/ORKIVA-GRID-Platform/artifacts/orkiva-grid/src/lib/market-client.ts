@@ -253,6 +253,12 @@ export type Invoice = {
   country?: Country; currency?: string; vatRate?: number;
   payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
   einvoice?: EInvoiceStamp;
+  /** The buyer's tax details, when the brand had saved them before the invoice was issued. */
+  buyerVatNumber?: string; buyerLegalName?: string;
+  /** Screens paused part-way, with the money for the unused days to go back to the brand. */
+  paused?: Record<string, PausedScreen>;
+  /** Credit notes issued on this invoice. */
+  credits?: Array<{ id: string; number: string; totalAed: number; at: string; screenId?: string }>;
 };
 /** E-invoice details given when the invoice was issued: number, counter, hash chain and, in Saudi Arabia, ZATCA's QR. */
 export type EInvoiceStamp = {
@@ -282,6 +288,24 @@ export const pauseScreen = (submissionId: string, screenId: string, reason?: str
 export const listInvoices = () => request<{ invoices: InvoiceRow[] }>('/api/market/invoices');
 export const payInvoice = (id: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/pay`, {});
 export const markInvoicePaid = (id: string, reference: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/mark-paid`, { reference });
+
+// ------------------------------------------------------------------ tax details and credit notes
+
+export type TaxAddress = { building?: string; street: string; district?: string; city: string; postalCode: string };
+export type TaxDetails = { legalName: string; registrations: Partial<Record<Country, { vatNumber: string; address: TaxAddress }>>; updatedBy?: { name: string; at: string } };
+export type TaxDetailsView = { details: TaxDetails; countries: Array<{ country: Country; name: string; vatNumber: string; address: string }> };
+export const getTaxDetails = () => request<TaxDetailsView>('/api/market/tax-details');
+export const saveTaxDetails = (details: Pick<TaxDetails, 'legalName' | 'registrations'>) => put<TaxDetailsView>('/api/market/tax-details', details);
+
+export type CreditNote = {
+  invoiceId: string; title: string; brandName: string; buyerVatNumber?: string; buyerLegalName?: string; screenId?: string;
+  credit: { invoiceNumber: string; invoiceIssuedAt: string; reason: string; itemName: string };
+  subtotalAed: number; vatAed: number; totalAed: number; currency?: string; vatRate?: number; country?: Country; issuedAt: string; issuedBy: string;
+  einvoice?: EInvoiceStamp;
+};
+export const listCreditNotes = () => request<{ creditNotes: Array<Stored<CreditNote>> }>('/api/market/credit-notes');
+export const issueCreditNote = (invoiceId: string, input: { screenId: string } | { totalAed: number; reason: string }) =>
+  post<Stored<CreditNote>>(`/api/market/invoices/${encodeURIComponent(invoiceId)}/credit-notes`, input);
 
 export type Payout = {
   ownerOrganizationId: string; ownerName: string; amountAed: number; currency?: string; requestedBy: string; requestedAt: string;
@@ -419,6 +443,8 @@ export const proofPhotoUrl = (photoId: string) => privateBlobUrl(`/api/market/pr
 export const artworkUrl = (installId: string) => privateBlobUrl(`/api/market/installs/${encodeURIComponent(installId)}/artwork`);
 export const einvoiceQrUrl = (invoiceId: string) => privateBlobUrl(`/api/market/invoices/${encodeURIComponent(invoiceId)}/einvoice-qr.svg`);
 export const einvoiceXmlUrl = (invoiceId: string) => privateBlobUrl(`/api/market/invoices/${encodeURIComponent(invoiceId)}/einvoice.xml`);
+export const creditNoteQrUrl = (id: string) => privateBlobUrl(`/api/market/credit-notes/${encodeURIComponent(id)}/einvoice-qr.svg`);
+export const creditNoteXmlUrl = (id: string) => privateBlobUrl(`/api/market/credit-notes/${encodeURIComponent(id)}/einvoice.xml`);
 export const qrSvgUrl = (code: string) => privateBlobUrl(`/api/market/links/${encodeURIComponent(code)}/qr.svg`);
 
 export type LinkRow = { screenId: string; screenName: string; area: string; code: string; link: string; scans: number; visitors: number; views: number; perThousandViews: number | null };

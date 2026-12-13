@@ -1,0 +1,105 @@
+import { randomBytes } from "node:crypto";
+import type { SessionClaims } from "../auth/session";
+import { clean, GovernanceError, logAction } from "../governance/service";
+import type { Invoice } from "./commerce";
+import { COUNTRIES, countryOr } from "./countries";
+import { stampInvoice, type CreditFor, type EInvoiceStamp, type InvoiceForXml } from "./einvoice";
+import { notifyCreditNote } from "./notify";
+import { recordStore, type StoredRecord, withLock } from "./records";
+import { spaceOf } from "./spaces";
+
+/**
+ * Credit notes: the tax document for money given back on a paid invoice.
+ *
+ * An issued invoice never changes. When the ORKIVA team gives money back, for
+ * a screen the brand paused or for any other reason, it issues a credit note
+ * that points to the invoice. Each credit note takes the next counter and hash
+ * in the country's e-invoice chain, carries the same buyer details as the
+ * invoice, and has its own XML (and, in Saudi Arabia, its own ZATCA QR).
+ *
+ * A credit for a paused screen matches the days already taken off the screen
+ * owner's earnings (see pacing.ts). Any other credit comes out of ORKIVA's
+ * side and doesn't change what owners earn.
+ */
+
+export type CreditNote = InvoiceForXml & {
+  invoiceId: string;
+  credit: CreditFor;
+  /** Set when the credit is for a screen the brand paused. */
+  screenId?: string;
+  issuedBy: string;
+  einvoice?: EInvoiceStamp;
+};
+
+const round2 = (value: number) => Math.round(value * 100) / 100;
+
+export const creditedOf = (invoice: Invoice) => round2((invoice.credits ?? []).reduce((sum, row) => sum + row.totalAed, 0));
+
+/** The ORKIVA team issues a credit note on a paid invoice. */
+export async function issueCreditNote(session: SessionClaims, invoiceIdInput: string, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team issues credit notes");
+  const invoiceId = clean(invoiceIdInput, 40);
+  const screenId = input.screenId ? clean(input.screenId, 40) : "";
+  const note = await withLock(`invoice:${invoiceId}`, async () => {
+    const records = recordStore();
+    const invoice = await records.get<Invoice>("invoice", invoiceId);
+    if (!invoice) throw new GovernanceError(404, "INVOICE_NOT_FOUND", "That invoice was not found");
+    if (invoice.status !== "paid") throw new GovernanceError(409, "INVOICE_NOT_PAID", "A credit note is only for a paid invoice. Cancel an unpaid one instead.");
+    if (!invoice.data.einvoice) throw new GovernanceError(409, "EINVOICE_NOT_FOUND", "This invoice was issued before e-invoices were switched on, so it can't take a credit note here");
+    const remaining = round2(invoice.data.totalAed - creditedOf(invoice.data));
+    const currency = invoice.data.currency ?? COUNTRIES[countryOr(invoice.data.country)].currency;
+    let gross: number;
+    let reason = clean(input.reason, 300).replace(/\s+/gu, " ");
+    let itemName: string;
+    if (screenId) {
+      const paused = invoice.data.paused?.[screenId];
+      const line = invoice.data.lines.find((row) => row.screenId === screenId);
+      if (!paused || !line) throw new GovernanceError(404, "SCREEN_NOT_PAUSED", "That screen wasn't paused on this invoice");
+      if ((invoice.data.credits ?? []).some((row) => row.screenId === screenId)) throw new GovernanceError(409, "ALREADY_CREDITED", "A credit note was already issued for that screen");
+      gross = paused.refundAed;
+      reason ||= `${line.screenName} paused on ${paused.at.slice(0, 10)}: ${paused.unusedDays} unused days`;
+      itemName = `Unused days on ${line.screenName}, ${line.area}`;
+    } else {
+      gross = round2(Number(input.totalAed));
+      if (reason.length < 4) throw new GovernanceError(422, "REASON_REQUIRED", "Say why the money is given back. It goes on the credit note.");
+      itemName = `Credit on "${invoice.data.title}"`.slice(0, 200);
+    }
+    if (!Number.isFinite(gross) || gross <= 0) throw new GovernanceError(422, "AMOUNT_INVALID", "Give an amount above zero");
+    if (gross > remaining + 0.005) throw new GovernanceError(422, "AMOUNT_TOO_HIGH", `At most ${remaining.toFixed(2)} ${currency} is left to credit on this invoice`);
+    const vatRate = invoice.data.vatRate ?? COUNTRIES[countryOr(invoice.data.country)].vatRate;
+    const net = round2(gross / (1 + vatRate));
+    const issued = new Date();
+    const record: StoredRecord<CreditNote> = {
+      kind: "credit_note", id: `cn-${issued.getUTCFullYear()}-${randomBytes(4).toString("hex")}`, organizationId: invoice.organizationId, status: "issued",
+      createdAt: issued.toISOString(), updatedAt: issued.toISOString(),
+      data: {
+        invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName,
+        // The same buyer details as the invoice it corrects.
+        ...(invoice.data.buyerVatNumber ? { buyerVatNumber: invoice.data.buyerVatNumber } : {}),
+        ...(invoice.data.buyerLegalName ? { buyerLegalName: invoice.data.buyerLegalName } : {}),
+        ...(invoice.data.buyerAddress ? { buyerAddress: invoice.data.buyerAddress } : {}),
+        credit: { invoiceNumber: invoice.data.einvoice.number, invoiceIssuedAt: invoice.data.issuedAt, reason, itemName },
+        ...(screenId ? { screenId } : {}),
+        from: invoice.data.from, to: invoice.data.to, lines: [],
+        subtotalAed: net, vatAed: round2(gross - net), totalAed: gross,
+        country: countryOr(invoice.data.country), currency, vatRate,
+        issuedAt: issued.toISOString(), dueOn: issued.toISOString().slice(0, 10), issuedBy: session.name,
+      },
+    };
+    record.data.einvoice = await stampInvoice(record);
+    await records.put(record);
+    const credits = [...(invoice.data.credits ?? []), { id: record.id, number: record.data.einvoice.number, totalAed: gross, at: record.createdAt, ...(screenId ? { screenId } : {}) }];
+    await records.put({ ...invoice, updatedAt: record.createdAt, data: { ...invoice.data, credits } });
+    return record;
+  });
+  await logAction(session, "credit-note.issued", note.id, { invoiceId, number: note.data.einvoice?.number, totalAed: note.data.totalAed, screenId: screenId || undefined });
+  await notifyCreditNote(note.organizationId, note.data.einvoice!.number, note.data.credit.invoiceNumber, note.data.totalAed, note.data.credit.reason, note.data.currency);
+  return note;
+}
+
+/** Brands see their own credit notes; the ORKIVA team sees all of them. */
+export async function listCreditNotes(session: SessionClaims) {
+  const space = spaceOf(session);
+  if (space !== "brands" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Credit notes are for brands and the ORKIVA team");
+  return recordStore().list<CreditNote>("credit_note", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 });
+}
