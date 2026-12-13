@@ -156,6 +156,8 @@ export type AdResult = {
   tid: string; title: string; state: 'running' | 'scheduled' | 'finished' | 'pulled'; validFrom: string; validTo: string;
   screensBooked: number; screensPlayed: number; plays: number; hours: number; lastPlayedAt: string | null; pullReason: string | null;
   views: number;
+  /** The ad's share of all play time on its screens in the period, 0 to 1. Null before anything played. */
+  shareOfScreenTime?: number | null;
   posters?: { boards: number; up: number; daysOnDisplay: number } | null;
   topScreens: Array<{ screenId: string; name: string; area: string; plays: number; hours: number; views: number }>;
 };
@@ -220,6 +222,22 @@ export type PlanResult = { ask: PlannerAsk; trace: AiTrace; placeLabels: Record<
 /** The AI planner: a brand describes the product, audience, budget and country in plain words, and gets screens across the country that fit. */
 export const planCampaign = (input: { brief: string; country?: Country; budget?: number; days?: number; startOn?: string }) => post<PlanResult>('/api/market/plan', input);
 export const quote = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Quote>('/api/market/quote', input);
+
+export type ForecastScreen = {
+  id: string; name: string; area: string; format: 'digital' | 'printed'; source: 'counter' | 'owner' | 'estimate';
+  peopleInHours: number; share: number; shareIfNoMoreBook: number; otherAds: number; slots: number;
+  playsPerDay: number | null; spotSeconds: number | null; viewsPerDay: number; views: number;
+};
+export type Forecast = {
+  days: number; country: string; currency: string;
+  views: { expected: number; low: number; high: number; ifNoMoreBook: number };
+  cpmAed: number | null;
+  daily: Array<{ date: string; views: number; weekend: boolean }>;
+  busiestHours: { start: string; end: string } | null;
+  screens: ForecastScreen[];
+  notes: string[];
+};
+export const forecast = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Forecast>('/api/market/forecast', input);
 export type Booking = { submissionId: string | null; title: string; brandName: string; from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; invoiceId?: string; country?: Country; currency?: string };
 export const listBookings = () => request<{ bookings: Array<Stored<Booking>> }>('/api/market/bookings');
 
