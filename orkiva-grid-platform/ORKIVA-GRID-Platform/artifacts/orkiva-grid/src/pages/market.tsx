@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, Play, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
+import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
 import {
   aed, aiLabel, myCompanyCheck, askSupport, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
@@ -375,7 +376,9 @@ export function SendAdPage() {
             const on = picked.includes(s.id);
             return <label key={s.id} style={{ '--ox-i': Math.min(i, 8) } as CSSProperties} className={`ox-pick group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-[14px] focus-within:ring-2 focus-within:ring-primary/40 ${on ? 'is-picked border-primary/60' : 'border-border'}`} data-testid={`pick-${s.id}`}>
               <span className="relative block aspect-[16/9] overflow-hidden bg-[#0b0f1f]">
-                <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} label={`${s.name} screen`} />
+                {s.photos?.[0] ? <img src={apiUrl(s.photos[0])} alt={`${s.name} screen`} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                  : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} label={`${s.name} screen`} />}
+                {s.videoUrl && <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur"><Play size={11} fill="currentColor" /> Video</span>}
                 <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur">{s.venue}</span>
                 {isPrinted(s.details) && <span className="absolute bottom-2.5 left-2.5 rounded-full bg-amber-400 px-2.5 py-1 text-[12px] font-semibold text-black" data-testid={`printed-badge-${s.id}`}>Printed billboard</span>}
                 <span className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full border-2 ${on ? 'border-white bg-primary text-primary-foreground' : 'border-white/80 bg-black/30'}`} aria-hidden><CheckCircle2 size={16} className="ox-check" /></span>

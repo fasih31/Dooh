@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { ScreenScene } from "@/components/motion";
+import { ScreenMediaView } from "@/components/screen-media";
 import { PublicFrame } from "@/pages/premium-public";
 import { SiteClosing } from "@/pages/site-pages";
 import { apiUrl } from "@/lib/api-url";
@@ -45,6 +46,9 @@ type PublicMarketplaceSite = {
   country?: string;
   format?: "digital" | "printed";
   minDays?: number;
+  /** The owner's own photos and video of the screen. */
+  photos?: string[];
+  videoUrl?: string | null;
 };
 
 type PublicMarketplaceResponse = {
@@ -87,7 +91,8 @@ function ScreenCard({ site, onMap }: { site: PublicMarketplaceSite; onMap: () =>
   return (
     <article className="pm-card ox-card" data-testid={`public-site-${site.id}`}>
       <div className="ox-card-media">
-        <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={`${site.name}, ${site.venue} screen`} />
+        <ScreenMediaView photos={site.photos} videoUrl={site.videoUrl} name={site.name}
+          fallback={<ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={`${site.name}, ${site.venue} screen`} />} />
         <span className={`ox-chip ${full ? "is-muted" : ""}`}>
           {full ? "Fully booked" : <><i className="ox-live" aria-hidden /> {t("Free to book")}</>}
         </span>
@@ -255,7 +260,7 @@ export function PublicMarketplace() {
                 {visibleSites.map((site) => (
                   <li key={site.id}>
                     <button type="button" className={selected?.id === site.id ? "is-active" : ""} onClick={() => setSelectedId(site.id)}>
-                      <span className="ox-map-thumb"><ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} playing={selected?.id === site.id} /></span>
+                      <span className="ox-map-thumb">{site.photos?.[0] ? <img src={apiUrl(site.photos[0])} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} playing={selected?.id === site.id} />}</span>
                       <span><b>{t(site.name)}</b><small>{t(site.location)} · {t(site.venue)}</small></span>
                     </button>
                   </li>
@@ -272,7 +277,7 @@ export function PublicMarketplace() {
               </Suspense>
               {selected && (
                 <div className="ox-map-card ox-fade" key={selected.id}>
-                  <div className="ox-map-card-media"><ScreenScene id={selected.id} venue={selected.venue} resolution={selected.resolution} orientation={selected.orientation} /></div>
+                  <div className="ox-map-card-media"><ScreenMediaView photos={selected.photos} videoUrl={selected.videoUrl} name={selected.name} compact fallback={<ScreenScene id={selected.id} venue={selected.venue} resolution={selected.resolution} orientation={selected.orientation} />} /></div>
                   <div>
                     <b>{t(selected.name)}</b>
                     <small>{t([selected.building, selected.location].filter(Boolean).join(", "))}</small>

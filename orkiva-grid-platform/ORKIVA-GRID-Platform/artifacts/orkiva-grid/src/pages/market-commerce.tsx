@@ -1,8 +1,9 @@
+import { apiUrl } from '@/lib/api-url';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
 import {
   adminOverview, aed, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
-  requestPayout, saveListing, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
+  requestPayout, saveListing, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
@@ -259,6 +260,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     </details>
     {(row.permitStatus !== 'valid' || row.renewalWaiting || row.renewalRefused || renewSoon(row)) && <PermitForm row={row} onSaved={onSaved} />}
     <CalendarDetails screenId={row.screenId} />
+    <ScreenPhotos row={row} onSaved={onSaved} />
     <label className="mt-3 flex items-center gap-2 text-[14px]"><input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> Stop taking new bookings</label>
     {paused && <input className={`${field} mt-2`} placeholder="Why, for example: maintenance until 20 Dec" value={pausedNote} onChange={(e) => setNote(e.target.value)} />}
     <Problem text={problem} />
@@ -268,6 +270,57 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       <Link href="/pricing-ai" className={quiet}>Suggest a price with AI</Link>
     </div>
   </div>;
+}
+
+const readDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result));
+  reader.onerror = () => reject(new Error("Couldn't read that file"));
+  reader.readAsDataURL(file);
+});
+
+/** Photos and a short video of the screen. Brands see them on the marketplace before they book. */
+function ScreenPhotos({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
+  const photos = row.photos ?? [];
+  const [busy, setBusy] = useState('');
+  const [problem, setProblem] = useState('');
+  const add = async (kind: 'photo' | 'video', file: File | undefined) => {
+    if (!file) return;
+    setProblem('');
+    const limit = kind === 'photo' ? 3 : 8;
+    if (file.size > limit * 1024 * 1024) { setProblem(kind === 'photo' ? 'Each photo must be under 3 MB.' : 'The video must be under 8 MB.'); return; }
+    setBusy(kind === 'photo' ? 'Adding the photo…' : 'Adding the video…');
+    try { await addScreenMedia(row.screenId, { kind, name: file.name, dataUrl: await readDataUrl(file) }); onSaved(); }
+    catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
+  };
+  const drop = async (url: string) => {
+    setProblem(''); setBusy('Removing…');
+    try { await removeScreenMedia(row.screenId, url); onSaved(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
+  };
+  return <details className="mt-3 rounded-lg border border-border px-3 py-2" data-testid={`media-${row.screenId}`}>
+    <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2 text-[14px] font-medium">
+      <span>Photos and video</span>
+      <span className="font-normal text-muted-foreground">{photos.length} of 4 photos{row.videoUrl ? ' · video added' : ''}</span>
+    </summary>
+    <p className="mt-2 text-[13px] text-muted-foreground">Brands see these on the marketplace. Show the screen in its place, in daylight if you can.</p>
+    {(photos.length > 0 || row.videoUrl) && <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {photos.map((url, i) => <figure key={url} className="relative overflow-hidden rounded-md bg-muted">
+        <img src={apiUrl(url)} alt={`${row.name} photo ${i + 1}`} className="aspect-[16/10] w-full object-cover" loading="lazy" />
+        <button type="button" className="absolute right-1 top-1 rounded-full bg-black/60 px-2 py-0.5 text-[12px] text-white" onClick={() => void drop(url)} disabled={Boolean(busy)} aria-label={`Remove photo ${i + 1}`}>Remove</button>
+      </figure>)}
+      {row.videoUrl && <figure className="relative overflow-hidden rounded-md bg-black">
+        <video src={apiUrl(row.videoUrl)} className="aspect-[16/10] w-full object-cover" muted playsInline controls preload="metadata" aria-label={`${row.name} video`} />
+        <button type="button" className="absolute right-1 top-1 rounded-full bg-black/60 px-2 py-0.5 text-[12px] text-white" onClick={() => void drop(row.videoUrl!)} disabled={Boolean(busy)} aria-label="Remove the video">Remove</button>
+      </figure>}
+    </div>}
+    <div className="mt-2 flex flex-wrap gap-2">
+      {photos.length < 4 && <label className={`${quiet} cursor-pointer`}>Add a photo<input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" disabled={Boolean(busy)} onChange={(e) => { void add('photo', e.target.files?.[0]); e.target.value = ''; }} data-testid={`add-photo-${row.screenId}`} /></label>}
+      <label className={`${quiet} cursor-pointer`}>{row.videoUrl ? 'Replace the video' : 'Add a video'}<input type="file" className="sr-only" accept="video/mp4,video/webm" disabled={Boolean(busy)} onChange={(e) => { void add('video', e.target.files?.[0]); e.target.value = ''; }} data-testid={`add-video-${row.screenId}`} /></label>
+    </div>
+    <p className="mt-1 text-[13px] text-muted-foreground">Photos: JPEG, PNG or WebP, under 3 MB each. Video: MP4 or WebM, under 8 MB.</p>
+    {busy && <p className="mt-1 text-[13px] text-muted-foreground" role="status">{busy}</p>}
+    <Problem text={problem} />
+  </details>;
 }
 
 /** Opens the screen's month view only when asked, so a long list of screens loads fast. */

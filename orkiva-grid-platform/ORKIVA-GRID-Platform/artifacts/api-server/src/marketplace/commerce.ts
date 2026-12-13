@@ -12,6 +12,7 @@ import { buyerFieldsFor } from "./tax-details";
 import { notifyPayment, notifyPayout } from "./notify";
 import { installsPaid } from "./installs";
 import { spaceOf } from "./spaces";
+import { mediaView, screenMediaMap } from "./screen-media";
 import { requireCompanyCheck } from "./company-checks";
 import { activeBlocks, blockOverlapping } from "./availability";
 import { COUNTRIES, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
@@ -294,13 +295,14 @@ export async function listListings(session: SessionClaims) {
   const at = now();
   const counts = await loadCounts(at);
   const files = new Map((await governanceStore().listPermitFiles()).map((f) => [f.screenId, { name: f.fileName, mime: f.mime, size: f.size, uploadedAt: f.uploadedAt }]));
+  const media = await screenMediaMap();
   return Promise.all(screens.map(async (screen) => {
     const listing = listings.get(screen.id) ?? null;
     return {
       screenId: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName,
       permitStatus: permitStatus(screen, at), permitRef: screen.permitRef, permitExpiresOn: screen.permitExpiresOn,
       permitReviewNote: screen.permitReview === "refused" ? screen.permitReviewNote ?? null : null, listing,
-      country: screen.country, permitFile: files.get(screen.id) ?? null,
+      country: screen.country, permitFile: files.get(screen.id) ?? null, ...mediaView(media.get(screen.id)),
       // A renewed permit waiting for the reviewer, while the screen runs on the current one until acceptedUntil.
       renewalWaiting: renewalWaiting(screen, at), renewalRefused: renewalRefused(screen, at), acceptedUntil: screen.acceptedUntil ?? null,
       bookedNow: slotsTaken(active, screen.id, at, new Date(at.getTime() + DAY)),
@@ -846,6 +848,7 @@ export async function publicMarketScreens() {
   const listings = new Map(listingRows.map((row) => [row.id, row.data]));
   const nextDay = new Date(at.getTime() + DAY);
   const counts = await loadCounts(at);
+  const media = await screenMediaMap();
   const rows = await Promise.all(screens
     .filter((screen) => { const listing = listings.get(screen.id); return Boolean(listing && !listing.paused && permitStatus(screen, at) === "valid"); })
     .map(async (screen) => {
@@ -855,7 +858,7 @@ export async function publicMarketScreens() {
       const printed = isPrinted(detailsOf(listing));
       return {
         id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, category: screen.venue || "Screen",
-        imageUrl: "/images/orkiva-grid-city-network-v1.jpg", status: printed ? "Printed" : online ? "Live" : "Available", score: 0, format: printed ? "printed" : "digital",
+        ...(({ photos, videoUrl }) => ({ imageUrl: photos[0] ?? "/images/orkiva-grid-city-network-v1.jpg", photos, videoUrl }))(mediaView(media.get(screen.id))), status: printed ? "Printed" : online ? "Live" : "Available", score: 0, format: printed ? "printed" : "digital",
         orientation: printed ? "Printed billboard" : detailsOf(listing).orientation === "portrait" ? "Portrait" : detailsOf(listing).orientation === "landscape" ? "Landscape" : "Digital screen",
         resolution: printed ? screen.ownerOrganizationName : detailsOf(listing).resolution || screen.ownerOrganizationName, verified: true,
         ...(printed ? { minDays: detailsOf(listing).minDays ?? 7 } : {}),

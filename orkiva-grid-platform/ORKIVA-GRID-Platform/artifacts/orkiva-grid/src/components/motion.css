@@ -212,3 +212,22 @@
 
 /* the count-up number keeps the size of the figure it sits in */
 .pg-site .sx-stats b span { font: inherit; color: inherit; letter-spacing: inherit; }
+
+/* A screen's own photos and video */
+.ox-media { position: absolute; inset: 0; }
+.ox-media-fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #0b0f1f; transition: transform 1.2s cubic-bezier(.22,1,.36,1); }
+.ox-card:hover .ox-media img.ox-media-fill { transform: scale(1.04); }
+.ox-media-play { position: absolute; left: 50%; top: 50%; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px 10px 14px; transform: translate(-50%, -50%); border: 0; border-radius: 99px; background: rgb(255 255 255 / .92); color: #111; font-size: 13px; font-weight: 650; cursor: pointer; box-shadow: 0 10px 30px -10px rgb(0 0 0 / .5); transition: transform .2s; }
+.ox-media-play:hover { transform: translate(-50%, -50%) scale(1.06); }
+.ox-media-play.is-small { padding: 7px; }
+.ox-media-play:focus-visible, .ox-media-arrow:focus-visible, .ox-media-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ox-media-arrow { position: absolute; top: 50%; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; transform: translateY(-50%); border: 0; border-radius: 99px; background: rgb(17 17 17 / .5); color: #fff; cursor: pointer; opacity: 0; transition: opacity .2s; }
+.ox-media-arrow.is-left { left: 10px; }
+.ox-media-arrow.is-right { right: 10px; }
+.ox-card:hover .ox-media-arrow, .ox-media-arrow:focus-visible { opacity: 1; }
+@media (hover: none) { .ox-media-arrow { opacity: 1; } }
+.ox-media-dots { position: absolute; right: 12px; bottom: 16px; z-index: 2; display: flex; gap: 4px; }
+.ox-media-dots i { width: 6px; height: 6px; border-radius: 99px; background: rgb(255 255 255 / .5); }
+.ox-media-dots i.is-on { background: #fff; }
+.ox-media-close { position: absolute; top: 48px; right: 12px; z-index: 3; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 99px; background: rgb(17 17 17 / .6); color: #fff; cursor: pointer; }
+.ox-map-card-media, .ox-map-thumb { position: relative; }
