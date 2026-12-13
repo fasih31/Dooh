@@ -3,8 +3,9 @@ import { isIP } from "node:net";
 import qrcode from "qrcode-generator";
 import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError } from "../governance/service";
+import { governanceStore } from "../governance/store";
 import { proofStore } from "./proof-store";
-import { recordStore } from "./records";
+import { recordStore, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
 import type { Booking } from "./commerce";
 import type { Submission } from "./submissions";
@@ -108,7 +109,8 @@ export function countsAsPerson(visit: Visit): boolean {
 
 /**
  * The address a scan should go to, or null when the link isn't live (unknown,
- * or the ad wasn't approved). A person's first scan within half an hour counts.
+ * the ad wasn't approved, or the regulator pulled it). A person's first scan
+ * within half an hour counts.
  */
 export async function follow(code: string, visit: Visit, at = new Date()): Promise<string | null> {
   if (!validCode(code)) return null;
@@ -117,6 +119,7 @@ export async function follow(code: string, visit: Visit, at = new Date()): Promi
   if (!link || link.status !== "active") return null;
   const submission = await records.get<Submission>("submission", link.data.submissionId);
   if (!submission || submission.status !== "approved") return null;
+  if (!(await approvalActive(submission))) return null;
   if (countsAsPerson(visit)) {
     const visitor = visitorOf(visit.address, visit.userAgent, at);
     const store = proofStore();
@@ -125,6 +128,13 @@ export async function follow(code: string, visit: Visit, at = new Date()): Promi
   }
   const area = (await records.get<{ area?: string }>("listing", link.data.screenId))?.data.area;
   return destinationFor(link.data, area);
+}
+
+/** An approved ad stays live until the regulator pulls its approval. */
+async function approvalActive(submission: StoredRecord<Submission>): Promise<boolean> {
+  const tid = submission.data.decision?.tid;
+  if (!tid) return true;
+  return (await governanceStore().getApproval(tid))?.status === "active";
 }
 
 // ------------------------------------------------------------------ QR codes
@@ -202,7 +212,7 @@ export async function linkResults(session: SessionClaims, submissionId: string) 
   }).sort((a, b) => b.scans - a.scans);
   const days = [...new Set(counts.map((row) => row.day))].sort().map((day) => ({ day, scans: counts.filter((row) => row.day === day).reduce((sum, row) => sum + row.scans, 0) }));
   return {
-    submissionId: submission.id, title: submission.data.title, landingUrl: submission.data.landingUrl ?? null, live: submission.status === "approved",
+    submissionId: submission.id, title: submission.data.title, landingUrl: submission.data.landingUrl ?? null, live: submission.status === "approved" && await approvalActive(submission),
     totalScans: screens.reduce((sum, s) => sum + s.scans, 0), totalViews: screens.reduce((sum, s) => sum + s.views, 0), screens, days,
     utm: { source: "orkiva", medium: "dooh", campaign: submission.id },
   };
