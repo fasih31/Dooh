@@ -24,6 +24,7 @@ import {
 } from "@/lib/screenos-client";
 import { useWorkspace } from "@/lib/workspace-context";
 import { CreativeCopilot } from "@/components/ai/creative-copilot";
+import { t, tf } from "@/lib/site-lang";
 
 const cn = (...classes: Array<string | false | undefined>) =>
   classes.filter(Boolean).join(" ");
@@ -77,11 +78,12 @@ export function CreativeStudio() {
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="mt-2 text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
-            Ad studio
+            {t("Ad studio")}
           </h1>
           <p className="mt-3 max-w-3xl text-[13px] leading-5 text-muted-foreground">
-            Make versions of your ad for each screen, check they follow the
-            rules, and send them for approval.
+            {t(
+              "Make versions of your ad for each screen, check they follow the rules, and send them for approval.",
+            )}
           </p>
         </div>
         <div className="flex gap-2">
@@ -94,7 +96,7 @@ export function CreativeStudio() {
                 : "border border-border bg-card",
             )}
           >
-            Library
+            {t("Library")}
           </button>
           <button
             onClick={() => setView("generate")}
@@ -107,7 +109,7 @@ export function CreativeStudio() {
             )}
           >
             <Plus size={13} />
-            New variant
+            {t("New variant")}
           </button>
           <button
             onClick={() => setView("copilot")}
@@ -120,7 +122,7 @@ export function CreativeStudio() {
             )}
           >
             <Sparkles size={13} />
-            AI copilot
+            {t("AI copilot")}
           </button>
         </div>
       </header>
@@ -128,8 +130,9 @@ export function CreativeStudio() {
       {!canCreate && (
         <div className="flex gap-3 rounded-xl border border-amber-600/20 bg-amber-500/10 p-4 text-[13px] text-amber-900 dark:text-amber-200">
           <CircleAlert size={15} />
-          Switch to Campaign Manager, Creative / Designer, or ORKIVA Admin to
-          author and pre-check creative.
+          {t(
+            "Switch to Campaign Manager, Creative / Designer, or ORKIVA Admin to author and pre-check creative.",
+          )}
         </div>
       )}
 
@@ -199,7 +202,7 @@ function Library({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search creative, campaign, or language"
+            placeholder={t("Search creative, campaign, or language")}
             className="w-full bg-transparent text-[13px] outline-none"
           />
         </label>
@@ -207,7 +210,7 @@ function Library({
           href="/screenos/transactions"
           className="rounded-lg border border-border px-3 py-2.5 text-center text-[13px] font-semibold"
         >
-          Open approval queue
+          {t("Open approval queue")}
         </Link>
       </div>
       {creatives.length ? (
@@ -226,9 +229,9 @@ function Library({
       ) : (
         <div className="rounded-xl border border-dashed border-border py-20 text-center">
           <Palette size={24} className="mx-auto text-muted-foreground" />
-          <div className="mt-3 text-[12px] font-semibold">No creative matches</div>
+          <div className="mt-3 text-[12px] font-semibold">{t("No creative matches")}</div>
           <p className="mt-1 text-[12px] text-muted-foreground">
-            Clear the search, or make a new version of your ad.
+            {t("Clear the search, or make a new version of your ad.")}
           </p>
         </div>
       )}
@@ -269,19 +272,19 @@ function CreativeCard({
                 : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
             )}
           >
-            {item.aiPrecheck}
+            {t(item.aiPrecheck)}
           </span>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2">
           {[
-            ["Locale", item.locale],
-            ["Format", item.format],
-            ["Publisher", item.publisherApproval],
+            ["Locale", t(item.locale)],
+            ["Format", t(item.format)],
+            ["Publisher", t(item.publisherApproval)],
             ["Compliance", item.compliance],
           ].map(([label, value]) => (
             <div key={label} className="rounded-lg bg-secondary/45 p-2.5">
               <div className="text-[12px] text-muted-foreground">
-                {label}
+                {t(label)}
               </div>
               <div className="mt-1 truncate text-[12px] font-semibold">{value}</div>
             </div>
@@ -294,7 +297,9 @@ function CreativeCard({
             ) : (
               <Clock3 size={13} />
             )}
-            AI score {item.aiScore || "pending"}
+            {item.aiScore
+              ? tf("AI score {n}", { n: item.aiScore })
+              : t("AI score pending")}
           </div>
           <button
             onClick={precheck}
@@ -307,7 +312,7 @@ function CreativeCard({
             ) : (
               <ScanLine size={12} />
             )}
-            Run pre-check
+            {t("Run pre-check")}
           </button>
         </div>
       </div>
@@ -336,7 +341,7 @@ function CreativePreview({
         palettes[index % palettes.length],
       )}
     >
-      <div className="absolute bottom-[-52px] right-8 h-40 w-40 rounded-full bg-muted/50 blur-sm" />
+      <div className="absolute bottom-[-52px] end-8 h-40 w-40 rounded-full bg-muted/50 blur-sm" />
       <div className="relative flex h-full flex-col justify-between">
         <div>
           <div className="max-w-[80%] text-[17px] font-semibold leading-tight tracking-[-.02em]">
@@ -344,12 +349,12 @@ function CreativePreview({
           </div>
           <div className="mt-2 flex items-center gap-2 text-[12px] text-foreground/80">
             <Languages size={11} />
-            {locale}
+            {t(locale)}
           </div>
         </div>
         <div className="flex items-end justify-between">
           <span className="rounded bg-white px-2 py-1 text-[12px] font-semibold text-black">
-            SCAN OFFER
+            {t("SCAN OFFER")}
           </span>
           <span className="grid h-9 w-9 grid-cols-4 gap-px bg-white p-1">
             {Array.from({ length: 16 }).map((_, cell) => (
@@ -403,15 +408,15 @@ function Generator({
           </span>
           <div>
             <div className="text-[12px] text-muted-foreground">
-              CR-004 / governed generation
+              {t("CR-004 / governed generation")}
             </div>
             <h2 className="mt-1 text-[16px] font-semibold">
-              Generate a context-aware variant
+              {t("Generate a context-aware variant")}
             </h2>
           </div>
         </div>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          <Field label="Campaign">
+          <Field label={t("Campaign")}>
             <input
               value={form.campaign}
               onChange={(event) =>
@@ -421,7 +426,7 @@ function Generator({
               className="field"
             />
           </Field>
-          <Field label="Creative name">
+          <Field label={t("Creative name")}>
             <input
               value={form.name}
               onChange={(event) =>
@@ -431,7 +436,7 @@ function Generator({
               className="field"
             />
           </Field>
-          <Field label="Locale">
+          <Field label={t("Locale")}>
             <select
               value={form.locale}
               onChange={(event) =>
@@ -440,12 +445,12 @@ function Generator({
               disabled={!canCreate}
               className="field"
             >
-              <option>Arabic + English</option>
-              <option>English</option>
-              <option>Arabic</option>
+              <option value="Arabic + English">{t("Arabic + English")}</option>
+              <option value="English">{t("English")}</option>
+              <option value="Arabic">{t("Arabic")}</option>
             </select>
           </Field>
-          <Field label="Format">
+          <Field label={t("Format")}>
             <select
               value={form.format}
               onChange={(event) =>
@@ -454,14 +459,14 @@ function Generator({
               disabled={!canCreate}
               className="field"
             >
-              <option>Landscape / 10 sec</option>
-              <option>Portrait / 10 sec</option>
-              <option>Landscape / static</option>
-              <option>Portrait / static</option>
+              <option value="Landscape / 10 sec">{t("Landscape / 10 sec")}</option>
+              <option value="Portrait / 10 sec">{t("Portrait / 10 sec")}</option>
+              <option value="Landscape / static">{t("Landscape / static")}</option>
+              <option value="Portrait / static">{t("Portrait / static")}</option>
             </select>
           </Field>
           <div className="sm:col-span-2">
-            <Field label="Prompt and context">
+            <Field label={t("Prompt and context")}>
               <textarea
                 value={form.prompt}
                 onChange={(event) =>
@@ -474,8 +479,10 @@ function Generator({
           </div>
         </div>
         <div className="mt-5 rounded-lg border border-amber-600/20 bg-amber-500/10 p-4 text-[13px] leading-5 text-amber-900 dark:text-amber-200">
-          <b>Generation does not publish.</b> The created variant starts with
-          pre-check, advertiser, publisher, and compliance gates unresolved.
+          <b>{t("Generation does not publish.")}</b>{" "}
+          {t(
+            "The created variant starts with pre-check, advertiser, publisher, and compliance gates unresolved.",
+          )}
         </div>
         <button
           onClick={submit}
@@ -494,7 +501,7 @@ function Generator({
           ) : (
             <Sparkles size={13} />
           )}
-          Make a new version
+          {t("Make a new version")}
         </button>
         {error && (
           <div className="mt-3 text-[12px] text-destructive">{error}</div>
@@ -503,13 +510,13 @@ function Generator({
       <aside className="space-y-5">
         <section className="rounded-xl border border-sidebar-border bg-sidebar p-5 text-sidebar-foreground">
           <div className="text-[12px] text-sidebar-primary">
-            Creative matrix
+            {t("Creative matrix")}
           </div>
           <div className="mt-4 space-y-3">
             {[
               ["Place", "Dubai Marina / destination intent"],
               ["Time", "Golden hour + evening"],
-              ["Language", form.locale],
+              ["Language", t(form.locale)],
               ["Evidence", "QR interaction + playback"],
               ["Restrictions", "Venue and UAE content review"],
             ].map(([label, value]) => (
@@ -518,9 +525,11 @@ function Generator({
                 className="rounded-lg border border-sidebar-border bg-sidebar-accent/35 p-3"
               >
                 <div className="text-[12px] text-sidebar-foreground/40">
-                  {label}
+                  {t(label)}
                 </div>
-                <div className="mt-1 text-[12px] font-semibold">{value}</div>
+                <div className="mt-1 text-[12px] font-semibold">
+                  {label === "Language" ? value : t(value)}
+                </div>
               </div>
             ))}
           </div>
@@ -528,7 +537,7 @@ function Generator({
         <section className="rounded-xl border border-card-border bg-card p-5">
           <div className="flex items-center gap-2 text-[13px] font-semibold">
             <MonitorPlay size={15} className="text-primary" />
-            Screen-safe review
+            {t("Screen-safe review")}
           </div>
           <div className="mt-3 space-y-2 text-[12px] text-muted-foreground">
             {[
@@ -540,7 +549,7 @@ function Generator({
             ].map((item) => (
               <div key={item} className="flex gap-2">
                 <FileCheck2 size={12} className="shrink-0 text-primary" />
-                {item}
+                {t(item)}
               </div>
             ))}
           </div>

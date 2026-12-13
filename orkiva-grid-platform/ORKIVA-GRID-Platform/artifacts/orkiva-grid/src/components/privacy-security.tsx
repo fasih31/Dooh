@@ -4,6 +4,7 @@ import { Download, FileCheck2, KeyRound, LogOut, Mail, Trash2 } from "lucide-rea
 import { Link } from "wouter";
 import { acceptCurrentTerms, downloadMyData, getPrivacy, setMarketingEmails, getSecurityEvents, requestDeletion, setSignInCodes, signOutOtherDevices } from "@/lib/account-client";
 import { useWorkspace } from "@/lib/workspace-context";
+import { t, tf } from "@/lib/site-lang";
 
 /**
  * Privacy and security for one person: sign-in codes, signing out other
@@ -21,7 +22,7 @@ function Row({ icon, title, text, children }: { icon: ReactNode; title: string; 
           <p className="mt-1 max-w-[46ch] text-[13px] leading-5 text-muted-foreground">{text}</p>
         </div>
       </div>
-      {children && <div className="shrink-0 sm:pl-4">{children}</div>}
+      {children && <div className="shrink-0 sm:ps-4">{children}</div>}
     </div>
   );
 }
@@ -42,21 +43,21 @@ export function PrivacySecurity() {
     onSuccess: (data) => {
       queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: data.settings });
       setAsking(null); setPassword("");
-      setNote(data.settings.signinCode ? "Sign-in codes are on. We've emailed you to confirm." : "Sign-in codes are off.");
+      setNote(data.settings.signinCode ? t("Sign-in codes are on. We've emailed you to confirm.") : t("Sign-in codes are off."));
     },
   });
   const others = useMutation({
     mutationFn: signOutOtherDevices,
-    onSuccess: (data) => setNote(data.signedOut ? `Signed out ${data.signedOut} other ${data.signedOut === 1 ? "device" : "devices"}.` : "No other devices were signed in."),
+    onSuccess: (data) => setNote(data.signedOut ? (data.signedOut === 1 ? t("Signed out 1 other device.") : tf("Signed out {n} other devices.", { n: data.signedOut })) : t("No other devices were signed in.")),
   });
   const marketing = useMutation({
     mutationFn: () => setMarketingEmails(!settings?.marketingEmails),
     onSuccess: (data) => {
       queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: data.settings });
-      setNote(data.settings.marketingEmails ? "You'll get news and offers by email." : "No more news and offers by email. Account emails still come.");
+      setNote(data.settings.marketingEmails ? t("You'll get news and offers by email.") : t("No more news and offers by email. Account emails still come."));
     },
   });
-  const download = useMutation({ mutationFn: downloadMyData, onSuccess: () => setNote("Your data file is downloading.") });
+  const download = useMutation({ mutationFn: downloadMyData, onSuccess: () => setNote(t("Your data file is downloading.")) });
   const removal = useMutation({ mutationFn: () => requestDeletion(password), onSuccess: () => { void logout(); } });
 
   const error = (codes.error ?? marketing.error ?? others.error ?? download.error ?? removal.error) as Error | null;
@@ -64,80 +65,80 @@ export function PrivacySecurity() {
 
   return (
     <section id="privacy" data-testid="privacy-security" className="rounded-xl border border-card-border bg-card p-5 md:p-6">
-      <h2 className="text-[16px] font-semibold">Privacy and security</h2>
+      <h2 className="text-[16px] font-semibold">{t("Privacy and security")}</h2>
       <p className="mt-1 text-[13px] text-muted-foreground">
-        {minutes ? `You're signed out after ${minutes.idle} minutes without use, and after ${minutes.longest / 60} hours at most.` : "Your account, your devices and your data."}
+        {minutes ? tf("You're signed out after {idle} minutes without use, and after {hours} hours at most.", { idle: minutes.idle, hours: minutes.longest / 60 }) : t("Your account, your devices and your data.")}
       </p>
       <div className="mt-5 divide-y divide-border">
-        <Row icon={<KeyRound size={17} strokeWidth={1.6} />} title="Sign-in codes"
+        <Row icon={<KeyRound size={17} strokeWidth={1.6} />} title={t("Sign-in codes")}
           text={settings?.signinCodeRequiredByRole
-            ? "Your role always confirms each sign-in with a code we email you."
-            : "Each time you sign in, we email you a code to finish. Someone with only your password can't get in."}>
+            ? t("Your role always confirms each sign-in with a code we email you.")
+            : t("Each time you sign in, we email you a code to finish. Someone with only your password can't get in.")}>
           {settings && !settings.signinCodeRequiredByRole && asking !== "code" && (
             <button type="button" data-testid="button-toggle-signin-code" className={button} onClick={() => { setAsking("code"); setPassword(""); setNote(null); }}>
-              {settings.signinCode ? "Turn off" : "Turn on"}
+              {settings.signinCode ? t("Turn off") : t("Turn on")}
             </button>
           )}
-          {settings?.signinCodeRequiredByRole && <span className="text-[13px] text-muted-foreground">Always on</span>}
+          {settings?.signinCodeRequiredByRole && <span className="text-[13px] text-muted-foreground">{t("Always on")}</span>}
         </Row>
         {asking === "code" && (
           <form className="flex flex-col gap-2 pb-4 sm:flex-row" onSubmit={(event) => { event.preventDefault(); codes.mutate(); }}>
             <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
-              placeholder="Your current password" aria-label="Your current password" className="field sm:max-w-[260px]" data-testid="input-privacy-password" />
-            <button type="submit" disabled={codes.isPending || !password} className={button}>{codes.isPending ? "Saving…" : "Confirm"}</button>
-            <button type="button" className="px-2 text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setAsking(null)}>Cancel</button>
+              placeholder={t("Your current password")} aria-label={t("Your current password")} className="field sm:max-w-[260px]" data-testid="input-privacy-password" />
+            <button type="submit" disabled={codes.isPending || !password} className={button}>{codes.isPending ? t("Saving…") : t("Confirm")}</button>
+            <button type="button" className="px-2 text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setAsking(null)}>{t("Cancel")}</button>
           </form>
         )}
-        <Row icon={<Mail size={17} strokeWidth={1.6} />} title="News and offers by email"
+        <Row icon={<Mail size={17} strokeWidth={1.6} />} title={t("News and offers by email")}
           text={settings?.marketingEmails
-            ? "On. You said yes to these. Emails about your account, bookings and bills always come."
-            : "Off. We only email you about your account, bookings and bills."}>
+            ? t("On. You said yes to these. Emails about your account, bookings and bills always come.")
+            : t("Off. We only email you about your account, bookings and bills.")}>
           {settings && (
             <button type="button" data-testid="button-toggle-marketing" className={button} disabled={marketing.isPending} onClick={() => { setNote(null); marketing.mutate(); }}>
-              {settings.marketingEmails ? "Turn off" : "Turn on"}
+              {settings.marketingEmails ? t("Turn off") : t("Turn on")}
             </button>
           )}
         </Row>
-        <Row icon={<FileCheck2 size={17} strokeWidth={1.6} />} title="Terms and privacy notice"
+        <Row icon={<FileCheck2 size={17} strokeWidth={1.6} />} title={t("Terms and privacy notice")}
           text={settings?.termsAcceptedAt
-            ? `You agreed on ${new Date(settings.termsAcceptedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`
-            : "You haven't agreed to the current version yet."}>
-          <Link href="/legal/terms" className={button}>Read</Link>
+            ? tf("You agreed on {date}.", { date: new Date(settings.termsAcceptedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) })
+            : t("You haven't agreed to the current version yet.")}>
+          <Link href="/legal/terms" className={button}>{t("Read")}</Link>
         </Row>
-        <Row icon={<LogOut size={17} strokeWidth={1.6} />} title="Other devices" text="Sign out everywhere else, for example a shared or lost computer. This device stays signed in.">
+        <Row icon={<LogOut size={17} strokeWidth={1.6} />} title={t("Other devices")} text={t("Sign out everywhere else, for example a shared or lost computer. This device stays signed in.")}>
           <button type="button" data-testid="button-sign-out-others" className={button} disabled={others.isPending} onClick={() => { setNote(null); others.mutate(); }}>
-            {others.isPending ? "Signing out…" : "Sign out others"}
+            {others.isPending ? t("Signing out…") : t("Sign out others")}
           </button>
         </Row>
-        <Row icon={<Download size={17} strokeWidth={1.6} />} title="Your data" text="Download what we keep about your account: your details, your roles and your sign-in history.">
+        <Row icon={<Download size={17} strokeWidth={1.6} />} title={t("Your data")} text={t("Download what we keep about your account: your details, your roles and your sign-in history.")}>
           <button type="button" data-testid="button-download-my-data" className={button} disabled={download.isPending} onClick={() => { setNote(null); download.mutate(); }}>
-            {download.isPending ? "Preparing…" : "Download"}
+            {download.isPending ? t("Preparing…") : t("Download")}
           </button>
         </Row>
-        <Row icon={<Trash2 size={17} strokeWidth={1.6} />} title="Delete your account"
+        <Row icon={<Trash2 size={17} strokeWidth={1.6} />} title={t("Delete your account")}
           text={settings?.deletionRequestedAt
-            ? "You've asked us to delete your account. We'll finish within 30 days and email you."
-            : "We remove your account and personal data within 30 days. Invoices are kept as long as the law asks."}>
+            ? t("You've asked us to delete your account. We'll finish within 30 days and email you.")
+            : t("We remove your account and personal data within 30 days. Invoices are kept as long as the law asks.")}>
           {!settings?.deletionRequestedAt && asking !== "delete" && (
             <button type="button" data-testid="button-delete-account" className={`${button} text-destructive`} onClick={() => { setAsking("delete"); setPassword(""); setNote(null); }}>
-              Delete account
+              {t("Delete account")}
             </button>
           )}
         </Row>
         {asking === "delete" && (
           <form className="flex flex-col gap-2 pb-1 sm:flex-row" onSubmit={(event) => { event.preventDefault(); removal.mutate(); }}>
             <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
-              placeholder="Your current password" aria-label="Your current password to confirm deletion" className="field sm:max-w-[260px]" />
+              placeholder={t("Your current password")} aria-label={t("Your current password to confirm deletion")} className="field sm:max-w-[260px]" />
             <button type="submit" disabled={removal.isPending || !password} className="rounded-lg bg-destructive px-3.5 py-2 text-[13px] font-medium text-destructive-foreground disabled:opacity-50">
-              {removal.isPending ? "Sending…" : "Delete and sign out"}
+              {removal.isPending ? t("Sending…") : t("Delete and sign out")}
             </button>
-            <button type="button" className="px-2 text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setAsking(null)}>Cancel</button>
+            <button type="button" className="px-2 text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setAsking(null)}>{t("Cancel")}</button>
           </form>
         )}
       </div>
       {note && <p role="status" className="mt-4 text-[13px] text-muted-foreground">{note}</p>}
       {error && <p role="alert" className="mt-4 text-[13px] text-destructive">{error.message}</p>}
-      {privacy.isError && <p className="mt-4 text-[13px] text-muted-foreground">These choices aren't available for this account.</p>}
+      {privacy.isError && <p className="mt-4 text-[13px] text-muted-foreground">{t("These choices aren't available for this account.")}</p>}
     </section>
   );
 }
@@ -171,16 +172,16 @@ export function SecurityRecord() {
   const events = record.data?.events ?? [];
   return (
     <section data-testid="security-record" className="mt-5 rounded-xl border border-card-border bg-card p-5 md:p-6">
-      <h2 className="text-[16px] font-semibold">Sign-ins and security</h2>
-      <p className="mt-1 text-[13px] text-muted-foreground">Kept for one year. Network addresses are stored only as a code.</p>
-      {record.isLoading && <p className="mt-4 text-[13px] text-muted-foreground">Loading…</p>}
-      {record.isError && <p className="mt-4 text-[13px] text-muted-foreground">The record couldn't be loaded right now.</p>}
-      {!record.isLoading && !record.isError && events.length === 0 && <p className="mt-4 text-[13px] text-muted-foreground">Nothing recorded yet.</p>}
+      <h2 className="text-[16px] font-semibold">{t("Sign-ins and security")}</h2>
+      <p className="mt-1 text-[13px] text-muted-foreground">{t("Kept for one year. Network addresses are stored only as a code.")}</p>
+      {record.isLoading && <p className="mt-4 text-[13px] text-muted-foreground">{t("Loading…")}</p>}
+      {record.isError && <p className="mt-4 text-[13px] text-muted-foreground">{t("The record couldn't be loaded right now.")}</p>}
+      {!record.isLoading && !record.isError && events.length === 0 && <p className="mt-4 text-[13px] text-muted-foreground">{t("Nothing recorded yet.")}</p>}
       {events.length > 0 && (
         <ul className="mt-4 divide-y divide-border">
           {events.map((event) => (
             <li key={event.id} className="flex items-center justify-between gap-4 py-2.5 text-[13px]">
-              <span>{EVENT_WORDS[event.event] ?? event.event.replace(/^[a-z]+\./, "").replace(/[._]/g, " ")}</span>
+              <span>{t(EVENT_WORDS[event.event]) ?? event.event.replace(/^[a-z]+\./, "").replace(/[._]/g, " ")}</span>
               <time className="shrink-0 text-muted-foreground" dateTime={event.at}>{new Date(event.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time>
             </li>
           ))}
@@ -201,14 +202,14 @@ export function TermsUpdateBanner() {
   });
   if (!settings || settings.termsVersion === settings.currentTermsVersion) return null;
   return (
-    <div role="region" aria-label="Updated terms" data-testid="terms-update" className="mb-4 flex flex-col gap-3 rounded-xl border border-border bg-muted/50 px-4 py-3 text-[14px] sm:flex-row sm:items-center sm:justify-between">
+    <div role="region" aria-label={t("Updated terms")} data-testid="terms-update" className="mb-4 flex flex-col gap-3 rounded-xl border border-border bg-muted/50 px-4 py-3 text-[14px] sm:flex-row sm:items-center sm:justify-between">
       <p className="text-foreground/80">
-        {settings.termsVersion ? "We've updated our terms and privacy notice." : "Please read and agree to our terms and privacy notice."}{" "}
-        <Link href="/legal/terms" className="font-medium text-foreground underline">Terms</Link> ·{" "}
-        <Link href="/legal/privacy" className="font-medium text-foreground underline">Privacy notice</Link>
+        {settings.termsVersion ? t("We've updated our terms and privacy notice.") : t("Please read and agree to our terms and privacy notice.")}{" "}
+        <Link href="/legal/terms" className="font-medium text-foreground underline">{t("Terms")}</Link> ·{" "}
+        <Link href="/legal/privacy" className="font-medium text-foreground underline">{t("Privacy notice")}</Link>
       </p>
       <button type="button" data-testid="button-accept-terms" className={button} disabled={accept.isPending} onClick={() => accept.mutate()}>
-        {accept.isPending ? "Saving…" : "I agree"}
+        {accept.isPending ? t("Saving…") : t("I agree")}
       </button>
     </div>
   );
