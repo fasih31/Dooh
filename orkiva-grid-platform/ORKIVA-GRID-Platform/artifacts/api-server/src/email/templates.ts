@@ -144,6 +144,13 @@ export const emails = {
       { button: "Open the permit", href: `${siteUrl()}/approvals-queue` },
     ], country);
   },
+  permitsWaiting(to: string, count: number, owner: string, country?: EmailCountry) {
+    return render(to, `${count} permits to check from ${oneLine(owner, 80)}`, [
+      { text: `${oneLine(owner, 80)} added ${count} screens at once, each with a permit number. Ads can't be booked on them until you check the permits.` },
+      { text: "No permit documents came with this upload, so you may want to ask the owner for them." },
+      { button: "Open the permits", href: `${siteUrl()}/approvals-queue` },
+    ], country);
+  },
   permitDecided(to: string, screen: string, accepted: boolean, note: string, country?: EmailCountry) {
     return render(to, accepted ? `Permit accepted: ${oneLine(screen, 80)}` : `Permit not accepted: ${oneLine(screen, 80)}`, accepted
       ? [
@@ -178,6 +185,22 @@ export const emails = {
       { text: `${oneLine(company, 80)} sent its ${country === "SA" || country === "QA" ? "commercial registration" : "trade licence"} for checking. It can't ${kind === "brand" ? "send ads" : "take payouts"} until someone on the team verifies it.` },
       { text: "Open the document, compare it with the details they typed, then verify or refuse it." },
       { button: "Review it", href: `${siteUrl()}/admin-overview` },
+    ]);
+  },
+  refundRequested(to: string, brand: string, title: string, reason: string, amount: string) {
+    return render(to, `Refund request: ${oneLine(title, 80)}`, [
+      { text: `${oneLine(brand, 80)} asked for money back on the paid ad "${oneLine(title, 80)}".` },
+      { rows: [["Reason", oneLine(reason, 120)], ["Suggested refund", amount]] },
+      { text: "Check the request, then approve it with a credit note or refuse it with a reason." },
+      { button: "Review it", href: `${siteUrl()}/admin-overview` },
+    ]);
+  },
+  refundRefused(to: string, title: string, note: string) {
+    return render(to, `Refund not approved: ${oneLine(title, 80)}`, [
+      { text: `The ORKIVA team looked at your refund request for "${oneLine(title, 80)}" and couldn't approve it.` },
+      { text: `Reason: ${oneLine(note, 400)}` },
+      { text: "If something is missing, reply from Help and the team will look again." },
+      { button: "Open your bills", href: `${siteUrl()}/billing` },
     ]);
   },
   companyCheckDecided(to: string, verified: boolean, note: string, kind: "brand" | "owner") {
