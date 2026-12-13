@@ -2,6 +2,7 @@ import { setAuthTokenGetter } from '@workspace/api-client-react';
 import { apiUrl } from './api-url';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { takeHumanCheck, type HumanCheckProof } from '@/lib/human-check';
 
 export const WORKSPACE_ROLES = [
   'Organization Owner',
@@ -152,11 +153,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void refreshSession(); }, [refreshSession]);
 
   const login = useCallback(async (email: string, password: string) => {
-    const data = await readJson(await fetch(apiUrl('/api/auth/login'), {
+    const attempt = (humanCheck?: HumanCheckProof) => fetch(apiUrl('/api/auth/login'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    }));
+      body: JSON.stringify({ email, password, ...(humanCheck ? { humanCheck } : {}) }),
+    });
+    let response = await attempt();
+    // After a few wrong passwords the API also asks for the human check.
+    if (response.status === 428) response = await attempt(await takeHumanCheck('login'));
+    const data = await readJson(response);
     if (data.code === 'CODE_REQUIRED') {
       const error = new Error(typeof data.message === 'string' ? data.message : 'We emailed you a sign-in code') as Error & { code?: string; challenge?: string };
       error.code = 'CODE_REQUIRED';

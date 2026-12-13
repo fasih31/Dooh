@@ -13,6 +13,7 @@ import { emailHealth } from "../email/mailer";
 import { logger } from "../lib/logger";
 import { GovernanceError } from "../governance/service";
 import { readCountries, recordRegulator } from "../marketplace/regulators";
+import { requireHumanCheck } from "../security/human-check";
 
 /**
  * Sign-up, email confirmation, password reset and invitations. Answers that
@@ -60,7 +61,7 @@ router.get("/auth/options", async (_req, res) => {
   });
 });
 
-router.post("/auth/signup", async (req, res) => {
+router.post("/auth/signup", requireHumanCheck("signup"), async (req, res) => {
   if (!signupEnabled()) return res.status(403).json({ error: "New sign-ups are closed for now. Contact ORKIVA to get an account.", code: "SIGNUP_CLOSED" });
   const email = normalizeEmail(req.body?.email);
   if (overLimit(`signup:ip:${ipOf(req)}`, 10, HOUR) || overLimit(`signup:email:${hashed(email)}`, 4, HOUR)) return limited(res, 60);
@@ -70,7 +71,7 @@ router.post("/auth/signup", async (req, res) => {
   } catch (error) { return fail(res, error); }
 });
 
-router.post("/auth/signup/resend", async (req, res) => {
+router.post("/auth/signup/resend", requireHumanCheck("resend"), async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   if (overLimit(`resend:ip:${ipOf(req)}`, 10, HOUR) || overLimit(`resend:email:${hashed(email)}`, 3, HOUR)) return limited(res, 60);
   try {
@@ -86,7 +87,7 @@ router.post("/auth/signup/confirm", async (req, res) => {
   } catch (error) { return fail(res, error); }
 });
 
-router.post("/auth/password/forgot", async (req, res) => {
+router.post("/auth/password/forgot", requireHumanCheck("forgot"), async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   if (overLimit(`forgot:ip:${ipOf(req)}`, 10, HOUR) || overLimit(`forgot:email:${hashed(email)}`, 3, HOUR)) return limited(res, 60);
   try {

@@ -13,6 +13,7 @@ import {
   mutationOriginGuard,
 } from "./security/middleware";
 import { validateSecurityConfiguration } from "./security/config";
+import { browserGuard, crawlerGuard } from "./security/bot-guard";
 import { resolveRequestSession } from "./auth/session";
 import { setRegulatorCountryLookup } from "./governance/service";
 import { regulatorCountries } from "./marketplace/regulators";
@@ -111,12 +112,13 @@ app.use(
     maxAge: 600,
   }),
 );
+app.use("/api", crawlerGuard);
 // Screens sign in with their own device key and have their own limits, so the
 // player API sits outside the session-based chain below.
 app.use("/api/player", playerRouter);
 // Programmatic partners sign in with their own key, the same way.
 app.use("/api/partner", partnerRouter);
-app.use("/api", apiNoStore, apiRateLimit, mutationOriginGuard);
+app.use("/api", apiNoStore, apiRateLimit, browserGuard, mutationOriginGuard);
 // Screen photos and ad images for the AI checks need a larger body; everything else stays at 1 MB.
 app.use(["/api/ai/screen-passport", "/api/ai/content-check"], express.json({ limit: "24mb", strict: true, type: "application/json" }));
 // Ad files sent to the regulator for approval: up to 8 MB, which is about 11 MB as base64.

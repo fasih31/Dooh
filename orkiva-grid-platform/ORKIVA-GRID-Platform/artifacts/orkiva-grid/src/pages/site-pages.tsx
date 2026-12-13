@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { apiUrl } from "@/lib/api-url";
+import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
 import { AmbientBackground } from "@/components/motion";
 import { HomePage } from "./site-home";
 import { ControlRoom } from "./site-showcase";
@@ -723,6 +724,8 @@ function ContactPage() {
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  // The human check runs in the background while the form is filled in.
+  useEffect(() => { primeHumanCheck("contact"); }, []);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formElement = event.currentTarget;
@@ -733,7 +736,7 @@ function ContactPage() {
       const response = await fetch(apiUrl("/api/public/contact"), {
         method: "POST",
         headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
-        body: JSON.stringify(Object.fromEntries(form.entries())),
+        body: JSON.stringify({ ...Object.fromEntries(form.entries()), humanCheck: await takeHumanCheck("contact") }),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error ?? "Your message could not be sent");
@@ -777,6 +780,7 @@ function ContactPage() {
           <button className="pg-button sx-btn is-wide" type="submit" disabled={pending}>
             {pending ? "Sending…" : "Send message"} <ArrowRight size={16} />
           </button>
+          <p className="sx-form-fine is-wide">Protected by ORKIVA's own security check. No outside service.</p>
           {sent && <div className="sx-note is-wide" role="status"><CircleCheck size={16} /> Thanks. We'll reply by email.</div>}
           {error && <div className="sx-note is-bad is-wide" role="alert">{error}</div>}
         </form>
