@@ -496,9 +496,13 @@ export async function companyCheckFileUrl(organizationId: string): Promise<strin
 }
 
 // Bulk screen upload: a CSV checked first, then every row added or none.
-export type BulkRow = { row: number; name: string; area: string; problems: string[]; warnings: string[] };
-export type BulkResult = { rows: BulkRow[]; ready: boolean; ignored: string | null; added: Array<{ row: number; screenId: string; name: string; deviceKey: string }> };
-export const bulkScreens = (csv: string, dryRun: boolean) => post<BulkResult>('/api/market/screens/bulk', { csv, dryRun });
+export type BulkRow = { row: number; name: string; area: string; problems: string[]; warnings: string[]; read?: string[] };
+/** What the file reader understood: how it read the file, which row held the headers, and which column is which. */
+export type BulkUnderstood = { readAs: string; headerRow: number; skippedRows: number; columns: Array<{ column: string; label: string; how: 'exact' | 'similar' }> };
+export type BulkResult = { rows: BulkRow[]; ready: boolean; ignored: string | null; understood?: BulkUnderstood; added: Array<{ row: number; screenId: string; name: string; deviceKey: string }> };
+/** A CSV's text, or any spreadsheet file (.xlsx, .csv, .tsv) as base64 with its name. */
+export type BulkUpload = { csv: string } | { file: string; fileName: string };
+export const bulkScreens = (upload: BulkUpload, dryRun: boolean) => post<BulkResult>('/api/market/screens/bulk', { ...upload, dryRun });
 export const BULK_TEMPLATE = [
   'name,area,venue,country,building,street,latitude,longitude,price per day,slots,format,width m,height m,resolution,on from,off at,spot seconds,permit number,permit expiry',
   'Lift Lobby Screen,Dubai Marina,Marina Mall,UAE,Marina Mall,Al Marsa Street,25.0772,55.1403,800,6,digital,1.2,2.1,1080x1920,08:00,23:00,10,DM-12345,2027-06-30',
@@ -514,6 +518,11 @@ export const openDays = (screenId: string, blockId: string) => remove<{ opened: 
 
 // Brand view: which days are free on the screens they picked.
 export type FreeDay = { date: string; state: 'past' | 'free' | 'some' | 'full'; notFree: string[] };
+/** Busy-day swaps: other dates and similar free screens when the picked ones are full or closed. */
+export type SwapDate = { validFrom: string; validTo: string; shiftDays: number; totalAed: number; currency: string; views: number };
+export type SwapScreen = { id: string; name: string; area: string; venue: string; dailyAed: number; currency: string; distanceKm: number; dailyViews: number; reasons: string[]; totalAed: number };
+export type Swaps = { fits: boolean; problem: string | null; dates: SwapDate[]; swaps: Array<{ screenId: string; screenName: string; problem: string; code: string; options: SwapScreen[] }> };
+export const swapsFor = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Swaps>('/api/market/swaps', input);
 export const availability = (screens: string[], month?: string) => post<{ month: string; today: string; country: Country; days: FreeDay[] }>('/api/market/availability', { screens, month });
 
 // Refund requests: the brand asks, the ORKIVA team decides, and a credit note pays it back.
@@ -528,4 +537,14 @@ export type RefundEstimate = { invoiceId: string; currency: string; remaining: n
 export const refundEstimate = (invoiceId: string) => request<RefundEstimate>(`/api/market/invoices/${encodeURIComponent(invoiceId)}/refund-estimate`);
 export const requestRefund = (invoiceId: string, input: { reason: RefundReason; note?: string }) => post<Stored<RefundRequest>>(`/api/market/invoices/${encodeURIComponent(invoiceId)}/refund-request`, input);
 export const listRefunds = () => request<{ requests: Array<Stored<RefundRequest>> }>('/api/market/refund-requests').then((r) => r.requests);
+/** The refund checker: what the play records say about a refund request. ORKIVA team only. */
+export type RefundScreenCheck = {
+  screenId: string; screenName: string; printed: boolean; daysChecked: number; daysPlayed: number; plays: number; usualPlays: number | null;
+  darkDays: string[]; shortDays: string[]; pausedOn: string | null; suggestedAed: number; note: string;
+};
+export type RefundCheck = {
+  requestId: string; invoiceId: string; currency: string; checkedAt: string; checkedThrough: string | null;
+  totalAed: number; creditedAed: number; remainingAed: number; suggestedAed: number; summary: string; screens: RefundScreenCheck[];
+};
+export const refundCheck = (id: string) => request<RefundCheck>(`/api/market/refund-requests/${encodeURIComponent(id)}/check`);
 export const decideRefund = (id: string, input: { decision: 'approve' | 'refuse'; amountAed?: number; note?: string }) => post<Stored<RefundRequest>>(`/api/market/refund-requests/${encodeURIComponent(id)}/decision`, input);
