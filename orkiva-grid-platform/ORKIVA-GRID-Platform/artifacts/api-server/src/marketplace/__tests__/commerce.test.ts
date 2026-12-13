@@ -338,9 +338,10 @@ test("screens show their audience, quotes show views and the price per 1000, and
   assert.equal(row!.audienceSource, "owner");
   assert.equal(row!.dailyViews, 40_000);
 
-  const quote = await quoteFor(brand, { screens: [s.id], validFrom: inDays(1), validTo: inDays(3) });
-  assert.equal(quote.lines[0]!.views, 16_000, "two days of a fifth of 40,000");
-  assert.equal(quote.views, 16_000);
+  // A whole week evens out busy weekends and quieter weekdays.
+  const quote = await quoteFor(brand, { screens: [s.id], validFrom: inDays(1), validTo: inDays(8) });
+  assert.equal(quote.lines[0]!.views, 56_000, "seven days of a fifth of 40,000");
+  assert.equal(quote.views, 56_000);
   assert.equal(quote.cpmAed, 62.5);
 
   // Priced per 1000 views: the daily price follows the audience and the slots.
