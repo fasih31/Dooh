@@ -3190,7 +3190,8 @@
 .pg-footer-links > div {
   display: grid;
   align-content: start;
-  gap: 12px;
+  justify-items: start;
+  gap: 2px;
 }
 .pg-footer-links strong {
   margin-bottom: 6px;
@@ -3200,6 +3201,11 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   opacity: 0.55;
+}
+.pg-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
 }
 .pg-footer-links a,
 .pg-footer-links span {
