@@ -10,6 +10,7 @@ import { cancelSubmission, decideSubmission, listSubmissions, submitAd, bookable
 import { listRegulators, recordRegulator, setRegulatorCountries } from "../regulators";
 import { partnerInventory } from "../partners";
 import { governanceStore } from "../../governance/store";
+import { einvoiceXml, readZatcaQr } from "../einvoice";
 import {
   adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, placeFor, quoteFor,
   requestPayout, setListing, getListing, splitOf,
@@ -508,6 +509,15 @@ test("screens in Saudi Arabia and Qatar are priced in their own currency and VAT
   await decideSubmission(saudi, ad.id, { decision: "approve" });
   const [invoice] = await listInvoices(brand);
   assert.deepEqual([invoice!.data.currency, invoice!.data.totalAed], ["SAR", 2415]);
+  // Saudi invoices carry ZATCA's QR code: seller, VAT number, time, total and VAT.
+  const stamp = invoice!.data.einvoice!;
+  assert.match(stamp.number, /^SA-\d{4}-000001$/);
+  assert.equal(stamp.profile, "zatca");
+  const qr = readZatcaQr(stamp.qr!);
+  assert.deepEqual([qr[2], qr[4], qr[5]], ["399999999900003", "2415.00", "315.00"]);
+  const file = await einvoiceXml(brand, invoice!.id);
+  assert.match(file.xml, /<cbc:InvoiceTypeCode name="0200000">388</);
+  await assert.rejects(einvoiceXml(otherBrand, invoice!.id), /not found/);
   await payInvoice(brand, invoice!.id);
 
   // Earnings and payouts stay in riyals; the AED admin totals don't count them.

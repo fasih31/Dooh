@@ -48,6 +48,8 @@ Browser ── https://digital.orkiva.io (static files on Hostinger, .htaccess r
 
 Card payments need a payment provider (`PAYMENT_PROVIDER_*`); until one is set, bills are paid by bank transfer.
 
+**E-invoices** (`api-server/src/marketplace/einvoice.ts`). Every invoice gets, when issued, a number per country and year (`SA-2026-000042`), a UUID, a running counter (ZATCA's ICV) and the hash of the previous invoice in that country, so a missing or changed invoice shows up. Saudi invoices carry ZATCA's QR code (seller, VAT number, time, total, VAT) and are written as UBL 2.1 in ZATCA's format, simplified unless the buyer gave a VAT number. UAE invoices use the PINT AE profile. Brands download the XML from Bills; the team checks a country's chain at `GET /api/market/einvoice/chain/:country`. This is built to be aligned with ZATCA Phase 1 and the data Phase 2 and the UAE system need. Signing and sending to ZATCA or a UAE accredited service provider needs credentials only the business can get (`EINVOICE_PROVIDER_*`); until then invoices are kept as "not sent". Until `ORKIVA_VAT_NUMBER_SA` and `ORKIVA_VAT_NUMBER_AE` are set, invoices use a sample VAT number and are marked as samples, and can't be sent.
+
 ## 5. Data
 
 Main tables: `organizations`, `identities`, `memberships`, `sessions`, `auth_tokens`, `inventory_sites`, `campaigns`, `campaign_inventory`, `bookings`, `approvals`, `orkiva_records` (marketplace records), `governance_screens`, `governance_permit_files`, `governance_creatives`, `governance_approvals`, `governance_ledger`, `governance_actions`, `evidence_events`, `audit_events`, `security_events`, `email_outbox`, `contact_requests`, `ai_plans`, `user_preferences`, `orkiva_schema_migrations`, `orkiva_environment_registry`.
@@ -70,6 +72,7 @@ Templates: `.env.production.example`, `deploy/PRODUCTION-ENVIRONMENT.txt`, `depl
 | First admin | `ORKIVA_ADMIN_EMAIL`, `ORKIVA_ADMIN_NAME`, `ORKIVA_SIGNUP_ENABLED` |
 | Sign-on | `ENTRA_*`, `ORKIVA_SUPER_ADMIN_GROUP_ID`, `ORKIVA_REQUIRE_SSO`, `UAEPASS_*` |
 | Payments | `PAYMENT_PROVIDER_NAME`, `PAYMENT_PROVIDER_URL`, `PAYMENT_PROVIDER_API_KEY`, `PAYMENT_PROVIDER_WEBHOOK_SECRET` |
+| E-invoices | `ORKIVA_SELLER_NAME`, `ORKIVA_SELLER_NAME_AR`, `ORKIVA_VAT_NUMBER_SA`, `ORKIVA_VAT_NUMBER_AE`, `ORKIVA_SELLER_STREET_<country>`, `ORKIVA_SELLER_CITY_<country>`, `ORKIVA_SELLER_POSTAL_CODE_<country>`, `EINVOICE_PROVIDER_NAME`, `EINVOICE_PROVIDER_URL`, `EINVOICE_PROVIDER_API_KEY` |
 | Website build | `VITE_API_ORIGIN`, `VITE_MAP_STYLE_URL`, `BASE_PATH` |
 
 ## 7. Build and run locally

@@ -214,8 +214,33 @@ export type Invoice = {
   subtotalAed: number; serviceFeeAed?: number; brandFeeRate?: number; vatAed: number; totalAed: number; feeRate: number; issuedAt: string; dueOn: string;
   country?: Country; currency?: string; vatRate?: number;
   payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
+  einvoice?: EInvoiceStamp;
+};
+/** E-invoice details given when the invoice was issued: number, counter, hash chain and, in Saudi Arabia, ZATCA's QR. */
+export type EInvoiceStamp = {
+  number: string; uuid: string; icv: number; previousHash: string; hash: string;
+  profile: 'zatca' | 'pint-ae' | 'basic'; type: 'simplified' | 'standard'; qr?: string; sampleSeller: boolean;
+  clearance: { status: 'not_sent' | 'sent' | 'accepted' | 'rejected'; at?: string; reference?: string };
 };
 export type InvoiceRow = Stored<Invoice> & { overdue: boolean };
+
+// ------------------------------------------------------------------ budget pacing
+
+export type PausedScreen = { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string };
+export type ScreenPace = {
+  screenId: string; name: string; area: string; plays: number; expectedViews: number; deliveredViews: number;
+  index: number | null; status: 'waiting' | 'strong' | 'on_pace' | 'behind' | 'weak' | 'paused' | 'printed'; paused?: PausedScreen;
+};
+export type Pacing = {
+  submissionId: string; state: 'not_running' | 'scheduled' | 'running' | 'finished'; note?: string; screens: ScreenPace[];
+  invoiceId?: string; title?: string; currency?: string; from?: string; to?: string; totalDays?: number; elapsedDays?: number; remainingDays?: number;
+  budgetAed?: number; plannedSpendAed?: number; dailySpendAed?: number; refundedAed?: number; expectedViews?: number; deliveredViews?: number;
+  index?: number | null; status?: string; autoPause?: boolean; tips?: string[];
+};
+export const pacingFor = (submissionId: string) => request<Pacing>(`/api/market/submissions/${encodeURIComponent(submissionId)}/pacing`);
+export const setAutoPause = (submissionId: string, autoPause: boolean) => put<{ autoPause: boolean }>(`/api/market/submissions/${encodeURIComponent(submissionId)}/pacing`, { autoPause });
+export const pauseScreen = (submissionId: string, screenId: string, reason?: string) =>
+  post<PausedScreen & { screenId: string; currency: string }>(`/api/market/submissions/${encodeURIComponent(submissionId)}/screens/${encodeURIComponent(screenId)}/pause`, { reason });
 export const listInvoices = () => request<{ invoices: InvoiceRow[] }>('/api/market/invoices');
 export const payInvoice = (id: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/pay`, {});
 export const markInvoicePaid = (id: string, reference: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/mark-paid`, { reference });
@@ -354,6 +379,8 @@ async function privateBlobUrl(path: string): Promise<string> {
 }
 export const proofPhotoUrl = (photoId: string) => privateBlobUrl(`/api/market/proof-photos/${encodeURIComponent(photoId)}`);
 export const artworkUrl = (installId: string) => privateBlobUrl(`/api/market/installs/${encodeURIComponent(installId)}/artwork`);
+export const einvoiceQrUrl = (invoiceId: string) => privateBlobUrl(`/api/market/invoices/${encodeURIComponent(invoiceId)}/einvoice-qr.svg`);
+export const einvoiceXmlUrl = (invoiceId: string) => privateBlobUrl(`/api/market/invoices/${encodeURIComponent(invoiceId)}/einvoice.xml`);
 export const qrSvgUrl = (code: string) => privateBlobUrl(`/api/market/links/${encodeURIComponent(code)}/qr.svg`);
 
 export type LinkRow = { screenId: string; screenName: string; area: string; code: string; link: string; scans: number; visitors: number; views: number; perThousandViews: number | null };

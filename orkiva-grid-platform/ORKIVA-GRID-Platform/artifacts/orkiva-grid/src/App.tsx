@@ -70,6 +70,7 @@ import type {
   GridOverview,
 } from "@workspace/api-client-react";
 import { Link, Redirect, Route, Switch, useLocation, useParams } from "wouter";
+import { basePath, dirOf, isArabicPath, isLocalized } from "@/lib/site-lang";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -84,7 +85,7 @@ import { PortalShell } from "@/components/portal-shell";
 import { PrivacySecurity, SecurityRecord } from "@/components/privacy-security";
 import { PublicFrame, PublicSite, type HelpPage } from "@/pages/premium-public";
 import { GuidePage, GuidesIndexPage, SupportPage } from "@/pages/site-help";
-import { guides as helpGuides } from "@/lib/support-answer";
+import { guidesFor } from "@/lib/support-answer";
 import { AuthPage } from "@/pages/auth";
 import { PublicCatalogueRoute } from "@/pages/public-detail";
 import { AuthStatePage } from "@/pages/auth-state";
@@ -2612,7 +2613,14 @@ function Router() {
   const [location] = useLocation();
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    const path = location.split("?")[0];
+    const fullPath = location.split("?")[0];
+    // Arabic pages (/ar/...) follow the same rules as their English pages.
+    const path = basePath(fullPath);
+    if (isArabicPath(fullPath) || isLocalized(path)) {
+      const lang = isArabicPath(fullPath) ? "ar" : "en";
+      document.documentElement.lang = lang;
+      document.documentElement.dir = dirOf(lang);
+    }
     const publicPaths = new Set([
       "/",
       "/product",
@@ -2631,7 +2639,11 @@ function Router() {
       "/contact",
       "/marketplace",
       "/demo",
+      "/support",
+      "/guides",
     ]);
+    const isPublic =
+      publicPaths.has(path) || path.startsWith("/guides/");
     let robots = document.head.querySelector<HTMLMetaElement>(
       'meta[name="robots"]',
     );
@@ -2640,10 +2652,10 @@ function Router() {
       robots.name = "robots";
       document.head.appendChild(robots);
     }
-    robots.content = publicPaths.has(path)
+    robots.content = isPublic
       ? "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
       : "noindex, nofollow, noarchive";
-    if (!publicPaths.has(path)) {
+    if (!isPublic) {
       document.title = "ORKIVA GRID | Secure Workspace";
       document.head.querySelector('link[rel="canonical"]')?.remove();
     }
@@ -2676,62 +2688,75 @@ function Router() {
     "compliance",
     "admin",
   ];
+  // The public website, once in English and once in Arabic under /ar.
+  const publicRoutes = (prefix: "" | "/ar") => (
+    <>
+          <Route path={prefix || "/"} component={() => <PublicSite page="home" />} />
+          <Route
+            path={`${prefix}/product`}
+            component={() => <PublicSite page="product" />}
+          />
+          <Route
+            path={`${prefix}/solutions/advertisers`}
+            component={() => <PublicSite page="advertisers" />}
+          />
+          <Route
+            path={`${prefix}/solutions/agencies`}
+            component={() => <PublicSite page="agencies" />}
+          />
+          <Route
+            path={`${prefix}/solutions/publishers`}
+            component={() => <PublicSite page="publishers" />}
+          />
+          <Route
+            path={`${prefix}/security`}
+            component={() => <PublicSite page="security" />}
+          />
+          <Route path={`${prefix}/government/uae`} component={() => <PublicSite page="government-uae" />} />
+          <Route path={`${prefix}/government/saudi`} component={() => <PublicSite page="government-saudi" />} />
+          <Route path={`${prefix}/government`}>{() => <Redirect to={`${prefix}/government/uae`} />}</Route>
+          <Route path={`${prefix}/support`} component={() => <PublicFrame page="support"><SupportPage /></PublicFrame>} />
+          <Route path={`${prefix}/guides`} component={() => <PublicFrame page="guides"><GuidesIndexPage /></PublicFrame>} />
+          <Route path={`${prefix}/guides/:id`}>{(params: { id: string }) => {
+            const guide = guidesFor(prefix ? "ar" : "en").find((item) => item.id === params.id);
+            return guide ? <PublicFrame page={`guide-${guide.id}` as HelpPage}><GuidePage guide={guide} /></PublicFrame> : <Redirect to={`${prefix}/guides`} />;
+          }}</Route>
+          <Route path={`${prefix}/legal/privacy`} component={() => <PublicSite page="privacy" />} />
+          <Route path={`${prefix}/legal/security-disclosure`} component={() => <PublicSite page="disclosure" />} />
+          <Route path={`${prefix}/legal/terms`} component={() => <PublicSite page="terms" />} />
+          <Route path={`${prefix}/legal/cookies`} component={() => <PublicSite page="cookies" />} />
+          <Route
+            path={`${prefix}/trust-center`}
+            component={() => <PublicSite page="trust" />}
+          />
+          <Route
+            path={`${prefix}/pricing`}
+            component={() => <PublicSite page="pricing" />}
+          />
+          <Route
+            path={`${prefix}/contact`}
+            component={() => <PublicSite page="contact" />}
+          />
+          <Route path={`${prefix}/demo`} component={PublicDemo} />
+          <Route path={`${prefix}/sign-in`} component={() => <AuthPage mode="sign-in" />} />
+          <Route
+            path={`${prefix}/create-account`}
+            component={() => <AuthPage mode="create-account" />}
+          />
+      {prefix ? (
+        <Route
+          path="/ar/marketplace"
+          component={() => <MarketplaceExperience allowed={buyerPortals} />}
+        />
+      ) : null}
+    </>
+  );
   return (
     <ErrorBoundary resetKey={location}>
       <Suspense fallback={<PageLoading />}>
       <Switch>
-        <Route path="/" component={() => <PublicSite page="home" />} />
-        <Route
-          path="/product"
-          component={() => <PublicSite page="product" />}
-        />
-        <Route
-          path="/solutions/advertisers"
-          component={() => <PublicSite page="advertisers" />}
-        />
-        <Route
-          path="/solutions/agencies"
-          component={() => <PublicSite page="agencies" />}
-        />
-        <Route
-          path="/solutions/publishers"
-          component={() => <PublicSite page="publishers" />}
-        />
-        <Route
-          path="/security"
-          component={() => <PublicSite page="security" />}
-        />
-        <Route path="/government/uae" component={() => <PublicSite page="government-uae" />} />
-        <Route path="/government/saudi" component={() => <PublicSite page="government-saudi" />} />
-        <Route path="/government">{() => <Redirect to="/government/uae" />}</Route>
-        <Route path="/support" component={() => <PublicFrame page="support"><SupportPage /></PublicFrame>} />
-        <Route path="/guides" component={() => <PublicFrame page="guides"><GuidesIndexPage /></PublicFrame>} />
-        <Route path="/guides/:id">{(params: { id: string }) => {
-          const guide = helpGuides.find((item) => item.id === params.id);
-          return guide ? <PublicFrame page={`guide-${guide.id}` as HelpPage}><GuidePage guide={guide} /></PublicFrame> : <Redirect to="/guides" />;
-        }}</Route>
-        <Route path="/legal/privacy" component={() => <PublicSite page="privacy" />} />
-        <Route path="/legal/security-disclosure" component={() => <PublicSite page="disclosure" />} />
-        <Route path="/legal/terms" component={() => <PublicSite page="terms" />} />
-        <Route path="/legal/cookies" component={() => <PublicSite page="cookies" />} />
-        <Route
-          path="/trust-center"
-          component={() => <PublicSite page="trust" />}
-        />
-        <Route
-          path="/pricing"
-          component={() => <PublicSite page="pricing" />}
-        />
-        <Route
-          path="/contact"
-          component={() => <PublicSite page="contact" />}
-        />
-        <Route path="/demo" component={PublicDemo} />
-        <Route path="/sign-in" component={() => <AuthPage mode="sign-in" />} />
-        <Route
-          path="/create-account"
-          component={() => <AuthPage mode="create-account" />}
-        />
+        {publicRoutes("")}
+        {publicRoutes("/ar")}
         <Route path="/auth/verify-email" component={() => <AccountLinkPage kind="verify" />} />
         <Route path="/auth/forgot-password" component={() => <AccountLinkPage kind="forgot" />} />
         <Route path="/auth/reset-password" component={() => <AccountLinkPage kind="reset" />} />

@@ -1,3 +1,4 @@
+import { lh, t, tf } from "@/lib/site-lang";
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -96,23 +97,23 @@ function Hero({
 }) {
   return (
     <section className="sx-hero is-photo">
-      <img className="sx-hero-bg" src={image} alt={alt} fetchPriority="high" />
+      <img className="sx-hero-bg" src={image} alt={t(alt)} fetchPriority="high" />
       <div className="sx-hero-shade" aria-hidden />
       <div className="hm-hero-scan" aria-hidden />
       <div className="sx-wrap sx-hero-grid">
         <div className="sx-hero-copy">
-          <span className="sx-eyebrow">{eyebrow}</span>
+          <span className="sx-eyebrow">{t(eyebrow)}</span>
           <h1>
-            {title} {accent && <em>{accent}</em>}
+            {t(title)} {accent && <em>{t(accent)}</em>}
           </h1>
-          <p className="sx-lead">{line}</p>
+          <p className="sx-lead">{t(line)}</p>
           <div className="sx-actions">
-            <Link className="pg-button sx-btn" href={cta[1]} data-testid={cta[2]}>
-              {cta[0]} <ArrowRight size={16} />
+            <Link className="pg-button sx-btn" href={lh(cta[1])} data-testid={cta[2]}>
+              {t(cta[0])} <ArrowRight size={16} />
             </Link>
             {second && (
-              <Link className="sx-link" href={second[1]} data-testid={second[2]}>
-                {second[0]} <ArrowRight size={15} />
+              <Link className="sx-link" href={lh(second[1])} data-testid={second[2]}>
+                {t(second[0])} <ArrowRight size={15} />
               </Link>
             )}
           </div>
@@ -145,9 +146,9 @@ function Section({
     <section className={`sx-section ${tint ? "is-tint" : ""}`} id={id}>
       <div className={`sx-wrap ${side ? "sx-side" : ""}`}>
         <header className={`sx-head ${center ? "is-center" : ""}`}>
-          {eyebrow && <span className="sx-eyebrow">{eyebrow}</span>}
-          <h2>{title}</h2>
-          {line && <p>{line}</p>}
+          {eyebrow && <span className="sx-eyebrow">{t(eyebrow)}</span>}
+          <h2>{t(title)}</h2>
+          {line && <p>{t(line)}</p>}
         </header>
         {children}
       </div>
@@ -163,8 +164,8 @@ function Features({ items, cols = 3 }: { items: Feature[]; cols?: 2 | 3 | 4 }) {
           <span className="sx-icon">
             <Icon size={22} strokeWidth={1.8} />
           </span>
-          <h3>{title}</h3>
-          <p>{text}</p>
+          <h3>{t(title)}</h3>
+          <p>{t(text)}</p>
         </li>
       ))}
     </ul>
@@ -177,8 +178,8 @@ function Steps({ items }: { items: Array<[string, string]> }) {
       {items.map(([title, text], index) => (
         <li key={title}>
           <span className="sx-step-n">{index + 1}</span>
-          <h3>{title}</h3>
-          <p>{text}</p>
+          <h3>{t(title)}</h3>
+          <p>{t(text)}</p>
         </li>
       ))}
     </ol>
@@ -204,17 +205,17 @@ function Split({
         <img src={image} alt="" decoding="async" />
       </figure>
       <div>
-        <h3>{title}</h3>
+        <h3>{t(title)}</h3>
         <ul className="sx-checks">
           {points.map((point) => (
             <li key={point}>
-              <Check size={18} /> {point}
+              <Check size={18} /> {t(point)}
             </li>
           ))}
         </ul>
         {cta && (
-          <Link className="sx-link" href={cta[1]}>
-            {cta[0]} <ArrowRight size={15} />
+          <Link className="sx-link" href={lh(cta[1])}>
+            {t(cta[0])} <ArrowRight size={15} />
           </Link>
         )}
       </div>
@@ -227,8 +228,8 @@ function Questions({ items }: { items: Array<[string, string]> }) {
     <div className="sx-qa">
       {items.map(([q, a]) => (
         <details key={q}>
-          <summary>{q}</summary>
-          <p>{a}</p>
+          <summary>{t(q)}</summary>
+          <p>{t(a)}</p>
         </details>
       ))}
     </div>
@@ -241,16 +242,16 @@ function ProductPage() {
   return (
     <>
       <Hero
-        eyebrow="Product"
-        title="Everything in"
+        eyebrow={t("Product")}
+        title={t("Everything in")}
         accent="one place."
-        line="Plan, book, approve, pay and measure, without a single email."
+        line={t("Plan, book, approve, pay and measure, without a single email.")}
         cta={["Start advertising", "/create-account"]}
         second={["Try the demo", "/demo"]}
         image={IMG.city}
-        alt="Digital screens across a city at night"
+        alt={t("Digital screens across a city at night")}
       />
-      <Section eyebrow="What's inside" title="Six tools, one login." center>
+      <Section eyebrow={t("What's inside")} title={t("Six tools, one login.")} center>
         <Features
           items={[
             [Sparkles, "AI planner", "Describe your audience. Get screens and a price."],
@@ -262,9 +263,9 @@ function ProductPage() {
           ]}
         />
       </Section>
-      <Section title="See it working." line="A two-minute tour of each role." tint center>
+      <Section title={t("See it working.")} line={t("A two-minute tour of each role.")} tint center>
         <div className="sx-center">
-          <Link className="pg-button sx-btn" href="/demo">Open the demo <ArrowRight size={16} /></Link>
+          <Link className="pg-button sx-btn" href={lh("/demo")}>{t("Open the demo")} <ArrowRight size={16} /></Link>
         </div>
       </Section>
     </>
@@ -275,16 +276,16 @@ function AdvertisersPage() {
   return (
     <>
       <Hero
-        eyebrow="For brands"
-        title="Reach the"
+        eyebrow={t("For brands")}
+        title={t("Reach the")}
         accent="right people."
-        line="Say who you want to reach. AI finds the screens near them."
+        line={t("Say who you want to reach. AI finds the screens near them.")}
         cta={["Start advertising", "/create-account"]}
         second={["See the screens", "/marketplace"]}
         image={IMG.brand}
-        alt="People walking past a large digital screen"
+        alt={t("People walking past a large digital screen")}
       />
-      <Section eyebrow="Why brands use it" title="Simple from start to finish." center>
+      <Section eyebrow={t("Why brands use it")} title={t("Simple from start to finish.")} center>
         <Features
           items={[
             [Target, "Find your audience", "Schools, malls, roads, by age and city."],
@@ -295,7 +296,7 @@ function AdvertisersPage() {
           cols={4}
         />
       </Section>
-      <Section eyebrow="How it works" title="Three steps." tint center>
+      <Section eyebrow={t("How it works")} title={t("Three steps.")} tint center>
         <Steps
           items={[
             ["Describe your ad", "Product, age group, city, budget."],
@@ -312,16 +313,16 @@ function AgenciesPage() {
   return (
     <>
       <Hero
-        eyebrow="For agencies"
-        title="All your clients."
+        eyebrow={t("For agencies")}
+        title={t("All your clients.")}
         accent="One login."
-        line="Book screens for every client and track each one apart."
+        line={t("Book screens for every client and track each one apart.")}
         cta={["Create an agency account", "/create-account?as=agency"]}
         second={["Talk to us", "/contact"]}
         image={IMG.agency}
-        alt="An agency team planning a campaign"
+        alt={t("An agency team planning a campaign")}
       />
-      <Section eyebrow="Built for agencies" title="Less admin per client." center>
+      <Section eyebrow={t("Built for agencies")} title={t("Less admin per client.")} center>
         <Features
           items={[
             [Users, "Every client in one list", "Switch clients in one tap."],
@@ -340,16 +341,16 @@ function PublishersPage() {
   return (
     <>
       <Hero
-        eyebrow="For screen owners"
-        title="Earn from"
+        eyebrow={t("For screen owners")}
+        title={t("Earn from")}
         accent="your screens."
-        line="List a screen, set a daily price, and get paid after each booking."
+        line={t("List a screen, set a daily price, and get paid after each booking.")}
         cta={["List your screens", "/create-account?as=publisher"]}
         second={["How payouts work", "/pricing"]}
         image={IMG.owner}
-        alt="Technicians checking a large digital screen"
+        alt={t("Technicians checking a large digital screen")}
       />
-      <Section eyebrow="Why owners use it" title="More bookings, less chasing." center>
+      <Section eyebrow={t("Why owners use it")} title={t("More bookings, less chasing.")} center>
         <Features
           items={[
             [Monitor, "List in minutes", "Street, size, permit and daily price."],
@@ -360,7 +361,7 @@ function PublishersPage() {
           cols={4}
         />
       </Section>
-      <Section eyebrow="How it works" title="Three steps." tint center>
+      <Section eyebrow={t("How it works")} title={t("Three steps.")} tint center>
         <Steps
           items={[
             ["Add your screen", "With its permit number."],
@@ -377,16 +378,16 @@ function SecurityPage() {
   return (
     <>
       <Hero
-        eyebrow="Security"
-        title="Your data,"
+        eyebrow={t("Security")}
+        title={t("Your data,")}
         accent="kept safe."
-        line="Each company sees only its own work. Every action is recorded."
+        line={t("Each company sees only its own work. Every action is recorded.")}
         cta={["Create an account", "/create-account"]}
         second={["Report a problem", "/legal/security-disclosure"]}
         image={IMG.city}
-        alt="City screens at night"
+        alt={t("City screens at night")}
       />
-      <Section eyebrow="How we protect you" title="Safe by default." center>
+      <Section eyebrow={t("How we protect you")} title={t("Safe by default.")} center>
         <Features
           items={[
             [LockKeyhole, "Hashed passwords", "We never store your password itself."],
@@ -409,9 +410,9 @@ function DocPage({ title, line, updated, children }: { title: string; line: stri
     <section className="sx-section">
       <div className="sx-wrap">
         <header className="sx-head sx-doc-head">
-          <h1>{title}</h1>
-          <p>{line}</p>
-          <p className="sx-doc-date">Last updated {updated}</p>
+          <h1>{t(title)}</h1>
+          <p>{t(line)}</p>
+          <p className="sx-doc-date">{t("Last updated")} {t(updated)}</p>
         </header>
         <div className="sx-doc">{children}</div>
       </div>
@@ -422,7 +423,7 @@ function DocPage({ title, line, updated, children }: { title: string; line: stri
 function DocPart({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
     <section id={id} className="sx-doc-part">
-      <h2>{title}</h2>
+      <h2>{t(title)}</h2>
       {children}
     </section>
   );
@@ -431,86 +432,86 @@ function DocPart({ id, title, children }: { id?: string; title: string; children
 function TermsPage() {
   return (
     <DocPage
-      title="Terms of Service"
-      line="The agreement between you and ORKIVA when you use ORKIVA GRID to book screens or list them."
+      title={t("Terms of Service")}
+      line={t("The agreement between you and ORKIVA when you use ORKIVA GRID to book screens or list them.")}
       updated="December 2026"
     >
-      <DocPart title="1. Who these terms are for">
-        <p>These terms apply to everyone with an ORKIVA GRID account: brands and agencies that book screens, screen owners that list them, and the people they invite. You must be at least 18 and able to act for the company you sign up for. If you sign up for a company, the company is bound by these terms.</p>
-        <p>A signed contract with ORKIVA, such as an enterprise or government agreement, wins where it says something different.</p>
+      <DocPart title={t("1. Who these terms are for")}>
+        <p>{t("These terms apply to everyone with an ORKIVA GRID account: brands and agencies that book screens, screen owners that list them, and the people they invite. You must be at least 18 and able to act for the company you sign up for. If you sign up for a company, the company is bound by these terms.")}</p>
+        <p>{t("A signed contract with ORKIVA, such as an enterprise or government agreement, wins where it says something different.")}</p>
       </DocPart>
-      <DocPart id="account" title="2. Your account">
+      <DocPart id="account" title={t("2. Your account")}>
         <ul>
-          <li>Give true details and keep them current.</li>
-          <li>Keep your password to yourself. Use sign-in codes if you can. Tell us at once if you think someone else got in.</li>
-          <li>You're responsible for what happens in your account, including what people you invite do.</li>
-          <li>We may pause an account that puts others at risk, breaks the law or breaks these terms. We tell you why, unless the law stops us.</li>
+          <li>{t("Give true details and keep them current.")}</li>
+          <li>{t("Keep your password to yourself. Use sign-in codes if you can. Tell us at once if you think someone else got in.")}</li>
+          <li>{t("You're responsible for what happens in your account, including what people you invite do.")}</li>
+          <li>{t("We may pause an account that puts others at risk, breaks the law or breaks these terms. We tell you why, unless the law stops us.")}</li>
         </ul>
       </DocPart>
-      <DocPart id="booking" title="3. Booking screens">
+      <DocPart id="booking" title={t("3. Booking screens")}>
         <ul>
-          <li>A booking is a request for named screens, dates and hours at the price shown when you book.</li>
-          <li>Every ad is checked before it runs: by the screen owner and, where the law asks, by a government reviewer. Either can turn an ad down. If it's turned down, you can change it and send it again.</li>
-          <li>You pay before your ad starts. An ad that isn't paid doesn't run.</li>
-          <li>Screens can go dark for reasons nobody controls, such as power cuts or repairs. When a booked slot doesn't play, you get a credit or a refund for that slot, as shown in your results.</li>
+          <li>{t("A booking is a request for named screens, dates and hours at the price shown when you book.")}</li>
+          <li>{t("Every ad is checked before it runs: by the screen owner and, where the law asks, by a government reviewer. Either can turn an ad down. If it's turned down, you can change it and send it again.")}</li>
+          <li>{t("You pay before your ad starts. An ad that isn't paid doesn't run.")}</li>
+          <li>{t("Screens can go dark for reasons nobody controls, such as power cuts or repairs. When a booked slot doesn't play, you get a credit or a refund for that slot, as shown in your results.")}</li>
         </ul>
       </DocPart>
-      <DocPart id="payments" title="4. Prices, fees and payment">
+      <DocPart id="payments" title={t("4. Prices, fees and payment")}>
         <ul>
-          <li>Brands pay the screen price plus the ORKIVA service fee. The fee is shown as its own line before you book and on the bill.</li>
-          <li>Screen owners receive what brands paid for their screens, less the ORKIVA commission shown on the earnings page.</li>
-          <li>VAT and other taxes are added as the law of the screen's country asks.</li>
-          <li>Each booking keeps the prices and rates it was made with, even if they change later.</li>
-          <li>Payments go through our payment provider. We never see or keep full card numbers.</li>
+          <li>{t("Brands pay the screen price plus the ORKIVA service fee. The fee is shown as its own line before you book and on the bill.")}</li>
+          <li>{t("Screen owners receive what brands paid for their screens, less the ORKIVA commission shown on the earnings page.")}</li>
+          <li>{t("VAT and other taxes are added as the law of the screen's country asks.")}</li>
+          <li>{t("Each booking keeps the prices and rates it was made with, even if they change later.")}</li>
+          <li>{t("Payments go through our payment provider. We never see or keep full card numbers.")}</li>
         </ul>
       </DocPart>
-      <DocPart id="cancel" title="5. Cancelling and refunds">
+      <DocPart id="cancel" title={t("5. Cancelling and refunds")}>
         <ul>
-          <li>You can cancel a booking that isn't paid yet, before it starts, at no cost. The screens go back on sale.</li>
-          <li>To cancel a paid booking before it starts, ask us from Help. We cancel it and refund what you paid, less any amount the screen owner's terms keep and that you saw before booking.</li>
-          <li>Once an ad has started, the hours that already played are not refunded.</li>
+          <li>{t("You can cancel a booking that isn't paid yet, before it starts, at no cost. The screens go back on sale.")}</li>
+          <li>{t("To cancel a paid booking before it starts, ask us from Help. We cancel it and refund what you paid, less any amount the screen owner's terms keep and that you saw before booking.")}</li>
+          <li>{t("Once an ad has started, the hours that already played are not refunded.")}</li>
         </ul>
       </DocPart>
-      <DocPart id="content" title="6. What ads may show">
-        <p>Your ads must follow the law of the country where the screen is and the media rules of its authorities. You may not show ads that:</p>
+      <DocPart id="content" title={t("6. What ads may show")}>
+        <p>{t("Your ads must follow the law of the country where the screen is and the media rules of its authorities. You may not show ads that:")}</p>
         <ul>
-          <li>break the law, or the rules on alcohol, tobacco, vaping, gambling, medicine or finance;</li>
-          <li>target children with products that aren't suitable for them;</li>
-          <li>offend religion, public morals or the national identity of the country;</li>
-          <li>mislead people, copy someone else's brand or work without permission, or contain someone's image without their consent.</li>
+          <li>{t("break the law, or the rules on alcohol, tobacco, vaping, gambling, medicine or finance;")}</li>
+          <li>{t("target children with products that aren't suitable for them;")}</li>
+          <li>{t("offend religion, public morals or the national identity of the country;")}</li>
+          <li>{t("mislead people, copy someone else's brand or work without permission, or contain someone's image without their consent.")}</li>
         </ul>
-        <p>You must own or have permission for everything in your ad. You're responsible for its content.</p>
+        <p>{t("You must own or have permission for everything in your ad. You're responsible for its content.")}</p>
       </DocPart>
-      <DocPart id="owners" title="7. Listing screens">
+      <DocPart id="owners" title={t("7. Listing screens")}>
         <ul>
-          <li>List only screens you own or may sell, with true locations, sizes, photos and hours.</li>
-          <li>Play approved ads as booked. Tell us quickly if a screen stops working.</li>
-          <li>Keep the permits your screens need.</li>
+          <li>{t("List only screens you own or may sell, with true locations, sizes, photos and hours.")}</li>
+          <li>{t("Play approved ads as booked. Tell us quickly if a screen stops working.")}</li>
+          <li>{t("Keep the permits your screens need.")}</li>
         </ul>
       </DocPart>
-      <DocPart id="ai" title="8. AI suggestions">
-        <p>The AI planner and other AI features suggest screens, prices and ad versions. They can be wrong. A person always decides: nothing is booked, approved or paid by the AI alone. Check a suggestion before you rely on it.</p>
+      <DocPart id="ai" title={t("8. AI suggestions")}>
+        <p>{t("The AI planner and other AI features suggest screens, prices and ad versions. They can be wrong. A person always decides: nothing is booked, approved or paid by the AI alone. Check a suggestion before you rely on it.")}</p>
       </DocPart>
-      <DocPart title="9. Your data and ours">
-        <p>Your ads, bookings and results belong to your company. You let us use them to run the service. How we handle personal data is in our <a href="/legal/privacy">Privacy Notice</a>. The ORKIVA GRID software, design and brand belong to ORKIVA.</p>
+      <DocPart title={t("9. Your data and ours")}>
+        <p>{t("Your ads, bookings and results belong to your company. You let us use them to run the service. How we handle personal data is in our")} <a href={lh("/legal/privacy")}>{t("Privacy Notice")}</a>{t(". The ORKIVA GRID software, design and brand belong to ORKIVA.")}</p>
       </DocPart>
-      <DocPart title="10. Using the platform fairly">
-        <p>Don't try to get into accounts or data that aren't yours, test our security without following our <a href="/legal/security-disclosure">disclosure rules</a>, overload the service, copy it with automated tools, or resell access without our written agreement.</p>
+      <DocPart title={t("10. Using the platform fairly")}>
+        <p>{t("Don't try to get into accounts or data that aren't yours, test our security without following our")} <a href={lh("/legal/security-disclosure")}>{t("disclosure rules")}</a>{t(", overload the service, copy it with automated tools, or resell access without our written agreement.")}</p>
       </DocPart>
-      <DocPart title="11. Our responsibility">
-        <p>We work hard to keep ORKIVA GRID available and correct, but we can't promise it will never fail. As far as the law allows, we're not liable for indirect losses such as lost profit, and our total liability for a claim is limited to what you paid us in the 12 months before it. Nothing here limits liability the law doesn't let us limit.</p>
+      <DocPart title={t("11. Our responsibility")}>
+        <p>{t("We work hard to keep ORKIVA GRID available and correct, but we can't promise it will never fail. As far as the law allows, we're not liable for indirect losses such as lost profit, and our total liability for a claim is limited to what you paid us in the 12 months before it. Nothing here limits liability the law doesn't let us limit.")}</p>
       </DocPart>
-      <DocPart title="12. Ending your account">
-        <p>You can delete your account any time in Settings. Bookings already paid still run unless you cancel them. We may end accounts as section 2 says. Sections on payment, content, data and responsibility still apply after an account ends.</p>
+      <DocPart title={t("12. Ending your account")}>
+        <p>{t("You can delete your account any time in Settings. Bookings already paid still run unless you cancel them. We may end accounts as section 2 says. Sections on payment, content, data and responsibility still apply after an account ends.")}</p>
       </DocPart>
-      <DocPart title="13. Changes to these terms">
-        <p>We may change these terms. We tell you before a change that matters takes effect, and we ask you to agree again when you next sign in. Bookings keep the terms they were made under.</p>
+      <DocPart title={t("13. Changes to these terms")}>
+        <p>{t("We may change these terms. We tell you before a change that matters takes effect, and we ask you to agree again when you next sign in. Bookings keep the terms they were made under.")}</p>
       </DocPart>
-      <DocPart title="14. Law and disputes">
-        <p>These terms follow the laws of the United Arab Emirates. If we can't settle a dispute by talking, it goes to the courts of Dubai, unless your contract with us names another place.</p>
+      <DocPart title={t("14. Law and disputes")}>
+        <p>{t("These terms follow the laws of the United Arab Emirates. If we can't settle a dispute by talking, it goes to the courts of Dubai, unless your contract with us names another place.")}</p>
       </DocPart>
-      <DocPart title="15. Contact">
-        <p>Questions about these terms: write to us from the <a href="/contact">contact page</a>.</p>
+      <DocPart title={t("15. Contact")}>
+        <p>{t("Questions about these terms: write to us from the")} <a href={lh("/contact")}>{t("contact page")}</a>.</p>
       </DocPart>
     </DocPage>
   );
@@ -519,22 +520,22 @@ function TermsPage() {
 function CookiesPage() {
   return (
     <DocPage
-      title="Cookies"
-      line="What ORKIVA GRID stores on your device, and why. No tracking, no advertising cookies."
+      title={t("Cookies")}
+      line={t("What ORKIVA GRID stores on your device, and why. No tracking, no advertising cookies.")}
       updated="December 2026"
     >
-      <DocPart title="What we store">
+      <DocPart title={t("What we store")}>
         <ul>
-          <li><b>Your sign-in.</b> Kept for this browser tab only, and gone when you close it or sign out. Needed to use your account.</li>
-          <li><b>Your choices.</b> Light or dark look, language, whether the side menu is open, and whether you closed the guide or this notice. Kept on your device so you don't have to choose again.</li>
-          <li><b>Single sign-on.</b> When you sign in through your organisation, a short-lived cookie protects the sign-in from being hijacked. It's removed after 10 minutes.</li>
+          <li><b>{t("Your sign-in.")}</b> {t("Kept for this browser tab only, and gone when you close it or sign out. Needed to use your account.")}</li>
+          <li><b>{t("Your choices.")}</b> {t("Light or dark look, language, whether the side menu is open, and whether you closed the guide or this notice. Kept on your device so you don't have to choose again.")}</li>
+          <li><b>{t("Single sign-on.")}</b> {t("When you sign in through your organisation, a short-lived cookie protects the sign-in from being hijacked. It's removed after 10 minutes.")}</li>
         </ul>
       </DocPart>
-      <DocPart title="What we don't do">
-        <p>We use no analytics, tracking or advertising cookies, and no third-party scripts that follow you to other sites. Because everything we store is needed for the site to work or to remember a choice you made, we don't ask for cookie consent. If we ever add anything else, we'll ask you first.</p>
+      <DocPart title={t("What we don't do")}>
+        <p>{t("We use no analytics, tracking or advertising cookies, and no third-party scripts that follow you to other sites. Because everything we store is needed for the site to work or to remember a choice you made, we don't ask for cookie consent. If we ever add anything else, we'll ask you first.")}</p>
       </DocPart>
-      <DocPart title="Removing them">
-        <p>You can clear them in your browser's settings at any time. You'll be signed out and your choices reset.</p>
+      <DocPart title={t("Removing them")}>
+        <p>{t("You can clear them in your browser's settings at any time. You'll be signed out and your choices reset.")}</p>
       </DocPart>
     </DocPage>
   );
@@ -543,52 +544,52 @@ function CookiesPage() {
 function PrivacyPage() {
   return (
     <DocPage
-      title="Privacy Notice"
-      line="What we keep about you, why, where, for how long, and how to use your rights."
+      title={t("Privacy Notice")}
+      line={t("What we keep about you, why, where, for how long, and how to use your rights.")}
       updated="December 2026"
     >
-      <DocPart title="Who we are">
-        <p>ORKIVA GRID is a marketplace for booking city screens in the UAE and the Gulf. ORKIVA is responsible for the personal data described here. Write to us from the contact page, choosing Privacy request, for anything about your data.</p>
+      <DocPart title={t("Who we are")}>
+        <p>{t("ORKIVA GRID is a marketplace for booking city screens in the UAE and the Gulf. ORKIVA is responsible for the personal data described here. Write to us from the contact page, choosing Privacy request, for anything about your data.")}</p>
       </DocPart>
-      <DocPart title="What we keep">
+      <DocPart title={t("What we keep")}>
         <ul>
-          <li>Your name, work email and company, so you can sign in and work with your team.</li>
-          <li>A scrambled form of your password. We never keep the password itself.</li>
-          <li>A sign-in record: when you signed in, failed tries, and security changes. Network addresses are kept only as a one-way code.</li>
-          <li>Your ads, bookings, invoices and payouts, because your company needs them and the law asks us to keep invoices.</li>
+          <li>{t("Your name, work email and company, so you can sign in and work with your team.")}</li>
+          <li>{t("A scrambled form of your password. We never keep the password itself.")}</li>
+          <li>{t("A sign-in record: when you signed in, failed tries, and security changes. Network addresses are kept only as a one-way code.")}</li>
+          <li>{t("Your ads, bookings, invoices and payouts, because your company needs them and the law asks us to keep invoices.")}</li>
         </ul>
-        <p>We don't sell personal data, and we don't use it for advertising profiles.</p>
+        <p>{t("We don't sell personal data, and we don't use it for advertising profiles.")}</p>
       </DocPart>
-      <DocPart title="Why we use it">
+      <DocPart title={t("Why we use it")}>
         <ul>
-          <li>To run the service you signed up for: your account, bookings, bills and payouts.</li>
-          <li>To meet legal duties, such as tax records and government approval of ads.</li>
-          <li>To keep accounts and the platform safe, such as the sign-in record.</li>
-          <li>To send news and offers by email, only if you said yes. You can stop them any time in Settings, and it doesn't affect your account.</li>
+          <li>{t("To run the service you signed up for: your account, bookings, bills and payouts.")}</li>
+          <li>{t("To meet legal duties, such as tax records and government approval of ads.")}</li>
+          <li>{t("To keep accounts and the platform safe, such as the sign-in record.")}</li>
+          <li>{t("To send news and offers by email, only if you said yes. You can stop them any time in Settings, and it doesn't affect your account.")}</li>
         </ul>
-        <p>When you create an account, you tick a box to agree to our <a href="/legal/terms">Terms</a> and this notice, and we keep the date and version you agreed to. If we change them, we ask you again.</p>
+        <p>{t("When you create an account, you tick a box to agree to our")} <a href={lh("/legal/terms")}>{t("Terms")}</a> {t("and this notice, and we keep the date and version you agreed to. If we change them, we ask you again.")}</p>
       </DocPart>
-      <DocPart title="AI">
-        <p>The AI planner reads your brief to suggest screens. Email addresses and phone numbers are removed before a brief reaches the AI, and the AI only suggests: you decide every booking and payment.</p>
+      <DocPart title={t("AI")}>
+        <p>{t("The AI planner reads your brief to suggest screens. Email addresses and phone numbers are removed before a brief reaches the AI, and the AI only suggests: you decide every booking and payment.")}</p>
       </DocPart>
-      <DocPart title="Where it's kept and for how long">
-        <p>Your data is kept by our hosting and email providers under contract. Where data leaves the UAE, we use providers with safeguards the UAE data protection law accepts. The sign-in record is kept for one year. Account data is kept while you have an account, and removed within 30 days of a deletion request, except records the law tells us to keep.</p>
+      <DocPart title={t("Where it's kept and for how long")}>
+        <p>{t("Your data is kept by our hosting and email providers under contract. Where data leaves the UAE, we use providers with safeguards the UAE data protection law accepts. The sign-in record is kept for one year. Account data is kept while you have an account, and removed within 30 days of a deletion request, except records the law tells us to keep.")}</p>
       </DocPart>
-      <DocPart id="rights" title="Your rights">
-        <p>Under the UAE Personal Data Protection Law you can:</p>
+      <DocPart id="rights" title={t("Your rights")}>
+        <p>{t("Under the UAE Personal Data Protection Law you can:")}</p>
         <ul>
-          <li>See and download your data: Settings, then Privacy and security, then Download.</li>
-          <li>Correct it: change it in Settings, or ask your company's owner.</li>
-          <li>Delete it: Settings, then Privacy and security, then Delete account.</li>
-          <li>Object to a decision made only by a computer. Nothing on ORKIVA is booked or charged by the AI alone.</li>
-          <li>Complain to the UAE Data Office if you're not happy with our answer.</li>
+          <li>{t("See and download your data: Settings, then Privacy and security, then Download.")}</li>
+          <li>{t("Correct it: change it in Settings, or ask your company's owner.")}</li>
+          <li>{t("Delete it: Settings, then Privacy and security, then Delete account.")}</li>
+          <li>{t("Object to a decision made only by a computer. Nothing on ORKIVA is booked or charged by the AI alone.")}</li>
+          <li>{t("Complain to the UAE Data Office if you're not happy with our answer.")}</li>
         </ul>
       </DocPart>
-      <DocPart title="Cookies">
-        <p>We use no tracking or advertising cookies. See <a href="/legal/cookies">Cookies</a> for the little we store on your device.</p>
+      <DocPart title={t("Cookies")}>
+        <p>{t("We use no tracking or advertising cookies. See")} <a href={lh("/legal/cookies")}>{t("Cookies")}</a> {t("for the little we store on your device.")}</p>
       </DocPart>
-      <DocPart title="If something goes wrong">
-        <p>If a breach could put your data at risk, we tell you and the authorities as the law requires, and say what we're doing about it.</p>
+      <DocPart title={t("If something goes wrong")}>
+        <p>{t("If a breach could put your data at risk, we tell you and the authorities as the law requires, and say what we're doing about it.")}</p>
       </DocPart>
     </DocPage>
   );
@@ -597,27 +598,27 @@ function PrivacyPage() {
 function DisclosurePage() {
   return (
     <DocPage
-      title="Report a security problem"
-      line="Found a weakness in ORKIVA GRID? Tell us. We'll work with you to fix it."
+      title={t("Report a security problem")}
+      line={t("Found a weakness in ORKIVA GRID? Tell us. We'll work with you to fix it.")}
       updated="December 2026"
     >
-      <DocPart id="report" title="How to report">
-        <p>Use the <a href="/contact">contact page</a> and choose Security report. Our <a href="/.well-known/security.txt">security.txt</a> file lists the same way in. Say what you found, how to see it again, and what it could affect. Please don't include other people's data.</p>
+      <DocPart id="report" title={t("How to report")}>
+        <p>{t("Use the")} <a href={lh("/contact")}>{t("contact page")}</a> {t("and choose Security report. Our")} <a href="/.well-known/security.txt">{t("security.txt")}</a> {t("file lists the same way in. Say what you found, how to see it again, and what it could affect. Please don't include other people's data.")}</p>
       </DocPart>
-      <DocPart title="What we promise">
+      <DocPart title={t("What we promise")}>
         <ul>
-          <li>We reply within 3 working days.</li>
-          <li>We keep you updated until it's fixed, and fix serious problems first.</li>
-          <li>We won't take legal action against good-faith research that follows this page.</li>
-          <li>With your permission, we thank you by name once it's fixed.</li>
+          <li>{t("We reply within 3 working days.")}</li>
+          <li>{t("We keep you updated until it's fixed, and fix serious problems first.")}</li>
+          <li>{t("We won't take legal action against good-faith research that follows this page.")}</li>
+          <li>{t("With your permission, we thank you by name once it's fixed.")}</li>
         </ul>
       </DocPart>
-      <DocPart title="Please don't">
+      <DocPart title={t("Please don't")}>
         <ul>
-          <li>Read, change or delete data that isn't yours.</li>
-          <li>Slow the service down, send spam, or trick our staff.</li>
-          <li>Touch the screens in the street or their players.</li>
-          <li>Share the problem publicly before we've fixed it.</li>
+          <li>{t("Read, change or delete data that isn't yours.")}</li>
+          <li>{t("Slow the service down, send spam, or trick our staff.")}</li>
+          <li>{t("Touch the screens in the street or their players.")}</li>
+          <li>{t("Share the problem publicly before we've fixed it.")}</li>
         </ul>
       </DocPart>
     </DocPage>
@@ -628,16 +629,16 @@ function TrustPage() {
   return (
     <>
       <Hero
-        eyebrow="Trust"
-        title="Fair for"
+        eyebrow={t("Trust")}
+        title={t("Fair for")}
         accent="everyone."
-        line="Clear prices, checked screens and government-approved ads."
+        line={t("Clear prices, checked screens and government-approved ads.")}
         cta={["Start advertising", "/create-account"]}
         second={["Security", "/security"]}
         image={IMG.agency}
-        alt="A team reviewing a campaign"
+        alt={t("A team reviewing a campaign")}
       />
-      <Section eyebrow="Our promises" title="What you can count on." center>
+      <Section eyebrow={t("Our promises")} title={t("What you can count on.")} center>
         <Features
           items={[
             [ShieldCheck, "Every ad approved", "The government checks each one."],
@@ -683,31 +684,31 @@ function PricingPage() {
       <section className="sx-hero is-plain ox-ambient-host">
         <AmbientBackground />
         <div className="sx-wrap sx-head is-center">
-          <span className="sx-eyebrow">Pricing</span>
-          <h1>Free to join. <em>Pay per booking.</em></h1>
-          <p className="sx-lead">You see the full price before you send anything.</p>
+          <span className="sx-eyebrow">{t("Pricing")}</span>
+          <h1>{t("Free to join.")} <em>{t("Pay per booking.")}</em></h1>
+          <p className="sx-lead">{t("You see the full price before you send anything.")}</p>
         </div>
       </section>
       <section className="sx-section is-tight" id="plans">
         <div className="sx-wrap sx-plans">
           {plans.map((plan) => (
             <article key={plan.who} className={plan.featured ? "is-featured" : ""}>
-              <span className="sx-plan-who">{plan.who}</span>
-              <h3>{plan.price}</h3>
-              <p>{plan.note}</p>
+              <span className="sx-plan-who">{t(plan.who)}</span>
+              <h3>{t(plan.price)}</h3>
+              <p>{t(plan.note)}</p>
               <ul className="sx-checks">
                 {plan.points.map((point) => (
-                  <li key={point}><Check size={18} /> {point}</li>
+                  <li key={point}><Check size={18} /> {t(point)}</li>
                 ))}
               </ul>
-              <Link className={plan.featured ? "pg-button sx-btn" : "sx-btn-quiet"} href={plan.cta[1]}>
-                {plan.cta[0]} <ArrowRight size={15} />
+              <Link className={plan.featured ? "pg-button sx-btn" : "sx-btn-quiet"} href={lh(plan.cta[1])}>
+                {t(plan.cta[0])} <ArrowRight size={15} />
               </Link>
             </article>
           ))}
         </div>
       </section>
-      <Section eyebrow="Questions" title="Good to know" tint side id="faq">
+      <Section eyebrow={t("Questions")} title={t("Good to know")} tint side id="faq">
         <Questions
           items={[
             ["What does a screen cost?", "Each owner sets a daily price. You see it on the map."],
@@ -752,37 +753,37 @@ function ContactPage() {
     <section className="sx-hero is-contact">
       <div className="sx-wrap sx-hero-grid">
         <div className="sx-hero-copy">
-          <span className="sx-eyebrow">Contact</span>
-          <h1 id="contact-heading">Talk to <em>a person.</em></h1>
-          <p className="sx-lead">Tell us what you need. We reply by email.</p>
+          <span className="sx-eyebrow">{t("Contact")}</span>
+          <h1 id="contact-heading">{t("Talk to")} <em>{t("a person.")}</em></h1>
+          <p className="sx-lead">{t("Tell us what you need. We reply by email.")}</p>
           <figure className="sx-contact-photo">
-            <img src={IMG.contact} alt="A small team planning a campaign" />
+            <img src={IMG.contact} alt={t("A small team planning a campaign")} />
           </figure>
         </div>
         <form className="sx-form" onSubmit={submit}>
-          <label><span>Name</span><input required name="name" placeholder="Your name" /></label>
-          <label><span>Email</span><input required name="email" type="email" placeholder="you@company.com" /></label>
-          <label><span>Company</span><input required name="organization" placeholder="Company name" /></label>
+          <label><span>{t("Name")}</span><input required name="name" placeholder={t("Your name")} /></label>
+          <label><span>{t("Email")}</span><input required name="email" type="email" placeholder={t("you@company.com")} /></label>
+          <label><span>{t("Company")}</span><input required name="organization" placeholder={t("Company name")} /></label>
           <label>
-            <span>I am a</span>
+            <span>{t("I am a")}</span>
             <select name="role">
-              <option>Brand</option>
-              <option>Agency</option>
-              <option>Screen owner</option>
-              <option>Security report</option>
-              <option>Privacy request</option>
-              <option>Other</option>
+              <option>{t("Brand")}</option>
+              <option>{t("Agency")}</option>
+              <option>{t("Screen owner")}</option>
+              <option>{t("Security report")}</option>
+              <option>{t("Privacy request")}</option>
+              <option>{t("Other")}</option>
             </select>
           </label>
-          <label className="is-wide"><span>Message</span><textarea required name="message" placeholder="How can we help?" /></label>
+          <label className="is-wide"><span>{t("Message")}</span><textarea required name="message" placeholder={t("How can we help?")} /></label>
           <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
           <input type="hidden" name="source" value="premium-public" />
           <button className="pg-button sx-btn is-wide" type="submit" disabled={pending}>
-            {pending ? "Sending…" : "Send message"} <ArrowRight size={16} />
+            {t(pending ? "Sending…" : "Send message")} <ArrowRight size={16} />
           </button>
-          <p className="sx-form-fine is-wide">Protected by ORKIVA's own security check. No outside service.</p>
-          {sent && <div className="sx-note is-wide" role="status"><CircleCheck size={16} /> Thanks. We'll reply by email.</div>}
-          {error && <div className="sx-note is-bad is-wide" role="alert">{error}</div>}
+          <p className="sx-form-fine is-wide">{t("Protected by ORKIVA's own security check. No outside service.")}</p>
+          {sent && <div className="sx-note is-wide" role="status"><CircleCheck size={16} /> {t("Thanks. We'll reply by email.")}</div>}
+          {error && <div className="sx-note is-bad is-wide" role="alert">{t(error)}</div>}
         </form>
       </div>
     </section>
@@ -835,18 +836,18 @@ function MoneySplit({ country }: { country: keyof typeof PITCH }) {
   return (
     <div className="sx-money" data-testid="government-money-split">
       <div className="sx-money-head">
-        <span>A brand books {money(screenTime)} of screen time and pays {money(total)} in all.</span>
+        <span>{t("A brand books")} {t(money(screenTime))} {t("of screen time and pays")} {t(money(total))} {t("in all.")}</span>
       </div>
-      <div className="sx-money-bar" role="img" aria-label="How one booking is shared">
+      <div className="sx-money-bar" role="img" aria-label={t("How one booking is shared")}>
         {parts.map(([label, value, tone]) => <span key={label} className={tone} style={{ flexGrow: value }} />)}
       </div>
       <ul className="sx-money-legend">
         {parts.map(([label, value, tone]) => (
-          <li key={label}><i className={tone} /> <b>{money(value)}</b> {label}</li>
+          <li key={label}><i className={tone} /> <b>{t(money(value))}</b> {t(label)}</li>
         ))}
       </ul>
       <p className="sx-money-note">
-        Government revenue on this one booking: {money(gov + vat)} ({money(gov)} share plus {money(vat)} VAT). The share comes out of ORKIVA's fees, so brands and owners pay nothing extra.
+        {t("Government revenue on this one booking:")} {t(money(gov + vat))} ({t(money(gov))} {t("share plus")} {t(money(vat))} {t("VAT). The share comes out of ORKIVA's fees, so brands and owners pay nothing extra.")}
       </p>
     </div>
   );
@@ -867,12 +868,12 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
         <div className="gv-hero-shade" aria-hidden />
         <div className="sx-wrap gv-hero-grid">
           <div className="gv-hero-copy">
-            <span className="hm-pill"><Landmark size={14} /> For the government of {p.name}</span>
-            <h1 id="gov-page-heading">Every city screen, <em>licensed, approved and counted.</em></h1>
-            <p>Owners list licensed screens, brands book them directly, your reviewers approve every ad, and a share of every booking goes to the government.</p>
+            <span className="hm-pill"><Landmark size={14} /> {t("For the government of")} {t(p.name)}</span>
+            <h1 id="gov-page-heading">{t("Every city screen,")} <em>{t("licensed, approved and counted.")}</em></h1>
+            <p>{t("Owners list licensed screens, brands book them directly, your reviewers approve every ad, and a share of every booking goes to the government.")}</p>
             <div className="hm-hero-actions">
-              <Link className="pg-button sx-btn hm-btn-light" href="/contact?topic=government" data-testid="button-government-briefing">Book a briefing <ArrowRight size={16} /></Link>
-              <Link className="hm-btn-glass" href={p.other[0]}>The {p.other[1]} pitch</Link>
+              <Link className="pg-button sx-btn hm-btn-light" href={lh("/contact?topic=government")} data-testid="button-government-briefing">{t("Book a briefing")} <ArrowRight size={16} /></Link>
+              <Link className="hm-btn-glass" href={lh(p.other[0])}>{tf("The {country} pitch", { country: t(p.other[1]) })}</Link>
             </div>
           </div>
           <ControlRoom country={country} />
@@ -881,24 +882,24 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
       <section className="sx-section" aria-labelledby="gov-gets">
         <div className="sx-wrap">
           <header className="sx-head is-center">
-            <span className="sx-eyebrow">What the government gets</span>
-            <h2 id="gov-gets">New revenue, full control.</h2>
+            <span className="sx-eyebrow">{t("What the government gets")}</span>
+            <h2 id="gov-gets">{t("New revenue, full control.")}</h2>
           </header>
           <ul className="gv-gets">
             {gets.map(([Icon, big, line, tone]) => (
               <li key={line} className={`is-${tone}`}>
                 <span className="gv-gets-icon"><Icon size={20} /></span>
-                <b>{big}</b>
-                <span>{line}</span>
+                <b>{t(big)}</b>
+                <span>{t(line)}</span>
               </li>
             ))}
           </ul>
         </div>
       </section>
-      <Section eyebrow="Where the money goes" title="One booking, shared fairly." line="At standard rates. Each government agrees its own share." tint>
+      <Section eyebrow={t("Where the money goes")} title={t("One booking, shared fairly.")} line={t("At standard rates. Each government agrees its own share.")} tint>
         <MoneySplit country={country} />
       </Section>
-      <Section eyebrow="Controls" title="Nothing plays without your yes." center>
+      <Section eyebrow={t("Controls")} title={t("Nothing plays without your yes.")} center>
         <Features
           items={[
             [BadgeCheck, "Licence before listing", "A screen can't be booked until its permit is checked."],
@@ -913,32 +914,32 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
       <section className="sx-section is-tint" aria-labelledby="gov-chain">
         <div className="sx-wrap">
           <header className="sx-head is-center">
-            <span className="sx-eyebrow">Fair market</span>
-            <h2 id="gov-chain">Brands book owners directly.</h2>
+            <span className="sx-eyebrow">{t("Fair market")}</span>
+            <h2 id="gov-chain">{t("Brands book owners directly.")}</h2>
           </header>
           <div className="gv-chains">
             <div className="gv-chain is-before">
-              <small>Today</small>
+              <small>{t("Today")}</small>
               <ol>
-                <li><Target size={16} /> Brand</li>
-                <li className="is-cut"><Users size={16} /> Agency <em>margin</em></li>
-                <li className="is-cut"><Layers3 size={16} /> Reseller <em>margin</em></li>
-                <li className="is-cut"><Building2 size={16} /> Media company <em>margin</em></li>
-                <li><Monitor size={16} /> Screen owner</li>
+                <li><Target size={16} /> {t("Brand")}</li>
+                <li className="is-cut"><Users size={16} /> {t("Agency")} <em>{t("margin")}</em></li>
+                <li className="is-cut"><Layers3 size={16} /> {t("Reseller")} <em>{t("margin")}</em></li>
+                <li className="is-cut"><Building2 size={16} /> {t("Media company")} <em>{t("margin")}</em></li>
+                <li><Monitor size={16} /> {t("Screen owner")}</li>
               </ol>
             </div>
             <div className="gv-chain is-after">
-              <small>With ORKIVA</small>
+              <small>{t("With ORKIVA")}</small>
               <ol>
-                <li><Target size={16} /> Brand</li>
-                <li className="is-platform"><Sparkles size={16} /> ORKIVA <em>{RATES.owner}% + {RATES.brand}%, shown on the bill</em></li>
-                <li><Monitor size={16} /> Screen owner <em>keeps {100 - RATES.owner}%</em></li>
+                <li><Target size={16} /> {t("Brand")}</li>
+                <li className="is-platform"><Sparkles size={16} /> {t("ORKIVA")} <em>{RATES.owner}% + {RATES.brand}{t("%, shown on the bill")}</em></li>
+                <li><Monitor size={16} /> {t("Screen owner")} <em>{t("keeps")} {100 - RATES.owner}%</em></li>
               </ol>
             </div>
           </div>
         </div>
       </section>
-      <Section eyebrow="Security" title="Runs inside the country." center>
+      <Section eyebrow={t("Security")} title={t("Runs inside the country.")} center>
         <Features
           items={[
             [Server, "On your premises", "Install it in a government data centre. No outside services needed."],
@@ -950,7 +951,7 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
           ]}
         />
       </Section>
-      <Section eyebrow="How we start" title="Live in three steps." line={p.vision} tint center>
+      <Section eyebrow={t("How we start")} title={t("Live in three steps.")} line={t(p.vision)} tint center>
         <Steps
           items={[
             [p.rollout[0], p.rollout[1]],
@@ -959,7 +960,7 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
           ]}
         />
       </Section>
-      <Section eyebrow="Questions" title="Good to know." side>
+      <Section eyebrow={t("Questions")} title={t("Good to know.")} side>
         <Questions
           items={[
             ["Who sets the government's share?", "The government. It is set per country on the platform and kept on every invoice, so a change never alters a bill already issued."],
@@ -1016,14 +1017,14 @@ export function SiteClosing({ government = false }: { government?: boolean }) {
         <div className="sx-closing ox-ambient-host">
           <AmbientBackground variant="band" />
           <div>
-            <h2>See it with your own screens.</h2>
-            <p>We set up a pilot with your city's licensed screens and real reports.</p>
+            <h2>{t("See it with your own screens.")}</h2>
+            <p>{t("We set up a pilot with your city's licensed screens and real reports.")}</p>
           </div>
           <div className="sx-actions">
-            <Link className="pg-button-light sx-btn" href="/contact?topic=government">
-              Book a briefing <ArrowRight size={16} />
+            <Link className="pg-button-light sx-btn" href={lh("/contact?topic=government")}>
+              {t("Book a briefing")} <ArrowRight size={16} />
             </Link>
-            <Link className="sx-link is-light" href="/demo">Watch the demo</Link>
+            <Link className="sx-link is-light" href={lh("/demo")}>{t("Watch the demo")}</Link>
           </div>
         </div>
       </div>
@@ -1035,14 +1036,14 @@ export function SiteClosing({ government = false }: { government?: boolean }) {
         <div className="sx-closing ox-ambient-host">
           <AmbientBackground variant="band" />
           <div>
-            <h2>Ready when you are.</h2>
-            <p>Your first booking takes about two minutes.</p>
+            <h2>{t("Ready when you are.")}</h2>
+            <p>{t("Your first booking takes about two minutes.")}</p>
           </div>
           <div className="sx-actions">
-            <Link className="pg-button-light sx-btn" href="/create-account">
-              Start advertising <ArrowRight size={16} />
+            <Link className="pg-button-light sx-btn" href={lh("/create-account")}>
+              {t("Start advertising")} <ArrowRight size={16} />
             </Link>
-            <Link className="sx-link is-light" href="/contact">Talk to us</Link>
+            <Link className="sx-link is-light" href={lh("/contact")}>{t("Talk to us")}</Link>
           </div>
         </div>
       </div>

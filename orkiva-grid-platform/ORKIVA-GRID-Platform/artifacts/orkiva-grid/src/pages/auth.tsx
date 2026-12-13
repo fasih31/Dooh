@@ -1,3 +1,6 @@
+import { lh, siteLang, t, tf } from "@/lib/site-lang";
+import { LanguageSwitch } from "@/components/language-switch";
+import "@/site-rtl.css";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
@@ -106,7 +109,7 @@ function AuthMark() {
         <span className="h-1.5 w-1.5 rounded-full bg-current" />
       </span>
       <span className="text-[16px] font-semibold tracking-[-.02em] text-foreground">
-        Orkiva <span className="font-normal text-muted-foreground">Grid</span>
+        {t("Orkiva")} <span className="font-normal text-muted-foreground">{t("Grid")}</span>
       </span>
     </span>
   );
@@ -122,16 +125,16 @@ function UaePassButton() {
   return (
     <div className="mt-5" data-testid="uaepass">
       <div className="mb-4 flex items-center gap-3 text-[13px] text-muted-foreground">
-        <span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" />
+        <span className="h-px flex-1 bg-border" />{t("or")}<span className="h-px flex-1 bg-border" />
       </div>
       <a
-        href={apiUrl("/api/auth/uaepass/start?lang=en")}
+        href={apiUrl(`/api/auth/uaepass/start?lang=${siteLang()}`)}
         className="flex min-h-12 w-full items-center justify-center rounded-xl border border-foreground/80 bg-background px-4 py-2 text-[14px] font-semibold text-foreground hover:bg-muted"
-        aria-label="Sign in with UAE PASS"
+        aria-label={t("Sign in with UAE PASS")}
         data-testid="button-uaepass"
       >
         {artwork ? (
-          <img src="/uaepass/sign-in-with-uaepass-en.svg" alt="Sign in with UAE PASS" className="h-8" onError={() => setArtwork(false)} />
+          <img src={`/uaepass/sign-in-with-uaepass-${siteLang()}.svg`} alt={t("Sign in with UAE PASS")} className="h-8" onError={() => setArtwork(false)} />
         ) : (
           "Sign in with UAE PASS"
         )}
@@ -348,34 +351,35 @@ export function AuthPage({
 
         <main className="flex min-h-screen flex-col">
           <div className="flex h-[72px] items-center justify-between border-b border-border px-5 sm:px-8">
-            <Link href="/" className="flex min-h-11 items-center">
+            <Link href={lh("/")} className="flex min-h-11 items-center">
               <AuthMark />
             </Link>
             <Link
-              href="/"
+              href={lh("/")}
               className="inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-foreground/80 hover:text-foreground"
             >
-              <ArrowLeft size={14} /> Back to website
+              <ArrowLeft size={14} /> {t("Back to website")}
             </Link>
+            <LanguageSwitch />
             <span className="hidden text-[12px] text-foreground/80 sm:block">
               {mode === "sign-in" ? (
                 <>
-                  New to GRID?{" "}
+                  {t("New to GRID?")}{t(" ")}
                   <Link
-                    href="/create-account"
+                    href={lh("/create-account")}
                     className="ml-1 font-semibold text-accent"
                   >
-                    Create account
+                    {t("Create account")}
                   </Link>
                 </>
               ) : (
                 <>
-                  Already have an account?{" "}
+                  {t("Already have an account?")}{t(" ")}
                   <Link
-                    href="/sign-in"
+                    href={lh("/sign-in")}
                     className="ml-1 font-semibold text-accent"
                   >
-                    Sign in
+                    {t("Sign in")}
                   </Link>
                 </>
               )}
@@ -389,18 +393,18 @@ export function AuthPage({
                   className="auth-signin-panel self-start"
                 >
                   <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">
-                    Welcome back
+                    {t("Welcome back")}
                   </h2>
                   <p className="mt-3 text-[16px] leading-6 text-foreground/80">
-                    {isReferenceSandbox ? "Pick a sample account or sign in." : "Sign in with your email."}
+                    {t(isReferenceSandbox ? "Pick a sample account or sign in." : "Sign in with your email.")}
                   </p>
                   {challenge ? (
                     <div className="mt-7">
                       <p className="text-[13px] leading-5 text-foreground/80">
-                        We emailed a 6-digit code to <b>{email}</b>. It expires in 10 minutes.
+                        {t("We emailed a 6-digit code to")} <b>{t(email)}</b>{t(". It expires in 10 minutes.")}
                       </p>
                       <label className="mt-4 block">
-                        <span className="auth-label">Sign-in code</span>
+                        <span className="auth-label">{t("Sign-in code")}</span>
                         <input
                           data-testid="input-sign-in-code"
                           inputMode="numeric"
@@ -416,7 +420,7 @@ export function AuthPage({
                       </label>
                       {error && (
                         <div role="alert" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5 text-destructive">
-                          {error}
+                          {t(error)}
                         </div>
                       )}
                       <button
@@ -424,20 +428,20 @@ export function AuthPage({
                         disabled={pending}
                         className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 py-3.5 text-[14px] font-semibold disabled:opacity-60"
                       >
-                        {pending ? "Checking…" : "Finish signing in"} <ArrowRight size={14} />
+                        {t(pending ? "Checking…" : "Finish signing in")} <ArrowRight size={14} />
                       </button>
                       <button
                         type="button"
                         onClick={() => { setChallenge(""); setSignInCode(""); setError(""); }}
                         className="mt-3 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline"
                       >
-                        Start again
+                        {t("Start again")}
                       </button>
                     </div>
                   ) : (
                   <>
                       <label className="mt-7 block">
-                        <span className="auth-label">Email</span>
+                        <span className="auth-label">{t("Email")}</span>
                         <input
                           data-testid="input-sign-in-email"
                           type="email"
@@ -449,7 +453,7 @@ export function AuthPage({
                         />
                       </label>
                       <label className="mt-4 block">
-                        <span className="auth-label">Password</span>
+                        <span className="auth-label">{t("Password")}</span>
                         <span className="relative block">
                           <input
                             data-testid="input-sign-in-password"
@@ -467,7 +471,7 @@ export function AuthPage({
                             onClick={() => setShowPassword((value) => !value)}
                             className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
                             aria-label={
-                              showPassword ? "Hide password" : "Show password"
+                              t(showPassword ? "Hide password" : "Show password")
                             }
                           >
                             {showPassword ? (
@@ -483,14 +487,14 @@ export function AuthPage({
                           <div className="flex items-center justify-between gap-3">
                             <div>
                               <div className="text-[13px] font-semibold">
-                                {selected.organizationName}
+                                {t(selected.organizationName)}
                               </div>
                               <div className="mt-1 text-[13px] text-muted-foreground">
-                                {selected.role}
+                                {t(selected.role)}
                               </div>
                             </div>
                             <span className="rounded-md bg-muted px-2 py-1 text-[13px] text-muted-foreground">
-                              {portalLabels[selected.portal]}
+                              {t(portalLabels[selected.portal])}
                             </span>
                           </div>
                         </div>
@@ -500,7 +504,7 @@ export function AuthPage({
                           role="alert"
                           className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5 text-destructive"
                         >
-                          {error}
+                          {t(error)}
                         </div>
                       )}
                       {errorCode === "EMAIL_NOT_VERIFIED" && (
@@ -511,55 +515,54 @@ export function AuthPage({
                         disabled={pending}
                         className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 py-3.5 text-[14px] font-semibold disabled:opacity-60"
                       >
-                        {pending ? "Verifying…" : "Sign in"}{" "}
+                        {t(pending ? "Verifying…" : "Sign in")}{t(" ")}
                         <ArrowRight size={14} />
                       </button>
                       <div className="mt-4 flex items-center justify-between gap-3 text-[14px] text-muted-foreground">
                         {isReferenceSandbox && (
                           <span>
-                            Reference password:{" "}
+                            {t("Reference password:")}{t(" ")}
                             <b className="text-foreground/80">
-                              {referencePassword || "provided by the sandbox"}
+                              {t(referencePassword || "provided by the sandbox")}
                             </b>
                           </span>
                         )}
                         <Link
-                          href="/auth/forgot-password"
+                          href={lh("/auth/forgot-password")}
                           className="inline-flex min-h-11 items-center font-semibold text-accent"
                         >
-                          Forgot password?
+                          {t("Forgot password?")}
                         </Link>
                       </div>
                       {uaePassOn && !challenge && <UaePassButton />}
                       {isReferenceSandbox ? (
                         <div className="mt-4 grid grid-cols-2 gap-2">
                           <Link
-                            href="/auth/passwordless"
+                            href={lh("/auth/passwordless")}
                             className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 py-2 text-center text-[13px] font-semibold text-muted-foreground hover:text-foreground"
                           >
-                            Email sign-in link
+                            {t("Email sign-in link")}
                           </Link>
                           <a
-                            href={apiUrl("/api/auth/oidc/start")}
+                            href={lh(apiUrl("/api/auth/oidc/start"))}
                             className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 py-2 text-center text-[13px] font-semibold text-muted-foreground hover:text-foreground"
                           >
-                            Organization SSO
+                            {t("Organization SSO")}
                           </a>
                         </div>
                       ) : (
                         <a
-                          href={apiUrl("/api/auth/oidc/start")}
+                          href={lh(apiUrl("/api/auth/oidc/start"))}
                           className="mt-4 inline-flex min-h-11 items-center gap-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground"
                         >
-                          <LockKeyhole size={13} /> ORKIVA team? Sign in with
-                          Microsoft
+                          <LockKeyhole size={13} /> {t("ORKIVA team? Sign in with Microsoft")}
                         </a>
                       )}
                       {!isReferenceSandbox && (
                         <p className="mt-8 border-t border-border pt-6 text-[15px] text-foreground/80">
-                          New here?{" "}
-                          <Link href="/create-account" className="font-semibold text-accent">
-                            Create a free account
+                          {t("New here?")}{t(" ")}
+                          <Link href={lh("/create-account")} className="font-semibold text-accent">
+                            {t("Create a free account")}
                           </Link>
                         </p>
                       )}
@@ -571,10 +574,10 @@ export function AuthPage({
                     <div className="mb-3 flex items-center justify-between">
                       <div>
                         <div className="text-[14px] font-semibold">
-                          Enter by responsibility
+                          {t("Enter by responsibility")}
                         </div>
                         <div className="mt-1 text-[13px] text-muted-foreground">
-                          Each account opens a different portal and navigation.
+                          {t("Each account opens a different portal and navigation.")}
                         </div>
                       </div>
                       <Users size={18} className="text-muted-foreground" />
@@ -591,18 +594,18 @@ export function AuthPage({
                           className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition ${email === account.email ? "border-foreground/25 bg-muted" : "border-border bg-muted/50 hover:border-border hover:bg-muted"}`}
                         >
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-[13px] text-muted-foreground">
-                            {account.name
+                            {t(account.name
                               .split(" ")
                               .map((part) => part[0])
                               .join("")
-                              .slice(0, 2)}
+                              .slice(0, 2))}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-[12px] font-semibold text-foreground/80">
-                              {account.name} · {portalLabels[account.portal]}
+                              {t(account.name)} · {t(portalLabels[account.portal])}
                             </span>
                             <span className="mt-1 block truncate text-[13px] text-muted-foreground">
-                              {account.organizationName} · {account.role}
+                              {t(account.organizationName)} · {t(account.role)}
                             </span>
                           </span>
                           {email === account.email ? (
@@ -627,10 +630,10 @@ export function AuthPage({
                 className="mx-auto w-full max-w-[560px]"
               >
                 <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">
-                  Create your workspace
+                  {t("Create your workspace")}
                 </h2>
                 <p className="mt-3 text-[16px] leading-6 text-foreground/80">
-                  You become its first admin.
+                  {t("You become its first admin.")}
                 </p>
                 <div className="auth-role-doorways mt-7 grid grid-cols-3 gap-2">
                   {accountTypeOptions.map(
@@ -650,15 +653,15 @@ export function AuthPage({
                         <span className="auth-role-visual">
                           <Icon size={22} />
                         </span>
-                        <strong>{label}</strong>
-                        <small>{detail}</small>
+                        <strong>{t(label)}</strong>
+                        <small>{t(detail)}</small>
                       </button>
                     ),
                   )}
                 </div>
                 <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   <label>
-                    <span className="auth-label">Full name</span>
+                    <span className="auth-label">{t("Full name")}</span>
                     <input
                       required
                       minLength={2}
@@ -670,11 +673,11 @@ export function AuthPage({
                         }))
                       }
                       className="auth-field"
-                      placeholder="Your name"
+                      placeholder={t("Your name")}
                     />
                   </label>
                   <label>
-                    <span className="auth-label">Work email</span>
+                    <span className="auth-label">{t("Work email")}</span>
                     <input
                       required
                       type="email"
@@ -686,12 +689,12 @@ export function AuthPage({
                         }))
                       }
                       className="auth-field"
-                      placeholder="you@company.com"
+                      placeholder={t("you@company.com")}
                     />
                   </label>
                 </div>
                 <label className="mt-4 block">
-                  <span className="auth-label">Organization name</span>
+                  <span className="auth-label">{t("Organization name")}</span>
                   <input
                     required
                     minLength={2}
@@ -703,26 +706,26 @@ export function AuthPage({
                       }))
                     }
                     className="auth-field"
-                    placeholder="Company or network"
+                    placeholder={t("Company or network")}
                   />
                 </label>
                 <div className="mt-5 rounded-xl border border-border bg-muted/50 p-4 text-[12px] leading-5 text-muted-foreground">
                   <LockKeyhole size={15} className="mb-2 text-accent" />
-                  Sample workspace for testing. Live accounts confirm their email first.
+                  {t("Sample workspace for testing. Live accounts confirm their email first.")}
                 </div>
                 {error && (
                   <div
                     role="alert"
                     className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[12px] text-destructive"
                   >
-                    {error}
+                    {t(error)}
                   </div>
                 )}
                 <button
                   disabled={pending}
                   className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 py-3.5 text-[14px] font-semibold disabled:opacity-60"
                 >
-                  {pending ? "Creating workspace…" : "Create workspace"}{" "}
+                  {t(pending ? "Creating workspace…" : "Create workspace")}{t(" ")}
                   <ArrowRight size={14} />
                 </button>
               </form>

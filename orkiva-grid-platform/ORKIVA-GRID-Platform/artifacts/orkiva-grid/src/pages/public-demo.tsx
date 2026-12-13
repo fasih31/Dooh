@@ -1,3 +1,4 @@
+import { lh, t, tf } from "@/lib/site-lang";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -21,12 +22,12 @@ export function PublicDemo() {
     <PublicFrame page="demo">
       <section className="sx-hero is-plain" aria-labelledby="demo-title">
         <div className="sx-wrap sx-head is-center">
-          <span className="sx-eyebrow">Demo</span>
-          <h1 id="demo-title">Try it <em>as anyone.</em></h1>
-          <p className="sx-lead">Pick a role. Sample data, nothing real is charged.</p>
+          <span className="sx-eyebrow">{t("Demo")}</span>
+          <h1 id="demo-title">{t("Try it")} <em>{t("as anyone.")}</em></h1>
+          <p className="sx-lead">{t("Pick a role. Sample data, nothing real is charged.")}</p>
         </div>
       </section>
-      <section id="demo-perspectives" className="sx-section is-tight" aria-label="Demo roles">
+      <section id="demo-perspectives" className="sx-section is-tight" aria-label={t("Demo roles")}>
         <div className="sx-wrap">
         <ul className="sx-features cols-4" style={{ marginTop: 0 }}>
           {demoRoles.map((role) => {
@@ -35,10 +36,10 @@ export function PublicDemo() {
             return (
               <li key={role.id}>
                 <span className="sx-icon"><RoleIcon size={22} /></span>
-                <h3>{role.label}</h3>
-                <p>{role.title}</p>
-                <Link className="sx-link" style={{ marginTop: 16 }} href={href} data-testid={`launch-demo-${role.id}`}>
-                  Open <ArrowRight size={15} />
+                <h3>{t(role.label)}</h3>
+                <p>{t(role.title)}</p>
+                <Link className="sx-link" style={{ marginTop: 16 }} href={lh(href)} data-testid={`launch-demo-${role.id}`}>
+                  {t("Open")} <ArrowRight size={15} />
                 </Link>
               </li>
             );

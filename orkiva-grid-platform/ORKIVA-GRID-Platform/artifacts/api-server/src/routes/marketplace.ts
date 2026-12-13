@@ -15,6 +15,8 @@ import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal }
 import { listRegulators, setRegulatorCountries } from "../marketplace/regulators";
 import { advanceInstall, artworkFor, listInstalls, proofPhoto } from "../marketplace/installs";
 import { linkResults, linkResultsCsv, qrFor } from "../marketplace/links";
+import { pacingFor, pauseScreen, setAutoPause } from "../marketplace/pacing";
+import { einvoiceQrSvg, einvoiceXml, sendEInvoice, verifyChain } from "../marketplace/einvoice";
 import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../marketplace/insights";
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
 import {
@@ -80,6 +82,10 @@ router.get("/market/submissions", handle(async (req, _res, session) => ({ submis
 router.post("/market/submissions", handle(async (req, _res, session) => submitAd(session, body(req)), 201));
 router.post("/market/submissions/:id/cancel", handle(async (req, _res, session) => cancelSubmission(session, String(req.params.id))));
 router.post("/market/submissions/:id/decision", handle(async (req, _res, session) => decideSubmission(session, String(req.params.id), body(req))));
+// Budget pacing: how a running ad is doing per screen, pausing weak screens, and automatic pausing.
+router.get("/market/submissions/:id/pacing", handle(async (req, _res, session) => pacingFor(session, String(req.params.id))));
+router.put("/market/submissions/:id/pacing", handle(async (req, _res, session) => setAutoPause(session, String(req.params.id), body(req))));
+router.post("/market/submissions/:id/screens/:screenId/pause", handle(async (req, _res, session) => pauseScreen(session, String(req.params.id), String(req.params.screenId), body(req))));
 
 /** The file behind a submission, for the brand that sent it, the regulator and the ORKIVA team. */
 router.get("/market/creatives/:id/file", async (req, res) => {
@@ -191,6 +197,34 @@ router.get("/market/bookings", handle(async (_req, _res, session) => ({ bookings
 router.get("/market/invoices", handle(async (_req, _res, session) => ({ invoices: await listInvoices(session) })));
 router.post("/market/invoices/:id/pay", handle(async (req, _res, session) => payInvoice(session, String(req.params.id))));
 router.post("/market/invoices/:id/mark-paid", handle(async (req, _res, session) => markInvoicePaid(session, String(req.params.id), body(req))));
+// E-invoices: the UBL XML file, the ZATCA QR, sending to the tax authority, and the chain check.
+router.get("/market/invoices/:id/einvoice.xml", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return undefined;
+  try {
+    const file = await einvoiceXml(session, String(req.params.id));
+    res.setHeader("Content-Type", "application/xml; charset=utf-8");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Content-Disposition", `attachment; filename="${file.filename.replace(/[^\w.-]/g, "")}"`);
+    return res.send(file.xml);
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+router.get("/market/invoices/:id/einvoice-qr.svg", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return undefined;
+  try {
+    const svg = await einvoiceQrSvg(session, String(req.params.id));
+    res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    return res.send(svg);
+  } catch (error) {
+    return fail(res, error);
+  }
+});
+router.post("/market/invoices/:id/einvoice/send", handle(async (req, _res, session) => sendEInvoice(session, String(req.params.id))));
+router.get("/market/einvoice/chain/:country", handle(async (req, _res, session) => verifyChain(session, String(req.params.country))));
 router.get("/market/earnings", handle(async (_req, _res, session) => ownerEarnings(session)));
 router.post("/market/payouts", handle(async (req, _res, session) => requestPayout(session, body(req)), 201));
 router.post("/market/payouts/:id/decision", handle(async (req, _res, session) => decidePayout(session, String(req.params.id), body(req))));

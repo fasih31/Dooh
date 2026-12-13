@@ -1,4 +1,8 @@
 import content from './guides.json';
+import arabicContent from './guides.ar.json';
+
+/** Kept free of browser code so the API tests can load this file too; pages pass siteLang(). */
+export type SiteLang = 'en' | 'ar';
 
 /**
  * The support assistant on the public Support page. It answers only from the
@@ -11,9 +15,20 @@ export type GuideSection = { id: string; title: string; intro?: string; steps: s
 export type Guide = { id: string; path: string; audience: string; title: string; summary: string; sections: GuideSection[] };
 export type Faq = { id: string; q: string; a: string; link: string; words: string[] };
 
+/** The English guides. The Arabic website (/ar) uses guides.ar.json, which has the same ids and links. */
 export const guides = content.guides as Guide[];
 export const faqs = content.faq as Faq[];
 export const guidesUpdated = content.updated;
+
+const byLang = {
+  en: { guides, faqs, updated: content.updated },
+  ar: { guides: arabicContent.guides as Guide[], faqs: arabicContent.faq as Faq[], updated: arabicContent.updated },
+} satisfies Record<SiteLang, { guides: Guide[]; faqs: Faq[]; updated: string }>;
+
+/** The guides in the reader's language. */
+export const guidesFor = (lang: SiteLang = 'en') => byLang[lang].guides;
+export const faqsFor = (lang: SiteLang = 'en') => byLang[lang].faqs;
+export const guidesUpdatedFor = (lang: SiteLang = 'en') => byLang[lang].updated;
 
 export type SupportAnswer = {
   /** True when the guides hold an answer; false means "ask a person". */
@@ -29,14 +44,49 @@ const STOP = new Set(
   'a an and are as at be but by can do does for from have how i if in into is it its me my of on or our so that the their them then there these they this to was we what when where which who why will with you your please hi hello thanks want need get about tell know like write'.split(' '),
 );
 
+// Arabic words that say little about the question ("how", "can I", "my").
+const STOP_AR = new Set(
+  'في من الى إلى على عن مع هل كيف ماذا ما متى اين أين لماذا هذا هذه ذلك تلك انا أنا انت أنت نحن هو هي لي لك كان يكون او أو و ثم اذا إذا لو قد لا لم لن ان أن إن كل بعض اريد أريد ممكن يمكن يمكنني استطيع أستطيع عندي لدي شكرا مرحبا السلام عليكم من فضلك رجاء'.split(' ').map(normalizeArabic),
+);
+
+/** Arabic spelling varies (أ إ آ ا, ة ه, ى ي) and carries short vowels; fold them so words match. */
+function normalizeArabic(word: string): string {
+  return word
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي');
+}
+
+/** Take off "the", "and the", "with the", "for the" and the like, so "الشاشة" finds "شاشة". */
+function stemArabic(word: string): string {
+  let w = normalizeArabic(word);
+  for (const prefix of ['وال', 'بال', 'كال', 'فال', 'لل', 'ال']) {
+    if (w.startsWith(prefix) && w.length - prefix.length >= 2) {
+      w = w.slice(prefix.length);
+      break;
+    }
+  }
+  if (w.length > 3 && w.startsWith('و')) w = w.slice(1);
+  for (const suffix of ['ات', 'ون', 'ين', 'ها', 'هم', 'ه', 'ي']) {
+    if (w.length - suffix.length >= 3 && w.endsWith(suffix)) {
+      w = w.slice(0, -suffix.length);
+      break;
+    }
+  }
+  return w;
+}
+
+const isArabic = (word: string) => /[\u0600-\u06FF]/.test(word);
+
 /** Lower case, plain words, with simple endings removed so "booking" finds "book". */
 export function terms(text: string): string[] {
   return text
     .toLowerCase()
     .normalize('NFKC')
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word.length > 1 && !STOP.has(word))
-    .map(stem);
+    .filter((word) => word.length > 1 && !STOP.has(word) && !(isArabic(word) && STOP_AR.has(normalizeArabic(word))))
+    .map((word) => (isArabic(word) ? stemArabic(word) : stem(word)));
 }
 
 function stem(word: string): string {
@@ -51,6 +101,7 @@ function stem(word: string): string {
 type Words = { strong: Set<string>; medium: Set<string>; weak: Set<string> };
 type Entry = ({ kind: 'faq'; faq: Faq } | { kind: 'section'; guide: Guide; section: GuideSection }) & Words;
 
+function buildIndex(faqs: Faq[], guides: Guide[]) {
 const entries: Entry[] = [
   ...faqs.map((faq): Entry => ({ kind: 'faq', faq, strong: new Set(faq.words.flatMap(terms)), medium: new Set(terms(faq.q)), weak: new Set(terms(faq.a)) })),
   ...guides.flatMap((guide) =>
@@ -70,8 +121,14 @@ const entries: Entry[] = [
 const rarity = new Map<string, number>();
 for (const entry of entries) for (const word of new Set([...entry.strong, ...entry.medium])) rarity.set(word, (rarity.get(word) ?? 0) + 1);
 const weight = (word: string) => 1 + Math.log(entries.length / (rarity.get(word) ?? 1)) / Math.log(entries.length);
+return { entries, weight };
+}
 
-function score(entry: Entry, asked: string[]): number {
+type Index = ReturnType<typeof buildIndex>;
+const indexes: Partial<Record<SiteLang, Index>> = {};
+const indexFor = (lang: SiteLang): Index => (indexes[lang] ??= buildIndex(byLang[lang].faqs, byLang[lang].guides));
+
+function score(entry: Entry, asked: string[], weight: (word: string) => number): number {
   let total = 0;
   let body = 0;
   for (const word of asked) {
@@ -87,10 +144,16 @@ function score(entry: Entry, asked: string[]): number {
 
 const MAX_QUESTION = 300;
 
-export function answerQuestion(question: string): SupportAnswer {
+const NOT_FOUND: Record<SiteLang, string> = {
+  en: "I couldn't find that in our guides. Try other words, or send your question to the ORKIVA team and a person will reply by email.",
+  ar: 'لم أجد ذلك في أدلتنا. جرّب كلمات أخرى، أو أرسل سؤالك إلى فريق ORKIVA وسيرد عليك أحد أفراد الفريق بالبريد الإلكتروني.',
+};
+
+export function answerQuestion(question: string, lang: SiteLang = 'en'): SupportAnswer {
+  const { entries, weight } = indexFor(lang);
   const asked = [...new Set(terms(question.slice(0, MAX_QUESTION)))];
   const ranked = entries
-    .map((entry) => ({ entry, score: score(entry, asked) }))
+    .map((entry) => ({ entry, score: score(entry, asked, weight) }))
     .filter((item) => item.score >= 2)
     .sort((a, b) => b.score - a.score);
   const related = ranked.slice(1, 4).map(({ entry }) => linkOf(entry));
@@ -98,13 +161,13 @@ export function answerQuestion(question: string): SupportAnswer {
   if (!best)
     return {
       found: false,
-      text: "I couldn't find that in our guides. Try other words, or send your question to the ORKIVA team and a person will reply by email.",
+      text: NOT_FOUND[lang],
       related: [],
     };
   if (best.kind === 'faq') return { found: true, text: best.faq.a, link: linkOf(best), related: dedupe(related, best.faq.link) };
   return {
     found: true,
-    text: best.section.intro ?? `Here's how, from the ${best.guide.title.toLowerCase()}:`,
+    text: best.section.intro ?? (lang === 'ar' ? `إليك الطريقة، من ${best.guide.title}:` : `Here's how, from the ${best.guide.title.toLowerCase()}:`),
     steps: best.section.steps,
     link: linkOf(best),
     related: dedupe(related, `${best.guide.path}#${best.section.id}`),
