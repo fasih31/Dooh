@@ -123,3 +123,16 @@ export function notifyCompanyCheckDecided(check: StoredRecord<CompanyCheck>) {
   return send(async () => (await emailsForOrganization(check.organizationId, check.data.kind === "brand" ? [...BRAND_PORTALS] : [...OWNER_PORTALS]))
     .map((to) => emails.companyCheckDecided(to, check.status === "verified", check.data.decision?.note ?? "", check.data.kind)));
 }
+
+/** The ORKIVA team hears when a brand asks for a refund. */
+export function notifyRefundRequested(brand: string, title: string, reason: string, amount: string) {
+  return send(async () => {
+    const team = (await membersWithRole(TEAM_REVIEWERS)).filter((member) => member.organizationId.startsWith("org-orkiva")).map((member) => member.email);
+    return [...new Set(team)].map((to) => emails.refundRequested(to, brand, title, reason, amount));
+  });
+}
+
+/** The brand hears when its refund request is refused. An approval sends the credit note email instead. */
+export function notifyRefundRefused(organizationId: string, title: string, note: string) {
+  return send(async () => (await emailsForOrganization(organizationId, [...BRAND_PORTALS])).map((to) => emails.refundRefused(to, title, note)));
+}

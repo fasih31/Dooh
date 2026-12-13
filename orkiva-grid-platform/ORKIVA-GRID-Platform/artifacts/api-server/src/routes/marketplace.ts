@@ -22,6 +22,9 @@ import { einvoiceQrSvg, einvoiceXml, sendEInvoice, verifyChain } from "../market
 import { issueCreditNote, listCreditNotes } from "../marketplace/credit-notes";
 import { myTaxDetails, setMyTaxDetails } from "../marketplace/tax-details";
 import { companyCheckFile, decideCompanyCheck, listCompanyChecks, myCompanyCheck, sendCompanyCheck, setCheckSettings } from "../marketplace/company-checks";
+import { availabilityFor, closeDays, openDays, screenCalendar } from "../marketplace/availability";
+import { bulkScreens } from "../marketplace/bulk-screens";
+import { decideRefund, listRefunds, refundEstimate, requestRefund } from "../marketplace/refunds";
 import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../marketplace/insights";
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
 import {
@@ -242,6 +245,15 @@ router.get("/market/credit-notes", handle(async (_req, _res, session) => ({ cred
 router.post("/market/invoices/:id/credit-notes", handle(async (req, _res, session) => issueCreditNote(session, String(req.params.id), body(req)), 201));
 router.get("/market/tax-details", handle(async (_req, _res, session) => myTaxDetails(session)));
 router.put("/market/tax-details", handle(async (req, _res, session) => setMyTaxDetails(session, body(req))));
+router.post("/market/screens/bulk", handle(async (req, _res, session) => bulkScreens(session, body(req))));
+router.get("/market/screens/:id/calendar", handle(async (req, _res, session) => screenCalendar(session, String(req.params.id), req.query.month)));
+router.post("/market/screens/:id/closed-days", handle(async (req, _res, session) => closeDays(session, String(req.params.id), body(req)), 201));
+router.delete("/market/screens/:id/closed-days/:blockId", handle(async (req, _res, session) => openDays(session, String(req.params.id), String(req.params.blockId))));
+router.post("/market/availability", handle(async (req, _res, session) => availabilityFor(session, body(req))));
+router.get("/market/invoices/:id/refund-estimate", handle(async (req, _res, session) => refundEstimate(session, String(req.params.id))));
+router.post("/market/invoices/:id/refund-request", handle(async (req, _res, session) => requestRefund(session, String(req.params.id), body(req)), 201));
+router.get("/market/refund-requests", handle(async (_req, _res, session) => ({ requests: await listRefunds(session) })));
+router.post("/market/refund-requests/:id/decision", handle(async (req, _res, session) => decideRefund(session, String(req.params.id), body(req))));
 router.get("/market/company-check", handle(async (_req, _res, session) => myCompanyCheck(session)));
 router.put("/market/company-check", handle(async (req, _res, session) => sendCompanyCheck(session, body(req))));
 router.get("/market/company-checks", handle(async (_req, _res, session) => listCompanyChecks(session)));
