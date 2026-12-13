@@ -1,0 +1,81 @@
+# Render Blueprint for the private ORKIVA test site (free plans, Frankfurt).
+# The website asks for a site password; the API keeps its own sign-in.
+# Values marked sync: false are set once in Render and never stored in this repository.
+databases:
+  - name: orkiva-test-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"
+    databaseName: orkiva_test_db
+    user: orkiva_test_db_user
+
+services:
+  - type: web
+    name: orkiva-test-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: test-site
+    rootDir: orkiva-grid-platform/ORKIVA-GRID-Platform
+    dockerfilePath: ./deploy/onprem/Dockerfile.api
+    dockerContext: .
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ORKIVA_ENVIRONMENT
+        value: production
+      - key: ORKIVA_REFERENCE_BUILD
+        value: "false"
+      - key: ORKIVA_SEED_DEMO
+        value: "false"
+      - key: ORKIVA_AUTO_MIGRATE
+        value: "true"
+      - key: ORKIVA_AI_DISABLED
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: orkiva-test-db
+          property: connectionString
+      - key: DB_SSL
+        value: "false"
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: ORKIVA_TRUST_PROXY
+        value: "3"
+      - key: ORKIVA_SESSION_SECRET
+        generateValue: true
+      - key: ORKIVA_APPROVAL_SIGNING_KEY
+        sync: false
+      - key: ORKIVA_ALLOWED_ORIGINS
+        sync: false
+      - key: PUBLIC_SITE_URL
+        sync: false
+      - key: PUBLIC_API_URL
+        sync: false
+      - key: ORKIVA_ADMIN_EMAIL
+        sync: false
+      - key: ORKIVA_ADMIN_NAME
+        value: ORKIVA Admin
+
+  - type: web
+    name: orkiva-test-web
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: test-site
+    rootDir: orkiva-grid-platform/ORKIVA-GRID-Platform
+    dockerfilePath: ./deploy/test-site/Dockerfile.web
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: PUBLIC_SITE_URL
+        sync: false
+      - key: API_UPSTREAM
+        sync: false
+      - key: API_HOST
+        sync: false
+      - key: SITE_USER
+        value: orkiva
+      - key: SITE_PASSWORD
+        sync: false
