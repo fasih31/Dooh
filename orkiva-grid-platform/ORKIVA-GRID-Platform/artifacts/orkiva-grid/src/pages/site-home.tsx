@@ -1,0 +1,495 @@
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  ArrowRight,
+  ArrowUp,
+  BadgeCheck,
+  BarChart3,
+  Building2,
+  Check,
+  Gamepad2,
+  Landmark,
+  MapPin,
+  Maximize2,
+  Plane,
+  Route,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  TrainFront,
+  TrendingUp,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { Link, useLocation } from "wouter";
+import { apiUrl } from "@/lib/api-url";
+import { CITIES, cityOf } from "@/lib/cities";
+import { CountUp, ScreenScene, useTypedPlaceholder } from "@/components/motion";
+import { ControlRoom, HeroCards, NetworkMap, ProductShowcase } from "./site-showcase";
+
+/**
+ * The home page, built like a marketplace: a photo hero with the AI ask box,
+ * places and screens to browse, the network on a map, the product in four
+ * steps, the two sides, and the government's part. Few words, many pictures.
+ */
+
+const IMG = {
+  home: "/images/hfd-all-home-v1.jpg",
+  city: "/images/orkiva-grid-city-network-v1.jpg",
+  brand: "/images/hfd-all-advertiser-v1.jpg",
+  owner: "/images/hfd-all-publisher-v1.jpg",
+};
+
+export type HomeSite = {
+  id: string;
+  name: string;
+  venue: string;
+  location: string;
+  category?: string;
+  dailyViews?: number;
+  size?: string;
+  resolution?: string;
+  orientation?: string;
+  availability?: string;
+  latitude?: number;
+  longitude?: number;
+  country?: string;
+  building?: string;
+};
+
+function usePublicSites() {
+  const [sites, setSites] = useState<HomeSite[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(apiUrl("/api/public/marketplace"), { headers: { accept: "application/json" }, signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => setSites(Array.isArray(data?.sites) ? data.sites : []))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+  return sites;
+}
+
+const compact = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M` : n >= 1000 ? `${Math.round(n / 1000).toLocaleString("en-GB")}k` : Math.round(n).toString());
+
+function Words({ text }: { text: string }) {
+  return (
+    <span className="ox-words">
+      <span className="sr-only">{text}</span>
+      {text.split(" ").map((word, i) => (
+        <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>
+          {word}
+          {" "}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const IDEAS = ["A new game for teens in Riyadh", "My café, near offices, mornings", "A sale in Dubai malls next week"];
+const IDEAS_LONG = [
+  "A new mobile game for teens 12 to 17 in Riyadh, 20,000 SAR",
+  "My café in Business Bay, office workers, weekday mornings",
+  "Winter sale in Dubai malls next week, families, 15,000 AED",
+];
+
+/* ---------- hero ---------- */
+
+function Hero({ sites }: { sites: HomeSite[] }) {
+  const [, navigate] = useLocation();
+  const [text, setText] = useState("");
+  const [focused, setFocused] = useState(false);
+  const typed = useTypedPlaceholder(IDEAS_LONG, !text && !focused, "What are you advertising, who for, and your budget?");
+  const views = sites.reduce((sum, site) => sum + (site.dailyViews ?? 0), 0);
+  // Keep their words for after sign-up: the brand home opens with them in the box.
+  const go = (words: string) => {
+    try { if (words.trim()) localStorage.setItem("orkiva.ask", words.trim().slice(0, 2000)); } catch { /* private mode */ }
+    navigate("/create-account");
+  };
+  return (
+    <section className="hm-hero" aria-labelledby="home-heading">
+      <img className="hm-hero-bg" src={IMG.city} alt="" fetchPriority="high" />
+      <div className="hm-hero-shade" aria-hidden />
+      <div className="hm-hero-scan" aria-hidden />
+      <div className="sx-wrap hm-hero-grid">
+        <div className="hm-hero-copy">
+          <span className="hm-pill">
+            <i className="hm-live" aria-hidden />
+            {sites.length ? `${sites.length} screens open for booking` : "Screens across the UAE and Saudi Arabia"}
+          </span>
+          <h1 id="home-heading"><Words text="Your ad on city screens." /></h1>
+          <p className="hm-hero-line ox-rise" style={{ "--d": "380ms" } as CSSProperties}>Malls, roads, metros and airports. Tell us who to reach, and AI picks the screens.</p>
+          <form className="hm-ask ox-rise" style={{ "--d": "520ms" } as CSSProperties} onSubmit={(e) => { e.preventDefault(); go(text); }}>
+            <Sparkles size={18} className="hm-ask-icon" aria-hidden />
+            <textarea
+              rows={2}
+              value={text}
+              maxLength={2000}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(text); } }}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              placeholder={typed}
+              aria-label="What you want to advertise"
+            />
+            <button type="submit" aria-label="Plan it" disabled={!text.trim()}><ArrowUp size={18} /></button>
+          </form>
+          <div className="hm-chips ox-rise" style={{ "--d": "640ms" } as CSSProperties}>
+            {IDEAS.map((idea) => <button key={idea} type="button" onClick={() => setText(idea)}>{idea}</button>)}
+          </div>
+          <div className="hm-hero-actions ox-rise" style={{ "--d": "740ms" } as CSSProperties}>
+            <Link className="pg-button sx-btn hm-btn-light" href="/create-account" data-testid="home-start-advertising">Start advertising <ArrowRight size={16} /></Link>
+            <Link className="hm-btn-glass" href="/create-account?as=publisher" data-testid="home-list-screens">List your screens</Link>
+          </div>
+        </div>
+        <HeroCards views={views} />
+      </div>
+    </section>
+  );
+}
+
+/* ---------- numbers under the hero ---------- */
+
+function Stats({ sites }: { sites: HomeSite[] }) {
+  const people = sites.reduce((sum, site) => sum + (site.dailyViews ?? 0), 0);
+  const cities = new Set(sites.map((site) => cityOf(site) ?? site.location)).size;
+  const cells: Array<[LucideIcon, ReactNode, string, string]> = sites.length
+    ? [
+        [Building2, <CountUp value={sites.length} />, "screens open now", "violet"],
+        [Users, people ? <CountUp value={people} format={compact} /> : "–", "people pass them a day", "teal"],
+        [MapPin, <CountUp value={cities} />, cities === 1 ? "city" : "cities", "amber"],
+        [Wallet, "0", "to pay if refused", "pink"],
+      ]
+    : [
+        [Sparkles, "2 min", "to plan and price", "violet"],
+        [Building2, "1 day", "shortest booking", "teal"],
+        [MapPin, "2", "countries", "amber"],
+        [Wallet, "0", "to pay if refused", "pink"],
+      ];
+  return (
+    <div className="sx-wrap">
+      <div className="hm-stats" data-testid={sites.length ? "home-stats" : undefined}>
+        {cells.map(([Icon, value, label, tone]) => (
+          <div key={label} className={`is-${tone}`}>
+            <span className="hm-stat-icon"><Icon size={18} /></span>
+            <span><b>{value}</b><small>{label}</small></span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- browse by place ---------- */
+
+const PLACES: Array<[string, string, LucideIcon, string]> = [
+  ["Malls", "mall", ShoppingBag, "Mall"],
+  ["Roadside", "road", Route, "Roadside"],
+  ["Airports", "airport", Plane, "Airport"],
+  ["Metro", "metro", TrainFront, "Metro station"],
+  ["Family and play", "play", Gamepad2, "Kids play area"],
+  ["Offices", "office", Building2, "Office tower"],
+];
+
+const matches = (site: HomeSite, word: string) =>
+  [site.venue, site.category, site.name, site.building].filter(Boolean).join(" ").toLowerCase().includes(word);
+
+function Places({ sites }: { sites: HomeSite[] }) {
+  return (
+    <section className="hm-section" aria-labelledby="places-heading">
+      <div className="sx-wrap">
+        <div className="hm-head">
+          <div>
+            <span className="sx-eyebrow">Browse by place</span>
+            <h2 id="places-heading">Where should your ad play?</h2>
+          </div>
+        </div>
+        <div className="hm-places">
+          {PLACES.map(([label, word, Icon, venue], i) => {
+            const count = sites.filter((site) => matches(site, word)).length;
+            return (
+              <Link key={label} href={`/marketplace?q=${word}`} className="hm-place ox-reveal" style={{ "--i": i } as CSSProperties}>
+                <ScreenScene id={`place-${word}-7`} venue={venue} className="hm-place-scene" />
+                <span className="hm-place-shade" aria-hidden />
+                <span className="hm-place-icon"><Icon size={18} /></span>
+                <span className="hm-place-text"><b>{label}</b><small>{count ? `${count} ${count === 1 ? "screen" : "screens"}` : "Browse"}</small></span>
+                <ArrowRight size={16} className="hm-place-go" />
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- popular screens ---------- */
+
+const TABS = ["All", "Dubai", "Abu Dhabi", "Riyadh", "Jeddah"];
+
+function ScreenCard({ site }: { site: HomeSite }) {
+  const full = /fully booked/i.test(site.availability ?? "");
+  const city = cityOf(site);
+  return (
+    <Link href={`/marketplace?q=${encodeURIComponent(site.name)}`} className="hm-card" data-testid={`home-screen-${site.id}`}>
+      <span className="hm-card-media">
+        <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={`${site.name}, ${site.venue} screen`} />
+        <span className={`hm-tag ${full ? "is-muted" : ""}`}>{full ? "Fully booked" : <><i className="hm-live" aria-hidden /> Free to book</>}</span>
+        {city && <span className="hm-tag is-right">{city}</span>}
+      </span>
+      <span className="hm-card-body">
+        <b>{site.name}</b>
+        <small><MapPin size={12} /> {[site.building, site.location].filter(Boolean).join(", ")}</small>
+        <span className="hm-card-facts">
+          <span><Users size={13} /> {site.dailyViews ? `${compact(site.dailyViews)} a day` : site.venue}</span>
+          {site.size && <span><Maximize2 size={13} /> {site.size}</span>}
+        </span>
+        <span className="hm-card-cta">See dates and price <ArrowRight size={14} /></span>
+      </span>
+    </Link>
+  );
+}
+
+function PopularScreens({ sites }: { sites: HomeSite[] }) {
+  const [tab, setTab] = useState("All");
+  const shown = useMemo(
+    () => sites
+      .filter((site) => tab === "All" || cityOf(site) === tab)
+      .slice()
+      .sort((a, b) => (b.dailyViews ?? 0) - (a.dailyViews ?? 0))
+      .slice(0, 8),
+    [sites, tab],
+  );
+  if (!sites.length) return null;
+  return (
+    <section className="hm-section is-tint" aria-labelledby="popular-heading">
+      <div className="sx-wrap">
+        <div className="hm-head">
+          <div>
+            <span className="sx-eyebrow"><i className="hm-live" aria-hidden /> Open for booking</span>
+            <h2 id="popular-heading">Popular screens</h2>
+          </div>
+          <Link className="hm-more" href="/marketplace" data-testid="home-see-screens">See every screen <ArrowRight size={15} /></Link>
+        </div>
+        <div className="hm-tabs-row" role="tablist" aria-label="City">
+          {TABS.map((name) => {
+            const count = name === "All" ? sites.length : sites.filter((s) => cityOf(s) === name).length;
+            return (
+              <button key={name} type="button" role="tab" aria-selected={tab === name} className={tab === name ? "is-active" : ""} onClick={() => setTab(name)} disabled={!count}>
+                {name} <small>{count}</small>
+              </button>
+            );
+          })}
+        </div>
+        <div className="hm-cards" key={tab}>
+          {shown.map((site) => <ScreenCard key={site.id} site={site} />)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- the network on a map ---------- */
+
+function Network({ sites }: { sites: HomeSite[] }) {
+  const pins = sites
+    .filter((s) => typeof s.latitude === "number" && typeof s.longitude === "number")
+    .map((s) => ({ lat: s.latitude!, lng: s.longitude!, state: /fully booked/i.test(s.availability ?? "") ? ("waiting" as const) : ("live" as const) }));
+  const shownPins = pins.length ? pins : CITIES.map((c) => ({ lat: c.lat, lng: c.lng }));
+  const rows = CITIES.map((city) => [city.name, sites.filter((s) => cityOf(s) === city.name).length, city.country] as const)
+    .filter(([, n]) => n > 0 || !sites.length)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6);
+  const top = Math.max(1, ...rows.map(([, n]) => n));
+  return (
+    <section className="hm-section hm-network" aria-labelledby="network-heading">
+      <div className="sx-wrap hm-network-grid">
+        <div className="hm-network-map ox-reveal">
+          <NetworkMap pins={shownPins} label={`Map of ${sites.length || "the"} screens across the UAE, Saudi Arabia and Qatar`} />
+        </div>
+        <div className="hm-network-side">
+          <span className="sx-eyebrow">The network</span>
+          <h2 id="network-heading">One booking. Two countries.</h2>
+          <ul className="hm-city-list">
+            {rows.map(([name, n, country]) => (
+              <li key={name}>
+                <Link href={`/marketplace?city=${encodeURIComponent(name)}`}>
+                  <span className="hm-flag">{country}</span>
+                  <b>{name}</b>
+                  <span className="hm-city-bar"><span style={{ width: `${sites.length ? (n / top) * 100 : 40}%` }} /></span>
+                  <small>{sites.length ? n : ""}</small>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- how it works ---------- */
+
+const HOW: Array<[LucideIcon, string, string]> = [
+  [Sparkles, "Say who to reach", "Age, city and budget."],
+  [MapPin, "Pick screens and dates", "See each screen and the full price."],
+  [BadgeCheck, "Approved, paid, playing", "Pay once the government says yes."],
+];
+
+function HowItWorks() {
+  return (
+    <section className="hm-section hm-dark" id="how-it-works" aria-labelledby="how-heading">
+      <div className="hm-dark-glow" aria-hidden />
+      <div className="sx-wrap">
+        <div className="hm-head is-center">
+          <div>
+            <span className="sx-eyebrow">How it works</span>
+            <h2 id="how-heading">From idea to on-screen.</h2>
+          </div>
+        </div>
+        <ol className="hm-how">
+          {HOW.map(([Icon, title, line], i) => (
+            <li key={title}>
+              <span className="hm-how-n">{i + 1}</span>
+              <Icon size={18} />
+              <span><b>{title}</b><small>{line}</small></span>
+            </li>
+          ))}
+        </ol>
+        <ProductShowcase />
+      </div>
+    </section>
+  );
+}
+
+/* ---------- the two sides ---------- */
+
+function Sides() {
+  return (
+    <section className="hm-section" aria-labelledby="sides-heading">
+      <div className="sx-wrap">
+        <div className="hm-head">
+          <div>
+            <span className="sx-eyebrow">Who it's for</span>
+            <h2 id="sides-heading">Two sides. One marketplace.</h2>
+          </div>
+        </div>
+        <div className="hm-sides">
+          <article className="hm-side">
+            <figure>
+              <img src={IMG.brand} alt="People walking past a large advertising screen at night" loading="lazy" decoding="async" />
+              <div className="hm-side-chip" aria-hidden>
+                <span className="hm-ok"><Check size={14} /></span>
+                <span><b>Booked</b><small>3 screens · 7 days</small></span>
+              </div>
+            </figure>
+            <div className="hm-side-body">
+              <h3>For brands and agencies</h3>
+              <ul>
+                <li><Sparkles size={15} /> AI picks screens for your audience</li>
+                <li><Wallet size={15} /> Pay only after approval</li>
+                <li><BarChart3 size={15} /> Results for every screen</li>
+              </ul>
+              <Link className="pg-button sx-btn" href="/create-account">Start advertising <ArrowRight size={15} /></Link>
+            </div>
+          </article>
+          <article className="hm-side">
+            <figure>
+              <img src={IMG.owner} alt="Technicians setting up a digital screen at sunset" loading="lazy" decoding="async" />
+              <div className="hm-side-chip is-earn" aria-hidden>
+                <span className="hm-earn-head"><small>Earned this month</small><b>AED 42,300</b><em><TrendingUp size={12} /> 18%</em></span>
+                <span className="hm-earn-bars">{[40, 55, 48, 70, 62, 84, 92].map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}</span>
+              </div>
+            </figure>
+            <div className="hm-side-body">
+              <h3>For screen owners</h3>
+              <ul>
+                <li><Building2 size={15} /> List a screen in minutes</li>
+                <li><ShieldCheck size={15} /> Brands pay before ads play</li>
+                <li><Wallet size={15} /> Keep 85% of every booking</li>
+              </ul>
+              <Link className="pg-button sx-btn" href="/create-account?as=publisher">List your screens <ArrowRight size={15} /></Link>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- the government's part ---------- */
+
+function Government({ sites }: { sites: HomeSite[] }) {
+  const pins = sites
+    .filter((s) => s.country === "AE" && typeof s.latitude === "number" && typeof s.longitude === "number")
+    .map((s, i) => ({ lat: s.latitude!, lng: s.longitude!, state: i % 9 === 4 ? ("waiting" as const) : ("live" as const) }));
+  return (
+    <section className="hm-section hm-gov" aria-labelledby="gov-heading">
+      <img className="hm-gov-bg" src={IMG.home} alt="" loading="lazy" decoding="async" />
+      <div className="hm-gov-shade" aria-hidden />
+      <div className="sx-wrap hm-gov-grid">
+        <div>
+          <span className="hm-pill"><Landmark size={14} /> For governments</span>
+          <h2 id="gov-heading">Every screen licensed. Every ad approved.</h2>
+          <ul className="hm-gov-points">
+            <li><b>30%</b><span>of platform fees to the government</span></li>
+            <li><b>100%</b><span>of ads approved before they play</span></li>
+            <li><b>0</b><span>middlemen between brand and owner</span></li>
+          </ul>
+          <div className="hm-hero-actions">
+            <Link className="pg-button sx-btn hm-btn-light" href="/government/uae" data-testid="home-government-uae">UAE pitch <ArrowRight size={15} /></Link>
+            <Link className="hm-btn-glass" href="/government/saudi" data-testid="home-government-saudi">Saudi Arabia pitch</Link>
+          </div>
+        </div>
+        <ControlRoom country="AE" pins={pins} compact />
+      </div>
+    </section>
+  );
+}
+
+/* ---------- questions ---------- */
+
+const FAQ: Array<[string, string]> = [
+  ["When do I pay?", "After the government approves your ad, and before it starts."],
+  ["What if my ad is refused?", "You pay nothing. You see why and can send a new version."],
+  ["Which countries?", "The UAE and Saudi Arabia."],
+  ["How do screen owners get paid?", "After each booking, minus the ORKIVA commission."],
+];
+
+function Questions() {
+  return (
+    <section className="hm-section" id="questions" aria-labelledby="faq-heading">
+      <div className="sx-wrap hm-faq">
+        <div>
+          <span className="sx-eyebrow">Questions</span>
+          <h2 id="faq-heading">Good to know.</h2>
+        </div>
+        <div className="sx-qa">
+          {FAQ.map(([q, a]) => (
+            <details key={q}>
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function HomePage() {
+  const sites = usePublicSites();
+  return (
+    <div className="hm-home">
+      <Hero sites={sites} />
+      <Stats sites={sites} />
+      <Places sites={sites} />
+      <PopularScreens sites={sites} />
+      <Network sites={sites} />
+      <HowItWorks />
+      <Sides />
+      <Government sites={sites} />
+      <Questions />
+    </div>
+  );
+}

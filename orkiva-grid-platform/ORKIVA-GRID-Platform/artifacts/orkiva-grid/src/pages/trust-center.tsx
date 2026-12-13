@@ -69,7 +69,7 @@ export function TrustCenter() {
     );
   if (!state)
     return (
-      <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-5 text-[11px] text-destructive">
+      <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-5 text-[13px] text-destructive">
         Trust state could not be loaded.
       </div>
     );
@@ -87,24 +87,24 @@ export function TrustCenter() {
     <div className="mx-auto max-w-[1180px] space-y-6">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <div className="font-mono text-[9px] uppercase tracking-[.18em] text-muted-foreground">
+          <div className="text-[12px] font-medium text-muted-foreground">
             Trust center / privacy, security, and AI authority
           </div>
-          <h1 className="mt-2 text-[clamp(30px,4vw,48px)] font-extrabold tracking-[-.06em]">
+          <h1 className="mt-2 text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
             Operational trust, with honest boundaries.
           </h1>
-          <p className="mt-3 max-w-3xl text-[11px] leading-5 text-muted-foreground">
+          <p className="mt-3 max-w-3xl text-[13px] leading-5 text-muted-foreground">
             The Minimal-Use Commitment is executable policy. Local enforcement
             is separated from identity, payments, hosting, and security controls
             that still require production commissioning.
           </p>
         </div>
         <div className="rounded-xl border border-card-border bg-card px-4 py-3 shadow-sm">
-          <div className="font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground">
+          <div className="text-[12px] text-muted-foreground">
             Current authority
           </div>
-          <div className="mt-1 text-[11px] font-bold">{identity.name}</div>
-          <div className="mt-0.5 text-[9px] text-primary">{role}</div>
+          <div className="mt-1 text-[13px] font-semibold">{identity.name}</div>
+          <div className="mt-0.5 text-[12px] text-primary">{role}</div>
         </div>
       </header>
 
@@ -115,7 +115,7 @@ export function TrustCenter() {
             onClick={() => setTab(item)}
             data-testid={`button-trust-${item.toLowerCase().replace(/ /g, "-")}`}
             className={cn(
-              "shrink-0 rounded-lg px-3.5 py-2 text-[10px] font-bold",
+              "shrink-0 rounded-lg px-3.5 py-2 text-[13px] font-semibold",
               tab === item
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-secondary",
@@ -179,17 +179,17 @@ export function TrustCenter() {
               <div className="border-t border-border p-5">
                 <Link
                   href="/screenos/control"
-                  className="text-[10px] font-bold text-primary"
+                  className="text-[13px] font-semibold text-primary"
                 >
                   Open executable AI policies and authority ledger →
                 </Link>
               </div>
             </section>
             <section className="rounded-xl border border-sidebar-border bg-sidebar p-5 text-sidebar-foreground">
-              <div className="font-mono text-[8px] uppercase tracking-[.16em] text-sidebar-primary">
+              <div className="text-[12px] text-sidebar-primary">
                 Commissioning boundary
               </div>
-              <h2 className="mt-2 text-[17px] font-extrabold">
+              <h2 className="mt-2 text-[17px] font-semibold">
                 Local proof is not production certification.
               </h2>
               <div className="mt-5 space-y-3">
@@ -201,14 +201,14 @@ export function TrustCenter() {
                       className="rounded-lg border border-sidebar-border bg-sidebar-accent/35 p-3"
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-[10px] font-bold">
+                        <span className="text-[13px] font-semibold">
                           {item.control}
                         </span>
-                        <span className="rounded-full bg-amber-500/15 px-2 py-1 font-mono text-[8px] text-amber-300">
+                        <span className="rounded-full bg-amber-500/15 px-2 py-1 text-[12px] text-amber-300">
                           PENDING
                         </span>
                       </div>
-                      <p className="mt-2 text-[9px] leading-4 text-sidebar-foreground/55">
+                      <p className="mt-2 text-[12px] leading-4 text-sidebar-foreground/55">
                         {item.detail}
                       </p>
                     </div>
@@ -231,12 +231,12 @@ export function TrustCenter() {
                 key={item.id}
                 className="grid gap-2 border-t border-border px-5 py-4 first:border-0 sm:grid-cols-[80px_1fr_auto] sm:items-center"
               >
-                <span className="font-mono text-[10px] text-primary">
+                <span className="text-[13px] text-primary">
                   {item.id}
                 </span>
                 <div>
-                  <div className="text-[11px] font-bold">{item.commitment}</div>
-                  <p className="mt-1 text-[9px] leading-4 text-muted-foreground">
+                  <div className="text-[13px] font-semibold">{item.commitment}</div>
+                  <p className="mt-1 text-[12px] leading-4 text-muted-foreground">
                     {item.detail}
                   </p>
                 </div>
@@ -250,15 +250,15 @@ export function TrustCenter() {
                 <Scale size={18} />
               </span>
               <div>
-                <div className="font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground">
+                <div className="text-[12px] text-muted-foreground">
                   AI Terms
                 </div>
-                <div className="mt-1 text-[12px] font-bold">
+                <div className="mt-1 text-[12px] font-semibold">
                   {state.trust.aiTerms.version}
                 </div>
               </div>
             </div>
-            <div className="mt-5 rounded-lg bg-secondary/45 p-4 text-[10px] leading-5 text-muted-foreground">
+            <div className="mt-5 rounded-lg bg-secondary/45 p-4 text-[13px] leading-5 text-muted-foreground">
               Acceptance records the organization’s reference-workspace
               acknowledgement. It does not replace production legal execution,
               identity verification, or signed customer terms.
@@ -271,7 +271,7 @@ export function TrustCenter() {
                 disabled={accepted || !canAccept}
                 className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]"
               />
-              <span className="text-[10px] leading-5">
+              <span className="text-[13px] leading-5">
                 <b>I accept the current AI Terms and MUC.</b>
                 <span className="block text-muted-foreground">
                   I have authority for this workspace.
@@ -284,7 +284,7 @@ export function TrustCenter() {
                 accepted || !canAccept || !confirmed || termsMutation.isPending
               }
               data-testid="button-accept-ai-terms"
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground disabled:opacity-40"
+              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-40"
             >
               {termsMutation.isPending && (
                 <Loader2 size={13} className="animate-spin" />
@@ -299,7 +299,7 @@ export function TrustCenter() {
               <ErrorText>{termsMutation.error.message}</ErrorText>
             )}
             {accepted && (
-              <div className="mt-4 flex gap-2 rounded-lg border border-emerald-600/20 bg-emerald-500/10 p-3 text-[9px] text-emerald-800 dark:text-emerald-200">
+              <div className="mt-4 flex gap-2 rounded-lg border border-emerald-600/20 bg-emerald-500/10 p-3 text-[12px] text-emerald-800 dark:text-emerald-200">
                 <Check size={14} />
                 Accepted by {state.trust.aiTerms.acceptedBy}.
               </div>
@@ -332,15 +332,15 @@ export function TrustCenter() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[8px] text-muted-foreground">
+                    <span className="text-[12px] text-muted-foreground">
                       {item.id}
                     </span>
                     <State value={item.state} />
                   </div>
-                  <h2 className="mt-2 text-[14px] font-extrabold">
+                  <h2 className="mt-2 text-[14px] font-semibold">
                     {item.control}
                   </h2>
-                  <p className="mt-2 text-[10px] leading-5 text-muted-foreground">
+                  <p className="mt-2 text-[13px] leading-5 text-muted-foreground">
                     {item.detail}
                   </p>
                 </div>
@@ -358,7 +358,7 @@ export function TrustCenter() {
           />
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left">
-              <thead className="bg-secondary/35 font-mono text-[8px] uppercase tracking-[.12em] text-muted-foreground">
+              <thead className="bg-secondary/35 text-[12px] text-muted-foreground">
                 <tr>
                   {[
                     "Source",
@@ -377,16 +377,16 @@ export function TrustCenter() {
                 {state.trust.dataInventory.map((item) => (
                   <tr
                     key={item.source}
-                    className="border-t border-border text-[10px]"
+                    className="border-t border-border text-[13px]"
                   >
-                    <td className="px-5 py-4 font-bold">{item.source}</td>
+                    <td className="px-5 py-4 font-semibold">{item.source}</td>
                     <td className="px-5 py-4 text-muted-foreground">
                       {item.purpose}
                     </td>
                     <td className="px-5 py-4 text-muted-foreground">
                       {item.identity}
                     </td>
-                    <td className="px-5 py-4 font-mono text-[9px]">
+                    <td className="px-5 py-4 text-[12px]">
                       {item.retention}
                     </td>
                     <td className="px-5 py-4 text-muted-foreground">
@@ -456,7 +456,7 @@ export function TrustCenter() {
                 onClick={() => requestMutation.mutate(requestForm)}
                 disabled={requestMutation.isPending}
                 data-testid="button-submit-privacy-request"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground disabled:opacity-40"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-40"
               >
                 {requestMutation.isPending && (
                   <Loader2 size={13} className="animate-spin" />
@@ -467,7 +467,7 @@ export function TrustCenter() {
                 <ErrorText>{requestMutation.error.message}</ErrorText>
               )}
               {requestMutation.isSuccess && (
-                <div className="flex gap-2 rounded-lg border border-emerald-600/20 bg-emerald-500/10 p-3 text-[9px] text-emerald-800 dark:text-emerald-200">
+                <div className="flex gap-2 rounded-lg border border-emerald-600/20 bg-emerald-500/10 p-3 text-[12px] text-emerald-800 dark:text-emerald-200">
                   <Check size={14} />
                   Request persisted and added to the authority ledger.
                 </div>
@@ -485,20 +485,20 @@ export function TrustCenter() {
                 className="grid gap-3 border-t border-border px-5 py-4 first:border-0 md:grid-cols-[1fr_.8fr_.5fr] md:items-center"
               >
                 <div>
-                  <div className="text-[11px] font-bold">{item.type}</div>
-                  <div className="mt-1 font-mono text-[8px] text-muted-foreground">
+                  <div className="text-[13px] font-semibold">{item.type}</div>
+                  <div className="mt-1 text-[12px] text-muted-foreground">
                     {item.id} · {new Date(item.createdAt).toLocaleDateString()}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px]">{item.scope}</div>
-                  <div className="mt-1 text-[9px] text-muted-foreground">
+                  <div className="text-[13px]">{item.scope}</div>
+                  <div className="mt-1 text-[12px] text-muted-foreground">
                     {item.requester} · {item.execution}
                   </div>
                 </div>
                 <div className="md:text-right">
                   <State value={item.status} />
-                  <div className="mt-1 text-[8px] text-muted-foreground">
+                  <div className="mt-1 text-[12px] text-muted-foreground">
                     {item.due}
                   </div>
                 </div>
@@ -535,11 +535,11 @@ function Metric({
                 : "text-primary"
           }
         />
-        <span className="font-mono text-[8px] uppercase tracking-[.12em] text-muted-foreground">
+        <span className="text-[12px] text-muted-foreground">
           {label}
         </span>
       </div>
-      <div className="mt-4 text-[18px] font-extrabold tracking-[-.03em]">
+      <div className="mt-4 text-[18px] font-semibold tracking-[-.03em]">
         {value}
       </div>
     </div>
@@ -548,10 +548,7 @@ function Metric({
 function SectionHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
     <div className="border-b border-border bg-secondary/30 px-5 py-4">
-      <div className="font-mono text-[8px] uppercase tracking-[.15em] text-muted-foreground">
-        {eyebrow}
-      </div>
-      <h2 className="mt-1 text-[14px] font-extrabold">{title}</h2>
+      <h2 className="mt-1 text-[14px] font-semibold">{title}</h2>
     </div>
   );
 }
@@ -575,11 +572,11 @@ function Authority({
           <FileCheck2 size={15} />
         )}
       </div>
-      <div className="mt-3 text-[11px] font-bold">{title}</div>
-      <p className="mt-1 text-[9px] leading-4 text-muted-foreground">
+      <div className="mt-3 text-[13px] font-semibold">{title}</div>
+      <p className="mt-1 text-[12px] leading-4 text-muted-foreground">
         {detail}
       </p>
-      <div className="mt-3 font-mono text-[8px] uppercase text-primary">
+      <div className="mt-3 text-[12px] text-primary">
         {state}
       </div>
     </div>
@@ -592,7 +589,7 @@ function State({ value }: { value: string }) {
   return (
     <span
       className={cn(
-        "inline-flex rounded-full px-2 py-1 font-mono text-[8px] uppercase",
+        "inline-flex rounded-full px-2 py-1 text-[12px]",
         good
           ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
           : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
@@ -605,7 +602,7 @@ function State({ value }: { value: string }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground">
+      <span className="mb-1.5 block text-[12px] text-muted-foreground">
         {label}
       </span>
       {children}
@@ -613,5 +610,5 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 function ErrorText({ children }: { children: ReactNode }) {
-  return <div className="mt-3 text-[9px] text-destructive">{children}</div>;
+  return <div className="mt-3 text-[12px] text-destructive">{children}</div>;
 }

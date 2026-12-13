@@ -1,0 +1,745 @@
+{
+  "about": "The ORKIVA GRID user guides and support answers. The public Guides and Support pages, the on-site support assistant and the Markdown manuals in docs/manuals are all made from this one file, so edit it here. The assistant answers only from this file: it never calls an outside service.",
+  "updated": "13 December 2026",
+  "guides": [
+    {
+      "id": "brands",
+      "path": "/guides/brands",
+      "audience": "Brands and advertisers",
+      "title": "Guide for brands",
+      "summary": "Book digital screens in the UAE and Saudi Arabia, get your ad approved, pay, and see what played.",
+      "sections": [
+        {
+          "id": "start",
+          "title": "Create your account",
+          "intro": "Joining is free. You pay only for bookings.",
+          "steps": [
+            "Press Get started on the website and choose Brand.",
+            "Enter your name, work email, company and a password of at least 10 characters, then tick the box to agree to the terms.",
+            "Open the email from ORKIVA and press the button in it to confirm your address. The link works for a limited time; you can ask for a new one on the sign-in page.",
+            "Sign in. You land on your Home page, which shows what needs you today."
+          ],
+          "tips": [
+            "Use your work email. Anyone you invite later joins your company's account.",
+            "After 3 wrong passwords the page runs a short security check in the background before you can try again."
+          ]
+        },
+        {
+          "id": "plan",
+          "title": "Plan with AI",
+          "intro": "Describe your campaign in one line and ORKIVA suggests where your audience is.",
+          "steps": [
+            "On Home, type who you want to reach, where, your budget and your dates. For example: \"A new mobile game for teens aged 12 to 17 in Saudi Arabia, SAR 20,000 for 2 weeks from next Sunday.\"",
+            "ORKIVA reads the audience, places and budget, and shows the screens that fit, such as screens near schools, malls or family areas, with the reasons.",
+            "Pick a plan and press the button to book it. Nothing is booked until you send it in the next steps."
+          ],
+          "tips": [
+            "The AI suggests; it never books or pays for you.",
+            "Prices show in the screens' currency: AED for the UAE, SAR for Saudi Arabia."
+          ]
+        },
+        {
+          "id": "book",
+          "title": "Book screens",
+          "intro": "Book screens opens in four steps: Who and where, When, Your ad, and Check and send.",
+          "steps": [
+            "Who and where: pick screens yourself by country and area, or tap an audience to add its screens. Each screen shows its price per day and free slots.",
+            "When: choose the start and end dates. You can also set daily hours in the screen's local time, and an optional moment, such as playing only when it is hot or during a match.",
+            "Your ad: upload an image or video up to 8 MB and type the words that are on it. Ads in the UAE and Saudi Arabia need Arabic text.",
+            "Check and send: ORKIVA checks your ad against the content rules and shows anything to fix. You see the total with the ORKIVA service fee and VAT before you send.",
+            "Press Send. Your slots are held while the government reviewer decides."
+          ],
+          "tips": [
+            "A screen that is full for your dates can't be booked twice.",
+            "Book one country at a time, because each country's regulator approves its own ads."
+          ]
+        },
+        {
+          "id": "approval",
+          "title": "Approval",
+          "steps": [
+            "Your ad appears in Your ads as Waiting.",
+            "The government reviewer approves it or refuses it with a reason. You get an email either way.",
+            "If it is refused, the slots are released and you pay nothing. Fix what the note says and book again."
+          ]
+        },
+        {
+          "id": "pay",
+          "title": "Pay before your ad starts",
+          "intro": "Your ad plays only after its bill is paid.",
+          "steps": [
+            "When your ad is approved, a bill appears in Bills. It shows the screen time, the ORKIVA service fee and VAT: 5% in the UAE and 15% in Saudi Arabia.",
+            "Press Pay before the due date, which is the start date or 7 days after approval, whichever comes first.",
+            "If you pay by bank transfer, the ORKIVA team marks the bill paid when the money arrives. Put the bill number in the transfer reference."
+          ]
+        },
+        {
+          "id": "cancel",
+          "title": "Cancel a booking",
+          "steps": [
+            "Open Your ads, open the ad and press Cancel this ad.",
+            "Before approval, or after approval but before you pay and before it starts, cancelling is free and the slots are released.",
+            "If you have already paid, or the ad has started, ask the ORKIVA team from Help. They stop it and handle any refund under the terms."
+          ]
+        },
+        {
+          "id": "results",
+          "title": "See results",
+          "steps": [
+            "Open Results to see each ad's plays, air time and best screens.",
+            "Plays are counted by the screens themselves and kept in a record that can't be changed, so the numbers are proof, not estimates."
+          ]
+        },
+        {
+          "id": "team",
+          "title": "Add or invite your team",
+          "steps": [
+            "Open Team under More.",
+            "Enter a colleague's name and email and press Invite. They get an email to set their password.",
+            "Only the account owner can invite people."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agencies",
+      "path": "/guides/agencies",
+      "audience": "Media agencies",
+      "title": "Guide for agencies",
+      "summary": "Book screens for several clients from one login, keep each client apart, and pay each client's bills.",
+      "sections": [
+        {
+          "id": "start",
+          "title": "Create your agency account",
+          "steps": [
+            "Press Get started and choose Agency.",
+            "Confirm your email from the link ORKIVA sends you, then sign in.",
+            "Invite your planners from Team. Only the account owner can invite."
+          ]
+        },
+        {
+          "id": "clients",
+          "title": "Book for a client",
+          "intro": "Agencies book exactly like brands. Name each booking after the client so it is easy to find.",
+          "steps": [
+            "Open Book screens and give the ad a name that starts with the client, for example \"Acme Cola: Ramadan\".",
+            "Pick screens or an audience, the dates and hours, and upload the client's ad.",
+            "Check the total with the ORKIVA service fee and VAT, then send it for approval."
+          ],
+          "tips": [
+            "Use Plan with AI on Home to turn a client brief into a plan in one line."
+          ]
+        },
+        {
+          "id": "approval-pay",
+          "title": "Approval and payment",
+          "steps": [
+            "Each booking is approved or refused by the government reviewer of the screens' country.",
+            "Approved bookings get their own bill in Bills. Pay it before the ad starts; the ad plays only once it is paid.",
+            "Refused bookings cost nothing and release their slots."
+          ]
+        },
+        {
+          "id": "reports",
+          "title": "Report to clients",
+          "steps": [
+            "Open Results for plays, air time and best screens per ad.",
+            "The numbers come from the screens' own play records, which can't be edited, so you can share them with clients as proof."
+          ]
+        },
+        {
+          "id": "cancel",
+          "title": "Cancelling",
+          "steps": [
+            "Cancel from Your ads before the bill is paid and before the start date, at no cost.",
+            "After payment or after the start, ask the ORKIVA team from Help."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "screen-owners",
+      "path": "/guides/screen-owners",
+      "audience": "Screen owners and building owners",
+      "title": "Guide for screen owners",
+      "summary": "List your screens with their permits, set prices with AI help, accept bookings and get paid.",
+      "sections": [
+        {
+          "id": "start",
+          "title": "Create your account",
+          "steps": [
+            "Press Get started and choose Screen owner.",
+            "Confirm your email from the link ORKIVA sends you, then sign in.",
+            "Your Home page shows what needs you: screens without a price, permits to send and payouts ready."
+          ]
+        },
+        {
+          "id": "add",
+          "title": "Add a screen",
+          "steps": [
+            "Open My screens and press Add a screen.",
+            "Enter the screen name, the country, the area, the building or mall, and the street. Put a pin on the map or type the latitude and longitude.",
+            "Add the size in metres, the resolution, the shape, the hours it is on, and how many people see it a day if you know.",
+            "Save. The screen is listed but can't be booked until it has a price and a checked permit."
+          ]
+        },
+        {
+          "id": "permit",
+          "title": "Send your screen permit",
+          "intro": "Every screen needs a permit from the local authority before brands can book it.",
+          "steps": [
+            "On the screen, enter the permit number and the date it is valid until.",
+            "Attach the permit document as a PDF or a clear photo. ORKIVA reads the number and date from it and fills them in for you to check.",
+            "Press Send for checking. The government reviewer sees the document in their portal and accepts or refuses it. You get an email either way.",
+            "If it is refused, the reviewer's note says why. Send the right permit and it is checked again."
+          ],
+          "tips": [
+            "When a permit expires, no new ads can be approved on that screen until you send the renewed one."
+          ]
+        },
+        {
+          "id": "price",
+          "title": "Set the price",
+          "steps": [
+            "Open AI pricing for a suggested price for every hour, weekdays and weekends, based on similar screens and busy times.",
+            "On the screen, set the price per day (or per 1000 views) and how many ads it rotates at once, which are its slots.",
+            "Prices are in the screen's currency: AED in the UAE, SAR in Saudi Arabia. You always set the final price."
+          ]
+        },
+        {
+          "id": "player",
+          "title": "Connect the screen",
+          "steps": [
+            "Open Permits and player under More and copy the screen's device key.",
+            "On the screen's computer or media player, open the ORKIVA player link in a browser and enter the key.",
+            "The screen now plays only ads the government approved and that are paid. Screen health shows when it was last seen."
+          ],
+          "tips": [
+            "If a screen shows offline, check its power and internet, then reload the player page."
+          ]
+        },
+        {
+          "id": "bookings",
+          "title": "Bookings and earnings",
+          "steps": [
+            "Open Bookings and money to see each booking on your screens, what the brand paid, and what you earn after the ORKIVA commission.",
+            "Tick Stop taking new bookings on a screen to pause it, for example for maintenance; bookings already made still play."
+          ]
+        },
+        {
+          "id": "payout",
+          "title": "Get paid",
+          "steps": [
+            "When brands have paid, the money shows as ready in Bookings and money.",
+            "Press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it was sent and the reference.",
+            "You are paid in the currency your screens earned."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "government",
+      "path": "/guides/government",
+      "audience": "Government reviewers",
+      "title": "Guide for government reviewers",
+      "summary": "Check permits, approve or refuse ads, see every screen live, pull an ad and send emergency messages.",
+      "sections": [
+        {
+          "id": "access",
+          "title": "Your access",
+          "steps": [
+            "Government accounts are created by invitation from the ORKIVA team; you can't sign up for one yourself.",
+            "Open the invitation email and set your password.",
+            "Each time you sign in, ORKIVA emails you a 6-digit code after your password. Enter it to finish signing in."
+          ],
+          "tips": [
+            "You see only the screens and ads in the country you review."
+          ]
+        },
+        {
+          "id": "permits",
+          "title": "Check permits",
+          "steps": [
+            "Open Ads to approve. Permits to check are listed at the top.",
+            "Open the permit document, which the owner attached, and compare the number and expiry date. ORKIVA has already run automatic checks on it.",
+            "Accept it, or refuse it with a note. The owner is told and can send a corrected permit."
+          ]
+        },
+        {
+          "id": "ads",
+          "title": "Approve or refuse ads",
+          "steps": [
+            "Open Ads to approve. Each ad has already been checked against the content rules, and the result is shown.",
+            "Look at the ad, its screens and its dates.",
+            "Press Approve, or Refuse with a reason the brand will read. Every decision is signed and kept in a record that can't be changed."
+          ]
+        },
+        {
+          "id": "live",
+          "title": "Live view and pulling an ad",
+          "steps": [
+            "Open Live view to see every screen in your country and what it is playing.",
+            "To take an ad down, find it and press Pull. Every screen showing it stops within seconds.",
+            "The pull is written to the same tamper-proof record. Use the record check to confirm nothing was changed."
+          ]
+        },
+        {
+          "id": "emergency",
+          "title": "Emergency messages",
+          "steps": [
+            "Open Emergency messages.",
+            "Write a short headline and message, in Arabic too if you like, choose the areas (or all screens) and how long it shows.",
+            "Confirm. It appears over the ads on those screens within seconds, signed so screens know it came from you. Press End now to stop it early."
+          ]
+        },
+        {
+          "id": "reports",
+          "title": "Reports",
+          "steps": [
+            "Open Reports for screens, permits, approvals and plays by area.",
+            "The revenue section shows the government's share of ORKIVA's fees in your country."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "orkiva-team",
+      "path": "/guides/orkiva-team",
+      "audience": "The ORKIVA team",
+      "title": "Guide for the ORKIVA team",
+      "summary": "Run the platform: people and companies, government reviewers, commission rates, bills, payouts and support.",
+      "sections": [
+        {
+          "id": "access",
+          "title": "Your access",
+          "steps": [
+            "The first administrator is invited by email when the platform starts for the first time; that person invites the rest of the team.",
+            "Team members sign in with a password and then a 6-digit code sent by email."
+          ]
+        },
+        {
+          "id": "admin",
+          "title": "The admin page",
+          "steps": [
+            "Open Admin for screens, bookings, money and people at a glance, per country and currency.",
+            "Invite government reviewers here and choose the country each one reviews ads for."
+          ]
+        },
+        {
+          "id": "rates",
+          "title": "Commission rates",
+          "steps": [
+            "Set the brand fee (added to brands' bills), the owner commission (taken from owners' earnings) and the government share (part of ORKIVA's fees paid to each country's regulator).",
+            "You can agree a different rate with one company.",
+            "Each booking keeps the rates it was made with, so a change never alters an existing bill."
+          ]
+        },
+        {
+          "id": "money",
+          "title": "Bills and payouts",
+          "steps": [
+            "When a brand pays by bank transfer, find the bill and press Mark paid by bank transfer with the transfer reference.",
+            "Owners' payout requests appear on the admin page. Send the money, then mark it paid with the reference, or refuse it with a note.",
+            "Paid bills and refunds after an ad started are handled here on the brand's request through Help."
+          ]
+        },
+        {
+          "id": "support",
+          "title": "Support inbox",
+          "steps": [
+            "Questions the help answers didn't cover arrive in Support inbox as tickets.",
+            "Reply in the ticket. The customer gets an email and sees the reply in Help. Close the ticket when it is done."
+          ]
+        },
+        {
+          "id": "screens",
+          "title": "Screens and health",
+          "steps": [
+            "All screens and Screen health show every screen, its permit state and when it was last seen.",
+            "Activity lists every action taken on the platform, for audits."
+          ]
+        }
+      ]
+    }
+  ],
+  "faq": [
+    {
+      "id": "what",
+      "q": "What is ORKIVA GRID?",
+      "a": "ORKIVA GRID is a marketplace for digital screens (DOOH) in the UAE and Saudi Arabia. Brands and agencies book screens, screen owners list them, and government reviewers approve every ad before it plays.",
+      "link": "/product",
+      "words": [
+        "what",
+        "orkiva",
+        "grid",
+        "about",
+        "dooh",
+        "marketplace",
+        "billboard",
+        "billboards"
+      ]
+    },
+    {
+      "id": "cost",
+      "q": "What does it cost?",
+      "a": "Joining is free. Brands pay the screen owner's price for the days booked, plus the ORKIVA service fee and VAT, shown before you send. Screen owners pay a commission on what they earn. There is no monthly fee.",
+      "link": "/pricing",
+      "words": [
+        "cost",
+        "price",
+        "pricing",
+        "fee",
+        "fees",
+        "commission",
+        "free",
+        "monthly",
+        "subscription",
+        "much"
+      ]
+    },
+    {
+      "id": "countries",
+      "q": "Which countries and currencies?",
+      "a": "Screens are listed in the UAE and Saudi Arabia. UAE screens are priced in AED with 5% VAT; Saudi screens in SAR with 15% VAT. Book one country at a time, because each country's regulator approves its own ads.",
+      "link": "/guides/brands#book",
+      "words": [
+        "country",
+        "countries",
+        "uae",
+        "dubai",
+        "abu",
+        "dhabi",
+        "saudi",
+        "ksa",
+        "riyadh",
+        "jeddah",
+        "aed",
+        "sar",
+        "currency",
+        "vat",
+        "riyal",
+        "dirham"
+      ]
+    },
+    {
+      "id": "signup",
+      "q": "How do I create an account?",
+      "a": "Press Get started, choose Brand, Agency or Screen owner, fill in your details and confirm your email from the link we send. Government and ORKIVA team accounts are by invitation only.",
+      "link": "/guides/brands#start",
+      "words": [
+        "account",
+        "sign",
+        "signup",
+        "register",
+        "join",
+        "create",
+        "start",
+        "started"
+      ]
+    },
+    {
+      "id": "confirm-email",
+      "q": "I didn't get the confirmation email.",
+      "a": "Check your spam folder first. The link works for a limited time; on the sign-in page you can ask for a new one. If it still doesn't arrive, contact us.",
+      "link": "/contact",
+      "words": [
+        "email",
+        "confirm",
+        "confirmation",
+        "verify",
+        "link",
+        "spam",
+        "arrive",
+        "received",
+        "didn't"
+      ]
+    },
+    {
+      "id": "password",
+      "q": "I forgot my password.",
+      "a": "Press Forgot password on the sign-in page and enter your email. We send a link to set a new password. For your safety the page runs a short security check in the background first.",
+      "link": "/auth/forgot-password",
+      "words": [
+        "password",
+        "forgot",
+        "reset",
+        "locked",
+        "login",
+        "signin",
+        "access"
+      ]
+    },
+    {
+      "id": "book",
+      "q": "How do I book screens?",
+      "a": "Open Book screens, pick screens or an audience, choose dates and hours, upload your ad and send it. Your slots are held while the government reviewer decides.",
+      "link": "/guides/brands#book",
+      "words": [
+        "book",
+        "booking",
+        "buy",
+        "rent",
+        "screens",
+        "screen",
+        "campaign",
+        "advertise",
+        "advert"
+      ]
+    },
+    {
+      "id": "ai-plan",
+      "q": "Can AI plan my campaign?",
+      "a": "Yes. Describe your product, audience, budget and dates in one line on your Home page. ORKIVA suggests the screens where that audience is, such as near schools, malls or family areas. You choose; nothing is booked by the AI.",
+      "link": "/guides/brands#plan",
+      "words": [
+        "ai",
+        "plan",
+        "planner",
+        "suggest",
+        "audience",
+        "teens",
+        "target",
+        "artificial",
+        "intelligence",
+        "teenager",
+        "teenagers",
+        "kids",
+        "children",
+        "young",
+        "students",
+        "advertise",
+        "reach"
+      ]
+    },
+    {
+      "id": "approval",
+      "q": "Who approves ads and how long does it take?",
+      "a": "The government reviewer of the screens' country approves or refuses every ad, with a reason if refused. ORKIVA checks the ad against the content rules first so you can fix problems before sending. You get an email with the decision.",
+      "link": "/guides/brands#approval",
+      "words": [
+        "approve",
+        "approval",
+        "approved",
+        "government",
+        "regulator",
+        "review",
+        "long",
+        "rules",
+        "content",
+        "refused",
+        "rejected",
+        "ad",
+        "ads",
+        "approves"
+      ]
+    },
+    {
+      "id": "arabic",
+      "q": "Does my ad need Arabic?",
+      "a": "Yes. Ads on screens in the UAE and Saudi Arabia need Arabic text. ORKIVA's check tells you before you send.",
+      "link": "/guides/brands#book",
+      "words": [
+        "arabic",
+        "language",
+        "text",
+        "translation",
+        "english"
+      ]
+    },
+    {
+      "id": "pay",
+      "q": "When and how do I pay?",
+      "a": "After your ad is approved, a bill appears in Bills. Pay it before the ad starts; the ad plays only once it is paid. If the ad is refused you pay nothing.",
+      "link": "/guides/brands#pay",
+      "words": [
+        "pay",
+        "payment",
+        "bill",
+        "invoice",
+        "card",
+        "bank",
+        "transfer",
+        "when",
+        "due"
+      ]
+    },
+    {
+      "id": "cancel",
+      "q": "Can I cancel a booking?",
+      "a": "Yes. Cancel from Your ads (Cancel this ad) at no cost before you pay and before the ad starts. After payment or after the start, ask the ORKIVA team from Help and they handle it under the terms.",
+      "link": "/guides/brands#cancel",
+      "words": [
+        "cancel",
+        "cancelling",
+        "cancellation",
+        "refund",
+        "stop"
+      ]
+    },
+    {
+      "id": "results",
+      "q": "How do I know my ad played?",
+      "a": "Results shows plays, air time and best screens for each ad. Plays are counted by the screens themselves and kept in a record that can't be changed.",
+      "link": "/guides/brands#results",
+      "words": [
+        "played",
+        "results",
+        "proof",
+        "plays",
+        "report",
+        "performance",
+        "impressions",
+        "views"
+      ]
+    },
+    {
+      "id": "list-screen",
+      "q": "How do I list my screen?",
+      "a": "Create a screen owner account, add the screen with its location and details, send its permit, and set a price. Brands can book it once the government has checked the permit.",
+      "link": "/guides/screen-owners#add",
+      "words": [
+        "list",
+        "listing",
+        "my",
+        "screen",
+        "owner",
+        "building",
+        "mall",
+        "billboard",
+        "add",
+        "earn",
+        "rent"
+      ]
+    },
+    {
+      "id": "permit",
+      "q": "What permit do I need for my screen?",
+      "a": "The advertising permit from the local authority. Enter its number and expiry date and attach it as a PDF or photo. The government reviewer checks it in the portal before brands can book the screen.",
+      "link": "/guides/screen-owners#permit",
+      "words": [
+        "permit",
+        "licence",
+        "license",
+        "authority",
+        "municipality",
+        "expiry",
+        "expired",
+        "renew"
+      ]
+    },
+    {
+      "id": "owner-price",
+      "q": "How should I price my screen?",
+      "a": "Open AI pricing for a suggested price per hour based on similar screens and busy times. You set the final price per day and the number of ad slots.",
+      "link": "/guides/screen-owners#price",
+      "words": [
+        "price",
+        "pricing",
+        "rate",
+        "charge",
+        "cpm",
+        "how",
+        "much",
+        "set"
+      ]
+    },
+    {
+      "id": "payout",
+      "q": "When do screen owners get paid?",
+      "a": "Once brands have paid, your earnings after the ORKIVA commission show in Bookings and money. Press Ask for payout and the ORKIVA team sends it to your bank.",
+      "link": "/guides/screen-owners#payout",
+      "words": [
+        "paid",
+        "payout",
+        "earnings",
+        "money",
+        "owner",
+        "bank",
+        "withdraw",
+        "transfer"
+      ]
+    },
+    {
+      "id": "player",
+      "q": "How do I connect my screen?",
+      "a": "Copy the screen's device key from Permits and player, open the ORKIVA player link in a browser on the screen and enter the key. The screen then plays only approved, paid ads.",
+      "link": "/guides/screen-owners#player",
+      "words": [
+        "connect",
+        "player",
+        "device",
+        "key",
+        "install",
+        "hardware",
+        "media",
+        "offline",
+        "setup"
+      ]
+    },
+    {
+      "id": "government",
+      "q": "How does ORKIVA work for government?",
+      "a": "Government reviewers check screen permits, approve or refuse every ad, see every screen live, can pull any ad within seconds and can send emergency messages. Every action is kept in a record that can't be changed.",
+      "link": "/guides/government",
+      "words": [
+        "government",
+        "regulator",
+        "authority",
+        "municipality",
+        "ministry",
+        "control",
+        "emergency",
+        "pull"
+      ]
+    },
+    {
+      "id": "security",
+      "q": "Is my data safe?",
+      "a": "Each company sees only its own work, every action is recorded, staff sign in with a code by email, and the website has its own bot protection with no outside service. Read more on the Security page.",
+      "link": "/security",
+      "words": [
+        "safe",
+        "secure",
+        "security",
+        "data",
+        "privacy",
+        "private",
+        "hack",
+        "protection"
+      ]
+    },
+    {
+      "id": "ai-safe",
+      "q": "Does the AI act on its own?",
+      "a": "No. The AI suggests plans, checks ads against the rules, reads permits and suggests prices. A person always books, pays, approves or changes anything.",
+      "link": "/security",
+      "words": [
+        "ai",
+        "automatic",
+        "own",
+        "itself",
+        "decide",
+        "robot"
+      ]
+    },
+    {
+      "id": "person",
+      "q": "How do I talk to a person?",
+      "a": "Use the contact form and the ORKIVA team replies by email. If you already have an account, send a ticket from Help after signing in.",
+      "link": "/contact",
+      "words": [
+        "person",
+        "human",
+        "talk",
+        "contact",
+        "call",
+        "phone",
+        "email",
+        "team",
+        "agent",
+        "support",
+        "help"
+      ]
+    }
+  ]
+}

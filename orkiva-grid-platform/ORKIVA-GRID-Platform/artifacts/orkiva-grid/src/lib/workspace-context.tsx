@@ -2,6 +2,7 @@ import { setAuthTokenGetter } from '@workspace/api-client-react';
 import { apiUrl } from './api-url';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { takeHumanCheck, type HumanCheckProof } from '@/lib/human-check';
 
 export const WORKSPACE_ROLES = [
   'Organization Owner',
@@ -88,8 +89,12 @@ type WorkspaceContextValue = {
   identity: { name: string; initials: string; organization: string; email: string };
   organizationId: string;
   login: (email: string, password: string) => Promise<SessionIdentity>;
+  /** Second step for ORKIVA staff and reviewers: the 6-digit code from their email. */
+  loginWithCode: (challenge: string, code: string) => Promise<SessionIdentity>;
   register: (input: { name: string; email: string; company: string; accountType: 'advertiser' | 'agency' | 'publisher' }) => Promise<SessionIdentity>;
   logout: () => Promise<void>;
+  /** Start using a session the server just issued, for example after confirming an email. */
+  adoptSession: (data: { token: string; session: SessionIdentity }) => SessionIdentity;
   switchPerspective: (perspectiveId: string) => Promise<SessionIdentity>;
   refreshSession: () => Promise<void>;
 };
@@ -110,7 +115,12 @@ function effectiveWorkspaceRole(role?: WorkspaceRole): WorkspaceRole {
 
 async function readJson(response: Response) {
   const data = await response.json().catch(() => ({})) as Record<string, unknown>;
-  if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'The request could not be completed');
+  if (!response.ok) {
+    const error = new Error(typeof data.error === 'string' ? data.error : 'The request could not be completed') as Error & { code?: string; status?: number };
+    error.code = typeof data.code === 'string' ? data.code : undefined;
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -143,10 +153,34 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   useEffect(() => { void refreshSession(); }, [refreshSession]);
 
   const login = useCallback(async (email: string, password: string) => {
-    const data = await readJson(await fetch(apiUrl('/api/auth/login'), {
+    const attempt = (humanCheck?: HumanCheckProof) => fetch(apiUrl('/api/auth/login'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ...(humanCheck ? { humanCheck } : {}) }),
+    });
+    let response = await attempt();
+    // After a few wrong passwords the API also asks for the human check.
+    if (response.status === 428) response = await attempt(await takeHumanCheck('login'));
+    const data = await readJson(response);
+    if (data.code === 'CODE_REQUIRED') {
+      const error = new Error(typeof data.message === 'string' ? data.message : 'We emailed you a sign-in code') as Error & { code?: string; challenge?: string };
+      error.code = 'CODE_REQUIRED';
+      error.challenge = String(data.challenge ?? '');
+      throw error;
+    }
+    const nextSession = data.session as SessionIdentity;
+    storeSessionToken(String(data.token));
+    queryClient.clear();
+    setSession(nextSession);
+    setStatus('authenticated');
+    return nextSession;
+  }, [queryClient]);
+
+  const loginWithCode = useCallback(async (challenge: string, code: string) => {
+    const data = await readJson(await fetch(apiUrl('/api/auth/login/code'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ challenge, code }),
     }));
     const nextSession = data.session as SessionIdentity;
     storeSessionToken(String(data.token));
@@ -170,13 +204,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return nextSession;
   }, [queryClient]);
 
+  const adoptSession = useCallback((data: { token: string; session: SessionIdentity }) => {
+    storeSessionToken(String(data.token));
+    queryClient.clear();
+    setSession(data.session);
+    setStatus('authenticated');
+    return data.session;
+  }, [queryClient]);
+
   const logout = useCallback(async () => {
     const token = getStoredSessionToken();
     storeSessionToken(null);
     queryClient.clear();
     setSession(null);
     setStatus('anonymous');
-    if (token) void fetch(apiUrl('/api/auth/logout'), { method: 'POST', headers: { authorization: `Bearer ${token}` } }).catch(() => undefined);
+    const viaUaePass = typeof window !== 'undefined' && window.sessionStorage.getItem('orkiva-signed-in-via') === 'uaepass';
+    if (viaUaePass) window.sessionStorage.removeItem('orkiva-signed-in-via');
+    if (token) await fetch(apiUrl('/api/auth/logout'), { method: 'POST', headers: { authorization: `Bearer ${token}` } }).catch(() => undefined);
+    // UAE PASS asks every service to end its session too when a person signs out.
+    if (viaUaePass) window.location.assign(apiUrl('/api/auth/uaepass/logout'));
   }, [queryClient]);
 
   const switchPerspective = useCallback(async (perspectiveId: string) => {
@@ -210,9 +256,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     login,
     register,
     logout,
+    adoptSession,
+    loginWithCode,
     switchPerspective,
     refreshSession,
-  }), [status, session, login, register, logout, switchPerspective, refreshSession]);
+  }), [status, session, login, loginWithCode, register, logout, adoptSession, switchPerspective, refreshSession]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

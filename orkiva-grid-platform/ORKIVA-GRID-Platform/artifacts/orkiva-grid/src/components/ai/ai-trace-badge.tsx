@@ -5,13 +5,13 @@ import type { AiTrace } from '@/lib/ai-client';
 export function AiTraceBadge({ trace }: { trace: AiTrace | null | undefined }) {
   if (!trace) return null;
   const model = trace.mode === 'claude';
-  return <span title={trace.reason} data-testid={`ai-trace-${trace.feature}`} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9px] font-bold ${model ? 'border-primary/25 bg-accent/15 text-primary' : 'border-border bg-secondary text-muted-foreground'}`}>
+  return <span title={trace.reason} data-testid={`ai-trace-${trace.feature}`} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${model ? 'border-primary/25 bg-accent/15 text-primary' : 'border-border bg-secondary text-muted-foreground'}`}>
     {model ? <Cpu size={11} /> : <ListChecks size={11} />}
-    {model ? 'AI read, rules checked' : 'Rules only'}
+    {model ? 'Outside AI, rules checked' : 'ORKIVA AI, on-platform'}
   </span>;
 }
 
 export function ErrorNote({ message }: { message: string }) {
   if (!message) return null;
-  return <div role="alert" className="mt-3 rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-[11px] text-destructive">{message}</div>;
+  return <div role="alert" className="mt-3 rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-[13px] text-destructive">{message}</div>;
 }
