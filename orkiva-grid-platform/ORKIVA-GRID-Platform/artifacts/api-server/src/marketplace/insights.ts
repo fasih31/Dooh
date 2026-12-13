@@ -16,6 +16,7 @@ import { cpmOf } from "./audience";
 import type { InventoryScreen } from "../ai/types";
 import { commissionSettings } from "./commission";
 import { PROFILES } from "./footfall";
+import { gramsPerThousand, gridFactor, powerOf } from "./carbon";
 import { COUNTRIES, countryOr, type Country } from "./countries";
 import { regulatorCountries } from "./regulators";
 
@@ -204,6 +205,20 @@ export async function brandResults(session: SessionClaims, input: Record<string,
     const details = detailsOf(listings.get(screenId));
     return viewsFromPlays(await reachFor(screen, listings.get(screenId)?.audience, details.openHours, new Date(), counts), plays, durationMs, details.spotSeconds, details.openHours);
   };
+  // Energy for the seconds the ad actually played, from proof of play, at each screen's power and its country's grid.
+  const carbonFor = (played: PlayTotal[], views: number) => {
+    if (!played.length) return null;
+    let kWh = 0; let kgCo2e = 0;
+    for (const total of played) {
+      const screen = screenName.get(total.screenId);
+      if (!screen) continue;
+      const details = detailsOf(listings.get(total.screenId));
+      if (isPrinted(details)) continue;
+      const energy = (powerOf(screen, details).watts * total.durationMs) / 3_600_000 / 1000;
+      kWh += energy; kgCo2e += energy * gridFactor(listings.get(total.screenId)?.country ?? screen.country).kgPerKwh;
+    }
+    return { kWh: Math.round(kWh * 100) / 100, kgCo2e: Math.round(kgCo2e * 100) / 100, gramsPerThousandViews: gramsPerThousand(kgCo2e, views) };
+  };
   const byAd = await Promise.all(ads.map(async (ad) => {
     const own = totals.filter((total) => total.tid === ad.tid);
     const played = own.filter((total) => total.outcome === "played");
@@ -222,6 +237,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
       lastPlayedAt: played.map((total) => total.lastPlayedAt).sort().at(-1) ?? null,
       pullReason: ad.pullReason, topScreens: perScreen.slice(0, 5), posters,
       shareOfScreenTime: shareOf(played, everyone, ad.claims.screens),
+      carbon: carbonFor(played, perScreen.reduce((sum, row) => sum + row.views, 0)),
     };
   })).then((rows) => rows.sort((a, b) => b.plays - a.plays || a.title.localeCompare(b.title)));
   const plays = byAd.reduce((sum, ad) => sum + ad.plays, 0);

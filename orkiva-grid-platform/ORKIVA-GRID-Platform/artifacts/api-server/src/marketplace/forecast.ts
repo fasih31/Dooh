@@ -4,6 +4,7 @@ import type { DailyHours } from "../governance/token";
 import { reachFor, type Reach } from "./audience";
 import { adsBookedOn, detailsOf, getListing, isPrinted, quoteFor } from "./commerce";
 import { audienceDays, audienceDayTotal, bookedSeconds, hourCover, profileFor } from "./footfall";
+import { carbonOf, gramsPerThousand, gridFactor, LIT_HOURS, powerOf, type Power } from "./carbon";
 
 /**
  * A forecast for a booking before the brand pays: views each day, a range that
@@ -24,6 +25,8 @@ export type ForecastScreen = {
   share: number; shareIfNoMoreBook: number; otherAds: number; slots: number;
   playsPerDay: number | null; spotSeconds: number | null;
   viewsPerDay: number; views: number;
+  /** The screen's average power and where that figure came from, then this booking's share of its energy and CO2. */
+  watts: number; powerBasis: Power["basis"]; kWh: number; kgCo2e: number;
 };
 export type Forecast = {
   days: number; country: string; currency: string;
@@ -32,6 +35,8 @@ export type Forecast = {
   daily: Array<{ date: string; views: number; weekend: boolean }>;
   busiestHours: { start: string; end: string } | null;
   screens: ForecastScreen[];
+  /** Estimated energy and CO2 for the brand's share of the screens' time. */
+  carbon: { kWh: number; kgCo2e: number; gramsPerThousandViews: number | null; gridKgPerKwh: number; gridSource: "set" | "default" };
   notes: string[];
 };
 
@@ -75,11 +80,15 @@ export async function forecastFor(session: SessionClaims, input: Record<string, 
     const spot = printed ? null : details.spotSeconds;
     const seconds = printed ? 0 : bookedSeconds(open, hours);
     const spread = SPREAD[reach.source];
+    const power = powerOf(screen, details);
+    const hoursOn = (printed ? LIT_HOURS : seconds / 3600) * quote.days;
+    const footprint = carbonOf(power.watts, hoursOn, share, quote.country);
     screens.push({
       id: line.screenId, name: line.screenName, area: line.area, format: printed ? "printed" : "digital", source: reach.source,
       peopleInHours: Math.round(people), share: Math.round(share * 1000) / 1000, shareIfNoMoreBook: Math.round(shareNow * 1000) / 1000, otherAds: others, slots,
       playsPerDay: spot ? Math.floor(seconds / (slots * spot)) : null, spotSeconds: spot,
       viewsPerDay: Math.round(perDay), views: Math.round(total),
+      watts: power.watts, powerBasis: power.basis, kWh: footprint.kWh, kgCo2e: footprint.kgCo2e,
     });
     low += total * (1 - spread); high += total * (1 + spread); ifNoMoreBook += total * (shareNow / share);
     // Where the busy hours are, weighted by how many people each screen has.
@@ -103,6 +112,11 @@ export async function forecastFor(session: SessionClaims, input: Record<string, 
   const estimated = screens.filter((row) => row.source === "estimate").length;
   if (estimated) notes.push(`${estimated === screens.length ? "All" : `${estimated} of ${screens.length}`} screens have no counter or owner figure yet, so their views are ORKIVA estimates from the kind of place. The range is wider for them.`);
   if (screens.some((row) => row.shareIfNoMoreBook > row.share)) notes.push("Fewer ads are booked on some screens than they have slots. You're promised one slot; you get more screen time while the others stay free.");
+  const kWh = Math.round(screens.reduce((sum, row) => sum + row.kWh, 0) * 100) / 100;
+  const kgCo2e = Math.round(screens.reduce((sum, row) => sum + row.kgCo2e, 0) * 100) / 100;
+  const grid = gridFactor(quote.country);
+  const guessed = screens.filter((row) => row.powerBasis === "typical").length;
+  if (guessed) notes.push(`${guessed === screens.length ? "No screen has" : `${guessed} of ${screens.length} screens have`} a size or measured power yet, so the carbon figure uses a typical screen for the kind of place.`);
   if (quote.days > daily.length) notes.push(`The chart shows the first ${daily.length} days.`);
   return {
     days: quote.days, country: quote.country, currency: quote.currency,
@@ -111,6 +125,7 @@ export async function forecastFor(session: SessionClaims, input: Record<string, 
     daily: daily.map((day) => ({ ...day, views: Math.round(day.views) })),
     busiestHours: busiest,
     screens,
+    carbon: { kWh, kgCo2e, gramsPerThousandViews: gramsPerThousand(kgCo2e, expected), gridKgPerKwh: grid.kgPerKwh, gridSource: grid.source },
     notes,
   };
 }

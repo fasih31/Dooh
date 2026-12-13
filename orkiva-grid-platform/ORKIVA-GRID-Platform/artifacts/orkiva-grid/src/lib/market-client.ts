@@ -61,6 +61,8 @@ export type ScreenDetails = {
   building: string; street: string; widthM: number | null; heightM: number | null; resolution: string;
   orientation: 'landscape' | 'portrait' | null; openHours: { start: string; end: string } | null; spotSeconds: number;
   nearby?: NearbyTag[];
+  /** Measured average power in watts, when the owner knows it. */
+  powerW?: number | null;
   /** A digital screen, or a printed (static) billboard that shows one poster all day. */
   format?: 'digital' | 'printed';
   /** Printed boards: one-off print and put-up charge, shortest booking in days, days needed to print and put up, lit at night. */
@@ -158,6 +160,8 @@ export type AdResult = {
   views: number;
   /** The ad's share of all play time on its screens in the period, 0 to 1. Null before anything played. */
   shareOfScreenTime?: number | null;
+  /** Energy and CO2 for the seconds the ad played, estimated from each screen's power and its country's grid. */
+  carbon?: { kWh: number; kgCo2e: number; gramsPerThousandViews: number | null } | null;
   posters?: { boards: number; up: number; daysOnDisplay: number } | null;
   topScreens: Array<{ screenId: string; name: string; area: string; plays: number; hours: number; views: number }>;
 };
@@ -206,7 +210,7 @@ export type ListingRow = {
   reach: { dailyViews: number; source: AudienceSource; countedDays?: number };
 };
 export const listListings = () => request<{ screens: ListingRow[] }>('/api/market/listings');
-export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number; nearby?: NearbyTag[]; format?: 'digital' | 'printed'; printAed?: number; minDays?: number; leadDays?: number; lit?: boolean };
+export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number; nearby?: NearbyTag[]; format?: 'digital' | 'printed'; printAed?: number; minDays?: number; leadDays?: number; lit?: boolean; powerW?: number | null };
 export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'country' | 'paused' | 'pausedNote'>> & DetailsInput & { dailyViews?: number | null; cpmAed?: number | null }) =>
   put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
 
@@ -227,6 +231,7 @@ export type ForecastScreen = {
   id: string; name: string; area: string; format: 'digital' | 'printed'; source: 'counter' | 'owner' | 'estimate';
   peopleInHours: number; share: number; shareIfNoMoreBook: number; otherAds: number; slots: number;
   playsPerDay: number | null; spotSeconds: number | null; viewsPerDay: number; views: number;
+  watts: number; powerBasis: 'owner' | 'size' | 'typical' | 'unlit'; kWh: number; kgCo2e: number;
 };
 export type Forecast = {
   days: number; country: string; currency: string;
@@ -235,6 +240,7 @@ export type Forecast = {
   daily: Array<{ date: string; views: number; weekend: boolean }>;
   busiestHours: { start: string; end: string } | null;
   screens: ForecastScreen[];
+  carbon: { kWh: number; kgCo2e: number; gramsPerThousandViews: number | null; gridKgPerKwh: number; gridSource: 'set' | 'default' };
   notes: string[];
 };
 export const forecast = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Forecast>('/api/market/forecast', input);
