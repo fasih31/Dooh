@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
-  aed, availability, BULK_TEMPLATE, bulkScreens, closeDays, decideRefund, listRefunds, openDays, refundEstimate, refundReasonWords, requestRefund, saveBlob, screenCalendar,
-  type BulkResult, type FreeDay, type InvoiceRow, type RefundEstimate, type RefundReason, type RefundRequest, type ScreenCalendar, type Stored,
+  aed, availability, BULK_TEMPLATE, bulkScreens, closeDays, decideRefund, listRefunds, openDays, refundCheck, refundEstimate, refundReasonWords, requestRefund, saveBlob, screenCalendar, swapsFor,
+  type BulkResult, type BulkUpload as BulkFile, type FreeDay, type RefundCheck, type Swaps, type InvoiceRow, type RefundEstimate, type RefundReason, type RefundRequest, type ScreenCalendar, type Stored,
 } from '@/lib/market-client';
 import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
 
@@ -40,7 +40,7 @@ function Legend({ items }: { items: Array<[string, string]> }) {
 /** Owners: download the template, fill it in, check it, then add every screen in one go. */
 export function BulkUpload({ onAdded }: { onAdded: () => void }) {
   const [open, setOpen] = useState(false);
-  const [csv, setCsv] = useState('');
+  const [upload, setUpload] = useState<BulkFile | null>(null);
   const [fileName, setFileName] = useState('');
   const [result, setResult] = useState<BulkResult | null>(null);
   const [busy, setBusy] = useState<'' | 'check' | 'add'>('');
@@ -50,17 +50,24 @@ export function BulkUpload({ onAdded }: { onAdded: () => void }) {
   const pick = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    setResult(null); setProblem('');
+    setResult(null); setProblem(''); setUpload(null);
     if (!file) return;
-    if (file.size > 1_000_000) { setProblem('The file must be under 1 MB'); return; }
-    if (!/\.(csv|txt)$/i.test(file.name)) { setProblem('Choose a CSV file. In Excel or Google Sheets, save or download it as CSV.'); return; }
+    const excel = /\.(xlsx|xlsm)$/i.test(file.name);
+    if (/\.xls$/i.test(file.name)) { setProblem('This is an old Excel file. Save it as .xlsx or .csv and choose that.'); return; }
+    if (!excel && !/\.(csv|tsv|txt)$/i.test(file.name)) { setProblem('Choose an Excel (.xlsx) or CSV file.'); return; }
+    if (file.size > (excel ? 2_000_000 : 1_000_000)) { setProblem(`The file must be under ${excel ? 2 : 1} MB`); return; }
     setFileName(file.name);
-    setCsv(await file.text());
+    if (!excel) { setUpload({ csv: await file.text() }); return; }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    setUpload({ file: btoa(binary), fileName: file.name });
   };
   const run = async (dryRun: boolean) => {
+    if (!upload) return;
     setBusy(dryRun ? 'check' : 'add'); setProblem('');
     try {
-      const done = await bulkScreens(csv, dryRun);
+      const done = await bulkScreens(upload, dryRun);
       setResult(done);
       if (!dryRun && done.added.length) onAdded();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
@@ -70,7 +77,7 @@ export function BulkUpload({ onAdded }: { onAdded: () => void }) {
     const lines = ['screen,player key', ...result.added.map((row) => `"${row.name.replace(/"/g, '""')}",${row.deviceKey}`)];
     saveBlob(URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv' })), 'orkiva-player-keys.csv');
   };
-  const reset = () => { setCsv(''); setFileName(''); setResult(null); setProblem(''); };
+  const reset = () => { setUpload(null); setFileName(''); setResult(null); setProblem(''); };
 
   if (!open) return <button type="button" className={quiet} onClick={() => setOpen(true)} data-testid="bulk-open">Add many screens from a file</button>;
 
@@ -87,30 +94,44 @@ export function BulkUpload({ onAdded }: { onAdded: () => void }) {
   const failing = result?.rows.filter((row) => row.problems.length) ?? [];
   return <div className={card} data-testid="bulk-upload">
     <div className="flex flex-wrap items-start justify-between gap-2">
-      <div className="min-w-0"><b className="text-[15px]">Add many screens from a file</b><p className="mt-1 text-[14px] text-muted-foreground">Fill in the template, one screen a row, up to 200. We check every row before adding any.</p></div>
+      <div className="min-w-0"><b className="text-[15px]">Add many screens from a file</b><p className="mt-1 text-[14px] text-muted-foreground">Use the template or your own spreadsheet, one screen a row, up to 200. We read your column names and units, and check every row before adding any.</p></div>
       <button type="button" className="text-[14px] font-medium text-muted-foreground hover:text-foreground" onClick={() => { reset(); setOpen(false); }}>Close</button>
     </div>
     <ol className="mt-4 space-y-3 text-[14px]">
       <li className="flex flex-wrap items-center gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold">1</span><button type="button" className={quiet} onClick={template} data-testid="bulk-template">Download the template</button></li>
       <li className="flex flex-wrap items-center gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold">2</span>
-        <label className={`${quiet} cursor-pointer focus-within:ring-2 focus-within:ring-primary/30`}><input type="file" accept=".csv,text/csv" className="sr-only" onChange={pick} data-testid="bulk-file" />{fileName ? 'Choose another file' : 'Choose your CSV'}</label>
+        <label className={`${quiet} cursor-pointer focus-within:ring-2 focus-within:ring-primary/30`}><input type="file" accept=".xlsx,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={pick} data-testid="bulk-file" />{fileName ? 'Choose another file' : 'Choose your file'}</label>
         {fileName && <span className="min-w-0 break-all text-muted-foreground">{fileName}</span>}
       </li>
-      <li className="flex flex-wrap items-center gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold">3</span><button type="button" className={primary} disabled={!csv || Boolean(busy)} onClick={() => run(true)} data-testid="bulk-check">{busy === 'check' ? 'Checking…' : 'Check file'}</button></li>
+      <li className="flex flex-wrap items-center gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-muted text-[12px] font-semibold">3</span><button type="button" className={primary} disabled={!upload || Boolean(busy)} onClick={() => run(true)} data-testid="bulk-check">{busy === 'check' ? 'Checking…' : 'Check file'}</button></li>
     </ol>
     <Problem text={problem} />
     {result && <div className="mt-4" data-testid="bulk-result">
       <p className={`text-[14px] font-medium ${result.ready ? 'text-emerald-600' : 'text-destructive'}`}>{result.ready ? `All ${result.rows.length} rows are ready.` : `${failing.length} of ${result.rows.length} rows need fixing. Fix them in the file and choose it again.`}</p>
+      {result.understood && <Understood understood={result.understood} />}
       {result.ignored && <p className="mt-1 text-[13px] text-muted-foreground">{result.ignored}</p>}
       <ul className="mt-2 max-h-80 overflow-y-auto text-[14px]">{result.rows.map((row) => <li key={row.row} className="border-t border-border py-2" data-testid={`bulk-row-${row.row}`}>
         <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-muted-foreground">Row {row.row}</span><b className="min-w-0 break-words">{row.name || 'No name'}</b>{row.area && <span className="text-muted-foreground">· {row.area}</span>}
           <span className={`ml-auto text-[13px] font-medium ${row.problems.length ? 'text-destructive' : 'text-emerald-600'}`}>{row.problems.length ? 'Needs fixing' : 'Ready'}</span></div>
         {row.problems.map((text) => <div key={text} className="mt-0.5 text-destructive">{text}</div>)}
         {row.warnings.map((text) => <div key={text} className="mt-0.5 text-amber-600">{text}</div>)}
+        {row.read?.map((text) => <div key={text} className="mt-0.5 text-[13px] text-muted-foreground">{text}</div>)}
       </li>)}</ul>
       {result.ready && <button type="button" className={`${primary} mt-3`} disabled={Boolean(busy)} onClick={() => run(false)} data-testid="bulk-add">{busy === 'add' ? 'Adding…' : `Add ${result.rows.length} screens`}</button>}
     </div>}
   </div>;
+}
+
+/** What the file reader understood, so the owner can check the columns before anything is added. */
+function Understood({ understood }: { understood: NonNullable<BulkResult['understood']> }) {
+  return <details className="mt-2 rounded-lg border border-border px-3 py-2" open={understood.columns.some((c) => c.how === 'similar') || understood.skippedRows > 0} data-testid="bulk-understood">
+    <summary className="cursor-pointer text-[14px] font-medium">How we read your file</summary>
+    <p className="mt-1 text-[13px] text-muted-foreground">{understood.readAs}, headers on row {understood.headerRow}{understood.skippedRows ? `, ${understood.skippedRows} ${understood.skippedRows === 1 ? 'row' : 'rows'} above them skipped` : ''}.</p>
+    <ul className="mt-2 grid grid-cols-1 gap-1 text-[13px] sm:grid-cols-2">{understood.columns.map((c) => <li key={c.column} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+      <span className="min-w-0 break-words font-medium">{c.column}</span><span className="text-muted-foreground" aria-label="read as">→</span><span>{c.label}</span>
+      {c.how === 'similar' && <span className="rounded bg-amber-500/15 px-1.5 text-[12px] text-amber-700 dark:text-amber-400">check</span>}
+    </li>)}</ul>
+  </details>;
 }
 
 // ------------------------------------------------------------------ owners: closed days and how full each day is
@@ -198,6 +219,66 @@ const freeTone: Record<FreeDay['state'], string> = {
   some: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
   full: 'bg-destructive/10 text-destructive line-through',
 };
+
+
+/** A date range like 12 to 14 Jan 2027, in the brand's own time zone. */
+const rangeWords = (fromIso: string, toIso: string) => {
+  const a = new Date(fromIso);
+  const b = new Date(new Date(toIso).getTime() - 60_000);
+  const day = (d: Date, withMonth: boolean) => d.toLocaleDateString('en-GB', { day: 'numeric', ...(withMonth ? { month: 'short' } : {}) });
+  return a.toDateString() === b.toDateString() ? day(a, true) : `${day(a, a.getMonth() !== b.getMonth())} to ${day(b, true)}`;
+};
+
+/**
+ * Brands: when a picked screen is full or closed on the chosen dates, the
+ * nearest dates that work for every screen, and similar free screens nearby.
+ */
+export function SwapSuggestions({ screens, from, to, dailyHours, problem, onDates, onSwap }: {
+  screens: string[]; from: string; to: string; dailyHours?: { start: string; end: string }; problem: string;
+  onDates: (fromIso: string, toIso: string) => void; onSwap: (oldId: string, newId: string) => void;
+}) {
+  const [found, setFound] = useState<Swaps | null>(null);
+  const [loading, setLoading] = useState(false);
+  const key = `${screens.join(',')}|${from}|${to}|${dailyHours?.start ?? ''}|${dailyHours?.end ?? ''}`;
+  useEffect(() => {
+    setFound(null);
+    if (!problem || !screens.length || !from || !to) return;
+    let live = true;
+    setLoading(true);
+    const timer = window.setTimeout(() => {
+      swapsFor({ screens, validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(), dailyHours })
+        .then((next) => { if (live) setFound(next); })
+        .catch(() => { if (live) setFound(null); })
+        .finally(() => { if (live) setLoading(false); });
+    }, 300);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [key, problem]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!problem) return null;
+  if (loading && !found) return <p className="text-[14px] text-muted-foreground" data-testid="swaps-loading">Looking for other dates and screens…</p>;
+  if (!found || found.fits || (!found.dates.length && !found.swaps.some((swap) => swap.options.length))) return null;
+  return <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3 sm:p-4" data-testid="swaps">
+    {found.dates.length > 0 && <div>
+      <b className="text-[15px]">These dates work for every screen</b>
+      <div className="mt-2 flex flex-wrap gap-2">{found.dates.map((date) => <button key={date.validFrom} type="button" className="flex min-h-11 min-w-0 flex-col items-start rounded-lg border border-border bg-card px-3 py-2 text-left text-[14px] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30" onClick={() => onDates(date.validFrom, date.validTo)} data-testid={`swap-date-${date.shiftDays}`}>
+        <span className="font-semibold">{rangeWords(date.validFrom, date.validTo)}</span>
+        <span className="text-[13px] font-normal text-muted-foreground">{Math.abs(date.shiftDays)} {Math.abs(date.shiftDays) === 1 ? 'day' : 'days'} {date.shiftDays > 0 ? 'later' : 'earlier'} · {aed(date.totalAed, date.currency)} in all</span>
+      </button>)}</div>
+    </div>}
+    {found.swaps.filter((swap) => swap.options.length).map((swap) => <div key={swap.screenId} data-testid={`swap-screen-${swap.screenId}`}>
+      <b className="text-[15px]">Or keep your dates and swap {swap.screenName}</b>
+      <p className="text-[13px] text-muted-foreground">{swap.code === 'SCREEN_CLOSED' ? 'It is closed on some of those days.' : swap.code === 'SCREEN_FULL' ? 'It is fully booked on some of those days.' : swap.problem}</p>
+      <ul className="mt-2 space-y-2">{swap.options.map((option) => <li key={option.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
+        <div className="min-w-0 flex-1 basis-56">
+          <div className="break-words text-[14px] font-semibold">{option.name} <span className="font-normal text-muted-foreground">· {option.area}</span></div>
+          <div className="text-[13px] text-muted-foreground">{option.reasons.join(' · ')}</div>
+        </div>
+        <button type="button" className={primary} onClick={() => onSwap(swap.screenId, option.id)} data-testid={`swap-use-${option.id}`}>Swap</button>
+      </li>)}</ul>
+    </div>)}
+    <p className="text-[12px] text-muted-foreground">Worked out by ORKIVA from free days, distance, price and views. Nothing changes until you press one.</p>
+  </div>;
+}
 
 /** Brands: for the screens they picked, which days in a month every screen can take the ad. */
 export function FreeDaysCalendar({ screens }: { screens: string[] }) {
@@ -328,12 +409,42 @@ function RefundDecision({ request, onDone }: { request: Stored<RefundRequest>; o
       <label className="min-w-0"><span className={label}>Note for the brand (needed to refuse)</span><input className={field} maxLength={400} value={note} onChange={(e) => setNote(e.target.value)} data-testid={`refund-decide-note-${request.id}`} /></label>
     </div>
     {request.data.suggestedAed !== null && <p className="mt-1 text-[13px] text-muted-foreground">Suggested {aed(request.data.suggestedAed, money)}. Approving a cancel also stops the ad and takes the refunded days out of the owners' earnings.</p>}
+    <PlayCheck requestId={request.id} open={request.data.reason !== 'cancel'} onUse={(value) => setAmount(String(value))} />
     <Problem text={problem} />
     <div className="mt-2 flex flex-wrap gap-2">
       <button type="button" className={primary} disabled={Boolean(busy) || !(Number(amount) > 0)} onClick={() => decide('approve')} data-testid={`refund-approve-${request.id}`}>{busy === 'approve' ? 'Approving…' : `Approve ${Number(amount) > 0 ? aed(Number(amount), money) : ''}`}</button>
       <button type="button" className={quiet} disabled={Boolean(busy) || note.trim().length < 5} onClick={() => decide('refuse')} data-testid={`refund-refuse-${request.id}`}>{busy === 'refuse' ? 'Refusing…' : 'Refuse'}</button>
     </div>
   </li>;
+}
+
+/** Team: what the screens' play records say about a refund request, with a suggested amount to use. */
+function PlayCheck({ requestId, open, onUse }: { requestId: string; open: boolean; onUse: (amount: number) => void }) {
+  const [shown, setShown] = useState(open);
+  const [check, setCheck] = useState<RefundCheck | null>(null);
+  const [problem, setProblem] = useState('');
+  useEffect(() => {
+    if (!shown || check) return;
+    let live = true;
+    refundCheck(requestId).then((found) => { if (live) setCheck(found); }).catch((error: unknown) => { if (live) setProblem(errorText(error)); });
+    return () => { live = false; };
+  }, [shown, check, requestId]);
+  if (!shown) return <button type="button" className="mt-2 text-[14px] font-medium text-primary hover:underline" onClick={() => setShown(true)} data-testid={`refund-check-open-${requestId}`}>Check play records</button>;
+  return <div className="mt-2 rounded-lg border border-border bg-muted/40 px-3 py-2" data-testid={`refund-check-${requestId}`}>
+    <b className="text-[14px]">Play records</b>
+    <Problem text={problem} />
+    {!check ? (problem ? null : <Loading />) : <>
+      <p className="mt-0.5 text-[14px]">{check.summary}</p>
+      <ul className="mt-1 space-y-1 text-[13px]">{check.screens.map((row) => <li key={row.screenId} className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="min-w-0 break-words"><span className="font-medium">{row.screenName}</span> <span className="text-muted-foreground">{row.note}{row.darkDays.length ? ` No plays on ${row.darkDays.map(niceDate).join(', ')}.` : ''}{row.shortDays.length ? ` Short on ${row.shortDays.map(niceDate).join(', ')}.` : ''}</span></span>
+        {row.suggestedAed > 0 && <span className="shrink-0 font-medium">{aed(row.suggestedAed, check.currency)}</span>}
+      </li>)}</ul>
+      {check.suggestedAed > 0
+        ? <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-[14px]">Suggested from play records: <b>{aed(check.suggestedAed, check.currency)}</b></span><button type="button" className={quiet} onClick={() => onUse(check.suggestedAed)} data-testid={`refund-check-use-${requestId}`}>Use this amount</button></div>
+        : null}
+      <p className="mt-1 text-[12px] text-muted-foreground">A day with no plays counts in full and a day under half the usual plays counts as half, with service fee and VAT, up to what is left on the bill. You decide the amount.</p>
+    </>}
+  </div>;
 }
 
 /** Team: refund requests waiting for a decision, and the last few decided. */

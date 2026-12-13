@@ -11,7 +11,7 @@ import { drawVersion, loadImage, shapeGroups, shapeWord, type FitMode, type Made
 import { getPermitsToCheck, openPermitFile, reviewPermit, type PermitToCheck } from '@/lib/governance-client';
 import { useWorkspace } from '@/lib/workspace-context';
 import { ScreenScene } from '@/components/motion';
-import { FreeDaysCalendar } from '@/pages/market-extras';
+import { FreeDaysCalendar, SwapSuggestions } from '@/pages/market-extras';
 
 /**
  * The simple marketplace's own pages. Each one does one job in plain words,
@@ -428,6 +428,9 @@ export function SendAdPage() {
           <p className="mt-2 text-muted-foreground">Live values: {'{temperature}'}, {'{time}'}, {'{iftar}'} (time to iftar), {'{score}'}, {'{countdown:2026-12-31T23:59}'}, {'{days_to:2026-12-31}'}. The regulator approves the wording and the moment with the ad; the screen fills in only the values.</p>
         </details>}
       <Problem text={priceProblem} />
+      <SwapSuggestions screens={picked} from={from} to={to} dailyHours={dailyHours} problem={priceProblem}
+        onDates={(a, b) => { setFrom(localInput(new Date(a))); setTo(localInput(new Date(b))); }}
+        onSwap={(oldId, newId) => setPicked((now) => [...new Set(now.map((id) => (id === oldId ? newId : id)))])} />
       {outlook && <ForecastPanel outlook={outlook} />}
     </section>}
     {step === 2 && <section className={`${card} ox-fade space-y-4`}>
