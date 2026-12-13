@@ -115,7 +115,7 @@ export function WorkspaceAdmin() {
     );
   if (!state)
     return (
-      <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-5 text-[10px] text-destructive">
+      <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-5 text-[13px] text-destructive">
         Workspace state is unavailable.
       </div>
     );
@@ -124,25 +124,19 @@ export function WorkspaceAdmin() {
     <div className="mx-auto max-w-[1220px] space-y-6">
       <header className="grid gap-5 lg:grid-cols-[1fr_auto] lg:items-end">
         <div>
-          <div className="font-mono text-[9px] uppercase tracking-[.18em] text-muted-foreground">
-            Organization / identity and authority
-          </div>
-          <h1 className="mt-2 text-[clamp(30px,4vw,48px)] font-extrabold tracking-[-.06em]">
+          <h1 className="mt-2 text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
             One identity. Explicit perspectives.
           </h1>
-          <p className="mt-3 max-w-3xl text-[11px] leading-5 text-muted-foreground">
+          <p className="mt-3 max-w-3xl text-[13px] leading-5 text-muted-foreground">
             Give a small-business owner several job perspectives without
             blending their dashboards or permissions. Every switch is server
             validated, session rotated, organization scoped, and auditable.
           </p>
         </div>
         <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3">
-          <div className="flex items-center gap-2 text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-emerald-800 dark:text-emerald-200">
             <ShieldCheck size={15} />
             {state.workspace.members.length} scoped members
-          </div>
-          <div className="mt-1 font-mono text-[7px] uppercase tracking-[.12em] text-emerald-700/70 dark:text-emerald-300/70">
-            SERVER ENFORCED · AUDIT ON
           </div>
         </div>
       </header>
@@ -171,7 +165,7 @@ export function WorkspaceAdmin() {
             key={item}
             onClick={() => setTab(item)}
             className={cn(
-              "shrink-0 rounded-lg px-4 py-2 text-[10px] font-bold",
+              "shrink-0 rounded-lg px-4 py-2 text-[13px] font-semibold",
               tab === item
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-secondary",
@@ -203,7 +197,7 @@ export function WorkspaceAdmin() {
                   >
                     <div className="grid gap-4 md:grid-cols-[1fr_.75fr_auto] md:items-center">
                       <div className="flex items-center gap-3">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary font-mono text-[10px] font-bold text-primary">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-[13px] font-semibold text-primary">
                           {item.name
                             .split(" ")
                             .map((value) => value[0])
@@ -212,19 +206,19 @@ export function WorkspaceAdmin() {
                             .toUpperCase()}
                         </span>
                         <div className="min-w-0">
-                          <div className="truncate text-[11px] font-bold">
+                          <div className="truncate text-[13px] font-semibold">
                             {item.name}
                           </div>
-                          <div className="mt-1 truncate text-[8px] text-muted-foreground">
+                          <div className="mt-1 truncate text-[12px] text-muted-foreground">
                             {item.email} · {item.organization}
                           </div>
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] font-bold">
+                        <div className="text-[13px] font-semibold">
                           {item.profile}
                         </div>
-                        <div className="mt-1 text-[8px] text-muted-foreground">
+                        <div className="mt-1 text-[12px] text-muted-foreground">
                           {item.roles.length} perspective
                           {item.roles.length === 1 ? "" : "s"} ·{" "}
                           {item.roles.join(" · ")}
@@ -262,7 +256,7 @@ export function WorkspaceAdmin() {
                             accessMutation.isPending ||
                             profileByName.get(item.profile) === selected
                           }
-                          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[9px] font-bold text-primary-foreground disabled:opacity-40"
+                          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
                         >
                           <UserCog size={13} />
                           Apply profile
@@ -273,7 +267,7 @@ export function WorkspaceAdmin() {
                 );
               })
             ) : (
-              <div className="p-10 text-center text-[10px] text-muted-foreground">
+              <div className="p-10 text-center text-[13px] text-muted-foreground">
                 No members are visible inside this organization boundary.
               </div>
             )}
@@ -285,16 +279,16 @@ export function WorkspaceAdmin() {
                   <MailPlus size={18} />
                 </span>
                 <div>
-                  <div className="font-mono text-[8px] uppercase text-muted-foreground">
+                  <div className="text-[12px] text-muted-foreground">
                     O-033 / invite
                   </div>
-                  <div className="mt-1 text-[13px] font-extrabold">
+                  <div className="mt-1 text-[13px] font-semibold">
                     Invite with a profile
                   </div>
                 </div>
               </div>
               {!canManage && (
-                <div className="mt-4 flex gap-2 rounded-lg border border-amber-600/20 bg-amber-500/10 p-3 text-[9px] text-amber-900 dark:text-amber-200">
+                <div className="mt-4 flex gap-2 rounded-lg border border-amber-600/20 bg-amber-500/10 p-3 text-[12px] text-amber-900 dark:text-amber-200">
                   <CircleAlert size={13} />
                   Workspace administrator authority required.
                 </div>
@@ -342,7 +336,7 @@ export function WorkspaceAdmin() {
                     inviteMutation.isPending
                   }
                   data-testid="button-invite-workspace-member"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground disabled:opacity-40"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-40"
                 >
                   {inviteMutation.isPending && (
                     <Loader2 size={13} className="animate-spin" />
@@ -350,12 +344,12 @@ export function WorkspaceAdmin() {
               Send invitation
                 </button>
                 {inviteMutation.isError && (
-                  <div className="text-[9px] text-destructive">
+                  <div className="text-[12px] text-destructive">
                     {inviteMutation.error.message}
                   </div>
                 )}
                 {inviteMutation.isSuccess && (
-                  <div className="flex gap-2 text-[9px] text-emerald-700 dark:text-emerald-300">
+                  <div className="flex gap-2 text-[12px] text-emerald-700 dark:text-emerald-300">
                     <Check size={13} />
                 Invitation saved. Email delivery will start when your email
                 service is connected.
@@ -365,17 +359,17 @@ export function WorkspaceAdmin() {
             </section>
             {accessMutation.isSuccess && (
               <section className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4">
-                <div className="flex gap-2 text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+                <div className="flex gap-2 text-[13px] font-semibold text-emerald-800 dark:text-emerald-200">
                   <BadgeCheck size={15} />
                   Access profile updated
                 </div>
-                <p className="mt-2 text-[9px] leading-4 text-emerald-800/70 dark:text-emerald-200/70">
+                <p className="mt-2 text-[12px] leading-4 text-emerald-800/70 dark:text-emerald-200/70">
                   {accessMutation.data.enforcement}
                 </p>
                 {accessMutation.data.warnings.map((warning) => (
                   <p
                     key={warning}
-                    className="mt-2 flex gap-2 text-[9px] leading-4 text-amber-900 dark:text-amber-200"
+                    className="mt-2 flex gap-2 text-[12px] leading-4 text-amber-900 dark:text-amber-200"
                   >
                     <AlertTriangle size={13} className="shrink-0" />
                     {warning}
@@ -401,17 +395,17 @@ export function WorkspaceAdmin() {
                   </span>
                   <State value={profile.risk} />
                 </div>
-                <h2 className="mt-4 text-[14px] font-extrabold">
+                <h2 className="mt-4 text-[14px] font-semibold">
                   {profile.name}
                 </h2>
-                <p className="mt-2 min-h-12 text-[9px] leading-4 text-muted-foreground">
+                <p className="mt-2 min-h-12 text-[12px] leading-4 text-muted-foreground">
                   {profile.description}
                 </p>
                 <div className="mt-4 flex flex-wrap gap-1.5">
                   {profile.roles.map((item) => (
                     <span
                       key={item}
-                      className="rounded-md bg-secondary px-2 py-1 text-[8px] font-bold"
+                      className="rounded-md bg-secondary px-2 py-1 text-[12px] font-semibold"
                     >
                       {item}
                     </span>
@@ -421,7 +415,7 @@ export function WorkspaceAdmin() {
                   {profile.safeguards.map((item) => (
                     <div
                       key={item}
-                      className="mt-2 flex gap-2 text-[8px] leading-4 text-muted-foreground first:mt-0"
+                      className="mt-2 flex gap-2 text-[12px] leading-4 text-muted-foreground first:mt-0"
                     >
                       <Check
                         size={11}
@@ -441,7 +435,7 @@ export function WorkspaceAdmin() {
             />
             <div className="overflow-x-auto">
               <table className="w-full min-w-[920px] text-center">
-                <thead className="bg-secondary/35 font-mono text-[7px] uppercase tracking-[.1em] text-muted-foreground">
+                <thead className="bg-secondary/35 text-[12px] text-muted-foreground">
                   <tr>
                     <th className="sticky left-0 z-10 bg-secondary px-5 py-3 text-left font-medium">
                       Action
@@ -456,7 +450,7 @@ export function WorkspaceAdmin() {
                 <tbody>
                   {authorityActions.map((item) => (
                     <tr key={item.action} className="border-t border-border">
-                      <td className="sticky left-0 bg-card px-5 py-4 text-left text-[10px] font-bold">
+                      <td className="sticky left-0 bg-card px-5 py-4 text-left text-[13px] font-semibold">
                         {item.action}
                       </td>
                       {state.workspace.accessProfiles.map((profile) => (
@@ -467,7 +461,7 @@ export function WorkspaceAdmin() {
                               className="mx-auto text-emerald-600"
                             />
                           ) : (
-                            <span className="text-[10px] text-muted-foreground/25">
+                            <span className="text-[13px] text-muted-foreground/25">
                               —
                             </span>
                           )}
@@ -479,7 +473,7 @@ export function WorkspaceAdmin() {
               </table>
             </div>
           </section>
-          <div className="flex gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-[9px] leading-4 text-amber-900 dark:text-amber-200">
+          <div className="flex gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-[12px] leading-4 text-amber-900 dark:text-amber-200">
             <AlertTriangle size={15} className="shrink-0" />
             <span>
               <b>Small-company exception:</b> combined authority is allowed when
@@ -500,21 +494,21 @@ export function WorkspaceAdmin() {
                 className="rounded-xl border border-card-border bg-card p-5 shadow-sm"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="font-mono text-[8px] uppercase tracking-[.14em] text-primary">
+                  <div className="text-[12px] text-primary">
                     {control.id}
                   </div>
                   <State value={control.state} />
                 </div>
-                <h2 className="mt-3 text-[13px] font-extrabold">
+                <h2 className="mt-3 text-[13px] font-semibold">
                   {control.control}
                 </h2>
-                <p className="mt-2 text-[9px] leading-4 text-muted-foreground">
+                <p className="mt-2 text-[12px] leading-4 text-muted-foreground">
                   {control.detail}
                 </p>
               </article>
             ))}
           </section>
-          <div className="flex gap-3 rounded-xl border border-primary/20 bg-accent/10 p-5 text-[9px] leading-5 text-muted-foreground">
+          <div className="flex gap-3 rounded-xl border border-primary/20 bg-accent/10 p-5 text-[12px] leading-5 text-muted-foreground">
             <LockKeyhole size={16} className="mt-0.5 shrink-0 text-primary" />
             <span>
               <b className="text-foreground">Production security gate:</b>{" "}
@@ -545,20 +539,20 @@ export function WorkspaceAdmin() {
                 </span>
                 <State value={item.status} />
               </div>
-              <div className="mt-4 font-mono text-[8px] uppercase text-muted-foreground">
+              <div className="mt-4 text-[12px] text-muted-foreground">
                 {item.category}
               </div>
-              <h2 className="mt-1 text-[14px] font-extrabold">{item.name}</h2>
-              <p className="mt-2 text-[9px] leading-4 text-muted-foreground">
+              <h2 className="mt-1 text-[14px] font-semibold">{item.name}</h2>
+              <p className="mt-2 text-[12px] leading-4 text-muted-foreground">
                 {item.detail}
               </p>
               <div className="mt-4 rounded-lg bg-secondary/45 p-3">
-                <div className="font-mono text-[7px] uppercase text-muted-foreground">
+                <div className="text-[12px] text-muted-foreground">
                   Owner
                 </div>
-                <div className="mt-1 text-[9px] font-bold">{item.owner}</div>
+                <div className="mt-1 text-[12px] font-semibold">{item.owner}</div>
               </div>
-              <div className="mt-3 flex gap-2 text-[9px] leading-4 text-amber-800 dark:text-amber-200">
+              <div className="mt-3 flex gap-2 text-[12px] leading-4 text-amber-800 dark:text-amber-200">
                 <KeyRound size={13} className="mt-0.5 shrink-0" />
                 {item.boundary}
               </div>
@@ -581,21 +575,18 @@ function Summary({
 }) {
   return (
     <div className="rounded-xl border border-card-border bg-card p-4 shadow-sm">
-      <div className="flex items-center gap-2 font-mono text-[8px] uppercase tracking-[.12em] text-muted-foreground">
+      <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
         <Icon size={13} className="text-primary" />
         {label}
       </div>
-      <div className="mt-2 text-[10px] font-bold leading-4">{value}</div>
+      <div className="mt-2 text-[13px] font-semibold leading-4">{value}</div>
     </div>
   );
 }
 function Header({ eyebrow, title }: { eyebrow: string; title: string }) {
   return (
     <div className="border-b border-border bg-secondary/30 px-5 py-4">
-      <div className="font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground">
-        {eyebrow}
-      </div>
-      <h2 className="mt-1 text-[14px] font-extrabold">{title}</h2>
+      <h2 className="mt-1 text-[14px] font-semibold">{title}</h2>
     </div>
   );
 }
@@ -610,7 +601,7 @@ function State({ value }: { value: string }) {
   return (
     <span
       className={cn(
-        "inline-flex rounded-full px-2 py-1 font-mono text-[8px] uppercase",
+        "inline-flex rounded-full px-2 py-1 text-[12px]",
         good
           ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
           : warn
@@ -625,7 +616,7 @@ function State({ value }: { value: string }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground">
+      <span className="mb-1.5 block text-[12px] text-muted-foreground">
         {label}
       </span>
       {children}

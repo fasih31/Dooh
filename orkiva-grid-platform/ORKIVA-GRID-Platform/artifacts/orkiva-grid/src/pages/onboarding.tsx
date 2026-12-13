@@ -95,26 +95,26 @@ export function Onboarding() {
         <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
           <Check size={26} />
         </div>
-        <div className="mt-4 font-mono text-[9px] uppercase tracking-[.18em] text-muted-foreground">
+        <div className="mt-4 text-[12px] font-medium text-muted-foreground">
           O-036 / onboarding complete
         </div>
-        <h1 className="mt-2 text-[30px] font-extrabold tracking-[-.05em]">
+        <h1 className="mt-2 text-[30px] font-semibold tracking-[-.02em]">
           Your governed workspace is ready.
         </h1>
-        <p className="mt-3 max-w-lg text-[11px] leading-5 text-muted-foreground">
+        <p className="mt-3 max-w-lg text-[13px] leading-5 text-muted-foreground">
           Organization settings are saved. KYB remains pending and transaction
           authority stays inside the selected approval policy.
         </p>
         <div className="mt-6 flex gap-2">
           <Link
             href={primaryAction.href}
-            className="rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground"
+            className="rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground"
           >
             {primaryAction.label}
           </Link>
           <Link
             href="/screenos"
-            className="rounded-lg border border-border px-4 py-2.5 text-[10px] font-bold"
+            className="rounded-lg border border-border px-4 py-2.5 text-[13px] font-semibold"
           >
             Open ScreenOS
           </Link>
@@ -125,10 +125,10 @@ export function Onboarding() {
   return (
     <div className="mx-auto max-w-[1120px]">
       <div className="mb-8">
-        <div className="font-mono text-[10px] uppercase tracking-[.2em] text-muted-foreground">
+        <div className="text-[13px] text-muted-foreground">
           Company onboarding / O-001 – O-043
         </div>
-        <h1 className="mt-2 text-[clamp(28px,4vw,42px)] font-extrabold tracking-[-.055em]">
+        <h1 className="mt-2 text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
           Set the rules before the grid moves.
         </h1>
         <p className="mt-2 max-w-2xl text-[12px] leading-6 text-muted-foreground">
@@ -152,7 +152,7 @@ export function Onboarding() {
             <div className="flex items-center gap-2">
               <span
                 className={cn(
-                  "flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold",
+                  "flex h-5 w-5 items-center justify-center rounded-full text-[12px] font-semibold",
                   index <= step
                     ? "bg-primary text-primary-foreground"
                     : "bg-secondary text-muted-foreground",
@@ -160,13 +160,13 @@ export function Onboarding() {
               >
                 {index < step ? <Check size={11} /> : index + 1}
               </span>
-              <span className="text-[9px] font-bold">{item}</span>
+              <span className="text-[12px] font-semibold">{item}</span>
             </div>
           </div>
         ))}
       </div>
       {!canEdit && (
-        <div className="mb-5 flex gap-3 rounded-lg border border-amber-600/20 bg-amber-500/10 p-4 text-[10px] text-amber-900 dark:text-amber-200">
+        <div className="mb-5 flex gap-3 rounded-lg border border-amber-600/20 bg-amber-500/10 p-4 text-[13px] text-amber-900 dark:text-amber-200">
           <CircleAlert size={15} className="shrink-0" />
           Organization owner or administrator authority is required to change
           onboarding.
@@ -204,8 +204,8 @@ export function Onboarding() {
                         : "border-border hover:bg-secondary",
                     )}
                   >
-                    <div className="text-[11px] font-bold">{item}</div>
-                    <div className="mt-1 text-[9px] text-muted-foreground">
+                    <div className="text-[13px] font-semibold">{item}</div>
+                    <div className="mt-1 text-[12px] text-muted-foreground">
                       {item === "Publisher"
                         ? "Supply, revenue, and operations"
                         : "Demand, planning, and measurement"}
@@ -339,10 +339,10 @@ export function Onboarding() {
                       )}
                     />
                     <span>
-                      <span className="block text-[11px] font-bold">
+                      <span className="block text-[13px] font-semibold">
                         {value}
                       </span>
-                      <span className="mt-1 block text-[9px] text-muted-foreground">
+                      <span className="mt-1 block text-[12px] text-muted-foreground">
                         {detail}
                       </span>
                     </span>
@@ -400,8 +400,8 @@ export function Onboarding() {
                   ].map((item) => (
                     <div key={item} className="rounded-lg bg-card p-3">
                       <ShieldCheck size={14} className="text-primary" />
-                      <div className="mt-2 text-[10px] font-bold">{item}</div>
-                      <div className="mt-1 text-[9px] text-muted-foreground">
+                      <div className="mt-2 text-[13px] font-semibold">{item}</div>
+                      <div className="mt-1 text-[12px] text-muted-foreground">
                         Least-privilege role template
                       </div>
                     </div>
@@ -431,10 +431,10 @@ export function Onboarding() {
                     key={label as string}
                     className="rounded-lg bg-secondary/55 p-3"
                   >
-                    <div className="font-mono text-[8px] uppercase tracking-[.12em] text-muted-foreground">
+                    <div className="text-[12px] text-muted-foreground">
                       {label as string}
                     </div>
-                    <div className="mt-1.5 text-[10px] font-bold">
+                    <div className="mt-1.5 text-[13px] font-semibold">
                       {value as string}
                     </div>
                   </div>
@@ -448,7 +448,7 @@ export function Onboarding() {
                   disabled={!canEdit}
                   className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]"
                 />
-                <span className="text-[10px] leading-5">
+                <span className="text-[13px] leading-5">
                   <b>I confirm this organization profile is accurate.</b>
                   <span className="block text-muted-foreground">
                     KYB, authorized signatory, and submitted documents remain
@@ -462,7 +462,7 @@ export function Onboarding() {
             <button
               onClick={() => setStep((current) => Math.max(0, current - 1))}
               disabled={step === 0 || save.isPending}
-              className="rounded-lg px-3.5 py-2.5 text-[10px] font-bold text-muted-foreground disabled:opacity-40"
+              className="rounded-lg px-3.5 py-2.5 text-[13px] font-semibold text-muted-foreground disabled:opacity-40"
             >
               Back
             </button>
@@ -470,7 +470,7 @@ export function Onboarding() {
               <button
                 onClick={() => save.mutate(false)}
                 disabled={!canEdit || save.isPending}
-                className="rounded-lg border border-border px-3.5 py-2.5 text-[10px] font-bold disabled:opacity-40"
+                className="rounded-lg border border-border px-3.5 py-2.5 text-[13px] font-semibold disabled:opacity-40"
               >
                 Save progress
               </button>
@@ -478,7 +478,7 @@ export function Onboarding() {
                 <button
                   onClick={() => setStep((current) => current + 1)}
                   disabled={!canEdit}
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-40"
                 >
                   Continue <ChevronRight size={13} />
                 </button>
@@ -486,7 +486,7 @@ export function Onboarding() {
                 <button
                   onClick={() => save.mutate(true)}
                   disabled={!canEdit || !confirmed || save.isPending}
-                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground disabled:opacity-40"
+                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-40"
                 >
                   {save.isPending && (
                     <Loader2 size={13} className="animate-spin" />
@@ -497,31 +497,31 @@ export function Onboarding() {
             </div>
           </div>
           {save.isError && (
-            <div className="mt-3 text-[10px] text-destructive">
+            <div className="mt-3 text-[13px] text-destructive">
               {save.error.message}
             </div>
           )}
         </section>
         <aside className="space-y-5">
           <section className="rounded-xl border border-sidebar-border bg-sidebar p-5 text-sidebar-foreground">
-            <div className="font-mono text-[9px] uppercase tracking-[.16em] text-sidebar-primary">
+            <div className="text-[12px] text-sidebar-primary">
               Trust boundary
             </div>
-            <div className="mt-2 text-[13px] font-bold">
+            <div className="mt-2 text-[13px] font-semibold">
               Setup is not verification
             </div>
-            <p className="mt-3 text-[10px] leading-5 text-sidebar-foreground/55">
+            <p className="mt-3 text-[13px] leading-5 text-sidebar-foreground/55">
               Company details, signatory authority, tax information, and
               documents require independent review before transaction authority
               expands.
             </p>
           </section>
           <section className="rounded-xl border border-card-border bg-card p-5">
-            <div className="text-[11px] font-bold">Current experience role</div>
-            <div className="mt-2 font-mono text-[10px] text-primary">
+            <div className="text-[13px] font-semibold">Current experience role</div>
+            <div className="mt-2 text-[13px] text-primary">
               {session?.role ?? role}
             </div>
-            <p className="mt-2 text-[9px] leading-4 text-muted-foreground">
+            <p className="mt-2 text-[12px] leading-4 text-muted-foreground">
               Editing follows the signed organization-owner or administrator
               role; viewing alone does not grant setup authority.
             </p>
@@ -549,11 +549,8 @@ function Title({
         <Icon size={17} />
       </span>
       <div>
-        <div className="font-mono text-[8px] uppercase tracking-[.15em] text-muted-foreground">
-          {eyebrow}
-        </div>
-        <h2 className="mt-1 text-[17px] font-extrabold">{title}</h2>
-        <p className="mt-1 text-[10px] leading-5 text-muted-foreground">
+        <h2 className="mt-1 text-[17px] font-semibold">{title}</h2>
+        <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
           {detail}
         </p>
       </div>
@@ -563,7 +560,7 @@ function Title({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground">
+      <span className="mb-1.5 block text-[12px] text-muted-foreground">
         {label}
       </span>
       {children}

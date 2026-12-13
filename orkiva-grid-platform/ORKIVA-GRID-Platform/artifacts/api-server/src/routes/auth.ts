@@ -17,8 +17,11 @@ import {
 import { logger } from "../lib/logger";
 import { referenceAuthenticationEnabled } from "../security/config";
 import { finishOidc, startOidc } from "../auth/oidc";
+import { finishUaePass, startUaePass, uaePassConfigured, uaePassLogoutUrl } from "../auth/uaepass";
 import { databaseConfigured } from "@workspace/db";
 import { provisionReferenceIdentity } from "../persistence/auth-repository";
+import { AccountError, finishCodeSignIn, signInWithPassword } from "../auth/accounts";
+import { humanCheckProblem } from "../security/human-check";
 
 const router: IRouter = Router();
 type LoginFailure = { count: number; windowStartedAt: number };
@@ -28,7 +31,14 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const MAX_ACCOUNT_FAILURES = 6;
 const MAX_IP_FAILURES = 30;
 const MAX_FAILURE_BUCKETS = 5_000;
+/** After this many wrong passwords for one account or one address, sign-in also needs the human check. */
+const HUMAN_CHECK_AFTER = 3;
 
+router.get("/auth/uaepass/start", startUaePass);
+router.get("/auth/uaepass/callback", (req, res, next) => {
+  void finishUaePass(req, res).catch(next);
+});
+router.get("/auth/uaepass/logout", (_req, res) => (uaePassConfigured() ? res.redirect(302, uaePassLogoutUrl()) : res.status(404).end()));
 router.get("/auth/oidc/start", startOidc);
 router.get("/auth/oidc/callback", (req, res, next) => {
   void finishOidc(req, res).catch(next);
@@ -101,10 +111,9 @@ router.get("/auth/demo-accounts", (_req, res) => {
 });
 
 router.post("/auth/login", async (req, res, next) => {
-  if (!requireReferenceAuthentication(res)) return;
-  const email = typeof req.body?.email === "string" ? req.body.email : "";
+  const email = typeof req.body?.email === "string" ? req.body.email.slice(0, 320) : "";
   const password =
-    typeof req.body?.password === "string" ? req.body.password : "";
+    typeof req.body?.password === "string" ? req.body.password.slice(0, 300) : "";
   const now = Date.now();
   trimFailures(accountFailures, now);
   trimFailures(ipFailures, now);
@@ -119,48 +128,94 @@ router.post("/auth/login", async (req, res, next) => {
     res.setHeader("Retry-After", "900");
     logger.warn(
       { event: "auth.login.rate_limited", requestId: req.id, sourceIp: req.ip },
-      "Reference login rate limit enforced",
+      "Login rate limit enforced",
     );
     return res.status(429).json({
-      error: "Too many unsuccessful attempts. Try again later.",
+      error: "Too many unsuccessful attempts. Wait 15 minutes, or reset your password.",
       code: "LOGIN_RATE_LIMITED",
     });
   }
-  const identity = authenticateDemoIdentity(email, password);
-  if (!identity) {
-    const accountFailure = recordFailure(accountFailures, account, now);
-    recordFailure(ipFailures, ip, now);
-    logger.warn(
-      {
-        event: "auth.login.failed",
-        requestId: req.id,
-        sourceIp: req.ip,
-        attempt: accountFailure.count,
-      },
-      "Reference login rejected",
-    );
-    return res.status(401).json({
-      error: "Email or password is incorrect",
-      code: "INVALID_CREDENTIALS",
-    });
+  const doubtful =
+    (accountRecord && now - accountRecord.windowStartedAt < LOGIN_WINDOW_MS && accountRecord.count >= HUMAN_CHECK_AFTER) ||
+    (ipRecord && now - ipRecord.windowStartedAt < LOGIN_WINDOW_MS && ipRecord.count >= HUMAN_CHECK_AFTER);
+  if (doubtful) {
+    const problem = humanCheckProblem(req.body?.humanCheck, "login");
+    if (problem) return res.status(problem.status).json({ error: problem.error, code: problem.code });
   }
-  accountFailures.delete(account);
-  const issued = createSession(identity);
-  try { await persistSession(issued.session); } catch (error) { return next(error); }
-  logger.info(
-    {
-      event: "auth.login.succeeded",
-      requestId: req.id,
-      actorId: issued.session.sub,
-      organizationId: issued.session.organizationId,
-      role: issued.session.role,
-      sessionId: issued.session.sessionId,
-    },
-    "Reference session issued",
-  );
-  return res.json(issued);
+  try {
+    // Reference builds keep their demo personas; everyone else signs in with
+    // the password account they created and confirmed.
+    const demo = referenceAuthenticationEnabled() ? authenticateDemoIdentity(email, password) : null;
+    let issued: { token: string; session: import("../auth/session").SessionClaims } | null = null;
+    if (demo) {
+      issued = createSession(demo);
+      await persistSession(issued.session);
+    } else {
+      const result = await signInWithPassword(email, password);
+      if (result.ok) issued = result.issued;
+      else if (result.code === "CODE_REQUIRED") {
+        accountFailures.delete(account);
+        return res.status(202).json({
+          code: "CODE_REQUIRED", challenge: result.challenge,
+          message: "We emailed you a 6-digit code. Enter it to finish signing in.",
+        });
+      } else if (result.code !== "INVALID_CREDENTIALS") {
+        const message = {
+          EMAIL_NOT_VERIFIED: "Confirm your email first. Open the link we sent you, or ask for a new one.",
+          ACCOUNT_SUSPENDED: "This account is suspended. Contact ORKIVA support.",
+          INVITE_PENDING: "Finish your invitation first. Open the link in your invitation email, or reset your password.",
+        }[result.code];
+        return res.status(403).json({ error: message, code: result.code });
+      }
+    }
+    if (!issued) {
+      const accountFailure = recordFailure(accountFailures, account, now);
+      recordFailure(ipFailures, ip, now);
+      logger.warn(
+        { event: "auth.login.failed", requestId: req.id, sourceIp: req.ip, attempt: accountFailure.count },
+        "Login rejected",
+      );
+      return res.status(401).json({
+        error: "Email or password is incorrect",
+        code: "INVALID_CREDENTIALS",
+      });
+    }
+    accountFailures.delete(account);
+    logger.info(
+      {
+        event: "auth.login.succeeded",
+        requestId: req.id,
+        actorId: issued.session.sub,
+        organizationId: issued.session.organizationId,
+        role: issued.session.role,
+        sessionId: issued.session.sessionId,
+      },
+      "Session issued",
+    );
+    return res.json(issued);
+  } catch (error) { return next(error); }
 });
-
+/** Second step for staff: the 6-digit code from the sign-in email. */
+router.post("/auth/login/code", async (req, res, next) => {
+  const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
+  const now = Date.now();
+  trimFailures(ipFailures, now);
+  if (blocked(ipFailures.get(ip), MAX_IP_FAILURES, now)) {
+    res.setHeader("Retry-After", "900");
+    return res.status(429).json({ error: "Too many unsuccessful attempts. Wait 15 minutes.", code: "LOGIN_RATE_LIMITED" });
+  }
+  try {
+    const issued = await finishCodeSignIn(req.body ?? {});
+    logger.info({ event: "auth.login.succeeded", requestId: req.id, actorId: issued.session.sub, role: issued.session.role, secondStep: "email_code" }, "Session issued");
+    return res.json(issued);
+  } catch (error) {
+    if (error instanceof AccountError) {
+      if (error.status === 401) recordFailure(ipFailures, ip, now);
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
+    return next(error);
+  }
+});
 router.post("/auth/register", async (req, res, next) => {
   if (!requireReferenceAuthentication(res)) return;
   const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";

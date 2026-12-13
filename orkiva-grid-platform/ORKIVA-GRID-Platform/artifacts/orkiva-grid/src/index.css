@@ -78,75 +78,75 @@
   --elevate-1: rgba(0, 0, 0, 0.03);
   --elevate-2: rgba(0, 0, 0, 0.08);
 
-  --background: 220 33% 98%;
+  --background: 0 0% 100%;
 
-  --foreground: 229 34% 12%;
+  --foreground: 0 0% 11%;
 
-  --border: 224 20% 88%;
+  --border: 30 6% 90%;
 
   --card: 0 0% 100%;
 
-  --card-foreground: 229 34% 12%;
+  --card-foreground: 0 0% 11%;
 
-  --card-border: 224 20% 89%;
+  --card-border: 30 6% 90%;
 
-  --sidebar: 0 0% 100%;
+  --sidebar: 40 11% 97%;
 
-  --sidebar-foreground: 229 34% 12%;
+  --sidebar-foreground: 0 0% 18%;
 
-  --sidebar-border: 224 20% 88%;
+  --sidebar-border: 30 6% 91%;
 
-  --sidebar-primary: 252 100% 67%;
+  --sidebar-primary: 0 0% 11%;
 
   --sidebar-primary-foreground: 0 0% 100%;
 
-  --sidebar-accent: 250 100% 97%;
+  --sidebar-accent: 30 6% 92%;
 
-  --sidebar-accent-foreground: 229 34% 12%;
+  --sidebar-accent-foreground: 0 0% 11%;
 
-  --sidebar-ring: 252 100% 67%;
+  --sidebar-ring: 252 70% 62%;
 
   --popover: 0 0% 100%;
 
-  --popover-foreground: 229 34% 12%;
+  --popover-foreground: 0 0% 11%;
 
-  --popover-border: 224 20% 89%;
+  --popover-border: 30 6% 90%;
 
-  --primary: 252 100% 67%;
+  --primary: 0 0% 11%;
 
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 240 31% 95%;
+  --secondary: 40 11% 96%;
 
-  --secondary-foreground: 229 30% 18%;
+  --secondary-foreground: 0 0% 15%;
 
-  --muted: 224 24% 95%;
+  --muted: 40 11% 96%;
 
-  --muted-foreground: 226 13% 45%;
+  --muted-foreground: 0 0% 42%;
 
-  --accent: 172 66% 50%;
+  --accent: 252 70% 62%;
 
-  --accent-foreground: 229 34% 12%;
+  --accent-foreground: 0 0% 100%;
 
   --destructive: 0 72% 54%;
 
   --destructive-foreground: 0 0% 100%;
 
-  --input: 224 20% 81%;
-  --ring: 252 100% 67%;
-  --chart-1: 252 100% 67%;
+  --input: 30 6% 86%;
+  --ring: 252 70% 62%;
+  --chart-1: 252 70% 62%;
   --chart-2: 172 66% 50%;
   --chart-3: 39 92% 55%;
   --chart-4: 217 91% 60%;
   --chart-5: 330 81% 60%;
-  --ai: 252 100% 67%;
+  --ai: 252 70% 62%;
   --live: 172 66% 50%;
   --success: 142 71% 45%;
   --warning: 39 92% 55%;
   --critical: 0 72% 54%;
 
   --app-font-sans:
-    "Avenir Next", "Segoe UI Variable", "Segoe UI", Arial, sans-serif;
+    "Inter Variable", "Inter", "Avenir Next", ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
   --app-font-serif: Georgia, serif;
   --app-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --radius: 0.7rem;
@@ -233,69 +233,69 @@
   --elevate-1: rgba(255, 255, 255, 0.04);
   --elevate-2: rgba(255, 255, 255, 0.09);
 
-  --background: 232 38% 5%;
+  --background: 0 0% 9%;
 
-  --foreground: 220 25% 95%;
+  --foreground: 0 0% 93%;
 
-  --border: 231 19% 18%;
+  --border: 0 0% 18%;
 
-  --card: 231 30% 9%;
+  --card: 0 0% 12%;
 
-  --card-foreground: 220 25% 95%;
+  --card-foreground: 0 0% 93%;
 
-  --card-border: 231 20% 17%;
+  --card-border: 0 0% 18%;
 
-  --sidebar: 234 41% 4%;
+  --sidebar: 0 0% 7%;
 
-  --sidebar-foreground: 220 25% 95%;
+  --sidebar-foreground: 0 0% 88%;
 
-  --sidebar-border: 232 22% 14%;
+  --sidebar-border: 0 0% 15%;
 
-  --sidebar-primary: 252 100% 67%;
+  --sidebar-primary: 0 0% 93%;
 
-  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-primary-foreground: 0 0% 9%;
 
-  --sidebar-accent: 232 27% 11%;
+  --sidebar-accent: 0 0% 15%;
 
-  --sidebar-accent-foreground: 220 25% 95%;
+  --sidebar-accent-foreground: 0 0% 95%;
 
-  --sidebar-ring: 252 100% 67%;
+  --sidebar-ring: 252 80% 72%;
 
-  --popover: 231 30% 9%;
+  --popover: 0 0% 12%;
 
-  --popover-foreground: 220 25% 95%;
+  --popover-foreground: 0 0% 93%;
 
-  --popover-border: 231 20% 17%;
+  --popover-border: 0 0% 18%;
 
-  --primary: 252 100% 67%;
+  --primary: 0 0% 93%;
 
-  --primary-foreground: 0 0% 100%;
+  --primary-foreground: 0 0% 9%;
 
-  --secondary: 232 24% 14%;
+  --secondary: 0 0% 15%;
 
-  --secondary-foreground: 220 25% 95%;
+  --secondary-foreground: 0 0% 93%;
 
-  --muted: 232 20% 13%;
+  --muted: 0 0% 14%;
 
-  --muted-foreground: 224 13% 63%;
+  --muted-foreground: 0 0% 62%;
 
-  --accent: 172 66% 50%;
+  --accent: 252 80% 72%;
 
-  --accent-foreground: 232 38% 5%;
+  --accent-foreground: 0 0% 9%;
 
   --destructive: 0 72% 58%;
 
   --destructive-foreground: 0 0% 100%;
 
   /* Used as the border around inputs. Dark mode: Should be a border that is light enough to have high contrast when rendered on a --card background. More contrast than standard --border */
-  --input: 231 20% 26%;
-  --ring: 252 100% 67%;
-  --chart-1: 252 100% 67%;
+  --input: 0 0% 24%;
+  --ring: 252 80% 72%;
+  --chart-1: 252 80% 72%;
   --chart-2: 172 66% 50%;
   --chart-3: 39 92% 55%;
   --chart-4: 217 91% 60%;
   --chart-5: 330 81% 60%;
-  --ai: 252 100% 67%;
+  --ai: 252 80% 72%;
   --live: 172 66% 50%;
   --success: 142 71% 45%;
   --warning: 39 92% 55%;
@@ -472,24 +472,9 @@
 }
 
 @layer utilities {
+  /* The portal canvas stays plain: no grid pattern behind the work. */
   .grid-shell {
-    background-image:
-      linear-gradient(hsl(var(--foreground) / 0.035) 1px, transparent 1px),
-      linear-gradient(
-        90deg,
-        hsl(var(--foreground) / 0.035) 1px,
-        transparent 1px
-      );
-    background-size: 32px 32px;
-  }
-  .dark .grid-shell {
-    background-image:
-      linear-gradient(hsl(var(--foreground) / 0.045) 1px, transparent 1px),
-      linear-gradient(
-        90deg,
-        hsl(var(--foreground) / 0.045) 1px,
-        transparent 1px
-      );
+    background-image: none;
   }
   .noise::after {
     content: "";
@@ -539,37 +524,31 @@
     color: white;
   }
   .auth-label {
-    margin-bottom: 0.45rem;
+    margin-bottom: 0.4rem;
     display: block;
-    font-family: var(--app-font-mono);
-    font-size: 10px;
-    letter-spacing: 0.11em;
-    text-transform: uppercase;
-    color: rgb(255 255 255 / 0.58);
+    font-size: 14px;
+    font-weight: 500;
+    color: hsl(var(--foreground) / 0.8);
   }
   .auth-field {
     width: 100%;
-    border-radius: 0.7rem;
-    border: 1px solid rgb(255 255 255 / 0.14);
-    background: rgb(255 255 255 / 0.045);
-    padding: 0.82rem 0.9rem;
-    font-size: 13px;
-    color: white;
+    border-radius: 0.65rem;
+    border: 1px solid hsl(var(--input));
+    background: hsl(var(--background));
+    padding: 0.75rem 0.9rem;
+    font-size: 15px;
+    color: hsl(var(--foreground));
     outline: none;
-    transition:
-      border-color 0.2s ease,
-      background 0.2s ease,
-      box-shadow 0.2s ease;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   .auth-field:focus {
-    border-color: rgb(116 87 255 / 0.8);
-    background: rgb(116 87 255 / 0.055);
+    border-color: hsl(var(--foreground) / 0.35);
   }
   .auth-field:focus-visible {
-    box-shadow: 0 0 0 3px rgb(116 87 255 / 0.22);
+    box-shadow: 0 0 0 3px hsl(var(--accent) / 0.18);
   }
   .auth-field::placeholder {
-    color: rgb(255 255 255 / 0.42);
+    color: hsl(var(--muted-foreground));
   }
   .field {
     width: 100%;
@@ -816,3 +795,9 @@
   .mobile-pwa-card h1 { font-size: 2.05rem; }
   .orkiva-portal [data-testid="mobile-command-center"] > section:first-child h1 { font-size: 1.3rem !important; }
 }
+
+/* Sign-in, sign-up and account pages: a simple centred form on white */
+html .pg-auth-page { background: hsl(var(--background)) !important; color: hsl(var(--foreground)); font-family: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif; }
+html .pg-auth-page .auth-signin-panel, html .pg-auth-page .auth-perspective-panel { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html .pg-auth-page .auth-role-visual { background: hsl(var(--muted)); color: hsl(var(--foreground)) !important; }
+html .pg-auth-page .auth-role-door:hover { transform: none; }

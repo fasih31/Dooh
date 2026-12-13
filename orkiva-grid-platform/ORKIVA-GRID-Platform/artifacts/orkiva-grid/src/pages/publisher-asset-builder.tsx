@@ -14,6 +14,7 @@ import {
 import { Link } from "wouter";
 import { createPublisherAsset } from "@/lib/screenos-client";
 import { useWorkspace } from "@/lib/workspace-context";
+import { ScreenPassportAssistant, type PassportFields } from "@/components/ai/screen-passport-assistant";
 
 const cn = (...classes: Array<string | false | undefined>) =>
   classes.filter(Boolean).join(" ");
@@ -51,19 +52,19 @@ export function PublisherAssetBuilder() {
         <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
           <Check size={26} />
         </div>
-        <div className="mt-4 font-mono text-[9px] uppercase tracking-[.18em] text-muted-foreground">
+        <div className="mt-4 text-[12px] font-medium text-muted-foreground">
           SCREEN SUBMITTED
         </div>
-        <h1 className="mt-2 text-[29px] font-extrabold tracking-[-.05em]">
+        <h1 className="mt-2 text-[29px] font-semibold tracking-[-.02em]">
           Your screen is ready for verification.
         </h1>
-        <p className="mt-3 text-[11px] leading-5 text-muted-foreground">
+        <p className="mt-3 text-[13px] leading-5 text-muted-foreground">
           We saved {createdId}. It will stay private until the verification team
           confirms ownership, permits, technical details, and playback evidence.
         </p>
         <Link
           href="/screenos/publisher"
-          className="mt-6 rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground"
+          className="mt-6 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground"
         >
           See my screens
         </Link>
@@ -76,14 +77,14 @@ export function PublisherAssetBuilder() {
       <div className="mb-7">
         <Link
           href="/screenos/publisher"
-          className="font-mono text-[9px] uppercase tracking-[.15em] text-muted-foreground"
+          className="text-[13px] text-muted-foreground hover:text-foreground"
         >
-          MY SCREENS
+          ← My screens
         </Link>
-        <h1 className="mt-3 text-[clamp(28px,4vw,42px)] font-extrabold tracking-[-.055em]">
+        <h1 className="mt-3 text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
           Add a screen.
         </h1>
-        <p className="mt-2 max-w-2xl text-[11px] leading-5 text-muted-foreground">
+        <p className="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">
           Tell us where the screen is, how it operates, and when advertisers can
           book it. We will review the evidence before the listing becomes
           public.
@@ -102,17 +103,34 @@ export function PublisherAssetBuilder() {
                   : "border-border bg-card",
             )}
           >
-            <span className="text-[9px] font-bold">
+            <span className="text-[12px] font-semibold">
               {index + 1}. {item}
             </span>
           </div>
         ))}
       </div>
       {!canCreate && (
-        <div className="mb-5 flex gap-3 rounded-lg border border-amber-600/20 bg-amber-500/10 p-4 text-[10px] text-amber-900 dark:text-amber-200">
+        <div className="mb-5 flex gap-3 rounded-lg border border-amber-600/20 bg-amber-500/10 p-4 text-[13px] text-amber-900 dark:text-amber-200">
           <CircleAlert size={15} />
           Switch to Publisher Operations or ORKIVA Admin to create inventory.
         </div>
+      )}
+      {canCreate && step === 0 && (
+        <ScreenPassportAssistant
+          onApply={(fields: PassportFields) =>
+            setForm((current) => ({
+              ...current,
+              name: fields.name ?? current.name,
+              venue: fields.venue ?? current.venue,
+              location: fields.location ?? current.location,
+              category: fields.category ?? current.category,
+              orientation: fields.orientation ?? current.orientation,
+              resolution: fields.resolution ?? current.resolution,
+              operatingHours: fields.operatingHours ?? current.operatingHours,
+              floor: fields.floor ?? current.floor,
+            }))
+          }
+        />
       )}
       <div className="grid gap-5 lg:grid-cols-[1fr_.36fr]">
         <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-7">
@@ -231,10 +249,10 @@ export function PublisherAssetBuilder() {
                   size={24}
                   className="mx-auto text-muted-foreground"
                 />
-                <div className="mt-3 text-[11px] font-bold">
+                <div className="mt-3 text-[13px] font-semibold">
                   Gallery and proof photos
                 </div>
-                <div className="mt-1 text-[9px] text-muted-foreground">
+                <div className="mt-1 text-[12px] text-muted-foreground">
                   Save the screen first. Photos and ownership evidence are
                   added during verification, before the listing can go public.
                 </div>
@@ -247,7 +265,7 @@ export function PublisherAssetBuilder() {
                 ].map((item) => (
                   <div
                     key={item}
-                    className="rounded-lg border border-border p-3 text-[9px] font-bold"
+                    className="rounded-lg border border-border p-3 text-[12px] font-semibold"
                   >
                     {item}
                   </div>
@@ -295,7 +313,7 @@ export function PublisherAssetBuilder() {
                   </Field>
                 </div>
               </div>
-              <div className="mt-5 rounded-lg border border-amber-600/20 bg-amber-500/10 p-4 text-[10px] leading-5 text-amber-900 dark:text-amber-200">
+              <div className="mt-5 rounded-lg border border-amber-600/20 bg-amber-500/10 p-4 text-[13px] leading-5 text-amber-900 dark:text-amber-200">
                 Publisher floor cannot be overridden by Pricing Agent or Revenue
                 Autopilot. Permit and venue restrictions are evaluated before
                 activation.
@@ -322,10 +340,10 @@ export function PublisherAssetBuilder() {
                   Restrictions: form.restrictions,
                 }).map(([label, value]) => (
                   <div key={label} className="rounded-lg bg-secondary/55 p-3">
-                    <div className="font-mono text-[8px] uppercase text-muted-foreground">
+                    <div className="text-[12px] text-muted-foreground">
                       {label}
                     </div>
-                    <div className="mt-1.5 text-[10px] font-bold">{value}</div>
+                    <div className="mt-1.5 text-[13px] font-semibold">{value}</div>
                   </div>
                 ))}
               </div>
@@ -337,7 +355,7 @@ export function PublisherAssetBuilder() {
                   disabled={!canCreate}
                   className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]"
                 />
-                <span className="text-[10px] leading-5">
+                <span className="text-[13px] leading-5">
                   <b>I confirm the asset information is accurate.</b>
                   <span className="block text-muted-foreground">
                     This creates a verification-pending passport, not a live
@@ -351,7 +369,7 @@ export function PublisherAssetBuilder() {
             <button
               onClick={() => setStep((current) => Math.max(0, current - 1))}
               disabled={step === 0 || create.isPending}
-              className="rounded-lg px-3 py-2.5 text-[10px] font-bold text-muted-foreground disabled:opacity-40"
+              className="rounded-lg px-3 py-2.5 text-[13px] font-semibold text-muted-foreground disabled:opacity-40"
             >
               Back
             </button>
@@ -359,7 +377,7 @@ export function PublisherAssetBuilder() {
               <button
                 onClick={() => setStep((current) => current + 1)}
                 disabled={!canCreate}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-40"
               >
                 Continue <ChevronRight size={13} />
               </button>
@@ -367,7 +385,7 @@ export function PublisherAssetBuilder() {
               <button
                 onClick={() => create.mutate(form)}
                 disabled={!canCreate || !confirmed || create.isPending}
-                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[10px] font-bold text-primary-foreground disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-40"
               >
                 {create.isPending && (
                   <Loader2 size={13} className="animate-spin" />
@@ -377,20 +395,20 @@ export function PublisherAssetBuilder() {
             )}
           </div>
           {create.isError && (
-            <div className="mt-3 text-[10px] text-destructive">
+            <div className="mt-3 text-[13px] text-destructive">
               {create.error.message}
             </div>
           )}
         </section>
         <aside className="space-y-5">
           <section className="rounded-xl border border-sidebar-border bg-sidebar p-5 text-sidebar-foreground">
-            <div className="font-mono text-[8px] uppercase tracking-[.15em] text-sidebar-primary">
+            <div className="text-[12px] text-sidebar-primary">
               Publication gate
             </div>
-            <div className="mt-2 text-[12px] font-bold">
+            <div className="mt-2 text-[12px] font-semibold">
               Verification required
             </div>
-            <div className="mt-4 space-y-2 text-[9px] text-sidebar-foreground/55">
+            <div className="mt-4 space-y-2 text-[12px] text-sidebar-foreground/55">
               {[
                 "Ownership and authority",
                 "Location and permit",
@@ -406,8 +424,8 @@ export function PublisherAssetBuilder() {
             </div>
           </section>
           <section className="rounded-xl border border-card-border bg-card p-5">
-            <div className="text-[10px] font-bold">Current role</div>
-            <div className="mt-2 font-mono text-[9px] text-primary">{role}</div>
+            <div className="text-[13px] font-semibold">Current role</div>
+            <div className="mt-2 text-[12px] text-primary">{role}</div>
           </section>
         </aside>
       </div>
@@ -429,10 +447,7 @@ function Title({
         <Icon size={17} />
       </span>
       <div>
-        <div className="font-mono text-[8px] uppercase tracking-[.15em] text-muted-foreground">
-          {eyebrow}
-        </div>
-        <h2 className="mt-1 text-[17px] font-extrabold">{title}</h2>
+        <h2 className="mt-1 text-[17px] font-semibold">{title}</h2>
       </div>
     </div>
   );
@@ -440,7 +455,7 @@ function Title({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block font-mono text-[8px] uppercase tracking-[.14em] text-muted-foreground">
+      <span className="mb-1.5 block text-[12px] text-muted-foreground">
         {label}
       </span>
       {children}
