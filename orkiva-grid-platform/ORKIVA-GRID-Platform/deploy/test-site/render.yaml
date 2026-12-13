@@ -1,5 +1,5 @@
 # Render Blueprint for the private ORKIVA test site (free plans, Frankfurt).
-# The website asks for a site password; the API keeps its own sign-in.
+# The website is open to anyone with the link (SITE_PUBLIC) but hidden from search engines; the API keeps its own sign-in.
 # Values marked sync: false are set once in Render and never stored in this repository.
 # TEST_PASSWORD is made by Render. It opens the site and is the password of every demo account.
 envVarGroups:
@@ -83,6 +83,8 @@ services:
         sync: false
       - key: API_HOST
         sync: false
+      - key: SITE_PUBLIC
+        value: "true"
       - key: SITE_USER
         value: orkiva
       - fromGroup: orkiva-test-shared
