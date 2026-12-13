@@ -434,7 +434,7 @@ function Government({ sites }: { sites: HomeSite[] }) {
           <span className="hm-pill"><Landmark size={14} /> {t("For governments")}</span>
           <h2 id="gov-heading">{t("Every screen licensed. Every ad approved.")}</h2>
           <ul className="hm-gov-points">
-            <li><b>30%</b><span>{t("of platform fees to the government")}</span></li>
+            <li><b>1 tap</b><span>{t("to pull an ad or send an emergency message")}</span></li>
             <li><b>100%</b><span>{t("of ads approved before they play")}</span></li>
             <li><b>0</b><span>{t("middlemen between brand and owner")}</span></li>
           </ul>

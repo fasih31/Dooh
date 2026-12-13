@@ -271,7 +271,6 @@ const QUEUE: Array<[string, string, string]> = [
 ];
 
 export function ControlRoom({ country = "AE", pins, compact = false }: { country?: "AE" | "SA"; pins?: MapPin[]; compact?: boolean }) {
-  const currency = country === "SA" ? "SAR" : "AED";
   const fallback = useMemo<MapPin[]>(
     () =>
       country === "SA"
@@ -285,7 +284,7 @@ export function ControlRoom({ country = "AE", pins, compact = false }: { country
       <div className="hm-cr-stats">
         <div><small><Radio size={12} /> {t("Screens live")}</small><b>{shown.filter((p) => p.state !== "paused").length}</b></div>
         <div><small><Eye size={12} /> {t("Ads today")}</small><b>214</b></div>
-        <div><small><CircleDollarSign size={12} /> {t("Government share")}</small><b>{t(currency)} {t(country === "SA" ? "18,260" : "11,934")}</b></div>
+        <div><small><Clock3 size={12} /> {t("Waiting")}</small><b>{shown.filter((p) => p.state === "waiting").length}</b></div>
       </div>
       <div className="hm-cr-grid">
         <div className="hm-cr-map">
