@@ -37,14 +37,43 @@ export const CONTENT_RULES: ContentRule[] = [
 ];
 
 /**
- * Ramadan dates move each year with the moon. These are approximate planning
- * windows to confirm against the official announcement each year.
+ * Ramadan dates move each year with the moon. They are worked out from the
+ * Umm al-Qura calendar (the one Saudi Arabia publishes) for this year and the
+ * next twenty, so the rule keeps working without a yearly update. The official
+ * moon sighting can move the start or end by a day, so these stay planning
+ * dates to confirm each year. If the server cannot read that calendar, the
+ * fixed list below is used.
  */
-export const APPROXIMATE_RAMADAN: Array<{ start: string; end: string }> = [
+const FALLBACK_RAMADAN: Array<{ start: string; end: string }> = [
   { start: "2026-02-18", end: "2026-03-19" },
   { start: "2027-02-08", end: "2027-03-09" },
   { start: "2028-01-28", end: "2028-02-26" },
 ];
+
+function ramadanFromCalendar(fromYear: number, years: number): Array<{ start: string; end: string }> {
+  try {
+    const format = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { timeZone: "UTC", year: "numeric", month: "numeric", day: "numeric" });
+    if (!format.resolvedOptions().calendar.startsWith("islamic")) return [];
+    const windows: Array<{ start: string; end: string }> = [];
+    let open: string | null = null;
+    let last = "";
+    const day = new Date(Date.UTC(fromYear, 0, 1, 12));
+    const stop = Date.UTC(fromYear + years, 0, 1, 12);
+    for (; day.getTime() < stop; day.setUTCDate(day.getUTCDate() + 1)) {
+      const month = format.formatToParts(day).find((part) => part.type === "month")?.value;
+      const iso = day.toISOString().slice(0, 10);
+      if (month === "9" && !open) open = iso;
+      if (month !== "9" && open) { windows.push({ start: open, end: last }); open = null; }
+      last = iso;
+    }
+    return windows;
+  } catch {
+    return [];
+  }
+}
+
+const computedRamadan = ramadanFromCalendar(new Date().getUTCFullYear() - 1, 22);
+export const APPROXIMATE_RAMADAN: Array<{ start: string; end: string }> = computedRamadan.length >= 3 ? computedRamadan : FALLBACK_RAMADAN;
 
 export type ContentFinding = {
   ruleId: string;

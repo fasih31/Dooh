@@ -36,7 +36,7 @@ async function human(purpose) {
 async function signup(email, accountType, company, name) { await call(null, 'POST', '/api/auth/signup', { name, email, company, accountType, password: PW, acceptTerms: true, humanCheck: await human('signup') }); return (await call(null, 'POST', '/api/auth/signup/confirm', { token: await link(email, 'verify-email'), password: PW })).j?.token; }
 
 // Pictures and a short video for each screen, drawn at build time by demo-media.mjs. Runs on every
-// start and only fills screens that have no photos yet, so it also reaches a database seeded earlier.
+// start and fills screens that have no photos yet, or still show an earlier demo set, so it also reaches a database seeded earlier.
 async function addMedia() {
   const { existsSync, readFileSync } = await import('node:fs');
   const dir = '/app/demo-media';
@@ -49,9 +49,17 @@ async function addMedia() {
   let added = 0;
   for (const row of rows) {
     const id = slug(row.name || '');
-    if ((row.photos?.length ?? 0) > 0 || !existsSync(`${dir}/${id}-1.jpg`)) continue;
-    for (const n of [1, 2]) await call(owner, 'POST', `/api/market/listings/${row.screenId}/media`, { kind: 'photo', name: `${row.name} ${n}`, dataUrl: file(`${id}-${n}.jpg`, 'image/jpeg') });
-    if (existsSync(`${dir}/${id}.mp4`)) await call(owner, 'POST', `/api/market/listings/${row.screenId}/media`, { kind: 'video', name: `${row.name} video`, dataUrl: file(`${id}.mp4`, 'video/mp4') });
+    if (!existsSync(`${dir}/${id}-1.jpg`)) continue;
+    if ((row.photos?.length ?? 0) > 0) {
+      // Replace only an earlier demo set (named "<screen> 1", "<screen> 2"); never an owner's own photos.
+      const media = (await call(owner, 'GET', `/api/market/listings/${row.screenId}/media`)).j?.media;
+      const photos = media?.photos ?? [];
+      const earlierSet = photos.length > 0 && photos.every((p) => p.name === `${row.name} 1` || p.name === `${row.name} 2`);
+      if (!earlierSet) continue;
+      for (const item of [...photos, ...(media?.video ? [media.video] : [])]) await call(owner, 'DELETE', `/api/market/listings/${row.screenId}/media/${item.id}`);
+    }
+    for (const n of [1, 2]) await call(owner, 'POST', `/api/market/listings/${row.screenId}/media`, { kind: 'photo', name: `${row.name} photo ${n}`, dataUrl: file(`${id}-${n}.jpg`, 'image/jpeg') });
+    if (existsSync(`${dir}/${id}.mp4`)) await call(owner, 'POST', `/api/market/listings/${row.screenId}/media`, { kind: 'video', name: `${row.name} walk-by video`, dataUrl: file(`${id}.mp4`, 'video/mp4') });
     added++;
   }
   console.log('seed: media added to', added, 'screens');

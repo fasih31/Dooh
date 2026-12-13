@@ -359,7 +359,7 @@ export function SendAdPage() {
         {(packages.data ?? []).length > 0 && <div data-testid="audience-packages">
           <span className={label}>Or reach an audience</span>
           <div className="flex flex-wrap gap-1.5">{packages.data!.map((p) => <button key={p.id} type="button" title={`${p.description}. ${p.screens.length} screens in ${p.areas.join(', ')}`}
-            className={`rounded-full border px-3 py-1 text-[13px] font-medium ${p.screens.every((id) => picked.includes(id)) ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/40'}`}
+            className={`min-h-[40px] rounded-full border px-3 py-1.5 text-[13px] font-medium ${p.screens.every((id) => picked.includes(id)) ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/40'}`}
             onClick={() => { setPicked([...new Set([...picked, ...p.screens.filter((id) => !country || screenCountry.get(id) === country)])]); if (p.hours && !hours.start && !hours.end) setHours(p.hours); }} data-testid={`package-${p.id}`}>
             {p.name} · {p.screens.length}</button>)}</div>
           <p className="mt-1 text-[13px] text-muted-foreground">Tap one to add its screens.</p>

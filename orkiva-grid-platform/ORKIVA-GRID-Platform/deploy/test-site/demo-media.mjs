@@ -131,7 +131,7 @@ function frame(name, kind, light, ads, t, still = null) {
   const ground = outdoor ? (kind === 'water' ? 690 : 700) : 690;
   const people = kind === 'road' ? '' : crowd(seed, t, ground - 20, kind === 'lobby' ? 4 : 9, kind === 'metro' || kind === 'airport' ? 1.25 : 1.1, shade > 0.3 ? '#020617' : '#1f2937');
   const cars = kind === 'road' ? Array.from({ length: 4 }, (_, i) => { const p = ((t * 0.18 + i / 4) % 1); const s = 0.3 + p * 1.6; const cx = 640 + (i % 2 ? 1 : -1) * (40 + p * 300); return `<g transform="translate(${cx} ${480 + p * 230}) scale(${s})"><rect x="-60" y="-34" width="120" height="40" rx="12" fill="${['#e11d48', '#f8fafc', '#0ea5e9', '#facc15'][i]}"/><rect x="-40" y="-56" width="80" height="26" rx="8" fill="#0f172a" opacity=".8"/><rect x="-54" y="-20" width="16" height="8" rx="3" fill="#fde68a"/><rect x="38" y="-20" width="16" height="8" rx="3" fill="#fde68a"/></g>`; }).join('') : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${backdrop(kind, light, seed)}${screen(x, y, w, h, A, B, mix, 's', pole)}${cars}${people}${shade ? `<rect width="${W}" height="${H}" fill="#020617" opacity="${shade * 0.25}"/>` : ''}<rect width="${W}" height="${H}" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="40"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${backdrop(kind, light, seed)}${screen(x, y, w, h, A, B, mix, 's', pole)}${cars}${people}${shade ? `<rect width="${W}" height="${H}" fill="#020617" opacity="${shade * 0.25}"/>` : ''}</svg>`;
 }
 
 function svgToFile(svgPath, outPath, extra = []) {

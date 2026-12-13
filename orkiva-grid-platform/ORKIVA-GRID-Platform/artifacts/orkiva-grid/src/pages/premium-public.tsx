@@ -14,6 +14,7 @@ import {
 import { Link } from "wouter";
 import publicSeoData from "@/lib/public-seo.json";
 import publicSeoArabic from "@/lib/public-seo.ar.json";
+import { forSiteCountry } from "@/lib/seo-country";
 import { LanguageSwitch } from "@/components/language-switch";
 import { SiteChat } from "@/components/site-chat";
 import { canInstallPwa, installPwa, isStandalonePwa, subscribePwa } from "@/lib/pwa";
@@ -201,7 +202,8 @@ const heroImage: Partial<Record<PublicExperiencePage, string>> = {
 function usePublicSeo(page: PublicExperiencePage) {
   useEffect(() => {
     const lang = siteLang();
-    const english = publicSeo[page];
+    const base = publicSeo[page];
+    const english = { ...base, metaTitle: forSiteCountry(base.metaTitle), metaDescription: forSiteCountry(base.metaDescription) };
     const seo = lang === "ar" ? publicSeoAr[page] ?? english : english;
     document.title = seo.metaTitle;
     document.documentElement.lang = lang;
