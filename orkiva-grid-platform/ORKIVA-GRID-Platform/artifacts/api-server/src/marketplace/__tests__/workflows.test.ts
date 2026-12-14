@@ -367,3 +367,29 @@ test("an owner's workflow lets a trusted brand past the owner's own rules once t
   assert.equal(JSON.stringify(await listSubmissions(mara)).includes(wf.id), false);
   assert.equal((await listSubmissions(regulator)).some((row) => row.id === ad.id), true);
 });
+
+test("an owner's workflow for one screen never lets the ad past the rules on another screen", async () => {
+  const named = await listed("Gallery");
+  const other = await listed("Gate");
+  await setMyRules(owner, { words: ["Desert"] });
+  await createWorkflow(owner, { name: "Accept on the gallery only", trigger: "ad_for_my_screens", conditions: [{ kind: "screen_is", screens: [named] }, { kind: "ai_clear" }], actions: [{ kind: "auto_approve" }], enabled: true });
+  const ad = { title: "Desert deals", copy: "عروض الصحراء", validFrom: inDays(1), validTo: inDays(4) };
+  // Adding the named screen does not free the other one.
+  await assert.rejects(submitAd(mara, { ...ad, dataUrl: png("both"), screens: [named, other] }), /doesn't accept/);
+  const one = await submitAd(mara, { ...ad, dataUrl: png("one"), screens: [named] });
+  assert.equal(one.status, "waiting");
+});
+
+test("other companies' workflows can never push the ORKIVA team's sign-off out of view", async () => {
+  const screen = await listed("Skyline", 20_000);
+  const wf = await createWorkflow(team, { template: "team-second-approver" });
+  await setWorkflowEnabled(team, wf.id, true);
+  const later = new Date(Date.now() + 60_000).toISOString();
+  for (let i = 0; i < 2_100; i += 1) {
+    await recordStore().put({ kind: "workflow", id: `wf-noise-${i}`, organizationId: `org-noise-${i % 50}`, status: "on", createdAt: later, updatedAt: later,
+      data: { space: "brands", name: "Noise", trigger: "ad_sent", conditions: [], actions: [{ kind: "notify", to: { kind: "everyone" }, email: false }], enabled: true } });
+  }
+  const big = await send(mara, screen, "Big ad", 3);
+  assert.equal(big.status, "signoff", "the team's second approver still applies");
+  assert.equal(big.data.signoff!.gates.some((g) => g.side === "team"), true);
+});

@@ -297,6 +297,15 @@ function Checks<T extends string>({ options, value, onChange }: { options: Array
   </label>)}</div>;
 }
 
+/** Keeps what the person types as it is, and tidies it into a list only when they leave the box. */
+function AreasInput({ areas, onChange }: { areas: string[]; onChange: (areas: string[]) => void }) {
+  const [text, setText] = useState(areas.join(', '));
+  const tidy = (value: string) => value.split(',').map((a) => a.trim()).filter(Boolean).slice(0, 20);
+  return <input className={field} value={text} placeholder={t('Areas, with commas between them')} aria-label={t('Areas')}
+    onChange={(e) => { setText(e.target.value); onChange(tidy(e.target.value)); }}
+    onBlur={() => setText(tidy(text).join(', '))} />;
+}
+
 function ConditionEditor({ condition, onChange, view }: { condition: WorkflowCondition; onChange: (c: WorkflowCondition) => void; view: WorkflowsView }) {
   const number = (value: number, set: (n: number) => void, name: string, max: number) =>
     <input type="number" inputMode="numeric" min={0} max={max} className={`${field} w-32`} value={Number.isFinite(value) ? value : ''} aria-label={name} onChange={(e) => set(Number(e.target.value))} />;
@@ -308,7 +317,7 @@ function ConditionEditor({ condition, onChange, view }: { condition: WorkflowCon
         </select></div>;
     case 'country_is': return <Checks options={COUNTRIES.map((c) => ({ id: c.code as Country, label: t(c.name) }))} value={condition.countries as Country[]} onChange={(countries) => onChange({ ...condition, countries })} />;
     case 'screen_is': return view.ownScreens.length ? <Checks options={view.ownScreens.map((s) => ({ id: s.id, label: s.name }))} value={condition.screens} onChange={(screens) => onChange({ ...condition, screens })} /> : <p className="text-[13px] text-muted-foreground">{t('You have no screens yet.')}</p>;
-    case 'area_is': return <input className={field} value={condition.areas.join(', ')} placeholder={t('Areas, with commas between them')} aria-label={t('Areas')} onChange={(e) => onChange({ ...condition, areas: e.target.value.split(',').map((a) => a.trim()).filter(Boolean).slice(0, 20) })} />;
+    case 'area_is': return <AreasInput areas={condition.areas} onChange={(areas) => onChange({ ...condition, areas })} />;
     case 'brand_trusted': case 'brand_new': return <div className="flex flex-wrap items-center gap-2 text-[14px]">{number(condition.approved, (approved) => onChange({ ...condition, approved }), t('Approved ads'), 100)} {t('approved ads')}</div>;
     case 'topic_is': return <Checks options={view.topics.map((x) => ({ id: x.id, label: t(x.label) }))} value={condition.topics} onChange={(topics) => onChange({ ...condition, topics })} />;
     case 'starts_within': case 'ends_within': return <div className="flex flex-wrap items-center gap-2 text-[14px]">{number(condition.days, (days) => onChange({ ...condition, days }), t('Days'), 60)} {t('days')}</div>;
