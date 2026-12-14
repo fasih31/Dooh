@@ -19,6 +19,7 @@ import { COUNTRIES, COUNTRY_IN_TEXT, countryOr, currencyOf, insideCountry, isCou
 import { brandRateFor, commissionSettings, governmentRateFor, ownerRateFor } from "./commission";
 import { audienceDays, audienceDayTotal, profileFor } from "./footfall";
 import { arabicOf, readArabicName, readArabicNames } from "./place-names";
+import { firePaid } from "./workflows";
 import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type ListingAudience, type Reach } from "./audience";
 
 /**
@@ -374,8 +375,10 @@ export type Booking = {
   from: string;
   to: string;
   days: number;
-  /** Share of each day booked: 1 for all day, less for set daily hours. */
+  /** Share of each day booked for pricing: 1 for all day, less for set daily hours, never under a quarter. */
   dayShare: number;
+  /** Share of each day the ad really plays, from its daily hours, with no minimum. Older bookings have none. */
+  hoursShare?: number;
   lines: BookingLine[];
   subtotalAed: number;
   /** The ORKIVA brand fee on this booking and its rate. Older bookings have none. */
@@ -386,6 +389,8 @@ export type Booking = {
   currency?: string;
   vatRate?: number;
   invoiceId?: string;
+  /** Held while the brand's sign-off or the ORKIVA team's check waits: the slots are taken, but owners don't see it yet. */
+  inSignoff?: boolean;
 };
 export type Quote = Omit<Booking, "submissionId" | "title" | "brandName" | "invoiceId"> & {
   serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number;
@@ -429,13 +434,16 @@ function slotsTaken(bookings: Array<StoredRecord<Booking>>, screenId: string, fr
     && Date.parse(row.data.from) < to.getTime() && Date.parse(row.data.to) > from.getTime()).length;
 }
 
-const hoursOf = (hours?: DailyHours) => {
+/** Share of each day the daily hours cover, 1 when there are none. */
+export const hoursShareOf = (hours?: DailyHours) => Math.min(1, hoursOf(hours) / 24);
+
+function hoursOf(hours?: DailyHours) {
   if (!hours) return 24;
   const [sh, sm] = hours.start.split(":").map(Number) as [number, number];
   const [eh, em] = hours.end.split(":").map(Number) as [number, number];
   const minutes = ((eh * 60 + em) - (sh * 60 + sm) + 1_440) % 1_440;
   return minutes / 60;
-};
+}
 
 /** The Arabic kept on a booking line, so the bill reads the same later. */
 function lineArabic(screen: ScreenRecord) {
@@ -529,7 +537,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
   const views = lines.reduce((sum, line) => sum + (line.views ?? 0), 0);
   const where = country ?? "AE";
   return {
-    from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), lines, subtotalAed, brandFeeRate,
+    from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), hoursShare: Math.round(hoursShareOf(dailyHours) * 1000) / 1000, lines, subtotalAed, brandFeeRate,
     country: where, currency: currencyOf(where), vatRate: vatOf(where), ...billFor(subtotalAed, brandFeeRate, vatOf(where)), views, cpmAed: cpmOf(subtotalAed, views),
   };
 }
@@ -553,19 +561,20 @@ export async function quoteFor(session: SessionClaims, input: Record<string, unk
 export async function holdBooking(
   session: SessionClaims, submissionId: string, title: string,
   request: { screens: string[]; from: Date; to: Date; dailyHours?: DailyHours },
+  options: { inSignoff?: boolean } = {},
 ): Promise<{ booking: StoredRecord<Booking>; quote: Quote }> {
   return withLock("bookings", async () => {
     const quote = await quoteBooking(request.screens, request.from, request.to, request.dailyHours, session.organizationId);
-    const booking = await holdBookingNow(session, submissionId, title, quote);
+    const booking = await holdBookingNow(session, submissionId, title, quote, options.inSignoff === true);
     return { booking, quote };
   });
 }
 
-async function holdBookingNow(session: SessionClaims, submissionId: string, title: string, quote: Quote) {
+async function holdBookingNow(session: SessionClaims, submissionId: string, title: string, quote: Quote, inSignoff = false) {
   const at = now().toISOString();
   const record: StoredRecord<Booking> = {
     kind: "booking", id: `bk-${randomBytes(6).toString("hex")}`, organizationId: session.organizationId, status: "held", createdAt: at, updatedAt: at,
-    data: { submissionId, title, brandName: session.organizationName, from: quote.from, to: quote.to, days: quote.days, dayShare: quote.dayShare, lines: quote.lines, subtotalAed: quote.subtotalAed, serviceFeeAed: quote.serviceFeeAed, brandFeeRate: quote.brandFeeRate, country: quote.country, currency: quote.currency, vatRate: quote.vatRate },
+    data: { submissionId, title, brandName: session.organizationName, from: quote.from, to: quote.to, days: quote.days, dayShare: quote.dayShare, hoursShare: quote.hoursShare, lines: quote.lines, subtotalAed: quote.subtotalAed, serviceFeeAed: quote.serviceFeeAed, brandFeeRate: quote.brandFeeRate, country: quote.country, currency: quote.currency, vatRate: quote.vatRate, ...(inSignoff ? { inSignoff: true } : {}) },
   };
   await recordStore().put(record);
   return record;
@@ -647,8 +656,9 @@ export async function listBookings(session: SessionClaims) {
   const all = await withLineArabic(await recordStore().list<Booking>("booking", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 }));
   if (space === "brands" || space === "team") return all;
   if (space === "owners") {
-    // Owners see bookings on their own screens, and only their own lines.
+    // Owners see bookings on their own screens, and only their own lines, once the brand's sign-off is done.
     return all
+      .filter((row) => !row.data.inSignoff)
       .map((row) => ({ ...row, data: { ...row.data, lines: row.data.lines.filter((line) => line.ownerOrganizationId === session.organizationId) } }))
       .filter((row) => row.data.lines.length > 0);
   }
@@ -721,6 +731,7 @@ async function payInvoiceNow(session: SessionClaims, id: string) {
   startPlaying(paid);
   await installsPaid(paid.data.submissionId);
   await notifyPayment(paid);
+  await firePaid(paid);
   return withState(paid);
 }
 
@@ -749,6 +760,7 @@ async function markInvoicePaidNow(session: SessionClaims, id: string, input: Rec
   startPlaying(paid);
   await installsPaid(paid.data.submissionId);
   await notifyPayment(paid);
+  await firePaid(paid);
   return withState(paid);
 }
 

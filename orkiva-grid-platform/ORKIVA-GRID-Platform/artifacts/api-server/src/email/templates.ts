@@ -321,6 +321,34 @@ export const emails = {
       { button: "Open your support requests", href: `${siteUrl()}/help` },
     ]);
   },
+  /** A workflow alert: only ever sent to people in the workflow's own company. */
+  workflowNotice(to: string, workflowName: string, headline: string, rows: Array<[string, string]>) {
+    return render(to, `${oneLine(workflowName, 80)}: ${oneLine(headline, 100)}`, [
+      { text: oneLine(headline, 300) },
+      ...(rows.length ? [{ rows: rows.map(([name, value]) => [name, oneLine(value, 200)] as [string, string]) }] : []),
+      { button: "Open Workflows", href: `${siteUrl()}/workflows` },
+      { small: `You get this because of the workflow "${oneLine(workflowName, 80)}" in your company. Managers can change it under Workflows.` },
+    ]);
+  },
+  signoffWaiting(to: string, title: string, workflowName: string, amount: string, until: string) {
+    return render(to, `Your sign-off is needed: ${oneLine(title, 80)}`, [
+      { text: `"${oneLine(title, 80)}" waits for your sign-off before it goes on.` },
+      { rows: [["Workflow", oneLine(workflowName, 80)], ["Amount", amount], ["Screens held until", until.slice(0, 16).replace("T", " ") + " UTC"]] },
+      { button: "Approve or decline", href: `${siteUrl()}/workflows` },
+      { small: "If nobody signs off in time, the ad is cancelled and its screens go back on sale. Nothing is charged." },
+    ]);
+  },
+  signoffEnded(to: string, title: string, outcome: "declined" | "expired", note: string, byOrkiva: boolean) {
+    const what = outcome === "expired"
+      ? "Nobody signed it off in time, so it was cancelled."
+      : byOrkiva ? "The ORKIVA team didn't clear it, so it was cancelled." : "Your team didn't sign it off, so it was cancelled.";
+    return render(to, `Not sent on: ${oneLine(title, 80)}`, [
+      { text: `"${oneLine(title, 80)}" didn't go to the regulator. ${what}` },
+      ...(note ? [{ rows: [["Note", oneLine(note, 300)]] as Array<[string, string]> }] : []),
+      { text: "The screens were released and nothing was charged. You can change the ad and send it again." },
+      { button: "See your ads", href: `${siteUrl()}/campaigns` },
+    ]);
+  },
   emailTest(to: string, name: string) {
     return render(to, "ORKIVA email test", [
       { text: `Hi ${oneLine(name, 60)},` },

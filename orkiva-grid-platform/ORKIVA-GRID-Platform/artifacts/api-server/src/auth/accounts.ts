@@ -80,7 +80,12 @@ interface AccountStore {
   membersWithRole(roles: string[]): Promise<Array<{ email: string; organizationId: string }>>;
   emailOf(identityId: string): Promise<string | null>;
   membersOf(organizationId: string): Promise<TeamMember[]>;
+  /** Active people in one organization, with every role they hold there. For workflows: sign-offs and alerts stay inside the company. */
+  peopleOf(organizationId: string): Promise<OrganizationPerson[]>;
 }
+
+export type OrganizationPerson = { id: string; name: string; email: string; roles: string[]; manager: boolean };
+const MANAGER_PROFILES = new Set(["Owner", "Administrator"]);
 
 export type TeamMember = { name: string; email: string; role: string; status: "active" | "invited" };
 
@@ -153,6 +158,13 @@ class MemoryAccounts implements AccountStore {
       if (m.organizationId === organizationId && a.status !== "suspended" && !seen.has(a.email))
         seen.set(a.email, { name: a.name, email: a.email, role: a.memberships.some((x) => x.organizationId === organizationId && x.role === "Organization Owner") ? "Owner" : "Member", status: a.status === "active" ? "active" : "invited" });
     return [...seen.values()];
+  }
+  async peopleOf(organizationId: string) {
+    return [...this.accounts.values()].filter((a) => a.status === "active").flatMap((a): OrganizationPerson[] => {
+      const own = a.memberships.filter((m) => m.organizationId === organizationId);
+      if (!own.length) return [];
+      return [{ id: a.id, name: a.name, email: a.email, roles: [...new Set(own.map((m) => m.role))], manager: own.some((m) => m.role === "Organization Owner" || MANAGER_PROFILES.has(m.profile ?? "")) }];
+    });
   }
 }
 
@@ -289,6 +301,15 @@ class PostgresAccounts implements AccountStore {
        where m.organization_id=$1 and m.status='active' and i.status<>'suspended'
        group by i.id order by min(m.created_at)`, [organizationId]);
     return result.rows.map((r): TeamMember => ({ name: r.name, email: r.email, role: r.owner ? "Owner" : "Member", status: r.status === "active" ? "active" : "invited" }));
+  }
+  async peopleOf(organizationId: string) {
+    const result = await getPool().query<{ id: string; name: string; email: string; roles: string[]; manager: boolean }>(
+      `select i.id, i.display_name name, i.email, array_agg(distinct m.role) roles,
+              bool_or(m.role='Organization Owner' or m.profile in ('Owner','Administrator')) manager
+       from memberships m join identities i on i.id=m.identity_id
+       where m.organization_id=$1 and m.status='active' and i.status='active'
+       group by i.id order by min(m.created_at)`, [organizationId]);
+    return result.rows.map((r): OrganizationPerson => ({ id: r.id, name: r.name, email: r.email, roles: r.roles ?? [], manager: Boolean(r.manager) }));
   }
 }
 
@@ -703,6 +724,11 @@ export async function emailsForRole(roles: string[]): Promise<string[]> {
 
 export async function membersWithRole(roles: string[]): Promise<Array<{ email: string; organizationId: string }>> {
   return store().membersWithRole(roles);
+}
+
+/** Active people in one organization and their roles there. Never people of another organization. */
+export async function peopleOfOrganization(organizationId: string): Promise<OrganizationPerson[]> {
+  return store().peopleOf(organizationId);
 }
 
 export async function emailOfIdentity(identityId: string): Promise<string | null> {

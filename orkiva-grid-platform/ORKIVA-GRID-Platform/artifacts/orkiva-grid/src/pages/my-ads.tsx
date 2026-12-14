@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowUp, Check, Map, Monitor, Repeat, Send, Wallet } from 'l
 import { Link, useLocation } from 'wouter';
 import {
   aed, moneyTotal, brandResults, cancelAd, repeatAd, quote, type Quote, downloadExposure, listStudies, requestStudy, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when, pacingFor, pauseScreen, setAutoPause, type ScreenPace,
-  type AdResult, type Booking, type InvoiceRow, type Stored, type Submission,
+  type AdResult, type Booking, type InvoiceRow, type Signoff, type Stored, type Submission,
 } from '@/lib/market-client';
 import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { useWorkspace } from '@/lib/workspace-context';
@@ -55,7 +55,29 @@ function useAds() {
 }
 
 function reviewWords(status: string) {
-  return status === 'approved' ? t('Approved') : status === 'refused' ? t('Refused') : status === 'cancelled' ? t('Cancelled') : t('Waiting for the regulator');
+  return status === 'approved' ? t('Approved') : status === 'refused' ? t('Refused') : status === 'cancelled' ? t('Cancelled') : status === 'signoff' ? t("Waiting for your team's sign-off") : t('Waiting for the regulator');
+}
+
+/** Waiting on the regulator, or on the brand's own sign-off first. */
+const inReview = (ad: Ad) => ad.submission.status === 'waiting' || ad.submission.status === 'signoff';
+
+const gateWords = { queued: 'Next', waiting: 'Waiting', approved: 'Signed off', declined: 'Declined', expired: 'Ran out of time', cancelled: 'Cancelled' } as const;
+
+/** The brand's own sign-off steps, and the ORKIVA team's check, as the brand may see them. */
+function SignoffSteps({ signoff }: { signoff: Signoff }) {
+  return <div className="space-y-1.5" data-testid="ad-signoff">
+    {signoff.gates.map((gate) => <div key={gate.id}>
+      <b>{gate.side === 'team' ? t('ORKIVA team check') : t(gate.workflowName ?? '')}</b>: {t(gateWords[gate.state])}
+      {gate.steps?.map((step, index) => <span key={index} className="block text-[13px]">{tf('Step {n}', { n: index + 1 })}: {t(step.label)}{step.by ? `, ${tf('signed off by {name}', { name: step.by })} ${when(step.at ?? '')}` : ''}</span>)}
+      {gate.note && <span className="block text-[13px]">{tf('Note: {note}', { note: gate.note })}</span>}
+      {gate.problem === 'no_one' && gate.state === 'waiting' && <span className="block text-[13px] text-amber-600 dark:text-amber-400">{t('Nobody in your company can sign this step. Add a colleague or change the workflow.')}</span>}
+      {gate.problem === 'check_failed' && gate.state === 'waiting' && <span className="block text-[13px] text-amber-600 dark:text-amber-400">{t("The workflow's conditions couldn't be checked, so the ad waits for a sign-off to be safe.")}</span>}
+    </div>)}
+    {signoff.problem === 'setup_failed' && <span className="block text-[13px] text-amber-600 dark:text-amber-400">{t("The sign-off couldn't be set up, so the ad waits. Ask a manager to check Workflows, or cancel the ad.")}</span>}
+    {signoff.state === 'waiting' && <span className="block text-[13px]">{tf('Screens held until {date}. With no sign-off by then the ad is cancelled and the screens released.', { date: when(signoff.expiresAt) })}</span>}
+    {signoff.state === 'expired' && <span className="block text-[13px]">{t('Nobody signed it off in time, so it was cancelled and the screens released.')}</span>}
+    {signoff.state === 'declined' && <span className="block text-[13px]">{t('It was not signed off, so it was cancelled and the screens released. Nothing was charged.')}</span>}
+  </div>;
 }
 
 function Pill({ tone, children }: { tone: 'good' | 'bad' | 'wait' | 'plain'; children: ReactNode }) {
@@ -80,6 +102,7 @@ function AdRow({ ad }: { ad: Ad }) {
       <span className="text-muted-foreground">{`${day(s.data.validFrom)} – ${day(s.data.validTo)}`} · {s.data.screens.length === 1 ? t('1 screen') : tf('{n} screens', { n: s.data.screens.length })}{s.data.price ? ` · ${aed(s.data.price.totalAed, s.data.price.currency)}` : ''}</span></span>
     <span className="flex flex-wrap gap-1.5">
       <Pill tone={s.status === 'approved' ? 'good' : s.status === 'refused' ? 'bad' : s.status === 'cancelled' ? 'plain' : 'wait'}>{reviewWords(s.status)}</Pill>
+      {s.status === 'cancelled' && (s.data.signoff?.state === 'declined' || s.data.signoff?.state === 'expired') && <Pill tone="bad">{t(s.data.signoff.state === 'declined' ? 'Not signed off' : 'Sign-off ran out of time')}</Pill>}
       {payWords(ad.invoice)}
       {ad.result && !unpaid(ad) && <Pill tone={ad.result.state === 'pulled' ? 'bad' : ad.result.state === 'running' ? 'good' : 'plain'}>{t(playText[ad.result.state])}</Pill>}
     </span>
@@ -90,7 +113,7 @@ export function MyAdsPage({ focus }: { focus?: string }) {
   const { ads, error, refresh } = useAds();
   if (focus) return <AdDetail id={focus} ads={ads} error={error} refresh={refresh} />;
   const list = ads ?? [];
-  const waiting = list.filter((a) => a.submission.status === 'waiting').length;
+  const waiting = list.filter(inReview).length;
   const toPay = list.filter(unpaid);
   const playing = list.filter(playingNow).length;
   return <Page testId="my-ads" title={t('Your ads')} intro={t("Every ad you've sent and where it stands.")}>
@@ -118,7 +141,8 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
   const s = ad.submission;
   const steps: Array<{ name: string; state: ReactNode; detail: ReactNode }> = [
     { name: t('Content check'), state: t(verdictText[s.data.check.verdict]), detail: s.data.check.summary },
-    { name: t("Regulator's review"), state: reviewWords(s.status), detail: s.data.decision ? `${s.data.decision.name}, ${when(s.data.decision.at)}${s.data.decision.note ? `: ${s.data.decision.note}` : ''}` : tf('Sent {when}', { when: when(s.createdAt) }) },
+    ...(s.data.signoff ? [{ name: t("Your team's sign-off"), state: s.data.signoff.state === 'waiting' ? t("Waiting for your team's sign-off") : s.data.signoff.state === 'cleared' ? t('Signed off') : t(gateWords[s.data.signoff.state === 'declined' ? 'declined' : s.data.signoff.state === 'expired' ? 'expired' : 'cancelled']), detail: <SignoffSteps signoff={s.data.signoff} /> }] : []),
+    { name: t("Regulator's review"), state: s.status === 'signoff' ? t('After your sign-off') : reviewWords(s.status), detail: s.status === 'signoff' ? t('The regulator and the screen owners see it once your team signs it off.') : s.data.decision ? `${s.data.decision.name}, ${when(s.data.decision.at)}${s.data.decision.note ? `: ${s.data.decision.note}` : ''}` : tf('Sent {when}', { when: when(s.createdAt) }) },
     { name: t('Booking'), state: ad.booking ? (ad.booking.status === 'held' ? t('Slots held') : ad.booking.status === 'confirmed' ? t('Booked') : t('Released')) : t('None'), detail: ad.booking ? ad.booking.data.lines.map((l) => `${placeName(l.screenName, l.screenNameAr)} (${placeName(l.area, l.areaAr)}): ${daysWords(l.days)} × ${aed(l.dailyAed, ad.booking!.data.currency)}${ad.booking!.data.dayShare < 1 ? `, ${tf('{n}% of each day', { n: Math.round(ad.booking!.data.dayShare * 100) })}` : ''} = ${aed(l.amountAed, ad.booking!.data.currency)}`).join('; ') : t('Slots are held when you send the ad.') },
     ...(s.status === 'cancelled' && s.data.cancelled ? [{ name: t('Cancelled'), state: t('Yes'), detail: `${s.data.cancelled.name}, ${when(s.data.cancelled.at)}` }] : []),
     { name: t('Invoice'), state: ad.invoice ? (ad.invoice.status === 'void' ? t('Cancelled') : ad.invoice.status === 'paid' ? t('Paid') : ad.invoice.overdue ? t('Overdue') : t('To pay')) : t('Not yet'), detail: ad.invoice ? <>{aed(ad.invoice.data.totalAed, ad.invoice.data.currency)} · {tf('due {date}', { date: day(ad.invoice.data.dueOn) })} · <Link href="/billing"className="font-semibold text-primary">{t('Open bills')}</Link></> : t('An invoice is made when the regulator approves the ad.') },
@@ -309,7 +333,8 @@ export function BrandHome() {
   const list = ads ?? [];
   const toPay = list.filter(unpaid);
   const fix = list.filter((a) => a.submission.status === 'refused');
-  const waiting = list.filter((a) => a.submission.status === 'waiting').length;
+  const waiting = list.filter(inReview).length;
+  const signoff = list.filter((a) => a.submission.status === 'signoff');
   const playing = list.filter(playingNow).length;
   const first = session?.name ? session.name.split(' ')[0] : '';
   return <Page bare testId="brand-home" title={first ? tf('Welcome, {name}', { name: first }) : t('Welcome')}>
@@ -325,6 +350,7 @@ export function BrandHome() {
       <NeedsYou empty={list.length ? t('We email you when something changes.') : t('Ask above to start.')}>
         {[
           ...toPay.map((ad) => <Todo key={`pay-${ad.submission.id}`} href="/billing" tone={ad.invoice?.overdue ? 'bad' : undefined} title={tf('Pay for "{title}"', { title: ad.submission.data.title })} text={tf('{amount}. It plays only once paid, so pay by {date}.', { amount: aed(ad.invoice!.data.totalAed, ad.invoice!.data.currency), date: day(ad.invoice!.data.dueOn) })} action={t('Pay now')} />),
+          ...signoff.map((ad) => <Todo key={`signoff-${ad.submission.id}`} href="/workflows" title={tf('Sign off "{title}"', { title: ad.submission.data.title })} text={t('It waits for your team before the regulator sees it.')} action={t('Open')} />),
           ...fix.map((ad) => <Todo key={`fix-${ad.submission.id}`} href={`/campaigns/${encodeURIComponent(ad.submission.id)}`} tone="bad" title={tf('Fix "{title}"', { title: ad.submission.data.title })} text={t('Changes asked. Fix and send again.')} action={t('See why')} />),
         ]}
       </NeedsYou>

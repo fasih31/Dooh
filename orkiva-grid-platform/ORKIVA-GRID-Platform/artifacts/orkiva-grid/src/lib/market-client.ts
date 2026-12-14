@@ -64,6 +64,8 @@ export type Submission = {
   fixOf?: FixOf;
   /** On a refused ad: the new ad sent to fix it. */
   fixedBy?: { id: string; title: string; at: string };
+  /** Your own team's sign-off, and the ORKIVA team's check, before the regulator sees the ad. */
+  signoff?: Signoff;
 };
 export type WordPart = { text: string; kind: 'same' | 'added' | 'removed' };
 export type AdChange = { what: 'file' | 'name' | 'words' | 'screens' | 'dates' | 'hours' | 'website' | 'moment' | 'live'; label: string; before?: string; after?: string; parts?: WordPart[]; added?: string[]; removed?: string[] };
@@ -609,3 +611,65 @@ export type RefundCheck = {
 };
 export const refundCheck = (id: string) => request<RefundCheck>(`/api/market/refund-requests/${encodeURIComponent(id)}/check`);
 export const decideRefund = (id: string, input: { decision: 'approve' | 'refuse'; amountAed?: number; note?: string }) => post<Stored<RefundRequest>>(`/api/market/refund-requests/${encodeURIComponent(id)}/decision`, input);
+
+// ------------------------------------------------------------------ workflows
+
+export type WorkflowSpace = 'brands' | 'owners' | 'team';
+export type TriggerId = 'ad_sent' | 'ad_for_my_screens' | 'ad_approved' | 'ad_refused' | 'booking_paid' | 'booking_ending' | 'plays_behind' | 'company_check_sent';
+export type ConditionKind = 'amount_over' | 'amount_under' | 'country_is' | 'screen_is' | 'area_is' | 'brand_trusted' | 'brand_new' | 'ai_clear' | 'topic_is' | 'has_moment' | 'starts_within' | 'ends_within';
+export type WorkflowCurrency = 'AED' | 'SAR' | 'QAR';
+export type WorkflowCondition =
+  | { kind: 'amount_over' | 'amount_under'; amount: number; currency: WorkflowCurrency }
+  | { kind: 'country_is'; countries: string[] }
+  | { kind: 'screen_is'; screens: string[] }
+  | { kind: 'area_is'; areas: string[] }
+  | { kind: 'brand_trusted' | 'brand_new'; approved: number }
+  | { kind: 'ai_clear' }
+  | { kind: 'topic_is'; topics: string[] }
+  | { kind: 'has_moment' }
+  | { kind: 'starts_within' | 'ends_within'; days: number };
+export type Recipient = { kind: 'member'; memberId: string } | { kind: 'role'; role: string } | { kind: 'managers' } | { kind: 'everyone' };
+export type ActionKind = 'require_approval' | 'auto_approve' | 'notify';
+export type WorkflowAction = { kind: 'require_approval'; steps: Recipient[] } | { kind: 'auto_approve' } | { kind: 'notify'; to: Recipient[]; email: boolean };
+export type Workflow = {
+  id: string; space: WorkflowSpace; name: string; enabled: boolean; trigger: TriggerId; conditions: WorkflowCondition[]; actions: WorkflowAction[];
+  createdBy: { id: string; name: string }; updatedBy?: { id: string; name: string }; updatedAt: string; createdAt: string; version: number; template?: string;
+};
+export type WorkflowTemplate = { id: string; space: WorkflowSpace; name: string; description: string; trigger: TriggerId; conditions: WorkflowCondition[]; actions: WorkflowAction[] };
+export type LockedRuleId = 'regulator_review' | 'payment_before_run' | 'valid_permits' | 'ad_check' | 'company_checks_brands' | 'company_checks_owners' | 'own_company_only';
+export type WorkflowsView = {
+  space: WorkflowSpace; canEdit: boolean; workflows: Workflow[]; locked: Array<{ id: LockedRuleId; on: boolean }>;
+  catalogue: { space: WorkflowSpace; triggers: Array<{ id: TriggerId; conditions: ConditionKind[]; actions: ActionKind[] }>; currencies: WorkflowCurrency[]; limits: { workflows: number; conditions: number; actions: number; nameLength: number; steps: number; recipients: number; runsKept: number }; signoffHours: number };
+  people: Array<{ id: string; name: string; roles: Array<{ role: string; label: string }>; manager: boolean }>;
+  ownScreens: Array<{ id: string; name: string; area: string }>;
+  topics: Array<{ id: string; label: string }>;
+  countries: string[];
+  templates: WorkflowTemplate[];
+};
+export type RunOutcome = 'skipped' | 'done' | 'waiting' | 'approved' | 'declined' | 'expired' | 'cancelled' | 'error';
+export type WorkflowRun = {
+  id: string; workflowId: string; workflowName: string; trigger: TriggerId; at: string;
+  item: { kind: 'ad' | 'bill' | 'company'; id: string; title: string; brand?: string };
+  conditions: Array<{ kind: ConditionKind; matched: boolean; unknown?: boolean }>;
+  actions: Array<{ kind: ActionKind; outcome: 'done' | 'waiting' | 'skipped' | 'failed'; to?: string[]; emails?: number; reason?: string }>;
+  outcome: RunOutcome; error?: string; forMe: boolean;
+  signedOff?: Array<{ name: string; at: string; decision: 'approve' | 'decline'; note?: string }>;
+};
+export type SignoffItem = {
+  id: string; submissionId: string; title: string; side: 'brands' | 'team'; brandName: string; workflowName: string;
+  amount: number; currency: string; screens: number; validFrom: string; validTo: string; submittedBy: string; expiresAt: string;
+  step: number; stepCount: number; stepLabel: string; decisions: Array<{ step: number; name: string; at: string; decision: 'approve' | 'decline'; note: string }>;
+  canSign: boolean; reason: 'sent_it' | 'signed_before' | 'not_named' | null; problem: 'no_one' | 'check_failed' | null;
+};
+export type SignoffGate = { id: string; side: 'brands' | 'team'; workflowName?: string; state: 'queued' | 'waiting' | 'approved' | 'declined' | 'expired' | 'cancelled'; steps?: Array<{ label: string; by?: string; at?: string }>; note?: string; problem?: 'no_one' | 'check_failed' };
+export type Signoff = { state: 'waiting' | 'cleared' | 'declined' | 'expired' | 'cancelled'; expiresAt: string; gates: SignoffGate[]; teamChecked: boolean; endedAt?: string; endedNote?: string; problem?: 'setup_failed' };
+export type WorkflowInput = { name: string; trigger: TriggerId; conditions: WorkflowCondition[]; actions: WorkflowAction[]; enabled?: boolean; version?: number };
+
+export const workflowsView = () => request<WorkflowsView>('/api/market/workflows');
+export const workflowRuns = () => request<{ runs: WorkflowRun[]; notices: WorkflowRun[] }>('/api/market/workflows/runs');
+export const mySignoffs = () => request<{ mine: SignoffItem[]; others: SignoffItem[] }>('/api/market/workflows/sign-offs');
+export const createWorkflow = (input: WorkflowInput | { template: string }) => post<{ workflow: Workflow }>('/api/market/workflows', input).then((r) => r.workflow);
+export const updateWorkflow = (id: string, input: WorkflowInput) => put<{ workflow: Workflow }>(`/api/market/workflows/${encodeURIComponent(id)}`, input).then((r) => r.workflow);
+export const deleteWorkflow = (id: string) => remove<{ deleted: string }>(`/api/market/workflows/${encodeURIComponent(id)}`);
+export const setWorkflowOn = (id: string, on: boolean) => post<{ workflow: Workflow }>(`/api/market/workflows/${encodeURIComponent(id)}/${on ? 'enable' : 'disable'}`, {}).then((r) => r.workflow);
+export const decideSignoff = (id: string, decision: 'approve' | 'decline', note: string) => post<{ step: { id: string; status: string }; submission: { id: string; status: string } }>(`/api/market/workflows/sign-offs/${encodeURIComponent(id)}`, { decision, note });

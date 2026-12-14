@@ -1,3 +1,4 @@
+import { fireCompanyCheck } from "./workflows";
 import type { SessionClaims } from "../auth/session";
 import { clean, contentMatchesType, GovernanceError, logAction, MAX_MEDIA_BYTES, uaeToday } from "../governance/service";
 import { sha256Hex } from "../governance/token";
@@ -195,6 +196,7 @@ export async function sendCompanyCheck(session: SessionClaims, input: Record<str
     await recordStore().put(record);
     await logAction(session, "company-check.sent", session.organizationId, { country, kind, size: file.size });
     void notifyCompanyCheckSent(record);
+    await fireCompanyCheck(record);
     return view(record);
   });
 }

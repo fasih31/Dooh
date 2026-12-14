@@ -8,7 +8,7 @@ import { recordStore, setRecordStoreForTests, type StoredRecord } from "../recor
 import { setListing, type Booking, type Invoice } from "../commerce";
 import {
   atLeast, blendedScore, clearLearningCache, confidenceOf, deliveryConfidenceOf, deliveryRate, learningBookings, learningFor, MAX_PLANNER_POINTS,
-  ownerLessons, plannerLine, plannerPoints, playsPerDay, priceHint, shrink, trackRecord, type LearningBooking, type LearningScreen, type TrackRecord,
+  ownerLessons, plannerLine, plannerPoints, playShareOf, playsPerDay, priceHint, shrink, trackRecord, type LearningBooking, type LearningScreen, type TrackRecord,
 } from "../learning";
 import { pastDelivery } from "../forecast";
 import { demandFactor, suggestFloorPrice } from "../../ai/pricing";
@@ -299,6 +299,25 @@ test("stored bookings become learning rows: only confirmed ones, paid ones play,
   assert.deepEqual(out[0]!.tids, ["tid-1"]);
   assert.deepEqual(out[0]!.lines, [{ screenId: "scr-a", playFrom: ago(9), playTo: ago(7) }]);
   assert.equal("brandName" in out[0]!, false, "the brand's name is not carried");
+});
+
+test("short bookings expect plays for their real hours, not the quarter-day price floor", () => {
+  // A one-hour booking is priced as a quarter of a day, but only plays for one hour.
+  assert.equal(playShareOf({ submissionId: null, dayShare: 0.25, hoursShare: 1 / 24 }), 1 / 24);
+  const oneHour = Math.floor(3_600 / (6 * 10));
+  assert.equal(playsPerDay(screen({ slots: 6, spotSeconds: 10 }), playShareOf({ submissionId: null, dayShare: 0.25, hoursShare: 1 / 24 })), oneHour);
+  assert.equal(oneHour, 60);
+  // Older bookings without the real share read the ad's daily hours.
+  const hours = new Map([["sub-1", { start: "20:00", end: "21:00" }]]);
+  assert.equal(playShareOf({ submissionId: "sub-1", dayShare: 0.25 }, hours), 1 / 24);
+  // Ads booked all day keep the full day, and with nothing to go on the priced share stays.
+  assert.equal(playShareOf({ submissionId: "sub-2", dayShare: 1 }, new Map([["sub-2", undefined]])), 1);
+  assert.equal(playShareOf({ submissionId: "sub-3", dayShare: 0.5 }), 0.5);
+  // Stored rows carry the real share through.
+  const base = { organizationId: "org-b", createdAt: ago(10), updatedAt: ago(10) };
+  const lines = [{ screenId: "scr-a", screenName: "A", area: "x", ownerOrganizationId: "o", ownerName: "o", dailyAed: 1, days: 1, amountAed: 1 }];
+  const rows = [{ ...base, kind: "booking", id: "b1", status: "confirmed", data: { submissionId: "sub-1", title: "t", brandName: "B", from: ago(10), to: ago(5), days: 5, dayShare: 0.25, lines, subtotalAed: 5 } }] as Array<StoredRecord<Booking>>;
+  assert.equal(learningBookings(rows, [], [], hours)[0]!.dayShare, 1 / 24);
 });
 
 test("the planner nudges a screen with a strong record and tells the brand why, without naming anyone", async () => {

@@ -6,7 +6,7 @@ import { registerScreen, reviewPermit } from "../../governance/service";
 import { recordStore, setRecordStoreForTests } from "../records";
 import { decideSubmission, submitAd, type Submission } from "../submissions";
 import { setListing } from "../commerce";
-import { wordDiff } from "../what-changed";
+import { adChanges, wordDiff, type AdSnapshot } from "../what-changed";
 import { approvalTimes, approvalTimesFrom } from "../approval-times";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
@@ -51,6 +51,21 @@ test("the word diff keeps, adds and takes out words", () => {
     { text: "Big sale", kind: "same" }, { text: "50%", kind: "removed" }, { text: "30%", kind: "added" },
     { text: "off", kind: "same" }, { text: "today", kind: "removed" }, { text: "this week", kind: "added" },
   ]);
+});
+
+test("moving only the start or end time counts as a change, shown in local time", () => {
+  const ad: AdSnapshot = { title: "Sale", copy: "Sale", sha256: "x", creativeId: "c", mime: "image/png", screens: [], validFrom: "2026-12-20T05:00:00.000Z", validTo: "2026-12-25T18:00:00.000Z" };
+  const later = { ...ad, validFrom: "2026-12-20T08:00:00.000Z" };
+  const changes = adChanges(ad, later, "Asia/Dubai");
+  assert.deepEqual(changes.map((c) => c.what), ["dates"]);
+  assert.equal(changes[0]!.before, "2026-12-20 09:00 to 2026-12-25 22:00");
+  assert.equal(changes[0]!.after, "2026-12-20 12:00 to 2026-12-25 22:00");
+  // Whole days at local midnight show dates only.
+  const days = { ...ad, validFrom: "2026-12-19T20:00:00.000Z", validTo: "2026-12-24T20:00:00.000Z" };
+  const moved = adChanges(days, { ...days, validTo: "2026-12-25T20:00:00.000Z" }, "Asia/Dubai");
+  assert.equal(moved[0]!.before, "2026-12-20 to 2026-12-25");
+  assert.equal(moved[0]!.after, "2026-12-20 to 2026-12-26");
+  assert.equal(adChanges(ad, { ...ad }).length, 0, "the same window is no change");
 });
 
 test("a refused ad sent again shows the reviewer the refusal note and what changed", async () => {

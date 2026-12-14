@@ -352,6 +352,9 @@ export function SendAdPage() {
           <p className="mt-1 text-muted-foreground">{sent.data.check.summary}</p>
           {(sent.data.check.fit ?? []).some((f) => f.level === 'fix') && <p className="mt-1 text-amber-700 dark:text-amber-400" data-testid="sent-fit">{sent.data.check.fit!.filter((f) => f.level === 'fix').map((f) => f.title).join('. ')}. {t('The reviewer sees these too.')}</p>}
       </div>
+      {sent.status === 'signoff' && <p className="rounded-lg bg-amber-500/10 p-3 text-[13px] text-amber-700 dark:text-amber-300" data-testid="sent-signoff">
+        <b>{t("Waiting for your team's sign-off")}.</b> {tf('Your workflows ask for a sign-off first. The screens are held until {date}, and the regulator sees the ad once it is signed off.', { date: when(sent.data.signoff?.expiresAt ?? sent.data.validFrom) })} <Link href="/workflows" className="font-semibold underline">{t('Open Workflows')}</Link>
+      </p>}
       <ol className="space-y-1.5 text-[13px]">
         <li><b>1.</b> {t('Government review, usually within a day.')}</li>
         <li><b>2.</b> {t('Pay the invoice before the start.')}</li>

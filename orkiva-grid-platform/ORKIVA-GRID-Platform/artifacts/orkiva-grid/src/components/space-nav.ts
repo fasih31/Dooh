@@ -1,6 +1,6 @@
 import {
   Activity, BarChart3, Bot, CircleDollarSign, ClipboardCheck, Compass, Gauge, Headphones, HeartPulse, Home, Inbox,
-  Map, Monitor, Palette, Printer, Radio, Send, Settings2, ShieldCheck, Siren, Tags, Target, TrendingUp, Users, Wallet, Zap,
+  Map, Monitor, Palette, Printer, Radio, Send, Settings2, ShieldCheck, Siren, Tags, Target, TrendingUp, Users, Wallet, Workflow, Zap,
 } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
 import type { Space } from '@/lib/market-client';
@@ -48,6 +48,7 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/studio', label: 'Ad studio', labelAr: 'استوديو الإعلانات', icon: Palette, allowed: ['advertiser', 'agency', 'publisher', 'creative', 'approver', 'compliance', 'admin'], more: true },
     { href: '/moments', label: 'Moments', labelAr: 'اللحظات', icon: Zap, allowed: ['advertiser', 'agency', 'publisher', 'ai-admin', 'admin'], more: true },
     { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['advertiser', 'agency', 'workspace-admin'], more: true },
+    { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true },
   ],
   owners: [
     { href: HOME, label: 'Home', labelAr: 'الرئيسية', icon: Home, exact: true },
@@ -59,6 +60,7 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
     { href: '/app/regulator', label: 'Permits and player', labelAr: 'التصاريح والمشغل', icon: ShieldCheck, allowed: ['compliance', 'publisher', 'operations', 'admin'], more: true },
     { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['publisher', 'workspace-admin'], more: true },
+    { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true },
   ],
   government: [
     { href: '/app/regulator', label: 'Live view', labelAr: 'العرض المباشر', shortAr: 'مباشر', icon: Radio, exact: true },
@@ -78,6 +80,7 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/listings', label: 'Listings', labelAr: 'القوائم', icon: Compass, more: true },
     { href: '/app/ai-control', label: 'AI settings', labelAr: 'إعدادات الذكاء', icon: Bot, allowed: ['ai-admin', 'admin'], more: true },
     { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity, more: true },
+    { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true },
   ],
 };
 

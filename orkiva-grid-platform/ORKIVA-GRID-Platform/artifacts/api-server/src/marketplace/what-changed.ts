@@ -83,11 +83,25 @@ export function wordDiff(before: string, after: string): WordPart[] {
   return parts;
 }
 
-const day = (iso: string) => iso.slice(0, 10);
+/** Date and, where it matters, time of day in the screens' own time zone, like 2026-12-20 14:00. */
+function localParts(iso: string, timeZone: string): { date: string; time: string } {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return { date: iso.slice(0, 10), time: "00:00" };
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
+  return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
+}
+
+/** The booked window as text. Times are shown only when one of the ends is not at midnight. */
+export function windowText(from: string, to: string, withTime: boolean, timeZone: string): string {
+  const a = localParts(from, timeZone);
+  const b = localParts(to, timeZone);
+  return withTime ? `${a.date} ${a.time} to ${b.date} ${b.time}` : `${a.date} to ${b.date}`;
+}
 const hoursText = (hours?: { start: string; end: string }) => (hours ? `${hours.start} to ${hours.end} daily` : "All day");
 
 /** Everything that differs between the refused ad and the new one, most important first. */
-export function adChanges(before: AdSnapshot, after: AdSnapshot): AdChange[] {
+export function adChanges(before: AdSnapshot, after: AdSnapshot, timeZone = "Asia/Dubai"): AdChange[] {
   const changes: AdChange[] = [];
   if (before.sha256 !== after.sha256) {
     changes.push({ what: "file", label: before.mime.split("/")[0] === after.mime.split("/")[0] ? "New file" : `New file, now a ${after.mime.startsWith("video/") ? "video" : "picture"}` });
@@ -104,8 +118,12 @@ export function adChanges(before: AdSnapshot, after: AdSnapshot): AdChange[] {
   const added = after.screens.filter((s) => !beforeIds.has(s.id)).map((s) => s.name);
   const removed = before.screens.filter((s) => !afterIds.has(s.id)).map((s) => s.name);
   if (added.length || removed.length) changes.push({ what: "screens", label: "Screens", added, removed });
-  if (day(before.validFrom) !== day(after.validFrom) || day(before.validTo) !== day(after.validTo)) {
-    changes.push({ what: "dates", label: "Dates", before: `${day(before.validFrom)} to ${day(before.validTo)}`, after: `${day(after.validFrom)} to ${day(after.validTo)}` });
+  // Whole timestamps are compared, so moving only the start or end time counts as a change.
+  if (Date.parse(before.validFrom) !== Date.parse(after.validFrom) || Date.parse(before.validTo) !== Date.parse(after.validTo)) {
+    const stamps = [before.validFrom, before.validTo, after.validFrom, after.validTo];
+    const sameDays = windowText(before.validFrom, before.validTo, false, timeZone) === windowText(after.validFrom, after.validTo, false, timeZone);
+    const withTime = sameDays || stamps.some((iso) => localParts(iso, timeZone).time !== "00:00");
+    changes.push({ what: "dates", label: "Dates", before: windowText(before.validFrom, before.validTo, withTime, timeZone), after: windowText(after.validFrom, after.validTo, withTime, timeZone) });
   }
   if (hoursText(before.dailyHours) !== hoursText(after.dailyHours)) changes.push({ what: "hours", label: "Daily hours", before: hoursText(before.dailyHours), after: hoursText(after.dailyHours) });
   return changes;

@@ -113,6 +113,7 @@ const TeamPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ def
 const PrintJobsPage = lazy(() => import("@/pages/print-jobs").then((m) => ({ default: m.PrintJobsPage })));
 const BrandHome = lazy(() => import("@/pages/my-ads").then((m) => ({ default: m.BrandHome })));
 const MyAdsPage = lazy(() => import("@/pages/my-ads").then((m) => ({ default: m.MyAdsPage })));
+const WorkflowsPage = lazy(() => import("@/pages/workflows").then((m) => ({ default: m.WorkflowsPage })));
 const OwnerHome = lazy(() => import("@/pages/my-ads").then((m) => ({ default: m.OwnerHome })));
 const MarketMapPage = lazy(() => import("@/pages/market-map").then((m) => ({ default: m.MarketMapPage })));
 const Moments = lazy(() => import("@/pages/moments").then((m) => ({ default: m.Moments })));
@@ -2934,6 +2935,14 @@ function Router() {
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
               <OnlyFor spaces={["owners", "team"]}><ListingsPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/workflows"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["brands", "owners", "team"]}><WorkflowsPage /></OnlyFor>
             </ProtectedArea>
           )}
         />

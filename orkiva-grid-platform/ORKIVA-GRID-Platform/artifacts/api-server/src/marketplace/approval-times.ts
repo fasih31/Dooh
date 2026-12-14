@@ -70,7 +70,7 @@ export function approvalTimesFrom(rows: Row[], country: Country, now = new Date(
   let decided = decidedWithin(days);
   if (decided.length < MIN_DECISIONS) { days = 90; decided = decidedWithin(days); }
   const hours = decided
-    .map((row) => (Date.parse(row.data.decision!.at) - Date.parse(row.createdAt)) / HOUR)
+    .map((row) => (Date.parse(row.data.decision!.at) - Date.parse(row.data.reviewFrom ?? row.createdAt)) / HOUR)
     .filter((h) => Number.isFinite(h) && h >= 0)
     .sort((a, b) => a - b);
   const enough = hours.length >= MIN_DECISIONS;
@@ -78,7 +78,7 @@ export function approvalTimesFrom(rows: Row[], country: Country, now = new Date(
   const mostHours = enough ? roundHours(percentile(hours, 0.8)) : null;
   const approved = decided.filter((row) => row.status === "approved").length;
   const waitingRows = mine.filter((row) => row.status === "waiting");
-  const oldest = waitingRows.length ? Math.max(...waitingRows.map((row) => (now.getTime() - Date.parse(row.createdAt)) / HOUR)) : null;
+  const oldest = waitingRows.length ? Math.max(...waitingRows.map((row) => (now.getTime() - Date.parse(row.data.reviewFrom ?? row.createdAt)) / HOUR)) : null;
   const usual = mostHours ?? FALLBACK_HOURS;
   const slowerThanUsual = oldest !== null && oldest > usual * 1.25 && oldest > 2;
   // Leave room for the usual wait, and a little more when the queue is slow; at least two hours.
