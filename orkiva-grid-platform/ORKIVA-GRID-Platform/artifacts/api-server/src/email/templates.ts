@@ -321,4 +321,11 @@ export const emails = {
       { button: "Open your support requests", href: `${siteUrl()}/help` },
     ]);
   },
+  emailTest(to: string, name: string) {
+    return render(to, "ORKIVA email test", [
+      { text: `Hi ${oneLine(name, 60)},` },
+      { text: "Email is working. ORKIVA GRID can now send sign-up, password and notice emails." },
+      { small: "You asked for this test on the admin page. You don't need to do anything." },
+    ]);
+  },
 };
