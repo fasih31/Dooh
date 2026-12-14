@@ -16,7 +16,7 @@ import { notifyAdReceived, notifyAdWaiting, notifyCancelled, notifyDecision } fr
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
 import { loadCounts, reachFor } from "./audience";
-import { countryOr, currencyOf, utcOffsetMinutesOf, type Country } from "./countries";
+import { PLACES, countryOr, currencyOf, utcOffsetMinutesOf, type Country } from "./countries";
 import { recordRegulator, regulatorCountries } from "./regulators";
 import { cancelInstalls, createInstalls } from "./installs";
 import { createLinks, readLandingUrl } from "./links";
@@ -239,7 +239,7 @@ async function fixDetails(refused: StoredRecord<Submission>, after: AdSnapshot, 
     title: old.title, copy: old.copy, sha256: old.sha256, creativeId: old.creativeId, mime: old.mime, screens: await screenNames(old.screens),
     validFrom: old.validFrom, validTo: old.validTo, dailyHours: old.dailyHours, landingUrl: old.landingUrl, moment: old.moment?.description, liveLine: old.liveLine?.template,
   };
-  const changes = adChanges(before, after);
+  const changes = adChanges(before, after, PLACES[countryOr(old.country)].timeZone);
   if (!changes.length) throw new GovernanceError(422, "FIX_NOTHING_CHANGED", "Nothing is different from the refused ad. Change what the regulator asked for, then send it.");
   return {
     id: refused.id, title: old.title, note: old.decision?.note ?? "", refusedBy: old.decision?.name ?? "", refusedAt: old.decision?.at ?? refused.updatedAt,

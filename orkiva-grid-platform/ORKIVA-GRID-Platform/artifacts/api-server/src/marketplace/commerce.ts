@@ -374,8 +374,10 @@ export type Booking = {
   from: string;
   to: string;
   days: number;
-  /** Share of each day booked: 1 for all day, less for set daily hours. */
+  /** Share of each day booked for pricing: 1 for all day, less for set daily hours, never under a quarter. */
   dayShare: number;
+  /** Share of each day the ad really plays, from its daily hours, with no minimum. Older bookings have none. */
+  hoursShare?: number;
   lines: BookingLine[];
   subtotalAed: number;
   /** The ORKIVA brand fee on this booking and its rate. Older bookings have none. */
@@ -429,13 +431,16 @@ function slotsTaken(bookings: Array<StoredRecord<Booking>>, screenId: string, fr
     && Date.parse(row.data.from) < to.getTime() && Date.parse(row.data.to) > from.getTime()).length;
 }
 
-const hoursOf = (hours?: DailyHours) => {
+/** Share of each day the daily hours cover, 1 when there are none. */
+export const hoursShareOf = (hours?: DailyHours) => Math.min(1, hoursOf(hours) / 24);
+
+function hoursOf(hours?: DailyHours) {
   if (!hours) return 24;
   const [sh, sm] = hours.start.split(":").map(Number) as [number, number];
   const [eh, em] = hours.end.split(":").map(Number) as [number, number];
   const minutes = ((eh * 60 + em) - (sh * 60 + sm) + 1_440) % 1_440;
   return minutes / 60;
-};
+}
 
 /** The Arabic kept on a booking line, so the bill reads the same later. */
 function lineArabic(screen: ScreenRecord) {
@@ -529,7 +534,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
   const views = lines.reduce((sum, line) => sum + (line.views ?? 0), 0);
   const where = country ?? "AE";
   return {
-    from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), lines, subtotalAed, brandFeeRate,
+    from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), hoursShare: Math.round(hoursShareOf(dailyHours) * 1000) / 1000, lines, subtotalAed, brandFeeRate,
     country: where, currency: currencyOf(where), vatRate: vatOf(where), ...billFor(subtotalAed, brandFeeRate, vatOf(where)), views, cpmAed: cpmOf(subtotalAed, views),
   };
 }
@@ -565,7 +570,7 @@ async function holdBookingNow(session: SessionClaims, submissionId: string, titl
   const at = now().toISOString();
   const record: StoredRecord<Booking> = {
     kind: "booking", id: `bk-${randomBytes(6).toString("hex")}`, organizationId: session.organizationId, status: "held", createdAt: at, updatedAt: at,
-    data: { submissionId, title, brandName: session.organizationName, from: quote.from, to: quote.to, days: quote.days, dayShare: quote.dayShare, lines: quote.lines, subtotalAed: quote.subtotalAed, serviceFeeAed: quote.serviceFeeAed, brandFeeRate: quote.brandFeeRate, country: quote.country, currency: quote.currency, vatRate: quote.vatRate },
+    data: { submissionId, title, brandName: session.organizationName, from: quote.from, to: quote.to, days: quote.days, dayShare: quote.dayShare, hoursShare: quote.hoursShare, lines: quote.lines, subtotalAed: quote.subtotalAed, serviceFeeAed: quote.serviceFeeAed, brandFeeRate: quote.brandFeeRate, country: quote.country, currency: quote.currency, vatRate: quote.vatRate },
   };
   await recordStore().put(record);
   return record;

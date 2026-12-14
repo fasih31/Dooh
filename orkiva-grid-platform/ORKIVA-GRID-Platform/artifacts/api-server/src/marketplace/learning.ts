@@ -4,7 +4,7 @@ import { governanceStore, type ApprovalRecord, type GovernanceStore, type PlayTo
 import { clean, GovernanceError, permitStatus } from "../governance/service";
 import type { DailyHours } from "../governance/token";
 import { estimateViews, loadCounts, openShare } from "./audience";
-import { detailsOf, isPrinted, type Booking, type Invoice, type Listing } from "./commerce";
+import { detailsOf, hoursShareOf, isPrinted, type Booking, type Invoice, type Listing } from "./commerce";
 import { countryOr, currencyOf, type Country } from "./countries";
 import { recordStore, type RecordStore, type StoredRecord } from "./records";
 import { regulatorCountries } from "./regulators";
@@ -359,7 +359,18 @@ function tidsBySubmission(approvals: ApprovalRecord[]) {
 }
 
 /** Turns stored bookings and their paid invoices into the rows the pure part reads. */
-export function learningBookings(bookings: Array<StoredRecord<Booking>>, invoices: Array<StoredRecord<Invoice>>, approvals: ApprovalRecord[]): LearningBooking[] {
+/**
+ * Share of each day a booking's ad really plays. The booking's dayShare is the
+ * priced share, raised to at least a quarter, so it overstates short bookings;
+ * the real share comes from the booking itself, or else the ad's daily hours.
+ */
+export function playShareOf(booking: Pick<Booking, "dayShare" | "hoursShare" | "submissionId">, hoursBySubmission?: Map<string, DailyHours | undefined>): number {
+  if (typeof booking.hoursShare === "number" && booking.hoursShare > 0) return Math.min(1, booking.hoursShare);
+  if (booking.submissionId && hoursBySubmission?.has(booking.submissionId)) return hoursShareOf(hoursBySubmission.get(booking.submissionId));
+  return booking.dayShare ?? 1;
+}
+
+export function learningBookings(bookings: Array<StoredRecord<Booking>>, invoices: Array<StoredRecord<Invoice>>, approvals: ApprovalRecord[], hoursBySubmission?: Map<string, DailyHours | undefined>): LearningBooking[] {
   const paid = new Map(invoices.filter((row) => row.status === "paid").map((row) => [row.data.bookingId, row]));
   const tids = tidsBySubmission(approvals);
   return bookings.filter((row) => row.status === "confirmed").map((row) => {
@@ -367,7 +378,7 @@ export function learningBookings(bookings: Array<StoredRecord<Booking>>, invoice
     const paidAt = invoice ? invoice.data.payment?.at ?? invoice.updatedAt : null;
     return {
       brandId: row.organizationId,
-      from: row.data.from, to: row.data.to, dayShare: row.data.dayShare ?? 1,
+      from: row.data.from, to: row.data.to, dayShare: playShareOf(row.data, hoursBySubmission),
       tids: row.data.submissionId ? tids.get(row.data.submissionId) ?? [] : [],
       lines: row.data.lines.map((line) => ({ screenId: line.screenId, playFrom: paidAt, playTo: invoice?.data.paused?.[line.screenId]?.at ?? null })),
     };
@@ -386,7 +397,15 @@ async function learnNow(gov: GovernanceStore, rec: RecordStore, now: Date): Prom
     loadCounts(now),
   ]);
   const listings = new Map(listingRows.map((row) => [row.id, row]));
-  const bookings = learningBookings(bookingRows, invoiceRows, approvals);
+  // Older bookings did not keep their real daily hours, so read them from the ads they were booked for.
+  const needHours = [...new Set(bookingRows.filter((row) => typeof row.data.hoursShare !== "number" && row.data.submissionId).map((row) => row.data.submissionId!))];
+  const hoursBySubmission = new Map<string, DailyHours | undefined>();
+  if (needHours.length) {
+    const ads = await rec.list<{ dailyHours?: DailyHours }>("submission", { limit: 5_000 });
+    const wanted = new Set(needHours);
+    for (const ad of ads) if (wanted.has(ad.id)) hoursBySubmission.set(ad.id, ad.data.dailyHours);
+  }
+  const bookings = learningBookings(bookingRows, invoiceRows, approvals, hoursBySubmission);
   const records = new Map<string, TrackRecord>();
   const byId = new Map<string, { screen: ScreenRecord; listing: Listing | null }>();
   for (const screen of screens) {
