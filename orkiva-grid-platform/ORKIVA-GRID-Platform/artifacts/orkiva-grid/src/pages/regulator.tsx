@@ -5,6 +5,7 @@ import {
   type ApprovalView, type ChainCheck, type CreativeSummary, type LedgerEntry, type Overview, type ScreenView,
 } from '@/lib/governance-client';
 import { t, tf } from '@/lib/site-lang';
+import { fmtDateTime } from '@/lib/dates';
 import { builtInArabic, placeLine, placeName } from '@/lib/place-names';
 
 /**
@@ -18,7 +19,7 @@ const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const card = 'rounded-xl border border-card-border bg-card p-5 shadow-sm';
 const button = 'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[13px] font-semibold disabled:opacity-50';
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const when = (iso: string | null) => (iso ? fmtDateTime(iso, { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }, 'en-GB') : '—');
 const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 export function RegulatorConsole() {

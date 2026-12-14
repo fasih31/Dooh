@@ -8,9 +8,10 @@ import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } fr
 import { useWorkspace } from '@/lib/workspace-context';
 import { spaceOf } from '@/lib/market-client';
 import { t, tf } from '@/lib/site-lang';
+import { fmtDate } from '@/lib/dates';
 import { placeLine, placeName } from '@/lib/place-names';
 
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short' });
+const day = (iso: string) => fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short' }, 'en-GB');
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : t('Something went wrong'));
 
 const tone: Record<InstallStatus, string> = {

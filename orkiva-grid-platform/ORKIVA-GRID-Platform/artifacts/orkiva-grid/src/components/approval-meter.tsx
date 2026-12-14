@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Clock3 } from 'lucide-react';
 import { approvalTimes, type ApprovalTimes } from '@/lib/market-client';
 import { t, tf } from '@/lib/site-lang';
+import { fmtDateTime } from '@/lib/dates';
 
 /**
  * The approval-time meter: how long the regulator in a country is taking right
@@ -34,7 +35,7 @@ export function useApprovalTimes(country: string | undefined) {
   return times;
 }
 
-const dayAndTime = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const dayAndTime = (iso: string) => fmtDateTime(iso, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 /** While booking: how long approval takes now, and a later start if the chosen one is too soon. */
 export function ApprovalMeter({ country, from, onUseStart }: { country: string | undefined; from: string; onUseStart?: (iso: string) => void }) {

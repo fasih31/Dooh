@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { History } from 'lucide-react';
 import type { AdChange, FixOf } from '@/lib/market-client';
 import { t, tf } from '@/lib/site-lang';
+import { fmtDate } from '@/lib/dates';
 
 /**
  * For the reviewer: a refused ad came back. The refusal note sits next to
@@ -40,7 +41,7 @@ export function WhatChanged({ fix, after, preview }: { fix: FixOf; after: { crea
   return <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3" data-testid="what-changed">
     <div className="flex items-center gap-2 font-semibold"><History size={15} className="text-primary" aria-hidden /> {tf('Sent again after a refusal: "{title}"', { title: fix.title })}</div>
     <div className="rounded-md border border-border bg-background p-2.5 text-[14px]">
-      <div className="text-[13px] text-muted-foreground">{tf('Refused by {name} on {date}', { name: fix.refusedBy || t('the reviewer'), date: new Date(fix.refusedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) })}</div>
+      <div className="text-[13px] text-muted-foreground">{tf('Refused by {name} on {date}', { name: fix.refusedBy || t('the reviewer'), date: fmtDate(fix.refusedAt, { day: 'numeric', month: 'short', year: 'numeric' }) })}</div>
       <div className="mt-0.5" dir="auto">“{fix.note}”</div>
     </div>
     {fix.brandNote && <div className="text-[14px]"><span className="text-muted-foreground">{t('What the brand says they changed:')} </span><span dir="auto">“{fix.brandNote}”</span></div>}
