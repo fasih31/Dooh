@@ -6,7 +6,7 @@ import { databaseConfigured, getPool } from "@workspace/db";
  * set, otherwise memory, like the rest of the platform.
  */
 
-export type RecordKind = "submission" | "alert" | "support" | "listing" | "booking" | "invoice" | "payout" | "setting" | "partner" | "study" | "audience" | "partner-order" | "identity-link" | "install" | "link" | "credit_note" | "company_check" | "screen_block" | "refund_request" | "screen_media";
+export type RecordKind = "submission" | "alert" | "support" | "listing" | "booking" | "invoice" | "payout" | "setting" | "partner" | "study" | "audience" | "partner-order" | "identity-link" | "install" | "link" | "credit_note" | "company_check" | "screen_block" | "refund_request" | "screen_media" | "workflow" | "workflow_run" | "workflow_step";
 
 export type StoredRecord<T> = {
   kind: RecordKind;
@@ -24,6 +24,8 @@ export interface RecordStore {
   put<T>(record: StoredRecord<T>): Promise<void>;
   get<T>(kind: RecordKind, id: string): Promise<StoredRecord<T> | null>;
   list<T>(kind: RecordKind, filter?: ListFilter): Promise<Array<StoredRecord<T>>>;
+  /** Takes a record away for good: only for records that are a person's own settings or a capped log, never money or approvals. */
+  remove?(kind: RecordKind, id: string): Promise<void>;
 }
 
 function createMemoryRecords(): RecordStore {
@@ -45,6 +47,9 @@ function createMemoryRecords(): RecordStore {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .slice(0, filter.limit ?? 500)
         .map((row) => structuredClone(row) as StoredRecord<T>);
+    },
+    async remove(kind, id) {
+      rows.delete(key(kind, id));
     },
   };
 }
@@ -79,6 +84,9 @@ function createPostgresRecords(): RecordStore {
         params,
       );
       return result.rows.map((row) => fromRow<T>(row));
+    },
+    async remove(kind, id) {
+      await getPool().query(`delete from orkiva_records where kind=$1 and id=$2`, [kind, id]);
     },
   };
 }

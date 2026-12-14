@@ -8,6 +8,7 @@ import { bootstrapAdministrator } from "./auth/accounts";
 import { purgeOldSecurityEvents, securityRecordDays } from "./security/events";
 import { runPacingSweep } from "./marketplace/pacing";
 import { runPermitReminders } from "./marketplace/permit-reminders";
+import { runWorkflowSweep } from "./marketplace/workflows";
 
 const rawPort = process.env["PORT"] ?? "5000";
 
@@ -40,6 +41,14 @@ const remind = () => runPermitReminders()
   .catch((error) => logger.error({ err: error, event: "permit.reminders_failed" }, "Permit reminders failed"));
 void remind();
 setInterval(() => void remind(), 6 * 3_600_000).unref();
+
+// Workflows: every hour, sign-offs that ran out are ended (the held screens are released and the sender told),
+// and alerts for bookings about to end or plays falling behind go out.
+const sweepWorkflows = () => runWorkflowSweep()
+  .then((done) => { if (done.expired || done.ending || done.behind) logger.info({ event: "workflows.sweep", ...done }, "Workflow sweep done"); })
+  .catch((error) => logger.error({ err: error, event: "workflows.sweep_failed" }, "Workflow sweep failed"));
+void sweepWorkflows();
+setInterval(() => void sweepWorkflows(), 3_600_000).unref();
 
 const server = app.listen(port, (err) => {
   if (err) {
