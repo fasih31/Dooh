@@ -42,7 +42,23 @@ export type FloorPriceSuggestion = {
   basis: "same area and type" | "same type" | "whole network" | "none";
 };
 
-export function suggestFloorPrice(draft: ScreenDraft, inventory: InventoryScreen[]): FloorPriceSuggestion {
+/**
+ * How often the owner's own screen was booked lately (from marketplace/learning.ts). A screen booked
+ * on most days can ask a little more; one rarely booked, a little less. Small and capped, and only
+ * when there is data behind it.
+ */
+export type DemandSignal = { bookedShare: number; confidence: "none" | "low" | "medium" | "high"; days: number; bookings: number };
+const DEMAND_STEP: Record<DemandSignal["confidence"], number> = { none: 0, low: 0.04, medium: 0.07, high: 0.1 };
+
+export function demandFactor(demand: DemandSignal | undefined): number {
+  if (!demand || demand.days < 14) return 1;
+  const step = DEMAND_STEP[demand.confidence] ?? 0;
+  if (demand.bookedShare >= 0.8 && demand.bookings >= 3) return Math.round((1 + step) * 100) / 100;
+  if (demand.bookedShare <= 0.2 && demand.days >= 30) return Math.round((1 - step) * 100) / 100;
+  return 1;
+}
+
+export function suggestFloorPrice(draft: ScreenDraft, inventory: InventoryScreen[], demand?: DemandSignal): FloorPriceSuggestion {
   const verified = inventory.filter((screen) => screen.verified && screen.cpm > 0);
   const sameFamily = verified.filter((screen) => family(screen.category) === family(draft.category));
   const sameArea = sameFamily.filter((screen) => screen.location.toLowerCase() === draft.location.toLowerCase());
@@ -63,6 +79,15 @@ export function suggestFloorPrice(draft: ScreenDraft, inventory: InventoryScreen
   if (draft.resolution && /3840|4096|2160/.test(draft.resolution)) {
     cpm *= 1.05;
     adjustments.push("4K screen: +5%.");
+  }
+  const byDemand = demandFactor(demand);
+  if (byDemand !== 1 && demand) {
+    cpm *= byDemand;
+    const share = Math.round(demand.bookedShare * 100);
+    const change = Math.round(Math.abs(byDemand - 1) * 100);
+    adjustments.push(byDemand > 1
+      ? `Booked on ${share}% of days lately, so the suggestion is ${change}% higher.`
+      : `Booked on ${share}% of days lately, so the suggestion is ${change}% lower.`);
   }
   if (draft.uptime !== undefined && draft.uptime < 98) {
     cpm *= 0.93;

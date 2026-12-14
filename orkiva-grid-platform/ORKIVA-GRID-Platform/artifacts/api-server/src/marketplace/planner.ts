@@ -12,6 +12,7 @@ import { NEARBY_IDS, isNearbyTag, nearbyLabel, placesOf, type NearbyTag } from "
 import { spaceOf } from "./spaces";
 import { bookableScreens } from "./submissions";
 import { checkAd } from "./brand-safety";
+import { plannerLine, plannerPoints, trackRecordsSafe } from "./learning";
 
 /**
  * The AI campaign planner. A brand describes what it sells, who it wants to
@@ -48,6 +49,8 @@ export type PlannerAsk = {
 export type PlannedScreen = {
   id: string; name: string; area: string; venue: string; owner: string;
   places: string[]; why: string; dailyViews: number | null; dailyPrice: number; currency: string; score: number;
+  /** What the screen's past bookings and plays taught the AI, when that moved it up or down. */
+  learned?: string;
 };
 
 export type Plan = {
@@ -384,10 +387,16 @@ export async function planCampaign(session: SessionClaims, input: Record<string,
   if (!pool.length) return { ...base, plans: [] as Plan[], considered: 0, message: owners.blockedScreens.length ? `The screen owners in ${countryName(ask.country)} don't show this kind of ad.` : `No screens in ${countryName(ask.country)} are open for booking yet.` };
 
   const maxViews = Math.max(0, ...pool.map((screen) => screen.dailyViews ?? 0));
+  // Past results move a screen by at most 10 of its 100 points, and not at all without data.
+  const track = await trackRecordsSafe();
   const scored = pool.map((screen) => {
-    const { matched, score, city } = scoreScreen(screen, ask, maxViews);
+    const { matched, score: fitScore, city } = scoreScreen(screen, ask, maxViews);
+    const record = track.get(screen.id);
+    const points = plannerPoints(record);
+    const line = plannerLine(record);
+    const score = round2(Math.max(0, Math.min(100, fitScore + points)));
     return {
-      planned: { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.owner, places: matched.map(nearbyLabel), why: describe(screen, matched), dailyViews: screen.dailyViews ?? null, dailyPrice: screen.dailyAed, currency: screen.currency, score } as PlannedScreen,
+      planned: { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.owner, places: matched.map(nearbyLabel), why: describe(screen, matched), dailyViews: screen.dailyViews ?? null, dailyPrice: screen.dailyAed, currency: screen.currency, score, ...(line ? { learned: line } : {}) } as PlannedScreen,
       matched: matched.length, city, views: screen.dailyViews ?? 0,
     };
   });

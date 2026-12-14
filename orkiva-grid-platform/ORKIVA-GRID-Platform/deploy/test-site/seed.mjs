@@ -64,7 +64,51 @@ async function addMedia() {
   }
   console.log('seed: media added to', added, 'screens');
 }
-if (done.rowCount) { console.log('seed: already seeded'); await addMedia(); await db.end(); process.exit(0); }
+// A few months of past bookings by made-up brands, so "What the AI learned" has something to read on the
+// test site. Written straight into the records table, because the API only books future dates. These are
+// bookings only: no invoices, no money and no proof-of-play entries, so no earnings or plays are made up.
+// Runs on every start and keeps the dates in the last 90 days; it only ever touches its own bk-hist rows.
+async function addLearningHistory() {
+  const day = 86400000;
+  const today = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
+  // [screen, brand, from (days ago), to (days ago)]. Marina Walk is booked most days, KAFD hardly at all.
+  const history = [
+    ['Marina Walk', 'Oasis Juice Bar', 89, 75], ['Marina Walk', 'Falcon Fitness Club', 75, 61], ['Marina Walk', 'Oasis Juice Bar', 61, 47],
+    ['Marina Walk', 'Pearl Opticians', 47, 33], ['Marina Walk', 'Falcon Fitness Club', 33, 19], ['Marina Walk', 'Oasis Juice Bar', 19, 4],
+    ['Union Metro Concourse', 'Dune Motors', 80, 66], ['Union Metro Concourse', 'Oasis Juice Bar', 58, 44], ['Union Metro Concourse', 'Dune Motors', 40, 26], ['Union Metro Concourse', 'Cedar Books', 20, 10],
+    ['Riyadh Park Atrium', 'Najd Dates Co', 88, 74], ['Riyadh Park Atrium', 'Saffron Kitchen', 72, 58], ['Riyadh Park Atrium', 'Najd Dates Co', 56, 42], ['Riyadh Park Atrium', 'Najd Dates Co', 30, 16],
+    ['KAFD Tower Lobby', 'Cedar Books', 70, 65],
+    ['Downtown Fashion Avenue', 'Pearl Opticians', 60, 53], ['Downtown Fashion Avenue', 'Falcon Fitness Club', 35, 28],
+  ];
+  const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const { rows } = await db.query(
+    `select s.id, s.name, s.area, s.country, s.owner_organization_id, s.owner_organization_name, l.data->>'dailyAed' as daily
+       from governance_screens s left join orkiva_records l on l.kind='listing' and l.id=s.id
+      where s.name = any($1::text[])`, [[...new Set(history.map(([name]) => name))]]);
+  const byName = new Map(rows.map((row) => [row.name, row]));
+  let written = 0;
+  for (const [index, [name, brand, fromAgo, toAgo]] of history.entries()) {
+    const screen = byName.get(name);
+    if (!screen) continue;
+    const daily = Number(screen.daily) || 500;
+    const days = fromAgo - toAgo;
+    const from = new Date(today - fromAgo * day).toISOString();
+    const to = new Date(today - toAgo * day).toISOString();
+    const currency = screen.country === 'SA' ? 'SAR' : screen.country === 'QA' ? 'QAR' : 'AED';
+    const line = { screenId: screen.id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.owner_organization_id, ownerName: screen.owner_organization_name, dailyAed: daily, days, amountAed: daily * days };
+    const data = { submissionId: null, title: `${brand} at ${screen.name}`, brandName: brand, from, to, days, dayShare: 1, lines: [line], subtotalAed: daily * days, country: screen.country, currency, testSiteHistory: true };
+    const id = `bk-hist-${String(index + 1).padStart(2, '0')}`;
+    const result = await db.query(
+      `insert into orkiva_records(kind,id,organization_id,status,data,created_at,updated_at) values('booking',$1,$2,'confirmed',$3::jsonb,$4,$4)
+       on conflict (kind,id) do update set data=excluded.data, created_at=excluded.created_at, updated_at=excluded.updated_at
+       where orkiva_records.organization_id like 'org-hist-%'`,
+      [id, `org-hist-${slug(brand)}`, JSON.stringify(data), from]);
+    written += result.rowCount;
+  }
+  console.log('seed: past bookings for the AI to learn from:', written);
+}
+const history = () => addLearningHistory().catch((error) => console.log('seed: past bookings skipped:', error.message));
+if (done.rowCount) { console.log('seed: already seeded'); await history(); await addMedia(); await db.end(); process.exit(0); }
 
 await call(null, 'POST', '/api/auth/invitations/accept', { token: await link('admin@example.com', 'accept-invite'), password: PW, acceptTerms: true });
 const admin = await staff('admin@example.com');
@@ -115,5 +159,6 @@ await call(uae, 'POST', `/api/market/submissions/${sub.j.id}/decision`, { decisi
 const sub2 = await call(old, 'POST', '/api/market/submissions', { title: 'Weekend brunch promotion', copy: 'Brunch at Desert Cafe, every Friday and Saturday', dataUrl: png, screens: [ids['Downtown Fashion Avenue']], validFrom: new Date(Date.now() + 10 * day).toISOString(), validTo: new Date(Date.now() + 13 * day).toISOString() });
 console.log('brunch', sub2.s, sub2.j?.id);
 console.log('seeded', Object.keys(ids).length);
+await history();
 await addMedia();
 await db.end();
