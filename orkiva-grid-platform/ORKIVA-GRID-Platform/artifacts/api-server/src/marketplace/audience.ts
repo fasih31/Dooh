@@ -146,7 +146,7 @@ export async function recordAudienceCount(screen: ScreenRecord, input: Record<st
   const oldest = new Date(now.getTime() - 30 * 86_400_000).toISOString().slice(0, 10);
   if (date > today || date < oldest) throw new GovernanceError(422, "DATE_INVALID", "Report a day from the last 30 days");
   const views = Number(input.views);
-  if (!Number.isInteger(views) || views < 0 || views > 2_000_000) throw new GovernanceError(422, "VIEWS_INVALID", "views must be a whole number from 0 to 2,000,000");
+  if (!Number.isInteger(views) || views < 0 || views > 2_000_000) throw new GovernanceError(422, "VIEWS_INVALID", "The view count must be a whole number from 0 to 2,000,000");
   const at = now.toISOString();
   const id = `${screen.id}:${date}`;
   const existing = await recordStore().get<AudienceCount>("audience", id);

@@ -16,6 +16,11 @@ export const COUNTRIES: Record<Country, { name: string; iso3: string; currency: 
 
 export const isCountry = (value: unknown): value is Country => typeof value === "string" && value in COUNTRIES;
 
+/** How each country reads in a message to a person: "outside the UAE", "in Saudi Arabia". */
+export const COUNTRY_IN_TEXT: Record<Country, string> = { AE: "the UAE", SA: "Saudi Arabia", QA: "Qatar" };
+/** The word before a noun: "a UAE number", "a Saudi number". */
+export const COUNTRY_ADJECTIVE: Record<Country, string> = { AE: "UAE", SA: "Saudi", QA: "Qatari" };
+
 /**
  * Rough outlines of the UAE and Qatar, as [latitude, longitude] points. They
  * follow the land borders closely and run out to sea along the coast, so any

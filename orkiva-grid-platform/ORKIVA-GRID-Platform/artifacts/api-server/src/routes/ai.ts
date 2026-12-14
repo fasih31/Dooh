@@ -135,7 +135,7 @@ router.post("/ai/brief-plan", async (req, res, next) => {
       ai: trace,
     };
     if (databaseConfigured() && plans.length) {
-      await saveGeneratedPlan(session, { objective: structured.objectiveText, market: structured.areas.join(", ") || "UAE", budget: structured.budgetAed, audience: structured.audience || "Not stated", flight: `${structured.flightDays} days${structured.startDate ? ` from ${structured.startDate}` : ""}` }, response);
+      await saveGeneratedPlan(session, { objective: structured.objectiveText, market: structured.areas.join(", ") || "UAE", budget: structured.budgetAed, audience: structured.audience || "Not stated", flight: `${structured.flightDays} ${structured.flightDays === 1 ? "day" : "days"}${structured.startDate ? ` from ${structured.startDate}` : ""}` }, response);
     }
     return res.json(response);
   } catch (error) { return next(error); }

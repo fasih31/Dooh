@@ -131,7 +131,7 @@ router.post("/auth/login", async (req, res, next) => {
       "Login rate limit enforced",
     );
     return res.status(429).json({
-      error: "Too many unsuccessful attempts. Wait 15 minutes, or reset your password.",
+      error: "Too many unsuccessful attempts. Try again in 15 minutes, or reset your password.",
       code: "LOGIN_RATE_LIMITED",
     });
   }
@@ -176,7 +176,7 @@ router.post("/auth/login", async (req, res, next) => {
         "Login rejected",
       );
       return res.status(401).json({
-        error: "Email or password is incorrect",
+        error: "Email or password is incorrect.",
         code: "INVALID_CREDENTIALS",
       });
     }
@@ -202,7 +202,7 @@ router.post("/auth/login/code", async (req, res, next) => {
   trimFailures(ipFailures, now);
   if (blocked(ipFailures.get(ip), MAX_IP_FAILURES, now)) {
     res.setHeader("Retry-After", "900");
-    return res.status(429).json({ error: "Too many unsuccessful attempts. Wait 15 minutes.", code: "LOGIN_RATE_LIMITED" });
+    return res.status(429).json({ error: "Too many unsuccessful attempts. Try again in 15 minutes.", code: "LOGIN_RATE_LIMITED" });
   }
   try {
     const issued = await finishCodeSignIn(req.body ?? {});

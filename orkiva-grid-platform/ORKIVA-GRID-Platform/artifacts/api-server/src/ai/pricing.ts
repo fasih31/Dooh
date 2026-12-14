@@ -52,7 +52,7 @@ export function suggestFloorPrice(draft: ScreenDraft, inventory: InventoryScreen
   const cpms = pool.map((screen) => screen.cpm).sort((a, b) => a - b);
   const footfalls = pool.map((screen) => screen.footfall).sort((a, b) => a - b);
   let cpm = percentile(cpms, 0.5);
-  const adjustments: string[] = [`Median of ${pool.length} comparable screens (${basis}): AED ${cpm.toFixed(2)} per thousand.`];
+  const adjustments: string[] = [`Median of ${pool.length} comparable ${pool.length === 1 ? "screen" : "screens"} (${basis}): AED ${cpm.toFixed(2)} per thousand.`];
   const medianFootfall = percentile(footfalls, 0.5);
   if (draft.footfall > 0 && medianFootfall > 0) {
     // Busier screens earn a modest premium; capped so one figure cannot swing the price.

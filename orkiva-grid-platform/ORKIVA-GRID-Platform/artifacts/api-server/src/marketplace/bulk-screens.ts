@@ -32,6 +32,7 @@ type RowResult = { row: number; name: string; area: string; problems: string[]; 
 type Checked = RowResult & { register: Record<string, unknown>; listing: Record<string, unknown> };
 
 const problemOf = (error: unknown) => (error instanceof GovernanceError ? error.message : "This row could not be read");
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const money = (amount: number) => Math.round(amount).toLocaleString("en-US");
 
 /** Reads the upload into rows and works out which column is which. */
@@ -46,7 +47,7 @@ function readRows(input: Record<string, unknown>) {
   if (!has("area")) missing.push("area");
   if (!has("dailyAed") && !has("weeklyPrice") && !has("monthlyPrice")) missing.push("price per day");
   if (rows.length < 2 || (rows.length - layout.headerRow < 2 && !missing.length)) throw new GovernanceError(422, "CSV_EMPTY", "The file needs a header row and at least one screen. Download the template to start.");
-  if (missing.length) throw new GovernanceError(422, "CSV_COLUMNS", `The header row needs the columns ${missing.join(", ")}. Download the template to see them all.`);
+  if (missing.length) throw new GovernanceError(422, "CSV_COLUMNS", `The header row needs the ${plural(missing.length, "column", "columns")} ${missing.join(", ")}. Download the template to see them all.`);
   const body = rows.slice(layout.headerRow + 1);
   if (body.length > MAX_ROWS) throw new GovernanceError(422, "CSV_TOO_MANY", `Upload at most ${MAX_ROWS} screens at a time. This file has ${body.length}.`);
   const hints = Object.fromEntries((Object.keys(index) as Field[]).map((field) => [field, normaliseHeader(rows[layout.headerRow]![index[field]!] ?? "").hint])) as Partial<Record<Field, string>>;
@@ -76,7 +77,7 @@ function checkRow(cells: string[], layout: Layout, hints: Partial<Record<Field, 
   }
 
   if (!name || name.length < 2) problems.push("Give the screen a name");
-  if (!area || area.length < 2) problems.push("Give the area");
+  if (!area || area.length < 2) problems.push("Give the area the screen is in");
 
   // Price, in the screen's own currency, per day.
   const priceField: Field = get("dailyAed") ? "dailyAed" : get("weeklyPrice") ? "weeklyPrice" : "monthlyPrice";
@@ -139,7 +140,7 @@ function checkRow(cells: string[], layout: Layout, hints: Partial<Record<Field, 
     openTo = readTime(get("openTo")) ?? get("openTo");
   } else if (get("hours")) {
     const hours = readHours(get("hours"));
-    if (hours === "all_day") read.push(`Hours ${get("hours")} read as on all day`);
+    if (hours === "all_day") read.push(`Hours ${get("hours")} read as all day`);
     else if (hours) { openFrom = hours.from; openTo = hours.to; if (!/^\d{2}:\d{2}\s*-\s*\d{2}:\d{2}$/u.test(get("hours"))) read.push(`Hours ${get("hours")} read as ${openFrom} to ${openTo}`); }
     else problems.push(`Couldn't read the hours "${get("hours").slice(0, 30)}". Write them like 08:00 - 23:00, or 24/7.`);
   }

@@ -163,6 +163,20 @@ function normalizedCampaignText(value: string): string | null {
   return value.normalize("NFKC").trim();
 }
 
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/** Plain words for a campaign's stored status, for messages people read. */
+const CAMPAIGN_STATUS_WORDS: Record<string, string> = {
+  draft: "a draft",
+  pending_approval: "waiting for approval",
+  approved: "approved",
+  reserved: "scheduled",
+  live: "live",
+  paused: "paused",
+  completed: "completed",
+  cancelled: "cancelled",
+};
+
 const recommendations = [
   {
     id: "rec-daypart",
@@ -261,8 +275,8 @@ function scopedRecommendations(
     {
       ...recommendations[1]!,
       title: `Strengthen verified coverage in ${primary.market}`,
-      description: `${primary.assets} assigned screens are currently visible in this campaign scope. Any inventory change remains subject to fit and approval policy.`,
-      impact: `${primary.assets} scoped screens`,
+      description: `${primary.assets} ${plural(primary.assets, "assigned screen is", "assigned screens are")} currently visible in this campaign scope. Any inventory change remains subject to fit and approval policy.`,
+      impact: `${primary.assets} ${plural(primary.assets, "scoped screen", "scoped screens")}`,
     },
     {
       ...recommendations[2]!,
@@ -291,7 +305,7 @@ function scopedActivity(
       id: `act-evidence-${session.organizationId}`,
       type: "evidence",
       title: "Playback evidence reconciled",
-      detail: `${primary.assets} screens · ${primary.name}`,
+      detail: `${primary.assets} ${plural(primary.assets, "screen", "screens")} · ${primary.name}`,
       time: "8 min ago",
       status: "success",
     },
@@ -307,7 +321,7 @@ function scopedActivity(
       id: `act-booking-${session.organizationId}`,
       type: "booking",
       title: "Campaign workspace synchronized",
-      detail: `${campaignScope.length} visible campaign${campaignScope.length === 1 ? "" : "s"} in your organization scope`,
+      detail: `${campaignScope.length} ${plural(campaignScope.length, "visible campaign", "visible campaigns")} in your organization scope`,
       time: "41 min ago",
       status: "success",
     },
@@ -443,7 +457,7 @@ const RETIRED_GRID_WRITES = [/^\/grid\/campaigns(\/|$)/, /^\/grid\/recommendatio
 router.use((req, res, next) => {
   if (referenceBuild || req.method === "GET" || req.method === "HEAD") return next();
   if (!RETIRED_GRID_WRITES.some((pattern) => pattern.test(req.path))) return next();
-  return res.status(410).json({ error: "Campaigns moved. Send an ad from Send an ad; it goes to the regulator, then to your bills.", code: "MOVED_TO_MARKETPLACE" });
+  return res.status(410).json({ error: "Campaigns have moved. Use Send an ad instead. The regulator checks each ad, then you pay for it under Bills.", code: "MOVED_TO_MARKETPLACE" });
 });
 
 router.get("/public/marketplace", async (_req, res, next) => {
@@ -702,7 +716,7 @@ router.post("/grid/campaigns/:id/actions", async (req, res, next) => {
     const result = await transitionCampaign(session, String(req.params.id ?? ""), action as JourneyAction, note);
     if (result.kind === "not_found") return res.status(404).json({ error: "Campaign not found" });
     if (result.kind === "forbidden") return res.status(403).json({ error: "Your active perspective cannot perform this campaign action", code: "ROLE_FORBIDDEN" });
-    if (result.kind === "conflict") return res.status(409).json({ error: `Action is not permitted while campaign is ${result.status}`, code: "STATE_CONFLICT" });
+    if (result.kind === "conflict") return res.status(409).json({ error: `This can't be done while the campaign is ${CAMPAIGN_STATUS_WORDS[result.status] ?? result.status.replace(/_/g, " ")}.`, code: "STATE_CONFLICT" });
     if (result.kind === "validation") return res.status(422).json({ error: result.message, code: "JOURNEY_PRECONDITION" });
     return res.json(result.journey);
   } catch (error) { return next(error); }

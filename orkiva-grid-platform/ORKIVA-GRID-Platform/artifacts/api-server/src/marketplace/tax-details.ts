@@ -1,6 +1,6 @@
 import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
-import { COUNTRIES, type Country } from "./countries";
+import { COUNTRIES, COUNTRY_ADJECTIVE, COUNTRY_IN_TEXT, type Country } from "./countries";
 import { validVatNumber, type BuyerAddress } from "./einvoice";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
@@ -66,11 +66,11 @@ function readRegistration(country: Country, input: unknown): TaxRegistration | n
   const raw = (row.address && typeof row.address === "object" ? row.address : {}) as Record<string, unknown>;
   // An empty row means the brand isn't registered there.
   if (!vatNumber && !Object.values(raw).some((value) => clean(value, 120))) return null;
-  const name = COUNTRIES[country].name;
+  const name = COUNTRY_IN_TEXT[country];
   if (!validVatNumber(country, vatNumber)) {
     throw new GovernanceError(422, "VAT_NUMBER_INVALID", country === "SA"
       ? "A Saudi VAT number is 15 digits, starting and ending with 3"
-      : `A ${name} VAT number (TRN) is 15 digits`);
+      : `A ${COUNTRY_ADJECTIVE[country]} VAT number (TRN) is 15 digits`);
   }
   const address: BuyerAddress = {
     street: clean(raw.street, 120),

@@ -78,7 +78,7 @@ export async function dataAnswer(session: SessionClaims, question: string): Prom
     const report = await governmentReport(session, { days: 30 });
     const rows = report.revenue ?? [];
     if (!rows.length) return { answer: "No bookings were paid in the last 30 days, so no government share is due yet.", screens: [] };
-    const lines = rows.map((row) => `${row.countryName}: ${row.bookingsPaid} paid bookings, ${money(row.screenTimeAed, row.currency)} of screen time. The government's share is ${money(row.governmentAed, row.currency)} (${row.governmentPercent}% of the platform fees) plus ${money(row.vatAed, row.currency)} VAT.`);
+    const lines = rows.map((row) => `${row.countryName}: ${row.bookingsPaid} paid ${row.bookingsPaid === 1 ? "booking" : "bookings"}, ${money(row.screenTimeAed, row.currency)} of screen time. The government's share is ${money(row.governmentAed, row.currency)} (${row.governmentPercent}% of the platform fees) plus ${money(row.vatAed, row.currency)} VAT.`);
     return { answer: `In the last 30 days: ${lines.join(" ")}`, screens: [] };
   }
 
@@ -136,6 +136,7 @@ export async function dataAnswer(session: SessionClaims, question: string): Prom
   const count = `${rows.length} ${mine}screen${rows.length === 1 ? "" : "s"}${where}`;
   const lead =
     intent === "count" ? `There ${rows.length === 1 ? "is" : "are"} ${count} on the platform.`
+      : rows.length === 1 ? (intent === "free" ? `${count} has free slots tomorrow:` : `I found ${count}:`)
       : intent === "cheapest" ? `Of ${count}, the lowest prices are:`
         : intent === "value" ? `Of ${count}, the best value per 1,000 views is:`
           : intent === "free" ? `${count} have free slots tomorrow. The most seen:`

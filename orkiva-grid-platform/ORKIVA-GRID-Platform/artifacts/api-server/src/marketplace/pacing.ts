@@ -121,7 +121,7 @@ export async function pacingFor(session: SessionClaims | null, submissionId: str
   if (state === "running" && weak.length && remainingDays >= 1) {
     const lines = data.lines.filter((line) => weak.some((row) => row.screenId === line.screenId));
     const back = round2(lines.reduce((sum, line) => sum + perDayAed(line) * remainingDays, 0));
-    tips.push(`${weak.length === 1 ? `${weak[0]!.name} has` : `${weak.length} screens have`} delivered under half the views booked so far. Pausing ${weak.length === 1 ? "it" : "them"} now would return about ${back.toLocaleString("en-US")} ${data.currency ?? "AED"} before fees and VAT for the ${remainingDays} days left.`);
+    tips.push(`${weak.length === 1 ? `${weak[0]!.name} has` : `${weak.length} screens have`} delivered under half the views booked so far. Pausing ${weak.length === 1 ? "it" : "them"} now would return about ${back.toLocaleString("en-US")} ${data.currency ?? "AED"} before fees and VAT for ${remainingDays === 1 ? "the last day" : `the ${remainingDays} days left`}.`);
   }
   const strong = rows.filter((row) => row.status === "strong").sort((a, b) => (b.index ?? 0) - (a.index ?? 0));
   if (strong[0]) tips.push(`${strong[0].name} is doing better than booked. Screens like it are a good place for your next campaign.`);
@@ -179,7 +179,7 @@ export async function pauseScreen(session: SessionClaims, submissionId: string, 
   const ticket = result.paused.refundAed > 0
     ? await openTicket({ ...session, organizationId: submission.organizationId, organizationName: result.invoice.data.brandName }, {
         subject: `Refund for a paused screen on "${result.invoice.data.title}"`.slice(0, 120),
-        message: `${result.line.screenName} was paused ${result.paused.auto ? "automatically" : `by ${result.paused.by}`} on ${result.paused.at.slice(0, 10)}: ${reason}. ${result.paused.unusedDays} unused days, ${result.paused.refundAed.toLocaleString("en-US")} ${currency} including the service fee and VAT, on invoice ${result.invoice.data.einvoice?.number ?? result.invoice.id}.`,
+        message: `${result.line.screenName} was paused ${result.paused.auto ? "automatically" : `by ${result.paused.by}`} on ${result.paused.at.slice(0, 10)}: ${reason}. ${result.paused.unusedDays} unused ${result.paused.unusedDays === 1 ? "day" : "days"}, ${result.paused.refundAed.toLocaleString("en-US")} ${currency} including the service fee and VAT, on invoice ${result.invoice.data.einvoice?.number ?? result.invoice.id}.`,
       }).catch(() => null)
     : null;
   if (ticket) {

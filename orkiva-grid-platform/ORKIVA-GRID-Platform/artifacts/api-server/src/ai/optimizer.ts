@@ -62,6 +62,8 @@ export function isBookable(screen: InventoryScreen): boolean {
   return screen.verified && screen.availableSlots > 0 && screen.cpm > 0 && screen.footfall > 0 && !/paused|offline|maintenance|suspended/i.test(screen.status);
 }
 
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
 type ScoredScreen = { screen: InventoryScreen; fit: number; quality: number; reasons: string[]; areaMatch: boolean };
 
 export function scoreScreen(screen: InventoryScreen, brief: StructuredBrief): ScoredScreen {
@@ -75,7 +77,7 @@ export function scoreScreen(screen: InventoryScreen, brief: StructuredBrief): Sc
   const venueMatch = brief.venueTypes.find((venue) => screen.category.toLowerCase().includes(venue.toLowerCase()));
   if (brief.venueTypes.length) {
     fit *= venueMatch ? 1 : 0.5;
-    if (venueMatch) reasons.push(`${screen.category} venue fits the ${venueMatch.toLowerCase()} audience`);
+    if (venueMatch) reasons.push(`${venueMatch} venue, which suits this audience`);
   } else fit *= 0.8;
   const orientation = screen.orientation.toLowerCase();
   if (brief.orientation !== "any" && !orientation.includes(brief.orientation)) fit *= 0.4;
@@ -225,7 +227,7 @@ export function buildPlans(brief: StructuredBrief, inventory: InventoryScreen[],
     if (strategy === "reach") why.push("Puts more of the budget on busy, well-priced screens to reach the most people.");
     if (strategy === "fit") why.push(brief.areas.length ? `Keeps the budget on screens in ${brief.areas.join(", ")} that match the audience.` : "Keeps the budget on the screens that best match the audience and objective.");
     if (strategy === "efficiency") why.push("Favours screens with the lowest cost per thousand views that still fit the brief.");
-    why.push(`${lines.length} screens, about ${impressions.toLocaleString("en-US")} views over ${brief.flightDays} days at an average AED ${averageCpm} per thousand.`);
+    why.push(`${lines.length} ${plural(lines.length, "screen", "screens")}, about ${impressions.toLocaleString("en-US")} views over ${brief.flightDays} ${plural(brief.flightDays, "day", "days")} at an average AED ${averageCpm} per thousand.`);
     plans.push({
       id: `${strategy}-${lines.map((line) => line.screenId).join("-")}`.slice(0, 120),
       label: LABELS[strategy],

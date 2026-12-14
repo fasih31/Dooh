@@ -56,6 +56,9 @@ export function hoursText(hours: number): string {
   return `${days} ${days === 1 ? "day" : "days"}`;
 }
 
+/** "within 3 hours", or "in under an hour". */
+const within = (hours: number) => (hours < 1 ? "in under an hour" : `within ${hoursText(hours)}`);
+
 type Row = { status: string; createdAt: string; data: Submission };
 
 /** Works the numbers out from submissions. Kept apart from the store so it can be tested on its own. */
@@ -86,7 +89,7 @@ export function approvalTimesFrom(rows: Row[], country: Country, now = new Date(
   const name = COUNTRIES[country].name;
   const summary = !enough
     ? `Too few recent decisions in ${name} to measure. Reviewers aim to decide within a working day.`
-    : `In ${name}, half of ads are decided within ${hoursText(typicalHours!)} and most within ${hoursText(mostHours!)}${slowerThanUsual ? ". The queue is slower than usual today" : ""}.`;
+    : `In ${name}, half of ads are decided ${within(typicalHours!)} and most ${within(mostHours!)}${slowerThanUsual ? ". The queue is slower than usual today" : ""}.`;
   return {
     country, countryName: name, decided: hours.length, days, typicalHours, mostHours,
     approvedPercent: decided.length ? Math.round((approved / decided.length) * 100) : null,

@@ -57,7 +57,7 @@ export async function issueCreditNote(session: SessionClaims, invoiceIdInput: st
       if (!paused || !line) throw new GovernanceError(404, "SCREEN_NOT_PAUSED", "That screen wasn't paused on this invoice");
       if ((invoice.data.credits ?? []).some((row) => row.screenId === screenId)) throw new GovernanceError(409, "ALREADY_CREDITED", "A credit note was already issued for that screen");
       gross = paused.refundAed;
-      reason ||= `${line.screenName} paused on ${paused.at.slice(0, 10)}: ${paused.unusedDays} unused days`;
+      reason ||= `${line.screenName} paused on ${paused.at.slice(0, 10)}: ${paused.unusedDays} unused ${paused.unusedDays === 1 ? "day" : "days"}`;
       itemName = `Unused days on ${line.screenName}, ${line.area}`;
     } else {
       gross = round2(Number(input.totalAed));
