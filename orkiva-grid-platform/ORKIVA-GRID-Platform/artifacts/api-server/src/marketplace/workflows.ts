@@ -453,13 +453,18 @@ export async function ownerWaivers(brandOrganizationId: string, ad: AdLike, line
       const workflows = (await activeWorkflows(owner, "ad_for_my_screens")).filter((wf) => wf.data.actions.some((a) => a.kind === "auto_approve"));
       if (!workflows.length) continue;
       const facts = await adFacts(brandOrganizationId, ad, lines, currency, undefined, owner);
-      for (const wf of workflows) {
-        let matched = false;
-        try { matched = check(wf.data, facts).matched; } catch { matched = false; }
-        if (!matched) continue;
-        for (const line of lines) if (line.ownerOrganizationId === owner && blockedIds.has(line.screenId) && !kidsBlocked.has(line.screenId))
-          if (!out.some((w) => w.screenId === line.screenId)) out.push({ screenId: line.screenId, ownerOrganizationId: owner, workflowId: wf.id });
-        break;
+      // Each screen is checked on its own, so a screen the workflow names can never let another screen through.
+      for (const line of lines) {
+        if (line.ownerOrganizationId !== owner || !blockedIds.has(line.screenId) || kidsBlocked.has(line.screenId)) continue;
+        if (out.some((w) => w.screenId === line.screenId)) continue;
+        const lineFacts = { ...facts, screens: facts.screens?.filter((screen) => screen.id === line.screenId) };
+        for (const wf of workflows) {
+          let matched = false;
+          try { matched = check(wf.data, lineFacts).matched; } catch { matched = false; }
+          if (!matched) continue;
+          out.push({ screenId: line.screenId, ownerOrganizationId: owner, workflowId: wf.id });
+          break;
+        }
       }
     }
   } catch (error) {
@@ -515,8 +520,9 @@ const hasSignoff = (wf: StoredRecord<rules.Workflow>) => wf.data.actions.some((a
 
 async function teamWorkflows(trigger: rules.TriggerId) {
   if (faults.list) throw new Error("list fault for tests");
-  return (await recordStore().list<rules.Workflow>("workflow", { statuses: ["on"], limit: 2_000 }))
-    .filter((row) => row.data.space === "team" && row.organizationId.startsWith("org-orkiva") && row.data.trigger === trigger);
+  // Only ORKIVA's own companies are read, before the limit, so other companies' workflows can never push a team gate out.
+  return (await recordStore().list<rules.Workflow>("workflow", { organizationPrefix: "org-orkiva", statuses: ["on"], limit: 2_000 }))
+    .filter((row) => row.data.space === "team" && row.data.trigger === trigger);
 }
 
 /** The step labels the page shows, in plain words, with no ids. */

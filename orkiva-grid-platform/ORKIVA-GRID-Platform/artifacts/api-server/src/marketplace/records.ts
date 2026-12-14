@@ -18,7 +18,13 @@ export type StoredRecord<T> = {
   updatedAt: string;
 };
 
-export type ListFilter = { organizationId?: string; statuses?: string[]; limit?: number };
+export type ListFilter = {
+  organizationId?: string;
+  /** Only organizations whose id starts with this, applied before the limit. */
+  organizationPrefix?: string;
+  statuses?: string[];
+  limit?: number;
+};
 
 export interface RecordStore {
   put<T>(record: StoredRecord<T>): Promise<void>;
@@ -43,6 +49,7 @@ function createMemoryRecords(): RecordStore {
       return [...rows.values()]
         .filter((row) => row.kind === kind)
         .filter((row) => !filter.organizationId || row.organizationId === filter.organizationId)
+        .filter((row) => !filter.organizationPrefix || row.organizationId.startsWith(filter.organizationPrefix))
         .filter((row) => !filter.statuses?.length || filter.statuses.includes(row.status))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .slice(0, filter.limit ?? 500)
@@ -77,6 +84,7 @@ function createPostgresRecords(): RecordStore {
       const params: unknown[] = [kind];
       const where = ["kind=$1"];
       if (filter.organizationId) { params.push(filter.organizationId); where.push(`organization_id=$${params.length}`); }
+      if (filter.organizationPrefix) { params.push(filter.organizationPrefix); where.push(`left(organization_id, length($${params.length})) = $${params.length}`); }
       if (filter.statuses?.length) { params.push(filter.statuses); where.push(`status = any($${params.length})`); }
       params.push(Math.min(filter.limit ?? 500, 2_000));
       const result = await getPool().query(
