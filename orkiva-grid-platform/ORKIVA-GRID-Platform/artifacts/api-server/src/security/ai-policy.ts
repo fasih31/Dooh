@@ -26,7 +26,7 @@ const JWT = /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,}\b/u;
 const API_KEY = /\b(?:sk|pk|api)[_-](?:live|test)?[_-]?[A-Za-z0-9_-]{20,}\b/iu;
 
 function isPaymentCard(value: string): boolean {
-  const candidates = value.match(/(?:\d[ -]?){13,19}/g) ?? [];
+  const candidates: string[] = value.match(/(?:\d[ -]?){13,19}/g) ?? [];
   return candidates.some((candidate) => {
     const digits = candidate.replace(/\D/g, "");
     if (digits.length < 13 || digits.length > 19 || /^(\d)\1+$/.test(digits))

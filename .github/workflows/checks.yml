@@ -1,0 +1,94 @@
+# Runs ORKIVA's checks on every push and pull request: type checks, all server
+# tests, the security checks, the Arabic text check, the date tests and both
+# website builds (UAE and Saudi). Nothing here deploys or needs a secret.
+name: Checks
+
+on:
+  push:
+    branches: [main, test-site, screen-media]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: orkiva-grid-platform/ORKIVA-GRID-Platform
+
+jobs:
+  server:
+    name: Server type check, tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: orkiva-grid-platform/ORKIVA-GRID-Platform/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Build shared libraries
+        run: pnpm run typecheck:libs
+      - name: Type check
+        working-directory: orkiva-grid-platform/ORKIVA-GRID-Platform/artifacts/api-server
+        run: npx tsc --noEmit -p tsconfig.json
+      - name: Tests
+        working-directory: orkiva-grid-platform/ORKIVA-GRID-Platform/artifacts/api-server
+        run: pnpm test
+      - name: Build
+        working-directory: orkiva-grid-platform/ORKIVA-GRID-Platform/artifacts/api-server
+        run: pnpm run build
+
+  website:
+    name: Website ${{ matrix.country }} build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        country: [AE, SA]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: orkiva-grid-platform/ORKIVA-GRID-Platform/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Build shared libraries
+        run: pnpm run typecheck:libs
+      - name: Type check
+        working-directory: orkiva-grid-platform/ORKIVA-GRID-Platform/artifacts/orkiva-grid
+        run: npx tsc --noEmit -p tsconfig.json
+      - name: Date tests
+        working-directory: orkiva-grid-platform/ORKIVA-GRID-Platform/artifacts/orkiva-grid
+        run: node --test scripts/dates.test.mjs
+      - name: Every text has Arabic
+        run: node scripts/check-arabic-keys.mjs
+      - name: Security checks
+        run: node scripts/verify-orkiva-security.mjs
+      - name: Build
+        working-directory: orkiva-grid-platform/ORKIVA-GRID-Platform/artifacts/orkiva-grid
+        env:
+          VITE_SITE_COUNTRY: ${{ matrix.country }}
+          VITE_API_ORIGIN: https://api.digital.orkiva.io
+          PUBLIC_SITE_URL: https://digital.orkiva.io
+          BASE_PATH: /
+          NODE_ENV: production
+        run: pnpm run build
