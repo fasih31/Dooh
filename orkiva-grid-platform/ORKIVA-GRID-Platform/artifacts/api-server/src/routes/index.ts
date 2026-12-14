@@ -8,6 +8,7 @@ import publicRouter from "./public";
 import aiRouter from "./ai";
 import governanceRouter from "./governance";
 import marketplaceRouter from "./marketplace";
+import workflowsRouter from "./workflows";
 import emailAdminRouter from "./email-admin";
 
 const router: IRouter = Router();
@@ -21,6 +22,7 @@ router.use(gridRouter);
 router.use(screenosRouter);
 router.use(aiRouter);
 router.use(governanceRouter);
+router.use(workflowsRouter);
 router.use(marketplaceRouter);
 
 export default router;

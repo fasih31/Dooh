@@ -136,8 +136,49 @@ async function fillArabic() {
     if (filled) console.log('seed: Arabic names filled for', filled, 'demo screens');
   } catch (error) { console.log('seed: Arabic names skipped:', error.message); }
 }
+// Workflows: one or two ready-made ones for each demo company, and a couple of past runs so the run log
+// is not empty. Runs on every start; a template a company already has is never added twice, and the runs
+// use their own wfr-demo ids. Sign-off workflows are added switched off, so other test flows never wait.
+async function addWorkflows() {
+  const plan = [
+    ['media@desertcafe.example', [['brand-refused-alert', true], ['brand-manager-over-20k', false]]],
+    ['ops@gulfscreens.example', [['owner-paid-alert', true], ['owner-trusted-auto', true]]],
+    ['admin@example.com', [['team-company-check', true], ['team-second-approver', false]]],
+  ];
+  const made = {};
+  for (const [email, templates] of plan) {
+    const token = await staff(email);
+    if (!token) { console.log('seed: workflows skipped, no sign-in for', email); continue; }
+    const have = (await call(token, 'GET', '/api/market/workflows')).j?.workflows ?? [];
+    for (const [template, on] of templates) {
+      let row = have.find((w) => w.template === template);
+      if (!row) {
+        row = (await call(token, 'POST', '/api/market/workflows', { template })).j?.workflow;
+        if (row?.id && on) await call(token, 'POST', `/api/market/workflows/${row.id}/enable`);
+      }
+      if (row?.id) made[template] = row;
+    }
+  }
+  const find = async (kind, title) => (await db.query("select id from orkiva_records where kind=$1 and data->>'title'=$2 order by created_at limit 1", [kind, title])).rows[0]?.id;
+  const runs = [];
+  const paid = made['owner-paid-alert'], trusted = made['owner-trusted-auto'];
+  const coffee = await find('booking', 'Iced coffee summer'), brunch = await find('submission', 'Weekend brunch promotion');
+  if (paid && coffee) runs.push(['wfr-demo-1', paid, 2, { trigger: 'booking_paid', item: { kind: 'bill', id: coffee, title: 'Iced coffee summer', brand: 'Desert Cafe' }, conditions: [], actions: [{ kind: 'notify', outcome: 'done', to: ['Omar Haddad'], emails: 1 }], outcome: 'done' }]);
+  if (trusted && brunch) runs.push(['wfr-demo-2', trusted, 1, { trigger: 'ad_for_my_screens', item: { kind: 'ad', id: brunch, title: 'Weekend brunch promotion', brand: 'Desert Cafe' }, conditions: [{ kind: 'brand_trusted', matched: false }, { kind: 'ai_clear', matched: true }], actions: [], outcome: 'skipped' }]);
+  let written = 0;
+  for (const [id, wf, daysAgo, run] of runs) {
+    const at = new Date(Date.now() - daysAgo * 86400000).toISOString();
+    const data = { workflowId: wf.id, workflowName: wf.name, at, ...run };
+    const r = await db.query(
+      `insert into orkiva_records(kind,id,organization_id,status,data,created_at,updated_at) values('workflow_run',$1,$2,$3,$4::jsonb,$5,$5) on conflict (kind,id) do nothing`,
+      [id, wf.organizationId, run.outcome, JSON.stringify(data), at]);
+    written += r.rowCount ?? 0;
+  }
+  console.log('seed: workflows ready for', Object.keys(made).length, 'templates; demo runs added:', written);
+}
+const workflows = () => addWorkflows().catch((error) => console.log('seed: workflows skipped:', error.message));
 const history = () => addLearningHistory().catch((error) => console.log('seed: past bookings skipped:', error.message));
-if (done.rowCount) { console.log('seed: already seeded'); await fillArabic(); await history(); await addMedia(); await db.end(); process.exit(0); }
+if (done.rowCount) { console.log('seed: already seeded'); await fillArabic(); await history(); await addMedia(); await workflows(); await db.end(); process.exit(0); }
 
 await call(null, 'POST', '/api/auth/invitations/accept', { token: await link('admin@example.com', 'accept-invite'), password: PW, acceptTerms: true });
 const admin = await staff('admin@example.com');
@@ -192,4 +233,5 @@ console.log('seeded', Object.keys(ids).length);
 await fillArabic();
 await history();
 await addMedia();
+await workflows();
 await db.end();
