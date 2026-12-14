@@ -7,6 +7,7 @@ import { Link } from 'wouter';
 import { aed, audienceWords, describeScreen, marketMap, views, type MapScreen } from '@/lib/market-client';
 import { card, field, Loading, Page, Problem, primary, quiet, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
+import { placeLine, placeName } from '@/lib/place-names';
 
 /**
  * Every real screen on one map. Brands see the screens they can book now,
@@ -73,7 +74,7 @@ export function MarketMapPage() {
     markers.current = screens.map((screen) => {
       const dot = document.createElement('button');
       dot.type = 'button';
-      dot.setAttribute('aria-label', screen.name);
+      dot.setAttribute('aria-label', placeName(screen.name, screen.nameAr));
       // A 36px invisible tap area around the small coloured dot, so the pin is easy to hit on a phone.
       dot.style.cssText = 'width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;background:transparent;cursor:pointer';
       const pin = document.createElement('span');
@@ -102,12 +103,12 @@ export function MarketMapPage() {
       <aside className="order-2 max-h-[45vh] space-y-2 overflow-y-auto lg:max-h-[620px] border-t border-border p-4 lg:order-1 lg:border-e lg:border-t-0">
         <select aria-label={t('Area')} className={field} value={area} onChange={(e) => { setArea(e.target.value); setSelectedId(''); }}>
           <option value="">{tf('All areas ({n})', { n: data.data.screens.length })}</option>
-          {areas.map((a) => <option key={a}>{a}</option>)}
+          {areas.map((a) => <option key={a} value={a}>{placeName(a)}</option>)}
         </select>
         {screens.length === 0 && <p className="text-[14px] text-muted-foreground">{brand ? t('No screens are open for booking yet.') : t('No screens here yet.')}</p>}
         {screens.map((s) => <button key={s.id} onClick={() => focus(s)} className={`w-full rounded-lg border p-3 text-start text-[14px] ${s.id === selectedId ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
-          <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour(s) }} /><b className="truncate">{s.name}</b></div>
-          <div className="mt-1 text-muted-foreground">{s.area} · {s.venue}{s.mine ? ` · ${t('yours')}` : ''}</div>
+          <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour(s) }} /><b className="truncate">{placeName(s.name, s.nameAr)}</b></div>
+          <div className="mt-1 text-muted-foreground">{placeLine([s.area, s.areaAr], [s.venue, s.venueAr])}{s.mine ? ` · ${t('yours')}` : ''}</div>
           <div className="mt-1">{s.dailyAed !== null ? `${tf('{price} a day', { price: aed(s.dailyAed, s.currency) })} · ` : ''}{stateText(s)}</div>
           <div className="mt-1 text-muted-foreground">{tf('About {n} people a day', { n: views(s.dailyViews) })}{s.cpmAed !== null ? ` · ${tf('{price} per 1000 views', { price: aed(s.cpmAed, s.currency) })}` : ''}</div>
         </button>)}
@@ -115,13 +116,13 @@ export function MarketMapPage() {
       <div className="relative order-1 h-[55vh] min-h-[320px] lg:order-2 lg:h-auto lg:min-h-[560px]">
         <div ref={node} className="absolute inset-0" style={{ position: 'absolute', inset: 0 }} />
         {selected && <div className="absolute bottom-3 start-3 end-3 max-h-[70%] overflow-y-auto rounded-xl bg-card/95 p-4 text-[14px] shadow-lg backdrop-blur sm:end-auto sm:w-[320px]">
-          <div className="flex items-start gap-2"><MapPin size={14} className="mt-0.5 text-primary" /><div><b className="text-[14px]">{selected.name}</b><div className="text-muted-foreground">{selected.area} · {selected.venue} · {selected.owner}</div></div></div>
+          <div className="flex items-start gap-2"><MapPin size={14} className="mt-0.5 text-primary" /><div><b className="text-[14px]">{placeName(selected.name, selected.nameAr)}</b><div className="text-muted-foreground">{placeLine([selected.area, selected.areaAr], [selected.venue, selected.venueAr], selected.owner)}</div></div></div>
           {describeScreen(selected.details) && <div className="mt-2 text-muted-foreground">{describeScreen(selected.details)}</div>}
           <div className="mt-2">{selected.dailyAed !== null ? `${tf('{price} a day.', { price: aed(selected.dailyAed, selected.currency) })} ` : ''}{stateText(selected)}. {selected.online ? t('Online now.') : t('Offline.')}</div>
           <div className="mt-1">{selected.cpmAed !== null
             ? tf('About {n} people see it a day ({source}), so {price} per 1000 views for one ad slot.', { n: views(selected.dailyViews), source: t(audienceWords[selected.audienceSource]), price: aed(selected.cpmAed, selected.currency) })
             : tf('About {n} people see it a day ({source}).', { n: views(selected.dailyViews), source: t(audienceWords[selected.audienceSource]) })}</div>
-          {!selected.pinned && <div className="mt-1 text-[13px] text-muted-foreground">{tf("Shown at the centre of {area}; the owner hasn't pinned the exact spot.", { area: selected.area })}</div>}
+          {!selected.pinned && <div className="mt-1 text-[13px] text-muted-foreground">{tf("Shown at the centre of {area}; the owner hasn't pinned the exact spot.", { area: placeName(selected.area, selected.areaAr) })}</div>}
           <div className="mt-3 flex flex-wrap gap-2">
             {brand && selected.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(selected.id)}`} className={primary}>{t('Send an ad here')}</Link>}
             {selected.mine && <Link href="/listings" className={quiet}>{t('Edit price and slots')}</Link>}

@@ -33,7 +33,7 @@ import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
 import {
   adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, quoteFor,
-  requestPayout, setListing,
+  requestPayout, setListing, setScreenNames,
 } from "../marketplace/commerce";
 
 /** The simple marketplace: one API for the four spaces, under /api/market/... */
@@ -73,7 +73,7 @@ const statuses = (value: unknown) => (typeof value === "string" && value ? value
 router.get("/market/me", handle(async (_req, _res, session) => ({ space: spaceOf(session), name: session.name, organizationName: session.organizationName, role: session.role })));
 
 // Send an ad, and the regulator's queue
-router.get("/market/screens", handle(async () => ({ screens: await bookableScreens() })));
+router.get("/market/screens", handle(async (req) => ({ screens: await bookableScreens(typeof req.query.q === "string" ? req.query.q : undefined) })));
 router.get("/market/partners", handle(async (_req, _res, session) => ({ partners: await listPartners(session) })));
 router.post("/market/partners", handle(async (req, _res, session) => createPartner(session, body(req)), 201));
 router.post("/market/partners/:id/revoke", handle(async (req, _res, session) => ({ partner: await revokePartner(session, String(req.params.id)) })));
@@ -210,6 +210,8 @@ router.post("/market/tickets/:id/reply", handle(async (req, _res, session) => re
 router.get("/market/map", handle(async (_req, _res, session) => marketMap(session)));
 router.get("/market/listings", handle(async (_req, _res, session) => ({ screens: await listListings(session) })));
 router.put("/market/listings/:screenId", handle(async (req, _res, session) => setListing(session, String(req.params.screenId), body(req))));
+/** The owner's own Arabic for a screen's name, area and venue or address. */
+router.put("/market/screens/:id/names", handle(async (req, _res, session) => setScreenNames(session, String(req.params.id), body(req))));
 // Photos and a short video of the screen, added by its owner and shown on the marketplace.
 router.get("/market/listings/:screenId/media", handle(async (req, _res, session) => getScreenMedia(session, String(req.params.screenId))));
 router.post("/market/listings/:screenId/media", handle(async (req, _res, session) => addScreenMedia(session, String(req.params.screenId), body(req)), 201));

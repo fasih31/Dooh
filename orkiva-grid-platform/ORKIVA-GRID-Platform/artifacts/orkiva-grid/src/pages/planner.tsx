@@ -5,6 +5,7 @@ import { approvePlannerPlan } from '@/lib/screenos-client';
 import { aed, compact, planFromBrief, type BriefPlanResponse, type PlanOption } from '@/lib/ai-client';
 import { AiTraceBadge, ErrorNote } from '@/components/ai/ai-trace-badge';
 import { t, tf } from '@/lib/site-lang';
+import { placeList, placeName } from '@/lib/place-names';
 
 const cn = (...classes: Array<string | false | undefined>) => classes.filter(Boolean).join(' ');
 
@@ -74,8 +75,8 @@ export function Planner() {
         <Chip label={t('Budget')} value={result.brief.budgetAed ? aed(result.brief.budgetAed) : t('Not given')} warn={!result.brief.budgetAed} />
         <Chip label={t('Length')} value={tf('{n} days', { n: result.brief.flightDays })} />
         {result.brief.startDate && <Chip label={t('Starts')} value={result.brief.startDate} />}
-        <Chip label={t('Areas')} value={result.brief.areas.join(', ') || t('Anywhere in the network')} />
-        {result.brief.venueTypes.length > 0 && <Chip label={t('Venues')} value={result.brief.venueTypes.join(', ')} />}
+        <Chip label={t('Areas')} value={placeList(result.brief.areas.map((area) => placeName(area))) || t('Anywhere in the network')} />
+        {result.brief.venueTypes.length > 0 && <Chip label={t('Venues')} value={placeList(result.brief.venueTypes.map((venue) => placeName(venue)))} />}
         {result.brief.audience && <Chip label={t('Audience')} value={result.brief.audience} />}
         <Chip label={t('Languages')} value={result.brief.languages.map((language) => (language === 'ar' ? t('Arabic') : t('English'))).join(t(' and '))} />
       </div>
@@ -93,7 +94,7 @@ export function Planner() {
       <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-[12px] text-muted-foreground">{plan.label}</div><h2 className="mt-1 text-[20px] font-semibold tracking-[-.02em]">{tf('{n} screens, {total}', { n: plan.lines.length, total: aed(plan.totalSpendAed) })}</h2></div>
         <button onClick={() => void approve()} disabled={approving || approved || !result?.requestId || !chosen} data-testid="button-approve-plan" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-55">{approving ? <Loader2 size={14} className="animate-spin" /> : <FileCheck2 size={14} />}{approved ? t('Approved for campaign build') : t('Approve this plan')}</button></div>
       <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[720px] text-start text-[13px]"><thead className="text-[12px] text-muted-foreground"><tr><th className="py-2">{t('Screen')}</th><th>{t('Share')}</th><th>{t('Spend')}</th><th>{t('CPM')}</th><th>{t('Impressions')}</th><th>{t('Plays a day')}</th><th>{t('Why')}</th></tr></thead>
-        <tbody>{plan.lines.map((line) => <tr key={line.screenId} className="border-t border-border/70 align-top"><td className="py-2.5"><div className="font-semibold">{line.screenName}</div><div className="text-[13px] text-muted-foreground"><MapPin size={10} className="inline" /> {line.location} · {line.category}</div></td><td className="">{line.allocationPercent}%</td><td className="">{aed(line.spendAed)}</td><td className="">{line.cpm}</td><td className="">{compact(line.impressions)}</td><td className="">{line.playsPerDay}</td><td className="text-[13px] text-muted-foreground">{line.reasons.join(' · ')}</td></tr>)}</tbody></table></div>
+        <tbody>{plan.lines.map((line) => <tr key={line.screenId} className="border-t border-border/70 align-top"><td className="py-2.5"><div className="font-semibold">{placeName(line.screenName, line.screenNameAr)}</div><div className="text-[13px] text-muted-foreground"><MapPin size={10} className="inline" /> {placeName(line.location, line.locationAr)} · {line.category}</div></td><td className="">{line.allocationPercent}%</td><td className="">{aed(line.spendAed)}</td><td className="">{line.cpm}</td><td className="">{compact(line.impressions)}</td><td className="">{line.playsPerDay}</td><td className="text-[13px] text-muted-foreground">{line.reasons.join(' · ')}</td></tr>)}</tbody></table></div>
       {plan.risks.length > 0 && <div className="mt-4 rounded-lg border border-amber-500/25 bg-amber-500/10 p-3 text-[13px]"><div className="font-semibold">{t('Check before approving')}</div><ul className="mt-1 list-disc ps-5">{plan.risks.map((risk) => <li key={risk}>{risk}</li>)}</ul></div>}
       {approved && <div data-testid="status-plan-approved" className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2.5 text-[13px] font-semibold text-emerald-800 dark:text-emerald-200"><span className="flex items-center gap-2"><Check size={14} />{t('Approval saved with your name and organization.')}</span><Link href="/send-ad" className="ms-auto text-primary underline underline-offset-2">{t('Send the ad for approval')}</Link></div>}
       {!result?.requestId && <p className="mt-3 text-[13px] text-muted-foreground">{t('Saving and approving plans needs the database; this environment shows the plans only.')}</p>}

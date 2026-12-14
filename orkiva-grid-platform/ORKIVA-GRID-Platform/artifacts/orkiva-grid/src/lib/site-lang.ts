@@ -86,6 +86,41 @@ const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 const missing = new Set<string>();
 
 /**
+ * Screen names, areas and venues that came with an Arabic version. Text on the page that
+ * matches one exactly is shown in Arabic too, so a spot that shows a place name without
+ * asking for its Arabic still reads right. Pairs from the server (the owner's own Arabic)
+ * are looked at before the app's words; ORKIVA's built-in list of Gulf places only after
+ * them, so a venue word like "Indoor" keeps the app's own Arabic. Kept small, and only
+ * Arabic values are taken.
+ */
+const MAX_PLACES = 5000;
+const places = new Map<string, string>();
+const builtInPlaces = new Map<string, string>();
+const ARABIC_LETTER = /[\u0621-\u064A\u0671-\u06D3\u06FA-\u06FF]/;
+export function rememberPlaces(pairs: Iterable<readonly [string | null | undefined, string | null | undefined]>, builtIn = false): void {
+  const target = builtIn ? builtInPlaces : places;
+  let added = false;
+  for (const [en, ar] of pairs) {
+    if (!en || !ar) continue;
+    const key = normalize(en);
+    const value = normalize(ar);
+    if (!key || !value || key === value || !ARABIC_LETTER.test(value) || ARABIC_LETTER.test(key)) continue;
+    if (target.get(key) === value) continue;
+    if (!target.has(key) && target.size >= MAX_PLACES) {
+      const oldest = target.keys().next().value;
+      if (oldest !== undefined) target.delete(oldest);
+    }
+    target.set(key, value);
+    added = true;
+  }
+  if (added) shownCache.clear();
+}
+/** The Arabic remembered for a place name, if any. */
+export function placeArabic(text: string | null | undefined): string | undefined {
+  return text ? places.get(normalize(text)) ?? builtInPlaces.get(normalize(text)) : undefined;
+}
+
+/**
  * Keys with {placeholders} match text that has values in it, so
  * "{n} screens open for booking" also covers "12 screens open for booking".
  * Each value is looked up too, so a city name inside a sentence is translated.
@@ -115,9 +150,15 @@ const buildPatterns = (entries: Record<string, string>) => Object.entries(entrie
 let patterns = buildPatterns(dictionary);
 
 function lookup(key: string, shown = false): string | undefined {
+  // Text on the page (shown) takes an owner's own Arabic for a screen, area or venue first;
+  // words the code asks for with t() keep the app's own Arabic first.
+  const place = places.get(key);
+  if (shown && place !== undefined) return place;
   // Text from the server prefers the app's own words ("Open" as a status, not the verb).
   const exact = shown ? appDictionary[key] ?? dictionary[key] : dictionary[key] ?? appDictionary[key];
   if (exact !== undefined) return exact;
+  const known = place ?? builtInPlaces.get(key);
+  if (known !== undefined) return known;
   for (const { regex, names, value, words } of patterns) {
     if (shown && words < 3) continue;
     const match = regex.exec(key);
@@ -126,7 +167,7 @@ function lookup(key: string, shown = false): string | undefined {
       const index = names.indexOf(name);
       if (index < 0) return whole;
       const part = match[index + 1] ?? "";
-      return (shown ? appDictionary[part] ?? dictionary[part] : dictionary[part] ?? appDictionary[part]) ?? part;
+      return (shown ? appDictionary[part] ?? dictionary[part] : dictionary[part] ?? appDictionary[part]) ?? places.get(part) ?? builtInPlaces.get(part) ?? part;
     });
   }
   return undefined;

@@ -43,6 +43,9 @@ export type Install = {
   bookingId: string;
   screenId: string;
   screenName: string;
+  /** The screen's Arabic name and area when booked, for Arabic pages. */
+  screenNameAr?: string | null;
+  areaAr?: string | null;
   area: string;
   country: Country;
   ownerOrganizationId: string;
@@ -91,7 +94,7 @@ export async function createInstalls(session: SessionClaims, submission: StoredR
       kind: "install", id: `ins-${randomBytes(6).toString("hex")}`, organizationId: line.ownerOrganizationId,
       status: paid ? "to_print" : "awaiting_payment", createdAt: at, updatedAt: at,
       data: {
-        submissionId: submission.id, bookingId: booking.id, screenId: line.screenId, screenName: line.screenName, area: line.area,
+        submissionId: submission.id, bookingId: booking.id, screenId: line.screenId, screenName: line.screenName, area: line.area, screenNameAr: line.screenNameAr ?? null, areaAr: line.areaAr ?? null,
         country: countryOr(submission.data.country), ownerOrganizationId: line.ownerOrganizationId, ownerName: line.ownerName,
         brandOrganizationId: submission.organizationId, brandName: submission.data.submittedBy.organization, title: submission.data.title,
         creativeId: submission.data.creativeId, mime: submission.data.mime, from: submission.data.validFrom, to: submission.data.validTo,

@@ -48,6 +48,8 @@ export type PlannerAsk = {
 
 export type PlannedScreen = {
   id: string; name: string; area: string; venue: string; owner: string;
+  /** Arabic for the name, area and venue, shown on Arabic pages. */
+  nameAr?: string | null; areaAr?: string | null; venueAr?: string | null;
   places: string[]; why: string; dailyViews: number | null; dailyPrice: number; currency: string; score: number;
   /** What the screen's past bookings and plays taught the AI, when that moved it up or down. */
   learned?: string;
@@ -396,7 +398,7 @@ export async function planCampaign(session: SessionClaims, input: Record<string,
     const line = plannerLine(record);
     const score = round2(Math.max(0, Math.min(100, fitScore + points)));
     return {
-      planned: { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.owner, places: matched.map(nearbyLabel), why: describe(screen, matched), dailyViews: screen.dailyViews ?? null, dailyPrice: screen.dailyAed, currency: screen.currency, score, ...(line ? { learned: line } : {}) } as PlannedScreen,
+      planned: { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, nameAr: screen.nameAr ?? null, areaAr: screen.areaAr ?? null, venueAr: screen.venueAr ?? null, owner: screen.owner, places: matched.map(nearbyLabel), why: describe(screen, matched), dailyViews: screen.dailyViews ?? null, dailyPrice: screen.dailyAed, currency: screen.currency, score, ...(line ? { learned: line } : {}) } as PlannedScreen,
       matched: matched.length, city, views: screen.dailyViews ?? 0,
     };
   });

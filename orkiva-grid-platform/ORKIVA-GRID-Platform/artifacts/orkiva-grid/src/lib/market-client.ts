@@ -1,4 +1,5 @@
 import { getWorkspaceRequestHeaders } from './workspace-context';
+import { rememberPlacesIn } from './place-names';
 import { apiUrl } from './api-url';
 
 /** Client for the simple marketplace API (/api/market/...). */
@@ -32,6 +33,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   }
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new Error(friendlyError(response.status, body?.error));
+  rememberPlacesIn(body);
   return body as T;
 }
 const post = <T>(url: string, body: unknown) => request<T>(url, { method: 'POST', body: JSON.stringify(body) });
@@ -75,6 +77,8 @@ export type ScreenDetails = {
   building: string; street: string; widthM: number | null; heightM: number | null; resolution: string;
   orientation: 'landscape' | 'portrait' | null; openHours: { start: string; end: string } | null; spotSeconds: number;
   nearby?: NearbyTag[];
+  /** The owner's Arabic street address, shown on Arabic pages. */
+  addressAr?: string | null;
   /** Measured average power in watts, when the owner knows it. */
   powerW?: number | null;
   /** A digital screen, or a printed (static) billboard that shows one poster all day. */
@@ -93,7 +97,11 @@ export const NEARBY = [
 export type NearbyTag = (typeof NEARBY)[number][0];
 export type AudienceSource = 'counter' | 'owner' | 'estimate';
 export type AudienceFields = { dailyViews: number; audienceSource: AudienceSource; cpmAed: number | null; pricedByViews: boolean };
-export type BookableScreen = { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; country?: Country; currency?: string; details: ScreenDetails; photos?: string[]; videoUrl?: string | null } & AudienceFields;
+/** Arabic for a screen's name, area and venue: the owner's own, else ORKIVA's built-in area and venue. */
+export type PlaceArabic = { nameAr?: string | null; areaAr?: string | null; venueAr?: string | null };
+/** What the owner typed themselves, so the edit form shows only their own words. */
+export type OwnArabic = { nameAr: string | null; areaAr: string | null; venueAr: string | null };
+export type BookableScreen = PlaceArabic & { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; country?: Country; currency?: string; details: ScreenDetails; photos?: string[]; videoUrl?: string | null } & AudienceFields;
 export const audienceWords: Record<AudienceSource, string> = { counter: 'counted at the screen', owner: "owner's figure", estimate: 'ORKIVA estimate' };
 export const views = (value: number) => value.toLocaleString('en-US');
 /** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
@@ -179,12 +187,12 @@ export type AdResult = {
   /** Energy and CO2 for the seconds the ad played, estimated from each screen's power and its country's grid. */
   carbon?: { kWh: number; kgCo2e: number; gramsPerThousandViews: number | null } | null;
   posters?: { boards: number; up: number; daysOnDisplay: number } | null;
-  topScreens: Array<{ screenId: string; name: string; area: string; plays: number; hours: number; views: number }>;
+  topScreens: Array<PlaceArabic & { screenId: string; name: string; area: string; plays: number; hours: number; views: number }>;
 };
 export type BrandResults = Written & { period: { from: string; to: string; days: number }; totals: { ads: number; running: number; plays: number; views: number; hours: number }; ads: AdResult[] };
 export const brandResults = (days: number) => request<BrandResults>(`/api/market/results?days=${days}`);
 
-export type HealthRow = { id: string; name: string; area: string; owner: string; format?: 'digital' | 'printed'; state: 'good' | 'attention' | 'problem'; reasons: Array<{ code: string; level: string; text: string; fix: string }>; lastSeenAt: string | null; playsThisWeek: number };
+export type HealthRow = PlaceArabic & { id: string; name: string; area: string; owner: string; format?: 'digital' | 'printed'; state: 'good' | 'attention' | 'problem'; reasons: Array<{ code: string; level: string; text: string; fix: string }>; lastSeenAt: string | null; playsThisWeek: number };
 export type Health = Written & { counts: { good: number; attention: number; problem: number }; screens: HealthRow[] };
 export const screenHealth = () => request<Health>('/api/market/health');
 
@@ -202,7 +210,7 @@ export const hourlyPricing = (input: { category: string; location: string; footf
 
 export type Confidence = 'none' | 'low' | 'medium' | 'high';
 export type PriceHint = { kind: 'raise' | 'lower' | 'keep' | 'wait'; low: number | null; high: number | null; currency: string; text: string };
-export type LearnedScreen = {
+export type LearnedScreen = PlaceArabic & {
   id: string; name: string; area: string; days: number; bookings: number; brands: number; rebookers: number; rebookRate: number | null;
   bookedDays: number; bookedShare: number | null; playedBookings: number; expectedPlays: number; deliveredPlays: number; deliveryDays: number;
   deliveryRate: number | null; violations: number; audienceRatio: number | null; countedDays: number;
@@ -216,7 +224,7 @@ export type LearnedPlatform = {
 type LearningBase = { windowDays: number; updatedAt: string; howUsed: string[]; note: string; summary: string };
 export type AiLearning =
   | (LearningBase & { space: 'owners' | 'team'; screens: LearnedScreen[]; platform?: undefined; lessons?: undefined })
-  | (LearningBase & { space: 'brands'; lessons: string[]; screens: Array<{ id: string; name: string; area: string; confidence: Confidence; points: number; line: string }>; platform: { screens: number; enoughData: number; averageDelivery: number | null } })
+  | (LearningBase & { space: 'brands'; lessons: string[]; screens: Array<PlaceArabic & { id: string; name: string; area: string; confidence: Confidence; points: number; line: string }>; platform: { screens: number; enoughData: number; averageDelivery: number | null } })
   | (LearningBase & { space: 'team' | 'government'; platform: LearnedPlatform; lessons: string[]; screens?: undefined });
 /** What ORKIVA's own AI learned from the last 90 days of bookings and plays. Owners see their screens; the team and regulators a summary. */
 export const aiLearning = (screenId?: string) => request<AiLearning>(`/api/ai/learning${screenId ? `?screenId=${encodeURIComponent(screenId)}` : ''}`);
@@ -239,11 +247,13 @@ export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Outside AI, rul
 // ------------------------------------------------------------------ listings, bookings, money
 
 export type Listing = {
-  screenId: string; screenName: string; area: string; venue: string; ownerOrganizationId: string; ownerName: string;
+  screenId: string; screenName: string; area: string; venue: string; screenNameAr?: string | null; ownerOrganizationId: string; ownerName: string;
   dailyAed: number; slots: number; latitude: number | null; longitude: number | null; country?: Country; paused: boolean; pausedNote?: string; details?: ScreenDetails;
   audience?: { dailyViews: number | null; cpmAed: number | null }; updatedBy: { name: string; at: string };
 };
-export type ListingRow = {
+export type ListingRow = PlaceArabic & {
+  /** The owner's own Arabic, for the edit form. */
+  ownArabic?: OwnArabic;
   screenId: string; name: string; area: string; venue: string; owner: string; permitStatus: string; listing: Listing | null; bookedNow: number;
   permitRef: string | null; permitExpiresOn: string | null; permitReviewNote: string | null;
   /** A new permit is being checked; the screen can still be booked up to acceptedUntil. */
@@ -257,6 +267,9 @@ export type ListingRow = {
 export const listListings = () => request<{ screens: ListingRow[] }>('/api/market/listings');
 export type ScreenMediaResult = { photos: string[]; videoUrl: string | null };
 /** Adds a photo or the video of a screen. The file goes as a data URL, checked on the server. */
+/** The owner's own Arabic for a screen's name, area and address. An empty value clears it. */
+export const saveScreenNames = (screenId: string, input: { nameAr: string; areaAr: string; venueAr: string }) =>
+  put<{ screenId: string; ownArabic: OwnArabic } & PlaceArabic>(`/api/market/screens/${encodeURIComponent(screenId)}/names`, input);
 export const addScreenMedia = (screenId: string, input: { kind: 'photo' | 'video'; name: string; dataUrl: string }) =>
   post<ScreenMediaResult>(`/api/market/listings/${encodeURIComponent(screenId)}/media`, input);
 export const removeScreenMedia = (screenId: string, url: string) =>
@@ -265,20 +278,20 @@ export type DetailsInput = { building?: string; street?: string; widthM?: number
 export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'country' | 'paused' | 'pausedNote'>> & DetailsInput & { dailyViews?: number | null; cpmAed?: number | null }) =>
   put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
 
-export type BookingLine = { screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number; ownerFeeRate?: number; views?: number; audienceSource?: AudienceSource; format?: 'digital' | 'printed'; printAed?: number; leadDays?: number };
+export type BookingLine = { screenId: string; screenName: string; area: string; screenNameAr?: string | null; areaAr?: string | null; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number; ownerFeeRate?: number; views?: number; audienceSource?: AudienceSource; format?: 'digital' | 'printed'; printAed?: number; leadDays?: number };
 export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number; views: number; cpmAed: number | null; country?: Country; currency?: string; vatRate?: number };
 export type PlannerAsk = {
   product: string; ageMin: number | null; ageMax: number | null; interests: string[]; places: NearbyTag[]; country: Country;
   budget: number | null; days: number; startOn: string; hours: { start: string; end: string } | null; cities: string[]; blocked: string | null; notes: string[];
 };
-export type PlannedScreen = { id: string; name: string; area: string; venue: string; owner: string; places: string[]; why: string; dailyViews: number | null; dailyPrice: number; currency: string; score: number; /** What past bookings and plays said about this screen, when they moved its rank. */ learned?: string };
+export type PlannedScreen = PlaceArabic & { id: string; name: string; area: string; venue: string; owner: string; places: string[]; why: string; dailyViews: number | null; dailyPrice: number; currency: string; score: number; /** What past bookings and plays said about this screen, when they moved its rank. */ learned?: string };
 export type CampaignPlan = { id: 'best' | 'reach' | 'starter'; name: string; summary: string; screens: PlannedScreen[]; quote: Quote };
 export type PlanResult = { ask: PlannerAsk; trace: AiTrace; placeLabels: Record<string, string>; plans: CampaignPlan[]; considered: number; message: string | null };
 /** The AI planner: a brand describes the product, audience, budget and country in plain words, and gets screens across the country that fit. */
 export const planCampaign = (input: { brief: string; country?: Country; budget?: number; days?: number; startOn?: string }) => post<PlanResult>('/api/market/plan', input);
 export const quote = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Quote>('/api/market/quote', input);
 
-export type ForecastScreen = {
+export type ForecastScreen = PlaceArabic & {
   id: string; name: string; area: string; format: 'digital' | 'printed'; source: 'counter' | 'owner' | 'estimate';
   peopleInHours: number; share: number; shareIfNoMoreBook: number; otherAds: number; slots: number;
   playsPerDay: number | null; spotSeconds: number | null; viewsPerDay: number; views: number;
@@ -370,7 +383,7 @@ export type Earnings = {
   totals: EarningsTotals;
   byCurrency?: Record<string, EarningsTotals>;
   feePercent: number;
-  earnings: Array<{ invoiceId: string; title: string; brandName: string; screenName: string; from: string; to: string; paidAt: string; currency?: string; grossAed: number; feeAed: number; netAed: number }>;
+  earnings: Array<{ invoiceId: string; title: string; brandName: string; screenName: string; screenNameAr?: string | null; from: string; to: string; paidAt: string; currency?: string; grossAed: number; feeAed: number; netAed: number }>;
   payouts: Array<Stored<Payout>>;
 };
 export const ownerEarnings = () => request<Earnings>('/api/market/earnings');
@@ -378,7 +391,7 @@ export const requestPayout = (amountAed?: number, currency?: string) => post<Sto
 export const decidePayout = (id: string, decision: 'send' | 'reject' | 'paid-by-transfer', note = '', reference = '') =>
   post<Stored<Payout>>(`/api/market/payouts/${encodeURIComponent(id)}/decision`, { decision, note, ...(reference ? { reference } : {}) });
 
-export type MapScreen = {
+export type MapScreen = PlaceArabic & {
   id: string; name: string; area: string; venue: string; owner: string; mine: boolean; dailyAed: number | null; slots: number | null; freeSlots: number | null;
   online: boolean; permitStatus: string; paused: boolean; bookable: boolean; latitude: number; longitude: number; pinned: boolean; details?: ScreenDetails; country?: Country; currency?: string;
 } & AudienceFields;
@@ -473,7 +486,7 @@ export async function downloadExposure(submissionId: string) {
 export type InstallStatus = 'awaiting_payment' | 'to_print' | 'printed' | 'up' | 'down' | 'cancelled';
 export type InstallStep = { step: InstallStatus; at: string; by: { id: string; name: string }; note?: string; photoId?: string; distanceM?: number | null };
 export type Install = {
-  submissionId: string; bookingId: string; screenId: string; screenName: string; area: string; country: Country;
+  submissionId: string; bookingId: string; screenId: string; screenName: string; area: string; country: Country; screenNameAr?: string | null; areaAr?: string | null;
   ownerOrganizationId: string; ownerName: string; brandOrganizationId: string; brandName: string; title: string;
   creativeId: string; mime: string; from: string; to: string; printAed: number; leadDays: number;
   link?: { code: string; url: string }; steps: InstallStep[]; late?: boolean;
@@ -500,7 +513,7 @@ export const creditNoteQrUrl = (id: string) => privateBlobUrl(`/api/market/credi
 export const creditNoteXmlUrl = (id: string) => privateBlobUrl(`/api/market/credit-notes/${encodeURIComponent(id)}/einvoice.xml`);
 export const qrSvgUrl = (code: string) => privateBlobUrl(`/api/market/links/${encodeURIComponent(code)}/qr.svg`);
 
-export type LinkRow = { screenId: string; screenName: string; area: string; code: string; link: string; scans: number; visitors: number; views: number; perThousandViews: number | null };
+export type LinkRow = { screenId: string; screenName: string; area: string; screenNameAr?: string | null; areaAr?: string | null; code: string; link: string; scans: number; visitors: number; views: number; perThousandViews: number | null };
 export type LinkResults = {
   submissionId: string; title: string; landingUrl: string | null; live: boolean; utm: Record<string, string>;
   screens: LinkRow[]; days: Array<{ day: string; scans: number }>; totalScans: number; totalViews: number;
@@ -567,8 +580,8 @@ export const openDays = (screenId: string, blockId: string) => remove<{ opened: 
 export type FreeDay = { date: string; state: 'past' | 'free' | 'some' | 'full'; notFree: string[] };
 /** Busy-day swaps: other dates and similar free screens when the picked ones are full or closed. */
 export type SwapDate = { validFrom: string; validTo: string; shiftDays: number; totalAed: number; currency: string; views: number };
-export type SwapScreen = { id: string; name: string; area: string; venue: string; dailyAed: number; currency: string; distanceKm: number; dailyViews: number; reasons: string[]; totalAed: number };
-export type Swaps = { fits: boolean; problem: string | null; dates: SwapDate[]; swaps: Array<{ screenId: string; screenName: string; problem: string; code: string; options: SwapScreen[] }> };
+export type SwapScreen = PlaceArabic & { id: string; name: string; area: string; venue: string; dailyAed: number; currency: string; distanceKm: number; dailyViews: number; reasons: string[]; totalAed: number };
+export type Swaps = { fits: boolean; problem: string | null; dates: SwapDate[]; swaps: Array<{ screenId: string; screenName: string; screenNameAr?: string | null; problem: string; code: string; options: SwapScreen[] }> };
 export const swapsFor = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Swaps>('/api/market/swaps', input);
 export const availability = (screens: string[], month?: string) => post<{ month: string; today: string; country: Country; days: FreeDay[] }>('/api/market/availability', { screens, month });
 
@@ -586,7 +599,7 @@ export const requestRefund = (invoiceId: string, input: { reason: RefundReason; 
 export const listRefunds = () => request<{ requests: Array<Stored<RefundRequest>> }>('/api/market/refund-requests').then((r) => r.requests);
 /** The refund checker: what the play records say about a refund request. ORKIVA team only. */
 export type RefundScreenCheck = {
-  screenId: string; screenName: string; printed: boolean; daysChecked: number; daysPlayed: number; plays: number; usualPlays: number | null;
+  screenId: string; screenName: string; screenNameAr?: string | null; printed: boolean; daysChecked: number; daysPlayed: number; plays: number; usualPlays: number | null;
   darkDays: string[]; shortDays: string[]; pausedOn: string | null; suggestedAed: number; note: string;
 };
 export type RefundCheck = {

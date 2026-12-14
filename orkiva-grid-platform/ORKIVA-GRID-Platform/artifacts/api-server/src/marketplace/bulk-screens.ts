@@ -9,6 +9,7 @@ import {
   readHours, readLength, readNumber, readPrice, readResolution, readSize, readTime, readUpload, type Field, type Layout,
 } from "./file-reader";
 import { withLock } from "./records";
+import { readArabicNames } from "./place-names";
 import { spaceOf } from "./spaces";
 
 /**
@@ -156,6 +157,13 @@ function checkRow(cells: string[], layout: Layout, hints: Partial<Record<Field, 
   else if (permitExpiresOn && permitExpiresOn < today) problems.push("That permit has already expired");
   if (!permitRef) warnings.push("No permit yet, so brands can't book it until you add one");
 
+  // The owner's own Arabic, when the file has those columns. An empty cell leaves it out.
+  const arabic: Record<string, string> = {};
+  try {
+    for (const [field, value] of Object.entries(readArabicNames({ nameAr: get("nameAr") || undefined, areaAr: get("areaAr") || undefined, venueAr: get("venueAr") || undefined })))
+      if (value) arabic[field] = value;
+  } catch (error) { problems.push(problemOf(error)); }
+
   const format = readFormat(get("format"));
   if (format === null) problems.push("Format is either digital or printed");
   else if (format && get("format").trim().toLowerCase() !== format) read.push(`Format ${get("format")} read as ${format}`);
@@ -180,7 +188,7 @@ function checkRow(cells: string[], layout: Layout, hints: Partial<Record<Field, 
   if (country && country !== "AE" && !latitude) warnings.push(`Screens in ${COUNTRIES[country].name} show on the map from their latitude and longitude`);
   return {
     row, name, area, problems, warnings, read, listing,
-    register: { name, area, venue: get("venue"), country: country ?? "AE", permitRef: permitRef || undefined, permitExpiresOn: permitExpiresOn || undefined },
+    register: { name, area, venue: get("venue"), country: country ?? "AE", permitRef: permitRef || undefined, permitExpiresOn: permitExpiresOn || undefined, ...arabic },
   };
 }
 

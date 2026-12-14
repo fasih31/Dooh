@@ -165,6 +165,49 @@ const REGULATORS = [
 // [name, area, venue, owner, country, lat, lng, price per day, people a day, building, street, width, height, resolution, open, close, nearby]
 const S = (name, area, venue, owner, country, lat, lng, daily, views, building, street, w, h, res, from, to, nearby = []) =>
   ({ name, area, venue, owner, country, latitude: lat, longitude: lng, dailyAed: daily, dailyViews: views, building, street, widthM: w, heightM: h, resolution: res, openFrom: from, openTo: to, nearby });
+// Arabic for each demo screen: [name, area, address or venue]. Arabic pages show these.
+const ARABIC = {
+  "Downtown Fashion Avenue": ["جادة الأزياء وسط المدينة", "وسط مدينة دبي", "دبي مول، شارع المركز المالي"],
+  "Marina Walk": ["ممشى المرسى", "مرسى دبي", "مرسى مول، شارع الشيخ زايد"],
+  "Sheikh Zayed Road Tower Wrap": ["واجهة برج شارع الشيخ زايد", "مركز دبي التجاري العالمي", "برج الإمارات للمكاتب، شارع الشيخ زايد"],
+  "DIFC Gate Lobby": ["ردهة البوابة في مركز دبي المالي", "مركز دبي المالي العالمي", "جيت أفنيو، شارع المستقبل"],
+  "JBR Beach Promenade": ["ممشى شاطئ جي بي آر", "جميرا بيتش ريزيدنس", "ذا ووك، ممشى جي بي آر"],
+  "Mall of the Emirates Ski Hall": ["صالة التزلج في مول الإمارات", "البرشاء", "مول الإمارات، شارع الشيخ زايد"],
+  "City Centre Deira Kids Zone": ["منطقة الأطفال في سيتي سنتر ديرة", "ديرة", "سيتي سنتر ديرة، شارع القرهود"],
+  "Dubai Metro Union Concourse": ["ردهة محطة الاتحاد في مترو دبي", "ديرة", "محطة الاتحاد، شارع الرقة"],
+  "Academic City Campus Walk": ["ممشى الحرم الجامعي في المدينة الأكاديمية", "مدينة دبي الأكاديمية", "الحرم الجامعي، شارع العين"],
+  "Al Wasl School Route": ["طريق مدارس الوصل", "جميرا", "شارع الوصل قرب المدارس"],
+  "Business Bay Canal Screen": ["شاشة قناة الخليج التجاري", "الخليج التجاري", "باي سكوير، شارع مراسي"],
+  "Arena Gaming Hall": ["صالة أرينا للألعاب", "القوز", "صالة الألعاب، شارع الخيل"],
+  "Palm Fitness Club Hall": ["قاعة نادي النخلة الرياضي", "نخلة جميرا", "نادي النخلة، هلال النخلة"],
+  "Yas Mall Central Atrium": ["الردهة الوسطى في ياس مول", "جزيرة ياس", "ياس مول، شارع ياس الترفيهي"],
+  "Corniche Road Screen": ["شاشة شارع الكورنيش", "الخالدية", "شارع الكورنيش"],
+  "Saadiyat Museum Walk": ["ممشى متاحف السعديات", "جزيرة السعديات", "المنطقة الثقافية، طريق السعديات الثقافي"],
+  "Abu Dhabi Airport Arrivals": ["صالة الوصول في مطار أبوظبي", "مطار أبوظبي", "المبنى أ، طريق المطار"],
+  "Khalifa City School Route": ["طريق مدارس مدينة خليفة", "مدينة خليفة", "شارع الراحة قرب المدارس"],
+  "Al Wahda Food Court": ["ساحة المطاعم في الوحدة", "الوحدة", "الوحدة مول، شارع هزاع بن زايد"],
+  "Sharjah City Centre Entrance": ["مدخل سيتي سنتر الشارقة", "النهدة، الشارقة", "سيتي سنتر الشارقة، شارع الوحدة"],
+  "University City Gate": ["بوابة المدينة الجامعية", "المدينة الجامعية، الشارقة", "المدينة الجامعية، طريق المدينة الجامعية"],
+  "Al Majaz Waterfront": ["واجهة المجاز المائية", "المجاز", "واجهة المجاز المائية، كورنيش البحيرة"],
+  "E311 Northern Gateway": ["البوابة الشمالية على E311", "عجمان", "شارع الشيخ محمد بن زايد E311"],
+  "Ras Al Khaimah Mall Atrium": ["ردهة رأس الخيمة مول", "رأس الخيمة", "راك مول، شارع المنتصر"],
+  "Fujairah Corniche Screen": ["شاشة كورنيش الفجيرة", "الفجيرة", "شارع كورنيش الفجيرة"],
+  "Riyadh Park Atrium": ["ردهة الرياض بارك", "العقيق، الرياض", "الرياض بارك مول، الطريق الدائري الشمالي"],
+  "Al Noor School Road": ["طريق مدارس النور", "الملقا، الرياض", "طريق الملك فهد قرب المدارس"],
+  "KAFD Tower Lobby": ["ردهة برج المركز المالي", "مركز الملك عبدالله المالي، الرياض", "برج 2، طريق الملك فهد"],
+  "Boulevard Gaming Arena": ["صالة ألعاب البوليفارد", "حطين، الرياض", "بوليفارد الرياض، طريق الأمير تركي"],
+  "King Fahd Road Landmark": ["معلم طريق الملك فهد", "العليا، الرياض", "طريق الملك فهد"],
+  "Riyadh Metro Olaya Station": ["محطة العليا في مترو الرياض", "العليا، الرياض", "محطة العليا، شارع العليا"],
+  "King Saud University Plaza": ["ساحة جامعة الملك سعود", "الدرعية، الرياض", "الحرم الرئيسي، طريق الملك عبدالله"],
+  "Riyadh Airport Terminal 5": ["المبنى 5 في مطار الرياض", "مطار الرياض", "المبنى 5، طريق المطار"],
+  "Al Nakheel Family Fun Zone": ["منطقة ألعاب العائلة في النخيل", "النخيل، الرياض", "النخيل مول، طريق الإمام سعود"],
+  "Fun City Play Zone": ["منطقة ألعاب فن سيتي", "الروضة، جدة", "رد سي مول، طريق الملك عبدالعزيز"],
+  "Jeddah Corniche Screen": ["شاشة كورنيش جدة", "الشاطئ، جدة", "طريق كورنيش جدة"],
+  "Red Sea Mall Main Court": ["الساحة الرئيسية في رد سي مول", "النعيم، جدة", "رد سي مول، طريق الملك عبدالعزيز"],
+  "Tahlia Street Screen": ["شاشة شارع التحلية", "الأندلس، جدة", "شارع الأمير محمد بن عبدالعزيز"],
+  "Dammam Waterfront Screen": ["شاشة واجهة الدمام البحرية", "كورنيش الدمام", "واجهة الدمام البحرية، طريق كورنيش الدمام"],
+  "Al Rashid Mall Khobar": ["الراشد مول الخبر", "الخبر", "الراشد مول، شارع الملك سعود"],
+};
 const SCREENS = [
   // Dubai
   S("Downtown Fashion Avenue", "Downtown Dubai", "Mall", "gulf", "AE", 25.198, 55.279, 2500, 60000, "The Dubai Mall", "Financial Centre Road", 10, 4, "3840x1536", "10:00", "23:59", ["mall", "hotel"]),
@@ -246,10 +289,17 @@ console.log("seed-demo: companies ready");
 const listed = new Map((await call(admin, "GET", "/api/market/listings")).json?.screens?.map((row) => [row.name, row.screenId]) ?? []);
 const ids = {};
 for (const screen of SCREENS) {
-  if (listed.has(screen.name)) { ids[screen.name] = listed.get(screen.name); continue; }
+  if (listed.has(screen.name)) {
+    ids[screen.name] = listed.get(screen.name);
+    // A screen from an earlier run gets its Arabic names too; the owner's own Arabic, if any, stays.
+    const arabic = ARABIC[screen.name];
+    if (arabic) await db.query("update governance_screens set name_ar = coalesce(name_ar, $2), area_ar = coalesce(area_ar, $3), venue_ar = coalesce(venue_ar, $4) where id = $1", [ids[screen.name], ...arabic]).catch(() => undefined);
+    continue;
+  }
   const owner = owners[screen.owner];
   const made = await call(owner, "POST", "/api/governance/screens", {
     name: screen.name, area: screen.area, venue: screen.venue,
+    ...(ARABIC[screen.name] ? { nameAr: ARABIC[screen.name][0], areaAr: ARABIC[screen.name][1], venueAr: ARABIC[screen.name][2] } : {}),
     permitRef: `${screen.country}-DEMO-${randomInt(10000, 99999)}`, permitExpiresOn: `${new Date().getUTCFullYear() + 1}-12-31`,
   });
   const id = made.json?.screen?.id;

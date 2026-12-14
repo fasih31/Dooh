@@ -1,4 +1,5 @@
-import { lh, t, tf } from "@/lib/site-lang";
+import { lh, siteLang, t, tf } from "@/lib/site-lang";
+import { placeLine, placeList, placeMatches, placeName, rememberPlacesIn } from "@/lib/place-names";
 import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -50,7 +51,16 @@ type PublicMarketplaceSite = {
   /** The owner's own photos and video of the screen. */
   photos?: string[];
   videoUrl?: string | null;
+  /** Arabic for the name, area, venue and street address, shown on Arabic pages. */
+  nameAr?: string | null;
+  locationAr?: string | null;
+  venueAr?: string | null;
+  addressAr?: string | null;
 };
+
+/** Where a screen is, in the reader's language: the owner's Arabic address, else the building and area. */
+const whereIs = (site: PublicMarketplaceSite) =>
+  siteLang() === "ar" && site.addressAr ? site.addressAr : placeList([site.building, placeName(site.location, site.locationAr)].filter((part): part is string => Boolean(part)));
 
 type PublicMarketplaceResponse = {
   generatedAt: string;
@@ -67,6 +77,7 @@ async function getPublicMarketplace(): Promise<PublicMarketplaceResponse> {
   if (!response.ok || !Array.isArray(body.sites)) {
     throw new Error(body.error ?? "Marketplace preview is temporarily unavailable");
   }
+  rememberPlacesIn(body.sites);
   return { ...(body as PublicMarketplaceResponse), sites: body.sites.filter((site) => inSiteCountry(site.country)) };
 }
 
@@ -92,8 +103,8 @@ function ScreenCard({ site, onMap }: { site: PublicMarketplaceSite; onMap: () =>
   return (
     <article className="pm-card ox-card" data-testid={`public-site-${site.id}`}>
       <div className="ox-card-media">
-        <ScreenMediaView photos={site.photos} videoUrl={site.videoUrl} name={site.name}
-          fallback={<ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={`${site.name}, ${site.venue} screen`} />} />
+        <ScreenMediaView photos={site.photos} videoUrl={site.videoUrl} name={placeName(site.name, site.nameAr)}
+          fallback={<ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={placeList([placeName(site.name, site.nameAr), placeName(site.venue, site.venueAr)])} />} />
         <span className={`ox-chip ${full ? "is-muted" : ""}`}>
           {full ? "Fully booked" : <><i className="ox-live" aria-hidden /> {t("Free to book")}</>}
         </span>
@@ -101,8 +112,8 @@ function ScreenCard({ site, onMap }: { site: PublicMarketplaceSite; onMap: () =>
         <span className="ox-chip is-bottom"><MonitorUp size={12} /> {t(site.orientation)}{t(/\d/.test(site.resolution) ? ` · ${pixels(site.resolution)}` : "")}</span>
       </div>
       <div className="ox-card-body">
-        <h3>{t(site.name)}</h3>
-        <p className="ox-card-place"><MapPin size={13} /> {t([site.building, site.location].filter(Boolean).join(", "))} · {t(site.venue)}</p>
+        <h3>{placeName(site.name, site.nameAr)}</h3>
+        <p className="ox-card-place"><MapPin size={13} /> {whereIs(site)} · {placeName(site.venue, site.venueAr)}</p>
         <dl className="ox-facts">
           {site.dailyViews ? <div><dt><Users size={13} /> {t("People a day")}</dt><dd>{t(compact(site.dailyViews))}</dd></div> : null}
           {site.size ? <div><dt><Maximize2 size={13} /> {t("Size")}</dt><dd>{t(site.size)}</dd></div> : null}
@@ -150,11 +161,10 @@ export function PublicMarketplace() {
   const sites = marketplace.data?.sites ?? [];
   const categories = useMemo(() => ["All", ...Array.from(new Set(sites.map((site) => site.category)))], [sites]);
   const visibleSites = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
+    const normalized = query.trim();
     return sites.filter((site) => {
       const categoryMatch = (category === "All" || site.category === category) && (city === "All" || cityOf(site) === city);
-      const queryMatch = !normalized || [site.name, site.venue, site.location, site.category, site.building, site.street]
-        .filter(Boolean).join(" ").toLowerCase().includes(normalized);
+      const queryMatch = !normalized || placeMatches(normalized, [site.name, site.venue, site.location, site.category, site.building, site.street, site.nameAr, site.venueAr, site.locationAr, site.addressAr]);
       return categoryMatch && queryMatch;
     });
   }, [sites, query, category, city]);
@@ -262,7 +272,7 @@ export function PublicMarketplace() {
                   <li key={site.id}>
                     <button type="button" className={selected?.id === site.id ? "is-active" : ""} onClick={() => setSelectedId(site.id)}>
                       <span className="ox-map-thumb">{site.photos?.[0] ? <img src={apiUrl(site.photos[0])} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} playing={selected?.id === site.id} />}</span>
-                      <span><b>{t(site.name)}</b><small>{t(site.location)} · {t(site.venue)}</small></span>
+                      <span><b>{placeName(site.name, site.nameAr)}</b><small>{placeLine([site.location, site.locationAr], [site.venue, site.venueAr])}</small></span>
                     </button>
                   </li>
                 ))}
@@ -271,17 +281,17 @@ export function PublicMarketplace() {
             <div className="ox-map-wrap">
               <Suspense fallback={<div className="ox-map ox-skeleton" />}>
                 <PublicScreenMap
-                  sites={visibleSites.map((s) => ({ id: s.id, name: s.name, latitude: s.latitude, longitude: s.longitude, full: isFull(s) }))}
+                  sites={visibleSites.map((s) => ({ id: s.id, name: placeName(s.name, s.nameAr), latitude: s.latitude, longitude: s.longitude, full: isFull(s) }))}
                   selectedId={selected?.id}
                   onSelect={setSelectedId}
                 />
               </Suspense>
               {selected && (
                 <div className="ox-map-card ox-fade" key={selected.id}>
-                  <div className="ox-map-card-media"><ScreenMediaView photos={selected.photos} videoUrl={selected.videoUrl} name={selected.name} compact fallback={<ScreenScene id={selected.id} venue={selected.venue} resolution={selected.resolution} orientation={selected.orientation} />} /></div>
+                  <div className="ox-map-card-media"><ScreenMediaView photos={selected.photos} videoUrl={selected.videoUrl} name={placeName(selected.name, selected.nameAr)} compact fallback={<ScreenScene id={selected.id} venue={selected.venue} resolution={selected.resolution} orientation={selected.orientation} />} /></div>
                   <div>
-                    <b>{t(selected.name)}</b>
-                    <small>{t([selected.building, selected.location].filter(Boolean).join(", "))}</small>
+                    <b>{placeName(selected.name, selected.nameAr)}</b>
+                    <small>{whereIs(selected)}</small>
                     <small>{t(selected.dailyViews ? `${compact(selected.dailyViews)} people a day · ` : "")}{t(selected.nextWindow)}</small>
                     <button type="button" className="pg-button sx-btn" onClick={() => { rememberScreen(selected.id); navigate(lh("/create-account")); }} disabled={isFull(selected)}>
                       {t(isFull(selected) ? "Fully booked" : "Book this screen")}

@@ -3,6 +3,7 @@ import { CheckCircle2, CircleAlert, FileSearch, ImagePlus, Loader2, MonitorCheck
 import { checkContent, checkLegibility, draftCreativeVariants, fileToImagePayload, type ContentCheckResponse, type CreativeVariant, type ImagePayload, type LegibilityResult, type AiTrace } from '@/lib/ai-client';
 import { AiTraceBadge, ErrorNote } from './ai-trace-badge';
 import { t, tf } from '@/lib/site-lang';
+import { placeName } from '@/lib/place-names';
 
 const cn = (...classes: Array<string | false | undefined>) => classes.filter(Boolean).join(' ');
 const label = 'mb-1.5 block text-[12px] text-muted-foreground';
@@ -101,7 +102,7 @@ function ScreenCheck({ headline, setHeadline, supporting, setSupporting }: { hea
       </div>
     </div>
     {results.length > 0 && <div className="mt-5 space-y-2">{results.map((result) => <div key={result.screenId} className="rounded-lg border border-border p-3">
-      <div className="flex items-center justify-between"><div className="text-[12px] font-semibold">{result.screenName}</div><div className={cn(' text-[12px] font-semibold', result.score >= 80 ? 'text-emerald-600' : result.score >= 60 ? 'text-amber-600' : 'text-destructive')}>{result.score}/100</div></div>
+      <div className="flex items-center justify-between"><div className="text-[12px] font-semibold">{placeName(result.screenName)}</div><div className={cn(' text-[12px] font-semibold', result.score >= 80 ? 'text-emerald-600' : result.score >= 60 ? 'text-amber-600' : 'text-destructive')}>{result.score}/100</div></div>
       <div className="mt-2 grid gap-1 md:grid-cols-2">{result.checks.map((check) => <div key={check.id} className="flex gap-1.5 text-[13px]">{check.status === 'pass' ? <CheckCircle2 size={12} className="mt-0.5 shrink-0 text-emerald-600" /> : check.status === 'warn' ? <CircleAlert size={12} className="mt-0.5 shrink-0 text-amber-600" /> : <XCircle size={12} className="mt-0.5 shrink-0 text-destructive" />}<span><b>{check.label}:</b> {check.detail}</span></div>)}</div>
       <div className="mt-2 text-[12px] text-muted-foreground">{tf("Assumes people read from about {distance} m for about {seconds} seconds. The screen's passport replaces these once measured.", { distance: result.assumptions.viewingDistanceM, seconds: result.assumptions.dwellSeconds })}</div>
     </div>)}</div>}

@@ -1,9 +1,11 @@
 import { getWorkspaceRequestHeaders } from './workspace-context';
+import { rememberPlacesIn } from './place-names';
 import { apiUrl } from './api-url';
 
 /** Client for screen governance: the regulator console and the screen player. */
 
 export type ScreenView = {
+  nameAr?: string | null; areaAr?: string | null; venueAr?: string | null;
   id: string; name: string; area: string; venue: string; ownerOrganizationId: string; ownerOrganizationName: string;
   permitRef: string | null; permitExpiresOn: string | null; registeredAt: string; registeredBy: string; lastSeenAt: string | null;
   lastReport: { playingTid: string | null; playerVersion: string | null; canVerify: boolean | null } | null;
@@ -17,6 +19,7 @@ export type PermitFileInfo = { name: string; mime: string; size: number; uploade
 export type PermitUpload = { name: string; dataUrl: string };
 export type PermitCheck = { id: string; ok: boolean | null; title: string; detail: string };
 export type PermitToCheck = {
+  nameAr?: string | null; areaAr?: string | null; venueAr?: string | null;
   id: string; name: string; area: string; venue: string; ownerOrganizationName: string; country: CountryCode; countryName: string;
   permitRef: string | null; permitExpiresOn: string | null; registeredAt: string; file: PermitFileInfo | null; checks: PermitCheck[]; flagged: number;
   /** A renewal of a permit that was accepted before; the screen stays bookable up to acceptedUntil. */
@@ -52,6 +55,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(apiUrl(url), { ...init, headers });
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new Error(body?.error ?? `Request failed with HTTP ${response.status}`);
+  rememberPlacesIn(body);
   return body as T;
 }
 const post = <T>(url: string, body: unknown) => request<T>(url, { method: 'POST', body: JSON.stringify(body) });
@@ -60,7 +64,7 @@ export const getOverview = () => request<Overview>('/api/governance/overview');
 export const getLedger = (screenId?: string) => request<{ entries: LedgerEntry[] }>(`/api/governance/ledger${screenId ? `?screenId=${encodeURIComponent(screenId)}` : ''}`);
 export const verifyLedger = () => post<ChainCheck>('/api/governance/ledger/verify', {});
 export const listCreatives = () => request<{ creatives: CreativeSummary[] }>('/api/governance/creatives');
-export const registerScreen = (input: { name: string; area: string; venue?: string; country?: CountryCode; permitRef?: string; permitExpiresOn?: string; permitFile?: PermitUpload; ownerOrganizationName?: string }) =>
+export const registerScreen = (input: { name: string; area: string; venue?: string; nameAr?: string; areaAr?: string; venueAr?: string; country?: CountryCode; permitRef?: string; permitExpiresOn?: string; permitFile?: PermitUpload; ownerOrganizationName?: string }) =>
   post<{ screen: ScreenView; deviceKey: string }>('/api/governance/screens', input);
 export const updatePermit = (screenId: string, input: { permitRef: string; permitExpiresOn: string; permitFile?: PermitUpload }) =>
   post<ScreenView>(`/api/governance/screens/${encodeURIComponent(screenId)}/permit`, input);

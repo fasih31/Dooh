@@ -1,4 +1,5 @@
 import type { SessionClaims } from "../auth/session";
+import { arabicOf } from "./place-names";
 import { aiConfigured, askForJson, rulesTrace } from "../ai/gateway";
 import { aiBudgetLeft } from "../ai/budget";
 import { family, suggestFloorPrice, type DemandSignal, type ScreenDraft } from "../ai/pricing";
@@ -230,7 +231,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const byAd = await Promise.all(ads.map(async (ad) => {
     const own = totals.filter((total) => total.tid === ad.tid);
     const played = own.filter((total) => total.outcome === "played");
-    const perScreen = (await Promise.all(played.map(async (total) => ({ screenId: total.screenId, name: screenName.get(total.screenId)?.name ?? total.screenId, area: screenName.get(total.screenId)?.area ?? "", plays: total.plays, hours: hours(total.durationMs), views: await viewsOf(total.screenId, total.plays, total.durationMs) }))))
+    const perScreen = (await Promise.all(played.map(async (total) => ({ screenId: total.screenId, name: screenName.get(total.screenId)?.name ?? total.screenId, area: screenName.get(total.screenId)?.area ?? "", nameAr: screenName.get(total.screenId)?.nameAr ?? null, plays: total.plays, hours: hours(total.durationMs), views: await viewsOf(total.screenId, total.plays, total.durationMs) }))))
       .sort((a, b) => b.plays - a.plays);
     const now = Date.now();
     const state = ad.status === "pulled" ? "pulled" : Date.parse(ad.claims.validTo) <= now ? "finished" : Date.parse(ad.claims.validFrom) > now ? "scheduled" : "running";
@@ -329,7 +330,7 @@ export async function screenHealth(session: SessionClaims) {
     const reasons = healthReasons(screen, approvals, totals, now, printed.has(screen.id));
     const state = reasons.some((r) => r.level === "problem") ? "problem" : reasons.length ? "attention" : "good";
     const played = totals.filter((total) => total.screenId === screen.id && total.outcome === "played");
-    return { id: screen.id, name: screen.name, area: screen.area, owner: screen.ownerOrganizationName, format: printed.has(screen.id) ? "printed" : "digital", state, reasons, lastSeenAt: screen.lastSeenAt, playsThisWeek: played.reduce((sum, total) => sum + total.plays, 0) };
+    return { id: screen.id, name: screen.name, area: screen.area, ...(({ nameAr, areaAr }) => ({ nameAr, areaAr }))(arabicOf(screen)), owner: screen.ownerOrganizationName, format: printed.has(screen.id) ? "printed" : "digital", state, reasons, lastSeenAt: screen.lastSeenAt, playsThisWeek: played.reduce((sum, total) => sum + total.plays, 0) };
   }).sort((a, b) => ["problem", "attention", "good"].indexOf(a.state) - ["problem", "attention", "good"].indexOf(b.state) || a.name.localeCompare(b.name));
   const counts = { good: rows.filter((r) => r.state === "good").length, attention: rows.filter((r) => r.state === "attention").length, problem: rows.filter((r) => r.state === "problem").length };
   const fallback = {
@@ -382,7 +383,7 @@ async function marketComparables(screens: ScreenRecord[], country: Country): Pro
     const reach = await reachFor(screen, listing.audience, detailsOf(listing).openHours, new Date(), counts);
     const cpm = listing.audience?.cpmAed ?? cpmOf(listing.dailyAed, reach.dailyViews / Math.max(1, listing.slots));
     if (!cpm || !Number.isFinite(cpm)) continue;
-    out.push({ id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, category: screen.venue || "indoor", imageUrl: null, status: "live", score: 0, uptime: 100,
+    out.push({ id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, ...(({ nameAr, areaAr, venueAr }) => ({ nameAr, venueAr, locationAr: areaAr }))(arabicOf(screen)), category: screen.venue || "indoor", imageUrl: null, status: "live", score: 0, uptime: 100,
       footfall: reach.dailyViews, cpm, orientation: "", resolution: "", verified: true, capabilities: [], latitude: null, longitude: null, availableSlots: listing.slots });
   }
   return out;

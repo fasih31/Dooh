@@ -1,4 +1,5 @@
-import { lh, t, tf } from "@/lib/site-lang";
+import { lh, siteLang, t, tf } from "@/lib/site-lang";
+import { placeList, placeName, rememberPlacesIn } from "@/lib/place-names";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -57,6 +58,10 @@ export type HomeSite = {
   longitude?: number;
   country?: string;
   building?: string;
+  nameAr?: string | null;
+  venueAr?: string | null;
+  locationAr?: string | null;
+  addressAr?: string | null;
 };
 
 function usePublicSites() {
@@ -65,6 +70,7 @@ function usePublicSites() {
     const controller = new AbortController();
     fetch(apiUrl("/api/public/marketplace"), { headers: { accept: "application/json" }, signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (Array.isArray(data?.sites)) rememberPlacesIn(data.sites); return data; })
       .then((data) => setSites(Array.isArray(data?.sites) ? (data.sites as HomeSite[]).filter((s) => inSiteCountry(s.country)) : []))
       .catch(() => undefined);
     return () => controller.abort();
@@ -240,15 +246,15 @@ function ScreenCard({ site }: { site: HomeSite }) {
   return (
     <Link href={`/marketplace?q=${encodeURIComponent(site.name)}`} className="hm-card" data-testid={`home-screen-${site.id}`}>
       <span className="hm-card-media">
-        <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={`${site.name}, ${site.venue} screen`} />
+        <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={placeList([placeName(site.name, site.nameAr), placeName(site.venue, site.venueAr)])} />
         <span className={`hm-tag ${full ? "is-muted" : ""}`}>{full ? "Fully booked" : <><i className="hm-live" aria-hidden /> {t("Free to book")}</>}</span>
         {city && <span className="hm-tag is-right">{t(city)}</span>}
       </span>
       <span className="hm-card-body">
-        <b>{t(site.name)}</b>
-        <small><MapPin size={12} /> {t([site.building, site.location].filter(Boolean).join(", "))}</small>
+        <b>{placeName(site.name, site.nameAr)}</b>
+        <small><MapPin size={12} /> {siteLang() === "ar" && site.addressAr ? site.addressAr : placeList([site.building, placeName(site.location, site.locationAr)].filter((part): part is string => Boolean(part)))}</small>
         <span className="hm-card-facts">
-          <span><Users size={13} /> {t(site.dailyViews ? `${compact(site.dailyViews)} a day` : site.venue)}</span>
+          <span><Users size={13} /> {t(site.dailyViews ? `${compact(site.dailyViews)} a day` : placeName(site.venue, site.venueAr))}</span>
           {site.size && <span><Maximize2 size={13} /> {t(site.size)}</span>}
         </span>
         <span className="hm-card-cta">{t("See dates and price")} <ArrowRight size={14} /></span>

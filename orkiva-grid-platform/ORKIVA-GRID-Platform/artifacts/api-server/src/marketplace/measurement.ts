@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { arabicOf } from "./place-names";
 import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { governanceStore } from "../governance/store";
@@ -32,7 +33,7 @@ async function ownedSubmission(session: SessionClaims, id: string): Promise<Stor
   return row;
 }
 
-export type ExposureRow = { screenId: string; screenName: string; area: string; latitude: number | null; longitude: number | null; hourStartUae: string; plays: number; seconds: number; estimatedViews: number };
+export type ExposureRow = { screenId: string; screenName: string; area: string; screenNameAr?: string | null; areaAr?: string | null; latitude: number | null; longitude: number | null; hourStartUae: string; plays: number; seconds: number; estimatedViews: number };
 
 export async function exposureLog(session: SessionClaims, submissionId: string) {
   const submission = await ownedSubmission(session, submissionId);
@@ -68,6 +69,7 @@ export async function exposureLog(session: SessionClaims, submissionId: string) 
     const screenReach = reach.get(bucket.screenId);
     rows.push({
       screenId: bucket.screenId, screenName: screen?.name ?? bucket.screenId, area: screen?.area ?? "",
+      ...(({ nameAr, areaAr }) => ({ screenNameAr: nameAr, areaAr }))(arabicOf({ area: screen?.area, nameAr: screen?.nameAr, areaAr: screen?.areaAr })),
       latitude: listing?.latitude ?? null, longitude: listing?.longitude ?? null,
       hourStartUae: bucket.hour, plays: bucket.plays, seconds: Math.round(bucket.ms / 1000),
       estimatedViews: screenReach ? viewsFromPlays(screenReach, bucket.plays, bucket.ms, details.spotSeconds, details.openHours) : 0,

@@ -3,6 +3,7 @@ import { Lightbulb, Sparkles } from 'lucide-react';
 import { aiLearning, aed, type AiLearning, type Confidence, type LearnedScreen } from '@/lib/market-client';
 import { card, Loading, Problem, Stat, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
+import { placeName } from '@/lib/place-names';
 
 /**
  * "What the AI learned": what ORKIVA's own AI took from the last 90 days of
@@ -33,7 +34,7 @@ function ScreenRow({ screen }: { screen: LearnedScreen }) {
   const hint = screen.priceHint;
   return <li className="py-4 first:pt-0 last:pb-0" data-testid={`learned-screen-${screen.id}`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
-      <div className="min-w-0"><b className="block truncate text-[14px]">{screen.name}</b><span className="text-[13px] text-muted-foreground">{screen.area}</span></div>
+      <div className="min-w-0"><b className="block truncate text-[14px]">{placeName(screen.name, screen.nameAr)}</b><span className="text-[13px] text-muted-foreground">{placeName(screen.area, screen.areaAr)}</span></div>
       <ConfidenceBadge confidence={screen.confidence} />
     </div>
     <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] min-[480px]:grid-cols-4">
@@ -91,7 +92,7 @@ export function AiLearned({ screenId, testId = 'ai-learned' }: { screenId?: stri
       {data.space === 'brands' && <>
         {data.lessons.length > 0 && <ul className="space-y-1 text-[13px] leading-5 text-muted-foreground">{data.lessons.map((lesson) => <li key={lesson} className="flex gap-1.5"><span aria-hidden="true">•</span><span>{lesson}</span></li>)}</ul>}
         {data.screens.length > 0 && <ul className="divide-y divide-border text-[14px]">{data.screens.slice(0, 8).map((screen) => <li key={screen.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
-          <div className="min-w-0"><b className="block truncate">{screen.name}</b><span className="text-[13px] text-muted-foreground">{screen.line}</span></div>
+          <div className="min-w-0"><b className="block truncate">{placeName(screen.name, screen.nameAr)}</b><span className="text-[13px] text-muted-foreground">{screen.line}</span></div>
           <ConfidenceBadge confidence={screen.confidence} />
         </li>)}</ul>}
       </>}

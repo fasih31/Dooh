@@ -21,6 +21,7 @@ import { recordRegulator, regulatorCountries } from "./regulators";
 import { cancelInstalls, createInstalls } from "./installs";
 import { createLinks, readLandingUrl } from "./links";
 import { checkAd, bytesOfDataUrl, mediaFacts, targetOf, type AdCheckFinding, type MediaFacts } from "./brand-safety";
+import { arabicOf, matchesPlace } from "./place-names";
 import { audienceView, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
 
 /**
@@ -80,18 +81,21 @@ export type SubmissionStatus = "waiting" | "approved" | "refused" | "cancelled";
 
 const MAX_DAYS = 366;
 
-/** Screens a brand may pick: listed by their owner, open for bookings, with a valid permit. */
-export async function bookableScreens() {
+/**
+ * Screens a brand may pick: listed by their owner, open for bookings, with a valid permit.
+ * With a search, only screens whose name, area or venue matches it, in English or Arabic.
+ */
+export async function bookableScreens(query?: unknown) {
   const now = new Date();
   const listings = new Map((await recordStore().list<Listing>("listing", { statuses: ["active"], limit: 2_000 })).map((row) => [row.id, row.data]));
   const counts = await loadCounts(now);
   const media = await screenMediaMap();
   const rows = await Promise.all((await governanceStore().listScreens())
-    .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id) && !listings.get(screen.id)!.paused)
+    .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id) && !listings.get(screen.id)!.paused && matchesPlace(query, screen))
     .map(async (screen) => {
       const listing = listings.get(screen.id)!;
       const reach = await reachFor(screen, listing.audience, detailsOf(listing).openHours, now, counts);
-      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, latitude: listing.latitude, longitude: listing.longitude, country: countryOr(listing.country), currency: currencyOf(listing.country), details: detailsOf(listing), ...audienceView(reach, listing), ...mediaView(media.get(screen.id)) };
+      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, ...arabicOf(screen), owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, latitude: listing.latitude, longitude: listing.longitude, country: countryOr(listing.country), currency: currencyOf(listing.country), details: detailsOf(listing), ...audienceView(reach, listing), ...mediaView(media.get(screen.id)) };
     }));
   return rows
     .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
@@ -353,9 +357,9 @@ export async function repeatAd(session: SessionClaims, id: string, input: Record
     qrOnScreen: found.data.qrOnScreen,
     ...(versions.length ? { versions } : {}),
   }, { repeatOf: { id: found.id, title: found.data.title } });
-  const names = new Map((await governanceStore().listScreens()).map((screen) => [screen.id, screen.name]));
+  const names = new Map((await governanceStore().listScreens()).map((screen) => [screen.id, screen]));
   await logAction(session, "submission.repeated", record.id, { from: found.id, screens: kept.length, leftOut: left.length });
-  return { submission: record, leftOut: left.map((screenId) => ({ id: screenId, name: names.get(screenId) ?? screenId })) };
+  return { submission: record, leftOut: left.map((screenId) => ({ id: screenId, name: names.get(screenId)?.name ?? screenId, nameAr: names.get(screenId)?.nameAr ?? null })) };
 }
 
 export async function cancelSubmission(session: SessionClaims, id: string) {

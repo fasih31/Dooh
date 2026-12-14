@@ -1,4 +1,5 @@
 import { getWorkspaceRequestHeaders } from './workspace-context';
+import { rememberPlacesIn } from './place-names';
 import { apiUrl } from './api-url';
 
 /** Client for the ORKIVA AI features (brief-to-plan, creative studio, content check, screen passport, Gulf moments). */
@@ -10,7 +11,7 @@ export type StructuredBrief = {
   budgetAed: number; flightDays: number; startDate: string | null; languages: Array<'en' | 'ar'>;
   orientation: 'any' | 'landscape' | 'portrait'; unresolved: string[]; source: 'claude' | 'rules';
 };
-export type PlanLine = { screenId: string; screenName: string; location: string; category: string; allocationPercent: number; spendAed: number; cpm: number; impressions: number; playsPerDay: number; permitLeadDays: number; reasons: string[] };
+export type PlanLine = { screenId: string; screenName: string; location: string; screenNameAr?: string | null; locationAr?: string | null; category: string; allocationPercent: number; spendAed: number; cpm: number; impressions: number; playsPerDay: number; permitLeadDays: number; reasons: string[] };
 export type PlanOption = { id: string; label: string; strategy: 'reach' | 'fit' | 'efficiency'; totalSpendAed: number; impressions: number; reachLow: number; reachHigh: number; averageCpm: number; permitLeadDays: number; earliestStart: string | null; lines: PlanLine[]; why: string[]; risks: string[] };
 export type BriefPlanResponse = {
   requestId?: string; needs?: 'budget'; message?: string; brief: StructuredBrief; plans: PlanOption[];
@@ -50,6 +51,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   if (response.status === 204) return undefined as T;
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new Error(body?.error ?? `Request failed with HTTP ${response.status}`);
+  rememberPlacesIn(body);
   return body as T;
 }
 

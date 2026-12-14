@@ -89,7 +89,7 @@ export async function refundEstimate(session: SessionClaims, invoiceId: string) 
   if (spaceOf(session) !== "brands" && spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Refunds are for brands and the ORKIVA team");
   const invoice = await paidInvoice(session, invoiceId);
   const estimate = cancelEstimate(invoice.data);
-  return { invoiceId: invoice.id, currency: invoice.data.currency ?? "AED", ...estimate, lines: estimate.lines.map((line) => ({ ...line, screenName: invoice.data.lines.find((row) => row.screenId === line.screenId)?.screenName ?? line.screenId })) };
+  return { invoiceId: invoice.id, currency: invoice.data.currency ?? "AED", ...estimate, lines: estimate.lines.map((line) => ({ ...line, screenName: invoice.data.lines.find((row) => row.screenId === line.screenId)?.screenName ?? line.screenId, screenNameAr: invoice.data.lines.find((row) => row.screenId === line.screenId)?.screenNameAr ?? null })) };
 }
 
 export async function requestRefund(session: SessionClaims, invoiceId: string, input: Record<string, unknown>) {

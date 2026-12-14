@@ -8,6 +8,7 @@ import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } fr
 import { useWorkspace } from '@/lib/workspace-context';
 import { spaceOf } from '@/lib/market-client';
 import { t, tf } from '@/lib/site-lang';
+import { placeLine, placeName } from '@/lib/place-names';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short' });
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : t('Something went wrong'));
@@ -60,7 +61,7 @@ export function JobPhotos({ job }: { job: InstallRow }) {
   const shots = job.data.steps.filter((s) => s.photoId);
   if (!shots.length) return null;
   return <div className="mt-3 flex flex-wrap gap-3">{shots.map((s) => <figure key={s.photoId} className="space-y-1">
-    <ProofPhoto photoId={s.photoId!} alt={`${job.data.screenName}: ${t(installStepWords[s.step])}`} />
+    <ProofPhoto photoId={s.photoId!} alt={`${placeName(job.data.screenName, job.data.screenNameAr)}: ${t(installStepWords[s.step])}`} />
     <figcaption className="text-[12px] text-muted-foreground">{t(installStepWords[s.step])}, {day(s.at)}{s.distanceM != null ? ` · ${tf('{distance} from the pin', { distance: s.distanceM < 1000 ? tf('{n} m', { n: s.distanceM }) : tf('{n} km', { n: (s.distanceM / 1000).toFixed(1) }) })}` : ''}</figcaption>
   </figure>)}</div>;
 }
@@ -94,7 +95,7 @@ function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; o
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0">
         <b className="text-[15px]">{job.data.title}</b>
-        <div className="text-[14px] text-muted-foreground">{job.data.screenName} · {job.data.area} · {tf('for {name}', { name: owner ? job.data.brandName : job.data.ownerName })}</div>
+        <div className="text-[14px] text-muted-foreground">{placeLine([job.data.screenName, job.data.screenNameAr], [job.data.area, job.data.areaAr])} · {tf('for {name}', { name: owner ? job.data.brandName : job.data.ownerName })}</div>
         <div className="text-[14px] text-muted-foreground">{tf('On display {from} to {to}', { from: day(job.data.from), to: day(job.data.to) })}{job.status === 'to_print' || job.status === 'printed' ? ` · ${tf('put up by {date}', { date: day(job.data.from) })}` : ''}</div>
       </div>
       <div className="flex flex-col items-end gap-1"><InstallBadge status={job.status} />{job.data.late && <span className="text-[13px] font-medium text-amber-600">{t('Went up late')}</span>}{job.daysOnDisplay > 0 && <span className="text-[13px] text-muted-foreground">{tf('{n} days on display', { n: job.daysOnDisplay })}</span>}</div>
@@ -153,7 +154,7 @@ export function PosterProgress({ submissionId }: { submissionId: string }) {
   return <section className={`${card} space-y-2`} data-testid={`posters-${submissionId}`}>
     <h2 className="text-[15px] font-semibold">{t('Printed billboards')}</h2>
     {data.data.map((job) => <div key={job.id} className="rounded-lg border border-border p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[14px]"><span>{job.data.screenName} · {job.data.area}</span><InstallBadge status={job.status} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[14px]"><span>{placeLine([job.data.screenName, job.data.screenNameAr], [job.data.area, job.data.areaAr])}</span><InstallBadge status={job.status} /></div>
       {job.status === 'awaiting_payment' && <p className="mt-1 text-[13px] text-muted-foreground">{t('Pay the bill by its due date so the owner has time to print.')}</p>}
       {job.data.late && <p className="mt-1 text-[13px] text-amber-600">{t('The poster went up after the start date.')}</p>}
       <JobPhotos job={job} />
@@ -178,7 +179,7 @@ export function ScanResults({ submissionId }: { submissionId: string }) {
     <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-[14px]">
       <thead><tr className="text-start text-[13px] text-muted-foreground"><th className="py-1.5 font-medium">{t('Screen')}</th><th className="font-medium">{t('Scans')}</th><th className="font-medium">{t('Per 1000 views')}</th><th className="font-medium"><span className="sr-only">{t('QR code')}</span></th></tr></thead>
       <tbody>{results.screens.map((row) => <tr key={row.code} className="border-t border-border">
-        <td className="py-2">{row.screenName}<div className="text-[12px] text-muted-foreground">{row.area} · {row.link.replace(/^https:\/\//, '')}</div></td>
+        <td className="py-2">{placeName(row.screenName, row.screenNameAr)}<div className="text-[12px] text-muted-foreground">{placeName(row.area, row.areaAr)} · {row.link.replace(/^https:\/\//, '')}</div></td>
         <td className="tabular-nums">{views(row.scans)}</td>
         <td className="tabular-nums">{row.perThousandViews ?? '—'}</td>
         <td className="text-end"><button type="button" className="rounded-md px-2 py-1 text-[13px] font-medium text-primary hover:bg-muted" onClick={() => void saveQr(row.code)}>{t('QR code')}</button></td>
