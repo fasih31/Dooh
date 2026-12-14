@@ -91,7 +91,7 @@ export async function screenCalendar(session: SessionClaims, screenId: string, m
   const blocks = (await activeBlocks()).filter((row) => row.data.screenId === screen.id);
   const today = localDate(Date.now(), country);
   return {
-    screenId: screen.id, name: screen.name, country, month, today, slots, listed: Boolean(listing), paused: listing?.paused ?? false,
+    screenId: screen.id, name: screen.name, nameAr: screen.nameAr ?? null, country, month, today, slots, listed: Boolean(listing), paused: listing?.paused ?? false,
     days: days.map((date) => {
       const block = blocks.find((row) => row.data.from <= date && row.data.to >= date);
       const booked = bookedThatDay(bookings, screen.id, dayStart(date, country));

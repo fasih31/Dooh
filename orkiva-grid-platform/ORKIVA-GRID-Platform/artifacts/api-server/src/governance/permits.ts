@@ -1,4 +1,5 @@
 import { inflateSync } from "node:zlib";
+import { arabicOf } from "../marketplace/place-names";
 import type { SessionClaims } from "../auth/session";
 import { COUNTRIES } from "../marketplace/countries";
 import { canSeeAllScreens, clean, GovernanceError, permitStatus, readPermitFile, renewalWaiting, REGULATOR_ROLES, reviewsCountry, uaeToday } from "./service";
@@ -112,7 +113,7 @@ export async function permitsToCheck(session: SessionClaims) {
   }
   return {
     permits: waiting.map(({ screen, file, checks }) => ({
-      id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, ownerOrganizationName: screen.ownerOrganizationName,
+      id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, ...arabicOf(screen), ownerOrganizationName: screen.ownerOrganizationName,
       country: screen.country, countryName: COUNTRIES[screen.country].name, permitRef: screen.permitRef, permitExpiresOn: screen.permitExpiresOn,
       registeredAt: screen.registeredAt,
       // A renewal: the screen stays bookable on its current permit, which ends on acceptedUntil.

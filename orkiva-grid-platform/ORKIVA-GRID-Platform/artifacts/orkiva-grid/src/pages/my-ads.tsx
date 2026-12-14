@@ -11,6 +11,7 @@ import { PosterProgress, ScanResults } from '@/pages/print-jobs';
 import { listInstalls } from '@/lib/market-client';
 import { ApprovalEta } from '@/components/approval-meter';
 import { t, tf } from '@/lib/site-lang';
+import { placeName } from '@/lib/place-names';
 
 /**
  * "Campaigns" for a brand is simply the ads they sent through the marketplace:
@@ -117,7 +118,7 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
   const steps: Array<{ name: string; state: ReactNode; detail: ReactNode }> = [
     { name: t('Content check'), state: t(verdictText[s.data.check.verdict]), detail: s.data.check.summary },
     { name: t("Regulator's review"), state: reviewWords(s.status), detail: s.data.decision ? `${s.data.decision.name}, ${when(s.data.decision.at)}${s.data.decision.note ? `: ${s.data.decision.note}` : ''}` : tf('Sent {when}', { when: when(s.createdAt) }) },
-    { name: t('Booking'), state: ad.booking ? (ad.booking.status === 'held' ? t('Slots held') : ad.booking.status === 'confirmed' ? t('Booked') : t('Released')) : t('None'), detail: ad.booking ? ad.booking.data.lines.map((l) => `${l.screenName} (${l.area}): ${daysWords(l.days)} × ${aed(l.dailyAed, ad.booking!.data.currency)}${ad.booking!.data.dayShare < 1 ? `, ${tf('{n}% of each day', { n: Math.round(ad.booking!.data.dayShare * 100) })}` : ''} = ${aed(l.amountAed, ad.booking!.data.currency)}`).join('; ') : t('Slots are held when you send the ad.') },
+    { name: t('Booking'), state: ad.booking ? (ad.booking.status === 'held' ? t('Slots held') : ad.booking.status === 'confirmed' ? t('Booked') : t('Released')) : t('None'), detail: ad.booking ? ad.booking.data.lines.map((l) => `${placeName(l.screenName, l.screenNameAr)} (${placeName(l.area, l.areaAr)}): ${daysWords(l.days)} × ${aed(l.dailyAed, ad.booking!.data.currency)}${ad.booking!.data.dayShare < 1 ? `, ${tf('{n}% of each day', { n: Math.round(ad.booking!.data.dayShare * 100) })}` : ''} = ${aed(l.amountAed, ad.booking!.data.currency)}`).join('; ') : t('Slots are held when you send the ad.') },
     ...(s.status === 'cancelled' && s.data.cancelled ? [{ name: t('Cancelled'), state: t('Yes'), detail: `${s.data.cancelled.name}, ${when(s.data.cancelled.at)}` }] : []),
     { name: t('Invoice'), state: ad.invoice ? (ad.invoice.status === 'void' ? t('Cancelled') : ad.invoice.status === 'paid' ? t('Paid') : ad.invoice.overdue ? t('Overdue') : t('To pay')) : t('Not yet'), detail: ad.invoice ? <>{aed(ad.invoice.data.totalAed, ad.invoice.data.currency)} · {tf('due {date}', { date: day(ad.invoice.data.dueOn) })} · <Link href="/billing"className="font-semibold text-primary">{t('Open bills')}</Link></> : t('An invoice is made when the regulator approves the ad.') },
     { name: t('Plays'), state: unpaid(ad) ? t('Starts once paid') : ad.result ? t(playText[ad.result.state]) : s.status === 'approved' ? t('No plays yet') : t('Not playing'), detail: ad.result ? `${tf('{plays} plays · {hours} hours · on {played} of {booked} screens · last played {when}', { plays: ad.result.plays.toLocaleString(), hours: ad.result.hours, played: ad.result.screensPlayed, booked: ad.result.screensBooked, when: when(ad.result.lastPlayedAt) })}${ad.result.pullReason ? ` · ${tf('Reason: {reason}', { reason: ad.result.pullReason })}` : ''}` : t('Plays are counted from what the screens report.') },
@@ -171,7 +172,7 @@ function Pacing({ submissionId }: { submissionId: string }) {
     setBusy(row.screenId); setProblem(''); setMessage('');
     try {
       const done = await pauseScreen(submissionId, row.screenId);
-      setMessage(tf('{screen} is paused. {days} unused days, {amount} with fees and VAT, go back to you. Our team will confirm the refund.', { screen: row.name, days: done.unusedDays, amount: aed(done.refundAed, done.currency) }));
+      setMessage(tf('{screen} is paused. {days} unused days, {amount} with fees and VAT, go back to you. Our team will confirm the refund.', { screen: placeName(row.name), days: done.unusedDays, amount: aed(done.refundAed, done.currency) }));
       setAsking(''); await pace.refresh();
     } catch (error) { setProblem(error instanceof Error ? error.message : t('Could not pause')); } finally { setBusy(''); }
   };
@@ -194,7 +195,7 @@ function Pacing({ submissionId }: { submissionId: string }) {
     {(data.tips ?? []).length > 0 && <ul className="space-y-1">{data.tips!.map((tip) => <li key={tip}>{tip}</li>)}</ul>}
     <div className="overflow-x-auto"><table className="w-full min-w-[520px]"><thead><tr className="text-start text-muted-foreground"><th className="py-1.5">{t('Screen')}</th><th className="py-1.5 text-end">{t('Views / expected')}</th><th className="py-1.5 ps-3">{t('Pace')}</th><th /></tr></thead><tbody>
       {data.screens.map((row) => <tr key={row.screenId} className="border-t border-border" data-testid={`pace-${row.screenId}`}>
-        <td className="py-2">{row.name}<span className="text-muted-foreground"> · {row.area}</span></td>
+        <td className="py-2">{placeName(row.name)}<span className="text-muted-foreground"> · {placeName(row.area)}</span></td>
         <td className="whitespace-nowrap py-2 text-end">{row.deliveredViews.toLocaleString()} / {row.expectedViews.toLocaleString()}</td>
         <td className="py-2 ps-3"><Pill tone={paceTone[row.status]}>{t(paceWords[row.status])}</Pill>{row.paused && <div className="mt-1 text-[13px] text-muted-foreground">{row.paused.auto ? t('Paused automatically') : tf('Paused by {name}', { name: row.paused.by })} · {tf('{amount} back to you', { amount: aed(row.paused.refundAed, data.currency) })}</div>}</td>
         <td className="py-2 text-end">{data.state === 'running' && row.status !== 'paused' && row.status !== 'printed' && playing > 1 && (asking === row.screenId
@@ -362,7 +363,7 @@ export function OwnerHome() {
     {!screens.data ? (screens.error ? null : <Loading />) : <>
       <NeedsYou empty={rows.length ? t('All your screens are open for booking.') : t('Add a screen above to start.')}>
         {jobsToDo.length > 0 && <Todo key="print-jobs" href="/print-jobs" title={jobsToDo.length === 1 ? t('1 poster to print or put up') : tf('{n} posters to print or put up', { n: jobsToDo.length })} text={tf("First by {date}. Add a photo when it's up.", { date: day(jobsToDo.map((j) => j.data.from).sort()[0]!) })} action={t('Open')} />}
-        {waitingWork.slice(0, 5).map((r) => <Todo key={r.screenId} href="/listings" title={r.name} tone={r.permitStatus !== 'valid' && r.permitStatus !== 'pending' ? 'bad' : undefined}
+        {waitingWork.slice(0, 5).map((r) => <Todo key={r.screenId} href="/listings" title={placeName(r.name, r.nameAr)} tone={r.permitStatus !== 'valid' && r.permitStatus !== 'pending' ? 'bad' : undefined}
           text={!r.listing ? t('Set a daily price.') : r.listing.paused ? t('Paused.') : r.permitStatus === 'pending' ? t('Permit being checked.') : t('Fix the permit.')} action={t('Open')} />)}
       </NeedsYou>
       {rows.length > 0 && <div className="mx-auto grid max-w-[760px] grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-8">

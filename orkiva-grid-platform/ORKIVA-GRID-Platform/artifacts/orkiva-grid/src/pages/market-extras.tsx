@@ -6,6 +6,7 @@ import {
 } from '@/lib/market-client';
 import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
+import { placeName } from '@/lib/place-names';
 
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : t('Something went wrong'));
 /** A calendar date like 2027-01-20, shown as 20 Jan 2027. Dates here have no time, so they are read in UTC. */
@@ -85,7 +86,7 @@ export function BulkUpload({ onAdded }: { onAdded: () => void }) {
   if (result?.added.length) return <div className={`${card} border-emerald-500/40`} data-testid="bulk-added">
     <b className="text-[15px]">{tf('{n} screens added', { n: result.added.length })}</b>
     <p className="mt-1 text-[14px] text-muted-foreground">{t("Download the player keys now. Each key is shown once, and each screen's player needs its own.")}</p>
-    <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto text-[14px]">{result.added.map((row) => <li key={row.screenId} className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-border py-1.5"><span className="font-medium">{row.name}</span><code className="break-all text-[13px] text-muted-foreground">{row.deviceKey}</code></li>)}</ul>
+    <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto text-[14px]">{result.added.map((row) => <li key={row.screenId} className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-border py-1.5"><span className="font-medium">{placeName(row.name)}</span><code className="break-all text-[13px] text-muted-foreground">{row.deviceKey}</code></li>)}</ul>
     <div className="mt-3 flex flex-wrap gap-2">
       <button type="button" className={primary} onClick={keys} data-testid="bulk-keys">{t('Download keys')}</button>
       <button type="button" className={quiet} onClick={() => { reset(); setOpen(false); }}>{t('Done')}</button>
@@ -112,7 +113,7 @@ export function BulkUpload({ onAdded }: { onAdded: () => void }) {
       {result.understood && <Understood understood={result.understood} />}
       {result.ignored && <p className="mt-1 text-[13px] text-muted-foreground">{result.ignored}</p>}
       <ul className="mt-2 max-h-80 overflow-y-auto text-[14px]">{result.rows.map((row) => <li key={row.row} className="border-t border-border py-2" data-testid={`bulk-row-${row.row}`}>
-        <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-muted-foreground">{t('Row')} {row.row}</span><b className="min-w-0 break-words">{row.name || t('No name')}</b>{row.area && <span className="text-muted-foreground">· {row.area}</span>}
+        <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-muted-foreground">{t('Row')} {row.row}</span><b className="min-w-0 break-words">{row.name ? placeName(row.name) : t('No name')}</b>{row.area && <span className="text-muted-foreground">· {placeName(row.area)}</span>}
           <span className={`ms-auto text-[13px] font-medium ${row.problems.length ? 'text-destructive' : 'text-emerald-600'}`}>{row.problems.length ? t('Needs fixing') : t('Ready')}</span></div>
         {row.problems.map((text) => <div key={text} className="mt-0.5 text-destructive">{text}</div>)}
         {row.warnings.map((text) => <div key={text} className="mt-0.5 text-amber-600">{text}</div>)}
@@ -269,11 +270,11 @@ export function SwapSuggestions({ screens, from, to, dailyHours, problem, onDate
       </button>)}</div>
     </div>}
     {found.swaps.filter((swap) => swap.options.length).map((swap) => <div key={swap.screenId} data-testid={`swap-screen-${swap.screenId}`}>
-      <b className="text-[15px]">{tf('Or keep your dates and swap {screen}', { screen: swap.screenName })}</b>
+      <b className="text-[15px]">{tf('Or keep your dates and swap {screen}', { screen: placeName(swap.screenName, swap.screenNameAr) })}</b>
       <p className="text-[13px] text-muted-foreground">{swap.code === 'SCREEN_CLOSED' ? t('It is closed on some of those days.') : swap.code === 'SCREEN_FULL' ? t('It is fully booked on some of those days.') : swap.problem}</p>
       <ul className="mt-2 space-y-2">{swap.options.map((option) => <li key={option.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
         <div className="min-w-0 flex-1 basis-56">
-          <div className="break-words text-[14px] font-semibold">{option.name} <span className="font-normal text-muted-foreground">· {option.area}</span></div>
+          <div className="break-words text-[14px] font-semibold">{placeName(option.name, option.nameAr)} <span className="font-normal text-muted-foreground">· {placeName(option.area, option.areaAr)}</span></div>
           <div className="text-[13px] text-muted-foreground">{option.reasons.join(' · ')}</div>
         </div>
         <button type="button" className={primary} onClick={() => onSwap(swap.screenId, option.id)} data-testid={`swap-use-${option.id}`}>{t('Swap')}</button>
@@ -439,7 +440,7 @@ function PlayCheck({ requestId, open, onUse }: { requestId: string; open: boolea
     {!check ? (problem ? null : <Loading />) : <>
       <p className="mt-0.5 text-[14px]">{check.summary}</p>
       <ul className="mt-1 space-y-1 text-[13px]">{check.screens.map((row) => <li key={row.screenId} className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="min-w-0 break-words"><span className="font-medium">{row.screenName}</span> <span className="text-muted-foreground">{row.note}{row.darkDays.length ? ` ${tf('No plays on {days}.', { days: row.darkDays.map(niceDate).join(', ') })}` : ''}{row.shortDays.length ? ` ${tf('Short on {days}.', { days: row.shortDays.map(niceDate).join(', ') })}` : ''}</span></span>
+        <span className="min-w-0 break-words"><span className="font-medium">{placeName(row.screenName, row.screenNameAr)}</span> <span className="text-muted-foreground">{row.note}{row.darkDays.length ? ` ${tf('No plays on {days}.', { days: row.darkDays.map(niceDate).join(', ') })}` : ''}{row.shortDays.length ? ` ${tf('Short on {days}.', { days: row.shortDays.map(niceDate).join(', ') })}` : ''}</span></span>
         {row.suggestedAed > 0 && <span className="shrink-0 font-medium">{aed(row.suggestedAed, check.currency)}</span>}
       </li>)}</ul>
       {check.suggestedAed > 0

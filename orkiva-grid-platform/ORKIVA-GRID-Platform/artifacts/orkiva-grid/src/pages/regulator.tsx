@@ -5,6 +5,7 @@ import {
   type ApprovalView, type ChainCheck, type CreativeSummary, type LedgerEntry, type Overview, type ScreenView,
 } from '@/lib/governance-client';
 import { t, tf } from '@/lib/site-lang';
+import { builtInArabic, placeLine, placeName } from '@/lib/place-names';
 
 /**
  * Screen governance console. The regulator approves ads for screens, signs
@@ -43,7 +44,7 @@ export function RegulatorConsole() {
   }, [refresh]);
 
   const titles = useMemo(() => new Map((overview?.approvals ?? []).map((a) => [a.tid, a.claims.title])), [overview]);
-  const screenNames = useMemo(() => new Map((overview?.screens ?? []).map((s) => [s.id, s.name])), [overview]);
+  const screenNames = useMemo(() => new Map((overview?.screens ?? []).map((s) => [s.id, placeName(s.name, s.nameAr)])), [overview]);
 
   if (!overview) return <div className="mx-auto max-w-[1180px] p-6 text-[12px] text-muted-foreground">{error || t('Loading…')}</div>;
   const { viewer } = overview;
@@ -80,7 +81,7 @@ function ScreensPanel({ screens, titles }: { screens: ScreenView[]; titles: Map<
       <table className="w-full text-start text-[13px]">
         <thead className="text-[13px] text-muted-foreground"><tr><th className="py-1.5 pe-3">{t('Screen')}</th><th className="pe-3">{t('Owner')}</th><th className="pe-3">{t('Permit')}</th><th className="pe-3">{t('Status')}</th><th className="pe-3">{t('Approved ads')}</th><th>{t('Playing now')}</th></tr></thead>
         <tbody>{screens.map((screen) => <tr key={screen.id} className="border-t border-border" data-testid={`screen-row-${screen.id}`}>
-          <td className="py-2 pe-3"><div className="font-semibold">{screen.name}</div><div className="text-[13px] text-muted-foreground">{screen.area} · {screen.venue} · {screen.id}</div></td>
+          <td className="py-2 pe-3"><div className="font-semibold">{placeName(screen.name, screen.nameAr)}</div><div className="text-[13px] text-muted-foreground">{placeLine([screen.area, screen.areaAr], [screen.venue, screen.venueAr], screen.id)}</div></td>
           <td className="pe-3">{screen.ownerOrganizationName}</td>
           <td className="pe-3">{screen.permitStatus === 'valid' ? <span>{screen.permitRef}<br /><span className="text-[13px] text-muted-foreground">{t('to')} {screen.permitExpiresOn}</span></span> : <span className="font-semibold text-destructive">{screen.permitStatus === 'expired' ? t('Expired') : t('None')}</span>}</td>
           <td className="pe-3">{screen.liveConnection ? <span className="text-emerald-600">● {t('Live link')}</span> : screen.online ? <span className="text-emerald-600">● {t('Online')}</span> : <span className="text-muted-foreground">○ {screen.lastSeenAt ? tf('Last seen {when}', { when: when(screen.lastSeenAt) }) : t('Never connected')}</span>}
@@ -94,7 +95,7 @@ function ScreensPanel({ screens, titles }: { screens: ScreenView[]; titles: Map<
 }
 
 function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone: () => Promise<void> }) {
-  const [form, setForm] = useState({ name: '', area: '', venue: 'Outdoor', permitRef: '', permitExpiresOn: '', ownerOrganizationName: '' });
+  const [form, setForm] = useState({ name: '', area: '', venue: 'Outdoor', permitRef: '', permitExpiresOn: '', ownerOrganizationName: '', nameAr: '', areaAr: '', venueAr: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [issued, setIssued] = useState<{ name: string; key: string } | null>(null);
@@ -103,9 +104,10 @@ function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone:
   const submit = async () => {
     setBusy(true); setError('');
     try {
-      const result = await registerScreen({ ...form, permitRef: form.permitRef || undefined, permitExpiresOn: form.permitExpiresOn || undefined, ownerOrganizationName: asRegulator ? form.ownerOrganizationName || undefined : undefined });
+      const result = await registerScreen({ ...form, permitRef: form.permitRef || undefined, permitExpiresOn: form.permitExpiresOn || undefined, ownerOrganizationName: asRegulator ? form.ownerOrganizationName || undefined : undefined,
+        nameAr: form.nameAr.trim() || undefined, areaAr: form.areaAr.trim() || undefined, venueAr: form.venueAr.trim() || undefined });
       setIssued({ name: result.screen.name, key: result.deviceKey });
-      setForm({ name: '', area: '', venue: 'Outdoor', permitRef: '', permitExpiresOn: '', ownerOrganizationName: '' });
+      setForm({ name: '', area: '', venue: 'Outdoor', permitRef: '', permitExpiresOn: '', ownerOrganizationName: '', nameAr: '', areaAr: '', venueAr: '' });
       await onDone();
     } catch (problem) { setError(problem instanceof Error ? problem.message : t('The screen could not be registered')); }
     finally { setBusy(false); }
@@ -117,6 +119,9 @@ function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone:
       <input className="field" placeholder={t('Screen name')} value={form.name} onChange={set('name')} data-testid="input-screen-name" />
       <input className="field" placeholder={t('Area, e.g. Dubai Marina')} value={form.area} onChange={set('area')} data-testid="input-screen-area" />
       <input className="field" placeholder={t('Venue type')} value={form.venue} onChange={set('venue')} />
+      <input className="field" dir="rtl" lang="ar" maxLength={120} placeholder={t('Arabic name (optional)')} value={form.nameAr} onChange={set('nameAr')} data-testid="input-screen-name-ar" />
+      <input className="field" dir="rtl" lang="ar" maxLength={120} placeholder={builtInArabic(form.area) ?? t('Arabic area (optional)')} value={form.areaAr} onChange={set('areaAr')} data-testid="input-screen-area-ar" />
+      <input className="field" dir="rtl" lang="ar" maxLength={120} placeholder={t('Arabic address or venue (optional)')} value={form.venueAr} onChange={set('venueAr')} data-testid="input-screen-venue-ar" />
       <input className="field" placeholder={t('Permit number')} value={form.permitRef} onChange={set('permitRef')} data-testid="input-permit-ref" />
       <label className="text-[13px] text-muted-foreground">{t('Permit expires')}<input type="date" className="field mt-1" value={form.permitExpiresOn} onChange={set('permitExpiresOn')} data-testid="input-permit-expiry" /></label>
       {asRegulator && <input className="field" placeholder={t('Owner company (if not you)')} value={form.ownerOrganizationName} onChange={set('ownerOrganizationName')} />}
@@ -197,7 +202,7 @@ function ApprovePanel({ screens, onDone }: { screens: ScreenView[]; onDone: () =
         <div className="text-[13px] font-semibold">{t('2. Screens, dates and hours')}</div>
         {eligible.length === 0 ? <p className="text-[13px] text-muted-foreground">{t('No screen has a valid permit yet.')}</p> :
           <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-border p-2">{eligible.map((screen) => <label key={screen.id} className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" checked={chosen.includes(screen.id)} onChange={(event) => setChosen(event.target.checked ? [...chosen, screen.id] : chosen.filter((id) => id !== screen.id))} data-testid={`check-screen-${screen.id}`} />{screen.name} <span className="text-muted-foreground">· {screen.area}</span></label>)}</div>}
+            <input type="checkbox" checked={chosen.includes(screen.id)} onChange={(event) => setChosen(event.target.checked ? [...chosen, screen.id] : chosen.filter((id) => id !== screen.id))} data-testid={`check-screen-${screen.id}`} />{placeName(screen.name, screen.nameAr)} <span className="text-muted-foreground">· {placeName(screen.area, screen.areaAr)}</span></label>)}</div>}
         <div className="grid grid-cols-2 gap-2">
           <label className="text-[13px] text-muted-foreground">{t('From')}<input type="datetime-local" className="field mt-1" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
           <label className="text-[13px] text-muted-foreground">{t('Until')}<input type="datetime-local" className="field mt-1" value={to} onChange={(event) => setTo(event.target.value)} /></label>

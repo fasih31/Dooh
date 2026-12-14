@@ -107,8 +107,37 @@ async function addLearningHistory() {
   }
   console.log('seed: past bookings for the AI to learn from:', written);
 }
+// Arabic for each demo screen: [name, area, address or venue]. Filled on every start, only where empty,
+// so an owner's own Arabic is never overwritten and older test sites get it too.
+const ARABIC = {
+  'Al Noor School Road': ['طريق مدارس النور', 'الملقا، الرياض', 'طريق الملك فهد قرب المدارس'],
+  'Riyadh Park Atrium': ['ردهة الرياض بارك', 'العقيق، الرياض', 'الرياض بارك مول، الطريق الدائري الشمالي'],
+  'Fun City Play Zone': ['منطقة ألعاب فن سيتي', 'الروضة، جدة', 'رد سي مول، طريق الملك عبدالعزيز'],
+  'Boulevard Gaming Arena': ['صالة ألعاب البوليفارد', 'حطين، الرياض', 'بوليفارد الرياض، طريق الأمير تركي'],
+  'KAFD Tower Lobby': ['ردهة برج المركز المالي', 'مركز الملك عبدالله المالي، الرياض', 'برج 2، طريق الملك فهد'],
+  'Marina Walk': ['ممشى المرسى', 'مرسى دبي', 'مرسى مول، شارع الشيخ زايد'],
+  'Downtown Fashion Avenue': ['جادة الأزياء وسط المدينة', 'وسط مدينة دبي', 'دبي مول، شارع المركز المالي'],
+  'Yas Mall Grand Atrium': ['الردهة الكبرى في ياس مول', 'جزيرة ياس، أبوظبي', 'ياس مول، شارع ياس الترفيهي'],
+  'Corniche Road Tower': ['برج شارع الكورنيش', 'كورنيش أبوظبي', 'شارع الكورنيش'],
+  'DXB Terminal 3 Arrivals': ['صالة الوصول في المبنى 3 بمطار دبي', 'مطار دبي', 'المبنى 3 في مطار دبي الدولي، طريق المطار'],
+  'Sahara Centre Food Court': ['ساحة المطاعم في صحارى سنتر', 'النهدة، الشارقة', 'صحارى سنتر، شارع النهدة'],
+  'Union Metro Concourse': ['ردهة محطة مترو الاتحاد', 'ديرة، دبي', 'محطة مترو الاتحاد، شارع الرقة'],
+  'Red Sea Waterfront LED': ['شاشة واجهة البحر الأحمر', 'كورنيش جدة', 'شارع الكورنيش'],
+};
+async function fillArabic() {
+  try {
+    let filled = 0;
+    for (const [name, [nameAr, areaAr, venueAr]] of Object.entries(ARABIC)) {
+      const r = await db.query(
+        'update governance_screens set name_ar = coalesce(name_ar, $2), area_ar = coalesce(area_ar, $3), venue_ar = coalesce(venue_ar, $4) where name = $1 and (name_ar is null or area_ar is null or venue_ar is null)',
+        [name, nameAr, areaAr, venueAr]);
+      filled += r.rowCount ?? 0;
+    }
+    if (filled) console.log('seed: Arabic names filled for', filled, 'demo screens');
+  } catch (error) { console.log('seed: Arabic names skipped:', error.message); }
+}
 const history = () => addLearningHistory().catch((error) => console.log('seed: past bookings skipped:', error.message));
-if (done.rowCount) { console.log('seed: already seeded'); await history(); await addMedia(); await db.end(); process.exit(0); }
+if (done.rowCount) { console.log('seed: already seeded'); await fillArabic(); await history(); await addMedia(); await db.end(); process.exit(0); }
 
 await call(null, 'POST', '/api/auth/invitations/accept', { token: await link('admin@example.com', 'accept-invite'), password: PW, acceptTerms: true });
 const admin = await staff('admin@example.com');
@@ -136,7 +165,8 @@ const screens = [
 ];
 const ids = {};
 for (const [name, area, venue, l] of screens) {
-  const r = await call(owner, 'POST', '/api/governance/screens', { name, area, venue, country: l.country, permitRef: 'P-' + Math.floor(Math.random() * 9000 + 1000), permitExpiresOn: '2027-12-31' });
+  const [nameAr, areaAr, venueAr] = ARABIC[name] ?? [];
+  const r = await call(owner, 'POST', '/api/governance/screens', { name, area, venue, nameAr, areaAr, venueAr, country: l.country, permitRef: 'P-' + Math.floor(Math.random() * 9000 + 1000), permitExpiresOn: '2027-12-31' });
   const id = r.j.screen.id; ids[name] = id;
   await call(owner, 'PUT', `/api/market/listings/${id}`, { slots: 4, spotSeconds: 15, ...l });
   await call(l.country === 'SA' ? ksa : uae, 'POST', `/api/governance/screens/${id}/permit-review`, { decision: 'accept' });
@@ -159,6 +189,7 @@ await call(uae, 'POST', `/api/market/submissions/${sub.j.id}/decision`, { decisi
 const sub2 = await call(old, 'POST', '/api/market/submissions', { title: 'Weekend brunch promotion', copy: 'Brunch at Desert Cafe, every Friday and Saturday', dataUrl: png, screens: [ids['Downtown Fashion Avenue']], validFrom: new Date(Date.now() + 10 * day).toISOString(), validTo: new Date(Date.now() + 13 * day).toISOString() });
 console.log('brunch', sub2.s, sub2.j?.id);
 console.log('seeded', Object.keys(ids).length);
+await fillArabic();
 await history();
 await addMedia();
 await db.end();

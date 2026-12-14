@@ -1,4 +1,5 @@
 import type { SessionClaims } from "../auth/session";
+import { arabicOf } from "./place-names";
 import { governanceStore, type ApprovalRecord, type GovernanceStore, type PlayTotal, type ScreenRecord } from "../governance/store";
 import { clean, GovernanceError, permitStatus } from "../governance/service";
 import type { DailyHours } from "../governance/token";
@@ -482,7 +483,7 @@ export async function learningFor(session: SessionClaims, query: Record<string, 
     const records = open.map(({ screen }) => data.records.get(screen.id)!);
     const summary = platformSummary(records);
     const screens = open
-      .map(({ screen }) => ({ id: screen.id, name: screen.name, area: screen.area, confidence: data.records.get(screen.id)!.confidence, points: plannerPoints(data.records.get(screen.id)), line: plannerLine(data.records.get(screen.id)) }))
+      .map(({ screen }) => ({ id: screen.id, name: screen.name, area: screen.area, ...(({ nameAr, areaAr }) => ({ nameAr, areaAr }))(arabicOf(screen)), confidence: data.records.get(screen.id)!.confidence, points: plannerPoints(data.records.get(screen.id)), line: plannerLine(data.records.get(screen.id)) }))
       .filter((row) => row.line !== null)
       .sort((a, b) => Math.abs(b.points) - Math.abs(a.points) || a.name.localeCompare(b.name))
       .slice(0, 20);

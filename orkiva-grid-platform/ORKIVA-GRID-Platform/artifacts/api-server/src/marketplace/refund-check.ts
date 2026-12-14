@@ -39,7 +39,7 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 
 export type ScreenCheck = {
-  screenId: string; screenName: string; printed: boolean;
+  screenId: string; screenName: string; screenNameAr?: string | null; printed: boolean;
   daysChecked: number; daysPlayed: number; plays: number; usualPlays: number | null;
   darkDays: string[]; shortDays: string[]; pausedOn: string | null;
   suggestedAed: number; note: string;
@@ -111,7 +111,7 @@ export async function checkInvoicePlays(invoice: Invoice, at = new Date()): Prom
     const printed = line.format === "printed";
     const paused = invoice.paused?.[line.screenId];
     const pausedOn = paused ? localDate(Date.parse(paused.at), country) : null;
-    const base = { screenId: line.screenId, screenName: line.screenName, printed, pausedOn };
+    const base = { screenId: line.screenId, screenName: line.screenName, screenNameAr: line.screenNameAr ?? null, printed, pausedOn };
     if (printed) {
       return { ...base, daysChecked: 0, daysPlayed: 0, plays: 0, usualPlays: null, darkDays: [], shortDays: [], suggestedAed: 0, note: "A printed billboard has no player, so check its install photo instead." };
     }

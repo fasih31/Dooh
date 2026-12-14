@@ -1,4 +1,5 @@
 import type { BriefObjective, StructuredBrief } from "./types";
+import { builtInAreaArabic, searchable } from "../marketplace/place-names";
 
 /**
  * Deterministic brief reader. It runs when no model key is configured, and it
@@ -119,9 +120,13 @@ export function cleanAudience(raw: string): string {
 export function matchAreas(text: string, knownLocations: string[]): string[] {
   const lower = text.toLowerCase();
   const found = new Set<string>();
+  const arabicText = searchable(text);
   for (const location of knownLocations) {
     const name = location.toLowerCase();
     if (name.length >= 3 && lower.includes(name)) found.add(location);
+    // An Arabic brief names the area in Arabic: "مرسى دبي" finds Dubai Marina.
+    const arabic = builtInAreaArabic(location);
+    if (arabic && arabicText.includes(searchable(arabic))) found.add(location);
   }
   const aliases: Array<[RegExp, string]> = [
     [/\bmarina\b|المارينا|مرسى دبي/i, "Dubai Marina"],

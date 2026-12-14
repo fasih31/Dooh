@@ -12,6 +12,10 @@ export type InventoryScreen = {
   name: string;
   venue: string;
   location: string;
+  /** Arabic for the name, venue and area, shown on Arabic pages. */
+  nameAr?: string | null;
+  venueAr?: string | null;
+  locationAr?: string | null;
   category: string;
   imageUrl?: string | null;
   status: string;
@@ -61,6 +65,8 @@ export type PlanLine = {
   screenId: string;
   screenName: string;
   location: string;
+  screenNameAr?: string | null;
+  locationAr?: string | null;
   category: string;
   allocationPercent: number;
   spendAed: number;

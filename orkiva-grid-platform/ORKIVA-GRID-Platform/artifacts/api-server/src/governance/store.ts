@@ -25,7 +25,13 @@ export type ScreenRecord = {
   country: "AE" | "SA" | "QA";
   /** Last day of the most recently accepted permit. A renewal waiting for review keeps the screen bookable until then. */
   acceptedUntil?: string | null;
+  /** The owner's own Arabic for the name, area and venue or address, shown on Arabic pages. Empty shows the English. */
+  nameAr?: string | null;
+  areaAr?: string | null;
+  venueAr?: string | null;
 };
+
+export type ScreenArabicNames = Pick<ScreenRecord, "nameAr" | "areaAr" | "venueAr">;
 
 /** The permit itself, as the owner sent it: a PDF or a photo. */
 export type PermitFile = {
@@ -84,6 +90,8 @@ export interface GovernanceStore {
   /** A new permit number and expiry; the check starts again. */
   setPermit(id: string, permitRef: string | null, permitExpiresOn: string | null): Promise<void>;
   reviewPermit(id: string, review: PermitReview): Promise<void>;
+  /** Changes only the Arabic names sent; null clears one. */
+  setArabicNames(id: string, names: ScreenArabicNames): Promise<void>;
   /** One file per screen; a new one replaces the old. */
   putPermitFile(file: PermitFile): Promise<void>;
   getPermitFile(screenId: string): Promise<PermitFile | null>;
@@ -156,6 +164,12 @@ export function createMemoryStore(): GovernanceStore {
     async reviewPermit(id, review) {
       const found = screens.get(id);
       if (found) screens.set(id, { ...found, ...review, ...(review.permitReview === "accepted" ? { acceptedUntil: found.permitExpiresOn } : {}) });
+    },
+    async setArabicNames(id, names) {
+      const found = screens.get(id);
+      if (!found) return;
+      const changes = Object.fromEntries(Object.entries(names).filter(([, value]) => value !== undefined));
+      screens.set(id, { ...found, ...changes });
     },
     async putPermitFile(file) {
       if (screens.has(file.screenId)) permitFiles.set(file.screenId, { ...file });
@@ -246,6 +260,7 @@ function screenFromRow(row: Row): ScreenRecord {
     permitReviewNote: (row.permit_review_note as string | null) ?? null,
     country: row.country === "SA" || row.country === "QA" ? row.country : "AE",
     acceptedUntil: dateOnly(row.accepted_until),
+    nameAr: (row.name_ar as string | null) ?? null, areaAr: (row.area_ar as string | null) ?? null, venueAr: (row.venue_ar as string | null) ?? null,
   };
 }
 
@@ -279,10 +294,10 @@ export function createPostgresStore(): GovernanceStore {
     async insertScreen(s) {
       await pool().query(
         `insert into governance_screens(id,name,area,venue,owner_organization_id,owner_organization_name,permit_ref,permit_expires_on,device_secret_hash,registered_at,registered_by,
-           permit_review,permit_reviewed_at,permit_reviewed_by,permit_review_note,country)
-         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+           permit_review,permit_reviewed_at,permit_reviewed_by,permit_review_note,country,name_ar,area_ar,venue_ar)
+         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
         [s.id, s.name, s.area, s.venue, s.ownerOrganizationId, s.ownerOrganizationName, s.permitRef, s.permitExpiresOn, s.deviceSecretHash, s.registeredAt, s.registeredBy,
-          s.permitReview, s.permitReviewedAt, s.permitReviewedBy, s.permitReviewNote, s.country],
+          s.permitReview, s.permitReviewedAt, s.permitReviewedBy, s.permitReviewNote, s.country, s.nameAr ?? null, s.areaAr ?? null, s.venueAr ?? null],
       );
     },
     async getScreen(id) {
@@ -311,6 +326,17 @@ export function createPostgresStore(): GovernanceStore {
         `update governance_screens set permit_review=$2, permit_reviewed_at=$3, permit_reviewed_by=$4, permit_review_note=$5,
            accepted_until = case when $2 = 'accepted' then permit_expires_on else accepted_until end where id=$1`,
         [id, review.permitReview, review.permitReviewedAt, review.permitReviewedBy, review.permitReviewNote],
+      );
+    },
+    async setArabicNames(id, names) {
+      // Each column changes only when it was sent; a sent null clears it.
+      await pool().query(
+        `update governance_screens set
+           name_ar = case when $2 then $3 else name_ar end,
+           area_ar = case when $4 then $5 else area_ar end,
+           venue_ar = case when $6 then $7 else venue_ar end
+         where id=$1`,
+        [id, names.nameAr !== undefined, names.nameAr ?? null, names.areaAr !== undefined, names.areaAr ?? null, names.venueAr !== undefined, names.venueAr ?? null],
       );
     },
     async putPermitFile(f) {

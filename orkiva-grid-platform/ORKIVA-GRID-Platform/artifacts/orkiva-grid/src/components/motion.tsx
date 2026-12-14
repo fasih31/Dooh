@@ -1,4 +1,5 @@
 import { lh, t, tf } from "@/lib/site-lang";
+import { placeLine, placeName } from "@/lib/place-names";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import "./motion.css";
 
@@ -308,7 +309,7 @@ export function ScreenScene({ id, venue, resolution, orientation, playing = true
 
 /* ---------- a strip of screens that drifts by ---------- */
 
-export type TickerSite = { id: string; name: string; venue: string; location: string; resolution?: string; orientation?: string };
+export type TickerSite = { id: string; name: string; venue: string; location: string; resolution?: string; orientation?: string; nameAr?: string | null; venueAr?: string | null; locationAr?: string | null };
 
 export function ScreenTicker({ sites, style }: { sites: TickerSite[]; style?: CSSProperties }) {
   if (!sites.length) return null;
@@ -318,10 +319,10 @@ export function ScreenTicker({ sites, style }: { sites: TickerSite[]; style?: CS
       <div className="ox-ticker-track">
         {[...row, ...row].map((site, i) => (
           <a key={`${site.id}-${i}`} className="ox-ticker-card" href={lh("/marketplace")} aria-hidden={i >= row.length} tabIndex={i >= row.length ? -1 : undefined}>
-            <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={`${site.name} screen`} />
+            <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={placeName(site.name, site.nameAr)} />
             <span className="ox-ticker-meta">
-              <b>{t(site.name)}</b>
-              <span><i className="ox-live" aria-hidden /> {t(site.location)} · {t(site.venue)}</span>
+              <b>{placeName(site.name, site.nameAr)}</b>
+              <span><i className="ox-live" aria-hidden /> {placeLine([site.location, site.locationAr], [site.venue, site.venueAr])}</span>
             </span>
           </a>
         ))}

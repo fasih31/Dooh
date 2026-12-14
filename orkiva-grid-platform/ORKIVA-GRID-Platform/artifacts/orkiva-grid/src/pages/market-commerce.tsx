@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import {
   adminOverview, aed, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
-  requestPayout, saveListing, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
+  requestPayout, saveListing, saveScreenNames, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
@@ -12,6 +12,7 @@ import { useWorkspace } from '@/lib/workspace-context';
 import { CompanyCheckCard, CompanyChecksPanel } from '@/pages/company-check';
 import { BulkUpload, RefundBox, RefundRequestsPanel, ScreenCalendarPanel, useRefunds } from '@/pages/market-extras';
 import { t, tf } from '@/lib/site-lang';
+import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
 import { EmailSettings } from '@/components/email-admin';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' });
@@ -151,6 +152,49 @@ function PermitForm({ row, onSaved }: { row: ListingRow; onSaved: () => void }) 
   </div>;
 }
 
+type ArabicNamesValue = { nameAr: string; areaAr: string; venueAr: string };
+const emptyArabic = (): ArabicNamesValue => ({ nameAr: '', areaAr: '', venueAr: '' });
+
+/** The three optional Arabic fields an owner fills for a screen. Arabic pages show them instead of the English. */
+function ArabicNameFields({ value, onChange, area, testId }: { value: ArabicNamesValue; onChange: (next: ArabicNamesValue) => void; area: string; testId: string }) {
+  const areaHint = builtInArabic(area);
+  const set = (patch: Partial<ArabicNamesValue>) => onChange({ ...value, ...patch });
+  return <div data-testid={testId}>
+    <div className="grid gap-3 sm:grid-cols-3">
+      <label><span className={label}>{t('Arabic name')}</span><input className={field} dir="rtl" lang="ar" maxLength={120} value={value.nameAr} onChange={(e) => set({ nameAr: e.target.value })} data-testid={`${testId}-name`} /></label>
+      <label><span className={label}>{t('Arabic area')}</span><input className={field} dir="rtl" lang="ar" maxLength={120} placeholder={areaHint ?? ''} value={value.areaAr} onChange={(e) => set({ areaAr: e.target.value })} data-testid={`${testId}-area`} /></label>
+      <label><span className={label}>{t('Arabic address or venue')}</span><input className={field} dir="rtl" lang="ar" maxLength={120} value={value.venueAr} onChange={(e) => set({ venueAr: e.target.value })} data-testid={`${testId}-venue`} /></label>
+    </div>
+    <p className="mt-1 text-[13px] text-muted-foreground">{t('Optional. Arabic pages show these instead of the English. Leave a field empty to keep the English.')}</p>
+    {areaHint && !value.areaAr.trim() && <p className="mt-1 text-[13px] text-muted-foreground">{withNode(t('Empty area uses ours: {slot}'), <span dir="rtl" lang="ar" className="font-medium text-foreground">{areaHint}</span>)}</p>}
+  </div>;
+}
+
+/** On the screen's own card: the owner's Arabic names, saved on their own. */
+function ArabicNamesEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
+  const own = row.ownArabic;
+  const [value, setValue] = useState<ArabicNamesValue>({ nameAr: own?.nameAr ?? '', areaAr: own?.areaAr ?? '', venueAr: own?.venueAr ?? '' });
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [problem, setProblem] = useState('');
+  const save = async () => {
+    setBusy(true); setProblem(''); setMessage('');
+    try {
+      const saved = await saveScreenNames(row.screenId, { nameAr: value.nameAr.trim(), areaAr: value.areaAr.trim(), venueAr: value.venueAr.trim() });
+      setValue({ nameAr: saved.ownArabic.nameAr ?? '', areaAr: saved.ownArabic.areaAr ?? '', venueAr: saved.ownArabic.venueAr ?? '' });
+      setMessage(t('Arabic names saved.'));
+      onSaved();
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+  return <details className="mt-3 rounded-lg border border-border p-3" data-testid={`arabic-names-${row.screenId}`}>
+    <summary className="cursor-pointer text-[14px] font-semibold">{t('Name in Arabic')}{own?.nameAr ? <span dir="rtl" lang="ar" className="ms-2 font-normal text-muted-foreground">{own.nameAr}</span> : null}</summary>
+    <div className="mt-3"><ArabicNameFields value={value} onChange={setValue} area={row.area} testId={`arabic-${row.screenId}`} /></div>
+    <Problem text={problem} />
+    {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
+    <button className={`${quiet} mt-3`} disabled={busy} onClick={() => void save()} data-testid={`save-arabic-${row.screenId}`}>{busy ? t('Saving…') : t('Save Arabic names')}</button>
+  </details>;
+}
+
 function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
   const current = row.listing;
   const [dailyAed, setDaily] = useState(String(current?.dailyAed ?? ''));
@@ -201,7 +245,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
 
   return <div className={card} data-testid={`listing-${row.screenId}`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
-      <div><b className="text-[14px]">{row.name}</b><div className="text-[14px] text-muted-foreground">{row.area} · {row.venue} · {row.owner}</div></div>
+      <div><b className="text-[14px]">{placeName(row.name, row.nameAr)}</b><div className="text-[14px] text-muted-foreground">{placeLine([row.area, row.areaAr], [row.venue, row.venueAr], row.owner)}</div></div>
       <div className="text-end text-[13px] text-muted-foreground">
         <div className={row.permitStatus === 'valid' ? 'text-emerald-600' : 'font-semibold text-amber-600'}>{permitWords[row.permitStatus] ? t(permitWords[row.permitStatus]) : tf('Permit: {status}', { status: row.permitStatus })}</div>
         <div>{tf('{n} booked right now', { n: row.bookedNow })}</div>
@@ -263,6 +307,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
           <input type="checkbox" className="sr-only" checked={nearby.includes(id)} onChange={() => setNearby((now) => now.includes(id) ? now.filter((x) => x !== id) : [...now, id])} data-testid={`nearby-${row.screenId}-${id}`} />{t(words)}</label>)}</div>
       </fieldset>
     </details>
+    <ArabicNamesEditor row={row} onSaved={onSaved} />
     {(row.permitStatus !== 'valid' || row.renewalWaiting || row.renewalRefused || renewSoon(row)) && <PermitForm row={row} onSaved={onSaved} />}
     <CalendarDetails screenId={row.screenId} />
     <ScreenPhotos row={row} onSaved={onSaved} />
@@ -341,6 +386,7 @@ function CalendarDetails({ screenId }: { screenId: string }) {
 function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
   const [shown, setShown] = useState(open);
   const [form, setForm] = useState({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '', country: 'AE' as Country });
+  const [arabic, setArabic] = useState<ArabicNamesValue>(emptyArabic);
   const [file, setFile] = useState<PermitUpload | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -354,11 +400,13 @@ function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
     try {
       const result = await registerScreen({
         name: form.name.trim(), area: form.area.trim(), venue: form.venue.trim() || undefined, country: form.country,
+        ...(arabic.nameAr.trim() ? { nameAr: arabic.nameAr.trim() } : {}), ...(arabic.areaAr.trim() ? { areaAr: arabic.areaAr.trim() } : {}), ...(arabic.venueAr.trim() ? { venueAr: arabic.venueAr.trim() } : {}),
         permitRef: form.permitRef.trim() || undefined, permitExpiresOn: form.permitExpiresOn || undefined,
         ...(file ? { permitFile: file } : {}),
       });
       setAdded({ name: result.screen.name, deviceKey: result.deviceKey });
       setForm({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '', country: form.country });
+      setArabic(emptyArabic());
       setFile(null);
       onAdded();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
@@ -389,6 +437,10 @@ function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
       <label><span className={label}>{t('Permit number (optional)')}</span><input className={field} value={form.permitRef} onChange={(e) => set({ permitRef: e.target.value })} data-testid="add-screen-permit" /></label>
       <label><span className={label}>{t('Permit expiry')}</span><input className={field} type="date" value={form.permitExpiresOn} onChange={(e) => set({ permitExpiresOn: e.target.value })} data-testid="add-screen-permit-date" /></label>
     </div>
+    <details className="mt-3 rounded-lg border border-border p-3" data-testid="add-screen-arabic">
+      <summary className="cursor-pointer text-[14px] font-semibold">{t('Name in Arabic (optional)')}</summary>
+      <div className="mt-3"><ArabicNameFields value={arabic} onChange={setArabic} area={form.area} testId="add-screen-ar" /></div>
+    </details>
     <p className="mt-2 text-[13px] text-muted-foreground">{tf('The permit goes to the screen regulator for {country}, who checks it in their own portal.', { country: t(countryName(form.country)) })}</p>
     <Problem text={problem} />
     <div className="mt-3 flex flex-wrap gap-2">
@@ -568,7 +620,7 @@ export function BillingPage() {
             <InvoiceState row={row} />
           </div>
           <table className="mt-3 w-full text-[14px]"><tbody>
-            {row.data.lines.map((line) => <tr key={line.screenId} className="border-t border-border"><td className="py-1.5">{line.screenName}<span className="text-muted-foreground"> · {line.area}</span></td><td className="whitespace-nowrap py-1.5 ps-2 text-end">{tf('{n} days × {price}', { n: line.days, price: aed(line.dailyAed, row.data.currency) })}</td><td className="whitespace-nowrap py-1.5 ps-2 text-end font-semibold">{aed(line.amountAed, row.data.currency)}</td></tr>)}
+            {row.data.lines.map((line) => <tr key={line.screenId} className="border-t border-border"><td className="py-1.5">{placeName(line.screenName, line.screenNameAr)}<span className="text-muted-foreground"> · {placeName(line.area, line.areaAr)}</span></td><td className="whitespace-nowrap py-1.5 ps-2 text-end">{tf('{n} days × {price}', { n: line.days, price: aed(line.dailyAed, row.data.currency) })}</td><td className="whitespace-nowrap py-1.5 ps-2 text-end font-semibold">{aed(line.amountAed, row.data.currency)}</td></tr>)}
             {(row.data.serviceFeeAed ?? 0) > 0 && <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{row.data.brandFeeRate !== undefined ? tf('ORKIVA service fee {rate}', { rate: percentText(row.data.brandFeeRate) }) : t('ORKIVA service fee')}</td><td className="py-1.5 text-end">{aed(row.data.serviceFeeAed ?? 0, row.data.currency)}</td></tr>}
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{t(vatLabel(row.data.vatRate))}{row.data.country && row.data.country !== 'AE' ? ` (${t(countryName(row.data.country))})` : ''}</td><td className="py-1.5 text-end">{aed(row.data.vatAed, row.data.currency)}</td></tr>
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end font-semibold">{t('Total')}</td><td className="py-1.5 text-end text-[14px] font-semibold">{aed(row.data.totalAed, row.data.currency)}</td></tr>
@@ -588,7 +640,7 @@ export function BillingPage() {
       <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Your bookings')}</h2>
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>{t('No bookings yet.')} <Link href="/market-map" className="font-semibold text-primary">{t('Pick screens on the map')}</Link>.</div> :
         <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th><th className="p-3 text-end">{t('Before VAT')}</th></tr></thead><tbody>
-          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.title}</td><td className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td className="p-3">{b.data.lines.map((l) => l.screenName).join(', ')}</td>
+          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.title}</td><td className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
             <td className="p-3">{b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? t('Booked') : t('Released, not running')}</td><td className="p-3 text-end">{aed(b.data.subtotalAed, b.data.currency)}</td></tr>)}
         </tbody></table></div>}
     </>}
@@ -647,12 +699,12 @@ export function EarningsPage() {
       <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Earned from paid invoices')}</h2>
       {data.data.earnings.length === 0 ? <div className={card}>{t('Nothing yet.')}</div> :
         <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Screen')}</th><th className="p-3">{t('Paid')}</th><th className="p-3 text-end">{t('Brand paid')}</th><th className="p-3 text-end">{t('You get')}</th></tr></thead><tbody>
-          {data.data.earnings.map((e) => <tr key={`${e.invoiceId}-${e.screenName}`} className="border-t border-border"><td className="p-3">{e.title}<div className="text-muted-foreground">{e.brandName}</div></td><td className="p-3">{e.screenName}</td><td className="p-3">{day(e.paidAt)}</td><td className="p-3 text-end">{aed(e.grossAed, e.currency)}</td><td className="p-3 text-end font-semibold">{aed(e.netAed, e.currency)}</td></tr>)}
+          {data.data.earnings.map((e) => <tr key={`${e.invoiceId}-${e.screenName}`} className="border-t border-border"><td className="p-3">{e.title}<div className="text-muted-foreground">{e.brandName}</div></td><td className="p-3">{placeName(e.screenName, e.screenNameAr)}</td><td className="p-3">{day(e.paidAt)}</td><td className="p-3 text-end">{aed(e.grossAed, e.currency)}</td><td className="p-3 text-end font-semibold">{aed(e.netAed, e.currency)}</td></tr>)}
         </tbody></table></div>}
       <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Bookings on your screens')}</h2>
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>{t('No bookings yet.')} <Link href="/listings" className="font-semibold text-primary">{t('Check your prices and slots')}</Link>.</div> :
         <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Brand')}</th><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th></tr></thead><tbody>
-          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3">{b.data.brandName}</td><td className="p-3">{b.data.title}</td><td className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td className="p-3">{b.data.lines.map((l) => l.screenName).join(', ')}</td>
+          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3">{b.data.brandName}</td><td className="p-3">{b.data.title}</td><td className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
             <td className="p-3">{b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? t('Booked') : t('Released, not running')}</td></tr>)}
         </tbody></table></div>}
     </>}
@@ -968,7 +1020,7 @@ function CreditNotesPanel() {
   const paid = (invoices.data ?? []).filter((row) => row.status === 'paid' && row.data.einvoice);
   const waiting = paid.flatMap((row) => Object.entries(row.data.paused ?? {})
     .filter(([screenId, pause]) => pause.refundAed > 0 && !(row.data.credits ?? []).some((c) => c.screenId === screenId))
-    .map(([screenId, pause]) => ({ row, screenId, pause, screen: row.data.lines.find((line) => line.screenId === screenId)?.screenName ?? screenId })));
+    .map(([screenId, pause]) => ({ row, screenId, pause, screen: row.data.lines.find((line) => line.screenId === screenId)?.screenName ?? screenId })).map((item) => ({ ...item, screen: placeName(item.screen, item.row.data.lines.find((line) => line.screenId === item.screenId)?.screenNameAr) })));
   const open = paid.filter((row) => row.data.totalAed - creditedOn(row) > 0.004);
   const picked = open.find((row) => row.id === invoiceId);
   const issue = async (key: string, id: string, input: { screenId: string } | { totalAed: number; reason: string }) => {
