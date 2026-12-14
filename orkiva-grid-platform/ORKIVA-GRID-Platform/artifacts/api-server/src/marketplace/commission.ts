@@ -1,6 +1,6 @@
 import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
-import { COUNTRIES, isCountry, type Country } from "./countries";
+import { COUNTRIES, COUNTRY_IN_TEXT, isCountry, type Country } from "./countries";
 import { regulatorCountries } from "./regulators";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
@@ -97,7 +97,7 @@ function sharesOf(value: unknown, current: Record<Country, number>): Record<Coun
     if (!isCountry(country)) throw new GovernanceError(422, "COUNTRY_INVALID", "Pick the UAE, Saudi Arabia or Qatar");
     const number = typeof raw === "string" ? Number(raw.replace("%", "").trim()) : Number(raw);
     if (raw === null || raw === "" || !Number.isFinite(number) || number < 0 || number > 100)
-      throw new GovernanceError(422, "SHARE_INVALID", `Give the government share for ${COUNTRIES[country].name} as a number from 0 to 100`);
+      throw new GovernanceError(422, "SHARE_INVALID", `Give the government share for ${COUNTRY_IN_TEXT[country]} as a number from 0 to 100`);
     next[country] = Math.round(number * 100) / 100;
   }
   return next;

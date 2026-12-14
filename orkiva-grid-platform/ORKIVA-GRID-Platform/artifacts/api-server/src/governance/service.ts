@@ -111,7 +111,7 @@ export function readPermitFile(input: unknown): Omit<PermitFile, "screenId" | "u
   if (!bytes.length || bytes.length > MAX_MEDIA_BYTES) throw new GovernanceError(413, "PERMIT_FILE_SIZE", "The permit file must be under 8 MB");
   const isPdf = bytes.subarray(0, 5).toString("latin1") === "%PDF-";
   if (mime === "application/pdf" ? !isPdf : !contentMatchesType(bytes, mime))
-    throw new GovernanceError(415, "PERMIT_FILE_CONTENT", "The file's contents don't match its type. Send a real PDF or photo");
+    throw new GovernanceError(415, "PERMIT_FILE_CONTENT", "The file's contents don't match its type. Send a real PDF or photo.");
   const extension = mime === "application/pdf" ? "pdf" : mime.split("/")[1]!.replace("jpeg", "jpg");
   const base = clean(value.name, 120).replace(/[^\p{L}\p{N} ._()-]/gu, "").replace(/\.[a-z0-9]{2,5}$/i, "").trim() || "permit";
   return { fileName: `${base.slice(0, 90)}.${extension}`, mime: mime as PermitFile["mime"], sha256: sha256Hex(bytes), size: bytes.length, bytes };
@@ -255,7 +255,7 @@ export async function uploadCreative(session: SessionClaims, input: Record<strin
   const bytes = Buffer.from(match[2]!.replace(/\s/g, ""), "base64");
   if (!bytes.length || bytes.length > MAX_MEDIA_BYTES) throw new GovernanceError(413, "CREATIVE_SIZE", "The file must be between 1 byte and 8 MB");
   if (!contentMatchesType(bytes, mime)) {
-    throw new GovernanceError(415, "CREATIVE_CONTENT", "The file's contents don't match its type. Send a real PNG, JPEG, WebP, MP4 or WebM file");
+    throw new GovernanceError(415, "CREATIVE_CONTENT", "The file's contents don't match its type. Send a real PNG, JPEG, WebP, MP4 or WebM file.");
   }
   const creative = {
     id: `cre-${randomBytes(6).toString("hex")}`, title, mime, sha256: sha256Hex(bytes), bytes,
@@ -278,7 +278,7 @@ export async function issueApproval(session: SessionClaims, input: Record<string
   const now = new Date();
   for (const id of screenIds) {
     const screen = await store.getScreen(id);
-    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", `Screen ${id} is not registered`);
+    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", "That screen is not registered");
     const permit = permitStatus(screen, now);
     if (permit !== "valid") throw new GovernanceError(422, "SCREEN_PERMIT", `Screen ${screen.name} has ${permit === "expired" ? "an expired" : "no"} permit`);
   }

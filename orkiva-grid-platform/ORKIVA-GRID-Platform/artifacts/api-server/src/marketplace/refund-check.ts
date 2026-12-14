@@ -130,7 +130,7 @@ export async function checkInvoicePlays(invoice: Invoice, at = new Date()): Prom
     const note = !judged.length
       ? (pausedOn && pausedOn <= firstDay ? "Paused before it started." : "No whole day has passed yet.")
       : !darkDays.length && !shortDays.length
-        ? `Played on every day checked${usual === null ? "" : `, about ${Math.round(usual)} plays a day`}.`
+        ? `Played on every day checked${usual === null ? "" : `, about ${Math.round(usual)} ${Math.round(usual) === 1 ? "play" : "plays"} a day`}.`
         : [
           darkDays.length ? `${darkDays.length} ${darkDays.length === 1 ? "day" : "days"} with no plays` : "",
           shortDays.length ? `${shortDays.length} ${shortDays.length === 1 ? "day" : "days"} under half its usual ${Math.round(usual!)} plays` : "",
@@ -145,7 +145,9 @@ export async function checkInvoicePlays(invoice: Invoice, at = new Date()): Prom
   const summary = !checked
     ? "No whole day of this ad has passed yet, so there are no play records to judge."
     : !dark && !short
-      ? `The play records show the ad played on every screen on all ${checked} screen days checked.`
+      ? checked === 1
+        ? "The play records show the ad played on the 1 screen day checked."
+        : `The play records show the ad played on every screen on all ${checked} screen days checked.`
       : `The play records show ${dark} screen ${dark === 1 ? "day" : "days"} with no plays and ${short} short ${short === 1 ? "day" : "days"}, out of ${checked} checked.`;
   return {
     currency, checkedAt: at.toISOString(), checkedThrough: days.at(-1) ?? null,

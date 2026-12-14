@@ -67,7 +67,7 @@ export async function addScreenMedia(session: SessionClaims, screenId: string, i
   const at = new Date().toISOString();
   const existing = await store.get<ScreenMedia>("screen_media", screen.id);
   const media = existing?.data ?? empty();
-  if (kind === "photo" && media.photos.length >= MAX_PHOTOS) throw new GovernanceError(409, "MEDIA_FULL", `A screen can have up to ${MAX_PHOTOS} photos. Remove one first`);
+  if (kind === "photo" && media.photos.length >= MAX_PHOTOS) throw new GovernanceError(409, "MEDIA_FULL", `A screen can have up to ${MAX_PHOTOS} photos. Remove one first.`);
   const item: MediaItem = { id: randomBytes(12).toString("hex"), kind, mimeType, size: bytes.length, name: clean(input.name, 80) || (kind === "photo" ? "Photo" : "Video"), addedAt: at };
   await store.put({ kind: "screen_media", id: `file:${item.id}`, organizationId: screen.ownerOrganizationId, status: "file", createdAt: at, updatedAt: at, data: { screenId: screen.id, mimeType, dataBase64: bytes.toString("base64") } });
   const replaced = kind === "video" ? media.video : null;

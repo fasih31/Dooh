@@ -22,6 +22,37 @@ export const SIGNALS = {
 } as const;
 
 export type SignalName = keyof typeof SIGNALS;
+
+/** How each signal reads in "No current reading for …", in plain words. */
+const READING_NAMES: Record<SignalName, string> = {
+  temperature_c: "the temperature",
+  humidity_percent: "humidity",
+  rain: "rain",
+  local_time: "the local time",
+  weekday: "the day of the week",
+  is_ramadan: "Ramadan",
+  after_iftar: "iftar",
+  minutes_to_iftar: "the minutes until iftar",
+  prayer_window: "prayer times",
+  match_result: "the latest match result",
+  traffic_level: "traffic",
+  event_active: "events happening now",
+};
+
+const DAY_NAMES: Record<string, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+const EVENT_NAMES: Record<string, string> = { gitex: "GITEX", dsf: "Dubai Shopping Festival", f1: "Formula 1" };
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+/** "a", "a or b", "a, b or c". */
+const orList = (items: string[]) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`);
+/** Weekday codes such as "sat,sun" as plain day names. */
+function dayNames(value: string): string {
+  return orList(value.split(",").map((part) => part.trim()).filter(Boolean).map((part) => DAY_NAMES[part.slice(0, 3).toLowerCase()] ?? part));
+}
+/** Event values are stored in lower case; show them with capitals. */
+function eventName(value: string): string {
+  return EVENT_NAMES[value] ?? value.split(" ").map((word) => (word ? word[0]!.toUpperCase() + word.slice(1) : word)).join(" ");
+}
 export type Operator = ">" | ">=" | "<" | "<=" | "==" | "!=" | "includes";
 export type Condition = { signal: SignalName; op: Operator; value: number | string | boolean };
 export type TriggerAction = "show" | "boost" | "pause";
@@ -56,7 +87,7 @@ export function validateRule(rule: unknown): { ok: true; rule: TriggerRuleDraft 
   if (!rule || typeof rule !== "object") return { ok: false, errors: ["Rule must be an object."] };
   const candidate = rule as Record<string, unknown>;
   const action = candidate.action;
-  if (action !== "show" && action !== "boost" && action !== "pause") errors.push("Action must be show, boost or pause.");
+  if (action !== "show" && action !== "boost" && action !== "pause") errors.push("Action must be Show, Play more often or Pause.");
   const conditions = Array.isArray(candidate.conditions) ? candidate.conditions : [];
   if (!conditions.length) errors.push("A rule needs at least one condition.");
   if (conditions.length > 6) errors.push("A rule can have at most six conditions.");
@@ -69,12 +100,12 @@ export function validateRule(rule: unknown): { ok: true; rule: TriggerRuleDraft 
     const definition = SIGNALS[signal];
     if (!definition) { errors.push(`Unknown signal: ${String(signal)}.`); continue; }
     if (definition.kind === "number") {
-      if (!NUMERIC_OPS.includes(op) || typeof value !== "number" || !Number.isFinite(value)) { errors.push(`${signal} needs a number comparison.`); continue; }
+      if (!NUMERIC_OPS.includes(op) || typeof value !== "number" || !Number.isFinite(value)) { errors.push(`${definition.label} needs a number comparison.`); continue; }
     } else if (definition.kind === "time") {
-      if (!NUMERIC_OPS.includes(op) || typeof value !== "string" || timeToMinutes(value) === null) { errors.push(`${signal} needs a time such as 14:00.`); continue; }
+      if (!NUMERIC_OPS.includes(op) || typeof value !== "string" || timeToMinutes(value) === null) { errors.push(`${definition.label} needs a time such as 14:00.`); continue; }
     } else if (definition.kind === "boolean") {
-      if (!BOOLEAN_OPS.includes(op) || typeof value !== "boolean") { errors.push(`${signal} needs true or false.`); continue; }
-    } else if (!TEXT_OPS.includes(op) || typeof value !== "string" || !value.trim() || value.length > 80) { errors.push(`${signal} needs a short text value.`); continue; }
+      if (!BOOLEAN_OPS.includes(op) || typeof value !== "boolean") { errors.push(`${definition.label} needs yes or no.`); continue; }
+    } else if (!TEXT_OPS.includes(op) || typeof value !== "string" || !value.trim() || value.length > 80) { errors.push(`${definition.label} needs a short text value.`); continue; }
     clean.push({ signal, op, value: typeof value === "string" ? value.trim().toLowerCase() : (value as number | boolean) });
   }
   const cooldown = typeof candidate.cooldownMinutes === "number" && Number.isFinite(candidate.cooldownMinutes) ? Math.max(0, Math.min(1440, Math.round(candidate.cooldownMinutes))) : 30;
@@ -168,7 +199,7 @@ export type ConditionResult = { condition: Condition; actual: unknown; met: bool
 export function evaluateRule(rule: TriggerRuleDraft, signals: SignalSnapshot): { fires: boolean; results: ConditionResult[] } {
   const results = rule.conditions.map((condition): ConditionResult => {
     const actual = signals[condition.signal];
-    if (actual === undefined || actual === null) return { condition, actual: null, met: false, reason: `No current reading for ${SIGNALS[condition.signal].label.toLowerCase()}.` };
+    if (actual === undefined || actual === null) return { condition, actual: null, met: false, reason: `No current reading for ${READING_NAMES[condition.signal]}.` };
     const kind = SIGNALS[condition.signal].kind;
     let met = false;
     if (kind === "number" && typeof actual === "number" && typeof condition.value === "number") met = compare(actual, condition.op, condition.value);
@@ -192,25 +223,45 @@ export function evaluateRule(rule: TriggerRuleDraft, signals: SignalSnapshot): {
 function describeCondition(condition: Condition): string {
   const { signal, op, value } = condition;
   const yes = value === true;
-  const words: Record<Operator, string> = { ">": "above", ">=": "at least", "<": "below", "<=": "at most", "==": "is", "!=": "is not", includes: "includes" };
+  const words: Record<Operator, string> = { ">": "above ", ">=": "at least ", "<": "below ", "<=": "at most ", "==": "", "!=": "not ", includes: "" };
+  const is = op === "!=" ? "isn't" : "is";
   switch (signal) {
-    case "temperature_c": return `it's ${words[op]} ${value}°C`;
-    case "humidity_percent": return `humidity is ${words[op]} ${value}%`;
+    case "temperature_c": return op === "!=" ? `it isn't ${value}°C` : `it's ${words[op]}${value}°C`;
+    case "humidity_percent": return op === "!=" ? `humidity isn't ${value}%` : `humidity is ${words[op]}${value}%`;
     case "rain": return yes === (op !== "!=") ? "it's raining" : "it isn't raining";
     case "is_ramadan": return yes === (op !== "!=") ? "it's Ramadan" : "it isn't Ramadan";
     case "after_iftar": return yes === (op !== "!=") ? "it's after iftar" : "it's before iftar";
     case "prayer_window": return yes === (op !== "!=") ? "it's prayer time" : "it isn't prayer time";
-    case "minutes_to_iftar": return op === "<" || op === "<=" ? `iftar is within ${value} minutes` : `iftar is more than ${value} minutes away`;
-    case "traffic_level": return `traffic is level ${value}${op === ">=" ? " or heavier" : op === "<=" ? " or lighter" : ""} (1 light to 4 severe)`;
-    case "weekday": return op === "!=" ? `it isn't ${String(value)}` : `it's ${String(value)}`;
+    case "minutes_to_iftar": {
+      const minutes = `${value} ${plural(Number(value), "minute", "minutes")}`;
+      if (op === "<=") return `iftar is within ${minutes}`;
+      if (op === "<") return `iftar is less than ${minutes} away`;
+      if (op === ">=") return `iftar is at least ${minutes} away`;
+      if (op === ">") return `iftar is more than ${minutes} away`;
+      return `iftar ${is} ${minutes} away`;
+    }
+    case "traffic_level":
+      if (op === ">=") return `traffic is level ${value} or heavier (1 light to 4 severe)`;
+      if (op === "<=") return `traffic is level ${value} or lighter (1 light to 4 severe)`;
+      if (op === ">") return `traffic is heavier than level ${value} (1 light to 4 severe)`;
+      if (op === "<") return `traffic is lighter than level ${value} (1 light to 4 severe)`;
+      return `traffic ${is} level ${value} (1 light to 4 severe)`;
+    case "weekday": return op === "!=" ? `it isn't ${dayNames(String(value))}` : `it's ${dayNames(String(value))}`;
     case "match_result": {
       const [result, team] = String(value).split(":");
       const outcome = result === "win" ? "wins" : result === "loss" ? "loses" : "draws";
       return `${team ? team.replace(/\b\w/g, (letter) => letter.toUpperCase()) : "the team"} ${outcome}`;
     }
-    case "event_active": return `${String(value)} is on`;
-    default: return `${SIGNALS[signal].label.toLowerCase()} ${words[op]} ${String(value)}`;
+    case "event_active": return `${eventName(String(value))} ${op === "!=" ? "isn't" : "is"} on`;
+    default: return `${READING_NAMES[signal]} ${is} ${op === "!=" ? "" : words[op]}${String(value)}`;
   }
+}
+
+/** A lower bound of zero minutes to iftar only says iftar hasn't passed; "within N minutes" already says that. */
+function redundant(condition: Condition, all: Condition[]): boolean {
+  if (condition.signal !== "minutes_to_iftar" || typeof condition.value !== "number") return false;
+  const lowerBoundAtMostZero = (condition.op === ">=" && condition.value <= 0) || (condition.op === ">" && condition.value < 0);
+  return lowerBoundAtMostZero && all.some((other) => other.signal === "minutes_to_iftar" && (other.op === "<" || other.op === "<="));
 }
 
 function ruleName(text: string): string {
@@ -224,10 +275,14 @@ export function describeRule(rule: TriggerRuleDraft): string {
   const times = rule.conditions.filter((condition) => condition.signal === "local_time");
   const from = times.find((condition) => condition.op === ">=" || condition.op === ">");
   const until = times.find((condition) => condition.op === "<" || condition.op === "<=");
-  const parts = rule.conditions.filter((condition) => condition !== from && condition !== until).map(describeCondition);
+  const parts = rule.conditions.filter((condition) => condition !== from && condition !== until && !redundant(condition, rule.conditions)).map(describeCondition);
   if (from && until) parts.push(`it's between ${from.value} and ${until.value}`);
   else if (from) parts.push(`it's after ${from.value}`);
   else if (until) parts.push(`it's before ${until.value}`);
-  const verb = rule.action === "pause" ? "Pause" : rule.action === "boost" ? "Play more often" : "Show";
-  return `${verb} ${rule.creativeName ? `the "${rule.creativeName}" ad` : "the ad"} when ${parts.join(" and ")} (UAE time).`;
+  // The phrase parser can pick up a bare article ("Show the ad" gives "the") as the ad's name; don't show that as a name.
+  const named = rule.creativeName && !/^(the|our|my|a|an|this)$/i.test(rule.creativeName.trim()) ? rule.creativeName : null;
+  const ad = named ? `the "${named}" ad` : "the ad";
+  const what = rule.action === "pause" ? `Pause ${ad}` : rule.action === "boost" ? `Play ${ad} more often` : `Show ${ad}`;
+  // Only clock times need the time zone.
+  return `${what} when ${parts.join(" and ")}${times.length ? " (UAE time)" : ""}.`;
 }

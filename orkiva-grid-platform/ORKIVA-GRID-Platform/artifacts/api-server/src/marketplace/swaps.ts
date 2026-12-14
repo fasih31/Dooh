@@ -82,12 +82,12 @@ function reasonsFor(picked: Bookable, other: Bookable, km: number, sameArea: boo
   reasons.push(sameArea ? (km < 0.5 ? "Same area, a short walk away" : `Same area, ${round1(km)} km away`) : `${round1(km)} km away in ${other.area}`);
   const diff = other.dailyAed - picked.dailyAed;
   if (Math.abs(diff) < Math.max(1, picked.dailyAed * 0.05)) reasons.push("About the same price a day");
-  else reasons.push(`${money(Math.abs(diff), other.currency)} a day ${diff < 0 ? "less" : "more"}`);
+  else reasons.push(`Costs ${money(Math.abs(diff), other.currency)} ${diff < 0 ? "less" : "more"} a day`);
   if (picked.dailyViews > 0 && other.dailyViews > 0) {
     const ratio = other.dailyViews / picked.dailyViews;
     reasons.push(ratio > 1.1 ? `About ${Math.round((ratio - 1) * 100)}% more views a day` : ratio < 0.9 ? `About ${Math.round((1 - ratio) * 100)}% fewer views a day` : "About the same views a day");
   }
-  if (picked.venue.trim().toLowerCase() === other.venue.trim().toLowerCase()) reasons.push(`Also a ${other.venue.trim().toLowerCase()} screen`);
+  if (picked.venue.trim().toLowerCase() === other.venue.trim().toLowerCase()) reasons.push(`Same type of venue: ${other.venue.trim()}`);
   return reasons;
 }
 

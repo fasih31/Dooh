@@ -120,7 +120,7 @@ export function checkLegibility(input: LegibilityInput): LegibilityResult {
     id: "word-count",
     label: "Words on screen",
     status: words <= limit ? "pass" : words <= limit * 1.5 ? "warn" : "fail",
-    detail: `${words} words; people here look for about ${dwellSeconds} seconds, enough for about ${limit}.`,
+    detail: `${words} ${words === 1 ? "word" : "words"}; people here look for about ${dwellSeconds} ${dwellSeconds === 1 ? "second" : "seconds"}, enough for about ${limit}.`,
   });
 
   const ratio = contrastRatio(input.textColour, input.backgroundColour);

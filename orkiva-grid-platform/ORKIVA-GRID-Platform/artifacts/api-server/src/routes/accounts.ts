@@ -38,7 +38,8 @@ const ipOf = (req: Request) => req.ip ?? req.socket.remoteAddress ?? "unknown";
 
 function limited(res: Response, minutes: number) {
   res.setHeader("Retry-After", String(minutes * 60));
-  res.status(429).json({ error: `Too many tries. Wait ${minutes} minutes and try again.`, code: "RATE_LIMITED" });
+  const when = minutes === 60 ? "in an hour" : `in ${minutes} minutes`;
+  res.status(429).json({ error: `Too many tries. Try again ${when}.`, code: "RATE_LIMITED" });
 }
 
 function fail(res: Response, error: unknown) {

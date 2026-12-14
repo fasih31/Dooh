@@ -15,7 +15,7 @@ import { spaceOf } from "./spaces";
 import { mediaView, screenMediaMap } from "./screen-media";
 import { requireCompanyCheck } from "./company-checks";
 import { activeBlocks, blockOverlapping } from "./availability";
-import { COUNTRIES, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
+import { COUNTRIES, COUNTRY_IN_TEXT, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
 import { brandRateFor, commissionSettings, governmentRateFor, ownerRateFor } from "./commission";
 import { audienceDays, audienceDayTotal, profileFor } from "./footfall";
 import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type ListingAudience, type Reach } from "./audience";
@@ -219,8 +219,8 @@ export function checkListingInput(input: Record<string, unknown>) {
   const lat = input.latitude === undefined || input.latitude === null || input.latitude === "" ? null : Number(input.latitude);
   const lng = input.longitude === undefined || input.longitude === null || input.longitude === "" ? null : Number(input.longitude);
   if ((lat === null) !== (lng === null)) throw new GovernanceError(422, "PLACE_INCOMPLETE", "Give both latitude and longitude, or neither");
-  if (lat !== null && lng !== null && !insideCountry(country, lat, lng)) throw new GovernanceError(422, "PLACE_OUTSIDE_COUNTRY", `That point is outside ${place.name}`);
-  if (country !== "AE" && lat === null) throw new GovernanceError(422, "PLACE_NEEDED", `Give the latitude and longitude for a screen in ${place.name}`);
+  if (lat !== null && lng !== null && !insideCountry(country, lat, lng)) throw new GovernanceError(422, "PLACE_OUTSIDE_COUNTRY", `That point is outside ${COUNTRY_IN_TEXT[country]}`);
+  if (country !== "AE" && lat === null) throw new GovernanceError(422, "PLACE_NEEDED", `Give the latitude and longitude for a screen in ${COUNTRY_IN_TEXT[country]}`);
   const details = readDetails(input, noDetails);
   const slots = isPrinted(details) ? 1 : input.slots === undefined || input.slots === "" ? 6 : Math.round(Number(input.slots));
   if (!Number.isFinite(slots) || slots < 1 || slots > 20) throw new GovernanceError(422, "SLOTS_INVALID", "A screen can rotate between 1 and 20 ads");
@@ -248,7 +248,7 @@ export async function setListing(session: SessionClaims, screenId: string, input
     const lat = input.latitude === null || input.latitude === "" ? null : Number(input.latitude);
     const lng = input.longitude === null || input.longitude === "" ? null : Number(input.longitude);
     if ((lat === null) !== (lng === null)) throw new GovernanceError(422, "PLACE_INCOMPLETE", "Give both latitude and longitude, or neither");
-    if (lat !== null && lng !== null && !insideCountry(country, lat, lng)) throw new GovernanceError(422, country === "AE" ? "PLACE_OUTSIDE_UAE" : "PLACE_OUTSIDE_COUNTRY", `That point is outside ${country === "AE" ? "the UAE" : place.name}`);
+    if (lat !== null && lng !== null && !insideCountry(country, lat, lng)) throw new GovernanceError(422, country === "AE" ? "PLACE_OUTSIDE_UAE" : "PLACE_OUTSIDE_COUNTRY", `That point is outside ${COUNTRY_IN_TEXT[country]}`);
     latitude = lat === null ? null : round6(lat);
     longitude = lng === null ? null : round6(lng!);
   }
@@ -271,10 +271,10 @@ export async function setListing(session: SessionClaims, screenId: string, input
   } else dailyAed = input.dailyAed === undefined && existing ? existing.data.dailyAed : Math.round(Number(input.dailyAed));
   if (!Number.isFinite(dailyAed) || dailyAed < 10 || dailyAed > 100_000) throw new GovernanceError(422, "PRICE_INVALID", `Set a price per day between ${place.currency} 10 and ${place.currency} 100,000`);
   if (latitude !== null && longitude !== null && !insideCountry(country, latitude, longitude))
-    throw new GovernanceError(422, "PLACE_OUTSIDE_COUNTRY", `The pin on the map is outside ${place.name}. Move it, or clear it, when you change the country.`);
+    throw new GovernanceError(422, "PLACE_OUTSIDE_COUNTRY", `The pin on the map is outside ${COUNTRY_IN_TEXT[country]}. Move it, or clear it, when you change the country.`);
   // Area names are only known for the UAE, so a screen elsewhere needs its pin to show on the map.
   if (country !== "AE" && (latitude === null || longitude === null))
-    throw new GovernanceError(422, "PLACE_NEEDED", `Put a pin on the map for a screen in ${place.name}`);
+    throw new GovernanceError(422, "PLACE_NEEDED", `Put a pin on the map for a screen in ${COUNTRY_IN_TEXT[country]}`);
   const at = now().toISOString();
   const record: StoredRecord<Listing> = {
     kind: "listing", id: screen.id, organizationId: screen.ownerOrganizationId, status: paused ? "paused" : "active",
@@ -418,7 +418,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
   let country: Country | null = null;
   for (const id of screenIds) {
     const screen = await store.getScreen(id);
-    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", `Screen ${id} is not registered`);
+    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", "That screen is not registered");
     const listing = (await getListing(id))?.data;
     if (!listing) throw new GovernanceError(422, "SCREEN_NOT_LISTED", `${screen.name} has no price yet, so it can't be booked`);
     if (listing.paused) throw new GovernanceError(422, "SCREEN_PAUSED", `${screen.name} is not taking bookings right now`);
@@ -432,11 +432,13 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
     if (isPrinted(details)) {
       const lead = details.leadDays ?? 0;
       if (dailyHours) throw new GovernanceError(422, "PRINTED_ALL_DAY", `${screen.name} is a printed billboard, so it shows your poster all day. Clear the daily hours.`);
-      if (days < (details.minDays ?? 1)) throw new GovernanceError(422, "PRINTED_MIN_DAYS", `${screen.name} is a printed billboard and takes bookings of at least ${details.minDays} days`);
+      if (days < (details.minDays ?? 1)) throw new GovernanceError(422, "PRINTED_MIN_DAYS", `${screen.name} is a printed billboard and takes bookings of at least ${details.minDays ?? 1} ${(details.minDays ?? 1) === 1 ? "day" : "days"}`);
       // An hour of slack, so a start picked "today + lead days" in the morning still fits.
       if (from.getTime() < Date.now() + lead * DAY - 3_600_000) {
         const earliest = new Date(Date.now() + lead * DAY).toISOString().slice(0, 10);
-        throw new GovernanceError(422, "PRINTED_LEAD_TIME", `${screen.name} needs ${lead} ${lead === 1 ? "day" : "days"} to print and put up the poster, so start on ${earliest} or later`);
+        throw new GovernanceError(422, "PRINTED_LEAD_TIME", lead > 0
+          ? `${screen.name} needs ${lead} ${lead === 1 ? "day" : "days"} to print and put up the poster, so start on ${earliest} or later`
+          : `${screen.name} can't start in the past, so start on ${earliest} or later`);
       }
       if (slotsTaken(active, id, from, to) >= 1) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is booked for some of those dates. Pick other dates or another board.`);
       const reach = await reachFor(screen, listing.audience, null);
@@ -873,7 +875,7 @@ export async function publicMarketScreens() {
         building: detailsOf(listing).building, street: detailsOf(listing).street,
         size: detailsOf(listing).widthM && detailsOf(listing).heightM ? `${detailsOf(listing).widthM} m x ${detailsOf(listing).heightM} m` : "",
         capabilities: printed ? ["Permit checked by government", "Signed ad approvals", "Photo proof when the poster goes up"] : ["Permit checked by government", "Signed ad approvals", "Proof of play"],
-        availability: free > 0 ? "Free to book" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} slots free` : "Check availability",
+        availability: free > 0 ? "Free to book" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} ${listing.slots === 1 ? "slot" : "slots"} free` : "Check availability",
         ...(({ dailyViews, audienceSource }) => ({ dailyViews, audienceSource }))(audienceView(await reachFor(screen, listing.audience, detailsOf(listing).openHours, at, counts), listing)),
         ...placeFor(screen, listing),
         country: countryOr(listing.country),

@@ -62,6 +62,8 @@ export type Plan = {
 
 /** Pegged rates, so a budget given in one Gulf currency can be read in another. Units of each per 1 USD. */
 const PER_USD: Record<string, number> = { AED: 3.6725, SAR: 3.75, QAR: 3.64 };
+/** The country's name as it reads inside a sentence ("the United Arab Emirates"). */
+const countryName = (country: Country) => (country === "AE" ? `the ${COUNTRIES[country].name}` : COUNTRIES[country].name);
 const convert = (amount: number, from: string, to: string) => Math.round((amount / PER_USD[from]!) * PER_USD[to]! * 100) / 100;
 
 const COUNTRY_WORDS: Array<[Country, RegExp]> = [
@@ -140,7 +142,7 @@ function readBudget(text: string, country: Country): { amount: number | null; no
   const from = stated || currency;
   if (from === currency) return { amount, note: null };
   const converted = convert(amount, from, currency);
-  return { amount: converted, note: `Your budget of ${amount.toLocaleString("en-US")} ${from} is about ${converted.toLocaleString("en-US")} ${currency}, the currency screens in ${COUNTRIES[country].name} are priced in.` };
+  return { amount: converted, note: `Your budget of ${amount.toLocaleString("en-US")} ${from} is about ${converted.toLocaleString("en-US")} ${currency}. Screens in ${countryName(country)} are priced in ${currency}.` };
 }
 
 function placesFor(ageMin: number | null, ageMax: number | null, interests: string[], text: string): NearbyTag[] {
@@ -181,7 +183,7 @@ export function readBriefWithRules(text: string, countryHint: Country | null, to
   const notes: string[] = [];
   const named = COUNTRY_WORDS.find(([, words]) => words.test(text))?.[0] ?? null;
   const country = countryHint ?? named ?? "AE";
-  if (countryHint && named && named !== countryHint) notes.push(`The brief mentions ${COUNTRIES[named].name}, but you picked ${COUNTRIES[countryHint].name}, so the plan is for ${COUNTRIES[countryHint].name}.`);
+  if (countryHint && named && named !== countryHint) notes.push(`The brief mentions ${countryName(named)}, but you picked ${countryName(countryHint)}, so the plan is for ${countryName(countryHint)}.`);
   const { ageMin, ageMax } = readAges(text);
   const interests = INTEREST_PLACES.filter(([words]) => words.test(text)).map(([, name]) => name);
   const budget = readBudget(text, country);
@@ -379,7 +381,7 @@ export async function planCampaign(session: SessionClaims, input: Record<string,
     pool = pool.filter((screen) => !left.has(screen.id));
     ask.notes.push(`${owners.blockedScreens.length} ${owners.blockedScreens.length === 1 ? "screen was" : "screens were"} left out because the owner doesn't show this kind of ad.`);
   }
-  if (!pool.length) return { ...base, plans: [] as Plan[], considered: 0, message: owners.blockedScreens.length ? `The screen owners in ${COUNTRIES[ask.country].name} don't show this kind of ad.` : `No screens in ${COUNTRIES[ask.country].name} are open for booking yet.` };
+  if (!pool.length) return { ...base, plans: [] as Plan[], considered: 0, message: owners.blockedScreens.length ? `The screen owners in ${countryName(ask.country)} don't show this kind of ad.` : `No screens in ${countryName(ask.country)} are open for booking yet.` };
 
   const maxViews = Math.max(0, ...pool.map((screen) => screen.dailyViews ?? 0));
   const scored = pool.map((screen) => {
@@ -407,14 +409,14 @@ export async function planCampaign(session: SessionClaims, input: Record<string,
   const byReach = [...ready].sort((a, b) => (b.views / Math.max(1, b.planned.dailyPrice)) - (a.views / Math.max(1, a.planned.dailyPrice))).map((row) => row.planned);
   const reach = await fill(byReach, ask.budget, ask, brand, rates, ask.budget ? 40 : 8);
   if (reach && reach.quote.views > (best?.quote.views ?? 0) && reach.screens.map((s) => s.id).sort().join() !== best?.screens.map((s) => s.id).sort().join()) {
-    plans.push({ id: "reach", name: "Most people", summary: `The most views for the money among matching screens: about ${reach.quote.views.toLocaleString("en-US")} over ${reach.quote.days} days.`, ...reach });
+    plans.push({ id: "reach", name: "Most people", summary: `The most views for the money among matching screens: about ${reach.quote.views.toLocaleString("en-US")} over ${reach.quote.days} ${reach.quote.days === 1 ? "day" : "days"}.`, ...reach });
   }
   if (ask.budget && best && best.screens.length > 2) {
     const starter = await fill(ready.map((row) => row.planned), round2(ask.budget / 2), ask, brand, rates, 40);
     if (starter && starter.screens.length < best.screens.length) plans.push({ id: "starter", name: "Smaller start", summary: `About half the budget on the strongest matches, to test before spending the rest.`, ...starter });
   }
   const message = plans.length ? null
-    : ask.budget ? `Even one matching screen costs more than ${ask.budget.toLocaleString("en-US")} ${currency} for ${ask.days} days. Try a bigger budget or fewer days.`
+    : ask.budget ? `Even one matching screen costs more than ${ask.budget.toLocaleString("en-US")} ${currency} for ${ask.days} ${ask.days === 1 ? "day" : "days"}. Try a bigger budget or fewer days.`
     : "Those screens are fully booked for those dates. Try other dates.";
   return { ...base, plans, considered: pool.length, message };
 }
