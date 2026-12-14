@@ -64,6 +64,25 @@ services:
         sync: false
       - key: ORKIVA_ADMIN_NAME
         value: ORKIVA Admin
+      # Email. Set these in Render to switch real email on; until then emails wait in the outbox.
+      # Render's free plan blocks outgoing mail on ports 25, 465 and 587 (paid plans allow 465 and 587).
+      # On the free plan use your mail provider's port 2525 (Brevo, Mailgun, SendGrid and Postmark offer it):
+      # SMTP_PORT=2525, and the app switches on STARTTLS by itself.
+      # Demo accounts use reserved test addresses (.example, example.com): their email is kept in the
+      # outbox, marked "Test address, not sent", and is never sent, so it can't bounce.
+      # Check it from the admin page: Email card, "Send me a test email".
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_REPLY_TO
+        sync: false
       - fromGroup: orkiva-test-shared
 
   - type: web

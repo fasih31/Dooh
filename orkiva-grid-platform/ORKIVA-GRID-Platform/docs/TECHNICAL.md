@@ -85,6 +85,8 @@ Templates: `.env.production.example`, `deploy/PRODUCTION-ENVIRONMENT.txt`, `depl
 | E-invoices | `ORKIVA_SELLER_NAME`, `ORKIVA_SELLER_NAME_AR`, `ORKIVA_VAT_NUMBER_SA`, `ORKIVA_VAT_NUMBER_AE`, `ORKIVA_SELLER_STREET_<country>`, `ORKIVA_SELLER_CITY_<country>`, `ORKIVA_SELLER_POSTAL_CODE_<country>`, `EINVOICE_PROVIDER_NAME`, `EINVOICE_PROVIDER_URL`, `EINVOICE_PROVIDER_API_KEY` |
 | Website build | `VITE_API_ORIGIN`, `VITE_MAP_STYLE_URL`, `BASE_PATH` |
 
+Email notes: `SMTP_PORT` must be a whole number from 1 to 65535 (anything else falls back to 465). Port 465 uses TLS from the start; 587 and 2525 upgrade with STARTTLS. Render's free plan blocks outgoing mail on ports 25, 465 and 587, so use the mail provider's port 2525 there (Brevo, Mailgun, SendGrid and Postmark offer it). Email to reserved test addresses (`example.com`, `example.net`, `example.org`, and anything ending `.example`, `.test`, `.invalid`, `.localhost`, `.demo` or `.local`) is kept in the outbox marked "Test address, not sent" and never sent. The ORKIVA team sees the outbox and can send itself a test email from the Email card on the admin page (`GET /api/admin/email`, `POST /api/admin/email/test`).
+
 ## 7. Build and run locally
 
 ```bash

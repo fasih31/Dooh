@@ -15,6 +15,12 @@ export const logger = pino({
     "newPassword",
     "token",
     "*.token",
+    // The SMTP password, should a mail settings object ever be logged.
+    "pass",
+    "*.pass",
+    "*.auth.pass",
+    "SMTP_PASS",
+    "*.SMTP_PASS",
   ],
   hooks: {
     // Sign-in, access and personal-data events also go to the durable security record
