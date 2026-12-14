@@ -1,6 +1,7 @@
 import { getWorkspaceRequestHeaders } from './workspace-context';
 import { rememberPlacesIn } from './place-names';
 import { apiUrl } from './api-url';
+import { fmtDateTime } from './dates';
 
 /** Client for the simple marketplace API (/api/market/...). */
 
@@ -241,7 +242,7 @@ export const listTickets = (status?: string) => request<{ tickets: Array<Stored<
 export const openTicket = (subject: string, message: string) => post<Stored<Ticket>>('/api/market/tickets', { subject, message });
 export const replyTicket = (id: string, message: string, close = false) => post<Stored<Ticket>>(`/api/market/tickets/${encodeURIComponent(id)}/reply`, { message, close });
 
-export const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }) : '—');
+export const when = (iso: string | null) => (iso ? fmtDateTime(iso, { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }, 'en-GB') : '—');
 export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Outside AI, rules checked' : 'ORKIVA AI, on-platform');
 
 // ------------------------------------------------------------------ listings, bookings, money

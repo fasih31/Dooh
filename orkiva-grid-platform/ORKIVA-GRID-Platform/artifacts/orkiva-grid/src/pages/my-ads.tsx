@@ -11,6 +11,7 @@ import { PosterProgress, ScanResults } from '@/pages/print-jobs';
 import { listInstalls } from '@/lib/market-client';
 import { ApprovalEta } from '@/components/approval-meter';
 import { t, tf } from '@/lib/site-lang';
+import { fmtDate } from '@/lib/dates';
 import { placeName } from '@/lib/place-names';
 
 /**
@@ -20,7 +21,7 @@ import { placeName } from '@/lib/place-names';
  * the marketplace records, so what a person sees here is what really happened.
  */
 
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' });
+const day = (iso: string) => fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB');
 const verdictText = { clear: 'Looks fine', needs_changes: 'Needs changes', likely_refused: 'Likely to be refused' } as const;
 const playText: Record<AdResult['state'], string> = { running: 'Playing now', scheduled: 'Starts soon', finished: 'Finished', pulled: 'Taken off the screens' };
 

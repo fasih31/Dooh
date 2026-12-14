@@ -6,12 +6,13 @@ import {
 } from '@/lib/market-client';
 import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
+import { fmtDate } from '@/lib/dates';
 import { placeName } from '@/lib/place-names';
 
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : t('Something went wrong'));
 /** A calendar date like 2027-01-20, shown as 20 Jan 2027. Dates here have no time, so they are read in UTC. */
-const niceDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
-const monthTitle = (month: string) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+const niceDate = (date: string) => fmtDate(`${date}T00:00:00Z`, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB');
+const monthTitle = (month: string) => fmtDate(`${month}-01T00:00:00Z`, { timeZone: 'UTC', month: 'long', year: 'numeric' }, 'en-GB');
 const shiftMonth = (month: string, by: number) => {
   const [y, m] = month.split('-').map(Number) as [number, number];
   const at = new Date(Date.UTC(y, m - 1 + by, 1));
@@ -229,7 +230,7 @@ const freeTone: Record<FreeDay['state'], string> = {
 const rangeWords = (fromIso: string, toIso: string) => {
   const a = new Date(fromIso);
   const b = new Date(new Date(toIso).getTime() - 60_000);
-  const day = (d: Date, withMonth: boolean) => d.toLocaleDateString('en-GB', { day: 'numeric', ...(withMonth ? { month: 'short' } : {}) });
+  const day = (d: Date, withMonth: boolean) => fmtDate(d, { day: 'numeric', ...(withMonth ? { month: 'short' } : {}) }, 'en-GB');
   return a.toDateString() === b.toDateString() ? day(a, true) : `${day(a, a.getMonth() !== b.getMonth())} – ${day(b, true)}`;
 };
 

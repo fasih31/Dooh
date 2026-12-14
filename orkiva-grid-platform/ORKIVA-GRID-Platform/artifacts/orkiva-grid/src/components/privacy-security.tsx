@@ -5,6 +5,7 @@ import { Link } from "wouter";
 import { acceptCurrentTerms, downloadMyData, getPrivacy, setMarketingEmails, getSecurityEvents, requestDeletion, setSignInCodes, signOutOtherDevices } from "@/lib/account-client";
 import { useWorkspace } from "@/lib/workspace-context";
 import { t, tf } from "@/lib/site-lang";
+import { fmtDate, fmtDateTime } from "@/lib/dates";
 
 /**
  * Privacy and security for one person: sign-in codes, signing out other
@@ -101,7 +102,7 @@ export function PrivacySecurity() {
         </Row>
         <Row icon={<FileCheck2 size={17} strokeWidth={1.6} />} title={t("Terms and privacy notice")}
           text={settings?.termsAcceptedAt
-            ? tf("You agreed on {date}.", { date: new Date(settings.termsAcceptedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) })
+            ? tf("You agreed on {date}.", { date: fmtDate(settings.termsAcceptedAt, { day: "numeric", month: "long", year: "numeric" }, "en-GB") })
             : t("You haven't agreed to the current version yet.")}>
           <Link href="/legal/terms" className={button}>{t("Read")}</Link>
         </Row>
@@ -182,7 +183,7 @@ export function SecurityRecord() {
           {events.map((event) => (
             <li key={event.id} className="flex items-center justify-between gap-4 py-2.5 text-[13px]">
               <span>{t(EVENT_WORDS[event.event]) ?? event.event.replace(/^[a-z]+\./, "").replace(/[._]/g, " ")}</span>
-              <time className="shrink-0 text-muted-foreground" dateTime={event.at}>{new Date(event.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</time>
+              <time className="shrink-0 text-muted-foreground" dateTime={event.at}>{fmtDateTime(event.at, { dateStyle: "medium", timeStyle: "short" }, [])}</time>
             </li>
           ))}
         </ul>

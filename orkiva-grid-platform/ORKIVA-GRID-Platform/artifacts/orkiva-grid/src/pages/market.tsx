@@ -18,6 +18,7 @@ import { ApprovalMeter } from '@/components/approval-meter';
 import { WhatChanged } from '@/components/what-changed';
 import { AiLearned } from '@/components/ai-learned';
 import { t, tf } from '@/lib/site-lang';
+import { fmtDate, fmtDateTime } from '@/lib/dates';
 
 /**
  * The simple marketplace's own pages. Each one does one job in plain words,
@@ -79,7 +80,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
 
 const verdictText = { clear: 'Looks fine', needs_changes: 'Needs changes', likely_refused: 'Likely to be refused' } as const;
 const verdictTone = { clear: 'text-emerald-500', needs_changes: 'text-amber-500', likely_refused: 'text-destructive' } as const;
-const fmtDay = (local: string) => { const d = new Date(local); return Number.isNaN(d.getTime()) ? local.replace('T', ' ') : d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+const fmtDay = (local: string) => { const d = new Date(local); return Number.isNaN(d.getTime()) ? local.replace('T', ' ') : fmtDateTime(d, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, 'en-GB'); };
 const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const MAX_FILE = 8 * 1024 * 1024;
 
@@ -135,7 +136,7 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
           <div><span className="text-muted-foreground">{t('Ages:')} </span><span data-testid="plan-ages">{ageWords(ask.ageMin, ask.ageMax)}</span></div>
           <div><span className="text-muted-foreground">{t('Where:')} </span><span data-testid="plan-country">{t(countryName(ask.country))}</span>{ask.cities.length ? `, ${ask.cities.join(', ')}` : `, ${t('the whole country')}`}</div>
           <div><span className="text-muted-foreground">{t('Budget:')} </span><span data-testid="plan-budget">{ask.budget !== null ? tf('{amount} all in', { amount: aed(ask.budget, currency) }) : t('Not given')}</span></div>
-          <div><span className="text-muted-foreground">{t('Dates:')} </span>{ask.days === 1 ? tf('1 day from {date}', { date: new Date(ask.startOn).toLocaleDateString('en-GB', { dateStyle: 'medium' }) }) : tf('{n} days from {date}', { n: ask.days, date: new Date(ask.startOn).toLocaleDateString('en-GB', { dateStyle: 'medium' }) })}</div>
+          <div><span className="text-muted-foreground">{t('Dates:')} </span>{ask.days === 1 ? tf('1 day from {date}', { date: fmtDate(ask.startOn, { dateStyle: 'medium' }, 'en-GB') }) : tf('{n} days from {date}', { n: ask.days, date: fmtDate(ask.startOn, { dateStyle: 'medium' }, 'en-GB') })}</div>
           <div><span className="text-muted-foreground">{t('Hours:')} </span>{ask.hours ? tf('{start} to {end} daily', { start: ask.hours.start, end: ask.hours.end }) : t('All day')}</div>
         </div>
         {ask.places.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="plan-places">{ask.places.map((p) => <span key={p} className="rounded-full bg-muted px-2.5 py-0.5 text-[13px] font-medium text-foreground">{result.placeLabels[p] ?? p}</span>)}</div>}
@@ -594,7 +595,7 @@ export function FitList({ findings, testId }: { findings: FitFinding[]; testId?:
 }
 
 const pct = (share: number) => `${Math.round(share * 1000) / 10}%`;
-const shortDay = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+const shortDay = (date: string) => fmtDate(`${date}T12:00:00Z`, { weekday: 'short', day: 'numeric', timeZone: 'UTC' }, 'en-GB');
 const kg = (value: number) => (value >= 1000 ? `${(value / 1000).toLocaleString('en-US', { maximumFractionDigits: 2 })} t` : `${value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 2 : 0 })} kg`);
 const grams = (value: number) => `${value.toLocaleString('en-US', { maximumFractionDigits: value < 100 ? 1 : 0 })} g`;
 const kwh = (value: number) => `${value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 2 : 0 })} kWh`;

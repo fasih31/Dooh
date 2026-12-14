@@ -1,11 +1,14 @@
 import { arabicFor } from "@/lib/site-lang";
+import { arabicDates } from "@/lib/date-text";
 
 /**
  * In the Arabic app, some text arrives from the server in English (summaries, check
  * results, error messages). This looks at the text on the page as it appears:
  * - English text that has an Arabic version is shown in Arabic;
  * - English text with no Arabic version (names, notes people wrote) is marked as
- *   "auto" direction, so its full stops and numbers sit on the right side.
+ *   "auto" direction, so its full stops and numbers sit on the right side;
+ * - English dates and times in any text ("20 Dec 2026, 06:00", "6:30 PM") are shown
+ *   in Arabic ("20 ديسمبر 2026، 06:00", "6:30 م"); see arabicDates in lib/date-text.
  * Text with any Arabic in it is left alone. Form fields are never touched.
  */
 const ARABIC = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
@@ -19,18 +22,24 @@ function look(node: Text) {
   if (!LATIN.test(text) || written.get(node) === text) return;
   const el = node.parentElement;
   if (!el || SKIP.has(el.tagName) || el.isContentEditable || el.closest("[data-no-translate],[contenteditable=true]")) return;
+  const write = (next: string) => {
+    written.set(node, next);
+    node.nodeValue = next;
+  };
   if (!ARABIC.test(text)) {
     const arabic = arabicFor(text);
     if (arabic) {
       const lead = /^\s*/.exec(text)?.[0] ?? "";
       const trail = /\s*$/.exec(text)?.[0] ?? "";
-      const next = lead + arabic + trail;
-      written.set(node, next);
-      node.nodeValue = next;
+      write(lead + arabicDates(arabic) + trail);
       return;
     }
   }
-  if (!el.hasAttribute("dir") && !ARABIC.test(el.textContent ?? "")) el.setAttribute("dir", "auto");
+  // Looked at before the dates change, so English text keeps its own direction.
+  const english = !el.hasAttribute("dir") && !ARABIC.test(el.textContent ?? "");
+  const dated = arabicDates(text);
+  if (dated !== text) write(dated);
+  if (english) el.setAttribute("dir", "auto");
 }
 
 function scan(root: Node) {

@@ -20,6 +20,7 @@ import {
   submitPrivacyRequest,
 } from "@/lib/screenos-client";
 import { useWorkspace } from "@/lib/workspace-context";
+import { fmtDate } from "@/lib/dates";
 
 const tabs = [
   "Overview",
@@ -487,7 +488,7 @@ export function TrustCenter() {
                 <div>
                   <div className="text-[13px] font-semibold">{item.type}</div>
                   <div className="mt-1 text-[12px] text-muted-foreground">
-                    {item.id} · {new Date(item.createdAt).toLocaleDateString()}
+                    {item.id} · {fmtDate(item.createdAt)}
                   </div>
                 </div>
                 <div>

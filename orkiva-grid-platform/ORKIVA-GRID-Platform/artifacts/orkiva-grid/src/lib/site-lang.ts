@@ -1,4 +1,5 @@
 import arabic from "@/lib/site-ar.json";
+import { arabicDates } from "@/lib/date-text";
 
 /**
  * The public website in English and Arabic. Arabic pages live under /ar
@@ -167,7 +168,8 @@ function lookup(key: string, shown = false): string | undefined {
       const index = names.indexOf(name);
       if (index < 0) return whole;
       const part = match[index + 1] ?? "";
-      return (shown ? appDictionary[part] ?? dictionary[part] : dictionary[part] ?? appDictionary[part]) ?? places.get(part) ?? builtInPlaces.get(part) ?? part;
+      // A value with no Arabic of its own may be a date ("valid until 20 Dec 2026"): shown in Arabic.
+      return (shown ? appDictionary[part] ?? dictionary[part] : dictionary[part] ?? appDictionary[part]) ?? places.get(part) ?? builtInPlaces.get(part) ?? arabicDates(part);
     });
   }
   return undefined;
