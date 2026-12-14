@@ -88,3 +88,14 @@ test("a screen owner's notes fill the passport without AI", async () => {
   assert.equal(found.category, "Food & Beverage / Indoor");
   assert.ok(found.heightM! > found.widthM!);
 });
+
+test("a rule that says only 'the ad' names no ad", () => {
+  assert.equal(parseRuleWithPatterns("Show the ad when it is raining").rule?.creativeName, null);
+  assert.equal(parseRuleWithPatterns("Pause our ad during prayer times").rule?.creativeName, null);
+  assert.equal(parseRuleWithPatterns("Play our new menu ad more often after iftar").rule?.creativeName, "new menu");
+  assert.equal(parseRuleWithPatterns("Run the dates ad after iftar").rule?.creativeName, "dates");
+  const checked = validateRule({ name: "x", text: "x", action: "show", creativeName: " the ", conditions: [{ signal: "rain", op: "==", value: true }], cooldownMinutes: 30 });
+  assert.ok(checked.ok && checked.rule.creativeName === null);
+  const described = describeRule(parseRuleWithPatterns("Show the ad when it is raining").rule!);
+  assert.ok(!/"the"/.test(described), described);
+});

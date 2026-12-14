@@ -82,6 +82,17 @@ export function timeToMinutes(value: string): number | null {
   return hours * 60 + minutes;
 }
 
+/**
+ * The ad's name as written in a rule, without a leading word like "the" or "our".
+ * "Show the ad when…" names no ad, so it gives null rather than the name "the".
+ */
+const ARTICLE = /^(?:the|our|my|a|an|this|that|your)$/i;
+function adName(raw: string): string | null {
+  const name = raw.trim().replace(/^(?:the|our|my|a|an|this|that|your)\s+/i, "").trim();
+  if (!name || ARTICLE.test(name)) return null;
+  return name.slice(0, 80);
+}
+
 export function validateRule(rule: unknown): { ok: true; rule: TriggerRuleDraft } | { ok: false; errors: string[] } {
   const errors: string[] = [];
   if (!rule || typeof rule !== "object") return { ok: false, errors: ["Rule must be an object."] };
@@ -111,7 +122,7 @@ export function validateRule(rule: unknown): { ok: true; rule: TriggerRuleDraft 
   const cooldown = typeof candidate.cooldownMinutes === "number" && Number.isFinite(candidate.cooldownMinutes) ? Math.max(0, Math.min(1440, Math.round(candidate.cooldownMinutes))) : 30;
   const text = typeof candidate.text === "string" ? candidate.text.slice(0, 400) : "";
   const name = typeof candidate.name === "string" && candidate.name.trim() ? candidate.name.trim().slice(0, 80) : text.slice(0, 60) || "Moment rule";
-  const creativeName = typeof candidate.creativeName === "string" && candidate.creativeName.trim() ? candidate.creativeName.trim().slice(0, 80) : null;
+  const creativeName = typeof candidate.creativeName === "string" ? adName(candidate.creativeName) : null;
   if (errors.length) return { ok: false, errors };
   return { ok: true, rule: { name, text, action: action as TriggerAction, creativeName, conditions: clean, cooldownMinutes: cooldown } };
 }
@@ -173,7 +184,7 @@ export function parseRuleWithPatterns(text: string): { rule: TriggerRuleDraft | 
   if (event) conditions.push({ signal: "event_active", op: "==", value: event[1].toLowerCase() });
 
   const action: TriggerAction = /\b(pause|stop|hide|don'?t show|do not show)\b/i.test(text) ? "pause" : /\b(boost|more often|increase|double)\b/i.test(text) ? "boost" : "show";
-  const creative = text.match(/(?:show|play|run|boost|pause|stop)\s+(?:the|our|my)?\s*(.+?)\s+(?:ad|creative|video|spot)\b/i);
+  const creative = text.match(/(?:show|play|run|boost|pause|stop)\s+(.+?)\s+(?:ad|creative|video|spot)\b/i);
   if (!conditions.length) {
     unmatched.push(text);
     return { rule: null, unmatched };
