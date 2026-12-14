@@ -6,7 +6,7 @@ import {
   aed, aiLabel, myCompanyCheck, askSupport, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
   audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, forecast, replyTicket, screenHealth, sendAd, sendAlert, when,
   type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote, type Forecast,
-  type CampaignPlan, type Country, type PlanResult, type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
+  type CampaignPlan, type Country, type ListingRow, type PlanResult, type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
 } from '@/lib/market-client';
 import { drawVersion, loadImage, shapeGroups, shapeWord, type FitMode, type MadeVersion, type ShapeGroup } from '@/lib/ad-resize';
 import { getPermitsToCheck, openPermitFile, reviewPermit, type PermitToCheck } from '@/lib/governance-client';
@@ -15,6 +15,7 @@ import { ScreenScene } from '@/components/motion';
 import { FreeDaysCalendar, SwapSuggestions } from '@/pages/market-extras';
 import { ApprovalMeter } from '@/components/approval-meter';
 import { WhatChanged } from '@/components/what-changed';
+import { AiLearned } from '@/components/ai-learned';
 import { t, tf } from '@/lib/site-lang';
 
 /**
@@ -150,6 +151,7 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
         <ul className="mt-2 space-y-1.5">{plan.screens.map((s) => <li key={s.id} className="rounded-md bg-muted/30 px-2 py-1.5">
           <div className="flex justify-between gap-2"><b className="truncate">{s.name}</b><span className="shrink-0 text-muted-foreground">{s.area}</span></div>
           <div className="text-[13px] text-muted-foreground">{s.why}</div>
+          {s.learned && <div className="mt-0.5 flex items-start gap-1.5 text-[13px] text-foreground/80" data-testid={`plan-learned-${s.id}`}><Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" /><span>{s.learned}</span></div>}
         </li>)}</ul>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button type="button" className="rounded-lg border border-primary/50 px-3 py-1.5 text-[14px] font-semibold text-primary hover:bg-primary/10" onClick={() => { onUse(plan, result); setUsed(plan.id); }} data-testid={`button-use-${plan.id}`}>{t('Use this plan')}</button>
@@ -953,15 +955,25 @@ function HourBars({ title, hours, currency }: { title: string; hours: HourPrice[
 
 export function PricingAiPage() {
   const [form, setForm] = useState({ category: 'Retail / Indoor', location: '', footfall: 15000, resolution: '1920x1080' });
+  // The screen being priced, if it is one already listed: its bookings add a price idea.
+  const [screens, setScreens] = useState<ListingRow[]>([]);
+  const [screenId, setScreenId] = useState('');
+  const fill = (row: ListingRow, onlyIfEmpty = false) => {
+    const venue = (row.venue || '').toLowerCase();
+    const category = /airport/.test(venue) ? 'Airport' : /metro|transit/.test(venue) ? 'Transit / Metro' : /mall/.test(venue) ? 'Mall' : /office/.test(venue) ? 'Office / Business' : /road|outdoor|plaza/.test(venue) ? 'Outdoor / Roadside' : 'Retail / Indoor';
+    setForm((f) => (onlyIfEmpty && f.location ? f : { ...f, category, location: row.area, footfall: row.reach?.dailyViews ?? f.footfall }));
+  };
   // Start from the owner's newest screen, so the area and audience are theirs.
   useEffect(() => {
     let live = true;
-    listListings().then(({ screens }) => {
-      const last = screens[screens.length - 1];
-      if (!live || !last) return;
-      const venue = (last.venue || '').toLowerCase();
-      const category = /airport/.test(venue) ? 'Airport' : /metro|transit/.test(venue) ? 'Transit / Metro' : /mall/.test(venue) ? 'Mall' : /office/.test(venue) ? 'Office / Business' : /road|outdoor|plaza/.test(venue) ? 'Outdoor / Roadside' : 'Retail / Indoor';
-      setForm((f) => (f.location ? f : { ...f, category, location: last.area, footfall: last.reach?.dailyViews ?? f.footfall }));
+    listListings().then(({ screens: rows }) => {
+      if (!live) return;
+      const mine = rows.filter((row) => row.listing);
+      setScreens(mine);
+      const last = mine[mine.length - 1];
+      if (last) setScreenId((id) => id || last.screenId);
+      const start = last ?? rows[rows.length - 1];
+      if (start) fill(start, true);
     }).catch(() => {});
     return () => { live = false; };
   }, []);
@@ -970,7 +982,7 @@ export function PricingAiPage() {
   const [error, setError] = useState('');
   const run = async () => {
     setBusy(true); setError('');
-    try { setResult(await hourlyPricing(form)); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Pricing failed')); } finally { setBusy(false); }
+    try { setResult(await hourlyPricing({ ...form, ...(screenId ? { screenId } : {}) })); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Pricing failed')); } finally { setBusy(false); }
   };
   const bands = (hours: HourPrice[], band: HourPrice['band']) => {
     const picked = hours.filter((h) => h.band === band);
@@ -978,6 +990,10 @@ export function PricingAiPage() {
   };
   return <Page testId="pricing-ai" title={t('AI pricing')} intro={t('Get a fair price for every hour. You set the final price.')}>
     <section className={`${card} grid gap-3 sm:grid-cols-[1fr_1fr_140px_140px_auto] sm:items-end`}>
+      {screens.length > 0 && <div className="sm:col-span-full"><label className={label} htmlFor="pricing-screen">{t('Screen')}</label><select id="pricing-screen" className={field} value={screenId} onChange={(e) => { setScreenId(e.target.value); setResult(null); const row = screens.find((s) => s.screenId === e.target.value); if (row) fill(row); }} data-testid="select-pricing-screen">
+        <option value="">{t('A new screen, not listed yet')}</option>
+        {screens.map((s) => <option key={s.screenId} value={s.screenId}>{s.name} · {s.area}</option>)}
+      </select></div>}
       <div><span className={label}>{t('Type of place')}</span><select className={field} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{['Retail / Indoor', 'Mall', 'Transit / Metro', 'Airport', 'Office / Business', 'Fitness / Gym', 'Luxury / Premium', 'Outdoor / Roadside'].map((c) => <option key={c} value={c}>{t(c)}</option>)}</select></div>
       <div><span className={label}>{t('Area')}</span><input className={field} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} maxLength={80} /></div>
       <div><span className={label}>{t('People per day')}</span><input type="number" min={0} className={field} value={form.footfall} onChange={(e) => setForm({ ...form, footfall: Number(e.target.value) })} /></div>
@@ -996,12 +1012,21 @@ export function PricingAiPage() {
         <HourBars title={t('Saturday and Sunday')} hours={result.weekend} currency={result.currency ?? 'AED'} />
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground"><span><i className="me-1 inline-block h-2 w-3 rounded bg-primary" />{t('Busy')}</span><span><i className="me-1 inline-block h-2 w-3 rounded bg-primary/55" />{t('Normal')}</span><span><i className="me-1 inline-block h-2 w-3 rounded bg-primary/25" />{t('Quiet')}</span></div>
       </section>
+      {result.priceHint && <section className={`${card} flex items-start gap-3`} data-testid="pricing-hint">
+        <Sparkles size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+        <div className="min-w-0 space-y-1">
+          <div className="text-[13px] font-medium text-muted-foreground">{t('Daily price, from this screen\'s bookings')}</div>
+          <p className="text-[14px] leading-6">{result.priceHint.text}</p>
+          <p className="text-[13px] text-muted-foreground">{t('This is a suggestion. Your price stays as it is until you change it.')}</p>
+        </div>
+      </section>}
       <section className={card}>
         <p className="text-[13px] leading-6">{result.explanation}</p>
         <ul className="mt-3 space-y-1 text-[14px] text-muted-foreground">{result.floor.adjustments.map((a) => <li key={a}>• {a}</li>)}</ul>
         <div className="mt-3 text-[13px] text-muted-foreground">{result.note} {t(aiLabel(result.ai))}</div>
       </section>
     </>}
+    <AiLearned />
   </Page>;
 }
 

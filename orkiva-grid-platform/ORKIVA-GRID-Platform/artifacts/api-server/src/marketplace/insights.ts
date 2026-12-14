@@ -1,7 +1,7 @@
 import type { SessionClaims } from "../auth/session";
 import { aiConfigured, askForJson, rulesTrace } from "../ai/gateway";
 import { aiBudgetLeft } from "../ai/budget";
-import { family, suggestFloorPrice, type ScreenDraft } from "../ai/pricing";
+import { family, suggestFloorPrice, type DemandSignal, type ScreenDraft } from "../ai/pricing";
 import { loadInventory } from "../ai/inventory-source";
 import type { AiTrace } from "../ai/types";
 import { governanceStore, type ApprovalRecord, type PlayTotal, type ScreenRecord } from "../governance/store";
@@ -19,6 +19,7 @@ import { PROFILES, weekendDays } from "./footfall";
 import { gramsPerThousand, gridFactor, powerOf } from "./carbon";
 import { COUNTRIES, countryOr, type Country } from "./countries";
 import { regulatorCountries } from "./regulators";
+import { priceHint, trackRecords, type PriceHint } from "./learning";
 
 /**
  * Plain numbers for each space: reports for the regulator, results for
@@ -403,9 +404,23 @@ export async function hourlyPricing(session: SessionClaims, input: Record<string
   const mostOwn = own.length ? [...own.reduce((m, sc) => m.set(sc.country, (m.get(sc.country) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1])[0]![0] : "AE";
   const country: Country = typeof input.country === "string" && input.country in COUNTRIES ? input.country as Country : countryOr(mostOwn);
   const currency = COUNTRIES[country].currency;
+  // Pricing one of the owner's own screens: how often it was booked lately nudges the floor, and a price hint comes back.
+  let demand: DemandSignal | undefined;
+  let hint: PriceHint | null = null;
+  if (input.screenId !== undefined && input.screenId !== null && input.screenId !== "") {
+    if (typeof input.screenId !== "string" || !/^[\w-]{1,40}$/.test(input.screenId)) throw new GovernanceError(422, "SCREEN_INVALID", "That screen id is not valid. Pick a screen from the list.");
+    const screen = screens.find((row) => row.id === input.screenId);
+    if (!screen || (spaceOf(session) === "owners" && screen.ownerOrganizationId !== session.organizationId)) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
+    const record = (await trackRecords()).get(screen.id);
+    if (record && record.bookedShare !== null) {
+      demand = { bookedShare: record.bookedShare, confidence: record.confidence, days: record.days, bookings: record.bookings };
+      const listing = (await recordStore().get<Listing>("listing", screen.id))?.data;
+      hint = priceHint(record, listing?.dailyAed ?? null, COUNTRIES[countryOr(listing?.country ?? screen.country)].currency);
+    }
+  }
   const listed = await marketComparables(screens, country);
   const inventory = country === "AE" ? (await loadInventory()).screens : [];
-  const floor = suggestFloorPrice(draft, [...listed, ...inventory]);
+  const floor = suggestFloorPrice(draft, [...listed, ...inventory], demand);
   floor.adjustments = floor.adjustments.map((line) => line.replace(/\bAED\b/g, currency));
   const kind = family(draft.category);
   const profile = PROFILES[kind] ?? PROFILES["indoor"]!;
@@ -436,6 +451,7 @@ export async function hourlyPricing(session: SessionClaims, input: Record<string
     weekend: hourlyPrices(floor.suggestedCpm, profile.weekend, applied),
     adjustPercent: applied,
     explanation,
+    priceHint: hint,
     note: "These are suggestions. You set the final prices.",
     ai: trace,
   };

@@ -193,8 +193,33 @@ export type Pricing = {
   country?: string; currency?: string;
   venueType: string; floor: { suggestedCpm: number; rangeLow: number; rangeHigh: number; adjustments: string[]; basis: string; comparables: Array<{ id: string; name: string; location: string; cpm: number; footfall: number }> };
   weekday: HourPrice[]; weekend: HourPrice[]; adjustPercent: { peak: number; normal: number; quiet: number }; explanation: string; note: string; ai: AiTrace;
+  /** With a screenId: what the screen's bookings say about its daily price. A suggestion only. */
+  priceHint?: PriceHint | null;
 };
-export const hourlyPricing = (input: { category: string; location: string; footfall: number; resolution?: string }) => post<Pricing>('/api/market/pricing', input);
+export const hourlyPricing = (input: { category: string; location: string; footfall: number; resolution?: string; screenId?: string }) => post<Pricing>('/api/market/pricing', input);
+
+// ------------------------------------------------------------------ what the AI learned from bookings and plays
+
+export type Confidence = 'none' | 'low' | 'medium' | 'high';
+export type PriceHint = { kind: 'raise' | 'lower' | 'keep' | 'wait'; low: number | null; high: number | null; currency: string; text: string };
+export type LearnedScreen = {
+  id: string; name: string; area: string; days: number; bookings: number; brands: number; rebookers: number; rebookRate: number | null;
+  bookedDays: number; bookedShare: number | null; playedBookings: number; expectedPlays: number; deliveredPlays: number; deliveryDays: number;
+  deliveryRate: number | null; violations: number; audienceRatio: number | null; countedDays: number;
+  confidence: Confidence; deliveryConfidence: Confidence; score: number;
+  dailyPrice: number | null; currency: string; lessons: string[]; priceHint: PriceHint | null;
+};
+export type LearnedPlatform = {
+  screens: number; byConfidence: Record<Confidence, number>; enoughData: number; averageDelivery: number | null;
+  counters: { screens: number; ratio: number | null }; busy: number; quiet: number; violations: number;
+};
+type LearningBase = { windowDays: number; updatedAt: string; howUsed: string[]; note: string; summary: string };
+export type AiLearning =
+  | (LearningBase & { space: 'owners' | 'team'; screens: LearnedScreen[]; platform?: undefined; lessons?: undefined })
+  | (LearningBase & { space: 'brands'; lessons: string[]; screens: Array<{ id: string; name: string; area: string; confidence: Confidence; points: number; line: string }>; platform: { screens: number; enoughData: number; averageDelivery: number | null } })
+  | (LearningBase & { space: 'team' | 'government'; platform: LearnedPlatform; lessons: string[]; screens?: undefined });
+/** What ORKIVA's own AI learned from the last 90 days of bookings and plays. Owners see their screens; the team and regulators a summary. */
+export const aiLearning = (screenId?: string) => request<AiLearning>(`/api/ai/learning${screenId ? `?screenId=${encodeURIComponent(screenId)}` : ''}`);
 
 export type AskAnswer = { space: Space; answer: string; actions: Array<{ id: string; label: string; path: string }>; ai: AiTrace };
 export const askOrkiva = (question: string) => post<AskAnswer>('/api/market/ask', { question });
@@ -246,7 +271,7 @@ export type PlannerAsk = {
   product: string; ageMin: number | null; ageMax: number | null; interests: string[]; places: NearbyTag[]; country: Country;
   budget: number | null; days: number; startOn: string; hours: { start: string; end: string } | null; cities: string[]; blocked: string | null; notes: string[];
 };
-export type PlannedScreen = { id: string; name: string; area: string; venue: string; owner: string; places: string[]; why: string; dailyViews: number | null; dailyPrice: number; currency: string; score: number };
+export type PlannedScreen = { id: string; name: string; area: string; venue: string; owner: string; places: string[]; why: string; dailyViews: number | null; dailyPrice: number; currency: string; score: number; /** What past bookings and plays said about this screen, when they moved its rank. */ learned?: string };
 export type CampaignPlan = { id: 'best' | 'reach' | 'starter'; name: string; summary: string; screens: PlannedScreen[]; quote: Quote };
 export type PlanResult = { ask: PlannerAsk; trace: AiTrace; placeLabels: Record<string, string>; plans: CampaignPlan[]; considered: number; message: string | null };
 /** The AI planner: a brand describes the product, audience, budget and country in plain words, and gets screens across the country that fit. */
@@ -258,6 +283,8 @@ export type ForecastScreen = {
   peopleInHours: number; share: number; shareIfNoMoreBook: number; otherAds: number; slots: number;
   playsPerDay: number | null; spotSeconds: number | null; viewsPerDay: number; views: number;
   watts: number; powerBasis: 'owner' | 'size' | 'typical' | 'unlit'; kWh: number; kgCo2e: number;
+  /** Share of booked plays the screen played before, when the forecast used it. */
+  pastDelivery?: number | null;
 };
 export type Forecast = {
   days: number; country: string; currency: string;
