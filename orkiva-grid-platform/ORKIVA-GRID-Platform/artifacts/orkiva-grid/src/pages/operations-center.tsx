@@ -19,6 +19,7 @@ import {
   resolveSupportTicket,
 } from "@/lib/screenos-client";
 import { useWorkspace } from "@/lib/workspace-context";
+import { fmtDate } from "@/lib/dates";
 
 const cn = (...classes: Array<string | false | undefined>) =>
   classes.filter(Boolean).join(" ");
@@ -152,7 +153,7 @@ export function OperationsCenter() {
                   {item.detail}
                 </p>
                 <div className="mt-2 text-[12px] text-muted-foreground">
-                  {item.id} · {new Date(item.createdAt).toLocaleDateString()} ·{" "}
+                  {item.id} · {fmtDate(item.createdAt)} ·{" "}
                   {item.requester}
                 </div>
               </div>

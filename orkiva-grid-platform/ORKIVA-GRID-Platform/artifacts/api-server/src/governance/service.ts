@@ -9,6 +9,7 @@ import { liveValues, momentWeight, readLiveLine, readMoment, signalsIfNeeded } f
 import { isCountry, signalPlaceOf, type Country } from "../marketplace/countries";
 import { recordStore } from "../marketplace/records";
 import { qrRows, shortLinkFor } from "../marketplace/links";
+import { arabicOf, readArabicNames } from "../marketplace/place-names";
 import { fileFor, playBlockedReason, sha256Hex, signApproval, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
 
 /**
@@ -111,7 +112,7 @@ export function readPermitFile(input: unknown): Omit<PermitFile, "screenId" | "u
   if (!bytes.length || bytes.length > MAX_MEDIA_BYTES) throw new GovernanceError(413, "PERMIT_FILE_SIZE", "The permit file must be under 8 MB");
   const isPdf = bytes.subarray(0, 5).toString("latin1") === "%PDF-";
   if (mime === "application/pdf" ? !isPdf : !contentMatchesType(bytes, mime))
-    throw new GovernanceError(415, "PERMIT_FILE_CONTENT", "The file's contents don't match its type. Send a real PDF or photo");
+    throw new GovernanceError(415, "PERMIT_FILE_CONTENT", "The file's contents don't match its type. Send a real PDF or photo.");
   const extension = mime === "application/pdf" ? "pdf" : mime.split("/")[1]!.replace("jpeg", "jpg");
   const base = clean(value.name, 120).replace(/[^\p{L}\p{N} ._()-]/gu, "").replace(/\.[a-z0-9]{2,5}$/i, "").trim() || "permit";
   return { fileName: `${base.slice(0, 90)}.${extension}`, mime: mime as PermitFile["mime"], sha256: sha256Hex(bytes), size: bytes.length, bytes };
@@ -123,6 +124,8 @@ async function storePermitFile(session: SessionClaims, screenId: string, file: O
 }
 
 export type ScreenView = Omit<ScreenRecord, "deviceSecretHash"> & {
+  /** What the owner typed in Arabic; nameAr, areaAr and venueAr above also fill in ORKIVA's built-in Arabic. */
+  ownArabic: { nameAr: string | null; areaAr: string | null; venueAr: string | null };
   online: boolean;
   /** unchecked: waiting for a government reviewer; refused: the reviewer turned the permit down. */
   permitStatus: "valid" | "expired" | "missing" | "unchecked" | "refused";
@@ -158,7 +161,9 @@ export function screenView(screen: ScreenRecord, approvals: ApprovalRecord[], no
   const { deviceSecretHash: _secret, ...rest } = screen;
   const online = Boolean(screen.lastSeenAt && now.getTime() - Date.parse(screen.lastSeenAt) < ONLINE_WINDOW_MS);
   const activeApprovals = approvals.filter((a) => a.status === "active" && a.claims.screens.includes(screen.id) && Date.parse(a.claims.validTo) > now.getTime()).length;
-  return { ...rest, online, permitStatus: permitStatus(screen, now), activeApprovals };
+  // The owner's own Arabic, which the owner edits, and what Arabic pages show (with ORKIVA's built-in area and venue).
+  const own = { nameAr: screen.nameAr ?? null, areaAr: screen.areaAr ?? null, venueAr: screen.venueAr ?? null };
+  return { ...rest, ...arabicOf(screen), ownArabic: own, online, permitStatus: permitStatus(screen, now), activeApprovals };
 }
 
 /** The regulator sees everything; ORKIVA's own staff can watch but not act. A brand's or owner's staff see only their own. */
@@ -184,6 +189,7 @@ export async function registerScreen(session: SessionClaims, input: Record<strin
   const permitRef = clean(input.permitRef, 80) || null;
   const permitExpiresOn = clean(input.permitExpiresOn, 10) || null;
   if (!name || !area) throw new GovernanceError(422, "SCREEN_FIELDS_REQUIRED", "A screen needs a name and an area");
+  const arabic = readArabicNames(input);
   if (permitExpiresOn && !/^\d{4}-\d{2}-\d{2}$/.test(permitExpiresOn)) throw new GovernanceError(422, "PERMIT_DATE_INVALID", "Permit expiry must be a date like 2027-06-30");
   if (Boolean(permitRef) !== Boolean(permitExpiresOn)) throw new GovernanceError(422, "PERMIT_INCOMPLETE", "Give both the permit number and its expiry date, or neither");
   const country: Country = input.country === undefined || input.country === "" ? "AE" : isCountry(input.country) ? input.country : (() => { throw new GovernanceError(422, "COUNTRY_INVALID", "Pick the UAE, Saudi Arabia or Qatar"); })();
@@ -207,6 +213,7 @@ export async function registerScreen(session: SessionClaims, input: Record<strin
       ? { permitReview: "accepted" as const, permitReviewedAt: new Date().toISOString(), permitReviewedBy: session.sub, permitReviewNote: null }
       : { permitReview: "pending" as const, permitReviewedAt: null, permitReviewedBy: null, permitReviewNote: null }),
     country,
+    nameAr: arabic.nameAr ?? null, areaAr: arabic.areaAr ?? null, venueAr: arabic.venueAr ?? null,
   };
   await governanceStore().insertScreen(screen);
   if (file) await storePermitFile(session, screen.id, file);
@@ -255,7 +262,7 @@ export async function uploadCreative(session: SessionClaims, input: Record<strin
   const bytes = Buffer.from(match[2]!.replace(/\s/g, ""), "base64");
   if (!bytes.length || bytes.length > MAX_MEDIA_BYTES) throw new GovernanceError(413, "CREATIVE_SIZE", "The file must be between 1 byte and 8 MB");
   if (!contentMatchesType(bytes, mime)) {
-    throw new GovernanceError(415, "CREATIVE_CONTENT", "The file's contents don't match its type. Send a real PNG, JPEG, WebP, MP4 or WebM file");
+    throw new GovernanceError(415, "CREATIVE_CONTENT", "The file's contents don't match its type. Send a real PNG, JPEG, WebP, MP4 or WebM file.");
   }
   const creative = {
     id: `cre-${randomBytes(6).toString("hex")}`, title, mime, sha256: sha256Hex(bytes), bytes,
@@ -278,7 +285,7 @@ export async function issueApproval(session: SessionClaims, input: Record<string
   const now = new Date();
   for (const id of screenIds) {
     const screen = await store.getScreen(id);
-    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", `Screen ${id} is not registered`);
+    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", "That screen is not registered");
     const permit = permitStatus(screen, now);
     if (permit !== "valid") throw new GovernanceError(422, "SCREEN_PERMIT", `Screen ${screen.name} has ${permit === "expired" ? "an expired" : "no"} permit`);
   }

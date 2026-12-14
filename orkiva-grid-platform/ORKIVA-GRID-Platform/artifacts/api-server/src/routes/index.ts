@@ -8,12 +8,14 @@ import publicRouter from "./public";
 import aiRouter from "./ai";
 import governanceRouter from "./governance";
 import marketplaceRouter from "./marketplace";
+import emailAdminRouter from "./email-admin";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(authRouter);
 router.use(accountsRouter);
+router.use(emailAdminRouter);
 router.use(publicRouter);
 router.use(gridRouter);
 router.use(screenosRouter);

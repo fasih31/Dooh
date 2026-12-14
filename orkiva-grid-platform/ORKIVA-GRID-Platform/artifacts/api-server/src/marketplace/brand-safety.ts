@@ -2,6 +2,7 @@ import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { governanceStore } from "../governance/store";
 import { detailsOf, isPrinted, type Listing, type ScreenDetails } from "./commerce";
+import { checkArabicText, hasArabic } from "./arabic-text";
 import { countryOr, type Country } from "./countries";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
@@ -285,8 +286,13 @@ export async function checkAd(input: { screens: string[]; text: string; media?: 
     const adWords = text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
     if (ROADSIDE.test(screen.venue) && adWords > 7)
       addTo(findings, { id: "roadside-words", level: "tip", from: "screen", title: "Many words for a roadside screen", detail: `Drivers read about seven words in a glance; your ad has about ${adWords}. Keep the brand and one message.` }, screen);
-    if ((screen.country === "AE" || screen.country === "SA") && /[A-Za-z]{3,}/.test(text) && !/[؀-ۿ]/.test(text))
+    if ((screen.country === "AE" || screen.country === "SA") && /[A-Za-z]{3,}/.test(text) && !hasArabic(text))
       addTo(findings, { id: "arabic", level: "fix", from: "country", title: "No Arabic words", detail: "Approvers in the UAE and Saudi Arabia usually ask for the message in Arabic too. Add an Arabic line, or tell us the Arabic text on the picture." }, screen);
+  }
+
+  // Broken Arabic is checked once for the ad and applies to every picked screen.
+  if (screens.length) for (const issue of checkArabicText(text)) {
+    for (const screen of screens) addTo(findings, { id: issue.id, level: issue.level, from: "country", title: issue.title, detail: issue.detail, matched: issue.matched }, screen);
   }
 
   const order: Record<CheckLevel, number> = { blocked: 0, fix: 1, tip: 2 };

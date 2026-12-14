@@ -39,7 +39,7 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 
 export type ScreenCheck = {
-  screenId: string; screenName: string; printed: boolean;
+  screenId: string; screenName: string; screenNameAr?: string | null; printed: boolean;
   daysChecked: number; daysPlayed: number; plays: number; usualPlays: number | null;
   darkDays: string[]; shortDays: string[]; pausedOn: string | null;
   suggestedAed: number; note: string;
@@ -111,7 +111,7 @@ export async function checkInvoicePlays(invoice: Invoice, at = new Date()): Prom
     const printed = line.format === "printed";
     const paused = invoice.paused?.[line.screenId];
     const pausedOn = paused ? localDate(Date.parse(paused.at), country) : null;
-    const base = { screenId: line.screenId, screenName: line.screenName, printed, pausedOn };
+    const base = { screenId: line.screenId, screenName: line.screenName, screenNameAr: line.screenNameAr ?? null, printed, pausedOn };
     if (printed) {
       return { ...base, daysChecked: 0, daysPlayed: 0, plays: 0, usualPlays: null, darkDays: [], shortDays: [], suggestedAed: 0, note: "A printed billboard has no player, so check its install photo instead." };
     }
@@ -130,7 +130,7 @@ export async function checkInvoicePlays(invoice: Invoice, at = new Date()): Prom
     const note = !judged.length
       ? (pausedOn && pausedOn <= firstDay ? "Paused before it started." : "No whole day has passed yet.")
       : !darkDays.length && !shortDays.length
-        ? `Played on every day checked${usual === null ? "" : `, about ${Math.round(usual)} plays a day`}.`
+        ? `Played on every day checked${usual === null ? "" : `, about ${Math.round(usual)} ${Math.round(usual) === 1 ? "play" : "plays"} a day`}.`
         : [
           darkDays.length ? `${darkDays.length} ${darkDays.length === 1 ? "day" : "days"} with no plays` : "",
           shortDays.length ? `${shortDays.length} ${shortDays.length === 1 ? "day" : "days"} under half its usual ${Math.round(usual!)} plays` : "",
@@ -145,7 +145,9 @@ export async function checkInvoicePlays(invoice: Invoice, at = new Date()): Prom
   const summary = !checked
     ? "No whole day of this ad has passed yet, so there are no play records to judge."
     : !dark && !short
-      ? `The play records show the ad played on every screen on all ${checked} screen days checked.`
+      ? checked === 1
+        ? "The play records show the ad played on the 1 screen day checked."
+        : `The play records show the ad played on every screen on all ${checked} screen days checked.`
       : `The play records show ${dark} screen ${dark === 1 ? "day" : "days"} with no plays and ${short} short ${short === 1 ? "day" : "days"}, out of ${checked} checked.`;
   return {
     currency, checkedAt: at.toISOString(), checkedThrough: days.at(-1) ?? null,

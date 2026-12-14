@@ -23,7 +23,8 @@ import type { Country } from "./countries";
 export type Field =
   | "name" | "area" | "venue" | "country" | "building" | "street" | "latitude" | "longitude" | "coordinates"
   | "dailyAed" | "weeklyPrice" | "monthlyPrice" | "slots" | "format" | "widthM" | "heightM" | "size" | "resolution"
-  | "openFrom" | "openTo" | "hours" | "spotSeconds" | "permitRef" | "permitExpiresOn";
+  | "openFrom" | "openTo" | "hours" | "spotSeconds" | "permitRef" | "permitExpiresOn"
+  | "nameAr" | "areaAr" | "venueAr";
 
 /** Column names owners use for each field, after normalising (lower case, no punctuation, no units in brackets). */
 export const COLUMNS: Record<Field, string[]> = {
@@ -50,6 +51,9 @@ export const COLUMNS: Record<Field, string[]> = {
   hours: ["hours", "operating hours", "opening hours", "on hours", "timings", "working hours", "schedule", "ساعات التشغيل", "الساعات"],
   spotSeconds: ["spot seconds", "ad length", "spot_seconds", "seconds", "spot length", "spot duration", "ad duration", "duration", "slot length", "مدة الإعلان", "مدة الاعلان"],
   permitRef: ["permit number", "permit", "permit_number", "permit ref", "permit no", "licence", "license", "licence number", "license number", "licence no", "license no", "approval number", "رقم التصريح", "التصريح", "الترخيص", "رقم الترخيص"],
+  nameAr: ["arabic name", "name arabic", "name ar", "name in arabic", "screen name arabic", "screen name ar", "arabic screen name", "الاسم بالعربية", "الاسم بالعربي", "الاسم العربي", "اسم الشاشة بالعربية", "اسم الشاشة بالعربي"],
+  areaAr: ["arabic area", "area arabic", "area ar", "area in arabic", "المنطقة بالعربية", "المنطقة بالعربي"],
+  venueAr: ["arabic venue", "venue arabic", "venue ar", "venue in arabic", "arabic address", "address arabic", "address ar", "المكان بالعربية", "المكان بالعربي", "العنوان بالعربية", "العنوان بالعربي"],
   permitExpiresOn: ["permit expiry", "permit expires", "permit_expiry", "permit expiry date", "expiry", "expiry date", "expires", "licence expiry", "license expiry", "valid until", "permit valid until", "انتهاء التصريح", "تاريخ الانتهاء", "تاريخ انتهاء التصريح"],
 };
 
@@ -59,6 +63,7 @@ export const FIELD_WORDS: Record<Field, string> = {
   weeklyPrice: "Price per week", monthlyPrice: "Price per month", slots: "Ads at once", format: "Format",
   widthM: "Width", heightM: "Height", size: "Width and height", resolution: "Resolution", openFrom: "On from", openTo: "Off at",
   hours: "Hours on", spotSeconds: "Ad length", permitRef: "Permit number", permitExpiresOn: "Permit expiry",
+  nameAr: "Arabic name", areaAr: "Arabic area", venueAr: "Arabic address or venue",
 };
 
 /** Lower case, Western digits, no punctuation, and units in brackets taken out (they're kept as a hint). */

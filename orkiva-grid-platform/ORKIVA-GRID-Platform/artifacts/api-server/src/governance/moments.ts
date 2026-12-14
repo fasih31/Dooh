@@ -50,7 +50,7 @@ export function readLiveLine(input: unknown): LiveLine | undefined {
   for (const match of template.matchAll(TOKEN)) {
     tokens += 1;
     const [, name, target] = match;
-    if (!LIVE_TOKENS.includes(name as (typeof LIVE_TOKENS)[number])) throw new GovernanceError(422, "LIVE_TOKEN_UNKNOWN", `{${name}} isn't a live value. Use ${LIVE_TOKENS.map((t) => `{${t}}`).join(", ")}.`);
+    if (!LIVE_TOKENS.includes(name as (typeof LIVE_TOKENS)[number])) throw new GovernanceError(422, "LIVE_TOKEN_UNKNOWN", `{${name}} isn't a live value. Use ${LIVE_TOKENS.slice(0, -1).map((t) => `{${t}}`).join(", ")} or {${LIVE_TOKENS[LIVE_TOKENS.length - 1]}}.`);
     if ((name === "countdown" || name === "days_to") && (!target || Number.isNaN(Date.parse(name === "days_to" ? `${target.slice(0, 10)}T00:00:00+04:00` : `${target}+04:00`))))
       throw new GovernanceError(422, "LIVE_TOKEN_TARGET", `{${name}} needs a date, like {${name}:2026-12-31${name === "countdown" ? "T23:59" : ""}}`);
   }

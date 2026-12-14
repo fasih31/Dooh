@@ -1,4 +1,5 @@
 import type { SessionClaims } from "../auth/session";
+import { arabicOf } from "./place-names";
 import { governanceStore } from "../governance/store";
 import { clean, GovernanceError } from "../governance/service";
 import type { DailyHours } from "../governance/token";
@@ -36,7 +37,7 @@ export type ScreenOption = {
   id: string; name: string; area: string; venue: string; dailyAed: number; currency: string;
   distanceKm: number; dailyViews: number; reasons: string[]; totalAed: number;
 };
-export type Swap = { screenId: string; screenName: string; problem: string; code: string; options: ScreenOption[] };
+export type Swap = { screenId: string; screenName: string; screenNameAr?: string | null; problem: string; code: string; options: ScreenOption[] };
 export type SwapResult = { fits: boolean; problem: string | null; dates: DateOption[]; swaps: Swap[] };
 
 async function tryQuote(screens: string[], from: Date, to: Date, hours: DailyHours | undefined, org: string): Promise<{ quote: Quote } | { code: string; message: string }> {
@@ -82,12 +83,12 @@ function reasonsFor(picked: Bookable, other: Bookable, km: number, sameArea: boo
   reasons.push(sameArea ? (km < 0.5 ? "Same area, a short walk away" : `Same area, ${round1(km)} km away`) : `${round1(km)} km away in ${other.area}`);
   const diff = other.dailyAed - picked.dailyAed;
   if (Math.abs(diff) < Math.max(1, picked.dailyAed * 0.05)) reasons.push("About the same price a day");
-  else reasons.push(`${money(Math.abs(diff), other.currency)} a day ${diff < 0 ? "less" : "more"}`);
+  else reasons.push(`Costs ${money(Math.abs(diff), other.currency)} ${diff < 0 ? "less" : "more"} a day`);
   if (picked.dailyViews > 0 && other.dailyViews > 0) {
     const ratio = other.dailyViews / picked.dailyViews;
     reasons.push(ratio > 1.1 ? `About ${Math.round((ratio - 1) * 100)}% more views a day` : ratio < 0.9 ? `About ${Math.round((1 - ratio) * 100)}% fewer views a day` : "About the same views a day");
   }
-  if (picked.venue.trim().toLowerCase() === other.venue.trim().toLowerCase()) reasons.push(`Also a ${other.venue.trim().toLowerCase()} screen`);
+  if (picked.venue.trim().toLowerCase() === other.venue.trim().toLowerCase()) reasons.push(`Same type of venue: ${other.venue.trim()}`);
   return reasons;
 }
 
@@ -141,7 +142,7 @@ export async function swapsFor(session: SessionClaims, input: Record<string, unk
     if ("quote" in alone || !SWAPPABLE.has(alone.code)) continue;
     const screen = await store.getScreen(id);
     const picked = byId.get(id) ?? (screen ? await describeUnlisted(id) : null);
-    const swap: Swap = { screenId: id, screenName: screen?.name ?? id, problem: alone.message, code: alone.code, options: [] };
+    const swap: Swap = { screenId: id, screenName: screen?.name ?? id, screenNameAr: screen?.nameAr ?? null, problem: alone.message, code: alone.code, options: [] };
     swaps.push(swap);
     if (!picked) continue;
     const ranked = pool
@@ -173,7 +174,7 @@ async function describeUnlisted(id: string): Promise<Bookable | null> {
   const listing = (await getListing(id))?.data ?? null;
   const country = (listing?.country ?? screen.country ?? "AE") as Country;
   return {
-    id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing?.dailyAed ?? 0,
+    id, name: screen.name, area: screen.area, venue: screen.venue, ...arabicOf(screen), owner: screen.ownerOrganizationName, dailyAed: listing?.dailyAed ?? 0,
     slots: listing?.slots ?? 1, latitude: listing?.latitude ?? null, longitude: listing?.longitude ?? null, country, currency: currencyOf(country),
     details: detailsOf(listing), dailyViews: 0, audienceSource: "estimate", cpmAed: null, pricedByViews: false,
   } as unknown as Bookable;

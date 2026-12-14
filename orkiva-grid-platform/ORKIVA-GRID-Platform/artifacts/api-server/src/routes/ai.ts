@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { databaseConfigured } from "@workspace/db";
-import { requireRoles, type SessionClaims } from "../auth/session";
+import { requireRoles, requireSession, type SessionClaims } from "../auth/session";
 import { logger } from "../lib/logger";
 import { inspectAiInput } from "../security/ai-policy";
 import { saveGeneratedPlan } from "../persistence/experience-repository";
@@ -18,6 +18,8 @@ import { readPassportNotes } from "../ai/passport-notes";
 import { BRIEF_SCHEMA, mergeBrief, type ModelBrief } from "../ai/brief-merge";
 import { runContentCheck } from "../ai/content-check";
 import { aiBudgetLeft } from "../ai/budget";
+import { GovernanceError } from "../governance/service";
+import { learningFor } from "../marketplace/learning";
 
 /**
  * AI features 1 to 5. Every route follows the platform rule: the model reads
@@ -91,6 +93,26 @@ router.get("/ai/status", async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+// ---------------------------------------------------------------- what the AI learned
+
+/**
+ * What ORKIVA's built-in AI has learned from real bookings and plays, for the person asking:
+ * owners their own screens, brands counts and rates only, the team and regulators a summary.
+ * Read only; it changes nothing.
+ */
+router.get("/ai/learning", async (req, res, next) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  const screenId = req.query["screenId"];
+  if (Array.isArray(screenId)) return res.status(422).json({ error: "Give one screen at a time", code: "SCREEN_INVALID" });
+  try {
+    return res.json(await learningFor(session, { screenId }));
+  } catch (error) {
+    if (error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code });
+    return next(error);
+  }
+});
+
 // ---------------------------------------------------------------- feature 1: brief to plan
 
 router.post("/ai/brief-plan", async (req, res, next) => {
@@ -135,7 +157,7 @@ router.post("/ai/brief-plan", async (req, res, next) => {
       ai: trace,
     };
     if (databaseConfigured() && plans.length) {
-      await saveGeneratedPlan(session, { objective: structured.objectiveText, market: structured.areas.join(", ") || "UAE", budget: structured.budgetAed, audience: structured.audience || "Not stated", flight: `${structured.flightDays} days${structured.startDate ? ` from ${structured.startDate}` : ""}` }, response);
+      await saveGeneratedPlan(session, { objective: structured.objectiveText, market: structured.areas.join(", ") || "UAE", budget: structured.budgetAed, audience: structured.audience || "Not stated", flight: `${structured.flightDays} ${structured.flightDays === 1 ? "day" : "days"}${structured.startDate ? ` from ${structured.startDate}` : ""}` }, response);
     }
     return res.json(response);
   } catch (error) { return next(error); }

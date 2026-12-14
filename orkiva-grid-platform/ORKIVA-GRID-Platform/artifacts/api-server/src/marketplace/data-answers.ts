@@ -1,4 +1,5 @@
 import type { SessionClaims } from "../auth/session";
+import { builtInAreaArabic, searchable } from "./place-names";
 import { COUNTRIES, type Country } from "./countries";
 import { marketMap } from "./commerce";
 import { governmentReport } from "./insights";
@@ -14,7 +15,7 @@ import { spaceOf } from "./spaces";
  * the person could already see on their own pages.
  */
 
-export type DataScreen = { id: string; name: string; area: string; currency: string; dailyPrice: number | null; dailyViews: number; cpm: number | null; freeSlots: number | null };
+export type DataScreen = { id: string; name: string; area: string; nameAr?: string | null; areaAr?: string | null; currency: string; dailyPrice: number | null; dailyViews: number; cpm: number | null; freeSlots: number | null };
 export type DataAnswer = { answer: string; screens: DataScreen[]; follow?: string };
 
 const COUNTRY_WORDS: Array<[Country, RegExp]> = [
@@ -64,6 +65,9 @@ function areasNamed(text: string, areas: string[]): string[] {
   for (const area of areas) {
     const full = area.toLowerCase();
     if (lower.includes(full)) terms.add(full);
+    // A question in Arabic names the area in Arabic: "مرسى دبي" is Dubai Marina.
+    const arabic = builtInAreaArabic(area);
+    if (arabic && searchable(text).includes(searchable(arabic))) terms.add(full);
     for (const part of full.split(/[^\p{L}\p{N}]+/u)) if (part.length >= 4 && lower.includes(` ${part}`)) terms.add(part);
   }
   return [...terms].sort((a, b) => b.length - a.length);
@@ -78,7 +82,7 @@ export async function dataAnswer(session: SessionClaims, question: string): Prom
     const report = await governmentReport(session, { days: 30 });
     const rows = report.revenue ?? [];
     if (!rows.length) return { answer: "No bookings were paid in the last 30 days, so no government share is due yet.", screens: [] };
-    const lines = rows.map((row) => `${row.countryName}: ${row.bookingsPaid} paid bookings, ${money(row.screenTimeAed, row.currency)} of screen time. The government's share is ${money(row.governmentAed, row.currency)} (${row.governmentPercent}% of the platform fees) plus ${money(row.vatAed, row.currency)} VAT.`);
+    const lines = rows.map((row) => `${row.countryName}: ${row.bookingsPaid} paid ${row.bookingsPaid === 1 ? "booking" : "bookings"}, ${money(row.screenTimeAed, row.currency)} of screen time. The government's share is ${money(row.governmentAed, row.currency)} (${row.governmentPercent}% of the platform fees) plus ${money(row.vatAed, row.currency)} VAT.`);
     return { answer: `In the last 30 days: ${lines.join(" ")}`, screens: [] };
   }
 
@@ -129,13 +133,14 @@ export async function dataAnswer(session: SessionClaims, question: string): Prom
   else sorted.sort((a, b) => b.dailyViews - a.dailyViews);
 
   const top = sorted.slice(0, 3).map((screen) => ({
-    id: screen.id, name: screen.name, area: screen.area, currency: screen.currency,
+    id: screen.id, name: screen.name, area: screen.area, nameAr: screen.nameAr, areaAr: screen.areaAr, currency: screen.currency,
     dailyPrice: screen.dailyAed, dailyViews: screen.dailyViews, cpm: screen.cpmAed, freeSlots: screen.freeSlots,
   }));
   const describe = (screen: DataScreen) => `${screen.name} (${screen.area}), ${money(screen.dailyPrice ?? 0, screen.currency)} a day for about ${views(screen.dailyViews)} views${screen.cpm != null && intent === "value" ? `, ${money(screen.cpm, screen.currency)} per 1,000 views` : ""}`;
   const count = `${rows.length} ${mine}screen${rows.length === 1 ? "" : "s"}${where}`;
   const lead =
     intent === "count" ? `There ${rows.length === 1 ? "is" : "are"} ${count} on the platform.`
+      : rows.length === 1 ? (intent === "free" ? `${count} has free slots tomorrow:` : `I found ${count}:`)
       : intent === "cheapest" ? `Of ${count}, the lowest prices are:`
         : intent === "value" ? `Of ${count}, the best value per 1,000 views is:`
           : intent === "free" ? `${count} have free slots tomorrow. The most seen:`

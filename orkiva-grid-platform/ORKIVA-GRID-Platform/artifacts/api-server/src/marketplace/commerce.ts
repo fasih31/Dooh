@@ -12,11 +12,13 @@ import { buyerFieldsFor } from "./tax-details";
 import { notifyPayment, notifyPayout } from "./notify";
 import { installsPaid } from "./installs";
 import { spaceOf } from "./spaces";
+import { mediaView, screenMediaMap } from "./screen-media";
 import { requireCompanyCheck } from "./company-checks";
 import { activeBlocks, blockOverlapping } from "./availability";
-import { COUNTRIES, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
+import { COUNTRIES, COUNTRY_IN_TEXT, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
 import { brandRateFor, commissionSettings, governmentRateFor, ownerRateFor } from "./commission";
 import { audienceDays, audienceDayTotal, profileFor } from "./footfall";
+import { arabicOf, readArabicName, readArabicNames } from "./place-names";
 import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type ListingAudience, type Reach } from "./audience";
 
 /**
@@ -92,6 +94,8 @@ export type ScreenDetails = {
   lit?: boolean;
   /** The screen's measured average power in watts, when the owner knows it. Used for carbon estimates. */
   powerW?: number | null;
+  /** The owner's own Arabic for the building and street, shown on Arabic pages. */
+  addressAr?: string | null;
 };
 
 export type ScreenFormat = "digital" | "printed";
@@ -110,6 +114,13 @@ function sizeOf(value: unknown, keep: number | null, name: string): number | nul
   return Math.round(metres * 100) / 100;
 }
 
+/** Portrait or landscape: the pixel size decides when it is known, since that is how an ad is shown; otherwise the owner's choice. */
+export function shapeOf(details: Pick<ScreenDetails, "resolution" | "orientation">): ScreenDetails["orientation"] {
+  const m = /^(\d{2,5})x(\d{2,5})$/.exec(details.resolution || "");
+  if (m) return Number(m[1]) >= Number(m[2]) ? "landscape" : "portrait";
+  return details.orientation;
+}
+
 /** Reads the screen details an owner sent, keeping what they didn't send. */
 function readDetails(input: Record<string, unknown>, existing: ScreenDetails): ScreenDetails {
   const text = (key: string, keep: string, max: number) => (input[key] === undefined ? keep : clean(input[key], max));
@@ -119,6 +130,7 @@ function readDetails(input: Record<string, unknown>, existing: ScreenDetails): S
   if (resolution && !/^\d{2,5}x\d{2,5}$/.test(resolution)) throw new GovernanceError(422, "RESOLUTION_INVALID", "Write the resolution like 1920x1080");
   let orientation = input.orientation === undefined ? existing.orientation
     : input.orientation === "landscape" || input.orientation === "portrait" ? input.orientation : null;
+  if (!orientation && resolution) orientation = shapeOf({ resolution, orientation: null });
   if (!orientation && widthM && heightM) orientation = widthM >= heightM ? "landscape" : "portrait";
   let openHours = existing.openHours;
   if (input.openFrom !== undefined || input.openTo !== undefined) {
@@ -144,7 +156,8 @@ function readDetails(input: Record<string, unknown>, existing: ScreenDetails): S
       powerW = Math.round(watts);
     }
   }
-  const base = { building: text("building", existing.building, 120), street: text("street", existing.street, 120), widthM, heightM, resolution, orientation, openHours, spotSeconds, nearby, format, ...(powerW ? { powerW } : {}) };
+  const addressAr = input.addressAr === undefined ? existing.addressAr ?? null : readArabicName(input.addressAr, "addressAr") ?? null;
+  const base = { building: text("building", existing.building, 120), street: text("street", existing.street, 120), widthM, heightM, resolution, orientation, openHours, spotSeconds, nearby, format, ...(powerW ? { powerW } : {}), ...(addressAr ? { addressAr } : {}) };
   if (format !== "printed") return base;
   // A printed board is on all day and shows one poster: no hours, no rotation length.
   const whole = (key: "printAed" | "minDays" | "leadDays", min: number, max: number, problem: string) => {
@@ -210,8 +223,8 @@ export function checkListingInput(input: Record<string, unknown>) {
   const lat = input.latitude === undefined || input.latitude === null || input.latitude === "" ? null : Number(input.latitude);
   const lng = input.longitude === undefined || input.longitude === null || input.longitude === "" ? null : Number(input.longitude);
   if ((lat === null) !== (lng === null)) throw new GovernanceError(422, "PLACE_INCOMPLETE", "Give both latitude and longitude, or neither");
-  if (lat !== null && lng !== null && !insideCountry(country, lat, lng)) throw new GovernanceError(422, "PLACE_OUTSIDE_COUNTRY", `That point is outside ${place.name}`);
-  if (country !== "AE" && lat === null) throw new GovernanceError(422, "PLACE_NEEDED", `Give the latitude and longitude for a screen in ${place.name}`);
+  if (lat !== null && lng !== null && !insideCountry(country, lat, lng)) throw new GovernanceError(422, "PLACE_OUTSIDE_COUNTRY", `That point is outside ${COUNTRY_IN_TEXT[country]}`);
+  if (country !== "AE" && lat === null) throw new GovernanceError(422, "PLACE_NEEDED", `Give the latitude and longitude for a screen in ${COUNTRY_IN_TEXT[country]}`);
   const details = readDetails(input, noDetails);
   const slots = isPrinted(details) ? 1 : input.slots === undefined || input.slots === "" ? 6 : Math.round(Number(input.slots));
   if (!Number.isFinite(slots) || slots < 1 || slots > 20) throw new GovernanceError(422, "SLOTS_INVALID", "A screen can rotate between 1 and 20 ads");
@@ -227,6 +240,8 @@ export async function getListing(screenId: string) {
 export async function setListing(session: SessionClaims, screenId: string, input: Record<string, unknown>): Promise<StoredRecord<Listing>> {
   const screen = await governanceStore().getScreen(clean(screenId, 20));
   if (!screen || !canManageScreen(session, screen)) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
+  // Arabic names sent with the listing are checked before anything is saved.
+  const arabic = readArabicNames(input);
   const existing = await getListing(screen.id);
   let slots = input.slots === undefined ? existing?.data.slots ?? 6 : Math.round(Number(input.slots));
   if (!Number.isFinite(slots) || slots < 1 || slots > 20) throw new GovernanceError(422, "SLOTS_INVALID", "A screen can rotate between 1 and 20 ads");
@@ -239,7 +254,7 @@ export async function setListing(session: SessionClaims, screenId: string, input
     const lat = input.latitude === null || input.latitude === "" ? null : Number(input.latitude);
     const lng = input.longitude === null || input.longitude === "" ? null : Number(input.longitude);
     if ((lat === null) !== (lng === null)) throw new GovernanceError(422, "PLACE_INCOMPLETE", "Give both latitude and longitude, or neither");
-    if (lat !== null && lng !== null && !insideCountry(country, lat, lng)) throw new GovernanceError(422, country === "AE" ? "PLACE_OUTSIDE_UAE" : "PLACE_OUTSIDE_COUNTRY", `That point is outside ${country === "AE" ? "the UAE" : place.name}`);
+    if (lat !== null && lng !== null && !insideCountry(country, lat, lng)) throw new GovernanceError(422, country === "AE" ? "PLACE_OUTSIDE_UAE" : "PLACE_OUTSIDE_COUNTRY", `That point is outside ${COUNTRY_IN_TEXT[country]}`);
     latitude = lat === null ? null : round6(lat);
     longitude = lng === null ? null : round6(lng!);
   }
@@ -262,10 +277,10 @@ export async function setListing(session: SessionClaims, screenId: string, input
   } else dailyAed = input.dailyAed === undefined && existing ? existing.data.dailyAed : Math.round(Number(input.dailyAed));
   if (!Number.isFinite(dailyAed) || dailyAed < 10 || dailyAed > 100_000) throw new GovernanceError(422, "PRICE_INVALID", `Set a price per day between ${place.currency} 10 and ${place.currency} 100,000`);
   if (latitude !== null && longitude !== null && !insideCountry(country, latitude, longitude))
-    throw new GovernanceError(422, "PLACE_OUTSIDE_COUNTRY", `The pin on the map is outside ${place.name}. Move it, or clear it, when you change the country.`);
+    throw new GovernanceError(422, "PLACE_OUTSIDE_COUNTRY", `The pin on the map is outside ${COUNTRY_IN_TEXT[country]}. Move it, or clear it, when you change the country.`);
   // Area names are only known for the UAE, so a screen elsewhere needs its pin to show on the map.
   if (country !== "AE" && (latitude === null || longitude === null))
-    throw new GovernanceError(422, "PLACE_NEEDED", `Put a pin on the map for a screen in ${place.name}`);
+    throw new GovernanceError(422, "PLACE_NEEDED", `Put a pin on the map for a screen in ${COUNTRY_IN_TEXT[country]}`);
   const at = now().toISOString();
   const record: StoredRecord<Listing> = {
     kind: "listing", id: screen.id, organizationId: screen.ownerOrganizationId, status: paused ? "paused" : "active",
@@ -280,9 +295,32 @@ export async function setListing(session: SessionClaims, screenId: string, input
     },
   };
   await recordStore().put(record);
+  if (Object.keys(arabic).length) await saveArabicNames(session, screen.id, arabic);
   await logAction(session, "listing.saved", screen.id, { dailyAed, slots, paused, cpmAed: audience.cpmAed });
   return record;
 }
+
+async function saveArabicNames(session: SessionClaims, screenId: string, names: ReturnType<typeof readArabicNames>) {
+  await governanceStore().setArabicNames(screenId, names);
+  await logAction(session, "screen.arabic_names_saved", screenId, { ...names });
+}
+
+/**
+ * The owner's own Arabic for a screen's name, area and venue or address. Only
+ * the fields sent change; an empty one clears it. Owners change only their own
+ * screens (the ORKIVA team can help with any).
+ */
+export async function setScreenNames(session: SessionClaims, screenId: string, input: Record<string, unknown>) {
+  const screen = await governanceStore().getScreen(clean(screenId, 20));
+  if (!screen || !canManageScreen(session, screen)) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
+  const names = readArabicNames(input);
+  if (Object.keys(names).length) await saveArabicNames(session, screen.id, names);
+  const updated = (await governanceStore().getScreen(screen.id))!;
+  return { screenId: updated.id, name: updated.name, area: updated.area, venue: updated.venue, ...arabicOf(updated), ownArabic: ownArabicOf(updated) };
+}
+
+/** Only what the owner typed, for the edit form; Arabic pages use arabicOf, which adds ORKIVA's built-in Arabic. */
+export const ownArabicOf = (screen: Pick<ScreenRecord, "nameAr" | "areaAr" | "venueAr">) => ({ nameAr: screen.nameAr ?? null, areaAr: screen.areaAr ?? null, venueAr: screen.venueAr ?? null });
 
 /** Owners: each of their screens with its listing (or none yet). Team: every screen. */
 export async function listListings(session: SessionClaims) {
@@ -294,13 +332,15 @@ export async function listListings(session: SessionClaims) {
   const at = now();
   const counts = await loadCounts(at);
   const files = new Map((await governanceStore().listPermitFiles()).map((f) => [f.screenId, { name: f.fileName, mime: f.mime, size: f.size, uploadedAt: f.uploadedAt }]));
+  const media = await screenMediaMap();
   return Promise.all(screens.map(async (screen) => {
     const listing = listings.get(screen.id) ?? null;
     return {
       screenId: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName,
+      ...arabicOf(screen), ownArabic: ownArabicOf(screen),
       permitStatus: permitStatus(screen, at), permitRef: screen.permitRef, permitExpiresOn: screen.permitExpiresOn,
       permitReviewNote: screen.permitReview === "refused" ? screen.permitReviewNote ?? null : null, listing,
-      country: screen.country, permitFile: files.get(screen.id) ?? null,
+      country: screen.country, permitFile: files.get(screen.id) ?? null, ...mediaView(media.get(screen.id)),
       // A renewed permit waiting for the reviewer, while the screen runs on the current one until acceptedUntil.
       renewalWaiting: renewalWaiting(screen, at), renewalRefused: renewalRefused(screen, at), acceptedUntil: screen.acceptedUntil ?? null,
       bookedNow: slotsTaken(active, screen.id, at, new Date(at.getTime() + DAY)),
@@ -314,6 +354,8 @@ export async function listListings(session: SessionClaims) {
 
 export type BookingLine = {
   screenId: string; screenName: string; area: string; ownerOrganizationId: string; ownerName: string;
+  /** The screen's Arabic name and area when it was booked, for Arabic pages. Older lines have none. */
+  screenNameAr?: string | null; areaAr?: string | null;
   dailyAed: number; days: number; amountAed: number;
   /** ORKIVA's share of this line, kept from when it was booked. Older bookings use the invoice's feeRate. */
   ownerFeeRate?: number;
@@ -395,6 +437,33 @@ const hoursOf = (hours?: DailyHours) => {
   return minutes / 60;
 };
 
+/** The Arabic kept on a booking line, so the bill reads the same later. */
+function lineArabic(screen: ScreenRecord) {
+  const ar = arabicOf(screen);
+  return { ...(ar.nameAr ? { screenNameAr: ar.nameAr } : {}), ...(ar.areaAr ? { areaAr: ar.areaAr } : {}) };
+}
+
+/**
+ * Lines booked before screens had Arabic names take the screen's Arabic as it
+ * is now (one read of the screens for the whole list), else stay in English.
+ */
+export async function withLineArabic<T extends { data: { lines: BookingLine[] } }>(rows: T[]): Promise<T[]> {
+  if (!rows.some((row) => row.data.lines.some((line) => line.screenNameAr === undefined))) return rows;
+  const screens = new Map((await governanceStore().listScreens()).map((screen) => [screen.id, screen]));
+  return rows.map((row) => ({
+    ...row,
+    data: {
+      ...row.data,
+      lines: row.data.lines.map((line) => {
+        if (line.screenNameAr !== undefined) return line;
+        const screen = screens.get(line.screenId);
+        const ar = screen ? arabicOf(screen) : arabicOf({ area: line.area });
+        return { ...line, screenNameAr: ar.nameAr, areaAr: line.areaAr ?? ar.areaAr };
+      }),
+    },
+  }));
+}
+
 /** Prices the booking and checks every screen is listed, open and has a free slot for those dates. */
 export async function quoteBooking(screenIds: string[], from: Date, to: Date, dailyHours?: DailyHours, brandOrganizationId?: string): Promise<Quote> {
   const store = governanceStore();
@@ -408,7 +477,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
   let country: Country | null = null;
   for (const id of screenIds) {
     const screen = await store.getScreen(id);
-    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", `Screen ${id} is not registered`);
+    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", "That screen is not registered");
     const listing = (await getListing(id))?.data;
     if (!listing) throw new GovernanceError(422, "SCREEN_NOT_LISTED", `${screen.name} has no price yet, so it can't be booked`);
     if (listing.paused) throw new GovernanceError(422, "SCREEN_PAUSED", `${screen.name} is not taking bookings right now`);
@@ -422,17 +491,20 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
     if (isPrinted(details)) {
       const lead = details.leadDays ?? 0;
       if (dailyHours) throw new GovernanceError(422, "PRINTED_ALL_DAY", `${screen.name} is a printed billboard, so it shows your poster all day. Clear the daily hours.`);
-      if (days < (details.minDays ?? 1)) throw new GovernanceError(422, "PRINTED_MIN_DAYS", `${screen.name} is a printed billboard and takes bookings of at least ${details.minDays} days`);
+      if (days < (details.minDays ?? 1)) throw new GovernanceError(422, "PRINTED_MIN_DAYS", `${screen.name} is a printed billboard and takes bookings of at least ${details.minDays ?? 1} ${(details.minDays ?? 1) === 1 ? "day" : "days"}`);
       // An hour of slack, so a start picked "today + lead days" in the morning still fits.
       if (from.getTime() < Date.now() + lead * DAY - 3_600_000) {
         const earliest = new Date(Date.now() + lead * DAY).toISOString().slice(0, 10);
-        throw new GovernanceError(422, "PRINTED_LEAD_TIME", `${screen.name} needs ${lead} ${lead === 1 ? "day" : "days"} to print and put up the poster, so start on ${earliest} or later`);
+        throw new GovernanceError(422, "PRINTED_LEAD_TIME", lead > 0
+          ? `${screen.name} needs ${lead} ${lead === 1 ? "day" : "days"} to print and put up the poster, so start on ${earliest} or later`
+          : `${screen.name} can't start in the past, so start on ${earliest} or later`);
       }
       if (slotsTaken(active, id, from, to) >= 1) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is booked for some of those dates. Pick other dates or another board.`);
       const reach = await reachFor(screen, listing.audience, null);
       const printAed = details.printAed ?? 0;
       lines.push({
         screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
+        ...lineArabic(screen),
         dailyAed: listing.dailyAed, days, amountAed: round2(listing.dailyAed * days + printAed),
         ownerFeeRate: await ownerRateFor(screen.ownerOrganizationId, commission),
         views: viewsFor(reach, days, 1, 1), audienceSource: reach.source,
@@ -445,6 +517,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
     if (slotsTaken(active, id, from, to) >= listing.slots) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is fully booked for some of those dates. Pick other dates or another screen.`);
     lines.push({
       screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
+      ...lineArabic(screen),
       dailyAed: listing.dailyAed, days, amountAed: round2(listing.dailyAed * days * dayShare),
       ownerFeeRate: await ownerRateFor(screen.ownerOrganizationId, commission),
       // Views follow how busy the booked hours are, not just how long they are.
@@ -571,7 +644,7 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
 
 export async function listBookings(session: SessionClaims) {
   const space = spaceOf(session);
-  const all = await recordStore().list<Booking>("booking", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 });
+  const all = await withLineArabic(await recordStore().list<Booking>("booking", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 }));
   if (space === "brands" || space === "team") return all;
   if (space === "owners") {
     // Owners see bookings on their own screens, and only their own lines.
@@ -616,7 +689,7 @@ const withState = (row: StoredRecord<Invoice>) => ({ ...row, overdue: overdue(ro
 export async function listInvoices(session: SessionClaims) {
   const space = spaceOf(session);
   if (space !== "brands" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Invoices are for brands and the ORKIVA team");
-  return (await recordStore().list<Invoice>("invoice", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 })).map(withState);
+  return (await withLineArabic(await recordStore().list<Invoice>("invoice", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 }))).map(withState);
 }
 
 export async function payInvoice(session: SessionClaims, id: string) {
@@ -689,14 +762,14 @@ export type Payout = {
 };
 
 async function earningsOf(organizationId: string, wanted?: string) {
-  const paid = await recordStore().list<Invoice>("invoice", { statuses: ["paid"], limit: 2_000 });
+  const paid = await withLineArabic(await recordStore().list<Invoice>("invoice", { statuses: ["paid"], limit: 2_000 }));
   const rows = paid.flatMap((invoice) => invoice.data.lines
     .filter((line) => line.ownerOrganizationId === organizationId)
     .map((line) => {
       // Days the brand paused aren't earned: they go back to the brand.
       const gross = round2(line.amountAed - (invoice.data.paused?.[line.screenId]?.unusedAed ?? 0));
       const fee = round2(gross * (line.ownerFeeRate ?? invoice.data.feeRate));
-      return { invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName, screenName: line.screenName, from: invoice.data.from, to: invoice.data.to, paidAt: invoice.data.payment?.at ?? invoice.updatedAt, currency: invoice.data.currency ?? "AED", grossAed: gross, feeAed: fee, netAed: round2(gross - fee) };
+      return { invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName, screenName: line.screenName, screenNameAr: line.screenNameAr ?? null, from: invoice.data.from, to: invoice.data.to, paidAt: invoice.data.payment?.at ?? invoice.updatedAt, currency: invoice.data.currency ?? "AED", grossAed: gross, feeAed: fee, netAed: round2(gross - fee) };
     }));
   const payouts = await recordStore().list<Payout>("payout", { organizationId, limit: 500 });
   // Money in each currency is kept apart: an owner with screens in two countries is paid in each currency.
@@ -823,7 +896,7 @@ export async function marketMap(session: SessionClaims) {
         const taken = slotsTaken(active, screen.id, at, nextDay);
         const bookable = Boolean(listing && !listing.paused && permit === "valid" && taken < listing.slots);
         return {
-          id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName,
+          id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, ...arabicOf(screen),
           mine: screen.ownerOrganizationId === session.organizationId,
           dailyAed: listing?.dailyAed ?? null, slots: listing?.slots ?? null, freeSlots: listing ? Math.max(0, listing.slots - taken) : null,
           online: Boolean(screen.lastSeenAt && at.getTime() - Date.parse(screen.lastSeenAt) < ONLINE_WINDOW_MS),
@@ -846,6 +919,7 @@ export async function publicMarketScreens() {
   const listings = new Map(listingRows.map((row) => [row.id, row.data]));
   const nextDay = new Date(at.getTime() + DAY);
   const counts = await loadCounts(at);
+  const media = await screenMediaMap();
   const rows = await Promise.all(screens
     .filter((screen) => { const listing = listings.get(screen.id); return Boolean(listing && !listing.paused && permitStatus(screen, at) === "valid"); })
     .map(async (screen) => {
@@ -855,14 +929,15 @@ export async function publicMarketScreens() {
       const printed = isPrinted(detailsOf(listing));
       return {
         id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, category: screen.venue || "Screen",
-        imageUrl: "/images/orkiva-grid-city-network-v1.jpg", status: printed ? "Printed" : online ? "Live" : "Available", score: 0, format: printed ? "printed" : "digital",
-        orientation: printed ? "Printed billboard" : detailsOf(listing).orientation === "portrait" ? "Portrait" : detailsOf(listing).orientation === "landscape" ? "Landscape" : "Digital screen",
+        ...(({ nameAr, areaAr, venueAr }) => ({ nameAr, locationAr: areaAr, venueAr }))(arabicOf(screen)), addressAr: detailsOf(listing).addressAr ?? null,
+        ...(({ photos, videoUrl }) => ({ imageUrl: photos[0] ?? "/images/orkiva-grid-city-network-v1.jpg", photos, videoUrl }))(mediaView(media.get(screen.id))), status: printed ? "Printed" : online ? "Live" : "Available", score: 0, format: printed ? "printed" : "digital",
+        orientation: printed ? "Printed billboard" : shapeOf(detailsOf(listing)) === "portrait" ? "Portrait" : shapeOf(detailsOf(listing)) === "landscape" ? "Landscape" : "Digital screen",
         resolution: printed ? screen.ownerOrganizationName : detailsOf(listing).resolution || screen.ownerOrganizationName, verified: true,
         ...(printed ? { minDays: detailsOf(listing).minDays ?? 7 } : {}),
         building: detailsOf(listing).building, street: detailsOf(listing).street,
         size: detailsOf(listing).widthM && detailsOf(listing).heightM ? `${detailsOf(listing).widthM} m x ${detailsOf(listing).heightM} m` : "",
         capabilities: printed ? ["Permit checked by government", "Signed ad approvals", "Photo proof when the poster goes up"] : ["Permit checked by government", "Signed ad approvals", "Proof of play"],
-        availability: free > 0 ? "Free to book" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} slots free` : "Check availability",
+        availability: free > 0 ? "Free to book" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} ${listing.slots === 1 ? "slot" : "slots"} free` : "Check availability",
         ...(({ dailyViews, audienceSource }) => ({ dailyViews, audienceSource }))(audienceView(await reachFor(screen, listing.audience, detailsOf(listing).openHours, at, counts), listing)),
         ...placeFor(screen, listing),
         country: countryOr(listing.country),

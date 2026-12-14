@@ -1,7 +1,8 @@
 import type { SessionClaims } from "../auth/session";
+import { arabicOf } from "./place-names";
 import { aiConfigured, askForJson, rulesTrace } from "../ai/gateway";
 import { aiBudgetLeft } from "../ai/budget";
-import { family, suggestFloorPrice, type ScreenDraft } from "../ai/pricing";
+import { family, suggestFloorPrice, type DemandSignal, type ScreenDraft } from "../ai/pricing";
 import { loadInventory } from "../ai/inventory-source";
 import type { AiTrace } from "../ai/types";
 import { governanceStore, type ApprovalRecord, type PlayTotal, type ScreenRecord } from "../governance/store";
@@ -15,10 +16,11 @@ import { listInstalls } from "./installs";
 import { cpmOf } from "./audience";
 import type { InventoryScreen } from "../ai/types";
 import { commissionSettings } from "./commission";
-import { PROFILES } from "./footfall";
+import { PROFILES, weekendDays } from "./footfall";
 import { gramsPerThousand, gridFactor, powerOf } from "./carbon";
 import { COUNTRIES, countryOr, type Country } from "./countries";
 import { regulatorCountries } from "./regulators";
+import { priceHint, trackRecords, type PriceHint } from "./learning";
 
 /**
  * Plain numbers for each space: reports for the regulator, results for
@@ -28,6 +30,8 @@ import { regulatorCountries } from "./regulators";
 
 const DAY_MS = 86_400_000;
 const hours = (ms: number) => Math.round((ms / 3_600_000) * 10) / 10;
+/** Picks the word for a count: the first for exactly one, the second otherwise. */
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const SUMMARY_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -170,12 +174,17 @@ export async function governmentReport(session: SessionClaims, input: Record<str
     };
   });
   const tips: string[] = [];
-  if (totalsRow.permitsUnchecked > 0) tips.push(`${totalsRow.permitsUnchecked} screens are waiting for a permit check, so brands can't book them yet.`);
-  if (totalsRow.permitsExpired + totalsRow.permitsMissing > 0) tips.push(`${totalsRow.permitsExpired + totalsRow.permitsMissing} screens have no valid permit, so nothing can be approved for them.`);
-  if (totalsRow.permitsExpiringSoon > 0) tips.push(`${totalsRow.permitsExpiringSoon} permits end in the next 30 days.`);
-  if (totalsRow.violations > 0) tips.push(`${totalsRow.violations} plays had no valid approval. Open Live view to see which screens.`);
+  const unchecked = totalsRow.permitsUnchecked;
+  if (unchecked > 0) tips.push(`${unchecked} ${plural(unchecked, "screen is", "screens are")} waiting for a permit check, so brands can't book ${plural(unchecked, "it", "them")} yet.`);
+  const noPermit = totalsRow.permitsExpired + totalsRow.permitsMissing;
+  if (noPermit > 0) tips.push(`${noPermit} ${plural(noPermit, "screen has", "screens have")} no valid permit, so nothing can be approved for ${plural(noPermit, "it", "them")}.`);
+  const ending = totalsRow.permitsExpiringSoon;
+  if (ending > 0) tips.push(`${ending} ${plural(ending, "permit ends", "permits end")} in the next 30 days.`);
+  const unapproved = totalsRow.violations;
+  if (unapproved > 0) tips.push(`${unapproved} ${plural(unapproved, "play", "plays")} had no valid approval. Open Live view to see which ${plural(unapproved, "screen", "screens")}.`);
   const fallback = {
-    summary: `${totalsRow.screens} screens in ${areas.length} areas. ${totalsRow.approvalsIssued} ads approved and ${totalsRow.approvalsPulled} pulled in the last ${range.days} days, with ${totalsRow.plays} recorded plays and ${totalsRow.violations} plays without approval.${revenue.filter((r) => r.bookingsPaid).map((r) => ` Bookings paid ${r.currency} ${r.screenTimeAed.toLocaleString("en-US")} for screen time; the government's share is ${r.currency} ${r.governmentAed.toLocaleString("en-US")}.`).join("")}`,
+    // Figures as labels, so the sentence reads right for any count.
+    summary: `Screens: ${totalsRow.screens}. Areas: ${areas.length}. Ads approved in ${range.days === 1 ? "the last day" : `the last ${range.days} days`}: ${totalsRow.approvalsIssued}. Ads pulled: ${totalsRow.approvalsPulled}. Recorded plays: ${totalsRow.plays}. Plays without approval: ${totalsRow.violations}.${revenue.filter((r) => r.bookingsPaid).map((r) => ` Bookings paid ${r.currency} ${r.screenTimeAed.toLocaleString("en-US")} for screen time; the government's share is ${r.currency} ${r.governmentAed.toLocaleString("en-US")}.`).join("")}`,
     tips,
   };
   const written = await summarise(session, "government_report", "You write a short summary of a city's digital screen activity for a government regulator, then up to three things worth checking.", { period: range, totals: totalsRow, areas: areas.slice(0, 30), fees, revenue }, fallback);
@@ -222,7 +231,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const byAd = await Promise.all(ads.map(async (ad) => {
     const own = totals.filter((total) => total.tid === ad.tid);
     const played = own.filter((total) => total.outcome === "played");
-    const perScreen = (await Promise.all(played.map(async (total) => ({ screenId: total.screenId, name: screenName.get(total.screenId)?.name ?? total.screenId, area: screenName.get(total.screenId)?.area ?? "", plays: total.plays, hours: hours(total.durationMs), views: await viewsOf(total.screenId, total.plays, total.durationMs) }))))
+    const perScreen = (await Promise.all(played.map(async (total) => ({ screenId: total.screenId, name: screenName.get(total.screenId)?.name ?? total.screenId, area: screenName.get(total.screenId)?.area ?? "", nameAr: screenName.get(total.screenId)?.nameAr ?? null, plays: total.plays, hours: hours(total.durationMs), views: await viewsOf(total.screenId, total.plays, total.durationMs) }))))
       .sort((a, b) => b.plays - a.plays);
     const now = Date.now();
     const state = ad.status === "pulled" ? "pulled" : Date.parse(ad.claims.validTo) <= now ? "finished" : Date.parse(ad.claims.validFrom) > now ? "scheduled" : "running";
@@ -244,14 +253,19 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const views = byAd.reduce((sum, ad) => sum + ad.views, 0);
   const tips: string[] = [];
   const silent = byAd.filter((ad) => ad.state === "running" && ad.plays === 0 && (!ad.posters || ad.posters.boards < ad.screensBooked));
-  if (silent.length) tips.push(`${silent.length} running ads have no plays yet. The screens may be offline; we can check with the owners.`);
+  if (silent.length) tips.push(`${silent.length} running ${plural(silent.length, "ad has", "ads have")} no plays yet. The screens may be offline; we can check with the owners.`);
   const pulled = byAd.filter((ad) => ad.state === "pulled");
-  if (pulled.length) tips.push(`${pulled.length} ads were pulled by the regulator. Their reasons are listed under each ad.`);
+  if (pulled.length) tips.push(`${pulled.length} ${plural(pulled.length, "ad was", "ads were")} pulled by the regulator. ${plural(pulled.length, "The reason is listed under the ad.", "Their reasons are listed under each ad.")}`);
   const best = byAd.find((ad) => ad.topScreens.length);
   if (best?.topScreens[0]) tips.push(`${best.topScreens[0].name} played "${best.title}" the most. Similar screens nearby may be worth adding.`);
+  const running = byAd.filter((ad) => ad.state === "running").length;
+  const runningText = byAd.length === 1
+    ? (running ? "Your approved ad is running." : "Your approved ad isn't running right now.")
+    : `${running} of your ${byAd.length} approved ads ${plural(running, "is", "are")} running.`;
   const fallback = {
+    // Figures as labels, so the sentence reads right for any count.
     summary: byAd.length
-      ? `${byAd.filter((ad) => ad.state === "running").length} of your ${byAd.length} approved ads are running. Together they played ${plays} times for ${hours(byAd.reduce((sum, ad) => sum + ad.hours * 3_600_000, 0))} hours in the last ${range.days} days${views ? `, seen an estimated ${views.toLocaleString("en-US")} times` : ""}.`
+      ? `${runningText} Plays in ${range.days === 1 ? "the last day" : `the last ${range.days} days`}: ${plays}. Hours on screen: ${hours(byAd.reduce((sum, ad) => sum + ad.hours * 3_600_000, 0))}.${views ? ` Estimated views: ${views.toLocaleString("en-US")}.` : ""}`
       : "You have no approved ads yet. Send an ad for approval to see results here.",
     tips,
   };
@@ -291,16 +305,16 @@ export function healthReasons(screen: ScreenRecord, approvals: ApprovalRecord[],
   if (seen === null) reasons.push({ code: "never_connected", level: "problem", text: "This screen has never connected.", fix: "Open the player link on the screen and enter its device key." });
   else if (now.getTime() - seen >= ONLINE_WINDOW_MS) {
     const minutes = Math.round((now.getTime() - seen) / 60_000);
-    reasons.push({ code: "offline", level: minutes > 60 ? "problem" : "attention", text: `Offline for ${minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} minutes`}.`, fix: "Check the screen has power and internet, then reload the player." });
+    reasons.push({ code: "offline", level: minutes > 60 ? "problem" : "attention", text: `Offline for ${minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} ${plural(minutes, "minute", "minutes")}`}.`, fix: "Check the screen has power and internet, then reload the player." });
   }
   if (screen.lastReport?.canVerify === false) reasons.push({ code: "cannot_verify", level: "problem", text: "The player can't check approval signatures, so it plays nothing.", fix: "Use a current browser on the screen; it needs Ed25519 support." });
   reasons.push(...permitReasons(screen, now));
   const active = approvals.filter((a) => a.status === "active" && a.claims.screens.includes(screen.id) && Date.parse(a.claims.validFrom) <= now.getTime() && Date.parse(a.claims.validTo) > now.getTime());
   const own = totals.filter((total) => total.screenId === screen.id);
   const playedRecently = own.some((total) => total.outcome === "played" && now.getTime() - Date.parse(total.lastPlayedAt) < DAY_MS);
-  if (active.length && !playedRecently && seen !== null) reasons.push({ code: "no_plays", level: "attention", text: `${active.length} approved ads but no plays in the last 24 hours.`, fix: "Check the player is open full screen and not paused." });
+  if (active.length && !playedRecently && seen !== null) reasons.push({ code: "no_plays", level: "attention", text: `${active.length} approved ${plural(active.length, "ad", "ads")} but no plays in the last 24 hours.`, fix: "Check the player is open full screen and not paused." });
   const violations = own.filter((total) => total.outcome === "violation").reduce((sum, total) => sum + total.plays, 0);
-  if (violations) reasons.push({ code: "violations", level: "problem", text: `${violations} plays this week had no valid approval.`, fix: "Only play ads through the ORKIVA player; the regulator sees these." });
+  if (violations) reasons.push({ code: "violations", level: "problem", text: `${violations} ${plural(violations, "play", "plays")} this week had no valid approval.`, fix: "Only play ads through the ORKIVA player; the regulator sees these." });
   return reasons;
 }
 
@@ -316,11 +330,15 @@ export async function screenHealth(session: SessionClaims) {
     const reasons = healthReasons(screen, approvals, totals, now, printed.has(screen.id));
     const state = reasons.some((r) => r.level === "problem") ? "problem" : reasons.length ? "attention" : "good";
     const played = totals.filter((total) => total.screenId === screen.id && total.outcome === "played");
-    return { id: screen.id, name: screen.name, area: screen.area, owner: screen.ownerOrganizationName, format: printed.has(screen.id) ? "printed" : "digital", state, reasons, lastSeenAt: screen.lastSeenAt, playsThisWeek: played.reduce((sum, total) => sum + total.plays, 0) };
+    return { id: screen.id, name: screen.name, area: screen.area, ...(({ nameAr, areaAr }) => ({ nameAr, areaAr }))(arabicOf(screen)), owner: screen.ownerOrganizationName, format: printed.has(screen.id) ? "printed" : "digital", state, reasons, lastSeenAt: screen.lastSeenAt, playsThisWeek: played.reduce((sum, total) => sum + total.plays, 0) };
   }).sort((a, b) => ["problem", "attention", "good"].indexOf(a.state) - ["problem", "attention", "good"].indexOf(b.state) || a.name.localeCompare(b.name));
   const counts = { good: rows.filter((r) => r.state === "good").length, attention: rows.filter((r) => r.state === "attention").length, problem: rows.filter((r) => r.state === "problem").length };
   const fallback = {
-    summary: rows.length ? (counts.problem + counts.attention ? `${counts.good} of ${rows.length} screens are fine. ${counts.problem} need fixing now and ${counts.attention} need a look.` : `All ${rows.length} screens are fine.`) : "No screens yet. Add a screen to see its health here.",
+    summary: !rows.length ? "No screens yet. Add a screen to see its health here."
+      : rows.length === 1 ? (counts.problem ? "The screen needs fixing now." : counts.attention ? "The screen needs a look." : "The screen is fine.")
+        : counts.problem + counts.attention
+          ? `${counts.good} of ${rows.length} screens ${plural(counts.good, "is", "are")} fine. ${counts.problem} ${plural(counts.problem, "needs", "need")} fixing now and ${counts.attention} ${plural(counts.attention, "needs", "need")} a look.`
+          : `All ${rows.length} screens are fine.`,
     tips: rows.filter((r) => r.state !== "good").slice(0, 3).map((r) => `${r.name}: ${r.reasons[0]!.fix}`),
   };
   const written = await summarise(session, "screen_health", "You explain to a screen owner in the UAE, in plain words, which of their digital screens need attention and the first thing to do for each.", { counts, screens: rows.filter((r) => r.state !== "good").slice(0, 20).map((r) => ({ name: r.name, area: r.area, reasons: r.reasons.map((reason) => reason.text) })) }, fallback);
@@ -365,7 +383,7 @@ async function marketComparables(screens: ScreenRecord[], country: Country): Pro
     const reach = await reachFor(screen, listing.audience, detailsOf(listing).openHours, new Date(), counts);
     const cpm = listing.audience?.cpmAed ?? cpmOf(listing.dailyAed, reach.dailyViews / Math.max(1, listing.slots));
     if (!cpm || !Number.isFinite(cpm)) continue;
-    out.push({ id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, category: screen.venue || "indoor", imageUrl: null, status: "live", score: 0, uptime: 100,
+    out.push({ id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, ...(({ nameAr, areaAr, venueAr }) => ({ nameAr, venueAr, locationAr: areaAr }))(arabicOf(screen)), category: screen.venue || "indoor", imageUrl: null, status: "live", score: 0, uptime: 100,
       footfall: reach.dailyViews, cpm, orientation: "", resolution: "", verified: true, capabilities: [], latitude: null, longitude: null, availableSlots: listing.slots });
   }
   return out;
@@ -387,14 +405,28 @@ export async function hourlyPricing(session: SessionClaims, input: Record<string
   const mostOwn = own.length ? [...own.reduce((m, sc) => m.set(sc.country, (m.get(sc.country) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1])[0]![0] : "AE";
   const country: Country = typeof input.country === "string" && input.country in COUNTRIES ? input.country as Country : countryOr(mostOwn);
   const currency = COUNTRIES[country].currency;
+  // Pricing one of the owner's own screens: how often it was booked lately nudges the floor, and a price hint comes back.
+  let demand: DemandSignal | undefined;
+  let hint: PriceHint | null = null;
+  if (input.screenId !== undefined && input.screenId !== null && input.screenId !== "") {
+    if (typeof input.screenId !== "string" || !/^[\w-]{1,40}$/.test(input.screenId)) throw new GovernanceError(422, "SCREEN_INVALID", "That screen id is not valid. Pick a screen from the list.");
+    const screen = screens.find((row) => row.id === input.screenId);
+    if (!screen || (spaceOf(session) === "owners" && screen.ownerOrganizationId !== session.organizationId)) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
+    const record = (await trackRecords()).get(screen.id);
+    if (record && record.bookedShare !== null) {
+      demand = { bookedShare: record.bookedShare, confidence: record.confidence, days: record.days, bookings: record.bookings };
+      const listing = (await recordStore().get<Listing>("listing", screen.id))?.data;
+      hint = priceHint(record, listing?.dailyAed ?? null, COUNTRIES[countryOr(listing?.country ?? screen.country)].currency);
+    }
+  }
   const listed = await marketComparables(screens, country);
   const inventory = country === "AE" ? (await loadInventory()).screens : [];
-  const floor = suggestFloorPrice(draft, [...listed, ...inventory]);
+  const floor = suggestFloorPrice(draft, [...listed, ...inventory], demand);
   floor.adjustments = floor.adjustments.map((line) => line.replace(/\bAED\b/g, currency));
   const kind = family(draft.category);
   const profile = PROFILES[kind] ?? PROFILES["indoor"]!;
   let adjust: Record<string, number> = {};
-  let explanation = `Prices follow how busy ${kind} screens usually are through the day. Busy hours cost more than the floor and quiet hours less, so more hours sell. Weekends are Saturday and Sunday.`;
+  let explanation = `Prices follow how busy ${kind} screens usually are through the day. Busy hours cost more than the floor and quiet hours less, so more hours sell. Weekends are ${weekendDays(country).includes(5) ? "Friday and Saturday" : "Saturday and Sunday"}.`;
   let trace: AiTrace = rulesTrace("hourly_pricing", aiConfigured() ? "AI budget for this period is used up; rules used." : "ORKIVA's built-in engine, using only the platform's own data.");
   if (floor.suggestedCpm > 0 && aiConfigured() && aiBudgetLeft(session)) {
     const answer = await askForJson<{ explanation: string; peakPercent: number; normalPercent: number; quietPercent: number }>({
@@ -420,6 +452,7 @@ export async function hourlyPricing(session: SessionClaims, input: Record<string
     weekend: hourlyPrices(floor.suggestedCpm, profile.weekend, applied),
     adjustPercent: applied,
     explanation,
+    priceHint: hint,
     note: "These are suggestions. You set the final prices.",
     ai: trace,
   };

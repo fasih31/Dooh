@@ -1,4 +1,6 @@
-import { randomBytes } from "node:crypto";
+import { mediaView, screenMediaMap } from "./screen-media";
+import { createHash, randomBytes } from "node:crypto";
+import { adChanges, type AdSnapshot, type FixOf } from "./what-changed";
 import { requireCompanyCheck } from "./company-checks";
 import type { SessionClaims } from "../auth/session";
 import { aiConfigured } from "../ai/gateway";
@@ -19,6 +21,7 @@ import { recordRegulator, regulatorCountries } from "./regulators";
 import { cancelInstalls, createInstalls } from "./installs";
 import { createLinks, readLandingUrl } from "./links";
 import { checkAd, bytesOfDataUrl, mediaFacts, targetOf, type AdCheckFinding, type MediaFacts } from "./brand-safety";
+import { arabicOf, matchesPlace } from "./place-names";
 import { audienceView, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
 
 /**
@@ -66,6 +69,10 @@ export type Submission = {
   versions?: AdVersion[];
   /** "Book again": the earlier ad this one repeats, with the same file and words on new dates. */
   repeatOf?: { id: string; title: string };
+  /** A refused ad sent again: the refusal note and what changed, for the reviewer. */
+  fixOf?: FixOf;
+  /** On a refused ad: the ad that was sent again to fix it. */
+  fixedBy?: { id: string; title: string; at: string };
 };
 
 export type AdVersion = { creativeId: string; sha256: string; mime: string; width: number; height: number; screens: string[]; fit: "fill" | "crop" };
@@ -74,17 +81,21 @@ export type SubmissionStatus = "waiting" | "approved" | "refused" | "cancelled";
 
 const MAX_DAYS = 366;
 
-/** Screens a brand may pick: listed by their owner, open for bookings, with a valid permit. */
-export async function bookableScreens() {
+/**
+ * Screens a brand may pick: listed by their owner, open for bookings, with a valid permit.
+ * With a search, only screens whose name, area or venue matches it, in English or Arabic.
+ */
+export async function bookableScreens(query?: unknown) {
   const now = new Date();
   const listings = new Map((await recordStore().list<Listing>("listing", { statuses: ["active"], limit: 2_000 })).map((row) => [row.id, row.data]));
   const counts = await loadCounts(now);
+  const media = await screenMediaMap();
   const rows = await Promise.all((await governanceStore().listScreens())
-    .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id) && !listings.get(screen.id)!.paused)
+    .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id) && !listings.get(screen.id)!.paused && matchesPlace(query, screen))
     .map(async (screen) => {
       const listing = listings.get(screen.id)!;
       const reach = await reachFor(screen, listing.audience, detailsOf(listing).openHours, now, counts);
-      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, latitude: listing.latitude, longitude: listing.longitude, country: countryOr(listing.country), currency: currencyOf(listing.country), details: detailsOf(listing), ...audienceView(reach, listing) };
+      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, ...arabicOf(screen), owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, latitude: listing.latitude, longitude: listing.longitude, country: countryOr(listing.country), currency: currencyOf(listing.country), details: detailsOf(listing), ...audienceView(reach, listing), ...mediaView(media.get(screen.id)) };
     }));
   return rows
     .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
@@ -99,7 +110,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const now = new Date();
   for (const id of screens) {
     const screen = await store.getScreen(id);
-    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", `Screen ${id} is not registered`);
+    if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", "That screen is not registered");
     if (permitStatus(screen, now) !== "valid") throw new GovernanceError(422, "SCREEN_PERMIT", `${screen.name} has no valid permit, so ads can't be approved for it`);
   }
   const renewing = [];
@@ -124,28 +135,41 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const moment = readMoment(input.moment);
   const liveLine = readLiveLine(input.liveLine);
   const landingUrl = readLandingUrl(input.landingUrl);
+  // A refused ad sent again with changes: the reviewer sees what changed. With no new file, the old one is kept.
+  const fixing = await refusedAdToFix(session, input.fixes);
+  let dataUrl: unknown = input.dataUrl;
+  if (fixing && typeof dataUrl !== "string") {
+    const old = await store.getCreative(fixing.data.creativeId);
+    if (!old || old.organizationId !== session.organizationId) throw new GovernanceError(410, "FIX_FILE_GONE", "The refused ad's file is no longer stored. Add the file again.");
+    dataUrl = `data:${old.mime};base64,${old.bytes.toString("base64")}`;
+  }
   // Price it and check every screen has room before anything is uploaded.
   const quote: Quote = await quoteBooking(screens, validFrom, validTo, dailyHours, session.organizationId);
   const printed = quote.lines.filter((line) => line.format === "printed");
   if (printed.length) {
     const names = printed.map((line) => line.screenName).join(", ");
-    if (typeof input.dataUrl === "string" && /^data:video\//.test(input.dataUrl)) throw new GovernanceError(422, "PRINTED_NEEDS_PICTURE", `${names} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so send a picture, not a video`);
+    if (typeof dataUrl === "string" && /^data:video\//.test(dataUrl)) throw new GovernanceError(422, "PRINTED_NEEDS_PICTURE", `${names} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so send a picture, not a video`);
     if (moment || liveLine) throw new GovernanceError(422, "PRINTED_NO_MOMENTS", `${names} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so moments and live text can't be used. Book printed boards in a separate ad.`);
   }
 
   const versions = await readAdVersions(session, input.versions, screens, quote);
   // The screen owners' own rules, checked before anything is uploaded.
-  const file = bytesOfDataUrl(input.dataUrl);
+  const file = bytesOfDataUrl(dataUrl);
   const media = file ? mediaFacts(file.bytes, file.mime) : null;
   const screenMedia = new Map<string, MediaFacts>();
   for (const version of versions) for (const id of version.screens) screenMedia.set(id, { kind: "image", width: version.width, height: version.height, seconds: null, bytes: 0 });
   const adWords = [title, copy, liveLine?.template ?? ""].filter(Boolean).join(" \n ");
   const ownerCheck = await checkAd({ screens, text: adWords, media, screenMedia });
   refuseBlocked(ownerCheck.blockedScreens);
+  const fixOf = fixing ? await fixDetails(fixing, {
+    title, copy, sha256: file ? createHash("sha256").update(file.bytes).digest("hex") : "", creativeId: "", mime: file?.mime ?? "",
+    screens: await screenNames(screens), validFrom: validFrom.toISOString(), validTo: validTo.toISOString(), dailyHours,
+    landingUrl: landingUrl ?? undefined, moment: moment?.description, liveLine: liveLine?.template,
+  }, clean(input.fixNote, 300)) : undefined;
 
-  const creative = await uploadCreative(session, { title, dataUrl: input.dataUrl });
-  const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof input.dataUrl === "string"
-    ? [{ mediaType: creative.mime as "image/png" | "image/jpeg" | "image/webp", data: input.dataUrl.replace(/^data:[^,]+,/, "") }]
+  const creative = await uploadCreative(session, { title, dataUrl });
+  const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof dataUrl === "string"
+    ? [{ mediaType: creative.mime as "image/png" | "image/jpeg" | "image/webp", data: dataUrl.replace(/^data:[^,]+,/, "") }]
     : [];
   const useModel = aiConfigured() && aiBudgetLeft(session) && (photo.length === 0 || photo[0]!.data.length < 5 * 1024 * 1024 * 1.37);
   const checked = await runContentCheck(
@@ -175,6 +199,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
       check: { ...verdict, findings: checked.findings, imageText: checked.imageText, ai: checked.trace, fit: fitCheck.findings, media },
       ...(versions.length ? { versions } : {}),
       ...(extra.repeatOf ? { repeatOf: extra.repeatOf } : {}),
+      ...(fixOf ? { fixOf } : {}),
       submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
     },
   };
@@ -184,10 +209,42 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   record.data.price = { subtotalAed: held.subtotalAed, serviceFeeAed: held.serviceFeeAed, vatAed: held.vatAed, totalAed: held.totalAed, days: held.days, currency: held.currency, vatRate: held.vatRate };
   if (landingUrl) record.data.links = await createLinks(record.id, session.organizationId, screens, landingUrl);
   await recordStore().put(record);
-  await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict });
+  if (fixing) await recordStore().put({ ...fixing, updatedAt: at, data: { ...fixing.data, fixedBy: { id: record.id, title: record.data.title, at } } });
+  await logAction(session, "submission.sent", record.id, { screens: screens.length, verdict: verdict.verdict, fixes: fixing?.id ?? null });
   await notifyAdWaiting(record);
   await notifyAdReceived(record, held.lines);
   return record;
+}
+
+/** The refused ad a brand is fixing: its own, and refused. */
+async function refusedAdToFix(session: SessionClaims, raw: unknown): Promise<StoredRecord<Submission> | null> {
+  const id = clean(raw, 40);
+  if (!id) return null;
+  const found = await recordStore().get<Submission>("submission", id);
+  if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "The refused ad was not found");
+  if (found.status !== "refused") throw new GovernanceError(409, "FIX_NOT_REFUSED", "Only a refused ad can be fixed and sent again");
+  return found;
+}
+
+async function screenNames(ids: string[]) {
+  const store = governanceStore();
+  const out: Array<{ id: string; name: string }> = [];
+  for (const id of ids) out.push({ id, name: (await store.getScreen(id))?.name ?? id });
+  return out;
+}
+
+async function fixDetails(refused: StoredRecord<Submission>, after: AdSnapshot, brandNote: string): Promise<FixOf> {
+  const old = refused.data;
+  const before: AdSnapshot = {
+    title: old.title, copy: old.copy, sha256: old.sha256, creativeId: old.creativeId, mime: old.mime, screens: await screenNames(old.screens),
+    validFrom: old.validFrom, validTo: old.validTo, dailyHours: old.dailyHours, landingUrl: old.landingUrl, moment: old.moment?.description, liveLine: old.liveLine?.template,
+  };
+  const changes = adChanges(before, after);
+  if (!changes.length) throw new GovernanceError(422, "FIX_NOTHING_CHANGED", "Nothing is different from the refused ad. Change what the regulator asked for, then send it.");
+  return {
+    id: refused.id, title: old.title, note: old.decision?.note ?? "", refusedBy: old.decision?.name ?? "", refusedAt: old.decision?.at ?? refused.updatedAt,
+    before: { creativeId: old.creativeId, mime: old.mime }, changes, sameFile: before.sha256 === after.sha256, ...(brandNote ? { brandNote } : {}),
+  };
 }
 
 /** A brand uploads a resized version of its ad before sending it. Pictures only. */
@@ -212,7 +269,7 @@ async function readAdVersions(session: SessionClaims, input: unknown, screens: s
   const out: AdVersion[] = [];
   for (const raw of input as Array<Record<string, unknown>>) {
     const creative = await store.getCreative(clean(raw?.creativeId, 40));
-    if (!creative || creative.organizationId !== session.organizationId || !creative.mime.startsWith("image/")) throw new GovernanceError(422, "VERSION_NOT_FOUND", "A resized version was not found. Upload it again");
+    if (!creative || creative.organizationId !== session.organizationId || !creative.mime.startsWith("image/")) throw new GovernanceError(422, "VERSION_NOT_FOUND", "A resized version was not found. Upload it again.");
     const facts = mediaFacts(creative.bytes, creative.mime);
     if (!facts.width || !facts.height) throw new GovernanceError(422, "VERSION_UNREADABLE", "A resized version couldn't be read");
     const ids = Array.isArray(raw.screens) ? [...new Set(raw.screens.map((id) => clean(id, 20)).filter(Boolean))] : [];
@@ -222,7 +279,10 @@ async function readAdVersions(session: SessionClaims, input: unknown, screens: s
       if (printed.has(id)) throw new GovernanceError(422, "VERSION_PRINTED", "Printed billboards use the full-size print file, not a resized version");
       const listing = await recordStore().get<Listing>("listing", id);
       const target = targetOf(detailsOf(listing?.data));
-      if (target && !sameShape({ width: facts.width, height: facts.height }, target)) throw new GovernanceError(422, "VERSION_SHAPE", `A resized version doesn't match the shape of ${listing?.data.screenName ?? id}`);
+      if (target && !sameShape({ width: facts.width, height: facts.height }, target)) {
+        const name = listing?.data.screenName ?? quote.lines.find((line) => line.screenId === id)?.screenName;
+        throw new GovernanceError(422, "VERSION_SHAPE", name ? `A resized version doesn't match the shape of ${name}` : "A resized version doesn't match the shape of its screen");
+      }
       taken.add(id);
     }
     out.push({ creativeId: creative.id, sha256: creative.sha256, mime: creative.mime, width: facts.width, height: facts.height, screens: ids, fit: raw.fit === "crop" ? "crop" : "fill" });
@@ -271,14 +331,14 @@ export async function repeatAd(session: SessionClaims, id: string, input: Record
   if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only brands and agencies book ads");
   const found = await recordStore().get<Submission>("submission", clean(id, 40));
   if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That ad was not found");
-  if (found.status === "refused") throw new GovernanceError(409, "REPEAT_REFUSED", "This ad wasn't approved. Change it and send it as a new ad");
-  if (found.status === "waiting") throw new GovernanceError(409, "REPEAT_WAITING", "This ad is still waiting for review. Book it again once it's decided");
+  if (found.status === "refused") throw new GovernanceError(409, "REPEAT_REFUSED", "This ad wasn't approved. Change it and send it as a new ad.");
+  if (found.status === "waiting") throw new GovernanceError(409, "REPEAT_WAITING", "This ad is still waiting for review. Book it again once it's decided.");
   const creative = await governanceStore().getCreative(found.data.creativeId);
-  if (!creative || creative.organizationId !== session.organizationId) throw new GovernanceError(410, "REPEAT_FILE_GONE", "The ad's file is no longer stored. Send it as a new ad");
+  if (!creative || creative.organizationId !== session.organizationId) throw new GovernanceError(410, "REPEAT_FILE_GONE", "The ad's file is no longer stored. Send it as a new ad.");
   const open = new Set((await bookableScreens()).map((screen) => screen.id));
   const kept = found.data.screens.filter((screenId) => open.has(screenId));
   const left = found.data.screens.filter((screenId) => !open.has(screenId));
-  if (!kept.length) throw new GovernanceError(422, "REPEAT_NO_SCREENS", "None of this ad's screens can be booked right now. Pick new screens and send it as a new ad");
+  if (!kept.length) throw new GovernanceError(422, "REPEAT_NO_SCREENS", "None of this ad's screens can be booked right now. Pick new screens and send it as a new ad.");
   const versions = (found.data.versions ?? [])
     .map((version) => ({ creativeId: version.creativeId, fit: version.fit, screens: version.screens.filter((screenId) => kept.includes(screenId)) }))
     .filter((version) => version.screens.length > 0);
@@ -297,9 +357,9 @@ export async function repeatAd(session: SessionClaims, id: string, input: Record
     qrOnScreen: found.data.qrOnScreen,
     ...(versions.length ? { versions } : {}),
   }, { repeatOf: { id: found.id, title: found.data.title } });
-  const names = new Map((await governanceStore().listScreens()).map((screen) => [screen.id, screen.name]));
+  const names = new Map((await governanceStore().listScreens()).map((screen) => [screen.id, screen]));
   await logAction(session, "submission.repeated", record.id, { from: found.id, screens: kept.length, leftOut: left.length });
-  return { submission: record, leftOut: left.map((screenId) => ({ id: screenId, name: names.get(screenId) ?? screenId })) };
+  return { submission: record, leftOut: left.map((screenId) => ({ id: screenId, name: names.get(screenId)?.name ?? screenId, nameAr: names.get(screenId)?.nameAr ?? null })) };
 }
 
 export async function cancelSubmission(session: SessionClaims, id: string) {

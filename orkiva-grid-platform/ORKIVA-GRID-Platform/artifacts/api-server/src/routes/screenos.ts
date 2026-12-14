@@ -50,6 +50,28 @@ function boundedText(
 
 const ORGANIZATION_ID = "org-northstar";
 
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/** Plain names for the onboarding fields, for messages people read. */
+const ONBOARDING_FIELD_NAMES: Record<string, string> = {
+  companyName: "Company name",
+  accountType: "Account type",
+  market: "Market",
+  industry: "Industry",
+  currency: "Currency",
+  timezone: "Time zone",
+  language: "Language",
+  aiAutonomy: "AI autonomy",
+  approvalPolicy: "Approval policy",
+};
+
+/** What an approval decision was about, for the activity record. */
+const APPROVAL_SUBJECTS: Record<string, string> = {
+  Creative: "the creative",
+  Campaign: "the campaign",
+  Compliance: "the compliance check",
+};
+
 function authorize(
   req: Request,
   res: Response,
@@ -1579,7 +1601,7 @@ async function publisherInventoryFor(
       availability:
         row.availableSlots === null
           ? "Availability not published"
-          : `${row.availableSlots} slots open`,
+          : `${row.availableSlots} ${plural(row.availableSlots, "slot", "slots")} open`,
       floor: row.floor,
     };
   });
@@ -1672,10 +1694,10 @@ const screenosState = (
       title:
         index === 0
           ? `Review yield for ${asset.name}`
-          : `Package availability for ${asset.name}`,
+          : `Sell open time on ${asset.name} as a package`,
       impact: `+AED ${Math.max(1000, Math.round(asset.revenue * 0.1)).toLocaleString("en-AE")}`,
       confidence: Math.min(95, asset.passport),
-      boundary: `Recommendation cannot cross the declared AED ${asset.floor} floor without publisher approval`,
+      boundary: `The price can't go below the AED ${asset.floor} minimum unless the publisher agrees.`,
     }));
   const canViewPolicyControl = ["ai-admin", "admin", "compliance"].includes(
     session.portal,
@@ -2181,7 +2203,7 @@ router.put("/screenos/preferences", async (req, res) => {
     typeof notifications.weeklyDigest !== "boolean"
   )
     return res.status(400).json({
-      error: "A valid bounded preference set is required",
+      error: "Fill in the workspace name, the main market and every preference.",
       code: "PREFERENCES_INVALID",
     });
   const preferences: WorkspacePreferences = {
@@ -2242,7 +2264,7 @@ router.post("/screenos/ai/plans", async (req, res) => {
     budget > 10_000_000
   )
     return res.status(400).json({
-      error: "Complete a bounded planner draft",
+      error: "Fill in the objective, market, audience, dates and budget.",
       code: "AI_BRIEF_INVALID",
     });
   return res.status(201).json(
@@ -2276,7 +2298,7 @@ router.post("/screenos/ai/plans/:id/approve", async (req, res) => {
   const outcome = await approvePlan(session, requireId(req.params.id), optionId);
   if (!outcome.ok && outcome.reason === "not_found")
     return res.status(404).json({
-      error: "Generated plan not found in this organization",
+      error: "That plan wasn't found in your organization.",
       code: "PLAN_NOT_FOUND",
     });
   if (!outcome.ok)
@@ -2324,7 +2346,7 @@ router.post("/screenos/ai/plan", async (req, res) => {
   )
     return res.status(400).json({
       error:
-        "Complete a bounded objective, market, audience, flight and budget",
+        "Fill in the objective, market, audience, dates and budget.",
       code: "AI_BRIEF_INVALID",
     });
   const confidence = budget >= 20_000 ? 92 : 86;
@@ -2578,7 +2600,7 @@ router.post("/screenos/creatives", async (req, res) => {
     format.length > 120
   )
     return res.status(400).json({
-      error: "Campaign, creative name, and a bounded prompt are required",
+      error: "Give the campaign, the ad's name and a prompt of 10 to 800 characters.",
       code: "AI_CREATIVE_INPUT_INVALID",
     });
   const creative = {
@@ -2660,7 +2682,7 @@ router.post("/screenos/approvals/:id/decide", async (req, res) => {
     id: `audit-${Date.now()}`,
     time: "Just now",
     actor,
-    action: `${decision} ${approval.kind.toLowerCase()} approval`,
+    action: `${decision} ${APPROVAL_SUBJECTS[approval.kind] ?? `the ${approval.kind.toLowerCase()}`}`,
     result: approval.subject,
     authority: approval.requiredRole,
     reversible: decision === "Approved",
@@ -2879,7 +2901,7 @@ router.post("/screenos/onboarding", async (req, res) => {
     const normalized = boundedText(value, 1, 240);
     if (!normalized)
       return res.status(400).json({
-        error: `${field} must be plain text between 1 and 240 characters`,
+        error: `${ONBOARDING_FIELD_NAMES[field] ?? field} must be plain text of 1 to 240 characters.`,
         code: "ONBOARDING_FIELD_INVALID",
       });
     profile[field] = normalized;
@@ -2891,7 +2913,7 @@ router.post("/screenos/onboarding", async (req, res) => {
       req.body.teamInvites > 10_000
     )
       return res.status(400).json({
-        error: "Team invite count must be an integer between 0 and 10000",
+        error: "The number of colleagues to invite must be a whole number from 0 to 10,000.",
         code: "ONBOARDING_FIELD_INVALID",
       });
     profile.teamInvites = req.body.teamInvites;
@@ -3081,12 +3103,12 @@ router.post("/screenos/trust/requests", async (req, res) => {
   if (!allowedTypes.includes(type))
     return res
       .status(400)
-      .json({ error: "A supported privacy request type is required" });
+      .json({ error: "Choose the kind of request: access report, export, correction or deletion review." });
   const scope = boundedText(req.body?.scope, 2, 240);
   const detail = boundedText(req.body?.detail ?? "", 0, 4_000);
   if (!scope || detail === null)
     return res.status(400).json({
-      error: "Request scope or detail is outside the permitted text boundary",
+      error: "Say what the request covers in 2 to 240 characters, and keep the details to 4,000 characters or fewer.",
       code: "PRIVACY_REQUEST_INVALID",
     });
   const item = {
@@ -3127,7 +3149,7 @@ router.post("/screenos/trust/ai-terms/accept", async (req, res) => {
   if (req.body?.accepted !== true || req.body?.version !== terms.version)
     return res.status(400).json({
       error:
-        "The current AI Terms and Minimal-Use Commitment must be explicitly accepted",
+        "Accept the current AI Terms and Minimal-Use Commitment to continue.",
     });
   terms.status = "Accepted in reference workspace";
   terms.acceptedAt = new Date().toISOString();
@@ -3172,7 +3194,7 @@ router.post("/screenos/reports/schedules", async (req, res) => {
     )
   )
     return res.status(400).json({
-      error: "Report name and at least one valid recipient are required",
+      error: "Give the report a name and 1 to 20 valid email addresses to send it to.",
       code: "REPORT_SCHEDULE_INVALID",
     });
   const reportType = boundedText(
@@ -3187,7 +3209,7 @@ router.post("/screenos/reports/schedules", async (req, res) => {
   );
   if (!reportType || !cadence)
     return res.status(400).json({
-      error: "Report type or cadence exceeds the permitted boundary",
+      error: "The report type and how often it's sent can each be up to 120 characters.",
       code: "REPORT_SCHEDULE_INVALID",
     });
   const schedule = {
@@ -3428,7 +3450,7 @@ router.post("/screenos/support/tickets", async (req, res) => {
   if (!subject || !detail || !category)
     return res.status(400).json({
       error:
-        "Ticket fields are required and must remain within their permitted boundaries",
+        "Give the ticket a subject of up to 200 characters and details of up to 4,000 characters.",
       code: "SUPPORT_TICKET_INVALID",
     });
   const ticket = {
@@ -3468,7 +3490,7 @@ router.post("/screenos/support/tickets/:id/resolve", async (req, res) => {
   const resolution = boundedText(req.body?.resolution ?? "Resolved", 1, 2_000);
   if (!resolution)
     return res.status(400).json({
-      error: "Resolution is outside the permitted text boundary",
+      error: "Keep the resolution to 2,000 characters or fewer.",
       code: "SUPPORT_RESOLUTION_INVALID",
     });
   ticket.status = "Resolved";

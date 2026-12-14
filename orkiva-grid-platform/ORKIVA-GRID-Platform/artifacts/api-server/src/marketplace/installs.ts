@@ -26,6 +26,9 @@ import type { Submission } from "./submissions";
  */
 
 export type InstallStatus = "awaiting_payment" | "to_print" | "printed" | "up" | "down" | "cancelled";
+
+/** Plain words for a print job's step, for messages people read. */
+const INSTALL_STATUS_WORDS: Record<string, string> = { to_print: "to print", printed: "printed", up: "up", down: "down" };
 export type InstallStep = {
   step: InstallStatus;
   at: string;
@@ -40,6 +43,9 @@ export type Install = {
   bookingId: string;
   screenId: string;
   screenName: string;
+  /** The screen's Arabic name and area when booked, for Arabic pages. */
+  screenNameAr?: string | null;
+  areaAr?: string | null;
   area: string;
   country: Country;
   ownerOrganizationId: string;
@@ -88,7 +94,7 @@ export async function createInstalls(session: SessionClaims, submission: StoredR
       kind: "install", id: `ins-${randomBytes(6).toString("hex")}`, organizationId: line.ownerOrganizationId,
       status: paid ? "to_print" : "awaiting_payment", createdAt: at, updatedAt: at,
       data: {
-        submissionId: submission.id, bookingId: booking.id, screenId: line.screenId, screenName: line.screenName, area: line.area,
+        submissionId: submission.id, bookingId: booking.id, screenId: line.screenId, screenName: line.screenName, area: line.area, screenNameAr: line.screenNameAr ?? null, areaAr: line.areaAr ?? null,
         country: countryOr(submission.data.country), ownerOrganizationId: line.ownerOrganizationId, ownerName: line.ownerName,
         brandOrganizationId: submission.organizationId, brandName: submission.data.submittedBy.organization, title: submission.data.title,
         creativeId: submission.data.creativeId, mime: submission.data.mime, from: submission.data.validFrom, to: submission.data.validTo,
@@ -193,9 +199,9 @@ function metresBetween(a: [number, number], b: [number, number]) {
 
 function readPhoto(input: unknown): { mime: ProofPhoto["mime"]; bytes: Buffer } {
   const match = typeof input === "string" ? /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(input) : null;
-  if (!match || !PHOTO_TYPES.has(match[1]!)) throw new GovernanceError(422, "PHOTO_REQUIRED", "Add a photo of the board (PNG, JPEG or WebP)");
+  if (!match || !PHOTO_TYPES.has(match[1]!)) throw new GovernanceError(422, "PHOTO_REQUIRED", "Add a photo of the board (PNG, JPEG or WebP).");
   const bytes = Buffer.from(match[2]!.replace(/\s/g, ""), "base64");
-  if (!bytes.length || bytes.length > MAX_PHOTO) throw new GovernanceError(413, "PHOTO_SIZE", "The photo must be under 8 MB");
+  if (!bytes.length || bytes.length > MAX_PHOTO) throw new GovernanceError(413, "PHOTO_SIZE", "The photo must be under 8 MB.");
   if (!contentMatchesType(bytes, match[1]!)) throw new GovernanceError(415, "PHOTO_CONTENT", "That file isn't a real photo. Send a PNG, JPEG or WebP picture.");
   return { mime: match[1] as ProofPhoto["mime"], bytes };
 }
@@ -209,16 +215,18 @@ export async function advanceInstall(session: SessionClaims, id: string, input: 
 }
 
 async function advanceNow(session: SessionClaims, id: string, input: Record<string, unknown>) {
-  if (spaceOf(session) !== "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the board's owner updates a print job");
+  if (spaceOf(session) !== "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the board's owner can update a print job.");
   const records = recordStore();
   const job = await records.get<Install>("install", clean(id, 40));
-  if (!job || job.organizationId !== session.organizationId) throw new GovernanceError(404, "INSTALL_NOT_FOUND", "That print job was not found");
+  if (!job || job.organizationId !== session.organizationId) throw new GovernanceError(404, "INSTALL_NOT_FOUND", "That print job was not found.");
   const step = input.step === "printed" || input.step === "up" || input.step === "down" ? input.step : null;
-  if (!step) throw new GovernanceError(422, "STEP_INVALID", "Choose printed, up or down");
+  if (!step) throw new GovernanceError(422, "STEP_INVALID", "Say whether the poster is printed, up or down.");
   const allowed: Record<typeof step, InstallStatus[]> = { printed: ["to_print"], up: ["to_print", "printed"], down: ["up"] };
   if (!allowed[step].includes(job.status as InstallStatus)) {
     const why = job.status === "awaiting_payment" ? "The brand hasn't paid yet, so don't print it yet."
-      : job.status === "cancelled" ? "This booking was cancelled." : `This job is already at "${job.status.replace("_", " ")}".`;
+      : job.status === "cancelled" ? "This booking was cancelled."
+      : step === "down" && job.status !== "down" ? "This poster isn't marked as up yet."
+      : `This poster is already marked as ${INSTALL_STATUS_WORDS[job.status] ?? job.status.replace(/_/g, " ")}.`;
     throw new GovernanceError(409, "STEP_NOT_ALLOWED", why);
   }
   const pulled = (await pulledAds([job.data.submissionId])).has(job.data.submissionId);
@@ -276,8 +284,8 @@ export async function proofPhoto(session: SessionClaims, photoId: string) {
 /** The brand's artwork, for the board's owner to print, once the brand has paid. */
 export async function artworkFor(session: SessionClaims, installId: string) {
   const job = await recordStore().get<Install>("install", clean(installId, 40));
-  if (!job || spaceOf(session) !== "owners" || job.organizationId !== session.organizationId) throw new GovernanceError(404, "INSTALL_NOT_FOUND", "That print job was not found");
-  if (job.status === "awaiting_payment" || job.status === "cancelled") throw new GovernanceError(409, "NOT_PAID", "The artwork opens once the brand has paid");
+  if (!job || spaceOf(session) !== "owners" || job.organizationId !== session.organizationId) throw new GovernanceError(404, "INSTALL_NOT_FOUND", "That print job was not found.");
+  if (job.status === "awaiting_payment" || job.status === "cancelled") throw new GovernanceError(409, "NOT_PAID", "The artwork opens once the brand has paid.");
   const creative = await governanceStore().getCreative(job.data.creativeId);
   if (!creative) throw new GovernanceError(404, "CREATIVE_NOT_FOUND", "File not found");
   return creative;

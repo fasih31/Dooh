@@ -205,7 +205,7 @@ export async function linkResults(session: SessionClaims, submissionId: string) 
     const line = lineOf.get(screenId);
     const expected = line?.views ?? 0;
     return {
-      screenId, screenName: line?.screenName ?? screenId, area: line?.area ?? "", code, link: shortLinkFor(code),
+      screenId, screenName: line?.screenName ?? screenId, area: line?.area ?? "", screenNameAr: line?.screenNameAr ?? null, areaAr: line?.areaAr ?? null, code, link: shortLinkFor(code),
       scans, visitors: own.reduce((sum, row) => sum + row.visitors, 0), views: expected,
       perThousandViews: expected > 0 ? Math.round((scans / expected) * 1000 * 100) / 100 : null,
     };

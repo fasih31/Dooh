@@ -57,6 +57,7 @@ import {
   type Settlement,
 } from "@/lib/screenos-client";
 import { useWorkspace, type PortalId } from "@/lib/workspace-context";
+import { fmtTime } from "@/lib/dates";
 
 const cn = (...classes: Array<string | false | undefined>) =>
   classes.filter(Boolean).join(" ");
@@ -306,10 +307,10 @@ export function ScreenOS() {
         />
         <span className="ml-auto text-[12px] text-sidebar-foreground/45">
           SYNC{" "}
-          {new Date(state.generatedAt).toLocaleTimeString([], {
+          {fmtTime(state.generatedAt, {
             hour: "2-digit",
             minute: "2-digit",
-          })}
+          }, [])}
         </span>
       </div>
       {section === "overview" && (

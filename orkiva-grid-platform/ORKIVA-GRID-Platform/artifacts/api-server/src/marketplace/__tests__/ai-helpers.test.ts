@@ -100,7 +100,7 @@ test("busy-day swaps offer the nearest free dates and similar free screens nearb
   assert.ok(!options.includes(riyadh), "another country is never offered");
   const first = busy.swaps[0]!.options[0]!;
   assert.ok(first.reasons.some((r) => /Same area/.test(r)));
-  assert.ok(first.reasons.some((r) => /AED 50 a day less/.test(r)));
+  assert.ok(first.reasons.some((r) => /Costs AED 50 less a day/.test(r)));
   assert.ok(!JSON.stringify(busy).includes("Northstar"), "never says who booked the screen");
 
   // A screen the owner closed on those days is not offered either.

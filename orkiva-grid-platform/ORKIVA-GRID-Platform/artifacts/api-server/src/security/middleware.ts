@@ -64,7 +64,7 @@ export function apiRateLimit(req: Request, res: Response, next: NextFunction) {
     );
     return res
       .status(429)
-      .json({ error: "Request rate limit exceeded", code: "RATE_LIMITED" });
+      .json({ error: "Too many requests. Try again in a few minutes.", code: "RATE_LIMITED" });
   }
   return next();
 }

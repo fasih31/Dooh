@@ -1,4 +1,5 @@
 import { inflateSync } from "node:zlib";
+import { arabicOf } from "../marketplace/place-names";
 import type { SessionClaims } from "../auth/session";
 import { COUNTRIES } from "../marketplace/countries";
 import { canSeeAllScreens, clean, GovernanceError, permitStatus, readPermitFile, renewalWaiting, REGULATOR_ROLES, reviewsCountry, uaeToday } from "./service";
@@ -69,7 +70,7 @@ export function permitChecks(screen: ScreenRecord, file: (PermitFileInfo & { tex
     const days = daysUntil(screen.permitExpiresOn, today);
     checks.push(days >= 30
       ? { id: "expiry", ok: true, title: "Valid for more than a month", detail: `Until ${screen.permitExpiresOn}, ${days} days from today.` }
-      : { id: "expiry", ok: false, title: "Ends soon", detail: `Only ${Math.max(0, days)} days left. The owner will need to renew it.` });
+      : { id: "expiry", ok: false, title: "Ends soon", detail: `${days < 0 ? "It has already ended." : days === 0 ? "It ends today." : days === 1 ? "Only 1 day left." : `Only ${days} days left.`} The owner will need to renew it.` });
   }
   const sameNumber = screen.permitRef ? others.filter((s) => s.id !== screen.id && s.permitRef && squash(s.permitRef) === squash(screen.permitRef!)) : [];
   checks.push(sameNumber.length
@@ -112,7 +113,7 @@ export async function permitsToCheck(session: SessionClaims) {
   }
   return {
     permits: waiting.map(({ screen, file, checks }) => ({
-      id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, ownerOrganizationName: screen.ownerOrganizationName,
+      id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, ...arabicOf(screen), ownerOrganizationName: screen.ownerOrganizationName,
       country: screen.country, countryName: COUNTRIES[screen.country].name, permitRef: screen.permitRef, permitExpiresOn: screen.permitExpiresOn,
       registeredAt: screen.registeredAt,
       // A renewal: the screen stays bookable on its current permit, which ends on acceptedUntil.
@@ -167,5 +168,5 @@ export function readPermitDetails(input: unknown): { permitRef: string | null; e
   const afterWord = expiryWord ? dates.find((d) => d.at >= expiryWord.index) : undefined;
   const expiresOn = afterWord?.date ?? (dates.length ? [...dates].sort((a, b) => b.date.localeCompare(a.date))[0]!.date : null);
   const found = [permitRef && "the permit number", expiresOn && "the expiry date"].filter(Boolean).join(" and ");
-  return { permitRef, expiresOn, readable: true, note: found ? `Read ${found} from the document. Check them before you send.` : "Couldn't find a permit number or date in this document. Type them from the permit." };
+  return { permitRef, expiresOn, readable: true, note: found ? `Read ${found} from the document. Check ${permitRef && expiresOn ? "them" : "it"} before you send.` : "Couldn't find a permit number or date in this document. Type them from the permit." };
 }

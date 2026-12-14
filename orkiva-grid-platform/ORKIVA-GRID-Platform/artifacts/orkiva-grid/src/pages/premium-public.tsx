@@ -14,6 +14,7 @@ import {
 import { Link } from "wouter";
 import publicSeoData from "@/lib/public-seo.json";
 import publicSeoArabic from "@/lib/public-seo.ar.json";
+import { forSiteCountry } from "@/lib/seo-country";
 import { LanguageSwitch } from "@/components/language-switch";
 import { SiteChat } from "@/components/site-chat";
 import { canInstallPwa, installPwa, isStandalonePwa, subscribePwa } from "@/lib/pwa";
@@ -22,6 +23,10 @@ import "@/site-pages.css";
 import "@/site-dark.css";
 import "@/site-rtl.css";
 import { useSiteTheme } from "@/lib/site-theme";
+import { SITE_COUNTRY } from "@/lib/site-country";
+
+/** The government page a country site points to first. */
+const GOV_PAGE = SITE_COUNTRY === "SA" ? "/government/saudi" : "/government/uae";
 import { SiteClosing, SitePageContent } from "@/pages/site-pages";
 
 export type PublicPage =
@@ -197,7 +202,8 @@ const heroImage: Partial<Record<PublicExperiencePage, string>> = {
 function usePublicSeo(page: PublicExperiencePage) {
   useEffect(() => {
     const lang = siteLang();
-    const english = publicSeo[page];
+    const base = publicSeo[page];
+    const english = { ...base, metaTitle: forSiteCountry(base.metaTitle), metaDescription: forSiteCountry(base.metaDescription) };
     const seo = lang === "ar" ? publicSeoAr[page] ?? english : english;
     document.title = seo.metaTitle;
     document.documentElement.lang = lang;
@@ -383,7 +389,7 @@ function SiteHeader({
         <a href={lh("/#how-it-works")}>{t("How it works")}</a>
         <Link href={lh("/solutions/advertisers")}>{t("For brands")}</Link>
         <Link href={lh("/solutions/publishers")}>{t("For screen owners")}</Link>
-        <Link href={lh("/government/uae")}>{t("For government")}</Link>
+        <Link href={lh(GOV_PAGE)}>{t("For government")}</Link>
         <Link href={lh("/marketplace")}>{t("Screens")}</Link>
         <Link href={lh("/pricing")}>{t("Pricing")}</Link>
       </nav>
@@ -426,7 +432,7 @@ function SiteHeader({
             { label: "How it works", href: "/#how-it-works" },
             { label: "For brands", href: "/solutions/advertisers" },
             { label: "For screen owners", href: "/solutions/publishers" },
-            { label: "For government", href: "/government/uae" },
+            { label: "For government", href: GOV_PAGE },
             { label: "Screens", href: "/marketplace" },
             { label: "Pricing", href: "/pricing" },
             { label: "Help", href: "/support" },

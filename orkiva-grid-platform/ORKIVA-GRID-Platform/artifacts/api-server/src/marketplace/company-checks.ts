@@ -1,7 +1,7 @@
 import type { SessionClaims } from "../auth/session";
 import { clean, contentMatchesType, GovernanceError, logAction, MAX_MEDIA_BYTES, uaeToday } from "../governance/service";
 import { sha256Hex } from "../governance/token";
-import { COUNTRIES, isCountry, type Country } from "./countries";
+import { COUNTRY_ADJECTIVE, isCountry, type Country } from "./countries";
 import { notifyCompanyCheckDecided, notifyCompanyCheckSent } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
@@ -135,12 +135,12 @@ async function autoChecks(organizationId: string, country: Country, number: stri
   const checks: AutoCheck[] = [];
   checks.push({
     name: "Number format", passed: validNumber(country, number), blocking: true,
-    detail: validNumber(country, number) ? `Looks like a ${COUNTRIES[country].name} number` : DOCUMENTS[country].numberHint,
+    detail: validNumber(country, number) ? `Looks like a ${COUNTRY_ADJECTIVE[country]} number` : DOCUMENTS[country].numberHint,
   });
   const daysLeft = Math.round((Date.parse(`${expiresOn}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
   checks.push({
     name: "Expiry date", passed: daysLeft >= 0, blocking: true,
-    detail: daysLeft < 0 ? "The document has expired" : daysLeft < 30 ? `Still valid, but ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}` : `Valid until ${expiresOn}`,
+    detail: daysLeft < 0 ? "The document has expired" : daysLeft === 0 ? "Still valid, but ends today" : daysLeft < 30 ? `Still valid, but ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}` : `Valid until ${expiresOn}`,
   });
   const tax = await recordStore().get<{ legalName?: string }>("setting", `tax-details:${organizationId}`);
   const taxName = tax?.data.legalName ?? "";
@@ -179,7 +179,7 @@ export async function sendCompanyCheck(session: SessionClaims, input: Record<str
   if (authority.length < 2) throw new GovernanceError(422, "AUTHORITY_REQUIRED", "Say who issued the document");
   const expiresOn = clean(input.expiresOn, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(expiresOn) || Number.isNaN(Date.parse(`${expiresOn}T00:00:00Z`))) throw new GovernanceError(422, "EXPIRY_INVALID", "Give the expiry date");
-  if (expiresOn < uaeToday()) throw new GovernanceError(422, "EXPIRY_PAST", "This document has expired. Send the renewed one");
+  if (expiresOn < uaeToday()) throw new GovernanceError(422, "EXPIRY_PAST", "This document has expired. Send the renewed one.");
   const { file, dataBase64 } = readFile(input.file);
 
   return withLock(`company-check:${session.organizationId}`, async () => {
@@ -221,7 +221,7 @@ export async function decideCompanyCheck(session: SessionClaims, organizationId:
     if (!found || found.id.startsWith("file:")) throw new GovernanceError(404, "CHECK_NOT_FOUND", "There's no company check for that company");
     if (found.status !== "waiting") throw new GovernanceError(409, "CHECK_DECIDED", "This check has already been decided");
     if (decision === "verified" && found.data.checks.some((check) => check.blocking && !check.passed)) {
-      throw new GovernanceError(422, "CHECK_FAILED", "An automatic check failed, so this can't be verified. Refuse it and say what to fix");
+      throw new GovernanceError(422, "CHECK_FAILED", "An automatic check failed, so this can't be verified. Refuse it and say what to fix.");
     }
     const at = new Date().toISOString();
     const updated: StoredRecord<CompanyCheck> = { ...found, status: decision, updatedAt: at, data: { ...found.data, decision: { by: session.name, at, note } } };

@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { publicMarketScreens } from "../marketplace/commerce";
+import { builtInAreaArabic, matchesPlace } from "../marketplace/place-names";
 import {
   ApplyRecommendationParams,
   CreateCampaignBody,
@@ -163,6 +164,20 @@ function normalizedCampaignText(value: string): string | null {
   return value.normalize("NFKC").trim();
 }
 
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/** Plain words for a campaign's stored status, for messages people read. */
+const CAMPAIGN_STATUS_WORDS: Record<string, string> = {
+  draft: "a draft",
+  pending_approval: "waiting for approval",
+  approved: "approved",
+  reserved: "scheduled",
+  live: "live",
+  paused: "paused",
+  completed: "completed",
+  cancelled: "cancelled",
+};
+
 const recommendations = [
   {
     id: "rec-daypart",
@@ -261,8 +276,8 @@ function scopedRecommendations(
     {
       ...recommendations[1]!,
       title: `Strengthen verified coverage in ${primary.market}`,
-      description: `${primary.assets} assigned screens are currently visible in this campaign scope. Any inventory change remains subject to fit and approval policy.`,
-      impact: `${primary.assets} scoped screens`,
+      description: `${primary.assets} ${plural(primary.assets, "assigned screen is", "assigned screens are")} currently visible in this campaign scope. Any inventory change remains subject to fit and approval policy.`,
+      impact: `${primary.assets} ${plural(primary.assets, "scoped screen", "scoped screens")}`,
     },
     {
       ...recommendations[2]!,
@@ -291,7 +306,7 @@ function scopedActivity(
       id: `act-evidence-${session.organizationId}`,
       type: "evidence",
       title: "Playback evidence reconciled",
-      detail: `${primary.assets} screens · ${primary.name}`,
+      detail: `${primary.assets} ${plural(primary.assets, "screen", "screens")} · ${primary.name}`,
       time: "8 min ago",
       status: "success",
     },
@@ -307,7 +322,7 @@ function scopedActivity(
       id: `act-booking-${session.organizationId}`,
       type: "booking",
       title: "Campaign workspace synchronized",
-      detail: `${campaignScope.length} visible campaign${campaignScope.length === 1 ? "" : "s"} in your organization scope`,
+      detail: `${campaignScope.length} ${plural(campaignScope.length, "visible campaign", "visible campaigns")} in your organization scope`,
       time: "41 min ago",
       status: "success",
     },
@@ -391,6 +406,46 @@ const dubaiExpansion = [
   ["asset-017", "Design District Canvas", "Dubai Design District", "Dubai Design District", "Culture / Outdoor"], ["asset-018", "City Walk Atrium Network", "City Walk", "City Walk", "Retail / Indoor"], ["asset-019", "JBR Beach Arrival", "The Walk JBR", "JBR", "Hospitality / Outdoor"], ["asset-020", "Dubai South Business Link", "Dubai South Business Park", "Dubai South", "Office / Indoor"], ["asset-021", "Bluewaters Promenade Pair", "Bluewaters Island", "Bluewaters", "Luxury / Outdoor"], ["asset-022", "Festival City Waterfront", "Dubai Festival City Mall", "Dubai Festival City", "Retail / Outdoor"], ["asset-023", "Internet City Campus Loop", "Dubai Internet City", "Dubai Internet City", "Office / Outdoor"], ["asset-024", "Media City Studio Spine", "Dubai Media City", "Dubai Media City", "Office / Indoor"], ["asset-025", "Motor City Community Board", "First Avenue Mall", "Motor City", "Community / Outdoor"], ["asset-026", "Arabian Ranches Clubhouse", "Arabian Ranches Golf Club", "Arabian Ranches", "Lifestyle / Indoor"], ["asset-027", "JVC Circle Gateway", "Circle Mall", "Jumeirah Village Circle", "Retail / Outdoor"], ["asset-028", "Creek Heritage Walk", "Al Seef Heritage District", "Dubai Creek", "Hospitality / Outdoor"], ["asset-029", "Airport Concourse Connector", "Dubai International Airport", "Dubai Airport", "Transit / Indoor"], ["asset-030", "World Trade Centre Link", "Dubai World Trade Centre", "World Trade Centre", "Events / Indoor"],
 ].forEach(([id, name, venue, location, category], index) => assets.push({ id, name, venue, location, category, imageUrl: "/images/orkiva-grid-city-network-v1.jpg", status: index % 3 === 0 ? "Live" : "Available", score: 82 + (index % 15), uptime: 98.4 + (index % 14) / 10, footfall: 6800 + index * 910, cpm: 18 + (index % 9), orientation: index % 2 ? "Portrait" : "Landscape", resolution: index % 2 ? "1080 × 1920" : "1920 × 1080", verified: true, capabilities: ["Proof-of-play", index % 2 ? "Audience" : "QR", "Edge connected"] }));
 
+/** Arabic names for the demo reference screens, shown on Arabic pages. The area comes from ORKIVA's built-in Arabic. */
+const REFERENCE_ARABIC: Record<string, [name: string, venue: string]> = {
+  "asset-001": ["ممشى المرسى الشمالي", "ذا بيتش جي بي آر"], "asset-002": ["برج الخليج التجاري 04", "الأبراج التنفيذية"],
+  "asset-003": ["مدخل وسط مدينة دبي", "دبي مول، السينما"], "asset-004": ["مجمع اللياقة في أبراج بحيرات جميرا", "نادي ويرهاوس الرياضي"],
+  "asset-005": ["شاشة شارع الوصل", "سيتي ووك"], "asset-006": ["عمود بوابة النخلة", "نخيل مول"],
+  "asset-007": ["شاشة بوابة مركز دبي المالي", "جيت أفينيو"], "asset-008": ["جدار حي السركال", "السركال أفنيو"],
+  "asset-009": ["مدخل دبي هيلز", "دبي هيلز مول"], "asset-010": ["شاشات حي مردف", "سيتي سنتر مردف"],
+  "asset-011": ["لوحة ضفة الخور في ديرة", "السيف"], "asset-012": ["نادي شاطئ جميرا", "كايت بيتش"],
+  "asset-013": ["مركز واحة دبي للسيليكون", "فلل سيدر"], "asset-014": ["محطة التنقل في مدينة إكسبو", "مدينة إكسبو دبي"],
+  "asset-015": ["ممر مترو البرشاء", "مول الإمارات"], "asset-016": ["أفق دبي كريك هاربر", "دبي كريك هاربر"],
+  "asset-017": ["لوحة حي التصميم", "حي دبي للتصميم"], "asset-018": ["شاشات ردهة سيتي ووك", "سيتي ووك"],
+  "asset-019": ["مدخل شاطئ جي بي آر", "ذا ووك جي بي آر"], "asset-020": ["ممر أعمال دبي الجنوب", "مجمع دبي الجنوب للأعمال"],
+  "asset-021": ["شاشتا ممشى بلوواترز", "جزيرة بلوواترز"], "asset-022": ["الواجهة المائية في فستيفال سيتي", "دبي فستيفال سيتي مول"],
+  "asset-023": ["شاشات حرم مدينة دبي للإنترنت", "مدينة دبي للإنترنت"], "asset-024": ["ممر استوديوهات مدينة دبي للإعلام", "مدينة دبي للإعلام"],
+  "asset-025": ["لوحة مجتمع موتور سيتي", "فيرست أفينيو مول"], "asset-026": ["نادي المرابع العربية", "نادي المرابع العربية للغولف"],
+  "asset-027": ["بوابة قرية جميرا الدائرية", "سيركل مول"], "asset-028": ["ممشى تراث الخور", "حي السيف التراثي"],
+  "asset-029": ["ممر صالات مطار دبي", "مطار دبي الدولي"], "asset-030": ["ممر مركز دبي التجاري العالمي", "مركز دبي التجاري العالمي"],
+};
+const referenceArabic = (asset: { id: string; location: string }) => ({
+  nameAr: REFERENCE_ARABIC[asset.id]?.[0] ?? null, venueAr: REFERENCE_ARABIC[asset.id]?.[1] ?? null, locationAr: builtInAreaArabic(asset.location),
+});
+
+/**
+ * Arabic for screens from the inventory table (the demo inventory names them
+ * "<Area> Digital Screen <n>" in "<Area> Commercial District"). The area comes
+ * from ORKIVA's built-in Arabic; a name of any other shape keeps its English.
+ */
+const inventoryArabic = <T extends { name?: unknown; venue?: unknown; location?: unknown }>(row: T) => {
+  const location = typeof row.location === "string" ? row.location : "";
+  const locationAr = builtInAreaArabic(location);
+  const screen = typeof row.name === "string" ? /^(.+) Digital Screen (\d+)$/.exec(row.name) : null;
+  const district = typeof row.venue === "string" ? /^(.+) Commercial District$/.exec(row.venue) : null;
+  return {
+    ...row,
+    nameAr: locationAr && screen?.[1] === location ? `شاشة ${locationAr} الرقمية ${screen[2]}` : null,
+    venueAr: locationAr && district?.[1] === location ? `الحي التجاري في ${locationAr}` : null,
+    locationAr,
+  };
+};
+
 const siteCoordinates: Record<
   string,
   {
@@ -430,6 +485,12 @@ const siteCoordinates: Record<
 const expansionCoordinates = [[25.2048,55.2708],[25.1124,55.1390],[25.2138,55.2820],[25.1467,55.2250],[25.1048,55.2450],[25.2167,55.4100],[25.2730,55.3050],[25.1860,55.2350],[25.1180,55.3770],[24.9600,55.1500],[25.1170,55.2000],[25.2070,55.3460],[25.1873,55.3007],[25.2090,55.2620],[25.0784,55.1347],[24.9180,55.1180],[25.1947,55.2324],[25.2210,55.3540],[25.0958,55.1582],[25.0924,55.1517],[25.0474,55.2401],[25.0309,55.2662],[25.0605,55.2087],[25.2686,55.3005],[25.2532,55.3657],[25.2235,55.2868]];
 expansionCoordinates.forEach(([latitude, longitude], index) => { siteCoordinates[`asset-${String(index + 5).padStart(3, "0")}`] = { latitude, longitude, availableSlots: 8 + (index % 5) * 4, nextWindow: index % 2 ? "Tomorrow · 09:00 GST" : "Today · 18:30 GST" }; });
 
+/** A website site's names in the shape the place search reads. */
+const placeOfSite = (site: Record<string, unknown>) => {
+  const text = (key: string) => (typeof site[key] === "string" ? (site[key] as string) : null);
+  return { name: text("name"), area: text("location"), venue: text("venue"), nameAr: text("nameAr"), areaAr: text("locationAr"), venueAr: text("venueAr") };
+};
+
 const router: IRouter = Router();
 const referenceBuild = process.env["ORKIVA_REFERENCE_BUILD"] === "true";
 
@@ -443,10 +504,12 @@ const RETIRED_GRID_WRITES = [/^\/grid\/campaigns(\/|$)/, /^\/grid\/recommendatio
 router.use((req, res, next) => {
   if (referenceBuild || req.method === "GET" || req.method === "HEAD") return next();
   if (!RETIRED_GRID_WRITES.some((pattern) => pattern.test(req.path))) return next();
-  return res.status(410).json({ error: "Campaigns moved. Send an ad from Send an ad; it goes to the regulator, then to your bills.", code: "MOVED_TO_MARKETPLACE" });
+  return res.status(410).json({ error: "Campaigns have moved. Use Send an ad instead. The regulator checks each ad, then you pay for it under Bills.", code: "MOVED_TO_MARKETPLACE" });
 });
 
-router.get("/public/marketplace", async (_req, res, next) => {
+router.get("/public/marketplace", async (req, res, next) => {
+  // A search matches a screen's name, area or venue in English or Arabic.
+  const query = typeof req.query.q === "string" ? req.query.q.slice(0, 120) : "";
   // The reference inventory is strictly demo/sandbox data. Never publish it
   // from a commissioned production API where it could be mistaken for live
   // publisher supply. Production inventory will be populated by the provider
@@ -454,7 +517,7 @@ router.get("/public/marketplace", async (_req, res, next) => {
   if (databaseConfigured()) {
     try {
       // Screens owners list on the marketplace, then any published provider feed sites.
-      const sites = [...(await publicMarketScreens()), ...(await listPublicSites())];
+      const sites = [...(await publicMarketScreens()), ...(await listPublicSites()).map(inventoryArabic)].filter((site) => matchesPlace(query, placeOfSite(site as Record<string, unknown>)));
       res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
       return res.json({
         generatedAt: new Date().toISOString(),
@@ -484,6 +547,7 @@ router.get("/public/marketplace", async (_req, res, next) => {
       name: asset.name,
       venue: asset.venue,
       location: asset.location,
+      ...referenceArabic(asset),
       category: asset.category,
       imageUrl: asset.imageUrl,
       status: asset.status,
@@ -503,7 +567,7 @@ router.get("/public/marketplace", async (_req, res, next) => {
     generatedAt: new Date().toISOString(),
     market: "Dubai, United Arab Emirates",
     commercialAccess: "Sign in to access commercial terms and planning tools.",
-    sites: publicSites,
+    sites: publicSites.filter((site) => matchesPlace(query, placeOfSite(site))),
   });
 });
 
@@ -702,7 +766,7 @@ router.post("/grid/campaigns/:id/actions", async (req, res, next) => {
     const result = await transitionCampaign(session, String(req.params.id ?? ""), action as JourneyAction, note);
     if (result.kind === "not_found") return res.status(404).json({ error: "Campaign not found" });
     if (result.kind === "forbidden") return res.status(403).json({ error: "Your active perspective cannot perform this campaign action", code: "ROLE_FORBIDDEN" });
-    if (result.kind === "conflict") return res.status(409).json({ error: `Action is not permitted while campaign is ${result.status}`, code: "STATE_CONFLICT" });
+    if (result.kind === "conflict") return res.status(409).json({ error: `This can't be done while the campaign is ${CAMPAIGN_STATUS_WORDS[result.status] ?? result.status.replace(/_/g, " ")}.`, code: "STATE_CONFLICT" });
     if (result.kind === "validation") return res.status(422).json({ error: result.message, code: "JOURNEY_PRECONDITION" });
     return res.json(result.journey);
   } catch (error) { return next(error); }
@@ -799,7 +863,7 @@ router.get("/grid/sites/live", async (req, res, next) => {
   if (!session) return;
   if (databaseConfigured()) {
     try {
-      return res.json({ generatedAt: new Date().toISOString(), source: "ORKIVA PostgreSQL availability index", freshness: "Database-backed publisher availability", provider: { engine: "MapLibre GL JS", style: "Client-configured provider style", productionBoundary: "Provider credentials remain restricted to the deployed frontend origin." }, sites: await listLiveSites() });
+      return res.json({ generatedAt: new Date().toISOString(), source: "ORKIVA PostgreSQL availability index", freshness: "Database-backed publisher availability", provider: { engine: "MapLibre GL JS", style: "Client-configured provider style", productionBoundary: "Provider credentials remain restricted to the deployed frontend origin." }, sites: (await listLiveSites()).map(inventoryArabic) });
     } catch (error) { return next(error); }
   }
   return res.json({
@@ -817,6 +881,7 @@ router.get("/grid/sites/live", async (req, res, next) => {
       name: asset.name,
       venue: asset.venue,
       location: asset.location,
+      ...referenceArabic(asset),
       category: asset.category,
       status: asset.status,
       verified: asset.verified,
@@ -852,6 +917,7 @@ export function referenceInventory() {
     const window = siteCoordinates[asset.id];
     return {
       ...asset,
+      ...referenceArabic(asset),
       latitude: window?.latitude ?? null,
       longitude: window?.longitude ?? null,
       availableSlots: window?.availableSlots ?? 0,

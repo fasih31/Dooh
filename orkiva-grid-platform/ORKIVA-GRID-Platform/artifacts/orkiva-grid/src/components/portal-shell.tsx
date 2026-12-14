@@ -1,5 +1,7 @@
 import { TermsUpdateBanner } from "@/components/privacy-security";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { appLang, loadAppArabic, setAppLang, t, tf } from "@/lib/site-lang";
+import { startBidiFix } from "@/lib/bidi-fix";
 import {
   Activity,
   ArrowLeftRight,
@@ -133,12 +135,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
     // The sign-in pages are always dark; inside the app, use the person's own choice (light unless they picked dark).
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
-  const [language, setLanguage] = useState<"en" | "ar">(() =>
-    typeof window !== "undefined" &&
-    localStorage.getItem("orkiva-language") === "ar"
-      ? "ar"
-      : "en",
-  );
+  const [language, setLanguage] = useState<"en" | "ar">(() => appLang());
   const space = session ? spaceOf(session) : "brands";
   const spaceLabel = language === "ar" ? spaceNames[space].ar : spaceNames[space].en;
   const [askOpen, setAskOpen] = useState(false);
@@ -196,10 +193,13 @@ export function PortalShell({ children }: { children: ReactNode }) {
   };
   const toggleLanguage = () => {
     const next = language === "en" ? "ar" : "en";
-    setLanguage(next);
-    document.documentElement.lang = next;
-    document.documentElement.dir = next === "ar" ? "rtl" : "ltr";
-    localStorage.setItem("orkiva-language", next);
+    // Arabic is loaded first, so the page never shows half translated.
+    void (next === "ar" ? loadAppArabic() : Promise.resolve()).catch(() => undefined).then(() => {
+      setAppLang(next);
+      setLanguage(next);
+      document.documentElement.lang = next;
+      document.documentElement.dir = next === "ar" ? "rtl" : "ltr";
+    });
   };
   useEffect(() => {
     document.documentElement.lang = language;
@@ -222,7 +222,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
       navigate(next.homePath);
     } catch (error) {
       setPerspectiveError(
-        error instanceof Error ? error.message : "Perspective switch failed",
+        error instanceof Error ? error.message : t("Perspective switch failed"),
       );
     } finally {
       setSwitchingPerspective(null);
@@ -240,7 +240,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <button
             onClick={() => setMobileOpen(false)}
             className="grid h-10 w-10 place-items-center rounded-lg text-sidebar-foreground/45 md:hidden"
-            aria-label="Close navigation drawer"
+            aria-label={t("Close navigation drawer")}
           >
             <X size={17} />
           </button>
@@ -266,8 +266,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
           )}
         </div>
         <nav
-          className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto pr-1"
-          aria-label={`${spaceLabel} navigation`}
+          className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto pe-1"
+          aria-label={tf("{space} navigation", { space: spaceLabel })}
         >
           {mainNav.map((item) => (
             <NavLink key={item.href} item={item} active={activePath(location, item)} onPick={() => setMobileOpen(false)} />
@@ -295,14 +295,14 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <button
               onClick={toggleTheme}
               className="rounded-lg border border-sidebar-border px-2 py-2 text-[13px] font-semibold text-sidebar-foreground/55"
-              aria-label="Toggle theme in navigation"
+              aria-label={t("Toggle theme in navigation")}
             >
-              {dark ? "Light" : "Dark"}
+              {dark ? t("Light") : t("Dark")}
             </button>
             <button
               onClick={toggleLanguage}
               className="rounded-lg border border-sidebar-border px-2 py-2 text-[13px] font-semibold text-sidebar-foreground/55"
-              aria-label="Toggle interface language"
+              aria-label={t("Toggle interface language")}
             >
               {rtl ? "English" : "العربية"}
             </button>
@@ -311,8 +311,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setProfileOpen(true)}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1 text-left hover:bg-sidebar-accent"
-              aria-label="Open profile and access details"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1 text-start hover:bg-sidebar-accent"
+              aria-label={t("Open profile and access details")}
               data-testid="button-profile-menu"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[12px] font-semibold text-sidebar-foreground">
@@ -326,12 +326,12 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   {session.role}
                 </span>
               </span>
-              <ChevronRight size={13} className="text-sidebar-foreground/28" />
+              <ChevronRight size={13} className="text-sidebar-foreground/28 rtl:rotate-180" />
             </button>
             <button
               onClick={signOut}
               className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-sidebar-foreground/35 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-              aria-label="Sign out"
+              aria-label={t("Sign out")}
               data-testid="button-sign-out"
             >
               <LogOut size={15} />
@@ -341,7 +341,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
       </aside>
       {mobileOpen && (
         <button
-          aria-label="Close navigation"
+          aria-label={t("Close navigation")}
           onClick={() => setMobileOpen(false)}
           className="fixed inset-0 z-40 bg-black/25 md:hidden"
         />
@@ -353,14 +353,14 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <button
             onClick={() => setMobileOpen(true)}
             className="rounded-lg p-2.5 text-muted-foreground hover:bg-muted md:hidden"
-            aria-label="Open navigation"
+            aria-label={t("Open navigation")}
           >
             <Menu size={17} />
           </button>
           <button
             onClick={() => setAskOpen(true)}
             data-testid="button-ask-orkiva"
-            className="mr-auto flex w-full max-w-[380px] items-center gap-2 rounded-full border border-border bg-transparent min-h-[38px] px-4 py-2 text-left text-[14px] text-muted-foreground hover:bg-muted/60"
+            className="me-auto flex w-full max-w-[380px] items-center gap-2 rounded-full border border-border bg-transparent min-h-[38px] px-4 py-2 text-start text-[14px] text-muted-foreground hover:bg-muted/60"
           >
             <Search size={13} />
             <span className="flex-1 truncate">
@@ -384,24 +384,25 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <button
             onClick={toggleLanguage}
             className="hidden rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:block"
-            aria-label="Toggle interface language"
+            aria-label={t("Toggle interface language")}
           >
             {rtl ? "EN" : "AR"}
           </button>
           <button
             onClick={toggleTheme}
             className="hidden rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground sm:block"
-            aria-label="Toggle theme"
+            aria-label={t("Toggle theme")}
           >
             {dark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
         </header>
         <main className="grid-shell min-h-[calc(100dvh-56px)] px-5 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-10 md:py-10 md:pb-12">
           <TermsUpdateBanner />
-          {children}
+          {/* Keyed by language, so the page redraws in the new language when it's switched. */}
+          <Fragment key={language}><BidiFix on={language === "ar"}>{children}</BidiFix></Fragment>
         </main>
       </div>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-5 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+      <nav aria-label={t("Main")} className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-5 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
         {mobileNav.map((item) => (
           <Link
             href={item.href}
@@ -417,7 +418,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           type="button"
           onClick={() => setMobileOpen(true)}
           className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[12px] font-semibold ${mobileMoreActive ? "text-foreground": "text-muted-foreground"}`}
-          aria-label="Open all role tools"
+          aria-label={t("Open all role tools")}
           data-testid="button-mobile-more"
         >
           <Menu size={18} />
@@ -441,8 +442,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 <div className="min-w-0">
                   <div className="text-[12px] font-medium text-muted-foreground">
                     {isPlatformOwner
-                      ? "SIGNED PLATFORM OWNER"
-                      : "SIGNED WORKSPACE PROFILE"}
+                      ? t("SIGNED PLATFORM OWNER")
+                      : t("SIGNED WORKSPACE PROFILE")}
                   </div>
                   <h2
                     id="profile-title"
@@ -458,7 +459,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
               <button
                 onClick={() => setProfileOpen(false)}
                 className="rounded-lg border border-border p-2 text-muted-foreground hover:text-foreground"
-                aria-label="Close profile"
+                aria-label={t("Close profile")}
               >
                 <X size={17} />
               </button>
@@ -466,54 +467,52 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-border bg-muted/40 p-4">
                 <div className="text-[12px] text-muted-foreground">
-                  Assigned role
+                  {t("Assigned role")}
                 </div>
                 <div className="mt-2 text-sm font-semibold">
                   {session.role}
                 </div>
                 <div className="mt-1 text-[13px] leading-5 text-muted-foreground">
                   {isPlatformOwner
-                    ? "Full ORKIVA platform administration, with protected checks for high-risk actions."
-                    : `${session.profile} access inside the ${spaceLabel} workspace.`}
+                    ? t("Full ORKIVA platform administration, with protected checks for high-risk actions.")
+                    : tf("{profile} access inside the {space} workspace.", { profile: session.profile, space: spaceLabel })}
                 </div>
               </div>
               <div className="rounded-xl border border-border bg-muted/40 p-4">
                 <div className="text-[12px] text-muted-foreground">
-                  Organization boundary
+                  {t("Organization boundary")}
                 </div>
                 <div className="mt-2 text-sm font-semibold">
                   {session.organizationName}
                 </div>
                 <div className="mt-1 text-[13px] leading-5 text-muted-foreground">
-                  Tenant access stays explicit; organization impersonation is
-                  never automatic.
+                  {t("Tenant access stays explicit; organization impersonation is never automatic.")}
                 </div>
               </div>
               <div className="rounded-xl border border-border bg-muted/40 p-4">
                 <div className="text-[12px] text-muted-foreground">
-                  Identity provider
+                  {t("Identity provider")}
                 </div>
                 <div className="mt-2 text-sm font-semibold">
                   {isReferenceIdentity
-                    ? "Reference identity"
+                    ? t("Reference identity")
                     : "Microsoft Entra ID"}
                 </div>
                 <div className="mt-1 text-[13px] leading-5 text-muted-foreground">
                   {isReferenceIdentity
-                    ? "Isolated demo authentication; never accepted by production."
-                    : "Directory identity, assigned group and production MFA are verified server-side."}
+                    ? t("Isolated demo authentication; never accepted by production.")
+                    : t("Directory identity, assigned group and production MFA are verified server-side.")}
                 </div>
               </div>
               <div className="rounded-xl border border-border bg-muted/40 p-4">
                 <div className="text-[12px] text-muted-foreground">
-                  Privileged actions
+                  {t("Privileged actions")}
                 </div>
                 <div className="mt-2 text-sm font-semibold">
-                  Protected and audited
+                  {t("Protected and audited")}
                 </div>
                 <div className="mt-1 text-[13px] leading-5 text-muted-foreground">
-                  Visible actions follow this perspective. Critical changes
-                  still require explicit confirmation or step-up.
+                  {t("Visible actions follow this perspective. Critical changes still require explicit confirmation or step-up.")}
                 </div>
               </div>
             </div>
@@ -533,15 +532,15 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <div className="mt-6 flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="max-w-lg text-[12px] leading-5 text-muted-foreground">
                 {isPlatformOwner
-                  ? "Platform controls are available here without silently impersonating a customer organization. Every action remains attributable to your signed identity."
-                  : "Only tools authorized for this active role and organization are shown. Switch perspective when one person has several assigned responsibilities."}
+                  ? t("Platform controls are available here without silently impersonating a customer organization. Every action remains attributable to your signed identity.")
+                  : t("Only tools authorized for this active role and organization are shown. Switch perspective when one person has several assigned responsibilities.")}
               </p>
               <button
                 onClick={signOut}
                 className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-2.5 text-[13px] font-semibold text-destructive"
               >
                 <LogOut size={14} />
-                Sign out
+                {t("Sign out")}
               </button>
             </div>
           </div>
@@ -561,18 +560,16 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   id="perspective-title"
                   className="mt-2 text-[22px] font-semibold tracking-[-.02em]"
                 >
-                  Choose an assigned perspective
+                  {t("Choose an assigned perspective")}
                 </h2>
                 <p className="mt-2 text-[12px] leading-5 text-muted-foreground">
-                  Each perspective opens its own navigation, permissions, and
-                  data boundary. Switching rotates the signed session and
-                  creates an audit event.
+                  {t("Each perspective opens its own navigation, permissions, and data boundary. Switching rotates the signed session and creates an audit event.")}
                 </p>
               </div>
               <button
                 onClick={() => setPerspectiveOpen(false)}
                 className="rounded-lg border border-border p-2 text-muted-foreground hover:text-foreground"
-                aria-label="Close perspective chooser"
+                aria-label={t("Close perspective chooser")}
               >
                 <X size={16} />
               </button>
@@ -586,7 +583,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                     onClick={() => void activatePerspective(item.id)}
                     disabled={Boolean(switchingPerspective)}
                     data-testid={`button-perspective-${item.id}`}
-                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${active ? "border-foreground/30 bg-muted": "border-border bg-muted/40 hover:bg-muted"}`}
+                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-start transition ${active ? "border-foreground/30 bg-muted": "border-border bg-muted/40 hover:bg-muted"}`}
                   >
                     <span
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${active ? "bg-foreground text-background": "bg-muted text-foreground"}`}
@@ -604,12 +601,12 @@ export function PortalShell({ children }: { children: ReactNode }) {
                         {item.label}
                       </span>
                       <span className="mt-1 block truncate text-[13px] text-muted-foreground">
-                        {item.role} · {item.profile} profile
+                        {item.role} · {tf("{profile} profile", { profile: item.profile })}
                       </span>
                     </span>
                     {active && (
                       <span className="rounded-full bg-muted px-2 py-1 text-[13px] text-muted-foreground">
-                        ACTIVE
+                        {t("ACTIVE")}
                       </span>
                     )}
                   </button>
@@ -626,8 +623,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 size={13}
                 className="mt-0.5 shrink-0 text-muted-foreground"
               />
-              You cannot create or impersonate a perspective here. An authorized
-              workspace administrator must assign it first.
+              {t("You cannot create or impersonate a perspective here. An authorized workspace administrator must assign it first.")}
             </div>
           </div>
         </div>
@@ -645,19 +641,25 @@ export function AccessDenied({ portal }: { portal: PortalId }) {
           <ShieldCheck size={22} />
         </span>
         <h1 className="mt-2 text-[24px] font-semibold tracking-[-.02em]">
-          This portal is not assigned to you
+          {t("This portal is not assigned to you")}
         </h1>
         <p className="mt-3 text-[13px] leading-5 text-muted-foreground">
-          Your signed session grants the {session?.portal} perspective. The
-          requested {portal} workspace remains isolated.
+          {tf("Your signed session grants the {current} perspective. The requested {portal} workspace remains isolated.", { current: session?.portal ?? "", portal })}
         </p>
         <Link
           href={session?.homePath ?? "/sign-in"}
           className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground"
         >
-          Return to your workspace <ChevronRight size={13} />
+          {t("Return to your workspace")} <ChevronRight size={13} className="rtl:rotate-180" />
         </Link>
       </div>
     </div>
   );
+}
+
+/** In Arabic, keeps English text from the server reading left to right. */
+function BidiFix({ on, children }: { on: boolean; children: ReactNode }) {
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  useEffect(() => (on && box ? startBidiFix(box) : undefined), [on, box]);
+  return <div ref={setBox} className="contents">{children}</div>;
 }
