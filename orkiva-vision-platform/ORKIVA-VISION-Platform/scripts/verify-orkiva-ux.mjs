@@ -3,22 +3,22 @@ import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const read = (path) => readFileSync(resolve(root, path), 'utf8');
-const app = read('artifacts/orkiva-grid/src/App.tsx');
-const shell = read('artifacts/orkiva-grid/src/components/portal-shell.tsx');
-const homes = read('artifacts/orkiva-grid/src/pages/portal-home.tsx');
-const publicDetails = read('artifacts/orkiva-grid/src/pages/public-detail.tsx');
-const authStates = read('artifacts/orkiva-grid/src/pages/auth-state.tsx');
-const workspace = read('artifacts/orkiva-grid/src/lib/workspace-context.tsx');
-const tokens = read('artifacts/orkiva-grid/src/index.css');
+const app = read('artifacts/orkiva-vision/src/App.tsx');
+const shell = read('artifacts/orkiva-vision/src/components/portal-shell.tsx');
+const homes = read('artifacts/orkiva-vision/src/pages/portal-home.tsx');
+const publicDetails = read('artifacts/orkiva-vision/src/pages/public-detail.tsx');
+const authStates = read('artifacts/orkiva-vision/src/pages/auth-state.tsx');
+const workspace = read('artifacts/orkiva-vision/src/lib/workspace-context.tsx');
+const tokens = read('artifacts/orkiva-vision/src/index.css');
 const screenos = read('artifacts/api-server/src/routes/screenos.ts');
 const grid = read('artifacts/api-server/src/routes/grid.ts');
 const sessions = read('artifacts/api-server/src/auth/session.ts');
 const auth = read('artifacts/api-server/src/routes/auth.ts');
-const command = read('artifacts/orkiva-grid/src/components/global-command.tsx');
-const assetBuilder = read('artifacts/orkiva-grid/src/pages/publisher-asset-builder.tsx');
-const assetDetail = read('artifacts/orkiva-grid/src/pages/publisher-asset-detail.tsx');
-const reports = read('artifacts/orkiva-grid/src/pages/reports.tsx');
-const premiumPublic = read('artifacts/orkiva-grid/src/pages/premium-public.tsx');
+const command = read('artifacts/orkiva-vision/src/components/global-command.tsx');
+const assetBuilder = read('artifacts/orkiva-vision/src/pages/publisher-asset-builder.tsx');
+const assetDetail = read('artifacts/orkiva-vision/src/pages/publisher-asset-detail.tsx');
+const reports = read('artifacts/orkiva-vision/src/pages/reports.tsx');
+const premiumPublic = read('artifacts/orkiva-vision/src/pages/premium-public.tsx');
 
 const checks = [];
 function check(name, condition, detail) {

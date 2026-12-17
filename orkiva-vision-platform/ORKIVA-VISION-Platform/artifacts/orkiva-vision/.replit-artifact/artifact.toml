@@ -3,7 +3,7 @@ previewPath = "/"
 title = "ORKIVA GRID"
 description = "A responsive operating system for intelligent physical advertising, combining AI campaign planning, inventory intelligence, Screen Passports, campaign operations, and evidence-led measurement for advertisers and publishers."
 version = "1.0.0"
-id = "artifacts/orkiva-grid"
+id = "artifacts/orkiva-vision"
 router = "path"
 
 [[services]]
@@ -12,12 +12,12 @@ paths = [ "/" ]
 localPort = 25195
 
 [services.development]
-run = "pnpm --filter @workspace/orkiva-grid run dev"
+run = "pnpm --filter @workspace/orkiva-vision run dev"
 
 [services.production]
-build = [ "pnpm", "--filter", "@workspace/orkiva-grid", "run", "build" ]
+build = [ "pnpm", "--filter", "@workspace/orkiva-vision", "run", "build" ]
 serve = "static"
-publicDir = "artifacts/orkiva-grid/dist/public"
+publicDir = "artifacts/orkiva-vision/dist/public"
 
 [[services.production.rewrites]]
 from = "/*"

@@ -1,11 +1,11 @@
 // Writes the user manuals in docs/manuals from the same file that feeds the website's
-// Guides and Support pages (artifacts/orkiva-grid/src/lib/guides.json), so they never drift.
+// Guides and Support pages (artifacts/orkiva-vision/src/lib/guides.json), so they never drift.
 // Run: node scripts/build-orkiva-manuals.mjs
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
-const content = JSON.parse(await readFile(resolve(root, "artifacts/orkiva-grid/src/lib/guides.json"), "utf8"));
+const content = JSON.parse(await readFile(resolve(root, "artifacts/orkiva-vision/src/lib/guides.json"), "utf8"));
 const out = resolve(root, "docs/manuals");
 await mkdir(out, { recursive: true });
 
@@ -32,7 +32,7 @@ const index = [
   `One manual for each kind of user. Last updated ${content.updated}.`, "",
   ...content.guides.map((guide) => `- [${guide.title}](${guide.id}.md): ${guide.summary}`),
   "- [Common questions](faq.md)", "",
-  "These files are made from `artifacts/orkiva-grid/src/lib/guides.json`, the same file the website's Guides and Support pages use.",
+  "These files are made from `artifacts/orkiva-vision/src/lib/guides.json`, the same file the website's Guides and Support pages use.",
   "To change a manual, edit that file and run `node scripts/build-orkiva-manuals.mjs`. Don't edit these Markdown files by hand.", "",
 ];
 await writeFile(resolve(out, "README.md"), index.join("\n"), "utf8");

@@ -101,7 +101,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const normalized = id.replaceAll('\\', '/');
-          if (normalized.includes('/artifacts/orkiva-grid/src/components/ui/')) return 'ui-components';
+          if (normalized.includes('/artifacts/orkiva-vision/src/components/ui/')) return 'ui-components';
           if (normalized.includes('/lib/api-client-react/')) return 'api-client';
           if (normalized.includes('/maplibre-gl/') || normalized.includes('/@mapbox/')) return 'map-engine';
           if (normalized.includes('/node_modules/')) return 'vendor';
