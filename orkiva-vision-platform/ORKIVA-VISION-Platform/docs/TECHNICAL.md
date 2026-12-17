@@ -10,7 +10,7 @@ ORKIVA GRID is a marketplace for digital screens (DOOH) in the UAE and Saudi Ara
 
 | Path | What it holds |
 |---|---|
-| `artifacts/orkiva-grid` | The website and the signed-in app (React 18, Vite, wouter, Tailwind). |
+| `artifacts/orkiva-vision` | The website and the signed-in app (React 18, Vite, wouter, Tailwind). |
 | `artifacts/api-server` | The API (Node 20 or 22, Express, TypeScript bundled with esbuild). |
 | `lib/db` | Database schema (Drizzle), SQL migrations `0001` to `0012`, and `security/least-privilege.sql`. |
 | `lib/api-spec`, `lib/api-zod`, `lib/api-client-react` | The API contract and the generated client. |
@@ -48,7 +48,7 @@ Browser ── https://digital.orkiva.io (static files on Hostinger, .htaccess r
 
 **Ad checks and brand safety** (`api-server/src/marketplace/brand-safety.ts`). Screen owners set topics they don't show, brands or words they don't accept (whole words; Arabic matched inside words) and whether screens near schools and kids areas keep products that can't be advertised to children off them. Stored as a `setting` record `brand-rules:<org>`; `GET/PUT /api/market/brand-rules`. Every ad is checked before it is sent (`POST /api/market/ad-check`, nothing stored) and again in `submitAd`, including any text read from the picture; a screen whose owner doesn't accept the ad is refused with `OWNER_RULES`. The check also reads the file's own size (PNG, JPEG, WebP headers) and MP4 length, or the sizes the browser measured, and compares them with each screen's resolution, orientation and slot length, plus word count on roadside screens and missing Arabic in the UAE and Saudi Arabia. Results are kept on the submission as `check.fit` for the reviewer. The AI planner leaves out screens whose owners don't show the product. Nothing is sent to an outside service.
 
-**Automatic resizing** (`orkiva-grid/src/lib/ad-resize.ts`, `submissions.ts`, `governance/token.ts`). For a picture ad, the brand's browser groups the picked digital screens by shape (resolution, or 16:9 / 9:16 by orientation) and draws one version per shape on a canvas: fill (whole ad over a blurred copy) or crop (cover, centred), JPEG, never enlarged beyond the source. Each version is uploaded on its own (`POST /api/market/ad-versions`, brands only, PNG/JPEG/WebP, 8 MB) and referenced in the submission as `versions: [{creativeId, screens, fit}]`. The server checks each one is the brand's own picture, its screens are picked digital screens (each screen once), and its shape matches those screens within about 4%. It stores `data.versions` with the measured size, and the ad check reads each screen's own version. On approval the signed claims carry `versions: [{creativeId, sha256, screens}]`; `fileFor(claims, screenId)` picks the file for a screen. The manifest, `/api/player/media`, the player's fingerprint check and play records all use that screen's file, so a screen can't play another screen's version or the main file in its place. Videos and printed boards are not resized. No image library or outside service is used.
+**Automatic resizing** (`orkiva-vision/src/lib/ad-resize.ts`, `submissions.ts`, `governance/token.ts`). For a picture ad, the brand's browser groups the picked digital screens by shape (resolution, or 16:9 / 9:16 by orientation) and draws one version per shape on a canvas: fill (whole ad over a blurred copy) or crop (cover, centred), JPEG, never enlarged beyond the source. Each version is uploaded on its own (`POST /api/market/ad-versions`, brands only, PNG/JPEG/WebP, 8 MB) and referenced in the submission as `versions: [{creativeId, screens, fit}]`. The server checks each one is the brand's own picture, its screens are picked digital screens (each screen once), and its shape matches those screens within about 4%. It stores `data.versions` with the measured size, and the ad check reads each screen's own version. On approval the signed claims carry `versions: [{creativeId, sha256, screens}]`; `fileFor(claims, screenId)` picks the file for a screen. The manifest, `/api/player/media`, the player's fingerprint check and play records all use that screen's file, so a screen can't play another screen's version or the main file in its place. Videos and printed boards are not resized. No image library or outside service is used.
 
 **View forecasts and share of screen time** (`api-server/src/marketplace/footfall.ts`, `forecast.ts`, `insights.ts`). Views are `daily views × share of the day's people in the booked hours × 1 / slots`. The share of the day follows a footfall curve for the venue type (mall, metro, road, office and so on), weighted for the country's weekend (Saturday and Sunday in the UAE, Friday and Saturday in Saudi Arabia) so a week averages to one. Quotes and forecasts use the same day-by-day sum, so they always agree; the price still uses the plain share of hours. `POST /api/market/forecast` (brands only, same input as the quote) returns the expected views, a likely range (±10% for sensor counts, ±25% for an owner's count, ±40% for ORKIVA estimates), the views if no more brands book the free slots, views per day (up to 92 days), the busiest three hours, and per screen: plays a day (booked seconds / (slots × spot length)), share of time (1 / slots) and how many other brands hold those dates. Brand results add `shareOfScreenTime`: the ad's play time over all play time on its screens in the period, from the proof-of-play records. Nothing is sent to an outside service.
 
@@ -94,7 +94,7 @@ pnpm install
 # API
 cd artifacts/api-server && pnpm run build && DATABASE_URL=postgres://... ORKIVA_AUTO_MIGRATE=true pnpm start
 # Website
-cd artifacts/orkiva-grid && PUBLIC_SITE_URL=http://localhost:5173 VITE_API_ORIGIN=http://localhost:5057 pnpm run build
+cd artifacts/orkiva-vision && PUBLIC_SITE_URL=http://localhost:5173 VITE_API_ORIGIN=http://localhost:5057 pnpm run build
 ```
 
 For local testing, `ORKIVA_HUMAN_CHECK=off` and `ORKIVA_BROWSER_ONLY=off` switch off the bot checks. Never set these in production.
@@ -103,7 +103,7 @@ For local testing, `ORKIVA_HUMAN_CHECK=off` and `ORKIVA_BROWSER_ONLY=off` switch
 
 1. **Database**: run migrations once as the database owner (`ORKIVA_AUTO_MIGRATE=true` for one start, or run the SQL files in order). Then create the limited account: `psql -v app_password="'a-long-random-password'" -f lib/db/security/least-privilege.sql`.
 2. **API**: run `pnpm run build:orkiva-packages` from the repository root; it writes the upload archives to `release/ORKIVA-GRID-FINAL` (not committed). Follow `deploy/UPLOAD-README.txt`: upload the API archive, set the variables in Hostinger, start with `npm start`. Use the `orkiva_app` account in `DATABASE_URL`, `ORKIVA_AUTO_MIGRATE=false` and `ORKIVA_DB_STRICT=true`. Check `/api/healthz` and `/api/readyz`.
-3. **Website**: upload the web archive (or `artifacts/orkiva-grid/dist/public` built with the production URLs) into `public_html`, keeping `.htaccess`. Clear the CDN cache after each release.
+3. **Website**: upload the web archive (or `artifacts/orkiva-vision/dist/public` built with the production URLs) into `public_html`, keeping `.htaccess`. Clear the CDN cache after each release.
 4. **Database firewall**: allow connections only from the API server.
 
 On-premises (government data centre): `deploy/onprem/docker-compose.yml` runs the database, API and website; see `docs/deploy/ON-PREMISES.md`.
@@ -114,8 +114,8 @@ Full details in `docs/SECURITY-AUDIT.md`. Own human check (no outside CAPTCHA), 
 
 ## 10. Content and SEO
 
-- Page titles and descriptions: `artifacts/orkiva-grid/src/lib/public-seo.json`.
-- Guides, common questions and the support assistant: `artifacts/orkiva-grid/src/lib/guides.json`. After editing it, run `node scripts/build-orkiva-manuals.mjs` to refresh `docs/manuals`.
+- Page titles and descriptions: `artifacts/orkiva-vision/src/lib/public-seo.json`.
+- Guides, common questions and the support assistant: `artifacts/orkiva-vision/src/lib/guides.json`. After editing it, run `node scripts/build-orkiva-manuals.mjs` to refresh `docs/manuals`.
 - `scripts/generate-orkiva-seo.mjs` (run by the website build) writes the per-page HTML, `sitemap.xml`, `robots.txt`, `.htaccess` and `security.txt`.
 
 ## 11. Tests and checks

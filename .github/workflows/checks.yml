@@ -75,17 +75,17 @@ jobs:
       - name: Build shared libraries
         run: pnpm run typecheck:libs
       - name: Type check
-        working-directory: orkiva-vision-platform/ORKIVA-VISION-Platform/artifacts/orkiva-grid
+        working-directory: orkiva-vision-platform/ORKIVA-VISION-Platform/artifacts/orkiva-vision
         run: npx tsc --noEmit -p tsconfig.json
       - name: Date tests
-        working-directory: orkiva-vision-platform/ORKIVA-VISION-Platform/artifacts/orkiva-grid
+        working-directory: orkiva-vision-platform/ORKIVA-VISION-Platform/artifacts/orkiva-vision
         run: node --test scripts/dates.test.mjs
       - name: Every text has Arabic
         run: node scripts/check-arabic-keys.mjs
       - name: Security checks
         run: node scripts/verify-orkiva-security.mjs
       - name: Build
-        working-directory: orkiva-vision-platform/ORKIVA-VISION-Platform/artifacts/orkiva-grid
+        working-directory: orkiva-vision-platform/ORKIVA-VISION-Platform/artifacts/orkiva-vision
         env:
           VITE_SITE_COUNTRY: ${{ matrix.country }}
           VITE_API_ORIGIN: https://api.digital.orkiva.io
