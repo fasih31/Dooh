@@ -216,8 +216,27 @@ router.post("/auth/login/code", async (req, res, next) => {
     return next(error);
   }
 });
+const registrations = new Map<string, LoginFailure>();
+const MAX_REGISTRATIONS_PER_HOUR = 5;
+
+/** A few new demo accounts an hour from one address is plenty; more is someone filling the database. */
+function registrationAllowed(ip: string): boolean {
+  const now = Date.now();
+  const row = registrations.get(ip);
+  if (!row || now - row.windowStartedAt > 60 * 60 * 1000) {
+    if (registrations.size >= MAX_FAILURE_BUCKETS) registrations.delete(registrations.keys().next().value!);
+    registrations.set(ip, { count: 1, windowStartedAt: now });
+    return true;
+  }
+  row.count += 1;
+  return row.count <= MAX_REGISTRATIONS_PER_HOUR;
+}
+
 router.post("/auth/register", async (req, res, next) => {
   if (!requireReferenceAuthentication(res)) return;
+  if (!registrationAllowed(req.ip ?? "unknown")) {
+    return res.status(429).json({ error: "Too many new accounts from here. Try again in an hour.", code: "REGISTRATION_RATE_LIMITED" });
+  }
   const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
   const email =
     typeof req.body?.email === "string" ? req.body.email.trim() : "";
@@ -244,7 +263,12 @@ router.post("/auth/register", async (req, res, next) => {
   try {
     if (databaseConfigured()) await provisionReferenceIdentity(issued.session);
     await persistSession(issued.session);
-  } catch (error) { return next(error); }
+  } catch (error) {
+    if ((error as { code?: string }).code === "23505") {
+      return res.status(409).json({ error: "An account with this email already exists. Sign in instead.", code: "EMAIL_TAKEN" });
+    }
+    return next(error);
+  }
   logger.info(
     {
       event: "auth.registration.created",

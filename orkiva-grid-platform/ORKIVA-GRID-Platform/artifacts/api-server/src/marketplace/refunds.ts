@@ -105,7 +105,7 @@ export async function requestRefund(session: SessionClaims, invoiceId: string, i
     if (estimate.remaining <= 0) throw new GovernanceError(409, "ALREADY_CREDITED", "Everything on this bill has already been given back");
     if (reason === "cancel" && estimate.finished) throw new GovernanceError(409, "FINISHED", "This ad has finished, so there's nothing left to cancel. Choose another reason if something went wrong.");
     if (reason === "cancel" && !estimate.beforeStart && !estimate.lines.length) throw new GovernanceError(409, "NOTHING_LEFT", "There are no whole days left to give back on the screens still playing");
-    const open = (await recordStore().list<RefundRequest>("refund_request", { organizationId: invoice.organizationId, statuses: ["open"], limit: 500 })).find((row) => row.data.invoiceId === invoice.id);
+    const open = (await recordStore().list<RefundRequest>("refund_request", { organizationId: invoice.organizationId, statuses: ["open"], limit: "all" })).find((row) => row.data.invoiceId === invoice.id);
     if (open) throw new GovernanceError(409, "REQUEST_OPEN", "You already asked for a refund on this bill. The ORKIVA team is checking it.");
     const at = new Date().toISOString();
     const row: StoredRecord<RefundRequest> = {
@@ -165,7 +165,7 @@ export async function decideRefund(session: SessionClaims, id: string, input: Re
         const now = cancelEstimate(latest.data, at);
         const reasonText = note || "Cancelled by the brand with a refund";
         const paused: Record<string, PausedScreen> = { ...(latest.data.paused ?? {}) };
-        for (const line of now.lines) paused[line.screenId] = { at: at.toISOString(), by: session.name, auto: false, unusedDays: line.unusedDays, unusedAed: line.unusedAed, refundAed: line.refundAed, reason: reasonText };
+        for (const line of now.lines) paused[line.screenId] = { at: at.toISOString(), by: session.name, auto: false, unusedDays: line.unusedDays, unusedAed: line.unusedAed, refundAed: line.refundAed, reason: reasonText, refunded: true };
         await records.put({ ...latest, updatedAt: at.toISOString(), data: { ...latest.data, paused } });
         return now.lines.map((line) => line.screenId);
       });

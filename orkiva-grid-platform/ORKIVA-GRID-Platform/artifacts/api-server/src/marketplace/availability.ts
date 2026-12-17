@@ -40,7 +40,7 @@ const validDate = (date: string) => DATE.test(date) && !Number.isNaN(Date.parse(
 const nice = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 
 export async function activeBlocks(): Promise<Array<StoredRecord<ScreenBlock>>> {
-  return recordStore().list<ScreenBlock>("screen_block", { statuses: ["active"], limit: 5_000 });
+  return recordStore().list<ScreenBlock>("screen_block", { statuses: ["active"], limit: "all" });
 }
 
 /** A closed stretch on the screen that overlaps the booking, if any. */
@@ -51,7 +51,7 @@ export function blockOverlapping(blocks: Array<StoredRecord<ScreenBlock>>, scree
 
 async function bookingsOn(screenIds: string[]) {
   const wanted = new Set(screenIds);
-  return (await recordStore().list<Booked>("booking", { statuses: ["held", "confirmed"], limit: 5_000 }))
+  return (await recordStore().list<Booked>("booking", { statuses: ["held", "confirmed"], limit: "all" }))
     .filter((row) => row.data.lines.some((line) => wanted.has(line.screenId)));
 }
 

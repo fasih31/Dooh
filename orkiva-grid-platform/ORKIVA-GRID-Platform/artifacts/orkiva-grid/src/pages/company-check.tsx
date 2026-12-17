@@ -177,7 +177,7 @@ export function CompanyChecksPanel() {
           : <img src={preview.url} alt={tf('{name} document', { name: check.organizationName })} className="mt-3 max-h-[480px] w-auto max-w-full rounded-lg border border-border" />)}
         {preview?.id === id && <a href={preview.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[13px] font-semibold text-primary">{t('Open full size in a new tab')}</a>}
         {status === 'waiting' && <div className="mt-3 flex flex-wrap items-center gap-2">
-          <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the company (needed to refuse)')} value={notes[id] ?? ''} onChange={(e) => setNotes({ ...notes, [id]: e.target.value })} maxLength={500} data-testid={`company-note-${id}`} />
+          <input aria-label={t('Note for the company (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the company (needed to refuse)')} value={notes[id] ?? ''} onChange={(e) => setNotes({ ...notes, [id]: e.target.value })} maxLength={500} data-testid={`company-note-${id}`} />
           <button className={primary} disabled={busy === id || check.checks.some((c) => c.blocking && !c.passed)} onClick={() => void act(id, () => decideCompanyCheck(id, 'verify', notes[id] ?? ''))} data-testid={`company-verify-${id}`}><CheckCircle2 size={14} /> {t('Verify')}</button>
           <button className={`${primary} bg-destructive`} disabled={busy === id} onClick={() => void act(id, () => decideCompanyCheck(id, 'refuse', notes[id] ?? ''))} data-testid={`company-refuse-${id}`}><XCircle size={14} /> {t('Refuse')}</button>
         </div>}

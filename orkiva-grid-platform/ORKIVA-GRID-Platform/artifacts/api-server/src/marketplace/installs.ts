@@ -72,7 +72,7 @@ const PHOTO_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 const FAR_METRES = 300;
 
 async function installsOf(submissionId: string) {
-  return (await recordStore().list<Install>("install", { limit: 2_000 })).filter((row) => row.data.submissionId === submissionId);
+  return (await recordStore().list<Install>("install", { limit: "all" })).filter((row) => row.data.submissionId === submissionId);
 }
 
 async function tell(work: () => Promise<Parameters<typeof queueEmails>[0]>) {

@@ -142,16 +142,10 @@ app.use(
   ) => {
     const message =
       error instanceof Error ? error.message : "Unknown API error";
-    logger.warn(
-      {
-        event: "api.request.rejected",
-        requestId: req.id,
-        path: req.path,
-        message,
-      },
-      "API request rejected by validation or security policy",
-    );
-    if (res.headersSent) return;
+    if (res.headersSent) {
+      logger.error({ event: "api.request.failed", requestId: req.id, path: req.path, err: error }, "API request failed after the answer started");
+      return;
+    }
     const schemaValidation = Boolean(
       error &&
       typeof error === "object" &&
@@ -163,7 +157,8 @@ app.use(
         ? String((error as { type?: unknown }).type)
         : "";
     if (bodyType === "entity.too.large") {
-      res.status(413).json({ error: "The upload is too large. Ad files can be up to 8 MB.", code: "PAYLOAD_TOO_LARGE" });
+      logger.warn({ event: "api.request.rejected", requestId: req.id, path: req.path, message }, "API request too large");
+      res.status(413).json({ error: "The upload is too large for this step. Use a smaller file.", code: "PAYLOAD_TOO_LARGE", requestId: req.id });
       return;
     }
     if (bodyType === "encoding.unsupported" || bodyType === "charset.unsupported") {
@@ -175,7 +170,11 @@ app.use(
     const forbiddenOrigin = message.includes("Origin is not permitted");
     const status =
       malformedJson || schemaValidation ? 400 : forbiddenOrigin ? 403 : 500;
+    // A rejected request is a warning; anything else is our fault, so it is logged with its stack.
+    if (status === 500) logger.error({ event: "api.request.failed", requestId: req.id, path: req.path, err: error }, "API request failed");
+    else logger.warn({ event: "api.request.rejected", requestId: req.id, path: req.path, message }, "API request rejected by validation or security policy");
     res.status(status).json({
+      requestId: req.id,
       error: malformedJson
         ? "Malformed JSON request"
         : schemaValidation

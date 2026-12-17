@@ -44,8 +44,8 @@ function limited(res: Response, minutes: number) {
 
 function fail(res: Response, error: unknown) {
   if (error instanceof AccountError || error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code });
-  logger.error({ err: error, event: "auth.account.error" }, "Account request failed");
-  return res.status(500).json({ error: "Something went wrong on our side. Try again in a minute.", code: "INTERNAL" });
+  logger.error({ err: error, event: "auth.account.error", requestId: res.req?.id }, "Account request failed");
+  return res.status(500).json({ error: "Something went wrong on our side. Try again in a minute.", code: "INTERNAL_ERROR" });
 }
 
 const signupEnabled = () => process.env["ORKIVA_SIGNUP_ENABLED"] !== "false";

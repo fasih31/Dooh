@@ -1,5 +1,5 @@
 import { apiUrl } from '@/lib/api-url';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import {
   adminOverview, aed, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
@@ -313,7 +313,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     <CalendarDetails screenId={row.screenId} />
     <ScreenPhotos row={row} onSaved={onSaved} />
     <label className="mt-3 flex items-center gap-2 text-[14px]"><input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> {t('Stop taking new bookings')}</label>
-    {paused && <input className={`${field} mt-2`} placeholder={t('Why, for example: maintenance until 20 Dec')} value={pausedNote} onChange={(e) => setNote(e.target.value)} />}
+    {paused && <input aria-label={t('Why, for example: maintenance until 20 Dec')} className={`${field} mt-2`} placeholder={t('Why, for example: maintenance until 20 Dec')} value={pausedNote} onChange={(e) => setNote(e.target.value)} />}
     <Problem text={problem} />
     {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
     <div className="mt-3 flex flex-wrap gap-2">
@@ -470,6 +470,7 @@ export function ListingsPage() {
 
 /** What the owner won't show on their screens. Brands see it before they send, and can't send past it. */
 function BrandSafety() {
+  const uid = useId();
   const loaded = useLoad(() => getBrandRules());
   const [topics, setTopics] = useState<TopicId[]>([]);
   const [words, setWords] = useState('');
@@ -503,8 +504,8 @@ function BrandSafety() {
         </label>)}</div>
       </fieldset>
       <div>
-        <span className={label}>{t("Brands or words you don't accept")}</span>
-        <textarea className={field} rows={3} value={words} onChange={(e) => setWords(e.target.value)} maxLength={2200} placeholder={t("One per line, e.g. a tenant's competitors")} data-testid="input-brand-words" />
+        <span id={`${uid}-brand-words`} className={label}>{t("Brands or words you don't accept")}</span>
+        <textarea aria-labelledby={`${uid}-brand-words`} className={field} rows={3} value={words} onChange={(e) => setWords(e.target.value)} maxLength={2200} placeholder={t("One per line, e.g. a tenant's competitors")} data-testid="input-brand-words" />
         <p className="mt-1 text-[13px] text-muted-foreground">{t('Up to 50. Whole words only, so "Centre" doesn\'t stop "Centrepoint".')}</p>
       </div>
       <label className="flex items-start gap-2 text-[14px]"><input type="checkbox" className="mt-1" checked={protectKids} onChange={(e) => setProtectKids(e.target.checked)} data-testid="check-protect-kids" />
@@ -651,6 +652,7 @@ export function BillingPage() {
 // ------------------------------------------------------------------ owners: earnings and payouts
 
 export function EarningsPage() {
+  const uid = useId();
   const data = useLoad(() => ownerEarnings());
   const bookings = useLoad(() => listBookings().then((r) => r.bookings));
   const [amount, setAmount] = useState('');
@@ -685,10 +687,10 @@ export function EarningsPage() {
         <Stat name={t('Ready to pay out')} value={aed(totals.availableAed, currency)} tone={totals.availableAed > 0 ? 'good' : undefined} />
       </div>
       <div className={card}>
-        <b className="text-[14px]">{t('Ask for a payout')}</b>
+        <b id={`${uid}-payout`} className="text-[14px]">{t('Ask for a payout')}</b>
         <p className="mt-1 text-[14px] text-muted-foreground">{t('Empty means everything ready.')}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <input className={`${field} sm:max-w-[220px]`} inputMode="decimal" placeholder={`${currency} ${totals.availableAed}`} value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input aria-labelledby={`${uid}-payout`} className={`${field} sm:max-w-[220px]`} inputMode="decimal" placeholder={`${currency} ${totals.availableAed}`} value={amount} onChange={(e) => setAmount(e.target.value)} />
           <button className={primary} disabled={busy || totals.availableAed <= 0} onClick={ask}>{busy ? t('Sending…') : t('Ask for payout')}</button>
         </div>
         {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
@@ -846,10 +848,10 @@ function StudiesPanel() {
         <button className={quiet} onClick={() => setOpen(row.id)}>{t('Enter result')}</button>
         <button className={quiet} disabled={busy} onClick={() => void save(row.id, 'declined')}>{t('Decline')}</button>
       </div> : <div className="mt-2 grid gap-2 sm:grid-cols-3">
-        <textarea className={`${field} sm:col-span-3`} rows={2} placeholder={t('What the study found')} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} />
-        <input className={field} inputMode="numeric" placeholder={t('Visits, people who passed')} value={form.visitsExposed} onChange={(e) => setForm({ ...form, visitsExposed: e.target.value })} />
-        <input className={field} inputMode="numeric" placeholder={t("Visits, same-size group who didn't")} value={form.visitsControl} onChange={(e) => setForm({ ...form, visitsControl: e.target.value })} />
-        <input className={field} placeholder={t('Data partner')} value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })} />
+        <textarea aria-label={t('What the study found')} className={`${field} sm:col-span-3`} rows={2} placeholder={t('What the study found')} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} />
+        <input aria-label={t('Visits, people who passed')} className={field} inputMode="numeric" placeholder={t('Visits, people who passed')} value={form.visitsExposed} onChange={(e) => setForm({ ...form, visitsExposed: e.target.value })} />
+        <input aria-label={t("Visits, same-size group who didn't")} className={field} inputMode="numeric" placeholder={t("Visits, same-size group who didn't")} value={form.visitsControl} onChange={(e) => setForm({ ...form, visitsControl: e.target.value })} />
+        <input aria-label={t('Data partner')} className={field} placeholder={t('Data partner')} value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })} />
         <div className="flex gap-2 sm:col-span-3"><button className={primary} disabled={busy} onClick={() => void save(row.id, 'done')}>{t('Save result')}</button><button className={quiet} onClick={() => setOpen('')}>{t('Close')}</button></div>
       </div>)}
     </div>)}</div>
@@ -959,8 +961,8 @@ export function AdminOverviewPage() {
         {waiting.length === 0 ? <div className={card}>{t('No payouts waiting.')}</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{p.data.ownerName}</b><div className="text-[14px] text-muted-foreground">{tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })}</div></div><b className="text-[16px]">{aed(p.data.amountAed, p.data.currency)}</b></div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <input className={field} placeholder={t('Note (needed to reject)')} value={note(p.id)} onChange={(e) => setNoteFor(p.id, e.target.value)} />
-            <input className={field} placeholder={t('Bank transfer reference, if you paid by transfer')} value={note(`ref-${p.id}`)} onChange={(e) => setNoteFor(`ref-${p.id}`, e.target.value)} />
+            <input aria-label={t('Note (needed to reject)')} className={field} placeholder={t('Note (needed to reject)')} value={note(p.id)} onChange={(e) => setNoteFor(p.id, e.target.value)} />
+            <input aria-label={t('Bank transfer reference, if you paid by transfer')} className={field} placeholder={t('Bank transfer reference, if you paid by transfer')} value={note(`ref-${p.id}`)} onChange={(e) => setNoteFor(`ref-${p.id}`, e.target.value)} />
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <button className={primary} disabled={busy === p.id} onClick={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id)))}>{t('Send with payment provider')}</button>
@@ -973,7 +975,7 @@ export function AdminOverviewPage() {
         {unpaid.length === 0 ? <div className={card}>{t('Every invoice is paid.')}</div> : <div className="space-y-3">{unpaid.map((row) => <div key={row.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{row.data.brandName}</b> · {row.data.title}<div className="text-[14px] text-muted-foreground">{row.id} · {aed(row.data.totalAed, row.data.currency)}</div></div><InvoiceState row={row} /></div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <input className={`${field} sm:max-w-[260px]`} data-testid={`invoice-ref-${row.id}`} placeholder={t('Bank transfer reference')} value={note(row.id)} onChange={(e) => setNoteFor(row.id, e.target.value)} />
+            <input aria-label={t('Bank transfer reference')} className={`${field} sm:max-w-[260px]`} data-testid={`invoice-ref-${row.id}`} placeholder={t('Bank transfer reference')} value={note(row.id)} onChange={(e) => setNoteFor(row.id, e.target.value)} />
             <button className={quiet} data-testid={`button-mark-paid-${row.id}`} disabled={busy === row.id || note(row.id).trim().length < 4} onClick={() => run(row.id, () => markInvoicePaid(row.id, note(row.id)))}>{t('Mark paid by bank transfer')}</button>
           </div>
         </div>)}</div>}

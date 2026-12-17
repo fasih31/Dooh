@@ -53,7 +53,7 @@ const screen = (req: Request) => (req as PlayerRequest)[screenOf]!;
 
 function fail(res: Response, error: unknown) {
   if (error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code });
-  logger.error({ event: "player.error", message: error instanceof Error ? error.message : String(error) }, "Player request failed");
+  logger.error({ event: "player.error", err: error, requestId: res.req?.id }, "Player request failed");
   return res.status(500).json({ error: "The request could not be completed", code: "INTERNAL_ERROR" });
 }
 

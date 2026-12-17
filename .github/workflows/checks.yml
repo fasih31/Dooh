@@ -1,6 +1,7 @@
 # Runs ORKIVA's checks on every push and pull request: type checks, all server
 # tests, the security checks, the Arabic text check, the date tests and both
-# website builds (UAE and Saudi). Nothing here deploys or needs a secret.
+# website builds (UAE and Saudi), a package weakness check and a scan for
+# committed passwords or keys. Nothing here deploys or needs a secret.
 name: Checks
 
 on:
@@ -92,3 +93,30 @@ jobs:
           BASE_PATH: /
           NODE_ENV: production
         run: pnpm run build
+
+  supply:
+    name: Package and secret checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: No known serious weaknesses in packages
+        run: pnpm audit --audit-level high
+      - name: No passwords or keys committed
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false

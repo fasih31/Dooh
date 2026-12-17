@@ -389,9 +389,9 @@ async function learnNow(gov: GovernanceStore, rec: RecordStore, now: Date): Prom
   const since = new Date(now.getTime() - WINDOW_DAYS * DAY).toISOString();
   const [screens, listingRows, bookingRows, invoiceRows, approvals, plays, counts] = await Promise.all([
     gov.listScreens(),
-    rec.list<Listing>("listing", { limit: 2_000 }),
-    rec.list<Booking>("booking", { statuses: ["confirmed"], limit: 2_000 }),
-    rec.list<Invoice>("invoice", { statuses: ["paid"], limit: 2_000 }),
+    rec.list<Listing>("listing", { limit: "all" }),
+    rec.list<Booking>("booking", { statuses: ["confirmed"], limit: "all" }),
+    rec.list<Invoice>("invoice", { statuses: ["paid"], limit: "all" }),
     gov.listApprovals(),
     gov.playTotals({ from: since, to: now.toISOString() }),
     loadCounts(now),
@@ -401,7 +401,7 @@ async function learnNow(gov: GovernanceStore, rec: RecordStore, now: Date): Prom
   const needHours = [...new Set(bookingRows.filter((row) => typeof row.data.hoursShare !== "number" && row.data.submissionId).map((row) => row.data.submissionId!))];
   const hoursBySubmission = new Map<string, DailyHours | undefined>();
   if (needHours.length) {
-    const ads = await rec.list<{ dailyHours?: DailyHours }>("submission", { limit: 5_000 });
+    const ads = await rec.list<{ dailyHours?: DailyHours }>("submission", { limit: "all" });
     const wanted = new Set(needHours);
     for (const ad of ads) if (wanted.has(ad.id)) hoursBySubmission.set(ad.id, ad.data.dailyHours);
   }

@@ -236,6 +236,12 @@ export function startEmailWorker(intervalMs = 15_000): void {
   worker.unref();
 }
 
+/** Stops sending at shutdown, so a send in progress doesn't meet a closed database. */
+export function stopEmailWorker(): void {
+  if (worker) clearInterval(worker);
+  worker = null;
+}
+
 export type EmailHealth = {
   configured: boolean;
   /** Waiting to be sent. */

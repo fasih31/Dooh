@@ -29,7 +29,7 @@ export function mediaView(media: ScreenMedia | null | undefined) {
 }
 
 export async function screenMediaMap(): Promise<Map<string, ScreenMedia>> {
-  const rows = await recordStore().list<ScreenMedia>("screen_media", { statuses: ["active"], limit: 2_000 });
+  const rows = await recordStore().list<ScreenMedia>("screen_media", { statuses: ["active"], limit: "all" });
   return new Map(rows.map((row) => [row.id, row.data]));
 }
 

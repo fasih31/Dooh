@@ -54,7 +54,7 @@ export function Moments() {
     </header>
 
     <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm">
-      <textarea value={text} onChange={(event) => setText(event.target.value)} dir="auto" maxLength={400} data-testid="input-moment-text" className="field min-h-20" />
+      <textarea aria-label={t('Describe when the ad should play')} value={text} onChange={(event) => setText(event.target.value)} dir="auto" maxLength={400} data-testid="input-moment-text" className="field min-h-20" />
       <div className="mt-3 flex flex-wrap gap-2">{EXAMPLES.map((example) => <button key={example} onClick={() => setText(example)} className="rounded-full border border-border px-3 py-1 text-[13px] text-muted-foreground hover:bg-secondary">{example}</button>)}</div>
       <div className="mt-4 flex justify-end"><button onClick={() => void run()} disabled={busy || text.trim().length < 6} data-testid="button-parse-moment" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}{t('Make it a rule')}</button></div>
       <ErrorNote message={error} />

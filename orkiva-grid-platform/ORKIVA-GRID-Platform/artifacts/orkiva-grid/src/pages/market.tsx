@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Play, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
@@ -167,6 +167,7 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
 // ------------------------------------------------------------------ brands: send an ad
 
 export function SendAdPage() {
+  const uid = useId();
   const screens = useLoad(() => bookableScreens().then((r) => r.screens));
   const packages = useLoad(() => audiencePackages());
   const [title, setTitle] = useState('');
@@ -444,10 +445,10 @@ export function SendAdPage() {
     {step === 1 && <section className={`${card} ox-fade space-y-4`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">{t('When should it play?')}</div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><span className={label}>{t('From')}</span><input type="datetime-local" className={field} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-          <div><span className={label}>{t('To')}</span><input type="datetime-local" className={field} value={to} onChange={(e) => setTo(e.target.value)} /></div>
-          {!anyPrinted && <><div><span className={label}>{t("Daily start (optional, screen's local time)")}</span><input type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
-          <div><span className={label}>{t('Daily end')}</span><input type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div></>}
+          <div><span id={`${uid}-from`} className={label}>{t('From')}</span><input aria-labelledby={`${uid}-from`} type="datetime-local" className={field} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div><span id={`${uid}-to`} className={label}>{t('To')}</span><input aria-labelledby={`${uid}-to`} type="datetime-local" className={field} value={to} onChange={(e) => setTo(e.target.value)} /></div>
+          {!anyPrinted && <><div><span id={`${uid}-daily-start`} className={label}>{t("Daily start (optional, screen's local time)")}</span><input aria-labelledby={`${uid}-daily-start`} type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
+          <div><span id={`${uid}-daily-end`} className={label}>{t('Daily end')}</span><input aria-labelledby={`${uid}-daily-end`} type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div></>}
         </div>
         <FreeDaysCalendar screens={picked} />
         <ApprovalMeter country={bookingCountry} from={from} onUseStart={(iso) => {
@@ -459,17 +460,17 @@ export function SendAdPage() {
         {!anyPrinted && <details className="rounded-lg border border-border p-3 text-[14px]" data-testid="moment-options">
           <summary className="cursor-pointer font-semibold">{t('Play at the right moment (optional)')}</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-[180px_1fr]">
-            <div><span className={label}>{t('The ad')}</span><select className={field} value={momentAction} onChange={(e) => setMomentAction(e.target.value as typeof momentAction)} data-testid="select-moment-action">
+            <div><span id={`${uid}-moment-action`} className={label}>{t('The ad')}</span><select aria-labelledby={`${uid}-moment-action`} className={field} value={momentAction} onChange={(e) => setMomentAction(e.target.value as typeof momentAction)} data-testid="select-moment-action">
               <option value="always">{t('Plays all the time')}</option>
               <option value="show">{t('Plays only when…')}</option>
               <option value="pause">{t('Pauses when…')}</option>
               <option value="boost">{t('Plays twice as often when…')}</option>
             </select></div>
-            <div><span className={label}>{t('Moment, in plain words')}</span><input className={field} value={momentText} onChange={(e) => setMomentText(e.target.value)} disabled={momentAction === 'always'} maxLength={300} placeholder={t("e.g. it's above 35°C, after iftar, between 6pm and 10pm")} data-testid="input-moment" /></div>
+            <div><span id={`${uid}-moment-text`} className={label}>{t('Moment, in plain words')}</span><input aria-labelledby={`${uid}-moment-text`} className={field} value={momentText} onChange={(e) => setMomentText(e.target.value)} disabled={momentAction === 'always'} maxLength={300} placeholder={t("e.g. it's above 35°C, after iftar, between 6pm and 10pm")} data-testid="input-moment" /></div>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_140px]">
-            <div><span className={label}>{t('Live text over the ad')}</span><input className={field} value={liveText} onChange={(e) => setLiveText(e.target.value)} maxLength={90} placeholder={t('e.g. {temperature} in Dubai. Cool off inside.')} data-testid="input-live-line" /></div>
-            <div><span className={label}>{t('Where')}</span><select className={field} value={livePosition} onChange={(e) => setLivePosition(e.target.value as 'top' | 'bottom')}><option value="bottom">{t('Bottom')}</option><option value="top">{t('Top')}</option></select></div>
+            <div><span id={`${uid}-live-text`} className={label}>{t('Live text over the ad')}</span><input aria-labelledby={`${uid}-live-text`} className={field} value={liveText} onChange={(e) => setLiveText(e.target.value)} maxLength={90} placeholder={t('e.g. {temperature} in Dubai. Cool off inside.')} data-testid="input-live-line" /></div>
+            <div><span id={`${uid}-live-where`} className={label}>{t('Where')}</span><select aria-labelledby={`${uid}-live-where`} className={field} value={livePosition} onChange={(e) => setLivePosition(e.target.value as 'top' | 'bottom')}><option value="bottom">{t('Bottom')}</option><option value="top">{t('Top')}</option></select></div>
           </div>
           <p className="mt-2 text-muted-foreground">{t('Live values:')} {'{temperature}'}, {'{time}'}, {'{iftar}'} ({t('time to iftar')}), {'{score}'}, {'{countdown:2026-12-31T23:59}'}, {'{days_to:2026-12-31}'}. {t('The regulator approves the wording and the moment with the ad; the screen fills in only the values.')}</p>
         </details>}
@@ -488,11 +489,11 @@ export function SendAdPage() {
         </label>
         {groups.length > 0 && <FitToScreens groups={groups} made={made} fits={fits} onChange={(key, mode) => setFits({ ...fits, [key]: mode })} problem={resizeProblem} />}
         {media?.kind === 'video' && anyDigital && <p className="text-[13px] text-muted-foreground" data-testid="resize-video-note">{t('Videos are sent as they are. Automatic resizing works on pictures.')}</p>}
-        <div><span className={label}>{t('Name')}</span><input className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-testid="input-ad-title" /></div>
-        <div><span className={label}>{t('Words on the ad (helps the check)')}</span><textarea className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} placeholder={t('e.g. Winter sale, 30% off at Northstar')} /></div>
+        <div><span id={`${uid}-name`} className={label}>{t('Name')}</span><input aria-labelledby={`${uid}-name`} className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-testid="input-ad-title" /></div>
+        <div><span id={`${uid}-words`} className={label}>{t('Words on the ad (helps the check)')}</span><textarea aria-labelledby={`${uid}-words`} className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} placeholder={t('e.g. Winter sale, 30% off at Northstar')} /></div>
         <div data-testid="landing-url">
-          <span className={label}>{t('Your website (optional)')}</span>
-          <input className={field} inputMode="url" value={landingUrl} onChange={(e) => setLandingUrl(e.target.value)} maxLength={500} placeholder={t('e.g. https://northstar.example/winter')} data-testid="input-landing-url" />
+          <span id={`${uid}-landing-url`} className={label}>{t('Your website (optional)')}</span>
+          <input className={field} aria-labelledby={`${uid}-landing-url`} inputMode="url" value={landingUrl} onChange={(e) => setLandingUrl(e.target.value)} maxLength={500} placeholder={t('e.g. https://northstar.example/winter')} data-testid="input-landing-url" />
           <p className="mt-1 text-[13px] text-muted-foreground">{t('Each screen gets its own QR code and short link to this page, so you can see which screens bring visits.')}{anyPrinted ? ` ${t('Owners print it on your poster.')}` : ''}</p>
           {landingUrl.trim() && anyDigital && <label className="mt-2 flex items-center gap-2 text-[14px]"><input type="checkbox" checked={qrOnScreen} onChange={(e) => setQrOnScreen(e.target.checked)} data-testid="check-qr-on-screen" /> {t('Show the QR code in the corner of digital screens')}</label>}
         </div>
@@ -507,7 +508,7 @@ export function SendAdPage() {
         {landingUrl.trim() && <div className="sm:col-span-2"><span className="text-muted-foreground">{t('QR codes to:')} </span>{landingUrl.trim()}</div>}
         {made.length > 0 && <div className="sm:col-span-2" data-testid="send-ad-versions"><span className="text-muted-foreground">{t('Resized:')} </span>{made.map((v) => (v.screens.length === 1 ? tf('{size} version for 1 screen', { size: `${v.width}×${v.height}` }) : tf('{size} version for {n} screens', { size: `${v.width}×${v.height}`, n: v.screens.length }))).join(', ')}. {t('The reviewer approves each one.')}</div>}
       </div>
-      {fixing && <div data-testid="fix-note"><span className={label}>{t('What you changed (optional, the reviewer sees it)')}</span><input className={field} value={fixNote} onChange={(e) => setFixNote(e.target.value)} maxLength={300} placeholder={t('e.g. Added the offer terms in Arabic')} data-testid="input-fix-note" /></div>}
+      {fixing && <div data-testid="fix-note"><span id={`${uid}-fix-note`} className={label}>{t('What you changed (optional, the reviewer sees it)')}</span><input aria-labelledby={`${uid}-fix-note`} className={field} value={fixNote} onChange={(e) => setFixNote(e.target.value)} maxLength={300} placeholder={t('e.g. Added the offer terms in Arabic')} data-testid="input-fix-note" /></div>}
       <Problem text={priceProblem} />
       <ApprovalMeter country={bookingCountry} from={from} />
       <AdCheckPanel check={adCheck} checking={checking} onRemove={(ids) => { setPicked(picked.filter((id) => !ids.includes(id))); setAdCheck(null); }} />
@@ -717,7 +718,7 @@ export function ApprovalsQueuePage() {
         </details>}
         <div className="text-[12px] text-muted-foreground">{t(aiLabel(s.data.check.ai))}</div>
         {s.status === 'waiting' ? <div className="flex flex-wrap items-center gap-2 pt-1">
-          <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the brand (needed to refuse)')} value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
+          <input aria-label={t('Note for the brand (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the brand (needed to refuse)')} value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
           <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} /> {t('Approve')}</button>
           <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')}><XCircle size={14} /> {t('Refuse')}</button>
         </div> : <div className="font-semibold">{s.status === 'approved' ? tf('Approved by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) }) : tf('Refused by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) })}{s.data.decision?.note ? `: ${s.data.decision.note}` : ''}</div>}
@@ -789,7 +790,7 @@ function PermitsToCheck() {
           </li>)}
         </ul>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <input className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the owner (needed to refuse)')} value={notes[p.id] ?? ''} onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })} maxLength={400} data-testid={`permit-note-${p.id}`} />
+          <input aria-label={t('Note for the owner (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the owner (needed to refuse)')} value={notes[p.id] ?? ''} onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })} maxLength={400} data-testid={`permit-note-${p.id}`} />
           <button className={primary} disabled={busy === p.id} onClick={() => void act(p.id, 'accept')} data-testid={`permit-accept-${p.id}`}><CheckCircle2 size={14} /> {t('Accept')}</button>
           <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === p.id} onClick={() => void act(p.id, 'refuse')} data-testid={`permit-refuse-${p.id}`}><XCircle size={14} /> {t('Refuse')}</button>
         </div>
@@ -801,6 +802,7 @@ function PermitsToCheck() {
 // ------------------------------------------------------------------ government: emergency messages
 
 export function EmergencyPage() {
+  const uid = useId();
   const alerts = useLoad(() => listAlerts().then((r) => r.alerts));
   // Every registered screen's area, permit or not: an emergency message reaches all screens.
   const areas = useLoad(() => marketMap().then((r) => [...new Set(r.screens.map((s) => s.area))].sort()));
@@ -823,13 +825,13 @@ export function EmergencyPage() {
   return <Page testId="emergency" title={t('Emergency messages')} intro={t('Show a signed message on every screen, or chosen areas, in seconds.')}>
     <section className={`${card} space-y-3 border-destructive/30`}>
       <div className="grid gap-3 sm:grid-cols-[1fr_180px_160px]">
-        <div><span className={label}>{t('Headline (up to 80 characters)')}</span><input className={field} value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} maxLength={80} placeholder={t('Storm warning')} data-testid="input-alert-headline" /></div>
-        <div><span className={label}>{t('Type')}</span><select className={field} value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })}><option value="emergency">{t('Emergency (red)')}</option><option value="warning">{t('Warning (amber)')}</option><option value="information">{t('Information (blue)')}</option></select></div>
-        <div><span className={label}>{t('Show for')}</span><select className={field} value={form.minutes} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })}>{[15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{m < 60 ? tf('{n} minutes', { n: m }) : m === 1440 ? t('24 hours') : tf('{n} hours', { n: m / 60 })}</option>)}</select></div>
+        <div><span id={`${uid}-headline`} className={label}>{t('Headline (up to 80 characters)')}</span><input aria-labelledby={`${uid}-headline`} className={field} value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} maxLength={80} placeholder={t('Storm warning')} data-testid="input-alert-headline" /></div>
+        <div><span id={`${uid}-type`} className={label}>{t('Type')}</span><select aria-labelledby={`${uid}-type`} className={field} value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })}><option value="emergency">{t('Emergency (red)')}</option><option value="warning">{t('Warning (amber)')}</option><option value="information">{t('Information (blue)')}</option></select></div>
+        <div><span id={`${uid}-show-for`} className={label}>{t('Show for')}</span><select aria-labelledby={`${uid}-show-for`} className={field} value={form.minutes} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })}>{[15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{m < 60 ? tf('{n} minutes', { n: m }) : m === 1440 ? t('24 hours') : tf('{n} hours', { n: m / 60 })}</option>)}</select></div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div><span className={label}>{t('Message in English (up to 280)')}</span><textarea className={field} rows={3} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} maxLength={280} data-testid="input-alert-message" /></div>
-        <div><span className={label}>{t('Message in Arabic (optional)')}</span><textarea dir="rtl" className={field} rows={3} value={form.messageAr} onChange={(e) => setForm({ ...form, messageAr: e.target.value })} maxLength={280} /></div>
+        <div><span id={`${uid}-message`} className={label}>{t('Message in English (up to 280)')}</span><textarea aria-labelledby={`${uid}-message`} className={field} rows={3} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} maxLength={280} data-testid="input-alert-message" /></div>
+        <div><span id={`${uid}-message-ar`} className={label}>{t('Message in Arabic (optional)')}</span><textarea aria-labelledby={`${uid}-message-ar`} dir="rtl" className={field} rows={3} value={form.messageAr} onChange={(e) => setForm({ ...form, messageAr: e.target.value })} maxLength={280} /></div>
       </div>
       <div>
         <span className={label}>{t('Areas (none picked means every screen)')}</span>
@@ -959,6 +961,7 @@ function HourBars({ title, hours, currency }: { title: string; hours: HourPrice[
 }
 
 export function PricingAiPage() {
+  const uid = useId();
   const [form, setForm] = useState({ category: 'Retail / Indoor', location: '', footfall: 15000, resolution: '1920x1080' });
   // The screen being priced, if it is one already listed: its bookings add a price idea.
   const [screens, setScreens] = useState<ListingRow[]>([]);
@@ -999,10 +1002,10 @@ export function PricingAiPage() {
         <option value="">{t('A new screen, not listed yet')}</option>
         {screens.map((s) => <option key={s.screenId} value={s.screenId}>{placeLine([s.name, s.nameAr], [s.area, s.areaAr])}</option>)}
       </select></div>}
-      <div><span className={label}>{t('Type of place')}</span><select className={field} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{['Retail / Indoor', 'Mall', 'Transit / Metro', 'Airport', 'Office / Business', 'Fitness / Gym', 'Luxury / Premium', 'Outdoor / Roadside'].map((c) => <option key={c} value={c}>{t(c)}</option>)}</select></div>
-      <div><span className={label}>{t('Area')}</span><input className={field} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} maxLength={80} /></div>
-      <div><span className={label}>{t('People per day')}</span><input type="number" min={0} className={field} value={form.footfall} onChange={(e) => setForm({ ...form, footfall: Number(e.target.value) })} /></div>
-      <div><span className={label}>{t('Resolution')}</span><select className={field} value={form.resolution} onChange={(e) => setForm({ ...form, resolution: e.target.value })}><option>1920x1080</option><option>3840x2160</option><option>1080x1920</option></select></div>
+      <div><span id={`${uid}-place-type`} className={label}>{t('Type of place')}</span><select aria-labelledby={`${uid}-place-type`} className={field} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{['Retail / Indoor', 'Mall', 'Transit / Metro', 'Airport', 'Office / Business', 'Fitness / Gym', 'Luxury / Premium', 'Outdoor / Roadside'].map((c) => <option key={c} value={c}>{t(c)}</option>)}</select></div>
+      <div><span id={`${uid}-area`} className={label}>{t('Area')}</span><input aria-labelledby={`${uid}-area`} className={field} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} maxLength={80} /></div>
+      <div><span id={`${uid}-people`} className={label}>{t('People per day')}</span><input aria-labelledby={`${uid}-people`} type="number" min={0} className={field} value={form.footfall} onChange={(e) => setForm({ ...form, footfall: Number(e.target.value) })} /></div>
+      <div><span id={`${uid}-resolution`} className={label}>{t('Resolution')}</span><select aria-labelledby={`${uid}-resolution`} className={field} value={form.resolution} onChange={(e) => setForm({ ...form, resolution: e.target.value })}><option>1920x1080</option><option>3840x2160</option><option>1080x1920</option></select></div>
       <button className={primary} disabled={busy} onClick={() => void run()} data-testid="button-price">{busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {t('Suggest prices')}</button>
     </section>
     <Problem text={error} />
@@ -1068,7 +1071,7 @@ function TicketThread({ ticket, onReply, team }: { ticket: Stored<Ticket>; onRep
   return <div className="rounded-lg border border-border p-3 text-[14px]">
     <div className="flex flex-wrap items-baseline justify-between gap-2"><b>{ticket.data.subject}</b><span className="text-muted-foreground">{team ? `${ticket.data.organizationName} · ` : ''}{ticket.status === 'answered' ? t('Answered') : ticket.status === 'closed' ? t('Closed') : t('Still open')} · {when(ticket.updatedAt)}</span></div>
     <div className="mt-2 space-y-2">{ticket.data.messages.map((m, index) => <div key={index} className={`rounded-lg p-2.5 ${m.from === 'team' ? 'bg-primary/8' : 'bg-muted'}`}><div className="text-[12px] font-semibold text-muted-foreground">{m.from === 'team' ? `ORKIVA · ${m.name}` : m.name} · {when(m.at)}</div><div className="mt-1 whitespace-pre-wrap">{m.text}</div></div>)}</div>
-    {ticket.status !== 'closed' && <div className="mt-2 flex flex-wrap gap-2"><input className={`${field} flex-1`} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Write a reply')} maxLength={2000} /><button className={primary} disabled={busy || !text.trim()} onClick={() => void send()}>{t('Reply')}</button><button className={quiet} disabled={busy} onClick={() => void send(true)}>{t('Close')}</button></div>}
+    {ticket.status !== 'closed' && <div className="mt-2 flex flex-wrap gap-2"><input aria-label={t('Write a reply')} className={`${field} flex-1`} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Write a reply')} maxLength={2000} /><button className={primary} disabled={busy || !text.trim()} onClick={() => void send()}>{t('Reply')}</button><button className={quiet} disabled={busy} onClick={() => void send(true)}>{t('Close')}</button></div>}
   </div>;
 }
 
@@ -1091,7 +1094,7 @@ export function HelpPage() {
   return <Page testId="help" title={t('Help')} intro={t("Ask in English or Arabic. A person replies if the answer isn't here.")}>
     <section className={`${card} space-y-3`}>
       <form className="flex flex-col gap-2 min-[480px]:flex-row" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
-        <input className={field} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t('e.g. How long does approval take?')} maxLength={600} data-testid="input-support-question" />
+        <input aria-label={t('e.g. How long does approval take?')} className={field} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t('e.g. How long does approval take?')} maxLength={600} data-testid="input-support-question" />
         <button className={primary} disabled={busy || question.trim().length < 2}>{busy ? <Loader2 size={14} className="animate-spin" /> : t('Ask')}</button>
       </form>
       <Problem text={error} />
@@ -1100,8 +1103,8 @@ export function HelpPage() {
     <div className="grid gap-5 lg:grid-cols-2">
       <section className={`${card} space-y-3`}>
         <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Send a ticket to the team')}</div>
-        <input className={field} value={ticket.subject} onChange={(e) => setTicket({ ...ticket, subject: e.target.value })} placeholder={t('Subject')} maxLength={120} />
-        <textarea className={field} rows={4} value={ticket.message} onChange={(e) => setTicket({ ...ticket, message: e.target.value })} placeholder={t('What do you need?')} maxLength={2000} />
+        <input aria-label={t('Subject')} className={field} value={ticket.subject} onChange={(e) => setTicket({ ...ticket, subject: e.target.value })} placeholder={t('Subject')} maxLength={120} />
+        <textarea aria-label={t('What do you need?')} className={field} rows={4} value={ticket.message} onChange={(e) => setTicket({ ...ticket, message: e.target.value })} placeholder={t('What do you need?')} maxLength={2000} />
         <button className={primary} disabled={!ticket.subject.trim() || ticket.message.trim().length < 5} onClick={() => void open()}>{t('Send ticket')}</button>
         <div className="space-y-2 pt-2">{(tickets.data ?? []).map((row) => <TicketThread key={row.id} ticket={row} team={false} onReply={async (text, close) => { await replyTicket(row.id, text, close); await tickets.refresh(); }} />)}</div>
       </section>

@@ -47,6 +47,10 @@ export async function submitEInvoice(input: EInvoiceSubmission): Promise<EInvoic
     signal: AbortSignal.timeout(20_000),
   });
   const body = (await response.json().catch(() => ({}))) as { status?: string; reference?: string; messages?: unknown };
+  // A busy or broken provider is not the tax authority saying no: nothing is recorded, and it can be sent again.
+  if (!response.ok && body.status !== "rejected" && (response.status >= 500 || response.status === 429 || response.status === 408)) {
+    throw new Error(`E-invoicing provider answered ${response.status}`);
+  }
   return {
     provider: process.env.EINVOICE_PROVIDER_NAME?.trim() || parsed.hostname,
     status: response.ok && body.status !== "rejected" ? "accepted" : "rejected",
