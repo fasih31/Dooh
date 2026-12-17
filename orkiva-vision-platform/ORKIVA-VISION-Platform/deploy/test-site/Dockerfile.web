@@ -7,7 +7,10 @@ RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
 ARG PUBLIC_SITE_URL
 # VITE_SITE_COUNTRY=AE or SA builds a site for one country; empty shows both.
 ARG VITE_SITE_COUNTRY=""
-ENV VITE_API_ORIGIN="" PUBLIC_SITE_URL=${PUBLIC_SITE_URL} VITE_SITE_COUNTRY=${VITE_SITE_COUNTRY} VITE_MAP_STYLE_URL="" \
+# VITE_DEMO_URL is the address of the self-serve demo (deploy/sandbox). When set, the demo links open it;
+# when empty, they ask to book a demo.
+ARG VITE_DEMO_URL=""
+ENV VITE_API_ORIGIN="" PUBLIC_SITE_URL=${PUBLIC_SITE_URL} VITE_SITE_COUNTRY=${VITE_SITE_COUNTRY} VITE_DEMO_URL=${VITE_DEMO_URL} VITE_MAP_STYLE_URL="" \
     VITE_REFERENCE_AUTH=false VITE_REFERENCE_SANDBOX=false BASE_PATH=/ NODE_ENV=production
 COPY . .
 RUN test -n "$PUBLIC_SITE_URL" || (echo "Set PUBLIC_SITE_URL" && exit 1)

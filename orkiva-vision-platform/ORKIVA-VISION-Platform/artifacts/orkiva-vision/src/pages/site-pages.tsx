@@ -35,6 +35,7 @@ import {
 import { Link, useLocation } from "wouter";
 import { apiUrl } from "@/lib/api-url";
 import { track } from "@/lib/analytics";
+import { demoAvailable } from "@/lib/demo-link";
 import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
 import { AmbientBackground } from "@/components/motion";
 import { HomePage } from "./site-home";
@@ -248,7 +249,7 @@ function ProductPage() {
         accent="one place."
         line={t("Plan, book, approve, pay and measure, without a single email.")}
         cta={["Start advertising", "/create-account"]}
-        second={["Book a demo", "/contact?topic=demo"]}
+        second={demoAvailable ? ["Try the demo", "/demo"] : ["Book a demo", "/contact?topic=demo"]}
         image={IMG.city}
         alt={t("Digital screens across a city at night")}
       />
@@ -264,9 +265,9 @@ function ProductPage() {
           ]}
         />
       </Section>
-      <Section title={t("See it working.")} line={t("Our team walks you through each role.")} tint center>
+      <Section title={t("See it working.")} line={t(demoAvailable ? "Try each role with sample data." : "Our team walks you through each role.")} tint center>
         <div className="sx-center">
-          <Link className="pg-button sx-btn" href={lh("/contact?topic=demo")}>{t("Book a demo")} <ArrowRight size={16} /></Link>
+          <Link className="pg-button sx-btn" href={lh(demoAvailable ? "/demo" : "/contact?topic=demo")}>{t(demoAvailable ? "Open the demo" : "Book a demo")} <ArrowRight size={16} /></Link>
         </div>
       </Section>
     </>
@@ -1035,7 +1036,7 @@ export function SiteClosing({ government = false }: { government?: boolean }) {
             <Link className="pg-button-light sx-btn" href={lh("/contact?topic=government")}>
               {t("Book a briefing")} <ArrowRight size={16} />
             </Link>
-            <Link className="sx-link is-light" href={lh("/contact?topic=demo")}>{t("Book a demo")}</Link>
+            <Link className="sx-link is-light" href={lh(demoAvailable ? "/demo" : "/contact?topic=demo")}>{t(demoAvailable ? "Try the demo" : "Book a demo")}</Link>
           </div>
         </div>
       </div>

@@ -42,9 +42,15 @@ const isReferenceSandbox =
   (window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1" ||
     (import.meta.env.VITE_REFERENCE_SANDBOX === "true" &&
-      ["demo-digital.orkiva.io", "demo.digital.orkiva.io"].includes(
-        window.location.hostname,
-      )));
+      [
+        "demo-digital.orkiva.io",
+        "demo.digital.orkiva.io",
+        // Extra hosts for a sandbox build, such as its free hosting address.
+        ...String(import.meta.env.VITE_REFERENCE_SANDBOX_HOSTS ?? "")
+          .split(",")
+          .map((host) => host.trim().toLowerCase())
+          .filter(Boolean),
+      ].includes(window.location.hostname)));
 
 function readAuthEntry() {
   if (typeof window === "undefined")
