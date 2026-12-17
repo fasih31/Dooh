@@ -247,7 +247,7 @@ function ProductPage() {
         accent="one place."
         line={t("Plan, book, approve, pay and measure, without a single email.")}
         cta={["Start advertising", "/create-account"]}
-        second={["Try the demo", "/demo"]}
+        second={["Book a demo", "/contact?topic=demo"]}
         image={IMG.city}
         alt={t("Digital screens across a city at night")}
       />
@@ -263,9 +263,9 @@ function ProductPage() {
           ]}
         />
       </Section>
-      <Section title={t("See it working.")} line={t("A two-minute tour of each role.")} tint center>
+      <Section title={t("See it working.")} line={t("Our team walks you through each role.")} tint center>
         <div className="sx-center">
-          <Link className="pg-button sx-btn" href={lh("/demo")}>{t("Open the demo")} <ArrowRight size={16} /></Link>
+          <Link className="pg-button sx-btn" href={lh("/contact?topic=demo")}>{t("Book a demo")} <ArrowRight size={16} /></Link>
         </div>
       </Section>
     </>
@@ -721,7 +721,12 @@ function PricingPage() {
   );
 }
 
+const DEMO_ROLE_OPTION: Record<string, string> = { advertiser: "Brand", agency: "Agency", publisher: "Screen owner", admin: "Other" };
+
 function ContactPage() {
+  const query = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
+  const isDemo = query.get("topic") === "demo";
+  const demoRole = DEMO_ROLE_OPTION[query.get("role") ?? ""] ?? "Brand";
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -754,8 +759,12 @@ function ContactPage() {
       <div className="sx-wrap sx-hero-grid">
         <div className="sx-hero-copy">
           <span className="sx-eyebrow">{t("Contact")}</span>
-          <h1 id="contact-heading">{t("Talk to")} <em>{t("a person.")}</em></h1>
-          <p className="sx-lead">{t("Tell us what you need. We reply by email.")}</p>
+          {isDemo ? (
+            <h1 id="contact-heading">{t("Book")} <em>{t("a demo.")}</em></h1>
+          ) : (
+            <h1 id="contact-heading">{t("Talk to")} <em>{t("a person.")}</em></h1>
+          )}
+          <p className="sx-lead">{t(isDemo ? "Tell us who you are and what you want to see. We reply by email to arrange a time." : "Tell us what you need. We reply by email.")}</p>
           <figure className="sx-contact-photo">
             <img src={IMG.contact} alt={t("A small team planning a campaign")} />
           </figure>
@@ -766,7 +775,7 @@ function ContactPage() {
           <label><span>{t("Company")}</span><input required name="organization" placeholder={t("Company name")} /></label>
           <label>
             <span>{t("I am a")}</span>
-            <select name="role">
+            <select name="role" defaultValue={t(demoRole)}>
               <option>{t("Brand")}</option>
               <option>{t("Agency")}</option>
               <option>{t("Screen owner")}</option>
@@ -775,9 +784,9 @@ function ContactPage() {
               <option>{t("Other")}</option>
             </select>
           </label>
-          <label className="is-wide"><span>{t("Message")}</span><textarea required name="message" placeholder={t("How can we help?")} /></label>
+          <label className="is-wide"><span>{t("Message")}</span><textarea required name="message" placeholder={t("How can we help?")} defaultValue={isDemo ? t("I would like a demo of Orkiva Vision.") : undefined} /></label>
           <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
-          <input type="hidden" name="source" value="premium-public" />
+          <input type="hidden" name="source" value={isDemo ? "book-demo" : "premium-public"} />
           <button className="pg-button sx-btn is-wide" type="submit" disabled={pending}>
             {t(pending ? "Sending…" : "Send message")} <ArrowRight size={16} />
           </button>
@@ -1024,7 +1033,7 @@ export function SiteClosing({ government = false }: { government?: boolean }) {
             <Link className="pg-button-light sx-btn" href={lh("/contact?topic=government")}>
               {t("Book a briefing")} <ArrowRight size={16} />
             </Link>
-            <Link className="sx-link is-light" href={lh("/demo")}>{t("Watch the demo")}</Link>
+            <Link className="sx-link is-light" href={lh("/contact?topic=demo")}>{t("Book a demo")}</Link>
           </div>
         </div>
       </div>
