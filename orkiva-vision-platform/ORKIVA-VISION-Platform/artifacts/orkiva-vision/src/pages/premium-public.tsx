@@ -475,7 +475,7 @@ function SiteHeader({
 
 function PublicSubnav({ page, light }: { page: PublicExperiencePage; light: boolean }) {
   const items = pageNavigation[page];
-  return <div className={`pg-subnav ${light ? "pg-subnav-light" : ""}`}><div className="pg-subnav-inner"><span className="pg-subnav-label">{t(page === "home" ? "Explore GRID" : page === "marketplace" ? "Inventory" : page === "demo" ? "Guided demo" : "In this section")}</span>{items.slice(0, 4).map(item => <Link key={`sub-${page}-${item.label}`} href={lh(item.href)}>{t(item.label)}<ChevronRight size={12} /></Link>)}<Link className="pg-subnav-end" href={lh("/contact")}>{t("Talk to ORKIVA")} <ArrowRight size={12} /></Link></div></div>;
+  return <div className={`pg-subnav ${light ? "pg-subnav-light" : ""}`}><div className="pg-subnav-inner"><span className="pg-subnav-label">{t(page === "home" ? "Explore Orkiva Vision" : page === "marketplace" ? "Inventory" : page === "demo" ? "Guided demo" : "In this section")}</span>{items.slice(0, 4).map(item => <Link key={`sub-${page}-${item.label}`} href={lh(item.href)}>{t(item.label)}<ChevronRight size={12} /></Link>)}<Link className="pg-subnav-end" href={lh("/contact")}>{t("Talk to ORKIVA")} <ArrowRight size={12} /></Link></div></div>;
 }
 
 export function PublicSite({ page = "home" }: { page?: PublicPage }) {
