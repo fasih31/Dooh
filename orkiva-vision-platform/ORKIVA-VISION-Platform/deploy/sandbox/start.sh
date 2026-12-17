@@ -8,6 +8,9 @@ export API_UPSTREAM="http://127.0.0.1:${API_PORT:-5000}" API_HOST="127.0.0.1" PO
 envsubst '${API_UPSTREAM} ${API_HOST} ${PORT}' < /app/nginx.conf.template > /etc/nginx/conf.d/default.conf
 # The demo is open to anyone with the link and stays out of search engines.
 sed -i 's/^\(\s*\)auth_basic .*;/\1auth_basic off;/; /auth_basic_user_file/d' /etc/nginx/conf.d/default.conf
+# The test-site template clears Authorization so its site password never reaches the API. Here there is
+# no site password, and the portals send their session in that header, so keep it.
+sed -i '/proxy_set_header Authorization "";/d' /etc/nginx/conf.d/default.conf
 nginx -t
 ( cd /app && PORT="${API_PORT:-5000}" exec sh /app/start-api.sh ) &
 API_PID=$!
