@@ -8,6 +8,7 @@ import {
 } from "@/lib/account-client";
 import { useWorkspace } from "@/lib/workspace-context";
 import { primeHumanCheck } from "@/lib/human-check";
+import { track } from "@/lib/analytics";
 
 /** Says that the form is protected by ORKIVA's own human check, which runs by itself. */
 function HumanCheckNote() {
@@ -75,6 +76,7 @@ export function PasswordSignup() {
     setPending(true); setProblem("");
     try {
       await signUp(form);
+      track("sign_up", { method: "email" });
       setSentTo(form.email.trim());
     } catch (error) { setProblem(problemOf(error)); } finally { setPending(false); }
   };

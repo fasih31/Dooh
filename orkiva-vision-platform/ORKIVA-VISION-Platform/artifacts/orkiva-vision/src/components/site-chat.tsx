@@ -4,6 +4,7 @@ import { ArrowRight, Loader2, MessageCircle, Send, ShieldCheck, X } from "lucide
 import { basePath, lh, siteLang, t } from "@/lib/site-lang";
 import { answerQuestion, isOwnPage, type SupportAnswer } from "@/lib/support-answer";
 import { apiUrl } from "@/lib/api-url";
+import { track } from "@/lib/analytics";
 import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
 import "@/site-chat.css";
 
@@ -96,6 +97,7 @@ export function SiteChat() {
         const body = await response.json().catch(() => null);
         throw new Error(body?.error ?? "Your message could not be sent");
       }
+      track("generate_lead", { lead_type: "contact", form_location: "site_chat" });
       setHandoff("sent");
     } catch (cause) {
       setProblem(t(cause instanceof Error ? cause.message : "Your message could not be sent"));

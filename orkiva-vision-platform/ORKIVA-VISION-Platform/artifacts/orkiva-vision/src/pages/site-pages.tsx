@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { apiUrl } from "@/lib/api-url";
+import { track } from "@/lib/analytics";
 import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
 import { AmbientBackground } from "@/components/motion";
 import { HomePage } from "./site-home";
@@ -521,7 +522,7 @@ function CookiesPage() {
   return (
     <DocPage
       title={t("Cookies")}
-      line={t("What ORKIVA VISION stores on your device, and why. No tracking, no advertising cookies.")}
+      line={t("What ORKIVA VISION stores on your device, and why. No advertising cookies.")}
       updated="December 2026"
     >
       <DocPart title={t("What we store")}>
@@ -531,8 +532,8 @@ function CookiesPage() {
           <li><b>{t("Single sign-on.")}</b> {t("When you sign in through your organisation, a short-lived cookie protects the sign-in from being hijacked. It's removed after 10 minutes.")}</li>
         </ul>
       </DocPart>
-      <DocPart title={t("What we don't do")}>
-        <p>{t("We use no analytics, tracking or advertising cookies, and no third-party scripts that follow you to other sites. Because everything we store is needed for the site to work or to remember a choice you made, we don't ask for cookie consent. If we ever add anything else, we'll ask you first.")}</p>
+      <DocPart title={t("Google Analytics")}>
+        <p>{t("We use Google Analytics cookies only after you accept them in the cookie banner. We use no advertising cookies. You can change your choice any time with Cookie settings in the footer.")}</p>
       </DocPart>
       <DocPart title={t("Removing them")}>
         <p>{t("You can clear them in your browser's settings at any time. You'll be signed out and your choices reset.")}</p>
@@ -586,7 +587,7 @@ function PrivacyPage() {
         </ul>
       </DocPart>
       <DocPart title={t("Cookies")}>
-        <p>{t("We use no tracking or advertising cookies. See")} <a href={lh("/legal/cookies")}>{t("Cookies")}</a> {t("for the little we store on your device.")}</p>
+        <p>{t("We use Google Analytics cookies only after you accept them in the cookie banner, and no advertising cookies. You can change your choice any time with Cookie settings in the footer. See")} <a href={lh("/legal/cookies")}>{t("Cookies")}</a> {t("for what we store on your device.")}</p>
       </DocPart>
       <DocPart title={t("If something goes wrong")}>
         <p>{t("If a breach could put your data at risk, we tell you and the authorities as the law requires, and say what we're doing about it.")}</p>
@@ -746,6 +747,7 @@ function ContactPage() {
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error ?? "Your message could not be sent");
+      track("generate_lead", { lead_type: isDemo ? "demo" : "contact", form_location: "contact_page" });
       setSent(true);
       formElement.reset();
     } catch (cause) {

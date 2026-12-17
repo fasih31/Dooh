@@ -71,6 +71,7 @@ import type {
 } from "@workspace/api-client-react";
 import { Link, Redirect, Route, Switch, useLocation, useParams } from "wouter";
 import { basePath, dirOf, isArabicPath, isLocalized, t, tf } from "@/lib/site-lang";
+import { syncPageContext, track, trackPageView } from "@/lib/analytics";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -1993,6 +1994,10 @@ function AssetDetail() {
     query: { enabled: !!id, queryKey: getGetAssetQueryKey(id) },
   });
   const asset = assetQuery.data;
+  // A screen's id and name are public listing details, not personal data.
+  useEffect(() => {
+    if (asset) track("view_item", { items: [{ item_id: asset.id, item_name: asset.name }] });
+  }, [asset?.id]);
   if (assetQuery.isLoading)
     return (
       <div className="flex min-h-[55vh] items-center justify-center">
@@ -2657,6 +2662,14 @@ function Router() {
       document.title = "ORKIVA VISION | Secure Workspace";
       document.head.querySelector('link[rel="canonical"]')?.remove();
     }
+  }, [location]);
+  // One page view per address, once the page has set its title. Does nothing unless analytics is on.
+  // The cleaned address is set at once, so anything sent before the page view uses it too, and pages
+  // with a secret in the address (account links, sign-in tokens) send nothing.
+  useEffect(() => {
+    syncPageContext();
+    const timer = window.setTimeout(trackPageView, 300);
+    return () => window.clearTimeout(timer);
   }, [location]);
   const buyerPortals: PortalId[] = ["advertiser", "agency", "admin"];
   const campaignPortals: PortalId[] = [

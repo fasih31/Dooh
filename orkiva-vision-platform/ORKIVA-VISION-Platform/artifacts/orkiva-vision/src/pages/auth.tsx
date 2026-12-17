@@ -1,4 +1,5 @@
 import { lh, siteLang, t, tf } from "@/lib/site-lang";
+import { track } from "@/lib/analytics";
 import { LanguageSwitch } from "@/components/language-switch";
 import "@/site-rtl.css";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -219,6 +220,7 @@ export function AuthPage({
         };
         if (!response.ok || !data.session)
           throw new Error("Session verification failed");
+        track("login", { method: window.sessionStorage.getItem("orkiva-signed-in-via") === "uaepass" ? "uae_pass" : "sso" });
         window.location.replace(
           authorizedReturnPath(data.session, authEntry.returnTo),
         );
@@ -289,6 +291,7 @@ export function AuthPage({
       const next = challenge
         ? await loginWithCode(challenge, signInCode)
         : await login(email, password);
+      track("login", { method: challenge ? "email_code" : "password" });
       if (authEntry.startTour)
         window.sessionStorage.setItem("orkiva-force-product-guide", "1");
       navigate(authorizedReturnPath(next, authEntry.returnTo));
@@ -315,6 +318,7 @@ export function AuthPage({
     setError("");
     try {
       await register(registration);
+      track("sign_up", { method: "password" });
       navigate("/onboarding");
     } catch (reason) {
       setError(

@@ -17,10 +17,15 @@ FROM nginx:1.27-alpine
 RUN apk add --no-cache openssl
 COPY deploy/test-site/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY deploy/test-site/40-site-password.sh /docker-entrypoint.d/40-site-password.sh
+COPY deploy/test-site/45-analytics.sh /docker-entrypoint.d/45-analytics.sh
 COPY deploy/test-site/50-wake-api.sh /docker-entrypoint.d/50-wake-api.sh
-RUN chmod +x /docker-entrypoint.d/40-site-password.sh /docker-entrypoint.d/50-wake-api.sh
+RUN chmod +x /docker-entrypoint.d/40-site-password.sh /docker-entrypoint.d/45-analytics.sh /docker-entrypoint.d/50-wake-api.sh
 COPY --from=build /src/artifacts/orkiva-vision/dist/public /usr/share/nginx/html
 # API_UPSTREAM is the test API's address, for example https://orkiva-test-api.onrender.com
 # API_HOST is the same without https://. SITE_USER and SITE_PASSWORD guard the whole site.
+# GA_MEASUREMENT_ID (and optionally GTM_CONTAINER_ID) turn on Google Analytics, only where SITE_PUBLIC=true
+# and SITE_INDEXABLE=true. See 45-analytics.sh. Before setting GA_MEASUREMENT_ID, in GA4 > Admin > Data streams >
+# the stream > Enhanced measurement > Page views > Show advanced settings, turn off "Page changes based on browser
+# history events".
 ENV API_UPSTREAM="" API_HOST="" NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|API_HOST|PORT)$" PORT=10000
 EXPOSE 10000

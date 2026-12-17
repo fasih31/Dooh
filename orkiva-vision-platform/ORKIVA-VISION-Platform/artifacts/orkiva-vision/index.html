@@ -24,6 +24,8 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="192x192" href="/pwa-192.png" />
+    <!-- Empty unless the server turns on analytics (deploy/test-site/45-analytics.sh). Must load before the app. -->
+    <script src="/analytics-config.js"></script>
   </head>
   <body>
     <div id="root"></div>

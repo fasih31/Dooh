@@ -1,6 +1,6 @@
 import { lh, siteLang, t, tf } from "@/lib/site-lang";
 import { placeLine, placeList, placeMatches, placeName, rememberPlacesIn } from "@/lib/place-names";
-import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -21,6 +21,7 @@ import { ScreenMediaView } from "@/components/screen-media";
 import { PublicFrame } from "@/pages/premium-public";
 import { SiteClosing } from "@/pages/site-pages";
 import { apiUrl } from "@/lib/api-url";
+import { track } from "@/lib/analytics";
 import { CITIES, cityOf } from "@/lib/cities";
 import { inSiteCountry } from "@/lib/site-country";
 
@@ -156,6 +157,13 @@ export function PublicMarketplace() {
   const [query, setQuery] = useState(() => (params.get("q") ?? "").slice(0, 80));
   const [city, setCity] = useState(() => CITIES.find((c) => c.name === params.get("city"))?.name ?? "All");
   const [category, setCategory] = useState("All");
+  // Analytics hears only the city and screen type picked, never the words typed in the search box.
+  const firstFilter = useRef(true);
+  useEffect(() => {
+    if (firstFilter.current && city === "All" && category === "All") { firstFilter.current = false; return; }
+    firstFilter.current = false;
+    track("search", { search_term: `${city} / ${category}`, city, screen_type: category });
+  }, [city, category]);
   const [view, setView] = useState<"cards" | "map">("cards");
   const [selectedId, setSelectedId] = useState("");
   const sites = marketplace.data?.sites ?? [];
