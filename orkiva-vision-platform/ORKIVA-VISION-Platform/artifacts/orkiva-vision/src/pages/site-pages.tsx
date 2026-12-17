@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { apiUrl } from "@/lib/api-url";
+import { track } from "@/lib/analytics";
 import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
 import { AmbientBackground } from "@/components/motion";
 import { HomePage } from "./site-home";
@@ -746,6 +747,7 @@ function ContactPage() {
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error ?? "Your message could not be sent");
+      track("generate_lead", { lead_type: isDemo ? "demo" : "contact", form_location: "contact_page" });
       setSent(true);
       formElement.reset();
     } catch (cause) {

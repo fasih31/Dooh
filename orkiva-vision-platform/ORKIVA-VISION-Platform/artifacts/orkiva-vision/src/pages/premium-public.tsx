@@ -1,6 +1,7 @@
 import { dirOf, lh, pathIn, siteLang, t, tf } from "@/lib/site-lang";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useScrollReveal } from "@/components/motion";
+import { analyticsEnabled, onConsentSettingsOpen, openConsentSettings, setConsent, storedConsent, type ConsentChoice } from "@/lib/analytics";
 import {
   ArrowRight,
   ChevronRight,
@@ -514,8 +515,40 @@ export function PublicFrame({
   );
 }
 
-/** A one-time note: we store only what the site needs, so there's nothing to consent to. */
+/**
+ * Where the server has turned analytics on, visitors choose: Accept or Decline, both equal.
+ * Until they accept, Google's tag runs with every kind of storage denied.
+ */
+function ConsentBanner() {
+  const [open, setOpen] = useState(() => storedConsent() === null);
+  const firstButton = useRef<HTMLButtonElement | null>(null);
+  const reopened = useRef(false);
+  useEffect(() => onConsentSettingsOpen(() => { reopened.current = true; setOpen(true); }), []);
+  useEffect(() => {
+    if (open && reopened.current) firstButton.current?.focus();
+  }, [open]);
+  if (!open) return null;
+  const choose = (choice: ConsentChoice) => { setConsent(choice); reopened.current = false; setOpen(false); };
+  const button = "shrink-0 rounded-full bg-neutral-900 px-4 py-1.5 text-[13px] font-medium text-white";
+  return (
+    <div role="region" aria-labelledby="consent-text" data-testid="consent-banner" className="pg-cookie fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-[560px] flex-wrap items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-[13px] leading-5 text-neutral-700 shadow-lg sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2">
+      <p id="consent-text" className="min-w-[220px] flex-1">{t("We'd like to use Google Analytics cookies to count visits and see how the site is used, so we can improve it. We don't use them for advertising, and you can change your choice any time in Cookie settings.")} <Link href={lh("/legal/cookies")} className="font-medium text-neutral-900 underline">{t("More")}</Link></p>
+      <div className="flex gap-2">
+        <button ref={firstButton} type="button" onClick={() => choose("granted")} data-testid="button-consent-accept" className={button}>{t("Accept")}</button>
+        <button type="button" onClick={() => choose("denied")} data-testid="button-consent-decline" className={button}>{t("Decline")}</button>
+      </div>
+    </div>
+  );
+}
+
+/** The consent banner where analytics is on; otherwise the usual note. */
 function CookieNote() {
+  if (analyticsEnabled()) return <ConsentBanner />;
+  return <EssentialCookieNote />;
+}
+
+/** A one-time note: we store only what the site needs, so there's nothing to consent to. */
+function EssentialCookieNote() {
   const [open, setOpen] = useState(() => {
     try { return typeof window !== "undefined" && window.localStorage.getItem("orkiva-cookie-note") !== "seen"; } catch { return false; }
   });
@@ -596,6 +629,11 @@ function SiteFooter({ light }: { light: boolean }) {
       </div>
       <div className="pg-footer-base">
         <span>{t("© 2026 Orkiva Vision")}</span>
+        {analyticsEnabled() && (
+          <button type="button" onClick={openConsentSettings} data-testid="button-cookie-settings" style={{ font: "inherit", color: "inherit", background: "none", border: 0, padding: 0, textDecoration: "underline", cursor: "pointer" }}>
+            {t("Cookie settings")}
+          </button>
+        )}
         <span>{t("Dubai, United Arab Emirates")}</span>
       </div>
     </footer>

@@ -12,6 +12,7 @@ import { useWorkspace } from '@/lib/workspace-context';
 import { CompanyCheckCard, CompanyChecksPanel } from '@/pages/company-check';
 import { BulkUpload, RefundBox, RefundRequestsPanel, ScreenCalendarPanel, useRefunds } from '@/pages/market-extras';
 import { t, tf } from '@/lib/site-lang';
+import { track } from '@/lib/analytics';
 import { fmtDate } from '@/lib/dates';
 import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
 import { EmailSettings } from '@/components/email-admin';
@@ -600,7 +601,15 @@ export function BillingPage() {
 
   const pay = async (id: string) => {
     setPaying(id); setProblem('');
-    try { await payInvoice(id); await invoices.refresh(); } catch (error) { setProblem(errorText(error)); } finally { setPaying(''); }
+    // Only the amount and currency go to analytics, never the invoice or the company.
+    const invoice = invoices.data?.find((row) => row.id === id);
+    const money = invoice ? { value: invoice.data.totalAed, currency: invoice.data.currency ?? 'AED' } : {};
+    track('begin_checkout', money);
+    try {
+      const paid = await payInvoice(id);
+      if (paid.status === 'paid') track('purchase', money);
+      await invoices.refresh();
+    } catch (error) { setProblem(errorText(error)); } finally { setPaying(''); }
   };
   const due = (invoices.data ?? []).filter((i) => i.status === 'due');
 
