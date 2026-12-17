@@ -3,19 +3,19 @@ import { extname, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
-const shell = read("artifacts/orkiva-grid/src/components/portal-shell.tsx");
-const app = read("artifacts/orkiva-grid/src/App.tsx");
-const command = read("artifacts/orkiva-grid/src/components/global-command.tsx");
+const shell = read("artifacts/orkiva-vision/src/components/portal-shell.tsx");
+const app = read("artifacts/orkiva-vision/src/App.tsx");
+const command = read("artifacts/orkiva-vision/src/components/global-command.tsx");
 const operations = read(
-  "artifacts/orkiva-grid/src/pages/operations-center.tsx",
+  "artifacts/orkiva-vision/src/pages/operations-center.tsx",
 );
-const guide = read("artifacts/orkiva-grid/src/components/product-guide.tsx");
+const guide = read("artifacts/orkiva-vision/src/components/product-guide.tsx");
 const workspaceAdmin = read(
-  "artifacts/orkiva-grid/src/pages/workspace-admin.tsx",
+  "artifacts/orkiva-vision/src/pages/workspace-admin.tsx",
 );
 const sessions = read("artifacts/api-server/src/auth/session.ts");
 const screenos = read("artifacts/api-server/src/routes/screenos.ts");
-const styles = read("artifacts/orkiva-grid/src/index.css");
+const styles = read("artifacts/orkiva-vision/src/index.css");
 const actionPages = [
   "creative-studio.tsx",
   "screenos.tsx",
@@ -23,7 +23,7 @@ const actionPages = [
   "reports.tsx",
   "finance.tsx",
 ]
-  .map((name) => read(`artifacts/orkiva-grid/src/pages/${name}`))
+  .map((name) => read(`artifacts/orkiva-vision/src/pages/${name}`))
   .join("\n");
 
 const roleOrder = [
@@ -233,13 +233,13 @@ check(
 );
 check(
   "Role dashboards explain the next action",
-  read("artifacts/orkiva-grid/src/pages/portal-home.tsx").includes(
+  read("artifacts/orkiva-vision/src/pages/portal-home.tsx").includes(
     'data-testid="role-start-here"',
   ) &&
-    read("artifacts/orkiva-grid/src/pages/portal-home.tsx").includes(
+    read("artifacts/orkiva-vision/src/pages/portal-home.tsx").includes(
       "What do you need to do?",
     ) &&
-    read("artifacts/orkiva-grid/src/pages/portal-home.tsx").includes(
+    read("artifacts/orkiva-vision/src/pages/portal-home.tsx").includes(
       "See my screens",
     ),
   "every perspective opens with four plain-language tasks",
@@ -258,7 +258,7 @@ check(
 );
 
 const sourceRoots = [
-  resolve(root, "artifacts/orkiva-grid/src"),
+  resolve(root, "artifacts/orkiva-vision/src"),
   resolve(root, "artifacts/api-server/src"),
 ];
 const sourceExtensions = new Set([".ts", ".tsx", ".css", ".html", ".json"]);

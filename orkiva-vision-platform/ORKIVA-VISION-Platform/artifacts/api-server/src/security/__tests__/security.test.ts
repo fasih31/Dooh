@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 process.env["ORKIVA_HUMAN_CHECK_BITS"] = "10";
 import { issueChallenge, verifyHumanCheck } from "../human-check";
-import { solve } from "../../../../orkiva-grid/src/lib/human-check-solver";
+import { solve } from "../../../../orkiva-vision/src/lib/human-check-solver";
 
 function zeros(salt: string, nonce: string) {
   const digest = createHash("sha256").update(`${salt}:${nonce}`).digest();

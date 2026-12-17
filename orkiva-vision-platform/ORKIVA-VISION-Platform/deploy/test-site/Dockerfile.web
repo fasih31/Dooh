@@ -11,7 +11,7 @@ ENV VITE_API_ORIGIN="" PUBLIC_SITE_URL=${PUBLIC_SITE_URL} VITE_SITE_COUNTRY=${VI
     VITE_REFERENCE_AUTH=false VITE_REFERENCE_SANDBOX=false BASE_PATH=/ NODE_ENV=production
 COPY . .
 RUN test -n "$PUBLIC_SITE_URL" || (echo "Set PUBLIC_SITE_URL" && exit 1)
-RUN pnpm install --frozen-lockfile && pnpm --filter @workspace/orkiva-grid run build
+RUN pnpm install --frozen-lockfile && pnpm --filter @workspace/orkiva-vision run build
 
 FROM nginx:1.27-alpine
 RUN apk add --no-cache openssl
@@ -19,7 +19,7 @@ COPY deploy/test-site/nginx.conf.template /etc/nginx/templates/default.conf.temp
 COPY deploy/test-site/40-site-password.sh /docker-entrypoint.d/40-site-password.sh
 COPY deploy/test-site/50-wake-api.sh /docker-entrypoint.d/50-wake-api.sh
 RUN chmod +x /docker-entrypoint.d/40-site-password.sh /docker-entrypoint.d/50-wake-api.sh
-COPY --from=build /src/artifacts/orkiva-grid/dist/public /usr/share/nginx/html
+COPY --from=build /src/artifacts/orkiva-vision/dist/public /usr/share/nginx/html
 # API_UPSTREAM is the test API's address, for example https://orkiva-test-api.onrender.com
 # API_HOST is the same without https://. SITE_USER and SITE_PASSWORD guard the whole site.
 ENV API_UPSTREAM="" API_HOST="" NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|API_HOST|PORT)$" PORT=10000

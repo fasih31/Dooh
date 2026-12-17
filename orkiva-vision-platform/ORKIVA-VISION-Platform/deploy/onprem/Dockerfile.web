@@ -14,11 +14,11 @@ ENV VITE_API_ORIGIN="" PUBLIC_SITE_URL=${PUBLIC_SITE_URL} VITE_MAP_STYLE_URL=${V
     VITE_REFERENCE_AUTH=false VITE_REFERENCE_SANDBOX=false BASE_PATH=/ NODE_ENV=production
 COPY . .
 RUN test -n "$PUBLIC_SITE_URL" || (echo "Set --build-arg PUBLIC_SITE_URL" && exit 1)
-RUN pnpm install --frozen-lockfile && pnpm --filter @workspace/orkiva-grid run build
+RUN pnpm install --frozen-lockfile && pnpm --filter @workspace/orkiva-vision run build
 
 FROM nginx:1.27-alpine
 COPY deploy/onprem/nginx.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=build /src/artifacts/orkiva-grid/dist/public /usr/share/nginx/html
+COPY --from=build /src/artifacts/orkiva-vision/dist/public /usr/share/nginx/html
 # Extra places the browser may load map tiles or styles from, separated by spaces.
 ENV MAP_ORIGINS=""
 EXPOSE 8080

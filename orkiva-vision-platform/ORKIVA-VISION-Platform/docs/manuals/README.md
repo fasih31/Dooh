@@ -9,5 +9,5 @@ One manual for each kind of user. Last updated 13 December 2026.
 - [Guide for the ORKIVA team](orkiva-team.md): Run the platform: people and companies, government reviewers, commission rates, bills, payouts and support.
 - [Common questions](faq.md)
 
-These files are made from `artifacts/orkiva-grid/src/lib/guides.json`, the same file the website's Guides and Support pages use.
+These files are made from `artifacts/orkiva-vision/src/lib/guides.json`, the same file the website's Guides and Support pages use.
 To change a manual, edit that file and run `node scripts/build-orkiva-manuals.mjs`. Don't edit these Markdown files by hand.

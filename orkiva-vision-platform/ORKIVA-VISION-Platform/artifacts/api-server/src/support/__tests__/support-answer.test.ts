@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerQuestion, faqs, faqsFor, guides, guidesFor, isOwnPage } from "../../../../orkiva-grid/src/lib/support-answer";
+import { answerQuestion, faqs, faqsFor, guides, guidesFor, isOwnPage } from "../../../../orkiva-vision/src/lib/support-answer";
 
 const cases: Array<[string, string]> = [
   ["how much does it cost?", "/pricing"],

@@ -74,10 +74,10 @@ function stageApi(name, referenceBuild, envTemplate) {
 }
 
 function stageWeb(name, environment) {
-  runPnpm(["--dir", "artifacts/orkiva-grid", "run", "build"], environment);
+  runPnpm(["--dir", "artifacts/orkiva-vision", "run", "build"], environment);
   const target = resolve(stageRoot, name);
   mkdirSync(target, { recursive: true });
-  cpSync(resolve(root, "artifacts/orkiva-grid/dist/public"), target, {
+  cpSync(resolve(root, "artifacts/orkiva-vision/dist/public"), target, {
     recursive: true,
   });
 }
