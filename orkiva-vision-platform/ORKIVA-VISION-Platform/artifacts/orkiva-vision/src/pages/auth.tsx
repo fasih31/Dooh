@@ -109,7 +109,7 @@ function AuthMark() {
         <span className="h-1.5 w-1.5 rounded-full bg-current" />
       </span>
       <span className="text-[16px] font-semibold tracking-[-.02em] text-foreground">
-        {t("Orkiva")} <span className="font-normal text-muted-foreground">{t("Grid")}</span>
+        {t("Orkiva")} <span className="font-normal text-muted-foreground">{t("Vision")}</span>
       </span>
     </span>
   );

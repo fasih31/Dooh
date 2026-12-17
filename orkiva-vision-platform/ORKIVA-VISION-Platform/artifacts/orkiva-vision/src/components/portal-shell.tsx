@@ -87,7 +87,7 @@ function Logo({ href }: { href: string }) {
         <span className="h-1.5 w-1.5 rounded-full bg-current" />
       </span>
       <span className="text-[15px] font-semibold tracking-[-.02em] text-sidebar-foreground">
-        Orkiva <span className="font-normal text-sidebar-foreground/50">Grid</span>
+        Orkiva <span className="font-normal text-sidebar-foreground/50">Vision</span>
       </span>
     </Link>
   );

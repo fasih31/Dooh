@@ -338,7 +338,7 @@ function Brand({ dark = false }: { dark?: boolean }) {
       <span className="pg-mark" aria-hidden="true">
         <ScanLine size={13} />
       </span>
-      <span>{t("Orkiva")} <span className="pg-brand-sub">{t("Grid")}</span></span>
+      <span>{t("Orkiva")} <span className="pg-brand-sub">{t("Vision")}</span></span>
     </span>
   );
 }
