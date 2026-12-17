@@ -62,8 +62,8 @@ export function sellerFor(country: Country): Seller {
   const vatNumber = env("ORKIVA_VAT_NUMBER");
   const fallback = SAMPLE_ADDRESS[country] ?? { street: "", city: "", postalCode: "" };
   return {
-    name: env("ORKIVA_SELLER_NAME") || "ORKIVA GRID",
-    nameAr: env("ORKIVA_SELLER_NAME_AR") || "أوركيفا جريد",
+    name: env("ORKIVA_SELLER_NAME") || "Orkiva Vision",
+    nameAr: env("ORKIVA_SELLER_NAME_AR") || "أوركيفا فيجن",
     vatNumber: vatNumber || SAMPLE_VAT[country] || "",
     street: env("ORKIVA_SELLER_STREET") || fallback.street,
     city: env("ORKIVA_SELLER_CITY") || fallback.city,
