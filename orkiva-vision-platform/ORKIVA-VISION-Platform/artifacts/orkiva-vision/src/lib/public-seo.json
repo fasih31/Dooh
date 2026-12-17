@@ -1,8 +1,8 @@
 {
   "home": {
     "path": "/",
-    "metaTitle": "ORKIVA VISION | Book Digital Billboards in the UAE and Saudi Arabia",
-    "metaDescription": "Book digital billboards and city screens in Dubai, Abu Dhabi, Riyadh and Jeddah. See prices in AED or SAR, get your ad approved, pay online and see where it played.",
+    "metaTitle": "ORKIVA VISION | DOOH Billboards in the UAE and Saudi Arabia",
+    "metaDescription": "Book digital billboards and city screens in Dubai, Abu Dhabi, Riyadh and Jeddah. See prices in AED or SAR, get your ad approved and pay online.",
     "priority": "1.0",
     "h1": "Book city screens in the UAE and Saudi Arabia",
     "summary": "Find digital billboards and screens, plan with AI, get approval and pay before your ad runs."
@@ -17,7 +17,7 @@
   },
   "advertisers": {
     "path": "/solutions/advertisers",
-    "metaTitle": "Digital Billboard Advertising for Brands | UAE and Saudi Arabia",
+    "metaTitle": "DOOH Advertising for Brands in the UAE and Saudi Arabia",
     "metaDescription": "Plan and book digital out-of-home (DOOH) ads on screens in malls, roads and airports across the UAE and Saudi Arabia. Clear prices, VAT shown, pay before it runs.",
     "priority": "0.8",
     "h1": "Digital screen advertising for brands",
@@ -33,7 +33,7 @@
   },
   "publishers": {
     "path": "/solutions/publishers",
-    "metaTitle": "List Your Digital Screens | Earn from Billboards in the UAE and KSA",
+    "metaTitle": "List Your Digital Screens | Earn in the UAE and KSA",
     "metaDescription": "List your digital billboards and indoor screens, upload the permit, set prices with AI help, accept bookings and get paid by bank transfer.",
     "priority": "0.8",
     "h1": "Earn from your screens",
@@ -89,8 +89,8 @@
   },
   "marketplace": {
     "path": "/marketplace",
-    "metaTitle": "Browse Digital Billboards | Screens in Dubai, Abu Dhabi, Riyadh",
-    "metaDescription": "Browse available digital screens by city, area, venue, size and price. Sign in to book.",
+    "metaTitle": "Browse Screens in Dubai, Abu Dhabi, Riyadh | ORKIVA VISION",
+    "metaDescription": "Browse available digital billboards and indoor screens by city, area, venue, size and price in AED or SAR, then sign in to book.",
     "priority": "0.9",
     "h1": "Browse screens",
     "summary": "See available screens by city, venue and size."
@@ -98,7 +98,7 @@
   "demo": {
     "path": "/demo",
     "metaTitle": "ORKIVA VISION Demo | See Every Role in Action",
-    "metaDescription": "Try a guided demo of ORKIVA VISION for brands, agencies, screen owners and government reviewers.",
+    "metaDescription": "Try a guided demo of ORKIVA VISION, the DOOH booking platform, and see how brands, agencies, screen owners and government reviewers each use it.",
     "priority": "0.8",
     "h1": "Guided demo",
     "summary": "See how each role uses ORKIVA VISION."
@@ -146,7 +146,7 @@
   "guides": {
     "path": "/guides",
     "metaTitle": "User Guides | ORKIVA VISION",
-    "metaDescription": "Step-by-step guides for brands, agencies, screen owners, government reviewers and the ORKIVA team.",
+    "metaDescription": "Step-by-step guides to booking, listing and approving digital billboard ads for brands, agencies, screen owners, government reviewers and the ORKIVA team.",
     "priority": "0.6",
     "h1": "How to use ORKIVA VISION",
     "summary": "Step-by-step guides for each kind of user."
@@ -154,7 +154,7 @@
   "guide-brands": {
     "path": "/guides/brands",
     "metaTitle": "Guide for brands | ORKIVA VISION Help",
-    "metaDescription": "Book digital screens in the UAE and Saudi Arabia, get your ad approved, pay, and see what played.",
+    "metaDescription": "Step-by-step guide for brands: book digital screens in the UAE and Saudi Arabia, get your ad approved, pay, and see what played.",
     "priority": "0.5",
     "h1": "Guide for brands",
     "summary": "Book digital screens in the UAE and Saudi Arabia, get your ad approved, pay, and see what played."
@@ -162,7 +162,7 @@
   "guide-agencies": {
     "path": "/guides/agencies",
     "metaTitle": "Guide for agencies | ORKIVA VISION Help",
-    "metaDescription": "Book screens for several clients from one login, keep each client apart, and pay each client's bills.",
+    "metaDescription": "Step-by-step guide for agencies: book screens for several clients from one login, keep each client apart, and pay each client's bills.",
     "priority": "0.5",
     "h1": "Guide for agencies",
     "summary": "Book screens for several clients from one login, keep each client apart, and pay each client's bills."
@@ -170,7 +170,7 @@
   "guide-screen-owners": {
     "path": "/guides/screen-owners",
     "metaTitle": "Guide for screen owners | ORKIVA VISION Help",
-    "metaDescription": "List your screens with their permits, set prices with AI help, accept bookings and get paid.",
+    "metaDescription": "Step-by-step guide for screen owners: list your screens with their permits, set prices with AI help, accept bookings and get paid.",
     "priority": "0.5",
     "h1": "Guide for screen owners",
     "summary": "List your screens with their permits, set prices with AI help, accept bookings and get paid."
@@ -178,7 +178,7 @@
   "guide-government": {
     "path": "/guides/government",
     "metaTitle": "Guide for government reviewers | ORKIVA VISION Help",
-    "metaDescription": "Check permits, approve or refuse ads, see every screen live, pull an ad and send emergency messages.",
+    "metaDescription": "Step-by-step guide for government reviewers: check permits, approve or refuse ads, see every screen live, pull an ad and send emergency messages.",
     "priority": "0.5",
     "h1": "Guide for government reviewers",
     "summary": "Check permits, approve or refuse ads, see every screen live, pull an ad and send emergency messages."
