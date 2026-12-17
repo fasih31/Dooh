@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-const CONSENT_KEY = "orkiva_consent_v1";
+const CONSENT_STORAGE_NAME = "orkiva_consent_v1";
 const OPEN_EVENT = "orkiva:consent-open";
 
 function config(): AnalyticsConfig | null {
@@ -112,7 +112,7 @@ export function trackPageView(): void {
 
 export function storedConsent(): ConsentChoice | null {
   try {
-    const value = window.localStorage.getItem(CONSENT_KEY);
+    const value = window.localStorage.getItem(CONSENT_STORAGE_NAME);
     return value === "granted" || value === "denied" ? value : null;
   } catch {
     return null;
@@ -122,7 +122,7 @@ export function storedConsent(): ConsentChoice | null {
 /** Saves the visitor's choice and tells Google's tag. Advertising storage always stays denied. */
 export function setConsent(choice: ConsentChoice): void {
   try {
-    window.localStorage.setItem(CONSENT_KEY, choice);
+    window.localStorage.setItem(CONSENT_STORAGE_NAME, choice);
   } catch {
     /* private mode: the choice lasts for this page only */
   }
