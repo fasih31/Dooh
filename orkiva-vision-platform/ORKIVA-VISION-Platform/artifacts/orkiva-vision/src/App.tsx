@@ -214,7 +214,7 @@ function Logo() {
         <span className="absolute h-8 w-px rotate-45 bg-current/60" />
       </span>
       <span className="text-[15px] font-medium tracking-[-.02em] text-sidebar-foreground">
-        ORKIVA <b className="text-sidebar-primary">GRID</b>
+        ORKIVA <b className="text-sidebar-primary">VISION</b>
       </span>
     </Link>
   );
@@ -438,7 +438,7 @@ function Shell({ children }: { children: ReactNode }) {
             <div className="hidden items-center gap-2 text-[13px] text-muted-foreground sm:flex">
               <span className="text-foreground/45">NORTHSTAR</span>
               <ChevronRight size={12} />
-              <span>GRID OPERATIONS</span>
+              <span>VISION OPERATIONS</span>
             </div>
           </div>
           <div className="flex items-center gap-2">

@@ -554,7 +554,7 @@ function DetailLogo() {
         <span className="h-1.5 w-1.5 rounded-full bg-current" />
       </span>
       <span className="text-[14px] font-extrabold tracking-[-.055em]">
-        {t("ORKIVA")} <span className="text-[#9b8aff]">{t("GRID")}</span>
+        {t("ORKIVA")} <span className="text-[#9b8aff]">{t("VISION")}</span>
       </span>
     </span>
   );

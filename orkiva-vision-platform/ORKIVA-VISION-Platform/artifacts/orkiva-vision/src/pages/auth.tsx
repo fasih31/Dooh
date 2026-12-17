@@ -364,7 +364,7 @@ export function AuthPage({
             <span className="hidden text-[12px] text-foreground/80 sm:block">
               {mode === "sign-in" ? (
                 <>
-                  {t("New to GRID?")}{t(" ")}
+                  {t("New to Orkiva Vision?")}{t(" ")}
                   <Link
                     href={lh("/create-account")}
                     className="ml-1 font-semibold text-accent"
