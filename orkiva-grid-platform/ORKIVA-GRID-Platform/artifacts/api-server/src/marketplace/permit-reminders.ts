@@ -40,7 +40,7 @@ const sentId = (screen: Pick<ScreenRecord, "id" | "permitExpiresOn">, stage: str
 /** Booked ads (waiting or approved) on this screen that run past the permit's last day. */
 async function adsRunningPast(screenId: string, expiresOn: string): Promise<number> {
   const lastMoment = Date.parse(`${expiresOn}T20:00:00Z`); // midnight UAE time at the end of that day
-  const rows = await recordStore().list<Submission>("submission", { statuses: ["waiting", "approved"], limit: 2_000 });
+  const rows = await recordStore().list<Submission>("submission", { statuses: ["waiting", "approved"], limit: "all" });
   return rows.filter((row) => row.data.screens.includes(screenId) && Date.parse(row.data.validTo) > lastMoment).length;
 }
 
@@ -62,8 +62,9 @@ export async function runPermitReminders(now = new Date()): Promise<PermitRemind
     const adsAfter = await adsRunningPast(screen.id, screen.permitExpiresOn);
     const to = await emailsForOrganization(screen.ownerOrganizationId, ["publisher", "workspace-admin"]);
     const at = now.toISOString();
-    // Mark it first, so two servers running the sweep at once send it only once.
-    await recordStore().put({ kind: "setting", id, organizationId: screen.ownerOrganizationId, status: "sent", createdAt: at, updatedAt: at, data: { screenId: screen.id, expiresOn: screen.permitExpiresOn, stage, daysLeft, adsAfter, sentTo: to.length } });
+    // Mark it first, so two servers running the sweep at once send it only once: the second finds it there and stops.
+    const fresh = await recordStore().create({ kind: "setting", id, organizationId: screen.ownerOrganizationId, status: "sent", createdAt: at, updatedAt: at, data: { screenId: screen.id, expiresOn: screen.permitExpiresOn, stage, daysLeft, adsAfter, sentTo: to.length } });
+    if (!fresh) continue;
     await queueEmails(to.map((email) => stage === "expired"
       ? emails.permitExpired(email, screen.name, screen.permitExpiresOn!, adsAfter, screen.country)
       : emails.permitExpiring(email, screen.name, screen.permitExpiresOn!, daysLeft, adsAfter, screen.country)));

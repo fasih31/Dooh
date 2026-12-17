@@ -111,7 +111,7 @@ function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; o
     <JobPhotos job={job} />
     {owner && next && <div className="mt-4 space-y-2 border-t border-border pt-4">
       {next !== 'printed' && <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={shareWhere} onChange={(e) => setShareWhere(e.target.checked)} /><MapPin size={14} aria-hidden /> {t("Add where I'm standing, so the brand sees it was taken at the board")}</label>}
-      <input className={field} maxLength={300} placeholder={t('Note for the brand (optional)')} value={note} onChange={(e) => setNote(e.target.value)} />
+      <input aria-label={t('Note for the brand (optional)')} className={field} maxLength={300} placeholder={t('Note for the brand (optional)')} value={note} onChange={(e) => setNote(e.target.value)} />
       {next === 'printed'
         ? <div className="flex flex-wrap gap-2"><button className={primary} disabled={busy} onClick={() => void run('printed')} data-testid={`printed-${job.id}`}>{busy ? t('Saving…') : t('Mark as printed')}</button>
           <label className={`${quiet} cursor-pointer`}><Camera size={15} aria-hidden /> {t("It's already up: add the photo")}<input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run('up', f); }} /></label></div>

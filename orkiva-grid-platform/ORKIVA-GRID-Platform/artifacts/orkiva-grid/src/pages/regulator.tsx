@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, KeyRound, Loader2, Monitor, ShieldCheck, ShieldX, Upload } from 'lucide-react';
 import {
   getLedger, getOverview, issueApproval, listCreatives, pullApproval, registerScreen, uploadCreative, verifyLedger,
@@ -117,15 +117,15 @@ function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone:
   return <section className={card}>
     <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Register a screen')}</div>
     <div className="mt-3 grid gap-2 sm:grid-cols-3">
-      <input className="field" placeholder={t('Screen name')} value={form.name} onChange={set('name')} data-testid="input-screen-name" />
-      <input className="field" placeholder={t('Area, e.g. Dubai Marina')} value={form.area} onChange={set('area')} data-testid="input-screen-area" />
-      <input className="field" placeholder={t('Venue type')} value={form.venue} onChange={set('venue')} />
-      <input className="field" dir="rtl" lang="ar" maxLength={120} placeholder={t('Arabic name (optional)')} value={form.nameAr} onChange={set('nameAr')} data-testid="input-screen-name-ar" />
-      <input className="field" dir="rtl" lang="ar" maxLength={120} placeholder={builtInArabic(form.area) ?? t('Arabic area (optional)')} value={form.areaAr} onChange={set('areaAr')} data-testid="input-screen-area-ar" />
-      <input className="field" dir="rtl" lang="ar" maxLength={120} placeholder={t('Arabic address or venue (optional)')} value={form.venueAr} onChange={set('venueAr')} data-testid="input-screen-venue-ar" />
-      <input className="field" placeholder={t('Permit number')} value={form.permitRef} onChange={set('permitRef')} data-testid="input-permit-ref" />
+      <input aria-label={t('Screen name')} className="field" placeholder={t('Screen name')} value={form.name} onChange={set('name')} data-testid="input-screen-name" />
+      <input aria-label={t('Area, e.g. Dubai Marina')} className="field" placeholder={t('Area, e.g. Dubai Marina')} value={form.area} onChange={set('area')} data-testid="input-screen-area" />
+      <input aria-label={t('Venue type')} className="field" placeholder={t('Venue type')} value={form.venue} onChange={set('venue')} />
+      <input aria-label={t('Arabic name (optional)')} className="field" dir="rtl" lang="ar" maxLength={120} placeholder={t('Arabic name (optional)')} value={form.nameAr} onChange={set('nameAr')} data-testid="input-screen-name-ar" />
+      <input className="field" aria-label={t('Arabic area (optional)')} dir="rtl" lang="ar" maxLength={120} placeholder={builtInArabic(form.area) ?? t('Arabic area (optional)')} value={form.areaAr} onChange={set('areaAr')} data-testid="input-screen-area-ar" />
+      <input aria-label={t('Arabic address or venue (optional)')} className="field" dir="rtl" lang="ar" maxLength={120} placeholder={t('Arabic address or venue (optional)')} value={form.venueAr} onChange={set('venueAr')} data-testid="input-screen-venue-ar" />
+      <input aria-label={t('Permit number')} className="field" placeholder={t('Permit number')} value={form.permitRef} onChange={set('permitRef')} data-testid="input-permit-ref" />
       <label className="text-[13px] text-muted-foreground">{t('Permit expires')}<input type="date" className="field mt-1" value={form.permitExpiresOn} onChange={set('permitExpiresOn')} data-testid="input-permit-expiry" /></label>
-      {asRegulator && <input className="field" placeholder={t('Owner company (if not you)')} value={form.ownerOrganizationName} onChange={set('ownerOrganizationName')} />}
+      {asRegulator && <input aria-label={t('Owner company (if not you)')} className="field" placeholder={t('Owner company (if not you)')} value={form.ownerOrganizationName} onChange={set('ownerOrganizationName')} />}
     </div>
     {error && <p className="mt-2 text-[13px] text-destructive">{error}</p>}
     <div className="mt-3 flex justify-end"><button onClick={() => void submit()} disabled={busy || !form.name || !form.area} className={`${button} bg-primary text-primary-foreground`} data-testid="button-register-screen">{busy && <Loader2 size={13} className="animate-spin" />}{t('Register')}</button></div>
@@ -140,6 +140,7 @@ function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone:
 }
 
 function ApprovePanel({ screens, onDone }: { screens: ScreenView[]; onDone: () => Promise<void> }) {
+  const uid = useId();
   const [creatives, setCreatives] = useState<CreativeSummary[]>([]);
   const [title, setTitle] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -187,13 +188,13 @@ function ApprovePanel({ screens, onDone }: { screens: ScreenView[]; onDone: () =
     <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><ShieldCheck size={15} className="text-primary" />{t('Approve an ad')}</div>
     <div className="mt-3 grid gap-4 lg:grid-cols-2">
       <div className="space-y-2">
-        <div className="text-[13px] font-semibold">{t('1. The exact file')}</div>
+        <div id={`${uid}-file`} className="text-[13px] font-semibold">{t('1. The exact file')}</div>
         <div className="flex flex-wrap gap-2">
-          <input className="field flex-1" placeholder={t('Title')} value={title} onChange={(event) => setTitle(event.target.value)} />
-          <input type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="text-[13px]" data-testid="input-creative-file" />
+          <input aria-label={t('Title')} className="field flex-1" placeholder={t('Title')} value={title} onChange={(event) => setTitle(event.target.value)} />
+          <input type="file" aria-labelledby={`${uid}-file`} accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="text-[13px]" data-testid="input-creative-file" />
           <button onClick={() => void upload()} disabled={!file || busy} className={`${button} border border-border`} data-testid="button-upload-creative"><Upload size={13} />{t('Upload')}</button>
         </div>
-        <select className="field" value={creativeId} onChange={(event) => setCreativeId(event.target.value)} data-testid="select-creative">
+        <select className="field" aria-label={t('Choose an uploaded file…')} value={creativeId} onChange={(event) => setCreativeId(event.target.value)} data-testid="select-creative">
           <option value="">{t('Choose an uploaded file…')}</option>
           {creatives.map((creative) => <option key={creative.id} value={creative.id}>{creative.title} · {creative.mime} · {creative.sha256.slice(0, 10)}</option>)}
         </select>
@@ -209,9 +210,9 @@ function ApprovePanel({ screens, onDone }: { screens: ScreenView[]; onDone: () =
           <label className="text-[13px] text-muted-foreground">{t('Until')}<input type="datetime-local" className="field mt-1" value={to} onChange={(event) => setTo(event.target.value)} /></label>
         </div>
         <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={hours.on} onChange={(event) => setHours({ ...hours, on: event.target.checked })} />{t('Only between')}
-          <input type="time" className="field w-24" value={hours.start} disabled={!hours.on} onChange={(event) => setHours({ ...hours, start: event.target.value })} />{t('and')}
-          <input type="time" className="field w-24" value={hours.end} disabled={!hours.on} onChange={(event) => setHours({ ...hours, end: event.target.value })} />{t('UAE time')}</label>
-        <input className="field" placeholder={t('Advertising permit number (optional)')} value={permitRef} onChange={(event) => setPermitRef(event.target.value)} />
+          <input type="time" aria-label={t('Starts')} className="field w-24" value={hours.start} disabled={!hours.on} onChange={(event) => setHours({ ...hours, start: event.target.value })} />{t('and')}
+          <input type="time" aria-label={t('Ends')} className="field w-24" value={hours.end} disabled={!hours.on} onChange={(event) => setHours({ ...hours, end: event.target.value })} />{t('UAE time')}</label>
+        <input aria-label={t('Advertising permit number (optional)')} className="field" placeholder={t('Advertising permit number (optional)')} value={permitRef} onChange={(event) => setPermitRef(event.target.value)} />
       </div>
     </div>
     {error && <p className="mt-2 text-[13px] text-destructive">{error}</p>}
@@ -258,7 +259,7 @@ function ApprovalsPanel({ approvals, screenNames, canPull, onDone }: { approvals
           {canPull && approval.status === 'active' && !ended && pulling !== approval.tid && <button onClick={() => { setPulling(approval.tid); setReason(''); }} className={`${button} border border-destructive/50 text-destructive`} data-testid={`button-pull-${approval.tid}`}><ShieldX size={13} />{t('Pull')}</button>}
         </div>
         {pulling === approval.tid && <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
-          <input className="field flex-1" placeholder={t('Reason, kept on the record')} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={300} data-testid="input-pull-reason" />
+          <input aria-label={t('Reason, kept on the record')} className="field flex-1" placeholder={t('Reason, kept on the record')} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={300} data-testid="input-pull-reason" />
           <button onClick={() => void pull(approval.tid)} disabled={busy || reason.trim().length < 5} className={`${button} bg-destructive text-destructive-foreground`} data-testid="button-confirm-pull">{t('Pull from every screen')}</button>
           <button onClick={() => setPulling(null)} className={`${button} border border-border`}>{t('Cancel')}</button>
         </div>}

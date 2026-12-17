@@ -1,45 +1,27 @@
-# [Project name]
+# ORKIVA GRID
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A marketplace for digital and printed outdoor screens in the UAE, Saudi Arabia and Qatar: brands
+find and book screens, screen owners list them and get paid, and government reviewers approve ads
+and permits.
 
-## Run & Operate
+This file is a short developer reference. The full technical document is
+[docs/TECHNICAL.md](docs/TECHNICAL.md).
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+## Run and check
 
-## Stack
-
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- `pnpm install`, then `pnpm run typecheck:libs` to build the shared libraries.
+- API: `cd artifacts/api-server && pnpm run dev`. Without `DATABASE_URL` it keeps data in memory.
+- Website: `cd artifacts/orkiva-grid && pnpm run dev`.
+- Server tests: `cd artifacts/api-server && pnpm test`.
+- Security checks: `node scripts/verify-orkiva-security.mjs`.
+- Every screen text has Arabic: `node scripts/check-arabic-keys.mjs`.
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
-
-## Architecture decisions
-
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
-
-## Product
-
-_Describe the high-level user-facing capabilities of this app once they exist._
-
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
-
-## Gotchas
-
-_Populate as you build — sharp edges, "always run X before Y" rules._
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- `artifacts/api-server`: the API (Express 5, TypeScript). Marketplace logic is in
+  `src/marketplace`, approvals and screen players in `src/governance`, sign-in in `src/auth`.
+- `artifacts/orkiva-grid`: the website (React, Vite). Arabic texts are in `src/lib/app-ar`.
+- `lib/db`: the shared PostgreSQL connection.
+- `deploy`: environment files and the on-premises Docker set-up.
+- `docs`: technical document, user manuals, audits and the
+  [operations runbook](docs/deploy/RUNBOOK.md).

@@ -102,7 +102,7 @@ export function approvalTimesFrom(rows: Row[], country: Country, now = new Date(
 export async function approvalTimes(_session: SessionClaims, raw: unknown) {
   const wanted = clean(raw, 2).toUpperCase();
   const countries = (isCountry(wanted) ? [wanted] : (Object.keys(COUNTRIES) as Country[]).filter((c) => c !== "QA")) as Country[];
-  const rows = await recordStore().list<Submission>("submission", { statuses: ["approved", "refused", "waiting"], limit: 2_000 });
+  const rows = await recordStore().list<Submission>("submission", { statuses: ["approved", "refused", "waiting"], limit: "all" });
   const now = new Date();
   return { countries: countries.map((country) => approvalTimesFrom(rows, country, now)), measuredAt: now.toISOString() };
 }

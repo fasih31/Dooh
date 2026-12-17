@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Check, CircleAlert, FileCheck2, Loader2, MapPin, ShieldCheck, Sparkles, WandSparkles } from 'lucide-react';
 import { Link } from 'wouter';
 import { approvePlannerPlan } from '@/lib/screenos-client';
@@ -18,6 +18,7 @@ const EXAMPLES = [
 const OBJECTIVE_LABEL: Record<string, string> = { awareness: 'Awareness', store_visits: 'Store visits', launch: 'Launch', app_installs: 'App installs', event: 'Event', recruitment: 'Recruitment' };
 
 export function Planner() {
+  const uid = useId();
   const [brief, setBrief] = useState(() => {
     const given = typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('brief') ?? '';
     return given.trim() ? given.slice(0, 2000) : EXAMPLES[0]!;
@@ -58,11 +59,11 @@ export function Planner() {
     </div>
 
     <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-7">
-      <div className="flex items-start gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/20 text-primary"><Sparkles size={17} /></div><div><div className="text-[14px] font-semibold">{t('What is the campaign?')}</div><p className="mt-1 text-[13px] leading-5 text-muted-foreground">{t('Include the goal, areas, budget, dates and who you want to reach. Leave out names, phone numbers and other personal details.')}</p></div></div>
-      <textarea value={brief} onChange={(event) => setBrief(event.target.value)} dir="auto" maxLength={2000} data-testid="input-planner-brief" className="field mt-5 min-h-28 resize-y" />
+      <div className="flex items-start gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/20 text-primary"><Sparkles size={17} /></div><div><div id={`${uid}-brief`} className="text-[14px] font-semibold">{t('What is the campaign?')}</div><p className="mt-1 text-[13px] leading-5 text-muted-foreground">{t('Include the goal, areas, budget, dates and who you want to reach. Leave out names, phone numbers and other personal details.')}</p></div></div>
+      <textarea aria-labelledby={`${uid}-brief`} value={brief} onChange={(event) => setBrief(event.target.value)} dir="auto" maxLength={2000} data-testid="input-planner-brief" className="field mt-5 min-h-28 resize-y" />
       <div className="mt-3 flex flex-wrap gap-2">{EXAMPLES.map((example, index) => <button key={index} onClick={() => setBrief(example)} className="rounded-full border border-border px-3 py-1 text-[13px] text-muted-foreground hover:bg-secondary" dir="auto">{example.slice(0, 48)}…</button>)}</div>
       <div className="mt-5 flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-end sm:justify-between">
-        <div className="w-full max-w-[240px]"><label className="mb-1.5 block text-[12px] text-muted-foreground">{t('Budget in AED, if not in the brief')}</label><input value={budget} onChange={(event) => setBudget(event.target.value)} inputMode="numeric" placeholder={t('e.g. 30,000')} data-testid="input-planner-budget" className="field" /></div>
+        <div className="w-full max-w-[240px]"><label htmlFor={`${uid}-budget`} className="mb-1.5 block text-[12px] text-muted-foreground">{t('Budget in AED, if not in the brief')}</label><input id={`${uid}-budget`} value={budget} onChange={(event) => setBudget(event.target.value)} inputMode="numeric" placeholder={t('e.g. 30,000')} data-testid="input-planner-budget" className="field" /></div>
         <button onClick={() => void generate()} disabled={busy || brief.trim().length < 10} data-testid="button-generate-strategy" className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <WandSparkles size={14} />}{busy ? t('Reading the brief') : t('Build three plans')}</button>
       </div>
       <ErrorNote message={error} />

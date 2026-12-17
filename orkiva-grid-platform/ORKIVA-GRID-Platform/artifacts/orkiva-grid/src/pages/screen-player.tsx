@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { deviceFetch, deviceJson, type ApprovalClaims, type Manifest } from '@/lib/governance-client';
 import { fillLiveLine, type LiveValues } from '@/lib/live-line';
 import { canVerifyHere, importSigningKey, msUntilPlayEnds, playBlockedReason, sha256HexOf, verifyAlertToken, verifyToken, type ScreenAlert } from '@/lib/approval-verify';
@@ -45,6 +45,7 @@ const readJson = <T,>(key: string, fallback: T): T => {
 };
 
 export function ScreenPlayer() {
+  const uid = useId();
   const [deviceKey, setDeviceKey] = useState<string | null>(() => localStorage.getItem(KEY_STORE));
   const [pairInput, setPairInput] = useState('');
   const [pairError, setPairError] = useState('');
@@ -67,9 +68,9 @@ export function ScreenPlayer() {
     return <div className="flex min-h-screen items-center justify-center bg-black p-6 text-white">
       <div className="w-full max-w-lg space-y-4">
         <div className="font-mono text-[10px] uppercase tracking-[.2em] text-white/50">ORKIVA GRID · screen player</div>
-        <h1 className="text-2xl font-extrabold">Pair this screen</h1>
-        <p className="text-sm text-white/70">Paste the screen key that was shown when the screen was registered. The screen remembers it and the regulator's signing key, and plays only ads the regulator has approved for it.</p>
-        <input value={pairInput} onChange={(event) => setPairInput(event.target.value)} placeholder="scr-…" autoComplete="off" spellCheck={false} data-testid="input-device-key" className="w-full rounded-lg border border-white/20 bg-white/5 px-3 py-2.5 font-mono text-sm outline-none focus:border-white/60" />
+        <h1 id={`${uid}-pair`} className="text-2xl font-extrabold">Pair this screen</h1>
+        <p id={`${uid}-pair-hint`} className="text-sm text-white/70">Paste the screen key that was shown when the screen was registered. The screen remembers it and the regulator's signing key, and plays only ads the regulator has approved for it.</p>
+        <input aria-labelledby={`${uid}-pair`} aria-describedby={`${uid}-pair-hint`} value={pairInput} onChange={(event) => setPairInput(event.target.value)} placeholder="scr-…" autoComplete="off" spellCheck={false} data-testid="input-device-key" className="w-full rounded-lg border border-white/20 bg-white/5 px-3 py-2.5 font-mono text-sm outline-none focus:border-white/60" />
         {pairError && <p className="text-sm text-red-300">{pairError}</p>}
         <button onClick={() => void pair()} data-testid="button-pair" className="rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-black">Pair screen</button>
       </div>

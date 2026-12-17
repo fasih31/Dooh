@@ -28,7 +28,7 @@ async function provider(): Promise<Provider> {
     };
   }
   if (discovered && discovered.issuer === issuer && Date.now() - discovered.at < 60 * 60 * 1000) return discovered.value;
-  const response = await fetch(`${issuer}/.well-known/openid-configuration`);
+  const response = await fetch(`${issuer}/.well-known/openid-configuration`, { signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error("Unable to load the sign-in server's settings");
   const doc = await response.json() as Record<string, unknown>;
   const pick = (key: string) => {
@@ -117,7 +117,7 @@ async function validateIdToken(token: string, nonce: string, idp: Provider): Pro
   if (claims.iss !== idp.issuer || !audience.includes(clientId()) || claims.nonce !== nonce) throw new Error("Identity token claims rejected");
   if (typeof claims.exp !== "number" || claims.exp <= Math.floor(Date.now() / 1000)) throw new Error("Identity token expired");
   if (header.alg !== "RS256") throw new Error("Identity token algorithm rejected");
-  const jwks = await fetch(idp.jwks).then(async (response) => {
+  const jwks = await fetch(idp.jwks, { signal: AbortSignal.timeout(10_000) }).then(async (response) => {
     if (!response.ok) throw new Error("Unable to load identity provider keys");
     return response.json() as Promise<{ keys?: Array<Record<string, unknown>> }>;
   });
@@ -141,7 +141,7 @@ async function hasRequiredGroup(claims: Record<string, unknown>, accessToken: st
   if (groups.some((item) => item.toLowerCase() === expected)) return true;
   // Group overage tokens omit groups and require a Graph lookup. Other sign-in servers must put groups in the token.
   if (!idp.microsoft) return false;
-  const response = await fetch("https://graph.microsoft.com/v1.0/me/transitiveMemberOf/microsoft.graph.group?$select=id", { headers: { authorization: `Bearer ${accessToken}` } });
+  const response = await fetch("https://graph.microsoft.com/v1.0/me/transitiveMemberOf/microsoft.graph.group?$select=id", { headers: { authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(10_000) });
   if (!response.ok) return false;
   const data = await response.json() as { value?: Array<{ id?: string }> };
   return Boolean(data.value?.some((item) => item.id?.toLowerCase() === expected));
@@ -167,7 +167,7 @@ export async function finishOidc(req: Request, res: Response) {
   if (!state || !code || !expected || cookieValue(req, "orkiva_oidc_state") !== state) return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=state`);
   try {
     const idp = await provider();
-    const tokenResponse = await fetch(idp.token, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: clientId()!, client_secret: clientSecret()!, grant_type: "authorization_code", code, redirect_uri: redirectUri(), scope: idp.scope }) });
+    const tokenResponse = await fetch(idp.token, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: clientId()!, client_secret: clientSecret()!, grant_type: "authorization_code", code, redirect_uri: redirectUri(), scope: idp.scope }), signal: AbortSignal.timeout(10_000) });
     if (!tokenResponse.ok) throw new Error("Code exchange failed");
     const tokens = await tokenResponse.json() as { id_token?: string; access_token?: string };
     if (!tokens.id_token || !tokens.access_token) throw new Error("Identity provider response incomplete");

@@ -34,7 +34,7 @@ Browser ── https://digital.orkiva.io (static files on Hostinger, .htaccess r
 
 - **Website**: public pages are pre-written as HTML at build time (title, description, heading, summary, links and structured data), then the React app takes over. The signed-in pages are `noindex`.
 - **Roles and spaces**: four spaces, each with its own menu (`src/components/space-nav.ts`): brands (advertiser and agency accounts), screen owners (publisher accounts), government reviewers, and the ORKIVA team. The API checks the role on every request; the menu is only a convenience.
-- **AI**: all AI runs inside the API (`src/ai`, `src/marketplace/planner.ts`, `audience.ts`, `pricing.ts`). It calls no outside AI service. The AI suggests plans, prices and checks; a person always confirms bookings, approvals and payments.
+- **AI**: all AI runs inside the API (`src/ai`, `src/marketplace/planner.ts`, `audience.ts`, `pricing.ts`). By default it calls no outside AI service; an operator can opt in to an outside model with `ORKIVA_AI_PROVIDER=anthropic` and an API key (`src/ai/gateway.ts`). The AI suggests plans, prices and checks; a person confirms bookings and payments, and approvals are made by a person unless a screen owner turns on an automatic approval rule in Workflows.
 - **Support assistant**: the public Support page answers in the visitor's browser only, from `src/lib/guides.json`. Nothing typed is sent anywhere.
 
 ## 4. Main flows

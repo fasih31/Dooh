@@ -9,6 +9,7 @@ import { listInvoices, ownerEarnings, payInvoice, setListing } from "../commerce
 import { bulkScreens, parseCsv, TEMPLATE_HEADER } from "../bulk-screens";
 import { availabilityFor, closeDays, openDays, screenCalendar } from "../availability";
 import { decideRefund, listRefunds, refundEstimate, requestRefund } from "../refunds";
+import { issueCreditNote } from "../credit-notes";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
 process.env["ORKIVA_REFERENCE_BUILD"] = "true";
@@ -230,6 +231,8 @@ test("a refund on a running ad gives back the whole days left and stops it on ev
   const earnings = await ownerEarnings(owner);
   assert.ok(earnings.totals.grossAed > 0 && earnings.totals.grossAed < 1500 * 10, "the owner keeps only the days that ran");
   await assert.rejects(requestRefund(brand, ad.invoiceId, { reason: "cancel" }), /no whole days left|nothing left|already been given back/);
+  // The refund already gave these days back, so a per-screen credit note can't give them back again.
+  await assert.rejects(issueCreditNote(team, ad.invoiceId, { screenId: lobby }), /already issued/);
 });
 
 test("the team can refuse a refund with a reason, and an unpaid bill can't ask", async () => {

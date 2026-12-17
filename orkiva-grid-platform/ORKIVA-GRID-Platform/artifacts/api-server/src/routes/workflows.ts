@@ -27,7 +27,7 @@ const MINUTE = 60_000;
 
 function fail(res: Response, error: unknown) {
   if (error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code });
-  logger.error({ event: "workflows.error", message: error instanceof Error ? error.message : String(error) }, "Workflow request failed");
+  logger.error({ event: "workflows.error", err: error, requestId: res.req?.id }, "Workflow request failed");
   return res.status(500).json({ error: "The request could not be completed", code: "INTERNAL_ERROR" });
 }
 const body = (req: Request): Record<string, unknown> => (req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {});

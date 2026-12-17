@@ -55,7 +55,7 @@ export async function issueCreditNote(session: SessionClaims, invoiceIdInput: st
       const paused = invoice.data.paused?.[screenId];
       const line = invoice.data.lines.find((row) => row.screenId === screenId);
       if (!paused || !line) throw new GovernanceError(404, "SCREEN_NOT_PAUSED", "That screen wasn't paused on this invoice");
-      if ((invoice.data.credits ?? []).some((row) => row.screenId === screenId)) throw new GovernanceError(409, "ALREADY_CREDITED", "A credit note was already issued for that screen");
+      if (paused.refunded || (invoice.data.credits ?? []).some((row) => row.screenId === screenId)) throw new GovernanceError(409, "ALREADY_CREDITED", "A credit note was already issued for that screen");
       gross = paused.refundAed;
       reason ||= `${line.screenName} paused on ${paused.at.slice(0, 10)}: ${paused.unusedDays} unused ${paused.unusedDays === 1 ? "day" : "days"}`;
       itemName = `Unused days on ${line.screenName}, ${line.area}`;
@@ -70,7 +70,7 @@ export async function issueCreditNote(session: SessionClaims, invoiceIdInput: st
     const net = round2(gross / (1 + vatRate));
     const issued = new Date();
     const record: StoredRecord<CreditNote> = {
-      kind: "credit_note", id: `cn-${issued.getUTCFullYear()}-${randomBytes(4).toString("hex")}`, organizationId: invoice.organizationId, status: "issued",
+      kind: "credit_note", id: `cn-${issued.getUTCFullYear()}-${randomBytes(8).toString("hex")}`, organizationId: invoice.organizationId, status: "issued",
       createdAt: issued.toISOString(), updatedAt: issued.toISOString(),
       data: {
         invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName,
@@ -87,7 +87,7 @@ export async function issueCreditNote(session: SessionClaims, invoiceIdInput: st
       },
     };
     record.data.einvoice = await stampInvoice(record);
-    await records.put(record);
+    if (!(await records.create(record))) throw new GovernanceError(409, "CREDIT_NOTE_CLASH", "Something went wrong saving the credit note. Nothing was changed; try again.");
     const credits = [...(invoice.data.credits ?? []), { id: record.id, number: record.data.einvoice.number, totalAed: gross, at: record.createdAt, ...(screenId ? { screenId } : {}) }];
     await records.put({ ...invoice, updatedAt: record.createdAt, data: { ...invoice.data, credits } });
     return record;

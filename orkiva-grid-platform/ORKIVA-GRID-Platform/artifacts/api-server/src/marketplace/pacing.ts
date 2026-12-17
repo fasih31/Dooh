@@ -30,7 +30,9 @@ export const WEAK_BELOW = 0.5;
 export const BEHIND_BELOW = 0.8;
 export const STRONG_ABOVE = 1.1;
 
-export type PausedScreen = { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string };
+export type PausedScreen = { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string;
+  /** Already given back by an approved refund, so no second credit note for these days. */
+  refunded?: boolean };
 export type PacingInvoice = Invoice;
 
 export type ScreenPace = {
@@ -90,7 +92,7 @@ export async function pacingFor(session: SessionClaims | null, submissionId: str
   const approvals = (await store.listApprovals()).filter((approval) => approval.claims.permitRef === submission.id);
   const totals = approvals.length ? await store.playTotals({ from: new Date(start).toISOString(), to: at.toISOString(), tids: approvals.map((a) => a.tid) }) : [];
   const screens = new Map((await store.listScreens()).map((screen) => [screen.id, screen]));
-  const listings = new Map((await recordStore().list<Listing>("listing", { limit: 2_000 })).map((row) => [row.id, row.data]));
+  const listings = new Map((await recordStore().list<Listing>("listing", { limit: "all" })).map((row) => [row.id, row.data]));
   const counts = await loadCounts();
 
   const rows: ScreenPace[] = await Promise.all(data.lines.map(async (line) => {
@@ -216,7 +218,7 @@ const SYSTEM: SessionClaims = {
  * that are weak, keeping at least one screen playing and leaving a screen alone with under a day left.
  */
 export async function runPacingSweep(at = new Date()) {
-  const invoices = await recordStore().list<PacingInvoice>("invoice", { statuses: ["paid"], limit: 2_000 });
+  const invoices = await recordStore().list<PacingInvoice>("invoice", { statuses: ["paid"], limit: "all" });
   const done: Array<{ invoiceId: string; screenId: string }> = [];
   for (const invoice of invoices) {
     if (!invoice.data.autoPause || !invoice.data.submissionId) continue;

@@ -18,7 +18,13 @@ export function getPool(): pg.Pool {
     idleTimeoutMillis: Number(process.env.DB_IDLE_TIMEOUT_MS ?? "30000"),
     ssl: process.env.DB_SSL === "false" ? false : { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== "false" },
     application_name: process.env.ORKIVA_ENVIRONMENT === "demo" ? "orkiva-grid-demo" : "orkiva-grid-production",
+    // No single query, or wait for a lock, may hold a connection for ever.
+    statement_timeout: Number(process.env.DB_STATEMENT_TIMEOUT_MS ?? "30000"),
+    idle_in_transaction_session_timeout: Number(process.env.DB_IDLE_IN_TRANSACTION_TIMEOUT_MS ?? "60000"),
   });
+  // A dropped idle connection (a database restart or failover) is reported here.
+  // Without a listener node-postgres would throw it and stop the whole server.
+  sharedPool.on("error", (error) => { console.error(JSON.stringify({ level: 50, event: "db.pool.error", msg: error.message })); });
   return sharedPool;
 }
 
