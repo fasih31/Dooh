@@ -95,7 +95,7 @@ const MAX_DAYS = 366;
  */
 export async function bookableScreens(query?: unknown) {
   const now = new Date();
-  const listings = new Map((await recordStore().list<Listing>("listing", { statuses: ["active"], limit: 2_000 })).map((row) => [row.id, row.data]));
+  const listings = new Map((await recordStore().list<Listing>("listing", { statuses: ["active"], limit: "all" })).map((row) => [row.id, row.data]));
   const counts = await loadCounts(now);
   const media = await screenMediaMap();
   const rows = await Promise.all((await governanceStore().listScreens())

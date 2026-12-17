@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { closeDatabase } from "@workspace/db";
 import { initializeDatabase } from "./persistence/database";
 import { initializeScreenOSPersistence } from "./routes/screenos";
-import { startEmailWorker } from "./email/mailer";
+import { startEmailWorker, stopEmailWorker } from "./email/mailer";
 import { bootstrapAdministrator } from "./auth/accounts";
 import { purgeOldSecurityEvents, securityRecordDays } from "./security/events";
 import { runPacingSweep } from "./marketplace/pacing";
@@ -28,19 +28,20 @@ const purgeSecurityRecord = () => purgeOldSecurityEvents()
   .then((removed) => { if (removed) logger.info({ event: "security.record.purged", count: removed, days: securityRecordDays() }, "Old security events removed"); })
   .catch((error) => logger.error({ err: error, event: "security.record.purge_failed" }, "Old security events could not be removed"));
 void purgeSecurityRecord();
-setInterval(() => void purgeSecurityRecord(), 24 * 3_600_000).unref();
+const timers: NodeJS.Timeout[] = [];
+timers.push(setInterval(() => void purgeSecurityRecord(), 24 * 3_600_000).unref());
 
 // Budget pacing: every 6 hours, pause weak screens on ads whose brand turned automatic pausing on.
 const pace = () => runPacingSweep()
   .then((paused) => { if (paused.length) logger.info({ event: "pacing.sweep", paused: paused.length }, "Weak screens paused"); })
   .catch((error) => logger.error({ err: error, event: "pacing.sweep_failed" }, "Pacing sweep failed"));
-setInterval(() => void pace(), 6 * 3_600_000).unref();
+timers.push(setInterval(() => void pace(), 6 * 3_600_000).unref());
 
 // Permit reminders: owners hear 30 and 7 days before a screen's permit ends, and once after.
 const remind = () => runPermitReminders()
   .catch((error) => logger.error({ err: error, event: "permit.reminders_failed" }, "Permit reminders failed"));
 void remind();
-setInterval(() => void remind(), 6 * 3_600_000).unref();
+timers.push(setInterval(() => void remind(), 6 * 3_600_000).unref());
 
 // Workflows: every hour, sign-offs that ran out are ended (the held screens are released and the sender told),
 // and alerts for bookings about to end or plays falling behind go out.
@@ -48,7 +49,7 @@ const sweepWorkflows = () => runWorkflowSweep()
   .then((done) => { if (done.expired || done.ending || done.behind) logger.info({ event: "workflows.sweep", ...done }, "Workflow sweep done"); })
   .catch((error) => logger.error({ err: error, event: "workflows.sweep_failed" }, "Workflow sweep failed"));
 void sweepWorkflows();
-setInterval(() => void sweepWorkflows(), 3_600_000).unref();
+timers.push(setInterval(() => void sweepWorkflows(), 3_600_000).unref());
 
 const server = app.listen(port, (err) => {
   if (err) {
@@ -59,11 +60,31 @@ const server = app.listen(port, (err) => {
   logger.info({ port }, "Server listening");
 });
 
-async function shutdown(signal: string) {
+// A request may not hang a connection open for ever; behind Render's or nginx's proxy the keep-alive
+// stays a little longer than theirs so they close first.
+server.requestTimeout = Number(process.env["ORKIVA_REQUEST_TIMEOUT_MS"] ?? "120000");
+server.headersTimeout = 66_000;
+server.keepAliveTimeout = 65_000;
+
+// A mistake no handler caught is written to the log with its stack, not lost.
+process.on("unhandledRejection", (reason) => {
+  logger.error({ event: "process.unhandled_rejection", err: reason }, "A promise failed and nothing handled it");
+});
+process.on("uncaughtException", (error) => {
+  logger.fatal({ event: "process.uncaught_exception", err: error }, "Unexpected error; stopping so the server restarts cleanly");
+  void shutdown("uncaughtException", 1);
+});
+
+let stopping = false;
+async function shutdown(signal: string, code = 0) {
+  if (stopping) return;
+  stopping = true;
   logger.info({ signal }, "Graceful shutdown requested");
+  for (const timer of timers) clearInterval(timer);
+  stopEmailWorker();
   server.close(async () => {
-    await closeDatabase();
-    process.exit(0);
+    await closeDatabase().catch(() => undefined);
+    process.exit(code);
   });
   setTimeout(() => process.exit(1), 10_000).unref();
 }

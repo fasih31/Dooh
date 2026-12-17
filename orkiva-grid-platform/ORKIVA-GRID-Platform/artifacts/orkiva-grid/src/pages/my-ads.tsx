@@ -260,7 +260,7 @@ function Measure({ submissionId }: { submissionId: string }) {
         <b>{t(statusWords[row.status] ?? row.status)}</b> · {row.data.places}
         {row.data.result && <p className="mt-1">{row.data.result.summary}{row.data.result.liftPercent !== null ? ` ${tf('Visit lift: {n}%.', { n: row.data.result.liftPercent })}` : ''}{row.data.result.provider ? ` (${row.data.result.provider})` : ''}</p>}
       </div>)}
-      <div className="mt-2 flex flex-wrap gap-2"><input className="min-w-[220px] flex-1 rounded-lg border border-border bg-background px-3 py-2" placeholder={t('Which stores, e.g. our Dubai Hills Mall and Mirdif shops')} value={places} onChange={(e) => setPlaces(e.target.value)} maxLength={600} data-testid="input-study-places" />
+      <div className="mt-2 flex flex-wrap gap-2"><input aria-label={t('Which stores, e.g. our Dubai Hills Mall and Mirdif shops')} className="min-w-[220px] flex-1 rounded-lg border border-border bg-background px-3 py-2" placeholder={t('Which stores, e.g. our Dubai Hills Mall and Mirdif shops')} value={places} onChange={(e) => setPlaces(e.target.value)} maxLength={600} data-testid="input-study-places" />
         <button className={primary} disabled={busy || places.trim().length < 5} onClick={() => void ask()} data-testid="button-request-study">{t('Ask for a study')}</button></div>
     </div>
     <Problem text={problem} />

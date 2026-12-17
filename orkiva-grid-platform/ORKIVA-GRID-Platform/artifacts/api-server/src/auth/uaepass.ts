@@ -141,11 +141,12 @@ export async function finishUaePass(req: Request, res: Response) {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded", authorization: `Basic ${basic}` },
       body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri() }),
+      signal: AbortSignal.timeout(10_000),
     });
     if (!tokenResponse.ok) throw new Error(`UAE PASS token request failed with HTTP ${tokenResponse.status}`);
     const accessToken = ((await tokenResponse.json()) as { access_token?: string }).access_token;
     if (!accessToken) throw new Error("UAE PASS gave no access token");
-    const infoResponse = await fetch(`${base()}/userinfo`, { headers: { authorization: `Bearer ${accessToken}` } });
+    const infoResponse = await fetch(`${base()}/userinfo`, { headers: { authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(10_000) });
     if (!infoResponse.ok) throw new Error(`UAE PASS user info failed with HTTP ${infoResponse.status}`);
     const outcome = await accountForProfile(profileFrom((await infoResponse.json()) as Record<string, unknown>));
     if (!outcome.ok) return back(res, outcome.reason);

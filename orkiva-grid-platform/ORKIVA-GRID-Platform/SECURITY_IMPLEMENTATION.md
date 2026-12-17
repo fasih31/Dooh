@@ -20,7 +20,7 @@ Security is enforced at the API and data boundary; the interface reflects author
 - Read and mutation rate limits emit standard limit, remaining, reset and retry headers. Login uses independent per-account and per-IP failure buckets, with account identifiers hashed in memory. All process-local maps and reference business collections have hard entry caps.
 - State-changing requests require JSON and requests identified by the browser as cross-site are rejected.
 - Every ScreenOS and GRID business `POST` requires a scoped idempotency key. Reuse with different input is rejected; safe replay returns the original result, and both shared clients generate keys automatically.
-- API bodies are limited to 1 MB. Persisted reference text fields, recipient lists, budgets and collection sizes have tighter domain-specific bounds; schema failures return a generic 400 response. API responses use `no-store` and `nosniff` protections.
+- API bodies are limited to 1 MB by default, 256 KB for screen players, 12 MB for routes that take an ad or permit file, and 24 MB for the two AI routes that read a picture. Persisted reference text fields, recipient lists, budgets and collection sizes have tighter domain-specific bounds; schema failures return a generic 400 response. API responses use `no-store` and `nosniff` protections.
 - Organization and role checks are repeated inside mutation routes. Missing resource-scope metadata denies access rather than inheriting a default tenant. Workflow approval, publisher-floor and AI-policy gates fail closed.
 - Sensitive state transitions emit actor, request, organization and target identifiers to the audit/log path.
 
@@ -38,11 +38,11 @@ Security is enforced at the API and data boundary; the interface reflects author
 - Planning and creative generation use one AI policy preflight. It normalizes Unicode, rejects invisible control characters and prompt manipulation, and blocks contact, Emirates ID, payment-card, private-key, JWT and API-key material. Prompts are not persisted or logged.
 - The output exposes confidence, source freshness, assumptions, risk, an alternative and the active policy version.
 - AI may draft and recommend. It cannot approve, reserve inventory, spend, activate media, release settlement or alter policy.
-- The runnable implementation is a deterministic reference copilot. No external model provider is claimed or silently enabled.
+- By default every AI feature runs on the built-in engine and nothing is sent to an outside service. An outside model is used only when an operator sets `ORKIVA_AI_PROVIDER=anthropic` and an API key (`src/ai/gateway.ts`); answers are still checked by the platform, and the rules above still apply.
 
 ## Automated local evidence
 
-- `pnpm.cmd run verify:orkiva-security` checks 27 static security contracts.
+- `pnpm.cmd run verify:orkiva-security` checks 36 static security contracts.
 - `pnpm.cmd run verify:orkiva-live-security` exercises 25 live controls, including session rotation/revocation, tenant scoping, owner lockout, cross-site denial, independent login throttling, persisted-input bounds, planning/creative AI prompt, obfuscation and sensitive-data defenses, logout clearing and idempotent replay.
 - `pnpm.cmd run verify:orkiva-production-security` exercises eight fail-closed production probes: weak secret, missing origins, HSTS, trusted/untrusted CORS, hidden demo catalogue, disabled demo login and disabled self-registration.
 - `pnpm.cmd audit` currently reports no known dependency vulnerabilities.

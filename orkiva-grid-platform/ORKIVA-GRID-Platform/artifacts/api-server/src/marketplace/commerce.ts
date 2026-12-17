@@ -328,7 +328,7 @@ export async function listListings(session: SessionClaims) {
   const space = spaceOf(session);
   if (space !== "owners" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Listings are for screen owners");
   const screens = (await governanceStore().listScreens()).filter((screen) => space === "team" || screen.ownerOrganizationId === session.organizationId);
-  const listings = new Map((await recordStore().list<Listing>("listing", { limit: 2_000 })).map((row) => [row.id, row.data]));
+  const listings = new Map((await recordStore().list<Listing>("listing", { limit: "all" })).map((row) => [row.id, row.data]));
   const active = await activeBookings();
   const at = now();
   const counts = await loadCounts(at);
@@ -420,7 +420,7 @@ export function billFor(subtotalAed: number, brandFeeRate: number, vatRate = VAT
 }
 
 async function activeBookings() {
-  return recordStore().list<Booking>("booking", { statuses: ["held", "confirmed"], limit: 2_000 });
+  return recordStore().list<Booking>("booking", { statuses: ["held", "confirmed"], limit: "all" });
 }
 
 /** How many ads are already booked on each screen for those dates. */
@@ -620,6 +620,8 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
   if (!bookingId) return null;
   const records = recordStore();
   const found = await records.get<Booking>("booking", bookingId);
+  // Done before, say the approval was pressed again after a crash part way: hand back the same invoice, never a second one.
+  if (found?.status === "confirmed" && found.data.invoiceId) return records.get<Invoice>("invoice", found.data.invoiceId);
   if (!found || found.status !== "held") return null;
   const issued = now();
   const brandFeeRate = found.data.brandFeeRate ?? 0;
@@ -631,7 +633,7 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
   const lead = Math.max(0, ...found.data.lines.map((line) => line.leadDays ?? 0));
   const dueMs = Math.max(issued.getTime(), Math.min(start - lead * DAY, issued.getTime() + 7 * DAY));
   const invoice: StoredRecord<Invoice> = {
-    kind: "invoice", id: `inv-${issued.getUTCFullYear()}-${randomBytes(4).toString("hex")}`, organizationId: found.organizationId, status: "due",
+    kind: "invoice", id: `inv-${issued.getUTCFullYear()}-${randomBytes(8).toString("hex")}`, organizationId: found.organizationId, status: "due",
     createdAt: issued.toISOString(), updatedAt: issued.toISOString(),
     data: {
       bookingId: found.id, submissionId: found.data.submissionId, title: found.data.title, brandName: found.data.brandName,
@@ -645,7 +647,7 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
     },
   };
   invoice.data.einvoice = await stampInvoice(invoice);
-  await records.put(invoice);
+  if (!(await records.create(invoice))) throw new GovernanceError(409, "INVOICE_CLASH", "Something went wrong saving the invoice. Nothing was changed; try again.");
   await records.put({ ...found, status: "confirmed", updatedAt: issued.toISOString(), data: { ...found.data, invoiceId: invoice.id } });
   await logAction(session, "invoice.issued", invoice.id, { bookingId: found.id, totalAed: invoice.data.totalAed });
   return invoice;
@@ -687,7 +689,7 @@ export type Invoice = {
   /** E-invoice number, counter, hash chain and ZATCA QR, given when issued. */
   einvoice?: EInvoiceStamp;
   /** Screens paused part-way, with the unused days going back to the brand. See pacing.ts. */
-  paused?: Record<string, { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string }>;
+  paused?: Record<string, { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string; refunded?: boolean }>;
   /** The brand asked for weak screens to be paused automatically. */
   autoPause?: boolean;
   payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
@@ -774,7 +776,7 @@ export type Payout = {
 };
 
 async function earningsOf(organizationId: string, wanted?: string) {
-  const paid = await withLineArabic(await recordStore().list<Invoice>("invoice", { statuses: ["paid"], limit: 2_000 }));
+  const paid = await withLineArabic(await recordStore().list<Invoice>("invoice", { statuses: ["paid"], limit: "all" }));
   const rows = paid.flatMap((invoice) => invoice.data.lines
     .filter((line) => line.ownerOrganizationId === organizationId)
     .map((line) => {
@@ -783,7 +785,7 @@ async function earningsOf(organizationId: string, wanted?: string) {
       const fee = round2(gross * (line.ownerFeeRate ?? invoice.data.feeRate));
       return { invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName, screenName: line.screenName, screenNameAr: line.screenNameAr ?? null, from: invoice.data.from, to: invoice.data.to, paidAt: invoice.data.payment?.at ?? invoice.updatedAt, currency: invoice.data.currency ?? "AED", grossAed: gross, feeAed: fee, netAed: round2(gross - fee) };
     }));
-  const payouts = await recordStore().list<Payout>("payout", { organizationId, limit: 500 });
+  const payouts = await recordStore().list<Payout>("payout", { organizationId, limit: "all" });
   // Money in each currency is kept apart: an owner with screens in two countries is paid in each currency.
   const currencies = [...new Set(["AED", ...rows.map((row) => row.currency), ...payouts.map((row) => row.data.currency ?? "AED")])];
   const byCurrency = Object.fromEntries(currencies.map((currency) => {
@@ -895,7 +897,7 @@ export function audienceView(reach: Reach, listing: Pick<Listing, "dailyAed" | "
 export async function marketMap(session: SessionClaims) {
   const space = spaceOf(session);
   const at = now();
-  const [screens, listingRows, active] = await Promise.all([governanceStore().listScreens(), recordStore().list<Listing>("listing", { limit: 2_000 }), activeBookings()]);
+  const [screens, listingRows, active] = await Promise.all([governanceStore().listScreens(), recordStore().list<Listing>("listing", { limit: "all" }), activeBookings()]);
   const listings = new Map(listingRows.map((row) => [row.id, row.data]));
   const nextDay = new Date(at.getTime() + DAY);
   const counts = await loadCounts(at);
@@ -927,7 +929,7 @@ export async function marketMap(session: SessionClaims) {
  */
 export async function publicMarketScreens() {
   const at = now();
-  const [screens, listingRows, active] = await Promise.all([governanceStore().listScreens(), recordStore().list<Listing>("listing", { statuses: ["active"], limit: 2_000 }), activeBookings()]);
+  const [screens, listingRows, active] = await Promise.all([governanceStore().listScreens(), recordStore().list<Listing>("listing", { statuses: ["active"], limit: "all" }), activeBookings()]);
   const listings = new Map(listingRows.map((row) => [row.id, row.data]));
   const nextDay = new Date(at.getTime() + DAY);
   const counts = await loadCounts(at);
@@ -963,12 +965,12 @@ export async function adminOverview(session: SessionClaims) {
   const records = recordStore();
   const [screens, listings, bookings, invoices, payouts, submissions, tickets] = await Promise.all([
     governanceStore().listScreens(),
-    records.list<Listing>("listing", { limit: 2_000 }),
-    records.list<Booking>("booking", { limit: 2_000 }),
-    records.list<Invoice>("invoice", { limit: 2_000 }),
-    records.list<Payout>("payout", { limit: 2_000 }),
-    records.list("submission", { statuses: ["waiting"], limit: 2_000 }),
-    records.list("support", { statuses: ["open"], limit: 2_000 }),
+    records.list<Listing>("listing", { limit: "all" }),
+    records.list<Booking>("booking", { limit: "all" }),
+    records.list<Invoice>("invoice", { limit: "all" }),
+    records.list<Payout>("payout", { limit: "all" }),
+    records.list("submission", { statuses: ["waiting"], limit: "all" }),
+    records.list("support", { statuses: ["open"], limit: "all" }),
   ]);
   const at = now();
   const inAed = (row: StoredRecord<Invoice>) => (row.data.currency ?? "AED") === "AED";

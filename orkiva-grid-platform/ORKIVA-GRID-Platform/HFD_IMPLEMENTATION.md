@@ -58,7 +58,7 @@ Checkout returns explicit blockers until all required approvals are complete. Pa
 
 ## Data and runtime boundary
 
-The Vite client proxies `/api` to the local Express service. ScreenOS data and mutations use a durable local JSON reference store that survives API restart. Organization, role and portal authority come from an HMAC-signed bearer session; spoofable organization or role headers are ignored. The Trust Center separates controls verified in the local reference build from controls requiring external commissioning.
+The Vite client proxies `/api` to the local Express service. ScreenOS data and mutations are stored in PostgreSQL (`DATABASE_URL`, required in production); without it, as in local tests, an in-memory store is used and data is lost on restart. Organization, role and portal authority come from an HMAC-signed bearer session; spoofable organization or role headers are ignored. The Trust Center separates controls verified in the local reference build from controls requiring external commissioning.
 
 Local reference enforcement includes organization scope, server-side RBAC and profile assignment, 2-hour absolute and 45-minute idle sessions, session rotation/revocation, approval gates, policy locks, high-risk idempotency, rate limiting, mutation-origin and JSON guards, publisher-floor protection, security headers, no-store API responses, audit records, Minimal-Use declarations and durable workflow state.
 

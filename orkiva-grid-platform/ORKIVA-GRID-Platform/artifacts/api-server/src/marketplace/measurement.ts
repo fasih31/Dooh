@@ -48,7 +48,7 @@ export async function exposureLog(session: SessionClaims, submissionId: string) 
     after = page.at(-1)!.seq;
   }
   const screens = new Map((await store.listScreens()).map((screen) => [screen.id, screen]));
-  const listings = new Map((await recordStore().list<Listing>("listing", { limit: 2_000 })).map((row) => [row.id, row.data]));
+  const listings = new Map((await recordStore().list<Listing>("listing", { limit: "all" })).map((row) => [row.id, row.data]));
   const counts = await loadCounts();
   const buckets = new Map<string, { screenId: string; hour: string; plays: number; ms: number }>();
   for (const entry of entries) {

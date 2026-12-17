@@ -27,7 +27,7 @@ const router: IRouter = Router();
 
 function fail(res: Response, error: unknown) {
   if (error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code });
-  logger.error({ event: "governance.error", message: error instanceof Error ? error.message : String(error) }, "Governance request failed");
+  logger.error({ event: "governance.error", err: error, requestId: res.req?.id }, "Governance request failed");
   return res.status(500).json({ error: "The request could not be completed", code: "INTERNAL_ERROR" });
 }
 
@@ -117,7 +117,9 @@ router.get("/governance/creatives", async (req, res) => {
   const session = requireRoles(req, res, [...OBSERVER_ROLES]);
   if (!session) return;
   try {
-    res.json({ creatives: await governanceStore().listCreatives() });
+    // Regulators and ORKIVA staff see every creative; anyone else in an observer role sees only their own company's.
+    const scope = canSeeAllScreens(session) ? undefined : session.organizationId;
+    res.json({ creatives: await governanceStore().listCreatives(scope) });
   } catch (error) {
     fail(res, error);
   }

@@ -270,9 +270,11 @@ export function authenticateDemoIdentity(email: string, password: string): DemoI
   const normalizedEmail = email.trim().toLowerCase();
   const identity = demoIdentities.find((candidate) => candidate.email.toLowerCase() === normalizedEmail)
     ?? [...registeredIdentities.values()].find((candidate) => candidate.email.toLowerCase() === normalizedEmail);
-  const passwordToCompare = identity?.password || "invalid-reference-credential";
-  const valid = constantTimeEqual(password, passwordToCompare);
-  return identity && valid ? identity : null;
+  // An identity with no password set (a self-registered or switched account, or a demo
+  // persona when no demo password is configured) never signs in with a password.
+  const usable = Boolean(identity?.password) && password.length > 0;
+  const valid = constantTimeEqual(password, usable ? identity!.password : `\u0000${randomUUID()}`);
+  return identity && usable && valid ? identity : null;
 }
 
 export function getSessionClaims(req: Request): SessionClaims | null {
@@ -379,7 +381,8 @@ export function publicDemoIdentities() {
 export function createReferenceRegistration(input: { name: string; email: string; company: string; accountType: "advertiser" | "agency" | "publisher" }) {
   const portal = input.accountType;
   const role = portal === "agency" ? "Agency Administrator" : portal === "publisher" ? "Publisher Administrator" : "Advertiser — Brand";
-  const suffix = input.email.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || randomUUID();
+  // Ids never come from the email: an address like admin@ must not land on an existing account or the ORKIVA team's ids.
+  const suffix = `reg-${randomUUID()}`;
   const initials = input.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "OR";
   const organizationId = `org-${suffix}`;
   const identity: DemoIdentity = {

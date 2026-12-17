@@ -373,11 +373,14 @@ export async function awaitingPayment(approval: ApprovalRecord): Promise<boolean
   const ref = approval.claims.permitRef;
   if (!ref || !ref.startsWith("sub-")) return false;
   const records = recordStore();
-  const submission = await records.get<{ invoiceId?: string }>("submission", ref);
-  const invoiceId = submission?.data.invoiceId;
-  if (!invoiceId) return false;
+  const submission = await records.get<{ invoiceId?: string; bookingId?: string }>("submission", ref);
+  // A booked ad whose invoice can't be found yet (say a crash part way through approval) waits, rather than playing unpaid.
+  const invoiceId = submission?.data.invoiceId
+    ?? (submission?.data.bookingId ? (await records.get<{ invoiceId?: string }>("booking", submission.data.bookingId))?.data.invoiceId : undefined);
+  if (!invoiceId) return Boolean(submission?.data.bookingId);
   const invoice = await records.get<{ totalAed?: number }>("invoice", invoiceId);
-  return Boolean(invoice && invoice.status !== "paid" && (invoice.data.totalAed ?? 0) > 0);
+  if (!invoice) return true;
+  return invoice.status !== "paid" && (invoice.data.totalAed ?? 0) > 0;
 }
 
 /** Whether the brand (or automatic pacing) paused this ad on this screen for the rest of its run. */

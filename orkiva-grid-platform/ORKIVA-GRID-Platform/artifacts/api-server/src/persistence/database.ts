@@ -91,6 +91,8 @@ export async function initializeDatabase(): Promise<void> {
   if (process.env.ORKIVA_AUTO_MIGRATE === "true") {
     const client = await pool.connect();
     try {
+      // Migrations, and waiting for another server's migrations, may take longer than the normal query limit.
+      await client.query("set statement_timeout = 0");
       await client.query("select pg_advisory_lock($1)", [731946102]);
       // Remembers which migrations ran, so each runs once. (Every migration is also safe to run again.)
       await client.query("create table if not exists orkiva_schema_migrations(version text primary key, applied_at timestamptz not null default now())");
@@ -122,6 +124,7 @@ export async function initializeDatabase(): Promise<void> {
       throw error;
     } finally {
       await client.query("select pg_advisory_unlock($1)", [731946102]);
+      await client.query("reset statement_timeout").catch(() => undefined);
       client.release();
     }
   }

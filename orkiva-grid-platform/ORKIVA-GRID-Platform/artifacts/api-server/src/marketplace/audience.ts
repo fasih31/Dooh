@@ -90,7 +90,7 @@ export type CountedDays = Map<string, number[]>;
 export async function loadCounts(now = new Date()): Promise<CountedDays> {
   const since = new Date(now.getTime() - COUNTER_DAYS * 86_400_000).toISOString().slice(0, 10);
   const counts: CountedDays = new Map();
-  for (const row of await recordStore().list<AudienceCount>("audience", { limit: 2_000 })) {
+  for (const row of await recordStore().list<AudienceCount>("audience", { limit: "all" })) {
     if (row.data.date < since) continue;
     counts.set(row.data.screenId, [...(counts.get(row.data.screenId) ?? []), row.data.views]);
   }

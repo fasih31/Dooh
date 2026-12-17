@@ -90,7 +90,7 @@ export async function governmentReport(session: SessionClaims, input: Record<str
   const store = governanceStore();
   const [allScreens, allApprovals, allTotals, allAlerts, listingRows, invoiceRows, commission] = await Promise.all([
     store.listScreens(), store.listApprovals(), store.playTotals({ from: range.from, to: range.to }), listAlerts(500),
-    recordStore().list<Listing>("listing", { limit: 5_000 }), recordStore().list<Invoice>("invoice", { limit: 5_000 }), commissionSettings(),
+    recordStore().list<Listing>("listing", { limit: "all" }), recordStore().list<Invoice>("invoice", { limit: "all" }), commissionSettings(),
   ]);
   // A regulator sees only its own country's screens, ads and money. The ORKIVA team sees every country.
   const countries: Country[] = space === "government" ? await regulatorCountries(session.organizationId) : (Object.keys(COUNTRIES) as Country[]);
@@ -204,7 +204,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   // Every play on the same screens in the period, so each ad's share of screen time can be shown.
   const everyone = ads.length ? (await store.playTotals({ from: range.from, to: range.to })).filter((total) => total.outcome === "played") : [];
   const screenName = new Map(screens.map((screen) => [screen.id, screen]));
-  const listings = new Map((await recordStore().list<Listing>("listing", { limit: 2_000 })).map((row) => [row.id, row.data]));
+  const listings = new Map((await recordStore().list<Listing>("listing", { limit: "all" })).map((row) => [row.id, row.data]));
   const counts = await loadCounts();
   const jobs = await listInstalls(session);
   // People who saw each play: the screen's audience while the spot shows. An estimate, said so on the page.
@@ -325,7 +325,7 @@ export async function screenHealth(session: SessionClaims) {
   const now = new Date();
   const [all, approvals, totals] = await Promise.all([store.listScreens(), store.listApprovals(), store.playTotals({ from: new Date(now.getTime() - 7 * DAY_MS).toISOString() })]);
   const screens = space === "owners" ? all.filter((screen) => screen.ownerOrganizationId === session.organizationId) : all;
-  const printed = new Set((await recordStore().list<Listing>("listing", { limit: 2_000 })).filter((row) => isPrinted(row.data.details)).map((row) => row.id));
+  const printed = new Set((await recordStore().list<Listing>("listing", { limit: "all" })).filter((row) => isPrinted(row.data.details)).map((row) => row.id));
   const rows = screens.map((screen) => {
     const reasons = healthReasons(screen, approvals, totals, now, printed.has(screen.id));
     const state = reasons.some((r) => r.level === "problem") ? "problem" : reasons.length ? "attention" : "good";
@@ -374,7 +374,7 @@ const PRICING_SCHEMA = {
 
 /** Listed screens with an accepted permit in one country, as pricing comparables (price per 1,000 views from the owner's own price). */
 async function marketComparables(screens: ScreenRecord[], country: Country): Promise<InventoryScreen[]> {
-  const listings = new Map((await recordStore().list<Listing>("listing", { limit: 2_000 })).map((row) => [row.id, row.data]));
+  const listings = new Map((await recordStore().list<Listing>("listing", { limit: "all" })).map((row) => [row.id, row.data]));
   const counts = await loadCounts(new Date());
   const out: InventoryScreen[] = [];
   for (const screen of screens) {

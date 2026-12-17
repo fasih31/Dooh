@@ -385,8 +385,8 @@ export async function verifyChain(session: SessionClaims, countryInput: unknown)
   const records = recordStore();
   // Invoices and credit notes share one counter and one chain per country.
   const all = [
-    ...await records.list<InvoiceForXml & { einvoice?: EInvoiceStamp }>("invoice", { limit: 10_000 }),
-    ...await records.list<InvoiceForXml & { einvoice?: EInvoiceStamp }>("credit_note", { limit: 10_000 }),
+    ...await records.list<InvoiceForXml & { einvoice?: EInvoiceStamp }>("invoice", { limit: "all" }),
+    ...await records.list<InvoiceForXml & { einvoice?: EInvoiceStamp }>("credit_note", { limit: "all" }),
   ]
     .filter((row) => row.data.einvoice && countryOr(row.data.country) === country)
     .sort((a, b) => a.data.einvoice!.icv - b.data.einvoice!.icv);

@@ -332,7 +332,7 @@ async function updateRun(id: string | undefined, change: (run: StoredRecord<Work
 const topicsOf = (text: string) => TOPICS.filter((topic) => new RegExp(topic.pattern.source, topic.pattern.flags.replace("g", "")).test(text)).map((topic) => topic.id);
 
 async function approvedWithUs(brandOrganizationId: string, ownerOrganizationId?: string) {
-  const bookings = await recordStore().list<Booking>("booking", { organizationId: brandOrganizationId, statuses: ["confirmed"], limit: 2_000 });
+  const bookings = await recordStore().list<Booking>("booking", { organizationId: brandOrganizationId, statuses: ["confirmed"], limit: "all" });
   return bookings.filter((row) => !ownerOrganizationId || row.data.lines.some((line) => line.ownerOrganizationId === ownerOrganizationId)).length;
 }
 
@@ -521,7 +521,7 @@ const hasSignoff = (wf: StoredRecord<rules.Workflow>) => wf.data.actions.some((a
 async function teamWorkflows(trigger: rules.TriggerId) {
   if (faults.list) throw new Error("list fault for tests");
   // Only ORKIVA's own companies are read, before the limit, so other companies' workflows can never push a team gate out.
-  return (await recordStore().list<rules.Workflow>("workflow", { organizationPrefix: "org-orkiva", statuses: ["on"], limit: 2_000 }))
+  return (await recordStore().list<rules.Workflow>("workflow", { organizationPrefix: "org-orkiva", statuses: ["on"], limit: "all" }))
     .filter((row) => row.data.space === "team" && row.data.trigger === trigger);
 }
 
@@ -951,13 +951,14 @@ const SYSTEM: SessionClaims = {
 };
 
 async function firedBefore(organizationId: string, key: string): Promise<boolean> {
-  const id = `workflow-fired:${organizationId}`;
-  const found = await recordStore().get<{ keys: string[] }>("setting", id);
-  const keys = found?.data.keys ?? [];
-  if (keys.includes(key)) return true;
+  // One marker per alert: written only if it isn't there, so two servers sweeping at once send it once,
+  // and none is ever pushed out by newer ones.
   const at = nowIso();
-  await recordStore().put({ kind: "setting", id, organizationId, status: "active", createdAt: found?.createdAt ?? at, updatedAt: at, data: { keys: [...keys, key].slice(-500) } });
-  return false;
+  const fresh = await recordStore().create({ kind: "setting", id: `workflow-fired:${organizationId}:${key}`.slice(0, 200), organizationId, status: "active", createdAt: at, updatedAt: at, data: { key } });
+  if (!fresh) return true;
+  // Alerts sent before markers were kept one by one.
+  const legacy = await recordStore().get<{ keys: string[] }>("setting", `workflow-fired:${organizationId}`);
+  return Boolean(legacy?.data.keys?.includes(key));
 }
 
 /** Runs every hour: sign-offs that ran out, bookings about to end, ads falling behind, and the run log trimmed. */
@@ -965,7 +966,7 @@ export async function runWorkflowSweep(at = new Date()) {
   const result = { expired: 0, ending: 0, behind: 0 };
   const records = recordStore();
   // Held screens never stay held quietly: past its time the ad is cancelled, the screens released and the sender told.
-  for (const row of await records.list<Submission>("submission", { statuses: ["signoff"], limit: 2_000 })) {
+  for (const row of await records.list<Submission>("submission", { statuses: ["signoff"], limit: "all" })) {
     if (Date.parse(row.data.signoff?.expiresAt ?? row.createdAt) > at.getTime()) continue;
     await withLock(`submission:${row.id}`, async () => {
       const submission = await records.get<Submission>("submission", row.id);
@@ -973,17 +974,17 @@ export async function runWorkflowSweep(at = new Date()) {
     }).catch((error) => logger.warn({ event: "workflow.expire_failed", err: error }, "A sign-off could not be ended"));
   }
   // Steps left behind by an ad that ended another way.
-  for (const step of await records.list<SignoffStep>("workflow_step", { statuses: ["waiting", "queued"], limit: 2_000 })) {
+  for (const step of await records.list<SignoffStep>("workflow_step", { statuses: ["waiting", "queued"], limit: "all" })) {
     if (Date.parse(step.data.expiresAt) > at.getTime()) continue;
     await records.put({ ...step, status: "expired", updatedAt: nowIso() });
   }
   if (result.expired) await logAction(SYSTEM, "workflow.signoff.expired", "sweep", { count: result.expired }).catch(() => undefined);
 
-  const workflows = await records.list<rules.Workflow>("workflow", { statuses: ["on"], limit: 2_000 });
+  const workflows = await records.list<rules.Workflow>("workflow", { statuses: ["on"], limit: "all" });
   const ending = workflows.filter((wf) => wf.data.trigger === "booking_ending");
   const behind = workflows.filter((wf) => wf.data.trigger === "plays_behind");
   if (ending.length || behind.length) {
-    const paid = await records.list<Invoice>("invoice", { statuses: ["paid"], limit: 2_000 });
+    const paid = await records.list<Invoice>("invoice", { statuses: ["paid"], limit: "all" });
     for (const wf of ending) {
       const days = rules.endingDays(wf.data);
       for (const invoice of paid.filter((row) => row.organizationId === wf.organizationId)) {
