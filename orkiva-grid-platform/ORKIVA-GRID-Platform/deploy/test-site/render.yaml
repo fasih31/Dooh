@@ -133,7 +133,7 @@ services:
 
   # The same website built for Saudi Arabia only. It uses the test API above.
   - type: web
-    name: orkiva-saudi-demo
+    name: orkiva-vision-demo-saudi
     runtime: docker
     plan: free
     region: frankfurt
