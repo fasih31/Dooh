@@ -944,15 +944,15 @@
  "We reply within 3 working days.": "نردّ خلال 3 أيام عمل.",
  "We sent a link to": "أرسلنا رابطًا إلى",
  "We set up a pilot with your city's licensed screens and real reports.": "نُعدّ تجربة مع الشاشات المرخّصة في مدينتك وتقارير حقيقية.",
- "We use no analytics, tracking or advertising cookies, and no third-party scripts that follow you to other sites. Because everything we store is needed for the site to work or to remember a choice you made, we don't ask for cookie consent. If we ever add anything else, we'll ask you first.": "لا نستخدم ملفات تعريف ارتباط للتحليلات أو التتبع أو الإعلانات، ولا نصوصًا برمجية من جهات خارجية تتبعك إلى مواقع أخرى. ولأن كل ما نخزّنه ضروري لعمل الموقع أو لتذكّر خيار اخترته، فلا نطلب موافقتك على ملفات تعريف الارتباط. وإذا أضفنا أي شيء آخر مستقبلًا، فسنطلب موافقتك أولًا.",
- "We use no tracking or advertising cookies. See": "لا نستخدم ملفات تعريف ارتباط للتتبع أو الإعلانات. راجع",
+ "We use Google Analytics cookies only after you accept them in the cookie banner. We use no advertising cookies. You can change your choice any time with Cookie settings in the footer.": "نستخدم ملفات تعريف الارتباط من Google Analytics فقط بعد أن تقبلها في شريط ملفات تعريف الارتباط. لا نستخدم ملفات تعريف ارتباط إعلانية. ويمكنك تغيير اختيارك في أي وقت من «إعدادات ملفات تعريف الارتباط» في أسفل الصفحة.",
+ "We use Google Analytics cookies only after you accept them in the cookie banner, and no advertising cookies. You can change your choice any time with Cookie settings in the footer. See": "نستخدم ملفات تعريف الارتباط من Google Analytics فقط بعد أن تقبلها في شريط ملفات تعريف الارتباط، ولا نستخدم ملفات تعريف ارتباط إعلانية. ويمكنك تغيير اختيارك في أي وقت من «إعدادات ملفات تعريف الارتباط» في أسفل الصفحة. راجع",
  "We will email you a reset link.": "سنرسل لك رابطًا لإعادة التعيين عبر البريد الإلكتروني.",
  "We won't take legal action against good-faith research that follows this page.": "لن نتخذ أي إجراء قانوني ضد البحث الذي يتم بحسن نية ويتبع هذه الصفحة.",
  "We work hard to keep ORKIVA VISION available and correct, but we can't promise it will never fail. As far as the law allows, we're not liable for indirect losses such as lost profit, and our total liability for a claim is limited to what you paid us in the 12 months before it. Nothing here limits liability the law doesn't let us limit.": "نبذل جهدنا ليظل ORKIVA VISION متاحًا وصحيحًا، لكن لا يمكننا أن نضمن ألا يتعطل أبدًا. وفي الحدود التي يسمح بها القانون، لسنا مسؤولين عن الخسائر غير المباشرة مثل خسارة الأرباح، وتقتصر مسؤوليتنا الإجمالية عن أي مطالبة على ما دفعته لنا خلال الأشهر الـ 12 السابقة لها. ولا يحدّ أي شيء هنا من مسؤولية لا يسمح القانون بالحدّ منها.",
  "Web, PWA": "الويب، PWA",
  "Wed": "الأربعاء",
  "Welcome back": "مرحبًا بعودتك",
- "What ORKIVA VISION stores on your device, and why. No tracking, no advertising cookies.": "ما الذي يحفظه ORKIVA VISION على جهازك، ولماذا. لا تتبع، ولا ملفات تعريف ارتباط إعلانية.",
+ "What ORKIVA VISION stores on your device, and why. No advertising cookies.": "ما الذي يحفظه ORKIVA VISION على جهازك، ولماذا. لا ملفات تعريف ارتباط إعلانية.",
  "What are you advertising, who for, and your budget?": "ما الذي تعلن عنه، ولمن، وما ميزانيتك؟",
  "What does a screen cost?": "كم تكلف الشاشة؟",
  "What does the AI see?": "ماذا يرى الذكاء الاصطناعي؟",
@@ -1120,5 +1120,7 @@
  "We'd like to use Google Analytics cookies to count visits and see how the site is used, so we can improve it. We don't use them for advertising, and you can change your choice any time in Cookie settings.": "نودّ استخدام ملفات تعريف الارتباط من Google Analytics لإحصاء الزيارات ومعرفة طريقة استخدام الموقع حتى نحسّنه. لا نستخدمها للإعلانات، ويمكنك تغيير اختيارك في أي وقت من إعدادات ملفات تعريف الارتباط.",
  "Accept": "قبول",
  "Decline": "رفض",
- "Cookie settings": "إعدادات ملفات تعريف الارتباط"
+ "Cookie settings": "إعدادات ملفات تعريف الارتباط",
+ "Google Analytics": "Google Analytics",
+ "for what we store on your device.": "لمعرفة ما نخزّنه على جهازك."
 }

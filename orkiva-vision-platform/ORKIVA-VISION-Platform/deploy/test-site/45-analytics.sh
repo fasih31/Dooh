@@ -7,6 +7,16 @@
 # /analytics-config.js: Consent Mode defaults (everything denied) first, then Google's tag.
 # Otherwise the built, empty /analytics-config.js stays: nothing loads and no consent banner shows.
 # A problem here never stops the site; analytics just stays off.
+#
+# SETUP STEP, before setting GA_MEASUREMENT_ID: the site sends its own page view on every route change, so
+# Google's automatic ones must be off or every page is counted twice. In GA4 > Admin > Data streams > the
+# stream > Enhanced measurement > Page views > Show advanced settings, turn off "Page changes based on
+# browser history events" before setting GA_MEASUREMENT_ID.
+#
+# Before Google's tag loads, the config sets page_location and page_referrer to the cleaned address (record
+# ids replaced with :id, query string and hash dropped, campaign tags kept) so automatic hits never carry the
+# full address; the app does the same on every route change (src/lib/analytics.ts, keep both in step). Pages
+# with a secret in the address (/auth/... account links, #token= and #orkiva_token= sign-in links) send nothing.
 set -eu
 CONF=/etc/nginx/conf.d/default.conf
 OUT=/usr/share/nginx/html/analytics-config.js
@@ -42,10 +52,14 @@ if ! grep -q "script-src 'self' $TAG;" "$CONF" || ! grep -q "connect-src 'self' 
   exit 0
 fi
 
-cat > "$OUT" <<EOF
+# Only the two checked IDs and Google's address are put into the script; the rest is written as is.
+{
+cat <<EOF
 /* Written at container start by 45-analytics.sh. */
 (function () {
-  var id = "$GA", gtm = "$GTM";
+  var id = "$GA", gtm = "$GTM", tagBase = "$TAG";
+EOF
+cat <<'EOF'
   window.dataLayer = window.dataLayer || [];
   function gtag() { window.dataLayer.push(arguments); }
   window.gtag = gtag;
@@ -53,19 +67,43 @@ cat > "$OUT" <<EOF
   try {
     if (window.localStorage.getItem("orkiva_consent_v1") === "granted") gtag("consent", "update", { analytics_storage: "granted" });
   } catch (e) { /* private mode */ }
+  // Same cleaning as src/lib/analytics.ts: ids become :id, the hash and every query value but campaign tags go.
+  var KEPT = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid"];
+  var ID_PART = /^(\d+|[0-9a-f]{8}-[0-9a-f-]{27}|(?=.*\d)[A-Za-z0-9_-]{16,})$/i;
+  function clean(href, keepCampaign) {
+    var url;
+    try { url = new URL(href); } catch (e) { return ""; }
+    var path = url.pathname.split("/").map(function (part) { return ID_PART.test(part) ? ":id" : part; }).join("/");
+    var kept = new URLSearchParams();
+    if (keepCampaign) {
+      for (var i = 0; i < KEPT.length; i++) {
+        var value = url.searchParams.get(KEPT[i]);
+        if (value) kept.set(KEPT[i], value.slice(0, 100));
+      }
+    }
+    var rest = kept.toString();
+    return url.origin + path + (rest ? "?" + rest : "");
+  }
+  // Account links and sign-in tokens: Google's tag stays switched off on these pages.
+  var secret = /^(\/ar)?\/auth\//.test(location.pathname) || /(^#|&)(orkiva_token|token)=/.test(location.hash);
+  window["ga-disable-" + id] = secret;
+  var page = { page_location: clean(location.href, true), page_referrer: document.referrer ? clean(document.referrer, false) : "" };
+  gtag("set", page);
   window.__orkivaAnalytics = { id: id, gtm: gtm };
   var tag = document.createElement("script");
   tag.async = true;
   if (gtm) {
+    window.dataLayer.push(page);
     window.dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
-    tag.src = "$TAG/gtm.js?id=" + gtm;
+    tag.src = tagBase + "/gtm.js?id=" + gtm;
   } else {
     gtag("js", new Date());
-    gtag("config", id, { send_page_view: false });
-    tag.src = "$TAG/gtag/js?id=" + id;
+    gtag("config", id, { send_page_view: false, page_location: page.page_location, page_referrer: page.page_referrer });
+    tag.src = tagBase + "/gtag/js?id=" + id;
   }
   document.head.appendChild(tag);
 })();
 EOF
+} > "$OUT"
 chmod 644 "$OUT"
 if [ -n "$GTM" ]; then echo "Analytics on: Google Tag Manager $GTM"; else echo "Analytics on: Google Analytics $GA"; fi

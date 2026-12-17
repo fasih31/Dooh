@@ -130,10 +130,10 @@
   "cookies": {
     "path": "/ar/legal/cookies",
     "metaTitle": "ملفات تعريف الارتباط | ORKIVA VISION",
-    "metaDescription": "ما يحفظه ORKIVA VISION على جهازك ولماذا. لا ملفات تتبع ولا ملفات إعلانية.",
+    "metaDescription": "ما يحفظه ORKIVA VISION على جهازك ولماذا. لا ملفات إعلانية، وGoogle Analytics فقط إذا وافقت.",
     "priority": "0.3",
     "h1": "ملفات تعريف الارتباط",
-    "summary": "ما يحفظه ORKIVA VISION على جهازك ولماذا. لا ملفات تتبع ولا ملفات إعلانية."
+    "summary": "ما يحفظه ORKIVA VISION على جهازك ولماذا. لا ملفات إعلانية، وGoogle Analytics فقط إذا وافقت."
   },
   "support": {
     "path": "/ar/support",

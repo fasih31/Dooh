@@ -130,10 +130,10 @@
   "cookies": {
     "path": "/legal/cookies",
     "metaTitle": "Cookies | ORKIVA VISION",
-    "metaDescription": "What ORKIVA VISION stores on your device and why. No tracking or advertising cookies.",
+    "metaDescription": "What ORKIVA VISION stores on your device and why. No advertising cookies; Google Analytics only if you accept.",
     "priority": "0.3",
     "h1": "Cookies",
-    "summary": "What ORKIVA VISION stores on your device and why. No tracking or advertising cookies."
+    "summary": "What ORKIVA VISION stores on your device and why. No advertising cookies; Google Analytics only if you accept."
   },
   "support": {
     "path": "/support",

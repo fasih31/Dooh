@@ -32,41 +32,79 @@ export function analyticsEnabled(): boolean {
   return config() !== null;
 }
 
-/** Sends one event. Does nothing when analytics is off. */
+// Only campaign tags stay in the address; anything else in a query or hash (sign-in links, tokens, typed
+// searches) is dropped. Keep this in step with the copy in deploy/test-site/45-analytics.sh, which sets the
+// same page context before Google's tag loads.
+const KEPT_QUERY = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid"];
+// Path parts that look like record ids (numbers, uuids, long random strings) are replaced.
+const ID_PART = /^(\d+|[0-9a-f]{8}-[0-9a-f-]{27}|(?=.*\d)[A-Za-z0-9_-]{16,})$/i;
+
+/** An address with ids replaced by :id and no hash; only campaign tags are kept, and only when asked. */
+export function sanitizeUrl(href: string, keepCampaign = true): string {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return "";
+  }
+  const path = url.pathname.split("/").map((part) => (ID_PART.test(part) ? ":id" : part)).join("/");
+  const kept = new URLSearchParams();
+  if (keepCampaign) {
+    for (const key of KEPT_QUERY) {
+      const value = url.searchParams.get(key);
+      if (value) kept.set(key, value.slice(0, 100));
+    }
+  }
+  const rest = kept.toString();
+  return `${url.origin}${path}${rest ? `?${rest}` : ""}`;
+}
+
+/** Pages whose address carries a one-time secret (account links, sign-in tokens): nothing is sent there. */
+export function isSecretPage(path: string, hash: string): boolean {
+  return /^(\/ar)?\/auth\//.test(path) || /(^#|&)(orkiva_token|token)=/.test(hash);
+}
+
+/**
+ * Points every later hit, automatic or ours, at the cleaned address, and switches Google's tag off
+ * entirely on pages with a secret in the address. Called on every route change and before every event.
+ * Returns false where nothing may be sent.
+ */
+export function syncPageContext(): boolean {
+  const settings = config();
+  if (!settings || !window.gtag) return false;
+  const secret = isSecretPage(window.location.pathname, window.location.hash);
+  (window as unknown as Record<string, unknown>)[`ga-disable-${settings.id}`] = secret;
+  if (secret) return false;
+  const context = {
+    page_location: sanitizeUrl(window.location.href),
+    page_referrer: document.referrer ? sanitizeUrl(document.referrer, false) : "",
+  };
+  try {
+    window.gtag("set", context);
+    if (settings.gtm) window.dataLayer?.push(context);
+  } catch {
+    /* analytics must never break the page */
+  }
+  return true;
+}
+
+/** Sends one event with the cleaned page address. Does nothing when analytics is off or on a secret page. */
 export function track(event: string, params: Params = {}): void {
   const settings = config();
-  if (!settings || !window.gtag) return;
+  if (!settings || !window.gtag || !syncPageContext()) return;
   const clean = Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
+  const withPage = { page_location: sanitizeUrl(window.location.href), ...clean };
   try {
-    if (settings.gtm) window.dataLayer?.push({ event, ...clean });
-    else window.gtag("event", event, clean);
+    if (settings.gtm) window.dataLayer?.push({ event, ...withPage });
+    else window.gtag("event", event, withPage);
   } catch {
     /* analytics must never break the page */
   }
 }
 
-// Only campaign tags stay in the address; anything else in a query or hash (sign-in links, tokens) is dropped.
-const KEPT_QUERY = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "gclid"];
-// Path parts that look like record ids (numbers, uuids, long random strings) are replaced.
-const ID_PART = /^(\d+|[0-9a-f]{8}-[0-9a-f-]{27}|(?=.*\d)[A-Za-z0-9_-]{16,})$/i;
-
-function pageLocation(): string {
-  const { origin, pathname, search } = window.location;
-  const path = pathname.split("/").map((part) => (ID_PART.test(part) ? ":id" : part)).join("/");
-  const query = new URLSearchParams(search);
-  const kept = new URLSearchParams();
-  for (const key of KEPT_QUERY) {
-    const value = query.get(key);
-    if (value) kept.set(key, value.slice(0, 100));
-  }
-  const rest = kept.toString();
-  return `${origin}${path}${rest ? `?${rest}` : ""}`;
-}
-
 export function trackPageView(): void {
   if (!analyticsEnabled()) return;
   track("page_view", {
-    page_location: pageLocation(),
     page_title: document.title,
     language: document.documentElement.lang || "en",
   });
