@@ -18,7 +18,7 @@ databases:
 
 services:
   - type: web
-    name: orkiva-test-api
+    name: orkiva-vision-api
     runtime: docker
     plan: free
     region: frankfurt
@@ -86,7 +86,7 @@ services:
       - fromGroup: orkiva-test-shared
 
   - type: web
-    name: orkiva-test-web
+    name: orkiva-vision-web
     runtime: docker
     plan: free
     region: frankfurt
@@ -110,7 +110,7 @@ services:
 
   # The same website built for UAE only. It uses the test API above.
   - type: web
-    name: orkiva-uae-demo
+    name: orkiva-vision-demo-uae
     runtime: docker
     plan: free
     region: frankfurt
