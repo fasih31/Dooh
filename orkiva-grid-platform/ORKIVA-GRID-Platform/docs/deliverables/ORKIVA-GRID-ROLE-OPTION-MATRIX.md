@@ -1,4 +1,4 @@
-# ORKIVA GRID role and option matrix
+# ORKIVA VISION role and option matrix
 
 This is the governing menu and authority model for the authenticated product. A user may hold several assigned perspectives, but only one perspective is active in a signed session. Navigation visibility never replaces API authorization.
 

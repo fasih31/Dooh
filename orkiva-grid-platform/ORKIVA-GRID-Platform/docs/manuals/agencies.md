@@ -1,4 +1,4 @@
-# ORKIVA GRID: Guide for agencies
+# ORKIVA VISION: Guide for agencies
 
 For: Media agencies. Last updated 13 December 2026.
 

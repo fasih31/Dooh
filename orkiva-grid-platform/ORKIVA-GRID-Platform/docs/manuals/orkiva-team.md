@@ -1,4 +1,4 @@
-# ORKIVA GRID: Guide for the ORKIVA team
+# ORKIVA VISION: Guide for the ORKIVA team
 
 For: The ORKIVA team. Last updated 13 December 2026.
 

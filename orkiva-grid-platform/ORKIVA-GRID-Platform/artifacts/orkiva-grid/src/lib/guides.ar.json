@@ -1,5 +1,5 @@
 {
-  "about": "The ORKIVA GRID user guides and support answers. The public Guides and Support pages, the on-site support assistant and the Markdown manuals in docs/manuals are all made from this one file, so edit it here. The assistant answers only from this file: it never calls an outside service.",
+  "about": "The ORKIVA VISION user guides and support answers. The public Guides and Support pages, the on-site support assistant and the Markdown manuals in docs/manuals are all made from this one file, so edit it here. The assistant answers only from this file: it never calls an outside service.",
   "updated": "13 ديسمبر 2026",
   "guides": [
     {
@@ -414,8 +414,8 @@
   "faq": [
     {
       "id": "what",
-      "q": "ما هي ORKIVA GRID؟",
-      "a": "ORKIVA GRID سوق رقمي للشاشات الرقمية (DOOH) في الإمارات والسعودية. تحجز العلامات التجارية والوكالات الشاشات، ويدرجها أصحاب الشاشات، ويوافق المراجعون الحكوميون على كل إعلان قبل عرضه.",
+      "q": "ما هي ORKIVA VISION؟",
+      "a": "ORKIVA VISION سوق رقمي للشاشات الرقمية (DOOH) في الإمارات والسعودية. تحجز العلامات التجارية والوكالات الشاشات، ويدرجها أصحاب الشاشات، ويوافق المراجعون الحكوميون على كل إعلان قبل عرضه.",
       "link": "/product",
       "words": [
         "منصة",

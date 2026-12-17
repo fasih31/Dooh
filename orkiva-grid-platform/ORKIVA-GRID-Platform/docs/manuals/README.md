@@ -1,4 +1,4 @@
-# ORKIVA GRID user manuals
+# ORKIVA VISION user manuals
 
 One manual for each kind of user. Last updated 13 December 2026.
 

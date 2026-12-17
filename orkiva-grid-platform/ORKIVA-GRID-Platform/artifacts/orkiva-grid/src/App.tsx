@@ -2654,7 +2654,7 @@ function Router() {
       ? "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
       : "noindex, nofollow, noarchive";
     if (!isPublic) {
-      document.title = "ORKIVA GRID | Secure Workspace";
+      document.title = "ORKIVA VISION | Secure Workspace";
       document.head.querySelector('link[rel="canonical"]')?.remove();
     }
   }, [location]);

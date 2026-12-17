@@ -101,7 +101,7 @@ test("the test email never gives back the password or an address", async () => {
   process.env["SMTP_PORT"] = "2525";
   process.env["SMTP_USER"] = "sender-login@mail-provider.example";
   process.env["SMTP_PASS"] = FAKE_PASSWORD;
-  process.env["EMAIL_FROM"] = "ORKIVA GRID <no-reply@mail-provider.example>";
+  process.env["EMAIL_FROM"] = "ORKIVA VISION <no-reply@mail-provider.example>";
   useTestTransport(async () => {
     throw Object.assign(new Error(`Invalid login: 535 user sender-login@mail-provider.example pass ${FAKE_PASSWORD} refused for owner@orkiva.io`), { code: "EAUTH", responseCode: 535 });
   });
@@ -142,7 +142,7 @@ test("email status shows the server, never the user name or password, and hides 
   process.env["SMTP_PORT"] = "2525";
   process.env["SMTP_USER"] = "sender-login";
   process.env["SMTP_PASS"] = FAKE_PASSWORD;
-  process.env["EMAIL_FROM"] = "ORKIVA GRID <no-reply@mail-provider.example>";
+  process.env["EMAIL_FROM"] = "ORKIVA VISION <no-reply@mail-provider.example>";
   useTestTransport(async (email) => { throw new Error(`550 Mailbox unavailable for ${email.to}`); });
   await queueEmail(mail("owner@orkiva.io"));
   await settle();
@@ -151,7 +151,7 @@ test("email status shows the server, never the user name or password, and hides 
   assert.equal(health.configured, true);
   assert.equal(health.host, "smtp-relay.mail-provider.example");
   assert.equal(health.port, 2525);
-  assert.equal(health.from, "ORKIVA GRID <no-reply@mail-provider.example>");
+  assert.equal(health.from, "ORKIVA VISION <no-reply@mail-provider.example>");
   assert.equal(health.queued, 1);
   assert.equal(health.lastError, "550 Mailbox unavailable for [address]");
   const text = JSON.stringify(health);

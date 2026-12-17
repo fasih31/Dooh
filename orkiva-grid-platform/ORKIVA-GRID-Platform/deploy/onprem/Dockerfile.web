@@ -1,4 +1,4 @@
-# ORKIVA GRID website and portals for an on-premises install, served by nginx.
+# ORKIVA VISION website and portals for an on-premises install, served by nginx.
 # Build from the platform folder:
 #   docker build -f deploy/onprem/Dockerfile.web \
 #     --build-arg PUBLIC_SITE_URL=https://dooh.example.gov.ae \

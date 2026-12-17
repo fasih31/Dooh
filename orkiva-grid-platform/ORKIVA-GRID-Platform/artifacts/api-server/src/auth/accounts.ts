@@ -566,7 +566,7 @@ export async function exportAccountData(sub: string) {
   const events = await listSecurityEvents({ actorId: sub, limit: 500 });
   return {
     exportedAt: new Date().toISOString(),
-    about: "Your ORKIVA GRID account data. Campaigns, screens and invoices belong to your organization and can be downloaded from those pages.",
+    about: "Your ORKIVA VISION account data. Campaigns, screens and invoices belong to your organization and can be downloaded from those pages.",
     account: {
       id: account.id, name: account.name, email: account.email, status: account.status, emailVerifiedAt: account.emailVerifiedAt,
       signinCode: needsSignInCode(account), termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
@@ -708,7 +708,7 @@ export async function bootstrapAdministrator(): Promise<void> {
     memberships: [{ organizationId: "org-orkiva", organizationName: "ORKIVA", portal: "admin", role: "Super Admin", profile: "Administrator" }],
   };
   await store().create(account, "platform");
-  await sendInvite(account, "ORKIVA GRID");
+  await sendInvite(account, "ORKIVA VISION");
   logger.info({ event: "auth.bootstrap.invited" }, "Invitation sent to the first ORKIVA administrator");
 }
 

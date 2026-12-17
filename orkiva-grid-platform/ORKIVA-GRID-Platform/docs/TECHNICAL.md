@@ -1,10 +1,10 @@
-# ORKIVA GRID technical document
+# ORKIVA VISION technical document
 
 Last updated 13 December 2026. This is the current reference for developers and the people who run the platform. Older documents in `docs/deliverables` describe an earlier version; where they disagree, this file is right.
 
 ## 1. What it is
 
-ORKIVA GRID is a marketplace for digital screens (DOOH) in the UAE and Saudi Arabia. Brands and agencies book screens, the government reviews permits and ads, screen owners earn from bookings, and the ORKIVA team runs the platform. Ads play only after the government approves them and the brand has paid.
+ORKIVA VISION is a marketplace for digital screens (DOOH) in the UAE and Saudi Arabia. Brands and agencies book screens, the government reviews permits and ads, screen owners earn from bookings, and the ORKIVA team runs the platform. Ads play only after the government approves them and the brand has paid.
 
 ## 2. Repository layout
 

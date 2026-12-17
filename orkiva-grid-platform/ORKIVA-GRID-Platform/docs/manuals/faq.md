@@ -1,10 +1,10 @@
-# ORKIVA GRID: common questions
+# ORKIVA VISION: common questions
 
 Last updated 13 December 2026.
 
-## What is ORKIVA GRID?
+## What is ORKIVA VISION?
 
-ORKIVA GRID is a marketplace for digital screens (DOOH) in the UAE and Saudi Arabia. Brands and agencies book screens, screen owners list them, and government reviewers approve every ad before it plays.
+ORKIVA VISION is a marketplace for digital screens (DOOH) in the UAE and Saudi Arabia. Brands and agencies book screens, screen owners list them, and government reviewers approve every ad before it plays.
 
 More: https://digital.orkiva.io/product
 

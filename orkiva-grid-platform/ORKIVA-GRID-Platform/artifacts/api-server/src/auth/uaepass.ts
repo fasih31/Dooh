@@ -73,10 +73,10 @@ export type UaePassProfile = { uuid: string; email: string; userType: string; na
 /** The messages UAE PASS's design guidelines give for each case, shown on the sign-in page. */
 export const UAEPASS_MESSAGES = {
   cancelled: "User cancelled the login.",
-  sop1: "You are not eligible to access this service. Your account is either not upgraded or you have a visitor account. Please contact ORKIVA GRID to access the services.",
-  not_registered: "This Service is only for registered users, please contact ORKIVA GRID in order to access the services",
+  sop1: "You are not eligible to access this service. Your account is either not upgraded or you have a visitor account. Please contact ORKIVA VISION to access the services.",
+  not_registered: "This Service is only for registered users, please contact ORKIVA VISION in order to access the services",
   failed: "Something went wrong during the login, please try again later!",
-  suspended: "This ORKIVA GRID account is suspended. Contact ORKIVA support.",
+  suspended: "This ORKIVA VISION account is suspended. Contact ORKIVA support.",
 } as const;
 export type UaePassOutcome = { ok: true; account: Account } | { ok: false; reason: Exclude<keyof typeof UAEPASS_MESSAGES, "cancelled"> };
 

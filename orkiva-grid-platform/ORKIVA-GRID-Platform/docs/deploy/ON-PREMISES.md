@@ -1,6 +1,6 @@
-# Installing ORKIVA GRID on the organisation's own servers
+# Installing ORKIVA VISION on the organisation's own servers
 
-Some government customers will want ORKIVA GRID inside their own data centre, with no
+Some government customers will want ORKIVA VISION inside their own data centre, with no
 personal data leaving their network. This guide shows how. It was tested in December 2026
 with the three containers below (database, API, website) on one Docker host.
 

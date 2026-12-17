@@ -53,13 +53,13 @@ function render(to: string, subject: string, blocks: Block[], countryCode?: unkn
       html.push(`<table role="presentation" style="border-collapse:collapse;margin:0 0 14px;font-size:14px;color:#1d2133">${block.rows.map(([name, value]) => `<tr><td style="padding:4px 16px 4px 0;color:#6b7083">${escapeHtml(name)}</td><td style="padding:4px 0;font-weight:600">${escapeHtml(value)}</td></tr>`).join("")}</table>`);
     }
   }
-  text.push("", look ? `ORKIVA GRID · ${look.name}` : "ORKIVA GRID", siteUrl());
+  text.push("", look ? `ORKIVA VISION · ${look.name}` : "ORKIVA VISION", siteUrl());
   const stripe = look
     ? `<tr><td style="padding:0;line-height:0;font-size:0"><table role="presentation" width="100%" style="border-collapse:collapse;border-radius:14px 14px 0 0;overflow:hidden"><tr>${look.stripe.map((color) => `<td style="height:5px;background:${color};font-size:0;line-height:0">&nbsp;</td>`).join("")}</tr></table></td></tr>`
     : "";
   const header = look
-    ? `<table role="presentation" width="100%" style="border-collapse:collapse"><tr><td style="font-size:13px;font-weight:800;letter-spacing:.14em;color:#6247f5">ORKIVA GRID</td><td align="right" style="font-size:12px;color:#6b7083">${escapeHtml(look.name)}</td></tr></table>`
-    : "ORKIVA GRID";
+    ? `<table role="presentation" width="100%" style="border-collapse:collapse"><tr><td style="font-size:13px;font-weight:800;letter-spacing:.14em;color:#6247f5">ORKIVA VISION</td><td align="right" style="font-size:12px;color:#6b7083">${escapeHtml(look.name)}</td></tr></table>`
+    : "ORKIVA VISION";
   const body = `<!doctype html><html><body style="margin:0;background:#f3f4f8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
 <table role="presentation" width="100%" style="padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:14px;border-collapse:separate">
@@ -75,16 +75,16 @@ const aed = (value: number, currency = "AED") => `${/^[A-Z]{3}$/.test(currency) 
 
 export const emails = {
   verify(to: string, name: string, token: string) {
-    return render(to, "Confirm your email for ORKIVA GRID", [
+    return render(to, "Confirm your email for ORKIVA VISION", [
       { text: `Hi ${oneLine(name, 60)},` },
-      { text: "Confirm your email address to finish creating your ORKIVA GRID account." },
+      { text: "Confirm your email address to finish creating your ORKIVA VISION account." },
       { button: "Confirm my email", href: `${siteUrl()}/auth/verify-email#token=${token}` },
       { small: "This link works once and expires in 24 hours. If you didn't sign up, you can ignore this email." },
     ]);
   },
   alreadyRegistered(to: string) {
     return render(to, "Someone tried to sign up with your email", [
-      { text: "Someone tried to create an ORKIVA GRID account with this email address, but you already have one." },
+      { text: "Someone tried to create an ORKIVA VISION account with this email address, but you already have one." },
       { button: "Sign in", href: `${siteUrl()}/sign-in` },
       { text: "If you forgot your password, you can set a new one." },
       { button: "Reset my password", href: `${siteUrl()}/auth/forgot-password` },
@@ -95,30 +95,30 @@ export const emails = {
     const next = accountType === "publisher"
       ? "Add your screens, set a price per day, and brands can start booking them."
       : "Pick screens on the map, upload your ad, and it goes to the government for approval.";
-    return render(to, "Welcome to ORKIVA GRID", [
+    return render(to, "Welcome to ORKIVA VISION", [
       { text: `Hi ${oneLine(name, 60)}, your account is ready.` },
       { text: next },
-      { button: "Open ORKIVA GRID", href: `${siteUrl()}/sign-in` },
+      { button: "Open ORKIVA VISION", href: `${siteUrl()}/sign-in` },
     ]);
   },
   reset(to: string, token: string) {
-    return render(to, "Reset your ORKIVA GRID password", [
+    return render(to, "Reset your ORKIVA VISION password", [
       { text: "Use this link to choose a new password." },
       { button: "Choose a new password", href: `${siteUrl()}/auth/reset-password#token=${token}` },
       { small: "This link works once and expires in 1 hour. If you didn't ask for it, ignore this email and your password stays the same." },
     ]);
   },
   passwordChanged(to: string) {
-    return render(to, "Your ORKIVA GRID password was changed", [
+    return render(to, "Your ORKIVA VISION password was changed", [
       { text: "Your password was just changed, and every device that was signed in has been signed out." },
       { text: "If you didn't do this, reset your password straight away and contact ORKIVA support." },
       { button: "Reset my password", href: `${siteUrl()}/auth/forgot-password` },
     ]);
   },
   invite(to: string, name: string, roleLabel: string, organizationName: string, invitedBy: string, token: string) {
-    return render(to, `You're invited to ORKIVA GRID`, [
+    return render(to, `You're invited to ORKIVA VISION`, [
       { text: `Hi ${oneLine(name, 60)},` },
-      { text: `${oneLine(invitedBy, 60)} invited you to ORKIVA GRID as ${roleLabel} for ${oneLine(organizationName, 80)}.` },
+      { text: `${oneLine(invitedBy, 60)} invited you to ORKIVA VISION as ${roleLabel} for ${oneLine(organizationName, 80)}.` },
       { button: "Set my password", href: `${siteUrl()}/auth/accept-invite#token=${token}` },
       { small: "This link works once and expires in 7 days." },
     ]);
@@ -295,14 +295,14 @@ export const emails = {
     ], countryOfCurrency(currency));
   },
   securityChanged(to: string, what: string) {
-    return render(to, "A security setting on your ORKIVA GRID account changed", [
+    return render(to, "A security setting on your ORKIVA VISION account changed", [
       { text: oneLine(what, 200) },
       { text: "If you didn't do this, reset your password straight away and contact ORKIVA support." },
       { button: "Reset my password", href: `${siteUrl()}/auth/forgot-password` },
     ]);
   },
   deletionRequested(to: string) {
-    return render(to, "We received your request to delete your ORKIVA GRID account", [
+    return render(to, "We received your request to delete your ORKIVA VISION account", [
       { text: "You asked us to delete your account and the personal data we hold about you. Every device has been signed out." },
       { text: "The ORKIVA team will finish the deletion within 30 days and email you when it's done. Invoices and the approval record are kept for as long as the law asks, without your contact details where we can." },
       { small: "If you didn't ask for this, reply to this email or contact ORKIVA support straight away." },
@@ -310,7 +310,7 @@ export const emails = {
   },
   deletionWaiting(to: string, accountId: string) {
     return render(to, "Account deletion request to process", [
-      { text: "A person asked for their ORKIVA GRID account and personal data to be deleted. Their sessions have already ended." },
+      { text: "A person asked for their ORKIVA VISION account and personal data to be deleted. Their sessions have already ended." },
       { rows: [["Account", oneLine(accountId, 80)]] },
       { text: "Finish it within 30 days, keep what the law requires, and email the person when it's done." },
     ]);
@@ -352,7 +352,7 @@ export const emails = {
   emailTest(to: string, name: string) {
     return render(to, "ORKIVA email test", [
       { text: `Hi ${oneLine(name, 60)},` },
-      { text: "Email is working. ORKIVA GRID can now send sign-up, password and notice emails." },
+      { text: "Email is working. ORKIVA VISION can now send sign-up, password and notice emails." },
       { small: "You asked for this test on the admin page. You don't need to do anything." },
     ]);
   },

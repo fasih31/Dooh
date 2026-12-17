@@ -39,7 +39,7 @@ SMTP_HOST=smtp.hostinger.com
 SMTP_PORT=465
 SMTP_USER=<no-reply@your-domain>
 SMTP_PASS=<HOSTINGER-ENCRYPTED-SECRET>
-EMAIL_FROM=ORKIVA GRID <no-reply@your-domain>
+EMAIL_FROM=ORKIVA VISION <no-reply@your-domain>
 EMAIL_REPLY_TO=<support@your-domain>
 # Your own email. At first start ORKIVA emails it an invitation to become the first administrator,
 # who can then invite government reviewers (they approve ads) from the admin page.

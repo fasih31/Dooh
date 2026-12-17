@@ -1,4 +1,4 @@
-ORKIVA GRID deployment package
+ORKIVA VISION deployment package
 
 API archive:
 1. Create a Hostinger Node.js application with Node 20 or 22.

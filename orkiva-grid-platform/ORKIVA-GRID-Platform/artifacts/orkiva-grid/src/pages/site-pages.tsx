@@ -433,11 +433,11 @@ function TermsPage() {
   return (
     <DocPage
       title={t("Terms of Service")}
-      line={t("The agreement between you and ORKIVA when you use ORKIVA GRID to book screens or list them.")}
+      line={t("The agreement between you and ORKIVA when you use ORKIVA VISION to book screens or list them.")}
       updated="December 2026"
     >
       <DocPart title={t("1. Who these terms are for")}>
-        <p>{t("These terms apply to everyone with an ORKIVA GRID account: brands and agencies that book screens, screen owners that list them, and the people they invite. You must be at least 18 and able to act for the company you sign up for. If you sign up for a company, the company is bound by these terms.")}</p>
+        <p>{t("These terms apply to everyone with an ORKIVA VISION account: brands and agencies that book screens, screen owners that list them, and the people they invite. You must be at least 18 and able to act for the company you sign up for. If you sign up for a company, the company is bound by these terms.")}</p>
         <p>{t("A signed contract with ORKIVA, such as an enterprise or government agreement, wins where it says something different.")}</p>
       </DocPart>
       <DocPart id="account" title={t("2. Your account")}>
@@ -493,13 +493,13 @@ function TermsPage() {
         <p>{t("The AI planner and other AI features suggest screens, prices and ad versions. They can be wrong. A person always decides: nothing is booked, approved or paid by the AI alone. Check a suggestion before you rely on it.")}</p>
       </DocPart>
       <DocPart title={t("9. Your data and ours")}>
-        <p>{t("Your ads, bookings and results belong to your company. You let us use them to run the service. How we handle personal data is in our")} <a href={lh("/legal/privacy")}>{t("Privacy Notice")}</a>{t(". The ORKIVA GRID software, design and brand belong to ORKIVA.")}</p>
+        <p>{t("Your ads, bookings and results belong to your company. You let us use them to run the service. How we handle personal data is in our")} <a href={lh("/legal/privacy")}>{t("Privacy Notice")}</a>{t(". The ORKIVA VISION software, design and brand belong to ORKIVA.")}</p>
       </DocPart>
       <DocPart title={t("10. Using the platform fairly")}>
         <p>{t("Don't try to get into accounts or data that aren't yours, test our security without following our")} <a href={lh("/legal/security-disclosure")}>{t("disclosure rules")}</a>{t(", overload the service, copy it with automated tools, or resell access without our written agreement.")}</p>
       </DocPart>
       <DocPart title={t("11. Our responsibility")}>
-        <p>{t("We work hard to keep ORKIVA GRID available and correct, but we can't promise it will never fail. As far as the law allows, we're not liable for indirect losses such as lost profit, and our total liability for a claim is limited to what you paid us in the 12 months before it. Nothing here limits liability the law doesn't let us limit.")}</p>
+        <p>{t("We work hard to keep ORKIVA VISION available and correct, but we can't promise it will never fail. As far as the law allows, we're not liable for indirect losses such as lost profit, and our total liability for a claim is limited to what you paid us in the 12 months before it. Nothing here limits liability the law doesn't let us limit.")}</p>
       </DocPart>
       <DocPart title={t("12. Ending your account")}>
         <p>{t("You can delete your account any time in Settings. Bookings already paid still run unless you cancel them. We may end accounts as section 2 says. Sections on payment, content, data and responsibility still apply after an account ends.")}</p>
@@ -521,7 +521,7 @@ function CookiesPage() {
   return (
     <DocPage
       title={t("Cookies")}
-      line={t("What ORKIVA GRID stores on your device, and why. No tracking, no advertising cookies.")}
+      line={t("What ORKIVA VISION stores on your device, and why. No tracking, no advertising cookies.")}
       updated="December 2026"
     >
       <DocPart title={t("What we store")}>
@@ -549,7 +549,7 @@ function PrivacyPage() {
       updated="December 2026"
     >
       <DocPart title={t("Who we are")}>
-        <p>{t("ORKIVA GRID is a marketplace for booking city screens in the UAE and the Gulf. ORKIVA is responsible for the personal data described here. Write to us from the contact page, choosing Privacy request, for anything about your data.")}</p>
+        <p>{t("ORKIVA VISION is a marketplace for booking city screens in the UAE and the Gulf. ORKIVA is responsible for the personal data described here. Write to us from the contact page, choosing Privacy request, for anything about your data.")}</p>
       </DocPart>
       <DocPart title={t("What we keep")}>
         <ul>
@@ -599,7 +599,7 @@ function DisclosurePage() {
   return (
     <DocPage
       title={t("Report a security problem")}
-      line={t("Found a weakness in ORKIVA GRID? Tell us. We'll work with you to fix it.")}
+      line={t("Found a weakness in ORKIVA VISION? Tell us. We'll work with you to fix it.")}
       updated="December 2026"
     >
       <DocPart id="report" title={t("How to report")}>

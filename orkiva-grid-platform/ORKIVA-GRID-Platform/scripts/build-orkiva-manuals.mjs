@@ -11,7 +11,7 @@ await mkdir(out, { recursive: true });
 
 const site = "https://digital.orkiva.io";
 for (const guide of content.guides) {
-  const lines = [`# ORKIVA GRID: ${guide.title}`, "", `For: ${guide.audience}. Last updated ${content.updated}.`, "", guide.summary, "", `Online version: ${site}${guide.path}`, "", "## Contents", ""];
+  const lines = [`# ORKIVA VISION: ${guide.title}`, "", `For: ${guide.audience}. Last updated ${content.updated}.`, "", guide.summary, "", `Online version: ${site}${guide.path}`, "", "## Contents", ""];
   guide.sections.forEach((section, index) => lines.push(`${index + 1}. [${section.title}](#${section.id})`));
   guide.sections.forEach((section, index) => {
     lines.push("", `<a id="${section.id}"></a>`, `## ${index + 1}. ${section.title}`, "");
@@ -23,12 +23,12 @@ for (const guide of content.guides) {
   await writeFile(resolve(out, `${guide.id}.md`), lines.join("\n"), "utf8");
 }
 
-const faq = ["# ORKIVA GRID: common questions", "", `Last updated ${content.updated}.`, ""];
+const faq = ["# ORKIVA VISION: common questions", "", `Last updated ${content.updated}.`, ""];
 for (const item of content.faq) faq.push(`## ${item.q}`, "", item.a, "", `More: ${site}${item.link}`, "");
 await writeFile(resolve(out, "faq.md"), faq.join("\n"), "utf8");
 
 const index = [
-  "# ORKIVA GRID user manuals", "",
+  "# ORKIVA VISION user manuals", "",
   `One manual for each kind of user. Last updated ${content.updated}.`, "",
   ...content.guides.map((guide) => `- [${guide.title}](${guide.id}.md): ${guide.summary}`),
   "- [Common questions](faq.md)", "",

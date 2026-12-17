@@ -1,4 +1,4 @@
-# ORKIVA GRID production handoff
+# ORKIVA VISION production handoff
 
 ## Deploy two isolated applications
 

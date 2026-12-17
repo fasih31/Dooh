@@ -1,4 +1,4 @@
-# ORKIVA GRID: Guide for government reviewers
+# ORKIVA VISION: Guide for government reviewers
 
 For: Government reviewers. Last updated 13 December 2026.
 

@@ -1,11 +1,11 @@
-# ORKIVA GRID â€” Updated BRD (Release Candidate)
+# ORKIVA VISION â€” Updated BRD (Release Candidate)
 
 **Date:** 26 August 2026  
 **Product:** ScreenOS / Physical Advertising Internet  
 **Target host:** `digital.orkiva.io` (commissioning required)
 
 ## 1. Product outcome
-ORKIVA GRID connects advertisers, agencies, publishers, creatives, approvers, finance, operations, compliance and administrators through one governed operating system for physical advertising. The experience is role-specific, profile-controlled and evidence-led.
+ORKIVA VISION connects advertisers, agencies, publishers, creatives, approvers, finance, operations, compliance and administrators through one governed operating system for physical advertising. The experience is role-specific, profile-controlled and evidence-led.
 
 ## 2. Personas and portals
 Advertiser, Agency, Publisher, Creative, Approver, Finance, Operations, Compliance, AI Admin, Workspace Admin and Platform Admin each receive a scoped portal. A user may hold multiple profiles for a small company, but every profile grant is explicitly assigned and revocable by the organisation/workspace administrator.

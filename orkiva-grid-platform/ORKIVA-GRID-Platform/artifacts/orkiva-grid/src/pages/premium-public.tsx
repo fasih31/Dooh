@@ -315,13 +315,13 @@ function usePublicSeo(page: PublicExperiencePage) {
         {
           "@type": "Organization",
           "@id": `${window.location.origin}/#organization`,
-          name: "ORKIVA GRID",
+          name: "ORKIVA VISION",
           url: window.location.origin,
           logo: `${window.location.origin}/pwa-512.png`,
         },
         {
           "@type": "SoftwareApplication",
-          name: "ORKIVA GRID",
+          name: "ORKIVA VISION",
           applicationCategory: "BusinessApplication",
           operatingSystem: "Web, PWA",
           url: `${window.location.origin}${seo.path}`,
@@ -382,7 +382,7 @@ function SiteHeader({
 
   return (
     <header className={`pg-nav ${light ? "pg-nav-light" : ""}`}>
-      <Link href={lh("/")} aria-label={t("ORKIVA GRID home")}>
+      <Link href={lh("/")} aria-label={t("ORKIVA VISION home")}>
         <Brand dark={light} />
       </Link>
       <nav className="pg-nav-links" aria-label={t("Primary navigation")}>
@@ -595,7 +595,7 @@ function SiteFooter({ light }: { light: boolean }) {
         </div>
       </div>
       <div className="pg-footer-base">
-        <span>{t("© 2026 Orkiva Grid")}</span>
+        <span>{t("© 2026 Orkiva Vision")}</span>
         <span>{t("Dubai, United Arab Emirates")}</span>
       </div>
     </footer>

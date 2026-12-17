@@ -261,7 +261,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Platform",
     title: "API & Developer Platform",
     description:
-      "Build on ORKIVA GRID with scoped applications, webhooks, service accounts, usage controls and audit receipts.",
+      "Build on ORKIVA VISION with scoped applications, webhooks, service accounts, usage controls and audit receipts.",
     outcomes: [
       "Versioned API contracts",
       "Least-privilege credentials",
@@ -331,7 +331,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
   "/blog": {
     code: "W-035",
     category: "Resources",
-    title: "ORKIVA GRID Journal",
+    title: "ORKIVA VISION Journal",
     description:
       "Perspectives on physical advertising infrastructure, careful AI, media operations and measurable outcomes.",
     outcomes: ["Product thinking", "Market analysis", "Engineering and trust"],
@@ -341,7 +341,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Resources",
     title: "Customer outcomes",
     description:
-      "See how advertisers, agencies and publishers use ORKIVA GRID to operate accountable physical media.",
+      "See how advertisers, agencies and publishers use ORKIVA VISION to operate accountable physical media.",
     outcomes: [
       "Business objective",
       "Operating design",
@@ -363,7 +363,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
   "/about": {
     code: "W-038",
     category: "Company",
-    title: "About ORKIVA GRID",
+    title: "About ORKIVA VISION",
     description:
       "We are building the operating system for intelligent physical advertising.",
     outcomes: [
@@ -383,7 +383,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
   "/contact-us": {
     code: "W-040",
     category: "Company",
-    title: "Contact ORKIVA GRID",
+    title: "Contact ORKIVA VISION",
     description:
       "Reach product, sales, publisher partnerships, support, security or privacy through the correct channel.",
     outcomes: [
@@ -409,7 +409,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Legal",
     title: "Terms of Service",
     description:
-      "The primary terms governing access to and use of ORKIVA GRID.",
+      "The primary terms governing access to and use of ORKIVA VISION.",
     outcomes: sharedLegalOutcomes,
   },
   "/legal/privacy": {
@@ -417,7 +417,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Legal",
     title: "Privacy Policy",
     description:
-      "How ORKIVA GRID handles personal data, operational data, rights requests and international processing.",
+      "How ORKIVA VISION handles personal data, operational data, rights requests and international processing.",
     outcomes: sharedLegalOutcomes,
   },
   "/legal/cookies": {
@@ -630,7 +630,7 @@ function CalmFrame({ children }: { children: React.ReactNode }) {
       <header className="border-b border-neutral-100">
         <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between px-5">
           <Link href={lh("/")} className="text-[15px] font-semibold tracking-[-.02em]">
-            {t("ORKIVA GRID")}
+            {t("ORKIVA VISION")}
           </Link>
           <div className="flex items-center gap-2">
             <Link

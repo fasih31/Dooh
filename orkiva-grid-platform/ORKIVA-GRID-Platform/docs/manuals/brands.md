@@ -1,4 +1,4 @@
-# ORKIVA GRID: Guide for brands
+# ORKIVA VISION: Guide for brands
 
 For: Brands and advertisers. Last updated 13 December 2026.
 

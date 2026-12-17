@@ -35,7 +35,7 @@ export function GuidesIndexPage() {
       <div className="sx-wrap">
         <header className="sx-head sx-doc-head">
           <span className="sx-eyebrow">{t("Guides")}</span>
-          <h1>{t("How to use ORKIVA GRID")}</h1>
+          <h1>{t("How to use ORKIVA VISION")}</h1>
           <p>{t("Step-by-step guides for each kind of user. Pick yours.")}</p>
         </header>
         <div className="sx-guide-grid">

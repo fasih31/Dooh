@@ -129,7 +129,7 @@ writeFileSync(
 writeFileSync(
   resolve(releaseRoot, "README.txt"),
   [
-    "ORKIVA GRID FINAL DEPLOYMENT PACKAGES",
+    "ORKIVA VISION FINAL DEPLOYMENT PACKAGES",
     "",
     "production-web.zip -> digital.orkiva.io document root",
     "production-api.zip -> api-digital.orkiva.io Node application root",

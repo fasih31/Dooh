@@ -221,7 +221,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
           <h1 className="mt-5 text-[28px] font-semibold leading-[1.1] tracking-[-.02em]">{t(copy.title)}</h1>
           {missingToken ? (
             <>
-              <p className="mt-3 text-[14px] leading-6 text-foreground/80">{t("This page needs the link from your email. Open the newest email from ORKIVA GRID and tap its button again.")}</p>
+              <p className="mt-3 text-[14px] leading-6 text-foreground/80">{t("This page needs the link from your email. Open the newest email from ORKIVA VISION and tap its button again.")}</p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <Link href={lh("/sign-in")} className="inline-flex min-h-11 items-center rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[13px] font-semibold">{t("Go to sign in")}</Link>
                 <Link href={lh("/auth/forgot-password")} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[13px] font-semibold">{t("Reset my password")}</Link>

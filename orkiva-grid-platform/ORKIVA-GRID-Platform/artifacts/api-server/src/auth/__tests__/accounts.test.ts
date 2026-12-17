@@ -273,7 +273,7 @@ test("a person can turn on sign-in codes, sign out other devices, download their
   const deletion = await requestAccountDeletion(first.session.sub, GOOD);
   assert.ok(deletion.requestedAt);
   assert.equal(verifySessionToken(second.issued.token), null, "every device is signed out after a deletion request");
-  assert.ok(mailsTo("privacy@example.com").some((m) => /delete your ORKIVA GRID account/.test(m.subject)));
+  assert.ok(mailsTo("privacy@example.com").some((m) => /delete your ORKIVA VISION account/.test(m.subject)));
 });
 
 test("staff can't turn sign-in codes off, and AI requests never carry contact details", async () => {

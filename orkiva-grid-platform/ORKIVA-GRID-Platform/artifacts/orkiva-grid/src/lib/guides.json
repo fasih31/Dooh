@@ -1,5 +1,5 @@
 {
-  "about": "The ORKIVA GRID user guides and support answers. The public Guides and Support pages, the on-site support assistant and the Markdown manuals in docs/manuals are all made from this one file, so edit it here. The assistant answers only from this file: it never calls an outside service.",
+  "about": "The ORKIVA VISION user guides and support answers. The public Guides and Support pages, the on-site support assistant and the Markdown manuals in docs/manuals are all made from this one file, so edit it here. The assistant answers only from this file: it never calls an outside service.",
   "updated": "13 December 2026",
   "guides": [
     {
@@ -414,8 +414,8 @@
   "faq": [
     {
       "id": "what",
-      "q": "What is ORKIVA GRID?",
-      "a": "ORKIVA GRID is a marketplace for digital screens (DOOH) in the UAE and Saudi Arabia. Brands and agencies book screens, screen owners list them, and government reviewers approve every ad before it plays.",
+      "q": "What is ORKIVA VISION?",
+      "a": "ORKIVA VISION is a marketplace for digital screens (DOOH) in the UAE and Saudi Arabia. Brands and agencies book screens, screen owners list them, and government reviewers approve every ad before it plays.",
       "link": "/product",
       "words": [
         "what",

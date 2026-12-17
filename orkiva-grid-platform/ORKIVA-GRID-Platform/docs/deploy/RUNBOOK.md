@@ -1,6 +1,6 @@
-# Running ORKIVA GRID: rollback, restore and incidents
+# Running ORKIVA VISION: rollback, restore and incidents
 
-This page is for whoever looks after a live copy of ORKIVA GRID, on Render or on the
+This page is for whoever looks after a live copy of ORKIVA VISION, on Render or on the
 organisation's own servers. It covers what to do when a release goes wrong, when data has to be
 brought back, and when something looks like an attack.
 

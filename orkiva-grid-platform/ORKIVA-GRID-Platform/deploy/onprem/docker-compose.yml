@@ -1,4 +1,4 @@
-# ORKIVA GRID on the organisation's own servers: database, API and website.
+# ORKIVA VISION on the organisation's own servers: database, API and website.
 # 1. cp deploy/onprem/.env.onprem.example deploy/onprem/.env and fill it in.
 # 2. docker compose -f deploy/onprem/docker-compose.yml --env-file deploy/onprem/.env up -d --build
 # 3. Put the organisation's TLS proxy or load balancer in front of port 8080.

@@ -1,4 +1,4 @@
-# ORKIVA GRID: Guide for screen owners
+# ORKIVA VISION: Guide for screen owners
 
 For: Screen owners and building owners. Last updated 13 December 2026.
 

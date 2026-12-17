@@ -243,9 +243,9 @@ export function AuthPage({
     if (!code) return;
     const messages: Record<string, string> = {
       cancelled: "User cancelled the login.",
-      sop1: "You are not eligible to access this service. Your account is either not upgraded or you have a visitor account. Please contact ORKIVA GRID to access the services.",
-      not_registered: "This Service is only for registered users, please contact ORKIVA GRID in order to access the services",
-      suspended: "This ORKIVA GRID account is suspended. Contact ORKIVA support.",
+      sop1: "You are not eligible to access this service. Your account is either not upgraded or you have a visitor account. Please contact ORKIVA VISION to access the services.",
+      not_registered: "This Service is only for registered users, please contact ORKIVA VISION in order to access the services",
+      suspended: "This ORKIVA VISION account is suspended. Contact ORKIVA support.",
     };
     setError(messages[code] ?? "Something went wrong during the login, please try again later!");
     window.history.replaceState({}, document.title, window.location.pathname);

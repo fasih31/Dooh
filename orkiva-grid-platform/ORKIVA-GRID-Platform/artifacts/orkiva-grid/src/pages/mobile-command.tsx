@@ -538,7 +538,7 @@ export function MobilePwaLanding() {
     <main className="mobile-pwa-landing" data-testid="mobile-pwa-landing">
       <div className="mobile-pwa-card">
         <div className="mobile-pwa-kicker">
-          <span className="mobile-pwa-dot" /> ORKIVA GRID / MOBILE
+          <span className="mobile-pwa-dot" /> ORKIVA VISION / MOBILE
         </div>
         <h1>
           Your work,
