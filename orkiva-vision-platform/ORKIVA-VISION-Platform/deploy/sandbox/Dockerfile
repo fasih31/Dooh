@@ -16,10 +16,15 @@ RUN SANDBOX_HOST=$(echo "$PUBLIC_SITE_URL" | sed -E 's#^https?://##; s#/.*$##') 
     VITE_REFERENCE_AUTH=true VITE_REFERENCE_SANDBOX=true VITE_REFERENCE_SANDBOX_HOSTS="$SANDBOX_HOST" \
     BASE_PATH=/ NODE_ENV=production pnpm --filter @workspace/orkiva-vision run build
 # The API reads ORKIVA_REFERENCE_BUILD when it is built, so it has to be set here.
+# The OCR engine and its English and Arabic language files run from node_modules, at the versions the API lists.
 RUN ORKIVA_REFERENCE_BUILD=true pnpm --filter @workspace/api-server run build \
  && mkdir -p /out/node_modules \
  && cp -rL artifacts/api-server/node_modules/@opentelemetry /out/node_modules/ \
- && cp -r artifacts/api-server/dist /out/dist
+ && cp -r artifacts/api-server/dist /out/dist \
+ && OCR_PACKAGES="$(node -p "const d=require('./artifacts/api-server/package.json').dependencies;['tesseract.js','@tesseract.js-data/eng','@tesseract.js-data/ara'].map((n)=>n+'@'+d[n]).join(' ')")" \
+ && mkdir -p /tmp/ocr && cd /tmp/ocr \
+ && npm install --omit=dev --ignore-scripts --no-audit --no-fund $OCR_PACKAGES \
+ && cp -r node_modules/. /out/node_modules/
 
 FROM node:22-bookworm-slim
 RUN apt-get update \
