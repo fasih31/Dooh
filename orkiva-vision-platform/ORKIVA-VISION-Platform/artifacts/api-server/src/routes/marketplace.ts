@@ -31,6 +31,7 @@ import { swapsFor } from "../marketplace/swaps";
 import { addScreenMedia, getScreenMedia, parseRange, publicMediaFile, removeScreenMedia } from "../marketplace/screen-media";
 import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../marketplace/insights";
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
+import { contactRequestToTicket, getTicket, listContactRequests, supportAgents, updateContactRequest, updateTicket } from "../marketplace/support-desk";
 import {
   adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, quoteFor,
   requestPayout, setListing, setScreenNames,
@@ -202,9 +203,19 @@ router.post("/market/support/ask", handle(async (req, res, session) => {
   const text = question(req, res);
   return text === null ? undefined : askSupport(session, text);
 }));
-router.get("/market/tickets", handle(async (req, _res, session) => ({ tickets: await listTickets(session, statuses(req.query.status)) })));
+const queryText = (value: unknown) => (typeof value === "string" ? value : undefined);
+router.get("/market/tickets", handle(async (req, _res, session) => ({
+  tickets: await listTickets(session, statuses(req.query.status), { q: queryText(req.query.q), priority: queryText(req.query.priority), assignee: queryText(req.query.assignee), category: queryText(req.query.category) }),
+})));
 router.post("/market/tickets", handle(async (req, _res, session) => openTicket(session, body(req)), 201));
+router.get("/market/tickets/:id", handle(async (req, _res, session) => getTicket(session, String(req.params.id))));
+router.patch("/market/tickets/:id", handle(async (req, _res, session) => updateTicket(session, String(req.params.id), body(req))));
 router.post("/market/tickets/:id/reply", handle(async (req, _res, session) => replyTicket(session, String(req.params.id), body(req))));
+// The support desk: the team's own people, and messages from the website's contact form.
+router.get("/market/support/agents", handle(async (_req, _res, session) => ({ agents: await supportAgents(session) })));
+router.get("/market/contact-requests", handle(async (req, _res, session) => listContactRequests(session, { status: req.query.status, q: req.query.q })));
+router.patch("/market/contact-requests/:id", handle(async (req, _res, session) => updateContactRequest(session, String(req.params.id), body(req))));
+router.post("/market/contact-requests/:id/ticket", handle(async (req, _res, session) => contactRequestToTicket(session, String(req.params.id)), 201));
 
 // Listings, bookings and money
 router.get("/market/map", handle(async (_req, _res, session) => marketMap(session)));
