@@ -1,4 +1,6 @@
 import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { answerQuestion, chatLines, chatTranscript, faqs, faqsFor, guides, guidesFor, isOwnPage, searchHelp, sectionQuestions, videoOf, wantsPerson } from "../../../../orkiva-vision/src/lib/support-answer";
@@ -27,6 +29,18 @@ const cases: Array<[string, string]> = [
   ["how do agencies book for clients", "/guides/agencies#clients"],
   ["how do I advertise", "/guides/brands#book"],
 ];
+
+// The website's public folder, found by walking up from this file: the test also runs bundled into a temporary folder.
+function websitePublic(): string {
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (;;) {
+    const sibling = path.join(dir, "orkiva-vision", "public");
+    if (existsSync(sibling)) return sibling;
+    const up = path.dirname(dir);
+    if (up === dir) throw new Error("orkiva-vision/public not found");
+    dir = up;
+  }
+}
 
 test("common questions get the right page", () => {
   for (const [question, href] of cases) {
@@ -122,7 +136,7 @@ test("every flow in every guide has steps, a page to go to and 2 to 4 questions,
         if (section.video) {
           const video = videoOf(section);
           assert.ok(video, `${where}: a video must be a file in public/help-videos`);
-          assert.ok(existsSync(new URL(`../../../../orkiva-vision/public${video!.src}`, import.meta.url)), `${where}: ${video!.src} exists`);
+          assert.ok(existsSync(path.join(websitePublic(), video!.src)), `${where}: ${video!.src} exists`);
         }
       }
     }
