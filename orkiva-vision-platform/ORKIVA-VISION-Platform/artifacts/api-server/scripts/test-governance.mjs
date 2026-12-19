@@ -15,10 +15,10 @@ try {
   await build({
     entryPoints: [entry],
     bundle: true, platform: "node", format: "esm", outfile, logLevel: "error",
-    external: ["pg-native", "pino", "pino-http", "pino-pretty", "express"],
+    external: ["pg-native", "pino", "pino-http", "pino-pretty", "express", "tesseract.js"],
     banner: { js: "import{createRequire as __cr}from'module';const require=__cr(import.meta.url);" },
   });
-  const run = spawnSync(process.execPath, ["--test", outfile], { stdio: "inherit", env: { ORKIVA_COMPANY_CHECKS: "off", ...process.env, NODE_ENV: "test" } });
+  const run = spawnSync(process.execPath, ["--test", outfile], { stdio: "inherit", env: { ORKIVA_COMPANY_CHECKS: "off", ORKIVA_OCR: "off", ...process.env, NODE_ENV: "test" } });
   process.exitCode = run.status ?? 1;
 } finally {
   rmSync(outDir, { recursive: true, force: true });

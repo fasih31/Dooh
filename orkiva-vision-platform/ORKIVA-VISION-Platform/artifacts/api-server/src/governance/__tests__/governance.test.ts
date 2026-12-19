@@ -303,10 +303,11 @@ test("branded emails carry a thin country line and the country's name", () => {
   assert.match(permit.text, /automatic checks/);
 });
 
-test("the permit reader fills the number and expiry from the document, and leaves scans to the owner", () => {
-  const read = readPermitDetails(pdfWith("Dubai Municipality. Advertising Permit No: DM-ADV-20431. Issued 01/02/2026. Valid until 31/01/2027."));
+test("the permit reader fills the number and expiry from the document, and leaves unreadable photos to the owner", async () => {
+  const read = await readPermitDetails(pdfWith("Dubai Municipality. Advertising Permit No: DM-ADV-20431. Issued 01/02/2026. Valid until 31/01/2027."));
   assert.deepEqual([read.permitRef, read.expiresOn, read.readable], ["DM-ADV-20431", "2027-01-31", true]);
-  const saudiRead = readPermitDetails(pdfWith("Licence number RY-7781 expires 15 Mar 2028", false));
+  const saudiRead = await readPermitDetails(pdfWith("Licence number RY-7781 expires 15 Mar 2028", false));
   assert.deepEqual([saudiRead.permitRef, saudiRead.expiresOn], ["RY-7781", "2028-03-15"]);
-  assert.equal(readPermitDetails({ name: "p.png", dataUrl: png }).readable, false);
+  // OCR is off in these tests (ocr.test.ts runs it), so a photo is left to the owner.
+  assert.equal((await readPermitDetails({ name: "p.png", dataUrl: png })).readable, false);
 });

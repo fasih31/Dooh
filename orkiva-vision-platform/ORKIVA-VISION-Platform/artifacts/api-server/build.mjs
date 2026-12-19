@@ -56,6 +56,7 @@ async function buildAll() {
       "typeorm",
       "protobufjs",
       "onnxruntime-node",
+      "tesseract.js",
       "@tensorflow/*",
       "@prisma/client",
       "@mikro-orm/*",
