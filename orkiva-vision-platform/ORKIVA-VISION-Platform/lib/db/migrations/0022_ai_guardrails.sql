@@ -6,5 +6,5 @@ ALTER TABLE orkiva_records ADD CONSTRAINT orkiva_records_kind_check
   CHECK (kind IN ('submission', 'alert', 'support', 'listing', 'booking', 'invoice', 'payout', 'setting', 'partner', 'study', 'audience', 'partner-order', 'identity-link', 'install', 'link', 'credit_note', 'company_check', 'screen_block', 'refund_request', 'screen_media', 'workflow', 'workflow_run', 'workflow_step', 'guardrail', 'guardrail_log'));
 
 INSERT INTO orkiva_schema_migrations(version)
-VALUES ('0020_ai_guardrails')
+VALUES ('0022_ai_guardrails')
 ON CONFLICT DO NOTHING;

@@ -3016,6 +3016,14 @@ function Router() {
           )}
         />
         <Route
+          path="/admin/ai-guardrails"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><GuardrailsSection testId="admin-guardrails" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
           path="/admin/settings"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
