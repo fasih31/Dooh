@@ -12,6 +12,7 @@ import marketplaceRouter from "./marketplace";
 import workflowsRouter from "./workflows";
 import customersRouter from "./customers";
 import emailAdminRouter from "./email-admin";
+import pricingRouter from "./pricing";
 
 const router: IRouter = Router();
 
@@ -20,6 +21,7 @@ router.use(authRouter);
 router.use(accountsRouter);
 router.use(emailAdminRouter);
 router.use(publicRouter);
+router.use(pricingRouter);
 router.use(gridRouter);
 router.use(screenosRouter);
 router.use(guardrailsRouter);

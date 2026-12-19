@@ -1,4 +1,4 @@
-import { Activity, BadgeCheck, Building2, ClipboardCheck, Gauge, Headphones, HeartPulse, LayoutDashboard, Percent, Settings2, ShieldCheck, Users, Wallet, Workflow } from 'lucide-react';
+import { Activity, BadgeCheck, Building2, ClipboardCheck, Gauge, Headphones, HeartPulse, LayoutDashboard, Percent, Settings2, ShieldCheck, Tags, Users, Wallet, Workflow } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
 import type { Space } from '@/lib/market-client';
 
@@ -69,8 +69,7 @@ export const ADMIN_SECTIONS: Section[] = [
     items: [
       { href: '/admin/money', label: 'Payouts and invoices', labelAr: 'المدفوعات والفواتير', icon: Wallet },
       { href: '/admin/commission', label: 'Commission', labelAr: 'العمولة', icon: Percent },
-      // Pricing admin slots in here, for example:
-      // { href: '/admin/pricing', label: 'Pricing', labelAr: 'الأسعار', icon: Tags },
+      { href: '/admin/pricing', label: 'Pricing', labelAr: 'الأسعار', icon: Tags },
     ],
   },
   {

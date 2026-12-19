@@ -1,6 +1,6 @@
 import { apiUrl } from '@/lib/api-url';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
-import { Link } from 'wouter';
+import { Link, useLocation } from 'wouter';
 import {
   adminOverview, aed, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
   requestPayout, saveListing, saveScreenNames, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
@@ -17,6 +17,7 @@ import { track } from '@/lib/analytics';
 import { fmtDate } from '@/lib/dates';
 import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
 import { EmailSettings } from '@/components/email-admin';
+import { DealRequestsPanel, PricingPageEditor, dealPrefillFor, type DealPrefill } from '@/pages/pricing-admin';
 
 const day = (iso: string) => fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB');
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : t('Something went wrong'));
@@ -910,17 +911,19 @@ function InvitePeople() {
  * /admin/money, /admin/commission, /admin/company-checks and /admin/settings.
  * Every panel is the same as before; only where it is shown changed.
  */
-export type AdminPart = 'dashboard' | 'money' | 'commission' | 'checks' | 'settings';
+export type AdminPart = 'dashboard' | 'money' | 'commission' | 'pricing' | 'checks' | 'settings';
 const ADMIN_PARTS: Record<AdminPart, { title: string; intro: string; testId: string }> = {
   dashboard: { title: 'Admin', intro: 'Screens, bookings, money and people.', testId: 'admin-overview' },
   money: { title: 'Payouts and invoices', intro: 'Payouts to send, unpaid invoices and money back to brands.', testId: 'admin-money' },
   commission: { title: 'Commission', intro: 'What ORKIVA keeps from owners and adds for brands, and companies with their own rate.', testId: 'admin-commission' },
+  pricing: { title: 'Pricing page and custom deals', intro: 'What visitors see on the pricing page, and requests for a custom deal.', testId: 'admin-pricing' },
   checks: { title: 'Company checks', intro: 'Trade licences and commercial registrations sent by companies.', testId: 'admin-company-checks' },
   settings: { title: 'Admin settings', intro: 'Partners, studies, government offices, email and inviting people.', testId: 'admin-settings' },
 };
 
 export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) {
-  const needsData = part === 'dashboard' || part === 'money' || part === 'commission';
+  const needsData = part === 'dashboard' || part === 'money' || part === 'commission' || part === 'pricing';
+  const [, navigate] = useLocation();
   const data = useLoad(() => (needsData ? adminOverview() : Promise.resolve(null)), [needsData]);
   const [problem, setProblem] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -955,7 +958,15 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
       const tot = data.data.totals;
       const waiting = data.data.payouts.filter((p) => p.status === 'requested');
       const unpaid = data.data.invoices.filter((i) => i.status === 'due');
-      if (part === 'commission') return <CommissionPanel organizations={data.data.organizations} onSaved={data.refresh} />;
+      if (part === 'commission') return <CommissionPanel organizations={data.data.organizations} onSaved={data.refresh} prefill={commissionPrefillFromAddress()} />;
+      if (part === 'pricing') return <>
+        <PricingPageEditor />
+        <DealRequestsPanel onSetRate={(row) => {
+          // "Set a custom rate" opens the company-rate form on the Commission page, filled in.
+          const prefill = dealPrefillFor(row, data.data!.organizations);
+          navigate(`/admin/commission?${new URLSearchParams({ deal: prefill.organizationId, note: prefill.note }).toString()}`);
+        }} />
+      </>;
       if (part === 'money') return <>
         <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Payouts to send')}</h2>
         {waiting.length === 0 ? <div className={card}>{t('No payouts waiting.')}</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
@@ -1115,8 +1126,16 @@ function CreditNotesPanel() {
   </section>;
 }
 
+/** A prefill for the company-rate form from /admin/commission?deal=…&note=…, sent by "Set a custom rate" on the Pricing page. */
+function commissionPrefillFromAddress(): DealPrefill | null {
+  if (typeof window === 'undefined') return null;
+  const query = new URLSearchParams(window.location.search);
+  if (!query.has('deal') && !query.has('note')) return null;
+  return { organizationId: (query.get('deal') ?? '').slice(0, 80), note: (query.get('note') ?? '').slice(0, 200), at: 0 };
+}
+
 /** The team sets what ORKIVA keeps from owners and adds for brands, and gives one company its own rate. */
-function CommissionPanel({ organizations, onSaved }: { organizations: AdminOverview['organizations']; onSaved: () => Promise<unknown> | void }) {
+function CommissionPanel({ organizations, onSaved, prefill }: { organizations: AdminOverview['organizations']; onSaved: () => Promise<unknown> | void; prefill?: DealPrefill | null }) {
   const settings = useLoad(() => commissionSettings());
   const [rates, setRates] = useState<{ owner: string; brand: string; AE: string; SA: string; QA: string } | null>(null);
   const [deal, setDeal] = useState({ organizationId: '', percent: '', note: '' });
@@ -1127,6 +1146,14 @@ function CommissionPanel({ organizations, onSaved }: { organizations: AdminOverv
   const gov = current?.governmentPercent ?? {};
   const shown = rates ?? (current ? { owner: String(current.ownerPercent), brand: String(current.brandPercent), AE: String(gov.AE ?? 0), SA: String(gov.SA ?? 0), QA: String(gov.QA ?? 0) } : { owner: '', brand: '', AE: '', SA: '', QA: '' });
   const picked = organizations.find((o) => o.id === deal.organizationId);
+  // "Set a custom rate" on a custom deal request fills in the company form below.
+  useEffect(() => {
+    if (!prefill) return;
+    setDeal({ organizationId: prefill.organizationId, percent: '', note: prefill.note });
+    setMessage(prefill.organizationId ? '' : t('Pick the company this rate is for. It needs an ORKIVA account first.'));
+    document.getElementById('commission-deal-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // The prefill is rebuilt on every render from the address, so only its values count.
+  }, [prefill?.organizationId, prefill?.note, prefill?.at]);
 
   const run = async (id: string, action: () => Promise<unknown>, done: string) => {
     setBusy(id); setProblem(''); setMessage('');
@@ -1171,7 +1198,7 @@ function CommissionPanel({ organizations, onSaved }: { organizations: AdminOverv
           <td className="py-2 text-end"><button type="button" className="text-[13px] font-semibold text-primary" disabled={busy === d.organizationId} onClick={() => void run(d.organizationId, () => removeCommissionDeal(d.kind, d.organizationId), tf('{name} is back on the standard rate.', { name: d.name }))}>{t('Use standard rate')}</button></td>
         </tr>)}
       </tbody></table></div>}
-      <form className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_2fr_auto] sm:items-end" onSubmit={saveDeal}>
+      <form id="commission-deal-form" className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_2fr_auto] sm:items-end" onSubmit={saveDeal}>
         <label><span className={label}>{t('Company')}</span><select className={field} value={deal.organizationId} onChange={(e) => setDeal({ ...deal, organizationId: e.target.value })} data-testid="select-deal-company">
           <option value="">{t('Pick a company')}</option>
           {organizations.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.kind === 'owner' ? t('screen owner') : t('brand')})</option>)}

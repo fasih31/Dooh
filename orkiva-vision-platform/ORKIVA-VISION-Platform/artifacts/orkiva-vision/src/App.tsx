@@ -3008,6 +3008,14 @@ function Router() {
           )}
         />
         <Route
+          path="/admin/pricing"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="pricing" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
           path="/admin/company-checks"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
