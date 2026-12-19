@@ -28,6 +28,7 @@ const migrations = [
   "0017_screen_media.sql",
   "0018_arabic_place_names.sql",
   "0019_workflows.sql",
+  "0020_custom_deal_requests.sql",
 ] as const;
 
 /**
