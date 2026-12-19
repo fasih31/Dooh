@@ -1,6 +1,9 @@
-import { test, beforeEach } from "node:test";
+import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
-import type { SessionClaims } from "../../auth/session";
+import type { AddressInfo } from "node:net";
+import express from "express";
+import { createSession, rememberIdentity, resolveRequestSession, type DemoIdentity, type SessionClaims } from "../../auth/session";
+import customersRouter from "../../routes/customers";
 import { createMemoryStore, governanceStore, setGovernanceStoreForTests } from "../../governance/store";
 import { GovernanceError, registerScreen, reviewPermit } from "../../governance/service";
 import { setRecordStoreForTests } from "../../marketplace/records";
@@ -221,4 +224,99 @@ test("companies that signed up are on the team's list with their type and people
   assert.equal(rows.find((row) => row.id === owner.session.organizationId)!.type, "owner");
   assert.deepEqual((await customerProfile(team, agency.session.organizationId)).contacts, [{ name: "Sara Khan", email: "sara@agency.example", roles: ["Agency Administrator", "Organization Owner"] }]);
   assert.deepEqual(await scopeOf(agency.session), { level: "none", companyKind: "agency" });
+});
+
+test("the list keeps the page size and the page asked for within bounds", async () => {
+  await market();
+  const first = await listCustomers(team, { sort: "name", pageSize: "2", page: "1" });
+  assert.equal(first.pageSize, 5, "never fewer than 5 rows a page");
+  const last = await listCustomers(team, { page: "999" });
+  assert.equal(last.page, last.pages, "a page past the end shows the last one");
+  const big = await listCustomers(team, { pageSize: "10000" });
+  assert.equal(big.pageSize, 100, "never more than 100 rows a page");
+  // Unknown sorts and filters fall back instead of failing.
+  assert.equal((await listCustomers(team, { sort: "password", dir: "sideways" })).total, 4);
+});
+
+// ------------------------------------------------------------------ the addresses (routes/customers.ts)
+
+const person = (sub: string, role: string, portal: DemoIdentity["portal"], organizationId: string, organizationName: string): DemoIdentity => ({
+  sub, email: `${sub}@demo.example`, name: sub, initials: "X", password: "", role, portal, organizationId, organizationName, homePath: "/",
+});
+function tokenFor(identity: DemoIdentity): string {
+  rememberIdentity(identity);
+  return createSession(identity).token;
+}
+
+const app = express();
+app.use(express.json());
+app.use("/api", resolveRequestSession, customersRouter);
+const server = app.listen(0, "127.0.0.1");
+await new Promise((resolve) => server.once("listening", resolve));
+after(() => server.close());
+const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+async function call(token: string | null, method: "GET" | "POST" | "PUT", path: string, body?: unknown) {
+  const response = await fetch(`${base}${path}`, {
+    method, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const type = response.headers.get("content-type") ?? "";
+  return { status: response.status, type, disposition: response.headers.get("content-disposition") ?? "", body: type.includes("json") ? await response.json() as Record<string, unknown> : await response.text() };
+}
+
+test("the addresses need a session and pick the list from it, never from the request", async () => {
+  await market();
+  assert.equal((await call(null, "GET", "/crm/dashboard")).status, 401);
+  assert.equal((await call(null, "GET", "/crm/customers")).status, 401);
+
+  const marinaToken = tokenFor(person("usr-route-marina", "Publisher Operations User", "publisher", "org-marina", "Marina Media"));
+  // Asking for another company's list in the address changes nothing.
+  for (const query of ["", "?organizationId=org-desert", "?listOwner=org-desert&level=team", "?owner=org-orkiva"]) {
+    const answer = await call(marinaToken, "GET", `/crm/customers${query}`);
+    assert.equal(answer.status, 200, query);
+    assert.deepEqual((answer.body as { rows: Array<{ id: string }> }).rows.map((row) => row.id), ["org-northstar"], query);
+  }
+  // Another owner's customer, or a company that is not a customer at all: not found, nothing about it.
+  const peek = await call(marinaToken, "GET", "/crm/customers/org-harbor");
+  assert.equal(peek.status, 404);
+  assert.ok(!JSON.stringify(peek.body).includes("Harbor"));
+  assert.equal((await call(marinaToken, "POST", "/crm/customers/org-harbor/notes", { body: "peek" })).status, 404);
+
+  // Notes: anyone on the list. Stage and tags: managers only.
+  const note = await call(marinaToken, "POST", "/crm/customers/org-northstar/notes", { body: "Asked about Ramadan slots" });
+  assert.equal(note.status, 201);
+  const stage = await call(marinaToken, "PUT", "/crm/customers/org-northstar", { stage: "key" });
+  assert.equal(stage.status, 403);
+  assert.equal((stage.body as { code: string }).code, "CRM_MANAGERS_ONLY");
+  const bossToken = tokenFor(person("usr-route-marina-boss", "Publisher Administrator", "publisher", "org-marina", "Marina Media"));
+  const saved = await call(bossToken, "PUT", "/crm/customers/org-northstar", { stage: "key", tags: ["VIP"] });
+  assert.equal(saved.status, 200);
+  assert.equal((saved.body as { customer: { stage: string } }).customer.stage, "key");
+  // Northstar never booked Desert's screens here, so Desert can't open it, even by its address.
+  const desertToken = tokenFor(person("usr-route-desert", "Publisher Administrator", "publisher", "org-desert", "Desert Screens"));
+  assert.equal((await call(desertToken, "GET", "/crm/customers/org-northstar")).status, 404, "Northstar never booked Desert's screens");
+
+  // Brands are told they have no list; government offices can't open customer management.
+  const brandToken = tokenFor(person("usr-route-northstar", "Campaign Manager", "advertiser", "org-northstar", "Northstar Retail"));
+  assert.deepEqual((await call(brandToken, "GET", "/crm/dashboard")).body, { level: "none", companyKind: "brand" });
+  const brandList = await call(brandToken, "GET", "/crm/customers");
+  assert.equal(brandList.status, 403);
+  assert.equal((brandList.body as { code: string }).code, "NO_CUSTOMERS");
+  const regulatorToken = tokenFor(person("usr-route-regulator", "Regulator", "compliance", "org-demo-authority", "Demo Advertising Authority"));
+  assert.equal((await call(regulatorToken, "GET", "/crm/dashboard")).status, 403);
+});
+
+test("the team downloads its whole list as a CSV file", async () => {
+  await market();
+  const teamToken = tokenFor(person("usr-route-team", "ORKIVA Platform Administrator", "admin", "org-orkiva", "ORKIVA"));
+  const answer = await call(teamToken, "GET", "/crm/customers?format=csv&type=owner");
+  assert.equal(answer.status, 200);
+  assert.ok(answer.type.startsWith("text/csv"));
+  assert.match(answer.disposition, /^attachment; filename="customers-\d{4}-\d{2}-\d{2}\.csv"$/);
+  const lines = String(answer.body).trim().split("\n");
+  assert.equal(lines.length, 3, "header and the two screen owners");
+  const dashboard = await call(teamToken, "GET", "/crm/dashboard");
+  assert.equal((dashboard.body as { level: string }).level, "team");
+  const profile = await call(teamToken, "GET", "/crm/customers/org-marina");
+  assert.equal(profile.status, 200);
+  assert.equal((profile.body as { customer: { id: string } }).customer.id, "org-marina");
 });
