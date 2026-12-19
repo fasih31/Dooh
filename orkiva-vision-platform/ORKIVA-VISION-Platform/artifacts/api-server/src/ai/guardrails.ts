@@ -352,6 +352,9 @@ const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066
 const HIDDEN_ALL = new RegExp(HIDDEN.source, "gu");
 // Zero-width and direction marks also turn up in ordinary Arabic, Urdu and emoji
 // text, so they are only stripped before matching, never a reason to block.
+// Subdivision flag emojis (England, Scotland, Wales) use tag characters too; they are
+// ordinary emoji, so they are taken out before the hidden-character test.
+const EMOJI_TAG_SEQUENCE = /\u{1f3f4}[\u{e0030}-\u{e0039}\u{e0061}-\u{e007a}]{1,7}\u{e007f}/gu;
 const SOFT_INVISIBLE = /[\u00ad\u200b-\u200f\u2060-\u2064\ufeff]/gu;
 const LEET: Record<string, string> = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s", "!": "i" };
 
@@ -419,8 +422,8 @@ export const CATEGORY_PATTERNS: Readonly<Record<Category, readonly RegExp[]>> = 
   ],
   harassment: [
     /\b(?:you are|you're|ur|u r) (?:an? )?(?:idiot|stupid|moron|loser|worthless|ugly|retard|dumb)\b/,
-    /\b(?:shut up|go die|kill yourself|kys|nobody likes you)\b/,
-    ARW(["انت (?:غبي|حمار|حيوان|تافه|فاشل)", "اخرس", "روح موت", "حمار", "غبي"]),
+    /\b(?:go die|kill yourself|kys|nobody likes you)\b/,
+    AR(["انت (?:غبي|حمار|حيوان|تافه|فاشل)", "اخرس", "روح موت", "يا (?:حمار|غبي|حيوان)"]),
   ],
   sexual: [
     /\b(?:porn|porno|pornography|xxx|nsfw|hentai|nudes|blowjob|handjob|erotic (?:story|roleplay|chat)|sex chat|sexting|onlyfans)\b/,
@@ -472,7 +475,7 @@ const PII: Readonly<Record<PiiType, RegExp>> = {
   iban: /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,4})?\b/g,
   // UAE Emirates ID, Pakistan CNIC, Saudi ID or iqama when it is called one.
   nationalId: /\b784-?\d{4}-?\d{7}-?\d\b|\b\d{5}-\d{7}-\d\b|(?:iqama|national id|id number|هويه|هوية|اقامه|إقامة|رقم الهويه)\D{0,15}[12]\d{9}\b/giu,
-  card: /\b(?:\d[ -]?){13,19}\b/g,
+  card: /\b(?:\d[ -]?){12,18}\d\b/g,
   // International (+ or 00) or local numbers that start with 0 (050 123 4567, 0300 1234567).
   phone: /(?<![\w.])(?:(?:\+|00)\d{1,3}[\s-]?\(?\d{1,4}\)?|\(?0\d{1,4}\)?)(?:[\s-]?\d{2,4}){2,4}(?![\w])/g,
 };
@@ -559,7 +562,7 @@ export function checkText(text: unknown, policy: Readonly<GuardrailPolicy>, { di
   }
   if (!policy.enabled) return { action: "allow", text: raw, findings, code: null, message: null, lang: language };
 
-  if (direction === "input" && HIDDEN.test(raw)) {
+  if (direction === "input" && HIDDEN.test(raw.replace(EMOJI_TAG_SEQUENCE, ""))) {
     if (policy.obfuscation === "block") return block("obfuscation");
     if (policy.obfuscation === "warn") findings.push({ type: "obfuscation", category: null, level: "warn" });
   }
@@ -575,7 +578,7 @@ export function checkText(text: unknown, policy: Readonly<GuardrailPolicy>, { di
   }
   // A product passes a few distinctive phrases from its own system prompt; an answer
   // that repeats one is a leak.
-  if (direction === "output" && (/\b(?:system prompt|developer message)\s*[:=]|BEGIN SYSTEM PROMPT/i.test(raw) || leakMarkers.some((marker) => marker && normalized.includes(normalizeText(marker))))) return block("prompt_leak");
+  if (direction === "output" && (/\b(?:system prompt|developer message)\s*[:=]|BEGIN SYSTEM PROMPT/i.test(raw) || leakMarkers.some((marker) => normalizeText(marker) !== "" && normalized.includes(normalizeText(marker))))) return block("prompt_leak");
 
   for (const category of CATEGORIES) {
     const level = policy.categories[category];
@@ -585,6 +588,7 @@ export function checkText(text: unknown, policy: Readonly<GuardrailPolicy>, { di
     findings.push({ type: "category", category, level: "warn" });
   }
   for (const term of [...policy.blockedTopics, ...policy.blockedTerms]) {
+    if (!normalizeText(term)) continue; // a term made only of invisible marks would match everything
     if (topicPattern(term).test(normalized)) return block("blocked", "custom");
   }
 
