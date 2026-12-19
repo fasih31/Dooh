@@ -246,6 +246,8 @@ export type Ticket = {
   category?: TicketCategory; priority?: TicketPriority; assignee?: { id: string; name: string } | null; context?: TicketContext;
   guest?: { name: string; email: string; organization: string; contactRequestId: string };
   history?: Array<{ at: string; by: string; from: 'team' | 'customer'; field: 'status' | 'priority' | 'assignee'; to: string }>;
+  /** The help chat sent with "Talk to a person". */
+  chat?: Array<{ from: 'person' | 'assistant'; text: string }>;
 };
 export const helpArticles = () => request<{ articles: HelpArticle[] }>('/api/market/help');
 export const askSupport = (question: string) => post<SupportAnswer>('/api/market/support/ask', { question });
@@ -257,7 +259,7 @@ export const listTickets = (status?: string, filter: TicketFilter = {}) => {
   const text = query.toString();
   return request<{ tickets: Array<Stored<Ticket>> }>(`/api/market/tickets${text ? `?${text}` : ''}`);
 };
-export const openTicket = (subject: string, message: string, extra: { category?: TicketCategory; context?: TicketContext } = {}) => post<Stored<Ticket>>('/api/market/tickets', { subject, message, ...extra });
+export const openTicket = (subject: string, message: string, extra: { category?: TicketCategory; context?: TicketContext; chat?: Ticket['chat'] } = {}) => post<Stored<Ticket>>('/api/market/tickets', { subject, message, ...extra });
 export const updateTicket = (id: string, change: { status?: TicketStatus; priority?: TicketPriority; assignee?: string }) =>
   request<Stored<Ticket>>(`/api/market/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(change) });
 export const supportAgents = () => request<{ agents: Array<{ id: string; name: string }> }>('/api/market/support/agents');

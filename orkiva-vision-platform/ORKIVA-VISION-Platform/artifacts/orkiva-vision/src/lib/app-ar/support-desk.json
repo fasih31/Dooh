@@ -77,5 +77,7 @@
   "This request is still open": "هذا الطلب ما زال مفتوحًا",
   "Pick someone on the ORKIVA team": "اختر شخصًا من فريق ORKIVA",
   "Only the ORKIVA team can see this": "لا يرى هذا إلا فريق ORKIVA",
-  "Messages from the website are for the ORKIVA team": "رسائل الموقع لفريق ORKIVA فقط"
+  "Messages from the website are for the ORKIVA team": "رسائل الموقع لفريق ORKIVA فقط",
+  "Chat before this ticket ({n})": "المحادثة قبل هذه التذكرة ({n})",
+  "Help assistant": "مساعد المساعدة"
 }

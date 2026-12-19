@@ -1,8 +1,8 @@
 import { lh, siteLang, t, tf } from "@/lib/site-lang";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
-import { ArrowRight, BookOpen, Building2, Landmark, LifeBuoy, Megaphone, MessageCircle, Monitor, Search, ShieldCheck, ThumbsDown, ThumbsUp, Users, Wrench } from "lucide-react";
-import { answerQuestion, faqsFor, guidesFor, guidesUpdatedFor, isOwnPage, searchHelp, type Guide, type SupportAnswer } from "@/lib/support-answer";
+import { ArrowRight, BookOpen, Building2, Headphones, Landmark, LifeBuoy, Mail, Megaphone, MessageCircle, Monitor, Play, Search, ShieldCheck, ThumbsDown, ThumbsUp, Users, Wrench } from "lucide-react";
+import { answerQuestion, faqsFor, guidesFor, guidesUpdatedFor, isOwnPage, searchHelp, sectionQuestions, videoOf, type Guide, type GuideVideo, type SupportAnswer } from "@/lib/support-answer";
 import { track } from "@/lib/analytics";
 
 /* Public Guides and Support pages. Everything here comes from lib/guides.json. */
@@ -66,6 +66,50 @@ function HelpSearch() {
 }
 
 /**
+ * A short how-to video, only when the guide gives one (files live in
+ * public/help-videos). Nothing loads until the reader presses play.
+ */
+function HelpVideo({ video, title }: { video: GuideVideo; title: string }) {
+  const minutes = video.durationSec ? Math.max(1, Math.round(video.durationSec / 60)) : 0;
+  return (
+    <figure className="sx-guide-video" data-testid="guide-video">
+      <video controls preload="none" src={video.src} poster={video.poster} aria-label={tf("Video: {title}", { title })} />
+      <figcaption><Play size={14} aria-hidden /> {minutes ? tf("Video, about {n} min", { n: minutes }) : t("Video")}</figcaption>
+    </figure>
+  );
+}
+
+/** The topics people ask about most, as [guide, section]. Titles come from the guides, in the reader's language. */
+const POPULAR: Array<[string, string]> = [
+  ["help-and-account", "sign-up"], ["brands", "find"], ["brands", "book"], ["help-and-account", "bills"], ["brands", "my-ads"],
+  ["help-and-account", "ad-refused"], ["screen-owners", "add"], ["screen-owners", "player"], ["help-and-account", "reset-password"], ["help-and-account", "get-help"],
+];
+
+function popularTopics(lang: "en" | "ar") {
+  const list = guidesFor(lang);
+  return POPULAR.flatMap(([guideId, sectionId]) => {
+    const guide = list.find((item) => item.id === guideId);
+    const section = guide?.sections.find((item) => item.id === sectionId);
+    return guide && section ? [{ href: `${guide.path}#${section.id}`, label: section.title }] : [];
+  });
+}
+
+/** The ways to a person, at the end of the help pages. */
+function StillNeedHelp() {
+  return (
+    <section className="sx-help-contact" data-testid="help-still-need">
+      <h2>{t("Still need help?")}</h2>
+      <div className="sx-help-contact-grid">
+        <Link href={lh("/support")} className="sx-help-contact-card"><MessageCircle size={18} aria-hidden /><strong>{t("Ask the support assistant")}</strong><span>{t("Answers from these guides, in English or Arabic.")}</span></Link>
+        <Link href="/help" className="sx-help-contact-card"><Headphones size={18} aria-hidden /><strong>{t("Open a ticket")}</strong><span>{t("Signed in? A person from the ORKIVA team replies in Help, and you get an email.")}</span></Link>
+        <Link href={lh("/contact")} className="sx-help-contact-card"><Mail size={18} aria-hidden /><strong>{t("Send us a message")}</strong><span>{t("No account yet? A person replies by email.")}</span></Link>
+      </div>
+      <p>{t("You can also press Ask in the bottom corner of any page and choose Talk to a person.")}</p>
+    </section>
+  );
+}
+
+/**
  * "Was this helpful?" under a guide, and a way to a person. The answer goes to
  * site analytics only where it's switched on and the visitor agreed.
  */
@@ -96,11 +140,18 @@ export function GuidesIndexPage() {
     <section className="sx-section">
       <div className="sx-wrap">
         <header className="sx-head sx-doc-head">
-          <span className="sx-eyebrow">{t("Guides")}</span>
-          <h1>{t("How to use ORKIVA VISION")}</h1>
-          <p>{t("Step-by-step guides for each kind of user. Pick yours.")}</p>
+          <span className="sx-eyebrow">{t("Help center")}</span>
+          <h1>{t("How can we help?")}</h1>
+          <p>{t("Step-by-step guides and answers for each kind of user. Search, or pick yours.")}</p>
         </header>
         <HelpSearch />
+        <nav className="sx-help-popular" aria-label={t("Popular topics")} data-testid="help-popular">
+          <span>{t("Popular topics")}</span>
+          <div className="sx-assist-chips">
+            {popularTopics(siteLang()).map((topic) => <OwnLink key={topic.href} href={lh(topic.href)}>{t(topic.label)}</OwnLink>)}
+          </div>
+        </nav>
+        <h2 className="sx-help-h2">{t("Guides for every role")}</h2>
         <div className="sx-guide-grid">
           {guidesFor(siteLang()).map((guide) => {
             const Icon = guideIcons[guide.id] ?? BookOpen;
@@ -115,11 +166,49 @@ export function GuidesIndexPage() {
             );
           })}
         </div>
-        <p className="sx-guide-foot">
-          {t("Can't find it?")} <Link href={lh("/support")}>{t("Ask the support assistant")}</Link> {t("or")} <Link href={lh("/contact")}>{t("contact a person")}</Link>.
-        </p>
+        <h2 className="sx-help-h2">{t("Common questions")}</h2>
+        <div className="sx-qa" data-testid="help-common-questions">
+          {faqsFor(siteLang()).slice(0, 8).map((faq) => (
+            <details key={faq.id}>
+              <summary>{t(faq.q)}</summary>
+              <p>{t(faq.a)} <OwnLink href={lh(faq.link)}>{t("Read more")}</OwnLink></p>
+            </details>
+          ))}
+        </div>
+        <p className="sx-guide-foot"><Link href={lh("/support#questions")}>{t("See all common questions")}</Link></p>
+        <StillNeedHelp />
       </div>
     </section>
+  );
+}
+
+/** Under a section's steps: its video, the pages it's about and the questions asked about it. */
+function SectionExtras({ guide, section }: { guide: Guide; section: Guide["sections"][number] }) {
+  const video = videoOf(section);
+  const links = (section.links ?? []).filter((link) => isOwnPage(link.href));
+  const questions = sectionQuestions(guide, section, siteLang());
+  return (
+    <>
+      {video && <HelpVideo video={video} title={t(section.title)} />}
+      {links.length > 0 && (
+        <p className="sx-guide-links">
+          {links.map((link) => <Link key={link.href} href={lh(link.href)} className="sx-guide-go">{t(link.label)} <ArrowRight size={13} aria-hidden /></Link>)}
+        </p>
+      )}
+      {questions.length > 0 && (
+        <div className="sx-guide-faq" data-testid={`guide-faq-${section.id}`}>
+          <h3>{t("Questions about this")}</h3>
+          <div className="sx-qa">
+            {questions.map((faq) => (
+              <details key={faq.id}>
+                <summary>{t(faq.q)}</summary>
+                <p>{t(faq.a)}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -143,6 +232,7 @@ export function GuidePage({ guide }: { guide: Guide }) {
             <p>{t(guide.summary)}</p>
             <p className="sx-doc-date">{t("Last updated")} {guidesUpdatedFor(siteLang())}</p>
           </header>
+          {videoOf(guide) && <HelpVideo video={videoOf(guide)!} title={t(guide.title)} />}
           <div className="sx-doc">
             {guide.sections.map((section, index) => (
               <section key={section.id} id={section.id} className="sx-doc-part sx-guide-part">
@@ -156,10 +246,26 @@ export function GuidePage({ guide }: { guide: Guide }) {
                     {section.tips.map((tip) => <li key={tip}>{t(tip)}</li>)}
                   </ul>
                 )}
+                <SectionExtras guide={guide} section={section} />
               </section>
             ))}
           </div>
           <WasThisHelpful guideId={guide.id} />
+          <nav className="sx-help-related" aria-label={t("Other guides")} data-testid="guide-related">
+            <h2>{t("Other guides")}</h2>
+            <div className="sx-guide-grid is-compact">
+              {guidesFor(siteLang()).filter((other) => other.id !== guide.id).slice(0, 3).map((other) => {
+                const Icon = guideIcons[other.id] ?? BookOpen;
+                return (
+                  <Link key={other.id} className="sx-guide-card" href={lh(other.path)}>
+                    <span className="sx-guide-icon" aria-hidden><Icon size={18} /></span>
+                    <strong>{t(other.title)}</strong>
+                    <span className="sx-guide-summary">{t(other.summary)}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </nav>
           <div className="sx-guide-next">
             <Link className="pg-button sx-btn" href={lh("/create-account")}>{t("Get started")} <ArrowRight size={16} /></Link>
             <Link className="sx-link" href={lh("/support")}>{t("Still stuck? Ask support")} <ArrowRight size={15} /></Link>

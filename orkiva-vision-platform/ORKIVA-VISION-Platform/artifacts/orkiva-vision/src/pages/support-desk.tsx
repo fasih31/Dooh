@@ -70,6 +70,16 @@ function ContextLine({ context }: { context?: TicketContext }) {
   </div>;
 }
 
+/** The help chat the person had before asking for a person, when they sent it with the ticket. */
+function ChatBefore({ ticket }: { ticket: Stored<Ticket> }) {
+  const chat = ticket.data.chat ?? [];
+  if (!chat.length) return null;
+  return <details className="mt-2 rounded-lg border border-border px-3 py-2 text-[13px]" data-testid="ticket-chat">
+    <summary className="cursor-pointer font-semibold text-muted-foreground">{tf('Chat before this ticket ({n})', { n: chat.length })}</summary>
+    <ul className="mt-2 space-y-1.5">{chat.map((line, index) => <li key={index} className="whitespace-pre-wrap"><span className="font-semibold">{line.from === 'person' ? ticket.data.createdBy.name : t('Help assistant')}:</span> {line.text}</li>)}</ul>
+  </details>;
+}
+
 function Messages({ ticket }: { ticket: Stored<Ticket> }) {
   return <div className="mt-3 space-y-2">{ticket.data.messages.map((m, index) => (
     <div key={index} className={`rounded-lg p-2.5 ${m.from === 'team' ? 'bg-primary/8' : 'bg-muted'}`}>
@@ -112,6 +122,7 @@ function CustomerTicket({ ticket, onChange }: { ticket: Stored<Ticket>; onChange
     </div>
     <div className="mt-1 text-[12px] text-muted-foreground">{t('Ticket')} <span className="font-mono">{ticket.id}</span>{ticket.data.category ? ` · ${t(CATEGORY_NAMES[ticket.data.category])}` : ''}</div>
     <ContextLine context={ticket.data.context} />
+    <ChatBefore ticket={ticket} />
     <Messages ticket={ticket} />
     <Problem text={error} />
     {status === 'closed'
@@ -262,6 +273,7 @@ function TeamTicket({ ticket, agents, onChange }: { ticket: Stored<Ticket>; agen
         </select>
       </label>
     </div>
+    <ChatBefore ticket={ticket} />
     <Messages ticket={ticket} />
     {(ticket.data.history?.length ?? 0) > 0 && <details className="mt-2 text-[12px] text-muted-foreground">
       <summary className="cursor-pointer">{t('Changes')}</summary>
