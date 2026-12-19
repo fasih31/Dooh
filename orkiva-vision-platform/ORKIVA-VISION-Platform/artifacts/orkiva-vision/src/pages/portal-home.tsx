@@ -27,6 +27,7 @@ import { Link } from "wouter";
 import { t, tf } from "@/lib/site-lang";
 import { AccessDenied } from "@/components/portal-shell";
 import { AiLearned } from "@/components/ai-learned";
+import { GuardrailsSection } from "@/components/guardrails-section";
 import { getScreenOS, type ScreenOSState } from "@/lib/screenos-client";
 import {
   useWorkspace,
@@ -1532,6 +1533,12 @@ export function PortalHome({
       {expectedPortal === "ai-admin" && (
         <div className="mb-5">
           <AiLearned testId="ai-control-learned" />
+        </div>
+      )}
+
+      {expectedPortal === "ai-admin" && (
+        <div className="mb-5">
+          <GuardrailsSection testId="ai-control-guardrails" />
         </div>
       )}
 

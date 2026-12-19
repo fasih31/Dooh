@@ -1,4 +1,4 @@
--- Custom deal requests from the public pricing page, kept as marketplace records
+-- Custom deal requests from the public pricing page (runs after 0022, which rewrites the kind list), kept as marketplace records
 -- of kind 'deal_request'. The pricing page itself is a 'setting' record, so it
 -- needs no change here.
 --
@@ -29,5 +29,5 @@ BEGIN
 END $$;
 
 INSERT INTO orkiva_schema_migrations(version)
-VALUES ('0020_custom_deal_requests')
+VALUES ('0023_custom_deal_requests')
 ON CONFLICT DO NOTHING;
