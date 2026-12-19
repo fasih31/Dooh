@@ -40,6 +40,7 @@ import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
 import { AmbientBackground } from "@/components/motion";
 import { HomePage } from "./site-home";
 import { ControlRoom } from "./site-showcase";
+import { PricingPage } from "./site-pricing";
 
 /**
  * The public website, one design system:
@@ -649,73 +650,6 @@ function TrustPage() {
             [Wallet, "Nothing if refused", "No charge when an ad is turned down."],
             [Layers3, "Owners paid fairly", "Payout after every booking."],
             [BarChart3, "Every play counted", "Results you can check per screen."],
-          ]}
-        />
-      </Section>
-    </>
-  );
-}
-
-function PricingPage() {
-  const plans: Array<{ who: string; price: string; note: string; points: string[]; cta: [string, string]; featured?: boolean }> = [
-    {
-      who: "Brands",
-      price: "Free to join",
-      note: "Pay per booking",
-      points: ["Screen's daily price", "Small service fee", "VAT shown up front"],
-      cta: ["Start advertising", "/create-account"],
-      featured: true,
-    },
-    {
-      who: "Agencies",
-      price: "Free to join",
-      note: "Pay per client booking",
-      points: ["Same prices as brands", "All clients in one login", "Book for any client"],
-      cta: ["Create an agency account", "/create-account?as=agency"],
-    },
-    {
-      who: "Screen owners",
-      price: "Free to list",
-      note: "Commission per booking",
-      points: ["You set the daily price", "Brands pay up front", "Payout after each booking"],
-      cta: ["List your screens", "/create-account?as=publisher"],
-    },
-  ];
-  return (
-    <>
-      <section className="sx-hero is-plain ox-ambient-host">
-        <AmbientBackground />
-        <div className="sx-wrap sx-head is-center">
-          <span className="sx-eyebrow">{t("Pricing")}</span>
-          <h1>{t("Free to join.")} <em>{t("Pay per booking.")}</em></h1>
-          <p className="sx-lead">{t("You see the full price before you send anything.")}</p>
-        </div>
-      </section>
-      <section className="sx-section is-tight" id="plans">
-        <div className="sx-wrap sx-plans">
-          {plans.map((plan) => (
-            <article key={plan.who} className={plan.featured ? "is-featured" : ""}>
-              <span className="sx-plan-who">{t(plan.who)}</span>
-              <h3>{t(plan.price)}</h3>
-              <p>{t(plan.note)}</p>
-              <ul className="sx-checks">
-                {plan.points.map((point) => (
-                  <li key={point}><Check size={18} /> {t(point)}</li>
-                ))}
-              </ul>
-              <Link className={plan.featured ? "pg-button sx-btn" : "sx-btn-quiet"} href={lh(plan.cta[1])}>
-                {t(plan.cta[0])} <ArrowRight size={15} />
-              </Link>
-            </article>
-          ))}
-        </div>
-      </section>
-      <Section eyebrow={t("Questions")} title={t("Good to know")} tint side id="faq">
-        <Questions
-          items={[
-            ["What does a screen cost?", "Each owner sets a daily price. You see it on the map."],
-            ["What if my ad is refused?", "You pay nothing."],
-            ["When do I pay?", "After approval, before your start date."],
           ]}
         />
       </Section>

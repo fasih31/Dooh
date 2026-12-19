@@ -16,6 +16,7 @@ import { track } from '@/lib/analytics';
 import { fmtDate } from '@/lib/dates';
 import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
 import { EmailSettings } from '@/components/email-admin';
+import { DealRequestsPanel, PricingPageEditor, dealPrefillFor, type DealPrefill } from '@/pages/pricing-admin';
 
 const day = (iso: string) => fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB');
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : t('Something went wrong'));
@@ -915,6 +916,7 @@ export function AdminOverviewPage() {
   const note = (id: string) => notes[id] ?? '';
   const setNoteFor = (id: string, value: string) => setNotes((all) => ({ ...all, [id]: value }));
   const [picked, setPicked] = useState<string | null>(null);
+  const [dealPrefill, setDealPrefill] = useState<DealPrefill | null>(null);
 
   return <Page testId="admin-overview" title={t('Admin')} intro={t('Screens, bookings, money and people.')}>
     <Problem text={data.error || problem} />
@@ -993,7 +995,11 @@ export function AdminOverviewPage() {
 
         <CreditNotesPanel />
 
-        <CommissionPanel organizations={data.data.organizations} onSaved={data.refresh} />
+        <CommissionPanel organizations={data.data.organizations} onSaved={data.refresh} prefill={dealPrefill} />
+
+        <PricingPageEditor />
+
+        <DealRequestsPanel onSetRate={(row) => setDealPrefill(dealPrefillFor(row, data.data!.organizations))} />
 
         <PartnersPanel />
 
@@ -1082,7 +1088,7 @@ function CreditNotesPanel() {
 }
 
 /** The team sets what ORKIVA keeps from owners and adds for brands, and gives one company its own rate. */
-function CommissionPanel({ organizations, onSaved }: { organizations: AdminOverview['organizations']; onSaved: () => Promise<unknown> | void }) {
+function CommissionPanel({ organizations, onSaved, prefill }: { organizations: AdminOverview['organizations']; onSaved: () => Promise<unknown> | void; prefill?: DealPrefill | null }) {
   const settings = useLoad(() => commissionSettings());
   const [rates, setRates] = useState<{ owner: string; brand: string; AE: string; SA: string; QA: string } | null>(null);
   const [deal, setDeal] = useState({ organizationId: '', percent: '', note: '' });
@@ -1093,6 +1099,13 @@ function CommissionPanel({ organizations, onSaved }: { organizations: AdminOverv
   const gov = current?.governmentPercent ?? {};
   const shown = rates ?? (current ? { owner: String(current.ownerPercent), brand: String(current.brandPercent), AE: String(gov.AE ?? 0), SA: String(gov.SA ?? 0), QA: String(gov.QA ?? 0) } : { owner: '', brand: '', AE: '', SA: '', QA: '' });
   const picked = organizations.find((o) => o.id === deal.organizationId);
+  // "Set a custom rate" on a custom deal request fills in the company form below.
+  useEffect(() => {
+    if (!prefill) return;
+    setDeal({ organizationId: prefill.organizationId, percent: '', note: prefill.note });
+    setMessage(prefill.organizationId ? '' : t('Pick the company this rate is for. It needs an ORKIVA account first.'));
+    document.getElementById('commission-deal-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [prefill]);
 
   const run = async (id: string, action: () => Promise<unknown>, done: string) => {
     setBusy(id); setProblem(''); setMessage('');
@@ -1137,7 +1150,7 @@ function CommissionPanel({ organizations, onSaved }: { organizations: AdminOverv
           <td className="py-2 text-end"><button type="button" className="text-[13px] font-semibold text-primary" disabled={busy === d.organizationId} onClick={() => void run(d.organizationId, () => removeCommissionDeal(d.kind, d.organizationId), tf('{name} is back on the standard rate.', { name: d.name }))}>{t('Use standard rate')}</button></td>
         </tr>)}
       </tbody></table></div>}
-      <form className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_2fr_auto] sm:items-end" onSubmit={saveDeal}>
+      <form id="commission-deal-form" className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_2fr_auto] sm:items-end" onSubmit={saveDeal}>
         <label><span className={label}>{t('Company')}</span><select className={field} value={deal.organizationId} onChange={(e) => setDeal({ ...deal, organizationId: e.target.value })} data-testid="select-deal-company">
           <option value="">{t('Pick a company')}</option>
           {organizations.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.kind === 'owner' ? t('screen owner') : t('brand')})</option>)}
