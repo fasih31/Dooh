@@ -1,6 +1,6 @@
 # ORKIVA VISION: common questions
 
-Last updated 13 December 2026.
+Last updated 19 December 2026.
 
 ## What is ORKIVA VISION?
 
@@ -28,7 +28,7 @@ More: https://digital.orkiva.io/guides/brands#start
 
 ## I didn't get the confirmation email.
 
-Check your spam folder first. The link works for a limited time; on the sign-in page you can ask for a new one. If it still doesn't arrive, contact us.
+Check your spam folder first. The link works for 24 hours; on the sign-in page you can ask for a new one. If it still doesn't arrive, contact us.
 
 More: https://digital.orkiva.io/contact
 
@@ -130,7 +130,7 @@ More: https://digital.orkiva.io/security
 
 ## How do I talk to a person?
 
-Use the contact form and the ORKIVA team replies by email. If you already have an account, send a ticket from Help after signing in.
+Press Talk to a person in the help chat, or use the contact form, and the ORKIVA team replies by email. If you have an account, sign in first: your chat then goes to the team as a ticket you can follow in Help.
 
 More: https://digital.orkiva.io/contact
 
@@ -145,3 +145,39 @@ More: https://digital.orkiva.io/guides/brands
 Add your website when you book. Each screen gets its own QR code and short link. Scans are counted per screen once the ad is approved, each phone once every 30 minutes, and bots are left out. No personal data is kept.
 
 More: https://digital.orkiva.io/guides/brands
+
+## My payment didn't go through.
+
+If Bills says the payment was declined, nothing was charged: check with your bank and press Pay again. If online payment isn't switched on yet, pay by bank transfer with the bill number as the reference, and the ORKIVA team marks it paid.
+
+More: https://digital.orkiva.io/guides/help-and-account#payment-failed
+
+## My ad was refused. What now?
+
+Open the ad in Your ads and read the reviewer's note. Press Fix and send again, change what the note asks for, and send it. A refused ad costs nothing.
+
+More: https://digital.orkiva.io/guides/help-and-account#ad-refused
+
+## How do I get my VAT number on invoices?
+
+In Bills, press Your company's tax details and add your registered company name, VAT number and address for each country where you're registered. Invoices issued after you save show them; invoices already issued don't change.
+
+More: https://digital.orkiva.io/guides/help-and-account#bills
+
+## Can I download or delete my data?
+
+Yes. Open Settings, then Privacy and security. Download gives you what we keep about your account. Delete account removes your account and personal data within 30 days; invoices are kept as long as the law asks.
+
+More: https://digital.orkiva.io/guides/help-and-account#privacy
+
+## Where do I see my support request?
+
+Sign in and open Help. Your company's requests are listed there with where each one stands, and you get an email when the ORKIVA team replies.
+
+More: https://digital.orkiva.io/guides/help-and-account#get-help
+
+## I can't sign in.
+
+Check the email address, then use Forgot password on the sign-in page if you need a new password. After several wrong tries, signing in pauses for 15 minutes. If you haven't confirmed your email yet, ask for a new link on the sign-in page.
+
+More: https://digital.orkiva.io/guides/help-and-account#cant-sign-in

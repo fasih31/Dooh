@@ -13,6 +13,7 @@ import { ApprovalEta } from '@/components/approval-meter';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate } from '@/lib/dates';
 import { placeName } from '@/lib/place-names';
+import { GetHelpLink } from '@/components/get-help';
 
 /**
  * "Campaigns" for a brand is simply the ads they sent through the marketplace:
@@ -170,6 +171,7 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     {s.status === 'approved' && ad.invoice?.status === 'paid' && <Pacing submissionId={s.id} />}
     {s.status === 'approved' && <Measure submissionId={s.id} />}
     <CancelAd ad={ad} onDone={refresh} />
+    <GetHelpLink topic={s.status === 'refused' ? 'approval' : ad.invoice?.status === 'due' ? 'payment' : 'booking'} refId={s.id} label="A question about this ad? Get help" />
   </div>;
 }
 

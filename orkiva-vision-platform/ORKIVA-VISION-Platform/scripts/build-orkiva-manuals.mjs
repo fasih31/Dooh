@@ -18,6 +18,10 @@ for (const guide of content.guides) {
     if (section.intro) lines.push(section.intro, "");
     section.steps.forEach((step, n) => lines.push(`${n + 1}. ${step}`));
     if (section.tips?.length) { lines.push("", "Good to know:", ""); section.tips.forEach((tip) => lines.push(`- ${tip}`)); }
+    if (section.video?.src) lines.push("", `Video: ${site}${section.video.src}`);
+    if (section.links?.length) lines.push("", `Go to: ${section.links.map((link) => `[${link.label}](${site}${link.href})`).join(", ")}`);
+    const questions = [...(section.faqs ?? []), ...content.faq.filter((item) => item.link === `${guide.path}#${section.id}`)];
+    if (questions.length) { lines.push("", "Questions:", ""); questions.forEach((item) => lines.push(`- **${item.q}** ${item.a}`)); }
   });
   lines.push("", "## Need help?", "", `Ask the support assistant at ${site}/support, or send a message at ${site}/contact and a person will reply by email.`, "");
   await writeFile(resolve(out, `${guide.id}.md`), lines.join("\n"), "utf8");

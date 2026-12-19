@@ -39,6 +39,7 @@ import {
 import { Link, useLocation } from "wouter";
 import { useWorkspace, type PortalId } from "@/lib/workspace-context";
 import { AskOrkiva } from "@/components/ask-orkiva";
+import { SiteChat } from "@/components/site-chat";
 import { navigationFor, spaceNames } from "@/components/space-nav";
 import { spaceOf } from "@/lib/market-client";
 
@@ -426,6 +427,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
         </button>
       </nav>
       <AskOrkiva open={askOpen} onClose={closeAsk} space={space} rtl={rtl} />
+      {/* The help chat, with a way to a person. The ORKIVA team answers tickets in its own inbox, so it has none. */}
+      {session && space !== "team" && <SiteChat key={language} variant="app" />}
       {profileOpen && (
         <div
           className="fixed inset-0 z-[75] flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm"

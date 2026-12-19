@@ -102,10 +102,48 @@ export function notifyPayout(payout: StoredRecord<Payout>) {
     .map((to) => emails.payoutDecided(to, payout.data.amountAed, payout.status === "paid", payout.data.decision?.note ?? "", payout.data.decision?.reference, payout.data.currency)));
 }
 
+/** The person who asked: the email on their account now, or the one they had when they asked. Website guests are answered outside the app. */
+async function requesterOf(ticket: StoredRecord<Ticket>): Promise<string | null> {
+  if (ticket.data.guest) return null;
+  return (await emailOfIdentity(ticket.data.createdBy.id).catch(() => null)) ?? ticket.data.createdBy.email ?? null;
+}
+
+/** The ORKIVA team's support address (ORKIVA_ADMIN_EMAIL), and whoever on the team has the ticket. */
+async function supportTeamFor(ticket: StoredRecord<Ticket>): Promise<string[]> {
+  const to = new Set<string>();
+  const inbox = String(process.env["ORKIVA_ADMIN_EMAIL"] ?? "").trim().toLowerCase();
+  if (inbox) to.add(inbox);
+  if (ticket.data.assignee) {
+    const assignee = await emailOfIdentity(ticket.data.assignee.id).catch(() => null);
+    if (assignee) to.add(assignee.toLowerCase());
+  }
+  return [...to];
+}
+
 export function notifyTicketReply(ticket: StoredRecord<Ticket>, reply: string) {
   return send(async () => {
-    const to = await emailOfIdentity(ticket.data.createdBy.id);
+    const to = await requesterOf(ticket);
     return to ? [emails.ticketReply(to, ticket.data.subject, reply)] : [];
+  });
+}
+
+/** The team hears about every new ticket. */
+export function notifyTicketOpened(ticket: StoredRecord<Ticket>) {
+  return send(async () => (await supportTeamFor(ticket)).map((to) => emails.ticketOpened(to, ticket.id, ticket.data.subject, ticket.data.organizationName, ticket.data.createdBy.name, ticket.data.messages[0]?.text ?? "", ticket.data.context, ticket.data.chat?.length ?? 0)));
+}
+
+/** The team hears when the person who asked writes again, or reopens a finished ticket. */
+export function notifyTicketCustomerMessage(ticket: StoredRecord<Ticket>, text: string, reopened: boolean) {
+  return send(async () => (await supportTeamFor(ticket)).map((to) => emails.ticketCustomerMessage(to, ticket.id, ticket.data.subject, ticket.data.organizationName, ticket.data.createdBy.name, text, reopened)));
+}
+
+/** The person who asked hears when the team moves their ticket along. A reply sends its own email. */
+export function notifyTicketStatus(ticket: StoredRecord<Ticket>, status: string) {
+  return send(async () => {
+    if (status === "answered") return [];
+    const to = await requesterOf(ticket);
+    const email = to ? emails.ticketStatus(to, ticket.data.subject, status) : null;
+    return email ? [email] : [];
   });
 }
 

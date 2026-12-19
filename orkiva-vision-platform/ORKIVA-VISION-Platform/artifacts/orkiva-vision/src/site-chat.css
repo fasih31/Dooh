@@ -59,3 +59,29 @@
 }
 @media (prefers-reduced-motion: reduce) { .sc-panel, .sc-spin { animation: none; } .sc-launcher { transition: none; } }
 @media print { .sc-root { display: none; } }
+
+/* Talk to a person, beside Close. */
+.sc-head-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.sc-person { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #e4e4e7; border-radius: 999px; background: none; color: inherit; padding: 6px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.sc-person:hover { border-color: var(--pg-violet, #6a4dff); color: var(--pg-violet, #6a4dff); }
+.sc-handoff select { width: 100%; border: 1px solid #e4e4e7; border-radius: 10px; background: #fff; color: inherit; padding: 9px 11px; font: inherit; }
+.sc-note.is-quiet { display: flex; align-items: center; gap: 6px; background: #f4f4f6; color: #52525b; }
+.pg-site.is-dark .sc-person, .pg-site.is-dark .sc-handoff select { border-color: #33333f; background: transparent; }
+.pg-site.is-dark .sc-note.is-quiet { background: #23232d; color: #d4d4d8; }
+
+/* Inside the app: follows the app's own dark mode, and sits above the phone tab bar. */
+.dark .sc-root.is-app .sc-panel { border-color: #2a2a35; background: #15151c; color: #f4f4f5; }
+.dark .sc-root.is-app .sc-head, .dark .sc-root.is-app .sc-form, .dark .sc-root.is-app .sc-handoff { border-color: #2a2a35; }
+.dark .sc-root.is-app .sc-head span, .dark .sc-root.is-app .sc-fine, .dark .sc-root.is-app .sc-handoff p, .dark .sc-root.is-app .sc-empty p { color: #a1a1aa; }
+.dark .sc-root.is-app .sc-a, .dark .sc-root.is-app .sc-icon, .dark .sc-root.is-app .sc-note.is-quiet { background: #23232d; color: inherit; }
+.dark .sc-root.is-app .sc-chips button, .dark .sc-root.is-app .sc-quiet, .dark .sc-root.is-app .sc-person { border-color: #33333f; background: transparent; }
+.dark .sc-root.is-app .sc-handoff input, .dark .sc-root.is-app .sc-handoff textarea, .dark .sc-root.is-app .sc-handoff select, .dark .sc-root.is-app .sc-form input { border-color: #33333f; background: #1c1c25; }
+.dark .sc-root.is-app .sc-send { background: #f4f4f5; color: #18181b; }
+.sc-root.is-app { z-index: 40; }
+@media (max-width: 767px) {
+  .sc-root.is-app { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .sc-root.is-app .sc-panel { max-height: calc(100vh - 180px); }
+}
+@media (max-width: 639px) {
+  .sc-person { padding: 6px 8px; }
+}
