@@ -322,10 +322,11 @@ export const emails = {
     ]);
   },
   /** To the ORKIVA team: a new support ticket. */
-  ticketOpened(to: string, ticketId: string, subject: string, organization: string, requester: string, message: string, context?: { page?: string; ref?: string }) {
+  ticketOpened(to: string, ticketId: string, subject: string, organization: string, requester: string, message: string, context?: { page?: string; ref?: string }, chatLines = 0) {
     const rows: Array<[string, string]> = [["Ticket", oneLine(ticketId, 40)], ["Company", oneLine(organization, 120)], ["From", oneLine(requester, 80)]];
     if (context?.page) rows.push(["Asked from", oneLine(context.page, 120)]);
     if (context?.ref) rows.push(["About", oneLine(context.ref, 60)]);
+    if (chatLines > 0) rows.push(["Help chat", `${chatLines} ${chatLines === 1 ? "message" : "messages"} before this ticket, in the support inbox`]);
     return render(to, `New support ticket: ${oneLine(subject, 80)}`, [
       { rows },
       { text: oneLine(message, 1200) },

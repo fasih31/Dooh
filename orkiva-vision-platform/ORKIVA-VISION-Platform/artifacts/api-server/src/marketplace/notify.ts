@@ -129,7 +129,7 @@ export function notifyTicketReply(ticket: StoredRecord<Ticket>, reply: string) {
 
 /** The team hears about every new ticket. */
 export function notifyTicketOpened(ticket: StoredRecord<Ticket>) {
-  return send(async () => (await supportTeamFor(ticket)).map((to) => emails.ticketOpened(to, ticket.id, ticket.data.subject, ticket.data.organizationName, ticket.data.createdBy.name, ticket.data.messages[0]?.text ?? "", ticket.data.context)));
+  return send(async () => (await supportTeamFor(ticket)).map((to) => emails.ticketOpened(to, ticket.id, ticket.data.subject, ticket.data.organizationName, ticket.data.createdBy.name, ticket.data.messages[0]?.text ?? "", ticket.data.context, ticket.data.chat?.length ?? 0)));
 }
 
 /** The team hears when the person who asked writes again, or reopens a finished ticket. */

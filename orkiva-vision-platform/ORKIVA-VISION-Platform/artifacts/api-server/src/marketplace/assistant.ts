@@ -5,7 +5,7 @@ import { aiBudgetLeft } from "../ai/budget";
 import type { AiTrace } from "../ai/types";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { notifyTicketCustomerMessage, notifyTicketOpened, notifyTicketReply } from "./notify";
-import { filterTickets, ticketExtras, type TicketCategory, type TicketChange, type TicketContext, type TicketFilter, type TicketPriority } from "./support-desk";
+import { filterTickets, ticketExtras, type TicketCategory, type TicketChange, type TicketChatLine, type TicketContext, type TicketFilter, type TicketPriority } from "./support-desk";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf, type Space } from "./spaces";
 import { dataAnswer, type DataScreen } from "./data-answers";
@@ -170,7 +170,9 @@ export const HELP: HelpArticle[] = [
   { id: "book-screen", spaces: ["brands"], question: "How do I pick screens and see the price?", answer: "Open Map to see every screen you can book, with its price per day and free slots, or pick screens in Send an ad. The total, with the ORKIVA service fee and VAT, shows before you send, and a full screen cannot be double booked.", words: ["map", "book", "booking", "price", "cost", "slots", "where", "خريطة", "حجز"] },
   { id: "payment-failed", spaces: ["brands"], question: "My payment didn't go through.", answer: "If Bills says the payment was declined, nothing was charged: check with your bank and press Pay again. If it says online payment isn't switched on yet, pay by bank transfer with the bill number as the reference, and the ORKIVA team marks the bill paid when the money arrives. Still stuck? Press the help link under the bill.", words: ["declined", "failed", "didn't go through", "payment failed", "charged", "error", "فشل", "رفض الدفع"] },
   { id: "tickets", spaces: "all", question: "Where do I see my support requests?", answer: "On the Help page, under Your support requests. Each one shows where it stands, and you get an email when the ORKIVA team replies or resolves it. Close a request when you have what you need, or reopen it if the problem comes back.", words: ["ticket", "tickets", "request", "requests", "status", "reopen", "follow up", "تذكرة", "طلب"] },
-  { id: "person", spaces: "all", question: "How do I reach a person?", answer: "Send your question as a ticket from Help. The ORKIVA team replies there.", words: ["person", "human", "contact", "call", "ticket", "شخص", "تواصل"] },
+  { id: "person", spaces: "all", question: "How do I reach a person?", answer: "Send your question as a ticket from Help, or press Talk to a person in the help chat (Ask, in the bottom corner) to send the chat as a ticket. The ORKIVA team replies in Help, and you get an email.", words: ["person", "human", "contact", "call", "ticket", "agent", "شخص", "تواصل", "موظف"] },
+  { id: "password", spaces: "all", question: "How do I change or reset my password?", answer: "Sign out, then on the sign-in page press Forgot password and enter your email. Open the link we send within 1 hour and choose a new password of at least 10 characters. Your other devices are signed out.", words: ["password", "reset", "forgot", "change password", "كلمة المرور", "نسيت"] },
+  { id: "player-key", spaces: ["owners", "team"], question: "Where is my screen's player key?", answer: "A screen's player key is shown once, when you add the screen (or in the keys file when you add many from a file). Paste it on the screen's player page and press Pair screen. If it's lost, send a ticket from Help.", words: ["key", "player key", "device key", "pair", "pairing", "مفتاح", "ربط"] },
 ];
 
 export function helpFor(space: Space): HelpArticle[] {
@@ -231,6 +233,8 @@ export type Ticket = {
   /** A message from the website's contact form: the person has no account and is answered by email outside the app. */
   guest?: { name: string; email: string; organization: string; contactRequestId: string };
   history?: TicketChange[];
+  /** The help chat the person had before asking for a person, sent with "Talk to a person". */
+  chat?: TicketChatLine[];
 };
 
 const isTeam = (session: SessionClaims) => spaceOf(session) === "team";

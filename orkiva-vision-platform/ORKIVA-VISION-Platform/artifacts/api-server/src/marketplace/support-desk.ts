@@ -41,12 +41,45 @@ export function cleanContext(value: unknown): TicketContext | undefined {
   return context.page || context.ref ? context : undefined;
 }
 
+/** One line of the help chat that came before a ticket: what the person asked, and what the assistant answered. */
+export type TicketChatLine = { from: "person" | "assistant"; text: string };
+
+export const MAX_CHAT_LINES = 20;
+const MAX_CHAT_LINE = 1000;
+const MAX_CHAT_TOTAL = 8000;
+
+/**
+ * The help chat a person sends with "Talk to a person". Only plain lines from
+ * the person or the assistant are kept, newest last, within a size limit, so
+ * the team sees what was already tried. Anything else is dropped.
+ */
+export function cleanChat(value: unknown): TicketChatLine[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const lines: TicketChatLine[] = [];
+  for (const item of value.slice(-MAX_CHAT_LINES)) {
+    if (!item || typeof item !== "object") continue;
+    const raw = item as Record<string, unknown>;
+    const from = raw.from === "person" || raw.from === "assistant" ? raw.from : null;
+    const text = clean(raw.text, MAX_CHAT_LINE);
+    if (from && text) lines.push({ from, text });
+  }
+  let total = 0;
+  const kept: TicketChatLine[] = [];
+  for (let index = lines.length - 1; index >= 0; index--) {
+    total += lines[index]!.text.length;
+    if (total > MAX_CHAT_TOTAL) break;
+    kept.unshift(lines[index]!);
+  }
+  return kept.length ? kept : undefined;
+}
+
 /** The extra fields a new ticket may carry. A customer can't set its priority. */
-export function ticketExtras(session: SessionClaims, input: Record<string, unknown>): Pick<Ticket, "category" | "priority" | "context"> {
+export function ticketExtras(session: SessionClaims, input: Record<string, unknown>): Pick<Ticket, "category" | "priority" | "context" | "chat"> {
   const category = oneOf(TICKET_CATEGORIES, input.category);
   const priority = isTeam(session) ? oneOf(TICKET_PRIORITIES, input.priority) : undefined;
   const context = cleanContext(input.context);
-  return { ...(category ? { category } : {}), priority: priority ?? "normal", ...(context ? { context } : {}) };
+  const chat = cleanChat(input.chat);
+  return { ...(category ? { category } : {}), priority: priority ?? "normal", ...(context ? { context } : {}), ...(chat ? { chat } : {}) };
 }
 
 export async function getTicket(session: SessionClaims, id: string): Promise<StoredRecord<Ticket>> {
@@ -69,7 +102,7 @@ export function filterTickets(session: SessionClaims, tickets: Array<StoredRecor
     if (team && filter.assignee === "me" && ticket.data.assignee?.id !== session.sub) return false;
     if (team && filter.assignee === "none" && ticket.data.assignee) return false;
     if (!q) return true;
-    const haystack = [ticket.id, ticket.data.subject, ticket.data.organizationName, ticket.data.createdBy.name, ticket.data.guest?.email ?? "", ticket.data.context?.ref ?? "", ...ticket.data.messages.map((m) => m.text)]
+    const haystack = [ticket.id, ticket.data.subject, ticket.data.organizationName, ticket.data.createdBy.name, ticket.data.guest?.email ?? "", ticket.data.context?.ref ?? "", ...ticket.data.messages.map((m) => m.text), ...(ticket.data.chat ?? []).map((line) => line.text)]
       .join("\n").toLowerCase();
     return haystack.includes(q);
   });
