@@ -4,6 +4,7 @@ import { closeDatabase } from "@workspace/db";
 import { initializeDatabase } from "./persistence/database";
 import { initializeScreenOSPersistence } from "./routes/screenos";
 import { startEmailWorker, stopEmailWorker } from "./email/mailer";
+import { stopOcr } from "./ocr/document-text";
 import { bootstrapAdministrator } from "./auth/accounts";
 import { purgeOldSecurityEvents, securityRecordDays } from "./security/events";
 import { runPacingSweep } from "./marketplace/pacing";
@@ -82,6 +83,7 @@ async function shutdown(signal: string, code = 0) {
   logger.info({ signal }, "Graceful shutdown requested");
   for (const timer of timers) clearInterval(timer);
   stopEmailWorker();
+  void stopOcr();
   server.close(async () => {
     await closeDatabase().catch(() => undefined);
     process.exit(code);

@@ -87,7 +87,7 @@ router.post("/governance/screens/:id/permit-review", async (req, res) => {
 router.post("/governance/permit-read", async (req, res) => {
   const session = requireRoles(req, res, [...REGULATOR_ROLES, ...SCREEN_OWNER_ROLES]);
   if (!session) return;
-  try { res.json(readPermitDetails(body(req).permitFile)); } catch (error) { fail(res, error); }
+  try { res.json(await readPermitDetails(body(req).permitFile)); } catch (error) { fail(res, error); }
 });
 
 router.get("/governance/permits", async (req, res) => {

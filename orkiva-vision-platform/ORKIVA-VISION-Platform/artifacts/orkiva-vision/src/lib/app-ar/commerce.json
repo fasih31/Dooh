@@ -385,5 +385,6 @@
   "e.g. 12-month launch deal": "مثال: عرض إطلاق لمدة 12 شهراً",
   "Set rate": "حدّد النسبة",
   "Example at these rates: a brand books AED 1,000 of screen time. The brand pays {brandPays} with VAT, the owner earns {ownerEarns}, the UAE regulator gets {regulatorGets}, and ORKIVA keeps {orkivaKeeps} before VAT.": "مثال بهذه النسب: تحجز علامة تجارية وقت عرض بقيمة 1,000 درهم. تدفع العلامة التجارية {brandPays} شاملاً ضريبة القيمة المضافة، ويحصل المالك على {ownerEarns}، وتحصل الجهة الرقابية في الإمارات على {regulatorGets}، وتحتفظ ORKIVA بمبلغ {orkivaKeeps} قبل ضريبة القيمة المضافة.",
-  "Something went wrong": "حدث خطأ ما"
+  "Something went wrong": "حدث خطأ ما",
+  "Reading the document…": "جارٍ قراءة المستند…"
 }
