@@ -40,6 +40,7 @@ import { Link, useLocation } from "wouter";
 import { useWorkspace, type PortalId } from "@/lib/workspace-context";
 import { AskOrkiva } from "@/components/ask-orkiva";
 import { navigationFor, spaceNames } from "@/components/space-nav";
+import { SectionFrame } from "@/components/section-shell";
 import { spaceOf } from "@/lib/market-client";
 
 type NavItem = {
@@ -399,7 +400,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
         <main className="grid-shell min-h-[calc(100dvh-56px)] px-5 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-10 md:py-10 md:pb-12">
           <TermsUpdateBanner />
           {/* Keyed by language, so the page redraws in the new language when it's switched. */}
-          <Fragment key={language}><BidiFix on={language === "ar"}>{children}</BidiFix></Fragment>
+          {/* Pages listed in components/admin-sections.ts get their area's own menu beside them. */}
+          <Fragment key={language}><BidiFix on={language === "ar"}><SectionFrame space={space} portal={portal}>{children}</SectionFrame></BidiFix></Fragment>
         </main>
       </div>
       <nav aria-label={t("Main")} className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-5 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">

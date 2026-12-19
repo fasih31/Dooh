@@ -81,6 +81,9 @@ const privateRoutes = [
 function marketplaceRoutes() {
   return [
     "/send-ad", "/approvals-queue", "/emergency", "/area-reports", "/results", "/pricing-ai", "/screen-health", "/help", "/support-inbox", "/market-map", "/listings", "/billing", "/earnings", "/admin-overview", "/screen-player", "/print-jobs", "/go/",
+    // The admin's own pages and customer management (components/admin-sections.ts).
+    "/admin/customers", "/admin/customers/list", "/admin/money", "/admin/commission", "/admin/company-checks", "/admin/settings",
+    "/customers", "/customers/list",
   ];
 }
 
