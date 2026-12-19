@@ -107,6 +107,9 @@ const ScreenHealthPage = lazy(() => import("@/pages/market").then((m) => ({ defa
 const SendAdPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.SendAdPage })));
 const SupportInboxPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.SupportInboxPage })));
 const AdminOverviewPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.AdminOverviewPage })));
+const CustomersDashboardPage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomersDashboardPage })));
+const CustomersListPage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomersListPage })));
+const CustomerProfilePage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomerProfilePage })));
 const BillingPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.BillingPage })));
 const EarningsPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.EarningsPage })));
 const ListingsPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.ListingsPage })));
@@ -2983,11 +2986,102 @@ function Router() {
             </ProtectedArea>
           )}
         />
+        {/* The admin's other parts, each its own page in the admin menu (components/admin-sections.ts). */}
+        <Route
+          path="/admin/money"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="money" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/commission"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="commission" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/pricing"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="pricing" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/company-checks"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="checks" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/settings"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="settings" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
         <Route
           path="/support-inbox"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
               <OnlyFor spaces={["team"]}><SupportInboxPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        {/* Customer management. The ORKIVA team: every onboarded company. The server picks the list from the session. */}
+        <Route
+          path="/admin/customers/list"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><CustomersListPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/customers/:id"
+          component={({ params }: { params: { id: string } }) => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><CustomerProfilePage id={params.id} /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/customers"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><CustomersDashboardPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        {/* A screen owner's customers: the brands that booked its screens. Brands and agencies are told they have none. */}
+        <Route
+          path="/customers/list"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["owners", "brands"]}><CustomersListPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/customers/:id"
+          component={({ params }: { params: { id: string } }) => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["owners", "brands"]}><CustomerProfilePage id={params.id} /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/customers"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["owners", "brands"]}><CustomersDashboardPage /></OnlyFor>
             </ProtectedArea>
           )}
         />

@@ -82,7 +82,18 @@ interface AccountStore {
   membersOf(organizationId: string): Promise<TeamMember[]>;
   /** Active people in one organization, with every role they hold there. For workflows: sign-offs and alerts stay inside the company. */
   peopleOf(organizationId: string): Promise<OrganizationPerson[]>;
+  /** Every organization with an account here, for the ORKIVA team's customer list. */
+  organizations(): Promise<OrganizationSummary[]>;
 }
+
+/**
+ * One organization as the accounts know it. kind is what it signed up as
+ * (advertiser, agency, publisher, authority, platform); status is the
+ * organization's own (pending, active, suspended). createdAt is unknown
+ * without a database.
+ */
+export type OrganizationSummary = { id: string; name: string; kind: string; status: string; createdAt: string | null; people: number; portals: string[] };
+const KIND_OF_PORTAL: Record<string, string> = { advertiser: "advertiser", agency: "agency", publisher: "publisher", compliance: "authority", admin: "platform" };
 
 export type OrganizationPerson = { id: string; name: string; email: string; roles: string[]; manager: boolean };
 const MANAGER_PROFILES = new Set(["Owner", "Administrator"]);
@@ -165,6 +176,17 @@ class MemoryAccounts implements AccountStore {
       if (!own.length) return [];
       return [{ id: a.id, name: a.name, email: a.email, roles: [...new Set(own.map((m) => m.role))], manager: own.some((m) => m.role === "Organization Owner" || MANAGER_PROFILES.has(m.profile ?? "")) }];
     });
+  }
+  async organizations() {
+    const found = new Map<string, OrganizationSummary & { members: Set<string> }>();
+    for (const a of this.accounts.values()) for (const m of a.memberships) {
+      const org = found.get(m.organizationId) ?? { id: m.organizationId, name: m.organizationName, kind: "", status: "active", createdAt: null, people: 0, portals: [], members: new Set<string>() };
+      if (!org.portals.includes(m.portal)) org.portals.push(m.portal);
+      org.kind ||= KIND_OF_PORTAL[m.portal] ?? "";
+      if (a.status !== "suspended") org.members.add(a.id);
+      found.set(m.organizationId, org);
+    }
+    return [...found.values()].map(({ members, ...org }) => ({ ...org, people: members.size }));
   }
 }
 
@@ -310,6 +332,15 @@ class PostgresAccounts implements AccountStore {
        where m.organization_id=$1 and m.status='active' and i.status='active'
        group by i.id order by min(m.created_at)`, [organizationId]);
     return result.rows.map((r): OrganizationPerson => ({ id: r.id, name: r.name, email: r.email, roles: r.roles ?? [], manager: Boolean(r.manager) }));
+  }
+  async organizations() {
+    const result = await getPool().query<{ id: string; name: string; kind: string; status: string; created_at: Date; people: number; portals: string[] | null }>(
+      `select o.id, o.name, o.kind, o.status::text status, o.created_at,
+              count(distinct m.identity_id) filter (where m.status='active')::int people,
+              array_agg(distinct m.portal) filter (where m.status='active') portals
+       from organizations o left join memberships m on m.organization_id=o.id
+       group by o.id order by o.created_at desc`);
+    return result.rows.map((r): OrganizationSummary => ({ id: r.id, name: r.name, kind: r.kind, status: r.status, createdAt: r.created_at?.toISOString() ?? null, people: r.people ?? 0, portals: r.portals ?? [] }));
   }
 }
 
@@ -729,6 +760,11 @@ export async function membersWithRole(roles: string[]): Promise<Array<{ email: s
 /** Active people in one organization and their roles there. Never people of another organization. */
 export async function peopleOfOrganization(organizationId: string): Promise<OrganizationPerson[]> {
   return store().peopleOf(organizationId);
+}
+
+/** Every organization with an account. Only for the ORKIVA team's customer list: callers check the team role first. */
+export async function listOrganizations(): Promise<OrganizationSummary[]> {
+  return store().organizations();
 }
 
 export async function emailOfIdentity(identityId: string): Promise<string | null> {

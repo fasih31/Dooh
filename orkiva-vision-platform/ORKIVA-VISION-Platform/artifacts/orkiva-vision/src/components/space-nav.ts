@@ -1,5 +1,5 @@
 import {
-  Activity, BarChart3, Bot, CircleDollarSign, ClipboardCheck, Compass, Gauge, Headphones, HeartPulse, Home, Inbox,
+  Activity, BarChart3, Bot, Building2, CircleDollarSign, ClipboardCheck, Compass, Gauge, Headphones, HeartPulse, Home, Inbox,
   Map, Monitor, Palette, Printer, Radio, Send, Settings2, ShieldCheck, Siren, Tags, Target, TrendingUp, Users, Wallet, Workflow, Zap,
 } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
@@ -55,6 +55,8 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/listings', label: 'My screens', labelAr: 'شاشاتي', icon: Monitor, allowed: ['publisher', 'admin'] },
     { href: '/earnings', label: 'Bookings and money', labelAr: 'الحجوزات والأرباح', shortAr: 'الأرباح', icon: Wallet },
     { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', shortAr: 'الحالة', icon: HeartPulse },
+    // The brands that booked your screens: dashboard, list and a page per customer.
+    { href: '/customers', label: 'Customers', labelAr: 'العملاء', icon: Users },
     { href: '/print-jobs', label: 'Print jobs', labelAr: 'أعمال الطباعة', shortAr: 'الطباعة', icon: Printer, more: true },
     { href: '/pricing-ai', label: 'AI pricing', labelAr: 'التسعير الذكي', icon: Tags, more: true },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
@@ -76,6 +78,8 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/print-jobs', label: 'Print jobs', labelAr: 'أعمال الطباعة', shortAr: 'الطباعة', icon: Printer, more: true },
     { href: '/area-reports', label: 'Reports', labelAr: 'التقارير', icon: BarChart3 },
     { href: '/support-inbox', label: 'Support inbox', labelAr: 'صندوق الدعم', shortAr: 'الدعم', icon: Headphones },
+    // Every onboarded company. Its pages carry the admin menu (components/admin-sections.ts).
+    { href: '/admin/customers', label: 'Customers', labelAr: 'العملاء', icon: Building2 },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
     { href: '/listings', label: 'Listings', labelAr: 'القوائم', icon: Compass, more: true },
     { href: '/app/ai-control', label: 'AI settings', labelAr: 'إعدادات الذكاء', icon: Bot, allowed: ['ai-admin', 'admin'], more: true },
