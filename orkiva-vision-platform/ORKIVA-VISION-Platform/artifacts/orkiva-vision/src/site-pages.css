@@ -476,3 +476,20 @@
 .sx-assist-form button { min-height: 44px; padding: 0 20px; border-radius: 12px; }
 .sx-assist-form button:disabled { opacity: .5; }
 .pg-site .sx-assist .sx-form-fine { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 18px 14px; }
+
+/* Guides: search box on the index, and "Was this helpful?" under each guide. */
+.sx-help-search { margin: 0 0 var(--sx-5); border: 1px solid var(--sx-line); border-radius: var(--sx-radius); background: var(--sx-tint); overflow: hidden; }
+.sx-help-search .sx-assist-form { border-top: 0; }
+.sx-help-results { padding: 4px 18px 16px; border-top: 1px solid var(--sx-line); color: var(--sx-body); font-size: 15px; }
+.sx-help-results p { margin: 12px 0 0; }
+.sx-help-results ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.sx-help-results li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--sx-line); line-height: 1.5; }
+.sx-help-results li:last-child { border-bottom: 0; }
+.pg-site .sx-help-results a { color: var(--pg-violet); }
+.pg-site .sx-help-results p a { font-weight: 600; text-decoration: underline; }
+.sx-help-results li span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; }
+.sx-helpful { margin-top: var(--sx-5); padding: 16px 18px; border: 1px solid var(--sx-line); border-radius: var(--sx-radius); color: var(--sx-body); font-size: 15px; display: grid; gap: 10px; }
+.sx-helpful p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.sx-helpful button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--sx-line); border-radius: 10px; background: transparent; color: var(--sx-ink); font-weight: 600; cursor: pointer; }
+.sx-helpful button:hover { border-color: var(--pg-violet); }
+.pg-site .sx-helpful a { color: var(--pg-violet); font-weight: 600; text-decoration: underline; }

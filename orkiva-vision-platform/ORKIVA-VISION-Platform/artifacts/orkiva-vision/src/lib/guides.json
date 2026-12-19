@@ -1,6 +1,6 @@
 {
   "about": "The ORKIVA VISION user guides and support answers. The public Guides and Support pages, the on-site support assistant and the Markdown manuals in docs/manuals are all made from this one file, so edit it here. The assistant answers only from this file: it never calls an outside service.",
-  "updated": "13 December 2026",
+  "updated": "19 December 2026",
   "guides": [
     {
       "id": "brands",
@@ -396,8 +396,14 @@
           "id": "support",
           "title": "Support inbox",
           "steps": [
-            "Questions the help answers didn't cover arrive in Support inbox as tickets.",
-            "Reply in the ticket. The customer gets an email and sees the reply in Help. Close the ticket when it is done."
+            "Questions the help answers didn't cover arrive in Support inbox as tickets. Waiting for us shows the ones that need the team.",
+            "Search by words, company, person or ticket number, and filter by priority, who has it and topic. A ticket opened from a Get help link shows the page and the bill, ad or screen it came from.",
+            "Set each ticket's status, priority and who has it. The customer gets an email when the ticket is in progress or resolved.",
+            "Reply in the ticket. The customer gets an email and sees the reply in Help, and the ticket then waits on them. They can close it, or reopen it if the problem comes back."
+          ],
+          "tips": [
+            "New tickets, customer replies and reopened tickets are emailed to the ORKIVA support address and to whoever has the ticket.",
+            "Website messages, the second tab, lists what people sent from the Contact and Book a demo forms. They have no account: reply by email from your own mailbox, then mark the message handled, or track it in the inbox as a ticket."
           ]
         },
         {
@@ -406,6 +412,138 @@
           "steps": [
             "All screens and Screen health show every screen, its permit state and when it was last seen.",
             "Activity lists every action taken on the platform, for audits."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "help-and-account",
+      "path": "/guides/help-and-account",
+      "audience": "Everyone who uses ORKIVA VISION",
+      "title": "Account, bills and fixing problems",
+      "summary": "Signing in, bills and payouts, what to do when something goes wrong, your privacy, and how to reach a person.",
+      "sections": [
+        {
+          "id": "sign-in",
+          "title": "Signing in and your account",
+          "intro": "Brands, agencies and screen owners create their own account. Government and ORKIVA team accounts are by invitation only.",
+          "steps": [
+            "To join, press Get started on the website, choose Brand, Agency or Screen owner, and confirm your email from the link we send.",
+            "If a colleague invited you, open the invitation email and set your password. You join their company's account.",
+            "To make signing in safer, open Settings, then Privacy and security, and turn on Sign-in codes. Each sign-in then also needs a code we email you.",
+            "To switch language, press \u0627\u0644\u0639\u0631\u0628\u064a\u0629 at the top of the page, and English to switch back."
+          ],
+          "tips": [
+            "ORKIVA staff always confirm each sign-in with an emailed code.",
+            "If a page says your session has ended, sign in again to carry on."
+          ]
+        },
+        {
+          "id": "cant-sign-in",
+          "title": "Can't sign in",
+          "steps": [
+            "Check you're using the email address your account was made with.",
+            "Forgot your password? Press Forgot password on the sign-in page. We email you a link to set a new one.",
+            "Haven't confirmed your email yet? Open the confirmation email, or ask for a new link on the sign-in page. Check your spam folder too.",
+            "After several wrong passwords, signing in pauses for 15 minutes. Wait, or reset your password.",
+            "If you use sign-in codes and the code has expired, sign in again to get a new one.",
+            "Still stuck? Send us a message from the Contact page and a person replies by email."
+          ],
+          "tips": [
+            "After 3 wrong passwords the page runs a short security check in the background before you can try again."
+          ]
+        },
+        {
+          "id": "bills",
+          "title": "Bills, payments and invoices",
+          "intro": "For brands and agencies. Everything here is under Bills.",
+          "steps": [
+            "A bill appears in Bills when the government approves your ad. It shows the screen time, the ORKIVA service fee and VAT for the screens' country.",
+            "Pay it before the due date: the start date or 7 days after approval, whichever comes first. The ad plays only once its bill is paid.",
+            "To pay by bank transfer, put the bill number in the transfer reference. The ORKIVA team marks the bill paid when the money arrives.",
+            "To show your VAT number on invoices, press Your company's tax details in Bills and add it for each country where you're registered. Invoices issued after you save show it.",
+            "For money back on a paid bill, press Ask for a refund on it. If the ORKIVA team approves it, you get a credit note, shown under the bill, and an email."
+          ],
+          "tips": [
+            "If the government refuses your ad, its screens are released and there's nothing to pay.",
+            "The currency follows the screens' country: AED in the UAE, SAR in Saudi Arabia and QAR in Qatar."
+          ]
+        },
+        {
+          "id": "payment-failed",
+          "title": "A payment didn't go through",
+          "steps": [
+            "If Bills says the payment was declined, nothing was charged. Check with your bank, then press Pay again.",
+            "If it says online payment isn't switched on yet, pay by bank transfer with the bill number as the reference. The ORKIVA team marks it paid when the money arrives.",
+            "If it says the bill is already paid, reload Bills: it shows when it was paid and its reference.",
+            "Still stuck? Under the bill, press A problem with this bill or payment? Your ticket then names the bill for you."
+          ]
+        },
+        {
+          "id": "payouts",
+          "title": "Payouts for screen owners",
+          "intro": "For screen owners.",
+          "steps": [
+            "Before your first payout, send your trade licence or commercial registration in Bookings and money. The ORKIVA team checks it once and emails you, usually within one working day.",
+            "When brands have paid, what you earn after the ORKIVA commission shows as ready in Bookings and money.",
+            "Press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it went and its reference.",
+            "Screens in more than one country are paid out in each currency on its own."
+          ],
+          "tips": [
+            "Questions about a payout? Press the Get help link at the top of Bookings and money."
+          ]
+        },
+        {
+          "id": "ad-refused",
+          "title": "Your ad was refused",
+          "steps": [
+            "Open Your ads and open the ad. The reviewer's note says what to change.",
+            "Press Fix and send again. Everything is filled in from the refused ad, so change only what the note asks for. The reviewer sees exactly what you changed.",
+            "A refused ad costs nothing, and its screens are released.",
+            "Not sure what the note means? Press the Get help link at the bottom of the ad's page."
+          ],
+          "tips": [
+            "ORKIVA's content check shows the most common reasons for refusal before you send."
+          ]
+        },
+        {
+          "id": "screen-not-playing",
+          "title": "A screen isn't playing",
+          "intro": "For screen owners.",
+          "steps": [
+            "Open Screen health. It shows when each screen was last seen and what may be wrong.",
+            "Check the screen has power and internet, then reload the player page on it.",
+            "If the player page asks for the device key, copy it from Permits and player under More and enter it.",
+            "If the screen's permit has expired, no new ads can be approved for it until you renew the permit.",
+            "Still not playing? Press the Get help link on Screen health."
+          ]
+        },
+        {
+          "id": "privacy",
+          "title": "Your privacy and security",
+          "steps": [
+            "Each company sees only its own ads, bills and screens, and every action is recorded.",
+            "Open Settings, then Privacy and security, to turn on sign-in codes, sign out other devices, or stop news and offers by email.",
+            "Press Download under Your data to get what we keep about your account: your details, your roles and your sign-in history.",
+            "To delete your account, press Delete account and confirm with your password. We remove your account and personal data within 30 days and email you. Invoices are kept as long as the law asks."
+          ],
+          "tips": [
+            "Read more on the Security page and in the Privacy notice."
+          ]
+        },
+        {
+          "id": "get-help",
+          "title": "Getting help from a person",
+          "steps": [
+            "Signed in? Open Help, under More, and ask your question. Answers come from our help articles.",
+            "If that doesn't answer it, fill in Send a ticket to the team: pick what it's about and write what you need.",
+            "Many pages have a Get help link. It opens Help with the page, and the bill, ad or screen, already filled in.",
+            "A person from the ORKIVA team replies in Help, and you get an email when they do. You also get an email when they start on it or mark it resolved.",
+            "Reply in the same request to add more. Close it when you have what you need, or reopen it if the problem comes back.",
+            "No account yet? Send a message from the Contact page and a person replies by email."
+          ],
+          "tips": [
+            "Everyone in your company can see your company's requests, so never put a password in one."
           ]
         }
       ]
@@ -805,9 +943,9 @@
         "install",
         "photo",
         "proof",
-        "لوحة",
-        "ملصق",
-        "طباعة"
+        "\u0644\u0648\u062d\u0629",
+        "\u0645\u0644\u0635\u0642",
+        "\u0637\u0628\u0627\u0639\u0629"
       ]
     },
     {
@@ -826,8 +964,114 @@
         "tracking",
         "visits",
         "clicks",
-        "رمز",
-        "مسح"
+        "\u0631\u0645\u0632",
+        "\u0645\u0633\u062d"
+      ]
+    },
+    {
+      "id": "payment-failed",
+      "q": "My payment didn't go through.",
+      "a": "If Bills says the payment was declined, nothing was charged: check with your bank and press Pay again. If online payment isn't switched on yet, pay by bank transfer with the bill number as the reference, and the ORKIVA team marks it paid.",
+      "link": "/guides/help-and-account#payment-failed",
+      "words": [
+        "declined",
+        "failed",
+        "payment failed",
+        "didn't go through",
+        "charged",
+        "error",
+        "rejected payment",
+        "\u0645\u0631\u0641\u0648\u0636",
+        "\u0641\u0634\u0644 \u0627\u0644\u062f\u0641\u0639"
+      ]
+    },
+    {
+      "id": "ad-refused",
+      "q": "My ad was refused. What now?",
+      "a": "Open the ad in Your ads and read the reviewer's note. Press Fix and send again, change what the note asks for, and send it. A refused ad costs nothing.",
+      "link": "/guides/help-and-account#ad-refused",
+      "words": [
+        "refused",
+        "rejected",
+        "refusal",
+        "denied",
+        "fix",
+        "not approved",
+        "\u0631\u0641\u0636",
+        "\u0645\u0631\u0641\u0648\u0636"
+      ]
+    },
+    {
+      "id": "vat-invoice",
+      "q": "How do I get my VAT number on invoices?",
+      "a": "In Bills, press Your company's tax details and add your registered company name, VAT number and address for each country where you're registered. Invoices issued after you save show them; invoices already issued don't change.",
+      "link": "/guides/help-and-account#bills",
+      "words": [
+        "vat",
+        "vat number",
+        "trn",
+        "tax",
+        "tax number",
+        "tax invoice",
+        "company name",
+        "\u0636\u0631\u064a\u0628\u0629",
+        "\u0627\u0644\u0631\u0642\u0645 \u0627\u0644\u0636\u0631\u064a\u0628\u064a"
+      ]
+    },
+    {
+      "id": "my-data",
+      "q": "Can I download or delete my data?",
+      "a": "Yes. Open Settings, then Privacy and security. Download gives you what we keep about your account. Delete account removes your account and personal data within 30 days; invoices are kept as long as the law asks.",
+      "link": "/guides/help-and-account#privacy",
+      "words": [
+        "download",
+        "delete",
+        "export",
+        "remove",
+        "erase",
+        "close account",
+        "personal",
+        "gdpr",
+        "\u062d\u0630\u0641",
+        "\u062a\u0646\u0632\u064a\u0644"
+      ]
+    },
+    {
+      "id": "ticket-status",
+      "q": "Where do I see my support request?",
+      "a": "Sign in and open Help. Your company's requests are listed there with where each one stands, and you get an email when the ORKIVA team replies.",
+      "link": "/guides/help-and-account#get-help",
+      "words": [
+        "ticket",
+        "tickets",
+        "request",
+        "support request",
+        "status",
+        "follow up",
+        "reopen",
+        "reply",
+        "\u062a\u0630\u0643\u0631\u0629",
+        "\u0637\u0644\u0628 \u0627\u0644\u062f\u0639\u0645"
+      ]
+    },
+    {
+      "id": "cant-sign-in",
+      "q": "I can't sign in.",
+      "a": "Check the email address, then use Forgot password on the sign-in page if you need a new password. After several wrong tries, signing in pauses for 15 minutes. If you haven't confirmed your email yet, ask for a new link on the sign-in page.",
+      "link": "/guides/help-and-account#cant-sign-in",
+      "words": [
+        "log in",
+        "log",
+        "login",
+        "logged out",
+        "sign in",
+        "signin",
+        "locked out",
+        "locked",
+        "cannot",
+        "can't",
+        "access",
+        "\u062a\u0633\u062c\u064a\u0644 \u0627\u0644\u062f\u062e\u0648\u0644"
       ]
     }
   ]

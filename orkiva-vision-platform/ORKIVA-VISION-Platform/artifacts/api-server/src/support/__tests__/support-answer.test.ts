@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerQuestion, faqs, faqsFor, guides, guidesFor, isOwnPage } from "../../../../orkiva-vision/src/lib/support-answer";
+import { answerQuestion, faqs, faqsFor, guides, guidesFor, isOwnPage, searchHelp } from "../../../../orkiva-vision/src/lib/support-answer";
 
 const cases: Array<[string, string]> = [
   ["how much does it cost?", "/pricing"],
@@ -82,4 +82,28 @@ test("the Arabic guides match the English ones: same pages, sections and links",
   assert.deepEqual(ar.map((g) => [g.id, g.path, g.sections.map((s) => s.id)]), en.map((g) => [g.id, g.path, g.sections.map((s) => s.id)]));
   assert.deepEqual(faqsFor("ar").map((f) => [f.id, f.link]), faqsFor("en").map((f) => [f.id, f.link]));
   for (const guide of ar) assert.match(guide.title, /[؀-ۿ]/, guide.id);
+});
+
+test("troubleshooting, account and support questions reach the help and account guide", () => {
+  const cases: Array<[string, string, "en" | "ar"]> = [
+    ["my payment failed", "/guides/help-and-account#payment-failed", "en"],
+    ["I can't log in", "/guides/help-and-account#cant-sign-in", "en"],
+    ["how do I delete my account", "/guides/help-and-account#privacy", "en"],
+    ["where is my ticket", "/guides/help-and-account#get-help", "en"],
+    ["screen not playing", "/guides/help-and-account#screen-not-playing", "en"],
+    ["فشل الدفع", "/guides/help-and-account#payment-failed", "ar"],
+    ["رُفض إعلاني", "/guides/help-and-account#ad-refused", "ar"],
+    ["لا أستطيع تسجيل الدخول", "/guides/help-and-account#cant-sign-in", "ar"],
+  ];
+  for (const [question, href, lang] of cases) assert.equal(answerQuestion(question, lang).link?.href, href, question);
+});
+
+test("the guides search lists several matches, best first, and only this website's pages", () => {
+  const hits = searchHelp("refund invoice");
+  assert.ok(hits.length >= 2);
+  assert.ok(hits.every((hit) => isOwnPage(hit.href) && hit.label && hit.text));
+  assert.equal(new Set(hits.map((hit) => hit.href)).size, hits.length, "no page twice");
+  assert.deepEqual(searchHelp(""), []);
+  assert.deepEqual(searchHelp("the and of"), []);
+  assert.ok(searchHelp("الفواتير", "ar").length > 0);
 });

@@ -54,7 +54,8 @@ export type HelpPage =
   | "guide-agencies"
   | "guide-screen-owners"
   | "guide-government"
-  | "guide-orkiva-team";
+  | "guide-orkiva-team"
+  | "guide-help-and-account";
 
 export type PublicExperiencePage = PublicPage | HelpPage | "marketplace" | "demo";
 
@@ -177,6 +178,11 @@ const pageNavigation: Record<
   "guide-orkiva-team": [
     { label: "All guides", href: "/guides" },
     { label: "Support", href: "/support" },
+  ],
+  "guide-help-and-account": [
+    { label: "All guides", href: "/guides" },
+    { label: "Support", href: "/support" },
+    { label: "Contact", href: "/contact" },
   ],
   marketplace: [
     { label: "Explore", href: "#inventory" },

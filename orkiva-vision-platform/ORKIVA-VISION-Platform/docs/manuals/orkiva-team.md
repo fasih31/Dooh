@@ -1,6 +1,6 @@
 # ORKIVA VISION: Guide for the ORKIVA team
 
-For: The ORKIVA team. Last updated 13 December 2026.
+For: The ORKIVA team. Last updated 19 December 2026.
 
 Run the platform: people and companies, government reviewers, commission rates, bills, payouts and support.
 
@@ -46,8 +46,15 @@ Online version: https://digital.orkiva.io/guides/orkiva-team
 <a id="support"></a>
 ## 5. Support inbox
 
-1. Questions the help answers didn't cover arrive in Support inbox as tickets.
-2. Reply in the ticket. The customer gets an email and sees the reply in Help. Close the ticket when it is done.
+1. Questions the help answers didn't cover arrive in Support inbox as tickets. Waiting for us shows the ones that need the team.
+2. Search by words, company, person or ticket number, and filter by priority, who has it and topic. A ticket opened from a Get help link shows the page and the bill, ad or screen it came from.
+3. Set each ticket's status, priority and who has it. The customer gets an email when the ticket is in progress or resolved.
+4. Reply in the ticket. The customer gets an email and sees the reply in Help, and the ticket then waits on them. They can close it, or reopen it if the problem comes back.
+
+Good to know:
+
+- New tickets, customer replies and reopened tickets are emailed to the ORKIVA support address and to whoever has the ticket.
+- Website messages, the second tab, lists what people sent from the Contact and Book a demo forms. They have no account: reply by email from your own mailbox, then mark the message handled, or track it in the inbox as a ticket.
 
 <a id="screens"></a>
 ## 6. Screens and health

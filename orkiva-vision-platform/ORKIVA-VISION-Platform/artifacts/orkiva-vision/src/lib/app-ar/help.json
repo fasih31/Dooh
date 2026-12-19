@@ -78,5 +78,9 @@
   "The registration number, as printed on it": "رقم السجل كما هو مطبوع عليه",
   "Ministry of Commerce and Industry": "وزارة التجارة والصناعة",
   "Qatar Financial Centre": "مركز قطر للمال",
-  "Qatar Free Zones Authority": "هيئة المناطق الحرة - قطر"
+  "Qatar Free Zones Authority": "هيئة المناطق الحرة - قطر",
+  "My payment didn't go through.": "لم تتم عملية الدفع.",
+  "If Bills says the payment was declined, nothing was charged: check with your bank and press Pay again. If it says online payment isn't switched on yet, pay by bank transfer with the bill number as the reference, and the ORKIVA team marks the bill paid when the money arrives. Still stuck? Press the help link under the bill.": "إذا ظهر في «الفواتير» أن الدفع رُفض، فلم يُخصم أي مبلغ: تواصل مع بنكك واضغط «ادفع» مجددًا. وإذا ظهر أن الدفع الإلكتروني غير مفعّل بعد، ادفع بتحويل بنكي واكتب رقم الفاتورة في المرجع، وسيعلّم فريق ORKIVA الفاتورة كمدفوعة عند وصول المبلغ. ما زلت تواجه مشكلة؟ اضغط رابط المساعدة تحت الفاتورة.",
+  "Where do I see my support requests?": "أين أرى طلبات الدعم الخاصة بي؟",
+  "On the Help page, under Your support requests. Each one shows where it stands, and you get an email when the ORKIVA team replies or resolves it. Close a request when you have what you need, or reopen it if the problem comes back.": "في صفحة «المساعدة»، تحت «طلبات الدعم الخاصة بك». يظهر لكل طلب وضعه الحالي، وتصلك رسالة بالبريد الإلكتروني عندما يرد فريق ORKIVA أو يعالجه. أغلق الطلب عندما تحصل على ما تحتاجه، أو أعد فتحه إذا عادت المشكلة."
 }

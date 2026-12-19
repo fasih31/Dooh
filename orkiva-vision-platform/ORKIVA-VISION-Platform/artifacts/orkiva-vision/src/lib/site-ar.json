@@ -1124,5 +1124,19 @@
  "Google Analytics": "Google Analytics",
  "for what we store on your device.": "لمعرفة ما نخزّنه على جهازك.",
  "The demo can take up to a minute to start.": "قد يستغرق بدء العرض التجريبي دقيقة واحدة.",
- "Try each role with sample data.": "جرّب كل دور ببيانات تجريبية."
+ "Try each role with sample data.": "جرّب كل دور ببيانات تجريبية.",
+ "Search the guides": "ابحث في الأدلة",
+ "Search the guides and common questions": "ابحث في الأدلة والأسئلة الشائعة",
+ "Search": "بحث",
+ "Nothing in the guides matches that. Try other words, or": "لا يوجد في الأدلة ما يطابق ذلك. جرّب كلمات أخرى، أو",
+ "ask the support assistant": "اسأل مساعد الدعم",
+ "Was this guide helpful?": "هل كان هذا الدليل مفيدًا؟",
+ "Yes": "نعم",
+ "No": "لا",
+ "Thanks.": "شكرًا لك.",
+ "Sorry it didn't help. A person can.": "نأسف لأنه لم يفدك. يستطيع أحد أفراد فريقنا المساعدة.",
+ "Still need help?": "ما زلت تحتاج إلى مساعدة؟",
+ "Open a ticket": "افتح تذكرة",
+ "if you have an account, or": "إذا كان لديك حساب، أو",
+ "send us a message": "أرسل لنا رسالة"
 }

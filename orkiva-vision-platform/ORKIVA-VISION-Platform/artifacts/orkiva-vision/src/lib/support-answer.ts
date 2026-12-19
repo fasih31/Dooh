@@ -174,6 +174,30 @@ export function answerQuestion(question: string, lang: SiteLang = 'en'): Support
   };
 }
 
+/** One result of the help search on the Guides page: a common question or a section of a guide. */
+export type HelpHit = { kind: 'faq' | 'section'; label: string; href: string; text: string };
+
+/**
+ * Searches the guides and common questions, best first, for the search box on
+ * the Guides page. Same words and weights as the assistant, but it lists every
+ * good match instead of answering with one.
+ */
+export function searchHelp(query: string, lang: SiteLang = 'en', limit = 8): HelpHit[] {
+  const { entries, weight } = indexFor(lang);
+  const asked = [...new Set(terms(query.slice(0, MAX_QUESTION)))];
+  if (!asked.length) return [];
+  const hits = entries
+    .map((entry) => ({ entry, score: score(entry, asked, weight) }))
+    .filter((item) => item.score >= 1)
+    .sort((a, b) => b.score - a.score)
+    .map(({ entry }): HelpHit => ({
+      kind: entry.kind,
+      ...linkOf(entry),
+      text: entry.kind === 'faq' ? entry.faq.a : entry.section.intro ?? entry.section.steps[0] ?? '',
+    }));
+  return hits.filter((hit, index) => hits.findIndex((other) => other.href === hit.href) === index).slice(0, limit);
+}
+
 function linkOf(entry: Entry): { label: string; href: string } {
   return entry.kind === 'faq'
     ? { label: entry.faq.q, href: entry.faq.link }

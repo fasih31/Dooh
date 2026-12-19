@@ -1,8 +1,9 @@
 import { lh, siteLang, t, tf } from "@/lib/site-lang";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
-import { ArrowRight, BookOpen, Building2, Landmark, LifeBuoy, Megaphone, MessageCircle, Monitor, Search, ShieldCheck, Users } from "lucide-react";
-import { answerQuestion, faqsFor, guidesFor, guidesUpdatedFor, isOwnPage, type Guide, type SupportAnswer } from "@/lib/support-answer";
+import { ArrowRight, BookOpen, Building2, Landmark, LifeBuoy, Megaphone, MessageCircle, Monitor, Search, ShieldCheck, ThumbsDown, ThumbsUp, Users, Wrench } from "lucide-react";
+import { answerQuestion, faqsFor, guidesFor, guidesUpdatedFor, isOwnPage, searchHelp, type Guide, type SupportAnswer } from "@/lib/support-answer";
+import { track } from "@/lib/analytics";
 
 /* Public Guides and Support pages. Everything here comes from lib/guides.json. */
 
@@ -12,6 +13,7 @@ const guideIcons: Record<string, typeof BookOpen> = {
   "screen-owners": Monitor,
   government: Landmark,
   "orkiva-team": Building2,
+  "help-and-account": Wrench,
 };
 
 /** Moves to the section named in the address (#book) once the page is drawn. */
@@ -29,6 +31,66 @@ function OwnLink({ href, children, className }: { href: string; children: React.
   return <Link className={className} href={lh(href)}>{children}</Link>;
 }
 
+/** Searches every guide and common question on this page, in the reader's browser. Nothing typed is sent anywhere. */
+function HelpSearch() {
+  const [query, setQuery] = useState("");
+  const [shown, setShown] = useState("");
+  const hits = shown ? searchHelp(shown, siteLang()) : [];
+  const submit = (event: FormEvent) => { event.preventDefault(); setShown(query.trim().slice(0, 300)); };
+  return (
+    <div className="sx-help-search" data-testid="guides-search">
+      <form className="sx-assist-form" role="search" onSubmit={submit}>
+        <Search size={17} aria-hidden />
+        <label className="sr-only" htmlFor="guides-search">{t("Search the guides")}</label>
+        <input id="guides-search" value={query} onChange={(event) => { setQuery(event.target.value); if (!event.target.value.trim()) setShown(""); }} maxLength={300} placeholder={t("Search the guides and common questions")} autoComplete="off" data-testid="guides-search-input" />
+        <button type="submit" className="pg-button" disabled={!query.trim()}>{t("Search")}</button>
+      </form>
+      {shown && (
+        <div className="sx-help-results" aria-live="polite">
+          {hits.length === 0 ? (
+            <p>{t("Nothing in the guides matches that. Try other words, or")} <Link href={lh("/support")}>{t("ask the support assistant")}</Link>.</p>
+          ) : (
+            <ul>
+              {hits.map((hit) => (
+                <li key={hit.href} data-testid="guides-search-hit">
+                  <OwnLink href={lh(hit.href)}><strong>{t(hit.label)}</strong></OwnLink>
+                  <span>{t(hit.text)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Was this helpful?" under a guide, and a way to a person. The answer goes to
+ * site analytics only where it's switched on and the visitor agreed.
+ */
+function WasThisHelpful({ guideId }: { guideId: string }) {
+  const [answer, setAnswer] = useState<"yes" | "no" | null>(null);
+  const pick = (value: "yes" | "no") => { setAnswer(value); track("guide_feedback", { guide_id: guideId, helpful: value }); };
+  const ticket = `/help?topic=other&from=${encodeURIComponent(`/guides/${guideId}`)}`;
+  return (
+    <div className="sx-helpful" data-testid="guide-helpful">
+      {answer === null ? (
+        <p>
+          <span>{t("Was this guide helpful?")}</span>
+          <button type="button" onClick={() => pick("yes")} data-testid="guide-helpful-yes"><ThumbsUp size={15} aria-hidden /> {t("Yes")}</button>
+          <button type="button" onClick={() => pick("no")} data-testid="guide-helpful-no"><ThumbsDown size={15} aria-hidden /> {t("No")}</button>
+        </p>
+      ) : (
+        <p role="status">{answer === "yes" ? t("Thanks.") : t("Sorry it didn't help. A person can.")}</p>
+      )}
+      <p>
+        <LifeBuoy size={15} aria-hidden /> {t("Still need help?")} <Link href={ticket} data-testid="guide-open-ticket">{t("Open a ticket")}</Link> {t("if you have an account, or")} <Link href={lh("/contact")}>{t("send us a message")}</Link>.
+      </p>
+    </div>
+  );
+}
+
 export function GuidesIndexPage() {
   return (
     <section className="sx-section">
@@ -38,6 +100,7 @@ export function GuidesIndexPage() {
           <h1>{t("How to use ORKIVA VISION")}</h1>
           <p>{t("Step-by-step guides for each kind of user. Pick yours.")}</p>
         </header>
+        <HelpSearch />
         <div className="sx-guide-grid">
           {guidesFor(siteLang()).map((guide) => {
             const Icon = guideIcons[guide.id] ?? BookOpen;
@@ -96,6 +159,7 @@ export function GuidePage({ guide }: { guide: Guide }) {
               </section>
             ))}
           </div>
+          <WasThisHelpful guideId={guide.id} />
           <div className="sx-guide-next">
             <Link className="pg-button sx-btn" href={lh("/create-account")}>{t("Get started")} <ArrowRight size={16} /></Link>
             <Link className="sx-link" href={lh("/support")}>{t("Still stuck? Ask support")} <ArrowRight size={15} /></Link>
