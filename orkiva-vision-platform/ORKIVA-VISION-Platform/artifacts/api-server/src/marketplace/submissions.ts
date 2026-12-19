@@ -3,7 +3,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { adChanges, type AdSnapshot, type FixOf } from "./what-changed";
 import { requireCompanyCheck } from "./company-checks";
 import type { SessionClaims } from "../auth/session";
-import { aiConfigured } from "../ai/gateway";
+import { aiConfigured, guardFor } from "../ai/gateway";
+import { guardContextOf, guardInput } from "../ai/guard";
 import { aiBudgetLeft } from "../ai/budget";
 import { runContentCheck } from "../ai/content-check";
 import { verdictFor, type ContentFinding } from "../ai/content-rules";
@@ -182,10 +183,19 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof dataUrl === "string"
     ? [{ mediaType: creative.mime as "image/png" | "image/jpeg" | "image/webp", data: dataUrl.replace(/^data:[^,]+,/, "") }]
     : [];
-  const useModel = aiConfigured() && aiBudgetLeft(session) && (photo.length === 0 || photo[0]!.data.length < 5 * 1024 * 1024 * 1.37);
+  const contentInput = { headline: copy || title, body: [copy && copy !== title ? title : "", liveLine?.template ?? ""].filter(Boolean).join(" ") || undefined, flightStart: validFrom.toISOString().slice(0, 10), flightEnd: validTo.toISOString().slice(0, 10) };
+  // The ORKIVA guardrails decide whether the ad's words may go to a model at all. A block
+  // doesn't stop the submission: the rule pack and the regulator still check the ad.
+  const guarded = await guardInput(guardContextOf(session), "content_check", { headline: contentInput.headline, body: contentInput.body ?? "" });
+  const useModel = guarded.ok && aiConfigured() && aiBudgetLeft(session) && (photo.length === 0 || photo[0]!.data.length < 5 * 1024 * 1024 * 1.37);
   const checked = await runContentCheck(
-    { headline: copy || title, body: [copy && copy !== title ? title : "", liveLine?.template ?? ""].filter(Boolean).join(" ") || undefined, flightStart: validFrom.toISOString().slice(0, 10), flightEnd: validTo.toISOString().slice(0, 10) },
-    { photo: useModel ? photo : [], useModel, skipReason: aiConfigured() ? "AI budget for this period is used up; rule pack only." : "ORKIVA's built-in checks, run on the platform." },
+    contentInput,
+    {
+      photo: useModel ? photo : [],
+      useModel,
+      skipReason: !guarded.ok ? "The safety check kept this ad's words away from the model; rule pack only." : aiConfigured() ? "AI budget for this period is used up; rule pack only." : "ORKIVA's built-in checks, run on the platform.",
+      guard: guardFor(session, [contentInput.headline, contentInput.body ?? ""], { inputChecked: true }),
+    },
   );
   const verdict = verdictFor(checked.findings);
   // Words read from the picture itself count too.
