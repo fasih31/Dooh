@@ -22,7 +22,7 @@ import { approvalTimes } from "../marketplace/approval-times";
 import { einvoiceQrSvg, einvoiceXml, sendEInvoice, verifyChain } from "../marketplace/einvoice";
 import { issueCreditNote, listCreditNotes } from "../marketplace/credit-notes";
 import { myTaxDetails, setMyTaxDetails } from "../marketplace/tax-details";
-import { companyCheckFile, decideCompanyCheck, listCompanyChecks, myCompanyCheck, sendCompanyCheck, setCheckSettings } from "../marketplace/company-checks";
+import { companyCheckFile, decideCompanyCheck, listCompanyChecks, myCompanyCheck, readCompanyDocument, sendCompanyCheck, setCheckSettings } from "../marketplace/company-checks";
 import { availabilityFor, closeDays, openDays, screenCalendar } from "../marketplace/availability";
 import { bulkScreens } from "../marketplace/bulk-screens";
 import { decideRefund, listRefunds, refundEstimate, requestRefund } from "../marketplace/refunds";
@@ -296,6 +296,8 @@ router.get("/market/refund-requests/:id/check", handle(async (req, _res, session
 router.post("/market/refund-requests/:id/decision", handle(async (req, _res, session) => decideRefund(session, String(req.params.id), body(req))));
 router.get("/market/company-check", handle(async (_req, _res, session) => myCompanyCheck(session)));
 router.put("/market/company-check", handle(async (req, _res, session) => sendCompanyCheck(session, body(req))));
+// Suggests the number, expiry, name and issuer from the picked document; nothing is saved.
+router.post("/market/company-check/read", handle(async (req, _res, session) => readCompanyDocument(session, body(req))));
 router.get("/market/company-checks", handle(async (_req, _res, session) => listCompanyChecks(session)));
 router.put("/market/company-checks/settings", handle(async (req, _res, session) => ({ settings: await setCheckSettings(session, body(req)) })));
 router.post("/market/company-checks/:orgId/decision", handle(async (req, _res, session) => decideCompanyCheck(session, String(req.params.orgId), body(req))));

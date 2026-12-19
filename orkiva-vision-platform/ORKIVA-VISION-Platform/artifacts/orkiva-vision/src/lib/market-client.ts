@@ -547,6 +547,9 @@ export type CompanyCheckSettings = { brandsBeforeAd: boolean; ownersBeforePayout
 export const myCompanyCheck = () => request<MyCompanyCheck>('/api/market/company-check');
 export const sendCompanyCheck = (input: { country: Country; legalName: string; number: string; authority: string; expiresOn: string; file: { name: string; mimeType: string; dataBase64: string } }) =>
   put<{ status: CompanyCheckStatus; check: CompanyCheck }>('/api/market/company-check', input);
+/** Suggests the number, expiry, name and issuer from a picked document, read on the platform. Nothing is saved. */
+export const readCompanyDocument = (input: { country: Country; file: { name: string; mimeType: string; dataBase64: string } }) =>
+  post<{ number: string | null; expiresOn: string | null; legalName: string | null; authority: string | null; readable: boolean; note: string }>('/api/market/company-check/read', input);
 export const listCompanyChecks = () => request<{ checks: CompanyCheckRow[]; settings: CompanyCheckSettings; off: boolean }>('/api/market/company-checks');
 export const decideCompanyCheck = (organizationId: string, decision: 'verify' | 'refuse', note: string) =>
   post<{ status: CompanyCheckStatus }>(`/api/market/company-checks/${encodeURIComponent(organizationId)}/decision`, { decision, note });

@@ -6,6 +6,9 @@ import { COUNTRY_ADJECTIVE, isCountry, type Country } from "./countries";
 import { notifyCompanyCheckDecided, notifyCompanyCheckSent } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
+import { pdfText } from "../governance/permits";
+import { documentText, type DocumentText } from "../ocr/document-text";
+import { authorityIn, companyNameIn, companyNumberIn, expiryIn, squash } from "../ocr/document-fields";
 
 /**
  * Company checks: before a brand books its first ad, or an owner takes its
@@ -15,8 +18,10 @@ import { spaceOf } from "./spaces";
  * The company sends its registered name, number, issuing authority, expiry
  * date and a copy of the document. A few checks run straight away (the
  * number's format, the expiry date, the name against the tax details, and
- * that no other company on ORKIVA uses the same number). A person on the
- * team then opens the document and verifies or refuses it.
+ * that no other company on ORKIVA uses the same number, and whether the
+ * number appears in the document, read on the platform with OCR when it is a
+ * photo or a scan). A person on the team then opens the document and
+ * verifies or refuses it.
  *
  * The team can switch each rule off on the website. ORKIVA_COMPANY_CHECKS=off
  * switches both off, for local testing only.
@@ -131,7 +136,7 @@ export async function requireCompanyCheck(session: SessionClaims, kind: CheckKin
   throw new GovernanceError(403, "COMPANY_CHECK_REQUIRED", message);
 }
 
-async function autoChecks(organizationId: string, country: Country, number: string, legalName: string, expiresOn: string): Promise<AutoCheck[]> {
+async function autoChecks(organizationId: string, country: Country, number: string, legalName: string, expiresOn: string, read?: DocumentText): Promise<AutoCheck[]> {
   const today = uaeToday();
   const checks: AutoCheck[] = [];
   checks.push({
@@ -143,6 +148,13 @@ async function autoChecks(organizationId: string, country: Country, number: stri
     name: "Expiry date", passed: daysLeft >= 0, blocking: true,
     detail: daysLeft < 0 ? "The document has expired" : daysLeft === 0 ? "Still valid, but ends today" : daysLeft < 30 ? `Still valid, but ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}` : `Valid until ${expiresOn}`,
   });
+  if (read && read.source !== "none") {
+    const shown = squash(read.text).includes(squash(number));
+    checks.push({
+      name: "Number on the document", passed: shown, blocking: false,
+      detail: shown ? `The number appears in the document${read.source === "ocr" ? ", read from the photo or scan" : ""}` : "The number wasn't found in the document. Check it by eye.",
+    });
+  }
   const tax = await recordStore().get<{ legalName?: string }>("setting", `tax-details:${organizationId}`);
   const taxName = tax?.data.legalName ?? "";
   if (taxName) {
@@ -168,6 +180,37 @@ export async function myCompanyCheck(session: SessionClaims) {
   return { ...view(await recordStore().get<CompanyCheck>("company_check", session.organizationId)), kind, required, documents: DOCUMENTS };
 }
 
+const readsByCompany = new Map<string, number[]>();
+const READS_PER_HOUR = 30;
+
+/**
+ * Reads the document a company picked and suggests its number, expiry date, registered name and issuer,
+ * so the form fills itself. Runs on the platform (OCR for photos and scans); nothing is saved or sent anywhere,
+ * and the company checks every value before it sends.
+ */
+export async function readCompanyDocument(session: SessionClaims, input: Record<string, unknown>) {
+  kindOf(session);
+  const country: Country = isCountry(input.country) ? input.country : "AE";
+  const now = Date.now();
+  const recent = (readsByCompany.get(session.organizationId) ?? []).filter((at) => now - at < 3_600_000);
+  if (recent.length >= READS_PER_HOUR) throw new GovernanceError(429, "READ_LIMIT", "That's a lot of documents in an hour. Type the details, or try again later.");
+  recent.push(now);
+  readsByCompany.set(session.organizationId, recent);
+  if (readsByCompany.size > 5_000) readsByCompany.delete(readsByCompany.keys().next().value!);
+  const { file, dataBase64 } = readFile(input.file);
+  const read = await documentText({ mime: file.mimeType, bytes: Buffer.from(dataBase64, "base64") }, pdfText);
+  if (read.source === "none") return { number: null, expiresOn: null, legalName: null, authority: null, readable: false, note: `${read.note ?? "This file couldn't be read automatically."} Type the details from the document.` };
+  const number = companyNumberIn(read.text, country);
+  const suggestion = {
+    number: number && validNumber(country, number) ? normalizedNumber(number) : null,
+    expiresOn: expiryIn(read.text),
+    legalName: companyNameIn(read.text),
+    authority: authorityIn(read.text, country),
+  };
+  const any = Object.values(suggestion).some(Boolean);
+  return { ...suggestion, readable: true, note: any ? "Filled in what could be read from the document. Check each one before you send." : "Couldn't find the details in this file. Type them from the document." };
+}
+
 export async function sendCompanyCheck(session: SessionClaims, input: Record<string, unknown>) {
   const kind = kindOf(session);
   if (!isCountry(input.country)) throw new GovernanceError(422, "COUNTRY_INVALID", "Pick the country that issued the document");
@@ -182,11 +225,12 @@ export async function sendCompanyCheck(session: SessionClaims, input: Record<str
   if (!/^\d{4}-\d{2}-\d{2}$/u.test(expiresOn) || Number.isNaN(Date.parse(`${expiresOn}T00:00:00Z`))) throw new GovernanceError(422, "EXPIRY_INVALID", "Give the expiry date");
   if (expiresOn < uaeToday()) throw new GovernanceError(422, "EXPIRY_PAST", "This document has expired. Send the renewed one.");
   const { file, dataBase64 } = readFile(input.file);
+  const read = await documentText({ mime: file.mimeType, bytes: Buffer.from(dataBase64, "base64") }, pdfText);
 
   return withLock(`company-check:${session.organizationId}`, async () => {
     const at = new Date().toISOString();
     const existing = await recordStore().get<CompanyCheck>("company_check", session.organizationId);
-    const checks = await autoChecks(session.organizationId, country, number, legalName, expiresOn);
+    const checks = await autoChecks(session.organizationId, country, number, legalName, expiresOn, read);
     const record: StoredRecord<CompanyCheck> = {
       kind: "company_check", id: session.organizationId, organizationId: session.organizationId, status: "waiting",
       createdAt: existing?.createdAt ?? at, updatedAt: at,

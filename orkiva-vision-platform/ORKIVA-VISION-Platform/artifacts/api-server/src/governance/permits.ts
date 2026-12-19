@@ -4,6 +4,8 @@ import type { SessionClaims } from "../auth/session";
 import { COUNTRIES } from "../marketplace/countries";
 import { canSeeAllScreens, clean, GovernanceError, permitStatus, readPermitFile, renewalWaiting, REGULATOR_ROLES, reviewsCountry, uaeToday } from "./service";
 import { governanceStore, type PermitFile, type PermitFileInfo, type ScreenRecord } from "./store";
+import { documentText } from "../ocr/document-text";
+import { expiryIn, permitNumberIn, squash } from "../ocr/document-fields";
 
 /**
  * The government side of a permit: the file the owner sent, and checks the
@@ -34,27 +36,25 @@ export function pdfText(bytes: Buffer): string {
   return text.join(" ").replace(/\s+/g, " ").slice(0, 20_000);
 }
 
-const squash = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-
 function daysUntil(date: string, today: string): number {
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
 }
 
 /** Checks for one screen's permit, against every other screen and file. */
-export function permitChecks(screen: ScreenRecord, file: (PermitFileInfo & { text?: string }) | null, others: ScreenRecord[], files: PermitFileInfo[], today = uaeToday()): PermitCheck[] {
+export function permitChecks(screen: ScreenRecord, file: (PermitFileInfo & { text?: string; textSource?: "pdf" | "ocr" }) | null, others: ScreenRecord[], files: PermitFileInfo[], today = uaeToday()): PermitCheck[] {
   const checks: PermitCheck[] = [];
   checks.push(file
     ? { id: "file", ok: true, title: "Permit file attached", detail: `${file.fileName}, ${Math.max(1, Math.round(file.size / 1024))} KB` }
     : { id: "file", ok: false, title: "No permit file", detail: "Ask the owner to attach the permit before you accept it." });
   if (file && screen.permitRef) {
-    if (file.mime !== "application/pdf") {
+    if (!file.text && file.mime !== "application/pdf") {
       checks.push({ id: "number-in-file", ok: null, title: "Photo of the permit", detail: `Check that it shows permit ${screen.permitRef} and the expiry date.` });
     } else if (!file.text) {
       checks.push({ id: "number-in-file", ok: null, title: "The PDF has no readable text", detail: `It may be a scan. Check that it shows permit ${screen.permitRef}.` });
     } else {
       const found = squash(file.text).includes(squash(screen.permitRef));
       checks.push(found
-        ? { id: "number-in-file", ok: true, title: "Permit number matches the file", detail: `${screen.permitRef} appears in the document.` }
+        ? { id: "number-in-file", ok: true, title: "Permit number matches the file", detail: `${screen.permitRef} appears in the document${file.textSource === "ocr" ? ", read from the photo or scan" : ""}.` }
         : { id: "number-in-file", ok: false, title: "Permit number not found in the file", detail: `The document doesn't mention ${screen.permitRef}.` });
       if (screen.permitExpiresOn) {
         const [y, m, d] = screen.permitExpiresOn.split("-");
@@ -90,11 +90,13 @@ export function permitChecks(screen: ScreenRecord, file: (PermitFileInfo & { tex
   return checks;
 }
 
-async function fileWithText(screenId: string): Promise<(PermitFileInfo & { text?: string }) | null> {
+async function fileWithText(screenId: string): Promise<(PermitFileInfo & { text?: string; textSource?: "pdf" | "ocr" }) | null> {
   const file = await governanceStore().getPermitFile(screenId);
   if (!file) return null;
   const { bytes, ...info } = file;
-  return { ...info, text: file.mime === "application/pdf" ? pdfText(bytes) : undefined };
+  // A photo or a scan is read with OCR too, so the reviewer sees whether the number on it matches.
+  const read = await documentText({ mime: file.mime, bytes }, pdfText);
+  return { ...info, text: read.text || undefined, textSource: read.source === "none" ? undefined : read.source };
 }
 
 /** Permits waiting in this reviewer's countries, each with its file and checks. */
@@ -108,7 +110,7 @@ export async function permitsToCheck(session: SessionClaims) {
     if ((permitStatus(screen, now) !== "unchecked" && !renewalWaiting(screen, now)) || !(await reviewsCountry(session, screen.country))) continue;
     const file = await fileWithText(screen.id);
     const checks = permitChecks(screen, file, screens, files);
-    const { text: _text, ...info } = file ?? ({} as PermitFileInfo & { text?: string });
+    const { text: _text, textSource: _source, ...info } = file ?? ({} as PermitFileInfo & { text?: string; textSource?: string });
     waiting.push({ screen, file: file ? (info as PermitFileInfo) : null, checks });
   }
   return {
@@ -136,37 +138,18 @@ export async function permitFileFor(session: SessionClaims, screenId: string): P
 }
 
 
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-
-/** Every date written in the text, as YYYY-MM-DD, in the order they appear. Day-first, as permits in the Gulf are written. */
-function datesIn(text: string): Array<{ date: string; at: number }> {
-  const found: Array<{ date: string; at: number }> = [];
-  const push = (y: number, m: number, d: number, at: number) => {
-    if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return;
-    found.push({ date: `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`, at });
-  };
-  for (const m of text.matchAll(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g)) push(+m[1]!, +m[2]!, +m[3]!, m.index!);
-  for (const m of text.matchAll(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/g)) push(+m[3]!, +m[2]!, +m[1]!, m.index!);
-  for (const m of text.matchAll(/\b(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})\b/g)) push(+m[3]!, MONTHS.indexOf(m[2]!.toLowerCase()) + 1, +m[1]!, m.index!);
-  return found.sort((a, b) => a.at - b.at);
-}
-
 /**
  * Reads a permit document the owner picked and suggests its number and expiry date, so the form fills itself.
- * It runs on the platform with plain text rules, never sends the file anywhere, and the owner confirms both values.
+ * A PDF's own text is read first; a photo or a scan goes through OCR on the platform. The file is never sent
+ * anywhere, and the owner confirms both values.
  */
-export function readPermitDetails(input: unknown): { permitRef: string | null; expiresOn: string | null; readable: boolean; note: string } {
+export async function readPermitDetails(input: unknown): Promise<{ permitRef: string | null; expiresOn: string | null; readable: boolean; note: string }> {
   const file = readPermitFile(input);
-  if (file.mime !== "application/pdf") return { permitRef: null, expiresOn: null, readable: false, note: "Photos can't be read automatically yet. Type the number and date from the permit." };
-  const text = pdfText(file.bytes);
-  if (!text.trim()) return { permitRef: null, expiresOn: null, readable: false, note: "This PDF has no text to read, so it may be a scan. Type the number and date from the permit." };
-  const label = /(?:permit|licen[cs]e|ref(?:erence)?)\s*(?:no\.?|number|#)?\s*[:.]?\s*([A-Z]{1,6}(?:[-/][A-Z]{1,6})*[-/ ]?\d[\w/-]{1,20})/i.exec(text);
-  const loose = /\b([A-Z]{1,6}(?:-[A-Z]{1,6})*-\d[\w-]{1,20})\b/.exec(text);
-  const permitRef = (label?.[1] ?? loose?.[1] ?? "").replace(/[.,;]$/, "").trim() || null;
-  const dates = datesIn(text);
-  const expiryWord = /(?:valid\s+(?:until|till|to)|expir\w*|ends?\s+on)/i.exec(text);
-  const afterWord = expiryWord ? dates.find((d) => d.at >= expiryWord.index) : undefined;
-  const expiresOn = afterWord?.date ?? (dates.length ? [...dates].sort((a, b) => b.date.localeCompare(a.date))[0]!.date : null);
+  const read = await documentText({ mime: file.mime, bytes: file.bytes }, pdfText);
+  if (read.source === "none") return { permitRef: null, expiresOn: null, readable: false, note: `${read.note ?? "This file couldn't be read automatically."} Type the number and date from the permit.` };
+  const permitRef = permitNumberIn(read.text);
+  const expiresOn = expiryIn(read.text);
   const found = [permitRef && "the permit number", expiresOn && "the expiry date"].filter(Boolean).join(" and ");
-  return { permitRef, expiresOn, readable: true, note: found ? `Read ${found} from the document. Check ${permitRef && expiresOn ? "them" : "it"} before you send.` : "Couldn't find a permit number or date in this document. Type them from the permit." };
+  const from = read.source === "ocr" ? (file.mime === "application/pdf" ? "the scan" : "the photo") : null;
+  return { permitRef, expiresOn, readable: true, note: found ? `Read ${found} from ${from ?? "the document"}. Check ${permitRef && expiresOn ? "them" : "it"} before you send.` : `Couldn't find a permit number or date in ${from ?? "this document"}. Type them from the permit.` };
 }

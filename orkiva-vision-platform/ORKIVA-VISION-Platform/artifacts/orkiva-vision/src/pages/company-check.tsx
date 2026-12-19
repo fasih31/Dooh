@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AlertTriangle, BadgeCheck, CheckCircle2, FileText, XCircle } from 'lucide-react';
 import {
-  COUNTRIES, spaceOf, companyCheckFileUrl, countryName, decideCompanyCheck, listCompanyChecks, myCompanyCheck, saveCompanyCheckSettings, sendCompanyCheck,
+  COUNTRIES, spaceOf, companyCheckFileUrl, countryName, decideCompanyCheck, listCompanyChecks, myCompanyCheck, readCompanyDocument, saveCompanyCheckSettings, sendCompanyCheck,
   type CompanyCheck, type CompanyCheckStatus, type Country, type MyCompanyCheck,
 } from '@/lib/market-client';
 import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
@@ -85,7 +85,26 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
   const [file, setFile] = useState<{ name: string; mimeType: string; dataBase64: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState('');
   useEffect(() => { if (!docs.authorities.includes(authority)) setAuthority(docs.authorities[0] ?? ''); }, [country]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The platform reads the picked document (OCR for photos and scans) and fills what it finds; the company checks each field.
+  const picked = async (chosen: File | undefined) => {
+    setProblem(''); setReadNote('');
+    if (!chosen) { setFile(null); return; }
+    let upload: { name: string; mimeType: string; dataBase64: string };
+    try { upload = await readFile(chosen); setFile(upload); } catch (error) { setFile(null); setProblem(errorText(error)); return; }
+    setReading(true);
+    try {
+      const found = await readCompanyDocument({ country, file: upload });
+      if (found.number) setNumber(found.number);
+      if (found.expiresOn) setExpiresOn(found.expiresOn);
+      if (found.legalName) setLegalName(found.legalName);
+      if (found.authority && docs.authorities.includes(found.authority)) setAuthority(found.authority);
+      setReadNote(found.note);
+    } catch { setReadNote(''); } finally { setReading(false); }
+  };
 
   const send = async (event: FormEvent) => {
     event.preventDefault();
@@ -115,8 +134,11 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
       <label><span className={label}>{tf('Copy of the {document}', { document: t(docs.document).toLowerCase() })}</span>
         <span className={`${field} flex items-center gap-2`}><FileText size={16} className="shrink-0 text-muted-foreground" />
           <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="min-w-0 flex-1 text-[14px] file:me-2 file:rounded-md file:border-0 file:bg-muted file:px-2 file:py-1 file:text-[13px]"
-            onChange={(e) => { const picked = e.target.files?.[0]; setProblem(''); if (!picked) { setFile(null); return; } readFile(picked).then(setFile).catch((error) => { setFile(null); setProblem(errorText(error)); }); }} data-testid="company-file" />
-        </span></label>
+            onChange={(e) => void picked(e.target.files?.[0])} data-testid="company-file" />
+        </span>
+        {(reading || readNote) && <span className="mt-1.5 flex items-start gap-1.5 text-[13px] text-muted-foreground" data-testid="company-file-note">
+          <span aria-hidden className="mt-[3px] h-2 w-2 shrink-0 rounded-full bg-primary" />{reading ? t('Reading the document…') : readNote}
+        </span>}</label>
     </div>
     <p className="mt-2 text-[13px] text-muted-foreground">{tf('PDF or photo, up to 8 MB. Only the ORKIVA team sees it. Issued in {country}.', { country: t(countryName(country)) })}</p>
     <Problem text={problem} />
