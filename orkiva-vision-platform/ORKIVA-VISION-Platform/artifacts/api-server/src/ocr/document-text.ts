@@ -122,11 +122,10 @@ export function westernDigits(text: string): string {
 }
 
 const remembered = new Map<string, DocumentText>();
+/** Results by file, so a reviewer's list doesn't read the same photo again. A busy or failed read is not kept. */
 function remember(key: string, value: DocumentText): DocumentText {
-  if (value.source === "ocr" || value.source === "pdf") {
-    remembered.set(key, value);
-    if (remembered.size > 200) remembered.delete(remembered.keys().next().value!);
-  }
+  remembered.set(key, value);
+  if (remembered.size > 200) remembered.delete(remembered.keys().next().value!);
   return value;
 }
 
@@ -151,7 +150,7 @@ export async function documentText(file: { mime: string; bytes: Buffer }, pdfTex
     const parts: string[] = [];
     for (const image of images) parts.push(await recognize(image));
     const text = westernDigits(parts.join("\n")).replace(/[ \t]+/g, " ").slice(0, 20_000);
-    return text.trim() ? remember(key, { text, source: "ocr" }) : { text: "", source: "none", note: "No words could be read in this file. A sharper, straight photo usually works." };
+    return remember(key, text.trim() ? { text, source: "ocr" } : { text: "", source: "none", note: "No words could be read in this file. A sharper, straight photo usually works." });
   } catch (error) {
     if (error instanceof OcrBusy) return { text: "", source: "none", note: "Many documents are being read right now, so try again in a minute." };
     logger.warn({ event: "ocr.failed", err: error }, "OCR could not read a document");
