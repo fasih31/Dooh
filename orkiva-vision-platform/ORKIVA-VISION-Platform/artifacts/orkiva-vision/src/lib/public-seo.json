@@ -190,5 +190,13 @@
     "priority": "0.5",
     "h1": "Guide for the ORKIVA team",
     "summary": "Run the platform: people and companies, government reviewers, commission rates, bills, payouts and support."
+  },
+  "guide-help-and-account": {
+    "path": "/guides/help-and-account",
+    "metaTitle": "Account, bills and fixing problems | ORKIVA VISION Help",
+    "metaDescription": "Help with signing in, bills, payments and payouts, a refused ad, a screen that isn't playing, your privacy, and how to reach a person at ORKIVA.",
+    "priority": "0.5",
+    "h1": "Account, bills and fixing problems",
+    "summary": "Signing in, bills and payouts, what to do when something goes wrong, your privacy, and how to reach a person."
   }
 }

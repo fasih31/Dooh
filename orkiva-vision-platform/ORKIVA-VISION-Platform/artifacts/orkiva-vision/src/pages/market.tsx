@@ -3,10 +3,10 @@ import { AlertTriangle, CheckCircle2, Loader2, Play, Send, Siren, Sparkles, Uplo
 import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
 import {
-  aed, aiLabel, myCompanyCheck, askSupport, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
-  audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, forecast, replyTicket, screenHealth, sendAd, sendAlert, when,
-  type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote, type Forecast,
-  type CampaignPlan, type Country, type ListingRow, type PlanResult, type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
+  aed, aiLabel, myCompanyCheck, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, hourlyPricing,
+  audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, listAlerts, listSubmissions, marketMap, quote, forecast, screenHealth, sendAd, sendAlert, when,
+  type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HourPrice, type Pricing, type Quote, type Forecast,
+  type CampaignPlan, type Country, type ListingRow, type PlanResult, type Stored, type Submission, type Written,
 } from '@/lib/market-client';
 import { drawVersion, loadImage, shapeGroups, shapeWord, type FitMode, type MadeVersion, type ShapeGroup } from '@/lib/ad-resize';
 import { getPermitsToCheck, openPermitFile, reviewPermit, type PermitToCheck } from '@/lib/governance-client';
@@ -17,6 +17,7 @@ import { FreeDaysCalendar, SwapSuggestions } from '@/pages/market-extras';
 import { ApprovalMeter } from '@/components/approval-meter';
 import { WhatChanged } from '@/components/what-changed';
 import { AiLearned } from '@/components/ai-learned';
+import { GetHelpLink } from '@/components/get-help';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate, fmtDateTime } from '@/lib/dates';
 
@@ -366,11 +367,13 @@ export function SendAdPage() {
         <Link href="/campaigns" className={primary} data-testid="button-see-ads">{t('See your ads')}</Link>
         <button type="button" className={quiet} onClick={() => { setSent(null); setStep(0); }}>{t('Book more screens')}</button>
       </div>
+      <GetHelpLink topic="approval" refId={sent.id} label="Questions about this ad? Get help" />
     </section>
   </Page>;
   const bookingCountry = picked.length ? screenCountry.get(picked[0]!) : undefined;
   return <Page testId="send-ad" title={fixing ? t('Fix and send again') : t('Book screens')}>
     <CompanyCheckNotice />
+    <GetHelpLink topic={fixing ? 'approval' : 'booking'} refId={fixing?.id} label="Stuck booking? Get help" />
     {fixing && <div className="ox-fade space-y-1 rounded-2xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-[14px]" data-testid="fixing-banner">
       <div><b className="font-semibold">{tf('Fixing “{title}”.', { title: fixing.data.title })}</b> {t('The regulator said:')}</div>
       <div className="font-medium" dir="auto">“{fixing.data.decision?.note}”</div>
@@ -1047,6 +1050,7 @@ export function ScreenHealthPage() {
   const word = { good: 'Fine', attention: 'Needs a look', problem: 'Fix now' } as const;
   return <Page testId="screen-health" title={t('Screen health')} intro={t('Which screens need a look. Updates every 30 seconds.')}>
     <Problem text={health.error} onRetry={health.refresh} />
+    <GetHelpLink topic="screens" label="A screen still offline after checking power and internet? Get help" />
     {!health.data ? (health.error ? null : <Loading />) : <>
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
         <Stat name={t('Fine')} value={health.data.counts.good} tone="good" />
@@ -1062,72 +1066,7 @@ export function ScreenHealthPage() {
   </Page>;
 }
 
-// ------------------------------------------------------------------ everyone: help
-
-function TicketThread({ ticket, onReply, team }: { ticket: Stored<Ticket>; onReply: (text: string, close?: boolean) => Promise<void>; team: boolean }) {
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const send = async (close = false) => { setBusy(true); try { await onReply(text, close); setText(''); } finally { setBusy(false); } };
-  return <div className="rounded-lg border border-border p-3 text-[14px]">
-    <div className="flex flex-wrap items-baseline justify-between gap-2"><b>{ticket.data.subject}</b><span className="text-muted-foreground">{team ? `${ticket.data.organizationName} · ` : ''}{ticket.status === 'answered' ? t('Answered') : ticket.status === 'closed' ? t('Closed') : t('Still open')} · {when(ticket.updatedAt)}</span></div>
-    <div className="mt-2 space-y-2">{ticket.data.messages.map((m, index) => <div key={index} className={`rounded-lg p-2.5 ${m.from === 'team' ? 'bg-primary/8' : 'bg-muted'}`}><div className="text-[12px] font-semibold text-muted-foreground">{m.from === 'team' ? `ORKIVA · ${m.name}` : m.name} · {when(m.at)}</div><div className="mt-1 whitespace-pre-wrap">{m.text}</div></div>)}</div>
-    {ticket.status !== 'closed' && <div className="mt-2 flex flex-wrap gap-2"><input aria-label={t('Write a reply')} className={`${field} flex-1`} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Write a reply')} maxLength={2000} /><button className={primary} disabled={busy || !text.trim()} onClick={() => void send()}>{t('Reply')}</button><button className={quiet} disabled={busy} onClick={() => void send(true)}>{t('Close')}</button></div>}
-  </div>;
-}
-
-export function HelpPage() {
-  const articles = useLoad<HelpArticle[]>(() => helpArticles().then((r) => r.articles));
-  const tickets = useLoad(() => listTickets().then((r) => r.tickets));
-  const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState<SupportAnswer | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [ticket, setTicket] = useState({ subject: '', message: '' });
-  const ask = async () => {
-    setBusy(true); setError('');
-    try { const next = await askSupport(question); setAnswer(next); if (!next.answered) setTicket({ subject: question.slice(0, 120), message: question }); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Support could not answer')); } finally { setBusy(false); }
-  };
-  const open = async () => {
-    setError('');
-    try { await openTicket(ticket.subject, ticket.message); setTicket({ subject: '', message: '' }); await tickets.refresh(); } catch (problem) { setError(problem instanceof Error ? problem.message : t('The ticket could not be sent')); }
-  };
-  return <Page testId="help" title={t('Help')} intro={t("Ask in English or Arabic. A person replies if the answer isn't here.")}>
-    <section className={`${card} space-y-3`}>
-      <form className="flex flex-col gap-2 min-[480px]:flex-row" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
-        <input aria-label={t('e.g. How long does approval take?')} className={field} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t('e.g. How long does approval take?')} maxLength={600} data-testid="input-support-question" />
-        <button className={primary} disabled={busy || question.trim().length < 2}>{busy ? <Loader2 size={14} className="animate-spin" /> : t('Ask')}</button>
-      </form>
-      <Problem text={error} />
-      {answer && <div className="rounded-lg bg-muted p-3 text-[13px] leading-6">{t(answer.answer)}<div className="mt-2 text-[12px] text-muted-foreground">{t(aiLabel(answer.ai))}</div></div>}
-    </section>
-    <div className="grid gap-5 lg:grid-cols-2">
-      <section className={`${card} space-y-3`}>
-        <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Send a ticket to the team')}</div>
-        <input aria-label={t('Subject')} className={field} value={ticket.subject} onChange={(e) => setTicket({ ...ticket, subject: e.target.value })} placeholder={t('Subject')} maxLength={120} />
-        <textarea aria-label={t('What do you need?')} className={field} rows={4} value={ticket.message} onChange={(e) => setTicket({ ...ticket, message: e.target.value })} placeholder={t('What do you need?')} maxLength={2000} />
-        <button className={primary} disabled={!ticket.subject.trim() || ticket.message.trim().length < 5} onClick={() => void open()}>{t('Send ticket')}</button>
-        <div className="space-y-2 pt-2">{(tickets.data ?? []).map((row) => <TicketThread key={row.id} ticket={row} team={false} onReply={async (text, close) => { await replyTicket(row.id, text, close); await tickets.refresh(); }} />)}</div>
-      </section>
-      <section className={card}>
-        <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Common questions')}</div>
-        <div className="mt-2 divide-y divide-border">{(articles.data ?? []).map((a) => <details key={a.id} className="py-2.5 text-[14px]"><summary className="cursor-pointer font-semibold">{t(a.question)}</summary><p className="mt-1.5 leading-5 text-muted-foreground">{t(a.answer)}</p></details>)}</div>
-      </section>
-    </div>
-  </Page>;
-}
-
-// ------------------------------------------------------------------ team: support inbox
-
-export function SupportInboxPage() {
-  const [status, setStatus] = useState('open');
-  const tickets = useLoad(() => listTickets(status).then((r) => r.tickets), [status]);
-  return <Page testId="support-inbox" title={t('Support inbox')} intro={t("Questions the help articles didn't answer.")}>
-    <div className="flex flex-wrap gap-2">{[['open', 'Waiting for us'], ['answered', 'Answered'], ['closed', 'Closed']].map(([value, name]) => <button key={value} className={status === value ? primary : quiet} onClick={() => setStatus(value!)}>{t(name!)}</button>)}</div>
-    <Problem text={tickets.error} onRetry={tickets.refresh} />
-    {!tickets.data ? (tickets.error ? null : <Loading />) : tickets.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{t('Nothing here.')}</p></div>
-      : <div className="space-y-3">{tickets.data.map((row) => <TicketThread key={row.id} ticket={row} team onReply={async (text, close) => { await replyTicket(row.id, text, close); await tickets.refresh(); }} />)}</div>}
-  </Page>;
-}
+// Help and the support inbox are in support-desk.tsx.
 
 /** Tells a brand before it starts that ads wait for the company check, and where to send it. */
 function CompanyCheckNotice() {

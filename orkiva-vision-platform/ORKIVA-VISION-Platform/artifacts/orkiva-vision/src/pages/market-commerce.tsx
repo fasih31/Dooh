@@ -17,6 +17,7 @@ import { track } from '@/lib/analytics';
 import { fmtDate } from '@/lib/dates';
 import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
 import { EmailSettings } from '@/components/email-admin';
+import { GetHelpLink } from '@/components/get-help';
 import { DealRequestsPanel, PricingPageEditor, dealPrefillFor, type DealPrefill } from '@/pages/pricing-admin';
 
 const day = (iso: string) => fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB');
@@ -460,6 +461,7 @@ export function ListingsPage() {
   const canAdd = session?.portal === 'publisher' || session?.portal === 'compliance';
   return <Page testId="listings" title={t('Your screens')} intro={t('Add screens, set a price, add the permit.')}>
     <Problem text={data.error} onRetry={data.refresh} />
+    <GetHelpLink topic="screens" label="Stuck adding a screen or a permit? Get help" />
     {canAdd && data.data && <div className="flex flex-wrap items-start gap-2 [&>.rounded-xl]:min-w-0 [&>.rounded-xl]:basis-full">
       <AddScreen open={data.data.length === 0} onAdded={() => void data.refresh()} />
       {session?.portal === 'publisher' && <BulkUpload onAdded={() => void data.refresh()} />}
@@ -617,6 +619,7 @@ export function BillingPage() {
 
   return <Page testId="billing" title={t('Bills')} intro={t('Pay each invoice before the ad starts.')}>
     <Problem text={invoices.error || bookings.error || problem} />
+    {problem && <GetHelpLink topic="payment" label="Payment didn't go through? Get help" />}
     <CompanyCheckCard />
     <TaxDetailsForm />
     {!invoices.data ? (invoices.error ? null : <Loading />) : <>
@@ -648,6 +651,7 @@ export function BillingPage() {
           {row.status === 'paid' && row.data.payment && <p className="mt-2 text-[14px] text-muted-foreground">{tf('Paid {when} · reference {ref}', { when: when(row.data.payment.at), ref: row.data.payment.reference })}{row.data.payment.live ? '' : t(' (test ledger, no real money moved)')}</p>}
           {row.status === 'paid' && <RefundBox row={row} requests={refunds.data ?? []} onChanged={() => { void refunds.refresh(); void credits.refresh(); void invoices.refresh(); }} />}
           {row.status === 'due' && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? t('Paying…') : tf('Pay {amount} now', { amount: aed(row.data.totalAed, row.data.currency) })}</button>}
+          <div className="mt-3"><GetHelpLink topic="payment" refId={row.id} label="A problem with this bill or payment?" /></div>
         </div>)}
       </div>
       <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Your bookings')}</h2>
@@ -687,6 +691,7 @@ export function EarningsPage() {
 
   return <Page testId="earnings" title={t('Bookings and earnings')} intro={t('Bookings, earnings and payouts.')}>
     <Problem text={data.error || bookings.error || problem} />
+    <GetHelpLink topic="payout" label="Questions about earnings or a payout? Get help" />
     <CompanyCheckCard />
     {!data.data || !totals ? (data.error ? null : <Loading />) : <>
       {currencies.length > 1 && <div className="flex flex-wrap gap-1.5" data-testid="earnings-currency">{currencies.map((c) => <button key={c} type="button" onClick={() => setPicked(c)}

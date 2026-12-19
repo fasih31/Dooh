@@ -31,6 +31,7 @@ const migrations = [
   "0021_customer_management.sql",
   "0022_ai_guardrails.sql",
   "0023_custom_deal_requests.sql",
+  "0024_support_desk.sql",
 ] as const;
 
 /**

@@ -321,6 +321,40 @@ export const emails = {
       { button: "Open your support requests", href: `${siteUrl()}/help` },
     ]);
   },
+  /** To the ORKIVA team: a new support ticket. */
+  ticketOpened(to: string, ticketId: string, subject: string, organization: string, requester: string, message: string, context?: { page?: string; ref?: string }, chatLines = 0) {
+    const rows: Array<[string, string]> = [["Ticket", oneLine(ticketId, 40)], ["Company", oneLine(organization, 120)], ["From", oneLine(requester, 80)]];
+    if (context?.page) rows.push(["Asked from", oneLine(context.page, 120)]);
+    if (context?.ref) rows.push(["About", oneLine(context.ref, 60)]);
+    if (chatLines > 0) rows.push(["Help chat", `${chatLines} ${chatLines === 1 ? "message" : "messages"} before this ticket, in the support inbox`]);
+    return render(to, `New support ticket: ${oneLine(subject, 80)}`, [
+      { rows },
+      { text: oneLine(message, 1200) },
+      { button: "Open the support inbox", href: `${siteUrl()}/support-inbox` },
+    ]);
+  },
+  /** To the ORKIVA team: the person who asked wrote again, or reopened their ticket. */
+  ticketCustomerMessage(to: string, ticketId: string, subject: string, organization: string, requester: string, message: string, reopened: boolean) {
+    return render(to, `${reopened ? "Ticket reopened" : "New reply"}: ${oneLine(subject, 80)}`, [
+      { rows: [["Ticket", oneLine(ticketId, 40)], ["Company", oneLine(organization, 120)], ["From", oneLine(requester, 80)]] },
+      ...(reopened ? [{ text: "The customer reopened this ticket." }] : []),
+      ...(message ? [{ text: oneLine(message, 1200) }] : []),
+      { button: "Open the support inbox", href: `${siteUrl()}/support-inbox` },
+    ]);
+  },
+  /** To the person who asked: the team moved their ticket along. */
+  ticketStatus(to: string, subject: string, status: string) {
+    const line = status === "in_progress" ? "The ORKIVA team is working on your support request."
+      : status === "resolved" ? "The ORKIVA team marked your support request as resolved. If something is still wrong, reopen it in Help and tell us what's left."
+      : status === "closed" ? "Your support request is closed. You can still read it in Help, and send a new one any time."
+      : status === "open" ? "Your support request is open again. The ORKIVA team will reply in Help."
+      : null;
+    if (!line) return null;
+    return render(to, `Your support request: ${oneLine(subject, 80)}`, [
+      { text: line },
+      { button: "Open your support requests", href: `${siteUrl()}/help` },
+    ]);
+  },
   /** A workflow alert: only ever sent to people in the workflow's own company. */
   workflowNotice(to: string, workflowName: string, headline: string, rows: Array<[string, string]>) {
     return render(to, `${oneLine(workflowName, 80)}: ${oneLine(headline, 100)}`, [

@@ -101,12 +101,12 @@ const Planner = lazy(() => import("@/pages/planner").then((m) => ({ default: m.P
 const ApprovalsQueuePage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ApprovalsQueuePage })));
 const AreaReportsPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.AreaReportsPage })));
 const EmergencyPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.EmergencyPage })));
-const HelpPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.HelpPage })));
+const HelpPage = lazy(() => import("@/pages/support-desk").then((m) => ({ default: m.HelpPage })));
 const PricingAiPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.PricingAiPage })));
 const ResultsPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ResultsPage })));
 const ScreenHealthPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ScreenHealthPage })));
 const SendAdPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.SendAdPage })));
-const SupportInboxPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.SupportInboxPage })));
+const SupportInboxPage = lazy(() => import("@/pages/support-desk").then((m) => ({ default: m.SupportInboxPage })));
 const AdminOverviewPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.AdminOverviewPage })));
 const CustomersDashboardPage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomersDashboardPage })));
 const CustomersListPage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomersListPage })));

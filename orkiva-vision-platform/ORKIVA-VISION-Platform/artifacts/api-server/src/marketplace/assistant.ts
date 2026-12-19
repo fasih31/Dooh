@@ -4,7 +4,8 @@ import { aiConfigured, askForJson, guardFor, rulesTrace } from "../ai/gateway";
 import { aiBudgetLeft } from "../ai/budget";
 import type { AiTrace } from "../ai/types";
 import { clean, GovernanceError, logAction } from "../governance/service";
-import { notifyTicketReply } from "./notify";
+import { notifyTicketCustomerMessage, notifyTicketOpened, notifyTicketReply } from "./notify";
+import { filterTickets, ticketExtras, type TicketCategory, type TicketChange, type TicketChatLine, type TicketContext, type TicketFilter, type TicketPriority } from "./support-desk";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf, type Space } from "./spaces";
 import { dataAnswer, type DataScreen } from "./data-answers";
@@ -168,7 +169,11 @@ export const HELP: HelpArticle[] = [
   { id: "ai", spaces: "all", question: "What does the AI do, and can it act on its own?", answer: "The AI writes, checks and suggests: plans, ad copy, rule checks, prices and summaries. It never books, pays, approves or changes a screen by itself. The one exception is an approval rule that a screen owner turns on in Workflows, and it does only what that rule says.", words: ["ai", "automatic", "claude", "ذكاء"] },
   { id: "countries", spaces: ["team", "owners", "brands", "government"], question: "Can I book screens in Saudi Arabia or Qatar?", answer: "Yes. Screens are listed in the UAE, Saudi Arabia and Qatar. Each country has its own currency and VAT: AED with 5% VAT in the UAE, SAR with 15% in Saudi Arabia and QAR with no VAT in Qatar. Book one country at a time, because each booking is approved by that country's regulator. Screen owners pick the country and put the screen on the map when they list it, and hours are the screen's local time. Owners are paid in the currency their screens earned.", words: ["saudi", "ksa", "riyadh", "jeddah", "qatar", "doha", "country", "countries", "sar", "qar", "riyal", "currency", "vat", "السعودية", "قطر"] },
   { id: "book-screen", spaces: ["brands"], question: "How do I pick screens and see the price?", answer: "Open Map to see every screen you can book, with its price per day and free slots, or pick screens in Send an ad. The total, with the ORKIVA service fee and VAT, shows before you send, and a full screen cannot be double booked.", words: ["map", "book", "booking", "price", "cost", "slots", "where", "خريطة", "حجز"] },
-  { id: "person", spaces: "all", question: "How do I reach a person?", answer: "Send your question as a ticket from Help. The ORKIVA team replies there.", words: ["person", "human", "contact", "call", "ticket", "شخص", "تواصل"] },
+  { id: "payment-failed", spaces: ["brands"], question: "My payment didn't go through.", answer: "If Bills says the payment was declined, nothing was charged: check with your bank and press Pay again. If it says online payment isn't switched on yet, pay by bank transfer with the bill number as the reference, and the ORKIVA team marks the bill paid when the money arrives. Still stuck? Press the help link under the bill.", words: ["declined", "failed", "didn't go through", "payment failed", "charged", "error", "فشل", "رفض الدفع"] },
+  { id: "tickets", spaces: "all", question: "Where do I see my support requests?", answer: "On the Help page, under Your support requests. Each one shows where it stands, and you get an email when the ORKIVA team replies or resolves it. Close a request when you have what you need, or reopen it if the problem comes back.", words: ["ticket", "tickets", "request", "requests", "status", "reopen", "follow up", "تذكرة", "طلب"] },
+  { id: "person", spaces: "all", question: "How do I reach a person?", answer: "Send your question as a ticket from Help, or press Talk to a person in the help chat (Ask, in the bottom corner) to send the chat as a ticket. The ORKIVA team replies in Help, and you get an email.", words: ["person", "human", "contact", "call", "ticket", "agent", "شخص", "تواصل", "موظف"] },
+  { id: "password", spaces: "all", question: "How do I change or reset my password?", answer: "Sign out, then on the sign-in page press Forgot password and enter your email. Open the link we send within 1 hour and choose a new password of at least 10 characters. Your other devices are signed out.", words: ["password", "reset", "forgot", "change password", "كلمة المرور", "نسيت"] },
+  { id: "player-key", spaces: ["owners", "team"], question: "Where is my screen's player key?", answer: "A screen's player key is shown once, when you add the screen (or in the keys file when you add many from a file). Paste it on the screen's player page and press Pair screen. If it's lost, send a ticket from Help.", words: ["key", "player key", "device key", "pair", "pairing", "مفتاح", "ربط"] },
 ];
 
 export function helpFor(space: Space): HelpArticle[] {
@@ -221,7 +226,18 @@ export async function askSupport(session: SessionClaims, question: string) {
 }
 
 export type TicketMessage = { from: "customer" | "team"; name: string; at: string; text: string };
-export type Ticket = { subject: string; space: Space; organizationName: string; createdBy: { id: string; name: string }; messages: TicketMessage[] };
+export type Ticket = {
+  subject: string; space: Space; organizationName: string; createdBy: { id: string; name: string; email?: string }; messages: TicketMessage[];
+  /** Added with the support desk; older tickets don't have them. */
+  category?: TicketCategory; priority?: TicketPriority; assignee?: { id: string; name: string } | null;
+  /** The page and record a Get help link was pressed on. */
+  context?: TicketContext;
+  /** A message from the website's contact form: the person has no account and is answered by email outside the app. */
+  guest?: { name: string; email: string; organization: string; contactRequestId: string };
+  history?: TicketChange[];
+  /** The help chat the person had before asking for a person, sent with "Talk to a person". */
+  chat?: TicketChatLine[];
+};
 
 const isTeam = (session: SessionClaims) => spaceOf(session) === "team";
 
@@ -232,15 +248,20 @@ export async function openTicket(session: SessionClaims, input: Record<string, u
   const at = new Date().toISOString();
   const record: StoredRecord<Ticket> = {
     kind: "support", id: `tkt-${randomBytes(5).toString("hex")}`, organizationId: session.organizationId, status: "open", createdAt: at, updatedAt: at,
-    data: { subject, space: spaceOf(session), organizationName: session.organizationName, createdBy: { id: session.sub, name: session.name }, messages: [{ from: "customer", name: session.name, at, text }] },
+    data: {
+      subject, space: spaceOf(session), organizationName: session.organizationName, createdBy: { id: session.sub, name: session.name, ...(session.email ? { email: session.email } : {}) },
+      messages: [{ from: "customer", name: session.name, at, text }], ...ticketExtras(session, input),
+    },
   };
   await recordStore().put(record);
   await logAction(session, "support.opened", record.id, { subject });
+  await notifyTicketOpened(record);
   return record;
 }
 
-export async function listTickets(session: SessionClaims, statuses?: string[]) {
-  return recordStore().list<Ticket>("support", { organizationId: isTeam(session) ? undefined : session.organizationId, statuses, limit: 200 });
+export async function listTickets(session: SessionClaims, statuses?: string[], filter?: TicketFilter) {
+  const tickets = await recordStore().list<Ticket>("support", { organizationId: isTeam(session) ? undefined : session.organizationId, statuses, limit: filter?.q ? 1_000 : 200 });
+  return filter ? filterTickets(session, tickets, filter).slice(0, 200) : tickets;
 }
 
 export async function replyTicket(session: SessionClaims, id: string, input: Record<string, unknown>): Promise<StoredRecord<Ticket>> {
@@ -257,5 +278,6 @@ export async function replyTicket(session: SessionClaims, id: string, input: Rec
   await records.put(updated);
   await logAction(session, close ? "support.closed" : "support.replied", found.id, {});
   if (text && isTeam(session)) await notifyTicketReply(updated, text);
+  else if (text) await notifyTicketCustomerMessage(updated, text, found.status === "resolved" || found.status === "closed");
   return updated;
 }

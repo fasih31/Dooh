@@ -113,6 +113,8 @@ export const contactRequests = pgTable("contact_requests", {
   id: uuid("id").primaryKey(), name: text("name").notNull(), email: text("email").notNull(), organization: text("organization").notNull(),
   role: text("role"), market: text("market"), message: text("message").notNull(), status: text("status").notNull().default("new"),
   source: text("source").notNull().default("public-site"), correlationId: text("correlation_id"), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  // Added by 0024_support_desk: the ORKIVA team's handling of the message.
+  handledAt: timestamp("handled_at", { withTimezone: true }), handledBy: text("handled_by"), note: text("note"), ticketId: text("ticket_id"),
 }, (table) => [index("contact_requests_status_time_idx").on(table.status, table.createdAt)]);
 
 export const tenantStateSnapshots = pgTable("tenant_state_snapshots", {

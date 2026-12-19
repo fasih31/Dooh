@@ -136,6 +136,7 @@ function renderBody(page) {
       parts.push(`<h2 id="${escapeHtml(section.id)}">${escapeHtml(section.title)}</h2>`);
       if (section.intro) parts.push(`<p>${escapeHtml(section.intro)}</p>`);
       parts.push(`<ol>${section.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>`);
+      for (const faq of section.faqs ?? []) parts.push(`<h3>${escapeHtml(faq.q)}</h3><p>${escapeHtml(faq.a)}</p>`);
     }
   } else if (page.enPath === "/guides") {
     parts.push(`<ul>${helpContent.guides.map((item) => `<li><a href="${escapeHtml(link(item.path))}">${escapeHtml(item.title)}</a>: ${escapeHtml(item.summary)}</li>`).join("")}</ul>`);
