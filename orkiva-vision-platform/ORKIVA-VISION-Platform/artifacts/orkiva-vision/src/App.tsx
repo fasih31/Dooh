@@ -2986,6 +2986,39 @@ function Router() {
             </ProtectedArea>
           )}
         />
+        {/* The admin's other parts, each its own page in the admin menu (components/admin-sections.ts). */}
+        <Route
+          path="/admin/money"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="money" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/commission"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="commission" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/company-checks"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="checks" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/settings"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="settings" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
         <Route
           path="/support-inbox"
           component={() => (

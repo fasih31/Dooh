@@ -2,7 +2,7 @@ import { apiUrl } from '@/lib/api-url';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'wouter';
 import {
-  adminOverview, aed, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
+  adminOverview, aed, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
   requestPayout, saveListing, saveScreenNames, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
@@ -10,6 +10,7 @@ import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePer
 import { invitePerson, listTeam, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
 import { CompanyCheckCard, CompanyChecksPanel } from '@/pages/company-check';
+import { crmDashboard } from '@/lib/crm-client';
 import { BulkUpload, RefundBox, RefundRequestsPanel, ScreenCalendarPanel, useRefunds } from '@/pages/market-extras';
 import { t, tf } from '@/lib/site-lang';
 import { track } from '@/lib/analytics';
@@ -902,8 +903,25 @@ function InvitePeople() {
   </form>;
 }
 
-export function AdminOverviewPage() {
-  const data = useLoad(() => adminOverview());
+/**
+ * The ORKIVA team's admin, one page per part instead of everything on one
+ * screen. Each part has its own address and sits in the admin menu
+ * (components/admin-sections.ts): the dashboard at /admin-overview, then
+ * /admin/money, /admin/commission, /admin/company-checks and /admin/settings.
+ * Every panel is the same as before; only where it is shown changed.
+ */
+export type AdminPart = 'dashboard' | 'money' | 'commission' | 'checks' | 'settings';
+const ADMIN_PARTS: Record<AdminPart, { title: string; intro: string; testId: string }> = {
+  dashboard: { title: 'Admin', intro: 'Screens, bookings, money and people.', testId: 'admin-overview' },
+  money: { title: 'Payouts and invoices', intro: 'Payouts to send, unpaid invoices and money back to brands.', testId: 'admin-money' },
+  commission: { title: 'Commission', intro: 'What ORKIVA keeps from owners and adds for brands, and companies with their own rate.', testId: 'admin-commission' },
+  checks: { title: 'Company checks', intro: 'Trade licences and commercial registrations sent by companies.', testId: 'admin-company-checks' },
+  settings: { title: 'Admin settings', intro: 'Partners, studies, government offices, email and inviting people.', testId: 'admin-settings' },
+};
+
+export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) {
+  const needsData = part === 'dashboard' || part === 'money' || part === 'commission';
+  const data = useLoad(() => (needsData ? adminOverview() : Promise.resolve(null)), [needsData]);
   const [problem, setProblem] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
@@ -915,13 +933,57 @@ export function AdminOverviewPage() {
   const note = (id: string) => notes[id] ?? '';
   const setNoteFor = (id: string, value: string) => setNotes((all) => ({ ...all, [id]: value }));
   const [picked, setPicked] = useState<string | null>(null);
+  const shown = ADMIN_PARTS[part];
+  // The dashboard's tiles: company checks waiting and the customer list's own counts.
+  const checks = useLoad(() => (part === 'dashboard' ? listCompanyChecks().catch(() => null) : Promise.resolve(null)), [part]);
+  const customers = useLoad(() => (part === 'dashboard' ? crmDashboard().catch(() => null) : Promise.resolve(null)), [part]);
+  const checksWaiting = checks.data ? checks.data.checks.filter((row) => row.status === 'waiting').length : null;
+  const crm = customers.data && customers.data.level !== 'none' ? customers.data.totals : null;
 
-  return <Page testId="admin-overview" title={t('Admin')} intro={t('Screens, bookings, money and people.')}>
+  if (part === 'checks') return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}><CompanyChecksPanel /></Page>;
+  if (part === 'settings') return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}>
+    <PartnersPanel />
+    <StudiesPanel />
+    <RegulatorCountriesPanel />
+    <EmailSettings />
+    <InvitePeople />
+  </Page>;
+
+  return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}>
     <Problem text={data.error || problem} />
     {!data.data ? (data.error ? null : <Loading />) : (() => {
       const tot = data.data.totals;
       const waiting = data.data.payouts.filter((p) => p.status === 'requested');
       const unpaid = data.data.invoices.filter((i) => i.status === 'due');
+      if (part === 'commission') return <CommissionPanel organizations={data.data.organizations} onSaved={data.refresh} />;
+      if (part === 'money') return <>
+        <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Payouts to send')}</h2>
+        {waiting.length === 0 ? <div className={card}>{t('No payouts waiting.')}</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{p.data.ownerName}</b><div className="text-[14px] text-muted-foreground">{tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })}</div></div><b className="text-[16px]">{aed(p.data.amountAed, p.data.currency)}</b></div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <input aria-label={t('Note (needed to reject)')} className={field} placeholder={t('Note (needed to reject)')} value={note(p.id)} onChange={(e) => setNoteFor(p.id, e.target.value)} />
+            <input aria-label={t('Bank transfer reference, if you paid by transfer')} className={field} placeholder={t('Bank transfer reference, if you paid by transfer')} value={note(`ref-${p.id}`)} onChange={(e) => setNoteFor(`ref-${p.id}`, e.target.value)} />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button className={primary} disabled={busy === p.id} onClick={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id)))}>{t('Send with payment provider')}</button>
+            <button className={quiet} disabled={busy === p.id || note(`ref-${p.id}`).trim().length < 4} onClick={() => run(p.id, () => decidePayout(p.id, 'paid-by-transfer', note(p.id), note(`ref-${p.id}`).trim()))}>{t('Mark paid by bank transfer')}</button>
+            <button className={quiet} disabled={busy === p.id || note(p.id).trim().length < 5} onClick={() => run(p.id, () => decidePayout(p.id, 'reject', note(p.id)))}>{t('Reject')}</button>
+          </div>
+        </div>)}</div>}
+
+        <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Unpaid invoices')}</h2>
+        {unpaid.length === 0 ? <div className={card}>{t('Every invoice is paid.')}</div> : <div className="space-y-3">{unpaid.map((row) => <div key={row.id} className={card}>
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{row.data.brandName}</b> · {row.data.title}<div className="text-[14px] text-muted-foreground">{row.id} · {aed(row.data.totalAed, row.data.currency)}</div></div><InvoiceState row={row} /></div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input aria-label={t('Bank transfer reference')} className={`${field} sm:max-w-[260px]`} data-testid={`invoice-ref-${row.id}`} placeholder={t('Bank transfer reference')} value={note(row.id)} onChange={(e) => setNoteFor(row.id, e.target.value)} />
+            <button className={quiet} data-testid={`button-mark-paid-${row.id}`} disabled={busy === row.id || note(row.id).trim().length < 4} onClick={() => run(row.id, () => markInvoicePaid(row.id, note(row.id)))}>{t('Mark paid by bank transfer')}</button>
+          </div>
+        </div>)}</div>}
+
+        <RefundRequestsPanel />
+
+        <CreditNotesPanel />
+      </>;
       return <>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Stat name={t('Screens online')} value={tf('{online} of {screens}', { online: tot.online, screens: tot.screens })} tone={tot.online < tot.screens ? 'warn' : 'good'} />
@@ -964,54 +1026,26 @@ export function AdminOverviewPage() {
           <Link href="/listings" className={quiet}>{t('Prices and slots')}</Link>
         </div>
 
-        <CompanyChecksPanel />
-
-        <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Payouts to send')}</h2>
-        {waiting.length === 0 ? <div className={card}>{t('No payouts waiting.')}</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
-          <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{p.data.ownerName}</b><div className="text-[14px] text-muted-foreground">{tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })}</div></div><b className="text-[16px]">{aed(p.data.amountAed, p.data.currency)}</b></div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <input aria-label={t('Note (needed to reject)')} className={field} placeholder={t('Note (needed to reject)')} value={note(p.id)} onChange={(e) => setNoteFor(p.id, e.target.value)} />
-            <input aria-label={t('Bank transfer reference, if you paid by transfer')} className={field} placeholder={t('Bank transfer reference, if you paid by transfer')} value={note(`ref-${p.id}`)} onChange={(e) => setNoteFor(`ref-${p.id}`, e.target.value)} />
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button className={primary} disabled={busy === p.id} onClick={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id)))}>{t('Send with payment provider')}</button>
-            <button className={quiet} disabled={busy === p.id || note(`ref-${p.id}`).trim().length < 4} onClick={() => run(p.id, () => decidePayout(p.id, 'paid-by-transfer', note(p.id), note(`ref-${p.id}`).trim()))}>{t('Mark paid by bank transfer')}</button>
-            <button className={quiet} disabled={busy === p.id || note(p.id).trim().length < 5} onClick={() => run(p.id, () => decidePayout(p.id, 'reject', note(p.id)))}>{t('Reject')}</button>
-          </div>
-        </div>)}</div>}
-
-        <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Unpaid invoices')}</h2>
-        {unpaid.length === 0 ? <div className={card}>{t('Every invoice is paid.')}</div> : <div className="space-y-3">{unpaid.map((row) => <div key={row.id} className={card}>
-          <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{row.data.brandName}</b> · {row.data.title}<div className="text-[14px] text-muted-foreground">{row.id} · {aed(row.data.totalAed, row.data.currency)}</div></div><InvoiceState row={row} /></div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <input aria-label={t('Bank transfer reference')} className={`${field} sm:max-w-[260px]`} data-testid={`invoice-ref-${row.id}`} placeholder={t('Bank transfer reference')} value={note(row.id)} onChange={(e) => setNoteFor(row.id, e.target.value)} />
-            <button className={quiet} data-testid={`button-mark-paid-${row.id}`} disabled={busy === row.id || note(row.id).trim().length < 4} onClick={() => run(row.id, () => markInvoicePaid(row.id, note(row.id)))}>{t('Mark paid by bank transfer')}</button>
-          </div>
-        </div>)}</div>}
-
-        <RefundRequestsPanel />
-
-        <CreditNotesPanel />
-
-        <CommissionPanel organizations={data.data.organizations} onSaved={data.refresh} />
-
-        <PartnersPanel />
-
-        <StudiesPanel />
-
-        <RegulatorCountriesPanel />
-
-        <EmailSettings />
-
-        <InvitePeople />
-
-        <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Companies')}</h2>
-        <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Name')}</th><th className="p-3">{t('Type')}</th><th className="p-3 text-end">{t('Screens')}</th><th className="p-3 text-end">{t('Bookings')}</th><th className="p-3 text-end">{t('Paid')}</th></tr></thead><tbody>
-          {data.data.organizations.map((o) => <tr key={o.id} className="border-t border-border"><td className="p-3 font-semibold">{o.name}</td><td className="p-3">{o.kind === 'owner' ? t('Screen owner') : t('Brand')}</td><td className="p-3 text-end">{o.screens}</td><td className="p-3 text-end">{o.bookings}</td><td className="p-3 text-end">{aed(o.spentAed)}</td></tr>)}
-        </tbody></table></div>
+        {/* What waits on the team, each opening its own page in the admin menu. */}
+        <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Waiting on the team')}</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="admin-waiting">
+          <AdminShortcut id="payouts" href="/admin/money" name={t('Payouts to send')} value={waiting.length} tone={waiting.length ? 'warn' : undefined} />
+          <AdminShortcut id="invoices" href="/admin/money" name={t('Unpaid invoices')} value={unpaid.length} tone={tot.invoicesOverdue ? 'bad' : unpaid.length ? 'warn' : undefined} />
+          <AdminShortcut id="checks" href="/admin/company-checks" name={t('Company checks waiting')} value={checksWaiting ?? '—'} tone={checksWaiting ? 'warn' : undefined} />
+          <AdminShortcut id="customers" href="/admin/customers" name={t('Customers needing attention')} value={crm ? tf('{n} of {total}', { n: crm.needingAttention, total: crm.customers }) : '—'} tone={crm?.needingAttention ? 'warn' : undefined} />
+        </div>
       </>;
     })()}
   </Page>;
+}
+
+/** One tile on the admin dashboard that opens the page behind it. */
+function AdminShortcut({ id, href, name, value, tone }: { id: string; href: string; name: string; value: ReactNode; tone?: 'bad' | 'warn' }) {
+  const color = tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-amber-600 dark:text-amber-400' : '';
+  return <Link href={href} className={`${card} block transition hover:bg-muted/50`} data-testid={`admin-shortcut-${id}`}>
+    <div className="text-[13px] text-muted-foreground">{name}</div>
+    <div className={`mt-1 text-[22px] font-semibold tracking-[-.02em] tabular-nums ${color}`}>{value}</div>
+  </Link>;
 }
 
 const creditedOn = (row: InvoiceRow) => Math.round((row.data.credits ?? []).reduce((sum, c) => sum + c.totalAed, 0) * 100) / 100;
