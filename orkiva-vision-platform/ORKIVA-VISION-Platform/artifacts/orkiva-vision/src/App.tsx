@@ -84,6 +84,7 @@ import {
 import { GlobalCommand } from "@/components/global-command";
 import { PortalShell } from "@/components/portal-shell";
 import { PrivacySecurity, SecurityRecord } from "@/components/privacy-security";
+import { GuardrailSwitches, GuardrailsSection } from "@/components/guardrails-section";
 import { PublicFrame, PublicSite, type HelpPage } from "@/pages/premium-public";
 import { GuidePage, GuidesIndexPage, SupportPage } from "@/pages/site-help";
 import { guidesFor } from "@/lib/support-answer";
@@ -2313,7 +2314,7 @@ function Settings() {
   const card = "rounded-xl border border-card-border bg-card p-5 md:p-6";
   const toggle = (on: boolean) => cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", on ? "bg-primary" : "bg-muted");
   const knob = (on: boolean) => cn("absolute top-1 h-4 w-4 rounded-full bg-card shadow-sm transition-transform", on ? "translate-x-6" : "translate-x-1");
-  const sections = [["#profile", "Your account"], ["#privacy", "Privacy and security"], ["#workspace", "Company"], ["#ai", "AI suggestions"], ["#emails", "Emails"]];
+  const sections = [["#profile", "Your account"], ["#privacy", "Privacy and security"], ["#ai-safety", "AI safety for you"], ["#workspace", "Company"], ["#ai", "AI suggestions"], ["#emails", "Emails"]];
   return (
     <div className="mx-auto max-w-[980px]">
       <PageIntro
@@ -2360,6 +2361,9 @@ function Settings() {
             )}
           </section>
           <PrivacySecurity />
+          <GuardrailSwitches />
+          {/* Shows itself only to an organisation's admin or the ORKIVA Vision team. */}
+          <GuardrailsSection testId="settings-guardrails" />
           <section id="workspace" className={card}>
             <h2 className="text-[16px] font-semibold">{t("Company")}</h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
