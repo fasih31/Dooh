@@ -914,8 +914,7 @@
           "id": "reports",
           "title": "Reports",
           "steps": [
-            "Open Reports for screens, permits, approvals and plays by area.",
-            "The revenue section shows the government's share of ORKIVA's fees in your country."
+            "Open Reports for screens, permits, approvals and plays by area."
           ],
           "links": [
             {
@@ -927,10 +926,6 @@
             {
               "q": "What do the reports cover?",
               "a": "Screens, permits, approvals and plays by area in your country."
-            },
-            {
-              "q": "Where do I see the government's share?",
-              "a": "In the revenue section of Reports: the government's share of ORKIVA's fees in your country."
             }
           ]
         }
@@ -995,7 +990,7 @@
           "id": "rates",
           "title": "Commission rates",
           "steps": [
-            "Set the brand fee (added to brands' bills), the owner commission (taken from owners' earnings) and the government share (part of ORKIVA's fees paid to each country's regulator).",
+            "Set the brand fee (added to brands' bills) and the owner commission (taken from owners' earnings).",
             "You can agree a different rate with one company.",
             "Each booking keeps the rates it was made with, so a change never alters an existing bill."
           ],

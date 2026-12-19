@@ -759,50 +759,13 @@ const PITCH = {
   },
 } as const;
 
-// Standard rates, as set on the platform today. Each government agrees its own share.
-const RATES = { owner: 15, brand: 5, government: 30 };
-
-function MoneySplit({ country }: { country: keyof typeof PITCH }) {
-  const p = PITCH[country];
-  const screenTime = 10000;
-  const ownerFee = (screenTime * RATES.owner) / 100;
-  const brandFee = (screenTime * RATES.brand) / 100;
-  const fees = ownerFee + brandFee;
-  const gov = (fees * RATES.government) / 100;
-  const vat = ((screenTime + brandFee) * p.vat) / 100;
-  const owner = screenTime - ownerFee;
-  const total = screenTime + brandFee + vat;
-  const money = (n: number) => `${p.currency} ${Math.round(n).toLocaleString("en-US")}`;
-  const parts: Array<[string, number, string]> = [
-    ["Building owner", owner, "is-owner"],
-    ["Government share", gov, "is-gov"],
-    [`VAT (${p.vat}%)`, vat, "is-vat"],
-    ["ORKIVA", fees - gov, "is-orkiva"],
-  ];
-  return (
-    <div className="sx-money" data-testid="government-money-split">
-      <div className="sx-money-head">
-        <span>{t("A brand books")} {t(money(screenTime))} {t("of screen time and pays")} {t(money(total))} {t("in all.")}</span>
-      </div>
-      <div className="sx-money-bar" role="img" aria-label={t("How one booking is shared")}>
-        {parts.map(([label, value, tone]) => <span key={label} className={tone} style={{ flexGrow: value }} />)}
-      </div>
-      <ul className="sx-money-legend">
-        {parts.map(([label, value, tone]) => (
-          <li key={label}><i className={tone} /> <b>{t(money(value))}</b> {t(label)}</li>
-        ))}
-      </ul>
-      <p className="sx-money-note">
-        {t("Government revenue on this one booking:")} {t(money(gov + vat))} ({t(money(gov))} {t("share plus")} {t(money(vat))} {t("VAT). The share comes out of ORKIVA's fees, so brands and owners pay nothing extra.")}
-      </p>
-    </div>
-  );
-}
+// Standard rates, as set on the platform today.
+const RATES = { owner: 15, brand: 5 };
 
 function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
   const p = PITCH[country];
   const gets: Array<[LucideIcon, string, string, string]> = [
-    [Landmark, `${RATES.government}%`, "of ORKIVA's fees, paid to the government on every invoice", "violet"],
+    [Landmark, "1", "permit check by your office before any screen can be booked", "violet"],
     [Receipt, `${p.vat}%`, "VAT on every booking, with a full record for the tax authority", "teal"],
     [ShieldCheck, "100%", "of ads approved by your reviewers before they play", "amber"],
     [BarChart3, "1", "dashboard for the whole market: screens, plays, spend and owners", "pink"],
@@ -816,7 +779,7 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
           <div className="gv-hero-copy">
             <span className="hm-pill"><Landmark size={14} /> {t("For the government of")} {t(p.name)}</span>
             <h1 id="gov-page-heading">{t("Every city screen,")} <em>{t("licensed, approved and counted.")}</em></h1>
-            <p>{t("Owners list licensed screens, brands book them directly, your reviewers approve every ad, and a share of every booking goes to the government.")}</p>
+            <p>{t("Owners list licensed screens, brands book them directly, and your reviewers approve every ad before it plays.")}</p>
             <div className="hm-hero-actions">
               <Link className="pg-button sx-btn hm-btn-light" href={lh("/contact?topic=government")} data-testid="button-government-briefing">{t("Book a briefing")} <ArrowRight size={16} /></Link>
               <Link className="hm-btn-glass" href={lh(p.other[0])}>{tf("The {country} pitch", { country: t(p.other[1]) })}</Link>
@@ -842,9 +805,6 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
           </ul>
         </div>
       </section>
-      <Section eyebrow={t("Where the money goes")} title={t("One booking, shared fairly.")} line={t("At standard rates. Each government agrees its own share.")} tint>
-        <MoneySplit country={country} />
-      </Section>
       <Section eyebrow={t("Controls")} title={t("Nothing plays without your yes.")} center>
         <Features
           items={[
@@ -909,8 +869,6 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
       <Section eyebrow={t("Questions")} title={t("Good to know.")} side>
         <Questions
           items={[
-            ["Who sets the government's share?", "The government. It is set per country on the platform and kept on every invoice, so a change never alters a bill already issued."],
-            ["Do brands or owners pay more?", "No. The share comes out of ORKIVA's own fees."],
             ["Can it run without the internet?", "Yes. It installs on government servers, and screens keep playing approved ads offline, then report their plays."],
             ["What does the AI see?", "Only the platform's own data. It never sends ads, people or numbers to an outside AI service."],
             ["Can we see a demo?", "Yes. We set up a demo with sample screens in your cities, with a regulator account for your team."],
