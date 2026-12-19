@@ -28,7 +28,7 @@ More: https://digital.orkiva.io/guides/brands#start
 
 ## I didn't get the confirmation email.
 
-Check your spam folder first. The link works for a limited time; on the sign-in page you can ask for a new one. If it still doesn't arrive, contact us.
+Check your spam folder first. The link works for 24 hours; on the sign-in page you can ask for a new one. If it still doesn't arrive, contact us.
 
 More: https://digital.orkiva.io/contact
 
@@ -130,7 +130,7 @@ More: https://digital.orkiva.io/security
 
 ## How do I talk to a person?
 
-Use the contact form and the ORKIVA team replies by email. If you already have an account, send a ticket from Help after signing in.
+Press Talk to a person in the help chat, or use the contact form, and the ORKIVA team replies by email. If you have an account, sign in first: your chat then goes to the team as a ticket you can follow in Help.
 
 More: https://digital.orkiva.io/contact
 

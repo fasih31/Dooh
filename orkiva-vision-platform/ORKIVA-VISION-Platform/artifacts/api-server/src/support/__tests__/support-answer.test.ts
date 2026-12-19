@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerQuestion, faqs, faqsFor, guides, guidesFor, isOwnPage, searchHelp } from "../../../../orkiva-vision/src/lib/support-answer";
+import { answerQuestion, chatLines, chatTranscript, faqs, faqsFor, guides, guidesFor, isOwnPage, searchHelp, sectionQuestions, videoOf, wantsPerson } from "../../../../orkiva-vision/src/lib/support-answer";
 
 const cases: Array<[string, string]> = [
   ["how much does it cost?", "/pricing"],
@@ -106,4 +106,75 @@ test("the guides search lists several matches, best first, and only this website
   assert.deepEqual(searchHelp(""), []);
   assert.deepEqual(searchHelp("the and of"), []);
   assert.ok(searchHelp("الفواتير", "ar").length > 0);
+});
+
+test("every flow in every guide has steps, a page to go to and 2 to 4 questions, in English and Arabic", () => {
+  for (const lang of ["en", "ar"] as const) {
+    for (const guide of guidesFor(lang)) {
+      for (const section of guide.sections) {
+        const where = `${lang} ${guide.id}#${section.id}`;
+        assert.ok(section.steps.length >= 2, `${where} has steps`);
+        const questions = sectionQuestions(guide, section, lang);
+        assert.ok(questions.length >= 2 && questions.length <= 4, `${where} has ${questions.length} questions`);
+        assert.ok(questions.every((q) => q.q.trim() && q.a.trim()), where);
+        for (const link of section.links ?? []) assert.equal(isOwnPage(link.href), true, `${where} ${link.href}`);
+        assert.equal(section.video, undefined, `${where}: videos are added later, see public/help-videos`);
+      }
+    }
+  }
+  const en = guidesFor("en");
+  const ar = guidesFor("ar");
+  const shape = (list: typeof en) => list.map((g) => g.sections.map((s) => [s.id, s.steps.length, s.tips?.length ?? 0, s.faqs?.length ?? 0, (s.links ?? []).map((l) => l.href)]));
+  assert.deepEqual(shape(ar), shape(en), "the Arabic guides have the same steps, tips, questions and links");
+});
+
+test("the flows each kind of user asks about are covered", () => {
+  const sections = new Set(guides.flatMap((guide) => guide.sections.map((section) => `${guide.id}#${section.id}`)));
+  for (const flow of [
+    "help-and-account#sign-up", "help-and-account#sign-in", "help-and-account#reset-password", "help-and-account#company-check",
+    "brands#find", "brands#plan", "brands#book", "brands#ad-file", "brands#approval", "brands#my-ads", "brands#pay", "brands#results",
+    "agencies#clients", "screen-owners#add", "screen-owners#permit", "screen-owners#price", "screen-owners#player", "screen-owners#print-jobs",
+    "screen-owners#payout", "government#live", "government#ads", "orkiva-team#support", "orkiva-team#company-checks", "help-and-account#screen-not-playing",
+  ]) assert.ok(sections.has(flow), flow);
+});
+
+test("questions under a guide section are answered by the assistant and found by the search", () => {
+  const cases: Array<[string, string, "en" | "ar"]> = [
+    ["what file types can I upload", "/guides/brands#ad-file", "en"],
+    ["can I see screens before I sign up", "/guides/brands#find", "en"],
+    ["how do I block competitor ads on my screens", "/guides/screen-owners#brand-safety", "en"],
+    ["how do I verify my company", "/guides/help-and-account#company-check", "en"],
+    ["I lost my player key", "/guides/screen-owners#player", "en"],
+    ["ما الملفات التي يمكنني رفعها", "/guides/brands#ad-file", "ar"],
+    ["فقدت مفتاح المشغل", "/guides/screen-owners#player", "ar"],
+  ];
+  for (const [question, href, lang] of cases) assert.equal(answerQuestion(question, lang).link?.href, href, question);
+  assert.ok(searchHelp("player key").some((hit) => hit.href === "/guides/screen-owners#player"));
+});
+
+test("asking for a person is spotted in English and Arabic, and ordinary questions aren't", () => {
+  for (const text of ["can I talk to a human?", "I want to speak with someone", "customer service please", "أريد التحدث مع موظف", "تحدّث مع شخص"]) assert.equal(wantsPerson(text), true, text);
+  for (const text of ["how do I book screens", "who approves the ads", "how much does it cost", "كيف أحجز الشاشات"]) assert.equal(wantsPerson(text), false, text);
+});
+
+test("the chat sent to a person keeps the newest messages and fits the contact form", () => {
+  const turns = Array.from({ length: 10 }, (_, index) => ({ question: `question ${index}`, answer: answerQuestion("how do I pay") }));
+  const lines = chatLines(turns);
+  assert.equal(lines.length, 20);
+  assert.deepEqual(lines.slice(-2).map((line) => line.from), ["person", "assistant"]);
+  assert.equal(lines.at(-2)!.text, "question 9");
+  const text = chatTranscript(lines, "en", 600);
+  assert.ok(text.length <= 600);
+  assert.match(text, /^My chat with the help assistant:/);
+  assert.match(text, /earlier messages left out/);
+  assert.match(text, /question 9/);
+  assert.match(chatTranscript(lines.slice(0, 2), "ar"), /^محادثتي مع مساعد المساعدة:/);
+});
+
+test("a guide video is shown only from this website's help-videos folder", () => {
+  assert.equal(videoOf({}), null);
+  assert.deepEqual(videoOf({ video: { src: "/help-videos/brands-book.mp4", poster: "/help-videos/brands-book.jpg", durationSec: 74.6 } }), { src: "/help-videos/brands-book.mp4", poster: "/help-videos/brands-book.jpg", durationSec: 75 });
+  assert.deepEqual(videoOf({ video: { src: "/help-videos/a.webm", poster: "https://evil.example/x.jpg" } }), { src: "/help-videos/a.webm" });
+  assert.equal(videoOf({ video: { src: "https://evil.example/video.mp4" } }), null);
+  assert.equal(videoOf({ video: { src: "/help-videos/../secret.mp4" } }), null);
 });

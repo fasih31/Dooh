@@ -11,19 +11,53 @@ export type SiteLang = 'en' | 'ar';
  * used, so it can't be steered into saying something the guides don't say.
  */
 
-export type GuideSection = { id: string; title: string; intro?: string; steps: string[]; tips?: string[] };
-export type Guide = { id: string; path: string; audience: string; title: string; summary: string; sections: GuideSection[] };
+/** A short video for a guide section, served from public/help-videos (see the README there). Shown only when set. */
+export type GuideVideo = { src: string; poster?: string; durationSec?: number };
+/** A page of this website or app that a section is about, shown as a button under its steps. */
+export type GuideLink = { label: string; href: string };
+export type GuideSection = {
+  id: string; title: string; intro?: string; steps: string[]; tips?: string[];
+  links?: GuideLink[]; faqs?: Array<{ q: string; a: string }>; video?: GuideVideo;
+};
+export type Guide = { id: string; path: string; audience: string; title: string; summary: string; sections: GuideSection[]; video?: GuideVideo };
 export type Faq = { id: string; q: string; a: string; link: string; words: string[] };
 
 /** The English guides. The Arabic website (/ar) uses guides.ar.json, which has the same ids and links. */
-export const guides = content.guides as Guide[];
+export const guides = content.guides as unknown as Guide[];
 export const faqs = content.faq as Faq[];
 export const guidesUpdated = content.updated;
 
 const byLang = {
   en: { guides, faqs, updated: content.updated },
-  ar: { guides: arabicContent.guides as Guide[], faqs: arabicContent.faq as Faq[], updated: arabicContent.updated },
+  ar: { guides: arabicContent.guides as unknown as Guide[], faqs: arabicContent.faq as Faq[], updated: arabicContent.updated },
 } satisfies Record<SiteLang, { guides: Guide[]; faqs: Faq[]; updated: string }>;
+
+/**
+ * The questions under each guide section, as common questions the assistant
+ * and the search can answer. Their link is the section itself.
+ */
+function questionsOfSections(list: Guide[]): Faq[] {
+  return list.flatMap((guide) => guide.sections.flatMap((section) => (section.faqs ?? []).map((faq, index): Faq => ({
+    id: `${guide.id}.${section.id}.${index + 1}`, q: faq.q, a: faq.a, link: `${guide.path}#${section.id}`, words: [],
+  }))));
+}
+
+/**
+ * Everything asked about one section: its own questions, then the common
+ * questions that point to it.
+ */
+export function sectionQuestions(guide: Guide, section: GuideSection, lang: SiteLang = 'en'): Array<{ id: string; q: string; a: string }> {
+  const href = `${guide.path}#${section.id}`;
+  const own = (section.faqs ?? []).map((faq, index) => ({ id: `${guide.id}.${section.id}.${index + 1}`, q: faq.q, a: faq.a }));
+  return [...own, ...byLang[lang].faqs.filter((faq) => faq.link === href).map(({ id, q, a }) => ({ id, q, a }))];
+}
+
+/** A video only when it's a file under /help-videos on this website. */
+export function videoOf(item: { video?: GuideVideo }): GuideVideo | null {
+  const video = item.video;
+  if (!video || !/^\/help-videos\/[\w-]+\.(mp4|webm)$/.test(video.src)) return null;
+  return { src: video.src, ...(video.poster && /^\/help-videos\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(video.poster) ? { poster: video.poster } : {}), ...(typeof video.durationSec === 'number' && video.durationSec > 0 ? { durationSec: Math.round(video.durationSec) } : {}) };
+}
 
 /** The guides in the reader's language. */
 export const guidesFor = (lang: SiteLang = 'en') => byLang[lang].guides;
@@ -101,7 +135,8 @@ function stem(word: string): string {
 type Words = { strong: Set<string>; medium: Set<string>; weak: Set<string> };
 type Entry = ({ kind: 'faq'; faq: Faq } | { kind: 'section'; guide: Guide; section: GuideSection }) & Words;
 
-function buildIndex(faqs: Faq[], guides: Guide[]) {
+function buildIndex(commonFaqs: Faq[], guides: Guide[]) {
+const faqs = [...commonFaqs, ...questionsOfSections(guides)];
 const entries: Entry[] = [
   ...faqs.map((faq): Entry => ({ kind: 'faq', faq, strong: new Set(faq.words.flatMap(terms)), medium: new Set(terms(faq.q)), weak: new Set(terms(faq.a)) })),
   ...guides.flatMap((guide) =>
@@ -211,4 +246,49 @@ function dedupe(links: Array<{ label: string; href: string }>, shown: string) {
 /** Only links to this website's own pages are ever shown. */
 export function isOwnPage(href: string): boolean {
   return /^\/(?!\/)[\w\-/#.?=&]*$/.test(href);
+}
+
+/**
+ * True when someone asks for a person rather than an answer ("can I talk to a
+ * human?", "أريد التحدث مع موظف"). The chat then offers to pass the
+ * conversation to the ORKIVA team instead of searching the guides.
+ */
+export function wantsPerson(text: string): boolean {
+  const plain = normalizeArabic(text.toLowerCase().normalize('NFKC'));
+  if (/\b(human|real person|representative|customer service|live agent|live chat|operator)\b/.test(plain)) return true;
+  if (/\b(talk|speak|chat)\s+(to|with)\s+(a |an |the |some |your )?(person|someone|somebody|agent|people|team|staff|support)\b/.test(plain)) return true;
+  if (/\b(contact|call|reach)\s+(a |an |the |your )?(person|human|agent|someone|staff)\b/.test(plain)) return true;
+  return /(موظف|انسان|بشري|خدمه العملاء|شخص حقيقي|(تحدث|اكلم|التواصل) مع (شخص|احد|فريق))/.test(plain);
+}
+
+/** One exchange in the help chat, as sent with a request to a person. */
+export type ChatLine = { from: 'person' | 'assistant'; text: string };
+
+/** The chat as lines, newest last, for a ticket. Answers keep their steps. */
+export function chatLines(turns: Array<{ question: string; answer: SupportAnswer }>, max = 20): ChatLine[] {
+  const lines = turns.flatMap((turn): ChatLine[] => [
+    { from: 'person', text: turn.question.slice(0, 300) },
+    { from: 'assistant', text: [turn.answer.text, ...(turn.answer.steps ?? []).map((step, index) => `${index + 1}. ${step}`)].join(' ').slice(0, 1000) },
+  ]);
+  return lines.slice(-max);
+}
+
+/**
+ * The chat as plain text for the website's contact form, newest kept when it's
+ * too long. The form's message holds up to 4000 characters.
+ */
+export function chatTranscript(lines: ChatLine[], lang: SiteLang = 'en', max = 3000): string {
+  const you = lang === 'ar' ? 'أنا' : 'Me';
+  const bot = lang === 'ar' ? 'المساعد' : 'Assistant';
+  const head = lang === 'ar' ? 'محادثتي مع مساعد المساعدة:' : 'My chat with the help assistant:';
+  const cut = lang === 'ar' ? '(حُذفت رسائل أقدم)' : '(earlier messages left out)';
+  const kept: string[] = [];
+  let size = head.length;
+  for (let index = lines.length - 1; index >= 0; index--) {
+    const line = `${lines[index]!.from === 'person' ? you : bot}: ${lines[index]!.text}`;
+    if (size + line.length + 1 > max) { kept.unshift(cut); break; }
+    kept.unshift(line);
+    size += line.length + 1;
+  }
+  return [head, ...kept].join('\n');
 }
