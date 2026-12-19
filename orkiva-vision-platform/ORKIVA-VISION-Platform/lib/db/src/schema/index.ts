@@ -140,6 +140,32 @@ export const userPreferences = pgTable("user_preferences", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [primaryKey({ columns: [table.identityId, table.organizationId] })]);
 
+/**
+ * Customer management (migration 0020). Only what people add by hand: a stage,
+ * tags and a notes timeline per customer. ownerOrganizationId is whose list it
+ * is: "org-orkiva" for the ORKIVA team, or a screen owner's own organization.
+ */
+export const crmProfiles = pgTable("crm_profiles", {
+  ownerOrganizationId: text("owner_organization_id").notNull(),
+  customerId: text("customer_id").notNull(),
+  stage: text("stage"),
+  tags: jsonb("tags").$type<string[]>().notNull().default([]),
+  updatedBy: text("updated_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.ownerOrganizationId, table.customerId] }), index("crm_profiles_stage_idx").on(table.ownerOrganizationId, table.stage)]);
+
+export const crmNotes = pgTable("crm_notes", {
+  id: text("id").primaryKey(),
+  ownerOrganizationId: text("owner_organization_id").notNull(),
+  customerId: text("customer_id").notNull(),
+  kind: text("kind").notNull(),
+  body: text("body").notNull(),
+  authorId: text("author_id").notNull(),
+  authorName: text("author_name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [index("crm_notes_customer_idx").on(table.ownerOrganizationId, table.customerId, table.createdAt), index("crm_notes_recent_idx").on(table.ownerOrganizationId, table.createdAt)]);
+
 export type Organization = typeof organizations.$inferSelect;
 export type Identity = typeof identities.$inferSelect;
 export type Membership = typeof memberships.$inferSelect;
@@ -147,3 +173,5 @@ export type InventorySite = typeof inventorySites.$inferSelect;
 export type CampaignRecord = typeof campaigns.$inferSelect;
 export type AIPlan = typeof aiPlans.$inferSelect;
 export type UserPreference = typeof userPreferences.$inferSelect;
+export type CrmProfile = typeof crmProfiles.$inferSelect;
+export type CrmNote = typeof crmNotes.$inferSelect;
