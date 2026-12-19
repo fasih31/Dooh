@@ -35,5 +35,5 @@ CREATE INDEX IF NOT EXISTS crm_notes_customer_idx ON crm_notes(owner_organizatio
 CREATE INDEX IF NOT EXISTS crm_notes_recent_idx ON crm_notes(owner_organization_id, created_at DESC);
 
 INSERT INTO orkiva_schema_migrations(version)
-VALUES ('0020_customer_management')
+VALUES ('0021_customer_management')
 ON CONFLICT DO NOTHING;

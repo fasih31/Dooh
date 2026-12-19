@@ -141,7 +141,7 @@ export const userPreferences = pgTable("user_preferences", {
 }, (table) => [primaryKey({ columns: [table.identityId, table.organizationId] })]);
 
 /**
- * Customer management (migration 0020). Only what people add by hand: a stage,
+ * Customer management (migration 0021). Only what people add by hand: a stage,
  * tags and a notes timeline per customer. ownerOrganizationId is whose list it
  * is: "org-orkiva" for the ORKIVA team, or a screen owner's own organization.
  */

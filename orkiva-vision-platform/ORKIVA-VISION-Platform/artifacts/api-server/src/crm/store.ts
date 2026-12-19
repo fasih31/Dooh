@@ -4,7 +4,7 @@ import { databaseConfigured, getPool } from "@workspace/db";
 /**
  * The only things customer management keeps of its own: a stage, tags and a
  * notes timeline for each customer (tables crm_profiles and crm_notes,
- * migration 0020). Postgres when DATABASE_URL is set, otherwise memory, like
+ * migration 0021). Postgres when DATABASE_URL is set, otherwise memory, like
  * the rest of the platform.
  *
  * Every call takes the list's owner (listOwner): "org-orkiva" for the ORKIVA
