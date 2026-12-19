@@ -131,7 +131,7 @@ function Hero({ sites }: { sites: HomeSite[] }) {
             {t(sites.length ? `${sites.length} screens open for booking` : `Screens across ${siteCountryName}`)}
           </span>
           <h1 id="home-heading"><Words text={t("Your ad on city screens.")} /></h1>
-          <p className="hm-hero-line ox-rise" style={{ "--d": "380ms" } as CSSProperties}>{t("Malls, roads, metros and airports. Tell us who to reach, and AI picks the screens.")}</p>
+          <p className="hm-hero-line ox-rise" style={{ "--d": "380ms" } as CSSProperties}>{t(`Digital billboard advertising in ${siteCountryName}. Tell us who to reach, and AI picks the screens in malls, on roads, in metros and at airports.`)}</p>
           <form className="hm-ask ox-rise" style={{ "--d": "520ms" } as CSSProperties} onSubmit={(e) => { e.preventDefault(); go(text); }}>
             <Sparkles size={18} className="hm-ask-icon" aria-hidden />
             <textarea

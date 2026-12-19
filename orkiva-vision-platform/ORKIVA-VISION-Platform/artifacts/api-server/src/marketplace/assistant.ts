@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { SessionClaims } from "../auth/session";
-import { aiConfigured, askForJson, rulesTrace } from "../ai/gateway";
+import { aiConfigured, askForJson, guardFor, rulesTrace } from "../ai/gateway";
 import { aiBudgetLeft } from "../ai/budget";
 import type { AiTrace } from "../ai/types";
 import { clean, GovernanceError, logAction } from "../governance/service";
@@ -106,6 +106,7 @@ export async function askOrkiva(session: SessionClaims, question: string) {
       prompt: `Actions:\n${catalog.map((action) => `- ${action.id}: ${action.label}`).join("\n")}\n\n<question>\n${question}\n</question>`,
       schema: ASK_SCHEMA,
       maxTokens: 1_000,
+      guard: guardFor(session, [question], { inputChecked: true }),
     });
     trace = result.trace;
     if (result.value) {
@@ -212,6 +213,7 @@ export async function askSupport(session: SessionClaims, question: string) {
       prompt: `Help articles:\n${pool.map((article) => `[${article.id}] ${article.question}\n${article.answer}`).join("\n\n")}\n\n<question>\n${question}\n</question>`,
       schema: SUPPORT_SCHEMA,
       maxTokens: 1_200,
+      guard: guardFor(session, [question], { inputChecked: true }),
     });
     trace = result.trace;
     if (result.value && typeof result.value.answer === "string" && result.value.answer.trim()) {

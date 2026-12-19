@@ -9,5 +9,5 @@ ALTER TABLE contact_requests ADD COLUMN IF NOT EXISTS ticket_id text;
 CREATE INDEX IF NOT EXISTS contact_requests_time_idx ON contact_requests(created_at DESC);
 
 INSERT INTO orkiva_schema_migrations(version)
-VALUES ('0020_support_desk')
+VALUES ('0024_support_desk')
 ON CONFLICT DO NOTHING;

@@ -1,6 +1,7 @@
 import { forecastFor } from "../marketplace/forecast";
 import { Router, type IRouter, type Request, type Response } from "express";
-import { requireSession } from "../auth/session";
+import { requireSession, type SessionClaims } from "../auth/session";
+import { guardContextOf, guardInput } from "../ai/guard";
 import { logger } from "../lib/logger";
 import { inspectAiInput } from "../security/ai-policy";
 import { governanceStore } from "../governance/store";
@@ -60,10 +61,16 @@ function handle(run: (req: Request, res: Response, session: NonNullable<ReturnTy
   };
 }
 
-/** Questions go to a model, so they pass the same input checks as every other AI feature. */
-function question(req: Request, res: Response): string | null {
+/**
+ * Questions go to a model, so they pass the same input checks as every other AI feature:
+ * the ORKIVA guardrails first (the organisation's and the person's own settings included),
+ * then the AI input policy.
+ */
+async function question(req: Request, res: Response, session: SessionClaims, feature: string): Promise<string | null> {
   const raw = typeof req.body?.question === "string" ? req.body.question.slice(0, 600).trim() : "";
   if (raw.length < 2) { res.status(422).json({ error: "Type a question", code: "QUESTION_REQUIRED" }); return null; }
+  const guarded = await guardInput(guardContextOf(session), feature, { question: raw });
+  if (!guarded.ok) { res.status(guarded.status).json({ error: guarded.message, code: guarded.code, reason: guarded.reason }); return null; }
   const checked = inspectAiInput({ question: raw });
   if (!checked.ok) { res.status(422).json({ error: checked.message, code: checked.code }); return null; }
   return checked.values.question;
@@ -195,12 +202,12 @@ router.post("/market/pricing", handle(async (req, _res, session) => hourlyPricin
 
 // Ask ORKIVA and support
 router.post("/market/ask", handle(async (req, res, session) => {
-  const text = question(req, res);
+  const text = await question(req, res, session, "ask_orkiva");
   return text === null ? undefined : askOrkiva(session, text);
 }));
 router.get("/market/help", handle(async (_req, _res, session) => ({ articles: helpFor(spaceOf(session)).map(({ id, question: title, answer }) => ({ id, question: title, answer })) })));
 router.post("/market/support/ask", handle(async (req, res, session) => {
-  const text = question(req, res);
+  const text = await question(req, res, session, "ai_support");
   return text === null ? undefined : askSupport(session, text);
 }));
 const queryText = (value: unknown) => (typeof value === "string" ? value : undefined);

@@ -84,6 +84,7 @@ import {
 import { GlobalCommand } from "@/components/global-command";
 import { PortalShell } from "@/components/portal-shell";
 import { PrivacySecurity, SecurityRecord } from "@/components/privacy-security";
+import { GuardrailSwitches, GuardrailsSection } from "@/components/guardrails-section";
 import { PublicFrame, PublicSite, type HelpPage } from "@/pages/premium-public";
 import { GuidePage, GuidesIndexPage, SupportPage } from "@/pages/site-help";
 import { guidesFor } from "@/lib/support-answer";
@@ -107,6 +108,9 @@ const ScreenHealthPage = lazy(() => import("@/pages/market").then((m) => ({ defa
 const SendAdPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.SendAdPage })));
 const SupportInboxPage = lazy(() => import("@/pages/support-desk").then((m) => ({ default: m.SupportInboxPage })));
 const AdminOverviewPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.AdminOverviewPage })));
+const CustomersDashboardPage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomersDashboardPage })));
+const CustomersListPage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomersListPage })));
+const CustomerProfilePage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomerProfilePage })));
 const BillingPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.BillingPage })));
 const EarningsPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.EarningsPage })));
 const ListingsPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.ListingsPage })));
@@ -2310,7 +2314,7 @@ function Settings() {
   const card = "rounded-xl border border-card-border bg-card p-5 md:p-6";
   const toggle = (on: boolean) => cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", on ? "bg-primary" : "bg-muted");
   const knob = (on: boolean) => cn("absolute top-1 h-4 w-4 rounded-full bg-card shadow-sm transition-transform", on ? "translate-x-6" : "translate-x-1");
-  const sections = [["#profile", "Your account"], ["#privacy", "Privacy and security"], ["#workspace", "Company"], ["#ai", "AI suggestions"], ["#emails", "Emails"]];
+  const sections = [["#profile", "Your account"], ["#privacy", "Privacy and security"], ["#ai-safety", "AI safety for you"], ["#workspace", "Company"], ["#ai", "AI suggestions"], ["#emails", "Emails"]];
   return (
     <div className="mx-auto max-w-[980px]">
       <PageIntro
@@ -2357,6 +2361,9 @@ function Settings() {
             )}
           </section>
           <PrivacySecurity />
+          <GuardrailSwitches />
+          {/* Shows itself only to an organisation's admin or the ORKIVA Vision team. */}
+          <GuardrailsSection testId="settings-guardrails" />
           <section id="workspace" className={card}>
             <h2 className="text-[16px] font-semibold">{t("Company")}</h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -2983,11 +2990,110 @@ function Router() {
             </ProtectedArea>
           )}
         />
+        {/* The admin's other parts, each its own page in the admin menu (components/admin-sections.ts). */}
+        <Route
+          path="/admin/money"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="money" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/commission"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="commission" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/pricing"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="pricing" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/company-checks"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="checks" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/ai-guardrails"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><GuardrailsSection testId="admin-guardrails" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/settings"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="settings" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
         <Route
           path="/support-inbox"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
               <OnlyFor spaces={["team"]}><SupportInboxPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        {/* Customer management. The ORKIVA team: every onboarded company. The server picks the list from the session. */}
+        <Route
+          path="/admin/customers/list"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><CustomersListPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/customers/:id"
+          component={({ params }: { params: { id: string } }) => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><CustomerProfilePage id={params.id} /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/customers"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><CustomersDashboardPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        {/* A screen owner's customers: the brands that booked its screens. Brands and agencies are told they have none. */}
+        <Route
+          path="/customers/list"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["owners", "brands"]}><CustomersListPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/customers/:id"
+          component={({ params }: { params: { id: string } }) => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["owners", "brands"]}><CustomerProfilePage id={params.id} /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/customers"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["owners", "brands"]}><CustomersDashboardPage /></OnlyFor>
             </ProtectedArea>
           )}
         />
