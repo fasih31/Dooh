@@ -89,6 +89,8 @@ export const ADMIN_SECTIONS: Section[] = [
       { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity },
       { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow },
       { href: '/admin/settings', label: 'Admin settings', labelAr: 'إعدادات الإدارة', icon: Settings2 },
+      // AI guardrails (ORKIVA baseline, per product, per company, per user) slot in here, for example:
+      // { href: '/admin/ai-guardrails', label: 'AI guardrails', labelAr: 'ضوابط الذكاء الاصطناعي', icon: ShieldCheck },
     ],
   },
 ];
