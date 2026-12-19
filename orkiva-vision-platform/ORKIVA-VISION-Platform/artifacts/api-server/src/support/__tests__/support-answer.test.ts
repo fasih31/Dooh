@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { answerQuestion, chatLines, chatTranscript, faqs, faqsFor, guides, guidesFor, isOwnPage, searchHelp, sectionQuestions, videoOf, wantsPerson } from "../../../../orkiva-vision/src/lib/support-answer";
@@ -118,7 +119,11 @@ test("every flow in every guide has steps, a page to go to and 2 to 4 questions,
         assert.ok(questions.length >= 2 && questions.length <= 4, `${where} has ${questions.length} questions`);
         assert.ok(questions.every((q) => q.q.trim() && q.a.trim()), where);
         for (const link of section.links ?? []) assert.equal(isOwnPage(link.href), true, `${where} ${link.href}`);
-        assert.equal(section.video, undefined, `${where}: videos are added later, see public/help-videos`);
+        if (section.video) {
+          const video = videoOf(section);
+          assert.ok(video, `${where}: a video must be a file in public/help-videos`);
+          assert.ok(existsSync(new URL(`../../../../orkiva-vision/public${video!.src}`, import.meta.url)), `${where}: ${video!.src} exists`);
+        }
       }
     }
   }

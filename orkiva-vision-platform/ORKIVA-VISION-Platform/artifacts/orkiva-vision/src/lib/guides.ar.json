@@ -1167,7 +1167,12 @@
               "q": "ما مدة صلاحية رابط التأكيد؟",
               "a": "24 ساعة. إذا انتهت صلاحيته، اطلب رابطاً جديداً من صفحة تسجيل الدخول."
             }
-          ]
+          ],
+          "video": {
+            "src": "/help-videos/everyone-sign-up.mp4",
+            "poster": "/help-videos/everyone-sign-up.jpg",
+            "durationSec": 26
+          }
         },
         {
           "id": "sign-in",

@@ -1167,7 +1167,12 @@
               "q": "How long does the confirmation link work?",
               "a": "24 hours. If it has expired, ask for a new one on the sign-in page."
             }
-          ]
+          ],
+          "video": {
+            "src": "/help-videos/everyone-sign-up.mp4",
+            "poster": "/help-videos/everyone-sign-up.jpg",
+            "durationSec": 26
+          }
         },
         {
           "id": "sign-in",
