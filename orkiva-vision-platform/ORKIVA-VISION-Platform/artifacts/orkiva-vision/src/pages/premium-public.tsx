@@ -19,6 +19,10 @@ import { forSiteCountry } from "@/lib/seo-country";
 import { LanguageSwitch } from "@/components/language-switch";
 import { SiteChat } from "@/components/site-chat";
 import { canInstallPwa, installPwa, isStandalonePwa, subscribePwa } from "@/lib/pwa";
+import { demoAvailable } from "@/lib/demo-link";
+
+// The header's demo button: the role picker that opens the sample-data demo, or booking one.
+const DEMO_PAGE = demoAvailable ? "/demo" : "/contact?topic=demo";
 import "@/premium-public.css";
 import "@/site-pages.css";
 import "@/site-dark.css";
@@ -412,6 +416,9 @@ function SiteHeader({
           {dark ? <Sun /> : <Moon />}
         </button>
         <LanguageSwitch />
+        <Link className="pg-nav-signin pg-nav-demo" href={lh(DEMO_PAGE)} data-testid="link-site-demo">
+          {t(demoAvailable ? "Try the demo" : "Book a demo")}
+        </Link>
         <Link className="pg-nav-signin" href={lh("/sign-in")}>
           {t("Sign in")}
         </Link>
@@ -451,6 +458,9 @@ function SiteHeader({
             </Link>
           ))}
           <div className="pg-mobile-actions">
+            <Link className="pg-button-ghost" href={lh(DEMO_PAGE)} data-testid="link-site-demo-mobile">
+              {t(demoAvailable ? "Try the demo" : "Book a demo")}
+            </Link>
             <Link className="pg-button-ghost" href={lh("/sign-in")}>
               {t("Sign in")}
             </Link>

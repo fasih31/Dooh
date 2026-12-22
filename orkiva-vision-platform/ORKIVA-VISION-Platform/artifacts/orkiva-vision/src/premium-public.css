@@ -1440,6 +1440,10 @@
   gap: 8px;
   padding-top: 16px;
 }
+/* The demo button runs the full width above Sign in and Get started. */
+.pg-mobile-actions > [data-testid="link-site-demo-mobile"] {
+  grid-column: 1 / -1;
+}
 .pg-display {
   margin: 16px 0;
   max-width: 980px;
