@@ -90,7 +90,8 @@ type WorkspaceContextValue = {
   organizationId: string;
   login: (email: string, password: string) => Promise<SessionIdentity>;
   /** Second step for ORKIVA staff and reviewers: the 6-digit code from their email. */
-  loginWithCode: (challenge: string, code: string) => Promise<SessionIdentity>;
+  /** The second step of a sign-in: an emailed or authenticator app code, or (kind 'recovery') a recovery code. */
+  loginWithCode: (challenge: string, code: string, kind?: 'code' | 'recovery') => Promise<SessionIdentity>;
   register: (input: { name: string; email: string; company: string; accountType: 'advertiser' | 'agency' | 'publisher' }) => Promise<SessionIdentity>;
   logout: () => Promise<void>;
   /** Start using a session the server just issued, for example after confirming an email. */
@@ -163,9 +164,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (response.status === 428) response = await attempt(await takeHumanCheck('login'));
     const data = await readJson(response);
     if (data.code === 'CODE_REQUIRED') {
-      const error = new Error(typeof data.message === 'string' ? data.message : 'We emailed you a sign-in code') as Error & { code?: string; challenge?: string };
+      const error = new Error(typeof data.message === 'string' ? data.message : 'We emailed you a sign-in code') as Error & { code?: string; challenge?: string; method?: 'app' | 'email' };
       error.code = 'CODE_REQUIRED';
       error.challenge = String(data.challenge ?? '');
+      error.method = data.method === 'app' ? 'app' : 'email';
       throw error;
     }
     const nextSession = data.session as SessionIdentity;
@@ -176,11 +178,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return nextSession;
   }, [queryClient]);
 
-  const loginWithCode = useCallback(async (challenge: string, code: string) => {
+  const loginWithCode = useCallback(async (challenge: string, code: string, kind: 'code' | 'recovery' = 'code') => {
     const data = await readJson(await fetch(apiUrl('/api/auth/login/code'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ challenge, code }),
+      body: JSON.stringify(kind === 'recovery' ? { challenge, recoveryCode: code } : { challenge, code }),
     }));
     const nextSession = data.session as SessionIdentity;
     storeSessionToken(String(data.token));

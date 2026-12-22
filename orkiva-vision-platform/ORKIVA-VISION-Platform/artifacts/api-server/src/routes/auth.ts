@@ -157,8 +157,10 @@ router.post("/auth/login", async (req, res, next) => {
         // The password was right, but earlier wrong tries for this account still count until the
         // sign-in is finished with the code; resetting them here would let a guesser start over.
         return res.status(202).json({
-          code: "CODE_REQUIRED", challenge: result.challenge,
-          message: "We emailed you a 6-digit code. Enter it to finish signing in.",
+          code: "CODE_REQUIRED", challenge: result.challenge, method: result.method,
+          message: result.method === "app"
+            ? "Enter the code from your authenticator app to finish signing in."
+            : "We emailed you a 6-digit code. Enter it to finish signing in.",
         });
       } else if (result.code !== "INVALID_CREDENTIALS") {
         const message = {
@@ -210,7 +212,7 @@ router.post("/auth/login/code", async (req, res, next) => {
   try {
     const issued = await finishCodeSignIn(req.body ?? {});
     accountFailures.delete(accountKey(issued.session.email));
-    logger.info({ event: "auth.login.succeeded", requestId: req.id, actorId: issued.session.sub, role: issued.session.role, secondStep: "email_code" }, "Session issued");
+    logger.info({ event: "auth.login.succeeded", requestId: req.id, actorId: issued.session.sub, role: issued.session.role, secondStep: "code" }, "Session issued");
     return res.json(issued);
   } catch (error) {
     if (error instanceof AccountError) {

@@ -3,6 +3,7 @@ import { Router, type IRouter } from "express";
 import { databaseConfigured, getPool } from "@workspace/db";
 import { issueChallenge, readPurpose, requireHumanCheck } from "../security/human-check";
 import { isEmailAddress, queueEmail } from "../email/mailer";
+import { emails, type ContactAlertRequest } from "../email/templates";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -31,23 +32,15 @@ router.post("/public/contact", requireHumanCheck("contact"), async (req, res, ne
   } catch (error) { return next(error); }
 });
 
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
-
 /**
- * Tells the ORKIVA team about a new contact or demo request, at ORKIVA_ADMIN_EMAIL. It goes through the
- * email outbox, so it is sent once SMTP is set up and survives a restart until then.
+ * Tells the ORKIVA team about a new contact, demo or government briefing request, at ORKIVA_ADMIN_EMAIL.
+ * The subject and heading name the topic. It goes through the email outbox, so it is sent once SMTP
+ * is set up and survives a restart until then.
  */
-async function alertTeam(request: { id: string; name: string; email: string; organization: string; role: string; message: string; source: string }) {
+async function alertTeam(request: ContactAlertRequest) {
   const to = String(process.env["ORKIVA_ADMIN_EMAIL"] ?? "").trim().toLowerCase();
   if (!isEmailAddress(to)) return;
-  const kind = request.source === "book-demo" ? "Demo request" : "Contact request";
-  const lines = [`${kind} from the Orkiva Vision website`, "", `Name: ${request.name}`, `Email: ${request.email}`, `Company: ${request.organization}`, `Role: ${request.role || "Not given"}`, "", request.message, "", `Reference: ${request.id}`];
-  await queueEmail({
-    to,
-    subject: `${kind}: ${request.organization}`.slice(0, 200),
-    text: lines.join("\n"),
-    html: lines.map((line) => line ? `<p>${escapeHtml(line)}</p>` : "").join(""),
-  });
+  await queueEmail(emails.contactAlert(to, request));
 }
 
 export default router;

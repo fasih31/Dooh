@@ -6,6 +6,7 @@ import {
   AccountError, finishPasswordLink, finishSignup, inviteMember, normalizeEmail,
   acceptCurrentTerms, exportAccountData, privacySettings, setMarketingEmails, requestAccountDeletion, resendSignup, setSignInCode, startPasswordReset, startSignup,
   teamOf, setAccountSuspended, setSignInPolicy, signInPolicy, type CodeChallenge,
+  listAccounts, startTotpSetup, confirmTotpSetup, disableTotp, renewRecoveryCodes,
 } from "../auth/accounts";
 import { spaceOf } from "../marketplace/spaces";
 import { effectiveRoleOf, requireSession, revokeOtherSessionsFor } from "../auth/session";
@@ -52,7 +53,12 @@ function fail(res: Response, error: unknown) {
 /** After a password link: a session, or the emailed code step first (staff, reviewers, or where codes are on). */
 function sendIssued(res: Response, result: { token: string } | CodeChallenge) {
   if ("challenge" in result)
-    return res.status(202).json({ code: "CODE_REQUIRED", challenge: result.challenge, message: "Your password is saved. We emailed you a 6-digit code. Enter it to finish signing in." });
+    return res.status(202).json({
+      code: "CODE_REQUIRED", challenge: result.challenge, method: result.method,
+      message: result.method === "app"
+        ? "Your password is saved. Enter the code from your authenticator app to finish signing in."
+        : "Your password is saved. We emailed you a 6-digit code. Enter it to finish signing in.",
+    });
   return res.json(result);
 }
 
@@ -167,6 +173,23 @@ router.put("/auth/signin-policy", async (req, res) => {
   try { return res.json({ policy: await setSignInPolicy(session, req.body.everyone) }); } catch (error) { return fail(res, error); }
 });
 
+/**
+ * Every account, for the Super Admin's people list (with search, a status filter and pages), so an
+ * account can be found and suspended or reactivated. Like the suspend routes, it is for the ORKIVA
+ * team's Super Admins only, who look after every country. No password, key or recovery code is sent.
+ */
+router.get("/admin/accounts", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (spaceOf(session) !== "team" || !isSuperAdmin(session))
+    return res.status(403).json({ error: "Only an ORKIVA Super Admin can see every account.", code: "ROLE_FORBIDDEN" });
+  if (overLimit(`accounts:${session.sub}`, 300, HOUR)) return limited(res, 60);
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    return res.json(await listAccounts(req.query as Record<string, unknown>));
+  } catch (error) { return fail(res, error); }
+});
+
 /** Suspends an account (by accountId or email) and signs it out everywhere, or lifts the suspension. Super Admin only. */
 for (const [path, suspended] of [["/admin/accounts/suspend", true], ["/admin/accounts/reactivate", false]] as const) {
   router.post(path, async (req, res) => {
@@ -198,6 +221,53 @@ router.post("/auth/privacy/signin-code", async (req, res) => {
   try {
     await setSignInCode(session.sub, req.body.enabled, req.body?.password);
     return res.json({ settings: await privacySettings(session.sub) });
+  } catch (error) { return fail(res, error); }
+});
+
+/**
+ * Authenticator app: start (password again; answers the key and the otpauth:// address), confirm with a
+ * current code (answers ten recovery codes, once), turn off (password and a code or recovery code), and
+ * new recovery codes. Wrong codes here share the settings limit: 10 tries in 15 minutes.
+ */
+router.post("/auth/privacy/totp/setup", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (overLimit(`privacy:${session.sub}`, 10, 15 * 60_000)) return limited(res, 15);
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    return res.json(await startTotpSetup(session, req.body?.password));
+  } catch (error) { return fail(res, error); }
+});
+
+router.post("/auth/privacy/totp/confirm", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (overLimit(`privacy:${session.sub}`, 10, 15 * 60_000)) return limited(res, 15);
+  try {
+    const { recoveryCodes } = await confirmTotpSetup(session, req.body?.code);
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ recoveryCodes, settings: await privacySettings(session.sub) });
+  } catch (error) { return fail(res, error); }
+});
+
+router.post("/auth/privacy/totp/disable", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (overLimit(`privacy:${session.sub}`, 10, 15 * 60_000)) return limited(res, 15);
+  try {
+    await disableTotp(session, req.body ?? {});
+    return res.json({ settings: await privacySettings(session.sub) });
+  } catch (error) { return fail(res, error); }
+});
+
+router.post("/auth/privacy/totp/recovery-codes", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (overLimit(`privacy:${session.sub}`, 10, 15 * 60_000)) return limited(res, 15);
+  try {
+    const { recoveryCodes } = await renewRecoveryCodes(session, req.body ?? {});
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ recoveryCodes, settings: await privacySettings(session.sub) });
   } catch (error) { return fail(res, error); }
 });
 

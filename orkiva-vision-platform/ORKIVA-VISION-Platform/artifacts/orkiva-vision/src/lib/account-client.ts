@@ -5,7 +5,7 @@ import { needsHumanCheck, takeHumanCheck, type HumanCheckPurpose } from '@/lib/h
 export type AccountType = 'advertiser' | 'agency' | 'publisher';
 export type Issued = { token: string; session: SessionIdentity };
 /** Staff and anyone who must use a one-time code get this instead of a session after a reset or an invitation. */
-export type CodeStep = { code: 'CODE_REQUIRED'; challenge: string };
+export type CodeStep = { code: 'CODE_REQUIRED'; challenge: string; method?: 'app' | 'email' };
 export type AccountFailure = Error & { code?: string; status?: number };
 
 async function call<T>(path: string, body: unknown, withSession = false, humanCheck?: HumanCheckPurpose): Promise<T> {
@@ -86,6 +86,8 @@ export type PrivacySettings = {
   signinCode: boolean; signinCodeChosen: boolean; signinCodeRequiredByRole: boolean;
   termsVersion: string | null; termsAcceptedAt: string | null; deletionRequestedAt: string | null; currentTermsVersion: string;
   marketingEmails: boolean; marketingEmailsAt: string | null;
+  /** Sign-in with an authenticator app. available is false where the server can't turn it on yet. */
+  authenticatorApp?: { enabled: boolean; enabledAt: string | null; recoveryCodesLeft: number; available: boolean };
 };
 async function read<T>(path: string): Promise<T> {
   const token = getStoredSessionToken();
@@ -101,6 +103,35 @@ export const acceptCurrentTerms = () => call<{ settings: PrivacySettings }>('/ap
 export const setMarketingEmails = (enabled: boolean) => call<{ settings: PrivacySettings }>('/api/auth/privacy/marketing', { enabled }, true);
 export const signOutOtherDevices = () => call<{ signedOut: number }>('/api/auth/sessions/sign-out-others', {}, true);
 export const requestDeletion = (password: string) => call<{ requestedAt: string }>('/api/auth/privacy/delete', { password }, true);
+
+/** Authenticator app: start setup (password again), confirm with a code, turn off, or make new recovery codes. */
+export const startAuthenticatorSetup = (password: string) => call<{ key: string; uri: string }>('/api/auth/privacy/totp/setup', { password }, true);
+export const confirmAuthenticatorSetup = (code: string) =>
+  call<{ recoveryCodes: string[]; settings: PrivacySettings }>('/api/auth/privacy/totp/confirm', { code }, true);
+export const turnOffAuthenticator = (input: { password: string; code?: string; recoveryCode?: string }) =>
+  call<{ settings: PrivacySettings }>('/api/auth/privacy/totp/disable', input, true);
+export const renewRecoveryCodes = (input: { password: string; code: string }) =>
+  call<{ recoveryCodes: string[]; settings: PrivacySettings }>('/api/auth/privacy/totp/recovery-codes', input, true);
+
+// ------------------------------------------------------------------ accounts (ORKIVA Super Admin)
+
+export type AccountStatus = 'active' | 'invited' | 'suspended';
+export type AccountRow = {
+  id: string; name: string; email: string; status: AccountStatus; emailVerified: boolean; authenticatorApp: boolean;
+  organizations: Array<{ id: string; name: string; portal: string; role: string }>;
+};
+/** Every account, 50 a page, for a Super Admin. Search by name, email or company. */
+export const listAccounts = (query: { q?: string; status?: AccountStatus | ''; page?: number }) => {
+  const params = new URLSearchParams();
+  if (query.q?.trim()) params.set('q', query.q.trim());
+  if (query.status) params.set('status', query.status);
+  if (query.page && query.page > 1) params.set('page', String(query.page));
+  const search = params.toString();
+  return read<{ accounts: AccountRow[]; total: number; page: number; pages: number }>(`/api/admin/accounts${search ? `?${search}` : ''}`);
+};
+/** Suspends an account (it is signed out everywhere at once) or lifts the suspension. Super Admin only. */
+export const setAccountSuspended = (accountId: string, suspended: boolean) =>
+  call<{ account: { id: string; email: string; status: AccountStatus } }>(suspended ? '/api/admin/accounts/suspend' : '/api/admin/accounts/reactivate', { accountId }, true);
 /** Saves everything ORKIVA keeps about this account as a JSON file on this device. */
 export async function downloadMyData(): Promise<void> {
   const data = await read<unknown>('/api/auth/my-data');

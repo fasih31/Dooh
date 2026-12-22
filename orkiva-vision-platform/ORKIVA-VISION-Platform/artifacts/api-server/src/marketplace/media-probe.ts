@@ -21,6 +21,11 @@ export type VideoProbe = {
   /** The codec's own tag in the file, like avc1 or V_VP9, for messages and logs. */
   codecTag: string | null;
   framesPerSecond: number | null;
+  /**
+   * True when frames last different times (variable frame rate, as phones and
+   * screen recorders make), so framesPerSecond is only an average.
+   */
+  frameRateVaries: boolean;
   /** Turn asked for by the file (MP4 only), in degrees. */
   rotation: 0 | 90 | 180 | 270;
 };
@@ -33,7 +38,7 @@ const CODEC_NAMES: Record<VideoCodec, string> = {
 };
 export const codecName = (codec: VideoCodec) => CODEC_NAMES[codec];
 
-const emptyProbe = (): VideoProbe => ({ container: null, seconds: null, width: null, height: null, codec: null, codecTag: null, framesPerSecond: null, rotation: 0 });
+const emptyProbe = (): VideoProbe => ({ container: null, seconds: null, width: null, height: null, codec: null, codecTag: null, framesPerSecond: null, frameRateVaries: false, rotation: 0 });
 
 /** Probes an MP4, MOV or WebM file. Never throws. */
 export function probeVideo(bytes: Buffer): VideoProbe {
@@ -79,9 +84,11 @@ type Mp4Track = {
   timescale: number | null; duration: number | null;
   codecTag: string | null; entryWidth: number | null; entryHeight: number | null;
   samples: number; sampleTime: number;
+  /** Each row of the frame timing table: how many frames, and how long each lasts. */
+  timing: Array<{ samples: number; delta: number }>;
 };
 
-const newTrack = (): Mp4Track => ({ handler: null, tkhdWidth: null, tkhdHeight: null, rotation: 0, timescale: null, duration: null, codecTag: null, entryWidth: null, entryHeight: null, samples: 0, sampleTime: 0 });
+const newTrack = (): Mp4Track => ({ handler: null, tkhdWidth: null, tkhdHeight: null, rotation: 0, timescale: null, duration: null, codecTag: null, entryWidth: null, entryHeight: null, samples: 0, sampleTime: 0, timing: [] });
 
 function probeMp4(bytes: Buffer): VideoProbe {
   const probe = emptyProbe();
@@ -163,8 +170,10 @@ function probeMp4(bytes: Buffer): VideoProbe {
       for (let i = 0; i < count; i++) {
         const row = body + 8 + i * 8;
         const samples = bytes.readUInt32BE(row);
+        const delta = bytes.readUInt32BE(row + 4);
         track.samples += samples;
-        track.sampleTime += samples * bytes.readUInt32BE(row + 4);
+        track.sampleTime += samples * delta;
+        if (track.timing.length < 1_000) track.timing.push({ samples, delta });
       }
     }
   }
@@ -185,7 +194,18 @@ function probeMp4(bytes: Buffer): VideoProbe {
     probe.height = turned ? width : height;
   }
   if (video.timescale && video.samples > 0 && video.sampleTime > 0) probe.framesPerSecond = (video.samples * video.timescale) / video.sampleTime;
+  probe.frameRateVaries = timingVaries(video.timing);
   return probe;
+}
+
+/**
+ * Whether frames last different times. The last frame often has its own
+ * length, so a last row of one frame is left out.
+ */
+function timingVaries(timing: Mp4Track["timing"]): boolean {
+  const rows = timing.filter((row) => row.samples > 0);
+  const body = rows.length > 1 && rows[rows.length - 1]!.samples === 1 ? rows.slice(0, -1) : rows;
+  return new Set(body.map((row) => row.delta)).size > 1;
 }
 
 /** The turn in a track's matrix: a, b, c, d in 16.16 fixed point. */

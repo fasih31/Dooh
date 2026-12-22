@@ -339,7 +339,7 @@ function ContactCard({ request, onChange, onTicket }: { request: ContactRequest;
       <b>{request.organization || request.name}</b>
       <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
         <span className={`rounded-full px-2 py-0.5 font-semibold ${handled ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'}`}>{t(handled ? 'Handled' : 'New')}</span>
-        {request.source === 'book-demo' ? t('Demo request') : t('Contact form')} · {when(request.createdAt)}
+        {request.source === 'government-briefing' ? t('Government briefing request') : request.source === 'book-demo' ? t('Demo request') : t('Contact form')} · {when(request.createdAt)}
       </span>
     </div>
     <div className="mt-1 text-[13px] text-muted-foreground">

@@ -33,14 +33,17 @@ function oneLine(value: string, max = 160): string {
   return value.replace(/[\r\n]+/g, " ").trim().slice(0, max);
 }
 
-type Block = { text: string } | { button: string; href: string } | { small: string } | { rows: Array<[string, string]> };
+type Block = { heading: string } | { text: string } | { button: string; href: string } | { small: string } | { rows: Array<[string, string]> };
 
 function render(to: string, subject: string, blocks: Block[], countryCode?: unknown): OutgoingEmail {
   const look = COUNTRY_LOOK[asCountry(countryCode) ?? ("" as EmailCountry)];
   const text: string[] = [];
   const html: string[] = [];
   for (const block of blocks) {
-    if ("text" in block) {
+    if ("heading" in block) {
+      text.push(block.heading);
+      html.push(`<h1 style="margin:0 0 16px;font-size:20px;line-height:26px;font-weight:700;color:#1d2133">${escapeHtml(block.heading)}</h1>`);
+    } else if ("text" in block) {
       text.push(block.text);
       html.push(`<p style="margin:0 0 14px;font-size:15px;line-height:22px;color:#1d2133">${escapeHtml(block.text)}</p>`);
     } else if ("button" in block) {
@@ -398,4 +401,46 @@ export const emails = {
       { small: "You asked for this test on the admin page. You don't need to do anything." },
     ]);
   },
+  /** Tells the ORKIVA team about a message from the website's contact form. The subject and heading name its topic. */
+  contactAlert(to: string, request: ContactAlertRequest) {
+    const topic = contactTopic(request.source, request.role);
+    const paragraphs = request.message.split(/\n+/).map((line) => line.trim()).filter(Boolean).slice(0, 40);
+    return render(to, `${topic}: ${oneLine(request.organization, 120)}`.slice(0, 200), [
+      { heading: topic },
+      { text: `Sent from the ORKIVA VISION website${CONTACT_SOURCES[request.source] ? `, ${CONTACT_SOURCES[request.source]}` : ""}.` },
+      { rows: [
+        ["Name", oneLine(request.name, 120)],
+        ["Email", oneLine(request.email, 254)],
+        ["Company", oneLine(request.organization, 180)],
+        ["Role", oneLine(request.role, 120) || "Not given"],
+        ...(request.market ? [["Market", oneLine(request.market, 120)] as [string, string]] : []),
+      ] },
+      ...paragraphs.map((line) => ({ text: line })),
+      { button: "Open Support inbox", href: `${siteUrl()}/support-inbox` },
+      { small: `Reference: ${request.id}. Reply from your own mailbox, then mark it handled under Website messages.` },
+    ]);
+  },
 };
+
+export type ContactAlertRequest = { id: string; name: string; email: string; organization: string; role: string; market?: string; message: string; source: string };
+
+/** Where on the website a contact message was sent from, for the team's email. */
+const CONTACT_SOURCES: Record<string, string> = {
+  "government-briefing": "on the government briefing form",
+  "book-demo": "on the demo form",
+  "site-chat": "from the help chat",
+};
+
+/**
+ * The topic of a contact message: from the form it came from, else from the "I am a" choice,
+ * which the Arabic website sends in Arabic.
+ */
+export function contactTopic(source: string, role: string): string {
+  if (source === "government-briefing") return "Government briefing request";
+  if (source === "book-demo") return "Demo request";
+  const picked = role.trim();
+  if (picked === "Security report" || picked === "بلاغ أمني") return "Security report";
+  if (picked === "Privacy request" || picked === "طلب خصوصية") return "Privacy request";
+  if (picked === "Government" || picked === "جهة حكومية") return "Message from a government office";
+  return "Contact request";
+}

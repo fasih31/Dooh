@@ -17,7 +17,7 @@ import {
 import { validateSecurityConfiguration } from "./security/config";
 import { browserGuard, crawlerGuard } from "./security/bot-guard";
 import { resolveRequestSession } from "./auth/session";
-import { setRegulatorCountryLookup } from "./governance/service";
+import { AD_FILE_TOO_BIG, setRegulatorCountryLookup } from "./governance/service";
 import { regulatorCountries } from "./marketplace/regulators";
 
 // A government office reviews permits only for its own countries.
@@ -180,7 +180,9 @@ app.use(
         : "";
     if (bodyType === "entity.too.large") {
       logger.warn({ event: "api.request.rejected", requestId: req.id, path: req.path, message }, "API request too large");
-      res.status(413).json({ error: "The upload is too large for this step. Use a smaller file.", code: "PAYLOAD_TOO_LARGE", requestId: req.id });
+      // Ad uploads say what the limit is and how to get a video under it.
+      const adUpload = /^\/api\/(market\/submissions|market\/ad-versions|governance\/creatives)(\/|$)/.test(req.originalUrl ?? "");
+      res.status(413).json({ error: adUpload ? AD_FILE_TOO_BIG : "The upload is too large for this step. Use a smaller file.", code: "PAYLOAD_TOO_LARGE", requestId: req.id });
       return;
     }
     if (bodyType === "encoding.unsupported" || bodyType === "charset.unsupported") {

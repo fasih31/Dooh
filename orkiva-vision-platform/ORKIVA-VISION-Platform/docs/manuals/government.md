@@ -1,6 +1,6 @@
 # ORKIVA VISION: Guide for government reviewers
 
-For: Government reviewers. Last updated 19 December 2026.
+For: Government reviewers. Last updated 22 December 2026.
 
 Check permits, approve or refuse ads, see every screen live, pull an ad and send emergency messages.
 
@@ -26,6 +26,7 @@ Online version: https://digital.orkiva.io/guides/government
 Good to know:
 
 - You see only the screens and ads in the country you review.
+- While ORKIVA Verification reviews ads in place of government review, government accounts can't sign in. Access comes back when government review is switched on again.
 
 Go to: [Sign in](https://digital.orkiva.io/sign-in)
 
@@ -53,14 +54,14 @@ Questions:
 
 1. Open Ads to approve. Each ad has already been checked against the content rules, and the result is shown. How it fits the screens lists anything about its shape, length, words or missing Arabic. If the brand resized the ad for some screens, every version is shown under Resized versions; approving the ad approves each version.
 2. Look at the ad, its screens and its dates.
-3. Press Approve, or Refuse with a reason the brand will read. Every decision is signed and kept in a record that can't be changed.
+3. Press Approve, or Refuse with a reason the brand will read. Every decision is signed and kept in a tamper-evident record.
 
 Go to: [Ads to approve](https://digital.orkiva.io/approvals-queue)
 
 Questions:
 
 - **Does the brand see why I refused?** Yes. The reason you write is shown on the ad and emailed to the brand.
-- **Can a decision be changed later?** Every decision is signed and kept in a record that can't be changed. To stop an approved ad, pull it from Live view.
+- **Can a decision be changed later?** Every decision is signed and kept in a tamper-evident record. To stop an approved ad, pull it from Live view.
 
 <a id="websites"></a>
 ## 4. Websites behind QR codes
@@ -79,14 +80,14 @@ Questions:
 ## 5. Live view and pulling an ad
 
 1. Open Live view to see every screen in your country and what it is playing.
-2. To take an ad down, find it and press Pull. Every screen showing it stops within seconds.
-3. The pull is written to the same tamper-proof record. Use the record check to confirm nothing was changed.
+2. To take an ad down, find it and press Pull. Connected screens stop it within seconds; others when they reconnect.
+3. The pull is written to the same tamper-evident record. Use the record check to confirm nothing was changed.
 
 Go to: [Live view](https://digital.orkiva.io/app/regulator)
 
 Questions:
 
-- **How fast does a pulled ad stop?** Every screen showing it stops within seconds.
+- **How fast does a pulled ad stop?** Connected screens stop it within seconds; others when they reconnect.
 - **Can the play record be changed?** No. Each play is chained to the one before it, so any change breaks the chain and the record check shows where.
 
 <a id="emergency"></a>
@@ -94,7 +95,7 @@ Questions:
 
 1. Open Emergency messages.
 2. Write a short headline and message, in Arabic too if you like, choose the areas (or all screens) and how long it shows.
-3. Confirm. It appears over the ads on those screens within seconds, signed so screens know it came from you. Press End now to stop it early.
+3. Confirm. It appears over the ads on connected screens in those areas within seconds, and on others when they reconnect, signed so screens know it came from you. Press End now to stop it early.
 
 Go to: [Emergency messages](https://digital.orkiva.io/emergency)
 
@@ -107,14 +108,14 @@ Questions:
 ## 7. Reports
 
 1. Open Reports for screens, permits, approvals and plays by area.
-2. The revenue section shows the government's share of ORKIVA's fees in your country.
+2. Pick the last 7, 30 or 90 days or the last year, then press Download CSV for a spreadsheet with one row per area.
 
 Go to: [Reports](https://digital.orkiva.io/area-reports)
 
 Questions:
 
 - **What do the reports cover?** Screens, permits, approvals and plays by area in your country.
-- **Where do I see the government's share?** In the revenue section of Reports: the government's share of ORKIVA's fees in your country.
+- **Can I download a report?** Yes. Pick the period and press Download CSV. You get one row per area, with plays and any plays without approval.
 
 ## Need help?
 

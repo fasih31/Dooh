@@ -1,8 +1,8 @@
 # ORKIVA VISION: Guide for the ORKIVA team
 
-For: The ORKIVA team. Last updated 19 December 2026.
+For: The ORKIVA team. Last updated 22 December 2026.
 
-Run the platform: people and companies, government reviewers, commission rates, bills, payouts and support.
+Run the platform: people and companies, who reviews ads, commission rates, bills, payouts and support.
 
 Online version: https://digital.orkiva.io/guides/orkiva-team
 
@@ -33,19 +33,20 @@ Questions:
 ## 2. The admin page
 
 1. Open Admin for screens, bookings, money and people at a glance, per country and currency.
-2. Invite government reviewers here and choose the country each one reviews ads for.
+2. Under Admin settings, invite government reviewers and choose the country each one reviews ads for.
+3. Admin settings also sets who reviews ads: government reviewers, or ORKIVA Verification until a government signs on. Only a Super Admin can switch it, and each switch is logged.
 
-Go to: [Admin](https://digital.orkiva.io/admin-overview)
+Go to: [Admin](https://digital.orkiva.io/admin-overview), [Admin settings](https://digital.orkiva.io/admin/settings)
 
 Questions:
 
-- **How do I add a government reviewer?** Invite them from the Admin page and choose the country they review ads for.
+- **How do I add a government reviewer?** Invite them from Admin settings and choose the country they review ads for.
 - **Can I see each country on its own?** Yes. The Admin page shows screens, bookings, money and people per country and currency.
 
 <a id="rates"></a>
 ## 3. Commission rates
 
-1. Set the brand fee (added to brands' bills), the owner commission (taken from owners' earnings) and the government share (part of ORKIVA's fees paid to each country's regulator).
+1. Set the brand fee (added to brands' bills) and the owner commission (taken from owners' earnings).
 2. You can agree a different rate with one company.
 3. Each booking keeps the rates it was made with, so a change never alters an existing bill.
 

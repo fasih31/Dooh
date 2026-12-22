@@ -77,7 +77,7 @@
   "Check the whole record": "تحقّق من السجل كاملًا",
   "All {n} entries are intact. Latest fingerprint": "جميع القيود سليمة ({n}). آخر بصمة",
   "The record was changed at entry {seq}: {problem}.": "تم تغيير السجل عند القيد {seq}: {problem}.",
-  "Tamper-proof: changing an entry breaks the chain.": "محمي من التلاعب: تغيير أي قيد يكسر السلسلة.",
+  "Tamper-evident: changing an entry breaks the chain, so the change shows.": "يكشف التلاعب: تغيير أي قيد يكسر السلسلة، فيظهر التغيير.",
   "No plays recorded yet.": "لا توجد مرات عرض مسجّلة بعد.",
   "Played": "وقت العرض",
   "Ad": "الإعلان",

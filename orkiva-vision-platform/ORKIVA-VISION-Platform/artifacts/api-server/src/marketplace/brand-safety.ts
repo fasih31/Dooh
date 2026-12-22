@@ -104,6 +104,8 @@ export type MediaFacts = {
   codec?: VideoCodec | null;
   codecTag?: string | null;
   framesPerSecond?: number | null;
+  /** True when the frame rate is variable, so framesPerSecond is an average. */
+  frameRateVaries?: boolean;
 };
 
 /** Reads the size of a PNG, JPEG, WebP, MP4 or WebM, and a video's length and encoding, from its own bytes. */
@@ -134,7 +136,7 @@ export function mediaFacts(bytes: Buffer, mime: string): MediaFacts {
       const probe = probeVideo(bytes);
       facts.probed = true;
       facts.width = probe.width; facts.height = probe.height; facts.seconds = probe.seconds;
-      facts.codec = probe.codec; facts.codecTag = probe.codecTag; facts.framesPerSecond = probe.framesPerSecond;
+      facts.codec = probe.codec; facts.codecTag = probe.codecTag; facts.framesPerSecond = probe.framesPerSecond; facts.frameRateVaries = probe.frameRateVaries;
     }
   } catch { /* a file we can't read is checked on words alone */ }
   if (facts.width !== null && (facts.width <= 0 || facts.width > 20_000)) facts.width = facts.height = null;
@@ -219,11 +221,23 @@ function addTo(list: AdCheckFinding[], finding: Omit<AdCheckFinding, "screens">,
 const MAX_STRETCH = 2;
 /** A video may run this much past the slot: players and exports round the length. */
 const SLOT_TOLERANCE_SECONDS = 0.5;
+/**
+ * Frame rates the screens play smoothly. Above 60 the screens' player and the
+ * web player drop frames; a steady rate under 10 looks jerky or means a broken
+ * export. Averages of variable rate videos are rounded, so 60 is allowed a
+ * little room. A variable rate video is never refused for a low average, and
+ * a video whose frame rate can't be read is not refused for that alone.
+ */
+export const MAX_FRAMES_PER_SECOND = 60;
+export const MIN_FRAMES_PER_SECOND = 10;
+const FPS_TOLERANCE = 0.5;
+const FPS_FIX = "Export it again at 25, 30, 50 or 60 frames a second and upload it.";
 
 /**
  * What stops a video playing on a digital screen: a length over the screen's
- * slot, an encoding the screens' Chromium player can't play, or a file whose
- * length or encoding can't be read. Each is blocked, with a plain fix.
+ * slot, an encoding the screens' Chromium player can't play, a frame rate the
+ * screens can't show smoothly, or a file whose length or encoding can't be
+ * read. Each is blocked, with a plain fix.
  */
 function videoProblems(media: MediaFacts, screen: ScreenInfo, findings: AdCheckFinding[]): string[] {
   const reasons: string[] = [];
@@ -235,6 +249,14 @@ function videoProblems(media: MediaFacts, screen: ScreenInfo, findings: AdCheckF
     const name = codecName(media.codec);
     reasons.push(`the video is encoded as ${name}, which screens can't play`);
     addTo(findings, { id: `video-codec-${media.codec}`, level: "blocked", from: "screen", title: "Video format the screens can't play", detail: `Your video is encoded as ${name}, which the screens can't play. Export it again as an H.264 MP4 and upload it.` }, screen);
+  }
+  const fps = media.probed && media.codec && media.seconds !== null ? media.framesPerSecond ?? null : null;
+  if (fps !== null && fps > MAX_FRAMES_PER_SECOND + FPS_TOLERANCE) {
+    reasons.push(`the video's frame rate is ${fps}, more than the ${MAX_FRAMES_PER_SECOND} frames a second screens can show`);
+    addTo(findings, { id: "video-fps-high", level: "blocked", from: "screen", title: "Frame rate too high for the screens", detail: `Your video's frame rate is ${fps}. The screens and the web player can't show more than ${MAX_FRAMES_PER_SECOND} frames a second smoothly. ${FPS_FIX}` }, screen);
+  } else if (fps !== null && fps < MIN_FRAMES_PER_SECOND && !media.frameRateVaries) {
+    reasons.push(`the video's frame rate is ${fps}, too low to play smoothly`);
+    addTo(findings, { id: "video-fps-low", level: "blocked", from: "screen", title: "Frame rate too low", detail: `Your video's frame rate is ${fps}, under ${MIN_FRAMES_PER_SECOND} frames a second, so it would look jerky or the file may be damaged. ${FPS_FIX}` }, screen);
   }
   if (media.seconds !== null && media.seconds > slot + SLOT_TOLERANCE_SECONDS) {
     reasons.push(`the video is ${media.seconds} seconds, longer than this screen's ${slot}-second slot`);

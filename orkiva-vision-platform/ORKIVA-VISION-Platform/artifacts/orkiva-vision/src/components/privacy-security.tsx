@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileCheck2, KeyRound, LogOut, Mail, Trash2 } from "lucide-react";
+import { AuthenticatorAppRow } from "@/components/authenticator-app";
 import { Link } from "wouter";
 import { acceptCurrentTerms, downloadMyData, getPrivacy, setMarketingEmails, getSecurityEvents, requestDeletion, setSignInCodes, signOutOtherDevices } from "@/lib/account-client";
 import { useWorkspace } from "@/lib/workspace-context";
@@ -71,18 +72,21 @@ export function PrivacySecurity() {
         {minutes ? tf("You're signed out after {idle} minutes without use, and after {hours} hours at most.", { idle: minutes.idle, hours: minutes.longest / 60 }) : t("Your account, your devices and your data.")}
       </p>
       <div className="mt-5 divide-y divide-border">
+        <AuthenticatorAppRow settings={settings} onSettings={(next) => queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: next })} />
         <Row icon={<KeyRound size={17} strokeWidth={1.6} />} title={t("Sign-in codes")}
-          text={settings?.signinCodeRequiredByRole
+          text={settings?.authenticatorApp?.enabled
+            ? t("Your authenticator app confirms each sign-in, so we don't email you codes.")
+            : settings?.signinCodeRequiredByRole
             ? (settings as { signinCodeRequiredByPolicy?: boolean }).signinCodeRequiredByPolicy
               ? t("ORKIVA asks every account to confirm each sign-in with a code we email you.")
               : t("Your role always confirms each sign-in with a code we email you.")
             : t("Each time you sign in, we email you a code to finish. Someone with only your password can't get in.")}>
-          {settings && !settings.signinCodeRequiredByRole && asking !== "code" && (
+          {settings && !settings.signinCodeRequiredByRole && !settings.authenticatorApp?.enabled && asking !== "code" && (
             <button type="button" data-testid="button-toggle-signin-code" className={button} onClick={() => { setAsking("code"); setPassword(""); setNote(null); }}>
               {settings.signinCode ? t("Turn off") : t("Turn on")}
             </button>
           )}
-          {settings?.signinCodeRequiredByRole && <span className="text-[13px] text-muted-foreground">{t("Always on")}</span>}
+          {settings?.signinCodeRequiredByRole && !settings.authenticatorApp?.enabled && <span className="text-[13px] text-muted-foreground">{t("Always on")}</span>}
         </Row>
         {asking === "code" && (
           <form className="flex flex-col gap-2 pb-4 sm:flex-row" onSubmit={(event) => { event.preventDefault(); codes.mutate(); }}>
@@ -161,6 +165,14 @@ const EVENT_WORDS: Record<string, string> = {
   "auth.invite.sent": "Invitation sent",
   "security.signin_code.changed": "Sign-in codes changed",
   "security.sessions.revoked_others": "Other devices signed out",
+  "security.totp.setup_started": "Authenticator app setup started",
+  "security.totp.enabled": "Authenticator app turned on",
+  "security.totp.disabled": "Authenticator app turned off",
+  "security.totp.recovery_code_used": "Recovery code used",
+  "security.totp.recovery_codes_renewed": "New recovery codes made",
+  "auth.totp.challenge": "Authenticator app code asked for",
+  "account.suspended": "Account suspended",
+  "account.reactivated": "Account reactivated",
   "privacy.export.downloaded": "Data downloaded",
   "privacy.deletion.requested": "Deletion requested",
   "privacy.consent.recorded": "Consent recorded",

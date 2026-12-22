@@ -1,6 +1,6 @@
 # ORKIVA VISION: Account, bills and fixing problems
 
-For: Everyone who uses ORKIVA VISION. Last updated 19 December 2026.
+For: Everyone who uses ORKIVA VISION. Last updated 22 December 2026.
 
 Signing in, bills and payouts, what to do when something goes wrong, your privacy, and how to reach a person.
 
@@ -35,6 +35,8 @@ Good to know:
 
 - No email? Check spam, or press Send the link again.
 - Invited by a colleague? Open the invitation within 7 days and set your password. You join their company's account.
+
+Video: https://digital.orkiva.io/help-videos/everyone-sign-up.mp4
 
 Go to: [Create an account](https://digital.orkiva.io/create-account)
 
@@ -110,7 +112,7 @@ Questions:
 
 For brands and agencies. Everything here is under Bills.
 
-1. A bill appears in Bills when the government approves your ad. It shows the screen time, the ORKIVA service fee and VAT for the screens' country.
+1. A bill appears in Bills when the reviewing authority approves your ad. It shows the screen time, the ORKIVA service fee and VAT for the screens' country.
 2. Pay it before the due date: the start date or 7 days after approval, whichever comes first. The ad plays only once its bill is paid.
 3. To pay by bank transfer, put the bill number in the transfer reference. The ORKIVA team marks the bill paid when the money arrives.
 4. To show your VAT number on invoices, press Your company's tax details in Bills and add it for each country where you're registered. Invoices issued after you save show it.
@@ -118,7 +120,7 @@ For brands and agencies. Everything here is under Bills.
 
 Good to know:
 
-- If the government refuses your ad, its screens are released and there's nothing to pay.
+- If the reviewing authority refuses your ad, its screens are released and there's nothing to pay.
 - The currency follows the screens' country: AED in the UAE, SAR in Saudi Arabia and QAR in Qatar.
 
 Go to: [Bills](https://digital.orkiva.io/billing)
@@ -170,7 +172,7 @@ Questions:
 
 For screen owners.
 
-1. Before your first payout, send your trade licence or commercial registration in Bookings and money. The ORKIVA team checks it once and emails you, usually within one working day.
+1. Before your first payout, send your trade licence or commercial registration in Bookings and money. The ORKIVA team checks it once and emails you when it's done.
 2. When brands have paid, what you earn after the ORKIVA commission shows as ready in Bookings and money.
 3. Press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it went and its reference.
 4. Screens in more than one country are paid out in each currency on its own.

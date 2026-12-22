@@ -251,3 +251,17 @@ test("a failed test send answers with the error and the hint", async () => {
   assert.equal(answer.body["ok"], false);
   assert.equal(answer.body["hint"], EMAIL_HINTS.blockedPort);
 });
+
+test("the team's email for a contact message names its topic in the subject and heading", () => {
+  const base = { id: "ref-1", name: "Mariam", email: "mariam@office.example", organization: "Media Office", role: "Government", message: "We would like a briefing.\nNext week works.", source: "government-briefing" };
+  const briefing = emails.contactAlert("team@orkiva.example", base);
+  assert.equal(briefing.subject, "Government briefing request: Media Office");
+  assert.match(briefing.html, /<h1[^>]*>Government briefing request<\/h1>/);
+  assert.match(briefing.text, /^Government briefing request/);
+  assert.match(briefing.text, /Next week works\./);
+  assert.equal(emails.contactAlert("team@orkiva.example", { ...base, source: "book-demo", role: "Brand" }).subject, "Demo request: Media Office");
+  assert.equal(emails.contactAlert("team@orkiva.example", { ...base, source: "premium-public", role: "بلاغ أمني" }).subject, "Security report: Media Office");
+  assert.equal(emails.contactAlert("team@orkiva.example", { ...base, source: "premium-public", role: "Privacy request" }).subject, "Privacy request: Media Office");
+  assert.equal(emails.contactAlert("team@orkiva.example", { ...base, source: "premium-public", role: "Brand" }).subject, "Contact request: Media Office");
+  assert.doesNotMatch(emails.contactAlert("team@orkiva.example", { ...base, organization: "<b>Acme</b>" }).html, /<b>Acme/);
+});

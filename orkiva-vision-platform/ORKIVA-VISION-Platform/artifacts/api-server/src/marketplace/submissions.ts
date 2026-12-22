@@ -10,7 +10,7 @@ import { runContentCheck } from "../ai/content-check";
 import { verdictFor, type ContentFinding } from "../ai/content-rules";
 import type { AiTrace } from "../ai/types";
 import { governanceStore } from "../governance/store";
-import { clean, GovernanceError, issueApproval, logAction, oldPermitRuns, permitStatus, pullApproval, uploadCreative } from "../governance/service";
+import { clean, GovernanceError, issueApproval, logAction, oldPermitRuns, permitStatus, pullApproval, refuseAdFileSize, uploadCreative } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { readLiveLine, readMoment, type LiveLine, type MomentRule } from "../governance/moments";
 import { notifyCancelled, notifyDecision, notifyReviewExpired } from "./notify";
@@ -169,6 +169,8 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const versions = await readAdVersions(session, input.versions, screens, quote);
   // The screen owners' own rules, checked before anything is uploaded.
   const file = bytesOfDataUrl(dataUrl);
+  // A file over the limit is refused first, with how to make it smaller.
+  if (file) refuseAdFileSize(file.bytes.length, file.mime);
   const media = file ? mediaFacts(file.bytes, file.mime) : null;
   const screenMedia = new Map<string, MediaFacts>();
   for (const version of versions) for (const id of version.screens) screenMedia.set(id, { kind: "image", width: version.width, height: version.height, seconds: null, bytes: 0 });

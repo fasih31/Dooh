@@ -404,7 +404,7 @@ function Sides() {
             <figure>
               <img src={IMG.owner} alt={t("Technicians setting up a digital screen at sunset")} loading="lazy" decoding="async" />
               <div className="hm-side-chip is-earn" aria-hidden>
-                <span className="hm-earn-head"><small>{t("Earned this month")}</small><b>{t(`${siteCurrency} 42,300`)}</b><em><TrendingUp size={12} /> 18%</em></span>
+                <span className="hm-earn-head"><span className="hm-earn-tag">{t("Example")}</span><small>{t("Earned this month")}</small><b>{t(`${siteCurrency} 42,300`)}</b><em><TrendingUp size={12} /> 18%</em></span>
                 <span className="hm-earn-bars">{[40, 55, 48, 70, 62, 84, 92].map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}</span>
               </div>
             </figure>
@@ -413,7 +413,7 @@ function Sides() {
               <ul>
                 <li><Building2 size={15} /> {t("List a screen in minutes")}</li>
                 <li><ShieldCheck size={15} /> {t("Brands pay before ads play")}</li>
-                <li><Wallet size={15} /> {t("Keep 85% of every booking")}</li>
+                <li><Wallet size={15} /> {t("Keep 85% at the standard rate")}</li>
               </ul>
               <Link className="pg-button sx-btn" href={lh("/create-account?as=publisher")}>{t("List your screens")} <ArrowRight size={15} /></Link>
             </div>

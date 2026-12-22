@@ -236,6 +236,7 @@
 .hm-side-chip.is-earn { display: grid; grid-template-columns: auto 110px; gap: 16px; padding: 12px 14px; }
 .hm-earn-head { display: grid; }
 .hm-earn-head b { font-size: 18px; letter-spacing: -0.02em; }
+.hm-earn-tag { justify-self: start; margin-bottom: 4px; padding: 1px 8px; border-radius: 99px; background: #f1effe; color: #6b6f80; font-size: 11px; font-weight: 600; }
 .hm-earn-head em { display: inline-flex; align-items: center; gap: 4px; color: var(--hm-green); font-size: 12px; font-style: normal; font-weight: 700; }
 .hm-earn-bars { display: flex; align-items: flex-end; gap: 4px; height: 52px; }
 .hm-earn-bars i { flex: 1; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, var(--hm-teal), #99f6e4); transform-origin: bottom; animation: hm-rise 1s cubic-bezier(.22,1,.36,1) both; }

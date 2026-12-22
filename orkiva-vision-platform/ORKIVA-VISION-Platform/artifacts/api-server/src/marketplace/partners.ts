@@ -135,7 +135,7 @@ export async function partnerInventory() {
     cur: "AED",
     curnote: "Each screen's floor is in its own currency, given as bidfloorcur.",
     tmax: null,
-    note: "Prices are per 1000 views (CPM) in each screen's currency, before VAT and the ORKIVA service fee. Orders go through the content check and the regulator of the screen's country before they play.",
+    note: "Prices are per 1000 views (CPM) in each screen's currency, before VAT and the ORKIVA service fee. Orders go through the content check and the reviewing authority for the screen's country before they play.",
     dooh: screens.map((screen) => {
       const [w, h] = /^(\d{2,5})x(\d{2,5})$/.test(screen.details.resolution) ? screen.details.resolution.split("x").map(Number) : [null, null];
       return {

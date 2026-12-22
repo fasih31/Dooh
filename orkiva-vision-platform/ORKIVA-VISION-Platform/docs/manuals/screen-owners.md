@@ -1,6 +1,6 @@
 # ORKIVA VISION: Guide for screen owners
 
-For: Screen owners and building owners. Last updated 19 December 2026.
+For: Screen owners and building owners. Last updated 22 December 2026.
 
 List your screens with their permits, set prices with AI help, accept bookings and get paid.
 
@@ -31,14 +31,14 @@ Go to: [Create an account](https://digital.orkiva.io/create-account)
 Questions:
 
 - **Does it cost anything to list my screens?** Creating an account is free. ORKIVA takes its owner commission from what brands pay for your screens, and the rate shows on Bookings and money.
-- **What do I need before brands can book my screen?** A price and a permit the government has checked. Home shows which screens still need them.
+- **What do I need before brands can book my screen?** A price and a permit the reviewing authority has checked. Home shows which screens still need them.
 
 <a id="add"></a>
 ## 2. Add a screen
 
 1. Open My screens and press Add a screen.
 2. Enter the screen name, the country, the area, the building or mall, and the street. Put a pin on the map or type the latitude and longitude.
-3. Add the size in metres, the resolution, the shape, the hours it is on, and how many people see it a day if you know.
+3. Add the size in metres, the resolution, the shape, the hours it is on, and, if you have your own figure, how many people pass it a day.
 4. Save. The screen is listed but can't be booked until it has a price and a checked permit.
 
 Good to know:
@@ -51,7 +51,7 @@ Go to: [My screens](https://digital.orkiva.io/listings)
 Questions:
 
 - **Can I add many screens at once?** Yes. In My screens press Add many screens from a file. Use the template or your own spreadsheet (.xlsx or .csv), up to 200 screens, and check what ORKIVA read before adding them.
-- **How do I list my screen?** Create a screen owner account, add the screen with its location and details, send its permit, and set a price. Brands can book it once the government has checked the permit.
+- **How do I list my screen?** Create a screen owner account, add the screen with its location and details, send its permit, and set a price. Brands can book it once the reviewing authority has checked the permit.
 
 <a id="permit"></a>
 ## 3. Send your screen permit
@@ -60,7 +60,7 @@ Every screen needs a permit from the local authority before brands can book it.
 
 1. On the screen, enter the permit number and the date it is valid until.
 2. Attach the permit document as a PDF or a clear photo. ORKIVA reads the number and date from it and fills them in for you to check.
-3. Press Send for checking. The government reviewer sees the document in their portal and accepts or refuses it. You get an email either way.
+3. Press Send for checking. The reviewing authority looks at the document and accepts or refuses it. You get an email either way.
 4. If it is refused, the reviewer's note says why. Send the right permit and it is checked again.
 
 Good to know:
@@ -73,7 +73,7 @@ Go to: [My screens](https://digital.orkiva.io/listings)
 Questions:
 
 - **Can ORKIVA read a scanned permit or a photo?** Yes. It reads PDFs and photos in English and Arabic on its own servers, and fills in the number and date for you to check.
-- **What permit do I need for my screen?** The advertising permit from the local authority. Enter its number and expiry date and attach it as a PDF or photo. The government reviewer checks it in the portal before brands can book the screen.
+- **What permit do I need for my screen?** The advertising permit from the local authority. Enter its number and expiry date and attach it as a PDF or photo. The reviewing authority checks it before brands can book the screen.
 
 <a id="price"></a>
 ## 4. Set the price
@@ -94,7 +94,7 @@ Questions:
 
 1. In My screens, choose Printed billboard under What kind of board.
 2. Set the daily price, the print and put-up charge, the shortest booking and the days you need to print and put up.
-3. A printed billboard takes one brand at a time. It needs a government-checked permit like any screen.
+3. A printed billboard takes one brand at a time. Like any screen, it needs a permit the reviewing authority has checked.
 
 Go to: [My screens](https://digital.orkiva.io/listings)
 
@@ -108,7 +108,7 @@ Questions:
 
 1. When you add a screen, its player key is shown once. Press Copy key and keep it somewhere safe. If you add many screens from a file, download the file of their keys.
 2. On the screen's computer or media player, open the player page in a browser, paste the key and press Pair screen. The screen remembers it.
-3. The screen now plays only ads the government approved and that are paid. If the internet drops, it keeps a list of what it played and sends it when it's back. Screen health shows when it was last seen.
+3. The screen now plays only ads that are approved and paid. If the internet drops, it keeps a list of what it played and sends it when it's back. Screen health shows when it was last seen.
 
 Good to know:
 
@@ -178,7 +178,7 @@ Go to: [My screens](https://digital.orkiva.io/listings)
 Questions:
 
 - **Can I refuse ads from a tenant's competitors?** Yes. List those brands or words in What your screens won't show, one per line. Brands then can't send those ads to your screens.
-- **Do my rules replace the regulator's review?** No. Your rules only decide which ads your screens accept. The regulator still reviews every ad.
+- **Do my rules replace the review of each ad?** No. Your rules only decide which ads your screens accept. The reviewing authority still reviews every ad.
 
 ## Need help?
 

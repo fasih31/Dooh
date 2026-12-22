@@ -1,6 +1,6 @@
 {
   "about": "The ORKIVA VISION user guides and support answers. The public Guides and Support pages, the on-site support assistant and the Markdown manuals in docs/manuals are all made from this one file, so edit it here. The assistant answers only from this file: it never calls an outside service.",
-  "updated": "19 December 2026",
+  "updated": "22 December 2026",
   "guides": [
     {
       "id": "brands",
@@ -99,11 +99,11 @@
             "When: choose the start and end dates. You can also set daily hours in the screen's local time, and an optional moment, such as playing only when it is hot or during a match.",
             "Your ad: upload an image or video up to 8 MB and type the words that are on it. Ads in the UAE and Saudi Arabia need Arabic text.",
             "Check and send: ORKIVA checks your ad against the content rules and against each screen: the owner's own rules, the screen's shape, the length of each ad slot and how many words people can read. A screen whose owner doesn't accept your ad is shown with the reason; remove it to send. Anything to fix is listed with the screens it applies to. You see the total with the ORKIVA service fee and VAT before you send.",
-            "Press Send. Your slots are held while the government reviewer decides."
+            "Press Send. Your slots are held while the reviewing authority decides."
           ],
           "tips": [
             "A screen that is full for your dates can't be booked twice.",
-            "Book one country at a time, because each country's regulator approves its own ads.",
+            "Book one country at a time, because each country has its own currency, VAT and ad review.",
             "Estimated views: as soon as you pick dates, ORKIVA shows an estimate of the views, a likely range, the views for each day (weekends are darker), the busiest hours on your screens, and your share of each screen's time. Your ad takes one turn in each screen's rotation, so a screen that takes turns between 4 ads gives you a quarter of its time. If no other brand books the free turns, you get more, and the forecast says up to how much. These are estimates, not measurements: nobody counts the people who see a screen. They come from the type of venue and its usual busy hours, or from a figure the owner gave, which gives a narrower range.",
             "Estimated footprint: the forecast also shows the energy and CO₂ for your share of the screens' time, and the grams of CO₂ for every 1000 views. It uses the owner's measured power where they gave it, otherwise the screen's size, and the country's approximate grid average. It is an estimate for your reports, not a certified figure."
           ],
@@ -181,8 +181,11 @@
           "title": "Approval",
           "steps": [
             "Your ad appears in Your ads as Waiting.",
-            "The government reviewer approves it or refuses it with a reason. You get an email either way.",
+            "The reviewing authority approves it or refuses it with a reason. You get an email either way.",
             "If it is refused, the slots are released and you pay nothing. Fix what the note says and book again."
+          ],
+          "tips": [
+            "The reviewing authority is the office that reviews ads for the screens' country: a government office where one takes part, otherwise ORKIVA's own verification team."
           ],
           "links": [
             {
@@ -201,10 +204,10 @@
           "id": "my-ads",
           "title": "Follow your ads",
           "steps": [
-            "Open Your ads. Each ad shows where it stands: the content check, your team's sign-off if your company uses one, slots held, the regulator's decision, the bill and plays.",
+            "Open Your ads. Each ad shows where it stands: the content check, your team's sign-off if your company uses one, slots held, the reviewing authority's decision, the bill and plays.",
             "Open an ad to see what the content check found, its screens, its bill and its plays so far.",
             "While it runs, Budget pacing shows what you've spent, and the air time each screen has played against the air time booked so far. You can pause a screen for the rest of the run, or let ORKIVA pause screens that play under half their booked air time. It checks every 6 hours, never before day 2, and always keeps one screen playing.",
-            "To run an approved or finished ad again, press Book again and choose new dates. It goes to the regulator like any ad."
+            "To run an approved or finished ad again, press Book again and choose new dates. It goes to the reviewing authority like any ad."
           ],
           "tips": [
             "You get an email when your ad is approved or refused, so you don't need to keep checking."
@@ -222,7 +225,7 @@
             },
             {
               "q": "Can I run the same ad again?",
-              "a": "Yes. Open an approved or finished ad in Your ads, press Book again and pick new dates. It goes to the regulator again."
+              "a": "Yes. Open an approved or finished ad in Your ads, press Book again and pick new dates. It goes to the reviewing authority again."
             }
           ]
         },
@@ -303,7 +306,7 @@
           "steps": [
             "In Your ad, add your website. Each screen gets its own QR code and short link to it.",
             "Choose whether digital screens show the QR code in a corner. Owners of printed billboards print it on your poster.",
-            "The links work only once the regulator approves the ad, and stop if the ad is cancelled or pulled.",
+            "The links work only once the reviewing authority approves the ad, and stop if the ad is cancelled or pulled.",
             "Open the ad in Your ads to see scans per screen, download each QR code, or get the scans as a CSV.",
             "Visits carry utm_source=orkiva and your ad's id as utm_campaign, so your own analytics can count them."
           ],
@@ -316,7 +319,7 @@
           "faqs": [
             {
               "q": "When do the QR links start working?",
-              "a": "Only once the regulator approves the ad. They stop if the ad is cancelled or pulled."
+              "a": "Only once the reviewing authority approves the ad. They stop if the ad is cancelled or pulled."
             },
             {
               "q": "Can I see scans per screen?",
@@ -416,7 +419,7 @@
           "id": "approval-pay",
           "title": "Approval and payment",
           "steps": [
-            "Each booking is approved or refused by the government reviewer of the screens' country.",
+            "Each booking is approved or refused by the reviewing authority for the screens' country.",
             "Approved bookings get their own bill in Bills. Pay it before the ad starts; the ad plays only once it is paid.",
             "Refused bookings cost nothing and release their slots."
           ],
@@ -433,7 +436,7 @@
             },
             {
               "q": "Who approves my client's ad?",
-              "a": "The government reviewer of the screens' country. Book one country at a time."
+              "a": "The reviewing authority for the screens' country. Book one country at a time."
             }
           ]
         },
@@ -515,7 +518,7 @@
             },
             {
               "q": "What do I need before brands can book my screen?",
-              "a": "A price and a permit the government has checked. Home shows which screens still need them."
+              "a": "A price and a permit the reviewing authority has checked. Home shows which screens still need them."
             }
           ]
         },
@@ -552,7 +555,7 @@
           "steps": [
             "On the screen, enter the permit number and the date it is valid until.",
             "Attach the permit document as a PDF or a clear photo. ORKIVA reads the number and date from it and fills them in for you to check.",
-            "Press Send for checking. The government reviewer sees the document in their portal and accepts or refuses it. You get an email either way.",
+            "Press Send for checking. The reviewing authority looks at the document and accepts or refuses it. You get an email either way.",
             "If it is refused, the reviewer's note says why. Send the right permit and it is checked again."
           ],
           "tips": [
@@ -603,7 +606,7 @@
           "steps": [
             "In My screens, choose Printed billboard under What kind of board.",
             "Set the daily price, the print and put-up charge, the shortest booking and the days you need to print and put up.",
-            "A printed billboard takes one brand at a time. It needs a government-checked permit like any screen."
+            "A printed billboard takes one brand at a time. Like any screen, it needs a permit the reviewing authority has checked."
           ],
           "links": [
             {
@@ -628,7 +631,7 @@
           "steps": [
             "When you add a screen, its player key is shown once. Press Copy key and keep it somewhere safe. If you add many screens from a file, download the file of their keys.",
             "On the screen's computer or media player, open the player page in a browser, paste the key and press Pair screen. The screen remembers it.",
-            "The screen now plays only ads the government approved and that are paid. If the internet drops, it keeps a list of what it played and sends it when it's back. Screen health shows when it was last seen."
+            "The screen now plays only ads that are approved and paid. If the internet drops, it keeps a list of what it played and sends it when it's back. Screen health shows when it was last seen."
           ],
           "tips": [
             "If a screen shows offline, check its power and internet, then reload the player page.",
@@ -744,8 +747,8 @@
               "a": "Yes. List those brands or words in What your screens won't show, one per line. Brands then can't send those ads to your screens."
             },
             {
-              "q": "Do my rules replace the regulator's review?",
-              "a": "No. Your rules only decide which ads your screens accept. The regulator still reviews every ad."
+              "q": "Do my rules replace the review of each ad?",
+              "a": "No. Your rules only decide which ads your screens accept. The reviewing authority still reviews every ad."
             }
           ]
         }
@@ -767,7 +770,8 @@
             "Each time you sign in, ORKIVA emails you a 6-digit code after your password. Enter it to finish signing in."
           ],
           "tips": [
-            "You see only the screens and ads in the country you review."
+            "You see only the screens and ads in the country you review.",
+            "While ORKIVA Verification reviews ads in place of government review, government accounts can't sign in. Access comes back when government review is switched on again."
           ],
           "links": [
             {
@@ -866,7 +870,7 @@
           "steps": [
             "Open Live view to see every screen in your country and what it is playing.",
             "To take an ad down, find it and press Pull. Connected screens stop it within seconds; others when they reconnect.",
-            "The pull is written to the same tamper-proof record. Use the record check to confirm nothing was changed."
+            "The pull is written to the same tamper-evident record. Use the record check to confirm nothing was changed."
           ],
           "links": [
             {
@@ -941,7 +945,7 @@
       "path": "/guides/orkiva-team",
       "audience": "The ORKIVA team",
       "title": "Guide for the ORKIVA team",
-      "summary": "Run the platform: people and companies, government reviewers, commission rates, bills, payouts and support.",
+      "summary": "Run the platform: people and companies, who reviews ads, commission rates, bills, payouts and support.",
       "sections": [
         {
           "id": "access",
@@ -972,18 +976,23 @@
           "title": "The admin page",
           "steps": [
             "Open Admin for screens, bookings, money and people at a glance, per country and currency.",
-            "Invite government reviewers here and choose the country each one reviews ads for."
+            "Under Admin settings, invite government reviewers and choose the country each one reviews ads for.",
+            "Admin settings also sets who reviews ads: government reviewers, or ORKIVA Verification until a government signs on. Only a Super Admin can switch it, and each switch is logged."
           ],
           "links": [
             {
               "label": "Admin",
               "href": "/admin-overview"
+            },
+            {
+              "label": "Admin settings",
+              "href": "/admin/settings"
             }
           ],
           "faqs": [
             {
               "q": "How do I add a government reviewer?",
-              "a": "Invite them from the Admin page and choose the country they review ads for."
+              "a": "Invite them from Admin settings and choose the country they review ads for."
             },
             {
               "q": "Can I see each country on its own?",
@@ -1274,14 +1283,14 @@
           "title": "Bills, payments and invoices",
           "intro": "For brands and agencies. Everything here is under Bills.",
           "steps": [
-            "A bill appears in Bills when the government approves your ad. It shows the screen time, the ORKIVA service fee and VAT for the screens' country.",
+            "A bill appears in Bills when the reviewing authority approves your ad. It shows the screen time, the ORKIVA service fee and VAT for the screens' country.",
             "Pay it before the due date: the start date or 7 days after approval, whichever comes first. The ad plays only once its bill is paid.",
             "To pay by bank transfer, put the bill number in the transfer reference. The ORKIVA team marks the bill paid when the money arrives.",
             "To show your VAT number on invoices, press Your company's tax details in Bills and add it for each country where you're registered. Invoices issued after you save show it.",
             "For money back on a paid bill, press Ask for a refund on it. If the ORKIVA team approves it, you get a credit note, shown under the bill, and an email."
           ],
           "tips": [
-            "If the government refuses your ad, its screens are released and there's nothing to pay.",
+            "If the reviewing authority refuses your ad, its screens are released and there's nothing to pay.",
             "The currency follows the screens' country: AED in the UAE, SAR in Saudi Arabia and QAR in Qatar."
           ],
           "links": [
@@ -1539,7 +1548,7 @@
     {
       "id": "countries",
       "q": "Which countries and currencies?",
-      "a": "Screens are listed in the UAE and Saudi Arabia. UAE screens are priced in AED with 5% VAT; Saudi screens in SAR with 15% VAT. Book one country at a time, because each country's regulator approves its own ads.",
+      "a": "Screens are listed in the UAE and Saudi Arabia. UAE screens are priced in AED with 5% VAT; Saudi screens in SAR with 15% VAT. Book one country at a time, because each country has its own currency, VAT and ad review.",
       "link": "/guides/brands#book",
       "words": [
         "country",
@@ -1611,7 +1620,7 @@
     {
       "id": "book",
       "q": "How do I book screens?",
-      "a": "Open Book screens, pick screens or an audience, choose dates and hours, upload your ad and send it. Your slots are held while the government reviewer decides.",
+      "a": "Open Book screens, pick screens or an audience, choose dates and hours, upload your ad and send it. Your slots are held while the reviewing authority decides.",
       "link": "/guides/brands#book",
       "words": [
         "book",
@@ -1653,7 +1662,7 @@
     {
       "id": "approval",
       "q": "Who approves ads and how long does it take?",
-      "a": "The government reviewer of the screens' country approves or refuses every ad, with a reason if refused. ORKIVA checks the ad against the content rules first so you can fix problems before sending. You get an email with the decision.",
+      "a": "The reviewing authority for the screens' country approves or refuses every ad, with a reason if refused. That is a government office where one takes part, otherwise ORKIVA's own verification team. ORKIVA checks the ad against the content rules first so you can fix problems before sending. You get an email with the decision.",
       "link": "/guides/brands#approval",
       "words": [
         "approve",
@@ -1734,7 +1743,7 @@
     {
       "id": "list-screen",
       "q": "How do I list my screen?",
-      "a": "Create a screen owner account, add the screen with its location and details, send its permit, and set a price. Brands can book it once the government has checked the permit.",
+      "a": "Create a screen owner account, add the screen with its location and details, send its permit, and set a price. Brands can book it once the reviewing authority has checked the permit.",
       "link": "/guides/screen-owners#add",
       "words": [
         "list",
@@ -1753,7 +1762,7 @@
     {
       "id": "permit",
       "q": "What permit do I need for my screen?",
-      "a": "The advertising permit from the local authority. Enter its number and expiry date and attach it as a PDF or photo. The government reviewer checks it in the portal before brands can book the screen.",
+      "a": "The advertising permit from the local authority. Enter its number and expiry date and attach it as a PDF or photo. The reviewing authority checks it before brands can book the screen.",
       "link": "/guides/screen-owners#permit",
       "words": [
         "permit",
