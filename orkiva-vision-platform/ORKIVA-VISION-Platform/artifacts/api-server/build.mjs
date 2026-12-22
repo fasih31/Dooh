@@ -212,6 +212,10 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     path.resolve(artifactDir, "../../lib/db/migrations/0024_support_desk.sql"),
     path.resolve(distDir, "0024_support_desk.sql"),
   );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0025_authenticator_app.sql"),
+    path.resolve(distDir, "0025_authenticator_app.sql"),
+  );
 }
 
 buildAll().catch((err) => {

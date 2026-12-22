@@ -1,10 +1,10 @@
 # ORKIVA VISION: common questions
 
-Last updated 19 December 2026.
+Last updated 22 December 2026.
 
 ## What is ORKIVA VISION?
 
-ORKIVA VISION is a marketplace for digital screens (DOOH) in the UAE and Saudi Arabia. Brands and agencies book screens, screen owners list them, and government reviewers approve every ad before it plays.
+ORKIVA VISION is a marketplace for digital screens (DOOH) in the UAE, Saudi Arabia and Qatar. Brands and agencies book screens, screen owners list them, and the reviewing authority approves every ad before it plays.
 
 More: https://digital.orkiva.io/product
 
@@ -16,7 +16,7 @@ More: https://digital.orkiva.io/pricing
 
 ## Which countries and currencies?
 
-Screens are listed in the UAE and Saudi Arabia. UAE screens are priced in AED with 5% VAT; Saudi screens in SAR with 15% VAT. Book one country at a time, because each country's regulator approves its own ads.
+Screens are listed in the UAE and Saudi Arabia. UAE screens are priced in AED with 5% VAT; Saudi screens in SAR with 15% VAT. Book one country at a time, because each country has its own currency, VAT and ad review.
 
 More: https://digital.orkiva.io/guides/brands#book
 
@@ -40,7 +40,7 @@ More: https://digital.orkiva.io/auth/forgot-password
 
 ## How do I book screens?
 
-Open Book screens, pick screens or an audience, choose dates and hours, upload your ad and send it. Your slots are held while the government reviewer decides.
+Open Book screens, pick screens or an audience, choose dates and hours, upload your ad and send it. Your slots are held while the reviewing authority decides.
 
 More: https://digital.orkiva.io/guides/brands#book
 
@@ -52,7 +52,7 @@ More: https://digital.orkiva.io/guides/brands#plan
 
 ## Who approves ads and how long does it take?
 
-The government reviewer of the screens' country approves or refuses every ad, with a reason if refused. ORKIVA checks the ad against the content rules first so you can fix problems before sending. You get an email with the decision.
+The reviewing authority for the screens' country approves or refuses every ad, with a reason if refused. That is a government office where one takes part, otherwise ORKIVA's own verification team. ORKIVA checks the ad against the content rules first so you can fix problems before sending. You get an email with the decision.
 
 More: https://digital.orkiva.io/guides/brands#approval
 
@@ -76,19 +76,19 @@ More: https://digital.orkiva.io/guides/brands#cancel
 
 ## How do I know my ad played?
 
-Results shows plays, air time and best screens for each ad. Plays are counted by the screens themselves and kept in a record that can't be changed.
+Results shows plays, air time and best screens for each ad. Plays are counted by the screens themselves and kept in a tamper-evident record.
 
 More: https://digital.orkiva.io/guides/brands#results
 
 ## How do I list my screen?
 
-Create a screen owner account, add the screen with its location and details, send its permit, and set a price. Brands can book it once the government has checked the permit.
+Create a screen owner account, add the screen with its location and details, send its permit, and set a price. Brands can book it once the reviewing authority has checked the permit.
 
 More: https://digital.orkiva.io/guides/screen-owners#add
 
 ## What permit do I need for my screen?
 
-The advertising permit from the local authority. Enter its number and expiry date and attach it as a PDF or photo. The government reviewer checks it in the portal before brands can book the screen.
+The advertising permit from the local authority. Enter its number and expiry date and attach it as a PDF or photo. The reviewing authority checks it before brands can book the screen.
 
 More: https://digital.orkiva.io/guides/screen-owners#permit
 
@@ -112,7 +112,7 @@ More: https://digital.orkiva.io/guides/screen-owners#player
 
 ## How does ORKIVA work for government?
 
-Government reviewers check screen permits, approve or refuse every ad, see every screen live, can pull any ad within seconds and can send emergency messages. Every action is kept in a record that can't be changed.
+Reviewers at the reviewing authority check screen permits, approve or refuse every ad, see every screen live, can pull any ad (connected screens stop within seconds, others when they reconnect) and can send emergency messages. Every action is kept in a tamper-evident record.
 
 More: https://digital.orkiva.io/guides/government
 

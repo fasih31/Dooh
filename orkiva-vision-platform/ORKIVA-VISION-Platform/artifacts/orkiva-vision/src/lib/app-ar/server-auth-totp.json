@@ -1,0 +1,17 @@
+{
+  "Enter the code from your authenticator app to finish signing in.": "أدخل الرمز من تطبيق المصادقة لإكمال تسجيل الدخول.",
+  "Your password is saved. Enter the code from your authenticator app to finish signing in.": "تم حفظ كلمة المرور. أدخل الرمز من تطبيق المصادقة لإكمال تسجيل الدخول.",
+  "This account uses an authenticator app. Enter the code from the app, or use a recovery code.": "يستخدم هذا الحساب تطبيق مصادقة. أدخل الرمز من التطبيق، أو استخدم رمز استرداد.",
+  "That recovery code isn't right, or it was already used.": "رمز الاسترداد هذا غير صحيح، أو سبق استخدامه.",
+  "That code isn't right. Enter the newest code from your authenticator app.": "هذا الرمز غير صحيح. أدخل أحدث رمز من تطبيق المصادقة.",
+  "That code was already used. Wait for the next code in your authenticator app.": "سبق استخدام هذا الرمز. انتظر الرمز التالي في تطبيق المصادقة.",
+  "Authenticator app codes can't be checked right now. Use a recovery code, or contact ORKIVA support.": "يتعذّر التحقق من رموز تطبيق المصادقة الآن. استخدم رمز استرداد، أو تواصل مع دعم ORKIVA.",
+  "For your safety, sign out and sign in again, then try this within 10 minutes.": "حفاظًا على أمانك، سجّل الخروج ثم سجّل الدخول مجددًا، وحاول ذلك خلال 10 دقائق.",
+  "That code isn't right. Check that the time on your phone is set automatically, then enter the newest code.": "هذا الرمز غير صحيح. تأكد من ضبط الوقت على هاتفك تلقائيًا، ثم أدخل أحدث رمز.",
+  "The authenticator app can't be turned on yet. ORKIVA has to finish setting it up first.": "لا يمكن تفعيل تطبيق المصادقة بعد. يجب أن تُكمل ORKIVA إعداده أولًا.",
+  "An authenticator app is already on for this account.": "تطبيق المصادقة مفعّل بالفعل لهذا الحساب.",
+  "This setup has expired. Start again to get a new key.": "انتهت صلاحية هذا الإعداد. ابدأ من جديد للحصول على مفتاح جديد.",
+  "No authenticator app is on for this account.": "لا يوجد تطبيق مصادقة مفعّل لهذا الحساب.",
+  "Only an ORKIVA Super Admin can see every account.": "لا يمكن عرض كل الحسابات إلا لمسؤول ORKIVA الأعلى.",
+  "Too many tries. Try again in 15 minutes.": "محاولات كثيرة جدًا. حاول مرة أخرى بعد 15 دقيقة."
+}

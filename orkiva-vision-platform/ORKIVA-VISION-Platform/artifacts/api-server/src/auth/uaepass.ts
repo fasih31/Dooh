@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
 import { logger } from "../lib/logger";
 import { recordStore } from "../marketplace/records";
-import { AccountError, accountByEmail, accountById, isStaffAccount, startSignInChallenge, type Account } from "./accounts";
+import { AccountError, accountByEmail, accountById, isStaffAccount, signInMethodOf, startSignInChallenge, type Account } from "./accounts";
 
 /**
  * Sign in with UAE PASS, the UAE's national digital identity, as a second way in beside email and password.
@@ -165,10 +165,12 @@ export async function finishUaePass(req: Request, res: Response) {
     if (!infoResponse.ok) throw new Error(`UAE PASS user info failed with HTTP ${infoResponse.status}`);
     const outcome = await accountForProfile(profileFrom((await infoResponse.json()) as Record<string, unknown>));
     if (!outcome.ok) return back(res, outcome.reason);
-    // UAE PASS vouches for the person; ORKIVA still asks for the one-time code it emails before opening the account.
+    // UAE PASS vouches for the person; ORKIVA still asks for its own second step before opening the account:
+    // the code from their authenticator app when one is on, otherwise a one-time code it emails.
     const challenge = await startSignInChallenge(outcome.account);
-    logger.info({ event: "auth.uaepass.code_sent", actorId: outcome.account.id }, "UAE PASS sign-in waiting for the emailed code");
-    return res.redirect(302, `${siteUrl()}/sign-in#orkiva_challenge=${encodeURIComponent(challenge)}&via=uaepass`);
+    const app = signInMethodOf(outcome.account) === "app";
+    logger.info({ event: "auth.uaepass.code_sent", actorId: outcome.account.id, secondStep: app ? "authenticator_app" : "email_code" }, "UAE PASS sign-in waiting for the second step");
+    return res.redirect(302, `${siteUrl()}/sign-in#orkiva_challenge=${encodeURIComponent(challenge)}&via=uaepass${app ? "&method=app" : ""}`);
   } catch (error) {
     if (error instanceof AccountError && error.code === "CODE_LOCKED") return back(res, "locked");
     if (error instanceof AccountError && error.code === "ACCOUNT_SUSPENDED") return back(res, "suspended");

@@ -2,13 +2,30 @@ import { lh, t, tf } from "@/lib/site-lang";
 import {
   ArrowRight,
   BookOpen,
+  Building2,
   CheckCircle2,
   ChevronRight,
+  CloudSun,
+  CreditCard,
+  FileCheck2,
   FileText,
+  Gauge,
+  KeyRound,
+  Landmark,
   Layers3,
+  ListChecks,
+  Mail,
+  Monitor,
+  PenLine,
+  Receipt,
+  ScanText,
   ShieldCheck,
   Sparkles,
+  Tag,
   TerminalSquare,
+  Users,
+  Zap,
+  type LucideIcon,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { BrandMark } from "@/components/brand-mark";
@@ -21,6 +38,13 @@ type PublicSurface = {
   outcomes: string[];
   /** The full text of a legal or methodology page: headed parts, each with paragraphs or a list. */
   sections?: Array<{ title: string; text?: string[]; items?: string[] }>;
+  /** A product page: what is built today, one short card each. Only things that exist. */
+  cards?: Array<{ icon: LucideIcon; title: string; text: string; href?: string }>;
+  /** The main button, when it isn't Get started. */
+  cta?: { label: string; href: string };
+  /** A quiet line under the cards, with an optional link. */
+  note?: string;
+  noteLink?: { label: string; href: string };
 };
 
 const sharedProductOutcomes = [
@@ -93,15 +117,21 @@ export const publicSurfaces: Record<string, PublicSurface> = {
   },
   "/product/ai": {
     code: "W-012",
-    category: "ORKIVA Intelligence",
-    title: "AI that stays inside authority",
+    category: "AI",
+    title: "AI that suggests. People decide.",
     description:
-      "Planning, optimization, creative and operational agents expose their evidence, confidence, tools and approval requirements.",
-    outcomes: [
-      "Explainable recommendations",
-      "Confidence thresholds",
-      "Human escalation and kill switches",
+      "AI runs on the platform, using its own data and what you type. An outside AI provider is optional and stays off unless the platform's operator switches it on.",
+    outcomes: [],
+    cards: [
+      { icon: Sparkles, title: "Plan from a brief", text: "Describe your campaign in a sentence or two. You get three screen plans, most reach, best fit and lowest cost, with the spend on each screen." },
+      { icon: PenLine, title: "Words for your ad", text: "Suggestions for the words on your ad, and a check that people can read them from where they stand." },
+      { icon: ListChecks, title: "Content check", text: "Before you send, your ad is checked against the content rules of the screen's country, and you see what to fix." },
+      { icon: ScanText, title: "Reads permits", text: "Reads the number and expiry date from a permit or licence, for a person to confirm." },
+      { icon: Tag, title: "Price suggestions", text: "Suggests a daily price from similar checked screens, and prices by hour of the day. The owner sets the final price." },
+      { icon: CloudSun, title: "Moments", text: "Turns a sentence like play when it's over 40 degrees into a rule, checked against the time, the weather and other readings." },
+      { icon: ShieldCheck, title: "Checks on every answer", text: "What goes in and what comes out is checked. Each company can switch outside AI off, and each answer is kept with a note of how it was made." },
     ],
+    note: "AI never books, approves, pays or publishes on its own. A person always decides.",
   },
   "/product/campaign-autopilot": {
     code: "W-013",
@@ -180,24 +210,38 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Platform",
     title: "Integrations",
     description:
-      "Connect CMS, identity, CRM, commerce, data, payment and measurement providers with clear agreements.",
-    outcomes: [
-      "Provider health and scope",
-      "Credential isolation",
-      "Data lineage and replay",
+      "What ORKIVA VISION connects to today. Each connection is switched on by whoever runs the platform, and stays off until it is set up.",
+    outcomes: [],
+    cards: [
+      { icon: Monitor, title: "Screens", text: "Each screen runs the ORKIVA VISION player in a web browser with its own device key. It gets approved ads, reports each play, and receives pulls and emergency messages over a live connection." },
+      { icon: TerminalSquare, title: "Partner API", text: "Programmatic partners read the screens on offer and send orders with a key from the ORKIVA team.", href: "/developers" },
+      { icon: CreditCard, title: "Payments", text: "Brands pay online through a payment provider where online payment is switched on, or by bank transfer that the ORKIVA team records." },
+      { icon: Receipt, title: "E-invoices", text: "Every invoice is numbered, chained and kept as an XML file in ZATCA's format for Saudi Arabia and PINT AE for the UAE. Sending them on to ZATCA or a UAE service provider needs the business's own credentials." },
+      { icon: Mail, title: "Email", text: "Sign-up, approval, bill and support emails go out through your own email server." },
+      { icon: KeyRound, title: "Company sign-in", text: "People can sign in through Microsoft Entra ID or another OpenID Connect sign-in server, where it is set up." },
+      { icon: CloudSun, title: "Weather for moments", text: "Moments can use live weather from Open-Meteo, or a weather service inside your own network. Other readings are entered by an operator." },
+      { icon: Sparkles, title: "Outside AI", text: "AI runs on the platform by default. An outside AI provider can be added, and is off unless switched on.", href: "/product/ai" },
     ],
+    cta: { label: "Talk to us", href: "/contact" },
   },
   "/developers": {
     code: "W-025",
     category: "Platform",
-    title: "API & Developer Platform",
+    title: "Partner API",
     description:
-      "Build on ORKIVA VISION with scoped applications, webhooks, service accounts, usage controls and audit receipts.",
-    outcomes: [
-      "Versioned API contracts",
-      "Least-privilege credentials",
-      "Sandbox and event explorer",
+      "A small API for programmatic partners, such as DSPs and exchanges: read the screens on offer and send orders.",
+    outcomes: [],
+    cards: [
+      { icon: KeyRound, title: "Your key", text: "The ORKIVA team gives each partner a key and can revoke it at any time. Only a fingerprint of the key is kept. Send it in the Authorization header, as Partner followed by your key." },
+      { icon: Monitor, title: "Screen feed", text: "GET /api/partner/inventory lists the screens open for booking in an OpenRTB 2.6 style format, with OpenOOH venue types, location, format, hours, estimated daily views and a floor price per 1,000 views." },
+      { icon: Zap, title: "Orders", text: "POST /api/partner/orders sends an ad with its screens, dates and your own order id. A bid under a screen's floor is refused, and the same order id never books twice." },
+      { icon: FileCheck2, title: "Order status", text: "GET /api/partner/orders/{id} shows the content check, the decision, the price and the invoice." },
+      { icon: ShieldCheck, title: "Same checks as everyone", text: "Every order becomes a normal ad. It goes through the content check and the reviewing authority, and plays only once it is approved and paid." },
+      { icon: Gauge, title: "Limits", text: "Up to 60 requests a minute for each key, and ad files up to 8 MB." },
     ],
+    cta: { label: "Ask for a key", href: "/contact" },
+    note: "Using the API means agreeing to the API Terms.",
+    noteLink: { label: "API Terms", href: "/legal/api-terms" },
   },
   "/book-demo": {
     code: "W-030",
@@ -213,15 +257,18 @@ export const publicSurfaces: Record<string, PublicSurface> = {
   },
   "/partners": {
     code: "W-031",
-    category: "Ecosystem",
-    title: "Partner Program",
+    category: "Partners",
+    title: "Work with ORKIVA VISION",
     description:
-      "Connect technology, data, measurement, creative and market expertise to the physical advertising internet.",
-    outcomes: [
-      "Partner capability profile",
-      "Controlled data and API scope",
-      "Joint solution governance",
+      "The ways to work with us today.",
+    outcomes: [],
+    cards: [
+      { icon: TerminalSquare, title: "Programmatic partners", text: "DSPs and exchanges can sell screens through the partner API, with a key from the ORKIVA team.", href: "/developers" },
+      { icon: Building2, title: "Screen owners", text: "List your screens, set a daily price and get paid after each booking.", href: "/solutions/publishers" },
+      { icon: Users, title: "Agencies", text: "Book screens for all your clients from one login.", href: "/solutions/agencies" },
+      { icon: Landmark, title: "Government offices", text: "See how screen permits and ads are reviewed, and ask us for a briefing.", href: "/government" },
     ],
+    cta: { label: "Talk to us", href: "/contact" },
   },
   "/become-a-publisher": {
     code: "W-032",
@@ -692,6 +739,31 @@ export function PublicCatalogueRoute() {
             ))}
             <p className="text-[14px] text-muted-foreground">{t("Last updated")} {t("December 2026")}</p>
           </div>
+        ) : surface.cards ? (
+          <div className="mt-10" data-testid="product-cards">
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {surface.cards.map(({ icon: Icon, title, text, href }) => (
+                <li key={title} className="rounded-2xl border border-border p-5">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Icon size={18} aria-hidden />
+                  </span>
+                  <h2 className="mt-3 text-[16px] font-semibold tracking-[-.01em] text-foreground">{t(title)}</h2>
+                  <p className="mt-1 text-[14px] leading-6 text-muted-foreground">{t(text)}</p>
+                  {href && (
+                    <Link href={lh(href)} className="mt-2 inline-flex items-center gap-1 text-[14px] font-medium text-primary">
+                      {t("Learn more")} <ChevronRight size={14} aria-hidden />
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {surface.note && (
+              <p className="mt-6 text-[14px] text-muted-foreground">
+                {t(surface.note)}
+                {surface.noteLink && <>{t(" ")}<Link href={lh(surface.noteLink.href)} className="font-medium text-primary">{t(surface.noteLink.label)}</Link></>}
+              </p>
+            )}
+          </div>
         ) : (
           <ul className="mt-8 space-y-3">
             {surface.outcomes.map((outcome) => (
@@ -710,10 +782,10 @@ export function PublicCatalogueRoute() {
         )}
         <div className="mt-10 flex flex-wrap gap-3">
           <Link
-            href={lh(isLegal ? "/contact" : "/create-account")}
+            href={lh(surface.cta?.href ?? (isLegal ? "/contact" : "/create-account"))}
             className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[14px] font-medium text-primary-foreground"
           >
-            {t(isLegal ? "Ask a question" : "Get started")}{t(" ")}
+            {t(surface.cta?.label ?? (isLegal ? "Ask a question" : "Get started"))}{t(" ")}
             <ArrowRight size={15} />
           </Link>
           <Link

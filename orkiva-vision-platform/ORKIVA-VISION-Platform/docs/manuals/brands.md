@@ -1,6 +1,6 @@
 # ORKIVA VISION: Guide for brands
 
-For: Brands and advertisers. Last updated 19 December 2026.
+For: Brands and advertisers. Last updated 22 December 2026.
 
 Book digital screens in the UAE and Saudi Arabia, get your ad approved, pay, and see what played.
 
@@ -50,7 +50,7 @@ Questions:
 You can look at every screen before you have an account.
 
 1. On the website, open Screens. Search by area, building or venue, and filter by city and place.
-2. Each screen shows whether it's free to book, whether its permit is checked, how many people see it a day, its size and its free slots.
+2. Each screen shows whether it's free to book, whether its permit is checked, an estimate of how many people pass it a day, its size and its free slots.
 3. Press Book this screen. Once you sign in or create your account, Book screens opens with that screen already picked.
 4. Signed in, open Screen map under More. It shows every screen you can book, with its price per day and free slots. Pick one and press Send an ad here.
 
@@ -93,21 +93,21 @@ Book screens opens in four steps: Who and where, When, Your ad, and Check and se
 2. When: choose the start and end dates. You can also set daily hours in the screen's local time, and an optional moment, such as playing only when it is hot or during a match.
 3. Your ad: upload an image or video up to 8 MB and type the words that are on it. Ads in the UAE and Saudi Arabia need Arabic text.
 4. Check and send: ORKIVA checks your ad against the content rules and against each screen: the owner's own rules, the screen's shape, the length of each ad slot and how many words people can read. A screen whose owner doesn't accept your ad is shown with the reason; remove it to send. Anything to fix is listed with the screens it applies to. You see the total with the ORKIVA service fee and VAT before you send.
-5. Press Send. Your slots are held while the government reviewer decides.
+5. Press Send. Your slots are held while the reviewing authority decides.
 
 Good to know:
 
 - A screen that is full for your dates can't be booked twice.
-- Book one country at a time, because each country's regulator approves its own ads.
-- Views you can expect: as soon as you pick dates, ORKIVA shows the views you can expect, a likely range, the views for each day (weekends are darker), the busiest hours on your screens, and your share of each screen's time. Your ad takes one turn in each screen's rotation, so a screen that takes turns between 4 ads gives you a quarter of its time. If no other brand books the free turns, you get more, and the forecast says up to how much. Screens with a sensor or an owner's count give a narrower range than screens ORKIVA estimates.
+- Book one country at a time, because each country has its own currency, VAT and ad review.
+- Estimated views: as soon as you pick dates, ORKIVA shows an estimate of the views, a likely range, the views for each day (weekends are darker), the busiest hours on your screens, and your share of each screen's time. Your ad takes one turn in each screen's rotation, so a screen that takes turns between 4 ads gives you a quarter of its time. If no other brand books the free turns, you get more, and the forecast says up to how much. These are estimates, not measurements: nobody counts the people who see a screen. They come from the type of venue and its usual busy hours, or from a figure the owner gave, which gives a narrower range.
 - Estimated footprint: the forecast also shows the energy and CO₂ for your share of the screens' time, and the grams of CO₂ for every 1000 views. It uses the owner's measured power where they gave it, otherwise the screen's size, and the country's approximate grid average. It is an estimate for your reports, not a certified figure.
 
 Go to: [Book screens](https://digital.orkiva.io/send-ad)
 
 Questions:
 
-- **Which countries and currencies?** Screens are listed in the UAE and Saudi Arabia. UAE screens are priced in AED with 5% VAT; Saudi screens in SAR with 15% VAT. Book one country at a time, because each country's regulator approves its own ads.
-- **How do I book screens?** Open Book screens, pick screens or an audience, choose dates and hours, upload your ad and send it. Your slots are held while the government reviewer decides.
+- **Which countries and currencies?** Screens are listed in the UAE and Saudi Arabia. UAE screens are priced in AED with 5% VAT; Saudi screens in SAR with 15% VAT. Book one country at a time, because each country has its own currency, VAT and ad review.
+- **How do I book screens?** Open Book screens, pick screens or an audience, choose dates and hours, upload your ad and send it. Your slots are held while the reviewing authority decides.
 - **Does my ad need Arabic?** Yes. Ads on screens in the UAE and Saudi Arabia need Arabic text. ORKIVA's check tells you before you send.
 
 <a id="ad-file"></a>
@@ -152,23 +152,27 @@ Questions:
 ## 7. Approval
 
 1. Your ad appears in Your ads as Waiting.
-2. The government reviewer approves it or refuses it with a reason. You get an email either way.
+2. The reviewing authority approves it or refuses it with a reason. You get an email either way.
 3. If it is refused, the slots are released and you pay nothing. Fix what the note says and book again.
+
+Good to know:
+
+- The reviewing authority is the office that reviews ads for the screens' country: a government office where one takes part, otherwise ORKIVA's own verification team.
 
 Go to: [Your ads](https://digital.orkiva.io/campaigns)
 
 Questions:
 
 - **What happens if my ad is refused?** The slots are released and you pay nothing. Open the ad, read the reviewer's note and press Fix and send again.
-- **Who approves ads and how long does it take?** The government reviewer of the screens' country approves or refuses every ad, with a reason if refused. ORKIVA checks the ad against the content rules first so you can fix problems before sending. You get an email with the decision.
+- **Who approves ads and how long does it take?** The reviewing authority for the screens' country approves or refuses every ad, with a reason if refused. That is a government office where one takes part, otherwise ORKIVA's own verification team. ORKIVA checks the ad against the content rules first so you can fix problems before sending. You get an email with the decision.
 
 <a id="my-ads"></a>
 ## 8. Follow your ads
 
-1. Open Your ads. Each ad shows where it stands: the content check, your team's sign-off if your company uses one, slots held, the regulator's decision, the bill and plays.
+1. Open Your ads. Each ad shows where it stands: the content check, your team's sign-off if your company uses one, slots held, the reviewing authority's decision, the bill and plays.
 2. Open an ad to see what the content check found, its screens, its bill and its plays so far.
-3. While it runs, Budget pacing shows what you've spent and the views so far against what was expected. You can pause a screen for the rest of the run, or let ORKIVA pause screens that deliver under half their booked views. It checks every 6 hours, never before day 2, and always keeps one screen playing.
-4. To run an approved or finished ad again, press Book again and choose new dates. It goes to the regulator like any ad.
+3. While it runs, Budget pacing shows what you've spent, and the air time each screen has played against the air time booked so far. You can pause a screen for the rest of the run, or let ORKIVA pause screens that play under half their booked air time. It checks every 6 hours, never before day 2, and always keeps one screen playing.
+4. To run an approved or finished ad again, press Book again and choose new dates. It goes to the reviewing authority like any ad.
 
 Good to know:
 
@@ -179,7 +183,7 @@ Go to: [Your ads](https://digital.orkiva.io/campaigns)
 Questions:
 
 - **Why is my approved ad not playing?** An ad plays only once its bill is paid. Open Bills and pay it before the start date.
-- **Can I run the same ad again?** Yes. Open an approved or finished ad in Your ads, press Book again and pick new dates. It goes to the regulator again.
+- **Can I run the same ad again?** Yes. Open an approved or finished ad in Your ads, press Book again and pick new dates. It goes to the reviewing authority again.
 
 <a id="pay"></a>
 ## 9. Pay before your ad starts
@@ -217,7 +221,7 @@ Questions:
 ## 11. See results
 
 1. Open Results to see each ad's plays, air time and best screens.
-2. Plays are counted by the screens themselves and kept in a record that can't be changed, so the numbers are proof, not estimates.
+2. Plays are counted by the screens themselves and kept in a tamper-evident record, so the numbers are proof, not estimates.
 3. Each ad also shows its share of the play time on its screens, and an estimated energy and CO₂ footprint for the time it actually played.
 4. For proof of play by screen and hour, open the ad in Your ads and press Download exposure log (CSV). It holds where and when the ad played, with no personal data.
 
@@ -225,15 +229,15 @@ Go to: [Results](https://digital.orkiva.io/results), [Your ads](https://digital.
 
 Questions:
 
-- **Can I prove where my ad played?** Yes. Plays are reported by the screens and kept in a record that can't be changed. Download the exposure log from the ad for each screen and hour.
-- **How do I know my ad played?** Results shows plays, air time and best screens for each ad. Plays are counted by the screens themselves and kept in a record that can't be changed.
+- **Can I prove where my ad played?** Yes. Plays are reported by the screens and kept in a tamper-evident record. Download the exposure log from the ad for each screen and hour.
+- **How do I know my ad played?** Results shows plays, air time and best screens for each ad. Plays are counted by the screens themselves and kept in a tamper-evident record.
 
 <a id="qr"></a>
 ## 12. Track visits with QR codes
 
 1. In Your ad, add your website. Each screen gets its own QR code and short link to it.
 2. Choose whether digital screens show the QR code in a corner. Owners of printed billboards print it on your poster.
-3. The links work only once the regulator approves the ad, and stop if the ad is cancelled or pulled.
+3. The links work only once the reviewing authority approves the ad, and stop if the ad is cancelled or pulled.
 4. Open the ad in Your ads to see scans per screen, download each QR code, or get the scans as a CSV.
 5. Visits carry utm_source=orkiva and your ad's id as utm_campaign, so your own analytics can count them.
 
@@ -241,7 +245,7 @@ Go to: [Your ads](https://digital.orkiva.io/campaigns)
 
 Questions:
 
-- **When do the QR links start working?** Only once the regulator approves the ad. They stop if the ad is cancelled or pulled.
+- **When do the QR links start working?** Only once the reviewing authority approves the ad. They stop if the ad is cancelled or pulled.
 - **Can I see scans per screen?** Yes. Open the ad in Your ads to see scans for each screen, download each QR code, or get the scans as a CSV.
 
 <a id="team"></a>

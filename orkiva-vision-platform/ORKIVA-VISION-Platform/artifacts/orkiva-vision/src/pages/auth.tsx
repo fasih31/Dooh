@@ -170,6 +170,9 @@ export function AuthPage({
   const [signInCode, setSignInCode] = useState("");
   const [codeNote, setCodeNote] = useState("");
   const [resending, setResending] = useState(false);
+  // How the code step is confirmed: a code from the person's authenticator app, or one we emailed.
+  const [codeMethod, setCodeMethod] = useState<"app" | "email">("email");
+  const [useRecovery, setUseRecovery] = useState(false);
   const [registration, setRegistration] = useState({
     name: "",
     email: "",
@@ -214,6 +217,8 @@ export function AuthPage({
     // Signing out later also ends the UAE PASS session, as UAE PASS asks of every service.
     if (fragment.get("via") === "uaepass") window.sessionStorage.setItem("orkiva-signed-in-via", "uaepass");
     else window.sessionStorage.removeItem("orkiva-signed-in-via");
+    setCodeMethod(fragment.get("method") === "app" ? "app" : "email");
+    setUseRecovery(false);
     setChallenge(value);
     setSignInCode("");
   }, []);
@@ -307,16 +312,18 @@ export function AuthPage({
     if (!challenge) window.sessionStorage.removeItem("orkiva-signed-in-via");
     try {
       const next = challenge
-        ? await loginWithCode(challenge, signInCode)
+        ? await loginWithCode(challenge, signInCode, codeMethod === "app" && useRecovery ? "recovery" : "code")
         : await login(email, password);
       const via = challenge ? window.sessionStorage.getItem("orkiva-signed-in-via") : null;
-      track("login", { method: via === "uaepass" ? "uae_pass" : challenge ? "email_code" : "password" });
+      track("login", { method: via === "uaepass" ? "uae_pass" : challenge ? (codeMethod === "app" ? (useRecovery ? "recovery_code" : "authenticator_app") : "email_code") : "password" });
       if (authEntry.startTour)
         window.sessionStorage.setItem("orkiva-force-product-guide", "1");
       navigate(authorizedReturnPath(next, authEntry.returnTo));
     } catch (reason) {
-      const failure = reason as { code?: string; challenge?: string };
+      const failure = reason as { code?: string; challenge?: string; method?: "app" | "email" };
       if (failure?.code === "CODE_REQUIRED" && failure.challenge) {
+        setCodeMethod(failure.method === "app" ? "app" : "email");
+        setUseRecovery(false);
         setChallenge(failure.challenge);
         setSignInCode("");
         return;
@@ -425,27 +432,48 @@ export function AuthPage({
                   </p>
                   {challenge ? (
                     <div className="mt-7">
-                      <p className="text-[13px] leading-5 text-foreground/80">
-                        {email ? (
+                      <p className="text-[13px] leading-5 text-foreground/80" data-testid="sign-in-code-intro">
+                        {codeMethod === "app" ? (
+                          useRecovery
+                            ? t("Enter one of the recovery codes you saved when you turned on your authenticator app. Each code works once.")
+                            : t("Enter the code from your authenticator app.")
+                        ) : email ? (
                           <>{t("We emailed a 6-digit code to")} <b>{t(email)}</b>{t(". It expires in 10 minutes.")}</>
                         ) : (
                           t("We emailed a 6-digit code to the address on your ORKIVA account. It expires in 10 minutes.")
                         )}
                       </p>
                       <label className="mt-4 block">
-                        <span className="auth-label">{t("Sign-in code")}</span>
-                        <input
-                          data-testid="input-sign-in-code"
-                          inputMode="numeric"
-                          autoComplete="one-time-code"
-                          pattern="[0-9 ]{6,7}"
-                          maxLength={7}
-                          required
-                          autoFocus
-                          value={signInCode}
-                          onChange={(event) => setSignInCode(event.target.value)}
-                          className="auth-field"
-                        />
+                        <span className="auth-label">{codeMethod === "app" && useRecovery ? t("Recovery code") : t("Sign-in code")}</span>
+                        {codeMethod === "app" && useRecovery ? (
+                          <input
+                            key="recovery"
+                            data-testid="input-recovery-code"
+                            autoComplete="off"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            maxLength={20}
+                            required
+                            autoFocus
+                            value={signInCode}
+                            onChange={(event) => setSignInCode(event.target.value)}
+                            className="auth-field"
+                          />
+                        ) : (
+                          <input
+                            key="code"
+                            data-testid="input-sign-in-code"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            pattern="[0-9 ]{6,7}"
+                            maxLength={7}
+                            required
+                            autoFocus
+                            value={signInCode}
+                            onChange={(event) => setSignInCode(event.target.value)}
+                            className="auth-field"
+                          />
+                        )}
                       </label>
                       {error && (
                         <div role="alert" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5 text-destructive">
@@ -462,18 +490,29 @@ export function AuthPage({
                       >
                         {t(pending ? "Checking…" : "Finish signing in")} <ArrowRight size={14} />
                       </button>
+                      {codeMethod === "app" ? (
+                        <button
+                          type="button"
+                          data-testid="button-use-recovery-code"
+                          onClick={() => { setUseRecovery(!useRecovery); setSignInCode(""); setError(""); }}
+                          className="mt-3 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline"
+                        >
+                          {useRecovery ? t("Use the code from my app") : t("Use a recovery code")}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          data-testid="button-resend-sign-in-code"
+                          disabled={resending}
+                          onClick={() => void resendCode()}
+                          className="mt-3 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline disabled:opacity-60"
+                        >
+                          {t(resending ? "Sending…" : "Send a new code")}
+                        </button>
+                      )}
                       <button
                         type="button"
-                        data-testid="button-resend-sign-in-code"
-                        disabled={resending}
-                        onClick={() => void resendCode()}
-                        className="mt-3 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline disabled:opacity-60"
-                      >
-                        {t(resending ? "Sending…" : "Send a new code")}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setChallenge(""); setSignInCode(""); setError(""); setCodeNote(""); window.sessionStorage.removeItem("orkiva-signed-in-via"); }}
+                        onClick={() => { setChallenge(""); setSignInCode(""); setError(""); setCodeNote(""); setCodeMethod("email"); setUseRecovery(false); window.sessionStorage.removeItem("orkiva-signed-in-via"); }}
                         className="mt-3 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline"
                       >
                         {t("Start again")}

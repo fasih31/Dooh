@@ -8,6 +8,8 @@ import { hashPassword, passwordProblem, verifyPassword } from "./passwords";
 import { listSecurityEvents } from "../security/events";
 import { recordStore } from "../marketplace/records";
 import { provisionOidcSuperAdmin } from "../persistence/auth-repository";
+import { open, seal, secretBoxReady, SecretBoxUnavailable } from "../security/secret-box";
+import { newRecoveryCodes, newTotpSecret, normalizeRecoveryCode, otpauthUri, base32Encode, recoveryCodeHash, verifyTotp } from "./totp";
 import {
   createSession, perspectiveFor, persistSession, rememberIdentity, revokeAllSessionsFor,
   type DemoIdentity, type PerspectiveAssignment, type PortalId, type SessionClaims,
@@ -32,6 +34,8 @@ export type Account = {
   memberships: Membership[];
   /** The person chose to confirm every sign-in with an emailed code. */
   signinCodeRequired?: boolean;
+  /** Sign-ins are confirmed with a code from an authenticator app (instead of an emailed code). */
+  totpEnabled?: boolean;
   termsVersion?: string | null; termsAcceptedAt?: string | null; deletionRequestedAt?: string | null;
   marketingEmails?: boolean; marketingEmailsAt?: string | null;
 };
@@ -40,7 +44,21 @@ export type Account = {
 export const TERMS_VERSION = "2026-12";
 type PrivacyPatch = { signinCodeRequired?: boolean; termsVersion?: string; deletionRequested?: boolean; marketingEmails?: boolean };
 type Purpose = "signup" | "reset" | "invite" | "signin";
-type SignupPayload = { name: string; company: string; accountType: AccountType; passwordHash: string; codeHash?: string; marketingEmails?: boolean };
+type SignupPayload = { name: string; company: string; accountType: AccountType; passwordHash: string; codeHash?: string; marketingEmails?: boolean; method?: SignInMethod };
+/** How the second step of a sign-in is confirmed: a code from an authenticator app, or one we email. */
+export type SignInMethod = "app" | "email";
+/**
+ * An account's authenticator app. secret and pendingSecret are sealed (security/secret-box.ts);
+ * recoveryHashes are SHA-256 only. lastStep is the newest 30-second step a code was accepted for,
+ * so the same code can't be used twice.
+ */
+type TotpState = { secret: string | null; enabledAt: string | null; lastStep: number | null; recoveryHashes: string[]; pendingSecret: string | null; pendingAt: number | null };
+/** One account in the Super Admin's list. No password, secret or recovery code, ever. */
+export type AccountListRow = {
+  id: string; name: string; email: string; status: Account["status"]; emailVerified: boolean; authenticatorApp: boolean;
+  organizations: Array<{ id: string; name: string; portal: string; role: string }>;
+};
+type AccountListQuery = { q: string; status: Account["status"] | null; limit: number; offset: number };
 type TokenRow = { tokenHash: string; purpose: Purpose; email: string; identityId: string | null; payload: SignupPayload | null; failedAttempts: number; expiresAt: number; usedAt: number | null; createdAt: number };
 
 const HOUR = 3_600_000;
@@ -91,6 +109,19 @@ interface AccountStore {
   peopleOf(organizationId: string): Promise<OrganizationPerson[]>;
   /** Every organization with an account here, for the ORKIVA team's customer list. */
   organizations(): Promise<OrganizationSummary[]>;
+  /** Accounts for the Super Admin's list, newest first. */
+  listAccounts(query: AccountListQuery): Promise<{ rows: AccountListRow[]; total: number }>;
+  totpState(id: string): Promise<TotpState | null>;
+  /** Keeps a new sealed secret while the person adds it to their app; null forgets it. */
+  setTotpPending(id: string, sealed: string | null): Promise<void>;
+  /** Turns the app on with the pending secret. False when the pending secret changed meanwhile. */
+  enableTotp(id: string, sealed: string, step: number, recoveryHashes: string[]): Promise<boolean>;
+  disableTotp(id: string): Promise<void>;
+  /** Records that a code for this step was used. False when this step or a later one was already used. */
+  useTotpStep(id: string, step: number): Promise<boolean>;
+  /** Uses up one recovery code. False when it isn't one of the account's unused codes. */
+  useRecoveryCode(id: string, hash: string): Promise<boolean>;
+  setRecoveryCodes(id: string, hashes: string[]): Promise<void>;
 }
 
 /**
@@ -206,6 +237,58 @@ class MemoryAccounts implements AccountStore {
     }
     return [...found.values()].map(({ members, ...org }) => ({ ...org, people: members.size }));
   }
+  totp = new Map<string, TotpState>();
+  async listAccounts(query: AccountListQuery) {
+    const q = query.q.toLowerCase();
+    const matched = [...this.accounts.values()].reverse().filter((a) =>
+      (!query.status || a.status === query.status)
+      && (!q || a.email.includes(q) || a.name.toLowerCase().includes(q) || a.memberships.some((m) => m.organizationName.toLowerCase().includes(q))));
+    return {
+      total: matched.length,
+      rows: matched.slice(query.offset, query.offset + query.limit).map((a): AccountListRow => ({
+        id: a.id, name: a.name, email: a.email, status: a.status, emailVerified: Boolean(a.emailVerifiedAt), authenticatorApp: Boolean(a.totpEnabled),
+        organizations: a.memberships.map((m) => ({ id: m.organizationId, name: m.organizationName, portal: m.portal, role: m.role })),
+      })),
+    };
+  }
+  private totpOf(id: string): TotpState {
+    let state = this.totp.get(id);
+    if (!state) { state = { secret: null, enabledAt: null, lastStep: null, recoveryHashes: [], pendingSecret: null, pendingAt: null }; this.totp.set(id, state); }
+    return state;
+  }
+  async totpState(id: string) { return this.accounts.has(id) ? structuredClone(this.totpOf(id)) : null; }
+  async setTotpPending(id: string, sealed: string | null) {
+    const state = this.totpOf(id);
+    state.pendingSecret = sealed;
+    state.pendingAt = sealed ? Date.now() : null;
+  }
+  async enableTotp(id: string, sealed: string, step: number, recoveryHashes: string[]) {
+    const state = this.totpOf(id);
+    const account = this.accounts.get(id);
+    if (!account || state.pendingSecret !== sealed) return false;
+    Object.assign(state, { secret: sealed, enabledAt: new Date().toISOString(), lastStep: step, recoveryHashes: [...recoveryHashes], pendingSecret: null, pendingAt: null });
+    account.totpEnabled = true;
+    return true;
+  }
+  async disableTotp(id: string) {
+    this.totp.delete(id);
+    const account = this.accounts.get(id);
+    if (account) account.totpEnabled = false;
+  }
+  async useTotpStep(id: string, step: number) {
+    const state = this.totpOf(id);
+    if (state.lastStep !== null && state.lastStep >= step) return false;
+    state.lastStep = step;
+    return true;
+  }
+  async useRecoveryCode(id: string, hash: string) {
+    const state = this.totpOf(id);
+    const index = state.recoveryHashes.indexOf(hash);
+    if (index < 0) return false;
+    state.recoveryHashes.splice(index, 1);
+    return true;
+  }
+  async setRecoveryCodes(id: string, hashes: string[]) { this.totpOf(id).recoveryHashes = [...hashes]; }
 }
 
 class PostgresAccounts implements AccountStore {
@@ -213,9 +296,9 @@ class PostgresAccounts implements AccountStore {
     const pool = getPool();
     const found = await pool.query<{ id: string; email: string; display_name: string; password_hash: string | null; status: string; email_verified_at: Date | null;
       signin_code_required: boolean | null; terms_version: string | null; terms_accepted_at: Date | null; deletion_requested_at: Date | null;
-      marketing_emails: boolean | null; marketing_emails_at: Date | null }>(
+      marketing_emails: boolean | null; marketing_emails_at: Date | null; totp_enabled: boolean | null }>(
       `select id, email, display_name, password_hash, status, email_verified_at, signin_code_required, terms_version, terms_accepted_at, deletion_requested_at,
-              marketing_emails, marketing_emails_at
+              marketing_emails, marketing_emails_at, (totp_enabled_at is not null and totp_secret is not null) totp_enabled
        from identities where ${where} limit 1`, [value]);
     const row = found.rows[0];
     if (!row) return null;
@@ -226,7 +309,7 @@ class PostgresAccounts implements AccountStore {
       id: row.id, email: row.email, name: row.display_name, passwordHash: row.password_hash,
       status: row.status === "active" ? "active" : row.status === "invited" ? "invited" : "suspended",
       emailVerifiedAt: row.email_verified_at?.toISOString() ?? null,
-      signinCodeRequired: Boolean(row.signin_code_required), termsVersion: row.terms_version,
+      signinCodeRequired: Boolean(row.signin_code_required), totpEnabled: Boolean(row.totp_enabled), termsVersion: row.terms_version,
       termsAcceptedAt: row.terms_accepted_at?.toISOString() ?? null, deletionRequestedAt: row.deletion_requested_at?.toISOString() ?? null,
       marketingEmails: Boolean(row.marketing_emails), marketingEmailsAt: row.marketing_emails_at?.toISOString() ?? null,
       memberships: memberships.rows.map((m) => ({ organizationId: m.organization_id, organizationName: m.name, portal: m.portal, role: m.role, profile: m.profile })),
@@ -373,6 +456,63 @@ class PostgresAccounts implements AccountStore {
        group by o.id order by o.created_at desc`);
     return result.rows.map((r): OrganizationSummary => ({ id: r.id, name: r.name, kind: r.kind, status: r.status, createdAt: r.created_at?.toISOString() ?? null, people: r.people ?? 0, portals: r.portals ?? [] }));
   }
+  async listAccounts(query: AccountListQuery) {
+    const like = query.q ? `%${query.q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
+    const where = `($1::text is null or lower(i.email) like $1 or lower(i.display_name) like $1
+         or exists (select 1 from memberships m2 join organizations o2 on o2.id=m2.organization_id where m2.identity_id=i.id and lower(o2.name) like $1))
+       and ($2::text is null or i.status=$2)`;
+    const pool = getPool();
+    const count = await pool.query<{ total: number }>(`select count(*)::int total from identities i where ${where}`, [like, query.status]);
+    const result = await pool.query<{ id: string; name: string; email: string; status: string; email_verified_at: Date | null; totp_enabled: boolean;
+      organizations: Array<{ id: string; name: string; portal: string; role: string }> | null }>(
+      `select i.id, i.display_name name, i.email, i.status, i.email_verified_at, (i.totp_enabled_at is not null and i.totp_secret is not null) totp_enabled,
+              (select json_agg(json_build_object('id', m.organization_id, 'name', o.name, 'portal', m.portal, 'role', m.role) order by m.created_at)
+                 from memberships m join organizations o on o.id=m.organization_id where m.identity_id=i.id and m.status='active') organizations
+       from identities i where ${where} order by i.created_at desc, i.id limit $3 offset $4`, [like, query.status, query.limit, query.offset]);
+    return {
+      total: count.rows[0]?.total ?? 0,
+      rows: result.rows.map((r): AccountListRow => ({
+        id: r.id, name: r.name, email: r.email, status: r.status === "active" ? "active" : r.status === "invited" ? "invited" : "suspended",
+        emailVerified: Boolean(r.email_verified_at), authenticatorApp: Boolean(r.totp_enabled), organizations: r.organizations ?? [],
+      })),
+    };
+  }
+  async totpState(id: string) {
+    const result = await getPool().query<{ totp_secret: string | null; totp_enabled_at: Date | null; totp_last_step: string | null; totp_recovery_hashes: string[] | null; totp_pending_secret: string | null; totp_pending_at: Date | null }>(
+      `select totp_secret, totp_enabled_at, totp_last_step, totp_recovery_hashes, totp_pending_secret, totp_pending_at from identities where id=$1`, [id]);
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      secret: row.totp_secret, enabledAt: row.totp_enabled_at?.toISOString() ?? null, lastStep: row.totp_last_step === null ? null : Number(row.totp_last_step),
+      recoveryHashes: row.totp_recovery_hashes ?? [], pendingSecret: row.totp_pending_secret, pendingAt: row.totp_pending_at?.getTime() ?? null,
+    };
+  }
+  async setTotpPending(id: string, sealed: string | null) {
+    await getPool().query(`update identities set totp_pending_secret=$2, totp_pending_at=case when $2::text is null then null else now() end, updated_at=now() where id=$1`, [id, sealed]);
+  }
+  async enableTotp(id: string, sealed: string, step: number, recoveryHashes: string[]) {
+    const result = await getPool().query(
+      `update identities set totp_secret=$2, totp_enabled_at=now(), totp_last_step=$3, totp_recovery_hashes=$4, totp_pending_secret=null, totp_pending_at=null, updated_at=now()
+       where id=$1 and totp_pending_secret=$2`, [id, sealed, step, recoveryHashes]);
+    return result.rowCount === 1;
+  }
+  async disableTotp(id: string) {
+    await getPool().query(
+      `update identities set totp_secret=null, totp_enabled_at=null, totp_last_step=null, totp_recovery_hashes='{}', totp_pending_secret=null, totp_pending_at=null, updated_at=now() where id=$1`, [id]);
+  }
+  async useTotpStep(id: string, step: number) {
+    const result = await getPool().query(
+      `update identities set totp_last_step=$2 where id=$1 and (totp_last_step is null or totp_last_step < $2)`, [id, step]);
+    return result.rowCount === 1;
+  }
+  async useRecoveryCode(id: string, hash: string) {
+    const result = await getPool().query(
+      `update identities set totp_recovery_hashes=array_remove(totp_recovery_hashes, $2), updated_at=now() where id=$1 and $2 = any(totp_recovery_hashes)`, [id, hash]);
+    return result.rowCount === 1;
+  }
+  async setRecoveryCodes(id: string, hashes: string[]) {
+    await getPool().query(`update identities set totp_recovery_hashes=$2, updated_at=now() where id=$1`, [id, hashes]);
+  }
 }
 
 let memoryStore: MemoryAccounts | null = null;
@@ -509,10 +649,13 @@ export async function finishSignup(input: Record<string, unknown>): Promise<{ to
 export type SignInResult =
   | { ok: true; issued: { token: string; session: SessionClaims } }
   | { ok: false; code: "INVALID_CREDENTIALS" | "EMAIL_NOT_VERIFIED" | "ACCOUNT_SUSPENDED" }
-  | { ok: false; code: "CODE_REQUIRED"; challenge: string };
+  | { ok: false; code: "CODE_REQUIRED"; challenge: string; method: SignInMethod };
 
 /** What finishing a password link gives: a session, or, where sign-in codes apply, the code step first. */
-export type CodeChallenge = { code: "CODE_REQUIRED"; challenge: string };
+export type CodeChallenge = { code: "CODE_REQUIRED"; challenge: string; method: SignInMethod };
+
+/** How this account confirms the second step: its authenticator app when one is on, otherwise an emailed code. */
+export const signInMethodOf = (account: Pick<Account, "totpEnabled">): SignInMethod => (account.totpEnabled ? "app" : "email");
 
 /** The ORKIVA team and government reviewers confirm each sign-in with a code sent to their email. */
 const STAFF_ROLES = new Set(["Super Admin", "Regulator", "Internal ORKIVA Admin", "ORKIVA Platform Administrator", "ORKIVA Admin"]);
@@ -547,7 +690,9 @@ export async function setSignInPolicy(actor: Pick<SessionClaims, "sub" | "name">
  * Whether a sign-in to this account must be confirmed with an emailed code: the person chose it,
  * ORKIVA asks it of every account (policy.everyone), or the account is staff or a reviewer.
  */
-export function needsSignInCode(account: Pick<Account, "memberships"> & { signinCodeRequired?: boolean }, policy?: Pick<SignInPolicy, "everyone">): boolean {
+export function needsSignInCode(account: Pick<Account, "memberships"> & { signinCodeRequired?: boolean; totpEnabled?: boolean }, policy?: Pick<SignInPolicy, "everyone">): boolean {
+  // An authenticator app, once on, confirms every sign-in, whatever the other settings say.
+  if (account.totpEnabled) return true;
   if (account.signinCodeRequired) return true;
   if (policy?.everyone) return true;
   if (process.env["ORKIVA_STAFF_SIGNIN_CODE"] === "off" && process.env["NODE_ENV"] !== "production") return false;
@@ -570,7 +715,7 @@ export async function signInWithPassword(emailInput: unknown, password: string):
   if (account && valid) {
     if (account.status === "suspended") return { ok: false, code: "ACCOUNT_SUSPENDED" };
     if (account.status === "invited") await store().update(account.id, { status: "active", verified: true });
-    if (needsSignInCode(account, await signInPolicy())) return { ok: false, code: "CODE_REQUIRED", challenge: await startSignInChallenge(account) };
+    if (needsSignInCode(account, await signInPolicy())) return { ok: false, code: "CODE_REQUIRED", challenge: await startSignInChallenge(account), method: signInMethodOf(account) };
     return { ok: true, issued: await issueSessionFor({ ...account, status: "active" }) };
   }
   // An invitation nobody accepted yet answers like any wrong password, so sign-in can't be used to find invited addresses.
@@ -587,25 +732,35 @@ function newSignInCode(account: Account, challenge: string): { code: string; pay
 }
 
 /**
- * Emails a one-time sign-in code and answers with the challenge the code belongs to. Used after a
- * password, a password link, Microsoft sign-in and UAE PASS: every way in ends here where codes apply.
+ * Starts the second step of a sign-in and answers with its challenge. Used after a password, a password
+ * link, Microsoft sign-in and UAE PASS: every way in ends here where codes apply. With an authenticator
+ * app on, no email is sent: the person enters the code from the app (or a recovery code). Otherwise a
+ * one-time code is emailed.
  */
 export async function startSignInChallenge(account: Account): Promise<string> {
   if (account.status === "suspended") throw new AccountError(403, "ACCOUNT_SUSPENDED", "This account is suspended. Contact ORKIVA support.");
   if (await codesLocked(account)) throw new AccountError(429, "CODE_LOCKED", CODE_LOCKED_MESSAGE);
   const challenge = newToken();
-  const { code, payload } = newSignInCode(account, challenge);
+  const method = signInMethodOf(account);
+  const emailed = method === "email" ? newSignInCode(account, challenge) : null;
+  const payload: SignupPayload = emailed?.payload ?? { name: account.name, company: "", accountType: "advertiser", passwordHash: "", method: "app" };
   await store().dropTokens(account.email, "signin");
   await store().addToken({
     tokenHash: tokenHash(challenge), purpose: "signin", email: account.email, identityId: account.id,
     payload, failedAttempts: 0, expiresAt: Date.now() + CODE_LIFETIME, usedAt: null, createdAt: Date.now(),
   });
-  await queueEmail(emails.signInCode(account.email, code));
-  logger.info({ event: "auth.signin_code.sent", actorId: account.id }, "Sign-in code sent");
+  if (emailed) {
+    await queueEmail(emails.signInCode(account.email, emailed.code));
+    logger.info({ event: "auth.signin_code.sent", actorId: account.id }, "Sign-in code sent");
+  } else logger.info({ event: "auth.totp.challenge", actorId: account.id }, "Sign-in waiting for the authenticator app code");
   return challenge;
 }
 
-/** Sends a new code for the same challenge, for when the first email didn't arrive. Wrong tries so far still count. */
+/**
+ * Sends a new code for the same challenge, for when the first email didn't arrive. Wrong tries so far still count.
+ * An account with an authenticator app gets no emailed code: someone who knows the password and can read the
+ * mailbox must still not get past the app. A lost phone is what the recovery codes are for.
+ */
 export async function resendSignInCode(input: Record<string, unknown>): Promise<void> {
   const challenge = typeof input.challenge === "string" ? input.challenge.trim() : "";
   const hash = tokenHash(challenge);
@@ -614,6 +769,7 @@ export async function resendSignInCode(input: Record<string, unknown>): Promise<
   if (!row || !account || account.status === "suspended")
     throw new AccountError(410, "CODE_EXPIRED", "This code has expired. Sign in again to get a new one.");
   if (await codesLocked(account)) throw new AccountError(429, "CODE_LOCKED", CODE_LOCKED_MESSAGE);
+  if (account.totpEnabled) throw new AccountError(409, "CODE_BY_APP", "This account uses an authenticator app. Enter the code from the app, or use a recovery code.");
   const { code, payload } = newSignInCode(account, challenge);
   if (!(await store().refreshToken(hash, payload, Date.now() + CODE_LIFETIME)))
     throw new AccountError(410, "CODE_EXPIRED", "This code has expired. Sign in again to get a new one.");
@@ -621,30 +777,83 @@ export async function resendSignInCode(input: Record<string, unknown>): Promise<
   logger.info({ event: "auth.signin_code.resent", actorId: account.id }, "Sign-in code sent again");
 }
 
-/** Second step of a sign-in: the 6-digit code from the email. */
+/** A wrong code, app code or recovery code on a challenge: it counts towards the account's lock-out. */
+async function wrongCode(account: Account, hash: string, code: string, message: string): Promise<never> {
+  const failures = await store().failToken(hash);
+  logger.warn({ event: "auth.signin_code.wrong", actorId: account.id, attempt: failures }, "Wrong sign-in code");
+  if (await codesLocked(account)) {
+    logger.warn({ event: "security.signin_code.locked", actorId: account.id }, "Sign-in codes paused after too many wrong tries");
+    throw new AccountError(429, "CODE_LOCKED", CODE_LOCKED_MESSAGE);
+  }
+  if (failures >= MAX_LINK_ATTEMPTS) throw new AccountError(410, "CODE_EXPIRED", "Too many wrong codes. Sign in again to get a new one.");
+  throw new AccountError(401, code, message);
+}
+
+let clock: () => number = () => Date.now();
+/** Tests fix the time an authenticator code is checked against. */
+export function setTotpClockForTests(now: (() => number) | null): void {
+  clock = now ?? (() => Date.now());
+}
+
+const TOTP_UNAVAILABLE = "Authenticator app codes can't be checked right now. Use a recovery code, or contact ORKIVA support.";
+
+/** The step a current app code belongs to, or null when it doesn't match. Throws when the app's key can't be opened. */
+function appCodeStep(account: Pick<Account, "id">, sealed: string, code: string): number | null {
+  let secret: Buffer;
+  try { secret = open(sealed, `totp:${account.id}`); } catch (error) {
+    logger.error({ event: "security.totp.unreadable", actorId: account.id, reason: error instanceof SecretBoxUnavailable ? "key_missing" : "key_mismatch" }, "An authenticator app key could not be opened");
+    throw new AccountError(503, "TOTP_UNAVAILABLE", TOTP_UNAVAILABLE);
+  }
+  return verifyTotp(secret, code, clock());
+}
+
+/** Uses up one recovery code, records it and tells the person by email. */
+async function useRecoveryCode(account: Account, code: unknown): Promise<boolean> {
+  const normalized = normalizeRecoveryCode(code);
+  if (normalized.length !== 10 || !(await store().useRecoveryCode(account.id, recoveryCodeHash(account.id, normalized)))) return false;
+  const left = (await store().totpState(account.id))?.recoveryHashes.length ?? 0;
+  logger.info({ event: "security.totp.recovery_code_used", actorId: account.id, count: left }, "A recovery code was used");
+  await queueEmail(emails.securityChanged(account.email, left === 1
+    ? "A recovery code was used to sign in to your account. You have 1 recovery code left."
+    : `A recovery code was used to sign in to your account. You have ${left} recovery codes left.`));
+  return true;
+}
+
+/**
+ * Second step of a sign-in. With an authenticator app on: the 6-digit code from the app (each code
+ * works once), or one of the recovery codes. Otherwise: the 6-digit code from the email.
+ */
 export async function finishCodeSignIn(input: Record<string, unknown>): Promise<{ token: string; session: SessionClaims }> {
   const challenge = typeof input.challenge === "string" ? input.challenge.trim() : "";
   const code = typeof input.code === "string" ? input.code.replace(/\s/g, "") : "";
+  const recovery = typeof input.recoveryCode === "string" ? input.recoveryCode : "";
   const hash = tokenHash(challenge);
   const row = challenge ? await store().getToken(hash, "signin") : null;
   const account = row?.identityId ? await store().findById(row.identityId) : null;
-  if (!row?.payload?.codeHash || !account || account.status === "suspended")
+  if (!row?.payload || !account || account.status === "suspended" || (!account.totpEnabled && !row.payload.codeHash))
     throw new AccountError(410, "CODE_EXPIRED", "This code has expired. Sign in again to get a new one.");
   if (await codesLocked(account)) throw new AccountError(429, "CODE_LOCKED", CODE_LOCKED_MESSAGE);
-  const expected = Buffer.from(row.payload.codeHash, "hex");
-  const given = Buffer.from(tokenHash(`${challenge}:${code}`), "hex");
-  if (!/^\d{6}$/.test(code) || !timingSafeEqual(expected, given)) {
-    const failures = await store().failToken(hash);
-    logger.warn({ event: "auth.signin_code.wrong", actorId: account.id, attempt: failures }, "Wrong sign-in code");
-    if (await codesLocked(account)) {
-      logger.warn({ event: "security.signin_code.locked", actorId: account.id }, "Sign-in codes paused after too many wrong tries");
-      throw new AccountError(429, "CODE_LOCKED", CODE_LOCKED_MESSAGE);
-    }
-    if (failures >= MAX_LINK_ATTEMPTS) throw new AccountError(410, "CODE_EXPIRED", "Too many wrong codes. Sign in again to get a new one.");
-    throw new AccountError(401, "CODE_WRONG", "That code isn't right. Check the newest email from ORKIVA.");
+  let secondStep: "email_code" | "authenticator_app" | "recovery_code" = "email_code";
+  if (account.totpEnabled && recovery) {
+    if (!(await useRecoveryCode(account, recovery)))
+      return wrongCode(account, hash, "RECOVERY_CODE_WRONG", "That recovery code isn't right, or it was already used.");
+    secondStep = "recovery_code";
+  } else if (account.totpEnabled) {
+    const state = await store().totpState(account.id);
+    if (!state?.secret) throw new AccountError(410, "CODE_EXPIRED", "This code has expired. Sign in again to get a new one.");
+    const step = appCodeStep(account, state.secret, code);
+    if (step === null) return wrongCode(account, hash, "CODE_WRONG", "That code isn't right. Enter the newest code from your authenticator app.");
+    if (!(await store().useTotpStep(account.id, step)))
+      return wrongCode(account, hash, "CODE_REUSED", "That code was already used. Wait for the next code in your authenticator app.");
+    secondStep = "authenticator_app";
+  } else {
+    const expected = Buffer.from(row.payload.codeHash!, "hex");
+    const given = Buffer.from(tokenHash(`${challenge}:${code}`), "hex");
+    if (!/^\d{6}$/.test(code) || !timingSafeEqual(expected, given))
+      return wrongCode(account, hash, "CODE_WRONG", "That code isn't right. Check the newest email from ORKIVA.");
   }
   if (!(await store().useToken(hash))) throw new AccountError(410, "CODE_EXPIRED", "This code was already used. Sign in again.");
-  logger.info({ event: "auth.signin_code.accepted", actorId: account.id }, "Sign-in code accepted");
+  logger.info({ event: "auth.signin_code.accepted", actorId: account.id, secondStep }, "Sign-in code accepted");
   return issueSessionFor(account);
 }
 
@@ -662,8 +871,16 @@ export async function privacySettings(sub: string) {
   const account = await store().findById(sub);
   if (!account) return null;
   const policy = await signInPolicy();
+  const totp = account.totpEnabled ? await store().totpState(sub) : null;
   return {
-    signinCode: needsSignInCode(account, policy), signinCodeChosen: Boolean(account.signinCodeRequired),
+    // Emailed codes as such: an authenticator app, when on, takes their place (see authenticatorApp).
+    signinCode: needsSignInCode({ ...account, totpEnabled: false }, policy), signinCodeChosen: Boolean(account.signinCodeRequired),
+    authenticatorApp: {
+      enabled: Boolean(account.totpEnabled), enabledAt: totp?.enabledAt ?? null,
+      recoveryCodesLeft: totp ? totp.recoveryHashes.length : 0,
+      // False on a live site whose ORKIVA_TOTP_KEY isn't set yet: the app can't be turned on there.
+      available: secretBoxReady(),
+    },
     // True when the person can't turn codes off: their role needs them, or ORKIVA asks them of everyone.
     signinCodeRequiredByRole: needsSignInCode({ memberships: account.memberships }, policy),
     signinCodeRequiredByPolicy: policy.everyone,
@@ -703,6 +920,94 @@ export async function setSignInCode(sub: string, enabled: boolean, password: unk
   logger.info({ event: "security.signin_code.changed", actorId: sub, enabled }, "Sign-in code setting changed");
 }
 
+// ------------------------------------------------------------------ authenticator app (TOTP)
+
+const SETUP_LIFETIME = 15 * 60_000;
+/** Without a password (Microsoft or UAE PASS only), a sign-in this recent stands in for one. */
+const RECENT_SIGN_IN_SECONDS = 10 * 60;
+
+/** The password again, or for an account without one, a sign-in in the last 10 minutes. */
+async function confirmIdentity(session: Pick<SessionClaims, "sub" | "authTime">, password: unknown): Promise<Account> {
+  const account = await store().findById(session.sub);
+  if (!account || account.status !== "active") throw new AccountError(404, "ACCOUNT_NOT_FOUND", "This account can't change these settings. Sign in again.");
+  if (account.passwordHash) return confirmPassword(session.sub, password);
+  if (Math.floor(Date.now() / 1000) - session.authTime > RECENT_SIGN_IN_SECONDS)
+    throw new AccountError(401, "SIGN_IN_AGAIN", "For your safety, sign out and sign in again, then try this within 10 minutes.");
+  return account;
+}
+
+const SETUP_CODE_WRONG = "That code isn't right. Check that the time on your phone is set automatically, then enter the newest code.";
+
+/**
+ * First step of turning on an authenticator app: a new random key, kept sealed until the person
+ * proves their app has it by entering a code. Answers the key (base32) and the otpauth:// address.
+ */
+export async function startTotpSetup(session: Pick<SessionClaims, "sub" | "authTime">, password: unknown): Promise<{ key: string; uri: string }> {
+  if (!secretBoxReady()) throw new AccountError(503, "TOTP_NOT_READY", "The authenticator app can't be turned on yet. ORKIVA has to finish setting it up first.");
+  const account = await confirmIdentity(session, password);
+  if (account.totpEnabled) throw new AccountError(409, "TOTP_ALREADY_ON", "An authenticator app is already on for this account.");
+  const secret = newTotpSecret();
+  await store().setTotpPending(account.id, seal(secret, `totp:${account.id}`));
+  logger.info({ event: "security.totp.setup_started", actorId: account.id }, "Authenticator app setup started");
+  return { key: base32Encode(secret), uri: otpauthUri(secret, account.email) };
+}
+
+/** Second step: a current code from the app turns it on. Answers ten recovery codes, shown this once. */
+export async function confirmTotpSetup(session: Pick<SessionClaims, "sub">, codeInput: unknown): Promise<{ recoveryCodes: string[] }> {
+  const account = await store().findById(session.sub);
+  if (!account || account.status !== "active") throw new AccountError(404, "ACCOUNT_NOT_FOUND", "This account can't change these settings. Sign in again.");
+  if (account.totpEnabled) throw new AccountError(409, "TOTP_ALREADY_ON", "An authenticator app is already on for this account.");
+  const state = await store().totpState(account.id);
+  if (!state?.pendingSecret || !state.pendingAt || Date.now() - state.pendingAt > SETUP_LIFETIME)
+    throw new AccountError(410, "TOTP_SETUP_EXPIRED", "This setup has expired. Start again to get a new key.");
+  const code = typeof codeInput === "string" ? codeInput.replace(/\s/g, "") : "";
+  const step = appCodeStep(account, state.pendingSecret, code);
+  if (step === null) throw new AccountError(401, "CODE_WRONG", SETUP_CODE_WRONG);
+  const recoveryCodes = newRecoveryCodes();
+  if (!(await store().enableTotp(account.id, state.pendingSecret, step, recoveryCodes.map((c) => recoveryCodeHash(account.id, c)))))
+    throw new AccountError(410, "TOTP_SETUP_EXPIRED", "This setup has expired. Start again to get a new key.");
+  await queueEmail(emails.securityChanged(account.email, "An authenticator app is now on. Each time you sign in, enter the code from the app to finish."));
+  logger.info({ event: "security.totp.enabled", actorId: account.id, enabled: true }, "Authenticator app turned on");
+  return { recoveryCodes };
+}
+
+/** A current app code (used up, like at sign-in) or a recovery code, for turning the app off or making new recovery codes. */
+async function confirmSecondFactor(account: Account, input: Record<string, unknown>): Promise<void> {
+  if (typeof input.recoveryCode === "string" && input.recoveryCode.trim()) {
+    if (!(await useRecoveryCode(account, input.recoveryCode))) throw new AccountError(401, "RECOVERY_CODE_WRONG", "That recovery code isn't right, or it was already used.");
+    return;
+  }
+  const state = await store().totpState(account.id);
+  const code = typeof input.code === "string" ? input.code.replace(/\s/g, "") : "";
+  const step = state?.secret ? appCodeStep(account, state.secret, code) : null;
+  if (step === null) throw new AccountError(401, "CODE_WRONG", "That code isn't right. Enter the newest code from your authenticator app.");
+  if (!(await store().useTotpStep(account.id, step))) throw new AccountError(401, "CODE_REUSED", "That code was already used. Wait for the next code in your authenticator app.");
+}
+
+/** Turns the authenticator app off: the password, then a code from the app or a recovery code. */
+export async function disableTotp(session: Pick<SessionClaims, "sub" | "authTime">, input: Record<string, unknown>): Promise<void> {
+  const account = await confirmIdentity(session, input.password);
+  if (!account.totpEnabled) throw new AccountError(409, "TOTP_NOT_ON", "No authenticator app is on for this account.");
+  await confirmSecondFactor(account, input);
+  await store().disableTotp(account.id);
+  await queueEmail(emails.securityChanged(account.email, needsSignInCode({ ...account, totpEnabled: false }, await signInPolicy())
+    ? "Your authenticator app is now off. We'll email you a code each time you sign in."
+    : "Your authenticator app is now off. You'll sign in with your password only."));
+  logger.info({ event: "security.totp.disabled", actorId: account.id, enabled: false }, "Authenticator app turned off");
+}
+
+/** Ten new recovery codes in place of the old ones (all of which stop working). */
+export async function renewRecoveryCodes(session: Pick<SessionClaims, "sub" | "authTime">, input: Record<string, unknown>): Promise<{ recoveryCodes: string[] }> {
+  const account = await confirmIdentity(session, input.password);
+  if (!account.totpEnabled) throw new AccountError(409, "TOTP_NOT_ON", "No authenticator app is on for this account.");
+  await confirmSecondFactor(account, { code: input.code });
+  const recoveryCodes = newRecoveryCodes();
+  await store().setRecoveryCodes(account.id, recoveryCodes.map((c) => recoveryCodeHash(account.id, c)));
+  await queueEmail(emails.securityChanged(account.email, "You made new recovery codes. The earlier ones no longer work."));
+  logger.info({ event: "security.totp.recovery_codes_renewed", actorId: account.id }, "New recovery codes made");
+  return { recoveryCodes };
+}
+
 /** Everything ORKIVA keeps about a person's account, as one file (the UAE PDPL right of access and portability). */
 export async function exportAccountData(sub: string) {
   const account = await store().findById(sub);
@@ -713,7 +1018,8 @@ export async function exportAccountData(sub: string) {
     about: "Your ORKIVA VISION account data. Campaigns, screens and invoices belong to your organization and can be downloaded from those pages.",
     account: {
       id: account.id, name: account.name, email: account.email, status: account.status, emailVerifiedAt: account.emailVerifiedAt,
-      signinCode: needsSignInCode(account, await signInPolicy()), termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
+      signinCode: needsSignInCode(account, await signInPolicy()), authenticatorApp: Boolean(account.totpEnabled),
+      termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
       deletionRequestedAt: account.deletionRequestedAt ?? null,
       marketingEmails: Boolean(account.marketingEmails), marketingEmailsAt: account.marketingEmailsAt ?? null,
     },
@@ -775,7 +1081,7 @@ export async function finishPasswordLink(input: Record<string, unknown>, purpose
   if (hadPassword) await queueEmail(emails.passwordChanged(account.email));
   logger.info({ event: `auth.${purpose}.completed`, actorId: account.id }, "Password set from a one-time link");
   const fresh = (await store().findById(account.id)) ?? { ...account, status: "active" as const };
-  if (needsSignInCode(fresh, await signInPolicy())) return { code: "CODE_REQUIRED", challenge: await startSignInChallenge(fresh) };
+  if (needsSignInCode(fresh, await signInPolicy())) return { code: "CODE_REQUIRED", challenge: await startSignInChallenge(fresh), method: signInMethodOf(fresh) };
   return issueSessionFor(fresh);
 }
 
@@ -931,6 +1237,19 @@ export async function membersWithRole(roles: string[]): Promise<Array<{ email: s
 /** Active people in one organization and their roles there. Never people of another organization. */
 export async function peopleOfOrganization(organizationId: string): Promise<OrganizationPerson[]> {
   return store().peopleOf(organizationId);
+}
+
+/**
+ * Accounts for the Super Admin's list (the route checks the role): 50 a page, searched by name,
+ * email or company, and optionally by status. Never a password, key or recovery code.
+ */
+export async function listAccounts(input: Record<string, unknown>): Promise<{ accounts: AccountListRow[]; total: number; page: number; pages: number }> {
+  const q = text(input.q, 120);
+  const status = input.status === "active" || input.status === "invited" || input.status === "suspended" ? input.status : null;
+  const limit = 50;
+  const page = Math.max(1, Math.min(1000, Number.parseInt(String(input.page ?? "1"), 10) || 1));
+  const { rows, total } = await store().listAccounts({ q, status, limit, offset: (page - 1) * limit });
+  return { accounts: rows, total, page, pages: Math.max(1, Math.ceil(total / limit)) };
 }
 
 /** Every organization with an account. Only for the ORKIVA team's customer list: callers check the team role first. */

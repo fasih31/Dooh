@@ -491,7 +491,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
     if (!listing) throw new GovernanceError(422, "SCREEN_NOT_LISTED", `${screen.name} has no price yet, so it can't be booked`);
     if (listing.paused) throw new GovernanceError(422, "SCREEN_PAUSED", `${screen.name} is not taking bookings right now`);
     const here = countryOr(listing.country);
-    if (country && here !== country) throw new GovernanceError(422, "MIXED_COUNTRIES", "Book screens in one country at a time. Each country has its own currency, VAT and regulator.");
+    if (country && here !== country) throw new GovernanceError(422, "MIXED_COUNTRIES", "Book screens in one country at a time. Each country has its own currency, VAT and ad review.");
     country = here;
     // The owner closed some of these days on the screen's calendar.
     if (blockOverlapping(blocks, id, here, from, to)) throw new GovernanceError(409, "SCREEN_CLOSED", `${screen.name} is closed on some of those days. Pick other dates or another screen.`);

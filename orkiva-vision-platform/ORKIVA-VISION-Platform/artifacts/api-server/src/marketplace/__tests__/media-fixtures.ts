@@ -19,6 +19,11 @@ export type Mp4Options = {
   codec?: string | null;
   rotation?: 0 | 90 | 180 | 270;
   fps?: number;
+  /**
+   * Frame timing rows in milliseconds, as [frames, each frame's length], for a
+   * variable frame rate. Replaces fps when given.
+   */
+  timing?: Array<[number, number]>;
   /** Bytes of fake picture data after the headers. */
   mdat?: number;
   /** Put the movie header after the pictures, as phones often do. */
@@ -26,7 +31,7 @@ export type Mp4Options = {
 };
 
 export function mp4Bytes(options: Mp4Options = {}): Buffer {
-  const { seconds = 8, width = 1920, height = 1080, codec = "avc1", rotation = 0, fps = 25, mdat = 64, moovLast = false } = options;
+  const { seconds = 8, width = 1920, height = 1080, codec = "avc1", rotation = 0, fps = 25, timing, mdat = 64, moovLast = false } = options;
   const scale = 1000;
   const mvhd = Buffer.alloc(100);
   mvhd.writeUInt32BE(scale, 12);
@@ -38,11 +43,12 @@ export function mp4Bytes(options: Mp4Options = {}): Buffer {
   tkhd.writeInt32BE(a, 40); tkhd.writeInt32BE(b, 44); tkhd.writeInt32BE(c, 52); tkhd.writeInt32BE(d, 56); tkhd.writeInt32BE(0x40000000, 72);
   tkhd.writeUInt32BE(width * 65536, 76); tkhd.writeUInt32BE(height * 65536, 80);
 
-  const mediaScale = fps * 100;
+  const mediaScale = timing ? 1000 : Math.round(fps * 100);
   const frames = seconds === null ? 0 : Math.round(seconds * fps);
+  const rows: Array<[number, number]> = timing ?? [[frames, 100]];
   const mdhd = Buffer.alloc(24);
   mdhd.writeUInt32BE(mediaScale, 12);
-  mdhd.writeUInt32BE(frames * 100, 16);
+  mdhd.writeUInt32BE(rows.reduce((sum, [count, delta]) => sum + count * delta, 0), 16);
   const hdlr = Buffer.concat([Buffer.alloc(8), Buffer.from("vide", "latin1"), Buffer.alloc(13)]);
 
   const stbl: Buffer[] = [];
@@ -53,7 +59,8 @@ export function mp4Bytes(options: Mp4Options = {}): Buffer {
     const stsdHead = Buffer.alloc(8); stsdHead.writeUInt32BE(1, 4);
     stbl.push(box("stsd", stsdHead, entry));
   }
-  const stts = Buffer.alloc(16); stts.writeUInt32BE(1, 4); stts.writeUInt32BE(frames, 8); stts.writeUInt32BE(100, 12);
+  const stts = Buffer.alloc(8 + rows.length * 8); stts.writeUInt32BE(rows.length, 4);
+  rows.forEach(([count, delta], i) => { stts.writeUInt32BE(count, 8 + i * 8); stts.writeUInt32BE(delta, 12 + i * 8); });
   stbl.push(box("stts", stts));
 
   const trak = box("trak", box("tkhd", tkhd), box("mdia", box("mdhd", mdhd), box("hdlr", hdlr), box("minf", box("stbl", ...stbl))));

@@ -83,7 +83,9 @@ const verdictText = { clear: 'Looks fine', needs_changes: 'Needs changes', likel
 const verdictTone = { clear: 'text-emerald-500', needs_changes: 'text-amber-500', likely_refused: 'text-destructive' } as const;
 const fmtDay = (local: string) => { const d = new Date(local); return Number.isNaN(d.getTime()) ? local.replace('T', ' ') : fmtDateTime(d, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, 'en-GB'); };
 const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+/** Ad files are sent as base64 and stored whole, so the API takes up to 8 MB (see the API's MAX_MEDIA_BYTES). */
 const MAX_FILE = 8 * 1024 * 1024;
+const megabytes = (bytes: number) => (Math.ceil((bytes / (1024 * 1024)) * 10) / 10).toFixed(1);
 
 // ------------------------------------------------------------------ brands: the AI planner
 
@@ -232,6 +234,10 @@ export function SendAdPage() {
   // Printed billboards show one poster all day: no daily hours, moments or live text, and no video.
   const anyPrinted = (screens.data ?? []).some((s) => picked.includes(s.id) && isPrinted(s.details));
   const anyDigital = (screens.data ?? []).some((s) => picked.includes(s.id) && !isPrinted(s.details));
+  // A video may be no longer than each digital screen's slot: the upload box says the shortest.
+  const slots = (screens.data ?? []).filter((s) => picked.includes(s.id) && !isPrinted(s.details) && (s.details?.spotSeconds ?? 0) > 0).map((s) => s.details.spotSeconds);
+  const shortestSlot = slots.length ? Math.min(...slots) : null;
+  const slotsDiffer = slots.some((n) => n !== shortestSlot);
   const dailyHours = !anyPrinted && hours.start && hours.end ? hours : undefined;
   useEffect(() => {
     if (!picked.length || !from || !to) { setPrice(null); setPriceProblem(''); setOutlook(null); return; }
@@ -267,7 +273,12 @@ export function SendAdPage() {
 
   const choose = (input: File | undefined) => {
     if (!input) return;
-    if (input.size > MAX_FILE) { setError(t('The file is over 8 MB. Use a smaller image or video.')); return; }
+    if (input.size > MAX_FILE) {
+      setError(input.type.startsWith('video/')
+        ? tf("This video is {mb} MB and ad files can be up to 8 MB. Export it again as an H.264 MP4 at the screen's size, at about 4 Mbps for a 15 second ad or 2 Mbps for 30 seconds, and remove the sound, which screens don't play.", { mb: megabytes(input.size) })
+        : tf("This picture is {mb} MB and ad files can be up to 8 MB. Save it as a JPEG or WebP at the screen's size.", { mb: megabytes(input.size) }));
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = String(reader.result);
@@ -487,9 +498,17 @@ export function SendAdPage() {
       <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Add your ad')}</div>
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[14px] text-muted-foreground hover:border-primary/40">
           <Upload size={18} />
-          {file ? <span className="font-semibold text-foreground">{file.name}</span> : fixing ? <span data-testid="fix-keeps-file">{t("Keeping the refused ad's file. Add a new file to replace it.")}</span> : <span>{anyPrinted ? t('Image, up to 8 MB. Printed billboards need a picture.') : t('Image or video, up to 8 MB')}</span>}
+          {file ? <span className="font-semibold text-foreground">{file.name}</span> : fixing ? <span data-testid="fix-keeps-file">{t("Keeping the refused ad's file. Add a new file to replace it.")}</span> : <span>{anyPrinted ? t('PNG, JPEG or WebP picture, up to 8 MB. Printed billboards need a picture.') : t('PNG, JPEG or WebP picture, or MP4 or WebM video, up to 8 MB')}</span>}
           <input type="file" accept={anyPrinted ? 'image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp,video/mp4,video/webm'} className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
         </label>
+        {anyDigital && !anyPrinted && <div className="space-y-1 text-[13px] text-muted-foreground" data-testid="video-requirements">
+          <p>{shortestSlot === null
+            ? t("Videos: H.264, VP8, VP9 or AV1, up to 60 frames a second, and no longer than each screen's slot. Screens play them without sound.")
+            : slotsDiffer
+            ? tf("Videos: H.264, VP8, VP9 or AV1, up to 60 frames a second, and no longer than each screen's slot, {n} seconds on the shortest. Screens play them without sound.", { n: shortestSlot })
+            : tf('Videos: H.264, VP8, VP9 or AV1, up to 60 frames a second, and {n} seconds or shorter, the slot on these screens. Screens play them without sound.', { n: shortestSlot })}</p>
+          <p>{t('A 15 second 1080p H.264 video at about 4 Mbps is under 8 MB.')}</p>
+        </div>}
         {groups.length > 0 && <FitToScreens groups={groups} made={made} fits={fits} onChange={(key, mode) => setFits({ ...fits, [key]: mode })} problem={resizeProblem} />}
         {media?.kind === 'video' && anyDigital && <p className="text-[13px] text-muted-foreground" data-testid="resize-video-note">{t('Videos are sent as they are. Automatic resizing works on pictures.')}</p>}
         <div><span id={`${uid}-name`} className={label}>{t('Name')}</span><input aria-labelledby={`${uid}-name`} className={field} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-testid="input-ad-title" /></div>

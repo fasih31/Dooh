@@ -1,7 +1,7 @@
 import { createHmac, createPublicKey, createVerify, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
 import { logger } from "../lib/logger";
-import { AccountError, provisionOidcAccount, startSignInChallenge } from "./accounts";
+import { AccountError, provisionOidcAccount, signInMethodOf, startSignInChallenge } from "./accounts";
 
 const tenantId = () => process.env["ENTRA_TENANT_ID"]?.trim();
 // On-premises: point OIDC_ISSUER at the organisation's own sign-in server (AD FS, Keycloak, UAE PASS or any
@@ -195,10 +195,12 @@ export async function finishOidc(req: Request, res: Response) {
     if (!email || !sub) throw new Error("Identity profile incomplete");
     const account = await provisionOidcAccount({ sub, email, name });
     if (account.status === "suspended") return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=suspended`);
-    // Microsoft vouches for the person; ORKIVA still asks for the one-time code it emails, as after a password.
+    // Microsoft vouches for the person; ORKIVA still asks for its own second step, as after a password:
+    // the code from their authenticator app when one is on, otherwise a one-time code it emails.
     const challenge = await startSignInChallenge(account);
-    logger.info({ event: "auth.oidc.code_sent", actorId: account.id }, "Microsoft sign-in waiting for the emailed code");
-    return res.redirect(302, `${siteUrl()}/sign-in#orkiva_challenge=${encodeURIComponent(challenge)}&via=oidc`);
+    const app = signInMethodOf(account) === "app";
+    logger.info({ event: "auth.oidc.code_sent", actorId: account.id, secondStep: app ? "authenticator_app" : "email_code" }, "Microsoft sign-in waiting for the second step");
+    return res.redirect(302, `${siteUrl()}/sign-in#orkiva_challenge=${encodeURIComponent(challenge)}&via=oidc${app ? "&method=app" : ""}`);
   } catch (error) {
     if (error instanceof AccountError && error.code === "CODE_LOCKED") return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=locked`);
     if (error instanceof AccountError && error.code === "ACCOUNT_SUSPENDED") return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=suspended`);

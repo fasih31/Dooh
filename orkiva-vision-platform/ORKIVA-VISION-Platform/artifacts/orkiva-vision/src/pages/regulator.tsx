@@ -287,7 +287,7 @@ function LedgerPanel({ entries, titles, screenNames, canVerify }: { entries: Led
       {check.ok ? <CheckCircle2 size={14} className="mt-0.5 text-emerald-600" /> : <AlertTriangle size={14} className="mt-0.5 text-destructive" />}
       {check.ok ? <span>{tf('All {n} entries are intact. Latest fingerprint', { n: check.checked })} <span className="">{check.head.slice(0, 16)}…</span></span> : <span>{tf('The record was changed at entry {seq}: {problem}.', { seq: check.brokenAtSeq ?? '', problem: check.problem ?? '' })}</span>}
     </div>}
-    <p className="mt-2 text-[13px] text-muted-foreground">{t('Tamper-proof: changing an entry breaks the chain.')}</p>
+    <p className="mt-2 text-[13px] text-muted-foreground">{t('Tamper-evident: changing an entry breaks the chain, so the change shows.')}</p>
     {entries.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">{t('No plays recorded yet.')}</p> : <div className="mt-3 max-h-96 overflow-auto">
       <table className="w-full text-start text-[13px]">
         <thead className="sticky top-0 bg-card text-[13px] text-muted-foreground"><tr><th className="py-1.5 pe-3">#</th><th className="pe-3">{t('Played')}</th><th className="pe-3">{t('Screen')}</th><th className="pe-3">{t('Ad')}</th><th className="pe-3">{t('Length')}</th><th>{t('Result')}</th></tr></thead>

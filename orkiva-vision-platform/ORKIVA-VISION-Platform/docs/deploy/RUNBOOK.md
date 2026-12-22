@@ -48,8 +48,9 @@ brought back, and when something looks like an attack.
    - Change `ORKIVA_SESSION_SECRET` to sign everyone out.
    - Change any key that may have been seen: database password, email settings, e-invoice
      provider credentials, signing key.
-   - If one account is involved, reset its password. There is no button yet to switch off a
-     single account, so changing the session secret is the way to end its sessions.
+   - If one account is involved, suspend it: Admin settings, People and access, Suspend. That
+     signs it out everywhere at once and stops every way in (password, links, codes, Microsoft,
+     UAE PASS) until a Super Admin reactivates it. Then reset its password.
 3. Keep the evidence: copy the API logs for the period before they roll over, and take a
    database backup before changing data.
 4. Find out what was reached. The governance ledger and the action log are append-only and show
@@ -59,6 +60,23 @@ brought back, and when something looks like an attack.
    decides this.
 6. After it is fixed, write a short note: what happened, what was reached, what changed so it
    can't happen again.
+
+## Authenticator app sign-in
+
+People can confirm sign-ins with an authenticator app (Settings, Privacy and security) instead of
+an emailed code. Each app key is stored encrypted with `ORKIVA_TOTP_KEY`.
+
+- Set `ORKIVA_TOTP_KEY` once on every live and demo API: 32 random bytes in base64
+  (`openssl rand -base64 32`). Without it the API still starts, but nobody can turn the app on.
+- Keep it with the other secrets and include it in the backup of secrets. Never change it on its
+  own: every existing authenticator app would stop working. People can still sign in with one of
+  their recovery codes, then turn the app off and on again.
+- Database upgrade `0025_authenticator_app` adds the columns it needs. Run it before (or with)
+  the release that brings this feature.
+- Someone who lost their phone and their recovery codes can't sign in. A Super Admin can't see or
+  reset an app key; the way back is support checking who they are, then turning the app off for
+  them directly in the database (set `totp_secret`, `totp_enabled_at`, `totp_last_step` to null and
+  `totp_recovery_hashes` to '{}' for that identity), and noting it in the security record.
 
 ## Who does what
 

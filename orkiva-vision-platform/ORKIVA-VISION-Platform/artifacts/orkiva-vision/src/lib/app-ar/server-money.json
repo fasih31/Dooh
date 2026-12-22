@@ -47,7 +47,7 @@
   "Listings are for screen owners": "قوائم الشاشات مخصصة لمالكي الشاشات",
   "{screen} has no price yet, so it can't be booked": "لم يُحدَّد سعر لـ {screen} بعد، لذا لا يمكن حجزها",
   "{screen} is not taking bookings right now": "{screen} لا تقبل حجوزات حاليًا",
-  "Book screens in one country at a time. Each country has its own currency, VAT and regulator.": "احجز شاشات في دولة واحدة في كل مرة. لكل دولة عملتها وضريبة القيمة المضافة الخاصة بها وجهتها الرقابية.",
+  "Book screens in one country at a time. Each country has its own currency, VAT and ad review.": "احجز شاشات في دولة واحدة في كل مرة. لكل دولة عملتها وضريبتها ومراجعتها للإعلانات.",
   "{screen} is closed on some of those days. Pick other dates or another screen.": "{screen} مغلقة في بعض تلك الأيام. اختر تواريخ أخرى أو شاشة أخرى.",
   "{screen} is a printed billboard, so it shows your poster all day. Clear the daily hours.": "{screen} لوحة إعلانية مطبوعة، لذا تعرض ملصقك طوال اليوم. احذف الساعات اليومية.",
   "{screen} is a printed billboard and takes bookings of at least {n} days": "{screen} لوحة إعلانية مطبوعة، وأقل مدة لحجزها {n} يوم",

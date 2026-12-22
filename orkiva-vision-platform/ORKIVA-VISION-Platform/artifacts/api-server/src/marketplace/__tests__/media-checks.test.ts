@@ -50,7 +50,7 @@ async function listed(name: string, details: Record<string, unknown>) {
 
 test("the probe reads an MP4's length, size, encoding and frame rate, and honours a turned phone video", () => {
   assert.deepEqual(probeVideo(mp4Bytes({ seconds: 8, width: 1920, height: 1080, fps: 25 })), {
-    container: "mp4", seconds: 8, width: 1920, height: 1080, codec: "h264", codecTag: "avc1", framesPerSecond: 25, rotation: 0,
+    container: "mp4", seconds: 8, width: 1920, height: 1080, codec: "h264", codecTag: "avc1", framesPerSecond: 25, frameRateVaries: false, rotation: 0,
   });
   const phone = probeVideo(mp4Bytes({ seconds: 14.5, width: 1920, height: 1080, codec: "hvc1", rotation: 90, fps: 30, moovLast: true }));
   assert.deepEqual([phone.width, phone.height, phone.rotation, phone.codec, phone.seconds, phone.framesPerSecond], [1080, 1920, 90, "hevc", 14.5, 30]);
@@ -66,7 +66,7 @@ test("the probe reads an MP4's length, size, encoding and frame rate, and honour
 
 test("the probe reads a WebM's length, size and encoding", () => {
   assert.deepEqual(probeVideo(webmBytes({ seconds: 6, width: 1080, height: 1920, codec: "V_VP9", fps: 30 })), {
-    container: "webm", seconds: 6, width: 1080, height: 1920, codec: "vp9", codecTag: "V_VP9", framesPerSecond: 30, rotation: 0,
+    container: "webm", seconds: 6, width: 1080, height: 1920, codec: "vp9", codecTag: "V_VP9", framesPerSecond: 30, frameRateVaries: false, rotation: 0,
   });
   assert.equal(probeVideo(webmBytes({ codec: "V_VP8" })).codec, "vp8");
   assert.equal(probeVideo(webmBytes({ codec: "V_AV1", unknownSegment: true })).codec, "av1", "a live recording with no segment size");
@@ -153,6 +153,77 @@ test("a video longer than a screen's slot, in an encoding screens can't play, or
   const sent = await submitAd(brand, { title: "Winter sale", copy: "عرض", dataUrl: dataUrlOf(mp4Bytes({ seconds: 20 }), "video/mp4"), screens: [thirty], validFrom: inDays(2), validTo: inDays(5) });
   assert.equal(sent.status, "waiting");
   assert.equal(sent.data.check.media?.codec, "h264");
+});
+
+test("the probe reads common frame rates and tells a variable frame rate from a steady one", () => {
+  for (const fps of [23.98, 25, 29.97, 30, 50, 59.94, 60, 120]) {
+    assert.equal(probeVideo(mp4Bytes({ fps })).framesPerSecond, fps, `MP4 at ${fps}`);
+    assert.equal(probeVideo(webmBytes({ fps })).framesPerSecond, fps, `WebM at ${fps}`);
+  }
+  // A phone video: frames of 33 and 34 ms, about 30 a second on average.
+  const phone = probeVideo(mp4Bytes({ timing: [[150, 33], [150, 34]] }));
+  assert.equal(phone.frameRateVaries, true);
+  assert.equal(Math.round(phone.framesPerSecond!), 30);
+  // A last frame of its own length doesn't make a steady video variable.
+  assert.equal(probeVideo(mp4Bytes({ timing: [[249, 40], [1, 25]] })).frameRateVaries, false);
+  assert.equal(probeVideo(mp4Bytes({ fps: 25 })).frameRateVaries, false);
+});
+
+test("a video above 60 frames a second, or a steady one under 10, is blocked with the frame rate and what to use", async () => {
+  const screen = await listed("Atrium", { resolution: "1920x1080", spotSeconds: 15 });
+  const words = "Winter sale عرض";
+  const check = (bytes: Buffer, mime = "video/mp4") => checkAd({ screens: [screen], text: words, media: mediaFacts(bytes, mime) });
+
+  for (const fine of [mp4Bytes({ fps: 23.98 }), mp4Bytes({ fps: 25 }), mp4Bytes({ fps: 29.97 }), mp4Bytes({ fps: 50 }), mp4Bytes({ fps: 59.94 }), mp4Bytes({ fps: 60 }), mp4Bytes({ fps: 10 })])
+    assert.equal((await check(fine)).blockedScreens.length, 0, "common frame rates play");
+
+  const fast = await check(mp4Bytes({ fps: 120 }));
+  assert.equal(fast.blockedScreens.length, 1);
+  assert.match(fast.blockedScreens[0]!.reasons[0]!, /^the video's frame rate is 120, more than the 60 frames a second screens can show$/);
+  const high = fast.findings.find((f) => f.id === "video-fps-high")!;
+  assert.equal(high.level, "blocked");
+  assert.equal(high.detail, "Your video's frame rate is 120. The screens and the web player can't show more than 60 frames a second smoothly. Export it again at 25, 30, 50 or 60 frames a second and upload it.");
+  assert.equal((await check(webmBytes({ fps: 90 }), "video/webm")).findings[0]!.id, "video-fps-high", "WebM too");
+  assert.equal((await check(mp4Bytes({ timing: [[600, 8], [600, 9]] }))).findings[0]!.id, "video-fps-high", "a variable rate averaging over 60");
+
+  const slow = await check(mp4Bytes({ fps: 5 }));
+  const low = slow.findings.find((f) => f.id === "video-fps-low")!;
+  assert.equal(low.level, "blocked");
+  assert.equal(low.detail, "Your video's frame rate is 5, under 10 frames a second, so it would look jerky or the file may be damaged. Export it again at 25, 30, 50 or 60 frames a second and upload it.");
+
+  // Not refused on the frame rate alone: a variable rate with a low average (a mostly still screen recording),
+  // and a video whose frame rate can't be read, like a browser recording with no frame length.
+  assert.equal((await check(mp4Bytes({ timing: [[20, 40], [5, 2000]] }))).blockedScreens.length, 0);
+  const noRate = Buffer.from(webmBytes({ fps: 25 }));
+  const marker = noRate.indexOf(Buffer.from([0x23, 0xe3, 0x83]));
+  noRate[marker] = 0xec; noRate[marker + 1] = 0xec; noRate[marker + 2] = 0xec; // turns the frame length into an unknown element
+  const unknownRate = mediaFacts(noRate, "video/webm");
+  assert.deepEqual([unknownRate.framesPerSecond, unknownRate.codec, unknownRate.seconds], [null, "vp9", 8]);
+  assert.equal((await checkAd({ screens: [screen], text: words, media: unknownRate })).blockedScreens.length, 0);
+
+  // Sending refuses it before anything is stored or held, and says what to use.
+  await assert.rejects(
+    submitAd(brand, { title: "Winter sale", copy: "عرض", dataUrl: dataUrlOf(mp4Bytes({ fps: 120 }), "video/mp4"), screens: [screen], validFrom: inDays(2), validTo: inDays(5) }),
+    (error: Error & { code?: string }) => error.code === "AD_FILE_BLOCKED" && /frame rate is 120/.test(error.message) && /25, 30, 50 or 60 frames a second/.test(error.message),
+  );
+  assert.equal((await recordStore().list<Booking>("booking", { limit: "all" })).length, 0, "nothing was held");
+});
+
+test("an ad file over 8 MB is refused before anything is checked or held, with how to make it smaller", async () => {
+  const screen = await listed("Gate", { resolution: "1920x1080", spotSeconds: 15 });
+  const ad = { title: "Winter sale", copy: "عرض", screens: [screen], validFrom: inDays(2), validTo: inDays(5) };
+  const bigVideo = mp4Bytes({ seconds: 15, mdat: 9 * 1024 * 1024 });
+  await assert.rejects(submitAd(brand, { ...ad, dataUrl: dataUrlOf(bigVideo, "video/mp4") }), (error: Error & { code?: string; status?: number }) =>
+    error.code === "CREATIVE_SIZE" && error.status === 413
+    && error.message === "This video is 9.1 MB and ad files can be up to 8 MB. Export it again as an H.264 MP4 at the screen's size, at about 4 Mbps for a 15 second ad or 2 Mbps for 30 seconds, and remove the sound, which screens don't play.");
+  const bigPicture = Buffer.concat([pngBytes(1920, 1080), Buffer.alloc(8 * 1024 * 1024 + 1)]);
+  await assert.rejects(submitAd(brand, { ...ad, dataUrl: dataUrlOf(bigPicture, "image/png") }), (error: Error) =>
+    /^This picture is 8\.1 MB and ad files can be up to 8 MB\. Save it as a JPEG or WebP at the screen's size\.$/.test(error.message));
+  assert.equal((await recordStore().list<Booking>("booking", { limit: "all" })).length, 0, "nothing was held");
+  // Exactly 8 MB still goes.
+  const { refuseAdFileSize } = await import("../../governance/service");
+  assert.doesNotThrow(() => refuseAdFileSize(8 * 1024 * 1024, "video/mp4"));
+  assert.throws(() => refuseAdFileSize(0, "video/mp4"), /The file is empty/);
 });
 
 test("an owner's workflow for trusted brands never lets through a file the screens can't play", async () => {

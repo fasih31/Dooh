@@ -21,5 +21,16 @@
   "{problem} Check the ad again to see the other problems.": "{problem} افحص الإعلان مرة أخرى لترى المشكلات الأخرى.",
   "We couldn't read this video's length or how it was encoded. Export it again as an H.264 MP4 and upload it.": "تعذّرت علينا قراءة مدة هذا الفيديو أو طريقة ترميزه. صدّره مرة أخرى بصيغة MP4 بترميز H.264 ثم ارفعه.",
   "This video is encoded as {codec}, which many browsers can't play. Export it again as an H.264 MP4 and upload it.": "هذا الفيديو مرمّز بصيغة {codec}، ولا تستطيع متصفحات كثيرة تشغيلها. صدّره مرة أخرى بصيغة MP4 بترميز H.264 ثم ارفعه.",
+  "the video's frame rate is {fps}, more than the 60 frames a second screens can show": "معدل إطارات الفيديو {fps}، وهو أعلى من 60 إطارًا في الثانية، وهو أقصى ما تعرضه الشاشات",
+  "Frame rate too high for the screens": "معدل الإطارات أعلى مما تعرضه الشاشات",
+  "Your video's frame rate is {fps}. The screens and the web player can't show more than 60 frames a second smoothly. Export it again at 25, 30, 50 or 60 frames a second and upload it.": "معدل إطارات فيديوك {fps}. لا تستطيع الشاشات ومشغّل الويب عرض أكثر من 60 إطارًا في الثانية بسلاسة. صدّره مرة أخرى بمعدل 25 أو 30 أو 50 أو 60 إطارًا في الثانية ثم ارفعه.",
+  "the video's frame rate is {fps}, too low to play smoothly": "معدل إطارات الفيديو {fps}، وهو منخفض جدًا للتشغيل بسلاسة",
+  "Frame rate too low": "معدل الإطارات منخفض جدًا",
+  "Your video's frame rate is {fps}, under 10 frames a second, so it would look jerky or the file may be damaged. Export it again at 25, 30, 50 or 60 frames a second and upload it.": "معدل إطارات فيديوك {fps}، أي أقل من 10 إطارات في الثانية، لذلك سيظهر متقطعًا أو قد يكون الملف تالفًا. صدّره مرة أخرى بمعدل 25 أو 30 أو 50 أو 60 إطارًا في الثانية ثم ارفعه.",
+  "This video is {mb} MB and ad files can be up to 8 MB. Export it again as an H.264 MP4 at the screen's size, at about 4 Mbps for a 15 second ad or 2 Mbps for 30 seconds, and remove the sound, which screens don't play.": "حجم هذا الفيديو {mb} ميغابايت، والحد الأقصى لملفات الإعلانات 8 ميغابايت. صدّره مرة أخرى بصيغة MP4 بترميز H.264 وبمقاس الشاشة، بمعدل بت يقارب 4 ميغابت في الثانية لإعلان مدته 15 ثانية أو 2 ميغابت في الثانية لإعلان مدته 30 ثانية، واحذف الصوت لأن الشاشات لا تشغّله.",
+  "This picture is {mb} MB and ad files can be up to 8 MB. Save it as a JPEG or WebP at the screen's size.": "حجم هذه الصورة {mb} ميغابايت، والحد الأقصى لملفات الإعلانات 8 ميغابايت. احفظها بصيغة JPEG أو WebP وبمقاس الشاشة.",
+  "The file is over 8 MB, the most an ad file can be. Save a picture as a JPEG or WebP at the screen's size. Export a video as an H.264 MP4 at the screen's size, at about 4 Mbps for a 15 second ad or 2 Mbps for 30 seconds, and remove the sound, which screens don't play.": "حجم الملف أكبر من 8 ميغابايت، وهو الحد الأقصى لملف الإعلان. احفظ الصورة بصيغة JPEG أو WebP وبمقاس الشاشة. وصدّر الفيديو بصيغة MP4 بترميز H.264 وبمقاس الشاشة، بمعدل بت يقارب 4 ميغابت في الثانية لإعلان مدته 15 ثانية أو 2 ميغابت في الثانية لإعلان مدته 30 ثانية، واحذف الصوت لأن الشاشات لا تشغّله.",
+  "The file is empty. Choose it again.": "الملف فارغ. اختره مرة أخرى.",
+  "The upload is too large for this step. Use a smaller file.": "الملف المرفوع كبير جدًا لهذه الخطوة. استخدم ملفًا أصغر.",
   "Not reviewed before its start date": "لم تتم مراجعته قبل تاريخ بدئه"
 }

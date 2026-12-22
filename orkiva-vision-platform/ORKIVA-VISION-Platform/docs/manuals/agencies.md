@@ -1,6 +1,6 @@
 # ORKIVA VISION: Guide for agencies
 
-For: Media agencies. Last updated 19 December 2026.
+For: Media agencies. Last updated 22 December 2026.
 
 Book screens for several clients from one login, keep each client apart, and pay each client's bills.
 
@@ -51,7 +51,7 @@ Questions:
 <a id="approval-pay"></a>
 ## 3. Approval and payment
 
-1. Each booking is approved or refused by the government reviewer of the screens' country.
+1. Each booking is approved or refused by the reviewing authority for the screens' country.
 2. Approved bookings get their own bill in Bills. Pay it before the ad starts; the ad plays only once it is paid.
 3. Refused bookings cost nothing and release their slots.
 
@@ -60,19 +60,19 @@ Go to: [Bills](https://digital.orkiva.io/billing)
 Questions:
 
 - **Does each client booking get its own bill?** Yes. Every approved booking has its own bill in Bills, so you can pay and file each one separately.
-- **Who approves my client's ad?** The government reviewer of the screens' country. Book one country at a time.
+- **Who approves my client's ad?** The reviewing authority for the screens' country. Book one country at a time.
 
 <a id="reports"></a>
 ## 4. Report to clients
 
 1. Open Results for plays, air time and best screens per ad.
-2. The numbers come from the screens' own play records, which can't be edited, so you can share them with clients as proof.
+2. The numbers come from the screens' own play records, kept so that any change shows, so you can share them with clients as proof.
 
 Go to: [Results](https://digital.orkiva.io/results)
 
 Questions:
 
-- **Can I share results with my client?** Yes. Results come from the screens' own play records, which can't be edited. You can also download each ad's exposure log as a CSV.
+- **Can I share results with my client?** Yes. Results come from the screens' own play records, kept so that any change shows. You can also download each ad's exposure log as a CSV.
 - **Can I track visits to the client's website?** Yes. Add the client's website to the ad. Each screen gets its own QR code and short link, and visits carry utm_source=orkiva.
 
 <a id="cancel"></a>

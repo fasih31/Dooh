@@ -52,6 +52,9 @@ services:
         value: "3"
       - key: ORKIVA_SESSION_SECRET
         generateValue: true
+      # Encrypts authenticator app keys. Render's generated value is 32 random bytes in base64.
+      - key: ORKIVA_TOTP_KEY
+        generateValue: true
       - key: ORKIVA_SIGNING_SEED
         generateValue: true
       - key: ORKIVA_ALLOWED_ORIGINS

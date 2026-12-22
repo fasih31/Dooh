@@ -33,7 +33,26 @@ export const SCREEN_OWNER_ROLES = ["Publisher Operations"] as const;
 
 export const ONLINE_WINDOW_MS = 90_000;
 const MAX_APPROVAL_DAYS = 366;
+/**
+ * Ad files, permit files and documents: up to 8 MB. Files come as base64 in a
+ * JSON body, are held whole in memory and are stored in the database, so this
+ * stays small until ad files move to object storage.
+ */
 export const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
+/** How to get a video under the limit: H.264 at the screen's size, at a bitrate that fits, and no sound (screens play ads muted). */
+export const VIDEO_SIZE_FIX = "Export it again as an H.264 MP4 at the screen's size, at about 4 Mbps for a 15 second ad or 2 Mbps for 30 seconds, and remove the sound, which screens don't play.";
+/** The upload came in over the size the server reads, so the file's own size isn't known. */
+export const AD_FILE_TOO_BIG = "The file is over 8 MB, the most an ad file can be. Save a picture as a JPEG or WebP at the screen's size. Export a video as an H.264 MP4 at the screen's size, at about 4 Mbps for a 15 second ad or 2 Mbps for 30 seconds, and remove the sound, which screens don't play.";
+
+/** Refuses an ad file that is empty or over 8 MB, with a plain way to make it smaller. */
+export function refuseAdFileSize(bytes: number, mime: string): void {
+  if (bytes <= 0) throw new GovernanceError(422, "CREATIVE_SIZE", "The file is empty. Choose it again.");
+  if (bytes <= MAX_MEDIA_BYTES) return;
+  const mb = (Math.ceil((bytes / (1024 * 1024)) * 10) / 10).toFixed(1);
+  throw new GovernanceError(413, "CREATIVE_SIZE", mime.startsWith("video/")
+    ? `This video is ${mb} MB and ad files can be up to 8 MB. ${VIDEO_SIZE_FIX}`
+    : `This picture is ${mb} MB and ad files can be up to 8 MB. Save it as a JPEG or WebP at the screen's size.`);
+}
 export const ALLOWED_MIME = new Set(["image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm"]);
 
 export const clean = (value: unknown, max: number): string => (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
@@ -285,7 +304,7 @@ export async function uploadCreative(session: SessionClaims, input: Record<strin
   const mime = match[1]!;
   if (!ALLOWED_MIME.has(mime)) throw new GovernanceError(415, "CREATIVE_TYPE", "Only PNG, JPEG, WebP, MP4 and WebM files can be sent to screens");
   const bytes = Buffer.from(match[2]!.replace(/\s/g, ""), "base64");
-  if (!bytes.length || bytes.length > MAX_MEDIA_BYTES) throw new GovernanceError(413, "CREATIVE_SIZE", "The file must be between 1 byte and 8 MB");
+  refuseAdFileSize(bytes.length, mime);
   if (!contentMatchesType(bytes, mime)) {
     throw new GovernanceError(415, "CREATIVE_CONTENT", "The file's contents don't match its type. Send a real PNG, JPEG, WebP, MP4 or WebM file.");
   }
