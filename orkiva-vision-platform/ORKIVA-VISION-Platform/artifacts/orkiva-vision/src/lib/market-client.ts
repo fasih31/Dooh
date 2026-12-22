@@ -2,6 +2,7 @@ import { getWorkspaceRequestHeaders } from './workspace-context';
 import { rememberPlacesIn } from './place-names';
 import { apiUrl } from './api-url';
 import { fmtDateTime } from './dates';
+import { siteLang, t, tf } from './site-lang';
 
 /** Client for the simple marketplace API (/api/market/...). */
 
@@ -110,24 +111,25 @@ export const views = (value: number) => value.toLocaleString('en-US');
 /** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
 export function describeScreen(d: ScreenDetails | undefined): string {
   if (!d) return '';
+  // In the reader's language: the owner's own building and street stay as typed.
+  const place = [d.building, d.street].filter(Boolean).join(siteLang() === 'ar' ? '، ' : ', ');
+  const size = d.widthM && d.heightM ? tf('{w} × {h} m', { w: d.widthM, h: d.heightM }) : '';
   if (isPrinted(d)) return [
-    [d.building, d.street].filter(Boolean).join(', '),
-    d.widthM && d.heightM ? `${d.widthM} × ${d.heightM} m` : '',
-    'printed billboard', d.lit ? 'lit at night' : '',
-    `${d.minDays ?? 7}+ days`, `${d.leadDays ?? 3} days to put up`,
+    place, size,
+    t('printed billboard'), d.lit ? t('lit at night') : '',
+    tf('{n}+ days', { n: d.minDays ?? 7 }), tf('{n} days to put up', { n: d.leadDays ?? 3 }),
   ].filter(Boolean).join(' · ');
   return [
-    [d.building, d.street].filter(Boolean).join(', '),
-    d.widthM && d.heightM ? `${d.widthM} × ${d.heightM} m` : '',
+    place, size,
     d.resolution ? `${d.resolution.replace('x', ' × ')} px` : '',
-    d.orientation ?? '',
-    d.openHours ? `on ${d.openHours.start} to ${d.openHours.end}` : 'on all day',
-    `${d.spotSeconds}s per play`,
+    d.orientation === 'portrait' ? t('portrait') : d.orientation === 'landscape' ? t('landscape') : '',
+    d.openHours ? tf('on {start} to {end}', { start: d.openHours.start, end: d.openHours.end }) : t('on all day'),
+    tf('{n}s per play', { n: d.spotSeconds }),
   ].filter(Boolean).join(' · ');
 }
 
 export type MediaFacts = { kind: 'image' | 'video' | 'unknown'; width: number | null; height: number | null; seconds: number | null; bytes: number };
-export type FitFinding = { id: string; level: 'blocked' | 'fix' | 'tip'; from: 'owner' | 'screen' | 'country'; title: string; detail: string; screens: Array<{ id: string; name: string }>; matched?: string[] };
+export type FitFinding = { id: string; level: 'blocked' | 'fix' | 'tip'; from: 'owner' | 'screen' | 'country'; title: string; detail: string; screens: Array<{ id: string; name: string; nameAr?: string | null }>; matched?: string[] };
 export type AdCheck = { blockedScreens: Array<{ id: string; name: string; owner: string; reasons: string[] }>; findings: FitFinding[]; media: MediaFacts | null; summary: string };
 export const checkAd = (input: { screens: string[]; title: string; copy: string; media: { kind: 'image' | 'video'; width: number; height: number; seconds?: number } | null; versions?: Array<{ width: number; height: number; screens: string[] }> }) => post<AdCheck>('/api/market/ad-check', input);
 export type TopicId = 'alcohol' | 'gambling' | 'tobacco' | 'pork' | 'revealing' | 'dating' | 'politics-religion' | 'energy-drinks' | 'fast-food' | 'weight-loss' | 'crypto' | 'weapons';

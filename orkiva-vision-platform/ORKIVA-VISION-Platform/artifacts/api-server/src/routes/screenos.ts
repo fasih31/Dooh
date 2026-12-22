@@ -198,7 +198,7 @@ const publisherAssets = [
   },
   {
     id: "asset-001",
-    name: "Marina Promenade — North",
+    name: "Marina Promenade North",
     network: "Marina Media Network",
     occupancy: 81,
     revenue: 84200,
@@ -267,7 +267,7 @@ const edgeNodes = [
   },
   {
     id: "edge-dxb-001",
-    asset: "Marina Promenade — North",
+    asset: "Marina Promenade North",
     cms: "Broadsign connector",
     status: "Healthy",
     heartbeat: "18 sec ago",
@@ -2375,7 +2375,7 @@ router.post("/screenos/ai/plan", async (req, res) => {
       inventory: [
         {
           id: "asset-001",
-          name: "Marina Promenade — North",
+          name: "Marina Promenade North",
           allocation: 40,
           daypart: "18:00–23:00",
           evidence: "Playback + screen health + QR",

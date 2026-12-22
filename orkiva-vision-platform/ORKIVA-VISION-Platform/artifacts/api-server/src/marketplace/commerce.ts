@@ -4,7 +4,7 @@ import { readNearby, type NearbyTag } from "./places";
 import type { SessionClaims } from "../auth/session";
 import { authorizePayment, transferSettlement } from "../integrations/payment-provider";
 import { governanceStore, type ScreenRecord } from "../governance/store";
-import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus, renewalRefused, renewalWaiting } from "../governance/service";
+import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus, renewalRefused, renewalWaiting, seesScreen } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { stampInvoice, type BuyerAddress, type EInvoiceStamp } from "./einvoice";
@@ -931,7 +931,10 @@ export async function marketMap(session: SessionClaims) {
   const listings = new Map(listingRows.map((row) => [row.id, row.data]));
   const nextDay = new Date(at.getTime() + DAY);
   const counts = await loadCounts(at);
+  // A government office sees only the screens in the countries it reviews, as on its other pages.
+  const seen = space === "government" ? await Promise.all(screens.map((screen) => seesScreen(session, screen))) : null;
   const rows = await Promise.all(screens
+      .filter((_screen, index) => !seen || seen[index])
       // Brands only see screens they could book; the rest see every screen they look after.
       .filter((screen) => space !== "owners" || screen.ownerOrganizationId === session.organizationId || listings.get(screen.id))
       .map(async (screen) => {

@@ -6,7 +6,8 @@
 export type City = { name: string; country: "AE" | "SA" | "QA"; lat: number; lng: number; km: number; words: string[] };
 
 export const CITIES: City[] = [
-  { name: "Dubai", country: "AE", lat: 25.13, lng: 55.22, km: 26, words: ["dubai"] },
+  // Well-known Dubai districts too, so a screen without a map point still counts as Dubai.
+  { name: "Dubai", country: "AE", lat: 25.13, lng: 55.22, km: 26, words: ["dubai", "business bay", "jlt", "jbr", "difc", "al wasl", "jumeirah", "al quoz", "deira", "mirdif", "silicon oasis", "expo city", "al barsha", "creek harbour", "city walk", "bluewaters", "motor city", "arabian ranches", "world trade centre"] },
   { name: "Abu Dhabi", country: "AE", lat: 24.45, lng: 54.45, km: 45, words: ["abu dhabi"] },
   { name: "Sharjah", country: "AE", lat: 25.33, lng: 55.42, km: 14, words: ["sharjah"] },
   { name: "Riyadh", country: "SA", lat: 24.75, lng: 46.68, km: 45, words: ["riyadh"] },

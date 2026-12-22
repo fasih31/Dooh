@@ -866,7 +866,7 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
               <small>{t("With ORKIVA")}</small>
               <ol>
                 <li><Target size={16} /> {t("Brand")}</li>
-                <li className="is-platform"><Sparkles size={16} /> {t("ORKIVA")} <em>{RATES.owner}% + {RATES.brand}{t("%, shown on the bill")}</em></li>
+                <li className="is-platform"><Sparkles size={16} /> {t("ORKIVA")} <em><bdi dir="ltr">{RATES.owner}% + {RATES.brand}%</bdi>{t("%, shown on the bill").replace(/^%/, "")}</em></li>
                 <li><Monitor size={16} /> {t("Screen owner")} <em>{t("keeps")} {100 - RATES.owner}%</em></li>
               </ol>
             </div>

@@ -145,7 +145,7 @@
   "Sent as it is": "يُرسل كما هو",
   "and {n} more": "و{n} أخرى",
   "How to fit {shape} screens": "كيفية الملاءمة لشاشات {shape}",
-  "{n} screens: {names}": "{n} شاشة: {names}",
+  "{n} screens: {names}": "الشاشات ({n}): {names}",
   "Views you can expect": "المشاهدات المتوقعة",
   "{amount} per 1000 views": "{amount} لكل 1000 مشاهدة",
   "Up to {n} if no other brand books the free slots.": "حتى {n} إذا لم تحجز علامة تجارية أخرى الفترات المتاحة.",
@@ -350,5 +350,6 @@
   "bottom": "الأسفل",
   "VAT {pct}%": "ضريبة القيمة المضافة {pct}%",
   "I have a new mobile game for teens aged 12 to 17 in Saudi Arabia. Budget 20,000 SAR for 2 weeks, starting next Sunday.": "لدي لعبة جديدة على الجوال للمراهقين من 12 إلى 17 عامًا في السعودية. الميزانية 20,000 SAR لمدة أسبوعين، تبدأ الأحد القادم.",
-  "Still open": "مفتوحة"
+  "Still open": "مفتوحة",
+  "About {n} people a day (estimate)": "نحو {n} شخص يوميًا (تقدير)"
 }

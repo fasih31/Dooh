@@ -79,7 +79,7 @@ function ScreensPanel({ screens, titles }: { screens: ScreenView[]; titles: Map<
   return <section className={card}>
     <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><Monitor size={15} className="text-primary" />{tf('Screens ({n})', { n: screens.length })}</div>
     {screens.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">{t('No screens registered yet.')}</p> : <div className="mt-3 overflow-x-auto">
-      <table className="w-full text-start text-[13px]">
+      <table className="w-full min-w-[640px] text-start text-[13px]">
         <thead className="text-[13px] text-muted-foreground"><tr><th className="py-1.5 pe-3">{t('Screen')}</th><th className="pe-3">{t('Owner')}</th><th className="pe-3">{t('Permit')}</th><th className="pe-3">{t('Status')}</th><th className="pe-3">{t('Approved ads')}</th><th>{t('Playing now')}</th></tr></thead>
         <tbody>{screens.map((screen) => <tr key={screen.id} className="border-t border-border" data-testid={`screen-row-${screen.id}`}>
           <td className="py-2 pe-3"><div className="font-semibold">{placeName(screen.name, screen.nameAr)}</div><div className="text-[13px] text-muted-foreground">{placeLine([screen.area, screen.areaAr], [screen.venue, screen.venueAr], screen.id)}</div></td>
@@ -289,7 +289,7 @@ function LedgerPanel({ entries, titles, screenNames, canVerify }: { entries: Led
     </div>}
     <p className="mt-2 text-[13px] text-muted-foreground">{t('Tamper-evident: changing an entry breaks the chain, so the change shows.')}</p>
     {entries.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">{t('No plays recorded yet.')}</p> : <div className="mt-3 max-h-96 overflow-auto">
-      <table className="w-full text-start text-[13px]">
+      <table className="w-full min-w-[560px] text-start text-[13px]">
         <thead className="sticky top-0 bg-card text-[13px] text-muted-foreground"><tr><th className="py-1.5 pe-3">#</th><th className="pe-3">{t('Played')}</th><th className="pe-3">{t('Screen')}</th><th className="pe-3">{t('Ad')}</th><th className="pe-3">{t('Length')}</th><th>{t('Result')}</th></tr></thead>
         <tbody>{entries.map((entry) => <tr key={entry.seq} className="border-t border-border">
           <td className="py-1.5 pe-3 text-[13px]">{entry.seq}</td>

@@ -1664,9 +1664,9 @@ export function PortalHome({
             </Link>
           </div>
           <div className="hidden grid-cols-4 gap-3 border-b border-border bg-secondary/35 px-4 py-2.5 md:grid">
-            {config.columns.map((column) => (
+            {config.columns.map((column, index) => (
               <span
-                key={column}
+                key={`${index}-${column}`}
                 className="text-[12px] text-muted-foreground"
               >
                 {column}

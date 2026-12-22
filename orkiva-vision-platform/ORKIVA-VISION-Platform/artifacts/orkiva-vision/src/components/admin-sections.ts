@@ -1,6 +1,7 @@
 import { Activity, BadgeCheck, Building2, ClipboardCheck, Gauge, Headphones, HeartPulse, LayoutDashboard, Percent, Settings2, ShieldCheck, Tags, Users, Wallet, Workflow } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
 import type { Space } from '@/lib/market-client';
+import { currentApprovalMode } from '@/lib/approval-authority';
 
 /**
  * The menus inside an area: the ORKIVA team's admin, and a screen owner's
@@ -130,11 +131,16 @@ export function itemActive(location: string, item: SectionItem): boolean {
   return item.exact ? path === item.href : path === item.href || path.startsWith(`${item.href}/`);
 }
 
+/** While ORKIVA Verification is on, the team verifies ads, so the queue is named as in the main menu. */
+function named(item: SectionItem): SectionItem {
+  return item.href === '/approvals-queue' && currentApprovalMode() === 'orkiva' ? { ...item, label: 'Ads to verify', labelAr: 'إعلانات بانتظار التحقق' } : item;
+}
+
 /** The area whose menu this page belongs to, with only the items this portal may open. */
 export function areaFor(space: Space, portal: PortalId | null | undefined, location: string): SectionArea | null {
   for (const area of SECTION_AREAS[space] ?? []) {
     const sections = area.sections
-      .map((section) => ({ ...section, items: section.items.filter((item) => !item.allowed || (portal && item.allowed.includes(portal))) }))
+      .map((section) => ({ ...section, items: section.items.filter((item) => !item.allowed || (portal && item.allowed.includes(portal))).map(named) }))
       .filter((section) => section.items.length > 0);
     if (sections.some((section) => section.items.some((item) => itemActive(location, item)))) return { ...area, sections };
   }

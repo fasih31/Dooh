@@ -138,16 +138,28 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setStatus('anonymous');
       return;
     }
-    try {
-      const data = await readJson(await fetch(apiUrl('/api/auth/session'), { headers: { authorization: `Bearer ${token}` } }));
-      queryClient.clear();
-      setSession(data.session as SessionIdentity);
-      setStatus('authenticated');
-    } catch {
-      storeSessionToken(null);
-      queryClient.clear();
-      setSession(null);
-      setStatus('anonymous');
+    // Only a refused session signs the person out. A busy or briefly unreachable API
+    // (too many requests, a server error, no network) is tried again a few times first.
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const data = await readJson(await fetch(apiUrl('/api/auth/session'), { headers: { authorization: `Bearer ${token}` } }));
+        queryClient.clear();
+        setSession(data.session as SessionIdentity);
+        setStatus('authenticated');
+        return;
+      } catch (error) {
+        const status = (error as { status?: number }).status;
+        const refused = status === 401 || status === 403;
+        if (!refused && attempt < 3) {
+          await new Promise((resolve) => window.setTimeout(resolve, 1500 * (attempt + 1)));
+          continue;
+        }
+        if (refused) storeSessionToken(null);
+        queryClient.clear();
+        setSession(null);
+        setStatus('anonymous');
+        return;
+      }
     }
   }, [queryClient]);
 

@@ -443,7 +443,7 @@ export function SendAdPage() {
                 {describeScreen(s.details) && <span className="line-clamp-2 text-[13px] text-muted-foreground">{describeScreen(s.details)}</span>}
                 <span className="mt-auto flex items-end justify-between gap-2 pt-2">
                   <span className="font-semibold">{aed(s.dailyAed, s.currency)}<span className="font-normal text-muted-foreground"> {t('a day')}{isPrinted(s.details) && s.details.printAed ? ` + ${tf('{amount} for printing', { amount: aed(s.details.printAed, s.currency) })}` : ''}</span></span>
-                  <span className="text-[13px] text-muted-foreground">{tf('{n} people a day', { n: views(s.dailyViews) })}</span>
+                  <span className="text-[13px] text-muted-foreground">{tf('About {n} people a day (estimate)', { n: views(s.dailyViews) })}</span>
                 </span>
               </span>
             </label>;
@@ -546,7 +546,7 @@ export function SendAdPage() {
       <Problem text={error} />
       <button className={`${primary} w-full py-3 text-[14px]`} disabled={busy || !price || blocked.length > 0 || !picked.length} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} {t('Send for approval')}</button>
     </section>}
-    {step < 3 && <div className="sticky bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 rounded-xl border border-border bg-background/95 p-3 backdrop-blur md:bottom-4" data-testid="send-ad-footer">
+    {step < 3 && <div className="sticky bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 rounded-xl border border-border bg-background/95 p-3 backdrop-blur md:bottom-4" data-testid="send-ad-footer" data-sticky-actions>
       {step > 0 && <button type="button" className={quiet} onClick={() => setStep(step - 1)}>{t('Back')}</button>}
       <span className="min-w-0 flex-1 truncate text-[14px] text-muted-foreground">{canNext ? (price ? <>{t('Total so far')} <b className="text-foreground">{aed(price.totalAed, price.currency)}</b></> : (picked.length === 1 ? t('1 screen picked') : tf('{n} screens picked', { n: picked.length }))) : why}</span>
       <button type="button" className={primary} disabled={!canNext} onClick={() => setStep(step + 1)} data-testid="button-next-step">{t('Next')}</button>
@@ -615,7 +615,7 @@ export function FitList({ findings, testId }: { findings: FitFinding[]; testId?:
     {findings.map((finding) => <li key={finding.id} className="rounded-lg border border-border p-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3"><b className="font-semibold">{finding.title}</b><span className={`text-[12px] font-semibold ${levelTone[finding.level]}`}>{t(levelWord[finding.level])}</span></div>
       <p className="mt-0.5 text-muted-foreground">{finding.detail}</p>
-      <p className="mt-0.5 text-muted-foreground">{finding.screens.length === 1 ? finding.screens[0]!.name : `${tf('{n} screens: {names}', { n: finding.screens.length, names: finding.screens.slice(0, 4).map((s) => s.name).join(', ') })}${finding.screens.length > 4 ? '…' : ''}`}{finding.matched?.length ? ` · "${finding.matched.join('", "')}"` : ''}</p>
+      <p className="mt-0.5 text-muted-foreground">{finding.screens.length === 1 ? placeName(finding.screens[0]!.name, finding.screens[0]!.nameAr) : `${tf('{n} screens: {names}', { n: finding.screens.length, names: placeList(finding.screens.slice(0, 4).map((s) => placeName(s.name, s.nameAr))) })}${finding.screens.length > 4 ? '…' : ''}`}{finding.matched?.length ? ` · "${finding.matched.join('", "')}"` : ''}</p>
     </li>)}
   </ul>;
 }
@@ -714,7 +714,11 @@ export function ApprovalsQueuePage() {
   const queue = useLoad(() => listSubmissions(tab).then((r) => r.submissions), [tab]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
+  // A refusal needs a note for the brand: asked for beside the field, before anything is sent.
+  const [needNote, setNeedNote] = useState('');
   const act = async (id: string, decision: 'approve' | 'refuse') => {
+    if (decision === 'refuse' && !(notes[id] ?? '').trim()) { setNeedNote(id); return; }
+    setNeedNote('');
     setBusy(id);
     try { await decide(id, decision, notes[id] ?? ''); await queue.refresh(); } catch (problem) { queue.setError(problem instanceof Error ? problem.message : t('That did not work')); } finally { setBusy(''); }
   };
@@ -731,7 +735,7 @@ export function ApprovalsQueuePage() {
       <div className="space-y-2.5 text-[14px]">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{s.data.title}</h2><span className="text-muted-foreground">{tf('sent by {org}', { org: s.data.submittedBy.organization })} · {when(s.createdAt)}</span></div>
         {s.data.fixOf && <WhatChanged fix={s.data.fixOf} after={{ creativeId: s.data.creativeId, mime: s.data.mime }} preview={(id, mime) => <Preview creativeId={id} mime={mime} />} />}
-        <div className="text-muted-foreground">{t(countryName(s.data.country))} · {tf('{n} screens', { n: s.data.screens.length })} · {tf('from {from} to {to}', { from: when(s.data.validFrom), to: when(s.data.validTo) })}{s.data.dailyHours ? ` · ${tf('{start} to {end} daily', { start: s.data.dailyHours.start, end: s.data.dailyHours.end })}` : ''}</div>
+        <div className="text-muted-foreground">{t(countryName(s.data.country))} · {s.data.screens.length === 1 ? t('1 screen') : tf('{n} screens', { n: s.data.screens.length })} · {tf('from {from} to {to}', { from: when(s.data.validFrom), to: when(s.data.validTo) })}{s.data.dailyHours ? ` · ${tf('{start} to {end} daily', { start: s.data.dailyHours.start, end: s.data.dailyHours.end })}` : ''}</div>
         {s.data.copy && <div>{t('Words on the ad')}: “{s.data.copy}”</div>}
         {s.data.moment && <div data-testid={`moment-${s.id}`}><b>{t('Moment:')}</b> {s.data.moment.description}</div>}
         {s.data.liveLine && <div data-testid={`live-line-${s.id}`}><b>{tf('Live text ({position}):', { position: t(s.data.liveLine.position) })}</b> “{s.data.liveLine.template}”</div>}
@@ -753,7 +757,8 @@ export function ApprovalsQueuePage() {
         </details>}
         <div className="text-[12px] text-muted-foreground">{t(aiLabel(s.data.check.ai))}</div>
         {s.status === 'waiting' ? !canAct ? <div className="text-[13px] text-muted-foreground" data-testid={`waiting-read-only-${s.id}`}>{t('Waiting for review')}</div> : <div className="flex flex-wrap items-center gap-2 pt-1">
-          <input aria-label={t('Note for the brand (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the brand (needed to refuse)')} value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
+          <input aria-label={t('Note for the brand (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the brand (needed to refuse)')} value={notes[s.id] ?? ''} onChange={(e) => { setNotes({ ...notes, [s.id]: e.target.value }); if (needNote === s.id) setNeedNote(''); }} maxLength={400} aria-invalid={needNote === s.id || undefined} autoFocus={needNote === s.id} key={needNote === s.id ? 'note-needed' : 'note'} />
+          {needNote === s.id && <p className="basis-full text-[13px] font-semibold text-destructive" role="alert" data-testid={`refuse-needs-note-${s.id}`}>{t('Say why the ad is refused, so the brand can fix it')}</p>}
           <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} /> {t('Approve')}</button>
           <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')}><XCircle size={14} /> {t('Refuse')}</button>
         </div> : <div className="font-semibold">{s.status === 'approved' ? tf('Approved by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) }) : tf('Refused by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) })}{s.data.decision?.note ? `: ${s.data.decision.note}` : ''}</div>}
@@ -864,7 +869,7 @@ export function EmergencyPage() {
       <div className="grid gap-3 sm:grid-cols-[1fr_180px_160px]">
         <div><span id={`${uid}-headline`} className={label}>{t('Headline (up to 80 characters)')}</span><input aria-labelledby={`${uid}-headline`} className={field} value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} maxLength={80} placeholder={t('Storm warning')} data-testid="input-alert-headline" /></div>
         <div><span id={`${uid}-type`} className={label}>{t('Type')}</span><select aria-labelledby={`${uid}-type`} className={field} value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })}><option value="emergency">{t('Emergency (red)')}</option><option value="warning">{t('Warning (amber)')}</option><option value="information">{t('Information (blue)')}</option></select></div>
-        <div><span id={`${uid}-show-for`} className={label}>{t('Show for')}</span><select aria-labelledby={`${uid}-show-for`} className={field} value={form.minutes} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })}>{[15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{m < 60 ? tf('{n} minutes', { n: m }) : m === 1440 ? t('24 hours') : tf('{n} hours', { n: m / 60 })}</option>)}</select></div>
+        <div><span id={`${uid}-show-for`} className={label}>{t('Show for')}</span><select aria-labelledby={`${uid}-show-for`} className={field} value={form.minutes} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })}>{[15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{m < 60 ? tf('{n} minutes', { n: m }) : m === 1440 ? t('24 hours') : m === 60 ? t('1 hour') : tf('{n} hours', { n: m / 60 })}</option>)}</select></div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div><span id={`${uid}-message`} className={label}>{t('Message in English (up to 280)')}</span><textarea aria-labelledby={`${uid}-message`} className={field} rows={3} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} maxLength={280} data-testid="input-alert-message" /></div>
@@ -878,7 +883,7 @@ export function EmergencyPage() {
       {!confirm
         ? <button className={`${button} bg-destructive text-destructive-foreground`} disabled={!form.headline.trim() || !form.message.trim()} onClick={() => setConfirm(true)} data-testid="button-alert-review"><Siren size={14} /> {t('Review and send')}</button>
         : <div className="flex flex-wrap items-center gap-3 rounded-lg bg-destructive/10 p-3 text-[14px]">
-          <span className="flex-1">{tf('This shows “{headline}” on {where} for {duration}.', { headline: form.headline, where: picked.length ? tf('screens in {areas}', { areas: picked.join(', ') }) : t('every screen'), duration: form.minutes >= 60 ? tf('{n} hours', { n: form.minutes / 60 }) : tf('{n} minutes', { n: form.minutes }) })}</span>
+          <span className="flex-1">{tf('This shows “{headline}” on {where} for {duration}.', { headline: form.headline, where: picked.length ? tf('screens in {areas}', { areas: placeList(picked.map((area) => placeName(area))) }) : t('every screen'), duration: form.minutes === 60 ? t('1 hour') : form.minutes >= 60 ? tf('{n} hours', { n: form.minutes / 60 }) : tf('{n} minutes', { n: form.minutes }) })}</span>
           <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy} onClick={() => void send()} data-testid="button-alert-send">{busy ? <Loader2 size={14} className="animate-spin" /> : <Siren size={14} />} {t('Send now')}</button>
           <button className={quiet} onClick={() => setConfirm(false)}>{t('Cancel')}</button>
         </div>}

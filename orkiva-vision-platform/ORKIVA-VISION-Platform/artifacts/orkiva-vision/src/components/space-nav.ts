@@ -39,8 +39,8 @@ export function reviewerSpaceName(mode: ApprovalMode = currentApprovalMode()) {
 export const spaceNames: Record<Space, { en: string; ar: string; short: string }> = {
   brands: { en: 'Advertisers and agencies', ar: 'المعلنون والوكالات', short: 'Advertise' },
   owners: { en: 'Screen owners', ar: 'أصحاب الشاشات', short: 'My screens' },
-  // Read each time, so the name follows the approval-authority setting once it has loaded.
-  get government() { return reviewerSpaceName(); },
+  // Only government offices are in this space, so it keeps its name in both modes.
+  government: GOVERNMENT_NAME,
   team: { en: 'ORKIVA team', ar: 'فريق ORKIVA', short: 'ORKIVA team' },
 };
 
@@ -111,7 +111,8 @@ export const sharedNavigation: SpaceNavItem[] = [
 
 export function navigationFor(space: Space, portal: PortalId, role: string, homePath: string, mode: ApprovalMode = currentApprovalMode()): SpaceNavItem[] {
   const extra = space === 'team' && mode === 'orkiva' ? verificationNavigation : [];
-  const own = spaceNavigation[space];
+  // While ORKIVA Verification is on, a government office has no queue, live view or emergency messages to open.
+  const own = space === 'government' && mode === 'orkiva' ? [] : spaceNavigation[space];
   return [...own.slice(0, 1), ...extra, ...own.slice(1), ...sharedNavigation]
     .filter((item) => (!item.allowed || item.allowed.includes(portal)) && (!item.roles || item.roles.includes(role)))
     .map((item) => (item.href === HOME ? { ...item, href: homePath } : item))

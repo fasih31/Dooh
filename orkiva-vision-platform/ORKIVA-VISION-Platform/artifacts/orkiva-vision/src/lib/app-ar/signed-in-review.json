@@ -1,0 +1,20 @@
+{
+  "Operator": "مشغّل",
+  "Send your question as a ticket from Help, or press Talk to a person in the help chat (Ask, in the bottom corner) to send the chat as a ticket. The ORKIVA team replies in Help, and you get an email.": "أرسل سؤالك كطلب دعم من صفحة المساعدة، أو اضغط «تحدّث مع شخص» في محادثة المساعدة («اسأل» في الزاوية السفلية) لإرسال المحادثة كطلب دعم. يرد فريق ORKIVA في صفحة المساعدة، ويصلك بريد إلكتروني.",
+  "How do I change or reset my password?": "كيف أغيّر كلمة المرور أو أعيد تعيينها؟",
+  "Sign out, then on the sign-in page press Forgot password and enter your email. Open the link we send within 1 hour and choose a new password of at least 10 characters. Your other devices are signed out.": "سجّل الخروج، ثم اضغط «نسيت كلمة المرور» في صفحة تسجيل الدخول وأدخل بريدك الإلكتروني. افتح الرابط الذي نرسله خلال ساعة واحدة واختر كلمة مرور جديدة من 10 أحرف على الأقل. يُسجَّل خروجك من أجهزتك الأخرى.",
+  "Where is my screen's player key?": "أين مفتاح مشغّل شاشتي؟",
+  "A screen's player key is shown once, when you add the screen (or in the keys file when you add many from a file). Paste it on the screen's player page and press Pair screen. If it's lost, send a ticket from Help.": "يظهر مفتاح مشغّل الشاشة مرة واحدة عند إضافة الشاشة (أو في ملف المفاتيح عند إضافة شاشات كثيرة من ملف). الصقه في صفحة المشغّل على الشاشة واضغط «اربط الشاشة». إن ضاع، أرسل طلب دعم من صفحة المساعدة.",
+  "lit at night": "مضاءة ليلًا",
+  "{n}+ days": "{n} أيام أو أكثر",
+  "{n} days to put up": "{n} أيام للتركيب",
+  "{w} × {h} m": "{w} × {h} متر",
+  "landscape": "أفقية",
+  "portrait": "عمودية",
+  "on {start} to {end}": "تعمل من {start} إلى {end}",
+  "on all day": "تعمل طوال اليوم",
+  "{n}s per play": "{n} ثانية لكل عرض",
+  "Government review is switched off": "مراجعة الجهة الحكومية متوقفة حاليًا",
+  "ORKIVA Verification reviews ads, screen permits and emergency messages for now. Your office can sign in again when the ORKIVA team switches government review back on.": "يتولى التحقق من ORKIVA مراجعة الإعلانات وتصاريح الشاشات ورسائل الطوارئ في الوقت الحالي. يمكن لجهتك تسجيل الدخول مجددًا عندما يعيد فريق ORKIVA تفعيل المراجعة الحكومية.",
+  "Admin dashboard": "لوحة الإدارة"
+}

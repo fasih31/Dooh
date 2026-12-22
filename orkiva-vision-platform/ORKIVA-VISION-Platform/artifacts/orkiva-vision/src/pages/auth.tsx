@@ -386,6 +386,7 @@ export function AuthPage({
             <Link href={lh("/")} className="flex min-h-11 items-center">
               <AuthMark />
             </Link>
+            <div className="flex items-center gap-2 sm:gap-5">
             <Link
               href={lh("/")}
               className="inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-foreground/80 hover:text-foreground"
@@ -399,7 +400,7 @@ export function AuthPage({
                   {t("New to Orkiva Vision?")}{t(" ")}
                   <Link
                     href={lh("/create-account")}
-                    className="ml-1 font-semibold text-accent"
+                    className="ms-1 font-semibold text-accent"
                   >
                     {t("Create account")}
                   </Link>
@@ -409,13 +410,14 @@ export function AuthPage({
                   {t("Already have an account?")}{t(" ")}
                   <Link
                     href={lh("/sign-in")}
-                    className="ml-1 font-semibold text-accent"
+                    className="ms-1 font-semibold text-accent"
                   >
                     {t("Sign in")}
                   </Link>
                 </>
               )}
             </span>
+            </div>
           </div>
           <div className="mx-auto flex w-full max-w-[860px] flex-1 items-center px-5 py-12 sm:px-8">
             {mode === "sign-in" ? (
@@ -662,7 +664,7 @@ export function AuthPage({
                       </div>
                       <Users size={18} className="text-muted-foreground" />
                     </div>
-                    <div className="grid max-h-[530px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-1">
+                    <div className="grid max-h-[530px] grid-cols-1 gap-2 overflow-y-auto pe-1 sm:grid-cols-2 xl:grid-cols-1">
                       {accounts.map((account) => (
                         <button
                           type="button"
@@ -671,7 +673,7 @@ export function AuthPage({
                             setEmail(account.email);
                             setPassword(referencePassword);
                           }}
-                          className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition ${email === account.email ? "border-foreground/25 bg-muted" : "border-border bg-muted/50 hover:border-border hover:bg-muted"}`}
+                          className={`group flex min-w-0 items-center gap-3 rounded-xl border p-3 text-start transition ${email === account.email ? "border-foreground/25 bg-muted" : "border-border bg-muted/50 hover:border-border hover:bg-muted"}`}
                         >
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-[13px] text-muted-foreground">
                             {t(account.name

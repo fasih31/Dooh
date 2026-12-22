@@ -48,6 +48,9 @@ html[dir="rtl"] .pg-auth-page .lucide-arrow-left {
   transform: scaleX(-1);
 }
 
+/* The "today" and "with ORKIVA" chains on the government pages run right to left. */
+html[dir="rtl"] .gv-chain li:not(:last-child)::after { content: "←"; right: auto; left: -10px; }
+
 /* Text and lists that were set to the left. */
 html[dir="rtl"] :is(.pg-site, .pg-auth-page) .sx-steps,
 html[dir="rtl"] :is(.pg-site, .pg-auth-page) .sx-stats,

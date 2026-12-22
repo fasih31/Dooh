@@ -107,10 +107,10 @@ function ScreenCard({ site, onMap }: { site: PublicMarketplaceSite; onMap: () =>
         <ScreenMediaView photos={site.photos} videoUrl={site.videoUrl} name={placeName(site.name, site.nameAr)}
           fallback={<ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={placeList([placeName(site.name, site.nameAr), placeName(site.venue, site.venueAr)])} />} />
         <span className={`ox-chip ${full ? "is-muted" : ""}`}>
-          {full ? "Fully booked" : <><i className="ox-live" aria-hidden /> {t("Free to book")}</>}
+          {full ? t("Fully booked") : <><i className="ox-live" aria-hidden /> {t("Free to book")}</>}
         </span>
         {site.verified && <span className="ox-chip is-right"><ShieldCheck size={12} /> {t("Permit checked")}</span>}
-        <span className="ox-chip is-bottom"><MonitorUp size={12} /> {t(site.orientation)}{t(/\d/.test(site.resolution) ? ` · ${pixels(site.resolution)}` : "")}</span>
+        <span className="ox-chip is-bottom"><MonitorUp size={12} /> {t(site.orientation)}{/\d/.test(site.resolution) ? <> · <bdi dir="ltr">{pixels(site.resolution)}</bdi></> : null}</span>
       </div>
       <div className="ox-card-body">
         <h3>{placeName(site.name, site.nameAr)}</h3>
