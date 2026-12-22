@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "ORKIVA GRID"
+title = "ORKIVA VISION"
 description = "A responsive operating system for intelligent physical advertising, combining AI campaign planning, inventory intelligence, Screen Passports, campaign operations, and evidence-led measurement for advertisers and publishers."
 version = "1.0.0"
 id = "artifacts/orkiva-vision"

@@ -1,0 +1,28 @@
+#!/bin/sh
+# Test site only. SITE_PUBLIC=true opens the site to anyone with the link (still hidden from search engines
+# unless SITE_INDEXABLE=true is also set).
+# Otherwise it writes the site password file from SITE_USER and TEST_PASSWORD (or SITE_PASSWORD), and nginx
+# refuses to start without them, so a private test site is never served without a password.
+set -eu
+if [ -z "${API_UPSTREAM:-}" ] || [ -z "${API_HOST:-}" ]; then
+  echo "Set API_UPSTREAM and API_HOST" >&2
+  exit 1
+fi
+# SITE_INDEXABLE=true (only together with SITE_PUBLIC=true) lets search engines index the site by
+# dropping the X-Robots-Tag "noindex" header. Set it only on the production website, never on demos.
+if [ "${SITE_INDEXABLE:-false}" = "true" ] && [ "${SITE_PUBLIC:-false}" = "true" ]; then
+  sed -i '/X-Robots-Tag "noindex, nofollow"/d' /etc/nginx/conf.d/default.conf
+  echo "Site is indexable: no noindex header"
+fi
+if [ "${SITE_PUBLIC:-false}" = "true" ]; then
+  sed -i 's/^\(\s*\)auth_basic .*;/\1auth_basic off;/' /etc/nginx/conf.d/default.conf
+  echo "Site is public: no site password"
+  exit 0
+fi
+SITE_PASSWORD="${TEST_PASSWORD:-${SITE_PASSWORD:-}}"
+if [ -z "${SITE_USER:-}" ] || [ -z "${SITE_PASSWORD}" ]; then
+  echo "Set SITE_USER and TEST_PASSWORD, or SITE_PUBLIC=true" >&2
+  exit 1
+fi
+printf '%s:%s\n' "$SITE_USER" "$(openssl passwd -apr1 "$SITE_PASSWORD")" > /etc/nginx/.site-password
+chmod 644 /etc/nginx/.site-password

@@ -81,6 +81,9 @@ const privateRoutes = [
 function marketplaceRoutes() {
   return [
     "/send-ad", "/approvals-queue", "/emergency", "/area-reports", "/results", "/pricing-ai", "/screen-health", "/help", "/support-inbox", "/market-map", "/listings", "/billing", "/earnings", "/admin-overview", "/screen-player", "/print-jobs", "/go/",
+    // The admin's own pages and customer management (components/admin-sections.ts).
+    "/admin/customers", "/admin/customers/list", "/admin/money", "/admin/commission", "/admin/pricing", "/admin/company-checks", "/admin/ai-guardrails", "/admin/settings",
+    "/customers", "/customers/list",
   ];
 }
 
@@ -133,6 +136,7 @@ function renderBody(page) {
       parts.push(`<h2 id="${escapeHtml(section.id)}">${escapeHtml(section.title)}</h2>`);
       if (section.intro) parts.push(`<p>${escapeHtml(section.intro)}</p>`);
       parts.push(`<ol>${section.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>`);
+      for (const faq of section.faqs ?? []) parts.push(`<h3>${escapeHtml(faq.q)}</h3><p>${escapeHtml(faq.a)}</p>`);
     }
   } else if (page.enPath === "/guides") {
     parts.push(`<ul>${helpContent.guides.map((item) => `<li><a href="${escapeHtml(link(item.path))}">${escapeHtml(item.title)}</a>: ${escapeHtml(item.summary)}</li>`).join("")}</ul>`);
@@ -157,8 +161,8 @@ function renderRouteHtml(template, page) {
   html = html.replace(/<html[^>]*>/i, ar ? '<html lang="ar" dir="rtl">' : '<html lang="en" dir="ltr">');
   if (ar) {
     html = html.replace(
-      "<noscript>Turn on JavaScript to sign in, book screens and manage your account on ORKIVA GRID.</noscript>",
-      "<noscript>فعّل JavaScript لتسجيل الدخول وحجز الشاشات وإدارة حسابك على ORKIVA GRID.</noscript>",
+      "<noscript>Turn on JavaScript to sign in, book screens and manage your account on ORKIVA VISION.</noscript>",
+      "<noscript>فعّل JavaScript لتسجيل الدخول وحجز الشاشات وإدارة حسابك على ORKIVA VISION.</noscript>",
     );
   }
   html = upsertMeta(html, "property", "og:locale", ar ? "ar_AE" : "en_AE");
@@ -174,7 +178,7 @@ function renderRouteHtml(template, page) {
     "robots",
     "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
   );
-  html = upsertMeta(html, "property", "og:site_name", "ORKIVA GRID");
+  html = upsertMeta(html, "property", "og:site_name", "ORKIVA VISION");
   html = upsertMeta(html, "property", "og:title", page.metaTitle);
   html = upsertMeta(html, "property", "og:description", page.metaDescription);
   html = upsertMeta(html, "property", "og:type", "website");
@@ -200,20 +204,20 @@ function renderRouteHtml(template, page) {
       {
         "@type": "Organization",
         "@id": `${base}/#organization`,
-        name: "ORKIVA GRID",
+        name: "ORKIVA VISION",
         url: base,
         logo: `${base}/pwa-512.png`,
       },
       {
         "@type": "WebSite",
         "@id": `${base}/#website`,
-        name: "ORKIVA GRID",
+        name: "ORKIVA VISION",
         url: base,
         publisher: { "@id": `${base}/#organization` },
       },
       {
         "@type": "SoftwareApplication",
-        name: "ORKIVA GRID",
+        name: "ORKIVA VISION",
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web, PWA",
         url: canonical,
@@ -320,7 +324,7 @@ const htmlWrites = pageEntries.map(async (page) => {
 // rewrites. The app itself performs the anonymous landing/authenticated guard.
 const mobileDirectory = resolve(output, "mobile");
 const mobileHtml = template
-  .replace(/<title>[^<]*<\/title>/i, "<title>ORKIVA GRID Mobile</title>")
+  .replace(/<title>[^<]*<\/title>/i, "<title>ORKIVA VISION Mobile</title>")
   .replace(
     /<meta\s+name=["']robots["'][^>]*>/i,
     '<meta name="robots" content="noindex, nofollow, noarchive" />',
@@ -340,7 +344,7 @@ const protectedRouteEntries = [
   ...marketplaceRoutes(),
 ];
 const privateHtml = template
-  .replace(/<title>[^<]*<\/title>/i, "<title>ORKIVA GRID Workspace</title>")
+  .replace(/<title>[^<]*<\/title>/i, "<title>ORKIVA VISION Workspace</title>")
   .replace(/<meta\s+name=["']robots["'][^>]*>/i, '<meta name="robots" content="noindex, nofollow, noarchive" />');
 const privateWrites = protectedRouteEntries.map(async (route) => {
   const directory = resolve(output, route.slice(1));

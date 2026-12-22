@@ -7,6 +7,7 @@ import {
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, useLoad } from '@/pages/market';
 import { siteLang, t, tf } from '@/lib/site-lang';
+import { useApprovalAuthority } from '@/lib/approval-authority';
 
 /**
  * Workflows: "when this happens, check this, then do this", one page per
@@ -41,6 +42,9 @@ const LOCKED_TEXT: Record<LockedRuleId, [string, string]> = {
   company_checks_owners: ['Screen owners pass a company check before their first payout', 'The ORKIVA team sets this for everyone.'],
   own_company_only: ['Workflows only reach your own company', 'Steps and alerts can name only people in your company.'],
 };
+// While ORKIVA does the reviewing itself, the locked review step says so.
+const lockedText = (id: LockedRuleId, mode: string): [string, string] =>
+  id === 'regulator_review' && mode === 'orkiva' ? ['ORKIVA verification checks every ad', 'No workflow can approve an ad for ORKIVA Verification.'] : LOCKED_TEXT[id];
 const OUTCOME_LABEL: Record<RunOutcome, string> = {
   skipped: 'Conditions not met', done: 'Done', waiting: 'Waiting for sign-off', approved: 'Signed off', declined: 'Declined',
   expired: 'Ran out of time', cancelled: 'Cancelled', error: 'Something failed',
@@ -113,6 +117,7 @@ function sentence(workflow: Pick<Workflow, 'trigger' | 'conditions' | 'actions'>
 // ------------------------------------------------------------------ the page
 
 export function WorkflowsPage() {
+  const { mode } = useApprovalAuthority();
   const view = useLoad(workflowsView);
   const runs = useLoad(workflowRuns);
   const signoffs = useLoad(mySignoffs);
@@ -155,8 +160,8 @@ export function WorkflowsPage() {
             {data.locked.map((rule) => <div key={rule.id} className="flex flex-wrap items-start gap-3 py-3" data-testid={`locked-${rule.id}`}>
               <Lock size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 flex-1 basis-[200px]">
-                <div className="flex flex-wrap items-center gap-2"><b className="text-[14px]">{t(LOCKED_TEXT[rule.id][0])}</b><Pill tone="plain">{t('Built in, locked')}</Pill>{!rule.on && <Pill tone="wait">{t('Switched off by the ORKIVA team')}</Pill>}</div>
-                <p className="mt-0.5 text-[14px] text-muted-foreground">{t(LOCKED_TEXT[rule.id][1])}</p>
+                <div className="flex flex-wrap items-center gap-2"><b className="text-[14px]">{t(lockedText(rule.id, mode)[0])}</b><Pill tone="plain">{t('Built in, locked')}</Pill>{!rule.on && <Pill tone="wait">{t('Switched off by the ORKIVA team')}</Pill>}</div>
+                <p className="mt-0.5 text-[14px] text-muted-foreground">{t(lockedText(rule.id, mode)[1])}</p>
               </div>
             </div>)}
           </div>

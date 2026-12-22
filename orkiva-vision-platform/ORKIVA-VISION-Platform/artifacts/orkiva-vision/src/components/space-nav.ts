@@ -1,9 +1,10 @@
 import {
-  Activity, BarChart3, Bot, CircleDollarSign, ClipboardCheck, Compass, Gauge, Headphones, HeartPulse, Home, Inbox,
+  Activity, BarChart3, Bot, Building2, CircleDollarSign, ClipboardCheck, Compass, Gauge, Headphones, HeartPulse, Home, Inbox,
   Map, Monitor, Palette, Printer, Radio, Send, Settings2, ShieldCheck, Siren, Tags, Target, TrendingUp, Users, Wallet, Workflow, Zap,
 } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
 import type { Space } from '@/lib/market-client';
+import { currentApprovalMode, type ApprovalMode } from '@/lib/approval-authority';
 
 /**
  * One short menu per space. The nine old portals still decide what a person
@@ -27,12 +28,27 @@ export type SpaceNavItem = {
   more?: boolean;
 };
 
+const GOVERNMENT_NAME = { en: 'Government', ar: 'الجهة الحكومية', short: 'Government' };
+const VERIFICATION_NAME = { en: 'ORKIVA Verification', ar: 'التحقق من ORKIVA', short: 'Verification' };
+
+/** The reviewer's space name: "Government", or "ORKIVA Verification" while ORKIVA has switched government review off. */
+export function reviewerSpaceName(mode: ApprovalMode = currentApprovalMode()) {
+  return mode === 'orkiva' ? VERIFICATION_NAME : GOVERNMENT_NAME;
+}
+
 export const spaceNames: Record<Space, { en: string; ar: string; short: string }> = {
   brands: { en: 'Advertisers and agencies', ar: 'المعلنون والوكالات', short: 'Advertise' },
   owners: { en: 'Screen owners', ar: 'أصحاب الشاشات', short: 'My screens' },
-  government: { en: 'Government', ar: 'الجهة الحكومية', short: 'Government' },
+  // Read each time, so the name follows the approval-authority setting once it has loaded.
+  get government() { return reviewerSpaceName(); },
   team: { en: 'ORKIVA team', ar: 'فريق ORKIVA', short: 'ORKIVA team' },
 };
+
+/** While ORKIVA Verification is on, the team's reviewers get the reviewer's pages in their menu. */
+const verificationNavigation: SpaceNavItem[] = [
+  { href: '/approvals-queue', label: 'Ads to verify', labelAr: 'إعلانات بانتظار التحقق', shortAr: 'للتحقق', icon: ClipboardCheck, allowed: ['admin', 'compliance'] },
+  { href: '/emergency', label: 'Emergency messages', labelAr: 'رسائل الطوارئ', shortAr: 'الطوارئ', icon: Siren, allowed: ['admin', 'compliance'], more: true },
+];
 
 const HOME = '__home__';
 const buyers: PortalId[] = ['advertiser', 'agency', 'admin'];
@@ -55,6 +71,8 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/listings', label: 'My screens', labelAr: 'شاشاتي', icon: Monitor, allowed: ['publisher', 'admin'] },
     { href: '/earnings', label: 'Bookings and money', labelAr: 'الحجوزات والأرباح', shortAr: 'الأرباح', icon: Wallet },
     { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', shortAr: 'الحالة', icon: HeartPulse },
+    // The brands that booked your screens: dashboard, list and a page per customer.
+    { href: '/customers', label: 'Customers', labelAr: 'العملاء', icon: Users },
     { href: '/print-jobs', label: 'Print jobs', labelAr: 'أعمال الطباعة', shortAr: 'الطباعة', icon: Printer, more: true },
     { href: '/pricing-ai', label: 'AI pricing', labelAr: 'التسعير الذكي', icon: Tags, more: true },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
@@ -76,6 +94,8 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/print-jobs', label: 'Print jobs', labelAr: 'أعمال الطباعة', shortAr: 'الطباعة', icon: Printer, more: true },
     { href: '/area-reports', label: 'Reports', labelAr: 'التقارير', icon: BarChart3 },
     { href: '/support-inbox', label: 'Support inbox', labelAr: 'صندوق الدعم', shortAr: 'الدعم', icon: Headphones },
+    // Every onboarded company. Its pages carry the admin menu (components/admin-sections.ts).
+    { href: '/admin/customers', label: 'Customers', labelAr: 'العملاء', icon: Building2 },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
     { href: '/listings', label: 'Listings', labelAr: 'القوائم', icon: Compass, more: true },
     { href: '/app/ai-control', label: 'AI settings', labelAr: 'إعدادات الذكاء', icon: Bot, allowed: ['ai-admin', 'admin'], more: true },
@@ -89,8 +109,10 @@ export const sharedNavigation: SpaceNavItem[] = [
   { href: '/settings', label: 'Settings', labelAr: 'الإعدادات', icon: Settings2, more: true },
 ];
 
-export function navigationFor(space: Space, portal: PortalId, role: string, homePath: string): SpaceNavItem[] {
-  return [...spaceNavigation[space], ...sharedNavigation]
+export function navigationFor(space: Space, portal: PortalId, role: string, homePath: string, mode: ApprovalMode = currentApprovalMode()): SpaceNavItem[] {
+  const extra = space === 'team' && mode === 'orkiva' ? verificationNavigation : [];
+  const own = spaceNavigation[space];
+  return [...own.slice(0, 1), ...extra, ...own.slice(1), ...sharedNavigation]
     .filter((item) => (!item.allowed || item.allowed.includes(portal)) && (!item.roles || item.roles.includes(role)))
     .map((item) => (item.href === HOME ? { ...item, href: homePath } : item))
     .filter((item, index, items) => items.findIndex((other) => other.href === item.href) === index);

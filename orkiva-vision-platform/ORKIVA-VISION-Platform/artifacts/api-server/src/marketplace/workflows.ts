@@ -11,8 +11,8 @@ import { spaceOf } from "./spaces";
 import { COUNTRIES, countryOr, type Country } from "./countries";
 import { TOPICS, type AdCheck, type AdCheckFinding } from "./brand-safety";
 import { checkSettings } from "./company-checks";
-import { notifyAdReceived, notifyAdWaiting } from "./notify";
-import { cancelBooking } from "./commerce";
+import { notifyAdReceived, notifyAdWaiting, notifyDecision } from "./notify";
+import { cancelBooking, releaseBooking } from "./commerce";
 import { pacingFor } from "./pacing";
 import * as rules from "./workflow-rules";
 import type { Submission } from "./submissions";
@@ -961,9 +961,26 @@ async function firedBefore(organizationId: string, key: string): Promise<boolean
   return Boolean(legacy?.data.keys?.includes(key));
 }
 
-/** Runs every hour: sign-offs that ran out, bookings about to end, ads falling behind, and the run log trimmed. */
+/** The note an ad gets when the regulator didn't decide it in time. */
+export const NOT_REVIEWED_NOTE = "Not reviewed before its start date";
+/** An ad that starts straight away still gets a working day in the queue before it runs out. */
+const REVIEW_GRACE = 24 * HOUR;
+
+/**
+ * When a waiting ad stops holding its screens: its start date, but never less than a working day
+ * after it reached the regulator, and never later than its end date.
+ */
+export function reviewDeadline(submission: StoredRecord<Submission>): number {
+  const start = Date.parse(submission.data.validFrom);
+  const reached = Date.parse(submission.data.reviewFrom ?? submission.createdAt) + REVIEW_GRACE;
+  const end = Date.parse(submission.data.validTo);
+  const deadline = Math.max(Number.isNaN(start) ? 0 : start, Number.isNaN(reached) ? 0 : reached);
+  return Number.isNaN(end) ? deadline : Math.min(deadline, end);
+}
+
+/** Runs every hour: sign-offs that ran out, ads not reviewed in time, bookings about to end, ads falling behind, and the run log trimmed. */
 export async function runWorkflowSweep(at = new Date()) {
-  const result = { expired: 0, ending: 0, behind: 0 };
+  const result = { expired: 0, unreviewed: 0, ending: 0, behind: 0 };
   const records = recordStore();
   // Held screens never stay held quietly: past its time the ad is cancelled, the screens released and the sender told.
   for (const row of await records.list<Submission>("submission", { statuses: ["signoff"], limit: "all" })) {
@@ -979,6 +996,27 @@ export async function runWorkflowSweep(at = new Date()) {
     await records.put({ ...step, status: "expired", updatedAt: nowIso() });
   }
   if (result.expired) await logAction(SYSTEM, "workflow.signoff.expired", "sweep", { count: result.expired }).catch(() => undefined);
+
+  // An ad the regulator hasn't decided by its start date doesn't hold its screens forever: it is refused
+  // with a plain reason, its screens go back on sale and the brand is told, as with any refusal.
+  for (const row of await records.list<Submission>("submission", { statuses: ["waiting"], limit: "all" })) {
+    if (reviewDeadline(row) > at.getTime()) continue;
+    await withLock(`submission:${row.id}`, async () => {
+      const submission = await records.get<Submission>("submission", row.id);
+      if (submission?.status !== "waiting" || reviewDeadline(submission) > at.getTime()) return;
+      await releaseBooking(submission.data.bookingId);
+      const when = nowIso();
+      const updated: StoredRecord<Submission> = {
+        ...submission, status: "refused", updatedAt: when,
+        data: { ...submission.data, decision: { by: SYSTEM.sub, name: "ORKIVA", at: when, note: NOT_REVIEWED_NOTE } },
+      };
+      await records.put(updated);
+      result.unreviewed += 1;
+      await logAction(SYSTEM, "submission.refused", submission.id, { automatic: true, reason: "not_reviewed_before_start", validFrom: submission.data.validFrom }).catch(() => undefined);
+      await notifyDecision(updated, null, []);
+      await fireDecision(updated);
+    }).catch((error) => logger.warn({ event: "workflow.unreviewed_failed", err: error }, "An ad not reviewed in time could not be ended"));
+  }
 
   const workflows = await records.list<rules.Workflow>("workflow", { statuses: ["on"], limit: "all" });
   const ending = workflows.filter((wf) => wf.data.trigger === "booking_ending");

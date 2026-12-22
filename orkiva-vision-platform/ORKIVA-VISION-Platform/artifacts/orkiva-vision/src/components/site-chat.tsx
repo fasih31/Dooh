@@ -1,46 +1,80 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
-import { ArrowRight, Loader2, MessageCircle, Send, ShieldCheck, X } from "lucide-react";
-import { basePath, lh, siteLang, t } from "@/lib/site-lang";
-import { answerQuestion, isOwnPage, type SupportAnswer } from "@/lib/support-answer";
+import { ArrowRight, Loader2, MessageCircle, Send, ShieldCheck, Headphones, X } from "lucide-react";
+import { basePath, lh, siteLang, t, tf } from "@/lib/site-lang";
+import { answerQuestion, chatLines, chatTranscript, isOwnPage, wantsPerson, type SupportAnswer } from "@/lib/support-answer";
 import { apiUrl } from "@/lib/api-url";
+import { track } from "@/lib/analytics";
 import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
+import { getWorkspaceRequestHeaders, useWorkspace } from "@/lib/workspace-context";
 import "@/site-chat.css";
 
 /**
- * The chat button on every public page. It answers only from the website's own
- * guides (the same answers as the Support page), in the visitor's browser: no
- * outside AI service, nothing sent while they ask. If the guides have no answer,
- * the visitor can send the question to a person from inside the chat; that one
- * message goes to ORKIVA's own contact inbox, after the same human check as the
- * contact form.
+ * The help chat: a button on every public page and inside the app. It answers
+ * from the website's own guides first (the same answers as the Support page),
+ * in the person's browser. Signed in, a question the guides can't answer is
+ * checked against ORKIVA's help articles on the server, which may use AI
+ * grounded only on those articles.
+ *
+ * "Talk to a person" is always there, and is offered when nothing answers or
+ * when someone asks for a human. Signed in, the chat goes to the ORKIVA team
+ * as a support ticket once the person confirms. Otherwise it fills in the
+ * website's contact form with the chat, behind the same human check as the
+ * contact form; the team sees it under Website messages and replies by email.
  */
 
-type Turn = { question: string; answer: SupportAnswer };
-const STORE = "orkiva-site-chat";
-const suggestions = ["How much does it cost?", "How do I book screens?", "How do I list my screen?", "Who approves ads?"];
+type Turn = { question: string; answer: SupportAnswer; person?: boolean };
+type Handoff = "closed" | "open" | "sending" | "sent";
 
-function loadTurns(): Turn[] {
+const suggestions = ["How much does it cost?", "How do I book screens?", "How do I list my screen?", "Who approves ads?"];
+const appSuggestions = ["How do I pay a bill?", "Why is my ad not playing?", "How do I connect my screen?", "Talk to a person"];
+const topics: Array<[string, string]> = [
+  ["booking", "Booking screens"], ["approval", "Ad approval"], ["payment", "Bills and payment"], ["screens", "My screens and player"],
+  ["payout", "Earnings and payouts"], ["account", "Account and sign-in"], ["other", "Something else"],
+];
+/** Pages with their own help, where the floating chat stays out of the way. */
+const NO_CHAT = ["/support", "/help", "/support-inbox"];
+
+function loadTurns(store: string): Turn[] {
   try {
-    const saved = JSON.parse(window.sessionStorage.getItem(STORE) ?? "[]");
+    const saved = JSON.parse(window.sessionStorage.getItem(store) ?? "[]");
     return Array.isArray(saved) ? (saved as Turn[]).slice(-10) : [];
   } catch { return []; }
 }
 
-export function SiteChat() {
+async function postJson<T>(path: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(path), { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error("Your message could not be sent");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : "Your message could not be sent");
+  return data as T;
+}
+
+export function SiteChat({ variant = "site" }: { variant?: "site" | "app" }) {
   const [location] = useLocation();
+  const { status, session } = useWorkspace();
+  const signedIn = status === "authenticated" && Boolean(session);
+  const store = variant === "app" ? "orkiva-app-chat" : "orkiva-site-chat";
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState("");
-  const [turns, setTurns] = useState<Turn[]>(() => (typeof window === "undefined" ? [] : loadTurns()));
-  const [handoff, setHandoff] = useState<"closed" | "open" | "sending" | "sent">("closed");
+  const [turns, setTurns] = useState<Turn[]>(() => (typeof window === "undefined" ? [] : loadTurns(store)));
+  const [thinking, setThinking] = useState(false);
+  const [handoff, setHandoff] = useState<Handoff>("closed");
+  const [ticketId, setTicketId] = useState("");
   const [problem, setProblem] = useState("");
   const input = useRef<HTMLInputElement | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
   const launcher = useRef<HTMLButtonElement | null>(null);
   const [lift, setLift] = useState(0);
 
-  useEffect(() => { try { window.sessionStorage.setItem(STORE, JSON.stringify(turns.slice(-10))); } catch { /* private mode */ } }, [turns]);
-  useEffect(() => { if (open) end.current?.scrollIntoView({ block: "nearest" }); }, [open, turns.length, handoff]);
+  const close = () => { setOpen(false); window.setTimeout(() => launcher.current?.focus(), 0); };
+
+  useEffect(() => { try { window.sessionStorage.setItem(store, JSON.stringify(turns.slice(-10))); } catch { /* private mode */ } }, [turns, store]);
+  useEffect(() => { if (open) end.current?.scrollIntoView({ block: "nearest" }); }, [open, turns.length, handoff, thinking]);
   useEffect(() => {
     if (!open) return;
     window.setTimeout(() => input.current?.focus(), 30);
@@ -67,35 +101,68 @@ export function SiteChat() {
     return () => { watch.disconnect(); window.removeEventListener("resize", measure); };
   }, [location]);
 
-  // The Support page has the same assistant on the page itself.
-  if (basePath(location) === "/support") return null;
-
-  const close = () => { setOpen(false); window.setTimeout(() => launcher.current?.focus(), 0); };
-  const ask = (text: string) => {
-    const clean = text.trim().slice(0, 300);
-    if (!clean) return;
-    setTurns((current) => [...current.slice(-9), { question: clean, answer: answerQuestion(clean, siteLang()) }]);
-    setQuestion("");
-    setHandoff("closed");
+  const bare = basePath(location);
+  const push = (turn: Turn) => setTurns((current) => [...current.slice(-9), turn]);
+  const startHandoff = () => {
+    setHandoff("open");
+    setProblem("");
+    setTicketId("");
+    if (!signedIn) primeHumanCheck("contact");
   };
-  const submit = (event: FormEvent) => { event.preventDefault(); ask(question); };
-  const startHandoff = () => { setHandoff("open"); setProblem(""); primeHumanCheck("contact"); };
 
-  const sendToPerson = async (event: FormEvent<HTMLFormElement>) => {
+  const ask = async (text: string) => {
+    const clean = text.trim().slice(0, 300);
+    if (!clean || thinking) return;
+    setQuestion("");
+    setProblem("");
+    if (wantsPerson(clean)) {
+      push({
+        question: clean, person: true,
+        answer: { found: false, related: [], text: signedIn ? "I can send this chat to the ORKIVA team. A person replies in Help, and you get an email." : "I can pass this chat to the ORKIVA team. A person replies by email." },
+      });
+      startHandoff();
+      return;
+    }
+    setHandoff("closed");
+    const local = answerQuestion(clean, siteLang());
+    if (local.found || !signedIn) { push({ question: clean, answer: local }); return; }
+    // Signed in and the guides have nothing: check ORKIVA's help articles (AI only grounded on them, where it's on).
+    setThinking(true);
+    try {
+      const reply = await postJson<{ answer?: unknown; answered?: unknown }>("/api/market/support/ask", { question: clean }, getWorkspaceRequestHeaders());
+      push(reply.answered === true && typeof reply.answer === "string" && reply.answer.trim()
+        ? { question: clean, answer: { found: true, text: reply.answer.slice(0, 700), related: [], link: { label: "Help", href: "/help" } } }
+        : { question: clean, answer: local });
+    } catch {
+      push({ question: clean, answer: local });
+    } finally {
+      setThinking(false);
+    }
+  };
+  const submit = (event: FormEvent) => { event.preventDefault(); void ask(question); };
+
+  const lastQuestion = [...turns].reverse().find((turn) => !turn.person)?.question ?? turns[turns.length - 1]?.question ?? "";
+  const lines = chatLines(turns);
+
+  /** Signed in: the chat becomes a support ticket the person can follow in Help. */
+  const sendTicket = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const subject = String(form.get("subject") ?? "").trim().slice(0, 120) || t("Question from the help chat");
+    const note = String(form.get("message") ?? "").trim().slice(0, 2000);
+    const category = String(form.get("category") ?? "");
     setHandoff("sending");
     setProblem("");
     try {
-      const response = await fetch(apiUrl("/api/public/contact"), {
-        method: "POST",
-        headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
-        body: JSON.stringify({ ...Object.fromEntries(form.entries()), source: "site-chat", humanCheck: await takeHumanCheck("contact") }),
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.error ?? "Your message could not be sent");
-      }
+      const ticket = await postJson<{ id: string }>("/api/market/tickets", {
+        subject,
+        message: note.length >= 5 ? note : `${t("Sent from the help chat.")} ${lastQuestion}`.trim(),
+        ...(category ? { category } : {}),
+        ...(/^\/(?!\/)[\w\-/]*$/.test(bare) ? { context: { page: bare.slice(0, 120) } } : {}),
+        chat: lines,
+      }, getWorkspaceRequestHeaders());
+      track("support_handoff", { handoff_type: "ticket", form_location: variant === "app" ? "app_chat" : "site_chat" });
+      setTicketId(ticket.id);
       setHandoff("sent");
     } catch (cause) {
       setProblem(t(cause instanceof Error ? cause.message : "Your message could not be sent"));
@@ -103,9 +170,29 @@ export function SiteChat() {
     }
   };
 
-  const lastQuestion = turns[turns.length - 1]?.question ?? "";
+  /** Not signed in: the website's contact form, with the chat filled in. */
+  const sendToPerson = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setHandoff("sending");
+    setProblem("");
+    try {
+      await postJson("/api/public/contact", { ...Object.fromEntries(form.entries()), source: "site-chat", humanCheck: await takeHumanCheck("contact") }, { "idempotency-key": crypto.randomUUID() });
+      track("generate_lead", { lead_type: "contact", form_location: "site_chat" });
+      setHandoff("sent");
+    } catch (cause) {
+      setProblem(t(cause instanceof Error ? cause.message : "Your message could not be sent"));
+      setHandoff("open");
+    }
+  };
+
+  // The Support and Help pages have the same assistant on the page itself, and the team works in its own inbox.
+  if (NO_CHAT.includes(bare)) return null;
+
+  const shownSuggestions = variant === "app" ? appSuggestions : suggestions;
+  const handingOff = handoff === "open" || handoff === "sending";
   return (
-    <div className="sc-root" data-testid="site-chat" style={lift ? { bottom: lift } : undefined}>
+    <div className={`sc-root${variant === "app" ? " is-app" : ""}`} data-testid="site-chat" style={lift ? { bottom: lift } : undefined}>
       {open && (
         <section className="sc-panel" style={lift ? { maxHeight: `calc(100vh - ${lift + 90}px)` } : undefined} role="dialog" aria-modal="false" aria-label={t("Ask ORKIVA")} data-testid="site-chat-panel">
           <header className="sc-head">
@@ -113,14 +200,19 @@ export function SiteChat() {
               <strong>{t("Ask ORKIVA")}</strong>
               <span>{t("Answers from our own guides")}</span>
             </div>
-            <button type="button" className="sc-icon" onClick={close} aria-label={t("Close")} data-testid="site-chat-close"><X size={16} /></button>
+            <div className="sc-head-actions">
+              {!handingOff && handoff !== "sent" && (
+                <button type="button" className="sc-person" onClick={startHandoff} data-testid="site-chat-talk-person"><Headphones size={14} aria-hidden /> {t("Talk to a person")}</button>
+              )}
+              <button type="button" className="sc-icon" onClick={close} aria-label={t("Close")} data-testid="site-chat-close"><X size={16} /></button>
+            </div>
           </header>
           <div className="sc-log" aria-live="polite">
             {turns.length === 0 && (
               <div className="sc-empty">
-                <p>{t("Hi. Ask about booking screens, listing a screen, prices or approvals.")}</p>
+                <p>{t(variant === "app" ? "Hi. Ask about your bookings, bills, screens or account. A person can help if the guides can't." : "Hi. Ask about booking screens, listing a screen, prices or approvals.")}</p>
                 <div className="sc-chips">
-                  {suggestions.map((text) => <button key={text} type="button" onClick={() => ask(t(text))}>{t(text)}</button>)}
+                  {shownSuggestions.map((text) => <button key={text} type="button" onClick={() => void ask(t(text))}>{t(text)}</button>)}
                 </div>
               </div>
             )}
@@ -133,20 +225,45 @@ export function SiteChat() {
                   {turn.answer.link && isOwnPage(turn.answer.link.href) && (
                     <Link className="sc-link" href={lh(turn.answer.link.href)} onClick={() => setOpen(false)}>{t(turn.answer.found ? "Read more: " : "")}{t(turn.answer.link.label)} <ArrowRight size={12} /></Link>
                   )}
-                  {!turn.answer.found && index === turns.length - 1 && handoff === "closed" && (
-                    <button type="button" className="sc-link" onClick={startHandoff} data-testid="site-chat-person">{t("Send this to a person")} <ArrowRight size={12} /></button>
+                  {!turn.answer.found && !turn.person && index === turns.length - 1 && handoff === "closed" && (
+                    <button type="button" className="sc-link" onClick={startHandoff} data-testid="site-chat-person">{t("Talk to a person")} <ArrowRight size={12} /></button>
                   )}
                 </div>
               </div>
             ))}
-            {handoff === "sent" && <p className="sc-note" data-testid="site-chat-sent">{t("Thanks. Our team will reply by email, usually within one working day.")}</p>}
-            {(handoff === "open" || handoff === "sending") && (
+            {thinking && <p className="sc-note is-quiet" role="status"><Loader2 size={13} className="sc-spin" aria-hidden /> {t("Checking the help articles…")}</p>}
+            {handoff === "sent" && (ticketId
+              ? <p className="sc-note" data-testid="site-chat-ticket-sent">{tf("Sent. Your ticket number is {id}. A person replies in Help, and you get an email.", { id: ticketId })} <Link className="sc-link" href="/help" onClick={() => setOpen(false)}>{t("Open Help")} <ArrowRight size={12} /></Link></p>
+              : <p className="sc-note" data-testid="site-chat-sent">{t("Thanks. Our team will reply by email.")}</p>)}
+            {handingOff && signedIn && (
+              <form className="sc-handoff" onSubmit={sendTicket} data-testid="site-chat-ticket">
+                <p>{t("Send this chat to the ORKIVA team as a support request? A person replies in Help, and you get an email. Everyone in your company can see your company's requests, so don't include a password.")}</p>
+                <label className="sc-hidden" htmlFor="site-chat-subject">{t("Subject")}</label>
+                <input id="site-chat-subject" name="subject" required minLength={2} maxLength={120} defaultValue={lastQuestion.slice(0, 120)} placeholder={t("Subject")} />
+                <label className="sc-hidden" htmlFor="site-chat-topic">{t("What is it about?")}</label>
+                <select id="site-chat-topic" name="category" defaultValue="">
+                  <option value="">{t("What is it about?")}</option>
+                  {topics.map(([value, name]) => <option key={value} value={value}>{t(name)}</option>)}
+                </select>
+                <label className="sc-hidden" htmlFor="site-chat-note">{t("Anything to add? (optional)")}</label>
+                <textarea id="site-chat-note" name="message" maxLength={2000} rows={3} placeholder={t("Anything to add? (optional)")} />
+                {lines.length > 0 && <p>{tf("Your chat ({n} messages) is sent with it.", { n: lines.length })}</p>}
+                {problem && <p className="sc-problem" role="alert">{problem}</p>}
+                <div className="sc-row">
+                  <button type="button" className="sc-quiet" onClick={() => setHandoff("closed")}>{t("Cancel")}</button>
+                  <button type="submit" className="sc-send" disabled={handoff === "sending"} data-testid="site-chat-send-ticket">
+                    {handoff === "sending" ? <Loader2 size={14} className="sc-spin" /> : <Send size={14} />} {t("Send to the team")}
+                  </button>
+                </div>
+              </form>
+            )}
+            {handingOff && !signedIn && (
               <form className="sc-handoff" onSubmit={sendToPerson} data-testid="site-chat-handoff">
-                <p>{t("We'll reply by email.")}</p>
-                <input required name="name" minLength={2} maxLength={120} placeholder={t("Your name")} autoComplete="name" />
-                <input required name="email" type="email" maxLength={254} placeholder={t("you@company.com")} autoComplete="email" />
-                <input required name="organization" minLength={2} maxLength={180} placeholder={t("Company name")} autoComplete="organization" />
-                <textarea required name="message" minLength={10} maxLength={2000} defaultValue={lastQuestion} rows={3} />
+                <p>{t("We'll reply by email.")}{lines.length ? ` ${t("Your chat is filled in below. Change it if you like.")}` : ""}</p>
+                <input required name="name" minLength={2} maxLength={120} placeholder={t("Your name")} aria-label={t("Your name")} autoComplete="name" />
+                <input required name="email" type="email" maxLength={254} placeholder={t("you@company.com")} aria-label={t("Email")} autoComplete="email" />
+                <input required name="organization" minLength={2} maxLength={180} placeholder={t("Company name")} aria-label={t("Company name")} autoComplete="organization" />
+                <textarea required name="message" minLength={10} maxLength={4000} defaultValue={lines.length ? chatTranscript(lines, siteLang()) : ""} rows={5} placeholder={t("Your message")} aria-label={t("Your message")} />
                 <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="sc-hidden" />
                 {problem && <p className="sc-problem" role="alert">{problem}</p>}
                 <div className="sc-row">
@@ -162,9 +279,11 @@ export function SiteChat() {
           <form className="sc-form" onSubmit={submit}>
             <label className="sc-hidden" htmlFor="site-chat-question">{t("Your question")}</label>
             <input id="site-chat-question" ref={input} value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={300} placeholder={t("Type your question")} autoComplete="off" data-testid="site-chat-question" />
-            <button type="submit" className="sc-send" disabled={!question.trim()} aria-label={t("Ask")} data-testid="site-chat-ask"><Send size={15} /></button>
+            <button type="submit" className="sc-send" disabled={!question.trim() || thinking} aria-label={t("Ask")} data-testid="site-chat-ask"><Send size={15} /></button>
           </form>
-          <p className="sc-fine"><ShieldCheck size={12} aria-hidden /> {t("Your question stays in your browser. It isn't sent or stored.")}</p>
+          <p className="sc-fine"><ShieldCheck size={12} aria-hidden /> {signedIn
+            ? t("Answers come from our guides first. If they don't have it, your question is checked against ORKIVA's help articles, with AI where it's switched on. Nothing goes to a person until you choose.")
+            : t("Your question stays in your browser. It isn't sent or stored.")}</p>
         </section>
       )}
       <button ref={launcher} type="button" className="sc-launcher" onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} aria-label={open ? t("Close") : t("Ask ORKIVA")} data-testid="site-chat-open">

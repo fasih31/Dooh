@@ -1,4 +1,5 @@
 import type { OutgoingEmail } from "./mailer";
+import { cachedApprovalMode, reviewerName, ReviewerName } from "../marketplace/approval-authority";
 
 /** Which country an email is about. Commerce emails go by their currency, permit and approval emails by the screen. */
 export type EmailCountry = "AE" | "SA" | "QA";
@@ -53,13 +54,13 @@ function render(to: string, subject: string, blocks: Block[], countryCode?: unkn
       html.push(`<table role="presentation" style="border-collapse:collapse;margin:0 0 14px;font-size:14px;color:#1d2133">${block.rows.map(([name, value]) => `<tr><td style="padding:4px 16px 4px 0;color:#6b7083">${escapeHtml(name)}</td><td style="padding:4px 0;font-weight:600">${escapeHtml(value)}</td></tr>`).join("")}</table>`);
     }
   }
-  text.push("", look ? `ORKIVA GRID · ${look.name}` : "ORKIVA GRID", siteUrl());
+  text.push("", look ? `ORKIVA VISION · ${look.name}` : "ORKIVA VISION", siteUrl());
   const stripe = look
     ? `<tr><td style="padding:0;line-height:0;font-size:0"><table role="presentation" width="100%" style="border-collapse:collapse;border-radius:14px 14px 0 0;overflow:hidden"><tr>${look.stripe.map((color) => `<td style="height:5px;background:${color};font-size:0;line-height:0">&nbsp;</td>`).join("")}</tr></table></td></tr>`
     : "";
   const header = look
-    ? `<table role="presentation" width="100%" style="border-collapse:collapse"><tr><td style="font-size:13px;font-weight:800;letter-spacing:.14em;color:#6247f5">ORKIVA GRID</td><td align="right" style="font-size:12px;color:#6b7083">${escapeHtml(look.name)}</td></tr></table>`
-    : "ORKIVA GRID";
+    ? `<table role="presentation" width="100%" style="border-collapse:collapse"><tr><td style="font-size:13px;font-weight:800;letter-spacing:.14em;color:#6247f5">ORKIVA VISION</td><td align="right" style="font-size:12px;color:#6b7083">${escapeHtml(look.name)}</td></tr></table>`
+    : "ORKIVA VISION";
   const body = `<!doctype html><html><body style="margin:0;background:#f3f4f8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
 <table role="presentation" width="100%" style="padding:28px 12px"><tr><td align="center">
 <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:14px;border-collapse:separate">
@@ -75,16 +76,16 @@ const aed = (value: number, currency = "AED") => `${/^[A-Z]{3}$/.test(currency) 
 
 export const emails = {
   verify(to: string, name: string, token: string) {
-    return render(to, "Confirm your email for ORKIVA GRID", [
+    return render(to, "Confirm your email for ORKIVA VISION", [
       { text: `Hi ${oneLine(name, 60)},` },
-      { text: "Confirm your email address to finish creating your ORKIVA GRID account." },
+      { text: "Confirm your email address to finish creating your ORKIVA VISION account." },
       { button: "Confirm my email", href: `${siteUrl()}/auth/verify-email#token=${token}` },
       { small: "This link works once and expires in 24 hours. If you didn't sign up, you can ignore this email." },
     ]);
   },
   alreadyRegistered(to: string) {
     return render(to, "Someone tried to sign up with your email", [
-      { text: "Someone tried to create an ORKIVA GRID account with this email address, but you already have one." },
+      { text: "Someone tried to create an ORKIVA VISION account with this email address, but you already have one." },
       { button: "Sign in", href: `${siteUrl()}/sign-in` },
       { text: "If you forgot your password, you can set a new one." },
       { button: "Reset my password", href: `${siteUrl()}/auth/forgot-password` },
@@ -94,31 +95,31 @@ export const emails = {
   welcome(to: string, name: string, accountType: string) {
     const next = accountType === "publisher"
       ? "Add your screens, set a price per day, and brands can start booking them."
-      : "Pick screens on the map, upload your ad, and it goes to the government for approval.";
-    return render(to, "Welcome to ORKIVA GRID", [
+      : `Pick screens on the map, upload your ad, and it goes to ${reviewerName()} for approval.`;
+    return render(to, "Welcome to ORKIVA VISION", [
       { text: `Hi ${oneLine(name, 60)}, your account is ready.` },
       { text: next },
-      { button: "Open ORKIVA GRID", href: `${siteUrl()}/sign-in` },
+      { button: "Open ORKIVA VISION", href: `${siteUrl()}/sign-in` },
     ]);
   },
   reset(to: string, token: string) {
-    return render(to, "Reset your ORKIVA GRID password", [
+    return render(to, "Reset your ORKIVA VISION password", [
       { text: "Use this link to choose a new password." },
       { button: "Choose a new password", href: `${siteUrl()}/auth/reset-password#token=${token}` },
       { small: "This link works once and expires in 1 hour. If you didn't ask for it, ignore this email and your password stays the same." },
     ]);
   },
   passwordChanged(to: string) {
-    return render(to, "Your ORKIVA GRID password was changed", [
+    return render(to, "Your ORKIVA VISION password was changed", [
       { text: "Your password was just changed, and every device that was signed in has been signed out." },
       { text: "If you didn't do this, reset your password straight away and contact ORKIVA support." },
       { button: "Reset my password", href: `${siteUrl()}/auth/forgot-password` },
     ]);
   },
   invite(to: string, name: string, roleLabel: string, organizationName: string, invitedBy: string, token: string) {
-    return render(to, `You're invited to ORKIVA GRID`, [
+    return render(to, `You're invited to ORKIVA VISION`, [
       { text: `Hi ${oneLine(name, 60)},` },
-      { text: `${oneLine(invitedBy, 60)} invited you to ORKIVA GRID as ${roleLabel} for ${oneLine(organizationName, 80)}.` },
+      { text: `${oneLine(invitedBy, 60)} invited you to ORKIVA VISION as ${roleLabel} for ${oneLine(organizationName, 80)}.` },
       { button: "Set my password", href: `${siteUrl()}/auth/accept-invite#token=${token}` },
       { small: "This link works once and expires in 7 days." },
     ]);
@@ -154,11 +155,11 @@ export const emails = {
   permitDecided(to: string, screen: string, accepted: boolean, note: string, country?: EmailCountry) {
     return render(to, accepted ? `Permit accepted: ${oneLine(screen, 80)}` : `Permit not accepted: ${oneLine(screen, 80)}`, accepted
       ? [
-        { text: `The government accepted the permit for "${oneLine(screen, 80)}". Brands can now book it.` },
+        { text: `${ReviewerName()} accepted the permit for "${oneLine(screen, 80)}". Brands can now book it.` },
         { button: "See your screens", href: `${siteUrl()}/listings` },
       ]
       : [
-        { text: `The government did not accept the permit for "${oneLine(screen, 80)}", so brands can't book it yet.` },
+        { text: `${ReviewerName()} did not accept the permit for "${oneLine(screen, 80)}", so brands can't book it yet.` },
         { rows: [["Reason given", oneLine(note, 400)]] },
         { text: "Correct the permit number or expiry date and it will be checked again." },
         { button: "Fix the permit", href: `${siteUrl()}/listings` },
@@ -169,7 +170,7 @@ export const emails = {
     return render(to, `Permit ends ${left}: ${oneLine(screen, 80)}`, [
       { text: `The permit for "${oneLine(screen, 80)}" ends ${left}, on ${expiresOn}. After that, brands can't book the screen and new ads can't be approved for it.` },
       ...(adsAfter > 0 ? [{ text: `${adsAfter} booked ${adsAfter === 1 ? "ad runs" : "ads run"} past that date. Renew the permit to keep ${adsAfter === 1 ? "it" : "them"} playing.` }] : []),
-      { text: "Add the new permit number, expiry date and document. The government checks it again." },
+      { text: `Add the new permit number, expiry date and document. ${ReviewerName()} checks it again.` },
       { button: "Renew the permit", href: `${siteUrl()}/listings` },
     ], country);
   },
@@ -215,7 +216,7 @@ export const emails = {
   },
   adReceived(to: string, title: string, screens: string[], from: string, toDate: string, totalAed: number, currency = "AED") {
     return render(to, `Order received: ${oneLine(title, 80)}`, [
-      { text: `We received your ad "${oneLine(title, 80)}". The screens are held for you while the government reviews it.` },
+      { text: `We received your ad "${oneLine(title, 80)}". The screens are held for you while ${reviewerName()} reviews it.` },
       { rows: [["Screens", screens.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`], ["Total with VAT if approved", aed(totalAed, currency)]] },
       { text: "You pay nothing unless it's approved. You can cancel it until it starts, as long as it isn't paid yet." },
       { button: "See your ads", href: `${siteUrl()}/campaigns` },
@@ -236,13 +237,20 @@ export const emails = {
   },
   adApproved(to: string, title: string, invoice?: { id: string; totalAed: number; currency?: string }) {
     return render(to, `Approved: ${oneLine(title, 80)}`, [
-      { text: `Your ad "${oneLine(title, 80)}" was approved by the government.` },
+      { text: `Your ad "${oneLine(title, 80)}" was approved by ${reviewerName()}.` },
       ...(invoice ? [
         { rows: [["Invoice", invoice.id], ["Total with VAT", aed(invoice.totalAed, invoice.currency)]] as Array<[string, string]> },
         { text: "Your ad plays only after the invoice is paid. Pay before the start date so it starts on time." },
         { button: "Pay the invoice", href: `${siteUrl()}/billing` },
       ] : [{ button: "See your ads", href: `${siteUrl()}/campaigns` }]),
     ], countryOfCurrency(invoice?.currency));
+  },
+  adNotReviewed(to: string, title: string) {
+    return render(to, `Not reviewed in time: ${oneLine(title, 80)}`, [
+      { text: `Your ad "${oneLine(title, 80)}" waited too long for ${reviewerName()}, so it was cancelled and the screens you picked were released.` },
+      { text: "You haven't been charged. You can send it again with new dates." },
+      { button: "See your ads", href: `${siteUrl()}/campaigns` },
+    ]);
   },
   adRefused(to: string, title: string, note: string) {
     return render(to, `Not approved: ${oneLine(title, 80)}`, [
@@ -295,14 +303,14 @@ export const emails = {
     ], countryOfCurrency(currency));
   },
   securityChanged(to: string, what: string) {
-    return render(to, "A security setting on your ORKIVA GRID account changed", [
+    return render(to, "A security setting on your ORKIVA VISION account changed", [
       { text: oneLine(what, 200) },
       { text: "If you didn't do this, reset your password straight away and contact ORKIVA support." },
       { button: "Reset my password", href: `${siteUrl()}/auth/forgot-password` },
     ]);
   },
   deletionRequested(to: string) {
-    return render(to, "We received your request to delete your ORKIVA GRID account", [
+    return render(to, "We received your request to delete your ORKIVA VISION account", [
       { text: "You asked us to delete your account and the personal data we hold about you. Every device has been signed out." },
       { text: "The ORKIVA team will finish the deletion within 30 days and email you when it's done. Invoices and the approval record are kept for as long as the law asks, without your contact details where we can." },
       { small: "If you didn't ask for this, reply to this email or contact ORKIVA support straight away." },
@@ -310,7 +318,7 @@ export const emails = {
   },
   deletionWaiting(to: string, accountId: string) {
     return render(to, "Account deletion request to process", [
-      { text: "A person asked for their ORKIVA GRID account and personal data to be deleted. Their sessions have already ended." },
+      { text: "A person asked for their ORKIVA VISION account and personal data to be deleted. Their sessions have already ended." },
       { rows: [["Account", oneLine(accountId, 80)]] },
       { text: "Finish it within 30 days, keep what the law requires, and email the person when it's done." },
     ]);
@@ -318,6 +326,40 @@ export const emails = {
   ticketReply(to: string, subject: string, reply: string) {
     return render(to, `Reply from ORKIVA support: ${oneLine(subject, 80)}`, [
       { text: oneLine(reply, 1200) },
+      { button: "Open your support requests", href: `${siteUrl()}/help` },
+    ]);
+  },
+  /** To the ORKIVA team: a new support ticket. */
+  ticketOpened(to: string, ticketId: string, subject: string, organization: string, requester: string, message: string, context?: { page?: string; ref?: string }, chatLines = 0) {
+    const rows: Array<[string, string]> = [["Ticket", oneLine(ticketId, 40)], ["Company", oneLine(organization, 120)], ["From", oneLine(requester, 80)]];
+    if (context?.page) rows.push(["Asked from", oneLine(context.page, 120)]);
+    if (context?.ref) rows.push(["About", oneLine(context.ref, 60)]);
+    if (chatLines > 0) rows.push(["Help chat", `${chatLines} ${chatLines === 1 ? "message" : "messages"} before this ticket, in the support inbox`]);
+    return render(to, `New support ticket: ${oneLine(subject, 80)}`, [
+      { rows },
+      { text: oneLine(message, 1200) },
+      { button: "Open the support inbox", href: `${siteUrl()}/support-inbox` },
+    ]);
+  },
+  /** To the ORKIVA team: the person who asked wrote again, or reopened their ticket. */
+  ticketCustomerMessage(to: string, ticketId: string, subject: string, organization: string, requester: string, message: string, reopened: boolean) {
+    return render(to, `${reopened ? "Ticket reopened" : "New reply"}: ${oneLine(subject, 80)}`, [
+      { rows: [["Ticket", oneLine(ticketId, 40)], ["Company", oneLine(organization, 120)], ["From", oneLine(requester, 80)]] },
+      ...(reopened ? [{ text: "The customer reopened this ticket." }] : []),
+      ...(message ? [{ text: oneLine(message, 1200) }] : []),
+      { button: "Open the support inbox", href: `${siteUrl()}/support-inbox` },
+    ]);
+  },
+  /** To the person who asked: the team moved their ticket along. */
+  ticketStatus(to: string, subject: string, status: string) {
+    const line = status === "in_progress" ? "The ORKIVA team is working on your support request."
+      : status === "resolved" ? "The ORKIVA team marked your support request as resolved. If something is still wrong, reopen it in Help and tell us what's left."
+      : status === "closed" ? "Your support request is closed. You can still read it in Help, and send a new one any time."
+      : status === "open" ? "Your support request is open again. The ORKIVA team will reply in Help."
+      : null;
+    if (!line) return null;
+    return render(to, `Your support request: ${oneLine(subject, 80)}`, [
+      { text: line },
       { button: "Open your support requests", href: `${siteUrl()}/help` },
     ]);
   },
@@ -343,7 +385,7 @@ export const emails = {
       ? "Nobody signed it off in time, so it was cancelled."
       : byOrkiva ? "The ORKIVA team didn't clear it, so it was cancelled." : "Your team didn't sign it off, so it was cancelled.";
     return render(to, `Not sent on: ${oneLine(title, 80)}`, [
-      { text: `"${oneLine(title, 80)}" didn't go to the regulator. ${what}` },
+      { text: `"${oneLine(title, 80)}" didn't go to ${cachedApprovalMode() === "orkiva" ? "ORKIVA Verification" : "the regulator"}. ${what}` },
       ...(note ? [{ rows: [["Note", oneLine(note, 300)]] as Array<[string, string]> }] : []),
       { text: "The screens were released and nothing was charged. You can change the ad and send it again." },
       { button: "See your ads", href: `${siteUrl()}/campaigns` },
@@ -352,7 +394,7 @@ export const emails = {
   emailTest(to: string, name: string) {
     return render(to, "ORKIVA email test", [
       { text: `Hi ${oneLine(name, 60)},` },
-      { text: "Email is working. ORKIVA GRID can now send sign-up, password and notice emails." },
+      { text: "Email is working. ORKIVA VISION can now send sign-up, password and notice emails." },
       { small: "You asked for this test on the admin page. You don't need to do anything." },
     ]);
   },

@@ -39,8 +39,12 @@ import {
 import { Link, useLocation } from "wouter";
 import { useWorkspace, type PortalId } from "@/lib/workspace-context";
 import { AskOrkiva } from "@/components/ask-orkiva";
+import { SiteChat } from "@/components/site-chat";
 import { navigationFor, spaceNames } from "@/components/space-nav";
+import { SectionFrame } from "@/components/section-shell";
 import { spaceOf } from "@/lib/market-client";
+import { BrandMark } from "@/components/brand-mark";
+import { useApprovalAuthority } from "@/lib/approval-authority";
 
 type NavItem = {
   more?: boolean;
@@ -81,14 +85,8 @@ const workspaceManagerRoles = new Set([
 
 function Logo({ href }: { href: string }) {
   return (
-    <Link href={href} className="flex min-h-10 items-center gap-2.5">
-      <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground">
-        <span className="absolute h-4 w-4 rounded-full border border-current" />
-        <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      </span>
-      <span className="text-[15px] font-semibold tracking-[-.02em] text-sidebar-foreground">
-        Orkiva <span className="font-normal text-sidebar-foreground/50">Grid</span>
-      </span>
+    <Link href={href} className="flex min-h-10 items-center">
+      <BrandMark markClassName="bg-sidebar-primary text-sidebar-primary-foreground" textClassName="text-sidebar-foreground" subClassName="text-sidebar-foreground/50" />
     </Link>
   );
 }
@@ -139,9 +137,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const space = session ? spaceOf(session) : "brands";
   const spaceLabel = language === "ar" ? spaceNames[space].ar : spaceNames[space].en;
   const [askOpen, setAskOpen] = useState(false);
+  const { mode } = useApprovalAuthority();
   const nav = useMemo<NavItem[]>(() => {
     if (!portal || !session) return [];
-    return navigationFor(space, portal, session.role, session.homePath).map((item) => ({
+    return navigationFor(space, portal, session.role, session.homePath, mode).map((item) => ({
       href: item.href,
       label: language === "ar" ? item.labelAr : item.label,
       short: language === "ar" ? item.shortAr : item.short,
@@ -149,7 +148,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
       exact: item.exact,
       more: item.more,
     }));
-  }, [portal, session, space, language]);
+  }, [portal, session, space, language, mode]);
   const rtl = language === "ar";
   const closeAsk = useCallback(() => setAskOpen(false), []);
   const isPlatformOwner = portal === "admin";
@@ -399,7 +398,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
         <main className="grid-shell min-h-[calc(100dvh-56px)] px-5 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-10 md:py-10 md:pb-12">
           <TermsUpdateBanner />
           {/* Keyed by language, so the page redraws in the new language when it's switched. */}
-          <Fragment key={language}><BidiFix on={language === "ar"}>{children}</BidiFix></Fragment>
+          {/* Pages listed in components/admin-sections.ts get their area's own menu beside them. */}
+          <Fragment key={language}><BidiFix on={language === "ar"}><SectionFrame space={space} portal={portal}>{children}</SectionFrame></BidiFix></Fragment>
         </main>
       </div>
       <nav aria-label={t("Main")} className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-5 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
@@ -426,6 +426,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
         </button>
       </nav>
       <AskOrkiva open={askOpen} onClose={closeAsk} space={space} rtl={rtl} />
+      {/* The help chat, with a way to a person. The ORKIVA team answers tickets in its own inbox, so it has none. */}
+      {session && space !== "team" && <SiteChat key={language} variant="app" />}
       {profileOpen && (
         <div
           className="fixed inset-0 z-[75] flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm"

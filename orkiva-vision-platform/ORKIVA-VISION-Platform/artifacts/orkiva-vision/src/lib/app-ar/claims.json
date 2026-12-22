@@ -1,0 +1,19 @@
+{
+  "from a people counter the owner fitted": "من عدّاد أشخاص ركّبه المالك",
+  "the owner's own figure": "رقم المالك نفسه",
+  "ORKIVA estimate from the type of venue": "تقدير ORKIVA بحسب نوع المكان",
+  "Estimated views": "المشاهدات التقديرية",
+  "Estimates, not measured. ORKIVA does not count the people who see a screen: these figures come from the type of venue and its usual busy hours, or from the owner.": "هذه تقديرات وليست قياسًا. لا تحسب ORKIVA الأشخاص الذين يرون الشاشة: تأتي هذه الأرقام من نوع المكان وساعات ازدحامه المعتادة، أو من المالك.",
+  "Usually busiest hours on your screens (estimate):": "الساعات الأكثر ازدحامًا عادةً على شاشاتك (تقدير):",
+  "Where and when it played": "أين ومتى عُرض",
+  "People passing a day (estimate)": "المارّة يوميًا (تقدير)",
+  "From your own people counter: {views} a day over {days} days.": "من عدّاد الأشخاص الخاص بك: {views} يوميًا على مدى {days} أيام.",
+  "Leave it empty to use our estimate from the type of venue. Nobody counts the people who see a screen.": "اتركه فارغًا لنستخدم تقديرنا بحسب نوع المكان. لا أحد يحسب الأشخاص الذين يرون الشاشة.",
+  "Air time played": "وقت العرض المنفَّذ",
+  "Of the air time booked so far": "من وقت العرض المحجوز حتى الآن",
+  "Pacing compares the air time each screen has reported playing with the air time booked so far. Nobody counts viewers.": "تقارن المتابعة وقت العرض الذي أبلغت عنه كل شاشة بوقت العرض المحجوز حتى الآن. لا أحد يحسب المشاهدين.",
+  "Pause screens that play under half their booked air time, automatically. We check every 6 hours, never before day 2, and always keep one screen playing.": "أوقف تلقائيًا الشاشات التي تعرض أقل من نصف وقت العرض المحجوز لها. نتحقق كل 6 ساعات، ولا نبدأ قبل اليوم الثاني، ونُبقي دائمًا شاشة واحدة تعرض الإعلان.",
+  "Estimated people reached": "الأشخاص الذين يُقدَّر الوصول إليهم",
+  "Average per 1,000 estimated views": "المتوسط لكل 1000 مشاهدة تقديرية",
+  "ORKIVA rules, on-platform": "قواعد ORKIVA، داخل المنصة"
+}

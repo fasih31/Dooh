@@ -2,7 +2,8 @@ import { inflateSync } from "node:zlib";
 import { arabicOf } from "../marketplace/place-names";
 import type { SessionClaims } from "../auth/session";
 import { COUNTRIES } from "../marketplace/countries";
-import { canSeeAllScreens, clean, GovernanceError, permitStatus, readPermitFile, renewalWaiting, REGULATOR_ROLES, reviewsCountry, uaeToday } from "./service";
+import { canSeeAllScreens, clean, GovernanceError, permitStatus, readPermitFile, renewalWaiting, reviewsCountry, uaeToday } from "./service";
+import { canReview, isRegulatorSession } from "../marketplace/approval-authority";
 import { governanceStore, type PermitFile, type PermitFileInfo, type ScreenRecord } from "./store";
 import { documentText } from "../ocr/document-text";
 import { expiryIn, permitNumberIn, squash } from "../ocr/document-fields";
@@ -15,7 +16,7 @@ import { expiryIn, permitNumberIn, squash } from "../ocr/document-fields";
 
 export type PermitCheck = { id: string; ok: boolean | null; title: string; detail: string };
 
-const isRegulator = (session: SessionClaims) => (REGULATOR_ROLES as readonly string[]).includes(session.role);
+const isRegulator = (session: SessionClaims) => isRegulatorSession(session);
 
 /** Text a simple PDF holds: its plain and zipped streams, with the strings inside text blocks. Empty when it can't be read. */
 export function pdfText(bytes: Buffer): string {
@@ -99,9 +100,9 @@ async function fileWithText(screenId: string): Promise<(PermitFileInfo & { text?
   return { ...info, text: read.text || undefined, textSource: read.source === "none" ? undefined : read.source };
 }
 
-/** Permits waiting in this reviewer's countries, each with its file and checks. */
+/** Permits waiting in this reviewer's countries (every country for ORKIVA Verification), each with its file and checks. */
 export async function permitsToCheck(session: SessionClaims) {
-  if (!isRegulator(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only a government reviewer checks permits");
+  if (!(await canReview(session))) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the reviewer checks permits");
   const store = governanceStore();
   const [screens, files] = await Promise.all([store.listScreens(), store.listPermitFiles()]);
   const now = new Date();

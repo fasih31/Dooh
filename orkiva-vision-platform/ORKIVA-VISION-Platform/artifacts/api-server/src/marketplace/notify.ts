@@ -2,6 +2,7 @@ import { emailOfIdentity, emailsForOrganization, membersWithRole } from "../auth
 import type { CompanyCheck } from "./company-checks";
 import { countryOr } from "./countries";
 import { regulatorCountries } from "./regulators";
+import { approvalMode } from "./approval-authority";
 import { queueEmails, type OutgoingEmail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { logger } from "../lib/logger";
@@ -19,6 +20,8 @@ const OWNER_PORTALS = ["publisher", "workspace-admin"] as const;
 
 async function send(work: () => Promise<OutgoingEmail[]>) {
   try {
+    // Read who reviews first, so every email below names the right reviewer.
+    await approvalMode();
     await queueEmails(await work());
   } catch (error) {
     logger.error({ err: error, event: "email.notify_failed" }, "A notification email could not be prepared");
@@ -30,13 +33,28 @@ async function brandRecipients(organizationId: string, submitterId?: string) {
   return submitter ? [submitter] : emailsForOrganization(organizationId, [...BRAND_PORTALS]);
 }
 
-/** Only the offices that review the ad's country hear about it: a Saudi ad never reaches the UAE reviewer. */
+/**
+ * Who hears that an ad or a permit waits for review in a country. With government review, only the
+ * offices that review that country: a Saudi ad never reaches the UAE reviewer. With ORKIVA
+ * Verification, the ORKIVA Super Admins, and never a government office.
+ */
+export async function reviewersFor(country: ReturnType<typeof countryOr>): Promise<string[]> {
+  const to = new Set<string>();
+  if ((await approvalMode()) === "orkiva") {
+    for (const member of await membersWithRole(["Super Admin"]))
+      if (member.organizationId.startsWith("org-orkiva")) to.add(member.email);
+    return [...to];
+  }
+  for (const member of await membersWithRole(["Regulator"]))
+    if ((await regulatorCountries(member.organizationId)).includes(country)) to.add(member.email);
+  return [...to];
+}
+
+/** Only the people who review the ad's country hear about it. */
 export function notifyAdWaiting(submission: StoredRecord<Submission>) {
   return send(async () => {
     const country = countryOr(submission.data.country);
-    const to = new Set<string>();
-    for (const member of await membersWithRole(["Regulator"]))
-      if ((await regulatorCountries(member.organizationId)).includes(country)) to.add(member.email);
+    const to = await reviewersFor(country);
     return [...to].map((email) => emails.adWaiting(email, submission.data.title, submission.data.submittedBy.organization, submission.data.screens.length, country));
   });
 }
@@ -102,10 +120,54 @@ export function notifyPayout(payout: StoredRecord<Payout>) {
     .map((to) => emails.payoutDecided(to, payout.data.amountAed, payout.status === "paid", payout.data.decision?.note ?? "", payout.data.decision?.reference, payout.data.currency)));
 }
 
+/** Nobody reviewed the ad in time: the brand hears that the screens were released and nothing is charged. */
+export function notifyReviewExpired(submission: StoredRecord<Submission>) {
+  return send(async () => (await brandRecipients(submission.organizationId, submission.data.submittedBy.id))
+    .map((to) => emails.adNotReviewed(to, submission.data.title)));
+}
+
+/** The person who asked: the email on their account now, or the one they had when they asked. Website guests are answered outside the app. */
+async function requesterOf(ticket: StoredRecord<Ticket>): Promise<string | null> {
+  if (ticket.data.guest) return null;
+  return (await emailOfIdentity(ticket.data.createdBy.id).catch(() => null)) ?? ticket.data.createdBy.email ?? null;
+}
+
+/** The ORKIVA team's support address (ORKIVA_ADMIN_EMAIL), and whoever on the team has the ticket. */
+async function supportTeamFor(ticket: StoredRecord<Ticket>): Promise<string[]> {
+  const to = new Set<string>();
+  const inbox = String(process.env["ORKIVA_ADMIN_EMAIL"] ?? "").trim().toLowerCase();
+  if (inbox) to.add(inbox);
+  if (ticket.data.assignee) {
+    const assignee = await emailOfIdentity(ticket.data.assignee.id).catch(() => null);
+    if (assignee) to.add(assignee.toLowerCase());
+  }
+  return [...to];
+}
+
 export function notifyTicketReply(ticket: StoredRecord<Ticket>, reply: string) {
   return send(async () => {
-    const to = await emailOfIdentity(ticket.data.createdBy.id);
+    const to = await requesterOf(ticket);
     return to ? [emails.ticketReply(to, ticket.data.subject, reply)] : [];
+  });
+}
+
+/** The team hears about every new ticket. */
+export function notifyTicketOpened(ticket: StoredRecord<Ticket>) {
+  return send(async () => (await supportTeamFor(ticket)).map((to) => emails.ticketOpened(to, ticket.id, ticket.data.subject, ticket.data.organizationName, ticket.data.createdBy.name, ticket.data.messages[0]?.text ?? "", ticket.data.context, ticket.data.chat?.length ?? 0)));
+}
+
+/** The team hears when the person who asked writes again, or reopens a finished ticket. */
+export function notifyTicketCustomerMessage(ticket: StoredRecord<Ticket>, text: string, reopened: boolean) {
+  return send(async () => (await supportTeamFor(ticket)).map((to) => emails.ticketCustomerMessage(to, ticket.id, ticket.data.subject, ticket.data.organizationName, ticket.data.createdBy.name, text, reopened)));
+}
+
+/** The person who asked hears when the team moves their ticket along. A reply sends its own email. */
+export function notifyTicketStatus(ticket: StoredRecord<Ticket>, status: string) {
+  return send(async () => {
+    if (status === "answered") return [];
+    const to = await requesterOf(ticket);
+    const email = to ? emails.ticketStatus(to, ticket.data.subject, status) : null;
+    return email ? [email] : [];
   });
 }
 

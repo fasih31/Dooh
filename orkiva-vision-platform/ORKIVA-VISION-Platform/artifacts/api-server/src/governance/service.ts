@@ -10,14 +10,15 @@ import { isCountry, signalPlaceOf, type Country } from "../marketplace/countries
 import { recordStore } from "../marketplace/records";
 import { qrRows, shortLinkFor } from "../marketplace/links";
 import { arabicOf, readArabicNames } from "../marketplace/place-names";
-import { fileFor, playBlockedReason, sha256Hex, signApproval, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
+import { canReview, isRegulatorSession, isTeamReviewer, approvalMode } from "../marketplace/approval-authority";
+import { fileFor, playBlockedReason, sha256Hex, signApproval, slotClaim, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
 
 /**
  * Screen governance rules. Who may do what:
- * - Regulator: issues approvals, pulls them, sees every screen and the full play record.
+ * - Regulator: issues approvals, pulls them, sees the screens and play record of the countries its office reviews.
  * - Screen owners (publisher roles): register their own screens and see them.
- * - ORKIVA admins, compliance and operations staff: can see, cannot approve or pull.
- * Approval and pull rights are deliberately not given to ORKIVA staff.
+ * - ORKIVA admins, compliance and operations staff: see every screen. They approve and pull only when
+ *   ORKIVA switches government review off and ORKIVA Verification reviews (see marketplace/approval-authority.ts).
  */
 
 export class GovernanceError extends Error {
@@ -51,8 +52,8 @@ export async function logAction(session: SessionClaims, action: string, subject:
 export async function updatePermit(session: SessionClaims, screenId: string, input: Record<string, unknown>) {
   const store = governanceStore();
   const screen = await store.getScreen(clean(screenId, 20));
-  const regulator = REGULATOR_ROLES.includes(session.role as (typeof REGULATOR_ROLES)[number]);
-  if (!screen || (regulator ? !(await reviewsCountry(session, screen.country)) : screen.ownerOrganizationId !== session.organizationId))
+  const regulator = isRegulatorSession(session);
+  if (!screen || (regulator ? !(await canReview(session)) || !(await reviewsCountry(session, screen.country)) : screen.ownerOrganizationId !== session.organizationId))
     throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
   const permitRef = clean(input.permitRef, 80);
   const permitExpiresOn = clean(input.permitExpiresOn, 10);
@@ -71,8 +72,8 @@ export async function updatePermit(session: SessionClaims, screenId: string, inp
 
 /** A government reviewer accepts or refuses a screen's permit. Only accepted permits can be booked. */
 export async function reviewPermit(session: SessionClaims, screenId: string, input: Record<string, unknown>) {
-  if (!REGULATOR_ROLES.includes(session.role as (typeof REGULATOR_ROLES)[number]))
-    throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only a government reviewer checks permits");
+  if (!(await canReview(session)))
+    throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the reviewer checks permits");
   const store = governanceStore();
   const screen = await store.getScreen(clean(screenId, 20));
   if (!screen) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen was not found");
@@ -92,8 +93,20 @@ export async function reviewPermit(session: SessionClaims, screenId: string, inp
 /** Which countries a government office reviews. Set by the marketplace at start-up, so this file stays free of it. */
 let countryCheck: (organizationId: string) => Promise<Country[]> = async () => ["AE"];
 export function setRegulatorCountryLookup(lookup: (organizationId: string) => Promise<Country[]>) { countryCheck = lookup; }
+
+/**
+ * The countries whose screens this person reviews: a government office its own countries,
+ * ORKIVA Verification every country (only while it is switched on), anyone else none.
+ */
+export async function reviewScope(session: SessionClaims): Promise<"all" | Country[]> {
+  if (isRegulatorSession(session)) return countryCheck(session.organizationId);
+  if (isTeamReviewer(session) && (await approvalMode()) === "orkiva") return "all";
+  return [];
+}
+
 export async function reviewsCountry(session: SessionClaims, country: Country): Promise<boolean> {
-  return (await countryCheck(session.organizationId)).includes(country);
+  const scope = await reviewScope(session);
+  return scope === "all" || scope.includes(country);
 }
 
 // ------------------------------------------------------------------ permit files
@@ -166,19 +179,30 @@ export function screenView(screen: ScreenRecord, approvals: ApprovalRecord[], no
   return { ...rest, ...arabicOf(screen), ownArabic: own, online, permitStatus: permitStatus(screen, now), activeApprovals };
 }
 
-/** The regulator sees everything; ORKIVA's own staff can watch but not act. A brand's or owner's staff see only their own. */
+/**
+ * ORKIVA's own staff see every screen. A government reviewer sees only the countries its office
+ * reviews (see listScreensFor); a brand's or owner's staff see only their own.
+ */
 export function canSeeAllScreens(session: SessionClaims): boolean {
   const role = effectiveRoleOf(session.role);
-  if (role === "Regulator") return true;
+  if (role === "Regulator") return false;
   return session.organizationId.startsWith("org-orkiva") && (OBSERVER_ROLES as readonly string[]).includes(role);
+}
+
+/** Whether this person may see this screen at all: everyone at ORKIVA, the reviewers of its country, its owner. */
+export async function seesScreen(session: SessionClaims, screen: Pick<ScreenRecord, "country" | "ownerOrganizationId">): Promise<boolean> {
+  if (canSeeAllScreens(session) || screen.ownerOrganizationId === session.organizationId) return true;
+  return isRegulatorSession(session) && (await reviewsCountry(session, screen.country));
 }
 
 export async function listScreensFor(session: SessionClaims, seeAll: boolean): Promise<ScreenView[]> {
   const store = governanceStore();
   const [screens, approvals] = await Promise.all([store.listScreens(), store.listApprovals()]);
   const now = new Date();
+  // A government office sees its own countries' screens, never another country's.
+  const countries = !seeAll && isRegulatorSession(session) ? await countryCheck(session.organizationId) : null;
   return screens
-    .filter((screen) => seeAll || screen.ownerOrganizationId === session.organizationId)
+    .filter((screen) => seeAll || screen.ownerOrganizationId === session.organizationId || Boolean(countries?.includes(screen.country)))
     .map((screen) => screenView(screen, approvals, now));
 }
 
@@ -195,6 +219,7 @@ export async function registerScreen(session: SessionClaims, input: Record<strin
   const country: Country = input.country === undefined || input.country === "" ? "AE" : isCountry(input.country) ? input.country : (() => { throw new GovernanceError(422, "COUNTRY_INVALID", "Pick the UAE, Saudi Arabia or Qatar"); })();
   const file = input.permitFile ? readPermitFile(input.permitFile) : null;
   if (file && !permitRef) throw new GovernanceError(422, "PERMIT_INCOMPLETE", "Add the permit number and expiry with the permit file");
+  if (asRegulator && !(await canReview(session))) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the reviewer registers screens for an owner");
   if (asRegulator && !(await reviewsCountry(session, country))) throw new GovernanceError(403, "COUNTRY_FORBIDDEN", "Your office doesn't review screens in that country");
   // A regulator may register a screen on an owner's behalf; an owner registers its own.
   const ownerOrganizationId = asRegulator ? clean(input.ownerOrganizationId, 80) || session.organizationId : session.organizationId;
@@ -320,6 +345,7 @@ export async function issueApproval(session: SessionClaims, input: Record<string
     ...(liveLine ? { liveLine } : {}),
     ...(utcOffsetMinutes !== undefined ? { utcOffsetMinutes } : {}),
     ...(versions.length ? { versions } : {}),
+    ...slotClaim(input.slotSeconds, screenIds),
     issuedBy: { name: session.name, organization: session.organizationName },
     issuedAt: now.toISOString(),
   };
@@ -350,6 +376,44 @@ async function readVersions(input: unknown, main: CreativeRecord, screenIds: str
   return out;
 }
 
+/**
+ * An approval the reviewer issues straight from the console, not through a booked ad. It is
+ * meant for the reviewer's own public-service notices: the file must be one the reviewer's own
+ * organisation uploaded, every screen must be in a country the reviewer covers, and it can't
+ * borrow a booked ad's reference. That keeps a brand's ad from going on air without being booked
+ * and paid: brands' files only reach screens through a booking, whose approval waits for payment.
+ */
+export async function issueDirectApproval(session: SessionClaims, input: Record<string, unknown>): Promise<ApprovalRecord> {
+  if (!(await canReview(session))) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the reviewer issues approvals");
+  const store = governanceStore();
+  const creative = await store.getCreative(clean(input.creativeId, 40));
+  if (!creative) throw new GovernanceError(404, "CREATIVE_NOT_FOUND", "That creative was not found");
+  if (creative.organizationId !== session.organizationId)
+    throw new GovernanceError(403, "DIRECT_APPROVAL_OWN_FILES", "Direct approvals are for your own public notices. A brand's ad goes on screens only through a booking, which is paid before it plays.");
+  const ref = clean(input.permitRef, 80);
+  if (/^sub-/i.test(ref)) throw new GovernanceError(422, "DIRECT_APPROVAL_REF", "That reference belongs to a booked ad. Decide booked ads from the approvals queue.");
+  const screenIds = Array.isArray(input.screens) ? [...new Set(input.screens.map((id) => clean(id, 20)).filter(Boolean))] : [];
+  for (const id of screenIds) {
+    const screen = await store.getScreen(id);
+    if (screen && !(await reviewsCountry(session, screen.country))) throw new GovernanceError(403, "COUNTRY_FORBIDDEN", `${screen.name} is in a country your office doesn't review`);
+  }
+  return issueApproval(session, input);
+}
+
+/** The reviewer pulls an approval from the console: only one whose screens are all in countries the reviewer covers. */
+export async function pullApprovalAsReviewer(session: SessionClaims, tid: string, reasonInput: unknown) {
+  if (!(await canReview(session))) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the reviewer pulls approvals");
+  const store = governanceStore();
+  const approval = await store.getApproval(clean(tid, 40));
+  if (!approval || approval.status !== "active") throw new GovernanceError(404, "APPROVAL_NOT_ACTIVE", "No active approval with that id");
+  for (const id of approval.claims.screens) {
+    const screen = await store.getScreen(id);
+    if (!screen || !(await reviewsCountry(session, screen.country))) throw new GovernanceError(404, "APPROVAL_NOT_ACTIVE", "No active approval with that id");
+  }
+  return pullApproval(session, approval.tid, reasonInput);
+}
+
+/** Pulls an approval. The caller has already checked who may: the reviewer's console, or a brand cancelling its own ad. */
 export async function pullApproval(session: SessionClaims, tid: string, reasonInput: unknown) {
   const reason = clean(reasonInput, 300);
   if (reason.length < 5) throw new GovernanceError(422, "PULL_REASON_REQUIRED", "Give a short reason for the pull");

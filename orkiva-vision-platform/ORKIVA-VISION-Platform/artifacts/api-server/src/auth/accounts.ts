@@ -1,10 +1,13 @@
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { regulatorDisabled, ROLE_DISABLED_MESSAGE } from "../marketplace/approval-authority";
 import { databaseConfigured, getPool } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { isEmailAddress, queueEmail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { hashPassword, passwordProblem, verifyPassword } from "./passwords";
 import { listSecurityEvents } from "../security/events";
+import { recordStore } from "../marketplace/records";
+import { provisionOidcSuperAdmin } from "../persistence/auth-repository";
 import {
   createSession, perspectiveFor, persistSession, rememberIdentity, revokeAllSessionsFor,
   type DemoIdentity, type PerspectiveAssignment, type PortalId, type SessionClaims,
@@ -73,6 +76,10 @@ interface AccountStore {
   /** Marks a link used; false when someone else used it first or it expired. */
   useToken(hash: string): Promise<boolean>;
   failToken(hash: string): Promise<number>;
+  /** Gives an unused, unexpired link a new payload and expiry (a new sign-in code on the same challenge). False when it can't be used any more. */
+  refreshToken(hash: string, payload: SignupPayload, expiresAt: number): Promise<boolean>;
+  /** Wrong sign-in codes for one account since a time, counted across every challenge, so a new challenge doesn't start the count again. */
+  codeFailuresSince(identityId: string, since: number): Promise<number>;
   dropTokens(email: string, purpose: Purpose): Promise<void>;
   latestSignup(email: string): Promise<TokenRow | null>;
   emailsFor(filter: { organizationId?: string; portals?: PortalId[]; roles?: string[] }): Promise<string[]>;
@@ -82,7 +89,18 @@ interface AccountStore {
   membersOf(organizationId: string): Promise<TeamMember[]>;
   /** Active people in one organization, with every role they hold there. For workflows: sign-offs and alerts stay inside the company. */
   peopleOf(organizationId: string): Promise<OrganizationPerson[]>;
+  /** Every organization with an account here, for the ORKIVA team's customer list. */
+  organizations(): Promise<OrganizationSummary[]>;
 }
+
+/**
+ * One organization as the accounts know it. kind is what it signed up as
+ * (advertiser, agency, publisher, authority, platform); status is the
+ * organization's own (pending, active, suspended). createdAt is unknown
+ * without a database.
+ */
+export type OrganizationSummary = { id: string; name: string; kind: string; status: string; createdAt: string | null; people: number; portals: string[] };
+const KIND_OF_PORTAL: Record<string, string> = { advertiser: "advertiser", agency: "agency", publisher: "publisher", compliance: "authority", admin: "platform" };
 
 export type OrganizationPerson = { id: string; name: string; email: string; roles: string[]; manager: boolean };
 const MANAGER_PROFILES = new Set(["Owner", "Administrator"]);
@@ -132,6 +150,17 @@ class MemoryAccounts implements AccountStore {
     row.failedAttempts += 1;
     return row.failedAttempts;
   }
+  async refreshToken(hash: string, payload: SignupPayload, expiresAt: number) {
+    const row = this.tokens.get(hash);
+    if (!row || row.usedAt || row.expiresAt <= Date.now() || row.failedAttempts >= MAX_LINK_ATTEMPTS) return false;
+    row.payload = { ...payload };
+    row.expiresAt = expiresAt;
+    return true;
+  }
+  async codeFailuresSince(identityId: string, since: number) {
+    return [...this.tokens.values()].filter((row) => row.purpose === "signin" && row.identityId === identityId && row.createdAt >= since)
+      .reduce((sum, row) => sum + row.failedAttempts, 0);
+  }
   async dropTokens(email: string, purpose: Purpose) {
     for (const row of this.tokens.values()) if (row.email === email && row.purpose === purpose && !row.usedAt) row.usedAt = Date.now();
   }
@@ -165,6 +194,17 @@ class MemoryAccounts implements AccountStore {
       if (!own.length) return [];
       return [{ id: a.id, name: a.name, email: a.email, roles: [...new Set(own.map((m) => m.role))], manager: own.some((m) => m.role === "Organization Owner" || MANAGER_PROFILES.has(m.profile ?? "")) }];
     });
+  }
+  async organizations() {
+    const found = new Map<string, OrganizationSummary & { members: Set<string> }>();
+    for (const a of this.accounts.values()) for (const m of a.memberships) {
+      const org = found.get(m.organizationId) ?? { id: m.organizationId, name: m.organizationName, kind: "", status: "active", createdAt: null, people: 0, portals: [], members: new Set<string>() };
+      if (!org.portals.includes(m.portal)) org.portals.push(m.portal);
+      org.kind ||= KIND_OF_PORTAL[m.portal] ?? "";
+      if (a.status !== "suspended") org.members.add(a.id);
+      found.set(m.organizationId, org);
+    }
+    return [...found.values()].map(({ members, ...org }) => ({ ...org, people: members.size }));
   }
 }
 
@@ -268,6 +308,19 @@ class PostgresAccounts implements AccountStore {
     const result = await getPool().query<{ failed_attempts: number }>("update auth_tokens set failed_attempts=failed_attempts+1 where token_hash=$1 returning failed_attempts", [hash]);
     return result.rows[0]?.failed_attempts ?? MAX_LINK_ATTEMPTS;
   }
+  async refreshToken(hash: string, payload: SignupPayload, expiresAt: number) {
+    const result = await getPool().query(
+      `update auth_tokens set payload=$2, expires_at=to_timestamp($3::double precision/1000)
+       where token_hash=$1 and used_at is null and expires_at>now() and failed_attempts<$4`,
+      [hash, JSON.stringify(payload), expiresAt, MAX_LINK_ATTEMPTS]);
+    return result.rowCount === 1;
+  }
+  async codeFailuresSince(identityId: string, since: number) {
+    const result = await getPool().query<{ failures: number }>(
+      `select coalesce(sum(failed_attempts),0)::int failures from auth_tokens
+       where identity_id=$1 and purpose='signin' and created_at>=to_timestamp($2::double precision/1000)`, [identityId, since]);
+    return result.rows[0]?.failures ?? 0;
+  }
   async dropTokens(email: string, purpose: Purpose) {
     await getPool().query("update auth_tokens set used_at=now() where lower(email)=$1 and purpose=$2 and used_at is null", [email, purpose]);
   }
@@ -311,6 +364,15 @@ class PostgresAccounts implements AccountStore {
        group by i.id order by min(m.created_at)`, [organizationId]);
     return result.rows.map((r): OrganizationPerson => ({ id: r.id, name: r.name, email: r.email, roles: r.roles ?? [], manager: Boolean(r.manager) }));
   }
+  async organizations() {
+    const result = await getPool().query<{ id: string; name: string; kind: string; status: string; created_at: Date; people: number; portals: string[] | null }>(
+      `select o.id, o.name, o.kind, o.status::text status, o.created_at,
+              count(distinct m.identity_id) filter (where m.status='active')::int people,
+              array_agg(distinct m.portal) filter (where m.status='active') portals
+       from organizations o left join memberships m on m.organization_id=o.id
+       group by o.id order by o.created_at desc`);
+    return result.rows.map((r): OrganizationSummary => ({ id: r.id, name: r.name, kind: r.kind, status: r.status, createdAt: r.created_at?.toISOString() ?? null, people: r.people ?? 0, portals: r.portals ?? [] }));
+  }
 }
 
 let memoryStore: MemoryAccounts | null = null;
@@ -345,6 +407,8 @@ export async function issueSessionFor(account: Account): Promise<{ token: string
   const identity = identityFor(account);
   rememberIdentity(identity);
   const issued = createSession(identity);
+  // While ORKIVA does the reviewing itself, a government reviewer can't sign in.
+  if (await regulatorDisabled(issued.session)) throw new AccountError(403, "ROLE_DISABLED", ROLE_DISABLED_MESSAGE);
   await persistSession(issued.session);
   return issued;
 }
@@ -444,17 +508,60 @@ export async function finishSignup(input: Record<string, unknown>): Promise<{ to
 
 export type SignInResult =
   | { ok: true; issued: { token: string; session: SessionClaims } }
-  | { ok: false; code: "INVALID_CREDENTIALS" | "EMAIL_NOT_VERIFIED" | "ACCOUNT_SUSPENDED" | "INVITE_PENDING" }
+  | { ok: false; code: "INVALID_CREDENTIALS" | "EMAIL_NOT_VERIFIED" | "ACCOUNT_SUSPENDED" }
   | { ok: false; code: "CODE_REQUIRED"; challenge: string };
+
+/** What finishing a password link gives: a session, or, where sign-in codes apply, the code step first. */
+export type CodeChallenge = { code: "CODE_REQUIRED"; challenge: string };
 
 /** The ORKIVA team and government reviewers confirm each sign-in with a code sent to their email. */
 const STAFF_ROLES = new Set(["Super Admin", "Regulator", "Internal ORKIVA Admin", "ORKIVA Platform Administrator", "ORKIVA Admin"]);
-export function needsSignInCode(account: Pick<Account, "memberships"> & { signinCodeRequired?: boolean }): boolean {
-  if (account.signinCodeRequired) return true;
-  if (process.env["ORKIVA_STAFF_SIGNIN_CODE"] === "off" && process.env["NODE_ENV"] !== "production") return false;
+
+/** An ORKIVA team, Super Admin or government reviewer account. */
+export function isStaffAccount(account: Pick<Account, "memberships">): boolean {
   return account.memberships.some((m) => STAFF_ROLES.has(m.role) || m.organizationId === "org-orkiva" || m.portal === "admin" || m.portal === "compliance");
 }
+
+/** ORKIVA's own sign-in rule for every account, kept as a stored setting the team can change. */
+export type SignInPolicy = { everyone: boolean; updatedAt: string | null; updatedBy: string | null };
+const POLICY_ID = "signin-policy";
+
+export async function signInPolicy(): Promise<SignInPolicy> {
+  const found = await recordStore().get<{ everyone?: boolean; updatedBy?: string }>("setting", POLICY_ID);
+  return { everyone: found?.data.everyone === true, updatedAt: found?.updatedAt ?? null, updatedBy: found?.data.updatedBy ?? null };
+}
+
+/** Turns sign-in codes for every account on or off. Callers check that the person is an ORKIVA Super Admin first. */
+export async function setSignInPolicy(actor: Pick<SessionClaims, "sub" | "name">, everyone: boolean): Promise<SignInPolicy> {
+  const existing = await recordStore().get<{ everyone?: boolean }>("setting", POLICY_ID);
+  const at = new Date().toISOString();
+  await recordStore().put({
+    kind: "setting", id: POLICY_ID, organizationId: "org-orkiva", status: "active",
+    data: { everyone, updatedBy: actor.name }, createdAt: existing?.createdAt ?? at, updatedAt: at,
+  });
+  logger.info({ event: "security.signin_policy.changed", actorId: actor.sub, organizationId: "org-orkiva", enabled: everyone, target: "everyone" }, "Sign-in code rule for every account changed");
+  return signInPolicy();
+}
+
+/**
+ * Whether a sign-in to this account must be confirmed with an emailed code: the person chose it,
+ * ORKIVA asks it of every account (policy.everyone), or the account is staff or a reviewer.
+ */
+export function needsSignInCode(account: Pick<Account, "memberships"> & { signinCodeRequired?: boolean }, policy?: Pick<SignInPolicy, "everyone">): boolean {
+  if (account.signinCodeRequired) return true;
+  if (policy?.everyone) return true;
+  if (process.env["ORKIVA_STAFF_SIGNIN_CODE"] === "off" && process.env["NODE_ENV"] !== "production") return false;
+  return isStaffAccount(account);
+}
 const CODE_LIFETIME = 10 * 60_000;
+/** Wrong codes allowed for one account in CODE_LOCK_WINDOW, across all its challenges, before codes stop working for a while. */
+const MAX_ACCOUNT_CODE_FAILURES = 10;
+const CODE_LOCK_WINDOW = 30 * 60_000;
+const CODE_LOCKED_MESSAGE = "Too many wrong codes for this account. Wait 30 minutes, then sign in again.";
+
+async function codesLocked(account: Account): Promise<boolean> {
+  return (await store().codeFailuresSince(account.id, Date.now() - CODE_LOCK_WINDOW)) >= MAX_ACCOUNT_CODE_FAILURES;
+}
 
 export async function signInWithPassword(emailInput: unknown, password: string): Promise<SignInResult> {
   const email = normalizeEmail(emailInput);
@@ -463,10 +570,10 @@ export async function signInWithPassword(emailInput: unknown, password: string):
   if (account && valid) {
     if (account.status === "suspended") return { ok: false, code: "ACCOUNT_SUSPENDED" };
     if (account.status === "invited") await store().update(account.id, { status: "active", verified: true });
-    if (needsSignInCode(account)) return { ok: false, code: "CODE_REQUIRED", challenge: await sendSignInCode(account) };
+    if (needsSignInCode(account, await signInPolicy())) return { ok: false, code: "CODE_REQUIRED", challenge: await startSignInChallenge(account) };
     return { ok: true, issued: await issueSessionFor({ ...account, status: "active" }) };
   }
-  if (account?.status === "invited" && !account.passwordHash) return { ok: false, code: "INVITE_PENDING" };
+  // An invitation nobody accepted yet answers like any wrong password, so sign-in can't be used to find invited addresses.
   if (!account && isEmailAddress(email)) {
     const pending = await store().latestSignup(email);
     if (pending?.payload && (await verifyPassword(password, pending.payload.passwordHash))) return { ok: false, code: "EMAIL_NOT_VERIFIED" };
@@ -474,21 +581,47 @@ export async function signInWithPassword(emailInput: unknown, password: string):
   return { ok: false, code: "INVALID_CREDENTIALS" };
 }
 
-async function sendSignInCode(account: Account): Promise<string> {
-  const challenge = newToken();
+function newSignInCode(account: Account, challenge: string): { code: string; payload: SignupPayload } {
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  return { code, payload: { name: account.name, company: "", accountType: "advertiser", passwordHash: "", codeHash: tokenHash(`${challenge}:${code}`) } };
+}
+
+/**
+ * Emails a one-time sign-in code and answers with the challenge the code belongs to. Used after a
+ * password, a password link, Microsoft sign-in and UAE PASS: every way in ends here where codes apply.
+ */
+export async function startSignInChallenge(account: Account): Promise<string> {
+  if (account.status === "suspended") throw new AccountError(403, "ACCOUNT_SUSPENDED", "This account is suspended. Contact ORKIVA support.");
+  if (await codesLocked(account)) throw new AccountError(429, "CODE_LOCKED", CODE_LOCKED_MESSAGE);
+  const challenge = newToken();
+  const { code, payload } = newSignInCode(account, challenge);
   await store().dropTokens(account.email, "signin");
   await store().addToken({
     tokenHash: tokenHash(challenge), purpose: "signin", email: account.email, identityId: account.id,
-    payload: { name: account.name, company: "", accountType: "advertiser", passwordHash: "", codeHash: tokenHash(`${challenge}:${code}`) },
-    failedAttempts: 0, expiresAt: Date.now() + CODE_LIFETIME, usedAt: null, createdAt: Date.now(),
+    payload, failedAttempts: 0, expiresAt: Date.now() + CODE_LIFETIME, usedAt: null, createdAt: Date.now(),
   });
   await queueEmail(emails.signInCode(account.email, code));
   logger.info({ event: "auth.signin_code.sent", actorId: account.id }, "Sign-in code sent");
   return challenge;
 }
 
-/** Second step of a staff sign-in: the 6-digit code from the email. */
+/** Sends a new code for the same challenge, for when the first email didn't arrive. Wrong tries so far still count. */
+export async function resendSignInCode(input: Record<string, unknown>): Promise<void> {
+  const challenge = typeof input.challenge === "string" ? input.challenge.trim() : "";
+  const hash = tokenHash(challenge);
+  const row = challenge ? await store().getToken(hash, "signin") : null;
+  const account = row?.identityId ? await store().findById(row.identityId) : null;
+  if (!row || !account || account.status === "suspended")
+    throw new AccountError(410, "CODE_EXPIRED", "This code has expired. Sign in again to get a new one.");
+  if (await codesLocked(account)) throw new AccountError(429, "CODE_LOCKED", CODE_LOCKED_MESSAGE);
+  const { code, payload } = newSignInCode(account, challenge);
+  if (!(await store().refreshToken(hash, payload, Date.now() + CODE_LIFETIME)))
+    throw new AccountError(410, "CODE_EXPIRED", "This code has expired. Sign in again to get a new one.");
+  await queueEmail(emails.signInCode(account.email, code));
+  logger.info({ event: "auth.signin_code.resent", actorId: account.id }, "Sign-in code sent again");
+}
+
+/** Second step of a sign-in: the 6-digit code from the email. */
 export async function finishCodeSignIn(input: Record<string, unknown>): Promise<{ token: string; session: SessionClaims }> {
   const challenge = typeof input.challenge === "string" ? input.challenge.trim() : "";
   const code = typeof input.code === "string" ? input.code.replace(/\s/g, "") : "";
@@ -497,10 +630,16 @@ export async function finishCodeSignIn(input: Record<string, unknown>): Promise<
   const account = row?.identityId ? await store().findById(row.identityId) : null;
   if (!row?.payload?.codeHash || !account || account.status === "suspended")
     throw new AccountError(410, "CODE_EXPIRED", "This code has expired. Sign in again to get a new one.");
+  if (await codesLocked(account)) throw new AccountError(429, "CODE_LOCKED", CODE_LOCKED_MESSAGE);
   const expected = Buffer.from(row.payload.codeHash, "hex");
   const given = Buffer.from(tokenHash(`${challenge}:${code}`), "hex");
   if (!/^\d{6}$/.test(code) || !timingSafeEqual(expected, given)) {
     const failures = await store().failToken(hash);
+    logger.warn({ event: "auth.signin_code.wrong", actorId: account.id, attempt: failures }, "Wrong sign-in code");
+    if (await codesLocked(account)) {
+      logger.warn({ event: "security.signin_code.locked", actorId: account.id }, "Sign-in codes paused after too many wrong tries");
+      throw new AccountError(429, "CODE_LOCKED", CODE_LOCKED_MESSAGE);
+    }
     if (failures >= MAX_LINK_ATTEMPTS) throw new AccountError(410, "CODE_EXPIRED", "Too many wrong codes. Sign in again to get a new one.");
     throw new AccountError(401, "CODE_WRONG", "That code isn't right. Check the newest email from ORKIVA.");
   }
@@ -522,9 +661,12 @@ async function confirmPassword(sub: string, password: unknown): Promise<Account>
 export async function privacySettings(sub: string) {
   const account = await store().findById(sub);
   if (!account) return null;
+  const policy = await signInPolicy();
   return {
-    signinCode: needsSignInCode(account), signinCodeChosen: Boolean(account.signinCodeRequired),
-    signinCodeRequiredByRole: needsSignInCode({ memberships: account.memberships }),
+    signinCode: needsSignInCode(account, policy), signinCodeChosen: Boolean(account.signinCodeRequired),
+    // True when the person can't turn codes off: their role needs them, or ORKIVA asks them of everyone.
+    signinCodeRequiredByRole: needsSignInCode({ memberships: account.memberships }, policy),
+    signinCodeRequiredByPolicy: policy.everyone,
     termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
     deletionRequestedAt: account.deletionRequestedAt ?? null, currentTermsVersion: TERMS_VERSION,
     marketingEmails: Boolean(account.marketingEmails), marketingEmailsAt: account.marketingEmailsAt ?? null,
@@ -552,6 +694,8 @@ export async function setSignInCode(sub: string, enabled: boolean, password: unk
   const account = await confirmPassword(sub, password);
   if (!enabled && needsSignInCode({ memberships: account.memberships }))
     throw new AccountError(409, "CODE_REQUIRED_BY_ROLE", "Your role always confirms sign-ins with a code, so it can't be turned off.");
+  if (!enabled && (await signInPolicy()).everyone)
+    throw new AccountError(409, "CODE_REQUIRED_BY_POLICY", "ORKIVA asks every account to confirm sign-ins with a code, so it can't be turned off.");
   await store().updatePrivacy(sub, { signinCodeRequired: enabled });
   await queueEmail(emails.securityChanged(account.email, enabled
     ? "Sign-in codes are now on. Each time you sign in, we'll email you a code to finish."
@@ -566,10 +710,10 @@ export async function exportAccountData(sub: string) {
   const events = await listSecurityEvents({ actorId: sub, limit: 500 });
   return {
     exportedAt: new Date().toISOString(),
-    about: "Your ORKIVA GRID account data. Campaigns, screens and invoices belong to your organization and can be downloaded from those pages.",
+    about: "Your ORKIVA VISION account data. Campaigns, screens and invoices belong to your organization and can be downloaded from those pages.",
     account: {
       id: account.id, name: account.name, email: account.email, status: account.status, emailVerifiedAt: account.emailVerifiedAt,
-      signinCode: needsSignInCode(account), termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
+      signinCode: needsSignInCode(account, await signInPolicy()), termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
       deletionRequestedAt: account.deletionRequestedAt ?? null,
       marketingEmails: Boolean(account.marketingEmails), marketingEmailsAt: account.marketingEmailsAt ?? null,
     },
@@ -602,8 +746,12 @@ export async function startPasswordReset(emailInput: unknown): Promise<void> {
   await queueEmail(emails.reset(email, token));
 }
 
-/** Sets a new password from a reset or invitation link, signs the person in, and ends their other sessions. */
-export async function finishPasswordLink(input: Record<string, unknown>, purpose: "reset" | "invite"): Promise<{ token: string; session: SessionClaims }> {
+/**
+ * Sets a new password from a reset or invitation link and ends the person's other sessions. Then signs
+ * them in, or, where sign-in codes apply (staff, reviewers, their own choice or ORKIVA's rule), emails a
+ * code and answers with its challenge: a link alone never opens such an account.
+ */
+export async function finishPasswordLink(input: Record<string, unknown>, purpose: "reset" | "invite"): Promise<{ token: string; session: SessionClaims } | CodeChallenge> {
   const raw = typeof input.token === "string" ? input.token.trim() : "";
   const password = typeof input.password === "string" ? input.password : "";
   const hash = tokenHash(raw);
@@ -626,8 +774,62 @@ export async function finishPasswordLink(input: Record<string, unknown>, purpose
   await revokeAllSessionsFor(account.id);
   if (hadPassword) await queueEmail(emails.passwordChanged(account.email));
   logger.info({ event: `auth.${purpose}.completed`, actorId: account.id }, "Password set from a one-time link");
-  const fresh = await store().findById(account.id);
-  return issueSessionFor(fresh ?? { ...account, status: "active" });
+  const fresh = (await store().findById(account.id)) ?? { ...account, status: "active" as const };
+  if (needsSignInCode(fresh, await signInPolicy())) return { code: "CODE_REQUIRED", challenge: await startSignInChallenge(fresh) };
+  return issueSessionFor(fresh);
+}
+
+// ------------------------------------------------------------------ suspending an account
+
+/**
+ * Suspends an account or takes the suspension back. Only for an ORKIVA Super Admin (the route checks).
+ * Suspending ends every session at once and cancels its open sign-in codes and password links; the
+ * person can't sign in again, by password, link, code, Microsoft or UAE PASS, until it is lifted.
+ */
+export async function setAccountSuspended(actor: Pick<SessionClaims, "sub">, input: Record<string, unknown>, suspended: boolean): Promise<{ id: string; email: string; status: Account["status"] }> {
+  const id = typeof input.accountId === "string" ? input.accountId.trim() : "";
+  const email = normalizeEmail(input.email);
+  const account = id ? await store().findById(id) : isEmailAddress(email) ? await store().findByEmail(email) : null;
+  if (!account) throw new AccountError(404, "ACCOUNT_NOT_FOUND", "No account has this email address.");
+  if (account.id === actor.sub) throw new AccountError(409, "OWN_ACCOUNT", "You can't suspend your own account.");
+  if (suspended) {
+    if (account.status !== "suspended") {
+      await store().update(account.id, { status: "suspended" });
+      await revokeAllSessionsFor(account.id);
+      for (const purpose of ["signin", "reset", "invite"] as const) await store().dropTokens(account.email, purpose);
+      logger.info({ event: "account.suspended", actorId: actor.sub, target: account.id }, "Account suspended and signed out everywhere");
+    }
+    return { id: account.id, email: account.email, status: "suspended" };
+  }
+  const status: Account["status"] = account.passwordHash ? "active" : "invited";
+  if (account.status === "suspended") {
+    await store().update(account.id, { status });
+    logger.info({ event: "account.reactivated", actorId: actor.sub, target: account.id }, "Account suspension lifted");
+  }
+  return { id: account.id, email: account.email, status: account.status === "suspended" ? status : account.status };
+}
+
+// ------------------------------------------------------------------ Microsoft (OIDC) sign-in
+
+/**
+ * The ORKIVA Super Admin account for a person Microsoft (or the organization's own sign-in server)
+ * vouched for. It is created the first time; afterwards its status is left alone, so a suspended
+ * account stays suspended.
+ */
+export async function provisionOidcAccount(input: { sub: string; email: string; name: string }): Promise<Account> {
+  const id = `oidc-${input.sub}`;
+  const email = normalizeEmail(input.email);
+  const name = text(input.name, 80) || email;
+  if (databaseConfigured()) await provisionOidcSuperAdmin({ id, oidcSubject: input.sub, email, name });
+  else if (!(await store().findById(id))) {
+    await store().create({
+      id, email, name, passwordHash: null, status: "active", emailVerifiedAt: new Date().toISOString(),
+      memberships: [{ organizationId: "org-orkiva", organizationName: "ORKIVA", portal: "admin", role: "Super Admin", profile: "Administrator" }],
+    }, "platform");
+  }
+  const account = await store().findById(id);
+  if (!account) throw new Error("The Microsoft account could not be set up");
+  return account;
 }
 
 /** Everyone in the signed-in person's company, for its Team page. Only brand, agency and screen owner companies. */
@@ -708,7 +910,7 @@ export async function bootstrapAdministrator(): Promise<void> {
     memberships: [{ organizationId: "org-orkiva", organizationName: "ORKIVA", portal: "admin", role: "Super Admin", profile: "Administrator" }],
   };
   await store().create(account, "platform");
-  await sendInvite(account, "ORKIVA GRID");
+  await sendInvite(account, "ORKIVA VISION");
   logger.info({ event: "auth.bootstrap.invited" }, "Invitation sent to the first ORKIVA administrator");
 }
 
@@ -729,6 +931,11 @@ export async function membersWithRole(roles: string[]): Promise<Array<{ email: s
 /** Active people in one organization and their roles there. Never people of another organization. */
 export async function peopleOfOrganization(organizationId: string): Promise<OrganizationPerson[]> {
   return store().peopleOf(organizationId);
+}
+
+/** Every organization with an account. Only for the ORKIVA team's customer list: callers check the team role first. */
+export async function listOrganizations(): Promise<OrganizationSummary[]> {
+  return store().organizations();
 }
 
 export async function emailOfIdentity(identityId: string): Promise<string | null> {

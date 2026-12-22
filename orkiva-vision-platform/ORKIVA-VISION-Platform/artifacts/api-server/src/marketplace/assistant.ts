@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
 import type { SessionClaims } from "../auth/session";
-import { aiConfigured, askForJson, rulesTrace } from "../ai/gateway";
+import { aiConfigured, askForJson, guardFor, rulesTrace } from "../ai/gateway";
 import { aiBudgetLeft } from "../ai/budget";
 import type { AiTrace } from "../ai/types";
 import { clean, GovernanceError, logAction } from "../governance/service";
-import { notifyTicketReply } from "./notify";
+import { notifyTicketCustomerMessage, notifyTicketOpened, notifyTicketReply } from "./notify";
+import { filterTickets, ticketExtras, type TicketCategory, type TicketChange, type TicketChatLine, type TicketContext, type TicketFilter, type TicketPriority } from "./support-desk";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf, type Space } from "./spaces";
 import { dataAnswer, type DataScreen } from "./data-answers";
@@ -105,6 +106,7 @@ export async function askOrkiva(session: SessionClaims, question: string) {
       prompt: `Actions:\n${catalog.map((action) => `- ${action.id}: ${action.label}`).join("\n")}\n\n<question>\n${question}\n</question>`,
       schema: ASK_SCHEMA,
       maxTokens: 1_000,
+      guard: guardFor(session, [question], { inputChecked: true }),
     });
     trace = result.trace;
     if (result.value) {
@@ -141,7 +143,7 @@ export async function askOrkiva(session: SessionClaims, question: string) {
 export type HelpArticle = { id: string; spaces: Space[] | "all"; question: string; answer: string; words: string[] };
 
 export const HELP: HelpArticle[] = [
-  { id: "how-approval", spaces: ["brands"], question: "How does an ad get approved?", answer: "Open Send an ad, pick the screens and dates, and upload the file. ORKIVA checks it against the content rules of the screens' country (UAE or Saudi Arabia) first and tells you anything to fix. The regulator then approves or refuses it, usually within one working day, and only approved ads can play.", words: ["approve", "approval", "regulator", "send", "permit", "how long", "موافقة"] },
+  { id: "how-approval", spaces: ["brands"], question: "How does an ad get approved?", answer: "Open Send an ad, pick the screens and dates, and upload the file. ORKIVA checks it against the content rules of the screens' country (UAE, Saudi Arabia or Qatar) first and tells you anything to fix. The reviewing authority then approves or refuses it, and only approved ads can play. How long that takes is up to the reviewing authority.", words: ["approve", "approval", "regulator", "send", "permit", "how long", "موافقة"] },
   { id: "refused", spaces: ["brands"], question: "My ad was refused. What now?", answer: "The regulator's note says why. Fix that part, then send the ad again as a new request. ORKIVA's content check shows the most common reasons before you send.", words: ["refused", "rejected", "declined", "why", "مرفوض"] },
   { id: "results", spaces: ["brands"], question: "Where do I see how my ads did?", answer: "Open Results. It shows each approved ad's plays, air time and best screens, from records the screens themselves send, with a short weekly summary.", words: ["results", "plays", "report", "performance", "proof", "نتائج"] },
   { id: "pay", spaces: ["brands"], question: "How do I pay?", answer: "When the regulator approves your ad, the screens are booked and an invoice appears in Bills with the price per day, the ORKIVA service fee, VAT for the screens' country and the due date. Press Pay on it before the ad starts: it plays only once the bill is paid. If the ad is refused, the slots are released and you pay nothing.", words: ["pay", "payment", "invoice", "card", "bank", "دفع", "فاتورة"] },
@@ -151,7 +153,7 @@ export const HELP: HelpArticle[] = [
   { id: "busy-day-swaps", spaces: ["brands"], question: "What if the screens I want are full on my dates?", answer: "When you send an ad and a screen is full or closed on your dates, ORKIVA shows the nearest dates of the same length when every screen you picked is free, and similar screens nearby that are free on your own dates, with their price and views. Press one to use it. It never shows who booked a screen.", words: ["full", "busy", "booked", "not available", "unavailable", "swap", "other dates", "alternative", "similar screen", "محجوز", "ممتلئ", "بديل", "تواريخ أخرى"] },
   { id: "closed-days", spaces: ["owners", "brands"], question: "How do I block days on a screen, or see which days are free?", answer: "Owners: in Your screens, open Calendar and closed days on a screen, pick the first and last day, and press Close these days. Brands can't book them, and you can open them again any time. Days already booked can't be closed. Brands: when sending an ad, open See which days are free to see each day for the screens you picked.", words: ["calendar", "closed", "block", "maintenance", "free days", "availability", "available", "تقويم", "إغلاق", "متاح", "صيانة"] },
   { id: "book-again", spaces: ["brands"], question: "Can I run the same ad again?", answer: "Yes. Open My ads, pick an ad that was approved or has ended, and press Book again. Choose the new dates and you see the price before you send it. It goes to the regulator like any ad, and plays once the bill is paid. Screens that can't be booked any more are left out, and you see which.", words: ["again", "repeat", "rebook", "same ad", "book again", "reuse", "مرة أخرى", "تكرار"] },
-  { id: "company-check", spaces: ["brands", "owners", "team"], question: "Why do I need to send my trade licence?", answer: "Before a brand sends its first ad, or an owner takes its first payout, the ORKIVA team checks the company once: its trade licence in the UAE or Qatar, or its commercial registration in Saudi Arabia. Brands send it under Bills, owners under Earnings: the registered name, the number, who issued it, the expiry date and a copy. You get an email when it's verified, usually within one working day. Send the renewed one before it expires.", words: ["trade licence", "trade license", "licence", "license", "commercial registration", "cr", "verify", "verified", "company check", "kyc", "رخصة", "سجل تجاري", "تحقق"] },
+  { id: "company-check", spaces: ["brands", "owners", "team"], question: "Why do I need to send my trade licence?", answer: "Before a brand sends its first ad, or an owner takes its first payout, the ORKIVA team checks the company once: its trade licence in the UAE or Qatar, or its commercial registration in Saudi Arabia. Brands send it under Bills, owners under Earnings: the registered name, the number, who issued it, the expiry date and a copy. You get an email when it's verified. Send the renewed one before it expires.", words: ["trade licence", "trade license", "licence", "license", "commercial registration", "cr", "verify", "verified", "company check", "kyc", "رخصة", "سجل تجاري", "تحقق"] },
   { id: "permit-renewal", spaces: ["owners"], question: "How do I renew a screen's permit?", answer: "You get an email 30 days and 7 days before a permit ends. On Your screens, press Renew the permit and add the new number, expiry date and document. While the government checks it, brands can still book the screen up to the old permit's end date, so nothing stops.", words: ["renew", "renewal", "permit expires", "expiry", "expired permit", "تجديد", "انتهاء التصريح"] },
   { id: "plan", spaces: ["brands"], question: "Can ORKIVA plan a campaign for me?", answer: "Yes. Type what you want in one line, for example \"50 screens in Dubai Marina for two weeks, AED 40,000\", in Plan with AI. You get three plans to compare, and nothing is booked until you choose.", words: ["plan", "campaign", "budget", "planner", "خطة"] },
   { id: "add-screen", spaces: ["owners"], question: "How do I add a screen?", answer: "Open Add a screen and fill in the name, area and size. Then on Your screens add the permit number, its valid-until date and a PDF or photo of the permit; the AI reads it and you press Send for checking so the government can review it. You get a device key; open the player link on the screen and enter the key. The screen then plays only ads the regulator approved.", words: ["add", "register", "screen", "new", "device key", "player", "إضافة"] },
@@ -159,15 +161,19 @@ export const HELP: HelpArticle[] = [
   { id: "pricing", spaces: ["owners"], question: "How should I price my screen?", answer: "Open AI pricing for a suggested price from similar screens and busy hours. Then set the price per day and how many ads it shows at once in Prices and slots. Brands can only book a screen once it has a price.", words: ["price", "pricing", "cpm", "rate", "سعر"] },
   { id: "payouts", spaces: ["owners"], question: "When do I get paid?", answer: "Bookings and earnings shows what brands paid for ads on your screens and what you get after the ORKIVA fee. Press Ask for payout to request what is ready; the ORKIVA team sends it to your bank and the page shows when it went.", words: ["paid", "payout", "earnings", "money", "أرباح"] },
   { id: "permit-expired", spaces: ["owners", "government"], question: "What happens when a permit expires?", answer: "No new ads can be approved for that screen until the permit is renewed and its new expiry date is added. Ads already approved stop at their own end date.", words: ["permit", "expired", "expire", "renew", "تصريح"] },
-  { id: "pull", spaces: ["government"], question: "How do I take an ad off screens?", answer: "Open Live view, find the ad and press Pull. Every screen showing it stops within seconds, and the pull is written to the tamper-proof record.", words: ["pull", "remove", "stop", "take down", "سحب"] },
-  { id: "emergency", spaces: ["government"], question: "How do emergency messages work?", answer: "Open Emergency, write a short headline and message (Arabic too if you like), pick the areas and how long it shows. It appears over the ads on those screens within seconds, signed so screens know it came from you.", words: ["emergency", "alert", "warning", "طوارئ"] },
+  { id: "pull", spaces: ["government"], question: "How do I take an ad off screens?", answer: "Open Live view, find the ad and press Pull. Connected screens stop it within seconds and others when they reconnect, and the pull is written to the tamper-evident record.", words: ["pull", "remove", "stop", "take down", "سحب"] },
+  { id: "emergency", spaces: ["government"], question: "How do emergency messages work?", answer: "Open Emergency, write a short headline and message (Arabic too if you like), pick the areas and how long it shows. It appears over the ads on connected screens in those areas within seconds, and on others when they reconnect, signed so screens know it came from you.", words: ["emergency", "alert", "warning", "طوارئ"] },
   { id: "commission", spaces: ["team", "owners", "brands"], question: "How does the ORKIVA commission work?", answer: "ORKIVA earns on both sides of a booking. Screen owners get what brands paid for their screens, less the owner commission, and the rate shows on Bookings and earnings. Brands pay the screen price plus the ORKIVA service fee, shown as its own line on the price and the bill, with VAT on both. The ORKIVA team sets the rates on the admin page and can agree a different rate with one company. Each booking keeps the rates it was made with.", words: ["commission", "fee", "fees", "service fee", "percent", "rate", "عمولة", "رسوم"] },
   { id: "record", spaces: ["government", "team"], question: "Can the play record be changed?", answer: "No. Each play is chained to the one before it with a hash, so any change breaks the chain and the check in Live view shows where.", words: ["record", "ledger", "tamper", "audit", "سجل"] },
   { id: "language", spaces: "all", question: "Can I use ORKIVA in Arabic?", answer: "Yes. Press العربية at the top of the page to switch, and press English to switch back.", words: ["arabic", "language", "english", "عربي", "العربية"] },
   { id: "ai", spaces: "all", question: "What does the AI do, and can it act on its own?", answer: "The AI writes, checks and suggests: plans, ad copy, rule checks, prices and summaries. It never books, pays, approves or changes a screen by itself. The one exception is an approval rule that a screen owner turns on in Workflows, and it does only what that rule says.", words: ["ai", "automatic", "claude", "ذكاء"] },
   { id: "countries", spaces: ["team", "owners", "brands", "government"], question: "Can I book screens in Saudi Arabia or Qatar?", answer: "Yes. Screens are listed in the UAE, Saudi Arabia and Qatar. Each country has its own currency and VAT: AED with 5% VAT in the UAE, SAR with 15% in Saudi Arabia and QAR with no VAT in Qatar. Book one country at a time, because each booking is approved by that country's regulator. Screen owners pick the country and put the screen on the map when they list it, and hours are the screen's local time. Owners are paid in the currency their screens earned.", words: ["saudi", "ksa", "riyadh", "jeddah", "qatar", "doha", "country", "countries", "sar", "qar", "riyal", "currency", "vat", "السعودية", "قطر"] },
   { id: "book-screen", spaces: ["brands"], question: "How do I pick screens and see the price?", answer: "Open Map to see every screen you can book, with its price per day and free slots, or pick screens in Send an ad. The total, with the ORKIVA service fee and VAT, shows before you send, and a full screen cannot be double booked.", words: ["map", "book", "booking", "price", "cost", "slots", "where", "خريطة", "حجز"] },
-  { id: "person", spaces: "all", question: "How do I reach a person?", answer: "Send your question as a ticket from Help. The ORKIVA team replies there.", words: ["person", "human", "contact", "call", "ticket", "شخص", "تواصل"] },
+  { id: "payment-failed", spaces: ["brands"], question: "My payment didn't go through.", answer: "If Bills says the payment was declined, nothing was charged: check with your bank and press Pay again. If it says online payment isn't switched on yet, pay by bank transfer with the bill number as the reference, and the ORKIVA team marks the bill paid when the money arrives. Still stuck? Press the help link under the bill.", words: ["declined", "failed", "didn't go through", "payment failed", "charged", "error", "فشل", "رفض الدفع"] },
+  { id: "tickets", spaces: "all", question: "Where do I see my support requests?", answer: "On the Help page, under Your support requests. Each one shows where it stands, and you get an email when the ORKIVA team replies or resolves it. Close a request when you have what you need, or reopen it if the problem comes back.", words: ["ticket", "tickets", "request", "requests", "status", "reopen", "follow up", "تذكرة", "طلب"] },
+  { id: "person", spaces: "all", question: "How do I reach a person?", answer: "Send your question as a ticket from Help, or press Talk to a person in the help chat (Ask, in the bottom corner) to send the chat as a ticket. The ORKIVA team replies in Help, and you get an email.", words: ["person", "human", "contact", "call", "ticket", "agent", "شخص", "تواصل", "موظف"] },
+  { id: "password", spaces: "all", question: "How do I change or reset my password?", answer: "Sign out, then on the sign-in page press Forgot password and enter your email. Open the link we send within 1 hour and choose a new password of at least 10 characters. Your other devices are signed out.", words: ["password", "reset", "forgot", "change password", "كلمة المرور", "نسيت"] },
+  { id: "player-key", spaces: ["owners", "team"], question: "Where is my screen's player key?", answer: "A screen's player key is shown once, when you add the screen (or in the keys file when you add many from a file). Paste it on the screen's player page and press Pair screen. If it's lost, send a ticket from Help.", words: ["key", "player key", "device key", "pair", "pairing", "مفتاح", "ربط"] },
 ];
 
 export function helpFor(space: Space): HelpArticle[] {
@@ -207,6 +213,7 @@ export async function askSupport(session: SessionClaims, question: string) {
       prompt: `Help articles:\n${pool.map((article) => `[${article.id}] ${article.question}\n${article.answer}`).join("\n\n")}\n\n<question>\n${question}\n</question>`,
       schema: SUPPORT_SCHEMA,
       maxTokens: 1_200,
+      guard: guardFor(session, [question], { inputChecked: true }),
     });
     trace = result.trace;
     if (result.value && typeof result.value.answer === "string" && result.value.answer.trim()) {
@@ -219,7 +226,18 @@ export async function askSupport(session: SessionClaims, question: string) {
 }
 
 export type TicketMessage = { from: "customer" | "team"; name: string; at: string; text: string };
-export type Ticket = { subject: string; space: Space; organizationName: string; createdBy: { id: string; name: string }; messages: TicketMessage[] };
+export type Ticket = {
+  subject: string; space: Space; organizationName: string; createdBy: { id: string; name: string; email?: string }; messages: TicketMessage[];
+  /** Added with the support desk; older tickets don't have them. */
+  category?: TicketCategory; priority?: TicketPriority; assignee?: { id: string; name: string } | null;
+  /** The page and record a Get help link was pressed on. */
+  context?: TicketContext;
+  /** A message from the website's contact form: the person has no account and is answered by email outside the app. */
+  guest?: { name: string; email: string; organization: string; contactRequestId: string };
+  history?: TicketChange[];
+  /** The help chat the person had before asking for a person, sent with "Talk to a person". */
+  chat?: TicketChatLine[];
+};
 
 const isTeam = (session: SessionClaims) => spaceOf(session) === "team";
 
@@ -230,15 +248,20 @@ export async function openTicket(session: SessionClaims, input: Record<string, u
   const at = new Date().toISOString();
   const record: StoredRecord<Ticket> = {
     kind: "support", id: `tkt-${randomBytes(5).toString("hex")}`, organizationId: session.organizationId, status: "open", createdAt: at, updatedAt: at,
-    data: { subject, space: spaceOf(session), organizationName: session.organizationName, createdBy: { id: session.sub, name: session.name }, messages: [{ from: "customer", name: session.name, at, text }] },
+    data: {
+      subject, space: spaceOf(session), organizationName: session.organizationName, createdBy: { id: session.sub, name: session.name, ...(session.email ? { email: session.email } : {}) },
+      messages: [{ from: "customer", name: session.name, at, text }], ...ticketExtras(session, input),
+    },
   };
   await recordStore().put(record);
   await logAction(session, "support.opened", record.id, { subject });
+  await notifyTicketOpened(record);
   return record;
 }
 
-export async function listTickets(session: SessionClaims, statuses?: string[]) {
-  return recordStore().list<Ticket>("support", { organizationId: isTeam(session) ? undefined : session.organizationId, statuses, limit: 200 });
+export async function listTickets(session: SessionClaims, statuses?: string[], filter?: TicketFilter) {
+  const tickets = await recordStore().list<Ticket>("support", { organizationId: isTeam(session) ? undefined : session.organizationId, statuses, limit: filter?.q ? 1_000 : 200 });
+  return filter ? filterTickets(session, tickets, filter).slice(0, 200) : tickets;
 }
 
 export async function replyTicket(session: SessionClaims, id: string, input: Record<string, unknown>): Promise<StoredRecord<Ticket>> {
@@ -255,5 +278,6 @@ export async function replyTicket(session: SessionClaims, id: string, input: Rec
   await records.put(updated);
   await logAction(session, close ? "support.closed" : "support.replied", found.id, {});
   if (text && isTeam(session)) await notifyTicketReply(updated, text);
+  else if (text) await notifyTicketCustomerMessage(updated, text, found.status === "resolved" || found.status === "closed");
   return updated;
 }

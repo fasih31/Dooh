@@ -1,0 +1,21 @@
+{
+  "Only the reviewer checks permits": "لا يتحقق من التصاريح إلا المراجع",
+  "Only the reviewer approves or refuses ads": "لا يوافق على الإعلانات أو يرفضها إلا المراجع",
+  "The government reviewer approves or refuses ads": "المراجع الحكومي هو من يوافق على الإعلانات أو يرفضها",
+  "Government review is switched off. ORKIVA Verification reviews ads for now.": "المراجعة الحكومية متوقفة. يراجع فريق التحقق من ORKIVA الإعلانات حاليًا.",
+  "Only the reviewer issues approvals": "لا يصدر الموافقات إلا المراجع",
+  "Direct approvals are for your own public notices. A brand's ad goes on screens only through a booking, which is paid before it plays.": "الموافقات المباشرة مخصصة لإعلاناتك العامة فقط. لا يُعرض إعلان العلامة التجارية على الشاشات إلا عبر حجز يُدفع قبل العرض.",
+  "That reference belongs to a booked ad. Decide booked ads from the approvals queue.": "هذا المرجع يخص إعلانًا محجوزًا. قرّر في الإعلانات المحجوزة من قائمة الموافقات.",
+  "{name} is in a country your office doesn't review": "{name} في دولة لا يراجعها مكتبك",
+  "Only the reviewer pulls approvals": "لا يسحب الموافقات إلا المراجع",
+  "Only the reviewer registers screens for an owner": "لا يسجّل الشاشات نيابةً عن المالك إلا المراجع",
+  "Only the reviewer uploads public notices here": "لا يرفع الإعلانات العامة هنا إلا المراجع",
+  "Only the reviewer can send emergency messages": "لا يرسل رسائل الطوارئ إلا المراجع",
+  "Only the reviewer can end emergency messages": "لا ينهي رسائل الطوارئ إلا المراجع",
+  "Emergency messages are for the reviewer": "رسائل الطوارئ مخصصة للمراجع",
+  "Only an ORKIVA Super Admin can change who reviews ads": "لا يغيّر جهة مراجعة الإعلانات إلا المسؤول الأعلى في ORKIVA",
+  "Choose government review or ORKIVA Verification": "اختر المراجعة الحكومية أو التحقق من ORKIVA",
+  "Payment before the ad runs, permits, ORKIVA verification, company checks and the ad check are locked. A workflow can't skip them.": "الدفع قبل عرض الإعلان والتصاريح والتحقق من ORKIVA وفحص الشركات وفحص الإعلان خطوات مقفلة. لا يمكن لسير العمل تخطيها.",
+  "ORKIVA verification": "التحقق من ORKIVA",
+  "The regulator's review": "مراجعة الجهة التنظيمية"
+}

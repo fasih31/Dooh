@@ -1,7 +1,8 @@
 import type { SessionClaims } from "../auth/session";
 import { GovernanceError, clean } from "../governance/service";
 import type { DailyHours } from "../governance/token";
-import { askForJson, aiConfigured, rulesTrace } from "../ai/gateway";
+import { askForJson, aiConfigured, guardFor, rulesTrace } from "../ai/gateway";
+import { guardContextOf, guardInput } from "../ai/guard";
 import { aiBudgetLeft } from "../ai/budget";
 import { parseBudgetAed, parseFlightDays, parseStartDate } from "../ai/brief-parser";
 import type { AiTrace } from "../ai/types";
@@ -315,7 +316,7 @@ function scoreScreen(screen: Bookable, ask: PlannerAsk, maxViews: number) {
 
 function describe(screen: Bookable, matched: NearbyTag[]): string {
   const where = matched.slice(0, 3).map((tag) => nearbyLabel(tag).toLowerCase());
-  const people = screen.dailyViews ? `about ${screen.dailyViews.toLocaleString("en-US")} people a day` : null;
+  const people = screen.dailyViews ? `about ${screen.dailyViews.toLocaleString("en-US")} people a day (estimate)` : null;
   return [where.length ? `Near ${where.join(", ")}` : null, people].filter(Boolean).join(" · ");
 }
 
@@ -352,6 +353,8 @@ export async function planCampaign(session: SessionClaims, input: Record<string,
   if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "The planner is for brands and agencies");
   const text = clean(input.brief, 2_000);
   if (text.length < 10) throw new GovernanceError(422, "BRIEF_INVALID", "Describe what you're advertising, who it's for and your budget in a sentence or two");
+  const guarded = await guardInput(guardContextOf(session), "market_plan", { brief: text });
+  if (!guarded.ok) throw new GovernanceError(422, guarded.code, guarded.message);
   const checked = inspectAiInput({ brief: text });
   if (!checked.ok) throw new GovernanceError(422, checked.code, checked.message);
   const brief = checked.values.brief;
@@ -366,6 +369,7 @@ export async function planCampaign(session: SessionClaims, input: Record<string,
       prompt: `Place ids: ${NEARBY_IDS.map((id) => `${id} (${nearbyLabel(id)})`).join(", ")}\n\n<brief>\n${brief}\n</brief>`,
       schema: ASK_SCHEMA as unknown as Record<string, unknown>,
       maxTokens: 2_000,
+      guard: guardFor(session, [brief], { inputChecked: true }),
     });
     trace = answer.trace;
     ask = mergeAsk(ask, answer.value, brief, countryHint);

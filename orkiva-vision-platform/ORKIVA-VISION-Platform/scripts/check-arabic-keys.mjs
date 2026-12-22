@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const src = path.join(root, "artifacts/orkiva-vision/src");
-const KEEP_AS_IS = new Set(["ORKIVA", "Orkiva", "GRID", "Grid", "ORKIVA GRID", "security.txt"]);
+const KEEP_AS_IS = new Set(["ORKIVA", "Orkiva", "GRID", "Grid", "VISION", "Vision", "ORKIVA VISION", "security.txt"]);
 
 const dict = JSON.parse(fs.readFileSync(path.join(src, "lib/site-ar.json"), "utf8"));
 const dir = path.join(src, "lib/app-ar");

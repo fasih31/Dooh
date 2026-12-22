@@ -64,7 +64,8 @@ type Row = { status: string; createdAt: string; data: Submission };
 /** Works the numbers out from submissions. Kept apart from the store so it can be tested on its own. */
 export function approvalTimesFrom(rows: Row[], country: Country, now = new Date()): ApprovalTimes {
   const mine = rows.filter((row) => countryOr(row.data.country) === country);
-  const decidedWithin = (days: number) => mine.filter((row) => (row.status === "approved" || row.status === "refused") && row.data.decision?.at
+  // Ads refused automatically because nobody reviewed them in time aren't reviewer decisions.
+  const decidedWithin = (days: number) => mine.filter((row) => (row.status === "approved" || row.status === "refused") && row.data.decision?.at && row.data.decision.by !== "system-workflows"
     && now.getTime() - Date.parse(row.data.decision.at) <= days * 24 * HOUR);
   let days = 30;
   let decided = decidedWithin(days);

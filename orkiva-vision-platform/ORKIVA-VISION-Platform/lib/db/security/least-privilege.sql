@@ -1,4 +1,4 @@
--- ORKIVA GRID: database lock-down
+-- ORKIVA VISION: database lock-down
 --
 -- Run once as the database owner (the account that ran the migrations), with psql:
 --   psql "$OWNER_DATABASE_URL" -v app_password="'a-long-random-password'" -f least-privilege.sql

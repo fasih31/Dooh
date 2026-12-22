@@ -135,7 +135,8 @@ test("the whole path: approve, play, pull, and catch plays after the pull", asyn
 });
 
 test("who can see every screen", () => {
-  assert.equal(canSeeAllScreens(regulator), true);
+  // A government office sees only its own countries' screens (see approval-authority.test.ts); ORKIVA staff see all.
+  assert.equal(canSeeAllScreens(regulator), false);
   assert.equal(canSeeAllScreens(owner), false);
   assert.equal(canSeeAllScreens(session({ role: "ORKIVA Compliance Admin", organizationId: "org-orkiva" })), true);
   assert.equal(canSeeAllScreens(session({ role: "Compliance Reviewer", organizationId: "org-northstar" })), false);

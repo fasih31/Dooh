@@ -17,6 +17,20 @@ const PIN_STORE = 'orkiva.player.signingKey';
 const QUEUE_STORE = 'orkiva.player.playQueue';
 const IMAGE_SECONDS = 10;
 const VIDEO_MAX_SECONDS = 60;
+const SLOT_MIN = 1;
+const SLOT_MAX = 300;
+
+/**
+ * How long this screen shows the ad, from the signed approval: the slot it was booked for.
+ * A picture stays up for the slot and a video is cut at it. Older approvals carry no slot:
+ * pictures then show for 10 seconds and videos run up to 60. Mirrors playSecondsFor on the server.
+ */
+function playSecondsFor(claims: ApprovalClaims, screenId: string, isVideo: boolean): number {
+  const slots = (claims as ApprovalClaims & { slotSeconds?: unknown }).slotSeconds;
+  const value = slots && typeof slots === 'object' && Object.prototype.hasOwnProperty.call(slots, screenId) ? (slots as Record<string, unknown>)[screenId] : undefined;
+  if (typeof value === 'number' && Number.isFinite(value) && value >= SLOT_MIN && value <= SLOT_MAX) return value;
+  return isVideo ? VIDEO_MAX_SECONDS : IMAGE_SECONDS;
+}
 
 type Playable = { tid: string; title: string; claims: ApprovalClaims; sha256: string; url: string; mime: string; qr?: { link: string; rows: string[] } };
 
@@ -67,7 +81,7 @@ export function ScreenPlayer() {
   if (!deviceKey) {
     return <div className="flex min-h-screen items-center justify-center bg-black p-6 text-white">
       <div className="w-full max-w-lg space-y-4">
-        <div className="font-mono text-[10px] uppercase tracking-[.2em] text-white/50">ORKIVA GRID · screen player</div>
+        <div className="font-mono text-[10px] uppercase tracking-[.2em] text-white/50">ORKIVA VISION · screen player</div>
         <h1 id={`${uid}-pair`} className="text-2xl font-extrabold">Pair this screen</h1>
         <p id={`${uid}-pair-hint`} className="text-sm text-white/70">Paste the screen key that was shown when the screen was registered. The screen remembers it and the regulator's signing key, and plays only ads the regulator has approved for it.</p>
         <input aria-labelledby={`${uid}-pair`} aria-describedby={`${uid}-pair-hint`} value={pairInput} onChange={(event) => setPairInput(event.target.value)} placeholder="scr-…" autoComplete="off" spellCheck={false} data-testid="input-device-key" className="w-full rounded-lg border border-white/20 bg-white/5 px-3 py-2.5 font-mono text-sm outline-none focus:border-white/60" />
@@ -155,8 +169,8 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     // A new run number makes the same ad start again from the beginning when it is the only one.
     runRef.current += 1;
     setCurrent({ item, run: runRef.current });
-    // Stop at the end of the approved hours or dates, even in the middle of the ad.
-    const slot = (item.mime.startsWith('video/') ? VIDEO_MAX_SECONDS : IMAGE_SECONDS) * 1000;
+    // Stop at the end of the approved slot, hours or dates, even in the middle of the ad.
+    const slot = playSecondsFor(item.claims, screenId, item.mime.startsWith('video/')) * 1000;
     timerRef.current = window.setTimeout(() => playNext(), Math.min(slot, msUntilPlayEnds(item.claims, now) + 50));
   }, [finishCurrent, screenId]);
 
@@ -378,7 +392,7 @@ function AlertOverlay({ alert }: { alert: ScreenAlert }) {
 
 function SafeScreen({ title, detail }: { title: string; detail: string }) {
   return <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-8 text-center" data-testid="player-safe-screen">
-    <div className="font-mono text-[11px] uppercase tracking-[.25em] text-white/40">ORKIVA GRID</div>
+    <div className="font-mono text-[11px] uppercase tracking-[.25em] text-white/40">ORKIVA VISION</div>
     <div className="text-2xl font-extrabold">{title}</div>
     <div className="max-w-xl text-sm text-white/60">{detail}</div>
   </div>;

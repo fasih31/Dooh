@@ -360,7 +360,7 @@ export function AuthStatePage() {
             href="/"
             className="mt-4 inline-flex w-full items-center justify-center text-[13px] font-semibold text-muted-foreground hover:text-foreground"
           >
-            Return to ORKIVA GRID
+            Return to ORKIVA VISION
           </Link>
         </div>
       </div>

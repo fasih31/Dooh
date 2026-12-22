@@ -105,7 +105,7 @@ export type PlaceArabic = { nameAr?: string | null; areaAr?: string | null; venu
 /** What the owner typed themselves, so the edit form shows only their own words. */
 export type OwnArabic = { nameAr: string | null; areaAr: string | null; venueAr: string | null };
 export type BookableScreen = PlaceArabic & { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; country?: Country; currency?: string; details: ScreenDetails; photos?: string[]; videoUrl?: string | null } & AudienceFields;
-export const audienceWords: Record<AudienceSource, string> = { counter: 'counted at the screen', owner: "owner's figure", estimate: 'ORKIVA estimate' };
+export const audienceWords: Record<AudienceSource, string> = { counter: 'from a people counter the owner fitted', owner: "owner's figure", estimate: 'ORKIVA estimate from the type of venue' };
 export const views = (value: number) => value.toLocaleString('en-US');
 /** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
 export function describeScreen(d: ScreenDetails | undefined): string {
@@ -237,11 +237,46 @@ export const askOrkiva = (question: string) => post<AskAnswer>('/api/market/ask'
 
 export type HelpArticle = { id: string; question: string; answer: string };
 export type SupportAnswer = { answer: string; answered: boolean; articles: HelpArticle[]; ai: AiTrace };
-export type Ticket = { subject: string; space: Space; organizationName: string; createdBy: { id: string; name: string }; messages: Array<{ from: 'customer' | 'team'; name: string; at: string; text: string }> };
+export type TicketStatus = 'open' | 'in_progress' | 'answered' | 'resolved' | 'closed';
+export type TicketPriority = 'low' | 'normal' | 'high' | 'urgent';
+export type TicketCategory = 'booking' | 'approval' | 'payment' | 'screens' | 'payout' | 'account' | 'other';
+export type TicketContext = { page?: string; ref?: string };
+export type Ticket = {
+  subject: string; space: Space; organizationName: string; createdBy: { id: string; name: string; email?: string }; messages: Array<{ from: 'customer' | 'team'; name: string; at: string; text: string }>;
+  category?: TicketCategory; priority?: TicketPriority; assignee?: { id: string; name: string } | null; context?: TicketContext;
+  guest?: { name: string; email: string; organization: string; contactRequestId: string };
+  history?: Array<{ at: string; by: string; from: 'team' | 'customer'; field: 'status' | 'priority' | 'assignee'; to: string }>;
+  /** The help chat sent with "Talk to a person". */
+  chat?: Array<{ from: 'person' | 'assistant'; text: string }>;
+};
 export const helpArticles = () => request<{ articles: HelpArticle[] }>('/api/market/help');
 export const askSupport = (question: string) => post<SupportAnswer>('/api/market/support/ask', { question });
-export const listTickets = (status?: string) => request<{ tickets: Array<Stored<Ticket>> }>(`/api/market/tickets${status ? `?status=${status}` : ''}`);
-export const openTicket = (subject: string, message: string) => post<Stored<Ticket>>('/api/market/tickets', { subject, message });
+export type TicketFilter = { q?: string; priority?: string; assignee?: string; category?: string };
+export const listTickets = (status?: string, filter: TicketFilter = {}) => {
+  const query = new URLSearchParams();
+  if (status) query.set('status', status);
+  for (const [name, value] of Object.entries(filter)) if (value) query.set(name, value);
+  const text = query.toString();
+  return request<{ tickets: Array<Stored<Ticket>> }>(`/api/market/tickets${text ? `?${text}` : ''}`);
+};
+export const openTicket = (subject: string, message: string, extra: { category?: TicketCategory; context?: TicketContext; chat?: Ticket['chat'] } = {}) => post<Stored<Ticket>>('/api/market/tickets', { subject, message, ...extra });
+export const updateTicket = (id: string, change: { status?: TicketStatus; priority?: TicketPriority; assignee?: string }) =>
+  request<Stored<Ticket>>(`/api/market/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(change) });
+export const supportAgents = () => request<{ agents: Array<{ id: string; name: string }> }>('/api/market/support/agents');
+export type ContactRequest = {
+  id: string; name: string; email: string; organization: string; role: string | null; market: string | null; message: string;
+  status: string; source: string; createdAt: string; handledAt: string | null; handledBy: string | null; note: string | null; ticketId: string | null;
+};
+export const listContactRequests = (status?: string, q?: string) => {
+  const query = new URLSearchParams();
+  if (status) query.set('status', status);
+  if (q) query.set('q', q);
+  const text = query.toString();
+  return request<{ available: boolean; requests: ContactRequest[] }>(`/api/market/contact-requests${text ? `?${text}` : ''}`);
+};
+export const updateContactRequest = (id: string, change: { status?: 'new' | 'handled'; note?: string }) =>
+  request<ContactRequest>(`/api/market/contact-requests/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(change) });
+export const contactRequestToTicket = (id: string) => post<Stored<Ticket>>(`/api/market/contact-requests/${encodeURIComponent(id)}/ticket`, {});
 export const replyTicket = (id: string, message: string, close = false) => post<Stored<Ticket>>(`/api/market/tickets/${encodeURIComponent(id)}/reply`, { message, close });
 
 export const when = (iso: string | null) => (iso ? fmtDateTime(iso, { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }, 'en-GB') : '—');
@@ -354,7 +389,7 @@ export const pacingFor = (submissionId: string) => request<Pacing>(`/api/market/
 export const setAutoPause = (submissionId: string, autoPause: boolean) => put<{ autoPause: boolean }>(`/api/market/submissions/${encodeURIComponent(submissionId)}/pacing`, { autoPause });
 export const pauseScreen = (submissionId: string, screenId: string, reason?: string) =>
   post<PausedScreen & { screenId: string; currency: string }>(`/api/market/submissions/${encodeURIComponent(submissionId)}/screens/${encodeURIComponent(screenId)}/pause`, { reason });
-export const listInvoices = () => request<{ invoices: InvoiceRow[] }>('/api/market/invoices');
+export const listInvoices = () => request<{ invoices: InvoiceRow[]; paymentReady?: boolean }>('/api/market/invoices');
 export const payInvoice = (id: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/pay`, {});
 export const markInvoicePaid = (id: string, reference: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/mark-paid`, { reference });
 

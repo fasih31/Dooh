@@ -1,0 +1,34 @@
+# ORKIVA VISION private test site: the website and portals behind a site password, served by nginx.
+# nginx forwards /api to the test API, so the browser only talks to one address.
+# Build from the platform folder. Render passes these environment variables as build arguments.
+FROM node:22-bookworm-slim AS build
+WORKDIR /src
+RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
+ARG PUBLIC_SITE_URL
+# VITE_SITE_COUNTRY=AE or SA builds a site for one country; empty shows both.
+ARG VITE_SITE_COUNTRY=""
+# VITE_DEMO_URL is the address of the self-serve demo (deploy/sandbox). When set, the demo links open it;
+# when empty, they ask to book a demo.
+ARG VITE_DEMO_URL=""
+ENV VITE_API_ORIGIN="" PUBLIC_SITE_URL=${PUBLIC_SITE_URL} VITE_SITE_COUNTRY=${VITE_SITE_COUNTRY} VITE_DEMO_URL=${VITE_DEMO_URL} VITE_MAP_STYLE_URL="" \
+    VITE_REFERENCE_AUTH=false VITE_REFERENCE_SANDBOX=false BASE_PATH=/ NODE_ENV=production
+COPY . .
+RUN test -n "$PUBLIC_SITE_URL" || (echo "Set PUBLIC_SITE_URL" && exit 1)
+RUN pnpm install --frozen-lockfile && pnpm --filter @workspace/orkiva-vision run build
+
+FROM nginx:1.27-alpine
+RUN apk add --no-cache openssl
+COPY deploy/test-site/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY deploy/test-site/40-site-password.sh /docker-entrypoint.d/40-site-password.sh
+COPY deploy/test-site/45-analytics.sh /docker-entrypoint.d/45-analytics.sh
+COPY deploy/test-site/50-wake-api.sh /docker-entrypoint.d/50-wake-api.sh
+RUN chmod +x /docker-entrypoint.d/40-site-password.sh /docker-entrypoint.d/45-analytics.sh /docker-entrypoint.d/50-wake-api.sh
+COPY --from=build /src/artifacts/orkiva-vision/dist/public /usr/share/nginx/html
+# API_UPSTREAM is the test API's address, for example https://orkiva-test-api.onrender.com
+# API_HOST is the same without https://. SITE_USER and SITE_PASSWORD guard the whole site.
+# GA_MEASUREMENT_ID (and optionally GTM_CONTAINER_ID) turn on Google Analytics, only where SITE_PUBLIC=true
+# and SITE_INDEXABLE=true. See 45-analytics.sh. Before setting GA_MEASUREMENT_ID, in GA4 > Admin > Data streams >
+# the stream > Enhanced measurement > Page views > Show advanced settings, turn off "Page changes based on browser
+# history events".
+ENV API_UPSTREAM="" API_HOST="" NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|API_HOST|PORT)$" PORT=10000
+EXPOSE 10000

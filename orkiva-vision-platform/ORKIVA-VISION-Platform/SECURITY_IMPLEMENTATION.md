@@ -1,4 +1,4 @@
-# ORKIVA GRID security implementation and production boundary
+# ORKIVA VISION security implementation and production boundary
 
 Security is enforced at the API and data boundary; the interface reflects authority but is not trusted to grant it. This document describes the runnable local reference controls and the remaining production commissioning work.
 

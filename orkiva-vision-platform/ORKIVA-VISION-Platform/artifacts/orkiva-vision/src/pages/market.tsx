@@ -3,20 +3,21 @@ import { AlertTriangle, CheckCircle2, Loader2, Play, Send, Siren, Sparkles, Uplo
 import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
 import {
-  aed, aiLabel, myCompanyCheck, askSupport, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, helpArticles, hourlyPricing,
-  audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, listAlerts, listSubmissions, listTickets, marketMap, openTicket, quote, forecast, replyTicket, screenHealth, sendAd, sendAlert, when,
-  type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HelpArticle, type HourPrice, type Pricing, type Quote, type Forecast,
-  type CampaignPlan, type Country, type ListingRow, type PlanResult, type Stored, type Submission, type SupportAnswer, type Ticket, type Written,
+  aed, aiLabel, myCompanyCheck, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, hourlyPricing,
+  audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, listAlerts, listSubmissions, marketMap, quote, forecast, screenHealth, sendAd, sendAlert, when,
+  type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HourPrice, type Pricing, type Quote, type Forecast,
+  type CampaignPlan, type Country, type ListingRow, type PlanResult, type Stored, type Submission, type Written,
 } from '@/lib/market-client';
 import { drawVersion, loadImage, shapeGroups, shapeWord, type FitMode, type MadeVersion, type ShapeGroup } from '@/lib/ad-resize';
 import { getPermitsToCheck, openPermitFile, reviewPermit, type PermitToCheck } from '@/lib/governance-client';
-import { useWorkspace } from '@/lib/workspace-context';
+import { useReviewRights } from '@/lib/approval-authority';
 import { ScreenScene } from '@/components/motion';
 import { placeLine, placeList, placeMatches, placeName } from '@/lib/place-names';
 import { FreeDaysCalendar, SwapSuggestions } from '@/pages/market-extras';
 import { ApprovalMeter } from '@/components/approval-meter';
 import { WhatChanged } from '@/components/what-changed';
 import { AiLearned } from '@/components/ai-learned';
+import { GetHelpLink } from '@/components/get-help';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate, fmtDateTime } from '@/lib/dates';
 
@@ -366,11 +367,13 @@ export function SendAdPage() {
         <Link href="/campaigns" className={primary} data-testid="button-see-ads">{t('See your ads')}</Link>
         <button type="button" className={quiet} onClick={() => { setSent(null); setStep(0); }}>{t('Book more screens')}</button>
       </div>
+      <GetHelpLink topic="approval" refId={sent.id} label="Questions about this ad? Get help" />
     </section>
   </Page>;
   const bookingCountry = picked.length ? screenCountry.get(picked[0]!) : undefined;
   return <Page testId="send-ad" title={fixing ? t('Fix and send again') : t('Book screens')}>
     <CompanyCheckNotice />
+    <GetHelpLink topic={fixing ? 'approval' : 'booking'} refId={fixing?.id} label="Stuck booking? Get help" />
     {fixing && <div className="ox-fade space-y-1 rounded-2xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-[14px]" data-testid="fixing-banner">
       <div><b className="font-semibold">{tf('Fixing “{title}”.', { title: fixing.data.title })}</b> {t('The regulator said:')}</div>
       <div className="font-medium" dir="auto">“{fixing.data.decision?.note}”</div>
@@ -603,7 +606,7 @@ const shortDay = (date: string) => fmtDate(`${date}T12:00:00Z`, { weekday: 'shor
 const kg = (value: number) => (value >= 1000 ? `${(value / 1000).toLocaleString('en-US', { maximumFractionDigits: 2 })} t` : `${value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 2 : 0 })} kg`);
 const grams = (value: number) => `${value.toLocaleString('en-US', { maximumFractionDigits: value < 100 ? 1 : 0 })} g`;
 const kwh = (value: number) => `${value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 2 : 0 })} kWh`;
-const sourceText = { counter: 'counted by a sensor', owner: "owner's count", estimate: 'ORKIVA estimate' } as const;
+const sourceText = { counter: "from a people counter the owner fitted", owner: "the owner's own figure", estimate: 'ORKIVA estimate from the type of venue' } as const;
 
 /** What a brand can expect before booking: views per day, the likely range, and its share of each screen's time. */
 function ForecastPanel({ outlook }: { outlook: Forecast }) {
@@ -612,10 +615,11 @@ function ForecastPanel({ outlook }: { outlook: Forecast }) {
   const top = Math.max(...daily.map((d) => d.views), 1);
   return <div className="space-y-3 rounded-lg border border-border p-3 text-[14px]" data-testid="view-forecast">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <div><div className="text-[13px] text-muted-foreground">{t('Views you can expect')}</div>
+      <div><div className="text-[13px] text-muted-foreground">{t('Estimated views')}</div>
         <div className="text-[22px] font-semibold tracking-[-.02em]" data-testid="forecast-expected">{views(v.expected)}</div></div>
       <div className="text-end text-[13px] text-muted-foreground" data-testid="forecast-range">{tf('Likely {low} to {high}', { low: views(v.low), high: views(v.high) })}{outlook.cpmAed !== null ? <><br />{tf('{amount} per 1000 views', { amount: aed(outlook.cpmAed, outlook.currency) })}</> : null}</div>
     </div>
+    <p className="text-[12px] text-muted-foreground" data-testid="forecast-estimate-note">{t('Estimates, not measured. ORKIVA does not count the people who see a screen: these figures come from the type of venue and its usual busy hours, or from the owner.')}</p>
     {v.ifNoMoreBook > v.expected && <p className="text-[13px] text-emerald-600 dark:text-emerald-400" data-testid="forecast-upside">{tf('Up to {n} if no other brand books the free slots.', { n: views(v.ifNoMoreBook) })}</p>}
     {daily.length > 1 && <div>
       <div className="flex h-16 items-end gap-[2px]" role="img" aria-label={t('Expected views each day')} data-testid="forecast-days">
@@ -623,7 +627,7 @@ function ForecastPanel({ outlook }: { outlook: Forecast }) {
       </div>
       <div className="mt-1 flex justify-between text-[12px] text-muted-foreground"><span>{shortDay(daily[0].date)}</span><span>{t('Darker bars are weekends')}</span><span>{shortDay(daily[daily.length - 1].date)}</span></div>
     </div>}
-    {outlook.busiestHours && <p className="text-[13px] text-muted-foreground" data-testid="forecast-busiest">{t('Busiest hours on your screens:')} <b className="text-foreground">{`${outlook.busiestHours.start}–${outlook.busiestHours.end}`}</b>, {t('screen local time.')}</p>}
+    {outlook.busiestHours && <p className="text-[13px] text-muted-foreground" data-testid="forecast-busiest">{t('Usually busiest hours on your screens (estimate):')} <b className="text-foreground">{`${outlook.busiestHours.start}–${outlook.busiestHours.end}`}</b>, {t('screen local time.')}</p>}
     <ul className="divide-y divide-border" data-testid="forecast-screens">
       {rows.map((row) => <li key={row.id} className="py-2 first:pt-0">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-semibold">{placeName(row.name, row.nameAr)}<span className="font-normal text-muted-foreground">, {placeName(row.area, row.areaAr)}</span></span><span className="text-[13px]">{tf('{n} views a day', { n: views(row.viewsPerDay) })}</span></div>
@@ -675,7 +679,18 @@ function Preview({ creativeId, mime, small }: { creativeId: string; mime: string
     : <img src={url} alt="" className="max-h-56 w-full rounded-lg bg-black object-contain" />;
 }
 
+/** Says who reviews, and whether this page is read-only for the person looking. */
+function ReviewerNotice({ testId, what }: { testId: string; what: 'ads' | 'messages' }) {
+  const { mode, canAct, team } = useReviewRights();
+  if (!team && mode === 'government') return null;
+  const text = mode === 'orkiva'
+    ? (canAct ? t('ORKIVA Verification is on. You review ads, permits and emergency messages for every country.') : t('ORKIVA Verification is on. ORKIVA administrators and compliance staff review here.'))
+    : what === 'ads' ? t('Read only. The government reviewer approves or refuses ads and checks permits.') : t('Read only. The government reviewer sends and ends emergency messages.');
+  return <div className="rounded-lg border border-border bg-muted/50 p-3 text-[14px] text-muted-foreground" data-testid={testId}>{text}</div>;
+}
+
 export function ApprovalsQueuePage() {
+  const { mode, canAct } = useReviewRights();
   const [tab, setTab] = useState<'waiting' | 'approved,refused'>('waiting');
   const queue = useLoad(() => listSubmissions(tab).then((r) => r.submissions), [tab]);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -684,7 +699,8 @@ export function ApprovalsQueuePage() {
     setBusy(id);
     try { await decide(id, decision, notes[id] ?? ''); await queue.refresh(); } catch (problem) { queue.setError(problem instanceof Error ? problem.message : t('That did not work')); } finally { setBusy(''); }
   };
-  return <Page testId="approvals-queue" title={t('Ads to approve')} intro={t('Already checked against the rules. Approve or refuse with a reason.')}>
+  return <Page testId="approvals-queue" title={mode === 'orkiva' ? t('Ads to verify') : t('Ads to approve')} intro={canAct ? t('Already checked against the rules. Approve or refuse with a reason.') : t('Already checked against the rules.')}>
+    <ReviewerNotice testId="approvals-reviewer-notice" what="ads" />
     <PermitsToCheck />
     <div className="flex flex-wrap gap-2">
       <button className={tab === 'waiting' ? primary : quiet} onClick={() => setTab('waiting')}>{t('Waiting')}</button>
@@ -717,7 +733,7 @@ export function ApprovalsQueuePage() {
           <div className="mt-2"><FitList findings={s.data.check.fit!} /></div>
         </details>}
         <div className="text-[12px] text-muted-foreground">{t(aiLabel(s.data.check.ai))}</div>
-        {s.status === 'waiting' ? <div className="flex flex-wrap items-center gap-2 pt-1">
+        {s.status === 'waiting' ? !canAct ? <div className="text-[13px] text-muted-foreground" data-testid={`waiting-read-only-${s.id}`}>{t('Waiting for review')}</div> : <div className="flex flex-wrap items-center gap-2 pt-1">
           <input aria-label={t('Note for the brand (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the brand (needed to refuse)')} value={notes[s.id] ?? ''} onChange={(e) => setNotes({ ...notes, [s.id]: e.target.value })} maxLength={400} />
           <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} /> {t('Approve')}</button>
           <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')}><XCircle size={14} /> {t('Refuse')}</button>
@@ -755,8 +771,8 @@ function PermitViewer({ screenId, name, onClose }: { screenId: string; name: str
 }
 
 function PermitsToCheck() {
-  const { session } = useWorkspace();
-  const reviewer = session?.portal === 'compliance';
+  // The government reviewer, or ORKIVA's administrators and compliance staff while ORKIVA Verification is on.
+  const { canAct: reviewer } = useReviewRights();
   const permits = useLoad(() => (reviewer ? getPermitsToCheck().then((r) => r.permits) : Promise.resolve([] as PermitToCheck[])), [reviewer]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
@@ -803,6 +819,7 @@ function PermitsToCheck() {
 
 export function EmergencyPage() {
   const uid = useId();
+  const { canAct } = useReviewRights();
   const alerts = useLoad(() => listAlerts().then((r) => r.alerts));
   // Every registered screen's area, permit or not: an emergency message reaches all screens.
   const areas = useLoad(() => marketMap().then((r) => [...new Set(r.screens.map((s) => s.area))].sort()));
@@ -823,7 +840,8 @@ export function EmergencyPage() {
   const live = (alerts.data ?? []).filter((a) => a.status === 'live');
 
   return <Page testId="emergency" title={t('Emergency messages')} intro={t('Show a signed message on every screen, or chosen areas, in seconds.')}>
-    <section className={`${card} space-y-3 border-destructive/30`}>
+    <ReviewerNotice testId="emergency-reviewer-notice" what="messages" />
+    {canAct && <section className={`${card} space-y-3 border-destructive/30`}>
       <div className="grid gap-3 sm:grid-cols-[1fr_180px_160px]">
         <div><span id={`${uid}-headline`} className={label}>{t('Headline (up to 80 characters)')}</span><input aria-labelledby={`${uid}-headline`} className={field} value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} maxLength={80} placeholder={t('Storm warning')} data-testid="input-alert-headline" /></div>
         <div><span id={`${uid}-type`} className={label}>{t('Type')}</span><select aria-labelledby={`${uid}-type`} className={field} value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })}><option value="emergency">{t('Emergency (red)')}</option><option value="warning">{t('Warning (amber)')}</option><option value="information">{t('Information (blue)')}</option></select></div>
@@ -845,7 +863,7 @@ export function EmergencyPage() {
           <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy} onClick={() => void send()} data-testid="button-alert-send">{busy ? <Loader2 size={14} className="animate-spin" /> : <Siren size={14} />} {t('Send now')}</button>
           <button className={quiet} onClick={() => setConfirm(false)}>{t('Cancel')}</button>
         </div>}
-    </section>
+    </section>}
     <section className={card}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">{tf('On screens now: {n}', { n: live.length })}</div>
       <Problem text={alerts.error} onRetry={alerts.refresh} />
@@ -853,7 +871,7 @@ export function EmergencyPage() {
         <span className={`h-2 w-2 rounded-full ${a.status === 'live' ? 'animate-pulse bg-destructive' : 'bg-muted-foreground/40'}`} />
         <span className="min-w-0 flex-1"><b>{a.data.claims.headline}</b> · {tf('{n} screens', { n: a.data.claims.screens.length })} · {a.data.claims.areas.length ? placeList(a.data.claims.areas.map((area) => placeName(area))) : t('all areas')}</span>
         <span className="text-muted-foreground">{a.status === 'live' ? tf('until {date}', { date: when(a.data.claims.validTo) }) : tf('ended {date}', { date: when(a.data.endedBy?.at ?? a.data.claims.validTo) })}</span>
-        {a.status === 'live' && <button className={quiet} onClick={() => void stop(a.id)}>{t('End now')}</button>}
+        {a.status === 'live' && canAct && <button className={quiet} onClick={() => void stop(a.id)}>{t('End now')}</button>}
       </div>)}</div>}
     </section>
   </Page>;
@@ -1047,6 +1065,7 @@ export function ScreenHealthPage() {
   const word = { good: 'Fine', attention: 'Needs a look', problem: 'Fix now' } as const;
   return <Page testId="screen-health" title={t('Screen health')} intro={t('Which screens need a look. Updates every 30 seconds.')}>
     <Problem text={health.error} onRetry={health.refresh} />
+    <GetHelpLink topic="screens" label="A screen still offline after checking power and internet? Get help" />
     {!health.data ? (health.error ? null : <Loading />) : <>
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
         <Stat name={t('Fine')} value={health.data.counts.good} tone="good" />
@@ -1062,72 +1081,7 @@ export function ScreenHealthPage() {
   </Page>;
 }
 
-// ------------------------------------------------------------------ everyone: help
-
-function TicketThread({ ticket, onReply, team }: { ticket: Stored<Ticket>; onReply: (text: string, close?: boolean) => Promise<void>; team: boolean }) {
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const send = async (close = false) => { setBusy(true); try { await onReply(text, close); setText(''); } finally { setBusy(false); } };
-  return <div className="rounded-lg border border-border p-3 text-[14px]">
-    <div className="flex flex-wrap items-baseline justify-between gap-2"><b>{ticket.data.subject}</b><span className="text-muted-foreground">{team ? `${ticket.data.organizationName} · ` : ''}{ticket.status === 'answered' ? t('Answered') : ticket.status === 'closed' ? t('Closed') : t('Still open')} · {when(ticket.updatedAt)}</span></div>
-    <div className="mt-2 space-y-2">{ticket.data.messages.map((m, index) => <div key={index} className={`rounded-lg p-2.5 ${m.from === 'team' ? 'bg-primary/8' : 'bg-muted'}`}><div className="text-[12px] font-semibold text-muted-foreground">{m.from === 'team' ? `ORKIVA · ${m.name}` : m.name} · {when(m.at)}</div><div className="mt-1 whitespace-pre-wrap">{m.text}</div></div>)}</div>
-    {ticket.status !== 'closed' && <div className="mt-2 flex flex-wrap gap-2"><input aria-label={t('Write a reply')} className={`${field} flex-1`} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Write a reply')} maxLength={2000} /><button className={primary} disabled={busy || !text.trim()} onClick={() => void send()}>{t('Reply')}</button><button className={quiet} disabled={busy} onClick={() => void send(true)}>{t('Close')}</button></div>}
-  </div>;
-}
-
-export function HelpPage() {
-  const articles = useLoad<HelpArticle[]>(() => helpArticles().then((r) => r.articles));
-  const tickets = useLoad(() => listTickets().then((r) => r.tickets));
-  const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState<SupportAnswer | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [ticket, setTicket] = useState({ subject: '', message: '' });
-  const ask = async () => {
-    setBusy(true); setError('');
-    try { const next = await askSupport(question); setAnswer(next); if (!next.answered) setTicket({ subject: question.slice(0, 120), message: question }); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Support could not answer')); } finally { setBusy(false); }
-  };
-  const open = async () => {
-    setError('');
-    try { await openTicket(ticket.subject, ticket.message); setTicket({ subject: '', message: '' }); await tickets.refresh(); } catch (problem) { setError(problem instanceof Error ? problem.message : t('The ticket could not be sent')); }
-  };
-  return <Page testId="help" title={t('Help')} intro={t("Ask in English or Arabic. A person replies if the answer isn't here.")}>
-    <section className={`${card} space-y-3`}>
-      <form className="flex flex-col gap-2 min-[480px]:flex-row" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
-        <input aria-label={t('e.g. How long does approval take?')} className={field} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t('e.g. How long does approval take?')} maxLength={600} data-testid="input-support-question" />
-        <button className={primary} disabled={busy || question.trim().length < 2}>{busy ? <Loader2 size={14} className="animate-spin" /> : t('Ask')}</button>
-      </form>
-      <Problem text={error} />
-      {answer && <div className="rounded-lg bg-muted p-3 text-[13px] leading-6">{t(answer.answer)}<div className="mt-2 text-[12px] text-muted-foreground">{t(aiLabel(answer.ai))}</div></div>}
-    </section>
-    <div className="grid gap-5 lg:grid-cols-2">
-      <section className={`${card} space-y-3`}>
-        <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Send a ticket to the team')}</div>
-        <input aria-label={t('Subject')} className={field} value={ticket.subject} onChange={(e) => setTicket({ ...ticket, subject: e.target.value })} placeholder={t('Subject')} maxLength={120} />
-        <textarea aria-label={t('What do you need?')} className={field} rows={4} value={ticket.message} onChange={(e) => setTicket({ ...ticket, message: e.target.value })} placeholder={t('What do you need?')} maxLength={2000} />
-        <button className={primary} disabled={!ticket.subject.trim() || ticket.message.trim().length < 5} onClick={() => void open()}>{t('Send ticket')}</button>
-        <div className="space-y-2 pt-2">{(tickets.data ?? []).map((row) => <TicketThread key={row.id} ticket={row} team={false} onReply={async (text, close) => { await replyTicket(row.id, text, close); await tickets.refresh(); }} />)}</div>
-      </section>
-      <section className={card}>
-        <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Common questions')}</div>
-        <div className="mt-2 divide-y divide-border">{(articles.data ?? []).map((a) => <details key={a.id} className="py-2.5 text-[14px]"><summary className="cursor-pointer font-semibold">{t(a.question)}</summary><p className="mt-1.5 leading-5 text-muted-foreground">{t(a.answer)}</p></details>)}</div>
-      </section>
-    </div>
-  </Page>;
-}
-
-// ------------------------------------------------------------------ team: support inbox
-
-export function SupportInboxPage() {
-  const [status, setStatus] = useState('open');
-  const tickets = useLoad(() => listTickets(status).then((r) => r.tickets), [status]);
-  return <Page testId="support-inbox" title={t('Support inbox')} intro={t("Questions the help articles didn't answer.")}>
-    <div className="flex flex-wrap gap-2">{[['open', 'Waiting for us'], ['answered', 'Answered'], ['closed', 'Closed']].map(([value, name]) => <button key={value} className={status === value ? primary : quiet} onClick={() => setStatus(value!)}>{t(name!)}</button>)}</div>
-    <Problem text={tickets.error} onRetry={tickets.refresh} />
-    {!tickets.data ? (tickets.error ? null : <Loading />) : tickets.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{t('Nothing here.')}</p></div>
-      : <div className="space-y-3">{tickets.data.map((row) => <TicketThread key={row.id} ticket={row} team onReply={async (text, close) => { await replyTicket(row.id, text, close); await tickets.refresh(); }} />)}</div>}
-  </Page>;
-}
+// Help and the support inbox are in support-desk.tsx.
 
 /** Tells a brand before it starts that ads wait for the company check, and where to send it. */
 function CompanyCheckNotice() {

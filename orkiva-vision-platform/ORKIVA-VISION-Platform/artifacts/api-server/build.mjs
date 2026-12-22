@@ -196,6 +196,22 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     path.resolve(artifactDir, "../../lib/db/migrations/0019_workflows.sql"),
     path.resolve(distDir, "0019_workflows.sql"),
   );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0021_customer_management.sql"),
+    path.resolve(distDir, "0021_customer_management.sql"),
+  );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0022_ai_guardrails.sql"),
+    path.resolve(distDir, "0022_ai_guardrails.sql"),
+  );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0023_custom_deal_requests.sql"),
+    path.resolve(distDir, "0023_custom_deal_requests.sql"),
+  );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0024_support_desk.sql"),
+    path.resolve(distDir, "0024_support_desk.sql"),
+  );
 }
 
 buildAll().catch((err) => {

@@ -1,4 +1,4 @@
-# ORKIVA GRID and UAE cyber security and data protection rules
+# ORKIVA VISION and UAE cyber security and data protection rules
 
 Last reviewed: December 2026. This is an engineering map, not legal advice. A UAE lawyer and a
 security assessor should review it before launch.

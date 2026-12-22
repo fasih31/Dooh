@@ -1,4 +1,4 @@
-# ORKIVA GRID
+# ORKIVA VISION
 
 A marketplace for digital and printed outdoor screens in the UAE, Saudi Arabia and Qatar: brands
 find and book screens, screen owners list them and get paid, and government reviewers approve ads

@@ -1,6 +1,6 @@
-# ORKIVA GRID: Guide for government reviewers
+# ORKIVA VISION: Guide for government reviewers
 
-For: Government reviewers. Last updated 13 December 2026.
+For: Government reviewers. Last updated 19 December 2026.
 
 Check permits, approve or refuse ads, see every screen live, pull an ad and send emergency messages.
 
@@ -27,6 +27,13 @@ Good to know:
 
 - You see only the screens and ads in the country you review.
 
+Go to: [Sign in](https://digital.orkiva.io/sign-in)
+
+Questions:
+
+- **Why can't I sign up for a government account?** Government accounts are created by invitation from the ORKIVA team, for the country you review.
+- **My sign-in code expired.** Codes work for 10 minutes. Sign in again with your password to get a new one.
+
 <a id="permits"></a>
 ## 2. Check permits
 
@@ -34,18 +41,39 @@ Good to know:
 2. Open the permit document, which the owner attached, and compare the number and expiry date. ORKIVA has already run automatic checks on it.
 3. Accept it, or refuse it with a note. The owner is told and can send a corrected permit.
 
+Go to: [Ads to approve](https://digital.orkiva.io/approvals-queue)
+
+Questions:
+
+- **What do the automatic checks look at?** They compare what the owner typed with the document and point out anything that doesn't match. You make the decision.
+- **What happens when I refuse a permit?** The owner gets an email with your note and can send a corrected permit, which comes back to you.
+
 <a id="ads"></a>
 ## 3. Approve or refuse ads
 
-1. Open Ads to approve. Each ad has already been checked against the content rules, and the result is shown. How it fits the screens lists anything about its shape, length, words or missing Arabic. If the brand resized the ad for some screens, every version is shown under Resized versions. Approving the ad approves each version, and each screen plays only the version made for it.
+1. Open Ads to approve. Each ad has already been checked against the content rules, and the result is shown. How it fits the screens lists anything about its shape, length, words or missing Arabic. If the brand resized the ad for some screens, every version is shown under Resized versions; approving the ad approves each version.
 2. Look at the ad, its screens and its dates.
 3. Press Approve, or Refuse with a reason the brand will read. Every decision is signed and kept in a record that can't be changed.
+
+Go to: [Ads to approve](https://digital.orkiva.io/approvals-queue)
+
+Questions:
+
+- **Does the brand see why I refused?** Yes. The reason you write is shown on the ad and emailed to the brand.
+- **Can a decision be changed later?** Every decision is signed and kept in a record that can't be changed. To stop an approved ad, pull it from Live view.
 
 <a id="websites"></a>
 ## 4. Websites behind QR codes
 
 1. If a brand adds a website, it shows on the ad under Website behind the QR codes.
 2. Approving the ad approves that page too. The short links only forward while the ad stays approved.
+
+Go to: [Ads to approve](https://digital.orkiva.io/approvals-queue)
+
+Questions:
+
+- **Do I approve the website behind a QR code?** Yes. Approving the ad approves the page shown under Website behind the QR codes.
+- **What if the ad is pulled?** Its short links stop forwarding. They only work while the ad stays approved.
 
 <a id="live"></a>
 ## 5. Live view and pulling an ad
@@ -54,6 +82,13 @@ Good to know:
 2. To take an ad down, find it and press Pull. Every screen showing it stops within seconds.
 3. The pull is written to the same tamper-proof record. Use the record check to confirm nothing was changed.
 
+Go to: [Live view](https://digital.orkiva.io/app/regulator)
+
+Questions:
+
+- **How fast does a pulled ad stop?** Every screen showing it stops within seconds.
+- **Can the play record be changed?** No. Each play is chained to the one before it, so any change breaks the chain and the record check shows where.
+
 <a id="emergency"></a>
 ## 6. Emergency messages
 
@@ -61,11 +96,25 @@ Good to know:
 2. Write a short headline and message, in Arabic too if you like, choose the areas (or all screens) and how long it shows.
 3. Confirm. It appears over the ads on those screens within seconds, signed so screens know it came from you. Press End now to stop it early.
 
+Go to: [Emergency messages](https://digital.orkiva.io/emergency)
+
+Questions:
+
+- **Can I write the message in Arabic?** Yes. Add the Arabic message as well as the English one if you like.
+- **How do I stop an emergency message early?** Press End now on the message.
+
 <a id="reports"></a>
 ## 7. Reports
 
 1. Open Reports for screens, permits, approvals and plays by area.
 2. The revenue section shows the government's share of ORKIVA's fees in your country.
+
+Go to: [Reports](https://digital.orkiva.io/area-reports)
+
+Questions:
+
+- **What do the reports cover?** Screens, permits, approvals and plays by area in your country.
+- **Where do I see the government's share?** In the revenue section of Reports: the government's share of ORKIVA's fees in your country.
 
 ## Need help?
 

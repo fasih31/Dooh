@@ -136,15 +136,15 @@ export async function dataAnswer(session: SessionClaims, question: string): Prom
     id: screen.id, name: screen.name, area: screen.area, nameAr: screen.nameAr, areaAr: screen.areaAr, currency: screen.currency,
     dailyPrice: screen.dailyAed, dailyViews: screen.dailyViews, cpm: screen.cpmAed, freeSlots: screen.freeSlots,
   }));
-  const describe = (screen: DataScreen) => `${screen.name} (${screen.area}), ${money(screen.dailyPrice ?? 0, screen.currency)} a day for about ${views(screen.dailyViews)} views${screen.cpm != null && intent === "value" ? `, ${money(screen.cpm, screen.currency)} per 1,000 views` : ""}`;
+  const describe = (screen: DataScreen) => `${screen.name} (${screen.area}), ${money(screen.dailyPrice ?? 0, screen.currency)} a day for about ${views(screen.dailyViews)} estimated views${screen.cpm != null && intent === "value" ? `, ${money(screen.cpm, screen.currency)} per 1,000 estimated views` : ""}`;
   const count = `${rows.length} ${mine}screen${rows.length === 1 ? "" : "s"}${where}`;
   const lead =
     intent === "count" ? `There ${rows.length === 1 ? "is" : "are"} ${count} on the platform.`
       : rows.length === 1 ? (intent === "free" ? `${count} has free slots tomorrow:` : `I found ${count}:`)
       : intent === "cheapest" ? `Of ${count}, the lowest prices are:`
-        : intent === "value" ? `Of ${count}, the best value per 1,000 views is:`
-          : intent === "free" ? `${count} have free slots tomorrow. The most seen:`
-            : `Of ${count}, the most seen are:`;
+        : intent === "value" ? `Of ${count}, the best value per 1,000 estimated views is:`
+          : intent === "free" ? `${count} have free slots tomorrow. The most seen, by estimate:`
+            : `Of ${count}, the most seen by estimate are:`;
   const list = top.map((screen, index) => `\n${index + 1}. ${describe(screen)}.`).join("");
-  return { answer: intent === "count" ? `${lead} The most seen:${list}` : `${lead}${list}`, screens: top };
+  return { answer: intent === "count" ? `${lead} The most seen, by estimate:${list}` : `${lead}${list}`, screens: top };
 }

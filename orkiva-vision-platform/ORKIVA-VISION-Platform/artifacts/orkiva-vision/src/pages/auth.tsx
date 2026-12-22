@@ -1,4 +1,5 @@
 import { lh, siteLang, t, tf } from "@/lib/site-lang";
+import { track } from "@/lib/analytics";
 import { LanguageSwitch } from "@/components/language-switch";
 import "@/site-rtl.css";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -41,9 +42,15 @@ const isReferenceSandbox =
   (window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1" ||
     (import.meta.env.VITE_REFERENCE_SANDBOX === "true" &&
-      ["demo-digital.orkiva.io", "demo.digital.orkiva.io"].includes(
-        window.location.hostname,
-      )));
+      [
+        "demo-digital.orkiva.io",
+        "demo.digital.orkiva.io",
+        // Extra hosts for a sandbox build, such as its free hosting address.
+        ...String(import.meta.env.VITE_REFERENCE_SANDBOX_HOSTS ?? "")
+          .split(",")
+          .map((host) => host.trim().toLowerCase())
+          .filter(Boolean),
+      ].includes(window.location.hostname)));
 
 function readAuthEntry() {
   if (typeof window === "undefined")
@@ -109,7 +116,7 @@ function AuthMark() {
         <span className="h-1.5 w-1.5 rounded-full bg-current" />
       </span>
       <span className="text-[16px] font-semibold tracking-[-.02em] text-foreground">
-        {t("Orkiva")} <span className="font-normal text-muted-foreground">{t("Grid")}</span>
+        {t("Orkiva")} <span className="font-normal text-muted-foreground">{t("Vision")}</span>
       </span>
     </span>
   );
@@ -161,6 +168,8 @@ export function AuthPage({
   const [errorCode, setErrorCode] = useState("");
   const [challenge, setChallenge] = useState("");
   const [signInCode, setSignInCode] = useState("");
+  const [codeNote, setCodeNote] = useState("");
+  const [resending, setResending] = useState(false);
   const [registration, setRegistration] = useState({
     name: "",
     email: "",
@@ -188,48 +197,51 @@ export function AuthPage({
       .catch(() => undefined);
   }, [authEntry.demoPortal]);
   useEffect(() => {
-    // OIDC returns the short-lived signed ORKIVA session in the URL fragment so
-    // it is never sent in web-server request logs. Verify it immediately and
-    // perform a deterministic full-page transition to the authorized portal.
-    if (
-      typeof window === "undefined" ||
-      !window.location.hash.startsWith("#orkiva_token=")
-    )
-      return;
-    const token = new URLSearchParams(window.location.hash.slice(1)).get(
-      "orkiva_token",
-    );
-    if (!token) return;
-    window.sessionStorage.setItem("orkiva-session-token", token);
+    // Sessions are never taken from the address bar: an old link with #orkiva_token= is dropped
+    // unread, so nobody can be signed in to someone else's account by a crafted link.
+    if (typeof window !== "undefined" && window.location.hash.startsWith("#orkiva_token="))
+      window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
+  }, []);
+  useEffect(() => {
+    // Microsoft and UAE PASS sign-ins come back here with a one-time code challenge in the URL fragment
+    // (never a session): the code box asks for the code ORKIVA just emailed. The challenge is taken out
+    // of the address bar at once.
+    if (typeof window === "undefined" || !window.location.hash.startsWith("#orkiva_challenge=")) return;
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    const value = fragment.get("orkiva_challenge") ?? "";
+    window.history.replaceState({}, document.title, `${window.location.pathname}${window.location.search}`);
+    if (!/^[A-Za-z0-9_-]{20,200}$/.test(value)) return;
     // Signing out later also ends the UAE PASS session, as UAE PASS asks of every service.
-    if (new URLSearchParams(window.location.hash.slice(1)).get("via") === "uaepass")
-      window.sessionStorage.setItem("orkiva-signed-in-via", "uaepass");
+    if (fragment.get("via") === "uaepass") window.sessionStorage.setItem("orkiva-signed-in-via", "uaepass");
     else window.sessionStorage.removeItem("orkiva-signed-in-via");
-    window.history.replaceState(
-      {},
-      document.title,
-      `${window.location.pathname}${window.location.search}`,
-    );
-    void fetch(apiUrl("/api/auth/session"), {
-      headers: { authorization: `Bearer ${token}` },
-    })
-      .then(async (response) => {
-        const data = (await response.json().catch(() => ({}))) as {
-          session?: { homePath: string; portal: PortalId };
-        };
-        if (!response.ok || !data.session)
-          throw new Error("Session verification failed");
-        window.location.replace(
-          authorizedReturnPath(data.session, authEntry.returnTo),
-        );
-      })
-      .catch(() => {
-        window.sessionStorage.removeItem("orkiva-session-token");
-        setError(
-          "You signed in, but the ORKIVA session could not be verified. Please try again.",
-        );
+    setChallenge(value);
+    setSignInCode("");
+  }, []);
+  const resendCode = async () => {
+    if (!challenge || resending) return;
+    setResending(true);
+    setError("");
+    setCodeNote("");
+    try {
+      const response = await fetch(apiUrl("/api/auth/login/code/resend"), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ challenge }),
       });
-  }, [authEntry.returnTo]);
+      const data = (await response.json().catch(() => ({}))) as { message?: string; error?: string; code?: string };
+      if (!response.ok) {
+        if (data.code === "CODE_EXPIRED") { setChallenge(""); setSignInCode(""); }
+        setError(data.error ?? "A new code couldn't be sent. Sign in again.");
+        return;
+      }
+      setSignInCode("");
+      setCodeNote(data.message ?? "We emailed you a new 6-digit code. The earlier code no longer works.");
+    } catch {
+      setError("Couldn't reach ORKIVA. Check your connection and try again.");
+    } finally {
+      setResending(false);
+    }
+  };
   const [uaePassOn, setUaePassOn] = useState(false);
   useEffect(() => {
     fetch(apiUrl("/api/auth/options"))
@@ -243,9 +255,11 @@ export function AuthPage({
     if (!code) return;
     const messages: Record<string, string> = {
       cancelled: "User cancelled the login.",
-      sop1: "You are not eligible to access this service. Your account is either not upgraded or you have a visitor account. Please contact ORKIVA GRID to access the services.",
-      not_registered: "This Service is only for registered users, please contact ORKIVA GRID in order to access the services",
-      suspended: "This ORKIVA GRID account is suspended. Contact ORKIVA support.",
+      sop1: "You are not eligible to access this service. Your account is either not upgraded or you have a visitor account. Please contact ORKIVA VISION to access the services.",
+      not_registered: "This Service is only for registered users, please contact ORKIVA VISION in order to access the services",
+      suspended: "This ORKIVA VISION account is suspended. Contact ORKIVA support.",
+      staff: "UAE PASS can't be used for ORKIVA team or government reviewer accounts. Sign in with your email and password instead.",
+      locked: "Too many wrong codes for this account. Wait 30 minutes, then sign in again.",
     };
     setError(messages[code] ?? "Something went wrong during the login, please try again later!");
     window.history.replaceState({}, document.title, window.location.pathname);
@@ -260,6 +274,9 @@ export function AuthPage({
       state: "The SSO request expired. Please try again.",
       exchange:
         "Microsoft sign-in could not be completed. Please try again or contact your administrator.",
+      mfa_required: "Microsoft sign-in needs multi-factor authentication. Set it up for your account, then try again.",
+      suspended: "This account is suspended. Contact ORKIVA support.",
+      locked: "Too many wrong codes for this account. Wait 30 minutes, then sign in again.",
     };
     setError(messages[code] ?? "Organization SSO could not be completed.");
     window.history.replaceState({}, document.title, window.location.pathname);
@@ -285,10 +302,15 @@ export function AuthPage({
     setPending(true);
     setError("");
     setErrorCode("");
+    setCodeNote("");
+    // A password sign-in isn't a UAE PASS one: signing out later shouldn't go through UAE PASS.
+    if (!challenge) window.sessionStorage.removeItem("orkiva-signed-in-via");
     try {
       const next = challenge
         ? await loginWithCode(challenge, signInCode)
         : await login(email, password);
+      const via = challenge ? window.sessionStorage.getItem("orkiva-signed-in-via") : null;
+      track("login", { method: via === "uaepass" ? "uae_pass" : challenge ? "email_code" : "password" });
       if (authEntry.startTour)
         window.sessionStorage.setItem("orkiva-force-product-guide", "1");
       navigate(authorizedReturnPath(next, authEntry.returnTo));
@@ -299,9 +321,11 @@ export function AuthPage({
         setSignInCode("");
         return;
       }
-      if (failure?.code === "CODE_EXPIRED") {
+      if (failure?.code === "CODE_EXPIRED" || failure?.code === "CODE_LOCKED") {
         setChallenge("");
         setSignInCode("");
+        setCodeNote("");
+        window.sessionStorage.removeItem("orkiva-signed-in-via");
       }
       setError(reason instanceof Error ? reason.message : "Sign in failed");
       setErrorCode(failure?.code ?? "");
@@ -315,6 +339,7 @@ export function AuthPage({
     setError("");
     try {
       await register(registration);
+      track("sign_up", { method: "password" });
       navigate("/onboarding");
     } catch (reason) {
       setError(
@@ -364,7 +389,7 @@ export function AuthPage({
             <span className="hidden text-[12px] text-foreground/80 sm:block">
               {mode === "sign-in" ? (
                 <>
-                  {t("New to GRID?")}{t(" ")}
+                  {t("New to Orkiva Vision?")}{t(" ")}
                   <Link
                     href={lh("/create-account")}
                     className="ml-1 font-semibold text-accent"
@@ -401,7 +426,11 @@ export function AuthPage({
                   {challenge ? (
                     <div className="mt-7">
                       <p className="text-[13px] leading-5 text-foreground/80">
-                        {t("We emailed a 6-digit code to")} <b>{t(email)}</b>{t(". It expires in 10 minutes.")}
+                        {email ? (
+                          <>{t("We emailed a 6-digit code to")} <b>{t(email)}</b>{t(". It expires in 10 minutes.")}</>
+                        ) : (
+                          t("We emailed a 6-digit code to the address on your ORKIVA account. It expires in 10 minutes.")
+                        )}
                       </p>
                       <label className="mt-4 block">
                         <span className="auth-label">{t("Sign-in code")}</span>
@@ -423,6 +452,9 @@ export function AuthPage({
                           {t(error)}
                         </div>
                       )}
+                      {codeNote && !error && (
+                        <p role="status" className="mt-4 text-[13px] leading-5 text-foreground/80">{t(codeNote)}</p>
+                      )}
                       <button
                         data-testid="button-sign-in-code"
                         disabled={pending}
@@ -432,7 +464,16 @@ export function AuthPage({
                       </button>
                       <button
                         type="button"
-                        onClick={() => { setChallenge(""); setSignInCode(""); setError(""); }}
+                        data-testid="button-resend-sign-in-code"
+                        disabled={resending}
+                        onClick={() => void resendCode()}
+                        className="mt-3 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline disabled:opacity-60"
+                      >
+                        {t(resending ? "Sending…" : "Send a new code")}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setChallenge(""); setSignInCode(""); setError(""); setCodeNote(""); window.sessionStorage.removeItem("orkiva-signed-in-via"); }}
                         className="mt-3 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline"
                       >
                         {t("Start again")}

@@ -1,6 +1,6 @@
-# ORKIVA GRID: Guide for agencies
+# ORKIVA VISION: Guide for agencies
 
-For: Media agencies. Last updated 13 December 2026.
+For: Media agencies. Last updated 19 December 2026.
 
 Book screens for several clients from one login, keep each client apart, and pay each client's bills.
 
@@ -21,6 +21,13 @@ Online version: https://digital.orkiva.io/guides/agencies
 2. Confirm your email from the link ORKIVA sends you, then sign in.
 3. Invite your planners from Team. Only the account owner can invite.
 
+Go to: [Create an account](https://digital.orkiva.io/create-account)
+
+Questions:
+
+- **Is an agency account different from a brand account?** Agencies book exactly like brands. Choose Agency when you sign up so your account is set up to book for clients.
+- **How do I add my planners?** Open Team under More and invite them by name and email. Only the account owner can invite.
+
 <a id="clients"></a>
 ## 2. Book for a client
 
@@ -34,6 +41,13 @@ Good to know:
 
 - Use Plan with AI on Home to turn a client brief into a plan in one line.
 
+Go to: [Book screens](https://digital.orkiva.io/send-ad)
+
+Questions:
+
+- **How do I keep each client's bookings apart?** Start each ad's name with the client's name, for example "Acme Cola: Ramadan", so it's easy to find in Your ads, Bills and Results.
+- **Can AI turn a client brief into a plan?** Yes. Type the brief in one line on Home and ORKIVA suggests screens with its reasons. Nothing is booked until you send it.
+
 <a id="approval-pay"></a>
 ## 3. Approval and payment
 
@@ -41,17 +55,38 @@ Good to know:
 2. Approved bookings get their own bill in Bills. Pay it before the ad starts; the ad plays only once it is paid.
 3. Refused bookings cost nothing and release their slots.
 
+Go to: [Bills](https://digital.orkiva.io/billing)
+
+Questions:
+
+- **Does each client booking get its own bill?** Yes. Every approved booking has its own bill in Bills, so you can pay and file each one separately.
+- **Who approves my client's ad?** The government reviewer of the screens' country. Book one country at a time.
+
 <a id="reports"></a>
 ## 4. Report to clients
 
 1. Open Results for plays, air time and best screens per ad.
 2. The numbers come from the screens' own play records, which can't be edited, so you can share them with clients as proof.
 
+Go to: [Results](https://digital.orkiva.io/results)
+
+Questions:
+
+- **Can I share results with my client?** Yes. Results come from the screens' own play records, which can't be edited. You can also download each ad's exposure log as a CSV.
+- **Can I track visits to the client's website?** Yes. Add the client's website to the ad. Each screen gets its own QR code and short link, and visits carry utm_source=orkiva.
+
 <a id="cancel"></a>
 ## 5. Cancelling
 
 1. Cancel from Your ads before the bill is paid and before the start date, at no cost.
 2. After payment or after the start, ask the ORKIVA team from Help.
+
+Go to: [Your ads](https://digital.orkiva.io/campaigns)
+
+Questions:
+
+- **Is cancelling free?** Yes, before the bill is paid and before the start date. After that, ask the ORKIVA team from Help.
+- **What happens to a refused booking?** It costs nothing and its slots are released.
 
 ## Need help?
 

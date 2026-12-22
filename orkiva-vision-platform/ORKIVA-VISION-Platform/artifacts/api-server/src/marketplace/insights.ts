@@ -1,6 +1,6 @@
 import type { SessionClaims } from "../auth/session";
 import { arabicOf } from "./place-names";
-import { aiConfigured, askForJson, rulesTrace } from "../ai/gateway";
+import { aiConfigured, askForJson, guardFor, rulesTrace } from "../ai/gateway";
 import { aiBudgetLeft } from "../ai/budget";
 import { family, suggestFloorPrice, type DemandSignal, type ScreenDraft } from "../ai/pricing";
 import { loadInventory } from "../ai/inventory-source";
@@ -44,12 +44,15 @@ async function summarise(session: SessionClaims, feature: string, system: string
   if (!aiConfigured() || !aiBudgetLeft(session)) {
     return { ...fallback, ai: rulesTrace(feature, aiConfigured() ? "AI budget for this period is used up; rules used." : "ORKIVA's built-in engine, using only the platform's own data.") };
   }
+  const numbers = JSON.stringify(facts);
   const answer = await askForJson<{ summary: string; tips: string[] }>({
     feature,
     system: `${system} ${NUMBERS_NOTE}`,
-    prompt: `<numbers>\n${JSON.stringify(facts)}\n</numbers>`,
+    prompt: `<numbers>\n${numbers}\n</numbers>`,
     schema: SUMMARY_SCHEMA,
     maxTokens: 2_000,
+    // Names in the figures were typed by people (screens, areas, ads), so they are checked as input.
+    guard: guardFor(session, [numbers]),
   });
   if (!answer.value || typeof answer.value.summary !== "string") return { ...fallback, ai: answer.trace };
   return {
@@ -429,12 +432,14 @@ export async function hourlyPricing(session: SessionClaims, input: Record<string
   let explanation = `Prices follow how busy ${kind} screens usually are through the day. Busy hours cost more than the floor and quiet hours less, so more hours sell. Weekends are ${weekendDays(country).includes(5) ? "Friday and Saturday" : "Saturday and Sunday"}.`;
   let trace: AiTrace = rulesTrace("hourly_pricing", aiConfigured() ? "AI budget for this period is used up; rules used." : "ORKIVA's built-in engine, using only the platform's own data.");
   if (floor.suggestedCpm > 0 && aiConfigured() && aiBudgetLeft(session)) {
+    const numbers = JSON.stringify({ screen: draft, venueType: kind, floor, weekdayBusy: profile.weekday, weekendBusy: profile.weekend });
     const answer = await askForJson<{ explanation: string; peakPercent: number; normalPercent: number; quietPercent: number }>({
       feature: "hourly_pricing",
       system: `You help a screen owner in ${COUNTRIES[country].name} price digital screen time by hour, in ${currency}. ORKIVA has already set a floor price and a busy-hours curve. You may nudge each band by -10 to +10 percent if the venue type and area justify it, and explain the prices in two or three plain sentences. ${NUMBERS_NOTE}`,
-      prompt: `<numbers>\n${JSON.stringify({ screen: draft, venueType: kind, floor, weekdayBusy: profile.weekday, weekendBusy: profile.weekend })}\n</numbers>`,
+      prompt: `<numbers>\n${numbers}\n</numbers>`,
       schema: PRICING_SCHEMA,
       maxTokens: 1_500,
+      guard: guardFor(session, [numbers]),
     });
     trace = answer.trace;
     if (answer.value) {

@@ -1,4 +1,4 @@
-# ORKIVA GRID - BRD and HFD implementation traceability
+# ORKIVA VISION - BRD and HFD implementation traceability
 
 This repository implements the supplied ScreenOS blueprint and Master Screen, State, Flow & UX Catalogue as one reusable, role-aware operating system. It does not model the catalogue as hundreds of unrelated static pages. Shared shell, organization context, permissions, components, policy state, AI state, data state, and responsive behavior compose the experience.
 

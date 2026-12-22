@@ -1,6 +1,7 @@
 import { dirOf, lh, pathIn, siteLang, t, tf } from "@/lib/site-lang";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useScrollReveal } from "@/components/motion";
+import { analyticsEnabled, onConsentSettingsOpen, openConsentSettings, setConsent, storedConsent, type ConsentChoice } from "@/lib/analytics";
 import {
   ArrowRight,
   ChevronRight,
@@ -18,6 +19,10 @@ import { forSiteCountry } from "@/lib/seo-country";
 import { LanguageSwitch } from "@/components/language-switch";
 import { SiteChat } from "@/components/site-chat";
 import { canInstallPwa, installPwa, isStandalonePwa, subscribePwa } from "@/lib/pwa";
+import { demoAvailable } from "@/lib/demo-link";
+
+// The header's demo button: the role picker that opens the sample-data demo, or booking one.
+const DEMO_PAGE = demoAvailable ? "/demo" : "/contact?topic=demo";
 import "@/premium-public.css";
 import "@/site-pages.css";
 import "@/site-dark.css";
@@ -53,7 +58,8 @@ export type HelpPage =
   | "guide-agencies"
   | "guide-screen-owners"
   | "guide-government"
-  | "guide-orkiva-team";
+  | "guide-orkiva-team"
+  | "guide-help-and-account";
 
 export type PublicExperiencePage = PublicPage | HelpPage | "marketplace" | "demo";
 
@@ -176,6 +182,11 @@ const pageNavigation: Record<
   "guide-orkiva-team": [
     { label: "All guides", href: "/guides" },
     { label: "Support", href: "/support" },
+  ],
+  "guide-help-and-account": [
+    { label: "All guides", href: "/guides" },
+    { label: "Support", href: "/support" },
+    { label: "Contact", href: "/contact" },
   ],
   marketplace: [
     { label: "Explore", href: "#inventory" },
@@ -315,13 +326,13 @@ function usePublicSeo(page: PublicExperiencePage) {
         {
           "@type": "Organization",
           "@id": `${window.location.origin}/#organization`,
-          name: "ORKIVA GRID",
+          name: "ORKIVA VISION",
           url: window.location.origin,
           logo: `${window.location.origin}/pwa-512.png`,
         },
         {
           "@type": "SoftwareApplication",
-          name: "ORKIVA GRID",
+          name: "ORKIVA VISION",
           applicationCategory: "BusinessApplication",
           operatingSystem: "Web, PWA",
           url: `${window.location.origin}${seo.path}`,
@@ -338,7 +349,7 @@ function Brand({ dark = false }: { dark?: boolean }) {
       <span className="pg-mark" aria-hidden="true">
         <ScanLine size={13} />
       </span>
-      <span>{t("Orkiva")} <span className="pg-brand-sub">{t("Grid")}</span></span>
+      <span>{t("Orkiva")} <span className="pg-brand-sub">{t("Vision")}</span></span>
     </span>
   );
 }
@@ -382,7 +393,7 @@ function SiteHeader({
 
   return (
     <header className={`pg-nav ${light ? "pg-nav-light" : ""}`}>
-      <Link href={lh("/")} aria-label={t("ORKIVA GRID home")}>
+      <Link href={lh("/")} aria-label={t("ORKIVA VISION home")}>
         <Brand dark={light} />
       </Link>
       <nav className="pg-nav-links" aria-label={t("Primary navigation")}>
@@ -405,6 +416,9 @@ function SiteHeader({
           {dark ? <Sun /> : <Moon />}
         </button>
         <LanguageSwitch />
+        <Link className="pg-nav-signin pg-nav-demo" href={lh(DEMO_PAGE)} data-testid="link-site-demo">
+          {t(demoAvailable ? "Try the demo" : "Book a demo")}
+        </Link>
         <Link className="pg-nav-signin" href={lh("/sign-in")}>
           {t("Sign in")}
         </Link>
@@ -444,6 +458,9 @@ function SiteHeader({
             </Link>
           ))}
           <div className="pg-mobile-actions">
+            <Link className="pg-button-ghost" href={lh(DEMO_PAGE)} data-testid="link-site-demo-mobile">
+              {t(demoAvailable ? "Try the demo" : "Book a demo")}
+            </Link>
             <Link className="pg-button-ghost" href={lh("/sign-in")}>
               {t("Sign in")}
             </Link>
@@ -475,7 +492,7 @@ function SiteHeader({
 
 function PublicSubnav({ page, light }: { page: PublicExperiencePage; light: boolean }) {
   const items = pageNavigation[page];
-  return <div className={`pg-subnav ${light ? "pg-subnav-light" : ""}`}><div className="pg-subnav-inner"><span className="pg-subnav-label">{t(page === "home" ? "Explore GRID" : page === "marketplace" ? "Inventory" : page === "demo" ? "Guided demo" : "In this section")}</span>{items.slice(0, 4).map(item => <Link key={`sub-${page}-${item.label}`} href={lh(item.href)}>{t(item.label)}<ChevronRight size={12} /></Link>)}<Link className="pg-subnav-end" href={lh("/contact")}>{t("Talk to ORKIVA")} <ArrowRight size={12} /></Link></div></div>;
+  return <div className={`pg-subnav ${light ? "pg-subnav-light" : ""}`}><div className="pg-subnav-inner"><span className="pg-subnav-label">{t(page === "home" ? "Explore Orkiva Vision" : page === "marketplace" ? "Inventory" : page === "demo" ? "Guided demo" : "In this section")}</span>{items.slice(0, 4).map(item => <Link key={`sub-${page}-${item.label}`} href={lh(item.href)}>{t(item.label)}<ChevronRight size={12} /></Link>)}<Link className="pg-subnav-end" href={lh("/contact")}>{t("Talk to ORKIVA")} <ArrowRight size={12} /></Link></div></div>;
 }
 
 export function PublicSite({ page = "home" }: { page?: PublicPage }) {
@@ -514,8 +531,40 @@ export function PublicFrame({
   );
 }
 
-/** A one-time note: we store only what the site needs, so there's nothing to consent to. */
+/**
+ * Where the server has turned analytics on, visitors choose: Accept or Decline, both equal.
+ * Until they accept, Google's tag runs with every kind of storage denied.
+ */
+function ConsentBanner() {
+  const [open, setOpen] = useState(() => storedConsent() === null);
+  const firstButton = useRef<HTMLButtonElement | null>(null);
+  const reopened = useRef(false);
+  useEffect(() => onConsentSettingsOpen(() => { reopened.current = true; setOpen(true); }), []);
+  useEffect(() => {
+    if (open && reopened.current) firstButton.current?.focus();
+  }, [open]);
+  if (!open) return null;
+  const choose = (choice: ConsentChoice) => { setConsent(choice); reopened.current = false; setOpen(false); };
+  const button = "shrink-0 rounded-full bg-neutral-900 px-4 py-1.5 text-[13px] font-medium text-white";
+  return (
+    <div role="region" aria-labelledby="consent-text" data-testid="consent-banner" className="pg-cookie fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-[560px] flex-wrap items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-[13px] leading-5 text-neutral-700 shadow-lg sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2">
+      <p id="consent-text" className="min-w-[220px] flex-1">{t("We'd like to use Google Analytics cookies to count visits and see how the site is used, so we can improve it. We don't use them for advertising, and you can change your choice any time in Cookie settings.")} <Link href={lh("/legal/cookies")} className="font-medium text-neutral-900 underline">{t("More")}</Link></p>
+      <div className="flex gap-2">
+        <button ref={firstButton} type="button" onClick={() => choose("granted")} data-testid="button-consent-accept" className={button}>{t("Accept")}</button>
+        <button type="button" onClick={() => choose("denied")} data-testid="button-consent-decline" className={button}>{t("Decline")}</button>
+      </div>
+    </div>
+  );
+}
+
+/** The consent banner where analytics is on; otherwise the usual note. */
 function CookieNote() {
+  if (analyticsEnabled()) return <ConsentBanner />;
+  return <EssentialCookieNote />;
+}
+
+/** A one-time note: we store only what the site needs, so there's nothing to consent to. */
+function EssentialCookieNote() {
   const [open, setOpen] = useState(() => {
     try { return typeof window !== "undefined" && window.localStorage.getItem("orkiva-cookie-note") !== "seen"; } catch { return false; }
   });
@@ -595,7 +644,12 @@ function SiteFooter({ light }: { light: boolean }) {
         </div>
       </div>
       <div className="pg-footer-base">
-        <span>{t("© 2026 Orkiva Grid")}</span>
+        <span>{t("© 2026 Orkiva Vision")}</span>
+        {analyticsEnabled() && (
+          <button type="button" onClick={openConsentSettings} data-testid="button-cookie-settings" style={{ font: "inherit", color: "inherit", background: "none", border: 0, padding: 0, textDecoration: "underline", cursor: "pointer" }}>
+            {t("Cookie settings")}
+          </button>
+        )}
         <span>{t("Dubai, United Arab Emirates")}</span>
       </div>
     </footer>

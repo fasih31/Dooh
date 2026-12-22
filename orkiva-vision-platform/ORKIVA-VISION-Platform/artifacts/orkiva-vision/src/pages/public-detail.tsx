@@ -11,6 +11,7 @@ import {
   TerminalSquare,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
+import { BrandMark } from "@/components/brand-mark";
 
 type PublicSurface = {
   code: string;
@@ -18,6 +19,8 @@ type PublicSurface = {
   title: string;
   description: string;
   outcomes: string[];
+  /** The full text of a legal or methodology page: headed parts, each with paragraphs or a list. */
+  sections?: Array<{ title: string; text?: string[]; items?: string[] }>;
 };
 
 const sharedProductOutcomes = [
@@ -63,18 +66,6 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     description:
       "Coordinate media, creative, approvals, evidence and outcome measurement across markets and teams.",
     outcomes: sharedProductOutcomes,
-  },
-  "/solutions/enterprise": {
-    code: "W-007",
-    category: "Solution",
-    title: "Enterprise physical media control",
-    description:
-      "Apply organization, market, data, security and approval policy across a global advertising portfolio.",
-    outcomes: [
-      "Tenant and market boundaries",
-      "SSO, SCIM and custom roles",
-      "Central audit and AI control",
-    ],
   },
   "/solutions/venue-owners": {
     code: "W-010",
@@ -136,18 +127,6 @@ export const publicSurfaces: Record<string, PublicSurface> = {
       "Revenue impact explanations",
     ],
   },
-  "/product/exchange": {
-    code: "W-015",
-    category: "Infrastructure",
-    title: "ORKIVA Exchange",
-    description:
-      "One place to buy for direct, guaranteed, private-marketplace and programmatic physical media.",
-    outcomes: [
-      "Deal and order lifecycle",
-      "Approval and reservation policy",
-      "Transparent fees and settlement",
-    ],
-  },
   "/product/edge": {
     code: "W-016",
     category: "Infrastructure",
@@ -155,7 +134,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     description:
       "Connect screens and CMS platforms for resilient playback, telemetry, remote operations and signed evidence.",
     outcomes: [
-      "Offline-safe playback",
+      "A device key for each screen",
       "CMS connector health",
       "Remote commands with authority",
     ],
@@ -172,30 +151,6 @@ export const publicSurfaces: Record<string, PublicSurface> = {
       "Marketplace trust score",
     ],
   },
-  "/product/measurement": {
-    code: "W-018",
-    category: "Measurement",
-    title: "Measurement & Attribution",
-    description:
-      "Connect playback evidence to opportunity, reach, interaction and outcomes with confidence and methodology always visible.",
-    outcomes: [
-      "Evidence hierarchy",
-      "Modeled versus observed labels",
-      "Attribution confidence and disclaimers",
-    ],
-  },
-  "/product/commerce": {
-    code: "W-019",
-    category: "Measurement",
-    title: "Physical-to-Digital Commerce",
-    description:
-      "Create QR, NFC and WebAR journeys, then measure interaction and conversion without unnecessary identity.",
-    outcomes: [
-      "Dynamic entry points",
-      "Consent-aware handoff",
-      "Aggregate outcome reporting",
-    ],
-  },
   "/product/creative-intelligence": {
     code: "W-020",
     category: "Creative",
@@ -208,18 +163,6 @@ export const publicSurfaces: Record<string, PublicSurface> = {
       "Localized variant workflows",
     ],
   },
-  "/product/audience-intelligence": {
-    code: "W-021",
-    category: "Intelligence",
-    title: "Audience Intelligence",
-    description:
-      "Use privacy-conscious signals to find locations, contexts and times that align with campaign objectives.",
-    outcomes: [
-      "Audience opportunity mapping",
-      "Source and freshness labels",
-      "Minimum aggregation rules",
-    ],
-  },
   "/product/dynamic-pricing": {
     code: "W-022",
     category: "Publisher OS",
@@ -230,18 +173,6 @@ export const publicSurfaces: Record<string, PublicSurface> = {
       "Floor and ceiling policy",
       "Impact preview",
       "Rollback and audit",
-    ],
-  },
-  "/product/context-engine": {
-    code: "W-023",
-    category: "Intelligence",
-    title: "Context Engine",
-    description:
-      "Coordinate approved weather, mobility, venue and event signals to make campaigns more relevant.",
-    outcomes: [
-      "Source governance",
-      "Trigger simulation",
-      "Fallback creative rules",
     ],
   },
   "/integrations": {
@@ -261,7 +192,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Platform",
     title: "API & Developer Platform",
     description:
-      "Build on ORKIVA GRID with scoped applications, webhooks, service accounts, usage controls and audit receipts.",
+      "Build on ORKIVA VISION with scoped applications, webhooks, service accounts, usage controls and audit receipts.",
     outcomes: [
       "Versioned API contracts",
       "Least-privilege credentials",
@@ -331,22 +262,10 @@ export const publicSurfaces: Record<string, PublicSurface> = {
   "/blog": {
     code: "W-035",
     category: "Resources",
-    title: "ORKIVA GRID Journal",
+    title: "ORKIVA VISION Journal",
     description:
       "Perspectives on physical advertising infrastructure, careful AI, media operations and measurable outcomes.",
     outcomes: ["Product thinking", "Market analysis", "Engineering and trust"],
-  },
-  "/case-studies": {
-    code: "W-036",
-    category: "Resources",
-    title: "Customer outcomes",
-    description:
-      "See how advertisers, agencies and publishers use ORKIVA GRID to operate accountable physical media.",
-    outcomes: [
-      "Business objective",
-      "Operating design",
-      "Verified outcome and method",
-    ],
   },
   "/help": {
     code: "W-037",
@@ -363,7 +282,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
   "/about": {
     code: "W-038",
     category: "Company",
-    title: "About ORKIVA GRID",
+    title: "About ORKIVA VISION",
     description:
       "We are building the operating system for intelligent physical advertising.",
     outcomes: [
@@ -372,18 +291,10 @@ export const publicSurfaces: Record<string, PublicSurface> = {
       "Trust commitments",
     ],
   },
-  "/careers": {
-    code: "W-039",
-    category: "Company",
-    title: "Build the physical advertising internet",
-    description:
-      "Join a multidisciplinary team working across AI, media, infrastructure, product, design and trust.",
-    outcomes: ["Open disciplines", "Working principles", "Candidate privacy"],
-  },
   "/contact-us": {
     code: "W-040",
     category: "Company",
-    title: "Contact ORKIVA GRID",
+    title: "Contact ORKIVA VISION",
     description:
       "Reach product, sales, publisher partnerships, support, security or privacy through the correct channel.",
     outcomes: [
@@ -392,24 +303,12 @@ export const publicSurfaces: Record<string, PublicSurface> = {
       "No sensitive data in first contact",
     ],
   },
-  "/status": {
-    code: "W-041",
-    category: "Operations",
-    title: "System Status",
-    description:
-      "Current and historical availability across marketplace, campaign, edge, evidence, payment and notification services.",
-    outcomes: [
-      "Component status",
-      "Incident timeline",
-      "Subscription controls",
-    ],
-  },
   "/legal/terms": {
     code: "W-044",
     category: "Legal",
     title: "Terms of Service",
     description:
-      "The primary terms governing access to and use of ORKIVA GRID.",
+      "The primary terms governing access to and use of ORKIVA VISION.",
     outcomes: sharedLegalOutcomes,
   },
   "/legal/privacy": {
@@ -417,7 +316,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Legal",
     title: "Privacy Policy",
     description:
-      "How ORKIVA GRID handles personal data, operational data, rights requests and international processing.",
+      "How ORKIVA VISION handles personal data, operational data, rights requests and international processing.",
     outcomes: sharedLegalOutcomes,
   },
   "/legal/cookies": {
@@ -433,104 +332,315 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     category: "Legal",
     title: "Advertiser Terms",
     description:
-      "Campaign, content, payment, evidence and cancellation responsibilities for demand organizations.",
+      "What brands and agencies agree to when they book screens on ORKIVA VISION.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "Who these are for", text: [
+        "These terms add to the Terms of Service for brands and agencies that book screens. Where they differ, a signed contract with ORKIVA comes first, then these terms, then the Terms of Service.",
+      ] },
+      { title: "Your ads", text: [
+        "You must own or have permission for everything in your ad, and it must follow the Advertising Content Policy and the law of the screen's country. You're responsible for what your ad says.",
+      ] },
+      { title: "Review before it plays", text: [
+        "Every ad is checked against the content rules of the screen's country and the screen owner's rules, then reviewed by the reviewing authority for that country. Only approved ads play. The reviewing authority may refuse an ad, or pull it later, and gives a reason you can read.",
+      ] },
+      { title: "Booking and paying", text: [
+        "The price, the ORKIVA service fee and VAT are shown before you send an ad. An invoice is made when the ad is approved, and it must be paid before the ad starts. An unpaid ad doesn't play. If your ad is refused, you pay nothing.",
+      ] },
+      { title: "Results", text: [
+        "Results show the plays and air time each screen reported. View figures are estimates from the type of venue, not counts of people. The Measurement Methodology explains how they are worked out.",
+      ] },
+      { title: "Agencies", text: [
+        "An agency books for its clients. It is responsible for having their permission and for paying, unless a signed contract says otherwise.",
+      ] },
+    ],
   },
   "/legal/publisher-terms": {
     code: "W-048",
     category: "Legal",
     title: "Publisher Terms",
     description:
-      "Inventory, content, delivery, evidence, revenue and settlement responsibilities for supply organizations.",
+      "What screen owners agree to when they list screens on ORKIVA VISION.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "Who these are for", text: [
+        "These terms add to the Terms of Service for screen owners who list screens on ORKIVA VISION.",
+      ] },
+      { title: "Your screens", text: [
+        "List only screens you own or may sell, with their true location, size, hours and photos. Each screen needs a valid permit from the authority that issues it. A screen can't be booked until its permit has been checked.",
+      ] },
+      { title: "Playing ads", text: [
+        "Run the ORKIVA VISION player on each screen with its own device key. The player plays only ads approved for that screen and reports each play. Keep the screen powered and online, and tell us quickly if it stops working. Don't block a pulled ad from stopping or an emergency message from showing.",
+      ] },
+      { title: "Your rules", text: [
+        "You can set rules for the ads your screens accept, and pause a screen. Your rules don't replace the review by the reviewing authority.",
+      ] },
+      { title: "Earnings and payouts", text: [
+        "You earn what brands pay for your screens, less the ORKIVA commission shown on your Earnings page. Before your first payout, the ORKIVA team checks your trade licence or commercial registration once. You ask for a payout from Earnings, and the team sends it or tells you why it can't.",
+      ] },
+      { title: "Screens that don't play", text: [
+        "If a booked screen doesn't play, the brand may pause it or ask for a refund. Days that didn't play come out of your earnings.",
+      ] },
+    ],
   },
   "/legal/marketplace-terms": {
     code: "W-049",
     category: "Legal",
     title: "Marketplace Terms",
     description:
-      "Rules governing discovery, reservation, booking, transaction and dispute handling.",
+      "How booking, approval and disputes work between brands, screen owners and ORKIVA.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "How the marketplace works", text: [
+        "ORKIVA VISION lists screens that owners offer and lets brands and agencies book them. ORKIVA runs the platform, collects payment from brands and pays screen owners their share.",
+      ] },
+      { title: "Listings", text: [
+        "Owners are responsible for their listings. ORKIVA checks each screen's permit before it can be booked. ORKIVA doesn't guarantee how many people see a screen: view figures are estimates.",
+      ] },
+      { title: "Bookings", text: [
+        "A booking holds named screens for the chosen dates and daily hours while the ad is reviewed. Each booking stays inside one country, in that country's currency and VAT. On each screen, your ad takes turns with the other ads booked there.",
+      ] },
+      { title: "Approval", text: [
+        "The reviewing authority for the screen's country approves, refuses or pulls ads. ORKIVA and the screen owner carry out its decisions.",
+      ] },
+      { title: "Disputes", text: [
+        "If something goes wrong with a booking, ask from Help or Bills. The ORKIVA team looks at the play records and the booking and decides on any credit or refund. The Terms of Service section on law and disputes applies.",
+      ] },
+    ],
   },
   "/legal/ai-usage": {
     code: "W-050",
     category: "Legal",
     title: "AI Usage Terms",
     description:
-      "Human authority, model limitations, prohibited use, data boundaries and responsibility for AI-assisted work.",
+      "What the AI features do, where they run, and who decides.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "What the AI does", text: [
+        "AI features suggest screens, prices, ad wording and fixes, and answer questions from the guides. They can be wrong.",
+      ] },
+      { title: "A person decides", text: [
+        "Nothing is booked, approved, paid or published by the AI alone. Check a suggestion before you use it.",
+      ] },
+      { title: "Where it runs", text: [
+        "By default, AI features run on ORKIVA's own engine, using the platform's data and what you type. An outside AI service is used only if ORKIVA switches it on. Then email addresses and phone numbers are removed before a brief is sent, and every answer is checked before it is used.",
+      ] },
+      { title: "What you may not do", text: [
+        "Don't use the AI to make content that breaks the Advertising Content Policy, to get at other companies' data, or to get around the platform's checks.",
+      ] },
+      { title: "Records", text: [
+        "Each AI answer is kept with a note of which feature made it and how, so it can be checked later.",
+      ] },
+    ],
   },
   "/legal/acceptable-use": {
     code: "W-051",
     category: "Legal",
     title: "Acceptable Use Policy",
     description:
-      "Prohibited content, abusive behavior, platform interference and enforcement actions.",
+      "What isn't allowed on ORKIVA VISION, and what we do about it.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "Don't", items: [
+        "Try to get into accounts, companies or data that aren't yours.",
+        "Overload the service, copy it with automated tools, or test its security except as the security disclosure page allows.",
+        "Send ads or messages that break the Advertising Content Policy or the law.",
+        "Give false company, permit or screen details, or list a screen you may not sell.",
+        "Interfere with a screen, its player or its play reports.",
+      ] },
+      { title: "What we may do", text: [
+        "If an account breaks this policy, we may remove content, pause screens or ads, or pause the account. We tell you why, unless the law stops us.",
+      ] },
+    ],
   },
   "/legal/dpa": {
     code: "W-052",
     category: "Legal",
     title: "Data Processing Addendum",
     description:
-      "Data protection roles, subprocessors, transfers, security and assistance obligations.",
+      "How ORKIVA handles personal data that your company puts into ORKIVA VISION.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "When it applies", text: [
+        "This addendum applies when your company puts personal data into ORKIVA VISION, such as the names and emails of your team or people shown in your ads. For that data, your company decides why it is used and ORKIVA processes it for you. For account and sign-in data, ORKIVA is responsible, as the Privacy Notice explains.",
+      ] },
+      { title: "The laws", text: [
+        "We follow the UAE Federal Decree-Law No. 45 of 2021 on the Protection of Personal Data, the Saudi Personal Data Protection Law and Qatar's Law No. 13 of 2016, as they apply to you.",
+      ] },
+      { title: "What ORKIVA does", items: [
+        "Uses the data only to run the service for you and as the law requires.",
+        "Keeps it confidential and limits access to the people who need it.",
+        "Protects it with hashed passwords, sign-in codes, company walls, roles and an activity log.",
+        "Helps you answer requests from people about their data.",
+        "Tells you without undue delay if a breach affects it.",
+      ] },
+      { title: "Providers", text: [
+        "We use a hosting provider, an email delivery provider, a payment provider when you pay online, Google Analytics only with consent, and an outside AI provider only if switched on. Each is bound by contract.",
+      ] },
+      { title: "Where it's kept", text: [
+        "In the hosting region chosen when ORKIVA VISION is installed. The version ORKIVA hosts currently runs in Frankfurt, Germany, in the European Union.",
+      ] },
+      { title: "At the end", text: [
+        "When your company's account ends, we delete its personal data within 30 days of a request, except records the law tells us to keep.",
+      ] },
+    ],
   },
   "/methodology/measurement": {
     code: "W-053",
     category: "Methodology",
     title: "Measurement Methodology",
     description:
-      "Evidence sources, modeled outputs, confidence, deduplication and reporting rules.",
+      "What ORKIVA VISION measures, what it estimates, and how.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "What is measured", text: [
+        "Each screen's player reports every play: which ad, when, and for how long. These reports are the only measured figures on ORKIVA VISION.",
+      ] },
+      { title: "What is estimated", text: [
+        "ORKIVA VISION has no cameras or sensors and doesn't count people. Views are estimates: an average daily audience for the type of venue, such as a mall, a road or a metro station, or a figure the screen owner gives, spread over the screen's hours by usual busy-hour patterns. They are always labelled as estimates.",
+      ] },
+      { title: "How results are worked out", text: [
+        "An ad's estimated views are the screen's estimated audience for the time the ad was on screen. Pacing compares the air time each screen has played with the air time booked.",
+      ] },
+      { title: "What it is not", text: [
+        "View figures are not audited audience measurements. ORKIVA VISION doesn't measure store visits, sales or other outcomes.",
+      ] },
+    ],
   },
   "/methodology/proof-of-play": {
     code: "W-054",
     category: "Methodology",
     title: "Proof-of-Play Methodology",
     description:
-      "How playback, device, CMS and reconciliation evidence becomes a verified delivery record.",
+      "How each play is reported and kept, so the record can be checked.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "How plays are reported", text: [
+        "Each screen signs in with its own device key and reports each play: which ad, the file's fingerprint, when it played and for how long. A play without a valid approval is recorded as a violation.",
+      ] },
+      { title: "How the record is kept", text: [
+        "Each entry carries a fingerprint (hash) of the entry before it, so changing, removing or reordering a past entry breaks the chain, and the record check shows where.",
+      ] },
+      { title: "What it is used for", text: [
+        "The record shows what each screen reported. It is the basis for results, pacing and refund checks.",
+      ] },
+    ],
   },
   "/legal/attribution-disclaimer": {
     code: "W-055",
     category: "Methodology",
     title: "Attribution Disclaimer",
     description:
-      "How to interpret directional, modeled and observed campaign outcomes.",
+      "What ORKIVA VISION's figures can and can't tell you about outcomes.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "No attribution", text: [
+        "ORKIVA VISION reports where and when ads played, and estimated views. It doesn't measure whether people who saw an ad later visited a store, bought something or acted on it.",
+      ] },
+      { title: "QR codes and links", text: [
+        "Where a brand adds a website, scans of each screen's QR code or short link are counted per screen, each phone once every 30 minutes, without personal data. A scan shows interest; it doesn't prove that a sale came from the ad.",
+      ] },
+      { title: "Using the figures", text: [
+        "Treat view figures as estimates, and any outcome you link to a campaign as your own analysis.",
+      ] },
+    ],
   },
   "/legal/content-policy": {
     code: "W-056",
     category: "Policy",
     title: "Advertising Content Policy",
     description:
-      "Platform, market, venue and publisher requirements for advertising creative.",
+      "What ads on ORKIVA VISION may and may not show, and how they are checked.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "The rules that apply", text: [
+        "Every ad must follow the law and media rules of the country where the screen is, and the screen owner's own rules.",
+      ] },
+      { title: "Not allowed", items: [
+        "Ads that break the law, or the rules on alcohol, tobacco, vaping, gambling, medicine or finance.",
+        "Ads that target children with products that aren't suitable for them.",
+        "Ads that offend religion, public morals or the national identity of the country.",
+        "Ads that mislead, copy someone else's brand or work without permission, or show someone's image without their consent.",
+      ] },
+      { title: "How ads are checked", text: [
+        "Before an ad is sent, ORKIVA's content check looks for common problems against the country's rules and shows what to fix. The reviewing authority then approves or refuses it. A website behind a QR code on the ad is reviewed with it.",
+      ] },
+      { title: "After approval", text: [
+        "The reviewing authority can pull an approved ad at any time. Connected screens stop it within seconds; others when they reconnect.",
+      ] },
+    ],
   },
   "/legal/refunds": {
     code: "W-057",
     category: "Legal",
     title: "Refund & Cancellation Policy",
     description:
-      "Cancellation windows, non-cancellable inventory, credits, disputes and refund handling.",
+      "When you can cancel, and how refunds and credits work.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "Before you pay", text: [
+        "You can cancel an ad that isn't paid yet, before it starts, at no cost. The screens go back on sale. If your ad is refused, you pay nothing.",
+      ] },
+      { title: "Paid, not yet started", text: [
+        "To cancel a paid ad before it starts, ask for a refund from Bills. The amount still to refund is suggested, and the ORKIVA team approves it.",
+      ] },
+      { title: "Already running", text: [
+        "Once an ad has started, you can ask to stop it. The whole days left on each screen still playing are refunded, with the service fee and VAT on them. Time that already played is not refunded.",
+      ] },
+      { title: "When a screen didn't play", text: [
+        "Ask from Bills and say what went wrong. The team checks that screen's play records: a whole day with no plays is suggested back in full, and a day with under half the usual plays at half. The team decides the amount. You can also pause a weak screen yourself for the rest of the run.",
+      ] },
+      { title: "Printed billboards", text: [
+        "A printed billboard stays up until the end of the booking, so it can't be paused. Ask the ORKIVA team if the poster needs to come down.",
+      ] },
+      { title: "How refunds are given", text: [
+        "An approved refund is issued as a credit note on your invoice, and the ORKIVA team pays it back.",
+      ] },
+    ],
   },
   "/legal/payments": {
     code: "W-058",
     category: "Legal",
     title: "Payment & Settlement Terms",
     description:
-      "Payment authorization, fees, tax, evidence holds, payout and reconciliation rules.",
+      "How brands pay, how taxes are added, and how screen owners are paid.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "Brands", text: [
+        "Each booking is priced in the currency of the screen's country, with the ORKIVA service fee and VAT shown as their own lines. The invoice is made when the ad is approved and must be paid before the ad starts. You pay online through our payment provider where online payment is switched on, or by bank transfer, which the ORKIVA team records.",
+      ] },
+      { title: "Taxes", text: [
+        "VAT is charged as the screen's country requires: 5% in the UAE, 15% in Saudi Arabia, and none in Qatar today.",
+      ] },
+      { title: "Screen owners", text: [
+        "Owners earn the screen price of each paid booking, less the ORKIVA commission shown on the Earnings page, and are paid in the currency their screens earned. Before the first payout, the ORKIVA team checks the company's trade licence or commercial registration once.",
+      ] },
+      { title: "Payouts", text: [
+        "Ask for a payout from Earnings, up to the amount available. The ORKIVA team sends it or tells you why it can't. When a brand gets a refund for days that didn't play, those days come out of the owner's earnings.",
+      ] },
+      { title: "Cards", text: [
+        "We never see or keep full card numbers.",
+      ] },
+    ],
   },
   "/legal/api-terms": {
     code: "W-059",
     category: "Legal",
     title: "API Terms",
     description:
-      "Credential, rate, data, security, compatibility and acceptable integration requirements.",
+      "The rules for partners that connect to ORKIVA VISION with an API key.",
     outcomes: sharedLegalOutcomes,
+    sections: [
+      { title: "Who gets access", text: [
+        "API access is for partners that the ORKIVA team gives a key to. Keep your key secret: you're responsible for what is done with it.",
+      ] },
+      { title: "What it covers", text: [
+        "Partners can read the screens on offer and send orders. Every order becomes a normal ad: it goes through the content check and waits for the reviewing authority like any other.",
+      ] },
+      { title: "Fair use", text: [
+        "Don't overload the API, try to reach data that isn't yours, or resell access. We may revoke a key that puts the service or other customers at risk.",
+      ] },
+    ],
   },
   "/legal/security-disclosure": {
     code: "W-060",
@@ -545,20 +655,6 @@ export const publicSurfaces: Record<string, PublicSurface> = {
     ],
   },
 };
-
-function DetailLogo() {
-  return (
-    <span className="flex items-center gap-2.5">
-      <span className="relative flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#7457ff] text-white">
-        <span className="absolute h-4 w-4 rounded-full border border-current" />
-        <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      </span>
-      <span className="text-[14px] font-extrabold tracking-[-.055em]">
-        {t("ORKIVA")} <span className="text-[#9b8aff]">{t("GRID")}</span>
-      </span>
-    </span>
-  );
-}
 
 export function PublicCatalogueRoute() {
   const [location] = useLocation();
@@ -578,43 +674,51 @@ export function PublicCatalogueRoute() {
   return (
     <CalmFrame>
       <article className="mx-auto max-w-[720px] px-5 py-16 sm:py-24">
-        <p className="text-[13px] text-neutral-500">{t(surface.category)}</p>
-        <h1 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-.02em] text-neutral-900 sm:text-[42px]">
+        <p className="text-[13px] text-muted-foreground">{t(surface.category)}</p>
+        <h1 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-.02em] text-foreground sm:text-[42px]">
           {t(surface.title)}
         </h1>
-        <p className="mt-4 text-[16px] leading-7 text-neutral-600">
+        <p className="mt-4 text-[16px] leading-7 text-muted-foreground">
           {t(surface.description)}
         </p>
-        <ul className="mt-8 space-y-3">
-          {surface.outcomes.map((outcome) => (
-            <li
-              key={outcome}
-              className="flex items-start gap-3 text-[15px] text-neutral-800"
-            >
-              <CheckCircle2
-                size={18}
-                className="mt-0.5 shrink-0 text-neutral-400"
-              />
-              {t(outcome)}
-            </li>
-          ))}
-        </ul>
-        {isLegal && (
-          <p className="mt-10 rounded-xl bg-neutral-50 p-4 text-[14px] leading-6 text-neutral-600">
-            {t("This is a short summary. The full text is being finalised. If you have a question about it, write to us and we'll answer.")}
-          </p>
+        {surface.sections ? (
+          <div className="mt-10 space-y-8" data-testid="legal-text">
+            {surface.sections.map((part) => (
+              <section key={part.title}>
+                <h2 className="text-[19px] font-semibold tracking-[-.01em] text-foreground">{t(part.title)}</h2>
+                {part.text?.map((line) => <p key={line} className="mt-2 text-[15px] leading-7 text-muted-foreground">{t(line)}</p>)}
+                {part.items && <ul className="mt-2 list-disc space-y-1.5 ps-5 text-[15px] leading-7 text-muted-foreground">{part.items.map((item) => <li key={item}>{t(item)}</li>)}</ul>}
+              </section>
+            ))}
+            <p className="text-[14px] text-muted-foreground">{t("Last updated")} {t("December 2026")}</p>
+          </div>
+        ) : (
+          <ul className="mt-8 space-y-3">
+            {surface.outcomes.map((outcome) => (
+              <li
+                key={outcome}
+                className="flex items-start gap-3 text-[15px] text-foreground"
+              >
+                <CheckCircle2
+                  size={18}
+                  className="mt-0.5 shrink-0 text-muted-foreground"
+                />
+                {t(outcome)}
+              </li>
+            ))}
+          </ul>
         )}
         <div className="mt-10 flex flex-wrap gap-3">
           <Link
             href={lh(isLegal ? "/contact" : "/create-account")}
-            className="inline-flex items-center gap-2 rounded-full bg-neutral-900 px-5 py-2.5 text-[14px] font-medium text-white"
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[14px] font-medium text-primary-foreground"
           >
             {t(isLegal ? "Ask a question" : "Get started")}{t(" ")}
             <ArrowRight size={15} />
           </Link>
           <Link
             href={lh("/")}
-            className="inline-flex items-center gap-2 rounded-full border border-neutral-200 px-5 py-2.5 text-[14px] font-medium text-neutral-700"
+            className="inline-flex items-center gap-2 rounded-full border border-border px-5 py-2.5 text-[14px] font-medium text-foreground"
           >
             {t("Back to home")}
           </Link>
@@ -626,22 +730,22 @@ export function PublicCatalogueRoute() {
 
 function CalmFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-white text-neutral-900">
-      <header className="border-b border-neutral-100">
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
+      <header className="border-b border-border">
         <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between px-5">
-          <Link href={lh("/")} className="text-[15px] font-semibold tracking-[-.02em]">
-            {t("ORKIVA GRID")}
+          <Link href={lh("/")} aria-label={t("ORKIVA VISION home")}>
+            <BrandMark />
           </Link>
           <div className="flex items-center gap-2">
             <Link
               href={lh("/sign-in")}
-              className="rounded-full px-3 py-2 text-[14px] text-neutral-600 hover:text-neutral-900"
+              className="rounded-full px-3 py-2 text-[14px] text-muted-foreground hover:text-foreground"
             >
               {t("Sign in")}
             </Link>
             <Link
               href={lh("/create-account")}
-              className="rounded-full bg-neutral-900 px-4 py-2 text-[14px] font-medium text-white"
+              className="rounded-full bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground"
             >
               {t("Get started")}
             </Link>
@@ -649,8 +753,8 @@ function CalmFrame({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="flex-1">{children}</main>
-      <footer className="border-t border-neutral-100">
-        <div className="mx-auto flex max-w-[1100px] flex-wrap gap-5 px-5 py-6 text-[13px] text-neutral-500">
+      <footer className="border-t border-border">
+        <div className="mx-auto flex max-w-[1100px] flex-wrap gap-5 px-5 py-6 text-[13px] text-muted-foreground">
           <Link href={lh("/legal/privacy")}>{t("Privacy")}</Link>
           <Link href={lh("/legal/terms")}>{t("Terms")}</Link>
           <Link href={lh("/legal/security-disclosure")}>{t("Report a problem")}</Link>
@@ -665,23 +769,23 @@ function PublicNotFound() {
   return (
     <CalmFrame>
       <div className="mx-auto max-w-[560px] px-5 py-24 text-center sm:py-32">
-        <p className="text-[13px] text-neutral-500">{t("Page not found")}</p>
-        <h1 className="mt-2 text-[32px] font-semibold tracking-[-.02em] text-neutral-900">
+        <p className="text-[13px] text-muted-foreground">{t("Page not found")}</p>
+        <h1 className="mt-2 text-[32px] font-semibold tracking-[-.02em] text-foreground">
           {t("We couldn't find that page.")}
         </h1>
-        <p className="mt-3 text-[16px] leading-7 text-neutral-600">
+        <p className="mt-3 text-[16px] leading-7 text-muted-foreground">
           {t("The link may be old or mistyped.")}
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link
             href={lh("/")}
-            className="rounded-full bg-neutral-900 px-5 py-2.5 text-[14px] font-medium text-white"
+            className="rounded-full bg-primary px-5 py-2.5 text-[14px] font-medium text-primary-foreground"
           >
             {t("Go to home")}
           </Link>
           <Link
             href={lh("/sign-in")}
-            className="rounded-full border border-neutral-200 px-5 py-2.5 text-[14px] font-medium text-neutral-700"
+            className="rounded-full border border-border px-5 py-2.5 text-[14px] font-medium text-foreground"
           >
             {t("Sign in")}
           </Link>

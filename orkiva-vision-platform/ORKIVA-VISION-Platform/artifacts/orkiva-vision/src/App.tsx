@@ -71,6 +71,7 @@ import type {
 } from "@workspace/api-client-react";
 import { Link, Redirect, Route, Switch, useLocation, useParams } from "wouter";
 import { basePath, dirOf, isArabicPath, isLocalized, t, tf } from "@/lib/site-lang";
+import { syncPageContext, track, trackPageView } from "@/lib/analytics";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -83,6 +84,7 @@ import {
 import { GlobalCommand } from "@/components/global-command";
 import { PortalShell } from "@/components/portal-shell";
 import { PrivacySecurity, SecurityRecord } from "@/components/privacy-security";
+import { GuardrailSwitches, GuardrailsSection } from "@/components/guardrails-section";
 import { PublicFrame, PublicSite, type HelpPage } from "@/pages/premium-public";
 import { GuidePage, GuidesIndexPage, SupportPage } from "@/pages/site-help";
 import { guidesFor } from "@/lib/support-answer";
@@ -99,13 +101,16 @@ const Planner = lazy(() => import("@/pages/planner").then((m) => ({ default: m.P
 const ApprovalsQueuePage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ApprovalsQueuePage })));
 const AreaReportsPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.AreaReportsPage })));
 const EmergencyPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.EmergencyPage })));
-const HelpPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.HelpPage })));
+const HelpPage = lazy(() => import("@/pages/support-desk").then((m) => ({ default: m.HelpPage })));
 const PricingAiPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.PricingAiPage })));
 const ResultsPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ResultsPage })));
 const ScreenHealthPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ScreenHealthPage })));
 const SendAdPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.SendAdPage })));
-const SupportInboxPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.SupportInboxPage })));
+const SupportInboxPage = lazy(() => import("@/pages/support-desk").then((m) => ({ default: m.SupportInboxPage })));
 const AdminOverviewPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.AdminOverviewPage })));
+const CustomersDashboardPage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomersDashboardPage })));
+const CustomersListPage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomersListPage })));
+const CustomerProfilePage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomerProfilePage })));
 const BillingPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.BillingPage })));
 const EarningsPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.EarningsPage })));
 const ListingsPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.ListingsPage })));
@@ -202,284 +207,6 @@ function StatusPill({ status }: { status: string }) {
       />
       {statusLabel(status)}
     </span>
-  );
-}
-
-function Logo() {
-  return (
-    <Link href="/" data-testid="link-logo" className="flex items-center gap-3">
-      <span className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-[hsl(var(--accent))] text-[hsl(var(--sidebar))]">
-        <span className="absolute h-5 w-5 rounded-full border-[1.5px] border-current" />
-        <span className="absolute h-2 w-2 rounded-full bg-current" />
-        <span className="absolute h-8 w-px rotate-45 bg-current/60" />
-      </span>
-      <span className="text-[15px] font-medium tracking-[-.02em] text-sidebar-foreground">
-        ORKIVA <b className="text-sidebar-primary">GRID</b>
-      </span>
-    </Link>
-  );
-}
-
-function NavIcon({ name }: { name: string }) {
-  const props = { size: 17, strokeWidth: 1.8 };
-  if (name === "overview") return <LayoutDashboard {...props} />;
-  if (name === "campaigns") return <Target {...props} />;
-  if (name === "marketplace") return <Compass {...props} />;
-  if (name === "planner") return <Sparkles {...props} />;
-  if (name === "moments") return <Zap {...props} />;
-  if (name === "studio") return <Monitor {...props} />;
-  if (name === "reports") return <BarChart3 {...props} />;
-  if (name === "finance") return <CircleDollarSign {...props} />;
-  if (name === "screenos") return <Layers3 {...props} />;
-  if (name === "activity") return <FileCheck2 {...props} />;
-  return <Settings2 {...props} />;
-}
-
-function Shell({ children }: { children: ReactNode }) {
-  const [location] = useLocation();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [dark, setDark] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      localStorage.getItem("orkiva-theme") === "dark",
-  );
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
-  const [globalOverlay, setGlobalOverlay] = useState<
-    "search" | "notifications" | null
-  >(null);
-  const { role, identity } = useWorkspace();
-  const nav = [
-    { href: "/", label: "Command center", key: "overview" },
-    { href: "/planner", label: "AI campaign planner", key: "planner" },
-    { href: "/studio", label: "Creative Studio", key: "studio" },
-    { href: "/moments", label: "Gulf moments", key: "moments" },
-    { href: "/screenos", label: "ScreenOS platform", key: "screenos" },
-    { href: "/campaigns", label: "Campaigns", key: "campaigns" },
-    { href: "/marketplace", label: "Marketplace", key: "marketplace" },
-    { href: "/activity", label: "Evidence & activity", key: "activity" },
-    { href: "/reports", label: "Reports", key: "reports" },
-    { href: "/finance", label: "Finance & billing", key: "finance" },
-  ];
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("orkiva-theme", next ? "dark" : "light");
-  };
-  useEffect(() => {
-    const handleKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setGlobalOverlay("search");
-      }
-      if (event.key === "Escape") setGlobalOverlay(null);
-    };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, []);
-  return (
-    <div className="noise min-h-[100dvh] bg-background text-foreground">
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar px-4 py-5 transition-transform duration-300 md:translate-x-0",
-          mobileOpen ? "translate-x-0" : "-translate-x-full",
-        )}
-      >
-        <div className="mb-9 flex items-center justify-between px-2">
-          <Logo />
-          <button
-            onClick={() => setMobileOpen(false)}
-            data-testid="button-close-mobile-nav"
-            className="rounded-md p-1 text-sidebar-foreground/60 md:hidden"
-          >
-            <X size={18} />
-          </button>
-        </div>
-        <nav className="space-y-1">
-          {nav.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              data-testid={`link-nav-${item.key}`}
-              className={cn(
-                "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[12px] font-semibold transition-colors",
-                location === item.href ||
-                  (item.href !== "/" && location.startsWith(item.href))
-                  ? "bg-sidebar-accent text-sidebar-foreground"
-                  : "text-sidebar-foreground/58 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
-              )}
-            >
-              <NavIcon name={item.key} />
-              <span>{item.label}</span>
-              {item.key === "activity" && (
-                <span className="ml-auto rounded bg-sidebar-primary/15 px-1.5 py-0.5 text-[12px] text-sidebar-primary">
-                  5
-                </span>
-              )}
-            </Link>
-          ))}
-        </nav>
-        <div className="mt-9 px-3 text-[12px] text-sidebar-foreground/40">
-          System
-        </div>
-        <nav className="mt-3 space-y-1">
-          <Link
-            href="/trust"
-            onClick={() => setMobileOpen(false)}
-            data-testid="link-nav-trust"
-            className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-[12px] font-semibold transition-colors",
-              location === "/trust"
-                ? "bg-sidebar-accent text-sidebar-foreground"
-                : "text-sidebar-foreground/58 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
-            )}
-          >
-            <ShieldCheck size={17} strokeWidth={1.8} />
-            <span>Trust center</span>
-          </Link>
-          <Link
-            href="/operations"
-            onClick={() => setMobileOpen(false)}
-            data-testid="link-nav-operations"
-            className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-[12px] font-semibold transition-colors",
-              location === "/operations"
-                ? "bg-sidebar-accent text-sidebar-foreground"
-                : "text-sidebar-foreground/58 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
-            )}
-          >
-            <Radar size={17} strokeWidth={1.8} />
-            <span>Operations & support</span>
-          </Link>
-          <Link
-            href="/workspace"
-            onClick={() => setMobileOpen(false)}
-            data-testid="link-nav-workspace"
-            className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-[12px] font-semibold transition-colors",
-              location === "/workspace"
-                ? "bg-sidebar-accent text-sidebar-foreground"
-                : "text-sidebar-foreground/58 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
-            )}
-          >
-            <Globe2 size={17} strokeWidth={1.8} />
-            <span>Team & integrations</span>
-          </Link>
-          <Link
-            href="/settings"
-            onClick={() => setMobileOpen(false)}
-            data-testid="link-nav-settings"
-            className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-[12px] font-semibold transition-colors",
-              location === "/settings"
-                ? "bg-sidebar-accent text-sidebar-foreground"
-                : "text-sidebar-foreground/58 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
-            )}
-          >
-            <NavIcon name="settings" />
-            <span>Workspace settings</span>
-          </Link>
-        </nav>
-        <div className="mt-auto rounded-xl border border-sidebar-border bg-sidebar-accent/45 p-3">
-          <div className="flex items-center gap-2 text-[13px] font-semibold text-sidebar-foreground">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-            Grid systems nominal
-          </div>
-          <div className="mt-2 flex items-center justify-between text-[12px] text-sidebar-foreground/45">
-            <span>LAST SYNC</span>
-            <span>08:42:19 UTC</span>
-          </div>
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-sidebar-foreground/10">
-            <div className="h-full w-[92%] rounded-full bg-sidebar-primary" />
-          </div>
-        </div>
-        <div className="mt-4 flex items-center gap-2 px-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#d7a45b] text-[13px] font-semibold text-sidebar">
-            {identity.initials}
-          </div>
-          <div className="min-w-0">
-            <div className="truncate text-[13px] font-semibold text-sidebar-foreground">
-              {identity.name}
-            </div>
-            <div className="truncate text-[13px] text-sidebar-foreground/45">
-              {identity.organization} · {role}
-            </div>
-          </div>
-          <button
-            onClick={toggleTheme}
-            data-testid="button-toggle-theme"
-            className="ml-auto rounded-md p-1.5 text-sidebar-foreground/55 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-          >
-            {dark ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-        </div>
-      </aside>
-      {mobileOpen && (
-        <button
-          aria-label="Close navigation"
-          onClick={() => setMobileOpen(false)}
-          data-testid="button-mobile-overlay"
-          className="fixed inset-0 z-30 bg-sidebar/40 backdrop-blur-sm md:hidden"
-        />
-      )}
-      <div className="md:pl-[248px]">
-        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-border/80 bg-background/90 px-5 backdrop-blur-md md:px-8">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setMobileOpen(true)}
-              data-testid="button-open-mobile-nav"
-              className="rounded-lg border border-border p-2 md:hidden"
-            >
-              <Menu size={18} />
-            </button>
-            <div className="hidden items-center gap-2 text-[13px] text-muted-foreground sm:flex">
-              <span className="text-foreground/45">NORTHSTAR</span>
-              <ChevronRight size={12} />
-              <span>GRID OPERATIONS</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setGlobalOverlay("search")}
-              data-testid="button-global-search"
-              className="hidden items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-[13px] text-muted-foreground transition-colors hover:border-foreground/30 sm:flex"
-            >
-              <Search size={14} /> Search anything{" "}
-              <kbd className="ml-3 rounded border border-border px-1.5 py-0.5 text-[12px]">
-                ⌘ K
-              </kbd>
-            </button>
-            <button
-              onClick={() => setGlobalOverlay("notifications")}
-              data-testid="button-notifications"
-              className="relative rounded-lg border border-border bg-card p-2 text-muted-foreground hover:text-foreground"
-            >
-              <Bell size={16} />
-              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[hsl(var(--accent))]" />
-            </button>
-            <Link
-              href="/settings"
-              data-testid="link-header-settings"
-              className="rounded-lg border border-border bg-card p-2 text-muted-foreground hover:text-foreground"
-            >
-              <Settings2 size={16} />
-            </Link>
-          </div>
-        </header>
-        <main className="grid-shell min-h-[calc(100dvh-68px)] px-5 py-7 md:px-8 md:py-9">
-          {children}
-        </main>
-      </div>
-      {globalOverlay && (
-        <GlobalCommand
-          mode={globalOverlay}
-          onClose={() => setGlobalOverlay(null)}
-        />
-      )}
-    </div>
   );
 }
 
@@ -1993,6 +1720,10 @@ function AssetDetail() {
     query: { enabled: !!id, queryKey: getGetAssetQueryKey(id) },
   });
   const asset = assetQuery.data;
+  // A screen's id and name are public listing details, not personal data.
+  useEffect(() => {
+    if (asset) track("view_item", { items: [{ item_id: asset.id, item_name: asset.name }] });
+  }, [asset?.id]);
   if (assetQuery.isLoading)
     return (
       <div className="flex min-h-[55vh] items-center justify-center">
@@ -2053,12 +1784,6 @@ function AssetDetail() {
             {asset.venue} · {asset.location}
           </p>
         </div>
-        <button
-          data-testid="button-request-asset"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground"
-        >
-          <Plus size={14} /> {t("Add to plan")}
-        </button>
       </div>
       {assetQuery.isError && (
         <div
@@ -2305,7 +2030,7 @@ function Settings() {
   const card = "rounded-xl border border-card-border bg-card p-5 md:p-6";
   const toggle = (on: boolean) => cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", on ? "bg-primary" : "bg-muted");
   const knob = (on: boolean) => cn("absolute top-1 h-4 w-4 rounded-full bg-card shadow-sm transition-transform", on ? "translate-x-6" : "translate-x-1");
-  const sections = [["#profile", "Your account"], ["#privacy", "Privacy and security"], ["#workspace", "Company"], ["#ai", "AI suggestions"], ["#emails", "Emails"]];
+  const sections = [["#profile", "Your account"], ["#privacy", "Privacy and security"], ["#ai-safety", "AI safety for you"], ["#workspace", "Company"], ["#ai", "AI suggestions"], ["#emails", "Emails"]];
   return (
     <div className="mx-auto max-w-[980px]">
       <PageIntro
@@ -2352,6 +2077,9 @@ function Settings() {
             )}
           </section>
           <PrivacySecurity />
+          <GuardrailSwitches />
+          {/* Shows itself only to an organisation's admin or the ORKIVA Vision team. */}
+          <GuardrailsSection testId="settings-guardrails" />
           <section id="workspace" className={card}>
             <h2 className="text-[16px] font-semibold">{t("Company")}</h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -2654,9 +2382,17 @@ function Router() {
       ? "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
       : "noindex, nofollow, noarchive";
     if (!isPublic) {
-      document.title = "ORKIVA GRID | Secure Workspace";
+      document.title = "ORKIVA VISION | Secure Workspace";
       document.head.querySelector('link[rel="canonical"]')?.remove();
     }
+  }, [location]);
+  // One page view per address, once the page has set its title. Does nothing unless analytics is on.
+  // The cleaned address is set at once, so anything sent before the page view uses it too, and pages
+  // with a secret in the address (account links, sign-in tokens) send nothing.
+  useEffect(() => {
+    syncPageContext();
+    const timer = window.setTimeout(trackPageView, 300);
+    return () => window.clearTimeout(timer);
   }, [location]);
   const buyerPortals: PortalId[] = ["advertiser", "agency", "admin"];
   const campaignPortals: PortalId[] = [
@@ -2970,11 +2706,110 @@ function Router() {
             </ProtectedArea>
           )}
         />
+        {/* The admin's other parts, each its own page in the admin menu (components/admin-sections.ts). */}
+        <Route
+          path="/admin/money"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="money" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/commission"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="commission" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/pricing"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="pricing" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/company-checks"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="checks" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/ai-guardrails"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><GuardrailsSection testId="admin-guardrails" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/settings"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AdminOverviewPage part="settings" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
         <Route
           path="/support-inbox"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
               <OnlyFor spaces={["team"]}><SupportInboxPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        {/* Customer management. The ORKIVA team: every onboarded company. The server picks the list from the session. */}
+        <Route
+          path="/admin/customers/list"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><CustomersListPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/customers/:id"
+          component={({ params }: { params: { id: string } }) => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><CustomerProfilePage id={params.id} /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/customers"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><CustomersDashboardPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        {/* A screen owner's customers: the brands that booked its screens. Brands and agencies are told they have none. */}
+        <Route
+          path="/customers/list"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["owners", "brands"]}><CustomersListPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/customers/:id"
+          component={({ params }: { params: { id: string } }) => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["owners", "brands"]}><CustomerProfilePage id={params.id} /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/customers"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["owners", "brands"]}><CustomersDashboardPage /></OnlyFor>
             </ProtectedArea>
           )}
         />

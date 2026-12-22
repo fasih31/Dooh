@@ -5,7 +5,8 @@ import { requireRoles, requireSession, type SessionClaims } from "../auth/sessio
 import { logger } from "../lib/logger";
 import { inspectAiInput } from "../security/ai-policy";
 import { saveGeneratedPlan } from "../persistence/experience-repository";
-import { AI_MODEL, aiConfigured, askForJson, rulesTrace, type ImageInput } from "../ai/gateway";
+import { AI_MODEL, aiConfigured, askForJson, guardFor, rulesTrace, type ImageInput } from "../ai/gateway";
+import { guardContextOf, guardInput } from "../ai/guard";
 import { loadInventory } from "../ai/inventory-source";
 import { matchAreas, parseBriefWithRules, parseBudgetAed, parseFlightDays, parseStartDate } from "../ai/brief-parser";
 import { buildPlans, PLANNING_ASSUMPTIONS, PERMIT_LEAD_DAYS } from "../ai/optimizer";
@@ -42,9 +43,16 @@ function text(value: unknown, max: number): string {
   return typeof value === "string" ? value.slice(0, max) : "";
 }
 
-function screened(res: Response, fields: Record<string, string>): Record<string, string> | null {
+/**
+ * What the person typed goes through the ORKIVA guardrails first (their
+ * organisation's and their own settings included), then through the existing
+ * AI input policy. Either can refuse the request.
+ */
+async function screened(res: Response, session: SessionClaims, feature: string, fields: Record<string, string>): Promise<Record<string, string> | null> {
   const present = Object.fromEntries(Object.entries(fields).filter(([, value]) => value.trim() !== ""));
   if (!Object.keys(present).length) return {};
+  const guarded = await guardInput(guardContextOf(session), feature, present);
+  if (!guarded.ok) { res.status(guarded.status).json({ error: guarded.message, code: guarded.code, reason: guarded.reason }); return null; }
   const result = inspectAiInput(present);
   if (!result.ok) { res.status(422).json({ error: result.message, code: result.code }); return null; }
   return result.values;
@@ -121,7 +129,7 @@ router.post("/ai/brief-plan", async (req, res, next) => {
   const briefText = text(req.body?.brief, 2000).trim();
   if (briefText.length < 10) return res.status(400).json({ error: "Describe the campaign in a sentence or two", code: "AI_BRIEF_INVALID" });
   const fallbackBudget = Number(req.body?.budgetAed);
-  const clean = screened(res, { brief: briefText });
+  const clean = await screened(res, session, "brief_plan", { brief: briefText });
   if (!clean) return;
   try {
     const inventory = await loadInventory();
@@ -136,6 +144,7 @@ router.post("/ai/brief-plan", async (req, res, next) => {
         system: `You turn a media buyer's campaign brief, in English or Arabic, into structured fields for a digital out-of-home planner in the UAE. Use only area names from the list given. Leave budgetAed, flightDays or startDate null when the brief does not say. List in unresolved anything the buyer asked for that the fields cannot hold. Today is ${new Date().toISOString().slice(0, 10)}. ${SAFETY_NOTE}`,
         prompt: `Known screen areas: ${locations.join(", ")}\n\n<brief>\n${brief}\n</brief>`,
         schema: BRIEF_SCHEMA,
+        guard: guardFor(session, [brief], { inputChecked: true }),
       });
       trace = answer.trace;
       structured = mergeBrief({ budgetAed: parseBudgetAed(brief), flightDays: parseFlightDays(brief), startDate: parseStartDate(brief) }, rules, answer.value, locations);
@@ -204,7 +213,7 @@ router.post("/ai/creative/variants", async (req, res, next) => {
   if (!session) return;
   const product = text(req.body?.product, 120).trim();
   if (product.length < 2) return res.status(400).json({ error: "Name the product or brand", code: "AI_CREATIVE_INVALID" });
-  const clean = screened(res, { product, offer: text(req.body?.offer, 200), tone: text(req.body?.tone, 80), audience: text(req.body?.audience, 160) });
+  const clean = await screened(res, session, "creative_variants", { product, offer: text(req.body?.offer, 200), tone: text(req.body?.tone, 80), audience: text(req.body?.audience, 160) });
   if (!clean) return;
   const languages: Array<"en" | "ar"> = Array.isArray(req.body?.languages) && req.body.languages.includes("ar") ? ["en", "ar"] : ["en"];
   const count = Math.max(2, Math.min(6, Number(req.body?.count) || 4));
@@ -218,6 +227,7 @@ router.post("/ai/creative/variants", async (req, res, next) => {
         prompt: `Write ${count} variants${languages.includes("ar") ? ", about half in Arabic" : " in English"}.\n<copy>\nProduct or brand: ${clean["product"] ?? product}\nOffer: ${clean["offer"] || "none given"}\nTone: ${clean["tone"] || "brand default"}\nAudience: ${clean["audience"] || "not stated"}\n</copy>`,
         schema: VARIANTS_SCHEMA,
         effort: "medium",
+        guard: guardFor(session, [clean["product"] ?? product, clean["offer"] ?? "", clean["tone"] ?? "", clean["audience"] ?? ""], { inputChecked: true }),
       });
       trace = answer.trace;
       if (answer.value?.variants?.length) variants = answer.value.variants.slice(0, count);
@@ -263,16 +273,23 @@ router.post("/ai/content-check", async (req, res, next) => {
   if (!session) return;
   const headline = text(req.body?.headline, 300).trim();
   if (!headline) return res.status(400).json({ error: "Give at least the headline", code: "AI_CONTENT_INVALID" });
-  const clean = screened(res, { headline, body: text(req.body?.body, 1200), imageDescription: text(req.body?.imageDescription, 600), advertiserCategory: text(req.body?.advertiserCategory, 80), advertiser: text(req.body?.advertiser, 120) });
-  if (!clean) return;
+  const fields = { headline, body: text(req.body?.body, 1200), imageDescription: text(req.body?.imageDescription, 600), advertiserCategory: text(req.body?.advertiserCategory, 80), advertiser: text(req.body?.advertiser, 120) };
+  // Ad copy is what this check is for, so a guardrail block keeps the model out of it
+  // but the rule pack still runs and says what to fix.
+  const present = Object.fromEntries(Object.entries(fields).filter(([, value]) => value.trim() !== ""));
+  const guarded = await guardInput(guardContextOf(session), "content_check", present);
+  const inspected = Object.keys(present).length ? inspectAiInput(present) : { ok: true as const, values: {} as Record<string, string> };
+  if (!inspected.ok) return res.status(422).json({ error: inspected.message, code: inspected.code });
+  const clean: Record<string, string> = inspected.values;
   const photo = images(req.body?.image ? [req.body.image] : [], 1);
   if (typeof photo === "string") return res.status(400).json({ error: photo, code: "AI_IMAGE_INVALID" });
   const flightStart = isoDate(req.body?.flightStart);
   const flightEnd = isoDate(req.body?.flightEnd);
   try {
     const input = { headline: clean["headline"] ?? headline, body: clean["body"], imageDescription: clean["imageDescription"], advertiserCategory: clean["advertiserCategory"], flightStart, flightEnd };
-    const useModel = aiConfigured() && aiBudgetLeft(session);
-    const checked = await runContentCheck(input, { photo, useModel, skipReason: aiConfigured() ? "AI budget for this period is used up; rule pack only." : "ORKIVA's built-in checks, run on the platform." });
+    const useModel = guarded.ok && aiConfigured() && aiBudgetLeft(session);
+    const skipReason = !guarded.ok ? "The safety check kept this ad copy away from the model; rule pack only." : aiConfigured() ? "AI budget for this period is used up; rule pack only." : "ORKIVA's built-in checks, run on the platform.";
+    const checked = await runContentCheck(input, { photo, useModel, skipReason, guard: guardFor(session, [input.headline, input.body ?? "", input.imageDescription ?? "", input.advertiserCategory ?? ""], { inputChecked: true }) });
     const { findings, imageText, trace } = checked;
     const verdict = verdictFor(findings);
     const screenCount = Math.max(1, Math.min(500, Number(req.body?.screenCount) || 1));
@@ -283,6 +300,7 @@ router.post("/ai/content-check", async (req, res, next) => {
       permitPack: permitPack(findings, { advertiser: clean["advertiser"], screenCount, flightStart, flightEnd }),
       rulePack: CONTENT_RULE_PACK_VERSION,
       disclaimer: "A pre-check, not a permit decision. The publisher and the relevant authority make the final call.",
+      ...(guarded.ok ? {} : { guardrail: { blocked: true, reason: guarded.reason, message: guarded.message } }),
       ai: trace,
     });
   } catch (error) { return next(error); }
@@ -320,7 +338,7 @@ router.post("/ai/screen-passport", async (req, res, next) => {
   const notes = text(req.body?.notes, 1500);
   const given: Record<string, string> = {};
   for (const field of PASSPORT_TEXT_FIELDS) given[field] = text(req.body?.[field], 160).trim();
-  const clean = screened(res, { ...given, notes });
+  const clean = await screened(res, session, "screen_passport", { ...given, notes });
   if (!clean) return;
   const numbers: Record<string, number> = {};
   for (const field of PASSPORT_NUMBER_FIELDS) {
@@ -331,13 +349,15 @@ router.post("/ai/screen-passport", async (req, res, next) => {
     let extracted: Partial<ModelPassport> = {};
     let trace = rulesTrace("screen_passport", aiConfigured() ? "AI budget for this period is used up; owner's entries and notes only." : "ORKIVA's built-in engine, from the owner's entries and notes.", 50);
     if (aiConfigured() && (photos.length || clean["notes"]) && aiBudgetLeft(session)) {
+      const ownerEntries = JSON.stringify(Object.fromEntries(Object.entries(clean).filter(([key]) => key !== "notes")));
       const answer = await askForJson<ModelPassport>({
         feature: "screen_passport",
         system: `You help a screen owner list a digital screen on a UAE out-of-home marketplace. From the photos and notes, fill what you can see or read. Estimate physical size and viewing distance only when the photo shows something of known size, and say so in observations. Leave a field empty or null when you cannot tell. Never guess footfall: use only a figure the notes give. Put what the owner should confirm in questionsForOwner. ${SAFETY_NOTE}`,
-        prompt: `<notes>\n${clean["notes"] || "none"}\nOwner's entries: ${JSON.stringify(Object.fromEntries(Object.entries(clean).filter(([key]) => key !== "notes")))}\n</notes>`,
+        prompt: `<notes>\n${clean["notes"] || "none"}\nOwner's entries: ${ownerEntries}\n</notes>`,
         schema: PASSPORT_SCHEMA,
         images: photos,
         effort: "medium",
+        guard: guardFor(session, [clean["notes"] ?? "", ownerEntries], { inputChecked: true }),
       });
       trace = answer.trace;
       if (answer.value) extracted = answer.value;
@@ -421,7 +441,7 @@ router.post("/ai/triggers/parse", async (req, res, next) => {
   if (!session) return;
   const ruleText = text(req.body?.text, 400).trim();
   if (ruleText.length < 6) return res.status(400).json({ error: "Describe when the ad should play", code: "AI_TRIGGER_INVALID" });
-  const clean = screened(res, { text: ruleText });
+  const clean = await screened(res, session, "trigger_parse", { text: ruleText });
   if (!clean) return;
   try {
     const sentence = clean["text"] ?? ruleText;
@@ -434,6 +454,7 @@ router.post("/ai/triggers/parse", async (req, res, next) => {
         system: `You turn a sentence about when an ad should play on UAE digital screens into a rule. Use only these signals:\n${signalList}\nTimes are 24-hour HH:MM in Gulf Standard Time. weekday values are three-letter lower case (mon, tue ...) and several can be joined with commas. match_result values look like win:team. Text values are lower case. If part of the sentence cannot be expressed with these signals, put it in unmatched; if none of it can, set understood to false. ${SAFETY_NOTE}`,
         prompt: `<copy>\n${sentence}\n</copy>`,
         schema: RULE_SCHEMA,
+        guard: guardFor(session, [sentence], { inputChecked: true }),
       });
       if (answer.value?.understood) {
         const validated = validateRule({ ...answer.value, text: sentence });

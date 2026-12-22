@@ -6,7 +6,7 @@ import { databaseConfigured, getPool } from "@workspace/db";
  * set, otherwise memory, like the rest of the platform.
  */
 
-export type RecordKind = "submission" | "alert" | "support" | "listing" | "booking" | "invoice" | "payout" | "setting" | "partner" | "study" | "audience" | "partner-order" | "identity-link" | "install" | "link" | "credit_note" | "company_check" | "screen_block" | "refund_request" | "screen_media" | "workflow" | "workflow_run" | "workflow_step";
+export type RecordKind = "submission" | "alert" | "support" | "listing" | "booking" | "invoice" | "payout" | "setting" | "partner" | "study" | "audience" | "partner-order" | "identity-link" | "install" | "link" | "credit_note" | "company_check" | "screen_block" | "refund_request" | "screen_media" | "workflow" | "workflow_run" | "workflow_step" | "guardrail" | "guardrail_log" | "deal_request";
 
 export type StoredRecord<T> = {
   kind: RecordKind;

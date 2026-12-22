@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ORKIVA GRID">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ORKIVA VISION">
   <defs><radialGradient id="b"><stop stop-color="#17142f"/><stop offset="1" stop-color="#070812"/></radialGradient><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8f7aff"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient></defs>
   <rect width="512" height="512" fill="url(#b)"/>
   <path d="M136 156h240v200H136z" fill="none" stroke="url(#g)" stroke-width="24" stroke-linejoin="round"/>

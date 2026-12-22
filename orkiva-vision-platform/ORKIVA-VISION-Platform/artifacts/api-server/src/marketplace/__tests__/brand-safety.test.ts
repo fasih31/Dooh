@@ -7,6 +7,7 @@ import { setRecordStoreForTests } from "../records";
 import { submitAd } from "../submissions";
 import { setListing } from "../commerce";
 import { checkAd, mediaFacts, myRules, previewAdCheck, setMyRules } from "../brand-safety";
+import { mp4Bytes } from "./media-fixtures";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
 process.env["ORKIVA_REFERENCE_BUILD"] = "true";
@@ -33,14 +34,8 @@ function pngOf(width: number, height: number) {
 }
 const dataUrl = (bytes: Buffer, mime = "image/png") => `data:${mime};base64,${bytes.toString("base64")}`;
 
-/** A tiny MP4 with a 30-second movie header and a 1920×1080 track. */
-function mp4Of(seconds: number, width: number, height: number) {
-  const box = (type: string, body: Buffer) => { const head = Buffer.alloc(8); head.writeUInt32BE(8 + body.length, 0); head.write(type, 4, "ascii"); return Buffer.concat([head, body]); };
-  const mvhd = Buffer.alloc(100); mvhd.writeUInt32BE(1000, 12); mvhd.writeUInt32BE(seconds * 1000, 16);
-  const tkhd = Buffer.alloc(84); tkhd.writeUInt32BE(width * 65536, 76); tkhd.writeUInt32BE(height * 65536, 80);
-  const ftyp = box("ftyp", Buffer.from("isom\0\0\0\0isom"));
-  return Buffer.concat([ftyp, box("moov", Buffer.concat([box("mvhd", mvhd), box("trak", box("tkhd", tkhd))]))]);
-}
+/** A tiny H.264 MP4: a movie header, one picture track of the given size. */
+const mp4Of = (seconds: number, width: number, height: number) => mp4Bytes({ seconds, width, height });
 
 beforeEach(() => {
   setGovernanceStoreForTests(createMemoryStore());
@@ -110,15 +105,20 @@ test("the check reads the file's own size and length and compares them with each
 
   const portrait = await listed(mall, "Lift Lobby", "Mall", { resolution: "1080x1920", spotSeconds: 10 });
   const road = await listed(roads, "Bridge Screen", "Highway bridge", { resolution: "1920x1080" });
-  const check = await checkAd({ screens: [portrait.id, road.id], text: "Summer sale on every sofa chair table and lamp in the whole store now", media: video });
+  const words = "Summer sale on every sofa chair table and lamp in the whole store now";
+  const check = await checkAd({ screens: [portrait.id, road.id], text: words, media: mediaFacts(mp4Of(10, 1920, 1080), "video/mp4") });
   const ids = check.findings.map((finding) => finding.id);
   assert.ok(ids.includes("shape-turned"), "a landscape video on a portrait screen");
-  assert.ok(ids.includes("video-long-10"), "a 30-second video in a 10-second slot");
   assert.ok(ids.includes("roadside-words"), "too many words for the bridge");
   assert.ok(ids.includes("arabic"), "no Arabic in the UAE");
   assert.equal(check.findings.find((finding) => finding.id === "shape-turned")!.screens[0]!.id, portrait.id);
   assert.match(check.summary, /to fix/);
   assert.equal(check.blockedScreens.length, 0);
+  // A 30-second video can't be sent for 10-second slots: the screens would cut it.
+  const long = await checkAd({ screens: [portrait.id, road.id], text: words, media: video });
+  assert.equal(long.findings.find((finding) => finding.id === "video-long-10")?.level, "blocked", "a 30-second video in a 10-second slot");
+  assert.equal(long.blockedScreens.length, 2);
+  assert.match(long.summary, /can't play on any of the 2 screens\. Fix the file/);
 
   // The browser can send the sizes it measured instead of the file.
   const measured = await previewAdCheck(brand, { screens: [portrait.id], title: "عرض الصيف", media: { kind: "image", width: 1080, height: 1920 } });

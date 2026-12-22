@@ -1,4 +1,4 @@
-# ORKIVA GRID security audit
+# ORKIVA VISION security audit
 
 Date: 13 December 2026. Scope: the website (`artifacts/orkiva-vision`), the API (`artifacts/api-server`), the database migrations (`lib/db`) and the Hostinger build output.
 

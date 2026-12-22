@@ -1,0 +1,19 @@
+{
+  "We emailed a 6-digit code to the address on your ORKIVA account. It expires in 10 minutes.": "أرسلنا رمزًا من 6 أرقام إلى البريد الإلكتروني المسجّل في حسابك لدى ORKIVA. تنتهي صلاحيته خلال 10 دقائق.",
+  "Send a new code": "أرسل رمزًا جديدًا",
+  "A new code couldn't be sent. Sign in again.": "تعذّر إرسال رمز جديد. سجّل الدخول مرة أخرى.",
+  "We emailed you a new 6-digit code. The earlier code no longer works.": "أرسلنا إليك رمزًا جديدًا من 6 أرقام. الرمز السابق لم يعد صالحًا.",
+  "Too many wrong codes for this account. Wait 30 minutes, then sign in again.": "تم إدخال رموز خاطئة كثيرة لهذا الحساب. انتظر 30 دقيقة ثم سجّل الدخول مرة أخرى.",
+  "Too many new codes. Try again in 15 minutes.": "طلبت رموزًا جديدة كثيرة. حاول مرة أخرى بعد 15 دقيقة.",
+  "Your password is saved. We emailed you a 6-digit code. Enter it to finish signing in.": "تم حفظ كلمة المرور. أرسلنا إليك رمزًا من 6 أرقام. أدخله لإكمال تسجيل الدخول.",
+  "ORKIVA asks every account to confirm sign-ins with a code, so it can't be turned off.": "تطلب ORKIVA من كل الحسابات تأكيد تسجيل الدخول برمز، لذلك لا يمكن إيقافه.",
+  "ORKIVA asks every account to confirm each sign-in with a code we email you.": "تطلب ORKIVA من كل الحسابات تأكيد كل تسجيل دخول برمز نرسله إلى بريدك الإلكتروني.",
+  "Only the ORKIVA team can see this setting.": "هذا الإعداد متاح لفريق ORKIVA فقط.",
+  "Only an ORKIVA Super Admin can change this setting.": "لا يمكن تغيير هذا الإعداد إلا لمسؤول ORKIVA الأعلى.",
+  "Say whether every account needs sign-in codes.": "حدّد ما إذا كانت كل الحسابات تحتاج إلى رموز تسجيل الدخول.",
+  "Only an ORKIVA Super Admin can suspend or reactivate accounts.": "لا يمكن إيقاف الحسابات أو إعادة تفعيلها إلا لمسؤول ORKIVA الأعلى.",
+  "No account has this email address.": "لا يوجد حساب بهذا البريد الإلكتروني.",
+  "You can't suspend your own account.": "لا يمكنك إيقاف حسابك.",
+  "UAE PASS can't be used for ORKIVA team or government reviewer accounts. Sign in with your email and password instead.": "لا يمكن استخدام UAE PASS لحسابات فريق ORKIVA أو المراجعين الحكوميين. سجّل الدخول بالبريد الإلكتروني وكلمة المرور بدلًا من ذلك.",
+  "Microsoft sign-in needs multi-factor authentication. Set it up for your account, then try again.": "يتطلب تسجيل الدخول عبر Microsoft التحقق متعدد العوامل. فعّله لحسابك ثم حاول مرة أخرى."
+}

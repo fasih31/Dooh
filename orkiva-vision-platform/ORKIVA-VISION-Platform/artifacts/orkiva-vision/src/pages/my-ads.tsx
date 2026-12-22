@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowUp, Check, Map, Monitor, Repeat, Send, Wallet } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import {
-  aed, moneyTotal, brandResults, cancelAd, repeatAd, quote, type Quote, downloadExposure, listStudies, requestStudy, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when, pacingFor, pauseScreen, setAutoPause, type ScreenPace,
+  aed, moneyTotal, brandResults, cancelAd, repeatAd, quote, type Quote, downloadExposure, listBookings, listInvoices, listListings, listSubmissions, ownerEarnings, when, pacingFor, pauseScreen, setAutoPause, type ScreenPace,
   type AdResult, type Booking, type InvoiceRow, type Signoff, type Stored, type Submission,
 } from '@/lib/market-client';
 import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
@@ -13,6 +13,7 @@ import { ApprovalEta } from '@/components/approval-meter';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate } from '@/lib/dates';
 import { placeName } from '@/lib/place-names';
+import { GetHelpLink } from '@/components/get-help';
 
 /**
  * "Campaigns" for a brand is simply the ads they sent through the marketplace:
@@ -170,6 +171,7 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     {s.status === 'approved' && ad.invoice?.status === 'paid' && <Pacing submissionId={s.id} />}
     {s.status === 'approved' && <Measure submissionId={s.id} />}
     <CancelAd ad={ad} onDone={refresh} />
+    <GetHelpLink topic={s.status === 'refused' ? 'approval' : ad.invoice?.status === 'due' ? 'payment' : 'booking'} refId={s.id} label="A question about this ad? Get help" />
   </div>;
 }
 
@@ -179,8 +181,8 @@ const paceWords: Record<ScreenPace['status'], string> = {
 const paceTone: Record<ScreenPace['status'], 'good' | 'bad' | 'wait' | 'plain'> = { waiting: 'plain', strong: 'good', on_pace: 'good', behind: 'wait', weak: 'bad', paused: 'plain', printed: 'plain' };
 
 /**
- * Budget pacing for a paid ad: spend so far against an even spread, each screen's views against
- * what it should have delivered by now, pausing a weak screen, and automatic pausing.
+ * Budget pacing for a paid ad: spend so far against an even spread, the air time each screen has
+ * played against the air time booked so far, pausing a weak screen, and automatic pausing.
  */
 function Pacing({ submissionId }: { submissionId: string }) {
   const pace = useLoad(() => pacingFor(submissionId));
@@ -211,17 +213,17 @@ function Pacing({ submissionId }: { submissionId: string }) {
         <p className="mt-1 text-muted-foreground">{data.state === 'scheduled' ? t('Starts soon. Pacing begins on the first day.') : data.state === 'finished' ? t('This ad has finished.') : tf('Day {day} of {total}. Your budget is spread evenly, about {daily} a day.', { day: Math.ceil(data.elapsedDays ?? 0), total: Math.round(data.totalDays ?? 0), daily: money(data.dailySpendAed) })}</p></div>
       {data.status && data.state === 'running' && <Pill tone={data.status === 'weak' || data.status === 'behind' ? 'wait' : data.status === 'waiting' ? 'plain' : 'good'}>{t(paceWords[data.status as ScreenPace['status']] ?? data.status)}</Pill>}
     </div>
-    <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3">
       <Stat name={t('Spent so far')} value={money(data.plannedSpendAed)} />
       <Stat name={t('Budget')} value={money(data.budgetAed)} />
-      <Stat name={t('Views so far')} value={(data.deliveredViews ?? 0).toLocaleString()} />
-      <Stat name={t('Views expected by now')} value={(data.expectedViews ?? 0).toLocaleString()} />
+      <Stat name={t('Air time played')} value={typeof data.index === 'number' ? `${Math.round(data.index * 100)}%` : '–'} hint={t('Of the air time booked so far')} />
     </div>
+    <p className="text-[13px] text-muted-foreground">{t('Pacing compares the air time each screen has reported playing with the air time booked so far. Nobody counts viewers.')}</p>
     {(data.tips ?? []).length > 0 && <ul className="space-y-1">{data.tips!.map((tip) => <li key={tip}>{tip}</li>)}</ul>}
-    <div className="overflow-x-auto"><table className="w-full min-w-[520px]"><thead><tr className="text-start text-muted-foreground"><th className="py-1.5">{t('Screen')}</th><th className="py-1.5 text-end">{t('Views / expected')}</th><th className="py-1.5 ps-3">{t('Pace')}</th><th /></tr></thead><tbody>
+    <div className="overflow-x-auto"><table className="w-full min-w-[520px]"><thead><tr className="text-start text-muted-foreground"><th className="py-1.5">{t('Screen')}</th><th className="py-1.5 text-end">{t('Air time played')}</th><th className="py-1.5 ps-3">{t('Pace')}</th><th /></tr></thead><tbody>
       {data.screens.map((row) => <tr key={row.screenId} className="border-t border-border" data-testid={`pace-${row.screenId}`}>
         <td className="py-2">{placeName(row.name)}<span className="text-muted-foreground"> · {placeName(row.area)}</span></td>
-        <td className="whitespace-nowrap py-2 text-end">{row.deliveredViews.toLocaleString()} / {row.expectedViews.toLocaleString()}</td>
+        <td className="whitespace-nowrap py-2 text-end">{typeof row.index === 'number' ? `${Math.round(row.index * 100)}%` : '–'}</td>
         <td className="py-2 ps-3"><Pill tone={paceTone[row.status]}>{t(paceWords[row.status])}</Pill>{row.paused && <div className="mt-1 text-[13px] text-muted-foreground">{row.paused.auto ? t('Paused automatically') : tf('Paused by {name}', { name: row.paused.by })} · {tf('{amount} back to you', { amount: aed(row.paused.refundAed, data.currency) })}</div>}</td>
         <td className="py-2 text-end">{data.state === 'running' && row.status !== 'paused' && row.status !== 'printed' && playing > 1 && (asking === row.screenId
           ? <span className="inline-flex gap-1.5"><button className={primary} disabled={busy === row.screenId} onClick={() => void pause(row)} data-testid={`button-confirm-pause-${row.screenId}`}>{busy === row.screenId ? t('Pausing…') : t('Pause for the rest of the run')}</button><button className={quiet} onClick={() => setAsking('')}>{t('Keep it')}</button></span>
@@ -229,40 +231,24 @@ function Pacing({ submissionId }: { submissionId: string }) {
       </tr>)}
     </tbody></table></div>
     {data.state === 'running' && <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={Boolean(data.autoPause)} disabled={busy === 'auto'} onChange={() => void toggle()} data-testid="toggle-auto-pause" />
-      <span>{t('Pause screens that deliver under half their booked views, automatically. We check every 6 hours, never before day 2, and always keep one screen playing.')}</span></label>}
+      <span>{t('Pause screens that play under half their booked air time, automatically. We check every 6 hours, never before day 2, and always keep one screen playing.')}</span></label>}
     {message && <p className="text-emerald-600">{message}</p>}
     <Problem text={problem} />
   </section>;
 }
 
-/** Retargeting and footfall: the exposure log to hand to a data partner, and a footfall study request. */
+/** The exposure log: where and when the ad played, per screen and hour. Footfall studies stay hidden until a data partner is in place. */
 function Measure({ submissionId }: { submissionId: string }) {
-  const studies = useLoad(() => listStudies().then((rows) => rows.filter((row) => row.data.submissionId === submissionId)));
-  const [places, setPlaces] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const download = async () => {
     setBusy(true); setProblem('');
     try { await downloadExposure(submissionId); } catch (error) { setProblem(error instanceof Error ? error.message : t('Could not download')); } finally { setBusy(false); }
   };
-  const ask = async () => {
-    setBusy(true); setProblem('');
-    try { await requestStudy({ submissionId, places: places.trim() }); setPlaces(''); await studies.refresh(); } catch (error) { setProblem(error instanceof Error ? error.message : t('Could not send')); } finally { setBusy(false); }
-  };
-  const statusWords = { requested: 'Asked for', running: 'Running', done: 'Done', declined: 'Declined' } as Record<string, string>;
   return <section className={`${card} space-y-3 text-[14px]`} data-testid="ad-measure">
-    <div><b className="text-[13px]">{t('Reach the same people again')}</b>
+    <div><b className="text-[13px]">{t('Where and when it played')}</b>
       <p className="mt-1 text-muted-foreground">{t('Where and when it played, per screen and hour. No personal data.')}</p>
       <button className={`${quiet} mt-2`} disabled={busy} onClick={() => void download()} data-testid="button-download-exposure">{t('Download exposure log (CSV)')}</button></div>
-    <div className="border-t border-border pt-3"><b className="text-[13px]">{t('Did it bring people to your stores?')}</b>
-      <p className="mt-1 text-muted-foreground">{t("We compare store visits from people who saw it and people who didn't. Price confirmed first.")}</p>
-      {(studies.data ?? []).map((row) => <div key={row.id} className="mt-2 rounded-lg border border-border p-2" data-testid={`study-${row.id}`}>
-        <b>{t(statusWords[row.status] ?? row.status)}</b> · {row.data.places}
-        {row.data.result && <p className="mt-1">{row.data.result.summary}{row.data.result.liftPercent !== null ? ` ${tf('Visit lift: {n}%.', { n: row.data.result.liftPercent })}` : ''}{row.data.result.provider ? ` (${row.data.result.provider})` : ''}</p>}
-      </div>)}
-      <div className="mt-2 flex flex-wrap gap-2"><input aria-label={t('Which stores, e.g. our Dubai Hills Mall and Mirdif shops')} className="min-w-[220px] flex-1 rounded-lg border border-border bg-background px-3 py-2" placeholder={t('Which stores, e.g. our Dubai Hills Mall and Mirdif shops')} value={places} onChange={(e) => setPlaces(e.target.value)} maxLength={600} data-testid="input-study-places" />
-        <button className={primary} disabled={busy || places.trim().length < 5} onClick={() => void ask()} data-testid="button-request-study">{t('Ask for a study')}</button></div>
-    </div>
     <Problem text={problem} />
   </section>;
 }

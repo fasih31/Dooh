@@ -1,4 +1,4 @@
-# ORKIVA GRID Entra ID commissioning
+# ORKIVA VISION Entra ID commissioning
 
 The production API now has an OIDC authorization-code flow at:
 

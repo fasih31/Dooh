@@ -4,6 +4,8 @@ import { needsHumanCheck, takeHumanCheck, type HumanCheckPurpose } from '@/lib/h
 
 export type AccountType = 'advertiser' | 'agency' | 'publisher';
 export type Issued = { token: string; session: SessionIdentity };
+/** Staff and anyone who must use a one-time code get this instead of a session after a reset or an invitation. */
+export type CodeStep = { code: 'CODE_REQUIRED'; challenge: string };
 export type AccountFailure = Error & { code?: string; status?: number };
 
 async function call<T>(path: string, body: unknown, withSession = false, humanCheck?: HumanCheckPurpose): Promise<T> {
@@ -44,8 +46,8 @@ export const signUp = (input: { name: string; email: string; company: string; ac
 export const resendConfirmation = (email: string) => call<{ ok: true; message: string }>('/api/auth/signup/resend', { email }, false, 'resend');
 export const confirmSignUp = (token: string, password: string) => call<Issued>('/api/auth/signup/confirm', { token, password });
 export const forgotPassword = (email: string) => call<{ ok: true; message: string }>('/api/auth/password/forgot', { email }, false, 'forgot');
-export const resetPassword = (token: string, password: string) => call<Issued>('/api/auth/password/reset', { token, password });
-export const acceptInvite = (token: string, password: string, acceptTerms: boolean) => call<Issued>('/api/auth/invitations/accept', { token, password, acceptTerms });
+export const resetPassword = (token: string, password: string) => call<Issued | CodeStep>('/api/auth/password/reset', { token, password });
+export const acceptInvite = (token: string, password: string, acceptTerms: boolean) => call<Issued | CodeStep>('/api/auth/invitations/accept', { token, password, acceptTerms });
 export const invitePerson = (input: { email: string; name: string; kind: 'regulator' | 'team' | 'colleague'; organizationName?: string; countries?: Array<'AE' | 'SA' | 'QA'> }) =>
   call<{ email: string; kind: string }>('/api/auth/invitations', input, true);
 

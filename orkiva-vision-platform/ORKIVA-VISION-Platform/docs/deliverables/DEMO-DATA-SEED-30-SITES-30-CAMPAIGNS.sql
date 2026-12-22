@@ -1,4 +1,4 @@
--- ORKIVA GRID demo-only seed: 30 sites + 30 campaigns. Run against orkiva_grid_demo only.
+-- ORKIVA VISION demo-only seed: 30 sites + 30 campaigns. Run against orkiva_grid_demo only.
 BEGIN;
 CREATE TABLE IF NOT EXISTS demo_sites (id text PRIMARY KEY,name text NOT NULL,venue text NOT NULL,location text NOT NULL,category text NOT NULL,image_url text NOT NULL,status text NOT NULL,score integer NOT NULL,orientation text NOT NULL,resolution text NOT NULL,verified boolean NOT NULL,capabilities jsonb NOT NULL,latitude numeric(9,6),longitude numeric(9,6),availability text NOT NULL,details jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS demo_campaigns (id text PRIMARY KEY,name text NOT NULL,objective text NOT NULL,status text NOT NULL,market text NOT NULL,budget numeric(12,2) NOT NULL,reach integer NOT NULL,asset_count integer NOT NULL,image_url text NOT NULL,details jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT now());

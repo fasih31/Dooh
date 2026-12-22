@@ -1,0 +1,200 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRight, Check, CircleCheck } from "lucide-react";
+import { Link } from "wouter";
+import { lh, siteLang, t } from "@/lib/site-lang";
+import { apiUrl } from "@/lib/api-url";
+import { track } from "@/lib/analytics";
+import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
+import { AmbientBackground } from "@/components/motion";
+import { BUILT_IN_PRICING, fillRates, isInternalPath, readPublicPricing, type Bilingual, type PricingRates, type PublicPricing } from "@/lib/pricing-content";
+
+/**
+ * /pricing and /ar/pricing. The ORKIVA team edits the cards, questions and
+ * title under Admin; the page reads them from the API. If the API is slow to
+ * answer (it may be waking up) or fails, the page shows its built-in version.
+ */
+
+/** Text in the reader's language. Empty Arabic falls back to the site's own Arabic for that English, then to English. */
+export function shownText(text: Bilingual, rates: PricingRates | null, lang = siteLang()): string {
+  const value = lang === "ar" ? text.ar.trim() || t(text.en) : text.en;
+  return fillRates(value, rates);
+}
+
+// One answer per visit: moving between pages doesn't ask again.
+let remembered: PublicPricing | null = null;
+const FALLBACK_AFTER_MS = 4_000;
+
+function usePricing(): { pricing: PublicPricing | null; builtIn: boolean } {
+  const [pricing, setPricing] = useState<PublicPricing | null>(remembered);
+  const [builtIn, setBuiltIn] = useState(false);
+  useEffect(() => {
+    if (remembered) return undefined;
+    let live = true;
+    const controller = new AbortController();
+    const fallBack = () => { if (live) setBuiltIn(true); };
+    const timer = window.setTimeout(fallBack, FALLBACK_AFTER_MS);
+    fetch(apiUrl("/api/public/pricing"), { signal: controller.signal })
+      .then(async (response) => {
+        const found = response.ok ? readPublicPricing(await response.json().catch(() => null)) : null;
+        if (!found) throw new Error("No pricing");
+        remembered = found;
+        if (live) { setPricing(found); setBuiltIn(false); }
+      })
+      .catch(fallBack)
+      .finally(() => window.clearTimeout(timer));
+    return () => { live = false; controller.abort(); window.clearTimeout(timer); };
+  }, []);
+  return { pricing: pricing ?? (builtIn ? BUILT_IN_PRICING : null), builtIn: !pricing && builtIn };
+}
+
+export function PricingPage() {
+  const { pricing } = usePricing();
+  const lang = siteLang();
+  if (!pricing) return (
+    <>
+      <section className="sx-hero is-plain ox-ambient-host" aria-busy="true">
+        <AmbientBackground />
+        <div className="sx-wrap sx-head is-center">
+          <span className="sx-eyebrow">{t("Pricing")}</span>
+          <p className="sx-lead" role="status">{t("Loading prices…")}</p>
+        </div>
+      </section>
+      <CustomDeal />
+    </>
+  );
+  const rates = pricing.rates;
+  const say = (text: Bilingual) => shownText(text, rates, lang);
+  const accent = say(pricing.hero.accent);
+  const lead = say(pricing.hero.lead);
+  return (
+    <>
+      <section className="sx-hero is-plain ox-ambient-host">
+        <AmbientBackground />
+        <div className="sx-wrap sx-head is-center">
+          <span className="sx-eyebrow">{t("Pricing")}</span>
+          <h1>{say(pricing.hero.title)}{accent && <> <em>{accent}</em></>}</h1>
+          {lead && <p className="sx-lead">{lead}</p>}
+        </div>
+      </section>
+      {pricing.cards.length > 0 && (
+        <section className="sx-section is-tight" id="plans">
+          <div className="sx-wrap sx-plans">
+            {pricing.cards.map((plan) => {
+              const note = say(plan.note);
+              const button = say(plan.buttonText);
+              return (
+                <article key={plan.id} className={plan.featured ? "is-featured" : ""}>
+                  <span className="sx-plan-who">{say(plan.audience)}</span>
+                  <h3>{say(plan.price)}</h3>
+                  {note && <p>{note}</p>}
+                  <ul className="sx-checks">
+                    {plan.points.map((point, index) => (
+                      <li key={index}><Check size={18} /> {say(point)}</li>
+                    ))}
+                  </ul>
+                  {button && isInternalPath(plan.buttonLink) && (
+                    <Link className={plan.featured ? "pg-button sx-btn" : "sx-btn-quiet"} href={lh(plan.buttonLink)}>
+                      {button} <ArrowRight size={15} />
+                    </Link>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {pricing.faq.length > 0 && (
+        <section className="sx-section is-tint" id="faq">
+          <div className="sx-wrap sx-side">
+            <header className="sx-head">
+              <span className="sx-eyebrow">{t("Questions")}</span>
+              <h2>{t("Good to know")}</h2>
+            </header>
+            <div className="sx-qa">
+              {pricing.faq.map((row, index) => (
+                <details key={index}>
+                  <summary>{say(row.question)}</summary>
+                  <p>{say(row.answer)}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+      <CustomDeal />
+    </>
+  );
+}
+
+const ROLES: Array<[string, string]> = [["brand", "Brand"], ["agency", "Agency"], ["owner", "Screen owner"], ["government", "Government"], ["other", "Other"]];
+const COUNTRIES: Array<[string, string]> = [["AE", "UAE"], ["SA", "Saudi Arabia"], ["QA", "Qatar"]];
+
+/** "Need a custom deal?": goes to the ORKIVA team's list of deal requests, with the contact form's security check. */
+function CustomDeal() {
+  const [sent, setSent] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { primeHumanCheck("contact"); }, []);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    setPending(true);
+    setError("");
+    setSent(false);
+    const form = new FormData(formElement);
+    try {
+      const response = await fetch(apiUrl("/api/public/deal-requests"), {
+        method: "POST",
+        headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+        body: JSON.stringify({ ...Object.fromEntries(form.entries()), humanCheck: await takeHumanCheck("contact") }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(body?.error ?? "Your request could not be sent");
+      track("generate_lead", { lead_type: "custom_deal", form_location: "pricing_page" });
+      setSent(true);
+      formElement.reset();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Your request could not be sent");
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <section className="sx-section" id="custom-deal">
+      <div className="sx-wrap sx-side">
+        <header className="sx-head">
+          <span className="sx-eyebrow">{t("Custom deals")}</span>
+          <h2>{t("Need a custom deal?")}</h2>
+          <p>{t("Big budget, many screens or a government project? Tell us and we'll reply with a quote.")}</p>
+        </header>
+        <form className="sx-form" onSubmit={submit} data-testid="custom-deal-form">
+          <label><span>{t("Name")}</span><input required name="name" minLength={2} maxLength={120} placeholder={t("Your name")} /></label>
+          <label><span>{t("Work email")}</span><input required name="email" type="email" maxLength={254} placeholder={t("you@company.com")} /></label>
+          <label><span>{t("Company")}</span><input required name="company" minLength={2} maxLength={180} placeholder={t("Company name")} /></label>
+          <label><span>{t("Phone (optional)")}</span><input name="phone" type="tel" maxLength={30} dir="ltr" /></label>
+          <label>
+            <span>{t("I am a")}</span>
+            <select name="role" defaultValue="brand">
+              {ROLES.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>{t("Country")}</span>
+            <select name="country" defaultValue="AE">
+              {COUNTRIES.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+            </select>
+          </label>
+          <label className="is-wide"><span>{t("Monthly spend or number of screens")}</span><input name="volume" maxLength={120} placeholder={t("e.g. AED 50,000 a month, or 40 screens")} /></label>
+          <label className="is-wide"><span>{t("Message (optional)")}</span><textarea name="message" maxLength={2000} placeholder={t("What do you have in mind?")} /></label>
+          <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+          <button className="pg-button sx-btn is-wide" type="submit" disabled={pending} data-testid="button-custom-deal">
+            {t(pending ? "Sending…" : "Ask for a quote")} <ArrowRight size={16} />
+          </button>
+          <p className="sx-form-fine is-wide">{t("Protected by ORKIVA's own security check. No outside service.")}</p>
+          {sent && <div className="sx-note is-wide" role="status"><CircleCheck size={16} /> {t("Thanks. We'll reply by email with a quote.")}</div>}
+          {error && <div className="sx-note is-bad is-wide" role="alert">{t(error)}</div>}
+        </form>
+      </div>
+    </section>
+  );
+}

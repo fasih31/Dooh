@@ -7,10 +7,14 @@ import { governanceStore } from "../governance/store";
 import { canonicalJson } from "../governance/token";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
+import { canReview, isRegulatorSession } from "./approval-authority";
+import { reviewCountriesFor, regulatorCountries } from "./regulators";
+import { COUNTRIES, type Country } from "./countries";
 
 /**
- * Emergency messages. The regulator writes one message, picks areas (or all
- * screens) and how long it lasts. It is signed with the same key as ad
+ * Emergency messages. The reviewer (the government office, or ORKIVA
+ * Verification while government review is switched off) writes one message,
+ * picks areas (or all screens in the countries it covers) and how long it lasts. It is signed with the same key as ad
  * approvals, so a screen shows it only if the signature checks out, and it
  * covers the whole screen until it ends or is ended early.
  */
@@ -35,7 +39,8 @@ export type AlertClaims = {
   issuedAt: string;
 };
 
-export type AlertRecord = { token: string; claims: AlertClaims; endedBy?: { name: string; at: string } };
+/** countries: the countries of the screens it went to, so each office sees and ends only its own. */
+export type AlertRecord = { token: string; claims: AlertClaims; endedBy?: { name: string; at: string }; countries?: Country[] };
 
 export function signAlert(claims: AlertClaims, privateKey: KeyObject): string {
   const payload = Buffer.from(canonicalJson(claims)).toString("base64url");
@@ -56,7 +61,8 @@ export function verifyAlert(token: string, publicKey: KeyObject): AlertClaims | 
 }
 
 export async function issueAlert(session: SessionClaims, input: Record<string, unknown>): Promise<StoredRecord<AlertRecord>> {
-  if (spaceOf(session) !== "government") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the regulator can send emergency messages");
+  if (!(await canReview(session))) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the reviewer can send emergency messages");
+  const countries = new Set(await reviewCountriesFor(session));
   const headline = clean(input.headline, 80);
   const message = clean(input.message, 280);
   const messageAr = clean(input.messageAr, 280) || undefined;
@@ -65,7 +71,8 @@ export async function issueAlert(session: SessionClaims, input: Record<string, u
   const minutes = Math.round(Number(input.minutes));
   if (!Number.isFinite(minutes) || minutes < 1 || minutes > MAX_MINUTES) throw new GovernanceError(422, "ALERT_DURATION", "Choose between 1 minute and 24 hours");
   const wantedAreas = Array.isArray(input.areas) ? [...new Set(input.areas.map((area) => clean(area, 80)).filter(Boolean))] : [];
-  const screens = (await governanceStore().listScreens()).filter((screen) => !wantedAreas.length || wantedAreas.includes(screen.area));
+  // Only screens in the countries this reviewer covers: a Saudi office never reaches a UAE screen.
+  const screens = (await governanceStore().listScreens()).filter((screen) => countries.has(screen.country) && (!wantedAreas.length || wantedAreas.includes(screen.area)));
   if (!screens.length) throw new GovernanceError(422, "ALERT_NO_SCREENS", "No registered screens are in those areas");
   const key = signingKey();
   const now = new Date();
@@ -78,7 +85,7 @@ export async function issueAlert(session: SessionClaims, input: Record<string, u
   const token = signAlert(claims, key.privateKey);
   const record: StoredRecord<AlertRecord> = {
     kind: "alert", id: claims.aid, organizationId: session.organizationId, status: "live",
-    createdAt: claims.issuedAt, updatedAt: claims.issuedAt, data: { token, claims },
+    createdAt: claims.issuedAt, updatedAt: claims.issuedAt, data: { token, claims, countries: [...new Set(screens.map((screen) => screen.country))] },
   };
   await recordStore().put(record);
   await logAction(session, "alert.sent", claims.aid, { severity, screens: claims.screens.length, areas: wantedAreas, minutes });
@@ -87,10 +94,11 @@ export async function issueAlert(session: SessionClaims, input: Record<string, u
 }
 
 export async function endAlert(session: SessionClaims, aid: string): Promise<StoredRecord<AlertRecord>> {
-  if (spaceOf(session) !== "government") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the regulator can end emergency messages");
+  if (!(await canReview(session))) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the reviewer can end emergency messages");
   const records = recordStore();
   const found = await records.get<AlertRecord>("alert", clean(aid, 40));
-  if (!found) throw new GovernanceError(404, "ALERT_NOT_FOUND", "That message was not found");
+  // Another country's message is not this office's to end.
+  if (!found || !covers(await reviewCountriesFor(session), await alertCountries(found))) throw new GovernanceError(404, "ALERT_NOT_FOUND", "That message was not found");
   if (found.status !== "live") return found;
   const at = new Date().toISOString();
   const updated = { ...found, status: "ended", updatedAt: at, data: { ...found.data, endedBy: { name: session.name, at } } };
@@ -98,6 +106,32 @@ export async function endAlert(session: SessionClaims, aid: string): Promise<Sto
   await logAction(session, "alert.ended", found.id, {});
   notifyScreens(found.data.claims.screens, { type: "alert-end", aid: found.id, at });
   return updated;
+}
+
+/** The countries an emergency message went to. Older messages are worked out from their screens. */
+async function alertCountries(record: StoredRecord<AlertRecord>, byScreen?: Map<string, Country>): Promise<Country[]> {
+  if (record.data.countries?.length) return record.data.countries;
+  const map = byScreen ?? new Map((await governanceStore().listScreens()).map((screen) => [screen.id, screen.country]));
+  return [...new Set(record.data.claims.screens.map((id) => map.get(id) ?? "AE"))];
+}
+
+const covers = (mine: Country[], theirs: Country[]) => theirs.length > 0 && theirs.every((country) => mine.includes(country));
+
+/**
+ * The messages this person may see: the ORKIVA team sees every message; a government office those
+ * for its own countries, even while government review is switched off. Anyone else none.
+ */
+export async function listAlertsFor(session: SessionClaims, limit = 100): Promise<Array<StoredRecord<AlertRecord>>> {
+  const space = spaceOf(session);
+  if (space !== "government" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Emergency messages are for the reviewer");
+  const all = await listAlerts(limit);
+  if (space === "team") return all;
+  const mine = isRegulatorSession(session) ? await regulatorCountries(session.organizationId) : (Object.keys(COUNTRIES) as Country[]);
+  const byScreen = new Map((await governanceStore().listScreens()).map((screen) => [screen.id, screen.country]));
+  const out: Array<StoredRecord<AlertRecord>> = [];
+  // A message that reached any of this office's screens is listed; ending one needs every country (endAlert).
+  for (const record of all) if ((await alertCountries(record, byScreen)).some((country) => mine.includes(country))) out.push(record);
+  return out;
 }
 
 /** Live messages, with ones whose time has run out marked as ended. */

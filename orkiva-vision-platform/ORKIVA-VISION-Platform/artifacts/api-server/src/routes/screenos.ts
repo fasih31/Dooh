@@ -1126,7 +1126,7 @@ function requireResourceAccess(
 ): SessionClaims | null {
   const session = getSessionClaims(req);
   if (!session) {
-    res.setHeader("WWW-Authenticate", 'Bearer realm="ORKIVA GRID"');
+    res.setHeader("WWW-Authenticate", 'Bearer realm="ORKIVA VISION"');
     res.status(401).json({
       error: "A valid ORKIVA session is required",
       code: "AUTH_REQUIRED",
