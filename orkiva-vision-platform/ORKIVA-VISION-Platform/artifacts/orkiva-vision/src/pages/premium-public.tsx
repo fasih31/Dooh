@@ -8,7 +8,6 @@ import {
   Download,
   Menu,
   Moon,
-  ScanLine,
   Sun,
   X,
 } from "lucide-react";
@@ -346,8 +345,10 @@ function usePublicSeo(page: PublicExperiencePage) {
 function Brand({ dark = false }: { dark?: boolean }) {
   return (
     <span className={`pg-brand ${dark ? "pg-brand-dark" : ""}`}>
+      {/* The same ring mark as the sign-in pages and the app icon. */}
       <span className="pg-mark" aria-hidden="true">
-        <ScanLine size={13} />
+        <span className="pg-mark-ring" />
+        <span className="pg-mark-dot" />
       </span>
       <span>{t("Orkiva")} <span className="pg-brand-sub">{t("Vision")}</span></span>
     </span>

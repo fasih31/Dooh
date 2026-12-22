@@ -161,7 +161,7 @@ export type AdCheckFinding = {
   from: "owner" | "screen" | "country";
   title: string;
   detail: string;
-  screens: Array<{ id: string; name: string }>;
+  screens: Array<{ id: string; name: string; nameAr?: string | null }>;
   matched?: string[];
 };
 
@@ -174,7 +174,7 @@ export type AdCheck = {
   summary: string;
 };
 
-type ScreenInfo = { id: string; name: string; owner: string; ownerId: string; venue: string; details: ScreenDetails; country: Country };
+type ScreenInfo = { id: string; name: string; nameAr: string | null; owner: string; ownerId: string; venue: string; details: ScreenDetails; country: Country };
 
 async function screenInfo(ids: string[]): Promise<ScreenInfo[]> {
   const store = governanceStore();
@@ -184,7 +184,7 @@ async function screenInfo(ids: string[]): Promise<ScreenInfo[]> {
     if (!screen) continue;
     const listing = await recordStore().get<Listing>("listing", id);
     out.push({
-      id, name: screen.name, owner: listing?.data.ownerName ?? screen.ownerOrganizationName, ownerId: listing?.data.ownerOrganizationId ?? screen.ownerOrganizationId,
+      id, name: screen.name, nameAr: screen.nameAr ?? null, owner: listing?.data.ownerName ?? screen.ownerOrganizationName, ownerId: listing?.data.ownerOrganizationId ?? screen.ownerOrganizationId,
       venue: `${screen.venue} ${listing?.data.venue ?? ""}`, details: detailsOf(listing?.data), country: countryOr(listing?.data.country ?? screen.country),
     });
   }
@@ -211,10 +211,12 @@ const parseResolution = (value: string) => {
 };
 const ROADSIDE = /\b(road|roadside|highway|freeway|street|bridge|motorway)\b|طريق|شارع/i;
 
-function addTo(list: AdCheckFinding[], finding: Omit<AdCheckFinding, "screens">, screen: { id: string; name: string }) {
+function addTo(list: AdCheckFinding[], finding: Omit<AdCheckFinding, "screens">, screen: { id: string; name: string; nameAr?: string | null }) {
+  // Only what the page shows: the screen's id and its names (the Arabic one for Arabic pages).
+  const named = { id: screen.id, name: screen.name, nameAr: screen.nameAr ?? null };
   const found = list.find((item) => item.id === finding.id);
-  if (found) { if (!found.screens.some((s) => s.id === screen.id)) found.screens.push(screen); return; }
-  list.push({ ...finding, screens: [screen] });
+  if (found) { if (!found.screens.some((s) => s.id === screen.id)) found.screens.push(named); return; }
+  list.push({ ...finding, screens: [named] });
 }
 
 /** A file may be shown up to twice its own size; stretched more, it looks blurred on the screen. */

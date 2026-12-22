@@ -165,7 +165,7 @@ function LockNote({ view, path }: { view: LayerView; path: string }) {
 function Toggle({ on, disabled, label, onChange, testId }: { on: boolean; disabled?: boolean; label: string; onChange: (next: boolean) => void; testId: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)} data-testid={testId}
     className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${on ? 'bg-primary' : 'bg-muted'}`}>
-    <span className={`absolute top-1 h-4 w-4 rounded-full bg-card shadow-sm transition-transform ${on ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'}`} />
+    <span className={`absolute start-0 top-1 h-4 w-4 rounded-full bg-card shadow-sm transition-transform ${on ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'}`} />
   </button>;
 }
 

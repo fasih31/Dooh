@@ -51,12 +51,31 @@ export function isArabicPath(pathname: string): boolean {
   return pathname === "/ar" || pathname.startsWith("/ar/");
 }
 
+/**
+ * The account pages (/auth/forgot-password and the links in emails) have one address. Someone who
+ * reached them from the Arabic website keeps Arabic there, for this visit only.
+ */
+const VISIT_KEY = "orkiva-site-language";
+let visitLang: SiteLang | null | undefined;
+function rememberVisit(lang: SiteLang): void {
+  if (visitLang === lang) return;
+  visitLang = lang;
+  try { window.sessionStorage.setItem(VISIT_KEY, lang); } catch { /* private mode */ }
+}
+function visitLanguage(): SiteLang | null {
+  if (visitLang === undefined) {
+    try { const value = window.sessionStorage.getItem(VISIT_KEY); visitLang = value === "ar" || value === "en" ? value : null; } catch { visitLang = null; }
+  }
+  return visitLang;
+}
+
 export function siteLang(): SiteLang {
   if (typeof window === "undefined") return "en";
   const path = window.location.pathname;
-  if (isArabicPath(path)) return "ar";
+  if (isArabicPath(path)) { rememberVisit("ar"); return "ar"; }
   // Public pages have an address per language; inside the app, the person's own choice counts.
-  if (isLocalized(path)) return "en";
+  if (isLocalized(path)) { rememberVisit("en"); return "en"; }
+  if (path.startsWith("/auth/")) return visitLanguage() ?? appLang();
   return appLang();
 }
 

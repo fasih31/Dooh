@@ -70,7 +70,7 @@ import type {
   GridOverview,
 } from "@workspace/api-client-react";
 import { Link, Redirect, Route, Switch, useLocation, useParams } from "wouter";
-import { basePath, dirOf, isArabicPath, isLocalized, t, tf } from "@/lib/site-lang";
+import { appLang, basePath, dirOf, isArabicPath, isLocalized, t, tf } from "@/lib/site-lang";
 import { syncPageContext, track, trackPageView } from "@/lib/analytics";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
@@ -2029,7 +2029,8 @@ function Settings() {
   });
   const card = "rounded-xl border border-card-border bg-card p-5 md:p-6";
   const toggle = (on: boolean) => cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", on ? "bg-primary" : "bg-muted");
-  const knob = (on: boolean) => cn("absolute top-1 h-4 w-4 rounded-full bg-card shadow-sm transition-transform", on ? "translate-x-6" : "translate-x-1");
+  // Placed from the start edge, so the knob sits inside the track in both directions.
+  const knob = (on: boolean) => cn("absolute start-0 top-1 h-4 w-4 rounded-full bg-card shadow-sm transition-transform", on ? "translate-x-6 rtl:-translate-x-6" : "translate-x-1 rtl:-translate-x-1");
   const sections = [["#profile", "Your account"], ["#privacy", "Privacy and security"], ["#ai-safety", "AI safety for you"], ["#workspace", "Company"], ["#ai", "AI suggestions"], ["#emails", "Emails"]];
   return (
     <div className="mx-auto max-w-[980px]">
@@ -2248,11 +2249,12 @@ function ProtectedArea({
   allowed?: PortalId[];
   allowedRoles?: string[];
 }) {
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const { status, portal, session } = useWorkspace();
   useEffect(() => {
-    if (status === "anonymous") navigate("/sign-in");
-  }, [status, navigate]);
+    // Sign-in in the language the person picked, and back to this page afterwards where sign-in allows it.
+    if (status === "anonymous") navigate(`${appLang() === "ar" ? "/ar" : ""}/sign-in?returnTo=${encodeURIComponent(location)}`);
+  }, [status, navigate, location]);
   if (status === "loading")
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
@@ -2524,49 +2526,49 @@ function Router() {
         <Route
           path="/app/creative"
           component={() => (
-            <ProtectedArea allowed={["creative"]}>
+            <Moved to={{ brands: "/studio", owners: "/listings", team: "/admin-overview", government: "/app/regulator" }}><ProtectedArea allowed={["creative"]}>
               <PortalHome expectedPortal="creative" />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/app/approvals"
           component={() => (
-            <ProtectedArea
+            <Moved to={{ brands: "/campaigns", owners: "/earnings", team: "/approvals-queue", government: "/approvals-queue" }}><ProtectedArea
               allowed={["approver", "agency", "creative", "admin"]}
             >
               <PortalHome
                 expectedPortal="approver"
                 allowedPortals={["approver", "agency", "creative", "admin"]}
               />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/app/finance"
           component={() => (
-            <ProtectedArea allowed={["finance"]}>
+            <Moved to={{ brands: "/billing", owners: "/earnings", team: "/admin/money", government: "/area-reports" }}><ProtectedArea allowed={["finance"]}>
               <PortalHome expectedPortal="finance" />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/app/operations"
           component={() => (
-            <ProtectedArea allowed={["operations"]}>
+            <Moved to={{ brands: "/campaigns", owners: "/screen-health", team: "/screen-health", government: "/app/regulator" }}><ProtectedArea allowed={["operations"]}>
               <PortalHome expectedPortal="operations" />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route
           path="/app/compliance"
           component={() => (
-            <ProtectedArea allowed={["compliance", "admin"]}>
+            <Moved to={{ brands: "/campaigns", owners: "/listings", team: "/approvals-queue", government: "/approvals-queue" }}><ProtectedArea allowed={["compliance", "admin"]}>
               <PortalHome
                 expectedPortal="compliance"
                 allowedPortals={["compliance", "admin"]}
               />
-            </ProtectedArea>
+            </ProtectedArea></Moved>
           )}
         />
         <Route

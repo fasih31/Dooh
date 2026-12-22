@@ -208,6 +208,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
     void logout();
     window.location.replace("/sign-in");
   };
+  // While ORKIVA Verification reviews ads, a government office has nothing to act on: one clear notice, not empty pages.
+  const reviewSwitchedOff = space === "government" && mode === "orkiva";
   const activatePerspective = async (perspectiveId: string) => {
     if (perspectiveId === session?.activePerspectiveId) {
       setPerspectiveOpen(false);
@@ -322,7 +324,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   {identity.name}
                 </span>
                 <span className="mt-0.5 block truncate text-[13px] text-sidebar-foreground/42">
-                  {session.role}
+                  {t(session.role)}
                 </span>
               </span>
               <ChevronRight size={13} className="text-sidebar-foreground/28 rtl:rotate-180" />
@@ -399,7 +401,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <TermsUpdateBanner />
           {/* Keyed by language, so the page redraws in the new language when it's switched. */}
           {/* Pages listed in components/admin-sections.ts get their area's own menu beside them. */}
-          <Fragment key={language}><BidiFix on={language === "ar"}><SectionFrame space={space} portal={portal}>{children}</SectionFrame></BidiFix></Fragment>
+          <Fragment key={language}><BidiFix on={language === "ar"}><SectionFrame space={space} portal={portal}>{reviewSwitchedOff ? <ReviewSwitchedOff onSignOut={signOut} /> : children}</SectionFrame></BidiFix></Fragment>
         </main>
       </div>
       <nav aria-label={t("Main")} className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-5 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
@@ -472,7 +474,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   {t("Assigned role")}
                 </div>
                 <div className="mt-2 text-sm font-semibold">
-                  {session.role}
+                  {t(session.role)}
                 </div>
                 <div className="mt-1 text-[13px] leading-5 text-muted-foreground">
                   {isPlatformOwner
@@ -600,10 +602,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] font-semibold">
-                        {item.label}
+                        {t(item.label)}
                       </span>
                       <span className="mt-1 block truncate text-[13px] text-muted-foreground">
-                        {item.role} · {tf("{profile} profile", { profile: item.profile })}
+                        {t(item.role)} · {tf("{profile} profile", { profile: t(item.profile) })}
                       </span>
                     </span>
                     {active && (
@@ -664,4 +666,27 @@ function BidiFix({ on, children }: { on: boolean; children: ReactNode }) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   useEffect(() => (on && box ? startBidiFix(box) : undefined), [on, box]);
   return <div ref={setBox} className="contents">{children}</div>;
+}
+
+/** What a government reviewer sees while the ORKIVA team has switched government review off. */
+function ReviewSwitchedOff({ onSignOut }: { onSignOut: () => void }) {
+  return (
+    <div className="mx-auto flex min-h-[60vh] max-w-xl items-center justify-center" data-testid="review-switched-off">
+      <div className="w-full rounded-2xl border border-card-border bg-card p-6 text-center shadow-sm md:p-8">
+        <ShieldCheck size={24} strokeWidth={1.6} className="mx-auto text-primary" />
+        <h1 className="mt-4 text-[22px] font-semibold tracking-[-.02em]">{t("Government review is switched off")}</h1>
+        <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
+          {t("ORKIVA Verification reviews ads, screen permits and emergency messages for now. Your office can sign in again when the ORKIVA team switches government review back on.")}
+        </p>
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground hover:opacity-90"
+          data-testid="button-review-off-sign-out"
+        >
+          <LogOut size={15} className="rtl:rotate-180" /> {t("Sign out")}
+        </button>
+      </div>
+    </div>
+  );
 }

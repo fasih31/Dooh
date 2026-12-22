@@ -145,7 +145,7 @@ function Hero({ sites }: { sites: HomeSite[] }) {
             <button type="submit" aria-label={t("Plan it")} disabled={!text.trim()}><ArrowUp size={18} /></button>
           </form>
           <div className="hm-chips ox-rise" style={{ "--d": "640ms" } as CSSProperties}>
-            {IDEAS.map((idea) => <button key={idea} type="button" onClick={() => setText(idea)}>{t(idea)}</button>)}
+            {IDEAS.map((idea) => <button key={idea} type="button" onClick={() => setText(t(idea))}>{t(idea)}</button>)}
           </div>
           <div className="hm-hero-actions ox-rise" style={{ "--d": "740ms" } as CSSProperties}>
             <Link className="pg-button sx-btn hm-btn-light" href={lh("/create-account")} data-testid="home-start-advertising">{t("Start advertising")} <ArrowRight size={16} /></Link>
@@ -161,12 +161,13 @@ function Hero({ sites }: { sites: HomeSite[] }) {
 /* ---------- numbers under the hero ---------- */
 
 function Stats({ sites }: { sites: HomeSite[] }) {
-  const cities = new Set(sites.map((site) => cityOf(site) ?? site.location)).size;
+  // Only places that resolve to a known city count. With screens in one city, the emergency line shows instead.
+  const cities = new Set(sites.map((site) => cityOf(site)).filter(Boolean)).size;
   const cells: Array<[LucideIcon, ReactNode, string, string]> = sites.length
     ? [
         [Building2, <CountUp value={sites.length} />, "screens open now", "violet"],
         [Building2, "1 day", "shortest booking", "teal"],
-        [MapPin, <CountUp value={cities} />, cities === 1 ? "city" : "cities", "amber"],
+        cities > 1 ? [MapPin, <CountUp value={cities} />, "cities", "amber"] : [MapPin, "24/7", "emergency messages", "amber"],
         [Wallet, "0", "to pay if refused", "pink"],
       ]
     : [
@@ -181,7 +182,7 @@ function Stats({ sites }: { sites: HomeSite[] }) {
         {cells.map(([Icon, value, label, tone]) => (
           <div key={label} className={`is-${tone}`}>
             <span className="hm-stat-icon"><Icon size={18} /></span>
-            <span><b>{value}</b><small>{t(label)}</small></span>
+            <span><b>{typeof value === "string" ? t(value) : value}</b><small>{t(label)}</small></span>
           </div>
         ))}
       </div>
@@ -439,7 +440,7 @@ function Government({ sites }: { sites: HomeSite[] }) {
           <span className="hm-pill"><Landmark size={14} /> {t("For governments")}</span>
           <h2 id="gov-heading">{t("Every screen licensed. Every ad approved.")}</h2>
           <ul className="hm-gov-points">
-            <li><b>1 tap</b><span>{t("to pull an ad or send an emergency message")}</span></li>
+            <li><b>{t("1 tap")}</b><span>{t("to pull an ad or send an emergency message")}</span></li>
             <li><b>100%</b><span>{t("of ads approved before they play")}</span></li>
             <li><b>0</b><span>{t("middlemen between brand and owner")}</span></li>
           </ul>

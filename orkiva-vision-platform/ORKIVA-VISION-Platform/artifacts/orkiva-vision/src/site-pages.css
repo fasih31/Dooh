@@ -217,6 +217,9 @@
 .pg-site .pg-nav .pg-brand, .pg-site .pg-footer .pg-brand { color: var(--sx-ink); font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
 .pg-site .pg-brand .pg-brand-sub { color: #8a8a8a; font-weight: 400; }
 .pg-site .pg-mark { width: 26px; height: 26px; border-radius: 99px; background: var(--sx-ink) !important; color: #fff !important; box-shadow: none !important; }
+.pg-mark { position: relative; }
+.pg-mark-ring { position: absolute; top: 50%; left: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; border: 1px solid currentColor; border-radius: 99px; }
+.pg-mark-dot { width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
 .pg-site .pg-nav-links { gap: 28px; color: #5f5f5f; font-size: 14px; font-weight: 500; }
 .pg-site .pg-nav-links a:hover, .pg-site .pg-nav-signin:hover { color: var(--sx-ink); }
 .pg-site .pg-nav-signin { color: #5f5f5f; font-size: 14px; font-weight: 500; }
@@ -522,3 +525,12 @@
 .sx-help-contact-card svg { color: var(--pg-violet); }
 .sx-help-contact-card span { color: var(--sx-body); font-size: 14px; line-height: 1.5; }
 .pg-site .sx-help-contact > p { margin-top: 12px; color: var(--sx-body); font-size: 15px; }
+
+/* While the phone menu is open, the chat button and cookie note stay out of its way. */
+.pg-site:has(.pg-mobile-nav) :is(.sc-root, .pg-cookie) { visibility: hidden; }
+
+/* Wide screens show the screen cards three to a row, like the home page's popular screens. */
+@media (min-width: 1024px) {
+  .pg-site .pm-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pg-site .pm-card-grid .ox-facts { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+}

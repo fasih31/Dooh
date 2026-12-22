@@ -126,7 +126,8 @@ async function regulator(admin, { email, name, office, countries }) {
 
 // A small coloured picture for each demo ad, made here so nothing is downloaded.
 function poster(r, g, b) {
-  const width = 64, height = 36;
+  // Full HD, so the ad check does not refuse it as too small for 1920×1080 and 3840×1920 screens.
+  const width = 1920, height = 1080;
   const raw = Buffer.alloc((width * 3 + 1) * height);
   for (let y = 0; y < height; y++) {
     raw[y * (width * 3 + 1)] = 0;
@@ -298,7 +299,7 @@ for (const screen of SCREENS) {
   }
   const owner = owners[screen.owner];
   const made = await call(owner, "POST", "/api/governance/screens", {
-    name: screen.name, area: screen.area, venue: screen.venue,
+    name: screen.name, area: screen.area, venue: screen.venue, country: screen.country,
     ...(ARABIC[screen.name] ? { nameAr: ARABIC[screen.name][0], areaAr: ARABIC[screen.name][1], venueAr: ARABIC[screen.name][2] } : {}),
     permitRef: `${screen.country}-DEMO-${randomInt(10000, 99999)}`, permitExpiresOn: `${new Date().getUTCFullYear() + 1}-12-31`,
   });

@@ -85,3 +85,8 @@
 @media (max-width: 639px) {
   .sc-person { padding: 6px 8px; }
 }
+/* A page with its own sticky action bar (Book screens): the button sits above it, so it never covers Next. */
+body:has([data-sticky-actions]) .sc-root.is-app { bottom: 96px; }
+@media (max-width: 767px) {
+  body:has([data-sticky-actions]) .sc-root.is-app { bottom: calc(150px + env(safe-area-inset-bottom)); }
+}

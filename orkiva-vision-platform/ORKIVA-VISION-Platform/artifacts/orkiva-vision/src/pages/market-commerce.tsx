@@ -13,7 +13,7 @@ import { useWorkspace } from '@/lib/workspace-context';
 import { CompanyCheckCard, CompanyChecksPanel } from '@/pages/company-check';
 import { crmDashboard } from '@/lib/crm-client';
 import { BulkUpload, RefundBox, RefundRequestsPanel, ScreenCalendarPanel, useRefunds } from '@/pages/market-extras';
-import { t, tf } from '@/lib/site-lang';
+import { siteLang, t, tf } from '@/lib/site-lang';
 import { track } from '@/lib/analytics';
 import { fmtDate } from '@/lib/dates';
 import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
@@ -516,7 +516,7 @@ function BrandSafety() {
         <p className="mt-1 text-[13px] text-muted-foreground">{t('Up to 50. Whole words only, so "Centre" doesn\'t stop "Centrepoint".')}</p>
       </div>
       <label className="flex items-start gap-2 text-[14px]"><input type="checkbox" className="mt-1" checked={protectKids} onChange={(e) => setProtectKids(e.target.checked)} data-testid="check-protect-kids" />
-        <span>{t("Keep products that can't be advertised to children off screens near schools and kids areas")}<span className="block text-[13px] text-muted-foreground">{tf('Uses the "Nearby" places on each screen. Covers {topics}.', { topics: loaded.data.topics.filter((topic) => topic.kids).map((topic) => topic.label.toLowerCase()).join(', ') })}</span></span>
+        <span>{t("Keep products that can't be advertised to children off screens near schools and kids areas")}<span className="block text-[13px] text-muted-foreground">{tf('Uses the "Nearby" places on each screen. Covers {topics}.', { topics: loaded.data.topics.filter((topic) => topic.kids).map((topic) => (siteLang() === 'ar' ? t(topic.label) : topic.label.toLowerCase())).join(siteLang() === 'ar' ? '، ' : ', ') })}</span></span>
       </label>
       <Problem text={problem} />
       {saved && <p className="text-[14px] text-emerald-700 dark:text-emerald-400" role="status">{saved}</p>}
@@ -924,7 +924,7 @@ function InvitePeople() {
  */
 export type AdminPart = 'dashboard' | 'money' | 'commission' | 'pricing' | 'checks' | 'settings';
 const ADMIN_PARTS: Record<AdminPart, { title: string; intro: string; testId: string }> = {
-  dashboard: { title: 'Admin', intro: 'Screens, bookings, money and people.', testId: 'admin-overview' },
+  dashboard: { title: 'Admin dashboard', intro: 'Screens, bookings, money and people.', testId: 'admin-overview' },
   money: { title: 'Payouts and invoices', intro: 'Payouts to send, unpaid invoices and money back to brands.', testId: 'admin-money' },
   commission: { title: 'Commission', intro: 'What ORKIVA keeps from owners and adds for brands, and companies with their own rate.', testId: 'admin-commission' },
   pricing: { title: 'Pricing page and custom deals', intro: 'What visitors see on the pricing page, and requests for a custom deal.', testId: 'admin-pricing' },

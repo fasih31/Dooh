@@ -125,7 +125,7 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
           {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}
         </select></label>
       <label><span className={label}>{t('Registered company name')}</span><input className={field} value={legalName} onChange={(e) => setLegalName(e.target.value)} maxLength={120} required autoComplete="organization" data-testid="company-legal-name" /></label>
-      <label><span className={label}>{tf('{document} number', { document: t(docs.document) })}</span><input className={field} value={number} onChange={(e) => setNumber(e.target.value)} maxLength={30} required placeholder={docs.numberHint} inputMode={country === 'SA' ? 'numeric' : 'text'} data-testid="company-number" /></label>
+      <label><span className={label}>{tf('{document} number', { document: t(docs.document) })}</span><input className={field} value={number} onChange={(e) => setNumber(e.target.value)} maxLength={30} required placeholder={t(docs.numberHint)} inputMode={country === 'SA' ? 'numeric' : 'text'} data-testid="company-number" /></label>
       <label><span className={label}>{t('Issued by')}</span>
         <select className={field} value={authority} onChange={(e) => setAuthority(e.target.value)} data-testid="company-authority">
           {docs.authorities.map((a) => <option key={a} value={a}>{t(a)}</option>)}

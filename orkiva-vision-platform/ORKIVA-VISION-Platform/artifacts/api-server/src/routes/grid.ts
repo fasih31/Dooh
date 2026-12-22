@@ -332,7 +332,7 @@ function scopedActivity(
 const assets = [
   {
     id: "asset-001",
-    name: "Marina Promenade — North",
+    name: "Marina Promenade North",
     venue: "The Beach JBR",
     location: "Dubai Marina",
     category: "Retail / Outdoor",
@@ -367,7 +367,7 @@ const assets = [
   {
     id: "asset-003",
     name: "Downtown Arrival Loop",
-    venue: "Dubai Mall — Cinema",
+    venue: "Dubai Mall Cinema",
     location: "Downtown Dubai",
     category: "Entertainment",
     imageUrl: "/images/orkiva-grid-city-network-v1.jpg",
