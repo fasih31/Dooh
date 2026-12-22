@@ -1,0 +1,12 @@
+{
+  "{name} has played under half the air time booked so far. Pausing it now would return about {amount} before fees and VAT for the {days} days left.": "عرضت {name} أقل من نصف وقت العرض المحجوز حتى الآن. إيقافها مؤقتًا الآن يعيد نحو {amount} قبل الرسوم وضريبة VAT عن الأيام المتبقية ({days}).",
+  "{name} has played under half the air time booked so far. Pausing it now would return about {amount} before fees and VAT for the last day.": "عرضت {name} أقل من نصف وقت العرض المحجوز حتى الآن. إيقافها مؤقتًا الآن يعيد نحو {amount} قبل الرسوم وضريبة VAT عن اليوم الأخير.",
+  "{count} screens have played under half the air time booked so far. Pausing them now would return about {amount} before fees and VAT for the {days} days left.": "شاشات عرضت أقل من نصف وقت العرض المحجوز حتى الآن: {count}. إيقافها مؤقتًا الآن يعيد نحو {amount} قبل الرسوم وضريبة VAT عن الأيام المتبقية ({days}).",
+  "{count} screens have played under half the air time booked so far. Pausing them now would return about {amount} before fees and VAT for the last day.": "شاشات عرضت أقل من نصف وقت العرض المحجوز حتى الآن: {count}. إيقافها مؤقتًا الآن يعيد نحو {amount} قبل الرسوم وضريبة VAT عن اليوم الأخير.",
+  "Played under half the air time booked": "عرضت أقل من نصف وقت العرض المحجوز",
+  "Near {places} · about {people} people a day (estimate)": "بالقرب من: {places} · نحو {people} شخص يوميًا (تقدير)",
+  "about {people} people a day (estimate)": "نحو {people} شخص يوميًا (تقدير)",
+  "None of the screens has a figure from its owner, so their views are ORKIVA estimates from the kind of place. The range is wider for them.": "لا يوجد لأي شاشة رقم من مالكها، لذا فمشاهداتها تقديرات من ORKIVA حسب نوع المكان، ويكون النطاق أوسع لها.",
+  "The screen has no figure from its owner, so its views are ORKIVA estimates from the kind of place. The range is wider for it.": "لا يوجد للشاشة رقم من مالكها، لذا فمشاهداتها تقديرات من ORKIVA حسب نوع المكان، ويكون النطاق أوسع لها.",
+  "{n} of {total} screens have no figure from their owner, so their views are ORKIVA estimates from the kind of place. The range is wider for them.": "شاشات بلا رقم من مالكها: {n} من {total}، لذا فمشاهداتها تقديرات من ORKIVA حسب نوع المكان، ويكون النطاق أوسع لها."
+}

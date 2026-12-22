@@ -1,4 +1,5 @@
 import type { OutgoingEmail } from "./mailer";
+import { cachedApprovalMode, reviewerName, ReviewerName } from "../marketplace/approval-authority";
 
 /** Which country an email is about. Commerce emails go by their currency, permit and approval emails by the screen. */
 export type EmailCountry = "AE" | "SA" | "QA";
@@ -94,7 +95,7 @@ export const emails = {
   welcome(to: string, name: string, accountType: string) {
     const next = accountType === "publisher"
       ? "Add your screens, set a price per day, and brands can start booking them."
-      : "Pick screens on the map, upload your ad, and it goes to the government for approval.";
+      : `Pick screens on the map, upload your ad, and it goes to ${reviewerName()} for approval.`;
     return render(to, "Welcome to ORKIVA VISION", [
       { text: `Hi ${oneLine(name, 60)}, your account is ready.` },
       { text: next },
@@ -154,11 +155,11 @@ export const emails = {
   permitDecided(to: string, screen: string, accepted: boolean, note: string, country?: EmailCountry) {
     return render(to, accepted ? `Permit accepted: ${oneLine(screen, 80)}` : `Permit not accepted: ${oneLine(screen, 80)}`, accepted
       ? [
-        { text: `The government accepted the permit for "${oneLine(screen, 80)}". Brands can now book it.` },
+        { text: `${ReviewerName()} accepted the permit for "${oneLine(screen, 80)}". Brands can now book it.` },
         { button: "See your screens", href: `${siteUrl()}/listings` },
       ]
       : [
-        { text: `The government did not accept the permit for "${oneLine(screen, 80)}", so brands can't book it yet.` },
+        { text: `${ReviewerName()} did not accept the permit for "${oneLine(screen, 80)}", so brands can't book it yet.` },
         { rows: [["Reason given", oneLine(note, 400)]] },
         { text: "Correct the permit number or expiry date and it will be checked again." },
         { button: "Fix the permit", href: `${siteUrl()}/listings` },
@@ -169,7 +170,7 @@ export const emails = {
     return render(to, `Permit ends ${left}: ${oneLine(screen, 80)}`, [
       { text: `The permit for "${oneLine(screen, 80)}" ends ${left}, on ${expiresOn}. After that, brands can't book the screen and new ads can't be approved for it.` },
       ...(adsAfter > 0 ? [{ text: `${adsAfter} booked ${adsAfter === 1 ? "ad runs" : "ads run"} past that date. Renew the permit to keep ${adsAfter === 1 ? "it" : "them"} playing.` }] : []),
-      { text: "Add the new permit number, expiry date and document. The government checks it again." },
+      { text: `Add the new permit number, expiry date and document. ${ReviewerName()} checks it again.` },
       { button: "Renew the permit", href: `${siteUrl()}/listings` },
     ], country);
   },
@@ -215,7 +216,7 @@ export const emails = {
   },
   adReceived(to: string, title: string, screens: string[], from: string, toDate: string, totalAed: number, currency = "AED") {
     return render(to, `Order received: ${oneLine(title, 80)}`, [
-      { text: `We received your ad "${oneLine(title, 80)}". The screens are held for you while the government reviews it.` },
+      { text: `We received your ad "${oneLine(title, 80)}". The screens are held for you while ${reviewerName()} reviews it.` },
       { rows: [["Screens", screens.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`], ["Total with VAT if approved", aed(totalAed, currency)]] },
       { text: "You pay nothing unless it's approved. You can cancel it until it starts, as long as it isn't paid yet." },
       { button: "See your ads", href: `${siteUrl()}/campaigns` },
@@ -236,13 +237,20 @@ export const emails = {
   },
   adApproved(to: string, title: string, invoice?: { id: string; totalAed: number; currency?: string }) {
     return render(to, `Approved: ${oneLine(title, 80)}`, [
-      { text: `Your ad "${oneLine(title, 80)}" was approved by the government.` },
+      { text: `Your ad "${oneLine(title, 80)}" was approved by ${reviewerName()}.` },
       ...(invoice ? [
         { rows: [["Invoice", invoice.id], ["Total with VAT", aed(invoice.totalAed, invoice.currency)]] as Array<[string, string]> },
         { text: "Your ad plays only after the invoice is paid. Pay before the start date so it starts on time." },
         { button: "Pay the invoice", href: `${siteUrl()}/billing` },
       ] : [{ button: "See your ads", href: `${siteUrl()}/campaigns` }]),
     ], countryOfCurrency(invoice?.currency));
+  },
+  adNotReviewed(to: string, title: string) {
+    return render(to, `Not reviewed in time: ${oneLine(title, 80)}`, [
+      { text: `Your ad "${oneLine(title, 80)}" waited too long for ${reviewerName()}, so it was cancelled and the screens you picked were released.` },
+      { text: "You haven't been charged. You can send it again with new dates." },
+      { button: "See your ads", href: `${siteUrl()}/campaigns` },
+    ]);
   },
   adRefused(to: string, title: string, note: string) {
     return render(to, `Not approved: ${oneLine(title, 80)}`, [
@@ -377,7 +385,7 @@ export const emails = {
       ? "Nobody signed it off in time, so it was cancelled."
       : byOrkiva ? "The ORKIVA team didn't clear it, so it was cancelled." : "Your team didn't sign it off, so it was cancelled.";
     return render(to, `Not sent on: ${oneLine(title, 80)}`, [
-      { text: `"${oneLine(title, 80)}" didn't go to the regulator. ${what}` },
+      { text: `"${oneLine(title, 80)}" didn't go to ${cachedApprovalMode() === "orkiva" ? "ORKIVA Verification" : "the regulator"}. ${what}` },
       ...(note ? [{ rows: [["Note", oneLine(note, 300)]] as Array<[string, string]> }] : []),
       { text: "The screens were released and nothing was charged. You can change the ad and send it again." },
       { button: "See your ads", href: `${siteUrl()}/campaigns` },

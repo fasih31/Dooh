@@ -234,7 +234,7 @@ export function SiteChat({ variant = "site" }: { variant?: "site" | "app" }) {
             {thinking && <p className="sc-note is-quiet" role="status"><Loader2 size={13} className="sc-spin" aria-hidden /> {t("Checking the help articles…")}</p>}
             {handoff === "sent" && (ticketId
               ? <p className="sc-note" data-testid="site-chat-ticket-sent">{tf("Sent. Your ticket number is {id}. A person replies in Help, and you get an email.", { id: ticketId })} <Link className="sc-link" href="/help" onClick={() => setOpen(false)}>{t("Open Help")} <ArrowRight size={12} /></Link></p>
-              : <p className="sc-note" data-testid="site-chat-sent">{t("Thanks. Our team will reply by email, usually within one working day.")}</p>)}
+              : <p className="sc-note" data-testid="site-chat-sent">{t("Thanks. Our team will reply by email.")}</p>)}
             {handingOff && signedIn && (
               <form className="sc-handoff" onSubmit={sendTicket} data-testid="site-chat-ticket">
                 <p>{t("Send this chat to the ORKIVA team as a support request? A person replies in Help, and you get an email. Everyone in your company can see your company's requests, so don't include a password.")}</p>

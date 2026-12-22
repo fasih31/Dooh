@@ -257,12 +257,12 @@ function ProductPage() {
       <Section eyebrow={t("What's inside")} title={t("Six tools, one login.")} center>
         <Features
           items={[
-            [Sparkles, "AI planner", "Describe your audience. Get screens and a price."],
+            [Sparkles, "AI planner", "Describe your ad. Get screens and a price."],
             [Map, "Screen map", "Every screen with size, street and price."],
             [CalendarDays, "Booking", "Pick days and hours. Four short steps."],
-            [ShieldCheck, "Approval", "The government checks every ad."],
+            [ShieldCheck, "Approval", "The reviewing authority checks every ad."],
             [Receipt, "Invoices", "Pay online before your ad plays."],
-            [BarChart3, "Results", "Plays and views for every screen."],
+            [BarChart3, "Results", "Plays and air time for every screen."],
           ]}
         />
       </Section>
@@ -282,7 +282,7 @@ function AdvertisersPage() {
         eyebrow={t("For brands")}
         title={t("Reach the")}
         accent="right people."
-        line={t("Say who you want to reach. AI finds the screens near them.")}
+        line={t("Say what you sell and where. AI suggests screens in the right places.")}
         cta={["Start advertising", "/create-account"]}
         second={["See the screens", "/marketplace"]}
         image={IMG.brand}
@@ -291,10 +291,10 @@ function AdvertisersPage() {
       <Section eyebrow={t("Why brands use it")} title={t("Simple from start to finish.")} center>
         <Features
           items={[
-            [Target, "Find your audience", "Schools, malls, roads, by age and city."],
+            [Target, "Pick the right places", "Schools, malls, roads, by type of place and city."],
             [Clock3, "Choose the hours", "Run only when your people are there."],
             [Wallet, "Pay when approved", "Nothing to pay if your ad is refused."],
-            [BarChart3, "See the results", "Plays and views for every screen."],
+            [BarChart3, "See the results", "Plays and air time for every screen."],
           ]}
           cols={4}
         />
@@ -302,7 +302,7 @@ function AdvertisersPage() {
       <Section eyebrow={t("How it works")} title={t("Three steps.")} tint center>
         <Steps
           items={[
-            ["Describe your ad", "Product, age group, city, budget."],
+            ["Describe your ad", "Product, places, city, budget."],
             ["Check the plan", "Change screens, days or hours."],
             ["Send it", "Approved, paid, playing."],
           ]}
@@ -330,8 +330,8 @@ function AgenciesPage() {
           items={[
             [Users, "Every client in one list", "Switch clients in one tap."],
             [Sparkles, "AI plans in seconds", "One brief per client, one plan back."],
-            [FileCheck2, "Approvals tracked", "See what the regulator said and why."],
-            [BarChart3, "Results per client", "Plays and views for every booking."],
+            [FileCheck2, "Approvals tracked", "See what the reviewing authority said and why."],
+            [BarChart3, "Results per client", "Plays and air time for every booking."],
           ]}
           cols={4}
         />
@@ -454,9 +454,9 @@ function TermsPage() {
       <DocPart id="booking" title={t("3. Booking screens")}>
         <ul>
           <li>{t("A booking is a request for named screens, dates and hours at the price shown when you book.")}</li>
-          <li>{t("Every ad is checked before it runs: by the screen owner and, where the law asks, by a government reviewer. Either can turn an ad down. If it's turned down, you can change it and send it again.")}</li>
+          <li>{t("Every ad is checked before it runs, against the screen owner's rules and by the reviewing authority for the screen's country. The reviewing authority is the office that reviews ads for that country on ORKIVA VISION: a government office where one takes part, otherwise ORKIVA's own verification team. Decisions to approve, refuse or pull an ad are the reviewing authority's. If an ad is turned down, you can change it and send it again.")}</li>
           <li>{t("You pay before your ad starts. An ad that isn't paid doesn't run.")}</li>
-          <li>{t("Screens can go dark for reasons nobody controls, such as power cuts or repairs. When a booked slot doesn't play, you get a credit or a refund for that slot, as shown in your results.")}</li>
+          <li>{t("Screens can go dark for reasons nobody controls, such as power cuts or repairs. If a booked screen doesn't play, you can pause it or ask for a refund from Bills. We check that screen's play records and give a credit or refund for the time that didn't play.")}</li>
         </ul>
       </DocPart>
       <DocPart id="payments" title={t("4. Prices, fees and payment")}>
@@ -465,7 +465,7 @@ function TermsPage() {
           <li>{t("Screen owners receive what brands paid for their screens, less the ORKIVA commission shown on the earnings page.")}</li>
           <li>{t("VAT and other taxes are added as the law of the screen's country asks.")}</li>
           <li>{t("Each booking keeps the prices and rates it was made with, even if they change later.")}</li>
-          <li>{t("Payments go through our payment provider. We never see or keep full card numbers.")}</li>
+          <li>{t("You pay online through our payment provider where online payment is switched on, or by bank transfer. We never see or keep full card numbers.")}</li>
         </ul>
       </DocPart>
       <DocPart id="cancel" title={t("5. Cancelling and refunds")}>
@@ -511,7 +511,7 @@ function TermsPage() {
         <p>{t("We may change these terms. We tell you before a change that matters takes effect, and we ask you to agree again when you next sign in. Bookings keep the terms they were made under.")}</p>
       </DocPart>
       <DocPart title={t("14. Law and disputes")}>
-        <p>{t("These terms follow the laws of the United Arab Emirates. If we can't settle a dispute by talking, it goes to the courts of Dubai, unless your contract with us names another place.")}</p>
+        <p>{t("These terms follow the laws of the United Arab Emirates. Where the law of the country your screens or bookings are in (Saudi Arabia or Qatar) must apply, that law applies to them. If we can't settle a dispute by talking, it goes to the courts of Dubai, unless your contract with us or that law names another place.")}</p>
       </DocPart>
       <DocPart title={t("15. Contact")}>
         <p>{t("Questions about these terms: write to us from the")} <a href={lh("/contact")}>{t("contact page")}</a>.</p>
@@ -552,40 +552,64 @@ function PrivacyPage() {
       updated="December 2026"
     >
       <DocPart title={t("Who we are")}>
-        <p>{t("ORKIVA VISION is a marketplace for booking city screens in the UAE and the Gulf. ORKIVA is responsible for the personal data described here. Write to us from the contact page, choosing Privacy request, for anything about your data.")}</p>
+        <p>{t("ORKIVA VISION is a marketplace for booking city screens in the UAE, Saudi Arabia and Qatar. It is run by ORKIVA, which is responsible for the personal data described here. For anything about your data, write to us from the")} <a href={lh("/contact")}>{t("contact page")}</a> {t("and choose Privacy request.")}</p>
+      </DocPart>
+      <DocPart title={t("The laws we follow")}>
+        <p>{t("We handle personal data under the UAE Federal Decree-Law No. 45 of 2021 on the Protection of Personal Data, the Saudi Personal Data Protection Law (overseen by SDAIA), and Qatar's Law No. 13 of 2016 on the Protection of Personal Data Privacy, depending on where you are and where the screens you work with are.")}</p>
       </DocPart>
       <DocPart title={t("What we keep")}>
         <ul>
-          <li>{t("Your name, work email and company, so you can sign in and work with your team.")}</li>
+          <li>{t("Your account: name, work email, company and role, so you can sign in and work with your team.")}</li>
           <li>{t("A scrambled form of your password. We never keep the password itself.")}</li>
           <li>{t("A sign-in record: when you signed in, failed tries, and security changes. Network addresses are kept only as a one-way code.")}</li>
-          <li>{t("Your ads, bookings, invoices and payouts, because your company needs them and the law asks us to keep invoices.")}</li>
+          <li>{t("Company documents: trade licences, commercial registrations and screen permits. The platform reads their text itself to fill in the details for you to check; nothing is sent to an outside service for this.")}</li>
+          <li>{t("Your ads and their files, bookings, invoices, credit notes and payouts.")}</li>
+          <li>{t("Play records: which ad each screen played and when. Screens on ORKIVA VISION have no cameras or sensors, and we record nothing about the people who pass them.")}</li>
+          <li>{t("Support tickets, your chats with the help assistant when you send them to us, and messages from the contact form.")}</li>
         </ul>
         <p>{t("We don't sell personal data, and we don't use it for advertising profiles.")}</p>
       </DocPart>
       <DocPart title={t("Why we use it")}>
         <ul>
           <li>{t("To run the service you signed up for: your account, bookings, bills and payouts.")}</li>
-          <li>{t("To meet legal duties, such as tax records and government approval of ads.")}</li>
+          <li>{t("To meet legal duties, such as tax records and the review of ads before they play.")}</li>
           <li>{t("To keep accounts and the platform safe, such as the sign-in record.")}</li>
           <li>{t("To send news and offers by email, only if you said yes. You can stop them any time in Settings, and it doesn't affect your account.")}</li>
         </ul>
         <p>{t("When you create an account, you tick a box to agree to our")} <a href={lh("/legal/terms")}>{t("Terms")}</a> {t("and this notice, and we keep the date and version you agreed to. If we change them, we ask you again.")}</p>
       </DocPart>
-      <DocPart title={t("AI")}>
-        <p>{t("The AI planner reads your brief to suggest screens. Email addresses and phone numbers are removed before a brief reaches the AI, and the AI only suggests: you decide every booking and payment.")}</p>
+      <DocPart title={t("Who handles it for us")}>
+        <ul>
+          <li>{t("Our hosting provider, which runs the servers and the database.")}</li>
+          <li>{t("Our email delivery provider, which sends sign-in codes, bills and other messages.")}</li>
+          <li>{t("Our payment provider, when you pay a bill online. It handles your card; we never see the full number.")}</li>
+          <li>{t("Google Analytics, only if you accept analytics cookies.")}</li>
+          <li>{t("An outside AI provider, only if ORKIVA switches it on. It is off by default, and email addresses and phone numbers are removed before a brief is sent.")}</li>
+        </ul>
+        <p>{t("Each works for us under contract and may use the data only to provide that service.")}</p>
       </DocPart>
-      <DocPart title={t("Where it's kept and for how long")}>
-        <p>{t("Your data is kept by our hosting and email providers under contract. Where data leaves the UAE, we use providers with safeguards the UAE data protection law accepts. The sign-in record is kept for one year. Account data is kept while you have an account, and removed within 30 days of a deletion request, except records the law tells us to keep.")}</p>
+      <DocPart title={t("AI")}>
+        <p>{t("The AI planner reads your brief to suggest screens. By default it runs on the platform itself. The AI only suggests: you decide every booking and payment.")}</p>
+      </DocPart>
+      <DocPart title={t("Where it's kept")}>
+        <p>{t("Where data is kept depends on where ORKIVA VISION is installed: it can be installed in a data centre in the customer's country or in a government cloud. The version ORKIVA hosts, including this website, currently runs in the European Union, in Frankfurt, Germany. When data leaves your country, we rely on the transfer safeguards your country's data protection law allows, such as contracts with our providers.")}</p>
+      </DocPart>
+      <DocPart title={t("How long we keep it")}>
+        <ul>
+          <li>{t("The sign-in record: one year.")}</li>
+          <li>{t("Invoices, credit notes and payment records: as long as the tax law of the screen's country requires.")}</li>
+          <li>{t("Everything else: while your account is active, and after that only as long as the law requires.")}</li>
+        </ul>
+        <p>{t("When you ask us to delete your account, we finish within 30 days and email you. Records the law tells us to keep stay, without your contact details where we can.")}</p>
       </DocPart>
       <DocPart id="rights" title={t("Your rights")}>
-        <p>{t("Under the UAE Personal Data Protection Law you can:")}</p>
+        <p>{t("Under these laws you can:")}</p>
         <ul>
           <li>{t("See and download your data: Settings, then Privacy and security, then Download.")}</li>
           <li>{t("Correct it: change it in Settings, or ask your company's owner.")}</li>
           <li>{t("Delete it: Settings, then Privacy and security, then Delete account.")}</li>
           <li>{t("Object to a decision made only by a computer. Nothing on ORKIVA is booked or charged by the AI alone.")}</li>
-          <li>{t("Complain to the UAE Data Office if you're not happy with our answer.")}</li>
+          <li>{t("Complain to the data protection authority in your country, such as the UAE Data Office or SDAIA in Saudi Arabia, if you're not happy with our answer.")}</li>
         </ul>
       </DocPart>
       <DocPart title={t("Cookies")}>
@@ -635,7 +659,7 @@ function TrustPage() {
         eyebrow={t("Trust")}
         title={t("Fair for")}
         accent="everyone."
-        line={t("Clear prices, checked screens and government-approved ads.")}
+        line={t("Clear prices, checked screens and ads approved before they play.")}
         cta={["Start advertising", "/create-account"]}
         second={["Security", "/security"]}
         image={IMG.agency}
@@ -644,12 +668,12 @@ function TrustPage() {
       <Section eyebrow={t("Our promises")} title={t("What you can count on.")} center>
         <Features
           items={[
-            [ShieldCheck, "Every ad approved", "The government checks each one."],
+            [ShieldCheck, "Every ad approved", "The reviewing authority checks each one."],
             [BadgeCheck, "Real permits", "Only screens with a checked permit."],
             [Receipt, "Full price up front", "Service fee and VAT shown first."],
             [Wallet, "Nothing if refused", "No charge when an ad is turned down."],
             [Layers3, "Owners paid fairly", "Payout after every booking."],
-            [BarChart3, "Every play counted", "Results you can check per screen."],
+            [BarChart3, "Every play recorded", "Results you can check per screen."],
           ]}
         />
       </Section>
@@ -662,7 +686,8 @@ const DEMO_ROLE_OPTION: Record<string, string> = { advertiser: "Brand", agency: 
 function ContactPage() {
   const query = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
   const isDemo = query.get("topic") === "demo";
-  const demoRole = DEMO_ROLE_OPTION[query.get("role") ?? ""] ?? "Brand";
+  const isGovernment = query.get("topic") === "government";
+  const demoRole = isGovernment ? "Government" : DEMO_ROLE_OPTION[query.get("role") ?? ""] ?? "Brand";
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -682,7 +707,7 @@ function ContactPage() {
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error ?? "Your message could not be sent");
-      track("generate_lead", { lead_type: isDemo ? "demo" : "contact", form_location: "contact_page" });
+      track("generate_lead", { lead_type: isDemo ? "demo" : isGovernment ? "government" : "contact", form_location: "contact_page" });
       setSent(true);
       formElement.reset();
     } catch (cause) {
@@ -698,10 +723,12 @@ function ContactPage() {
           <span className="sx-eyebrow">{t("Contact")}</span>
           {isDemo ? (
             <h1 id="contact-heading">{t("Book")} <em>{t("a demo.")}</em></h1>
+          ) : isGovernment ? (
+            <h1 id="contact-heading">{t("Book")} <em>{t("a briefing.")}</em></h1>
           ) : (
             <h1 id="contact-heading">{t("Talk to")} <em>{t("a person.")}</em></h1>
           )}
-          <p className="sx-lead">{t(isDemo ? "Tell us who you are and what you want to see. We reply by email to arrange a time." : "Tell us what you need. We reply by email.")}</p>
+          <p className="sx-lead">{t(isDemo ? "Tell us who you are and what you want to see. We reply by email to arrange a time." : isGovernment ? "Tell us your office and what you would like to see. We reply by email to arrange a time." : "Tell us what you need. We reply by email.")}</p>
           <figure className="sx-contact-photo">
             <img src={IMG.contact} alt={t("A small team planning a campaign")} />
           </figure>
@@ -713,6 +740,7 @@ function ContactPage() {
           <label>
             <span>{t("I am a")}</span>
             <select name="role" defaultValue={t(demoRole)}>
+              <option>{t("Government")}</option>
               <option>{t("Brand")}</option>
               <option>{t("Agency")}</option>
               <option>{t("Screen owner")}</option>
@@ -721,9 +749,9 @@ function ContactPage() {
               <option>{t("Other")}</option>
             </select>
           </label>
-          <label className="is-wide"><span>{t("Message")}</span><textarea required name="message" placeholder={t("How can we help?")} defaultValue={isDemo ? t("I would like a demo of Orkiva Vision.") : undefined} /></label>
+          <label className="is-wide"><span>{t("Message")}</span><textarea required name="message" placeholder={t("How can we help?")} defaultValue={isDemo ? t("I would like a demo of Orkiva Vision.") : isGovernment ? t("I would like a briefing on Orkiva Vision for our office.") : undefined} /></label>
           <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
-          <input type="hidden" name="source" value={isDemo ? "book-demo" : "premium-public"} />
+          <input type="hidden" name="source" value={isDemo ? "book-demo" : isGovernment ? "government-briefing" : "premium-public"} />
           <button className="pg-button sx-btn is-wide" type="submit" disabled={pending}>
             {t(pending ? "Sending…" : "Send message")} <ArrowRight size={16} />
           </button>
@@ -743,8 +771,8 @@ const PITCH = {
     name: "the UAE", people: "UAE", currency: "AED", vat: 5, other: ["/government/saudi", "Saudi Arabia"],
     cities: "Dubai, Abu Dhabi, Sharjah and the Northern Emirates",
     regulators: "the federal media regulator and each emirate's municipality",
-    security: "Built to the UAE Information Assurance standards and the UAE Cyber Security Council's guidance",
-    data: "Data stays in UAE data centres, or in your own government cloud",
+    security: "Designed with the UAE Information Assurance standards and the UAE Cyber Security Council's guidance in mind",
+    data: "Can be installed in a UAE data centre or your government cloud",
     vision: "Fits the UAE's digital government agenda: one licence check, one approval and one payment trail online.",
     rollout: ["Pilot in one emirate", "90 days with the municipality, its licensed screens and two or three malls."],
   },
@@ -752,8 +780,8 @@ const PITCH = {
     name: "Saudi Arabia", people: "Saudi", currency: "SAR", vat: 15, other: ["/government/uae", "the UAE"],
     cities: "Riyadh, Jeddah, Dammam and Al Khobar",
     regulators: "the national media regulator and the municipalities",
-    security: "Built to the NCA Essential Cybersecurity Controls and the Personal Data Protection Law",
-    data: "Data stays inside the Kingdom, in a national data centre or your own cloud",
+    security: "Designed with the NCA Essential Cybersecurity Controls and the Personal Data Protection Law in mind",
+    data: "Can be installed in a Saudi data centre or your government cloud",
     vision: "Supports Vision 2030: a regulated digital advertising market that grows local media owners and non-oil revenue.",
     rollout: ["Pilot in Riyadh", "90 days with the municipality, licensed roadside screens and the main malls."],
   },
@@ -778,11 +806,11 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
         <div className="sx-wrap gv-hero-grid">
           <div className="gv-hero-copy">
             <span className="hm-pill"><Landmark size={14} /> {t("For the government of")} {t(p.name)}</span>
-            <h1 id="gov-page-heading">{t("Every city screen,")} <em>{t("licensed, approved and counted.")}</em></h1>
+            <h1 id="gov-page-heading">{t("Every city screen,")} <em>{t("licensed, approved and recorded.")}</em></h1>
             <p>{t("Owners list licensed screens, brands book them directly, and your reviewers approve every ad before it plays.")}</p>
             <div className="hm-hero-actions">
               <Link className="pg-button sx-btn hm-btn-light" href={lh("/contact?topic=government")} data-testid="button-government-briefing">{t("Book a briefing")} <ArrowRight size={16} /></Link>
-              <Link className="hm-btn-glass" href={lh(p.other[0])}>{tf("The {country} pitch", { country: t(p.other[1]) })}</Link>
+              <Link className="hm-btn-glass" href={lh(p.other[0])}>{t(country === "AE" ? "For Saudi Arabia" : "For the UAE government")}</Link>
             </div>
           </div>
           <ControlRoom country={country} />
@@ -792,7 +820,7 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
         <div className="sx-wrap">
           <header className="sx-head is-center">
             <span className="sx-eyebrow">{t("What the government gets")}</span>
-            <h2 id="gov-gets">{t("New revenue, full control.")}</h2>
+            <h2 id="gov-gets">{t("Full oversight of the market.")}</h2>
           </header>
           <ul className="gv-gets">
             {gets.map(([Icon, big, line, tone]) => (
@@ -810,10 +838,10 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
           items={[
             [BadgeCheck, "Licence before listing", "A screen can't be booked until its permit is checked."],
             [ShieldCheck, "Every ad approved", `Reviewers for ${p.regulators} approve each ad first.`],
-            [PauseCircle, "Pull any ad in seconds", "Screens stop it at once and log that they did."],
+            [PauseCircle, "Pull any ad", "Connected screens stop within seconds; others when they reconnect."],
             [Siren, "Emergency messages", "Send a public alert to every screen in an area."],
             [Eye, "Live view", "See what each screen is playing now, on a map."],
-            [ScrollText, "Proof of every play", "Signed play logs, ready for audit."],
+            [ScrollText, "Proof of every play", "Reported by each screen with its own key, kept in a tamper-evident record."],
           ]}
         />
       </Section>
@@ -845,14 +873,14 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
           </div>
         </div>
       </section>
-      <Section eyebrow={t("Security")} title={t("Runs inside the country.")} center>
+      <Section eyebrow={t("Security")} title={t("Can run inside the country.")} center>
         <Features
           items={[
-            [Server, "On your premises", "Install it in a government data centre. No outside services needed."],
-            [Database, "Data stays local", `${p.data}.`],
-            [Sparkles, "AI without outside services", "Planning and content checks run on the platform, using only its own data."],
+            [Server, "On your premises", "Can be installed in a government data centre. It needs an email service to send messages; analytics and outside AI are optional."],
+            [Database, "Where data is kept", `${p.data}.`],
+            [Sparkles, "AI on the platform", "Planning and content checks run on the platform by default. An outside AI service is used only if you turn it on."],
             [LockKeyhole, "Security standards", `${p.security}.`],
-            [Users, "Roles and sign-in codes", "Each officer sees only their area. Every sign-in is confirmed."],
+            [Users, "Roles and sign-in codes", "Each reviewer sees only their own country's work. Sign-ins can be confirmed with an emailed code."],
             [ScrollText, "Full audit trail", "Every approval, payment and change is recorded."],
           ]}
         />
@@ -862,16 +890,16 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
           items={[
             [p.rollout[0], p.rollout[1]],
             ["Make listing the rule", "Licensed screens are booked and approved through the platform."],
-            ["Nationwide", `Every city in ${p.name}, with monthly revenue and market reports.`],
+            ["Nationwide", `Every city in ${p.name}, with monthly market reports.`],
           ]}
         />
       </Section>
       <Section eyebrow={t("Questions")} title={t("Good to know.")} side>
         <Questions
           items={[
-            ["Can it run without the internet?", "Yes. It installs on government servers, and screens keep playing approved ads offline, then report their plays."],
-            ["What does the AI see?", "Only the platform's own data. It never sends ads, people or numbers to an outside AI service."],
-            ["Can we see a demo?", "Yes. We set up a demo with sample screens in your cities, with a regulator account for your team."],
+            ["Can it run on government servers?", "Yes. It can be installed on government servers. Screens need a network connection to receive approved ads, stop pulled ones and report their plays."],
+            ["What does the AI see?", "Only the platform's own data. An outside AI service is off unless you turn it on; if you do, email addresses and phone numbers are removed from briefs before they are sent."],
+            ["Can we see a demo?", "Yes. We set up a demo with sample screens in your cities, with a reviewer account for your team."],
           ]}
         />
       </Section>

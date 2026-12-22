@@ -3,6 +3,9 @@ import { clean, GovernanceError, logAction } from "../governance/service";
 import { COUNTRIES, isCountry, type Country } from "./countries";
 import { recordStore, withLock, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
+import { canReview, isRegulatorSession } from "./approval-authority";
+import { governanceStore } from "../governance/store";
+import { countryOr } from "./countries";
 
 /**
  * Which country each government office reviews ads for. A Saudi reviewer sees
@@ -39,6 +42,36 @@ export function readCountries(input: unknown): Country[] {
 
 export async function regulatorCountries(organizationId: string): Promise<Country[]> {
   return (await load()).offices[organizationId]?.countries ?? ["AE"];
+}
+
+/**
+ * The countries this person may review right now: a government office its own countries, ORKIVA
+ * Verification (while switched on) every country, anyone else none. The one check for the marketplace.
+ */
+export async function reviewCountriesFor(session: Pick<SessionClaims, "role" | "organizationId">): Promise<Country[]> {
+  if (!(await canReview(session))) return [];
+  if (isRegulatorSession(session)) return regulatorCountries(session.organizationId);
+  return Object.keys(COUNTRIES) as Country[];
+}
+
+/**
+ * Whether a government office may open an ad's file: its own, or one sent for review in a country it
+ * reviews (main file, resized versions or the refused file it replaces), or approved for its countries' screens.
+ */
+export async function officeSeesCreative(session: Pick<SessionClaims, "role" | "organizationId">, creativeId: string, ownerOrganizationId: string): Promise<boolean> {
+  if (ownerOrganizationId === session.organizationId) return true;
+  if (!isRegulatorSession(session)) return false;
+  const countries = await regulatorCountries(session.organizationId);
+  type Sent = { country?: unknown; creativeId?: string; versions?: Array<{ creativeId: string }>; fixOf?: { before?: { creativeId?: string } } };
+  for (const row of await recordStore().list<Sent>("submission", { limit: "all" })) {
+    const files = [row.data.creativeId, ...(row.data.versions ?? []).map((v) => v.creativeId), row.data.fixOf?.before?.creativeId];
+    if (files.includes(creativeId) && countries.includes(countryOr(row.data.country))) return true;
+  }
+  const store = governanceStore();
+  const screens = new Map((await store.listScreens()).map((screen) => [screen.id, screen.country]));
+  return (await store.listApprovals()).some((approval) =>
+    (approval.claims.creativeId === creativeId || (approval.claims.versions ?? []).some((v) => v.creativeId === creativeId))
+    && approval.claims.screens.some((id) => countries.includes(screens.get(id) ?? "AE")));
 }
 
 /** Called when the team invites a reviewer, and the first time a reviewer opens the queue. */

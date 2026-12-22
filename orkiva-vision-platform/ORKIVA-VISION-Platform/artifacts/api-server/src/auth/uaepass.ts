@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
 import { logger } from "../lib/logger";
 import { recordStore } from "../marketplace/records";
-import { accountByEmail, accountById, issueSessionFor, type Account } from "./accounts";
+import { AccountError, accountByEmail, accountById, isStaffAccount, startSignInChallenge, type Account } from "./accounts";
 
 /**
  * Sign in with UAE PASS, the UAE's national digital identity, as a second way in beside email and password.
@@ -10,6 +10,9 @@ import { accountByEmail, accountById, issueSessionFor, type Account } from "./ac
  * - authorization code flow against the idshub endpoints, with the general profile scope and the web acr value;
  * - SOP1 (unverified) accounts are turned away with UAE PASS's own message;
  * - an ORKIVA account is linked once, on first sign-in, by the verified email, then always by the UAE PASS UUID;
+ * - ORKIVA team, Super Admin and government reviewer accounts are never opened through UAE PASS: they sign in
+ *   with their password and the emailed code;
+ * - every UAE PASS sign-in still ends with the one-time code ORKIVA emails, as after a password;
  * - no password is asked for or changed through UAE PASS, and the local sign-in keeps working on its own;
  * - signing out of ORKIVA also signs out of UAE PASS.
  * Off until UAEPASS_ENABLED=true with the client id and secret UAE PASS issues after approving the use case.
@@ -21,6 +24,12 @@ const ENDPOINTS = {
 } as const;
 export const UAEPASS_SCOPE = "urn:uae:digitalid:profile:general";
 export const UAEPASS_ACR_WEB = "urn:safelayer:tws:policies:authentication:level:low";
+/**
+ * The authentication level asked of UAE PASS. The web guide documents the "low" level for browser sign-in
+ * (the person's account level, SOP2 or SOP3, is checked separately below); set UAEPASS_ACR_VALUES to the
+ * value UAE PASS gives for a stronger level once it is agreed with them.
+ */
+export const uaePassAcrValues = () => process.env["UAEPASS_ACR_VALUES"]?.trim() || UAEPASS_ACR_WEB;
 
 const env = (name: string) => process.env[name]?.trim() || "";
 const base = () => ENDPOINTS[env("UAEPASS_ENV") === "production" ? "production" : "staging"];
@@ -77,8 +86,10 @@ export const UAEPASS_MESSAGES = {
   not_registered: "This Service is only for registered users, please contact ORKIVA VISION in order to access the services",
   failed: "Something went wrong during the login, please try again later!",
   suspended: "This ORKIVA VISION account is suspended. Contact ORKIVA support.",
+  staff: "UAE PASS can't be used for ORKIVA team or government reviewer accounts. Sign in with your email and password instead.",
+  locked: "Too many wrong codes for this account. Wait 30 minutes, then sign in again.",
 } as const;
-export type UaePassOutcome = { ok: true; account: Account } | { ok: false; reason: Exclude<keyof typeof UAEPASS_MESSAGES, "cancelled"> };
+export type UaePassOutcome = { ok: true; account: Account } | { ok: false; reason: Exclude<keyof typeof UAEPASS_MESSAGES, "cancelled" | "locked"> };
 
 export function profileFrom(info: Record<string, unknown>): UaePassProfile {
   const text = (key: string) => (typeof info[key] === "string" ? (info[key] as string).trim() : "");
@@ -99,6 +110,8 @@ export async function accountForProfile(profile: UaePassProfile): Promise<UaePas
   let account = linked ? await accountById(linked.data.accountId) : null;
   if (!account && profile.email) {
     account = await accountByEmail(profile.email);
+    // Staff and reviewer accounts are never linked by email: a matching address alone must not open them.
+    if (account && isStaffAccount(account)) return { ok: false, reason: "staff" };
     if (account) {
       const at = new Date().toISOString();
       await links.put({ kind: "identity-link", id: `uaepass:${profile.uuid}`, organizationId: account.memberships[0]?.organizationId ?? "none", status: "linked", data: { accountId: account.id, linkedAt: at }, createdAt: at, updatedAt: at });
@@ -107,6 +120,8 @@ export async function accountForProfile(profile: UaePassProfile): Promise<UaePas
   }
   if (!account) return { ok: false, reason: "not_registered" };
   if (account.status === "suspended") return { ok: false, reason: "suspended" };
+  // A link made before this rule, or a role given later: staff still sign in with their password.
+  if (isStaffAccount(account)) return { ok: false, reason: "staff" };
   return { ok: true, account };
 }
 
@@ -119,7 +134,7 @@ export function startUaePass(req: Request, res: Response) {
   const url = new URL(`${base()}/authorize`);
   url.search = new URLSearchParams({
     response_type: "code", client_id: env("UAEPASS_CLIENT_ID"), scope: UAEPASS_SCOPE, state,
-    redirect_uri: redirectUri(), acr_values: UAEPASS_ACR_WEB, ui_locales: locale,
+    redirect_uri: redirectUri(), acr_values: uaePassAcrValues(), ui_locales: locale,
   }).toString();
   res.setHeader("Set-Cookie", `${COOKIE}=${encodeURIComponent(state)}; Max-Age=600; Path=/api/auth/uaepass; HttpOnly; SameSite=Lax${secureFlag()}`);
   return res.redirect(302, url.toString());
@@ -150,10 +165,13 @@ export async function finishUaePass(req: Request, res: Response) {
     if (!infoResponse.ok) throw new Error(`UAE PASS user info failed with HTTP ${infoResponse.status}`);
     const outcome = await accountForProfile(profileFrom((await infoResponse.json()) as Record<string, unknown>));
     if (!outcome.ok) return back(res, outcome.reason);
-    const issued = await issueSessionFor(outcome.account);
-    logger.info({ event: "auth.uaepass.signed_in", actorId: outcome.account.id }, "Signed in with UAE PASS");
-    return res.redirect(302, `${siteUrl()}/sign-in#orkiva_token=${encodeURIComponent(issued.token)}&via=uaepass`);
+    // UAE PASS vouches for the person; ORKIVA still asks for the one-time code it emails before opening the account.
+    const challenge = await startSignInChallenge(outcome.account);
+    logger.info({ event: "auth.uaepass.code_sent", actorId: outcome.account.id }, "UAE PASS sign-in waiting for the emailed code");
+    return res.redirect(302, `${siteUrl()}/sign-in#orkiva_challenge=${encodeURIComponent(challenge)}&via=uaepass`);
   } catch (error) {
+    if (error instanceof AccountError && error.code === "CODE_LOCKED") return back(res, "locked");
+    if (error instanceof AccountError && error.code === "ACCOUNT_SUSPENDED") return back(res, "suspended");
     logger.warn({ event: "auth.uaepass.failed", message: error instanceof Error ? error.message : String(error) }, "UAE PASS sign-in failed");
     return back(res, "failed");
   }

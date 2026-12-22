@@ -2,6 +2,7 @@ import { emailOfIdentity, emailsForOrganization, membersWithRole } from "../auth
 import type { CompanyCheck } from "./company-checks";
 import { countryOr } from "./countries";
 import { regulatorCountries } from "./regulators";
+import { approvalMode } from "./approval-authority";
 import { queueEmails, type OutgoingEmail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { logger } from "../lib/logger";
@@ -19,6 +20,8 @@ const OWNER_PORTALS = ["publisher", "workspace-admin"] as const;
 
 async function send(work: () => Promise<OutgoingEmail[]>) {
   try {
+    // Read who reviews first, so every email below names the right reviewer.
+    await approvalMode();
     await queueEmails(await work());
   } catch (error) {
     logger.error({ err: error, event: "email.notify_failed" }, "A notification email could not be prepared");
@@ -30,13 +33,28 @@ async function brandRecipients(organizationId: string, submitterId?: string) {
   return submitter ? [submitter] : emailsForOrganization(organizationId, [...BRAND_PORTALS]);
 }
 
-/** Only the offices that review the ad's country hear about it: a Saudi ad never reaches the UAE reviewer. */
+/**
+ * Who hears that an ad or a permit waits for review in a country. With government review, only the
+ * offices that review that country: a Saudi ad never reaches the UAE reviewer. With ORKIVA
+ * Verification, the ORKIVA Super Admins, and never a government office.
+ */
+export async function reviewersFor(country: ReturnType<typeof countryOr>): Promise<string[]> {
+  const to = new Set<string>();
+  if ((await approvalMode()) === "orkiva") {
+    for (const member of await membersWithRole(["Super Admin"]))
+      if (member.organizationId.startsWith("org-orkiva")) to.add(member.email);
+    return [...to];
+  }
+  for (const member of await membersWithRole(["Regulator"]))
+    if ((await regulatorCountries(member.organizationId)).includes(country)) to.add(member.email);
+  return [...to];
+}
+
+/** Only the people who review the ad's country hear about it. */
 export function notifyAdWaiting(submission: StoredRecord<Submission>) {
   return send(async () => {
     const country = countryOr(submission.data.country);
-    const to = new Set<string>();
-    for (const member of await membersWithRole(["Regulator"]))
-      if ((await regulatorCountries(member.organizationId)).includes(country)) to.add(member.email);
+    const to = await reviewersFor(country);
     return [...to].map((email) => emails.adWaiting(email, submission.data.title, submission.data.submittedBy.organization, submission.data.screens.length, country));
   });
 }
@@ -100,6 +118,12 @@ export function notifyCreditNote(organizationId: string, number: string, invoice
 export function notifyPayout(payout: StoredRecord<Payout>) {
   return send(async () => (await emailsForOrganization(payout.data.ownerOrganizationId, [...OWNER_PORTALS]))
     .map((to) => emails.payoutDecided(to, payout.data.amountAed, payout.status === "paid", payout.data.decision?.note ?? "", payout.data.decision?.reference, payout.data.currency)));
+}
+
+/** Nobody reviewed the ad in time: the brand hears that the screens were released and nothing is charged. */
+export function notifyReviewExpired(submission: StoredRecord<Submission>) {
+  return send(async () => (await brandRecipients(submission.organizationId, submission.data.submittedBy.id))
+    .map((to) => emails.adNotReviewed(to, submission.data.title)));
 }
 
 /** The person who asked: the email on their account now, or the one they had when they asked. Website guests are answered outside the app. */

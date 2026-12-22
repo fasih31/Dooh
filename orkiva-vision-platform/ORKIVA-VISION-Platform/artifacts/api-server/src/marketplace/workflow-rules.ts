@@ -1,4 +1,5 @@
 import type { Country } from "./countries";
+import { cachedApprovalMode, type ApprovalMode } from "./approval-authority";
 
 /**
  * Workflows, the pure part: what a workflow is, the fixed catalogue each side
@@ -122,7 +123,7 @@ export function catalogueFor(space: WorkflowSpace) {
       conditions: info.conditions.filter((kind) => SPACE_CONDITIONS[space].includes(kind)),
       actions: info.actions.filter((kind) => ACTIONS[kind].spaces.includes(space)),
     }));
-  return { space, triggers, currencies: CURRENCIES, limits: LIMITS, signoffHours: SIGNOFF_HOURS };
+  return { space, triggers, currencies: CURRENCIES, limits: LIMITS, signoffHours: SIGNOFF_HOURS, locked: lockedRuleNames() };
 }
 
 /**
@@ -131,6 +132,17 @@ export function catalogueFor(space: WorkflowSpace) {
  */
 export const LOCKED_RULES = ["regulator_review", "payment_before_run", "valid_permits", "ad_check", "company_checks_brands", "company_checks_owners", "own_company_only"] as const;
 export type LockedRule = (typeof LOCKED_RULES)[number];
+
+/** The locked review step's name: the regulator's review, or ORKIVA verification while government review is switched off. */
+export function lockedRuleNames(mode: ApprovalMode = cachedApprovalMode()): Partial<Record<LockedRule, string>> {
+  return { regulator_review: mode === "orkiva" ? "ORKIVA verification" : "The regulator's review" };
+}
+
+export function lockedStepMessage(mode: ApprovalMode = cachedApprovalMode()): string {
+  return mode === "orkiva"
+    ? "Payment before the ad runs, permits, ORKIVA verification, company checks and the ad check are locked. A workflow can't skip them."
+    : "Payment before the ad runs, permits, the regulator's review, company checks and the ad check are locked. A workflow can't skip them.";
+}
 
 /** Words that would mean skipping a locked step. A workflow that asks for one is refused, never quietly changed. */
 const LOCKED_WORDS = /\b(skip|bypass|override|waive)_?(payment|pay|permit|permits|regulator|review|company|check|ai|content)|\b(approve_ad|approve_for_regulator|mark_paid|issue_approval)\b/i;
@@ -225,7 +237,7 @@ export function readRecipient(raw: unknown, ctx: CheckContext): Recipient {
 export function readAction(raw: unknown, ctx: CheckContext, trigger: TriggerId): Action {
   const input = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const kind = input.kind;
-  if (typeof kind === "string" && LOCKED_WORDS.test(kind)) fail("LOCKED_STEP", "Payment before the ad runs, permits, the regulator's review, company checks and the ad check are locked. A workflow can't skip them.");
+  if (typeof kind === "string" && LOCKED_WORDS.test(kind)) fail("LOCKED_STEP", lockedStepMessage());
   const allowed = TRIGGERS[trigger].actions.filter((k) => ACTIONS[k].spaces.includes(ctx.space));
   if (!has(allowed, kind)) fail("ACTION_INVALID", "Pick each step from the list for this trigger");
   if (kind === "require_approval") {
@@ -250,7 +262,7 @@ export type WorkflowInput = Pick<Workflow, "name" | "trigger" | "conditions" | "
 export function readWorkflow(raw: unknown, ctx: CheckContext): WorkflowInput {
   const input = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   for (const key of Object.keys(input)) if (LOCKED_WORDS.test(key) || LOCKED_WORDS.test(String(input[key] ?? "").slice(0, 60)))
-    fail("LOCKED_STEP", "Payment before the ad runs, permits, the regulator's review, company checks and the ad check are locked. A workflow can't skip them.");
+    fail("LOCKED_STEP", lockedStepMessage());
   const name = readName(input.name);
   const trigger = input.trigger;
   if (!has(Object.keys(TRIGGERS) as TriggerId[], trigger) || !TRIGGERS[trigger].spaces.includes(ctx.space)) fail("TRIGGER_INVALID", "Pick when it runs from the list");

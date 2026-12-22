@@ -1,7 +1,7 @@
 import { createHmac, createPublicKey, createVerify, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
-import { createOidcIdentity, createSession, persistSession } from "./session";
-import { provisionOidcSuperAdmin } from "../persistence/auth-repository";
+import { logger } from "../lib/logger";
+import { AccountError, provisionOidcAccount, startSignInChallenge } from "./accounts";
 
 const tenantId = () => process.env["ENTRA_TENANT_ID"]?.trim();
 // On-premises: point OIDC_ISSUER at the organisation's own sign-in server (AD FS, Keycloak, UAE PASS or any
@@ -42,13 +42,17 @@ async function provider(): Promise<Provider> {
   return value;
 }
 
-/** True when single sign-on is set up, through the Microsoft cloud or an on-premises issuer. */
+/**
+ * True when single sign-on is set up, through the Microsoft cloud or an on-premises issuer. The group
+ * whose members may sign in (ORKIVA_SUPER_ADMIN_GROUP_ID) is part of the setup: without it nobody can.
+ */
 export function oidcConfigured(): boolean {
-  return Boolean((tenantId() || issuerOverride()) && clientId() && clientSecret());
+  return Boolean((tenantId() || issuerOverride()) && clientId() && clientSecret() && requiredGroupId());
 }
 const redirectUri = () => (process.env["OIDC_REDIRECT_URI"] ?? process.env["ENTRA_REDIRECT_URI"])?.trim() || `${process.env["PUBLIC_API_URL"]?.trim() || "https://api-digital.orkiva.io"}/api/auth/oidc/callback`;
 const siteUrl = () => process.env["PUBLIC_SITE_URL"]?.trim() || "https://digital.orkiva.io";
-const requiredGroupId = () => (process.env["ORKIVA_SUPER_ADMIN_GROUP_ID"]?.trim() || "9ee8c31f-440d-4642-8c89-aee2c06609c7").toLowerCase();
+// No built-in fallback: if the group isn't set, single sign-on stays off (fail closed).
+const requiredGroupId = () => (process.env["ORKIVA_SUPER_ADMIN_GROUP_ID"]?.trim() ?? "").toLowerCase();
 const STATE_TTL_MS = 10 * 60 * 1000;
 
 function stateSecret() {
@@ -78,8 +82,16 @@ function verifyState(token: string): { nonce: string; issuedAt: number } | null 
 
 const configured = oidcConfigured;
 
+/** Multi-factor sign-in at Microsoft is required on the live site unless ENTRA_REQUIRE_MFA=false says otherwise. */
+export function mfaRequired(): boolean {
+  const setting = process.env["ENTRA_REQUIRE_MFA"]?.trim().toLowerCase();
+  if (setting === "true") return true;
+  if (setting === "false") return false;
+  return process.env["NODE_ENV"] === "production";
+}
+
 function mfaSatisfied(claims: Record<string, unknown>): boolean {
-  if (process.env.ENTRA_REQUIRE_MFA !== "true") return true;
+  if (!mfaRequired()) return true;
   const amr = Array.isArray(claims.amr) ? claims.amr.filter((item): item is string => typeof item === "string") : [];
   const acrs = Array.isArray(claims.acrs) ? claims.acrs.filter((item): item is string => typeof item === "string") : [];
   const requiredAcrs = (process.env.ENTRA_REQUIRED_ACRS ?? "c1").split(",").map((item) => item.trim()).filter(Boolean);
@@ -137,6 +149,7 @@ function cryptoKeyFromJwk(jwk: Record<string, unknown>) {
 
 async function hasRequiredGroup(claims: Record<string, unknown>, accessToken: string, idp: Provider): Promise<boolean> {
   const expected = requiredGroupId();
+  if (!expected) return false;
   const groups = Array.isArray(claims.groups) ? claims.groups.filter((item): item is string => typeof item === "string") : [];
   if (groups.some((item) => item.toLowerCase() === expected)) return true;
   // Group overage tokens omit groups and require a Graph lookup. Other sign-in servers must put groups in the token.
@@ -148,6 +161,8 @@ async function hasRequiredGroup(claims: Record<string, unknown>, accessToken: st
 }
 
 export async function startOidc(req: Request, res: Response) {
+  if (!configured() && (tenantId() || issuerOverride()) && !requiredGroupId())
+    logger.warn({ event: "auth.oidc.group_missing" }, "Single sign-on is off: ORKIVA_SUPER_ADMIN_GROUP_ID is not set");
   if (!configured()) return res.status(503).json({ error: "Single sign-on is not set up", code: "OIDC_NOT_CONFIGURED" });
   let idp: Provider;
   try { idp = await provider(); } catch { return res.status(503).json({ error: "The sign-in server can't be reached", code: "OIDC_UNREACHABLE" }); }
@@ -178,13 +193,15 @@ export async function finishOidc(req: Request, res: Response) {
     const name = String(claims.name || email).trim();
     const sub = String(claims.oid || claims.sub || "").trim();
     if (!email || !sub) throw new Error("Identity profile incomplete");
-    const identity = createOidcIdentity({ sub, email, name });
-    await provisionOidcSuperAdmin({ id: identity.sub, oidcSubject: sub, email, name });
-    const issued = createSession(identity);
-    await persistSession(issued.session);
-    const fragment = `#orkiva_token=${encodeURIComponent(issued.token)}`;
-    return res.redirect(302, `${siteUrl()}/sign-in${fragment}`);
-  } catch {
+    const account = await provisionOidcAccount({ sub, email, name });
+    if (account.status === "suspended") return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=suspended`);
+    // Microsoft vouches for the person; ORKIVA still asks for the one-time code it emails, as after a password.
+    const challenge = await startSignInChallenge(account);
+    logger.info({ event: "auth.oidc.code_sent", actorId: account.id }, "Microsoft sign-in waiting for the emailed code");
+    return res.redirect(302, `${siteUrl()}/sign-in#orkiva_challenge=${encodeURIComponent(challenge)}&via=oidc`);
+  } catch (error) {
+    if (error instanceof AccountError && error.code === "CODE_LOCKED") return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=locked`);
+    if (error instanceof AccountError && error.code === "ACCOUNT_SUSPENDED") return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=suspended`);
     return res.redirect(302, `${siteUrl()}/sign-in?oidc_error=exchange`);
   }
 }

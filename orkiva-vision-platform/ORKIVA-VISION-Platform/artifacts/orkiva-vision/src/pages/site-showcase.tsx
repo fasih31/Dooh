@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   Siren,
   Sparkles,
-  Users,
   type LucideIcon,
 } from "lucide-react";
 import { ScreenScene, prefersReducedMotion } from "@/components/motion";
@@ -171,7 +170,7 @@ function PlanPanel() {
 const CHECKS: Array<[LucideIcon, string, string, "done" | "now" | "next"]> = [
   [FileCheck2, "Ad sent", "Winter sale · 15 s video", "done"],
   [ShieldCheck, "Content check", "Built-in rules: no problems found", "done"],
-  [BadgeCheck, "Regulator review", "Approved by the media regulator", "now"],
+  [BadgeCheck, "Authority review", "Approved by the reviewing authority", "now"],
   [Radio, "Ready to play", "Starts Monday 4 pm", "next"],
 ];
 
@@ -207,9 +206,8 @@ function PayPanel() {
       </div>
       <div className="hm-schedule">
         <b><Clock3 size={14} /> {t("When it plays")}</b>
-        <div className="hm-days">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <span key={d} className={d === "Fri" ? "is-off" : ""}>{t(d)}</span>)}</div>
         <div className="hm-hours"><span style={{ left: "62%", width: "30%" }} /></div>
-        <small>{t("4 pm to 11 pm · every 2 minutes")}</small>
+        <small>{t("4 pm to 11 pm each day · takes turns with the other ads on each screen")}</small>
       </div>
     </div>
   );
@@ -222,13 +220,13 @@ function ResultsPanel() {
     <div className="hm-panel hm-results-panel">
       <div className="hm-kpis">
         <div><small>{t("Plays")}</small><b>12,480</b></div>
-        <div><small>{t("People passing")}</small><b>410k</b></div>
-        <div><small>{t("Cost per 1,000")}</small><b>{t(SA_MONEY ? "SAR 37" : "AED 37")}</b></div>
+        <div><small>{t("Hours on screen")}</small><b>104</b></div>
+        <div><small>{t("Screens")}</small><b>3</b></div>
       </div>
       <div className="hm-chart" role="presentation">
         {DAYS.map((v, i) => <span key={i} style={{ height: `${v}%`, "--d": `${i * 70}ms` } as CSSProperties} />)}
       </div>
-      <div className="hm-proof"><ShieldCheck size={14} /> {t("Every play signed by the screen and kept for audit")}</div>
+      <div className="hm-proof"><ShieldCheck size={14} /> {t("Every play reported by the screen with its own key, kept in a tamper-evident record")}</div>
     </div>
   );
 }
@@ -267,7 +265,7 @@ export function ProductShowcase() {
           </button>
         ))}
       </div>
-      <Frame title={t(url)} className="hm-showcase-frame">
+      <Frame title={`${t(url)} · ${t("Example")}`} className="hm-showcase-frame">
         <div key={step} className="hm-swap" role="tabpanel" aria-label={t(STEPS[step]![0])}>
           <Panel />
         </div>
@@ -294,7 +292,7 @@ export function ControlRoom({ country = "AE", pins, compact = false }: { country
   );
   const shown = pins?.length ? pins : fallback;
   return (
-    <Frame title={`Regulator · ${country === "SA" ? "Saudi Arabia" : "UAE"}`} dark className={`hm-control ${compact ? "is-compact" : ""}`}>
+    <Frame title={`${t("Example")} · ${t("Reviewing authority")} · ${t(country === "SA" ? "Saudi Arabia" : "UAE")}`} dark className={`hm-control ${compact ? "is-compact" : ""}`}>
       <div className="hm-cr-stats">
         <div><small><Radio size={12} /> {t("Screens live")}</small><b>{shown.filter((p) => p.state !== "paused").length}</b></div>
         <div><small><Eye size={12} /> {t("Ads today")}</small><b>214</b></div>
@@ -328,7 +326,7 @@ export function ControlRoom({ country = "AE", pins, compact = false }: { country
 
 /* ---------- small floating cards for the home hero ---------- */
 
-export function HeroCards({ views }: { views: number }) {
+export function HeroCards() {
   return (
     <div className="hm-float-stack" aria-hidden>
       <div className="hm-float hm-float-plan">
@@ -343,8 +341,7 @@ export function HeroCards({ views }: { views: number }) {
           ))}
         </ul>
       </div>
-      <div className="hm-float hm-float-toast"><span className="hm-ok"><BadgeCheck size={16} /></span><span><b>{t("Approved")}</b><small>{t("by the media regulator")}</small></span></div>
-      <div className="hm-float hm-float-views"><Users size={16} /><span><b>{t(views >= 1_000_000 ? `${(views / 1_000_000).toFixed(1).replace(/\.0$/, "")}M` : views >= 1000 ? `${Math.round(views / 1000)}k` : "1.2M")}</b><small>{t("people pass a day")}</small></span></div>
+      <div className="hm-float hm-float-toast"><span className="hm-ok"><BadgeCheck size={16} /></span><span><b>{t("Approved")}</b><small>{t("by the reviewing authority")}</small></span></div>
     </div>
   );
 }

@@ -20,7 +20,7 @@ import { finishOidc, startOidc } from "../auth/oidc";
 import { finishUaePass, startUaePass, uaePassConfigured, uaePassLogoutUrl } from "../auth/uaepass";
 import { databaseConfigured } from "@workspace/db";
 import { provisionReferenceIdentity } from "../persistence/auth-repository";
-import { AccountError, finishCodeSignIn, signInWithPassword } from "../auth/accounts";
+import { AccountError, finishCodeSignIn, resendSignInCode, signInWithPassword } from "../auth/accounts";
 import { humanCheckProblem } from "../security/human-check";
 
 const router: IRouter = Router();
@@ -154,7 +154,8 @@ router.post("/auth/login", async (req, res, next) => {
       const result = await signInWithPassword(email, password);
       if (result.ok) issued = result.issued;
       else if (result.code === "CODE_REQUIRED") {
-        accountFailures.delete(account);
+        // The password was right, but earlier wrong tries for this account still count until the
+        // sign-in is finished with the code; resetting them here would let a guesser start over.
         return res.status(202).json({
           code: "CODE_REQUIRED", challenge: result.challenge,
           message: "We emailed you a 6-digit code. Enter it to finish signing in.",
@@ -163,7 +164,6 @@ router.post("/auth/login", async (req, res, next) => {
         const message = {
           EMAIL_NOT_VERIFIED: "Confirm your email first. Open the link we sent you, or ask for a new one.",
           ACCOUNT_SUSPENDED: "This account is suspended. Contact ORKIVA support.",
-          INVITE_PENDING: "Finish your invitation first. Open the link in your invitation email, or reset your password.",
         }[result.code];
         return res.status(403).json({ error: message, code: result.code });
       }
@@ -193,9 +193,12 @@ router.post("/auth/login", async (req, res, next) => {
       "Session issued",
     );
     return res.json(issued);
-  } catch (error) { return next(error); }
+  } catch (error) {
+    if (error instanceof AccountError) return res.status(error.status).json({ error: error.message, code: error.code });
+    return next(error);
+  }
 });
-/** Second step for staff: the 6-digit code from the sign-in email. */
+/** Second step where codes apply: the 6-digit code from the sign-in email. */
 router.post("/auth/login/code", async (req, res, next) => {
   const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
   const now = Date.now();
@@ -206,6 +209,7 @@ router.post("/auth/login/code", async (req, res, next) => {
   }
   try {
     const issued = await finishCodeSignIn(req.body ?? {});
+    accountFailures.delete(accountKey(issued.session.email));
     logger.info({ event: "auth.login.succeeded", requestId: req.id, actorId: issued.session.sub, role: issued.session.role, secondStep: "email_code" }, "Session issued");
     return res.json(issued);
   } catch (error) {
@@ -216,6 +220,37 @@ router.post("/auth/login/code", async (req, res, next) => {
     return next(error);
   }
 });
+/** A new code for the same challenge: a few per challenge, and a few more per network address. */
+const resends = new Map<string, LoginFailure>();
+const RESEND_WINDOW_MS = 15 * 60 * 1000;
+function resendAllowed(key: string, limit: number, now: number): boolean {
+  for (const [k, v] of resends) if (now - v.windowStartedAt >= RESEND_WINDOW_MS) resends.delete(k);
+  while (resends.size >= MAX_FAILURE_BUCKETS) resends.delete(resends.keys().next().value as string);
+  const row = resends.get(key);
+  if (!row || now - row.windowStartedAt >= RESEND_WINDOW_MS) { resends.set(key, { count: 1, windowStartedAt: now }); return true; }
+  row.count += 1;
+  return row.count <= limit;
+}
+
+router.post("/auth/login/code/resend", async (req, res, next) => {
+  const ip = req.ip ?? req.socket.remoteAddress ?? "unknown";
+  const challenge = typeof req.body?.challenge === "string" ? req.body.challenge.trim().slice(0, 200) : "";
+  const now = Date.now();
+  const challengeKey = `challenge:${createHash("sha256").update(challenge).digest("hex")}`;
+  if (!resendAllowed(`ip:${ip}`, 10, now) || !resendAllowed(challengeKey, 3, now)) {
+    res.setHeader("Retry-After", "900");
+    logger.warn({ event: "auth.signin_code.resend_limited", requestId: req.id, sourceIp: req.ip }, "Sign-in code resend limit reached");
+    return res.status(429).json({ error: "Too many new codes. Try again in 15 minutes.", code: "LOGIN_RATE_LIMITED" });
+  }
+  try {
+    await resendSignInCode({ challenge });
+    return res.status(202).json({ ok: true, message: "We emailed you a new 6-digit code. The earlier code no longer works." });
+  } catch (error) {
+    if (error instanceof AccountError) return res.status(error.status).json({ error: error.message, code: error.code });
+    return next(error);
+  }
+});
+
 const registrations = new Map<string, LoginFailure>();
 const MAX_REGISTRATIONS_PER_HOUR = 5;
 

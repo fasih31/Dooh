@@ -10,7 +10,7 @@
   "product": {
     "path": "/product",
     "metaTitle": "How ORKIVA VISION Works | DOOH Booking, Approval and Payment",
-    "metaDescription": "How ORKIVA VISION works: find screens, plan with built-in AI, send your ad for government approval, pay the invoice and see proof of play.",
+    "metaDescription": "How ORKIVA VISION works: find screens, plan with built-in AI, send your ad for approval by the reviewing authority, pay the invoice and see proof of play.",
     "priority": "0.9",
     "h1": "How ORKIVA VISION works",
     "summary": "From finding a screen to seeing where your ad played."
@@ -42,7 +42,7 @@
   "security": {
     "path": "/security",
     "metaTitle": "Security | How ORKIVA VISION Protects Your Account and Data",
-    "metaDescription": "How ORKIVA VISION keeps accounts and ads safe: separate spaces for each role, sign-in codes for staff, records that can't be changed, and no outside AI.",
+    "metaDescription": "How ORKIVA VISION keeps accounts and ads safe: separate spaces for each role, sign-in codes for staff, tamper-evident records, and no outside AI unless switched on.",
     "priority": "0.8",
     "h1": "Security at ORKIVA VISION",
     "summary": "How we protect your account, your ads and your data."
@@ -58,7 +58,7 @@
   "government-saudi": {
     "path": "/government/saudi",
     "metaTitle": "For Saudi Regulators | Screen Permits and Ad Approvals",
-    "metaDescription": "How Saudi authorities check screen permits, approve ads, watch live screens and keep data hosted in the Kingdom on ORKIVA VISION.",
+    "metaDescription": "How Saudi authorities check screen permits, approve ads, watch live screens on ORKIVA VISION, which can be installed in a Saudi data centre.",
     "priority": "0.8",
     "h1": "For Saudi regulators",
     "summary": "Permit checks, ad approvals and in-Kingdom hosting."

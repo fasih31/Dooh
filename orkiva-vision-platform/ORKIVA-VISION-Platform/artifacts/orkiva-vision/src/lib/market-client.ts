@@ -105,7 +105,7 @@ export type PlaceArabic = { nameAr?: string | null; areaAr?: string | null; venu
 /** What the owner typed themselves, so the edit form shows only their own words. */
 export type OwnArabic = { nameAr: string | null; areaAr: string | null; venueAr: string | null };
 export type BookableScreen = PlaceArabic & { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; country?: Country; currency?: string; details: ScreenDetails; photos?: string[]; videoUrl?: string | null } & AudienceFields;
-export const audienceWords: Record<AudienceSource, string> = { counter: 'counted at the screen', owner: "owner's figure", estimate: 'ORKIVA estimate' };
+export const audienceWords: Record<AudienceSource, string> = { counter: 'from a people counter the owner fitted', owner: "owner's figure", estimate: 'ORKIVA estimate from the type of venue' };
 export const views = (value: number) => value.toLocaleString('en-US');
 /** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
 export function describeScreen(d: ScreenDetails | undefined): string {
@@ -389,7 +389,7 @@ export const pacingFor = (submissionId: string) => request<Pacing>(`/api/market/
 export const setAutoPause = (submissionId: string, autoPause: boolean) => put<{ autoPause: boolean }>(`/api/market/submissions/${encodeURIComponent(submissionId)}/pacing`, { autoPause });
 export const pauseScreen = (submissionId: string, screenId: string, reason?: string) =>
   post<PausedScreen & { screenId: string; currency: string }>(`/api/market/submissions/${encodeURIComponent(submissionId)}/screens/${encodeURIComponent(screenId)}/pause`, { reason });
-export const listInvoices = () => request<{ invoices: InvoiceRow[] }>('/api/market/invoices');
+export const listInvoices = () => request<{ invoices: InvoiceRow[]; paymentReady?: boolean }>('/api/market/invoices');
 export const payInvoice = (id: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/pay`, {});
 export const markInvoicePaid = (id: string, reference: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/mark-paid`, { reference });
 

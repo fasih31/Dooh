@@ -15,6 +15,16 @@ import { decideSubmission, submitAd } from "../../marketplace/submissions";
 import { spaceOf } from "../../marketplace/spaces";
 import { recordRegulator } from "../../marketplace/regulators";
 import { accountForProfile, finishUaePass, profileFrom, startUaePass, UAEPASS_MESSAGES } from "../uaepass";
+import { finishOidc, mfaRequired, oidcConfigured, startOidc } from "../oidc";
+import {
+  provisionOidcAccount, resendSignInCode, setAccountSuspended, setSignInPolicy, signInPolicy,
+} from "../accounts";
+import { listSecurityEvents } from "../../security/events";
+import { logger } from "../../lib/logger";
+/** The security record is fed from the log, so it is only checked when info-level logging is on. */
+const recorded = () => logger.isLevelEnabled("info");
+import { drainOutbox, purgeSentEmails } from "../../email/mailer";
+import { createSign, generateKeyPairSync } from "node:crypto";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
 process.env["PUBLIC_SITE_URL"] = "https://digital.orkiva.io";
@@ -31,6 +41,17 @@ function linkToken(to: string, path: string): string {
   const match = mail.text.match(new RegExp(`${path.replace(/[/]/g, "\\/")}#token=([A-Za-z0-9_-]+)`));
   assert.ok(match, "the email carries a one-time link");
   return match[1]!;
+}
+/** The newest 6-digit sign-in code emailed to an address. */
+function latestCode(to: string): string {
+  const mail = [...mailsTo(to)].reverse().find((m) => /sign-in code/.test(m.subject));
+  assert.ok(mail, `expected a sign-in code email to ${to}`);
+  return mail.subject.match(/(\d{6})/)![1]!;
+}
+/** Finishes a password link: staff and reviewers get the emailed code step first. */
+async function finished(result: Awaited<ReturnType<typeof finishPasswordLink>>, email: string) {
+  if (!("challenge" in result)) return result;
+  return finishCodeSignIn({ challenge: result.challenge, code: latestCode(email) });
 }
 async function signUp(email: string, accountType: "advertiser" | "agency" | "publisher", company = "Acme Media") {
   await startSignup({ name: "Sara Khan", email, company, accountType, password: GOOD, acceptTerms: true });
@@ -110,7 +131,7 @@ test("a password reset works once, ends the other sessions and tells the owner",
   const token = linkToken("reset@example.com", "/auth/reset-password");
   await assert.rejects(finishPasswordLink({ token, password: "short" }, "reset"), /at least 10/);
   const issued = await finishPasswordLink({ token, password: "new-harbour-lights-8" }, "reset");
-  assert.ok(issued.token);
+  assert.ok("token" in issued && issued.token, "a customer is signed in straight away");
   assert.equal(verifySessionToken(first.token), null, "the old session ended");
   assert.match(mailsTo("reset@example.com").at(-1)!.subject, /password was changed/);
   await assert.rejects(finishPasswordLink({ token, password: "another-new-pass-9" }, "reset"), (error: AccountError) => error.code === "LINK_EXPIRED");
@@ -125,12 +146,12 @@ test("the first administrator is invited from ORKIVA_ADMIN_EMAIL and can invite 
   await bootstrapAdministrator();
   assert.equal(mailsTo("boss@orkiva.io").length, 1, "invited once");
   assert.equal((await signInWithPassword("boss@orkiva.io", GOOD)).ok, false);
-  const admin = await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite");
+  const admin = await finished(await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "boss@orkiva.io");
   assert.equal(admin.session.role, "Super Admin");
   assert.equal(spaceOf(admin.session), "team");
   await assert.rejects(inviteMember(admin.session, { email: "boss@orkiva.io", name: "Dup", kind: "team" }), (error: AccountError) => error.code === "ACCOUNT_EXISTS");
   await inviteMember(admin.session, { email: "reviewer@authority.ae", name: "Khalid Reviewer", kind: "regulator", organizationName: "Dubai Municipality" });
-  const reviewer = await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite");
+  const reviewer = await finished(await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "reviewer@authority.ae");
   assert.equal(reviewer.session.role, "Regulator");
   assert.equal(reviewer.session.homePath, "/app/regulator");
   assert.equal(spaceOf(reviewer.session), "government");
@@ -140,9 +161,9 @@ test("from sign-up to a paid booking: everyone gets the right emails", async () 
   const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
   process.env["ORKIVA_ADMIN_EMAIL"] = "boss@orkiva.io";
   await bootstrapAdministrator();
-  const admin = (await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite")).session;
+  const admin = (await finished(await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "boss@orkiva.io")).session;
   await inviteMember(admin, { email: "reviewer@authority.ae", name: "Khalid Reviewer", kind: "regulator", organizationName: "Dubai Municipality" });
-  const regulator = (await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite")).session;
+  const regulator = (await finished(await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "reviewer@authority.ae")).session;
   const owner: SessionClaims = (await signUp("owner@screens.ae", "publisher", "Marina Screens")).session;
   const brand: SessionClaims = (await signUp("brand@coffee.ae", "advertiser", "Harbor Coffee")).session;
 
@@ -180,11 +201,11 @@ test("a new ad is emailed only to the reviewers of its country", async () => {
   const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
   process.env["ORKIVA_ADMIN_EMAIL"] = "boss@orkiva.io";
   await bootstrapAdministrator();
-  const admin = (await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite")).session;
+  const admin = (await finished(await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "boss@orkiva.io")).session;
   await inviteMember(admin, { email: "reviewer@authority.ae", name: "Khalid Reviewer", kind: "regulator", organizationName: "Dubai Municipality" });
-  const uae = (await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite")).session;
+  const uae = (await finished(await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "reviewer@authority.ae")).session;
   await inviteMember(admin, { email: "reviewer@gcam.sa", name: "Noura Reviewer", kind: "regulator", organizationName: "GCAM" });
-  const ksa = (await finishPasswordLink({ token: linkToken("reviewer@gcam.sa", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite")).session;
+  const ksa = (await finished(await finishPasswordLink({ token: linkToken("reviewer@gcam.sa", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "reviewer@gcam.sa")).session;
   await recordRegulator(ksa.organizationId, "GCAM", ["SA"], admin.name);
   const owner = (await signUp("owner@screens.ae", "publisher", "Gulf Screens")).session;
   const brand = (await signUp("brand@games.sa", "advertiser", "Pixel Quest")).session;
@@ -205,7 +226,7 @@ test("a new ad is emailed only to the reviewers of its country", async () => {
 test("ORKIVA staff and reviewers confirm each sign-in with an emailed code", async () => {
   process.env["ORKIVA_ADMIN_EMAIL"] = "boss@orkiva.io";
   await bootstrapAdministrator();
-  await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite");
+  await finished(await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "boss@orkiva.io");
   const first = await signInWithPassword("boss@orkiva.io", GOOD);
   assert.equal(first.ok, false);
   assert.equal(!first.ok && first.code, "CODE_REQUIRED");
@@ -232,7 +253,7 @@ test("ORKIVA staff and reviewers confirm each sign-in with an emailed code", asy
 test("a company owner invites colleagues, and nobody can lock an address out by inviting it", async () => {
   const owner = (await signUp("owner@screens.ae", "publisher", "Marina Screens")).session;
   await inviteMember(owner, { email: "ops@screens.ae", name: "Omar Ops", kind: "colleague" });
-  const colleague = await finishPasswordLink({ token: linkToken("ops@screens.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite");
+  const colleague = await finished(await finishPasswordLink({ token: linkToken("ops@screens.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "ops@screens.ae");
   assert.equal(colleague.session.organizationId, owner.organizationId);
   assert.equal(colleague.session.portal, "publisher");
   await assert.rejects(inviteMember(colleague.session, { email: "x@screens.ae", name: "Xena", kind: "colleague" }), (error: AccountError) => error.code === "ROLE_FORBIDDEN", "only the owner invites");
@@ -280,7 +301,7 @@ test("staff can't turn sign-in codes off, and AI requests never carry contact de
   process.env["ORKIVA_ADMIN_EMAIL"] = "boss@example.com";
   await bootstrapAdministrator();
   const token = linkToken("boss@example.com", "/auth/accept-invite");
-  const boss = await finishPasswordLink({ token, password: GOOD, acceptTerms: true }, "invite");
+  const boss = await finished(await finishPasswordLink({ token, password: GOOD, acceptTerms: true }, "invite"), "boss@example.com");
   await assert.rejects(setSignInCode(boss.session.sub, false, GOOD), (error: AccountError) => error.code === "CODE_REQUIRED_BY_ROLE");
   const result = await signInWithPassword("boss@example.com", GOOD);
   assert.equal((result as { code?: string }).code, "CODE_REQUIRED");
@@ -360,11 +381,226 @@ test("the UAE PASS callback checks state, handles a cancel, and exchanges the co
     }) as typeof fetch;
     const done = fakeRes();
     await finishUaePass({ query: { code: "abc", state }, headers: { cookie } } as never, done as never);
-    assert.match(done.location!, /^https:\/\/digital\.orkiva\.io\/sign-in#orkiva_token=.+&via=uaepass$/);
+    assert.match(done.location!, /^https:\/\/digital\.orkiva\.io\/sign-in#orkiva_challenge=[A-Za-z0-9_-]+&via=uaepass$/, "UAE PASS ends with the emailed code, never a session");
+    assert.doesNotMatch(done.location!, /orkiva_token/);
     assert.equal(calls[0]!.auth, `Basic ${Buffer.from("orkiva_web_stage:s3cret").toString("base64")}`);
     assert.equal(calls[1]!.auth, "Bearer at");
+    const challenge = decodeURIComponent(new URL(done.location!).hash.match(/orkiva_challenge=([^&]+)/)![1]!);
+    const issued = await finishCodeSignIn({ challenge, code: latestCode("omar@gulfscreens.example") });
+    assert.equal(issued.session.email, "omar@gulfscreens.example");
+
+    process.env["UAEPASS_ACR_VALUES"] = "urn:safelayer:tws:policies:authentication:level:high";
+    const stronger = fakeRes();
+    startUaePass({ query: {} } as never, stronger as never);
+    assert.equal(new URL(stronger.location!).searchParams.get("acr_values"), "urn:safelayer:tws:policies:authentication:level:high", "the level asked for can be set");
   } finally {
     globalThis.fetch = realFetch;
-    for (const k of ["UAEPASS_ENABLED", "UAEPASS_CLIENT_ID", "UAEPASS_CLIENT_SECRET", "UAEPASS_REDIRECT_URI"]) delete process.env[k];
+    for (const k of ["UAEPASS_ENABLED", "UAEPASS_CLIENT_ID", "UAEPASS_CLIENT_SECRET", "UAEPASS_REDIRECT_URI", "UAEPASS_ACR_VALUES"]) delete process.env[k];
   }
+});
+
+// ------------------------------------------------------------------ sign-in hardening
+
+const fakeResponse = () => {
+  const r: { headers: Record<string, string>; location?: string; status?: number; body?: unknown } = { headers: {} };
+  return Object.assign(r, {
+    setHeader: (k: string, v: string) => { r.headers[k] = v; },
+    redirect: (s: number, l: string) => { r.status = s; r.location = l; return r; },
+    status: (s: number) => ({ json: (body: unknown) => { r.status = s; r.body = body; return r; } }),
+  });
+};
+async function inviteAdmin(email = "boss@orkiva.io") {
+  process.env["ORKIVA_ADMIN_EMAIL"] = email;
+  await bootstrapAdministrator();
+  return (await finished(await finishPasswordLink({ token: linkToken(email, "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), email)) as { token: string; session: SessionClaims };
+}
+
+test("a staff password reset or invitation opens nothing until the emailed code is entered", async () => {
+  process.env["ORKIVA_ADMIN_EMAIL"] = "boss@orkiva.io";
+  await bootstrapAdministrator();
+  const accepted = await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite");
+  assert.ok("challenge" in accepted && !("token" in accepted), "an accepted staff invitation asks for the code first");
+  const session = await finishCodeSignIn({ challenge: (accepted as { challenge: string }).challenge, code: latestCode("boss@orkiva.io") });
+  assert.equal(session.session.role, "Super Admin");
+
+  await startPasswordReset("boss@orkiva.io");
+  const reset = await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/reset-password"), password: "new-harbour-lights-8" }, "reset");
+  assert.ok("challenge" in reset, "a staff reset link asks for the code too");
+  assert.equal(verifySessionToken(session.token), null, "the reset still ends the old sessions");
+  const after = await finishCodeSignIn({ challenge: (reset as { challenge: string }).challenge, code: latestCode("boss@orkiva.io") });
+  assert.equal(after.session.email, "boss@orkiva.io");
+});
+
+test("signing in to an invitation nobody accepted answers like a wrong password", async () => {
+  const admin = await inviteAdmin();
+  await inviteMember(admin.session, { email: "reviewer@authority.ae", name: "Khalid Reviewer", kind: "regulator", organizationName: "Dubai Municipality" });
+  assert.deepEqual(await signInWithPassword("reviewer@authority.ae", GOOD), { ok: false, code: "INVALID_CREDENTIALS" });
+  assert.deepEqual(await signInWithPassword("reviewer@authority.ae", ""), { ok: false, code: "INVALID_CREDENTIALS" });
+});
+
+test("ORKIVA can ask every account for sign-in codes, and the change is recorded", async () => {
+  const admin = await inviteAdmin();
+  await signUp("brand@coffee.ae", "advertiser", "Harbor Coffee");
+  assert.equal((await signInWithPassword("brand@coffee.ae", GOOD)).ok, true);
+  assert.equal((await signInPolicy()).everyone, false, "off by default");
+  await setSignInPolicy(admin.session, true);
+  const next = await signInWithPassword("brand@coffee.ae", GOOD);
+  assert.equal(!next.ok && next.code, "CODE_REQUIRED", "a customer now confirms with a code");
+  const brandId = (await signInPolicy()) && (await finishCodeSignIn({ challenge: (next as { challenge: string }).challenge, code: latestCode("brand@coffee.ae") })).session.sub;
+  const settings = await privacySettings(brandId);
+  assert.equal(settings?.signinCode, true);
+  assert.equal(settings?.signinCodeRequiredByRole, true, "the person can't turn it off");
+  await assert.rejects(setSignInCode(brandId, false, GOOD), (error: AccountError) => error.code === "CODE_REQUIRED_BY_POLICY");
+  const events = await listSecurityEvents({ actorId: admin.session.sub });
+  if (recorded()) assert.ok(events.some((e) => e.event === "security.signin_policy.changed" && e.detail.enabled === true), "the change is in the security record");
+  await setSignInPolicy(admin.session, false);
+  assert.equal((await signInWithPassword("brand@coffee.ae", GOOD)).ok, true);
+});
+
+test("a new code can be sent for the same challenge, and wrong codes add up across challenges", async () => {
+  await inviteAdmin();
+  const first = await signInWithPassword("boss@orkiva.io", GOOD);
+  const challenge = (first as { challenge: string }).challenge;
+  const oldCode = latestCode("boss@orkiva.io");
+  await resendSignInCode({ challenge });
+  const newCode = latestCode("boss@orkiva.io");
+  let failures = 0;
+  if (oldCode !== newCode) { await assert.rejects(finishCodeSignIn({ challenge, code: oldCode }), (error: AccountError) => error.code === "CODE_WRONG", "the earlier code stops working"); failures += 1; }
+  const issued = await finishCodeSignIn({ challenge, code: newCode });
+  assert.equal(issued.session.email, "boss@orkiva.io");
+  await assert.rejects(resendSignInCode({ challenge }), (error: AccountError) => error.code === "CODE_EXPIRED", "no new code for a used challenge");
+
+  const wrongFor = (code: string) => (code === "000000" ? "111111" : "000000");
+  // Three more challenges, a few wrong codes each: a new challenge doesn't start the count again.
+  for (const tries of [4, 4 - failures]) {
+    const step = await signInWithPassword("boss@orkiva.io", GOOD);
+    const c = (step as { challenge: string }).challenge;
+    const code = latestCode("boss@orkiva.io");
+    for (let i = 0; i < tries; i += 1) { await assert.rejects(finishCodeSignIn({ challenge: c, code: wrongFor(code) })); failures += 1; }
+  }
+  const third = await signInWithPassword("boss@orkiva.io", GOOD);
+  const lastChallenge = (third as { challenge: string }).challenge;
+  const lastCode = latestCode("boss@orkiva.io");
+  await assert.rejects(finishCodeSignIn({ challenge: lastChallenge, code: wrongFor(lastCode) }), (error: AccountError) => error.code === "CODE_WRONG");
+  await assert.rejects(finishCodeSignIn({ challenge: lastChallenge, code: wrongFor(lastCode) }), (error: AccountError) => error.code === "CODE_LOCKED" && error.status === 429);
+  assert.equal(failures + 2, 10);
+  await assert.rejects(finishCodeSignIn({ challenge: lastChallenge, code: lastCode }), (error: AccountError) => error.code === "CODE_LOCKED", "even the right code waits");
+  await assert.rejects(signInWithPassword("boss@orkiva.io", GOOD), (error: AccountError) => error.code === "CODE_LOCKED", "and no new code is sent");
+  await assert.rejects(resendSignInCode({ challenge: lastChallenge }), (error: AccountError) => error.code === "CODE_LOCKED");
+});
+
+test("a Super Admin suspends an account, which signs it out everywhere until it is reactivated", async () => {
+  const admin = await inviteAdmin();
+  const brand = await signUp("brand@coffee.ae", "advertiser", "Harbor Coffee");
+  await startPasswordReset("brand@coffee.ae");
+  const resetToken = linkToken("brand@coffee.ae", "/auth/reset-password");
+  await assert.rejects(setAccountSuspended(admin.session, { email: "boss@orkiva.io" }, true), (error: AccountError) => error.code === "OWN_ACCOUNT");
+  await assert.rejects(setAccountSuspended(admin.session, { email: "nobody@orkiva.io" }, true), (error: AccountError) => error.code === "ACCOUNT_NOT_FOUND");
+  const done = await setAccountSuspended(admin.session, { email: "Brand@Coffee.ae" }, true);
+  assert.equal(done.status, "suspended");
+  assert.equal(verifySessionToken(brand.token), null, "the live session ended");
+  assert.deepEqual(await signInWithPassword("brand@coffee.ae", GOOD), { ok: false, code: "ACCOUNT_SUSPENDED" });
+  await assert.rejects(finishPasswordLink({ token: resetToken, password: "new-harbour-lights-8" }, "reset"), (error: AccountError) => error.code === "LINK_EXPIRED", "open links stop working");
+  clearMemoryOutboxForTests();
+  await startPasswordReset("brand@coffee.ae");
+  assert.equal(mailsTo("brand@coffee.ae").length, 0, "no reset link for a suspended account");
+  const events = await listSecurityEvents({ actorId: admin.session.sub });
+  if (recorded()) assert.ok(events.some((e) => e.event === "account.suspended" && e.detail.target === brand.session.sub), "the suspension is in the security record");
+  const back = await setAccountSuspended(admin.session, { accountId: brand.session.sub }, false);
+  assert.equal(back.status, "active");
+  assert.equal((await signInWithPassword("brand@coffee.ae", GOOD)).ok, true);
+  if (recorded()) assert.ok((await listSecurityEvents({ actorId: admin.session.sub })).some((e) => e.event === "account.reactivated"));
+});
+
+test("UAE PASS never opens a staff or reviewer account, by email or by an older link", async () => {
+  const admin = await inviteAdmin();
+  assert.deepEqual(await accountForProfile(profileFrom({ uuid: "u-staff", email: "boss@orkiva.io", userType: "SOP3" })), { ok: false, reason: "staff" });
+  await inviteMember(admin.session, { email: "reviewer@authority.ae", name: "Khalid Reviewer", kind: "regulator", organizationName: "Dubai Municipality" });
+  assert.deepEqual(await accountForProfile(profileFrom({ uuid: "u-rev", email: "reviewer@authority.ae", userType: "SOP2" })), { ok: false, reason: "staff" });
+  const { recordStore } = await import("../../marketplace/records");
+  const at = new Date().toISOString();
+  await recordStore().put({ kind: "identity-link", id: "uaepass:u-old", organizationId: "org-orkiva", status: "linked", data: { accountId: admin.session.sub, linkedAt: at }, createdAt: at, updatedAt: at });
+  assert.deepEqual(await accountForProfile(profileFrom({ uuid: "u-old", email: "other@example.com", userType: "SOP3" })), { ok: false, reason: "staff" });
+  assert.match(UAEPASS_MESSAGES.staff, /email and password/);
+});
+
+test("Microsoft sign-in needs the admin group, asks for the emailed code, and leaves a suspended account suspended", async () => {
+  const env = {
+    ENTRA_TENANT_ID: "tenant-1", ENTRA_CLIENT_ID: "client-1", ENTRA_CLIENT_SECRET: "secret-1",
+    OIDC_REDIRECT_URI: "https://api.digital.orkiva.io/api/auth/oidc/callback",
+  };
+  Object.assign(process.env, env);
+  process.env["ORKIVA_SESSION_SECRET"] ??= "test-session-secret-that-is-long-enough-123";
+  const realFetch = globalThis.fetch;
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const jwk = { ...publicKey.export({ format: "jwk" }), kid: "k1" };
+  const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const idToken = (nonce: string, groups: string[]) => {
+    const head = b64({ alg: "RS256", kid: "k1", typ: "JWT" });
+    const body = b64({ iss: "https://login.microsoftonline.com/tenant-1/v2.0", aud: "client-1", nonce, exp: Math.floor(Date.now() / 1000) + 600, email: "ops@orkiva.io", name: "Ops Person", oid: "entra-oid-1", groups });
+    const signer = createSign("RSA-SHA256"); signer.update(`${head}.${body}`); signer.end();
+    return `${head}.${body}.${signer.sign(privateKey).toString("base64url")}`;
+  };
+  async function signInWithMicrosoft(groups: string[]) {
+    const start = fakeResponse();
+    await startOidc({ query: {} } as never, start as never);
+    const url = new URL(start.location!);
+    const state = url.searchParams.get("state")!;
+    const nonce = url.searchParams.get("nonce")!;
+    globalThis.fetch = (async (input: string) => {
+      const href = String(input);
+      if (href.endsWith("/oauth2/v2.0/token")) return new Response(JSON.stringify({ id_token: idToken(nonce, groups), access_token: "at" }), { status: 200 });
+      if (href.endsWith("/discovery/v2.0/keys")) return new Response(JSON.stringify({ keys: [jwk] }), { status: 200 });
+      if (href.startsWith("https://graph.microsoft.com/")) return new Response(JSON.stringify({ value: [] }), { status: 200 });
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+    const done = fakeResponse();
+    await finishOidc({ query: { state, code: "auth-code" }, headers: { cookie: `orkiva_oidc_state=${encodeURIComponent(state)}` } } as never, done as never);
+    return done.location!;
+  }
+  try {
+    delete process.env["ORKIVA_SUPER_ADMIN_GROUP_ID"];
+    assert.equal(oidcConfigured(), false, "without the group, single sign-on stays off");
+    const closed = fakeResponse();
+    await startOidc({ query: {} } as never, closed as never);
+    assert.equal(closed.status, 503);
+
+    process.env["ORKIVA_SUPER_ADMIN_GROUP_ID"] = "group-1";
+    assert.equal(oidcConfigured(), true);
+    assert.match(await signInWithMicrosoft(["another-group"]), /oidc_error=not_authorized/);
+    const location = await signInWithMicrosoft(["group-1"]);
+    assert.match(location, /^https:\/\/digital\.orkiva\.io\/sign-in#orkiva_challenge=[A-Za-z0-9_-]+&via=oidc$/, "a code step, never a session in the address");
+    const challenge = decodeURIComponent(location.match(/orkiva_challenge=([^&]+)/)![1]!);
+    const issued = await finishCodeSignIn({ challenge, code: latestCode("ops@orkiva.io") });
+    assert.equal(issued.session.role, "Super Admin");
+
+    const other = await inviteAdmin();
+    await setAccountSuspended(other.session, { email: "ops@orkiva.io" }, true);
+    assert.match(await signInWithMicrosoft(["group-1"]), /oidc_error=suspended/, "signing in again doesn't lift a suspension");
+    assert.equal((await provisionOidcAccount({ sub: "entra-oid-1", email: "ops@orkiva.io", name: "Ops" })).status, "suspended");
+
+    const realEnv = process.env["NODE_ENV"];
+    try {
+      process.env["NODE_ENV"] = "production";
+      delete process.env["ENTRA_REQUIRE_MFA"];
+      assert.equal(mfaRequired(), true, "multi-factor sign-in is required on the live site by default");
+      process.env["ENTRA_REQUIRE_MFA"] = "false";
+      assert.equal(mfaRequired(), false, "unless it is switched off on purpose");
+    } finally { process.env["NODE_ENV"] = realEnv; delete process.env["ENTRA_REQUIRE_MFA"]; }
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const k of [...Object.keys(env), "ORKIVA_SUPER_ADMIN_GROUP_ID"]) delete process.env[k];
+  }
+});
+
+test("the outbox forgets sent emails after a week", async () => {
+  clearMemoryOutboxForTests();
+  await signUp("week@coffee.ae", "advertiser", "Week Coffee");
+  await drainOutbox();
+  const sent = memoryOutboxForTests().filter((m) => m.status === "sent");
+  assert.ok(sent.length >= 1);
+  (sent[0] as { sentAt?: string }).sentAt = new Date(Date.now() - 8 * 86_400_000).toISOString();
+  const before = memoryOutboxForTests().length;
+  assert.equal(await purgeSentEmails(), 1);
+  assert.equal(memoryOutboxForTests().length, before - 1);
 });

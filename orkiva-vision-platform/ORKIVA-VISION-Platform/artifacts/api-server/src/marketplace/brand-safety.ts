@@ -6,6 +6,7 @@ import { checkArabicText, hasArabic } from "./arabic-text";
 import { countryOr, type Country } from "./countries";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
+import { codecName, PLAYABLE_CODECS, probeVideo, type VideoCodec } from "./media-probe";
 
 /**
  * Brand safety and the ad check, all run on ORKIVA's own servers.
@@ -96,9 +97,16 @@ export async function setMyRules(session: SessionClaims, input: Record<string, u
 
 // ------------------------------------------------------------------ reading the file
 
-export type MediaFacts = { kind: "image" | "video" | "unknown"; width: number | null; height: number | null; seconds: number | null; bytes: number };
+export type MediaFacts = {
+  kind: "image" | "video" | "unknown"; width: number | null; height: number | null; seconds: number | null; bytes: number;
+  /** Videos read from their own bytes on the server: how they were encoded. Absent when only the browser measured them. */
+  probed?: boolean;
+  codec?: VideoCodec | null;
+  codecTag?: string | null;
+  framesPerSecond?: number | null;
+};
 
-/** Reads the size of a PNG, JPEG, WebP or MP4 and the length of an MP4 from its own bytes. */
+/** Reads the size of a PNG, JPEG, WebP, MP4 or WebM, and a video's length and encoding, from its own bytes. */
 export function mediaFacts(bytes: Buffer, mime: string): MediaFacts {
   const facts: MediaFacts = { kind: mime.startsWith("image/") ? "image" : mime.startsWith("video/") ? "video" : "unknown", width: null, height: null, seconds: null, bytes: bytes.length };
   try {
@@ -122,39 +130,16 @@ export function mediaFacts(bytes: Buffer, mime: string): MediaFacts {
       if (chunk === "VP8X") { facts.width = 1 + bytes.readUIntLE(24, 3); facts.height = 1 + bytes.readUIntLE(27, 3); }
       else if (chunk === "VP8L") { const b = bytes.readUInt32LE(21); facts.width = 1 + (b & 0x3fff); facts.height = 1 + ((b >> 14) & 0x3fff); }
       else if (chunk === "VP8 ") { facts.width = bytes.readUInt16LE(26) & 0x3fff; facts.height = bytes.readUInt16LE(28) & 0x3fff; }
-    } else if (bytes.length > 12 && bytes.toString("ascii", 4, 8) === "ftyp") {
-      readMp4(bytes, 0, bytes.length, facts, 0);
+    } else if (facts.kind === "video" || (bytes.length > 12 && bytes.toString("ascii", 4, 8) === "ftyp")) {
+      const probe = probeVideo(bytes);
+      facts.probed = true;
+      facts.width = probe.width; facts.height = probe.height; facts.seconds = probe.seconds;
+      facts.codec = probe.codec; facts.codecTag = probe.codecTag; facts.framesPerSecond = probe.framesPerSecond;
     }
   } catch { /* a file we can't read is checked on words alone */ }
   if (facts.width !== null && (facts.width <= 0 || facts.width > 20_000)) facts.width = facts.height = null;
+  if (facts.height !== null && (facts.height <= 0 || facts.height > 20_000)) facts.width = facts.height = null;
   return facts;
-}
-
-const MP4_CONTAINERS = new Set(["moov", "trak", "mdia"]);
-function readMp4(bytes: Buffer, start: number, end: number, facts: MediaFacts, depth: number) {
-  let at = start;
-  while (at + 8 <= end && depth < 6) {
-    let size = bytes.readUInt32BE(at);
-    const type = bytes.toString("ascii", at + 4, at + 8);
-    let header = 8;
-    if (size === 1) { size = Number(bytes.readBigUInt64BE(at + 8)); header = 16; }
-    if (size === 0) size = end - at;
-    if (size < header || at + size > end) return;
-    const body = at + header;
-    if (type === "mvhd") {
-      const version = bytes[body]!;
-      const scale = version === 1 ? bytes.readUInt32BE(body + 20) : bytes.readUInt32BE(body + 12);
-      const duration = version === 1 ? Number(bytes.readBigUInt64BE(body + 24)) : bytes.readUInt32BE(body + 16);
-      if (scale > 0) facts.seconds = Math.round((duration / scale) * 10) / 10;
-    } else if (type === "tkhd") {
-      const version = bytes[body]!;
-      const offset = body + (version === 1 ? 88 : 76);
-      const width = bytes.readUInt32BE(offset) / 65536;
-      const height = bytes.readUInt32BE(offset + 4) / 65536;
-      if (width > 0 && height > 0 && facts.width === null) { facts.width = Math.round(width); facts.height = Math.round(height); }
-    } else if (MP4_CONTAINERS.has(type)) readMp4(bytes, body, at + size, facts, depth + 1);
-    at += size;
-  }
 }
 
 export function bytesOfDataUrl(dataUrl: unknown): { mime: string; bytes: Buffer } | null {
@@ -230,6 +215,66 @@ function addTo(list: AdCheckFinding[], finding: Omit<AdCheckFinding, "screens">,
   list.push({ ...finding, screens: [screen] });
 }
 
+/** A file may be shown up to twice its own size; stretched more, it looks blurred on the screen. */
+const MAX_STRETCH = 2;
+/** A video may run this much past the slot: players and exports round the length. */
+const SLOT_TOLERANCE_SECONDS = 0.5;
+
+/**
+ * What stops a video playing on a digital screen: a length over the screen's
+ * slot, an encoding the screens' Chromium player can't play, or a file whose
+ * length or encoding can't be read. Each is blocked, with a plain fix.
+ */
+function videoProblems(media: MediaFacts, screen: ScreenInfo, findings: AdCheckFinding[]): string[] {
+  const reasons: string[] = [];
+  const slot = screen.details.spotSeconds;
+  if (media.probed && (media.seconds === null || !media.codec)) {
+    reasons.push("the video couldn't be read");
+    addTo(findings, { id: "video-unreadable", level: "blocked", from: "screen", title: "We couldn't read this video", detail: "We couldn't read the video's length or how it was encoded, so the screens may not play it. Export it again as an H.264 MP4 and upload it." }, screen);
+  } else if (media.probed && media.codec && !PLAYABLE_CODECS.has(media.codec)) {
+    const name = codecName(media.codec);
+    reasons.push(`the video is encoded as ${name}, which screens can't play`);
+    addTo(findings, { id: `video-codec-${media.codec}`, level: "blocked", from: "screen", title: "Video format the screens can't play", detail: `Your video is encoded as ${name}, which the screens can't play. Export it again as an H.264 MP4 and upload it.` }, screen);
+  }
+  if (media.seconds !== null && media.seconds > slot + SLOT_TOLERANCE_SECONDS) {
+    reasons.push(`the video is ${media.seconds} seconds, longer than this screen's ${slot}-second slot`);
+    addTo(findings, { id: `video-long-${slot}`, level: "blocked", from: "screen", title: `Video longer than the ${slot}-second slot`, detail: `Your video is ${media.seconds} seconds and these screens show each ad for ${slot} seconds. Cut it to ${slot} seconds or less, or remove these screens.` }, screen);
+  }
+  return reasons;
+}
+
+/** The one line for a check where only the file stops the ad. */
+function fileSummary(blocked: number, total: number): string {
+  if (total === 1) return "This file can't play on this screen. Fix the file to send.";
+  if (blocked === total) return `This file can't play on any of the ${total} screens. Fix the file to send.`;
+  return blocked === 1
+    ? `This file can't play on 1 of ${total} screens. Fix the file, or remove that screen to send.`
+    : `This file can't play on ${blocked} of ${total} screens. Fix the file, or remove those screens to send.`;
+}
+
+/**
+ * The file's own problems, which no owner workflow can lift: refuses the ad
+ * with the first problem's plain fix. Run on the check before any waivers.
+ */
+export function refuseFileProblems(check: Pick<AdCheck, "findings">): void {
+  const problems = check.findings.filter((finding) => finding.level === "blocked" && finding.from === "screen");
+  if (!problems.length) return;
+  const first = problems[0]!;
+  const more = problems.length > 1 ? " Check the ad again to see the other problems." : "";
+  throw new GovernanceError(422, "AD_FILE_BLOCKED", `${first.detail}${more}`);
+}
+
+/** Each digital screen's slot length now, in seconds: what the ad is booked for and what its approval lets it play. */
+export async function slotSecondsOf(screenIds: string[]): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const id of screenIds) {
+    const listing = await recordStore().get<Listing>("listing", id);
+    const details = detailsOf(listing?.data);
+    if (!isPrinted(details) && Number.isFinite(details.spotSeconds) && details.spotSeconds > 0) out[id] = details.spotSeconds;
+  }
+  return out;
+}
+
 /**
  * Checks an ad against the picked screens. `text` is everything known about
  * what the ad says and shows: its name, its words and any text read from it.
@@ -241,6 +286,7 @@ export async function checkAd(input: { screens: string[]; text: string; media?: 
   for (const owner of new Set(screens.map((s) => s.ownerId))) rulesByOwner.set(owner, await rulesOf(owner));
 
   const blocked: AdCheck["blockedScreens"] = [];
+  const fileBlocked = new Set<string>();
   const findings: AdCheckFinding[] = [];
   const topicHits = new Map<TopicId, string[]>();
   for (const topic of TOPICS) { const hit = matchesOf(topic.pattern, text); if (hit.length) topicHits.set(topic.id, hit); }
@@ -268,6 +314,7 @@ export async function checkAd(input: { screens: string[]; text: string; media?: 
 
     // How it will look on this screen: its own resized version, if it has one.
     const media = input.screenMedia?.get(screen.id) ?? input.media;
+    const fileReasons: string[] = [];
     const target = parseResolution(screen.details.resolution);
     const shape = target ? target.width / target.height : screen.details.orientation === "portrait" ? 9 / 16 : screen.details.orientation === "landscape" ? 16 / 9 : null;
     if (media?.width && media.height && shape) {
@@ -275,11 +322,21 @@ export async function checkAd(input: { screens: string[]; text: string; media?: 
       const off = Math.abs(Math.log(adShape / shape));
       if ((adShape > 1) !== (shape > 1) && off > 0.2) addTo(findings, { id: "shape-turned", level: "fix", from: "screen", title: `${shape > 1 ? "Landscape" : "Portrait"} screens, ${adShape > 1 ? "landscape" : "portrait"} ad`, detail: `Your ad is ${media.width}×${media.height}. On these screens it shows small with wide empty bands. Make a ${shape > 1 ? "landscape" : "portrait"} version.` }, screen);
       else if (off > 0.15) addTo(findings, { id: "shape-off", level: "tip", from: "screen", title: "Different shape from the screen", detail: `Your ad is ${media.width}×${media.height}${target ? `; these screens are ${target.width}×${target.height}` : ""}. It shows with empty bands at the sides or top.` }, screen);
-      if (target && !isPrinted(screen.details) && media.width < target.width * 0.6 && media.height < target.height * 0.6)
+      // Stretched more than twice its size to fill the screen, it looks blurred: below the minimum, so it can't be sent.
+      if (target && !isPrinted(screen.details) && Math.min(target.width / media.width, target.height / media.height) > MAX_STRETCH) {
+        const what = media.kind === "video" ? "video" : media.kind === "image" ? "picture" : "file";
+        fileReasons.push(`the ${what} is ${media.width}×${media.height}, too small for this ${target.width}×${target.height} screen`);
+        addTo(findings, { id: `too-small-${target.width}x${target.height}`, level: "blocked", from: "screen", title: "Too small for the screen", detail: `Your ${what} is ${media.width}×${media.height} and these screens are ${target.width}×${target.height}. It would be stretched more than twice its size and look blurred. Send it at the screen's size, ${target.width}×${target.height}.` }, screen);
+      } else if (target && !isPrinted(screen.details) && media.width < target.width * 0.6 && media.height < target.height * 0.6)
         addTo(findings, { id: "too-small", level: "tip", from: "screen", title: "Smaller than the screen", detail: `Your ad is ${media.width}×${media.height} and these screens are ${target.width}×${target.height}, so it may look soft. Send it at the screen's size if you can.` }, screen);
     }
-    if (media?.kind === "video" && media.seconds && !isPrinted(screen.details) && media.seconds > screen.details.spotSeconds + 0.5)
-      addTo(findings, { id: `video-long-${screen.details.spotSeconds}`, level: "fix", from: "screen", title: `Video longer than the ${screen.details.spotSeconds}-second slot`, detail: `Your video is ${media.seconds} seconds and these screens show each ad for ${screen.details.spotSeconds} seconds, so the end is cut. Put the message in the first ${screen.details.spotSeconds} seconds.` }, screen);
+    if (media?.kind === "video" && !isPrinted(screen.details)) fileReasons.push(...videoProblems(media, screen, findings));
+    if (fileReasons.length) {
+      const entry = blocked.find((item) => item.id === screen.id);
+      if (entry) entry.reasons.push(...fileReasons);
+      else blocked.push({ id: screen.id, name: screen.name, owner: screen.owner, reasons: fileReasons });
+      fileBlocked.add(screen.id);
+    }
     if (media?.kind === "image" && isPrinted(screen.details) && media.width && screen.details.widthM && media.width / screen.details.widthM < 400)
       addTo(findings, { id: "print-low-res", level: "fix", from: "screen", title: "Too few pixels to print this big", detail: `Your picture is ${media.width} pixels wide for a ${screen.details.widthM} m board. Printers usually want at least 400 pixels for each metre of width, so send the full-size print file.` }, screen);
 
@@ -298,7 +355,11 @@ export async function checkAd(input: { screens: string[]; text: string; media?: 
   const order: Record<CheckLevel, number> = { blocked: 0, fix: 1, tip: 2 };
   findings.sort((a, b) => order[a.level] - order[b.level]);
   const fixes = findings.filter((f) => f.level === "fix").length;
-  const summary = blocked.length
+  // Owners' rules mean "remove the screen"; a file problem means "fix the file". The summary says which.
+  const ownerBlocked = blocked.some((screen) => !fileBlocked.has(screen.id) || findings.some((f) => f.level === "blocked" && f.from === "owner" && f.screens.some((s) => s.id === screen.id)));
+  const summary = blocked.length && !ownerBlocked
+    ? fileSummary(blocked.length, screens.length)
+    : blocked.length
     ? `${blocked.length === screens.length ? (screens.length === 1 ? "This screen doesn't" : `None of the ${screens.length} screens`) : `${blocked.length} of ${screens.length} screens ${blocked.length === 1 ? "doesn't" : "don't"}`} accept this ad. Remove ${blocked.length === 1 ? "it" : "them"} to send.`
     : fixes ? `Fits the screens, with ${fixes} ${fixes === 1 ? "thing" : "things"} to fix before approval.` : "Fits every screen you picked.";
   return { blockedScreens: blocked, findings, media: input.media ?? null, summary };

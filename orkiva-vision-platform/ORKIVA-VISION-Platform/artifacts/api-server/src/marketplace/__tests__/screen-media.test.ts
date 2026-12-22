@@ -7,6 +7,7 @@ import { setRecordStoreForTests } from "../records";
 import { listListings, publicMarketScreens, setListing } from "../commerce";
 import { bookableScreens } from "../submissions";
 import { addScreenMedia, getScreenMedia, parseRange, publicMediaFile, removeScreenMedia } from "../screen-media";
+import { mp4Bytes } from "./media-fixtures";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
 process.env["ORKIVA_REFERENCE_BUILD"] = "true";
@@ -23,7 +24,8 @@ const otherOwner = session({ sub: "usr-other", name: "Other Owner", role: "Publi
 const brand = session({ sub: "usr-advertiser", name: "Mara", role: "Campaign Manager", portal: "advertiser", organizationId: "org-northstar", organizationName: "Northstar Retail" });
 
 const jpeg = (tag = "photo") => `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(tag)]).toString("base64")}`;
-const mp4 = () => `data:video/mp4;base64,${Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom"), Buffer.alloc(200, 7)]).toString("base64")}`;
+const MP4 = mp4Bytes({ seconds: 12 });
+const mp4 = () => `data:video/mp4;base64,${MP4.toString("base64")}`;
 const idOf = (url: string) => url.split("/").pop()!;
 
 beforeEach(() => {
@@ -56,7 +58,7 @@ test("an owner adds photos and a video, and the marketplace shows them", async (
 
   const file = await publicMediaFile(idOf(added.videoUrl!));
   assert.equal(file.mimeType, "video/mp4");
-  assert.equal(file.bytes.length, 212);
+  assert.equal(file.bytes.length, MP4.length);
 });
 
 test("only the screen's owner can add or remove its pictures", async () => {

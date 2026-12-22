@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
 import type { Space } from '@/lib/market-client';
+import { currentApprovalMode, type ApprovalMode } from '@/lib/approval-authority';
 
 /**
  * One short menu per space. The nine old portals still decide what a person
@@ -27,12 +28,27 @@ export type SpaceNavItem = {
   more?: boolean;
 };
 
+const GOVERNMENT_NAME = { en: 'Government', ar: 'الجهة الحكومية', short: 'Government' };
+const VERIFICATION_NAME = { en: 'ORKIVA Verification', ar: 'التحقق من ORKIVA', short: 'Verification' };
+
+/** The reviewer's space name: "Government", or "ORKIVA Verification" while ORKIVA has switched government review off. */
+export function reviewerSpaceName(mode: ApprovalMode = currentApprovalMode()) {
+  return mode === 'orkiva' ? VERIFICATION_NAME : GOVERNMENT_NAME;
+}
+
 export const spaceNames: Record<Space, { en: string; ar: string; short: string }> = {
   brands: { en: 'Advertisers and agencies', ar: 'المعلنون والوكالات', short: 'Advertise' },
   owners: { en: 'Screen owners', ar: 'أصحاب الشاشات', short: 'My screens' },
-  government: { en: 'Government', ar: 'الجهة الحكومية', short: 'Government' },
+  // Read each time, so the name follows the approval-authority setting once it has loaded.
+  get government() { return reviewerSpaceName(); },
   team: { en: 'ORKIVA team', ar: 'فريق ORKIVA', short: 'ORKIVA team' },
 };
+
+/** While ORKIVA Verification is on, the team's reviewers get the reviewer's pages in their menu. */
+const verificationNavigation: SpaceNavItem[] = [
+  { href: '/approvals-queue', label: 'Ads to verify', labelAr: 'إعلانات بانتظار التحقق', shortAr: 'للتحقق', icon: ClipboardCheck, allowed: ['admin', 'compliance'] },
+  { href: '/emergency', label: 'Emergency messages', labelAr: 'رسائل الطوارئ', shortAr: 'الطوارئ', icon: Siren, allowed: ['admin', 'compliance'], more: true },
+];
 
 const HOME = '__home__';
 const buyers: PortalId[] = ['advertiser', 'agency', 'admin'];
@@ -93,8 +109,10 @@ export const sharedNavigation: SpaceNavItem[] = [
   { href: '/settings', label: 'Settings', labelAr: 'الإعدادات', icon: Settings2, more: true },
 ];
 
-export function navigationFor(space: Space, portal: PortalId, role: string, homePath: string): SpaceNavItem[] {
-  return [...spaceNavigation[space], ...sharedNavigation]
+export function navigationFor(space: Space, portal: PortalId, role: string, homePath: string, mode: ApprovalMode = currentApprovalMode()): SpaceNavItem[] {
+  const extra = space === 'team' && mode === 'orkiva' ? verificationNavigation : [];
+  const own = spaceNavigation[space];
+  return [...own.slice(0, 1), ...extra, ...own.slice(1), ...sharedNavigation]
     .filter((item) => (!item.allowed || item.allowed.includes(portal)) && (!item.roles || item.roles.includes(role)))
     .map((item) => (item.href === HOME ? { ...item, href: homePath } : item))
     .filter((item, index, items) => items.findIndex((other) => other.href === item.href) === index);

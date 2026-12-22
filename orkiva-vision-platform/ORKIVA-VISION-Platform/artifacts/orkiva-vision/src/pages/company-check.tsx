@@ -66,7 +66,7 @@ function MyCompanyCheckCard() {
   if (view.status === 'waiting' && !editing && view.check) {
     return <section className={card} data-testid="company-check">
       <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[15px]">{t('Company check')}</b><StatusPill status="waiting" /></div>
-      <p className="mt-1 text-[14px] text-muted-foreground">{tf("The ORKIVA team is checking {name}'s {document} {number}. You get an email when it's done, usually within one working day.", { name: view.check.legalName, document: view.check.country === 'AE' ? t('trade licence') : t('commercial registration'), number: view.check.number })}{view.required ? ` ${view.kind === 'brand' ? t("You can send ads once it's verified.") : t("You can take payouts once it's verified.")}` : ''}</p>
+      <p className="mt-1 text-[14px] text-muted-foreground">{tf("The ORKIVA team is checking {name}'s {document} {number}. You get an email when it's done.", { name: view.check.legalName, document: view.check.country === 'AE' ? t('trade licence') : t('commercial registration'), number: view.check.number })}{view.required ? ` ${view.kind === 'brand' ? t("You can send ads once it's verified.") : t("You can take payouts once it's verified.")}` : ''}</p>
       <Checks check={view.check} />
       <button className={`${quiet} mt-3`} onClick={() => setEditing(true)}>{t('Send it again')}</button>
     </section>;

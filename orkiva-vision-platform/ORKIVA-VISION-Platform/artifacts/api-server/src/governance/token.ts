@@ -35,6 +35,11 @@ export type ApprovalClaims = {
   utcOffsetMinutes?: number;
   /** Versions of the same ad resized for some screens. Each listed screen plays its version instead of the main file. */
   versions?: Array<{ creativeId: string; sha256: string; screens: string[] }>;
+  /**
+   * Seconds each screen shows the ad for, as booked: a picture stays up this long and a video is cut here.
+   * Absent on older approvals and for screens not listed: the player then uses its own defaults.
+   */
+  slotSeconds?: Record<string, number>;
   issuedBy: { name: string; organization: string };
   issuedAt: string;
 };
@@ -43,6 +48,40 @@ export type ApprovalClaims = {
 export function fileFor(claims: Pick<ApprovalClaims, "creativeId" | "creativeSha256" | "versions">, screenId: string): { creativeId: string; sha256: string } {
   const version = claims.versions?.find((v) => Array.isArray(v.screens) && v.screens.includes(screenId));
   return version ? { creativeId: version.creativeId, sha256: version.sha256 } : { creativeId: claims.creativeId, sha256: claims.creativeSha256 };
+}
+
+/** Slot lengths a screen may be booked for, in seconds. */
+export const SLOT_SECONDS_MIN = 1;
+export const SLOT_SECONDS_MAX = 300;
+
+/**
+ * The slot lengths that go into an approval: only screens in the approval, only whole seconds in range.
+ * Returns an object to spread into the claims, empty when there is nothing to carry.
+ */
+export function slotClaim(input: unknown, screenIds: string[]): Pick<ApprovalClaims, "slotSeconds"> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+  const out: Record<string, number> = {};
+  for (const id of screenIds) {
+    if (!Object.prototype.hasOwnProperty.call(input, id)) continue;
+    const value = (input as Record<string, unknown>)[id];
+    if (typeof value === "number" && Number.isInteger(value) && value >= SLOT_SECONDS_MIN && value <= SLOT_SECONDS_MAX) out[id] = value;
+  }
+  return Object.keys(out).length ? { slotSeconds: out } : {};
+}
+
+/** How long a screen shows this ad, in seconds, or null when the approval doesn't say (older approvals). */
+export function slotSecondsFor(claims: Pick<ApprovalClaims, "slotSeconds">, screenId: string): number | null {
+  const slots = claims.slotSeconds;
+  if (!slots || typeof slots !== "object" || !Object.prototype.hasOwnProperty.call(slots, screenId)) return null;
+  const value = slots[screenId];
+  return typeof value === "number" && Number.isFinite(value) && value >= SLOT_SECONDS_MIN && value <= SLOT_SECONDS_MAX ? value : null;
+}
+
+/** What the player does: a picture shows for its slot (10 s when none), a video is cut at its slot (60 s when none). */
+export const DEFAULT_IMAGE_SECONDS = 10;
+export const DEFAULT_VIDEO_MAX_SECONDS = 60;
+export function playSecondsFor(claims: Pick<ApprovalClaims, "slotSeconds">, screenId: string, isVideo: boolean): number {
+  return slotSecondsFor(claims, screenId) ?? (isVideo ? DEFAULT_VIDEO_MAX_SECONDS : DEFAULT_IMAGE_SECONDS);
 }
 
 /** JSON with sorted keys, so the same claims always produce the same bytes. */

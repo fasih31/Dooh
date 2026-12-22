@@ -20,6 +20,7 @@ import { brandRateFor, commissionSettings, governmentRateFor, ownerRateFor } fro
 import { audienceDays, audienceDayTotal, profileFor } from "./footfall";
 import { arabicOf, readArabicName, readArabicNames } from "./place-names";
 import { firePaid } from "./workflows";
+import { approvalMode } from "./approval-authority";
 import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type ListingAudience, type Reach } from "./audience";
 
 /**
@@ -641,7 +642,8 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
       subtotalAed: found.data.subtotalAed, serviceFeeAed: bill.serviceFeeAed, brandFeeRate, vatAed: bill.vatAed, totalAed: bill.totalAed,
       country: countryOr(found.data.country), currency: found.data.currency ?? "AED", vatRate,
       feeRate: (await commissionSettings()).ownerPercent / 100, issuedAt: issued.toISOString(), dueOn: new Date(dueMs).toISOString().slice(0, 10),
-      governmentShareRate: await governmentRateFor(countryOr(found.data.country)),
+      // While ORKIVA Verification reviews, no government reviews the ad, so no government share is charged.
+      ...await governmentShareOf(countryOr(found.data.country)),
       // A business brand that saved its VAT number gets a full tax invoice.
       ...await buyerFieldsFor(found.organizationId, countryOr(found.data.country)),
     },
@@ -653,10 +655,20 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
   return invoice;
 }
 
+/** The government's share on a new invoice, and who reviewed: none while ORKIVA Verification reviews. */
+async function governmentShareOf(country: Country): Promise<Pick<Invoice, "governmentShareRate" | "reviewAuthority">> {
+  const mode = await approvalMode();
+  return { governmentShareRate: mode === "orkiva" ? 0 : await governmentRateFor(country), reviewAuthority: mode };
+}
+
+/** A line as a brand sees it: never the screen owner's commission. */
+const brandLine = <L extends BookingLine>({ ownerFeeRate: _fee, ...line }: L) => line;
+
 export async function listBookings(session: SessionClaims) {
   const space = spaceOf(session);
   const all = await withLineArabic(await recordStore().list<Booking>("booking", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 }));
-  if (space === "brands" || space === "team") return all;
+  if (space === "brands") return all.map((row) => ({ ...row, data: { ...row.data, lines: row.data.lines.map(brandLine) } }));
+  if (space === "team") return all;
   if (space === "owners") {
     // Owners see bookings on their own screens, and only their own lines, once the brand's sign-off is done.
     return all
@@ -675,8 +687,10 @@ export type Invoice = {
   /** The standard owner commission when issued; each line's own ownerFeeRate wins. */
   feeRate: number;
   serviceFeeAed?: number; brandFeeRate?: number;
-  /** Share of ORKIVA's fees on this invoice that goes to the country's regulator, kept from when it was issued. */
+  /** Share of ORKIVA's fees on this invoice that goes to the country's regulator, kept from when it was issued. Only the ORKIVA team sees it. */
   governmentShareRate?: number;
+  /** Who reviewed ads when it was issued; "orkiva" invoices carry no government share. */
+  reviewAuthority?: "government" | "orkiva";
   /** Amounts are in this currency; older invoices are AED at 5% VAT. */
   country?: Country; currency?: string; vatRate?: number;
   issuedAt: string; dueOn: string;
@@ -698,10 +712,26 @@ export type Invoice = {
 const overdue = (row: StoredRecord<Invoice>, at = now()) => row.status === "due" && at.toISOString().slice(0, 10) > row.data.dueOn;
 const withState = (row: StoredRecord<Invoice>) => ({ ...row, overdue: overdue(row) });
 
+/**
+ * An invoice as a brand sees it. The government's share and ORKIVA's commission from the
+ * screen owners are between ORKIVA, the government and the owners, so they never reach a brand.
+ */
+export function invoiceForBrand<T extends StoredRecord<Invoice>>(row: T): T {
+  const { governmentShareRate: _share, feeRate: _fee, reviewAuthority: _who, ...data } = row.data;
+  return { ...row, data: { ...data, lines: row.data.lines.map(brandLine) } as unknown as Invoice };
+}
+
+/** Whether a brand can pay online here. Without a payment provider, invoices are paid by bank transfer. */
+export function paymentReady(): boolean {
+  if (process.env["ORKIVA_REFERENCE_BUILD"] === "true") return true;
+  return Boolean(process.env["PAYMENT_PROVIDER_URL"]?.trim() && process.env["PAYMENT_PROVIDER_API_KEY"]?.trim());
+}
+
 export async function listInvoices(session: SessionClaims) {
   const space = spaceOf(session);
   if (space !== "brands" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Invoices are for brands and the ORKIVA team");
-  return (await withLineArabic(await recordStore().list<Invoice>("invoice", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 }))).map(withState);
+  const rows = (await withLineArabic(await recordStore().list<Invoice>("invoice", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 }))).map(withState);
+  return space === "brands" ? rows.map(invoiceForBrand) : rows;
 }
 
 export async function payInvoice(session: SessionClaims, id: string) {
@@ -734,7 +764,7 @@ async function payInvoiceNow(session: SessionClaims, id: string) {
   await installsPaid(paid.data.submissionId);
   await notifyPayment(paid);
   await firePaid(paid);
-  return withState(paid);
+  return invoiceForBrand(withState(paid));
 }
 
 /** Paid: tell the booked screens to fetch their playlist again, so the ad starts now. */

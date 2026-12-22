@@ -134,12 +134,12 @@ export async function forecastFor(session: SessionClaims, input: Record<string, 
   const estimated = screens.filter((row) => row.source === "estimate").length;
   if (estimated) {
     notes.push(screens.length === 1
-      ? "The screen has no counter or owner figure yet, so its views are ORKIVA estimates from the kind of place. The range is wider for it."
+      ? "The screen has no figure from its owner, so its views are ORKIVA estimates from the kind of place. The range is wider for it."
       : estimated === screens.length
-        ? "None of the screens has a counter or owner figure yet, so their views are ORKIVA estimates from the kind of place. The range is wider for them."
+        ? "None of the screens has a figure from its owner, so their views are ORKIVA estimates from the kind of place. The range is wider for them."
         : estimated === 1
-          ? `1 of ${screens.length} screens has no counter or owner figure yet, so its views are ORKIVA estimates from the kind of place. The range is wider for it.`
-          : `${estimated} of ${screens.length} screens have no counter or owner figure yet, so their views are ORKIVA estimates from the kind of place. The range is wider for them.`);
+          ? `1 of ${screens.length} screens has no figure from its owner, so its views are ORKIVA estimates from the kind of place. The range is wider for it.`
+          : `${estimated} of ${screens.length} screens have no figure from their owner, so their views are ORKIVA estimates from the kind of place. The range is wider for them.`);
   }
   const learned = screens.filter((row) => row.pastDelivery !== null).length;
   if (learned) {

@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { requireRoles, requireSession } from "../auth/session";
+import { requireRoles, requireSession, type SessionClaims } from "../auth/session";
 import { logger } from "../lib/logger";
 import { governanceStore } from "../governance/store";
 import { connectedScreens } from "../governance/events";
@@ -11,16 +11,20 @@ import {
   SCREEN_OWNER_ROLES,
   approvalView,
   canSeeAllScreens,
-  issueApproval,
+  issueDirectApproval,
   listScreensFor,
-  pullApproval,
+  pullApprovalAsReviewer,
   registerScreen,
+  reviewScope,
   reviewPermit,
   updatePermit,
   uploadCreative,
   verifyWholeLedger,
 } from "../governance/service";
 import { permitFileFor, permitsToCheck, readPermitDetails } from "../governance/permits";
+import { canReview, refuseDisabledReviewer } from "../marketplace/approval-authority";
+import { recordStore } from "../marketplace/records";
+import { countryOr } from "../marketplace/countries";
 
 /** Regulator console and screen-owner registration: /api/governance/... */
 const router: IRouter = Router();
@@ -33,6 +37,15 @@ function fail(res: Response, error: unknown) {
 
 const body = (req: Request): Record<string, unknown> => (req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {});
 const isRegulator = (role: string) => role === "Regulator";
+
+// While ORKIVA has switched government review off, a government reviewer is refused everywhere here.
+router.use("/governance", refuseDisabledReviewer);
+
+/** What a government reviewer may see: screens in its countries. ORKIVA staff see every screen; others their own. */
+async function visibleScreenIds(session: SessionClaims): Promise<Set<string> | null> {
+  if (canSeeAllScreens(session)) return null;
+  return new Set((await listScreensFor(session, false)).map((s) => s.id));
+}
 
 router.get("/governance/overview", async (req, res) => {
   const session = requireRoles(req, res, [...OBSERVER_ROLES, ...SCREEN_OWNER_ROLES]);
@@ -48,7 +61,7 @@ router.get("/governance/overview", async (req, res) => {
     const live = connectedScreens();
     const key = signingKey();
     res.json({
-      viewer: { role: session.role, organizationName: session.organizationName, canApprove: isRegulator(session.role), seesAllScreens: seeAll },
+      viewer: { role: session.role, organizationName: session.organizationName, canApprove: await canReview(session), seesAllScreens: seeAll },
       signingKey: { alg: "Ed25519", kid: key.kid, temporary: key.ephemeral },
       screens: screens.map((s) => {
         const file = files.get(s.id);
@@ -78,7 +91,8 @@ router.post("/governance/screens/:id/permit", async (req, res) => {
 });
 
 router.post("/governance/screens/:id/permit-review", async (req, res) => {
-  const session = requireRoles(req, res, [...REGULATOR_ROLES]);
+  // The government reviewer, or ORKIVA Verification while it is switched on: reviewPermit checks.
+  const session = requireSession(req, res);
   if (!session) return;
   try { res.json(await reviewPermit(session, String(req.params.id), body(req))); } catch (error) { fail(res, error); }
 });
@@ -91,7 +105,7 @@ router.post("/governance/permit-read", async (req, res) => {
 });
 
 router.get("/governance/permits", async (req, res) => {
-  const session = requireRoles(req, res, [...REGULATOR_ROLES]);
+  const session = requireSession(req, res);
   if (!session) return;
   try { res.json(await permitsToCheck(session)); } catch (error) { fail(res, error); }
 });
@@ -117,18 +131,29 @@ router.get("/governance/creatives", async (req, res) => {
   const session = requireRoles(req, res, [...OBSERVER_ROLES]);
   if (!session) return;
   try {
-    // Regulators and ORKIVA staff see every creative; anyone else in an observer role sees only their own company's.
-    const scope = canSeeAllScreens(session) ? undefined : session.organizationId;
-    res.json({ creatives: await governanceStore().listCreatives(scope) });
+    // ORKIVA staff see every creative. A government office sees its own files and those approved for
+    // screens in its countries; anyone else in an observer role sees only their own company's.
+    if (canSeeAllScreens(session)) return void res.json({ creatives: await governanceStore().listCreatives() });
+    if (!isRegulator(session.role)) return void res.json({ creatives: await governanceStore().listCreatives(session.organizationId) });
+    const ids = (await visibleScreenIds(session)) ?? new Set<string>();
+    const approved = new Set<string>();
+    for (const approval of await governanceStore().listApprovals())
+      if (approval.claims.screens.some((id) => ids.has(id))) {
+        approved.add(approval.claims.creativeId);
+        for (const version of approval.claims.versions ?? []) approved.add(version.creativeId);
+      }
+    const creatives = (await governanceStore().listCreatives()).filter((c) => c.organizationId === session.organizationId || approved.has(c.id));
+    res.json({ creatives });
   } catch (error) {
     fail(res, error);
   }
 });
 
 router.post("/governance/creatives", async (req, res) => {
-  const session = requireRoles(req, res, [...REGULATOR_ROLES]);
+  const session = requireSession(req, res);
   if (!session) return;
   try {
+    if (!(await canReview(session))) return void res.status(403).json({ error: "Only the reviewer uploads public notices here", code: "ROLE_FORBIDDEN" });
     res.status(201).json(await uploadCreative(session, body(req)));
   } catch (error) {
     fail(res, error);
@@ -136,20 +161,21 @@ router.post("/governance/creatives", async (req, res) => {
 });
 
 router.post("/governance/approvals", async (req, res) => {
-  const session = requireRoles(req, res, [...REGULATOR_ROLES]);
+  const session = requireSession(req, res);
   if (!session) return;
   try {
-    res.status(201).json(approvalView(await issueApproval(session, body(req))));
+    // Only the reviewer's own public notices, on screens in its countries. Booked ads are decided from the queue.
+    res.status(201).json(approvalView(await issueDirectApproval(session, body(req))));
   } catch (error) {
     fail(res, error);
   }
 });
 
 router.post("/governance/approvals/:tid/pull", async (req, res) => {
-  const session = requireRoles(req, res, [...REGULATOR_ROLES]);
+  const session = requireSession(req, res);
   if (!session) return;
   try {
-    const result = await pullApproval(session, String(req.params["tid"] ?? ""), body(req)["reason"]);
+    const result = await pullApprovalAsReviewer(session, String(req.params["tid"] ?? ""), body(req)["reason"]);
     res.json({ approval: approvalView(result.approval), screensNotifiedNow: result.screensNotifiedNow });
   } catch (error) {
     fail(res, error);
@@ -160,9 +186,9 @@ router.get("/governance/ledger", async (req, res) => {
   const session = requireRoles(req, res, [...OBSERVER_ROLES, ...SCREEN_OWNER_ROLES]);
   if (!session) return;
   try {
-    const seeAll = canSeeAllScreens(session);
     const screenId = typeof req.query["screenId"] === "string" ? req.query["screenId"] : undefined;
-    const ownIds = seeAll ? null : new Set((await listScreensFor(session, false)).map((s) => s.id));
+    // A government office reads the record of its own countries' screens only.
+    const ownIds = await visibleScreenIds(session);
     if (screenId && ownIds && !ownIds.has(screenId)) return res.status(404).json({ error: "Screen not found", code: "SCREEN_NOT_FOUND" });
     const limit = Math.min(Math.max(Number(req.query["limit"]) || 100, 1), 500);
     let entries = await governanceStore().listLedger({ screenId, limit: ownIds && !screenId ? 2_000 : limit, order: "desc" });
@@ -174,6 +200,7 @@ router.get("/governance/ledger", async (req, res) => {
 });
 
 router.post("/governance/ledger/verify", async (req, res) => {
+  // Checks the chain's hashes and returns only a yes or no with counts, never entries, so every observer may run it.
   const session = requireRoles(req, res, [...OBSERVER_ROLES]);
   if (!session) return;
   try {
@@ -186,12 +213,36 @@ router.post("/governance/ledger/verify", async (req, res) => {
 router.get("/governance/actions", async (req, res) => {
   const session = requireSession(req, res);
   if (!session) return;
-  if (!canSeeAllScreens(session)) return res.status(403).json({ error: "Only the regulator and ORKIVA staff can see this", code: "ROLE_FORBIDDEN" });
+  const regulator = isRegulator(session.role);
+  if (!canSeeAllScreens(session) && !regulator) return res.status(403).json({ error: "Only the regulator and ORKIVA staff can see this", code: "ROLE_FORBIDDEN" });
   try {
-    return res.json({ actions: await governanceStore().listActions(200) });
+    if (!regulator) return res.json({ actions: await governanceStore().listActions(200) });
+    return res.json({ actions: await actionsForOffice(session) });
   } catch (error) {
     return fail(res, error);
   }
 });
+
+/**
+ * The audit record a government office may read: actions on screens in its countries, on approvals
+ * for those screens, on ads and emergency messages for its countries, and its own people's actions.
+ */
+async function actionsForOffice(session: SessionClaims) {
+  const store = governanceStore();
+  const scope = await reviewScope(session);
+  const countries = scope === "all" ? null : new Set(scope);
+  const screens = (await visibleScreenIds(session)) ?? new Set<string>();
+  const subjects = new Set<string>(screens);
+  for (const approval of await store.listApprovals())
+    if (approval.claims.screens.some((id) => screens.has(id))) subjects.add(approval.tid);
+  for (const row of await recordStore().list<{ country?: unknown }>("submission", { limit: "all" }))
+    if (!countries || countries.has(countryOr(row.data.country))) subjects.add(row.id);
+  for (const row of await recordStore().list<{ claims?: { screens?: string[] } }>("alert", { limit: 500 }))
+    if ((row.data.claims?.screens ?? []).some((id) => screens.has(id))) subjects.add(row.id);
+  const ownSuffix = `(${session.organizationName})`;
+  return (await store.listActions(2_000))
+    .filter((action) => subjects.has(action.subject) || action.actorName.endsWith(ownSuffix))
+    .slice(0, 200);
+}
 
 export default router;

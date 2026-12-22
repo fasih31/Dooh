@@ -43,6 +43,8 @@ import { SiteChat } from "@/components/site-chat";
 import { navigationFor, spaceNames } from "@/components/space-nav";
 import { SectionFrame } from "@/components/section-shell";
 import { spaceOf } from "@/lib/market-client";
+import { BrandMark } from "@/components/brand-mark";
+import { useApprovalAuthority } from "@/lib/approval-authority";
 
 type NavItem = {
   more?: boolean;
@@ -83,14 +85,8 @@ const workspaceManagerRoles = new Set([
 
 function Logo({ href }: { href: string }) {
   return (
-    <Link href={href} className="flex min-h-10 items-center gap-2.5">
-      <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground">
-        <span className="absolute h-4 w-4 rounded-full border border-current" />
-        <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      </span>
-      <span className="text-[15px] font-semibold tracking-[-.02em] text-sidebar-foreground">
-        Orkiva <span className="font-normal text-sidebar-foreground/50">Vision</span>
-      </span>
+    <Link href={href} className="flex min-h-10 items-center">
+      <BrandMark markClassName="bg-sidebar-primary text-sidebar-primary-foreground" textClassName="text-sidebar-foreground" subClassName="text-sidebar-foreground/50" />
     </Link>
   );
 }
@@ -141,9 +137,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const space = session ? spaceOf(session) : "brands";
   const spaceLabel = language === "ar" ? spaceNames[space].ar : spaceNames[space].en;
   const [askOpen, setAskOpen] = useState(false);
+  const { mode } = useApprovalAuthority();
   const nav = useMemo<NavItem[]>(() => {
     if (!portal || !session) return [];
-    return navigationFor(space, portal, session.role, session.homePath).map((item) => ({
+    return navigationFor(space, portal, session.role, session.homePath, mode).map((item) => ({
       href: item.href,
       label: language === "ar" ? item.labelAr : item.label,
       short: language === "ar" ? item.shortAr : item.short,
@@ -151,7 +148,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
       exact: item.exact,
       more: item.more,
     }));
-  }, [portal, session, space, language]);
+  }, [portal, session, space, language, mode]);
   const rtl = language === "ar";
   const closeAsk = useCallback(() => setAskOpen(false), []);
   const isPlatformOwner = portal === "admin";

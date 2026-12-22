@@ -113,9 +113,9 @@ function PlanCard({ option, selected, onSelect }: { option: PlanOption; selected
     <div className="flex items-center justify-between"><div className="text-[13px] font-semibold">{option.label}</div>{selected && <Check size={15} className="text-primary" />}</div>
     <div className="mt-4 grid grid-cols-2 gap-3">
       <Stat label={t('Spend')} value={aed(option.totalSpendAed)} />
-      <Stat label={t('Impressions')} value={compact(option.impressions)} />
-      <Stat label={t('People reached')} value={`${compact(option.reachLow)} – ${compact(option.reachHigh)}`} />
-      <Stat label={t('Average CPM')} value={`AED ${option.averageCpm}`} />
+      <Stat label={t('Estimated views')} value={compact(option.impressions)} />
+      <Stat label={t('Estimated people reached')} value={`${compact(option.reachLow)} – ${compact(option.reachHigh)}`} />
+      <Stat label={t('Average per 1,000 estimated views')} value={`AED ${option.averageCpm}`} />
       <Stat label={t('Screens')} value={String(option.lines.length)} />
       <Stat label={t('Earliest start')} value={option.earliestStart ?? tf('{n} working days', { n: option.permitLeadDays })} />
     </div>

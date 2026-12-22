@@ -2,6 +2,7 @@ import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { COUNTRIES, COUNTRY_IN_TEXT, isCountry, type Country } from "./countries";
 import { regulatorCountries } from "./regulators";
+import { approvalMode } from "./approval-authority";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
 
@@ -83,7 +84,10 @@ export async function commissionSettings(): Promise<CommissionSettings> {
   return { ...base, ...found.data, deals: found.data.deals ?? [], governmentPercent: { ...base.governmentPercent, ...(found.data.governmentPercent ?? {}) } };
 }
 
-/** The share of ORKIVA's fees that goes to this country's regulator, as a fraction. */
+/**
+ * The share of ORKIVA's fees that goes to this country's regulator, as a fraction, as the team set it.
+ * Invoices issued while ORKIVA Verification reviews charge none; commerce.ts decides that.
+ */
 export async function governmentRateFor(country: Country, settings?: CommissionSettings): Promise<number> {
   const current = settings ?? await commissionSettings();
   return (current.governmentPercent[country] ?? 0) / 100;
@@ -121,7 +125,8 @@ export async function brandRateFor(organizationId: string, settings?: Commission
 export async function commissionFor(session: SessionClaims) {
   const settings = await commissionSettings();
   const space = spaceOf(session);
-  if (space === "team") return settings;
+  // While ORKIVA Verification reviews, new invoices carry no government share (see commerce.ts confirmBooking).
+  if (space === "team") return { ...settings, governmentShareCharged: (await approvalMode()) === "government" };
   if (space === "owners") {
     const deal = settings.deals.find((row) => row.kind === "owner" && row.organizationId === session.organizationId);
     return { ownerPercent: deal?.percent ?? settings.ownerPercent, ownDeal: Boolean(deal) };

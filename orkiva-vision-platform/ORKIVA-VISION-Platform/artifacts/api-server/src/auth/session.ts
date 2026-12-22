@@ -405,29 +405,6 @@ export function createReferenceRegistration(input: { name: string; email: string
   return createSession(identity);
 }
 
-/** Register an identity asserted by the commissioned enterprise IdP. */
-export function createOidcIdentity(input: { sub: string; email: string; name: string }) {
-  const name = input.name.trim() || input.email;
-  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "OR";
-  const identity: DemoIdentity = {
-    sub: `oidc-${input.sub}`,
-    email: input.email.trim().toLowerCase(),
-    password: "",
-    name,
-    initials,
-    role: "Super Admin",
-    portal: "admin",
-    organizationId: "org-orkiva",
-    organizationName: "ORKIVA",
-    homePath: "/app/admin",
-    perspectives: [
-      { id: "admin-super-admin", label: "Platform administration", role: "Super Admin", portal: "admin", homePath: "/app/admin", profile: "Administrator", organizationId: "org-orkiva", organizationName: "ORKIVA" },
-    ],
-  };
-  registeredIdentities.set(identity.sub, identity);
-  return identity;
-}
-
 export const demoPassword = DEMO_PASSWORD;
 
 /** Home page for a portal, the same rule the database sessions use. */

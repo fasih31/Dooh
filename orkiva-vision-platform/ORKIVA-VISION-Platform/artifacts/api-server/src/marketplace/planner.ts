@@ -316,7 +316,7 @@ function scoreScreen(screen: Bookable, ask: PlannerAsk, maxViews: number) {
 
 function describe(screen: Bookable, matched: NearbyTag[]): string {
   const where = matched.slice(0, 3).map((tag) => nearbyLabel(tag).toLowerCase());
-  const people = screen.dailyViews ? `about ${screen.dailyViews.toLocaleString("en-US")} people a day` : null;
+  const people = screen.dailyViews ? `about ${screen.dailyViews.toLocaleString("en-US")} people a day (estimate)` : null;
   return [where.length ? `Near ${where.join(", ")}` : null, people].filter(Boolean).join(" · ");
 }
 

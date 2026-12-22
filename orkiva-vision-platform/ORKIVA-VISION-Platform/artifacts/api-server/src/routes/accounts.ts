@@ -5,8 +5,9 @@ import { createHash } from "node:crypto";
 import {
   AccountError, finishPasswordLink, finishSignup, inviteMember, normalizeEmail,
   acceptCurrentTerms, exportAccountData, privacySettings, setMarketingEmails, requestAccountDeletion, resendSignup, setSignInCode, startPasswordReset, startSignup,
-  teamOf,
+  teamOf, setAccountSuspended, setSignInPolicy, signInPolicy, type CodeChallenge,
 } from "../auth/accounts";
+import { spaceOf } from "../marketplace/spaces";
 import { effectiveRoleOf, requireSession, revokeOtherSessionsFor } from "../auth/session";
 import { listSecurityEvents } from "../security/events";
 import { emailHealth } from "../email/mailer";
@@ -47,6 +48,15 @@ function fail(res: Response, error: unknown) {
   logger.error({ err: error, event: "auth.account.error", requestId: res.req?.id }, "Account request failed");
   return res.status(500).json({ error: "Something went wrong on our side. Try again in a minute.", code: "INTERNAL_ERROR" });
 }
+
+/** After a password link: a session, or the emailed code step first (staff, reviewers, or where codes are on). */
+function sendIssued(res: Response, result: { token: string } | CodeChallenge) {
+  if ("challenge" in result)
+    return res.status(202).json({ code: "CODE_REQUIRED", challenge: result.challenge, message: "Your password is saved. We emailed you a 6-digit code. Enter it to finish signing in." });
+  return res.json(result);
+}
+
+const isSuperAdmin = (session: { role: string }) => session.role === "Super Admin";
 
 const signupEnabled = () => process.env["ORKIVA_SIGNUP_ENABLED"] !== "false";
 const CHECK_INBOX = "Check your inbox. If the address can be used, we've sent an email with the next step.";
@@ -100,14 +110,14 @@ router.post("/auth/password/forgot", requireHumanCheck("forgot"), async (req, re
 router.post("/auth/password/reset", async (req, res) => {
   if (overLimit(`reset:ip:${ipOf(req)}`, 30, 15 * 60_000)) return limited(res, 15);
   try {
-    return res.json(await finishPasswordLink(req.body ?? {}, "reset"));
+    return sendIssued(res, await finishPasswordLink(req.body ?? {}, "reset"));
   } catch (error) { return fail(res, error); }
 });
 
 router.post("/auth/invitations/accept", async (req, res) => {
   if (overLimit(`accept:ip:${ipOf(req)}`, 30, 15 * 60_000)) return limited(res, 15);
   try {
-    return res.json(await finishPasswordLink(req.body ?? {}, "invite"));
+    return sendIssued(res, await finishPasswordLink(req.body ?? {}, "invite"));
   } catch (error) { return fail(res, error); }
 });
 
@@ -136,6 +146,38 @@ router.get("/auth/team", async (req, res) => {
   if (!session) return;
   try { return res.json({ members: await teamOf(session) }); } catch (error) { return fail(res, error); }
 });
+
+// ------------------------------------------------------------------ ORKIVA's sign-in rule and suspending accounts (team only)
+
+/** Whether every account must confirm sign-ins with an emailed code. The ORKIVA team can read it; a Super Admin changes it. */
+router.get("/auth/signin-policy", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (spaceOf(session) !== "team") return res.status(403).json({ error: "Only the ORKIVA team can see this setting.", code: "ROLE_FORBIDDEN" });
+  try { return res.json({ policy: await signInPolicy() }); } catch (error) { return fail(res, error); }
+});
+
+router.put("/auth/signin-policy", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (spaceOf(session) !== "team" || !isSuperAdmin(session))
+    return res.status(403).json({ error: "Only an ORKIVA Super Admin can change this setting.", code: "ROLE_FORBIDDEN" });
+  if (typeof req.body?.everyone !== "boolean") return res.status(400).json({ error: "Say whether every account needs sign-in codes.", code: "INVALID_REQUEST" });
+  if (overLimit(`policy:${session.sub}`, 20, HOUR)) return limited(res, 60);
+  try { return res.json({ policy: await setSignInPolicy(session, req.body.everyone) }); } catch (error) { return fail(res, error); }
+});
+
+/** Suspends an account (by accountId or email) and signs it out everywhere, or lifts the suspension. Super Admin only. */
+for (const [path, suspended] of [["/admin/accounts/suspend", true], ["/admin/accounts/reactivate", false]] as const) {
+  router.post(path, async (req, res) => {
+    const session = requireSession(req, res);
+    if (!session) return;
+    if (spaceOf(session) !== "team" || !isSuperAdmin(session))
+      return res.status(403).json({ error: "Only an ORKIVA Super Admin can suspend or reactivate accounts.", code: "ROLE_FORBIDDEN" });
+    if (overLimit(`suspend:${session.sub}`, 60, HOUR)) return limited(res, 60);
+    try { return res.json({ account: await setAccountSuspended(session, req.body ?? {}, suspended) }); } catch (error) { return fail(res, error); }
+  });
+}
 
 // ------------------------------------------------------------------ privacy and security (UAE PDPL rights, account protection)
 

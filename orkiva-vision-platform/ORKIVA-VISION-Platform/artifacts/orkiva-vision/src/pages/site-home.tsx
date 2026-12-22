@@ -19,7 +19,6 @@ import {
   Sparkles,
   TrainFront,
   TrendingUp,
-  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -78,7 +77,6 @@ function usePublicSites() {
   return sites;
 }
 
-const compact = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M` : n >= 1000 ? `${Math.round(n / 1000).toLocaleString("en-GB")}k` : Math.round(n).toString());
 
 function Words({ text }: { text: string }) {
   return (
@@ -113,7 +111,6 @@ function Hero({ sites }: { sites: HomeSite[] }) {
   const [focused, setFocused] = useState(false);
   const ideasLong = useMemo(() => IDEAS_LONG.map((idea) => t(idea)), []);
   const typed = useTypedPlaceholder(ideasLong, !text && !focused, t("What are you advertising, who for, and your budget?"));
-  const views = sites.reduce((sum, site) => sum + (site.dailyViews ?? 0), 0);
   // Keep their words for after sign-up: the brand home opens with them in the box.
   const go = (words: string) => {
     try { if (words.trim()) localStorage.setItem("orkiva.ask", words.trim().slice(0, 2000)); } catch { /* private mode */ }
@@ -131,7 +128,7 @@ function Hero({ sites }: { sites: HomeSite[] }) {
             {t(sites.length ? `${sites.length} screens open for booking` : `Screens across ${siteCountryName}`)}
           </span>
           <h1 id="home-heading"><Words text={t("Your ad on city screens.")} /></h1>
-          <p className="hm-hero-line ox-rise" style={{ "--d": "380ms" } as CSSProperties}>{t(`Digital billboard advertising in ${siteCountryName}. Tell us who to reach, and AI picks the screens in malls, on roads, in metros and at airports.`)}</p>
+          <p className="hm-hero-line ox-rise" style={{ "--d": "380ms" } as CSSProperties}>{t(`Digital billboard advertising in ${siteCountryName}. Tell us what you sell, where, and your budget, and AI suggests screens in malls, on roads, in metros and at airports.`)}</p>
           <form className="hm-ask ox-rise" style={{ "--d": "520ms" } as CSSProperties} onSubmit={(e) => { e.preventDefault(); go(text); }}>
             <Sparkles size={18} className="hm-ask-icon" aria-hidden />
             <textarea
@@ -155,7 +152,7 @@ function Hero({ sites }: { sites: HomeSite[] }) {
             <Link className="hm-btn-glass" href={lh("/create-account?as=publisher")} data-testid="home-list-screens">{t("List your screens")}</Link>
           </div>
         </div>
-        <HeroCards views={views} />
+        <HeroCards />
       </div>
     </section>
   );
@@ -164,19 +161,18 @@ function Hero({ sites }: { sites: HomeSite[] }) {
 /* ---------- numbers under the hero ---------- */
 
 function Stats({ sites }: { sites: HomeSite[] }) {
-  const people = sites.reduce((sum, site) => sum + (site.dailyViews ?? 0), 0);
   const cities = new Set(sites.map((site) => cityOf(site) ?? site.location)).size;
   const cells: Array<[LucideIcon, ReactNode, string, string]> = sites.length
     ? [
         [Building2, <CountUp value={sites.length} />, "screens open now", "violet"],
-        [Users, people ? <CountUp value={people} format={compact} /> : "–", "people pass them a day", "teal"],
+        [Building2, "1 day", "shortest booking", "teal"],
         [MapPin, <CountUp value={cities} />, cities === 1 ? "city" : "cities", "amber"],
         [Wallet, "0", "to pay if refused", "pink"],
       ]
     : [
         [Sparkles, "2 min", "to plan and price", "violet"],
         [Building2, "1 day", "shortest booking", "teal"],
-        SITE_COUNTRY ? [MapPin, "24/7", "emergency messages", "amber"] : [MapPin, "2", "countries", "amber"],
+        SITE_COUNTRY ? [MapPin, "24/7", "emergency messages", "amber"] : [MapPin, "3", "countries", "amber"],
         [Wallet, "0", "to pay if refused", "pink"],
       ];
   return (
@@ -254,7 +250,7 @@ function ScreenCard({ site }: { site: HomeSite }) {
         <b>{placeName(site.name, site.nameAr)}</b>
         <small><MapPin size={12} /> {siteLang() === "ar" && site.addressAr ? site.addressAr : placeList([site.building, placeName(site.location, site.locationAr)].filter((part): part is string => Boolean(part)))}</small>
         <span className="hm-card-facts">
-          <span><Users size={13} /> {t(site.dailyViews ? `${compact(site.dailyViews)} a day` : placeName(site.venue, site.venueAr))}</span>
+          <span><Building2 size={13} /> {placeName(site.venue, site.venueAr)}</span>
           {site.size && <span><Maximize2 size={13} /> {t(site.size)}</span>}
         </span>
         <span className="hm-card-cta">{t("See dates and price")} <ArrowRight size={14} /></span>
@@ -268,8 +264,6 @@ function PopularScreens({ sites }: { sites: HomeSite[] }) {
   const shown = useMemo(
     () => sites
       .filter((site) => tab === "All" || cityOf(site) === tab)
-      .slice()
-      .sort((a, b) => (b.dailyViews ?? 0) - (a.dailyViews ?? 0))
       .slice(0, 8),
     [sites, tab],
   );
@@ -322,7 +316,7 @@ function Network({ sites }: { sites: HomeSite[] }) {
         </div>
         <div className="hm-network-side">
           <span className="sx-eyebrow">{t("The network")}</span>
-          <h2 id="network-heading">{t(SITE_COUNTRY === "SA" ? "Screens across Saudi Arabia." : SITE_COUNTRY === "AE" ? "Screens across the UAE." : "One booking. Two countries.")}</h2>
+          <h2 id="network-heading">{t(SITE_COUNTRY === "SA" ? "Screens across Saudi Arabia." : SITE_COUNTRY === "AE" ? "Screens across the UAE." : "Screens across the UAE and Saudi Arabia.")}</h2>
           <ul className="hm-city-list">
             {rows.map(([name, n, country]) => (
               <li key={name}>
@@ -344,9 +338,9 @@ function Network({ sites }: { sites: HomeSite[] }) {
 /* ---------- how it works ---------- */
 
 const HOW: Array<[LucideIcon, string, string]> = [
-  [Sparkles, "Say who to reach", "Age, city and budget."],
+  [Sparkles, "Say what you sell", "Where, and your budget."],
   [MapPin, "Pick screens and dates", "See each screen and the full price."],
-  [BadgeCheck, "Approved, paid, playing", "Pay once the government says yes."],
+  [BadgeCheck, "Approved, paid, playing", "Pay once the reviewing authority approves."],
 ];
 
 function HowItWorks() {
@@ -450,8 +444,8 @@ function Government({ sites }: { sites: HomeSite[] }) {
             <li><b>0</b><span>{t("middlemen between brand and owner")}</span></li>
           </ul>
           <div className="hm-hero-actions">
-            {SITE_COUNTRY !== "SA" && <Link className="pg-button sx-btn hm-btn-light" href={lh("/government/uae")} data-testid="home-government-uae">{t("UAE pitch")} <ArrowRight size={15} /></Link>}
-            {SITE_COUNTRY !== "AE" && <Link className={SITE_COUNTRY === "SA" ? "pg-button sx-btn hm-btn-light" : "hm-btn-glass"} href={lh("/government/saudi")} data-testid="home-government-saudi">{t("Saudi Arabia pitch")}{SITE_COUNTRY === "SA" && <> <ArrowRight size={15} /></>}</Link>}
+            {SITE_COUNTRY !== "SA" && <Link className="pg-button sx-btn hm-btn-light" href={lh("/government/uae")} data-testid="home-government-uae">{t("For the UAE government")} <ArrowRight size={15} /></Link>}
+            {SITE_COUNTRY !== "AE" && <Link className={SITE_COUNTRY === "SA" ? "pg-button sx-btn hm-btn-light" : "hm-btn-glass"} href={lh("/government/saudi")} data-testid="home-government-saudi">{t("For Saudi Arabia")}{SITE_COUNTRY === "SA" && <> <ArrowRight size={15} /></>}</Link>}
           </div>
         </div>
         <ControlRoom country={SITE_COUNTRY ?? "AE"} pins={pins} compact />
@@ -463,9 +457,9 @@ function Government({ sites }: { sites: HomeSite[] }) {
 /* ---------- questions ---------- */
 
 const FAQ: Array<[string, string]> = [
-  ["When do I pay?", "After the government approves your ad, and before it starts."],
+  ["When do I pay?", "After the reviewing authority approves your ad, and before it starts."],
   ["What if my ad is refused?", "You pay nothing. You see why and can send a new version."],
-  ["Which countries?", SITE_COUNTRY === "SA" ? "Saudi Arabia. The same platform also runs in the UAE." : SITE_COUNTRY === "AE" ? "The UAE. The same platform also runs in Saudi Arabia." : "The UAE and Saudi Arabia."],
+  ["Which countries?", SITE_COUNTRY === "SA" ? "Saudi Arabia. The same platform also supports the UAE and Qatar. Each booking stays in one country." : SITE_COUNTRY === "AE" ? "The UAE. The same platform also supports Saudi Arabia and Qatar. Each booking stays in one country." : "The UAE, Saudi Arabia and Qatar. Each booking stays in one country."],
   ["How do screen owners get paid?", "After each booking, minus the ORKIVA commission."],
 ];
 

@@ -73,7 +73,9 @@ export function PrivacySecurity() {
       <div className="mt-5 divide-y divide-border">
         <Row icon={<KeyRound size={17} strokeWidth={1.6} />} title={t("Sign-in codes")}
           text={settings?.signinCodeRequiredByRole
-            ? t("Your role always confirms each sign-in with a code we email you.")
+            ? (settings as { signinCodeRequiredByPolicy?: boolean }).signinCodeRequiredByPolicy
+              ? t("ORKIVA asks every account to confirm each sign-in with a code we email you.")
+              : t("Your role always confirms each sign-in with a code we email you.")
             : t("Each time you sign in, we email you a code to finish. Someone with only your password can't get in.")}>
           {settings && !settings.signinCodeRequiredByRole && asking !== "code" && (
             <button type="button" data-testid="button-toggle-signin-code" className={button} onClick={() => { setAsking("code"); setPassword(""); setNote(null); }}>

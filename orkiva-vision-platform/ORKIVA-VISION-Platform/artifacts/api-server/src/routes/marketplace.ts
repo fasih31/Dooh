@@ -12,9 +12,10 @@ import { planCampaign } from "../marketplace/planner";
 import { createPartner, listPartners, revokePartner } from "../marketplace/partners";
 import { exposureCsv, exposureLog, listStudies, requestStudy, updateStudy } from "../marketplace/measurement";
 import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, repeatAd, submitAd, uploadAdVersion, type SubmissionStatus } from "../marketplace/submissions";
-import { endAlert, issueAlert, listAlerts } from "../marketplace/alerts";
+import { endAlert, issueAlert, listAlertsFor } from "../marketplace/alerts";
+import { approvalAuthorityFor, publicApprovalAuthority, refuseDisabledReviewer, setApprovalAuthority } from "../marketplace/approval-authority";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../marketplace/commission";
-import { listRegulators, setRegulatorCountries } from "../marketplace/regulators";
+import { listRegulators, officeSeesCreative, setRegulatorCountries } from "../marketplace/regulators";
 import { advanceInstall, artworkFor, listInstalls, proofPhoto } from "../marketplace/installs";
 import { linkResults, linkResultsCsv, qrFor } from "../marketplace/links";
 import { pacingFor, pauseScreen, setAutoPause } from "../marketplace/pacing";
@@ -34,12 +35,14 @@ import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
 import { contactRequestToTicket, getTicket, listContactRequests, supportAgents, updateContactRequest, updateTicket } from "../marketplace/support-desk";
 import {
-  adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, quoteFor,
+  adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, paymentReady, quoteFor,
   requestPayout, setListing, setScreenNames,
 } from "../marketplace/commerce";
 
 /** The simple marketplace: one API for the four spaces, under /api/market/... */
 const router: IRouter = Router();
+// While ORKIVA has switched government review off, a government reviewer's requests are refused here too.
+router.use("/market", refuseDisabledReviewer);
 
 function fail(res: Response, error: unknown) {
   if (error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code });
@@ -120,7 +123,10 @@ router.get("/market/creatives/:id/file", async (req, res) => {
   try {
     const creative = await governanceStore().getCreative(String(req.params.id).slice(0, 60));
     const space = spaceOf(session);
-    if (!creative || (space !== "government" && space !== "team" && creative.organizationId !== session.organizationId)) {
+    // The ORKIVA team sees every file; a government office only files for its own countries; anyone else their own.
+    const allowed = creative && (space === "team" || creative.organizationId === session.organizationId
+      || (space === "government" && (await officeSeesCreative(session, creative.id, creative.organizationId))));
+    if (!creative || !allowed) {
       return res.status(404).json({ error: "File not found", code: "CREATIVE_NOT_FOUND" });
     }
     res.setHeader("Content-Type", creative.mime);
@@ -186,11 +192,7 @@ router.get("/market/links/:code/qr.svg", async (req, res) => {
 });
 
 // Emergency messages
-router.get("/market/alerts", handle(async (_req, _res, session) => {
-  const space = spaceOf(session);
-  if (space !== "government" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Emergency messages are for the regulator");
-  return { alerts: await listAlerts(100) };
-}));
+router.get("/market/alerts", handle(async (_req, _res, session) => ({ alerts: await listAlertsFor(session, 100) })));
 router.post("/market/alerts", handle(async (req, _res, session) => issueAlert(session, body(req)), 201));
 router.post("/market/alerts/:id/end", handle(async (req, _res, session) => endAlert(session, String(req.params.id))));
 
@@ -264,7 +266,8 @@ router.get("/public/screen-media/:mediaId", async (req, res) => {
 router.post("/market/quote", handle(async (req, _res, session) => quoteFor(session, body(req))));
 router.post("/market/forecast", handle(async (req, _res, session) => forecastFor(session, body(req))));
 router.get("/market/bookings", handle(async (_req, _res, session) => ({ bookings: await listBookings(session) })));
-router.get("/market/invoices", handle(async (_req, _res, session) => ({ invoices: await listInvoices(session) })));
+// paymentReady: false when no online payment provider is set up; the web then shows bank-transfer wording in place of Pay.
+router.get("/market/invoices", handle(async (_req, _res, session) => ({ invoices: await listInvoices(session), paymentReady: paymentReady() })));
 router.post("/market/invoices/:id/pay", handle(async (req, _res, session) => payInvoice(session, String(req.params.id))));
 router.post("/market/invoices/:id/mark-paid", handle(async (req, _res, session) => markInvoicePaid(session, String(req.params.id), body(req))));
 // E-invoices: the UBL XML file, the ZATCA QR, sending to the tax authority, and the chain check.
@@ -339,6 +342,16 @@ router.get("/market/earnings", handle(async (_req, _res, session) => ownerEarnin
 router.post("/market/payouts", handle(async (req, _res, session) => requestPayout(session, body(req)), 201));
 router.post("/market/payouts/:id/decision", handle(async (req, _res, session) => decidePayout(session, String(req.params.id), body(req))));
 router.get("/market/admin", handle(async (_req, _res, session) => adminOverview(session)));
+// Who reviews: the government or ORKIVA Verification. Anyone may read the mode; only a Super Admin changes it.
+router.get("/public/approval-authority", async (_req, res) => {
+  try {
+    res.json(await publicApprovalAuthority());
+  } catch (error) {
+    fail(res, error);
+  }
+});
+router.get("/market/approval-authority", handle(async (_req, _res, session) => approvalAuthorityFor(session)));
+router.put("/market/approval-authority", handle(async (req, _res, session) => setApprovalAuthority(session, body(req))));
 router.get("/market/regulators", handle(async (_req, _res, session) => listRegulators(session)));
 router.put("/market/regulators/:organizationId", handle(async (req, _res, session) => setRegulatorCountries(session, String(req.params.organizationId), body(req))));
 router.get("/market/commission", handle(async (_req, _res, session) => commissionFor(session)));

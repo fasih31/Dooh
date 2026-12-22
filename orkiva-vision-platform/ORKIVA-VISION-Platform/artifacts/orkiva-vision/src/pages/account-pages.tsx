@@ -204,6 +204,8 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
     try {
       if (kind === "forgot") { setSent((await forgotPassword(value)).message); return; }
       const issued = kind === "verify" ? await confirmSignUp(token, value) : kind === "reset" ? await resetPassword(token, value) : await acceptInvite(token, value, agreed);
+      // A staff account confirms with the emailed code on the sign-in page before it gets a session.
+      if ("challenge" in issued) { window.location.assign(`${lh("/sign-in")}#orkiva_challenge=${encodeURIComponent(issued.challenge)}`); return; }
       const session = adoptSession(issued);
       navigate(kind === "verify" ? landingFor(session) : session.homePath);
     } catch (error) {

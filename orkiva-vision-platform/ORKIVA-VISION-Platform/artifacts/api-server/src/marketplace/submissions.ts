@@ -13,15 +13,16 @@ import { governanceStore } from "../governance/store";
 import { clean, GovernanceError, issueApproval, logAction, oldPermitRuns, permitStatus, pullApproval, uploadCreative } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { readLiveLine, readMoment, type LiveLine, type MomentRule } from "../governance/moments";
-import { notifyCancelled, notifyDecision } from "./notify";
+import { notifyCancelled, notifyDecision, notifyReviewExpired } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
 import { loadCounts, reachFor } from "./audience";
 import { PLACES, countryOr, currencyOf, utcOffsetMinutesOf, type Country } from "./countries";
-import { recordRegulator, regulatorCountries } from "./regulators";
+import { recordRegulator, reviewCountriesFor } from "./regulators";
+import { approvalMode, canReview, isRegulatorSession } from "./approval-authority";
 import { cancelInstalls, createInstalls } from "./installs";
 import { createLinks, readLandingUrl } from "./links";
-import { checkAd, bytesOfDataUrl, mediaFacts, targetOf, type AdCheckFinding, type MediaFacts } from "./brand-safety";
+import { checkAd, bytesOfDataUrl, mediaFacts, refuseFileProblems, slotSecondsOf, targetOf, type AdCheckFinding, type MediaFacts } from "./brand-safety";
 import { arabicOf, matchesPlace } from "./place-names";
 import { applyWaivers, closeSignoff, enteredReview, fireDecision, ownerWaivers, setBookingSignoff, signoffForBrand, signoffForTeam, startSignoff, willWaitForSignoff, type Signoff } from "./workflows";
 import { audienceView, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
@@ -60,8 +61,10 @@ export type Submission = {
   bookingId?: string;
   invoiceId?: string;
   price?: { subtotalAed: number; serviceFeeAed?: number; vatAed: number; totalAed: number; days: number; currency?: string; vatRate?: number };
-  decision?: { by: string; name: string; at: string; note: string; tid?: string };
-  cancelled?: { by: string; name: string; at: string };
+  /** reviewer "orkiva": decided by ORKIVA Verification while government review was switched off. */
+  decision?: { by: string; name: string; at: string; note: string; tid?: string; reviewer?: "orkiva" };
+  /** expired: nobody reviewed it in time, so the held screens were released. */
+  cancelled?: { by: string; name: string; at: string; expired?: boolean };
   /** The brand's website: each screen gets its own short link and QR code to it. Approved with the ad. */
   landingUrl?: string;
   /** Digital screens draw the screen's QR code in a corner of the ad. */
@@ -81,6 +84,8 @@ export type Submission = {
   ownerWaivers?: Array<{ screenId: string; ownerOrganizationId: string; workflowId: string }>;
   /** When the ad went to the regulator; later than createdAt when it waited for a sign-off. */
   reviewFrom?: string;
+  /** Each digital screen's slot length in seconds when the ad was booked. The approval carries it so the screen stops the ad on time. */
+  slotSeconds?: Record<string, number>;
 };
 
 export type AdVersion = { creativeId: string; sha256: string; mime: string; width: number; height: number; screens: string[]; fit: "fill" | "crop" };
@@ -171,6 +176,9 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const ownerCheckRaw = await checkAd({ screens, text: adWords, media, screenMedia });
   // An owner's own workflow may accept a trusted brand past the owner's own rules, but only once the ad check is clear.
   const adFacts = { title, copy, validFrom: validFrom.toISOString(), validTo: validTo.toISOString(), country: quote.country, moment: moment ?? undefined, liveLine: liveLine ?? undefined };
+  // A file the screens can't play (too long for the slot, an unplayable encoding, unreadable, too small) is refused
+  // before anything else, whatever the owners' workflows say: no waiver makes a screen play it.
+  refuseFileProblems(ownerCheckRaw);
   const ownerCheck = applyWaivers(ownerCheckRaw, await ownerWaivers(session.organizationId, { ...adFacts, check: { verdict: "clear", imageText: null } }, quote.lines, quote.currency, ownerCheckRaw));
   refuseBlocked(ownerCheck.blockedScreens);
   const fixOf = fixing ? await fixDetails(fixing, {
@@ -206,6 +214,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   refuseBlocked(fitCheck.blockedScreens);
   // Will the brand's or the ORKIVA team's workflows hold it for a sign-off? If so, owners don't see the booking yet.
   const waits = await willWaitForSignoff(session.organizationId, checkedFacts, quote.lines, quote.currency, quote.totalAed);
+  const slotSeconds = await slotSecondsOf(screens);
   const at = now.toISOString();
   const record: StoredRecord<Submission> = {
     kind: "submission",
@@ -227,6 +236,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
       ...(extra.repeatOf ? { repeatOf: extra.repeatOf } : {}),
       ...(fixOf ? { fixOf } : {}),
       ...(waivers.length ? { ownerWaivers: waivers } : {}),
+      ...(Object.keys(slotSeconds).length ? { slotSeconds } : {}),
       submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
     },
   };
@@ -342,8 +352,10 @@ export async function listSubmissions(session: SessionClaims, statuses?: Submiss
   if (space === "brands") return rows.map(({ data: { ownerWaivers: _waivers, ...data }, ...row }) => ({ ...row, data: { ...data, signoff: signoffForBrand(data.signoff) } }));
   if (space !== "government") return rows.map((row) => ({ ...row, data: { ...row.data, signoff: signoffForTeam(row.data.signoff) } }));
   // Each government office sees the ads for the countries it reviews, once the brand's sign-off and the team's check are done.
+  // While ORKIVA Verification reviews, a government office has no queue.
+  if (!(await canReview(session))) throw new GovernanceError(403, "ROLE_DISABLED", "Government review is switched off. ORKIVA Verification reviews ads for now.");
   await recordRegulator(session.organizationId, session.organizationName, null, session.name);
-  const countries = await regulatorCountries(session.organizationId);
+  const countries = await reviewCountriesFor(session);
   return rows
     .filter((row) => row.status !== "signoff" && countries.includes(countryOr(row.data.country)))
     .map(({ data: { signoff: _signoff, ownerWaivers: _waivers, ...data }, ...row }) => ({ ...row, data }));
@@ -468,7 +480,10 @@ export async function decideSubmission(session: SessionClaims, id: string, input
 }
 
 async function decideSubmissionNow(session: SessionClaims, id: string, input: Record<string, unknown>) {
-  if (spaceOf(session) !== "government") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the regulator approves or refuses ads");
+  // The government reviewer, or the ORKIVA team while ORKIVA Verification is switched on.
+  if (!(await canReview(session))) throw new GovernanceError(403, isRegulatorSession(session) ? "ROLE_DISABLED" : "ROLE_FORBIDDEN", isRegulatorSession(session)
+    ? "Government review is switched off. ORKIVA Verification reviews ads for now."
+    : (await approvalMode()) === "government" ? "The government reviewer approves or refuses ads" : "Only the reviewer approves or refuses ads");
   const decision = input.decision === "approve" ? "approve" : input.decision === "refuse" ? "refuse" : null;
   if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose approve or refuse");
   const note = clean(input.note, 400);
@@ -477,7 +492,7 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
   const found = await records.get<Submission>("submission", clean(id, 40));
   // An ad still waiting for the brand's sign-off or the team's check isn't the regulator's yet.
   if (!found || found.status === "signoff") throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That submission was not found");
-  if (!(await regulatorCountries(session.organizationId)).includes(countryOr(found.data.country)))
+  if (!(await reviewCountriesFor(session)).includes(countryOr(found.data.country)))
     throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That submission was not found");
   if (found.status !== "waiting") throw new GovernanceError(409, "ALREADY_DECIDED", `This ad was already ${found.status}`);
   const at = new Date().toISOString();
@@ -490,6 +505,7 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
       validTo: found.data.validTo, dailyHours: found.data.dailyHours, campaignId: found.data.campaignId, permitRef: found.id,
       moment: found.data.moment, liveLine: found.data.liveLine, utcOffsetMinutes: utcOffsetMinutesOf(found.data.country),
       versions: found.data.versions?.map((version) => ({ creativeId: version.creativeId, screens: version.screens })),
+      slotSeconds: found.data.slotSeconds,
     });
     tid = approval.tid;
   }
@@ -501,7 +517,7 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
     ...found,
     status: decision === "approve" ? "approved" : "refused",
     updatedAt: at,
-    data: { ...found.data, invoiceId, decision: { by: session.sub, name: session.name, at, note, tid } },
+    data: { ...found.data, invoiceId, decision: { by: session.sub, name: session.name, at, note, tid, ...(isRegulatorSession(session) ? {} : { reviewer: "orkiva" as const }) } },
   };
   await records.put(updated);
   if (decision === "approve") await createInstalls(session, updated, invoice);
@@ -510,3 +526,43 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
   await fireDecision(updated);
   return updated;
 }
+
+// ------------------------------------------------------------------ ads nobody reviewed in time
+
+/** How long an ad may wait for review before its held screens go back on sale. */
+export const REVIEW_WAIT_DAYS = 7;
+
+/**
+ * Ads waiting for review hold their screens. One that waited REVIEW_WAIT_DAYS, or whose
+ * last day has passed, is cancelled: the held screens go back on sale, nothing is charged
+ * and the brand is told. Run it from the hourly sweep.
+ */
+export async function expireWaitingReviews(at = new Date()): Promise<{ expired: number }> {
+  const records = recordStore();
+  let expired = 0;
+  for (const row of await records.list<Submission>("submission", { statuses: ["waiting"], limit: "all" })) {
+    if (!reviewOverdue(row, at)) continue;
+    await withLock(`submission:${row.id}`, async () => {
+      const found = await records.get<Submission>("submission", row.id);
+      if (!found || found.status !== "waiting" || !reviewOverdue(found, at)) return;
+      const lines = await cancelBooking(found.data.bookingId);
+      const when = at.toISOString();
+      const updated: StoredRecord<Submission> = { ...found, status: "cancelled", updatedAt: when, data: { ...found.data, cancelled: { by: "system-review-expiry", name: "Not reviewed in time", at: when, expired: true } } };
+      await records.put(updated);
+      await logAction(REVIEW_SWEEP, "submission.review_expired", found.id, { waitedSince: found.data.reviewFrom ?? found.createdAt, screens: lines.length });
+      await notifyReviewExpired(updated);
+      expired += 1;
+    }).catch(() => undefined);
+  }
+  return { expired };
+}
+
+function reviewOverdue(row: StoredRecord<Submission>, at: Date): boolean {
+  const since = Date.parse(row.data.reviewFrom ?? row.createdAt);
+  return Date.parse(row.data.validTo) <= at.getTime() || at.getTime() - since >= REVIEW_WAIT_DAYS * 86_400_000;
+}
+
+const REVIEW_SWEEP: SessionClaims = {
+  sub: "system-review-expiry", email: "review-expiry@orkiva.invalid", name: "Review expiry", initials: "RE", role: "System", portal: "admin",
+  organizationId: "", organizationName: "ORKIVA", homePath: "/", activePerspectiveId: "system", profile: "Operator", perspectives: [], sessionId: "system", authTime: 0, issuedAt: 0, exp: 0,
+};

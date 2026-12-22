@@ -2,9 +2,10 @@
  * Budget pacing for campaigns that run for days or weeks.
  *
  * A booked campaign spends its budget evenly: each screen costs the same each day it plays.
- * Pacing compares, for each screen, the views it has delivered so far with the views it should
- * have delivered by now (from the booking's own estimate), and says whether the campaign is on
- * pace. A screen far behind (offline, switched off, or playing much less than booked) can be
+ * Pacing compares, for each screen, the air time it has played so far (from the screen's own play
+ * reports) with the air time booked up to now, and says whether the campaign is on pace. Inside,
+ * both are weighed by the same estimated audience, so the ratio is the air time played against the
+ * air time booked; nobody counts viewers. A screen far behind (offline, switched off, or playing much less than booked) can be
  * paused by the brand, or automatically if the brand turns that on. Pausing stops the ad on that
  * screen at once, takes the unused days out of the owner's earnings, and asks the ORKIVA team to
  * refund or credit them to the brand.
@@ -24,7 +25,7 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /** A screen is judged only after this many days, so one slow morning doesn't count. */
 export const JUDGE_AFTER_DAYS = 2;
-/** Below this share of the views it should have delivered, a screen is weak and can be paused. */
+/** Below this share of the air time booked so far, a screen is weak and can be paused. */
 export const WEAK_BELOW = 0.5;
 /** Below this share it is behind; above STRONG_ABOVE it is doing better than booked. */
 export const BEHIND_BELOW = 0.8;
@@ -123,7 +124,7 @@ export async function pacingFor(session: SessionClaims | null, submissionId: str
   if (state === "running" && weak.length && remainingDays >= 1) {
     const lines = data.lines.filter((line) => weak.some((row) => row.screenId === line.screenId));
     const back = round2(lines.reduce((sum, line) => sum + perDayAed(line) * remainingDays, 0));
-    tips.push(`${weak.length === 1 ? `${weak[0]!.name} has` : `${weak.length} screens have`} delivered under half the views booked so far. Pausing ${weak.length === 1 ? "it" : "them"} now would return about ${back.toLocaleString("en-US")} ${data.currency ?? "AED"} before fees and VAT for ${remainingDays === 1 ? "the last day" : `the ${remainingDays} days left`}.`);
+    tips.push(`${weak.length === 1 ? `${weak[0]!.name} has` : `${weak.length} screens have`} played under half the air time booked so far. Pausing ${weak.length === 1 ? "it" : "them"} now would return about ${back.toLocaleString("en-US")} ${data.currency ?? "AED"} before fees and VAT for ${remainingDays === 1 ? "the last day" : `the ${remainingDays} days left`}.`);
   }
   const strong = rows.filter((row) => row.status === "strong").sort((a, b) => (b.index ?? 0) - (a.index ?? 0));
   if (strong[0]) tips.push(`${strong[0].name} is doing better than booked. Screens like it are a good place for your next campaign.`);
@@ -150,7 +151,7 @@ export async function pacingFor(session: SessionClaims | null, submissionId: str
 export async function pauseScreen(session: SessionClaims, submissionId: string, screenIdInput: string, input: Record<string, unknown> = {}, options: { auto?: boolean; at?: Date } = {}) {
   if (!options.auto && spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the brand that booked can pause a screen");
   const screenId = clean(screenIdInput, 40);
-  const reason = clean(input.reason, 300) || (options.auto ? "Delivered under half the views booked" : "Paused by the brand");
+  const reason = clean(input.reason, 300) || (options.auto ? "Played under half the air time booked" : "Paused by the brand");
   const { submission, invoice: first } = await invoiceFor(options.auto ? null : session, submissionId);
   if (!first) throw new GovernanceError(409, "NOT_RUNNING", "This ad isn't booked yet");
   const result = await withLock(`invoice:${first.id}`, async () => {

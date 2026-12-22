@@ -42,7 +42,7 @@
           "intro": "You can look at every screen before you have an account.",
           "steps": [
             "On the website, open Screens. Search by area, building or venue, and filter by city and place.",
-            "Each screen shows whether it's free to book, whether its permit is checked, how many people see it a day, its size and its free slots.",
+            "Each screen shows whether it's free to book, whether its permit is checked, an estimate of how many people pass it a day, its size and its free slots.",
             "Press Book this screen. Once you sign in or create your account, Book screens opens with that screen already picked.",
             "Signed in, open Screen map under More. It shows every screen you can book, with its price per day and free slots. Pick one and press Send an ad here."
           ],
@@ -104,7 +104,7 @@
           "tips": [
             "A screen that is full for your dates can't be booked twice.",
             "Book one country at a time, because each country's regulator approves its own ads.",
-            "Views you can expect: as soon as you pick dates, ORKIVA shows the views you can expect, a likely range, the views for each day (weekends are darker), the busiest hours on your screens, and your share of each screen's time. Your ad takes one turn in each screen's rotation, so a screen that takes turns between 4 ads gives you a quarter of its time. If no other brand books the free turns, you get more, and the forecast says up to how much. Screens with a sensor or an owner's count give a narrower range than screens ORKIVA estimates.",
+            "Estimated views: as soon as you pick dates, ORKIVA shows an estimate of the views, a likely range, the views for each day (weekends are darker), the busiest hours on your screens, and your share of each screen's time. Your ad takes one turn in each screen's rotation, so a screen that takes turns between 4 ads gives you a quarter of its time. If no other brand books the free turns, you get more, and the forecast says up to how much. These are estimates, not measurements: nobody counts the people who see a screen. They come from the type of venue and its usual busy hours, or from a figure the owner gave, which gives a narrower range.",
             "Estimated footprint: the forecast also shows the energy and CO₂ for your share of the screens' time, and the grams of CO₂ for every 1000 views. It uses the owner's measured power where they gave it, otherwise the screen's size, and the country's approximate grid average. It is an estimate for your reports, not a certified figure."
           ],
           "links": [
@@ -203,7 +203,7 @@
           "steps": [
             "Open Your ads. Each ad shows where it stands: the content check, your team's sign-off if your company uses one, slots held, the regulator's decision, the bill and plays.",
             "Open an ad to see what the content check found, its screens, its bill and its plays so far.",
-            "While it runs, Budget pacing shows what you've spent and the views so far against what was expected. You can pause a screen for the rest of the run, or let ORKIVA pause screens that deliver under half their booked views. It checks every 6 hours, never before day 2, and always keeps one screen playing.",
+            "While it runs, Budget pacing shows what you've spent, and the air time each screen has played against the air time booked so far. You can pause a screen for the rest of the run, or let ORKIVA pause screens that play under half their booked air time. It checks every 6 hours, never before day 2, and always keeps one screen playing.",
             "To run an approved or finished ad again, press Book again and choose new dates. It goes to the regulator like any ad."
           ],
           "tips": [
@@ -276,7 +276,7 @@
           "title": "See results",
           "steps": [
             "Open Results to see each ad's plays, air time and best screens.",
-            "Plays are counted by the screens themselves and kept in a record that can't be changed, so the numbers are proof, not estimates.",
+            "Plays are counted by the screens themselves and kept in a tamper-evident record, so the numbers are proof, not estimates.",
             "Each ad also shows its share of the play time on its screens, and an estimated energy and CO₂ footprint for the time it actually played.",
             "For proof of play by screen and hour, open the ad in Your ads and press Download exposure log (CSV). It holds where and when the ad played, with no personal data."
           ],
@@ -293,7 +293,7 @@
           "faqs": [
             {
               "q": "Can I prove where my ad played?",
-              "a": "Yes. Plays are reported by the screens and kept in a record that can't be changed. Download the exposure log from the ad for each screen and hour."
+              "a": "Yes. Plays are reported by the screens and kept in a tamper-evident record. Download the exposure log from the ad for each screen and hour."
             }
           ]
         },
@@ -442,7 +442,7 @@
           "title": "Report to clients",
           "steps": [
             "Open Results for plays, air time and best screens per ad.",
-            "The numbers come from the screens' own play records, which can't be edited, so you can share them with clients as proof."
+            "The numbers come from the screens' own play records, kept so that any change shows, so you can share them with clients as proof."
           ],
           "links": [
             {
@@ -453,7 +453,7 @@
           "faqs": [
             {
               "q": "Can I share results with my client?",
-              "a": "Yes. Results come from the screens' own play records, which can't be edited. You can also download each ad's exposure log as a CSV."
+              "a": "Yes. Results come from the screens' own play records, kept so that any change shows. You can also download each ad's exposure log as a CSV."
             },
             {
               "q": "Can I track visits to the client's website?",
@@ -525,7 +525,7 @@
           "steps": [
             "Open My screens and press Add a screen.",
             "Enter the screen name, the country, the area, the building or mall, and the street. Put a pin on the map or type the latitude and longitude.",
-            "Add the size in metres, the resolution, the shape, the hours it is on, and how many people see it a day if you know.",
+            "Add the size in metres, the resolution, the shape, the hours it is on, and, if you have your own figure, how many people pass it a day.",
             "Save. The screen is listed but can't be booked until it has a price and a checked permit."
           ],
           "tips": [
@@ -817,7 +817,7 @@
           "steps": [
             "Open Ads to approve. Each ad has already been checked against the content rules, and the result is shown. How it fits the screens lists anything about its shape, length, words or missing Arabic. If the brand resized the ad for some screens, every version is shown under Resized versions; approving the ad approves each version.",
             "Look at the ad, its screens and its dates.",
-            "Press Approve, or Refuse with a reason the brand will read. Every decision is signed and kept in a record that can't be changed."
+            "Press Approve, or Refuse with a reason the brand will read. Every decision is signed and kept in a tamper-evident record."
           ],
           "links": [
             {
@@ -832,7 +832,7 @@
             },
             {
               "q": "Can a decision be changed later?",
-              "a": "Every decision is signed and kept in a record that can't be changed. To stop an approved ad, pull it from Live view."
+              "a": "Every decision is signed and kept in a tamper-evident record. To stop an approved ad, pull it from Live view."
             }
           ]
         },
@@ -865,7 +865,7 @@
           "title": "Live view and pulling an ad",
           "steps": [
             "Open Live view to see every screen in your country and what it is playing.",
-            "To take an ad down, find it and press Pull. Every screen showing it stops within seconds.",
+            "To take an ad down, find it and press Pull. Connected screens stop it within seconds; others when they reconnect.",
             "The pull is written to the same tamper-proof record. Use the record check to confirm nothing was changed."
           ],
           "links": [
@@ -877,7 +877,7 @@
           "faqs": [
             {
               "q": "How fast does a pulled ad stop?",
-              "a": "Every screen showing it stops within seconds."
+              "a": "Connected screens stop it within seconds; others when they reconnect."
             },
             {
               "q": "Can the play record be changed?",
@@ -891,7 +891,7 @@
           "steps": [
             "Open Emergency messages.",
             "Write a short headline and message, in Arabic too if you like, choose the areas (or all screens) and how long it shows.",
-            "Confirm. It appears over the ads on those screens within seconds, signed so screens know it came from you. Press End now to stop it early."
+            "Confirm. It appears over the ads on connected screens in those areas within seconds, and on others when they reconnect, signed so screens know it came from you. Press End now to stop it early."
           ],
           "links": [
             {
@@ -914,7 +914,8 @@
           "id": "reports",
           "title": "Reports",
           "steps": [
-            "Open Reports for screens, permits, approvals and plays by area."
+            "Open Reports for screens, permits, approvals and plays by area.",
+            "Pick the last 7, 30 or 90 days or the last year, then press Download CSV for a spreadsheet with one row per area."
           ],
           "links": [
             {
@@ -926,6 +927,10 @@
             {
               "q": "What do the reports cover?",
               "a": "Screens, permits, approvals and plays by area in your country."
+            },
+            {
+              "q": "Can I download a report?",
+              "a": "Yes. Pick the period and press Download CSV. You get one row per area, with plays and any plays without approval."
             }
           ]
         }
@@ -1354,7 +1359,7 @@
           "title": "Payouts for screen owners",
           "intro": "For screen owners.",
           "steps": [
-            "Before your first payout, send your trade licence or commercial registration in Bookings and money. The ORKIVA team checks it once and emails you, usually within one working day.",
+            "Before your first payout, send your trade licence or commercial registration in Bookings and money. The ORKIVA team checks it once and emails you when it's done.",
             "When brands have paid, what you earn after the ORKIVA commission shows as ready in Bookings and money.",
             "Press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it went and its reference.",
             "Screens in more than one country are paid out in each currency on its own."
@@ -1500,12 +1505,12 @@
     {
       "id": "what",
       "q": "What is ORKIVA VISION?",
-      "a": "ORKIVA VISION is a marketplace for digital screens (DOOH) in the UAE and Saudi Arabia. Brands and agencies book screens, screen owners list them, and government reviewers approve every ad before it plays.",
+      "a": "ORKIVA VISION is a marketplace for digital screens (DOOH) in the UAE, Saudi Arabia and Qatar. Brands and agencies book screens, screen owners list them, and the reviewing authority approves every ad before it plays.",
       "link": "/product",
       "words": [
         "what",
         "orkiva",
-        "grid",
+        "vision",
         "about",
         "dooh",
         "marketplace",
@@ -1713,7 +1718,7 @@
     {
       "id": "results",
       "q": "How do I know my ad played?",
-      "a": "Results shows plays, air time and best screens for each ad. Plays are counted by the screens themselves and kept in a record that can't be changed.",
+      "a": "Results shows plays, air time and best screens for each ad. Plays are counted by the screens themselves and kept in a tamper-evident record.",
       "link": "/guides/brands#results",
       "words": [
         "played",
@@ -1813,7 +1818,7 @@
     {
       "id": "government",
       "q": "How does ORKIVA work for government?",
-      "a": "Government reviewers check screen permits, approve or refuse every ad, see every screen live, can pull any ad within seconds and can send emergency messages. Every action is kept in a record that can't be changed.",
+      "a": "Reviewers at the reviewing authority check screen permits, approve or refuse every ad, see every screen live, can pull any ad (connected screens stop within seconds, others when they reconnect) and can send emergency messages. Every action is kept in a tamper-evident record.",
       "link": "/guides/government",
       "words": [
         "government",

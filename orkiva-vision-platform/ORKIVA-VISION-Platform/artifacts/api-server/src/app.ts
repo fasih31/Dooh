@@ -1,4 +1,5 @@
 import express, { type Express } from "express";
+import { refuseDisabledReviewer } from "./marketplace/approval-authority";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import { randomUUID } from "node:crypto";
@@ -130,6 +131,27 @@ app.use(["/api/ai/screen-passport", "/api/ai/content-check"], express.json({ lim
 app.use(["/api/governance/creatives", "/api/market/submissions", "/api/market/ad-versions", "/api/governance/screens", "/api/governance/permit-read", "/api/market/installs", "/api/market/company-check", "/api/market/screens/bulk", "/api/market/listings"], express.json({ limit: "12mb", strict: true, type: "application/json" }));
 app.use(express.json({ limit: "1mb", strict: true, type: "application/json" }));
 app.use("/api", resolveRequestSession);
+// While ORKIVA does the reviewing itself, government reviewer sign-ins can't use the API.
+app.use("/api", (req, res, next) => (req.path.startsWith("/auth/") || req.path.startsWith("/public/") ? next() : refuseDisabledReviewer(req, res, next)));
+
+// The older ScreenOS API belongs to the reference (demo) build. The live web app still reads a few of its
+// routes (the dashboard state on the portal home pages and notifications, workspace preferences on
+// Settings, and the creative studio's variants and pre-checks), so only those stay open; every other
+// /api/screenos route answers 404 outside ORKIVA_REFERENCE_BUILD=true.
+const screenosReference = process.env["ORKIVA_REFERENCE_BUILD"] === "true";
+const SCREENOS_LIVE_ROUTES: ReadonlyArray<{ method: string; path: RegExp }> = [
+  { method: "GET", path: /^\/?$/ },
+  { method: "GET", path: /^\/preferences\/?$/ },
+  { method: "PUT", path: /^\/preferences\/?$/ },
+  { method: "POST", path: /^\/creatives\/?$/ },
+  { method: "POST", path: /^\/creatives\/[^/]+\/precheck\/?$/ },
+];
+app.use("/api/screenos", (req, res, next) => {
+  if (screenosReference) return next();
+  const method = req.method === "HEAD" ? "GET" : req.method;
+  if (method === "OPTIONS" || SCREENOS_LIVE_ROUTES.some((route) => route.method === method && route.path.test(req.path))) return next();
+  return res.status(404).json({ error: "Not found", code: "NOT_FOUND" });
+});
 
 app.use("/api", idempotencyGuard, router);
 

@@ -116,7 +116,7 @@ function ScreenCard({ site, onMap }: { site: PublicMarketplaceSite; onMap: () =>
         <h3>{placeName(site.name, site.nameAr)}</h3>
         <p className="ox-card-place"><MapPin size={13} /> {whereIs(site)} · {placeName(site.venue, site.venueAr)}</p>
         <dl className="ox-facts">
-          {site.dailyViews ? <div><dt><Users size={13} /> {t("People a day")}</dt><dd>{t(compact(site.dailyViews))}</dd></div> : null}
+          {site.dailyViews ? <div><dt><Users size={13} /> {t("People a day (estimate)")}</dt><dd title={t("Estimated from the type of venue, not counted")}>{t(compact(site.dailyViews))}</dd></div> : null}
           {site.size ? <div><dt><Maximize2 size={13} /> {t("Size")}</dt><dd>{t(site.size)}</dd></div> : null}
           {site.format === "printed" ? <div><dt><CalendarClock size={13} /> {t("Shortest booking")}</dt><dd>{site.minDays ?? 7} {t("days")}</dd></div>
           : <div><dt><CalendarClock size={13} /> {t("Free slots")}</dt><dd>{t(slots ? `${slots.free} of ${slots.total}` : full ? "None" : "Ask")}</dd></div>}
@@ -177,7 +177,6 @@ export function PublicMarketplace() {
     });
   }, [sites, query, category, city]);
   const selected = visibleSites.find((site) => site.id === selectedId) ?? visibleSites[0];
-  const people = sites.reduce((sum, s) => sum + (s.dailyViews ?? 0), 0);
   const cities = CITIES.map((c) => [c.name, sites.filter((s) => cityOf(s) === c.name).length] as const).filter(([, n]) => n > 0);
   const [, navigate] = useLocation();
 
@@ -191,7 +190,7 @@ export function PublicMarketplace() {
           <span className="hm-pill"><i className="hm-live" aria-hidden /> {t(sites.length ? `${sites.length} screens free to book` : "Screens you can book")}</span>
           <h1 id="marketplace-title"><span className="ox-words"><span className="sr-only">{t("Find a screen. Book it in minutes.")}</span>{t("Find a screen. Book it in minutes.").split(" ").map((w, i) => <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>{w}{"\u00a0"}</span>)}</span></h1>
           <p className="hm-hero-line ox-rise" style={{ "--d": "420ms" } as CSSProperties}>
-            {t("Every screen has a checked permit.")}{t(people ? ` Together they reach about ${compact(people)} people a day.` : "")}
+            {t("Every screen has a checked permit.")}
           </p>
           <div className="hm-hero-actions ox-rise" style={{ "--d": "560ms" } as CSSProperties}>
             <a className="pg-button sx-btn hm-btn-light" href="#inventory">{t("See the screens")}</a>
@@ -300,7 +299,7 @@ export function PublicMarketplace() {
                   <div>
                     <b>{placeName(selected.name, selected.nameAr)}</b>
                     <small>{whereIs(selected)}</small>
-                    <small>{t(selected.dailyViews ? `${compact(selected.dailyViews)} people a day · ` : "")}{t(selected.nextWindow)}</small>
+                    <small>{t(selected.nextWindow)}</small>
                     <button type="button" className="pg-button sx-btn" onClick={() => { rememberScreen(selected.id); navigate(lh("/create-account")); }} disabled={isFull(selected)}>
                       {t(isFull(selected) ? "Fully booked" : "Book this screen")}
                     </button>

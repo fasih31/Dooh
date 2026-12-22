@@ -4,6 +4,7 @@ import { governanceStore } from "../governance/store";
 import { clean, contentMatchesType, GovernanceError, logAction } from "../governance/service";
 import { recordStore } from "./records";
 import { spaceOf } from "./spaces";
+import { codecName, PLAYABLE_CODECS, probeVideo } from "./media-probe";
 
 /**
  * Photos and a short video of a screen, so a brand sees the real place before booking.
@@ -62,6 +63,7 @@ export async function addScreenMedia(session: SessionClaims, screenId: string, i
   const limit = kind === "photo" ? PHOTO_BYTES : VIDEO_BYTES;
   if (!bytes.length || bytes.length > limit) throw new GovernanceError(413, "MEDIA_SIZE", kind === "photo" ? "Each photo must be under 3 MB" : "The video must be under 8 MB");
   if (!contentMatchesType(bytes, mimeType)) throw new GovernanceError(415, "MEDIA_CONTENT", "The file's contents don't match its type");
+  if (kind === "video") checkPlayableVideo(bytes);
 
   const store = recordStore();
   const at = new Date().toISOString();
@@ -76,6 +78,15 @@ export async function addScreenMedia(session: SessionClaims, screenId: string, i
   if (replaced) await dropFile(replaced.id, screen.ownerOrganizationId);
   await logAction(session, "screen.media_added", screen.id, { kind, mediaId: item.id, size: item.size });
   return { media: next, ...mediaView(next) };
+}
+
+/** A screen's video plays in brands' browsers: its length and encoding must be readable, and the encoding one every browser plays. */
+function checkPlayableVideo(bytes: Buffer) {
+  const probe = probeVideo(bytes);
+  if (probe.seconds === null || !probe.codec)
+    throw new GovernanceError(422, "MEDIA_UNREADABLE", "We couldn't read this video's length or how it was encoded. Export it again as an H.264 MP4 and upload it.");
+  if (!PLAYABLE_CODECS.has(probe.codec))
+    throw new GovernanceError(422, "MEDIA_CODEC", `This video is encoded as ${codecName(probe.codec)}, which many browsers can't play. Export it again as an H.264 MP4 and upload it.`);
 }
 
 export async function removeScreenMedia(session: SessionClaims, screenId: string, mediaId: string) {

@@ -197,7 +197,9 @@ async function drainDatabase(): Promise<void> {
     }
     try {
       await deliver({ to: row.to_email, subject: row.subject, text: row.body_text, html: row.body_html });
-      await getPool().query("update email_outbox set status='sent', sent_at=now(), last_error=null where id=$1::uuid", [row.id]);
+      // Once handed to the mail server the text is no longer needed here. Clearing it means sign-in
+      // codes and one-time links never sit in the database after they were sent.
+      await getPool().query("update email_outbox set status='sent', sent_at=now(), last_error=null, body_text='', body_html='' where id=$1::uuid", [row.id]);
     } catch (error) {
       const message = error instanceof Error ? cleanEmailError(error.message) : "Unknown error";
       await getPool().query(
@@ -208,6 +210,33 @@ async function drainDatabase(): Promise<void> {
       logger.warn({ event: "email.send_failed", attempts: row.attempts, error: message }, "An email could not be sent and will be retried");
     }
   }
+}
+
+/** How long a sent email's row (recipient, subject, time) is kept before it is deleted. */
+const SENT_KEEP_MS = 7 * 24 * 60 * 60_000;
+const PURGE_EVERY_MS = 60 * 60_000;
+let lastPurgeAt = 0;
+
+/** Deletes sent emails older than a week. Runs from the worker loop at most once an hour. */
+export async function purgeSentEmails(now = Date.now()): Promise<number> {
+  lastPurgeAt = now;
+  if (databaseConfigured()) {
+    const result = await getPool().query("delete from email_outbox where status='sent' and sent_at < now() - ($1::int * interval '1 millisecond')", [SENT_KEEP_MS]);
+    const removed = result.rowCount ?? 0;
+    if (removed) logger.info({ event: "email.outbox_purged", count: removed }, "Old sent emails removed from the outbox");
+    return removed;
+  }
+  const before = memoryOutbox.length;
+  for (let i = memoryOutbox.length - 1; i >= 0; i -= 1) {
+    const email = memoryOutbox[i]!;
+    if (email.status === "sent" && email.sentAt && now - Date.parse(email.sentAt) > SENT_KEEP_MS) memoryOutbox.splice(i, 1);
+  }
+  return before - memoryOutbox.length;
+}
+
+function purgeIfDue(): void {
+  if (Date.now() - lastPurgeAt < PURGE_EVERY_MS) return;
+  void purgeSentEmails().catch((error) => logger.error({ event: "email.purge_failed", err: error }, "Old sent emails could not be removed"));
 }
 
 /** Send whatever is due now. Safe to call often: only one drain runs at a time. */
@@ -232,7 +261,7 @@ export function startEmailWorker(intervalMs = 15_000): void {
       ? "SMTP_HOST and EMAIL_FROM are not set: sign-up, password reset and notification emails stay queued until they are"
       : "No SMTP configured: emails are written to the log instead of being sent");
   }
-  worker = setInterval(() => void drainOutbox(), intervalMs);
+  worker = setInterval(() => { void drainOutbox(); purgeIfDue(); }, intervalMs);
   worker.unref();
 }
 

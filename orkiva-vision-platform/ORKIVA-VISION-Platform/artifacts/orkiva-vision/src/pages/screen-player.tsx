@@ -17,6 +17,20 @@ const PIN_STORE = 'orkiva.player.signingKey';
 const QUEUE_STORE = 'orkiva.player.playQueue';
 const IMAGE_SECONDS = 10;
 const VIDEO_MAX_SECONDS = 60;
+const SLOT_MIN = 1;
+const SLOT_MAX = 300;
+
+/**
+ * How long this screen shows the ad, from the signed approval: the slot it was booked for.
+ * A picture stays up for the slot and a video is cut at it. Older approvals carry no slot:
+ * pictures then show for 10 seconds and videos run up to 60. Mirrors playSecondsFor on the server.
+ */
+function playSecondsFor(claims: ApprovalClaims, screenId: string, isVideo: boolean): number {
+  const slots = (claims as ApprovalClaims & { slotSeconds?: unknown }).slotSeconds;
+  const value = slots && typeof slots === 'object' && Object.prototype.hasOwnProperty.call(slots, screenId) ? (slots as Record<string, unknown>)[screenId] : undefined;
+  if (typeof value === 'number' && Number.isFinite(value) && value >= SLOT_MIN && value <= SLOT_MAX) return value;
+  return isVideo ? VIDEO_MAX_SECONDS : IMAGE_SECONDS;
+}
 
 type Playable = { tid: string; title: string; claims: ApprovalClaims; sha256: string; url: string; mime: string; qr?: { link: string; rows: string[] } };
 
@@ -155,8 +169,8 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     // A new run number makes the same ad start again from the beginning when it is the only one.
     runRef.current += 1;
     setCurrent({ item, run: runRef.current });
-    // Stop at the end of the approved hours or dates, even in the middle of the ad.
-    const slot = (item.mime.startsWith('video/') ? VIDEO_MAX_SECONDS : IMAGE_SECONDS) * 1000;
+    // Stop at the end of the approved slot, hours or dates, even in the middle of the ad.
+    const slot = playSecondsFor(item.claims, screenId, item.mime.startsWith('video/')) * 1000;
     timerRef.current = window.setTimeout(() => playNext(), Math.min(slot, msUntilPlayEnds(item.claims, now) + 50));
   }, [finishCurrent, screenId]);
 

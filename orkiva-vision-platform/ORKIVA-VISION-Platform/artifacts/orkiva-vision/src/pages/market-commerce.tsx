@@ -1,4 +1,5 @@
 import { apiUrl } from '@/lib/api-url';
+import { ApprovalAuthoritySetting } from '@/components/approval-authority-setting';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import {
@@ -279,10 +280,10 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       {priceBy === 'day'
         ? <label><span className={label}>{tf('Price per day ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={dailyAed} onChange={(e) => setDaily(e.target.value)} /></label>
         : <label><span className={label}>{tf('Price per 1000 views ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={cpm} onChange={(e) => setCpm(e.target.value)} data-testid={`input-cpm-${row.screenId}`} /></label>}
-      <label><span className={label}>{t('People who see it a day')}</span><input className={field} inputMode="numeric" placeholder={`${views(row.reach.dailyViews)} (${t(audienceWords[row.reach.source])})`} value={dailyViews} onChange={(e) => setViews(e.target.value)} data-testid={`input-views-${row.screenId}`} /></label>
+      <label><span className={label}>{t('People passing a day (estimate)')}</span><input className={field} inputMode="numeric" placeholder={`${views(row.reach.dailyViews)} (${t(audienceWords[row.reach.source])})`} value={dailyViews} onChange={(e) => setViews(e.target.value)} data-testid={`input-views-${row.screenId}`} /></label>
       {!printed && <label><span className={label}>{t('Ads at once (slots)')}</span><input className={field} inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} /></label>}
     </div>
-    <p className="mt-1 text-[13px] text-muted-foreground">{row.reach.source === 'counter' ? tf('Counted: {views} a day over {days} days.', { views: views(row.reach.dailyViews), days: row.reach.countedDays ?? '' }) : t('Leave people empty to use our estimate.')}</p>
+    <p className="mt-1 text-[13px] text-muted-foreground">{row.reach.source === 'counter' ? tf("From your own people counter: {views} a day over {days} days.", { views: views(row.reach.dailyViews), days: row.reach.countedDays ?? '' }) : t('Leave it empty to use our estimate from the type of venue. Nobody counts the people who see a screen.')}</p>
     <div className="mt-3 grid gap-3 sm:grid-cols-4">
       <label><span className={label}>{t('Country')}</span><select className={field} value={country} onChange={(e) => setCountry(e.target.value as Country)} data-testid={`select-country-${row.screenId}`}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}</select></label>
       <label><span className={label}>{t('Latitude')}</span><input className={field} placeholder={row.latitude.toFixed(4)} value={lat} onChange={(e) => setLat(e.target.value)} /></label>
@@ -596,7 +597,10 @@ function TaxDetailsForm() {
 }
 
 export function BillingPage() {
-  const invoices = useLoad(() => listInvoices().then((r) => r.invoices));
+  const invoiceData = useLoad(() => listInvoices());
+  const invoices = { ...invoiceData, data: invoiceData.data?.invoices ?? null };
+  // Online card payment isn't set up everywhere; then the bill is paid by bank transfer.
+  const payOnline = invoiceData.data?.paymentReady !== false;
   const credits = useLoad(() => listCreditNotes().then((r) => r.creditNotes));
   const bookings = useLoad(() => listBookings().then((r) => r.bookings));
   const refunds = useRefunds();
@@ -650,7 +654,8 @@ export function BillingPage() {
           </div>)}
           {row.status === 'paid' && row.data.payment && <p className="mt-2 text-[14px] text-muted-foreground">{tf('Paid {when} · reference {ref}', { when: when(row.data.payment.at), ref: row.data.payment.reference })}{row.data.payment.live ? '' : t(' (test ledger, no real money moved)')}</p>}
           {row.status === 'paid' && <RefundBox row={row} requests={refunds.data ?? []} onChanged={() => { void refunds.refresh(); void credits.refresh(); void invoices.refresh(); }} />}
-          {row.status === 'due' && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? t('Paying…') : tf('Pay {amount} now', { amount: aed(row.data.totalAed, row.data.currency) })}</button>}
+          {row.status === 'due' && !payOnline && <p className="mt-3 text-[14px] text-muted-foreground">{t('Pay this bill by bank transfer. The ORKIVA team marks it paid when the money arrives.')}</p>}
+          {row.status === 'due' && payOnline && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? t('Paying…') : tf('Pay {amount} now', { amount: aed(row.data.totalAed, row.data.currency) })}</button>}
           <div className="mt-3"><GetHelpLink topic="payment" refId={row.id} label="A problem with this bill or payment?" /></div>
         </div>)}
       </div>
@@ -837,8 +842,8 @@ function PartnersPanel() {
   </section>;
 }
 
-/** Footfall studies brands asked for: the team arranges them with a data partner and enters the result. */
-function StudiesPanel() {
+/** Footfall studies brands asked for: the team arranges them with a data partner and enters the result. Not shown until a data partner is in place. */
+export function StudiesPanel() {
   const studies = useLoad(() => listStudies());
   const [open, setOpen] = useState('');
   const [form, setForm] = useState({ summary: '', visitsExposed: '', visitsControl: '', provider: '' });
@@ -950,8 +955,8 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
 
   if (part === 'checks') return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}><CompanyChecksPanel /></Page>;
   if (part === 'settings') return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}>
+    <ApprovalAuthoritySetting />
     <PartnersPanel />
-    <StudiesPanel />
     <RegulatorCountriesPanel />
     <EmailSettings />
     <InvitePeople />
