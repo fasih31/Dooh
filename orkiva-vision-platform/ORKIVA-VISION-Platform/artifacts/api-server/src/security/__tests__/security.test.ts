@@ -87,3 +87,26 @@ test("on the live site, only browsers reach the signed-in API", () => {
     if (before === undefined) delete process.env["ORKIVA_BROWSER_ONLY"]; else process.env["ORKIVA_BROWSER_ONLY"] = before;
   }
 });
+
+
+import { idempotencyGuard } from "../middleware";
+import type { Request, Response } from "express";
+
+test("concurrent duplicate work never reaches the business handler while the first request is pending", () => {
+  const req = (amount: number) => ({ method:"POST", originalUrl:"/api/grid/campaigns", body:{amount}, header:(key:string)=> key==="idempotency-key"?"synthetic-key-unique-0001":key==="authorization"?"Bearer synthetic-only":undefined }) as unknown as Request;
+  const response = () => {
+    const state = { statusCode:200, body:undefined as unknown, headers:{} as Record<string,string>, once(){return this}, status(code:number){this.statusCode=code;return this}, json(body:unknown){this.body=body;return this}, setHeader(name:string,value:string){this.headers[name]=value;return this} };
+    return state;
+  };
+  let executions=0;
+  const first=response(); const next=()=>{executions++};
+  idempotencyGuard(req(100), first as unknown as Response, next);
+  const duplicate=response(); idempotencyGuard(req(100), duplicate as unknown as Response,next);
+  assert.equal(duplicate.statusCode,409); assert.equal((duplicate.body as {code:string}).code,"IDEMPOTENCY_IN_PROGRESS");
+  const conflict=response(); idempotencyGuard(req(200), conflict as unknown as Response,next);
+  assert.equal(conflict.statusCode,409); assert.equal((conflict.body as {code:string}).code,"IDEMPOTENCY_CONFLICT");
+  first.status(201).json({id:"synthetic"});
+  const replay=response();idempotencyGuard(req(100),replay as unknown as Response,next);
+  assert.equal(replay.statusCode,201);assert.deepEqual(replay.body,{id:"synthetic"});assert.equal(replay.headers["Idempotency-Replayed"],"true");
+  assert.equal(executions,1);
+});
