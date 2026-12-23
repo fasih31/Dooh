@@ -157,9 +157,10 @@ export function MarketMapPage() {
           <div className="mt-1 text-muted-foreground">{tf('About {n} people a day (estimate)', { n: views(s.dailyViews) })}{s.cpmAed !== null ? ` · ${tf('{price} per 1000 views', { price: aed(s.cpmAed, s.currency) })}` : ''}</div>
         </button>)}
       </aside>
-      <div className="relative order-1 h-[55vh] scroll-mt-16 min-h-[320px] lg:order-2 lg:h-auto lg:min-h-[560px]">
-        <div ref={node} className="absolute inset-0" style={{ position: 'absolute', inset: 0 }} />
-        {selected && <div className="absolute bottom-3 start-3 end-3 max-h-[70%] overflow-y-auto rounded-xl bg-card/95 p-4 text-[14px] shadow-lg backdrop-blur sm:end-auto sm:w-[320px]">
+      {/* With no map (the browser can't draw one), the box shrinks to just the picked screen's card. */}
+      <div className={mapError ? `order-1 scroll-mt-16 lg:order-2 ${selected ? 'p-4' : 'hidden lg:block'}` : 'relative order-1 h-[55vh] scroll-mt-16 min-h-[320px] lg:order-2 lg:h-auto lg:min-h-[560px]'}>
+        <div ref={node} className={mapError ? 'hidden' : 'absolute inset-0'} style={mapError ? undefined : { position: 'absolute', inset: 0 }} />
+        {selected && <div className={mapError ? 'rounded-xl border border-border bg-card p-4 text-[14px]' : 'absolute bottom-3 start-3 end-3 max-h-[70%] overflow-y-auto rounded-xl bg-card/95 p-4 text-[14px] shadow-lg backdrop-blur sm:end-auto sm:w-[320px]'}>
           <div className="flex items-start gap-2"><MapPin size={14} className="mt-0.5 shrink-0 text-primary" /><div className="min-w-0 flex-1"><b className="text-[15px]">{placeName(selected.name, selected.nameAr)}</b><div className="text-muted-foreground">{placeLine([selected.area, selected.areaAr], [selected.venue, selected.venueAr], selected.owner)}</div></div>
             <button type="button" onClick={() => setSelectedId('')} className="-me-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t('Close')} data-testid="button-close-map-screen"><X size={16} /></button></div>
           {describeScreen(selected.details) && <div className="mt-2 text-muted-foreground">{describeScreen(selected.details)}</div>}
