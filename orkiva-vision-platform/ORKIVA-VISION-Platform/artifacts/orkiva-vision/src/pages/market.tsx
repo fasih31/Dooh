@@ -144,7 +144,7 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
         </div>
         {ask.places.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="plan-places">{ask.places.map((p) => <span key={p} className="rounded-full bg-muted px-2.5 py-0.5 text-[13px] font-medium text-foreground">{result.placeLabels[p] ?? p}</span>)}</div>}
         {ask.notes.map((note) => <p key={note} className="mt-1 text-[13px] text-muted-foreground">{note}</p>)}
-        <div className="mt-2 text-[12px] text-muted-foreground">{t(aiLabel(result.trace))} · {tf('{n} screens in {country} looked at', { n: result.considered, country: t(countryName(ask.country)) })}</div>
+        <div className="mt-2 text-[12px] text-muted-foreground">{t(aiLabel(result.trace))} · {tf(result.considered === 1 ? '1 screen in {country} looked at' : '{n} screens in {country} looked at', { n: result.considered, country: t(countryName(ask.country)) })}</div>
       </div>
       {result.message && <p className={`text-[14px] ${ask.blocked ? 'font-semibold text-destructive' : 'text-muted-foreground'}`} data-testid="plan-message">{result.message}</p>}
       {result.plans.map((plan) => <div key={plan.id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`plan-${plan.id}`}>
