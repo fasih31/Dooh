@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useCountries } from "@/lib/countries";
 import { useAppArabic } from "@/lib/use-app-arabic";
 import { ArrowRight, Check, CircleCheck } from "lucide-react";
 import { Link } from "wouter";
@@ -128,11 +129,12 @@ export function PricingPage() {
 }
 
 const ROLES: Array<[string, string]> = [["brand", "Brand"], ["agency", "Agency"], ["owner", "Screen owner"], ["government", "Government"], ["other", "Other"]];
-const COUNTRIES: Array<[string, string]> = [["AE", "UAE"], ["SA", "Saudi Arabia"], ["QA", "Qatar"]];
 
 /** "Need a custom deal?": goes to the ORKIVA team's list of deal requests, with the contact form's security check. */
 function CustomDeal() {
   useAppArabic();
+  // The live countries, from Admin settings, Countries.
+  const countries = useCountries();
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -183,7 +185,7 @@ function CustomDeal() {
           <label>
             <span>{t("Country")}</span>
             <select name="country" defaultValue="AE">
-              {COUNTRIES.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+              {countries.map((c) => <option key={c.code} value={c.code}>{c.code === "AE" ? t("UAE") : t(c.nameEn)}</option>)}
             </select>
           </label>
           <label className="is-wide"><span>{t("Monthly spend or number of screens")}</span><input name="volume" maxLength={120} placeholder={t("e.g. 50,000 a month")} /></label>

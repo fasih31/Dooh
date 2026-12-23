@@ -1,6 +1,7 @@
 import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { COUNTRIES, COUNTRY_IN_TEXT, isCountry, type Country } from "./countries";
+import { countrySettings } from "./country-registry";
 import { regulatorCountries } from "./regulators";
 import { approvalMode } from "./approval-authority";
 import { recordStore, type StoredRecord, withLock } from "./records";
@@ -98,7 +99,7 @@ function sharesOf(value: unknown, current: Record<Country, number>): Record<Coun
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new GovernanceError(422, "SHARE_INVALID", "Give the government share for each country, from 0 to 100");
   const next = { ...current };
   for (const [country, raw] of Object.entries(value as Record<string, unknown>)) {
-    if (!isCountry(country)) throw new GovernanceError(422, "COUNTRY_INVALID", "Pick the UAE, Saudi Arabia or Qatar");
+    if (!isCountry(country)) throw new GovernanceError(422, "COUNTRY_INVALID", "Pick a country ORKIVA works in");
     const number = typeof raw === "string" ? Number(raw.replace("%", "").trim()) : Number(raw);
     if (raw === null || raw === "" || !Number.isFinite(number) || number < 0 || number > 100)
       throw new GovernanceError(422, "SHARE_INVALID", `Give the government share for ${COUNTRY_IN_TEXT[country]} as a number from 0 to 100`);
@@ -108,17 +109,18 @@ function sharesOf(value: unknown, current: Record<Country, number>): Record<Coun
 }
 
 /** The share ORKIVA keeps from what this owner's screens earn, as a fraction. */
-export async function ownerRateFor(organizationId: string, settings?: CommissionSettings): Promise<number> {
+export async function ownerRateFor(organizationId: string, settings?: CommissionSettings, country?: Country): Promise<number> {
   const current = settings ?? await commissionSettings();
   const deal = current.deals.find((row) => row.kind === "owner" && row.organizationId === organizationId);
-  return (deal ? deal.percent : current.ownerPercent) / 100;
+  // An owner's own deal first, then the country's default (Admin settings, Countries), then the platform rate.
+  return (deal ? deal.percent : (country ? countrySettings(country)?.ownerCommissionPercent : null) ?? current.ownerPercent) / 100;
 }
 
 /** The service fee added to this brand's bill, as a fraction of the screen time. */
-export async function brandRateFor(organizationId: string, settings?: CommissionSettings): Promise<number> {
+export async function brandRateFor(organizationId: string, settings?: CommissionSettings, country?: Country): Promise<number> {
   const current = settings ?? await commissionSettings();
   const deal = current.deals.find((row) => row.kind === "brand" && row.organizationId === organizationId);
-  return (deal ? deal.percent : current.brandPercent) / 100;
+  return (deal ? deal.percent : (country ? countrySettings(country)?.brandFeePercent : null) ?? current.brandPercent) / 100;
 }
 
 /** What each side sees: the team sees everything, owners and brands only their own rate. */

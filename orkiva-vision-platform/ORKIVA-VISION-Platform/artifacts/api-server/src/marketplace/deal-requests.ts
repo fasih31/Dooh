@@ -64,7 +64,7 @@ export function readDealRequest(input: Record<string, unknown>): Omit<DealReques
   if (company.length < 2) throw invalid("DEAL_COMPANY_REQUIRED", "Add your company name");
   if (phone && !phonePattern.test(phone)) throw invalid("DEAL_PHONE_INVALID", "Check the phone number, or leave it empty");
   if (!role) throw invalid("DEAL_ROLE_REQUIRED", "Say whether you are a brand, agency, screen owner, government office or other");
-  if (!isCountry(input.country)) throw invalid("DEAL_COUNTRY_REQUIRED", "Pick the UAE, Saudi Arabia or Qatar");
+  if (!isCountry(input.country)) throw invalid("DEAL_COUNTRY_REQUIRED", "Pick a country ORKIVA works in");
   return { name, email, company, phone, role, country: input.country, volume, message };
 }
 

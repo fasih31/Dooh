@@ -3,18 +3,23 @@
  * when it sits within the city's radius, unless its area names another city
  * (Al Nahda Sharjah sits next to Dubai, but it is Sharjah).
  */
-export type City = { name: string; country: "AE" | "SA" | "QA"; lat: number; lng: number; km: number; words: string[] };
+import { countries, onCountriesChange } from "@/lib/countries";
 
-export const CITIES: City[] = [
-  // Well-known Dubai districts too, so a screen without a map point still counts as Dubai.
-  { name: "Dubai", country: "AE", lat: 25.13, lng: 55.22, km: 26, words: ["dubai", "business bay", "jlt", "jbr", "difc", "al wasl", "jumeirah", "al quoz", "deira", "mirdif", "silicon oasis", "expo city", "al barsha", "creek harbour", "city walk", "bluewaters", "motor city", "arabian ranches", "world trade centre"] },
-  { name: "Abu Dhabi", country: "AE", lat: 24.45, lng: 54.45, km: 45, words: ["abu dhabi"] },
-  { name: "Sharjah", country: "AE", lat: 25.33, lng: 55.42, km: 14, words: ["sharjah"] },
-  { name: "Riyadh", country: "SA", lat: 24.75, lng: 46.68, km: 45, words: ["riyadh"] },
-  { name: "Jeddah", country: "SA", lat: 21.55, lng: 39.17, km: 35, words: ["jeddah"] },
-  { name: "Eastern Province", country: "SA", lat: 26.36, lng: 50.12, km: 45, words: ["dammam", "khobar", "dhahran"] },
-  { name: "Doha", country: "QA", lat: 25.29, lng: 51.53, km: 30, words: ["doha"] },
-];
+export type City = { name: string; country: string; lat: number; lng: number; km: number; words: string[] };
+
+/**
+ * The cities screens are grouped by: each active city with a map centre, from the countries the
+ * ORKIVA Super Admin onboarded (lib/countries). Rebuilt in place when that list changes, so every
+ * page that imported it sees the new cities.
+ */
+export const CITIES: City[] = [];
+function rebuild() {
+  CITIES.splice(0, CITIES.length, ...countries().flatMap((country) => country.cities
+    .filter((c) => c.latitude !== null && c.longitude !== null && c.radiusKm !== null)
+    .map((c) => ({ name: c.nameEn, country: country.code, lat: c.latitude!, lng: c.longitude!, km: c.radiusKm!, words: c.otherNames.length ? c.otherNames : [c.nameEn.toLowerCase()] }))));
+}
+rebuild();
+onCountriesChange(rebuild);
 
 type Placed = { location?: string; name?: string; latitude?: number; longitude?: number };
 

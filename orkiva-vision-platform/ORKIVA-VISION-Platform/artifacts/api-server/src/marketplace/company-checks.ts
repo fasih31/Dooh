@@ -3,6 +3,7 @@ import type { SessionClaims } from "../auth/session";
 import { clean, contentMatchesType, GovernanceError, logAction, MAX_MEDIA_BYTES, uaeToday } from "../governance/service";
 import { sha256Hex } from "../governance/token";
 import { COUNTRY_ADJECTIVE, isCountry, type Country } from "./countries";
+import { allCountries, countrySettings, taxIdMatches } from "./country-registry";
 import { notifyCompanyCheckDecided, notifyCompanyCheckSent } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
@@ -36,6 +37,8 @@ export type CompanyCheck = {
   legalName: string;
   country: Country;
   number: string;
+  /** The company's tax number, when it gave one: checked against its country's rule. */
+  taxNumber?: string;
   authority: string;
   expiresOn: string;
   file: CompanyFile;
@@ -50,11 +53,21 @@ const SETTINGS_ID = "company-checks-settings";
 const FILE_MIME = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp"]);
 
 /** What each country calls the document, and who issues it. */
-export const DOCUMENTS: Record<Country, { document: string; numberHint: string; authorities: string[] }> = {
+const BUILT_IN_DOCUMENTS: Record<string, { document: string; numberHint: string; authorities: string[] }> = {
   AE: { document: "Trade licence", numberHint: "The licence number, as printed on it", authorities: ["Dubai Department of Economy and Tourism", "Abu Dhabi Department of Economic Development", "Sharjah Economic Development Department", "A free zone authority", "Another emirate's economic department"] },
   SA: { document: "Commercial registration", numberHint: "10 digits, starting with 1 to 7", authorities: ["Ministry of Commerce"] },
   QA: { document: "Commercial registration", numberHint: "The registration number, as printed on it", authorities: ["Ministry of Commerce and Industry", "Qatar Financial Centre", "Qatar Free Zones Authority"] },
 };
+
+/** Each onboarded country's document; a country added later asks for its commercial registration. */
+export const documentsFor = (country: Country) => BUILT_IN_DOCUMENTS[country] ?? { document: "Commercial registration", numberHint: "The registration number, as printed on it", authorities: [] };
+export function documentsByCountry(): Record<string, { document: string; numberHint: string; authorities: string[]; taxIdLabel: string; taxIdHint: string }> {
+  return Object.fromEntries(allCountries().map((c) => [c.code, { ...documentsFor(c.code), taxIdLabel: c.taxIdLabelEn, taxIdHint: c.taxIdHintEn }]));
+}
+/** Kept for older callers: the documents of every onboarded country. */
+export const DOCUMENTS = new Proxy({} as Record<string, { document: string; numberHint: string; authorities: string[] }>, {
+  get: (_target, key) => (typeof key === "string" ? documentsFor(key) : undefined),
+});
 
 const checksOff = () => process.env.ORKIVA_COMPANY_CHECKS?.toLowerCase() === "off";
 
@@ -136,13 +149,19 @@ export async function requireCompanyCheck(session: SessionClaims, kind: CheckKin
   throw new GovernanceError(403, "COMPANY_CHECK_REQUIRED", message);
 }
 
-async function autoChecks(organizationId: string, country: Country, number: string, legalName: string, expiresOn: string, read?: DocumentText): Promise<AutoCheck[]> {
+async function autoChecks(organizationId: string, country: Country, number: string, legalName: string, expiresOn: string, read?: DocumentText, taxNumber = ""): Promise<AutoCheck[]> {
   const today = uaeToday();
   const checks: AutoCheck[] = [];
   checks.push({
     name: "Number format", passed: validNumber(country, number), blocking: true,
-    detail: validNumber(country, number) ? `Looks like a ${COUNTRY_ADJECTIVE[country]} number` : DOCUMENTS[country].numberHint,
+    detail: validNumber(country, number) ? `Looks like a ${COUNTRY_ADJECTIVE[country]} number` : documentsFor(country).numberHint,
   });
+  if (taxNumber) {
+    // The tax number follows the rule set for the country under Admin settings, Countries.
+    const settings = countrySettings(country);
+    const ok = taxIdMatches(settings, taxNumber);
+    checks.push({ name: "Tax number format", passed: ok, blocking: true, detail: ok ? `Matches the ${settings?.taxIdLabelEn ?? "tax number"} rule` : settings?.taxIdHintEn || "Check the tax number" });
+  }
   const daysLeft = Math.round((Date.parse(`${expiresOn}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
   checks.push({
     name: "Expiry date", passed: daysLeft >= 0, blocking: true,
@@ -177,7 +196,7 @@ export async function myCompanyCheck(session: SessionClaims) {
   const kind = kindOf(session);
   const settings = await checkSettings();
   const required = !checksOff() && (kind === "brand" ? settings.brandsBeforeAd : settings.ownersBeforePayout);
-  return { ...view(await recordStore().get<CompanyCheck>("company_check", session.organizationId)), kind, required, documents: DOCUMENTS };
+  return { ...view(await recordStore().get<CompanyCheck>("company_check", session.organizationId)), kind, required, documents: documentsByCountry() };
 }
 
 const readsByCompany = new Map<string, number[]>();
@@ -218,7 +237,12 @@ export async function sendCompanyCheck(session: SessionClaims, input: Record<str
   const legalName = clean(input.legalName, 120).replace(/\s+/gu, " ");
   if (legalName.length < 2) throw new GovernanceError(422, "LEGAL_NAME_REQUIRED", "Give your company's registered name, as it is on the document");
   const number = clean(input.number, 30);
-  if (!validNumber(country, number)) throw new GovernanceError(422, "NUMBER_INVALID", `That number doesn't look right. ${DOCUMENTS[country].numberHint}.`);
+  if (!validNumber(country, number)) throw new GovernanceError(422, "NUMBER_INVALID", `That number doesn't look right. ${documentsFor(country).numberHint}.`);
+  const taxNumber = clean(input.taxNumber, 30).replace(/[\s-]/gu, "");
+  if (taxNumber && !taxIdMatches(countrySettings(country), taxNumber)) {
+    const settings = countrySettings(country);
+    throw new GovernanceError(422, "TAX_ID_INVALID", settings?.taxIdHintEn ? `That tax number doesn't look right: ${settings.taxIdHintEn}` : "That tax number doesn't look right");
+  }
   const authority = clean(input.authority, 100);
   if (authority.length < 2) throw new GovernanceError(422, "AUTHORITY_REQUIRED", "Say who issued the document");
   const expiresOn = clean(input.expiresOn, 10);
@@ -230,11 +254,11 @@ export async function sendCompanyCheck(session: SessionClaims, input: Record<str
   return withLock(`company-check:${session.organizationId}`, async () => {
     const at = new Date().toISOString();
     const existing = await recordStore().get<CompanyCheck>("company_check", session.organizationId);
-    const checks = await autoChecks(session.organizationId, country, number, legalName, expiresOn, read);
+    const checks = await autoChecks(session.organizationId, country, number, legalName, expiresOn, read, taxNumber);
     const record: StoredRecord<CompanyCheck> = {
       kind: "company_check", id: session.organizationId, organizationId: session.organizationId, status: "waiting",
       createdAt: existing?.createdAt ?? at, updatedAt: at,
-      data: { kind, organizationName: session.organizationName, legalName, country, number: normalizedNumber(number), authority, expiresOn, file: { ...file, uploadedAt: at }, checks, sentBy: { name: session.name, at } },
+      data: { kind, organizationName: session.organizationName, legalName, country, number: normalizedNumber(number), ...(taxNumber ? { taxNumber } : {}), authority, expiresOn, file: { ...file, uploadedAt: at }, checks, sentBy: { name: session.name, at } },
     };
     await recordStore().put({ kind: "company_check", id: `file:${session.organizationId}`, organizationId: session.organizationId, status: "file", createdAt: at, updatedAt: at, data: { dataBase64 } });
     await recordStore().put(record);

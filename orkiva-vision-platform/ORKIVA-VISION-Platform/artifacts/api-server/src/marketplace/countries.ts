@@ -1,25 +1,42 @@
+import { allCountries, countrySettings, knownCountry, offsetMinutesOf, onCountriesChanged } from "./country-registry";
+
 /**
  * Countries ORKIVA sells screens in. Each has its own currency, VAT and
  * advertising regulator, so a booking stays inside one country.
  *
- * Qatar has no VAT today; Saudi Arabia's standard VAT is 15%. Check both
- * with a tax adviser before invoicing there, and update this table if the
- * law changes.
+ * The ORKIVA Super Admin onboards countries under Admin settings, Countries
+ * (country-settings.ts). The tables below follow those settings: they are
+ * rebuilt in place whenever a setting changes, so every part of the server
+ * reads the current currency, VAT rate and time zone.
  */
-export type Country = "AE" | "SA" | "QA";
+export type Country = string;
 
-export const COUNTRIES: Record<Country, { name: string; iso3: string; currency: string; vatRate: number; lat: [number, number]; lng: [number, number] }> = {
-  AE: { name: "United Arab Emirates", iso3: "ARE", currency: "AED", vatRate: 0.05, lat: [22, 27], lng: [51, 57] },
-  SA: { name: "Saudi Arabia", iso3: "SAU", currency: "SAR", vatRate: 0.15, lat: [16, 32.5], lng: [34.4, 55.7] },
-  QA: { name: "Qatar", iso3: "QAT", currency: "QAR", vatRate: 0, lat: [24.4, 26.3], lng: [50.7, 51.7] },
-};
+export type CountryFacts = { name: string; nameAr: string; iso3: string; currency: string; vatRate: number; lat: [number, number]; lng: [number, number] };
 
-export const isCountry = (value: unknown): value is Country => typeof value === "string" && value in COUNTRIES;
+export const COUNTRIES: Record<Country, CountryFacts> = {};
 
 /** How each country reads in a message to a person: "outside the UAE", "in Saudi Arabia". */
-export const COUNTRY_IN_TEXT: Record<Country, string> = { AE: "the UAE", SA: "Saudi Arabia", QA: "Qatar" };
+export const COUNTRY_IN_TEXT: Record<Country, string> = {};
 /** The word before a noun: "a UAE number", "a Saudi number". */
-export const COUNTRY_ADJECTIVE: Record<Country, string> = { AE: "UAE", SA: "Saudi", QA: "Qatari" };
+export const COUNTRY_ADJECTIVE: Record<Country, string> = {};
+
+/** Each country's time zone and a central point, for moment rules on a screen with no pin. */
+export const PLACES: Record<Country, { timeZone: string; label: string; latitude: number; longitude: number }> = {};
+
+function rebuild() {
+  for (const table of [COUNTRIES, COUNTRY_IN_TEXT, COUNTRY_ADJECTIVE, PLACES] as Array<Record<string, unknown>>) for (const key of Object.keys(table)) delete table[key];
+  for (const c of allCountries()) {
+    COUNTRIES[c.code] = { name: c.nameEn, nameAr: c.nameAr, iso3: c.iso3, currency: c.currency, vatRate: c.vatRate, lat: c.bounds.lat, lng: c.bounds.lng };
+    COUNTRY_IN_TEXT[c.code] = c.inTextEn || c.nameEn;
+    COUNTRY_ADJECTIVE[c.code] = c.adjectiveEn || c.nameEn;
+    PLACES[c.code] = { timeZone: c.timeZone, label: c.centre.label, latitude: c.centre.latitude, longitude: c.centre.longitude };
+  }
+}
+rebuild();
+onCountriesChanged(rebuild);
+
+/** A country ORKIVA has onboarded (any status: old records stay readable after a country is switched off). */
+export const isCountry = (value: unknown): value is Country => knownCountry(value);
 
 /**
  * Rough outlines of the UAE and Qatar, as [latitude, longitude] points. They
@@ -46,28 +63,29 @@ export function insideCountry(country: Country, lat: number, lng: number): boole
   const outline = OUTLINES[country];
   if (outline) return inOutline(outline, lat, lng);
   const c = COUNTRIES[country];
+  if (!c) return false;
   const inBox = lat >= c.lat[0] && lat <= c.lat[1] && lng >= c.lng[0] && lng <= c.lng[1];
-  return inBox && !inOutline(OUTLINES.AE!, lat, lng) && !inOutline(OUTLINES.QA!, lat, lng);
+  // A country without its own outline is its box, less the outlined countries that sit inside it.
+  return inBox && Object.entries(OUTLINES).every(([code, points]) => code === country || !points || !inOutline(points, lat, lng));
 }
 
 /** Old listings, bookings and invoices were all in the UAE. */
 export const countryOr = (value: unknown): Country => (isCountry(value) ? value : "AE");
-export const currencyOf = (country: unknown) => COUNTRIES[countryOr(country)].currency;
-export const vatOf = (country: unknown) => COUNTRIES[countryOr(country)].vatRate;
+export const currencyOf = (country: unknown) => COUNTRIES[countryOr(country)]?.currency ?? "AED";
+export const vatOf = (country: unknown) => COUNTRIES[countryOr(country)]?.vatRate ?? 0;
 /** Screen hours are local time: UAE is UTC+4, Saudi Arabia and Qatar UTC+3, with no daylight saving. */
-export const utcOffsetMinutesOf = (country: unknown) => (countryOr(country) === "AE" ? 240 : 180);
-
-/** Each country's time zone and a central point, for moment rules on a screen with no pin. */
-export const PLACES: Record<Country, { timeZone: string; label: string; latitude: number; longitude: number }> = {
-  AE: { timeZone: "Asia/Dubai", label: "Dubai", latitude: 25.2048, longitude: 55.2708 },
-  SA: { timeZone: "Asia/Riyadh", label: "Riyadh", latitude: 24.7136, longitude: 46.6753 },
-  QA: { timeZone: "Asia/Qatar", label: "Doha", latitude: 25.2854, longitude: 51.531 },
+export const utcOffsetMinutesOf = (country: unknown) => {
+  const c = countrySettings(countryOr(country));
+  return c ? offsetMinutesOf(c.timeZone) : 240;
 };
+/** Weekend days in the country (0 = Sunday). */
+export const weekendDaysOf = (country: unknown): number[] => countrySettings(countryOr(country))?.weekendDays ?? [0, 6];
+
 
 /** Where to read a screen's time and weather: its pin, in its country's time zone. */
 export function signalPlaceOf(listing: { country?: unknown; latitude?: number | null; longitude?: number | null; area?: string } | null | undefined) {
   const country = countryOr(listing?.country);
-  const base = PLACES[country];
+  const base = PLACES[country] ?? PLACES.AE ?? { timeZone: "Asia/Dubai", label: "Dubai", latitude: 25.2048, longitude: 55.2708 };
   const pinned = typeof listing?.latitude === "number" && typeof listing?.longitude === "number" && Number.isFinite(listing.latitude) && Number.isFinite(listing.longitude);
   return pinned
     ? { timeZone: base.timeZone, label: listing?.area || base.label, latitude: listing!.latitude as number, longitude: listing!.longitude as number }

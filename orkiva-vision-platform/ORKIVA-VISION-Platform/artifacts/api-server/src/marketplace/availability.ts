@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { SessionClaims } from "../auth/session";
 import { governanceStore, type ScreenRecord } from "../governance/store";
 import { clean, GovernanceError, logAction } from "../governance/service";
-import { countryOr, type Country } from "./countries";
+import { countryOr, utcOffsetMinutesOf, type Country } from "./countries";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
 
@@ -27,14 +27,15 @@ type Booked = { from: string; to: string; lines: Array<{ screenId: string }> };
 type ListingLite = { slots: number; paused: boolean; country?: Country };
 
 const DAY = 86_400_000;
-const OFFSET_HOURS: Record<Country, number> = { AE: 4, SA: 3, QA: 3 };
+/** Hours ahead of UTC, from the country's time zone setting. */
+const offsetHours = (country: Country) => utcOffsetMinutesOf(country) / 60;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH = /^\d{4}-\d{2}$/;
 
 /** The instant a local date starts in the screen's country. */
-export const dayStart = (date: string, country: Country) => Date.parse(`${date}T00:00:00Z`) - OFFSET_HOURS[country] * 3_600_000;
+export const dayStart = (date: string, country: Country) => Date.parse(`${date}T00:00:00Z`) - offsetHours(country) * 3_600_000;
 /** The local date of an instant in the screen's country. */
-export const localDate = (ms: number, country: Country) => new Date(ms + OFFSET_HOURS[country] * 3_600_000).toISOString().slice(0, 10);
+export const localDate = (ms: number, country: Country) => new Date(ms + offsetHours(country) * 3_600_000).toISOString().slice(0, 10);
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 const validDate = (date: string) => DATE.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date;
 const nice = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });

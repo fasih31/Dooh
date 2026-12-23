@@ -108,6 +108,9 @@ const ScreenHealthPage = lazy(() => import("@/pages/market").then((m) => ({ defa
 const SendAdPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.SendAdPage })));
 const SupportInboxPage = lazy(() => import("@/pages/support-desk").then((m) => ({ default: m.SupportInboxPage })));
 const AdminOverviewPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.AdminOverviewPage })));
+const CountriesPage = lazy(() => import("@/pages/countries-admin").then((m) => ({ default: m.CountriesPage })));
+const AddCountryPage = lazy(() => import("@/pages/countries-admin").then((m) => ({ default: m.AddCountryPage })));
+const CountryPage = lazy(() => import("@/pages/countries-admin").then((m) => ({ default: m.CountryPage })));
 const CustomersDashboardPage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomersDashboardPage })));
 const CustomersListPage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomersListPage })));
 const CustomerProfilePage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomerProfilePage })));
@@ -2772,6 +2775,31 @@ function Router() {
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
               <OnlyFor spaces={["team"]}><AdminOverviewPage part="settings" /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        {/* Country and city onboarding (Admin settings, Countries). The server lets only a Super Admin in. */}
+        <Route
+          path="/admin/countries"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><CountriesPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/countries/new"
+          component={() => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><AddCountryPage /></OnlyFor>
+            </ProtectedArea>
+          )}
+        />
+        <Route
+          path="/admin/countries/:code"
+          component={({ params }: { params: { code: string } }) => (
+            <ProtectedArea allowed={allHumanPortals}>
+              <OnlyFor spaces={["team"]}><CountryPage code={params.code} /></OnlyFor>
             </ProtectedArea>
           )}
         />

@@ -1,21 +1,25 @@
 import type { OutgoingEmail } from "./mailer";
 import { cachedApprovalMode, reviewerName, ReviewerName } from "../marketplace/approval-authority";
+import { allCountries, countrySettings } from "../marketplace/country-registry";
 
 /** Which country an email is about. Commerce emails go by their currency, permit and approval emails by the screen. */
-export type EmailCountry = "AE" | "SA" | "QA";
+export type EmailCountry = string;
 
 /** A thin line of muted flag colours at the top of the email, and the country's name beside the logo. Never the flag itself. */
-const COUNTRY_LOOK: Record<EmailCountry, { name: string; stripe: string[] }> = {
+const COUNTRY_LOOK: Record<string, { name: string; stripe: string[] }> = {
   AE: { name: "United Arab Emirates", stripe: ["#b8323f", "#2e7d4f", "#e9e6df", "#2b2b2b"] },
   SA: { name: "Saudi Arabia", stripe: ["#1f6b45", "#3f8f63", "#e9efe9", "#1f6b45"] },
   QA: { name: "Qatar", stripe: ["#7a2338", "#e9e6df", "#7a2338", "#e9e6df"] },
 };
 
 export function countryOfCurrency(currency: string | undefined): EmailCountry | undefined {
-  return currency === "AED" ? "AE" : currency === "SAR" ? "SA" : currency === "QAR" ? "QA" : undefined;
+  if (!currency) return undefined;
+  return currency === "AED" ? "AE" : currency === "SAR" ? "SA" : currency === "QAR" ? "QA" : allCountries().find((c) => c.currency === currency)?.code;
 }
 
-const asCountry = (value: unknown): EmailCountry | undefined => (value === "AE" || value === "SA" || value === "QA" ? value : undefined);
+const asCountry = (value: unknown): EmailCountry | undefined => (typeof value === "string" && countrySettings(value) ? value : undefined);
+/** A country onboarded later gets a plain grey line and its own name. */
+const lookOf = (code: EmailCountry | undefined) => (code ? COUNTRY_LOOK[code] ?? { name: countrySettings(code)!.nameEn, stripe: ["#6b7280", "#e5e7eb", "#6b7280", "#e5e7eb"] } : undefined);
 
 /**
  * The emails ORKIVA sends. Each is short, says what happened and what to do,
@@ -36,7 +40,7 @@ function oneLine(value: string, max = 160): string {
 type Block = { heading: string } | { text: string } | { button: string; href: string } | { small: string } | { rows: Array<[string, string]> };
 
 function render(to: string, subject: string, blocks: Block[], countryCode?: unknown): OutgoingEmail {
-  const look = COUNTRY_LOOK[asCountry(countryCode) ?? ("" as EmailCountry)];
+  const look = lookOf(asCountry(countryCode));
   const text: string[] = [];
   const html: string[] = [];
   for (const block of blocks) {

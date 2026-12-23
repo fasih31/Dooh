@@ -4,6 +4,7 @@ import { clean, GovernanceError, logAction, registerScreen, uaeToday } from "../
 import { notifyPermitsWaiting } from "../governance/permit-notices";
 import { checkListingInput, setListing } from "./commerce";
 import { COUNTRIES, isCountry, type Country } from "./countries";
+import { openCountries } from "./country-registry";
 import {
   countryFromPlace, findLayout, normaliseHeader, parseDelimited, readCoordinates, readCount, readCountry, readDate, readFormat,
   readHours, readLength, readNumber, readPrice, readResolution, readSize, readTime, readUpload, type Field, type Layout,
@@ -70,7 +71,7 @@ function checkRow(cells: string[], layout: Layout, hints: Partial<Record<Field, 
   if (countryText) {
     const found = readCountry(countryText) ?? (isCountry(countryText.toUpperCase()) ? { country: countryText.toUpperCase() as Country, fromCity: false } : null);
     country = found?.country ?? null;
-    if (!found) problems.push(`Country "${countryText.slice(0, 30)}" isn't one ORKIVA sells in. Use UAE, Saudi Arabia or Qatar.`);
+    if (!found) problems.push(`Country "${countryText.slice(0, 30)}" isn't one ORKIVA sells in. Use one of: ${openCountries().map((c) => c.nameEn).join(", ")}.`);
     else if (found.fromCity) read.push(`${countryText} read as ${COUNTRIES[found.country].name}`);
   } else {
     const fromPlace = countryFromPlace(area, get("building"), get("street"));

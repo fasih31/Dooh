@@ -17,6 +17,7 @@ import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { submitEInvoice } from "../integrations/einvoice-provider";
 import { COUNTRIES, countryOr, type Country } from "./countries";
+import { countrySettings, taxIdMatches } from "./country-registry";
 import { qrSvg } from "./links";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
@@ -59,11 +60,13 @@ const SAMPLE_ADDRESS: Partial<Record<Country, { street: string; city: string; po
 /** ORKIVA's own details as the seller in a country, from settings, or samples until they are set. */
 export function sellerFor(country: Country): Seller {
   const env = (name: string) => process.env[`${name}_${country}`]?.trim() || process.env[name]?.trim() || "";
-  const vatNumber = env("ORKIVA_VAT_NUMBER");
+  // The legal entity the Super Admin set for the country comes first, then the server's settings, then samples.
+  const entity = countrySettings(country)?.legalEntity;
+  const vatNumber = entity?.taxNumber || env("ORKIVA_VAT_NUMBER");
   const fallback = SAMPLE_ADDRESS[country] ?? { street: "", city: "", postalCode: "" };
   return {
-    name: env("ORKIVA_SELLER_NAME") || "Orkiva Vision",
-    nameAr: env("ORKIVA_SELLER_NAME_AR") || "أوركيفا فيجن",
+    name: entity?.nameEn || env("ORKIVA_SELLER_NAME") || "Orkiva Vision",
+    nameAr: entity?.nameAr || env("ORKIVA_SELLER_NAME_AR") || "أوركيفا فيجن",
     vatNumber: vatNumber || SAMPLE_VAT[country] || "",
     street: env("ORKIVA_SELLER_STREET") || fallback.street,
     city: env("ORKIVA_SELLER_CITY") || fallback.city,
@@ -72,11 +75,13 @@ export function sellerFor(country: Country): Seller {
   };
 }
 
-/** A valid VAT number: Saudi numbers are 15 digits starting and ending with 3; UAE TRNs are 15 digits. */
+/**
+ * A valid VAT number, by the rule set for the country under Admin settings, Countries:
+ * Saudi numbers are 15 digits starting and ending with 3; UAE TRNs are 15 digits.
+ */
 export function validVatNumber(country: Country, value: string) {
-  if (country === "SA") return /^3\d{13}3$/u.test(value);
-  if (country === "AE") return /^\d{15}$/u.test(value);
-  return value.length > 0;
+  if (!value) return false;
+  return taxIdMatches(countrySettings(country), value);
 }
 
 // ------------------------------------------------------------------ ZATCA QR
@@ -294,7 +299,11 @@ export const hashOf = (text: string) => createHash("sha256").update(text, "utf8"
 
 /** Credit notes share the counter and hash chain with invoices, but have their own numbers (SA-CN-2026-000001). */
 type Chain = { icv: number; lastHash: string; year: number; yearCount: number; creditYear?: number; creditCount?: number };
-const profileOf = (country: Country): EInvoiceStamp["profile"] => (country === "SA" ? "zatca" : country === "AE" ? "pint-ae" : "basic");
+/** The e-invoice scheme the country is set to: ZATCA, PINT AE, or a normal invoice. Issued invoices keep the one they were made with. */
+export const profileOf = (country: Country): EInvoiceStamp["profile"] => {
+  const scheme = countrySettings(country)?.einvoiceScheme;
+  return scheme === "zatca" ? "zatca" : scheme === "pint-ae" ? "pint-ae" : "basic";
+};
 
 /**
  * Gives a new invoice or credit note its number, counter, previous hash, XML hash and QR. Runs

@@ -83,7 +83,9 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
   const [country, setCountry] = useState<Country>(previous?.country ?? 'AE');
   const [legalName, setLegalName] = useState(previous?.legalName ?? '');
   const [number, setNumber] = useState(view.status === 'refused' || view.status === 'verified' ? '' : previous?.number ?? '');
-  const docs = view.documents[country];
+  // A country onboarded after this page loaded asks for its commercial registration.
+  const docs = view.documents[country] ?? { document: 'Commercial registration', numberHint: 'The registration number, as printed on it', authorities: [] };
+  const [taxNumber, setTaxNumber] = useState(previous?.taxNumber ?? '');
   const [authority, setAuthority] = useState(previous?.authority ?? docs.authorities[0] ?? '');
   const [expiresOn, setExpiresOn] = useState('');
   const [file, setFile] = useState<{ name: string; mimeType: string; dataBase64: string } | null>(null);
@@ -114,7 +116,7 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
     event.preventDefault();
     if (!file) { setProblem(tf('Add a copy of the {document}', { document: t(docs.document).toLowerCase() })); return; }
     setBusy(true); setProblem('');
-    try { await sendCompanyCheck({ country, legalName: legalName.trim(), number: number.trim(), authority, expiresOn, file }); await onDone(); }
+    try { await sendCompanyCheck({ country, legalName: legalName.trim(), number: number.trim(), ...(taxNumber.trim() ? { taxNumber: taxNumber.trim() } : {}), authority, expiresOn, file }); await onDone(); }
     catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
 
@@ -131,9 +133,11 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
       <label><span className={label}>{t('Registered company name')}</span><input className={field} value={legalName} onChange={(e) => setLegalName(e.target.value)} maxLength={120} required autoComplete="organization" data-testid="company-legal-name" /></label>
       <label><span className={label}>{tf('{document} number', { document: t(docs.document) })}</span><input className={field} value={number} onChange={(e) => setNumber(e.target.value)} maxLength={30} required placeholder={t(docs.numberHint)} inputMode={country === 'SA' ? 'numeric' : 'text'} data-testid="company-number" /></label>
       <label><span className={label}>{t('Issued by')}</span>
-        <select className={field} value={authority} onChange={(e) => setAuthority(e.target.value)} data-testid="company-authority">
+        {docs.authorities.length ? <select className={field} value={authority} onChange={(e) => setAuthority(e.target.value)} data-testid="company-authority">
           {docs.authorities.map((a) => <option key={a} value={a}>{t(a)}</option>)}
-        </select></label>
+        </select> : <input className={field} value={authority} onChange={(e) => setAuthority(e.target.value)} maxLength={100} required data-testid="company-authority" />}</label>
+      {/* The tax number is checked against the rule set for the country under Admin settings, Countries. */}
+      <label><span className={label}>{tf('{label} (optional)', { label: t(docs.taxIdLabel ?? 'Tax number') })}</span><input className={field} value={taxNumber} onChange={(e) => setTaxNumber(e.target.value)} maxLength={30} inputMode="numeric" placeholder={docs.taxIdHint ? t(docs.taxIdHint) : undefined} data-testid="company-tax-number" /></label>
       <label><span className={label}>{t('Valid until')}</span><input className={field} type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} required data-testid="company-expires" /></label>
       <label><span className={label}>{tf('Copy of the {document}', { document: t(docs.document).toLowerCase() })}</span>
         <span className={`${field} flex min-h-[48px] items-stretch gap-2 !py-0`}><FileText size={16} className="shrink-0 self-center text-muted-foreground" />

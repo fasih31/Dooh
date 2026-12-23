@@ -13,7 +13,8 @@ export type ScreenView = {
   permitReview?: 'pending' | 'accepted' | 'refused'; permitReviewNote?: string | null;
   country?: CountryCode; permitFile?: PermitFileInfo | null;
 };
-export type CountryCode = 'AE' | 'SA' | 'QA';
+/** AE, SA, QA, or a country onboarded later under Admin settings, Countries. */
+export type CountryCode = string;
 export type PermitFileInfo = { name: string; mime: string; size: number; uploadedAt: string };
 /** A permit document picked in a form, read as a data URL so it travels with the request. */
 export type PermitUpload = { name: string; dataUrl: string };

@@ -9,6 +9,7 @@ type Forms = { en: [string, string]; ar: { one: string; two: string; few: string
 const WORDS = {
   screen: { en: ["screen", "screens"], ar: { one: "شاشة واحدة", two: "شاشتان", few: "شاشات", many: "شاشة" } },
   city: { en: ["city", "cities"], ar: { one: "مدينة واحدة", two: "مدينتان", few: "مدن", many: "مدينة" } },
+  day: { en: ["day", "days"], ar: { one: "يوم واحد", two: "يومان", few: "أيام", many: "يومًا" } },
   screenOpenNow: { en: ["screen open now", "screens open now"], ar: { one: "شاشة متاحة الآن", two: "شاشتان متاحتان الآن", few: "شاشات متاحة الآن", many: "شاشة متاحة الآن" } },
   screenOpenForBooking: { en: ["screen open for booking", "screens open for booking"], ar: { one: "شاشة واحدة متاحة للحجز", two: "شاشتان متاحتان للحجز", few: "شاشات متاحة للحجز", many: "شاشة متاحة للحجز" } },
 } satisfies Record<string, Forms>;

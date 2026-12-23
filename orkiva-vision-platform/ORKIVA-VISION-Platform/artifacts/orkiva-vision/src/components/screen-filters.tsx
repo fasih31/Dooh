@@ -1,23 +1,33 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
-import { Search, SlidersHorizontal, X } from "lucide-react";
-import { t, tf } from "@/lib/site-lang";
+import { Check, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { siteLang, t, tf } from "@/lib/site-lang";
+import { countryShortName } from "@/lib/place-catalog";
 import {
-  EMPTY_FILTERS, SORT_WORDS, activeChips, activeCount, facets, money, priceCurrency, readFilters, resultText, showText, writeFilters,
-  type FilterItem, type FilterState, type Option, type SortKey,
+  EMPTY_FILTERS, SORT_WORDS, SUGGESTION_GROUPS, activeChips, carriedFilters, carryFilters, dateRangeText, emptyFixes, facets, hasFilterQuery, money, moreCount, priceCurrency,
+  priceText, readFilters, resultText, showText, suggestions, writeFilters,
+  type FilterContext, type FilterItem, type FilterState, type Option, type SortKey, type Suggestion,
 } from "@/lib/screen-filters";
+import { DateRangePicker } from "@/components/date-range-picker";
 import "./screen-filters.css";
 
 /**
  * The screen filters used on the Screen map, the public marketplace and Book
- * screens. On a phone (or any narrow box) it is a search box and a Filters
- * button that opens a bottom sheet; on a wide box the place and sort pickers sit
- * in the bar and the rest opens in a side panel. The filters live in the address.
+ * screens, built like the big marketplace apps: a bar that stays under the header
+ * while the list scrolls, with a search box that suggests places and screens, and a
+ * row of quick filters (Country, City, Type of place, Dates, Price, More filters).
+ * Each opens a small panel on a computer or a sheet from the bottom on a phone, with
+ * its own "Show N screens" button. Below the bar, the results line says how many
+ * screens there are, how they are sorted and which filters are on.
  */
 
-/** Filter state kept in the address with replaceState, so links and the back button keep it. */
-export function useScreenFilters(): [FilterState, Dispatch<SetStateAction<FilterState>>] {
-  const [state, setState] = useState<FilterState>(() => (typeof window === "undefined" ? EMPTY_FILTERS : readFilters(window.location.search)));
+/** Filter state kept in the address with replaceState, so links and the back button keep it. With carry, it also comes along between pages. */
+export function useScreenFilters(options: { carry?: boolean } = {}): [FilterState, Dispatch<SetStateAction<FilterState>>] {
+  const [state, setState] = useState<FilterState>(() => {
+    if (typeof window === "undefined") return EMPTY_FILTERS;
+    if (options.carry && !hasFilterQuery(window.location.search)) return carriedFilters() ?? EMPTY_FILTERS;
+    return readFilters(window.location.search);
+  });
   const latest = useRef(state);
   latest.current = state;
   const path = useRef(typeof window === "undefined" ? "" : window.location.pathname);
@@ -26,8 +36,8 @@ export function useScreenFilters(): [FilterState, Dispatch<SetStateAction<Filter
     const url = `${window.location.pathname}${writeFilters(latest.current, window.location.search)}${window.location.hash}`;
     if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(window.history.state, "", url);
   }, []);
-  useEffect(() => { write(); }, [state, write]);
-  // Closing the filter sheet with Back steps to the address from before it opened: write the filters back.
+  useEffect(() => { write(); if (options.carry) carryFilters(state); }, [state, write, options.carry]);
+  // Closing a filter sheet with Back steps to the address from before it opened: write the filters back.
   useEffect(() => {
     const again = () => window.setTimeout(write, 0);
     window.addEventListener("popstate", again);
@@ -41,9 +51,8 @@ export type ScreenFilterFeatures = {
   price?: boolean;
   /** "Only screens with free slots": today's free slots (signed in) or free to book now (public). */
   free?: "today" | "now" | false;
-  /** Free on picked dates (brands only: the free-days check is theirs). */
-  dates?: boolean;
-  near?: boolean;
+  /** Dates: "check" filters by the brand's free-days check; "carry" keeps them for after sign-in (public site). */
+  dates?: "check" | "carry" | false;
   sorts?: SortKey[];
 };
 
@@ -58,45 +67,162 @@ type Props = {
   /** A short line under the dates: checking, or why they couldn't be checked. */
   datesNote?: string;
   searchPlaceholder?: string;
-  testIds?: { root?: string; search?: string; country?: string };
-  /** A row of city buttons under the bar, always in view (the public marketplace). Their test ids start with this. */
-  quickCities?: string;
+  testIds?: { root?: string; search?: string };
+  /** Picking a screen in the search suggestions. Without it, the search shows that screen. */
+  onPickScreen?: (id: string) => void;
+  /** Extra buttons at the end of the results line (a map button, "Pick all shown"). */
+  actions?: ReactNode;
 };
 
-/** Wide enough for the place pickers in the bar. Measured on the box itself, since Book screens sits beside a menu. */
-function useWide(node: React.RefObject<HTMLElement | null>, min = 760) {
-  const [wide, setWide] = useState(false);
-  useLayoutEffect(() => {
-    const el = node.current;
-    if (!el) return;
-    const check = () => setWide(el.getBoundingClientRect().width >= min && window.innerWidth >= 1024);
-    check();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
-    observer?.observe(el);
+/** A phone or narrow window gets sheets from the bottom; wider ones get small panels under each filter. */
+export function useNarrow(max = 767) {
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth <= max);
+  useEffect(() => {
+    const check = () => setNarrow(window.innerWidth <= max);
     window.addEventListener("resize", check);
-    return () => { observer?.disconnect(); window.removeEventListener("resize", check); };
-  }, [node, min]);
-  return wide;
+    return () => window.removeEventListener("resize", check);
+  }, [max]);
+  return narrow;
 }
 
-const withCount = (o: Option) => `${o.label} (${o.count})`;
+/** How far down the page's own header reaches, so the filter bar sticks right under it. */
+export function useHeaderBottom() {
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const header = document.querySelector<HTMLElement>(".pg-nav, body header.sticky");
+      setTop(header ? Math.max(0, Math.round(header.getBoundingClientRect().height)) : 0);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const timer = window.setTimeout(measure, 400);
+    return () => { window.removeEventListener("resize", measure); window.clearTimeout(timer); };
+  }, []);
+  return top;
+}
 
-function Select({ label, value, onChange, options, all, testId, id }: { label: string; value: string; onChange: (v: string) => void; options: Option[]; all?: string; testId?: string; id: string }) {
-  return (
-    <label className="sf-field" htmlFor={id}>
-      <span className="sf-label">{label}</span>
-      <select id={id} className="sf-select" value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId}>
-        {all !== undefined && <option value="">{all}</option>}
-        {options.map((o) => <option key={o.value} value={o.value}>{o.count ? withCount(o) : o.label}</option>)}
-      </select>
-    </label>
+const focusables = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>("button:not([disabled]), select, input:not([disabled]), [href], [tabindex]:not([tabindex='-1'])")].filter((el) => el.offsetParent !== null || el === document.activeElement);
+
+/**
+ * A small panel under its filter on a computer, a sheet from the bottom on a phone.
+ * Escape, Back, the close button and a tap outside close it; focus stays inside and goes back to the filter after.
+ */
+function Panel({ open, onClose, anchor, title, children, footer, narrow, width = 380, tall = 460, id, testId }: {
+  open: boolean; onClose: () => void; anchor: RefObject<HTMLElement | null>; title: string; children: ReactNode; footer: ReactNode; narrow: boolean; width?: number;
+  /** About how tall the panel wants to be on a computer, so it can move up when there is no room under its filter. */
+  tall?: number; id: string; testId?: string;
+}) {
+  const panel = useRef<HTMLDivElement | null>(null);
+  const pushed = useRef(false);
+  const close = useRef(onClose);
+  close.current = onClose;
+  const [place, setPlace] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    setHost((anchor.current?.closest(".pg-site") as HTMLElement | null) ?? document.body);
+    if (narrow) { setPlace(null); return; }
+    const position = () => {
+      const box = anchor.current?.getBoundingClientRect();
+      if (!box) return;
+      const w = Math.min(width, window.innerWidth - 24);
+      const rtl = document.documentElement.dir === "rtl";
+      let left = rtl ? box.right - w : box.left;
+      left = Math.max(12, Math.min(left, window.innerWidth - w - 12));
+      // Under the filter when there is room; otherwise moved up so the whole panel shows.
+      const room = Math.min(tall, window.innerHeight - 24);
+      const top = window.innerHeight - (box.bottom + 8) - 16 >= room ? box.bottom + 8 : Math.max(12, window.innerHeight - room - 12);
+      setPlace({ top, left, width: w, maxHeight: window.innerHeight - top - 12 });
+    };
+    // Follow the filter while the page moves under it (scrolling, or the list growing and shrinking as filters change).
+    let frame = 0;
+    let last = "";
+    const follow = () => {
+      const box = anchor.current?.getBoundingClientRect();
+      const key = box ? `${Math.round(box.left)},${Math.round(box.bottom)},${window.innerWidth},${window.innerHeight}` : "";
+      if (key !== last) { last = key; position(); }
+      frame = window.requestAnimationFrame(follow);
+    };
+    follow();
+    return () => window.cancelAnimationFrame(frame);
+  }, [open, narrow, width, tall, anchor]);
+  useEffect(() => {
+    if (!open) return;
+    const before = anchor.current;
+    // One step in the history while it is open, so the phone's Back button closes it instead of leaving the page.
+    window.history.pushState({ ...(window.history.state ?? {}), screenFilters: true }, "", window.location.href);
+    pushed.current = true;
+    const onPop = () => { pushed.current = false; close.current(); };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close.current(); return; }
+      if (event.key !== "Tab" || !panel.current) return;
+      const list = focusables(panel.current);
+      if (!list.length) return;
+      const first = list[0]!, last = list[list.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (panel.current?.contains(target) || anchor.current?.contains(target)) return;
+      if (!narrow) close.current();
+    };
+    window.addEventListener("popstate", onPop);
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onDown, true);
+    const overflow = document.body.style.overflow;
+    if (narrow) document.body.style.overflow = "hidden";
+    const timer = window.setTimeout(() => {
+      const root = panel.current;
+      if (!root) return;
+      (root.querySelector<HTMLElement>("[data-autofocus]") ?? focusables(root)[0])?.focus({ preventScroll: true });
+    }, 30);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("popstate", onPop);
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("pointerdown", onDown, true);
+      document.body.style.overflow = overflow;
+      if (pushed.current && window.history.state?.screenFilters) { pushed.current = false; window.history.back(); }
+      before?.focus?.({ preventScroll: true });
+    };
+  }, [open, narrow, anchor]);
+  if (!open || !host || (!narrow && !place)) return null;
+  const labelId = `${id}-title`;
+  const body = (
+    <div ref={panel} id={id} className={`sf-panel ${narrow ? "is-sheet" : "is-pop"}`} role="dialog" aria-modal={narrow ? "true" : undefined} aria-labelledby={labelId} data-testid={testId}
+      style={place ? { top: place.top, left: place.left, width: place.width, maxHeight: place.maxHeight } : undefined}>
+      <div className="sf-panel-head">
+        <h2 id={labelId} className="sf-panel-title">{title}</h2>
+        <button type="button" className="sf-icon-button" onClick={onClose} aria-label={t("Close")} data-testid="button-close-filter-panel"><X size={18} /></button>
+      </div>
+      <div className="sf-panel-body">{children}</div>
+      <div className="sf-panel-foot">{footer}</div>
+    </div>
+  );
+  return createPortal(
+    narrow
+      ? <div className="sf-layer" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>{body}</div>
+      : body,
+    host,
   );
 }
 
-function Chips({ legend, options, picked, onToggle, any, testId }: { legend: string; options: Option[]; picked: string[]; onToggle: (v: string) => void; any?: () => void; testId?: string }) {
+/** One choice in a list: a radio row or a tick box row, 48px tall. */
+function Choice({ on, label, count, onClick, kind = "radio", testId }: { on: boolean; label: string; count?: number; onClick: () => void; kind?: "radio" | "check"; testId?: string }) {
+  return (
+    <button type="button" role={kind === "radio" ? "radio" : "checkbox"} aria-checked={on} className="sf-choice" onClick={onClick} data-testid={testId}>
+      <span className={`sf-mark is-${kind}`} aria-hidden>{on && (kind === "check" ? <Check size={14} strokeWidth={3} /> : <i />)}</span>
+      <span className="sf-choice-label">{label}</span>
+      {count !== undefined && <span className="sf-choice-count">{count}</span>}
+    </button>
+  );
+}
+
+function ChipGroup({ legend, options, picked, onToggle, any, testId }: { legend: string; options: Option[]; picked: string[]; onToggle: (v: string) => void; any?: () => void; testId?: string }) {
   return (
     <fieldset className="sf-group" data-testid={testId}>
-      <legend className="sf-label">{legend}</legend>
+      <legend className="sf-legend">{legend}</legend>
       <div className="sf-chips">
         {any && <button type="button" className="sf-chip" aria-pressed={picked.length === 0} onClick={any}>{t("Any")}</button>}
         {options.map((o) => (
@@ -109,101 +235,357 @@ function Chips({ legend, options, picked, onToggle, any, testId }: { legend: str
   );
 }
 
-/** A bottom sheet on a phone, a side panel on a wide screen. Escape, Back, the close button and a tap outside close it. */
-function Sheet({ open, onClose, title, side, footer, children, labelId, id, host }: { open: boolean; onClose: () => void; title: string; side: boolean; footer: ReactNode; children: ReactNode; labelId: string; id: string; host: HTMLElement | null }) {
-  const panel = useRef<HTMLDivElement | null>(null);
-  const pushed = useRef(false);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    if (!open) return;
-    const before = document.activeElement as HTMLElement | null;
-    // One step in the history while it is open, so the phone's Back button closes it instead of leaving the page.
-    window.history.pushState({ ...(window.history.state ?? {}), screenFilters: true }, "", window.location.href);
-    pushed.current = true;
-    const onPop = () => { pushed.current = false; close.current(); };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { event.preventDefault(); close.current(); return; }
-      if (event.key !== "Tab" || !panel.current) return;
-      const focusable = [...panel.current.querySelectorAll<HTMLElement>("button:not([disabled]), select, input, [href], [tabindex]:not([tabindex='-1'])")].filter((el) => el.offsetParent !== null);
-      if (!focusable.length) return;
-      const first = focusable[0]!, last = focusable[focusable.length - 1]!;
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    window.addEventListener("popstate", onPop);
-    document.addEventListener("keydown", onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.setTimeout(() => panel.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus(), 30);
-    return () => {
-      window.removeEventListener("popstate", onPop);
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
-      if (pushed.current && window.history.state?.screenFilters) { pushed.current = false; window.history.back(); }
-      before?.focus?.();
-    };
-  }, [open]);
-  if (!open || !host) return null;
-  return createPortal(
-    <div className={`sf-layer${side ? " is-side" : ""}`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={panel} id={id} className={`sf-sheet ${side ? "is-side" : "is-bottom"}`} role="dialog" aria-modal="true" aria-labelledby={labelId}>
-        <div className="sf-sheet-head">
-          <h2 id={labelId} className="sf-sheet-title">{title}</h2>
-          <button type="button" className="sf-icon-button" onClick={onClose} aria-label={t("Close filters")} data-autofocus data-testid="button-close-filters"><X size={18} /></button>
-        </div>
-        <div className="sf-sheet-body">{children}</div>
-        <div className="sf-sheet-foot">{footer}</div>
-      </div>
-    </div>,
-    host,
+type PillKey = "country" | "city" | "kinds" | "dates" | "price" | "more";
+
+/** A quick filter: shows its value when on ("Dubai", "Mall +1") and has its own clear button. */
+function Pill({ label, value, open, onOpen, onClear, anchor, controls, testId, badge, icon }: {
+  label: string; value: string; open: boolean; onOpen: () => void; onClear?: () => void; anchor: RefObject<HTMLButtonElement | null>; controls: string; testId: string; badge?: number; icon?: ReactNode;
+}) {
+  const on = Boolean(value) || Boolean(badge);
+  return (
+    <span className={`sf-pill${on ? " is-on" : ""}${open ? " is-open" : ""}`}>
+      <button ref={anchor} type="button" className="sf-pill-main" onClick={onOpen} aria-expanded={open} aria-haspopup="dialog" aria-controls={controls} data-testid={testId}
+        aria-label={value ? `${label}: ${value}` : badge ? tf("{name}, {n} on", { name: label, n: badge }) : label}>
+        {icon}
+        <bdi className="sf-pill-text">{value || label}</bdi>
+        {badge ? <span className="sf-badge" aria-hidden>{badge}</span> : null}
+        {!value && !badge && !icon && <ChevronDown size={15} aria-hidden className="sf-pill-chevron" />}
+      </button>
+      {value && onClear && (
+        <button type="button" className="sf-pill-clear" onClick={onClear} aria-label={tf("Remove {name}", { name: `${label}: ${value}` })} data-testid={`${testId}-clear`}>
+          <X size={15} aria-hidden />
+        </button>
+      )}
+    </span>
   );
 }
 
-export function ScreenFilters({ items, state, onChange, resultCount, features = {}, packages, nearWords, datesNote, searchPlaceholder, testIds = {}, quickCities }: Props) {
+/** The search box with grouped suggestions: countries, cities, areas, places and screens, in English and Arabic. */
+function SearchBox({ items, state, onChange, nearWords, placeholder, testId, onPickScreen, focusNow, onDone }: {
+  items: FilterItem[]; state: FilterState; onChange: (next: FilterState) => void; nearWords?: Record<string, string>; placeholder: string; testId?: string;
+  onPickScreen?: (id: string) => void; focusNow?: boolean; onDone?: () => void;
+}) {
   const uid = useId().replace(/:/g, "");
-  const root = useRef<HTMLDivElement | null>(null);
-  const wide = useWide(root);
   const [open, setOpen] = useState(false);
-  const [host, setHost] = useState<HTMLElement | null>(null);
-  useEffect(() => { setHost((root.current?.closest(".pg-site") as HTMLElement | null) ?? document.body); }, []);
+  const [active, setActive] = useState(-1);
+  const input = useRef<HTMLInputElement | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  const done = useRef(onDone);
+  done.current = onDone;
+  const list = useMemo(() => (open ? suggestions(items, state.q, nearWords) : []), [open, items, state.q, nearWords]);
+  useEffect(() => { setActive(-1); }, [state.q]);
+  useEffect(() => { if (focusNow) input.current?.focus(); }, [focusNow]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) { setOpen(false); done.current?.(); } };
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, [open]);
+  const finish = () => { setOpen(false); input.current?.blur(); done.current?.(); };
+  const pick = (s: Suggestion) => {
+    if (s.screenId && onPickScreen) { onChange({ ...state, q: "" }); onPickScreen(s.screenId); }
+    else onChange(s.apply(state));
+    finish();
+  };
+  const onKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowDown") { event.preventDefault(); setOpen(true); setActive((i) => Math.min(list.length - 1, i + 1)); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); setActive((i) => Math.max(-1, i - 1)); }
+    else if (event.key === "Enter") { event.preventDefault(); if (active >= 0 && list[active]) pick(list[active]!); else finish(); }
+    else if (event.key === "Escape") { event.preventDefault(); if (open) setOpen(false); else if (state.q) onChange({ ...state, q: "" }); else finish(); }
+  };
+  let lastGroup = "";
+  return (
+    <div ref={box} className="sf-search-wrap">
+      <label className="sf-search" htmlFor={`${uid}-q`}>
+        <Search size={18} aria-hidden />
+        <span className="sr-only">{t("Search screens")}</span>
+        <input ref={input} id={`${uid}-q`} type="search" enterKeyHint="search" value={state.q} maxLength={80} autoComplete="off" spellCheck={false}
+          role="combobox" aria-expanded={open && list.length > 0} aria-controls={`${uid}-list`} aria-autocomplete="list" aria-activedescendant={active >= 0 ? `${uid}-o${active}` : undefined}
+          onFocus={() => setOpen(true)} onChange={(e) => { onChange({ ...state, q: e.target.value }); setOpen(true); }} onKeyDown={onKey}
+          placeholder={placeholder} data-testid={testId} />
+        {state.q && <button type="button" className="sf-icon-button is-small" onClick={() => { onChange({ ...state, q: "" }); input.current?.focus(); }} aria-label={t("Clear the search")} data-testid="button-clear-search"><X size={16} /></button>}
+      </label>
+      {open && list.length > 0 && (
+        <div className="sf-suggest" id={`${uid}-list`} role="listbox" aria-label={t("Suggestions")} data-testid="search-suggestions">
+          {list.map((s, i) => {
+            const head = s.group !== lastGroup ? <p className="sf-suggest-group" role="presentation">{!state.q.trim() && s.group === "cities" ? t("Popular cities") : t(SUGGESTION_GROUPS[s.group])}</p> : null;
+            lastGroup = s.group;
+            return (
+              <div key={s.key} role="none">
+                {head}
+                <div id={`${uid}-o${i}`} role="option" aria-selected={i === active} className={`sf-suggest-row${i === active ? " is-active" : ""}`}
+                  onPointerDown={(e) => e.preventDefault()} onClick={() => pick(s)} onMouseEnter={() => setActive(i)} data-testid={`suggestion-${s.key}`}>
+                  <bdi className="sf-suggest-label">{s.label}</bdi>
+                  <span className="sf-suggest-detail">{s.detail}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Where to look next when nothing matches: which filter removed the screens, with one-tap ways out. */
+export function NoResults({ items, state, onChange, ctx, total, testId = "filters-empty" }: { items: FilterItem[]; state: FilterState; onChange: (next: FilterState) => void; ctx?: FilterContext; total: number; testId?: string }) {
+  const fixes = useMemo(() => emptyFixes(items, state, ctx ?? {}, {
+    dates: t("Dates"), price: t("Price"), more: t("More filters"), search: t("the search"), kinds: t("Type of place"), box: t("Map area"),
+  }), [items, state, ctx]);
+  if (!total) return <div className="sf-empty" data-testid={testId}><h3>{t("No screens are open for booking yet.")}</h3></div>;
+  // A city or country with no screens at all says so, rather than blaming the other filters.
+  const place = state.city ? t(state.city) : state.country ? countryShortName(state.country) : "";
+  const placeEmpty = Boolean(place) && !items.some((i) => (!state.city || i.city === state.city) && (!state.country || i.country === state.country));
+  return (
+    <div className="sf-empty" role="status" data-testid={testId}>
+      <span className="sf-empty-icon" aria-hidden><Search size={22} /></span>
+      <h3>{placeEmpty ? tf("No screens in {place} yet.", { place }) : t("No screens match these filters.")}</h3>
+      <p>{fixes.length ? t("Try one of these:") : t("Clear the filters to see every screen.")}</p>
+      <div className="sf-empty-fixes">
+        {fixes.map((fix, i) => (
+          <button key={fix.key} type="button" className={i === 0 ? "sf-primary" : "sf-quiet"} onClick={() => onChange(fix.next)} data-testid={`fix-${fix.key}`}>{fix.label}</button>
+        ))}
+        <button type="button" className="sf-link" onClick={() => onChange({ ...EMPTY_FILTERS, sort: state.sort })} data-testid="fix-clear-all">{t("Clear all filters")}</button>
+      </div>
+    </div>
+  );
+}
+
+export function ScreenFilters({ items, state, onChange, resultCount, features = {}, packages, nearWords, datesNote, searchPlaceholder, testIds = {}, onPickScreen, actions }: Props) {
+  const uid = useId().replace(/:/g, "");
+  const narrow = useNarrow();
+  const top = useHeaderBottom();
+  const [open, setOpen] = useState<PillKey | null>(null);
+  const anchorCountry = useRef<HTMLButtonElement | null>(null);
+  const anchorCity = useRef<HTMLButtonElement | null>(null);
+  const anchorKinds = useRef<HTMLButtonElement | null>(null);
+  const anchorDates = useRef<HTMLButtonElement | null>(null);
+  const anchorPrice = useRef<HTMLButtonElement | null>(null);
+  const anchorMore = useRef<HTMLButtonElement | null>(null);
+  const all = useMemo(() => facets(items, EMPTY_FILTERS, nearWords), [items, nearWords]);
   const f = useMemo(() => facets(items, state, nearWords), [items, state, nearWords]);
   const chips = useMemo(() => activeChips(state, items, { packages, nearWords, freeNow: features.free === "now" }), [state, items, packages, nearWords, features.free]);
   const set = (patch: Partial<FilterState>) => onChange({ ...state, ...patch });
-  const toggle = (key: "types" | "near", value: string) => set({ [key]: state[key].includes(value) ? state[key].filter((v) => v !== value) : [...state[key], value] } as Partial<FilterState>);
   const currency = priceCurrency(items, state);
   const sorts = (features.sorts ?? ["recommended", "price-asc", "price-desc", "people", "free"]).filter((s) =>
-    (s !== "price-asc" && s !== "price-desc") || (features.price && f.prices.length > 0)).filter((s) => s !== "free" || f.hasFree).filter((s) => s !== "people" || f.hasPeople);
-  // The Filters button counts what is inside its panel; place pickers already in view are not counted again.
-  const inView = [wide && state.country, (wide || quickCities) && state.city, wide && state.area].filter(Boolean).length;
-  const count = activeCount(state) - inView;
+    (s !== "price-asc" && s !== "price-desc") || (features.price && all.prices.length > 0)).filter((s) => s !== "free" || f.hasFree).filter((s) => s !== "people" || f.hasPeople);
   const clearAll = () => onChange({ ...EMPTY_FILTERS, sort: state.sort });
-  const today = new Date().toISOString().slice(0, 10);
-  const dateProblem = state.from && state.to && state.to < state.from ? t("The last day must be on or after the first day.") : "";
+  const close = useCallback(() => setOpen(null), []);
+  const lang = siteLang();
+  // A panel opened low on a computer screen would have no room: bring the bar up under the header first.
+  const openPanel = (key: PillKey) => {
+    const node = bar.current;
+    if (!narrow && node) {
+      const box = node.getBoundingClientRect();
+      if (box.bottom > window.innerHeight * 0.45) window.scrollTo({ top: window.scrollY + box.top - top, behavior: "instant" });
+    }
+    setOpen(key);
+  };
 
-  const place = (
+  // On a phone, once the bar is stuck under the header, the search folds into a button so the list keeps its room.
+  const sentinel = useRef<HTMLDivElement | null>(null);
+  const [stuck, setStuck] = useState(false);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const check = () => { frame = 0; const node = sentinel.current; if (node) setStuck(node.getBoundingClientRect().top < top + 1); };
+    const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(check); };
+    check();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); if (frame) window.cancelAnimationFrame(frame); };
+  }, [top]);
+  const folded = narrow && stuck && !searching;
+  const bar = useRef<HTMLDivElement | null>(null);
+  // A wide window with a narrow column (a tablet beside the app's menu) puts the search above the quick filters.
+  const [stacked, setStacked] = useState(false);
+  useLayoutEffect(() => {
+    const node = bar.current;
+    if (!node) return;
+    const check = () => setStacked(node.getBoundingClientRect().width < 780);
+    check();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
+    observer?.observe(node);
+    return () => observer?.disconnect();
+  }, []);
+  // How far down the header and this bar reach, for the map beside the list (it stays in view just under them).
+  useEffect(() => {
+    const node = bar.current;
+    if (!node) return;
+    const root = document.documentElement;
+    const update = () => root.style.setProperty("--sf-stick", `${Math.round(top + node.getBoundingClientRect().height)}px`);
+    update();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(node);
+    return () => { observer?.disconnect(); root.style.removeProperty("--sf-stick"); };
+  }, [top]);
+  const stopSearching = useCallback(() => setSearching(false), []);
+  // The pill row scrolls sideways when it doesn't fit; a soft edge shows there is more, until the end is reached.
+  const pillRow = useRef<HTMLDivElement | null>(null);
+  const [pillsMore, setPillsMore] = useState(false);
+  const checkPills = useCallback(() => {
+    const row = pillRow.current;
+    if (!row) return;
+    setPillsMore(row.scrollWidth > row.clientWidth + 2 && Math.abs(row.scrollLeft) + row.clientWidth < row.scrollWidth - 4);
+  }, []);
+  useEffect(() => {
+    const row = pillRow.current;
+    if (!row) return;
+    checkPills();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(checkPills);
+    observer?.observe(row);
+    for (const child of row.children) observer?.observe(child);
+    return () => observer?.disconnect();
+  }, [checkPills, state, folded]);
+
+  const kindsPicked = [...state.types, ...state.near];
+  const kindName = (v: string) => (state.types.includes(v) ? t(v) : t(nearWords?.[v] ?? v));
+  const kindValue = kindsPicked.length ? (kindsPicked.length > 1 ? tf("{first} +{n}", { first: kindName(kindsPicked[0]!), n: kindsPicked.length - 1 }) : kindName(kindsPicked[0]!)) : "";
+  const areaAr = items.find((i) => i.area === state.area)?.areaAr;
+  const cityValue = state.area ? (lang === "ar" && areaAr ? areaAr : state.area) : state.city ? t(state.city) : "";
+  const showCountry = all.countries.length > 1;
+  const showCity = all.cities.length > 0;
+  const showKinds = all.inside.length + all.close.length > 0;
+  const showPrice = Boolean(features.price) && all.prices.length > 0;
+  const more = moreCount(state);
+  const show = showText(resultCount);
+  const footer = (clear: () => void, disabled: boolean) => (
     <>
-      {f.countries.length > 1 && <Select id={`${uid}-country`} label={t("Country")} value={state.country} all={t("All countries")} options={f.countries} testId={testIds.country}
-        onChange={(v) => set({ country: v, city: "", area: "", min: null, max: null })} />}
-      {f.cities.length > 0 && !quickCities && <Select id={`${uid}-city`} label={t("City")} value={state.city} all={t("All cities")} options={f.cities} testId="select-filter-city"
-        onChange={(v) => set({ city: v, area: "" })} />}
-      <Select id={`${uid}-area`} label={t("Area")} value={state.area} all={t("All areas")} options={f.areas} testId="select-filter-area" onChange={(v) => set({ area: v })} />
+      <button type="button" className="sf-quiet" onClick={clear} disabled={disabled} data-testid="button-panel-clear">{t("Reset")}</button>
+      <button type="button" className="sf-primary" onClick={close} data-testid="button-show-results">{show}</button>
     </>
   );
-  const sortPicker = sorts.length > 1 ? (
-    <Select id={`${uid}-sort`} label={t("Sort")} value={state.sort} options={sorts.map((s) => ({ value: s, label: t(SORT_WORDS[s]), count: 0 }))} testId="select-filter-sort"
-      onChange={(v) => set({ sort: v as SortKey })} />
-  ) : null;
+  const pickCountry = (code: string) => set({ country: code, city: code && items.some((i) => i.city === state.city && i.country === code) ? state.city : "", area: "", min: null, max: null });
+  const pickCity = (city: string, country: string) => set({ city, area: "", country, ...(state.country !== country ? { min: null, max: null } : {}) });
 
-  const panel = (
-    <div className="sf-panel">
-      {!wide && sortPicker}
-      {!wide && <fieldset className="sf-group"><legend className="sf-label">{t("Location")}</legend><div className="sf-stack">{place}</div></fieldset>}
-      {f.types.length > 0 && <Chips legend={t("Type of place")} options={f.types} picked={state.types} onToggle={(v) => toggle("types", v)} testId="filter-types" />}
-      {features.near && f.near.length > 0 && <Chips legend={t("Near")} options={f.near} picked={state.near} onToggle={(v) => toggle("near", v)} testId="filter-near" />}
-      {features.price && f.prices.length > 0 && (
-        <fieldset className="sf-group" data-testid="filter-price">
-          <legend className="sf-label">{t("Price a day")}</legend>
+  return (
+    <div className={`sf ${narrow ? "is-narrow" : "is-wide"}${stacked ? " is-stacked" : ""}`} data-testid={testIds.root ?? "screen-filters"}>
+      <div ref={sentinel} className="sf-sentinel" aria-hidden />
+      <div ref={bar} className={`sf-bar${stuck ? " is-stuck" : ""}`} style={{ top }} role="search" aria-label={t("Filter screens")}>
+        {!folded && (
+          <SearchBox items={items} state={state} onChange={onChange} nearWords={nearWords} placeholder={searchPlaceholder ?? t("Search a city, place or screen")}
+            testId={testIds.search} onPickScreen={onPickScreen} focusNow={searching} onDone={searching ? stopSearching : undefined} />
+        )}
+        <div ref={pillRow} className={`sf-pills${pillsMore ? " is-more" : ""}`} role="group" aria-label={t("Quick filters")} onScroll={checkPills}>
+          {folded && (
+            <span className={`sf-pill${state.q ? " is-on" : ""}`}>
+              <button type="button" className="sf-pill-main" onClick={() => setSearching(true)} aria-label={state.q ? tf("Search: {words}", { words: state.q }) : t("Search screens")} data-testid="button-open-search">
+                <Search size={16} aria-hidden />{state.q ? <bdi className="sf-pill-text" dir="auto">{state.q}</bdi> : null}
+              </button>
+            </span>
+          )}
+          {showCountry && <Pill label={t("Country")} value={state.country ? countryShortName(state.country) : ""} open={open === "country"} onOpen={() => openPanel("country")} anchor={anchorCountry}
+            onClear={() => pickCountry("")} controls={`${uid}-country`} testId="pill-country" />}
+          {showCity && <Pill label={t("City")} value={cityValue} open={open === "city"} onOpen={() => openPanel("city")} anchor={anchorCity}
+            onClear={() => set({ city: "", area: "" })} controls={`${uid}-city`} testId="pill-city" />}
+          {showKinds && <Pill label={t("Type of place")} value={kindValue} open={open === "kinds"} onOpen={() => openPanel("kinds")} anchor={anchorKinds}
+            onClear={() => set({ types: [], near: [] })} controls={`${uid}-kinds`} testId="pill-kinds" />}
+          {features.dates && <Pill label={t("Dates")} value={state.from && state.to ? dateRangeText(state.from, state.to) : ""} open={open === "dates"} onOpen={() => openPanel("dates")} anchor={anchorDates}
+            onClear={() => set({ from: "", to: "" })} controls={`${uid}-dates`} testId="pill-dates" />}
+          {showPrice && <Pill label={t("Price")} value={priceText(state, currency ?? "")} open={open === "price"} onOpen={() => openPanel("price")} anchor={anchorPrice}
+            onClear={() => set({ min: null, max: null })} controls={`${uid}-price`} testId="pill-price" />}
+          <Pill label={t("More filters")} value="" badge={more} open={open === "more"} onOpen={() => openPanel("more")} anchor={anchorMore} controls={`${uid}-more`} testId="button-open-filters"
+            icon={<SlidersHorizontal size={16} aria-hidden />} />
+        </div>
+      </div>
+
+      <div className="sf-results">
+        <div className="sf-results-top">
+          <h2 className="sf-count" aria-live="polite" data-testid="filter-result-count">{resultText(resultCount)}</h2>
+          {sorts.length > 1 && (
+            <label className="sf-sort" htmlFor={`${uid}-sort`}>
+              <span className="sf-sort-label">{t("Sort")}</span>
+              <select id={`${uid}-sort`} value={state.sort} onChange={(e) => set({ sort: e.target.value as SortKey })} data-testid="select-filter-sort">
+                {sorts.map((s) => <option key={s} value={s}>{t(SORT_WORDS[s])}</option>)}
+              </select>
+              <ChevronDown size={15} aria-hidden />
+            </label>
+          )}
+          {actions}
+        </div>
+        {chips.length > 0 && (
+          <ul className="sf-active" aria-label={t("Filters on")}>
+            {chips.map((chip) => (
+              <li key={chip.key}>
+                <button type="button" className="sf-tag" onClick={() => onChange(chip.clear(state))} aria-label={tf("Remove filter: {name}", { name: chip.typed ? `${chip.label} ${chip.typed}` : chip.label })}>
+                  <bdi>{chip.label}{chip.typed ? <> <bdi dir="auto" translate="no">{chip.typed}</bdi></> : null}</bdi><X size={14} aria-hidden />
+                </button>
+              </li>
+            ))}
+            <li><button type="button" className="sf-link" onClick={clearAll} data-testid="button-clear-filters">{t("Clear all")}</button></li>
+          </ul>
+        )}
+        {features.dates === "carry" && state.from && state.to && <p className="sf-note" data-testid="dates-carry-note">{t("Free dates are checked once you sign in. Your dates come with you.")}</p>}
+        {features.dates === "check" && datesNote && <p className="sf-note" role="status">{datesNote}</p>}
+      </div>
+
+      <Panel open={open === "country"} onClose={close} anchor={anchorCountry} title={t("Country")} narrow={narrow} id={`${uid}-country`} testId="panel-country"
+        footer={footer(() => pickCountry(""), !state.country)}>
+        <div role="radiogroup" aria-label={t("Country")} className="sf-list">
+          <Choice on={!state.country} label={t("All countries")} count={items.length} onClick={() => pickCountry("")} testId="country-all" />
+          {all.countries.map((c) => <Choice key={c.value} on={state.country === c.value} label={c.label} count={c.count} testId={`country-${c.value}`} onClick={() => pickCountry(c.value)} />)}
+        </div>
+        {features.price && <p className="sf-note">{t("Prices show in each country's own currency.")}</p>}
+      </Panel>
+
+      <Panel open={open === "city"} onClose={close} anchor={anchorCity} title={t("City")} narrow={narrow} id={`${uid}-city`} testId="panel-city"
+        footer={footer(() => set({ city: "", area: "" }), !state.city && !state.area)}>
+        <div role="radiogroup" aria-label={t("City")} className="sf-list">
+          {(state.country ? f.cityGroups : all.cityGroups).map((group) => (
+            <div key={group.country} className="sf-list-group">
+              {(!state.country && all.cityGroups.length > 1) && <p className="sf-list-head">{group.label}</p>}
+              <Choice on={state.country === group.country && !state.city} label={tf("All of {country}", { country: countryShortName(group.country) })} count={group.count}
+                onClick={() => pickCity("", group.country)} testId={`city-all-${group.country}`} />
+              {group.cities.map((c) => (
+                <Choice key={c.value} on={state.city === c.value} label={c.label} count={c.count} testId={`city-${c.value.toLowerCase().replace(/\s+/g, "-")}`} onClick={() => pickCity(c.value, group.country)} />
+              ))}
+            </div>
+          ))}
+        </div>
+        {state.city && f.areas.length > 1 && (
+          <div className="sf-list-group">
+            <p className="sf-list-head">{tf("Areas in {city}", { city: t(state.city) })}</p>
+            <div className="sf-chips">
+              <button type="button" className="sf-chip" aria-pressed={!state.area} onClick={() => set({ area: "" })}>{t("All areas")}</button>
+              {f.areas.map((a) => <button key={a.value} type="button" className="sf-chip" aria-pressed={state.area === a.value} onClick={() => set({ area: state.area === a.value ? "" : a.value })} data-testid={`area-${a.value}`}>{a.label}<small>{a.count}</small></button>)}
+            </div>
+          </div>
+        )}
+      </Panel>
+
+      <Panel open={open === "kinds"} onClose={close} anchor={anchorKinds} title={t("Type of place")} narrow={narrow} id={`${uid}-kinds`} testId="panel-kinds"
+        footer={footer(() => set({ types: [], near: [] }), !kindsPicked.length)}>
+        {all.inside.length > 0 && (
+          <div className="sf-list" role="group" aria-labelledby={`${uid}-in`}>
+            <p className="sf-list-head" id={`${uid}-in`}>{t("The screen is in")}</p>
+            {mergeCounts(all.inside, f.inside, state.types).map((o) => (
+              <Choice key={o.value} kind="check" on={state.types.includes(o.value)} label={o.label} count={o.count} testId={`kind-${o.value}`}
+                onClick={() => set({ types: state.types.includes(o.value) ? state.types.filter((v) => v !== o.value) : [...state.types, o.value] })} />
+            ))}
+          </div>
+        )}
+        {all.close.length > 0 && (
+          <div className="sf-list" role="group" aria-labelledby={`${uid}-near`}>
+            <p className="sf-list-head" id={`${uid}-near`}>{t("Close to")}</p>
+            {mergeCounts(all.close, f.close, state.near).map((o) => (
+              <Choice key={o.value} kind="check" on={state.near.includes(o.value)} label={o.label} count={o.count} testId={`near-${o.value}`}
+                onClick={() => set({ near: state.near.includes(o.value) ? state.near.filter((v) => v !== o.value) : [...state.near, o.value] })} />
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      {features.dates && (
+        <Panel open={open === "dates"} onClose={close} anchor={anchorDates} title={t("Dates")} narrow={narrow} width={720} tall={600} id={`${uid}-dates`} testId="panel-dates"
+          footer={footer(() => set({ from: "", to: "" }), !state.from && !state.to)}>
+          <DateRangePicker from={state.from} to={state.to} min={isoToday()} months={narrow ? 1 : 2} onChange={(from, to) => set({ from, to })} />
+          <p className="sf-note">{features.dates === "check" ? (datesNote || t("Only screens free on every one of these days are shown.")) : t("Free dates are checked once you sign in. Your dates come with you.")}</p>
+        </Panel>
+      )}
+
+      {showPrice && (
+        <Panel open={open === "price"} onClose={close} anchor={anchorPrice} title={t("Price a day")} narrow={narrow} id={`${uid}-price`} testId="panel-price"
+          footer={footer(() => set({ min: null, max: null }), state.min === null && state.max === null)}>
           {currency ? (
             <>
               <div className="sf-row">
@@ -219,92 +601,53 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
             </>
           ) : (
             <>
-              <p className="sf-note">{t("Pick a country to filter by price, since prices here are in more than one currency.")}</p>
+              <p className="sf-note">{t("Prices here are in more than one currency. Pick a country first.")}</p>
+              <div className="sf-chips">{all.countries.map((c) => <button key={c.value} type="button" className="sf-chip" aria-pressed={false} onClick={() => pickCountry(c.value)} data-testid={`price-country-${c.value}`}>{countryShortName(c.value)}</button>)}</div>
               <ul className="sf-ranges">{f.prices.map((p) => <li key={p.currency}>{tf("Prices here run from {low} to {high} a day.", { low: money(p.low, p.currency), high: money(p.high, p.currency) })}</li>)}</ul>
             </>
           )}
-        </fieldset>
+        </Panel>
       )}
-      {(f.shapes.length > 1 || state.shape) && <Chips legend={t("Screen shape")} options={f.shapes} picked={state.shape ? [state.shape] : []} any={() => set({ shape: "" })} onToggle={(v) => set({ shape: state.shape === v ? "" : (v as FilterState["shape"]) })} testId="filter-shape" />}
-      {(f.formats.length > 1 || state.format) && <Chips legend={t("Kind of screen")} options={f.formats} picked={state.format ? [state.format] : []} any={() => set({ format: "" })} onToggle={(v) => set({ format: state.format === v ? "" : (v as FilterState["format"]) })} testId="filter-format" />}
-      {(f.sizes.length > 1 || state.size) && <Chips legend={t("Screen size")} options={f.sizes} picked={state.size ? [state.size] : []} any={() => set({ size: "" })} onToggle={(v) => set({ size: state.size === v ? "" : (v as FilterState["size"]) })} testId="filter-size" />}
-      {((features.free && f.hasFree) || features.dates) && (
-        <fieldset className="sf-group" data-testid="filter-availability">
-          <legend className="sf-label">{t("Availability")}</legend>
-          {features.free && f.hasFree && (
-            <label className="sf-check">
-              <input type="checkbox" checked={state.free} onChange={(e) => set({ free: e.target.checked })} data-testid="toggle-filter-free" />
-              <span>{features.free === "now" ? t("Only screens free to book now") : t("Only screens with free slots today")}</span>
-            </label>
-          )}
-          {features.dates && (
-            <>
-              <p className="sf-sub">{t("Free on these dates")}</p>
-              <div className="sf-row">
-                <label className="sf-field" htmlFor={`${uid}-from`}><span className="sf-sub">{t("First day")}</span>
-                  <input id={`${uid}-from`} className="sf-input" type="date" min={today} value={state.from} onChange={(e) => set({ from: e.target.value })} data-testid="input-filter-from" /></label>
-                <label className="sf-field" htmlFor={`${uid}-to`}><span className="sf-sub">{t("Last day")}</span>
-                  <input id={`${uid}-to`} className="sf-input" type="date" min={state.from || today} value={state.to} onChange={(e) => set({ to: e.target.value })} data-testid="input-filter-to" /></label>
-              </div>
-              {dateProblem ? <p className="sf-note is-warn" role="alert">{dateProblem}</p> : datesNote ? <p className="sf-note" role="status">{datesNote}</p> : null}
-            </>
-          )}
-        </fieldset>
-      )}
-      {packages && packages.length > 0 && (
-        <Select id={`${uid}-pkg`} label={t("Audience")} value={state.pkg} all={t("Any audience")} options={packages.map((p) => ({ value: p.id, label: t(p.name), count: 0 }))} testId="select-filter-audience" onChange={(v) => set({ pkg: v })} />
-      )}
-    </div>
-  );
 
-  return (
-    <div ref={root} className={`sf ${wide ? "is-wide" : "is-narrow"}`} data-testid={testIds.root ?? "screen-filters"}>
-      <div className="sf-bar">
-        <label className="sf-search" htmlFor={`${uid}-q`}>
-          <Search size={17} aria-hidden />
-          <span className="sr-only">{t("Search screens")}</span>
-          <input id={`${uid}-q`} type="search" enterKeyHint="search" value={state.q} maxLength={80} onChange={(e) => set({ q: e.target.value })}
-            placeholder={wide ? searchPlaceholder ?? t("Search name, street, venue or area") : t("Search screens")} data-testid={testIds.search} autoComplete="off" />
-          {state.q && <button type="button" className="sf-icon-button is-small" onClick={() => set({ q: "" })} aria-label={t("Clear the search")}><X size={16} /></button>}
-        </label>
-        <button type="button" className="sf-open" onClick={() => setOpen(true)} aria-expanded={open} aria-haspopup="dialog" aria-controls={`${uid}-sheet`}
-          aria-label={count ? tf("Filters, {n} on", { n: count }) : wide ? t("More filters") : t("Filter")} data-testid="button-open-filters">
-          <SlidersHorizontal size={17} aria-hidden /><span>{wide ? t("More filters") : t("Filter")}</span>{count > 0 && <span className="sf-badge" aria-hidden>{count}</span>}
-        </button>
-        {wide && <div className="sf-inline">{place}{sortPicker}</div>}
-      </div>
-      {quickCities && f.cities.length > 1 && (
-        <div className="sf-quick" role="group" aria-label={t("Filter by city")}>
-          {[{ value: "", label: t("All cities"), count: f.cities.reduce((n, c) => n + c.count, 0) }, ...f.cities].map((o) => (
-            <button key={o.value || "all"} type="button" className="sf-chip" aria-pressed={state.city === o.value} onClick={() => set({ city: o.value, area: "" })}
-              data-testid={`${quickCities}-city-${o.value ? o.value.toLowerCase().replace(/\s+/g, "-") : "all"}`}>
-              {o.label}<small>{o.count}</small>
-            </button>
-          ))}
+      <Panel open={open === "more"} onClose={close} anchor={anchorMore} title={t("More filters")} narrow={narrow} width={440} id={`${uid}-more`} testId="panel-more"
+        footer={footer(() => set({ shape: "", format: "", size: "", free: false, pkg: "", sort: "recommended" }), !more && state.sort === "recommended")}>
+        <div className="sf-more">
+          {sorts.length > 1 && <ChipGroup legend={t("Sort")} options={sorts.map((s) => ({ value: s, label: t(SORT_WORDS[s]), count: 0 }))} picked={[state.sort]} onToggle={(v) => set({ sort: v as SortKey })} testId="filter-sort" />}
+          {(all.shapes.length > 1 || state.shape) && <ChipGroup legend={t("Screen shape")} options={f.shapes} picked={state.shape ? [state.shape] : []} any={() => set({ shape: "" })} onToggle={(v) => set({ shape: state.shape === v ? "" : (v as FilterState["shape"]) })} testId="filter-shape" />}
+          {(all.sizes.length > 1 || state.size) && <ChipGroup legend={t("Screen size")} options={f.sizes} picked={state.size ? [state.size] : []} any={() => set({ size: "" })} onToggle={(v) => set({ size: state.size === v ? "" : (v as FilterState["size"]) })} testId="filter-size" />}
+          {(all.formats.length > 1 || state.format) && <ChipGroup legend={t("Digital or printed")} options={f.formats} picked={state.format ? [state.format] : []} any={() => set({ format: "" })} onToggle={(v) => set({ format: state.format === v ? "" : (v as FilterState["format"]) })} testId="filter-format" />}
+          {features.free && f.hasFree && (
+            <fieldset className="sf-group" data-testid="filter-availability">
+              <legend className="sf-legend">{t("Free slots")}</legend>
+              <label className="sf-check">
+                <input type="checkbox" checked={state.free} onChange={(e) => set({ free: e.target.checked })} data-testid="toggle-filter-free" />
+                <span>{features.free === "now" ? t("Only screens free to book now") : t("Only screens with free slots today")}</span>
+              </label>
+            </fieldset>
+          )}
+          {packages && packages.length > 0 && (
+            <fieldset className="sf-group" data-testid="filter-audience">
+              <legend className="sf-legend">{t("Audience")}</legend>
+              <div className="sf-chips">
+                <button type="button" className="sf-chip" aria-pressed={!state.pkg} onClick={() => set({ pkg: "" })}>{t("Any audience")}</button>
+                {packages.map((p) => <button key={p.id} type="button" className="sf-chip" aria-pressed={state.pkg === p.id} onClick={() => set({ pkg: state.pkg === p.id ? "" : p.id })}>{t(p.name)}</button>)}
+              </div>
+            </fieldset>
+          )}
         </div>
-      )}
-      <div className="sf-summary">
-        <span className="sf-count" aria-live="polite" data-testid="filter-result-count">{resultText(resultCount)}</span>
-        {chips.length > 0 && (
-          <ul className="sf-active" aria-label={t("Filters on")}>
-            {chips.map((chip) => (
-              <li key={chip.key}>
-                <button type="button" className="sf-pill" onClick={() => onChange(chip.clear(state))} aria-label={tf("Remove filter: {name}", { name: chip.typed ? `${chip.label} ${chip.typed}` : chip.label })}>
-                  <bdi>{chip.label}{chip.typed ? <> <bdi dir="auto" translate="no">{chip.typed}</bdi></> : null}</bdi><X size={14} aria-hidden />
-                </button>
-              </li>
-            ))}
-            <li><button type="button" className="sf-clear" onClick={clearAll} data-testid="button-clear-filters">{t("Clear all")}</button></li>
-          </ul>
-        )}
-      </div>
-      <Sheet open={open} onClose={() => setOpen(false)} title={t("Filters")} side={wide} labelId={`${uid}-title`} id={`${uid}-sheet`} host={host}
-        footer={<>
-          <button type="button" className="sf-quiet" onClick={clearAll} disabled={!chips.length}>{t("Clear all")}</button>
-          <button type="button" className="sf-primary" onClick={() => setOpen(false)} data-testid="button-show-results">{showText(resultCount)}</button>
-        </>}>
-        {panel}
-      </Sheet>
+      </Panel>
     </div>
   );
+}
+
+/** Every choice from the whole list, with the count where the other filters are on, so a pick never disappears. */
+function mergeCounts(every: Option[], scoped: Option[], picked: string[]): Option[] {
+  const counts = new Map(scoped.map((o) => [o.value, o.count]));
+  return every.map((o) => ({ ...o, count: counts.get(o.value) ?? 0 })).filter((o) => o.count > 0 || picked.includes(o.value));
+}
+
+/** Today in the browser's own calendar, as yyyy-mm-dd. */
+export function isoToday(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }

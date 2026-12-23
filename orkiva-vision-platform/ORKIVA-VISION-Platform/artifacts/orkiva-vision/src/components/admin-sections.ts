@@ -1,4 +1,4 @@
-import { Activity, BadgeCheck, Building2, ClipboardCheck, Gauge, Headphones, HeartPulse, LayoutDashboard, Percent, Settings2, ShieldCheck, Tags, Users, Wallet, Workflow } from 'lucide-react';
+import { Activity, BadgeCheck, Globe2, Building2, ClipboardCheck, Gauge, Headphones, HeartPulse, LayoutDashboard, Percent, Settings2, ShieldCheck, Tags, Users, Wallet, Workflow } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
 import type { Space } from '@/lib/market-client';
 import { currentApprovalMode } from '@/lib/approval-authority';
@@ -89,6 +89,7 @@ export const ADMIN_SECTIONS: Section[] = [
       { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity },
       { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow },
       { href: '/admin/settings', label: 'Admin settings', labelAr: 'إعدادات الإدارة', icon: Settings2 },
+      { href: '/admin/countries', label: 'Countries', labelAr: 'الدول', icon: Globe2, also: /^\/admin\/countries\// },
       // AI guardrails: ORKIVA baseline (locked), the Vision product layer, and the blocked-requests log.
       { href: '/admin/ai-guardrails', label: 'AI guardrails', labelAr: 'ضوابط الذكاء الاصطناعي', icon: ShieldCheck },
     ],

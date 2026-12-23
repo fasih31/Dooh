@@ -3,7 +3,7 @@ import { clean, GovernanceError, logAction } from "../governance/service";
 import { COUNTRIES, isCountry, type Country } from "./countries";
 import { recordStore, withLock, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
-import { canReview, isRegulatorSession } from "./approval-authority";
+import { canReview, countriesReviewedBy, isRegulatorSession, isTeamReviewer, setOfficeCountryLookup } from "./approval-authority";
 import { governanceStore } from "../governance/store";
 import { countryOr } from "./countries";
 
@@ -41,7 +41,7 @@ async function save(next: RegulatorSettings, by: string) {
 /** Reads a list of countries from a form. At least one, each one we sell in. */
 export function readCountries(input: unknown): Country[] {
   const list = Array.isArray(input) ? input : typeof input === "string" && input ? [input] : ["AE"];
-  if (!list.length || !list.every(isCountry)) throw new GovernanceError(422, "COUNTRY_INVALID", "Pick the UAE, Saudi Arabia or Qatar");
+  if (!list.length || !list.every(isCountry)) throw new GovernanceError(422, "COUNTRY_INVALID", "Pick a country ORKIVA works in");
   return [...new Set(list as Country[])];
 }
 
@@ -55,9 +55,16 @@ export async function regulatorCountries(organizationId: string): Promise<Countr
  */
 export async function reviewCountriesFor(session: Pick<SessionClaims, "role" | "organizationId">): Promise<Country[]> {
   if (!(await canReview(session))) return [];
-  if (isRegulatorSession(session)) return regulatorCountries(session.organizationId);
-  return Object.keys(COUNTRIES) as Country[];
+  // Each country names its own reviewer, or follows the platform-wide switch.
+  if (isRegulatorSession(session)) {
+    const government = await countriesReviewedBy("government");
+    return (await regulatorCountries(session.organizationId)).filter((c) => government.includes(c));
+  }
+  if (isTeamReviewer(session)) return countriesReviewedBy("orkiva");
+  return [];
 }
+
+setOfficeCountryLookup(regulatorCountries);
 
 /**
  * Whether a government office may open an ad's file: its own, or one sent for review in a country it

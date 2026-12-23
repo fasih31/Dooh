@@ -34,7 +34,7 @@ export type DealRequestRow = {
   id: string; status: DealStatus; createdAt: string; updatedAt: string;
   data: {
     name: string; email: string; company: string; phone: string; role: 'brand' | 'agency' | 'owner' | 'government' | 'other';
-    country: 'AE' | 'SA' | 'QA'; volume: string; message: string; note: string; history: Array<{ status: DealStatus; by: string; at: string }>;
+    country: string; volume: string; message: string; note: string; history: Array<{ status: DealStatus; by: string; at: string }>;
   };
 };
 

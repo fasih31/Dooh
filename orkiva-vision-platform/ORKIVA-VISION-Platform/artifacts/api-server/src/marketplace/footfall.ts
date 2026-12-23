@@ -1,6 +1,6 @@
 import type { DailyHours } from "../governance/token";
 import { family } from "../ai/pricing";
-import { countryOr, utcOffsetMinutesOf } from "./countries";
+import { utcOffsetMinutesOf, weekendDaysOf } from "./countries";
 
 /**
  * How busy a place is hour by hour, used to forecast views for the hours a
@@ -40,8 +40,8 @@ export function profileFor(screen: { venue?: string; name?: string; area?: strin
   return PROFILES[family(`${screen.venue ?? ""} ${screen.name ?? ""}`)] ?? PROFILES["indoor"]!;
 }
 
-/** Weekend days (0 = Sunday): Saturday and Sunday in the UAE, Friday and Saturday in Saudi Arabia. */
-export const weekendDays = (country: unknown): number[] => (countryOr(country) === "SA" ? [5, 6] : [0, 6]);
+/** Weekend days (0 = Sunday), from the country's settings: Saturday and Sunday in the UAE, Friday and Saturday in Saudi Arabia and Qatar. */
+export const weekendDays = (country: unknown): number[] => weekendDaysOf(country);
 
 const mins = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number) as [number, number]; return h * 60 + m; };
 

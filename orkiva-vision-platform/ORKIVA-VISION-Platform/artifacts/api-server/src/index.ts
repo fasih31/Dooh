@@ -12,6 +12,7 @@ import { runPermitReminders } from "./marketplace/permit-reminders";
 import { runWorkflowSweep } from "./marketplace/workflows";
 import { runErasureSweep } from "./privacy/erasure";
 import { missingLegalSettings } from "./privacy/legal-details";
+import { loadCountries } from "./marketplace/country-settings";
 
 const rawPort = process.env["PORT"] ?? "5000";
 
@@ -22,6 +23,8 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 await initializeDatabase();
+// Countries, cities and areas as the Super Admin set them (the built-in ones on a first start).
+await loadCountries().catch((error) => logger.error({ err: error, event: "countries.load_failed" }, "Countries could not be read; the built-in ones are used"));
 await initializeScreenOSPersistence();
 await bootstrapAdministrator().catch((error) => logger.error({ err: error, event: "auth.bootstrap.failed" }, "Could not invite the first administrator"));
 startEmailWorker();

@@ -17,6 +17,8 @@ import { endAlert, issueAlert, listAlertsFor } from "../marketplace/alerts";
 import { approvalAuthorityFor, publicApprovalAuthority, refuseDisabledReviewer, setApprovalAuthority } from "../marketplace/approval-authority";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../marketplace/commission";
 import { listRegulators, officeSeesCreative, setRegulatorCountries } from "../marketplace/regulators";
+import { addArea, addCity, addCountry, countryAdmin, listCountriesAdmin, publicCountries, refreshCountriesIfStale, updateArea, updateCity, updateCountry } from "../marketplace/country-settings";
+import { getSessionClaims } from "../auth/session";
 import { advanceInstall, artworkFor, listInstalls, proofPhoto } from "../marketplace/installs";
 import { linkResults, linkResultsCsv, qrFor } from "../marketplace/links";
 import { pacingFor, pauseScreen, setAutoPause } from "../marketplace/pacing";
@@ -46,7 +48,8 @@ const router: IRouter = Router();
 router.use("/market", refuseDisabledReviewer);
 
 function fail(res: Response, error: unknown) {
-  if (error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code });
+  // A change that needs confirming (switching a country off, changing its VAT) says what it reaches.
+  if (error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code, ...("impact" in error ? { impact: (error as { impact: unknown }).impact } : {}) });
   logger.error({ event: "market.error", err: error, requestId: res.req?.id }, "Marketplace request failed");
   return res.status(500).json({ error: "The request could not be completed", code: "INTERNAL_ERROR" });
 }
@@ -375,6 +378,26 @@ router.get("/market/approval-authority", handle(async (_req, _res, session) => a
 router.put("/market/approval-authority", handle(async (req, _res, session) => setApprovalAuthority(session, body(req))));
 router.get("/market/regulators", handle(async (_req, _res, session) => listRegulators(session)));
 router.put("/market/regulators/:organizationId", handle(async (req, _res, session) => setRegulatorCountries(session, String(req.params.organizationId), body(req))));
+// Countries, cities and areas. Anyone may read the live ones (with their active cities and areas); the
+// ORKIVA team also sees pilot countries. Only a Super Admin onboards and changes them.
+router.get("/public/countries", async (req, res) => {
+  try {
+    await refreshCountriesIfStale();
+    const session = getSessionClaims(req);
+    const team = Boolean(session && session.organizationId.startsWith("org-orkiva") && session.role !== "Regulator");
+    res.json({ countries: publicCountries(team) });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+router.get("/market/admin/countries", handle(async (_req, _res, session) => listCountriesAdmin(session)));
+router.post("/market/admin/countries", handle(async (req, _res, session) => addCountry(session, body(req)), 201));
+router.get("/market/admin/countries/:code", handle(async (req, _res, session) => countryAdmin(session, String(req.params.code))));
+router.patch("/market/admin/countries/:code", handle(async (req, _res, session) => updateCountry(session, String(req.params.code), body(req))));
+router.post("/market/admin/countries/:code/cities", handle(async (req, _res, session) => addCity(session, String(req.params.code), body(req)), 201));
+router.patch("/market/admin/cities/:id", handle(async (req, _res, session) => updateCity(session, String(req.params.id), body(req))));
+router.post("/market/admin/cities/:id/areas", handle(async (req, _res, session) => addArea(session, String(req.params.id), body(req)), 201));
+router.patch("/market/admin/areas/:id", handle(async (req, _res, session) => updateArea(session, String(req.params.id), body(req))));
 router.get("/market/commission", handle(async (_req, _res, session) => commissionFor(session)));
 router.put("/market/commission", handle(async (req, _res, session) => setCommission(session, body(req))));
 router.put("/market/commission/deals/:organizationId", handle(async (req, _res, session) => setCommissionDeal(session, String(req.params.organizationId), body(req))));
