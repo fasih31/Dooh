@@ -54,7 +54,7 @@ export function Moments() {
   return <div className="mx-auto max-w-[1040px] space-y-5">
     <header>
       <h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.15] tracking-[-.025em]">{t('Moments')}</h1>
-      <p className="mt-2 max-w-3xl text-[15px] leading-6 text-muted-foreground">{t('Say when an ad should play, in plain words: heat, time of day, Ramadan and iftar, prayer times, match results, traffic or events. ORKIVA turns it into a rule you can read, checks it against the current conditions, and sends it to the publisher for approval before any screen uses it.')}</p>
+      <p className="mt-2 max-w-3xl text-[15px] leading-6 text-muted-foreground">{t('Say when an ad should play, in plain words: heat, time of day, Ramadan and iftar, prayer times, match results, traffic or events. ORKIVA turns it into a rule you can read, checks it against the current conditions, and sends it to the screen owner for approval before any screen uses it.')}</p>
     </header>
 
     <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm">

@@ -29,6 +29,7 @@ import "@/site-dark.css";
 import "@/site-rtl.css";
 import "@/site-fit.css";
 import { useSiteTheme } from "@/lib/site-theme";
+import { useWorkspace } from "@/lib/workspace-context";
 import { SITE_COUNTRY } from "@/lib/site-country";
 
 /** The government page a country site points to first. */
@@ -371,6 +372,9 @@ function SiteHeader({
   onTheme: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Someone already signed in sees a way back to their own pages instead of "Sign in" and "Get started".
+  const { session } = useWorkspace();
+  const accountHref = session?.homePath ?? null;
   const [installable, setInstallable] = useState(canInstallPwa());
   const [installed, setInstalled] = useState(isStandalonePwa());
   useEffect(() => setOpen(false), [page]);
@@ -433,12 +437,20 @@ function SiteHeader({
         <Link className="pg-nav-signin pg-nav-demo" href={lh(DEMO_PAGE)} data-testid="link-site-demo">
           {t(demoAvailable ? "Try the demo" : "Book a demo")}
         </Link>
-        <Link className="pg-nav-signin" href={lh("/sign-in")}>
-          {t("Sign in")}
-        </Link>
-        <Link className="pg-button pg-nav-cta" href={lh("/create-account")}>
-          {t("Get started")} <ArrowRight size={14} />
-        </Link>
+        {accountHref ? (
+          <Link className="pg-button pg-nav-cta" href={accountHref} data-testid="link-site-account">
+            {t("Your account")} <ArrowRight size={14} />
+          </Link>
+        ) : (
+          <>
+            <Link className="pg-nav-signin" href={lh("/sign-in")}>
+              {t("Sign in")}
+            </Link>
+            <Link className="pg-button pg-nav-cta" href={lh("/create-account")}>
+              {t("Get started")} <ArrowRight size={14} />
+            </Link>
+          </>
+        )}
         {page !== "support" && (
           // Phones open the help chat from here, so no floating button sits over the page.
           <button
@@ -487,12 +499,20 @@ function SiteHeader({
             <Link className="pg-button-ghost" href={lh(DEMO_PAGE)} data-testid="link-site-demo-mobile">
               {t(demoAvailable ? "Try the demo" : "Book a demo")}
             </Link>
-            <Link className="pg-button-ghost" href={lh("/sign-in")}>
-              {t("Sign in")}
-            </Link>
-            <Link className="pg-button" href={lh("/create-account")}>
-              {t("Get started")}
-            </Link>
+            {accountHref ? (
+              <Link className="pg-button" href={accountHref}>
+                {t("Your account")}
+              </Link>
+            ) : (
+              <>
+                <Link className="pg-button-ghost" href={lh("/sign-in")}>
+                  {t("Sign in")}
+                </Link>
+                <Link className="pg-button" href={lh("/create-account")}>
+                  {t("Get started")}
+                </Link>
+              </>
+            )}
           </div>
           <LanguageSwitch className="pg-mobile-lang" />
           <button className="pg-mobile-theme" type="button" onClick={onTheme} data-testid="button-site-theme-mobile">

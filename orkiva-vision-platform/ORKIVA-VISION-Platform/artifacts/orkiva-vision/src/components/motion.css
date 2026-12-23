@@ -231,3 +231,9 @@
 .ox-media-dots i.is-on { background: #fff; }
 .ox-media-close { position: absolute; top: 48px; right: 12px; z-index: 3; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 99px; background: rgb(17 17 17 / .6); color: #fff; cursor: pointer; }
 .ox-map-card-media, .ox-map-thumb { position: relative; }
+/* Photo arrows and the video button on screen cards: 44px to tap on a phone. */
+@media (hover: none), (max-width: 767px) {
+  .ox-media-arrow, .ox-media-close { width: 44px; height: 44px; }
+  .ox-media-play { min-height: 44px; }
+  .ox-media-play.is-small { min-width: 44px; justify-content: center; }
+}

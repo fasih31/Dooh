@@ -4,10 +4,26 @@ import { mapStyle } from '@/lib/map-style';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapPin, X } from 'lucide-react';
 import { Link } from 'wouter';
-import { aed, audienceWords, describeScreen, marketMap, views, type MapScreen } from '@/lib/market-client';
-import { card, field, Loading, Page, Problem, primary, quiet, useLoad } from '@/pages/market';
+import { aed, audiencePackages, audienceWords, describeScreen, marketMap, NEARBY, views, type MapScreen } from '@/lib/market-client';
+import { card, Loading, Page, Problem, primary, quiet, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
 import { placeLine, placeName } from '@/lib/place-names';
+import { ScreenFilters, useScreenFilters } from '@/components/screen-filters';
+import { applyFilters, cityFor, cityWords, EMPTY_FILTERS, faceArea, type FilterItem } from '@/lib/screen-filters';
+import { useBusyOnDates } from '@/lib/screen-filter-dates';
+
+const NEAR_WORDS: Record<string, string> = Object.fromEntries(NEARBY);
+
+/** One screen as the shared filters see it. */
+function filterItem(s: MapScreen, rank: number): FilterItem {
+  const city = cityFor({ area: s.area, name: s.name, latitude: s.latitude, longitude: s.longitude });
+  return {
+    id: s.id, rank, country: s.country ?? 'AE', city, area: s.area, areaAr: s.areaAr, type: s.venue || undefined,
+    search: [s.name, s.nameAr, s.area, s.areaAr, s.venue, s.venueAr, s.owner, s.details?.building, s.details?.street, s.details?.addressAr, ...cityWords(city)],
+    nearby: s.details?.nearby, price: s.dailyAed, currency: s.currency ?? 'AED', shape: s.details?.orientation ?? null, format: s.details?.format ?? 'digital',
+    areaM2: faceArea(s.details?.widthM, s.details?.heightM), freeSlots: s.freeSlots, people: s.dailyViews,
+  };
+}
 
 /**
  * Every real screen on one map. Brands see the screens they can book now,
@@ -34,8 +50,11 @@ function stateText(screen: MapScreen) {
 
 export function MarketMapPage() {
   const data = useLoad(() => marketMap());
-  const [area, setArea] = useState('');
+  const brand = data.data?.space === 'brands';
+  const packages = useLoad(() => (brand ? audiencePackages() : Promise.resolve([])), [brand]);
+  const [filters, setFilters] = useScreenFilters();
   const [selectedId, setSelectedId] = useState('');
+  const listRef = useRef<HTMLElement | null>(null);
   const [mapError, setMapError] = useState('');
   const node = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -46,10 +65,28 @@ export function MarketMapPage() {
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
   }, []);
-  const screens = useMemo(() => (data.data?.screens ?? []).filter((s) => !area || s.area === area), [data.data, area]);
-  const areas = useMemo(() => [...new Set((data.data?.screens ?? []).map((s) => s.area))].sort(), [data.data]);
+  const all = useMemo(() => data.data?.screens ?? [], [data.data]);
+  // Recommended: for brands the screens with the most free slots and people first; for everyone else their own screens first.
+  const items = useMemo(() => {
+    const order = [...all].sort((a, b) => (brand ? (b.freeSlots ?? 0) - (a.freeSlots ?? 0) || b.dailyViews - a.dailyViews : Number(b.mine) - Number(a.mine)) || a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
+    const rank = new Map(order.map((s, i) => [s.id, i]));
+    return all.map((s) => filterItem(s, rank.get(s.id) ?? 0));
+  }, [all, brand]);
+  const dates = useBusyOnDates(useMemo(() => all.map((s) => ({ id: s.id, name: s.name, country: s.country ?? 'AE' })), [all]), filters.from, filters.to, brand);
+  const packageList = useMemo(() => (packages.data ?? []).filter((p) => p.screens.some((id) => all.some((s) => s.id === id))), [packages.data, all]);
+  const packageMap = useMemo(() => new Map(packageList.map((p) => [p.id, p.screens])), [packageList]);
+  const screens = useMemo(() => {
+    const byId = new Map(all.map((s) => [s.id, s]));
+    return applyFilters(items, filters, { busy: dates.busy, packages: packageMap }).map((item) => byId.get(item.id)!);
+  }, [all, items, filters, dates.busy, packageMap]);
   const selected = screens.find((s) => s.id === selectedId) ?? null;
-  const brand = data.data?.space === 'brands';
+  // A picked screen that the filters now hide is let go, so the map fits what is shown.
+  useEffect(() => { if (selectedId && !screens.some((s) => s.id === selectedId)) setSelectedId(''); }, [screens, selectedId]);
+  // A pin picked on a wide screen brings its card into view in the list beside the map.
+  useEffect(() => {
+    if (!selectedId || window.innerWidth < 1024) return;
+    listRef.current?.querySelector(`[data-screen-id="${CSS.escape(selectedId)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [selectedId]);
 
   useEffect(() => {
     if (!node.current || mapRef.current || !data.data) return;
@@ -142,15 +179,15 @@ export function MarketMapPage() {
 
   return <Page testId="market-map" title={t('Screen map')} intro={brand ? t('Every screen you can book today, with its price per day and free slots. Pick one to send an ad to it.') : t('Every screen, where it is and how it is doing. Green is open for bookings, amber is offline, red has a permit or booking problem.')}>
     <Problem text={data.error} />
-    {mapError && <p className="text-[13px] text-muted-foreground">{mapError}</p>}
+    {mapError && <p className="text-[14px] text-muted-foreground">{mapError}</p>}
+    {data.data && all.length > 0 && <ScreenFilters items={items} state={filters} onChange={(next) => { setFilters(next); setSelectedId(''); }} resultCount={screens.length}
+      features={{ price: true, free: 'today', dates: brand, near: true }} packages={packageList} nearWords={NEAR_WORDS} datesNote={dates.note} testIds={{ root: 'market-map-filters', country: 'select-country-map' }} />}
     {!data.data ? (data.error ? null : <Loading />) : <div className={`${card} grid gap-0 overflow-hidden p-0 lg:grid-cols-[340px_1fr]`}>
-      <aside className="order-2 space-y-2 lg:max-h-[620px] lg:overflow-y-auto border-t border-border p-4 lg:order-1 lg:border-e lg:border-t-0">
-        <select aria-label={t('Area')} className={field} value={area} onChange={(e) => { setArea(e.target.value); setSelectedId(''); }}>
-          <option value="">{tf('All areas ({n})', { n: data.data.screens.length })}</option>
-          {areas.map((a) => <option key={a} value={a}>{placeName(a)}</option>)}
-        </select>
-        {screens.length === 0 && <p className="text-[14px] text-muted-foreground">{brand ? t('No screens are open for booking yet.') : t('No screens here yet.')}</p>}
-        {screens.map((s) => <button key={s.id} onClick={() => focus(s)} className={`w-full rounded-lg border p-3 text-start text-[14px] ${s.id === selectedId ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
+      <aside ref={listRef} className="order-2 space-y-2 lg:max-h-[620px] lg:overflow-y-auto border-t border-border p-4 lg:order-1 lg:border-e lg:border-t-0" aria-label={t('Screens on the map')} data-testid="market-map-list">
+        {all.length === 0 && <p className="text-[14px] text-muted-foreground">{brand ? t('No screens are open for booking yet.') : t('No screens here yet.')}</p>}
+        {all.length > 0 && screens.length === 0 && <div className="space-y-2 text-[14px] text-muted-foreground"><p>{t('No screens match these filters.')}</p>
+          <button type="button" className={quiet} onClick={() => setFilters({ ...EMPTY_FILTERS, sort: filters.sort })}>{t('Clear filters')}</button></div>}
+        {screens.map((s) => <button key={s.id} type="button" data-screen-id={s.id} aria-pressed={s.id === selectedId} onClick={() => focus(s)} className={`w-full rounded-lg border p-3 text-start text-[14px] ${s.id === selectedId ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
           <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour(s) }} /><b className="min-w-0 break-words">{placeName(s.name, s.nameAr)}</b></div>
           <div className="mt-1 text-muted-foreground">{placeLine([s.area, s.areaAr], [s.venue, s.venueAr])}{s.mine ? ` · ${t('yours')}` : ''}</div>
           <div className="mt-1">{s.dailyAed !== null ? `${tf('{price} a day', { price: aed(s.dailyAed, s.currency) })} · ` : ''}{stateText(s)}</div>
