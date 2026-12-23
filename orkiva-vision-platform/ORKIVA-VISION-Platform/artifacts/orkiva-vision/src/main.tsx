@@ -8,7 +8,7 @@ import { apiOrigin } from '@/lib/api-url';
 import { setBaseUrl } from '@workspace/api-client-react';
 import { installWakeRetry, warmApi } from '@/lib/wake-retry';
 import { WakeNotice } from '@/components/wake-notice';
-import { isArabicPath, loadAppArabic, siteLang } from '@/lib/site-lang';
+import { isArabicPath, loadAppArabic, setAppLang, siteLang } from '@/lib/site-lang';
 
 import './index.css';
 
@@ -18,6 +18,14 @@ setBaseUrl(apiOrigin || null);
 installWakeRetry();
 warmApi();
 initializePwa();
+
+// The screen player: /ar/screen-player opens it in Arabic, and a screen with no choice yet follows its own language.
+if (window.location.pathname === '/ar/screen-player') {
+  setAppLang('ar');
+  window.history.replaceState(null, '', `/screen-player${window.location.search}`);
+} else if (window.location.pathname === '/screen-player' && !window.localStorage.getItem('orkiva-language') && /^ar\b/i.test(navigator.language)) {
+  setAppLang('ar');
+}
 
 // Someone who picked Arabic inside the app gets it from the first paint.
 const arabicApp = siteLang() === 'ar' && !isArabicPath(window.location.pathname);

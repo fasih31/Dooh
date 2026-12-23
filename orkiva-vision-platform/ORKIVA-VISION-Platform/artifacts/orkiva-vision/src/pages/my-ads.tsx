@@ -98,10 +98,10 @@ const playingNow = (ad: Ad) => ad.result?.state === 'running' && !unpaid(ad);
 
 function AdRow({ ad }: { ad: Ad }) {
   const s = ad.submission;
-  return <Link href={`/campaigns/${encodeURIComponent(s.id)}`} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 text-[14px] hover:bg-muted/40 sm:px-2" data-testid={`row-ad-${s.id}`}>
-    <span className="min-w-0 flex-1 basis-[180px]"><span className="block truncate text-[14px] font-medium">{s.data.title}</span>
+  return <Link href={`/campaigns/${encodeURIComponent(s.id)}`} className="flex flex-col gap-1.5 py-3 text-[14px] hover:bg-muted/40 sm:flex-row sm:items-center sm:gap-3 sm:px-2" data-testid={`row-ad-${s.id}`}>
+    <span className="min-w-0 sm:flex-1"><span className="block break-words text-[15px] font-medium">{s.data.title}</span>
       <span className="text-muted-foreground">{`${day(s.data.validFrom)} – ${day(s.data.validTo)}`} · {s.data.screens.length === 1 ? t('1 screen') : tf('{n} screens', { n: s.data.screens.length })}{s.data.price ? ` · ${aed(s.data.price.totalAed, s.data.price.currency)}` : ''}</span></span>
-    <span className="flex flex-wrap gap-1.5">
+    <span className="flex flex-wrap gap-1.5 sm:justify-end">
       <Pill tone={s.status === 'approved' ? 'good' : s.status === 'refused' ? 'bad' : s.status === 'cancelled' ? 'plain' : 'wait'}>{reviewWords(s.status)}</Pill>
       {s.status === 'cancelled' && (s.data.signoff?.state === 'declined' || s.data.signoff?.state === 'expired') && <Pill tone="bad">{t(s.data.signoff.state === 'declined' ? 'Not signed off' : 'Sign-off ran out of time')}</Pill>}
       {payWords(ad.invoice)}
@@ -147,7 +147,13 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     { name: t('Booking'), state: ad.booking ? (ad.booking.status === 'held' ? t('Slots held') : ad.booking.status === 'confirmed' ? t('Booked') : t('Released')) : t('None'), detail: ad.booking ? ad.booking.data.lines.map((l) => `${placeName(l.screenName, l.screenNameAr)} (${placeName(l.area, l.areaAr)}): ${daysWords(l.days)} × ${aed(l.dailyAed, ad.booking!.data.currency)}${ad.booking!.data.dayShare < 1 ? `, ${tf('{n}% of each day', { n: Math.round(ad.booking!.data.dayShare * 100) })}` : ''} = ${aed(l.amountAed, ad.booking!.data.currency)}`).join('; ') : t('Slots are held when you send the ad.') },
     ...(s.status === 'cancelled' && s.data.cancelled ? [{ name: t('Cancelled'), state: t('Yes'), detail: `${s.data.cancelled.name}, ${when(s.data.cancelled.at)}` }] : []),
     { name: t('Invoice'), state: ad.invoice ? (ad.invoice.status === 'void' ? t('Cancelled') : ad.invoice.status === 'paid' ? t('Paid') : ad.invoice.overdue ? t('Overdue') : t('To pay')) : t('Not yet'), detail: ad.invoice ? <>{aed(ad.invoice.data.totalAed, ad.invoice.data.currency)} · {tf('due {date}', { date: day(ad.invoice.data.dueOn) })} · <Link href="/billing"className="font-semibold text-primary">{t('Open bills')}</Link></> : t('An invoice is made when the regulator approves the ad.') },
-    { name: t('Plays'), state: unpaid(ad) ? t('Starts once paid') : ad.result ? t(playText[ad.result.state]) : s.status === 'approved' ? t('No plays yet') : t('Not playing'), detail: ad.result ? `${tf('{plays} plays · {hours} hours · on {played} of {booked} screens · last played {when}', { plays: ad.result.plays.toLocaleString(), hours: ad.result.hours, played: ad.result.screensPlayed, booked: ad.result.screensBooked, when: when(ad.result.lastPlayedAt) })}${ad.result.pullReason ? ` · ${tf('Reason: {reason}', { reason: ad.result.pullReason })}` : ''}` : t('Plays are counted from what the screens report.') },
+    { name: t('Plays'), state: unpaid(ad) ? t('Starts once paid') : ad.result ? t(playText[ad.result.state]) : s.status === 'approved' ? t('No plays yet') : t('Not playing'), detail: ad.result ? [
+      ad.result.plays === 1 ? t('1 play') : tf('{n} plays', { n: ad.result.plays.toLocaleString() }),
+      ad.result.hours === 1 ? t('1 hour') : tf('{n} hours', { n: ad.result.hours }),
+      ad.result.screensBooked === 1 ? tf('on {played} of 1 screen', { played: ad.result.screensPlayed }) : tf('on {played} of {booked} screens', { played: ad.result.screensPlayed, booked: ad.result.screensBooked }),
+      ad.result.lastPlayedAt ? tf('last played {date}', { date: when(ad.result.lastPlayedAt) }) : t('not played yet'),
+      ...(ad.result.pullReason ? [tf('Reason: {reason}', { reason: ad.result.pullReason })] : []),
+    ].join(' · ') : t('Plays are counted from what the screens report.') },
   ];
   return <div className="mx-auto max-w-[1080px] space-y-5" data-testid="ad-detail">
     {back}
@@ -158,7 +164,7 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
       {s.status === 'waiting' && <div className="mt-1"><ApprovalEta country={s.data.country ?? 'AE'} sentAt={s.createdAt} /></div>}
       {s.data.repeatOf && <p className="mt-1 text-[13px] text-muted-foreground">{withLink(tf('Booked again from {link}', LINK), <Link href={`/campaigns/${s.data.repeatOf.id}`} className="font-semibold text-primary">{s.data.repeatOf.title}</Link>)}</p>}</header>
     <section className={`${card} divide-y divide-border p-0`}>
-      {steps.map((step) => <div key={step.name} className="grid gap-1 p-4 sm:grid-cols-[180px_160px_1fr] sm:gap-4"><b className="text-[13px]">{step.name}</b><span className="text-[13px] font-semibold">{step.state}</span><span className="text-[14px] text-muted-foreground">{step.detail}</span></div>)}
+      {steps.map((step) => <div key={step.name} className="grid gap-1 p-4 lg:grid-cols-[180px_160px_1fr] lg:gap-4"><b className="text-[13px]">{step.name}</b><span className="text-[13px] font-semibold">{step.state}</span><span className="text-[14px] text-muted-foreground">{step.detail}</span></div>)}
     </section>
     {s.data.check.findings.length > 0 && <section className={card}><b className="text-[13px]">{t('What the content check found')}</b><ul className="mt-2 space-y-2 text-[14px]">{s.data.check.findings.map((f) => <li key={f.ruleId}><b>{f.title}.</b> <span className="text-muted-foreground">{f.detail} {t('Fix:')} {f.fix}</span></li>)}</ul></section>}
     {s.status === 'refused' && (s.data.fixedBy
@@ -220,17 +226,17 @@ function Pacing({ submissionId }: { submissionId: string }) {
     </div>
     <p className="text-[13px] text-muted-foreground">{t('Pacing compares the air time each screen has reported playing with the air time booked so far. Nobody counts viewers.')}</p>
     {(data.tips ?? []).length > 0 && <ul className="space-y-1">{data.tips!.map((tip) => <li key={tip}>{tip}</li>)}</ul>}
-    <div className="overflow-x-auto"><table className="w-full min-w-[520px]"><thead><tr className="text-start text-muted-foreground"><th className="py-1.5">{t('Screen')}</th><th className="py-1.5 text-end">{t('Air time played')}</th><th className="py-1.5 ps-3">{t('Pace')}</th><th /></tr></thead><tbody>
+    <div className="overflow-x-auto"><table className="stack-table stack-until-lg w-full min-w-[520px]"><thead><tr className="text-start text-muted-foreground"><th className="py-1.5">{t('Screen')}</th><th className="py-1.5 text-end">{t('Air time played')}</th><th className="py-1.5 ps-3">{t('Pace')}</th><th /></tr></thead><tbody>
       {data.screens.map((row) => <tr key={row.screenId} className="border-t border-border" data-testid={`pace-${row.screenId}`}>
         <td className="py-2">{placeName(row.name)}<span className="text-muted-foreground"> · {placeName(row.area)}</span></td>
-        <td className="whitespace-nowrap py-2 text-end">{typeof row.index === 'number' ? `${Math.round(row.index * 100)}%` : '–'}</td>
-        <td className="py-2 ps-3"><Pill tone={paceTone[row.status]}>{t(paceWords[row.status])}</Pill>{row.paused && <div className="mt-1 text-[13px] text-muted-foreground">{row.paused.auto ? t('Paused automatically') : tf('Paused by {name}', { name: row.paused.by })} · {tf('{amount} back to you', { amount: aed(row.paused.refundAed, data.currency) })}</div>}</td>
+        <td data-label={t('Air time played')} className="whitespace-nowrap py-2 text-end">{typeof row.index === 'number' ? `${Math.round(row.index * 100)}%` : '–'}</td>
+        <td data-label={t('Pace')} className="py-2 ps-3"><Pill tone={paceTone[row.status]}>{t(paceWords[row.status])}</Pill>{row.paused && <div className="mt-1 text-[13px] text-muted-foreground">{row.paused.auto ? t('Paused automatically') : tf('Paused by {name}', { name: row.paused.by })} · {tf('{amount} back to you', { amount: aed(row.paused.refundAed, data.currency) })}</div>}</td>
         <td className="py-2 text-end">{data.state === 'running' && row.status !== 'paused' && row.status !== 'printed' && playing > 1 && (asking === row.screenId
           ? <span className="inline-flex gap-1.5"><button className={primary} disabled={busy === row.screenId} onClick={() => void pause(row)} data-testid={`button-confirm-pause-${row.screenId}`}>{busy === row.screenId ? t('Pausing…') : t('Pause for the rest of the run')}</button><button className={quiet} onClick={() => setAsking('')}>{t('Keep it')}</button></span>
           : <button className={quiet} onClick={() => setAsking(row.screenId)} data-testid={`button-pause-${row.screenId}`}>{t('Pause')}</button>)}</td>
       </tr>)}
     </tbody></table></div>
-    {data.state === 'running' && <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={Boolean(data.autoPause)} disabled={busy === 'auto'} onChange={() => void toggle()} data-testid="toggle-auto-pause" />
+    {data.state === 'running' && <label className="flex min-h-[44px] items-start gap-2"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={Boolean(data.autoPause)} disabled={busy === 'auto'} onChange={() => void toggle()} data-testid="toggle-auto-pause" />
       <span>{t('Pause screens that play under half their booked air time, automatically. We check every 6 hours, never before day 2, and always keep one screen playing.')}</span></label>}
     {message && <p className="text-emerald-600">{message}</p>}
     <Problem text={problem} />
@@ -259,14 +265,30 @@ function Measure({ submissionId }: { submissionId: string }) {
 function Todo({ href, title, text, action, tone }: { href: string; title: string; text: string; action: string; tone?: 'bad' }) {
   return <div className="flex flex-wrap items-center gap-3 py-3" data-testid="home-todo">
     <span className={`h-2 w-2 shrink-0 rounded-full ${tone === 'bad' ? 'bg-destructive' : 'bg-amber-500'}`} />
-    <span className="min-w-0 flex-1 basis-[200px]"><span className="block text-[14px] font-medium">{title}</span><span className="text-[13px] text-muted-foreground">{text}</span></span>
+    <span className="min-w-0 flex-1 basis-[200px]"><span className="block text-[15px] font-medium">{title}</span><span className="text-[14px] text-muted-foreground">{text}</span></span>
     <Link href={href} className={quiet}>{action}</Link>
   </div>;
 }
 
 function NeedsYou({ children, empty }: { children: ReactNode[]; empty: string }) {
   const items = children.filter(Boolean);
-  return <section className="mx-auto w-full max-w-[680px]" data-testid="needs-you">
+  // The bell in the top bar brings people here.
+  useEffect(() => {
+    const show = () => {
+      window.sessionStorage.removeItem('orkiva-show-needs-you');
+      const box = document.getElementById('needs-you');
+      if (!box) return;
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      box.focus({ preventScroll: true });
+      // A short highlight, so the press always shows where the list is, even when it was already in view.
+      box.classList.add('ring-2', 'ring-primary/40', 'ring-offset-4', 'ring-offset-background');
+      window.setTimeout(() => box.classList.remove('ring-2', 'ring-primary/40', 'ring-offset-4', 'ring-offset-background'), 1600);
+    };
+    if (window.sessionStorage.getItem('orkiva-show-needs-you')) window.setTimeout(show, 50);
+    window.addEventListener('orkiva-show-needs-you', show);
+    return () => window.removeEventListener('orkiva-show-needs-you', show);
+  }, []);
+  return <section id="needs-you" tabIndex={-1} className="mx-auto w-full max-w-[680px] scroll-mt-20 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary/40" data-testid="needs-you">
     {items.length ? <>
       <Heading>{items.length === 1 ? t('1 thing needs you') : tf('{n} things need you', { n: items.length })}</Heading>
       <div className="divide-y divide-border">{items}</div>
@@ -299,18 +321,18 @@ function AskBox() {
       <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(text); } }}
         placeholder={t('What are you advertising, who for, and your budget?')} aria-label={t('What you want to advertise')} maxLength={2000}
         className="min-h-[52px] flex-1 resize-none bg-transparent py-2 text-[16px] leading-6 outline-none placeholder:text-muted-foreground" data-testid="input-home-ask" />
-      <button type="submit" aria-label={t('Plan it')} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-25" disabled={!text.trim()} data-testid="button-home-ask"><ArrowUp size={18} /></button>
+      <button type="submit" aria-label={t('Plan it')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:opacity-90 disabled:opacity-25" disabled={!text.trim()} data-testid="button-home-ask"><ArrowUp size={18} /></button>
     </form>
     <div className="mt-4 flex flex-wrap justify-center gap-2">
-      {IDEAS.map((idea) => <button key={idea} type="button" onClick={() => go(t(idea))} className="rounded-full border border-border px-3.5 py-1.5 text-[13px] text-muted-foreground transition hover:bg-muted hover:text-foreground">{t(idea)}</button>)}
+      {IDEAS.map((idea) => <button key={idea} type="button" onClick={() => go(t(idea))} className="min-h-[44px] rounded-full border border-border px-4 py-2 text-[14px] text-muted-foreground transition hover:bg-muted hover:text-foreground">{t(idea)}</button>)}
     </div>
   </>;
 }
 
-const quietLink = 'inline-flex min-h-8 items-center gap-1.5 text-[14px] text-muted-foreground transition hover:text-foreground';
+const quietLink = 'inline-flex min-h-[44px] items-center gap-1.5 text-[14px] text-muted-foreground transition hover:text-foreground';
 
 function Heading({ children, href, more }: { children: ReactNode; href?: string; more?: string }) {
-  return <div className="flex items-center justify-between border-b border-border pb-2"><h3 className="text-[15px] font-semibold">{children}</h3>{href && <Link href={href} className="inline-flex min-h-8 items-center text-[13px] text-muted-foreground hover:text-foreground">{t(more ?? 'See all')}</Link>}</div>;
+  return <div className="flex items-center justify-between border-b border-border pb-2"><h3 className="text-[15px] font-semibold">{children}</h3>{href && <Link href={href} className="inline-flex min-h-[44px] items-center px-1 text-[14px] text-muted-foreground hover:text-foreground">{t(more ?? 'See all')}</Link>}</div>;
 }
 
 export function BrandHome() {
@@ -341,7 +363,7 @@ export function BrandHome() {
         ]}
       </NeedsYou>
       {list.length > 0 && <div className="mx-auto grid max-w-[680px] grid-cols-3 gap-4 sm:gap-8">
-        <Stat name={t('Waiting for approval')} value={waiting} tone={waiting ? 'warn' : undefined} />
+        <Stat name={t('In review')} value={waiting} tone={waiting ? 'warn' : undefined} />
         <Stat name={t('Playing now')} value={playing} tone={playing ? 'good' : undefined} />
         <Stat name={t('Ads sent')} value={list.length} />
       </div>}
@@ -376,10 +398,10 @@ export function OwnerHome() {
     {!screens.data ? (screens.error ? null : <Loading />) : <>
       <NeedsYou empty={rows.length ? t('All your screens are open for booking.') : t('Add a screen above to start.')}>
         {jobsToDo.length > 0 && <Todo key="print-jobs" href="/print-jobs" title={jobsToDo.length === 1 ? t('1 poster to print or put up') : tf('{n} posters to print or put up', { n: jobsToDo.length })} text={tf("First by {date}. Add a photo when it's up.", { date: day(jobsToDo.map((j) => j.data.from).sort()[0]!) })} action={t('Open')} />}
-        {waitingWork.slice(0, 5).map((r) => <Todo key={r.screenId} href="/listings" title={placeName(r.name, r.nameAr)} tone={r.permitStatus !== 'valid' && r.permitStatus !== 'pending' ? 'bad' : undefined}
-          text={!r.listing ? t('Set a daily price.') : r.listing.paused ? t('Paused.') : r.permitStatus === 'pending' ? t('Permit being checked.') : t('Fix the permit.')} action={t('Open')} />)}
+        {waitingWork.slice(0, 5).map((r) => { const checking = r.permitStatus === 'pending' || r.permitStatus === 'unchecked'; return <Todo key={r.screenId} href="/listings" title={placeName(r.name, r.nameAr)} tone={r.permitStatus !== 'valid' && !checking ? 'bad' : undefined}
+          text={!r.listing ? t('Set a daily price.') : r.listing.paused ? t('Paused.') : checking ? t('Permit being checked.') : t('Fix the permit.')} action={t('Open')} />; })}
       </NeedsYou>
-      {rows.length > 0 && <div className="mx-auto grid max-w-[760px] grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-8">
+      {rows.length > 0 && <div className="mx-auto grid max-w-[760px] grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-8">
         <Stat name={t('Screens')} value={rows.length} />
         <Stat name={t('Open for booking')} value={bookable} tone={bookable ? 'good' : undefined} />
         <Stat name={t('Bookings')} value={active} />

@@ -7,6 +7,10 @@ import {
 import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
 import { useWorkspace } from '@/lib/workspace-context';
 import { t, tf } from '@/lib/site-lang';
+import { fmtDate } from '@/lib/dates';
+
+/** A yyyy-mm-dd day as people read it: 31 Dec 2027. */
+const dayText = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? fmtDate(`${iso}T12:00:00Z`, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB') : iso);
 
 /**
  * Company checks: a brand's or owner's trade licence (UAE, Qatar) or
@@ -59,7 +63,7 @@ function MyCompanyCheckCard() {
   const view = loaded.data;
   if (view.status === 'verified' && !editing) {
     return <section className={`${card} flex flex-wrap items-center justify-between gap-3 py-4`} data-testid="company-check">
-      <p className="flex items-center gap-2 text-[14px]"><BadgeCheck size={18} className="text-emerald-600" /> <span><b>{t('Company verified.')}</b> <span className="text-muted-foreground">{tf('{number} until {date}', { number: view.check?.number ?? '', date: view.check?.expiresOn ?? '' })}</span></span></p>
+      <p className="flex items-center gap-2 text-[14px]"><BadgeCheck size={18} className="text-emerald-600" /> <span><b>{t('Company verified.')}</b> <span className="text-muted-foreground">{tf('{number} until {date}', { number: view.check?.number ?? '', date: view.check?.expiresOn ? dayText(view.check.expiresOn) : '' })}</span></span></p>
       <button className={quiet} onClick={() => setEditing(true)} data-testid="button-company-renew">{t('Send a renewed document')}</button>
     </section>;
   }
@@ -117,7 +121,7 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
   return <form className={card} onSubmit={send} data-testid="company-check-form">
     <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[15px]">{t('Verify your company')}</b><StatusPill status={view.status} /></div>
     {view.status === 'refused' && previous?.decision && <p className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-[14px]"><b>{t("The team couldn't accept it.")}</b> {previous.decision.note}</p>}
-    {view.status === 'expired' && <p className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-[14px]"><b>{tf('Your document ended on {date}.', { date: previous?.expiresOn ?? '' })}</b> {t('Send the renewed one.')}</p>}
+    {view.status === 'expired' && <p className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-[14px]"><b>{tf('Your document ended on {date}.', { date: previous?.expiresOn ? dayText(previous.expiresOn) : '' })}</b> {t('Send the renewed one.')}</p>}
     <p className="mt-1 text-[14px] text-muted-foreground">{view.required ? (view.kind === 'brand' ? t('Before you send ads, the ORKIVA team checks your company once.') : t('Before you take payouts, the ORKIVA team checks your company once.')) : t('The ORKIVA team checks your company once.')} {t("Send the details as they're printed on the document, with a copy.")}</p>
     <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 [&>label]:min-w-0">
       <label><span className={label}>{t('Issued in')}</span>
@@ -132,8 +136,8 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
         </select></label>
       <label><span className={label}>{t('Valid until')}</span><input className={field} type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} required data-testid="company-expires" /></label>
       <label><span className={label}>{tf('Copy of the {document}', { document: t(docs.document).toLowerCase() })}</span>
-        <span className={`${field} flex items-center gap-2`}><FileText size={16} className="shrink-0 text-muted-foreground" />
-          <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="min-w-0 flex-1 text-[14px] file:me-2 file:rounded-md file:border-0 file:bg-muted file:px-2 file:py-1 file:text-[13px]"
+        <span className={`${field} flex min-h-[48px] items-stretch gap-2 !py-0`}><FileText size={16} className="shrink-0 self-center text-muted-foreground" />
+          <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="min-h-[46px] min-w-0 flex-1 cursor-pointer text-[14px] file:me-2 file:mt-[7px] file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-[14px]"
             onChange={(e) => void picked(e.target.files?.[0])} data-testid="company-file" />
         </span>
         {(reading || readNote) && <span className="mt-1.5 flex items-start gap-1.5 text-[13px] text-muted-foreground" data-testid="company-file-note">
@@ -175,12 +179,12 @@ export function CompanyChecksPanel() {
   return <section className={card} data-testid="company-checks">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h2 className="text-[17px] font-semibold tracking-[-.02em]">{tf('Company checks ({n} waiting)', { n: waiting.length })}</h2>
-      {checks.length > waiting.length && <button className="text-[13px] font-semibold text-primary" onClick={() => setShowAll(!showAll)}>{showAll ? t('Show waiting only') : tf('Show all {n}', { n: checks.length })}</button>}
+      {checks.length > waiting.length && <button className="min-h-[44px] text-[14px] font-semibold text-primary sm:min-h-0 sm:text-[13px]" onClick={() => setShowAll(!showAll)}>{showAll ? t('Show waiting only') : tf('Show all {n}', { n: checks.length })}</button>}
     </div>
     <p className="mt-1 text-[14px] text-muted-foreground">{t('Trade licences and commercial registrations. Open the document, compare it with what they typed, then decide. The company gets an email.')}</p>
     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
-      <label className="flex items-center gap-2"><input type="checkbox" checked={settings.brandsBeforeAd} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ brandsBeforeAd: e.target.checked }))} data-testid="toggle-brands-check" /> {t('Brands need it before their first ad')}</label>
-      <label className="flex items-center gap-2"><input type="checkbox" checked={settings.ownersBeforePayout} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ ownersBeforePayout: e.target.checked }))} data-testid="toggle-owners-check" /> {t('Owners need it before their first payout')}</label>
+      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.brandsBeforeAd} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ brandsBeforeAd: e.target.checked }))} data-testid="toggle-brands-check" /> {t('Brands need it before their first ad')}</label>
+      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.ownersBeforePayout} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ ownersBeforePayout: e.target.checked }))} data-testid="toggle-owners-check" /> {t('Owners need it before their first payout')}</label>
     </div>
     {off && <p className="mt-2 text-[13px] text-amber-600">{t('Checks are switched off on this server, so nothing is held.')}</p>}
     <Problem text={problem} />
@@ -190,7 +194,7 @@ export function CompanyChecksPanel() {
           <b>{check.organizationName}</b>
           <span className="flex items-center gap-2 text-muted-foreground">{check.kind === 'brand' ? t('Brand') : t('Screen owner')} · {t(countryName(check.country))} <StatusPill status={status} /></span>
         </div>
-        <div className="mt-1">{check.legalName} · {check.country === 'AE' ? t('Trade licence') : t('Commercial registration')} <b>{check.number}</b> · {check.authority} · {tf('valid until {date}', { date: check.expiresOn })}</div>
+        <div className="mt-1">{check.legalName} · {check.country === 'AE' ? t('Trade licence') : t('Commercial registration')} <b>{check.number}</b> · {check.authority} · {tf('valid until {date}', { date: dayText(check.expiresOn) })}</div>
         <div className="mt-1 text-[13px] text-muted-foreground">{tf('Sent by {name}', { name: check.sentBy.name })}{check.decision ? ` · ${status === 'verified' ? tf('Verified by {name}', { name: check.decision.by }) : tf('Refused by {name}', { name: check.decision.by })}${check.decision.note ? `: ${check.decision.note}` : ''}` : ''}</div>
         <Checks check={check} />
         {check.file.size > 0 && <button className={`${quiet} mt-3`} onClick={() => void open(id, check.file.mimeType)} data-testid={`company-open-${id}`}><FileText size={14} /> {preview?.id === id ? t('Hide document') : t('Open document')}</button>}

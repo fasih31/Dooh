@@ -60,7 +60,7 @@ function Pill({ tone, children }: { tone: 'good' | 'bad' | 'wait' | 'plain'; chi
 
 function Switch({ on, onChange, disabled, name }: { on: boolean; onChange: (next: boolean) => void; disabled?: boolean; name: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={name} disabled={disabled} onClick={() => onChange(!on)}
-    className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition disabled:cursor-not-allowed disabled:opacity-50 ${on ? 'justify-end bg-primary' : 'justify-start bg-muted-foreground/30'}`}>
+    className={`touch-switch flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition disabled:cursor-not-allowed disabled:opacity-50 ${on ? 'justify-end bg-primary' : 'justify-start bg-muted-foreground/30'}`}>
     <span className="h-5 w-5 rounded-full bg-background shadow-sm" />
   </button>;
 }
@@ -347,7 +347,7 @@ function ActionEditor({ action, onChange, view }: { action: WorkflowAction; onCh
       {action.to.length > 1 && <button type="button" className={quiet} aria-label={t('Remove')} onClick={() => onChange({ ...action, to: action.to.filter((_, i) => i !== index) })}><X size={14} /></button>}
     </div>)}
     {action.to.length < view.catalogue.limits.recipients && <button type="button" className={quiet} onClick={() => onChange({ ...action, to: [...action.to, { kind: 'everyone' }] })}><Plus size={14} /> {t('Add someone')}</button>}
-    <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="h-4 w-4" checked={action.email} onChange={(e) => onChange({ ...action, email: e.target.checked })} /> {t('Send an email too')}</label>
+    <label className="flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5" checked={action.email} onChange={(e) => onChange({ ...action, email: e.target.checked })} /> {t('Send an email too')}</label>
   </div>;
 }
 
@@ -429,7 +429,7 @@ function Builder({ view, workflow, onClose, onSaved }: { view: WorkflowsView; wo
         ? t('The ad waits for your team before the regulator sees it. Payment still comes before it plays.')
         : t("The ad waits for your team's sign-off before the regulator or screen owners see it.")}</p>}
     </div>
-    <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" className="h-4 w-4" checked={draft.enabled === true} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} /> {t('Switch it on')}</label>
+    <label className="flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5" checked={draft.enabled === true} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} /> {t('Switch it on')}</label>
     <Problem text={problem} />
     <div className="flex flex-wrap gap-2">
       <button type="button" className={primary} disabled={busy} onClick={() => void save()} data-testid="button-save-workflow"><Check size={14} /> {busy ? t('Saving…') : t('Save')}</button>
@@ -448,7 +448,7 @@ const REASON_WORDS: Record<string, string> = {
 function runActionsText(run: WorkflowRun) {
   return run.actions.map((a) => {
     if (a.kind === 'notify') {
-      if (a.outcome === 'done') return a.emails ? tf('Told {who} ({n} emails)', { who: list(a.to ?? []), n: a.emails }) : tf('Told {who}', { who: list(a.to ?? []) });
+      if (a.outcome === 'done') return a.emails ? (a.emails === 1 ? tf('Told {who} (1 email)', { who: list(a.to ?? []) }) : tf('Told {who} ({n} emails)', { who: list(a.to ?? []), n: a.emails })) : tf('Told {who}', { who: list(a.to ?? []) });
       return t(REASON_WORDS[a.reason ?? ''] ?? 'The alert failed');
     }
     if (a.kind === 'auto_approve') return t(REASON_WORDS[a.reason ?? ''] ?? 'Accepted on our side');

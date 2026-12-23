@@ -16,6 +16,9 @@ if [ "${SITE_INDEXABLE:-false}" = "true" ] && [ "${SITE_PUBLIC:-false}" = "true"
 fi
 if [ "${SITE_PUBLIC:-false}" = "true" ]; then
   sed -i 's/^\(\s*\)auth_basic .*;/\1auth_basic off;/' /etc/nginx/conf.d/default.conf
+  # With no site password, the Authorization header carries only the portal's sign-in (Bearer), so it
+  # must reach the API. Clearing it signs everyone out straight after they sign in.
+  sed -i '/proxy_set_header Authorization "";/d' /etc/nginx/conf.d/default.conf
   echo "Site is public: no site password"
   exit 0
 fi

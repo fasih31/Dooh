@@ -14,6 +14,8 @@ sed -i '/proxy_set_header Authorization "";/d' /etc/nginx/conf.d/default.conf
 nginx -t
 ( cd /app && PORT="${API_PORT:-5000}" exec sh /app/start-api.sh ) &
 API_PID=$!
+# Sample screens, permits and ads, made through the API each start (the demo's data lives in memory).
+( API_PORT="${API_PORT:-5000}" node /app/demo-seed.mjs || echo "demo seed: failed, see the lines above" ) &
 nginx -g 'daemon off;' &
 NGINX_PID=$!
 # Stop the container when either one stops, so the host restarts it.

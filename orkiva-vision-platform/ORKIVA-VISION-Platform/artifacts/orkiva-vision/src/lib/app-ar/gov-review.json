@@ -1,0 +1,17 @@
+{
+  "Change password": "تغيير كلمة المرور",
+  "You sign in with Microsoft or UAE PASS, so there's no password here to change.": "تسجّل الدخول عبر Microsoft أو الهوية الرقمية UAE PASS، لذا لا توجد هنا كلمة مرور لتغييرها.",
+  "Change it any time. Your other devices are signed out, and we email you to confirm.": "غيّرها متى شئت. نسجّل خروج أجهزتك الأخرى ونرسل إليك بريدًا للتأكيد.",
+  "New password, 10 or more characters": "كلمة المرور الجديدة، 10 أحرف أو أكثر",
+  "New password again": "كلمة المرور الجديدة مرة أخرى",
+  "The two new passwords don't match.": "كلمتا المرور الجديدتان غير متطابقتين.",
+  "Save new password": "حفظ كلمة المرور الجديدة",
+  "Password changed. 1 other device was signed out.": "تم تغيير كلمة المرور. وتم تسجيل خروج جهاز آخر واحد.",
+  "Password changed. {n} other devices were signed out.": "تم تغيير كلمة المرور. وتم تسجيل خروج {n} من الأجهزة الأخرى.",
+  "Password changed. We've emailed you to confirm.": "تم تغيير كلمة المرور. أرسلنا إليك بريدًا للتأكيد.",
+  "Password changed": "تم تغيير كلمة المرور",
+  "Sign-up started": "بدأ إنشاء الحساب",
+  "Saves your company details.": "يحفظ بيانات جهتك.",
+  "AI guardrails": "ضوابط الذكاء الاصطناعي",
+  "What the AI may do and say, for everyone on ORKIVA.": "ما يُسمح للذكاء الاصطناعي بفعله وقوله، لكل مستخدمي ORKIVA."
+}

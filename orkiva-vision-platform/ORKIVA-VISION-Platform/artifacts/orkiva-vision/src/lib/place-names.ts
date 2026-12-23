@@ -111,3 +111,16 @@ export function placeMatches(query: string, texts: Array<string | null | undefin
   const hay = placeSearchText(texts.filter(Boolean).join(" "));
   return words.every((word) => hay.includes(word));
 }
+
+const HAS_ARABIC = /[\u0621-\u064A]/;
+/**
+ * Where a screen is, for a card: the owner's Arabic address on Arabic pages, else the building and
+ * the area. A building name with no Arabic is left out of Arabic pages, so no English shows there.
+ */
+export function wherePlace(site: { building?: string | null; location?: string | null; locationAr?: string | null; addressAr?: string | null }): string {
+  if (siteLang() === "ar" && site.addressAr) return site.addressAr;
+  const area = placeName(site.location, site.locationAr);
+  const building = site.building ? placeName(site.building) : "";
+  const parts = [siteLang() === "ar" && !HAS_ARABIC.test(building) ? "" : building, area].filter((part): part is string => Boolean(part));
+  return placeList(parts);
+}

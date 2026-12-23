@@ -1658,7 +1658,7 @@ export function PortalHome({
             </div>
             <Link
               href={config.boardHref}
-              className="text-[13px] font-semibold text-primary"
+              className="inline-flex min-h-[44px] items-center px-1 text-[14px] font-semibold text-primary sm:min-h-0 sm:text-[13px]"
             >
               {t("See all")} <ChevronRight size={12} className="inline rtl:rotate-180" />
             </Link>

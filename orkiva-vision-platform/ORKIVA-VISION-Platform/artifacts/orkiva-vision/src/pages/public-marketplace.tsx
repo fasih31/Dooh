@@ -1,5 +1,5 @@
 import { lh, siteLang, t, tf } from "@/lib/site-lang";
-import { placeLine, placeList, placeMatches, placeName, rememberPlacesIn } from "@/lib/place-names";
+import { placeLine, placeList, placeMatches, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -24,6 +24,7 @@ import { apiUrl } from "@/lib/api-url";
 import { track } from "@/lib/analytics";
 import { CITIES, cityOf } from "@/lib/cities";
 import { inSiteCountry } from "@/lib/site-country";
+import { countText } from "@/lib/site-count";
 
 type PublicMarketplaceSite = {
   id: string;
@@ -60,8 +61,7 @@ type PublicMarketplaceSite = {
 };
 
 /** Where a screen is, in the reader's language: the owner's Arabic address, else the building and area. */
-const whereIs = (site: PublicMarketplaceSite) =>
-  siteLang() === "ar" && site.addressAr ? site.addressAr : placeList([site.building, placeName(site.location, site.locationAr)].filter((part): part is string => Boolean(part)));
+const whereIs = (site: PublicMarketplaceSite) => wherePlace(site);
 
 type PublicMarketplaceResponse = {
   generatedAt: string;
@@ -137,7 +137,7 @@ function ScreenCard({ site, onMap }: { site: PublicMarketplaceSite; onMap: () =>
             {t(full ? "Fully booked" : "Book this screen")} {!full && <ArrowRight size={14} />}
           </button>
           {site.latitude !== undefined && (
-            <button type="button" className="ox-ghost" onClick={onMap} aria-label={tf("Show {name} on the map", { name: site.name })}>
+            <button type="button" className="ox-ghost" onClick={onMap} aria-label={tf("Show {name} on the map", { name: placeName(site.name, site.nameAr) })}>
               <Map size={15} />
             </button>
           )}
@@ -156,7 +156,8 @@ export function PublicMarketplace() {
   const params = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
   const [query, setQuery] = useState(() => (params.get("q") ?? "").slice(0, 80));
   const [city, setCity] = useState(() => CITIES.find((c) => c.name === params.get("city"))?.name ?? "All");
-  const [category, setCategory] = useState("All");
+  // A place tile on the home page opens this page with its screen type picked (?type=Mall).
+  const [category, setCategory] = useState(() => (params.get("type") ?? "").slice(0, 60) || "All");
   // Analytics hears only the city and screen type picked, never the words typed in the search box.
   const firstFilter = useRef(true);
   useEffect(() => {
@@ -187,7 +188,7 @@ export function PublicMarketplace() {
         <div className="hm-hero-shade" aria-hidden />
         <div className="hm-hero-scan" aria-hidden />
         <div className="sx-wrap hm-short">
-          <span className="hm-pill"><i className="hm-live" aria-hidden /> {t(sites.length ? `${sites.length} screens free to book` : "Screens you can book")}</span>
+          <span className="hm-pill"><i className="hm-live" aria-hidden /> {sites.length ? countText(sites.length, "screenOpenForBooking") : t("Screens you can book")}</span>
           <h1 id="marketplace-title"><span className="ox-words"><span className="sr-only">{t("Find a screen. Book it in minutes.")}</span>{t("Find a screen. Book it in minutes.").split(" ").map((w, i) => <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>{w}{"\u00a0"}</span>)}</span></h1>
           <p className="hm-hero-line ox-rise" style={{ "--d": "420ms" } as CSSProperties}>
             {t("Every screen has a checked permit.")}
@@ -260,7 +261,7 @@ export function PublicMarketplace() {
 
         {!marketplace.isLoading && !marketplace.isError && view === "cards" && visibleSites.length > 0 && (
           <>
-            <p className="ox-count" aria-live="polite">{visibleSites.length === 1 ? t("1 screen") : tf("{n} screens", { n: visibleSites.length })}{category !== "All" ? ` ${tf("in {place}", { place: t(category.toLowerCase()) })}` : ""}{city !== "All" ? ` ${tf("in {place}", { place: t(city) })}` : ""}</p>
+            <p className="ox-count" aria-live="polite">{countText(visibleSites.length, "screen")}{city !== "All" ? ` ${tf("in {place}", { place: t(city) })}` : ""}{category !== "All" ? ` · ${t(category)}` : ""}</p>
             <div className="pm-card-grid ox-grid" key={`${category}|${query}|${city}`}>
               {visibleSites.map((site, i) => (
                 <div key={site.id} className="ox-grid-item" style={{ "--ox-i": Math.min(i, 8) } as CSSProperties}>

@@ -1,0 +1,184 @@
+/*
+ * Fit and finish for the public website and the account pages on every screen size.
+ * Loaded after the other site styles. The rules hold the site to one standard:
+ * every button and link is at least 44 px to tap on a phone, text is at least 12 px
+ * (14 px for reading text), form fields are 16 px so phones don't zoom in, cards in a
+ * row line up, and nothing floats over the page.
+ */
+
+/* ---------- touch screens: a tapped card must not stay lifted ---------- */
+@media (hover: none) {
+  .pg-site .hm-place:hover, .pg-site .hm-card:hover, .pg-site .sx-features li:hover, .sx-features li:hover,
+  .pg-site .sx-guide-card:hover, .pg-site .pg-button:hover, .pg-site .pg-button-light:hover, .sc-launcher:hover { transform: none; }
+  .pg-site .hm-place:hover .hm-place-scene, .pg-site .hm-side:hover img, .pg-site .sx-gallery figure:hover img { transform: none; }
+}
+
+/* ---------- phones: cards in one row appear together, not one after another ---------- */
+@media (max-width: 820px) {
+  .pg-site .ox-pre { transition-delay: 0s; }
+}
+
+/* ---------- the help chat: on phones and tablets it opens from the header ---------- */
+.pg-site .pg-ask { display: none; }
+@media (max-width: 820px) {
+  .pg-site .pg-menu.pg-ask { display: grid; }
+  .pg-site .pg-nav-actions { gap: 8px; }
+  .pg-site .sc-root:not(.is-app) .sc-launcher { display: none; }
+  .pg-site .sc-root:not(.is-app) { inset-inline: 8px; bottom: 8px; align-items: stretch; }
+  .pg-site .sc-root:not(.is-app) .sc-panel { width: 100%; max-height: calc(100dvh - 96px); }
+  .pg-site .sc-root:not(.is-app):not(:has(.sc-panel)) { pointer-events: none; }
+}
+/* Fields in the chat at 16 px so phones don't zoom in, and buttons big enough to tap. */
+@media (max-width: 820px) {
+  .sc-form input, .sc-handoff input, .sc-handoff textarea, .sc-handoff select { font-size: 16px; }
+  .sc-chips button, .sc-quiet, .sc-send, .sc-person { min-height: 44px; }
+  .sc-icon { width: 44px; height: 44px; }
+  .sc-link { min-height: 44px; }
+  .sc-fine { font-size: 12px; }
+}
+
+/* ---------- Arabic: the place tiles keep their icon at the start ---------- */
+html[dir="rtl"] .pg-site .hm-place-icon { left: auto; right: 12px; }
+html[dir="rtl"] .pg-site .hm-place-go { right: auto; left: 14px; }
+.hm-city-list a.is-noflag { grid-template-columns: 120px 1fr 32px; }
+@media (max-width: 640px) {
+  .hm-city-list a.is-noflag { grid-template-columns: 96px 1fr 28px; }
+}
+
+/* ---------- small print stays readable ---------- */
+.pg-site .hm-flag, .pg-site .hm-earn-tag, .pg-site .hm-float-head span, .pg-site .hm-cr-stats small,
+.pg-site .hm-cr-pull, .pg-site .hm-cr-alert, .pg-site .gv-chain li em, .pg-site .gv-chain li bdi,
+.pg-site .pm-categories small { font-size: 12px; }
+.pg-site .pm-categories button small { font-size: 12px; }
+/* The "Example" labels never shrink or wrap, and the card header makes room for them. */
+.pg-site .hm-float-head { flex-wrap: wrap; row-gap: 6px; }
+.pg-site .hm-float-head span, .pg-site .hm-earn-tag { flex: none; white-space: nowrap; }
+.pg-site .hm-float-head span { margin-left: 0; margin-inline-start: auto; }
+/* Screen names in the AI plan card wrap rather than being cut off. */
+.pg-site .hm-row-main b { overflow: visible; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.3; }
+
+@media (max-width: 640px) {
+  .pg-site .ox-card-place, .pg-site .pm-card .ox-card-place, .pg-site .sx-form-fine, .pg-site .sx-form-fine.is-wide { font-size: 14px !important; }
+}
+
+/* ---------- tap targets on phones and tablets ---------- */
+@media (max-width: 820px) {
+  .pg-site .pg-footer-links > div { gap: 0; }
+  .pg-site .pg-footer-links a { min-height: 44px; min-width: 44px; }
+  .pg-site .hm-chips button,
+  .pg-site .hm-tabs-row button,
+  .pg-site .pm-categories button,
+  .pg-site .pm-view-switch button,
+  .pg-site .sx-assist-chips > button,
+  .pg-site .sx-assist-chips > a,
+  .pg-site .sx-assist-form button,
+  .pg-site .sx-helpful button { min-height: 44px; }
+  .pg-site .hm-chips button, .pg-site .sx-assist-chips > button, .pg-site .sx-assist-chips > a { display: inline-flex; align-items: center; }
+  .pg-site .hm-ask button { width: 44px; height: 44px; }
+  .pg-site .hm-more,
+  .pg-site .sx-link,
+  .pg-site .sx-guide-go,
+  .pg-site .sx-guide-back { min-height: 44px; display: inline-flex; align-items: center; }
+  .pg-site .sx-guide-back { display: flex; }
+  .pg-site .sx-guide-toc ol a, .pg-site .sx-guide-toc li > a { display: flex; align-items: center; min-height: 44px; }
+  .pg-site .sx-helpful a, .pg-site .sx-guide-foot > a { display: inline-flex; align-items: center; min-height: 44px; }
+  .pg-site .ox-signin-note a { min-height: 44px; }
+  .pg-site .pg-lang, .pg-auth-page .pg-lang { min-height: 44px; }
+  .pg-site .pg-footer-base button { min-height: 44px; }
+}
+
+/* ---------- account pages (sign in, create account, password) ---------- */
+@media (max-width: 820px) {
+  .pg-auth-page input.auth-field, .pg-auth-page input, .pg-auth-page select, .pg-auth-page textarea { font-size: 16px; }
+  .pg-auth-page .pg-lang { min-height: 44px; }
+  .pg-auth-page label:has(> input[type="checkbox"]) { min-height: 44px; align-items: center; }
+  .auth-field + button.absolute { width: 44px; height: 44px; inset-inline: auto 0; }
+}
+/* The show password button sits at the end of its field (the left in Arabic) and the text never runs under it. */
+.auth-field:has(+ button.absolute) { padding-inline-end: 48px; }
+@media (max-width: 820px) {
+  .auth-field { font-size: 16px; }
+}
+
+/* ---------- marketplace search: 16 px so phones don't zoom ---------- */
+@media (max-width: 820px) {
+  .pg-site .pm-search input, .pg-site input, .pg-site select, .pg-site textarea { font-size: 16px; }
+}
+
+/* ---------- catalogue pages and "not found": the site's light or dark colours ---------- */
+.pg-site .pd-calm { --background: 0 0% 100%; --foreground: 0 0% 11%; --border: 30 6% 90%; --muted-foreground: 0 0% 38%; --primary: 0 0% 11%; --primary-foreground: 0 0% 100%; color: hsl(var(--foreground)); }
+.pg-site.is-dark .pd-calm { --background: 0 0% 9%; --foreground: 0 0% 93%; --border: 0 0% 18%; --muted-foreground: 0 0% 66%; --primary: 0 0% 93%; --primary-foreground: 0 0% 9%; }
+
+/* ---------- government pages: the money chains read top to bottom on phones ---------- */
+@media (max-width: 640px) {
+  .pg-site .gv-chain ol { flex-direction: column; align-items: stretch; gap: 18px; }
+  .pg-site .gv-chain li { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+  .pg-site .gv-chain li svg { margin-bottom: 0; }
+  .pg-site .gv-chain li em { flex-basis: 100%; padding-inline-start: 26px; }
+  .pg-site .gv-chain li:not(:last-child)::after,
+  html[dir="rtl"] .pg-site .gv-chain li:not(:last-child)::after { content: "↓"; top: auto; bottom: -17px; left: 50%; right: auto; transform: translateX(-50%); }
+}
+
+/* ---------- one heading scale on phones ----------
+ * display 40 (home, screens), page title 36, document and help title 32, account pages 30,
+ * section heading 28, document section 20. */
+@media (max-width: 640px) {
+  .pg-site .gv-hero h1 { font-size: 36px; }
+  .pg-site .sx-head h2, .pg-site .hm-head h2, .pg-site .hm-network h2, .pg-site .hm-faq h2, .pg-site .hm-gov h2,
+  .pg-site .pm-section-heading h2, .pg-site .sx-help-h2, .pg-site .sx-closing h2 { font-size: 28px; }
+}
+
+/* ---------- phone menu: never taller than the screen ---------- */
+@media (max-width: 820px) {
+  .pg-site .pg-mobile-nav { max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; }
+  .pg-site .pg-mobile-actions a, .pg-site .pg-mobile-theme, .pg-site .pg-mobile-install { min-height: 44px; }
+}
+
+/* ---------- marketplace map view: the screen list scrolls sideways inside the page, never widens it ---------- */
+@media (max-width: 860px) {
+  .pg-site .ox-map-layout { grid-template-columns: minmax(0, 1fr); }
+  .pg-site .ox-map-layout > * { min-width: 0; }
+}
+.pg-site .ox-map-list button { text-align: start; }
+html[dir="rtl"] .pg-site .ox-map-card { left: auto; right: 16px; }
+html[dir="rtl"] .pg-site .ox-map-list button:hover { transform: translateX(-2px); }
+
+/* ---------- map pins: a 44 px tap area around the small dot; a shared pin shows its count ---------- */
+.pg-site .ox-pin { width: 44px; height: 44px; }
+.pg-site .ox-pin[hidden] { display: none; }
+.pg-site .ox-pin .ox-pin-ring { inset: 11px; }
+.pg-site .ox-pin .ox-pin-dot { inset: 16px; }
+.pg-site .ox-pin.is-group .ox-pin-dot { inset: 11px; display: grid; place-items: center; background: #7c3aed; }
+.pg-site .ox-pin.is-group::after { content: attr(data-count); position: absolute; inset: 11px; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 700; line-height: 1; }
+.pg-site .ox-pin.is-selected .ox-pin-dot { transform: scale(1.4); }
+/* A browser that can't draw maps gets a calm note in the map's place; the list still works. */
+.pg-site .ox-map-off { display: grid; place-items: center; padding: 24px; background: var(--sx-soft, #f4f4f2); text-align: center; }
+.pg-site .ox-map-off p { max-width: 30ch; margin: 0; color: var(--sx-muted, #555); font-size: 15px; line-height: 1.5; }
+.pg-site.is-dark .ox-map-off { background: #141821; }
+.pg-site.is-dark .ox-map-off p { color: #c7cbd4; }
+.pg-site .ox-map-note { top: 64px; }
+/* The map's own zoom and credits buttons, big enough to tap on phones. */
+@media (max-width: 820px) {
+  .pg-site .ox-map .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+  .pg-site .ox-map .maplibregl-ctrl-attrib-button { width: 44px; height: 44px; background-position: center; background-repeat: no-repeat; }
+  .pg-site .ox-map .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 44px; }
+}
+/* The folded credits are one round 44 px button; opened, the credit line sits beside it. */
+.pg-site .ox-map .maplibregl-ctrl-top-left .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 44px; padding: 0 0 0 44px; border-radius: 12px; }
+.pg-site .ox-map .maplibregl-ctrl-top-left .maplibregl-ctrl-attrib.maplibregl-compact-show { padding-inline-end: 12px; }
+.pg-site .ox-map .maplibregl-ctrl-top-left .maplibregl-ctrl-attrib-button { top: 0; left: 0; width: 44px; height: 44px; border-radius: 12px; background-position: center; background-repeat: no-repeat; }
+.pg-site .ox-map .maplibregl-ctrl-attrib-inner { font-size: 12px; line-height: 44px; }
+
+/* ---------- rows that scroll sideways fade at the reading end, so it shows there is more ---------- */
+@media (max-width: 720px) {
+  .pg-site .hm-tabs-row, .pg-site .hm-tabs { -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); padding-inline-end: 24px; }
+  html[dir="rtl"] .pg-site .hm-tabs-row, html[dir="rtl"] .pg-site .hm-tabs,
+  html[dir="rtl"] .pg-site .pm-filterbar > .pm-categories { -webkit-mask-image: linear-gradient(270deg, #000 86%, transparent); mask-image: linear-gradient(270deg, #000 86%, transparent); }
+}
+.pg-site .pd-calm a.bg-primary { color: hsl(var(--primary-foreground)) !important; }
+.pg-site .pd-calm a.border-border { color: hsl(var(--foreground)); }
+.pg-site .pg-mobile-install-note { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 4px; color: var(--sx-body, #5f5f5f); font-size: 14px; }
+
+/* ---------- home questions: the list sits under its heading, side by side only on wide screens ---------- */
+.pg-site .hm-faq .sx-qa { margin-top: 0; }
+@media (max-width: 900px) { .pg-site .hm-faq { gap: 24px; } }

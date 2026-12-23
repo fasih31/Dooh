@@ -86,6 +86,8 @@ export type PrivacySettings = {
   signinCode: boolean; signinCodeChosen: boolean; signinCodeRequiredByRole: boolean;
   termsVersion: string | null; termsAcceptedAt: string | null; deletionRequestedAt: string | null; currentTermsVersion: string;
   marketingEmails: boolean; marketingEmailsAt: string | null;
+  /** False for an account that signs in only with Microsoft or UAE PASS. */
+  hasPassword?: boolean;
   /** Sign-in with an authenticator app. available is false where the server can't turn it on yet. */
   authenticatorApp?: { enabled: boolean; enabledAt: string | null; recoveryCodesLeft: number; available: boolean };
 };
@@ -103,6 +105,7 @@ export const acceptCurrentTerms = () => call<{ settings: PrivacySettings }>('/ap
 export const setMarketingEmails = (enabled: boolean) => call<{ settings: PrivacySettings }>('/api/auth/privacy/marketing', { enabled }, true);
 export const signOutOtherDevices = () => call<{ signedOut: number }>('/api/auth/sessions/sign-out-others', {}, true);
 export const requestDeletion = (password: string) => call<{ requestedAt: string }>('/api/auth/privacy/delete', { password }, true);
+export const changePassword = (currentPassword: string, newPassword: string) => call<{ changed: boolean; signedOut: number }>('/api/auth/privacy/password', { currentPassword, newPassword }, true);
 
 /** Authenticator app: start setup (password again), confirm with a code, turn off, or make new recovery codes. */
 export const startAuthenticatorSetup = (password: string) => call<{ key: string; uri: string }>('/api/auth/privacy/totp/setup', { password }, true);

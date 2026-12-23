@@ -71,7 +71,28 @@ export function SiteChat({ variant = "site" }: { variant?: "site" | "app" }) {
   const launcher = useRef<HTMLButtonElement | null>(null);
   const [lift, setLift] = useState(0);
 
-  const close = () => { setOpen(false); window.setTimeout(() => launcher.current?.focus(), 0); };
+  // Focus goes back to whatever opened the chat: the floating button, or the header's chat button on phones.
+  const opener = useRef<HTMLElement | null>(null);
+  const close = () => {
+    setOpen(false);
+    window.setTimeout(() => {
+      const back = opener.current?.isConnected && opener.current.offsetParent !== null ? opener.current : launcher.current;
+      back?.focus();
+    }, 0);
+  };
+  useEffect(() => {
+    if (variant !== "site") return;
+    const openFrom = (event: Event) => { opener.current = (event as CustomEvent<HTMLElement | undefined>).detail ?? null; setOpen(true); };
+    window.addEventListener("orkiva-open-chat", openFrom);
+    return () => window.removeEventListener("orkiva-open-chat", openFrom);
+  }, [variant]);
+  // Inside the app on a phone the chat opens from the menu (portal-shell), not from a button over the page.
+  useEffect(() => {
+    if (variant !== "app") return;
+    const show = () => setOpen(true);
+    window.addEventListener("orkiva-open-chat", show);
+    return () => window.removeEventListener("orkiva-open-chat", show);
+  }, [variant]);
 
   useEffect(() => { try { window.sessionStorage.setItem(store, JSON.stringify(turns.slice(-10))); } catch { /* private mode */ } }, [turns, store]);
   useEffect(() => { if (open) end.current?.scrollIntoView({ block: "nearest" }); }, [open, turns.length, handoff, thinking]);
@@ -248,7 +269,7 @@ export function SiteChat({ variant = "site" }: { variant?: "site" | "app" }) {
                 <label className="sc-hidden" htmlFor="site-chat-note">{t("Anything to add? (optional)")}</label>
                 <textarea id="site-chat-note" name="message" maxLength={2000} rows={3} placeholder={t("Anything to add? (optional)")} />
                 {lines.length > 0 && <p>{tf("Your chat ({n} messages) is sent with it.", { n: lines.length })}</p>}
-                {problem && <p className="sc-problem" role="alert">{problem}</p>}
+                {problem && <p className="sc-problem" role="alert">{t(problem)}</p>}
                 <div className="sc-row">
                   <button type="button" className="sc-quiet" onClick={() => setHandoff("closed")}>{t("Cancel")}</button>
                   <button type="submit" className="sc-send" disabled={handoff === "sending"} data-testid="site-chat-send-ticket">
@@ -265,7 +286,7 @@ export function SiteChat({ variant = "site" }: { variant?: "site" | "app" }) {
                 <input required name="organization" minLength={2} maxLength={180} placeholder={t("Company name")} aria-label={t("Company name")} autoComplete="organization" />
                 <textarea required name="message" minLength={10} maxLength={4000} defaultValue={lines.length ? chatTranscript(lines, siteLang()) : ""} rows={5} placeholder={t("Your message")} aria-label={t("Your message")} />
                 <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="sc-hidden" />
-                {problem && <p className="sc-problem" role="alert">{problem}</p>}
+                {problem && <p className="sc-problem" role="alert">{t(problem)}</p>}
                 <div className="sc-row">
                   <button type="button" className="sc-quiet" onClick={() => setHandoff("closed")}>{t("Cancel")}</button>
                   <button type="submit" className="sc-send" disabled={handoff === "sending"} data-testid="site-chat-send-person">
@@ -286,7 +307,7 @@ export function SiteChat({ variant = "site" }: { variant?: "site" | "app" }) {
             : t("Your question stays in your browser. It isn't sent or stored.")}</p>
         </section>
       )}
-      <button ref={launcher} type="button" className="sc-launcher" onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} aria-label={open ? t("Close") : t("Ask ORKIVA")} data-testid="site-chat-open">
+      <button ref={launcher} type="button" className="sc-launcher" onClick={() => { if (open) close(); else { opener.current = launcher.current; setOpen(true); } }} aria-expanded={open} aria-label={open ? t("Close") : t("Ask ORKIVA")} data-testid="site-chat-open">
         {open ? <X size={20} /> : <MessageCircle size={20} />}
         {!open && <span>{t("Ask")}</span>}
       </button>

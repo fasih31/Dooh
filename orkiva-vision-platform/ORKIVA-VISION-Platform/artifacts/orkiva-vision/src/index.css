@@ -801,3 +801,65 @@ html .pg-auth-page { background: hsl(var(--background)) !important; color: hsl(v
 html .pg-auth-page .auth-signin-panel, html .pg-auth-page .auth-perspective-panel { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 html .pg-auth-page .auth-role-visual { background: hsl(var(--muted)); color: hsl(var(--foreground)) !important; }
 html .pg-auth-page .auth-role-door:hover { transform: none; }
+/* Phones: form fields at 16px so Android and iOS don't zoom in when one is tapped, and at least 44px tall to tap. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea { font-size: 16px !important; }
+  .field { min-height: 44px; }
+}
+/* Phones: a table marked .stack-table shows one card per row, each cell with its column name (data-label). */
+@media (max-width: 767px) {
+  table.stack-table { min-width: 0 !important; width: 100%; }
+  table.stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  table.stack-table tbody, table.stack-table tr { display: block; }
+  table.stack-table tr { padding: 0.6rem 0; }
+  table.stack-table tr + tr { border-top: 1px solid hsl(var(--border)); }
+  table.stack-table td { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; padding: 0.2rem 0 !important; text-align: end !important; border: 0 !important; }
+  table.stack-table td::before { content: attr(data-label); color: hsl(var(--muted-foreground)); font-size: 13px; font-weight: 400; text-align: start; flex-shrink: 0; }
+  table.stack-table td:not([data-label])::before, table.stack-table td[data-label=""]::before { content: none; }
+  table.stack-table td:not([data-label]), table.stack-table td[data-label=""] { justify-content: flex-start; text-align: start !important; }
+}
+/* Phones: paragraph and list text inside the app at 14px or more, and switches with a 44px tap area around the same-size track. */
+@media (max-width: 767px) {
+  :is(main, [role="dialog"]) :is(p, li):is(.text-\[12px\], .text-\[13px\], .text-xs),
+  :is(main, [role="dialog"]) :is(p, li) :is(.text-\[12px\], .text-\[13px\], .text-xs),
+  :is(main, [role="dialog"]) :is(ul, ol):is(.text-\[12px\], .text-\[13px\], .text-xs) > li,
+  :is(main, [role="dialog"]) :is(div, details):is(.text-\[13px\]) > p:not([class*="text-["]) { font-size: 14px; line-height: 1.45; }
+  .touch-switch { box-sizing: content-box !important; border: 10px solid transparent !important; background-clip: padding-box !important; margin: -10px; min-height: 0 !important; min-width: 0 !important; }
+}
+/* Phones, inside the signed-in app: buttons, menus and tabs at least 44px tall, so each is easy to tap.
+   In the base layer, so a page's own bigger size still wins; map pins and ticks keep their size. */
+@layer base {
+  @media (max-width: 767px) {
+    .orkiva-portal :is(main, [role="dialog"]) :where(button, select, [role="tab"], [role="button"], a.inline-flex, a.flex, a.grid, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"])):not([role="checkbox"], [role="switch"], [role="radio"], .maplibregl-marker, .maplibregl-marker *, .maplibregl-ctrl *, [data-tap="small"], p button.inline) {
+      min-height: 44px;
+    }
+    /* A summary keeps its arrow, so it grows by padding instead: the words stay in the middle of the 44px. */
+    .orkiva-portal :is(main, [role="dialog"]) :where(summary) { padding-block: 12px; }
+    .orkiva-portal :is(main, [role="dialog"]) :where(button):not([role="checkbox"], [role="switch"], [role="radio"], .maplibregl-marker, .maplibregl-marker *, .maplibregl-ctrl *, [data-tap="small"], p button.inline) {
+      min-width: 44px;
+    }
+  }
+}
+/* Phones, inside the signed-in app: the map's zoom buttons and its credits button as big as any other button. */
+@media (max-width: 767px) {
+  .orkiva-portal .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+  .orkiva-portal .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button { width: 44px; height: 44px; background-position: center; background-repeat: no-repeat; }
+  .orkiva-portal .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 44px; }
+  /* Open credits: the words sit beside the 44px button, in the middle of its height, never under it. */
+  .orkiva-portal .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib.maplibregl-compact-show { padding: 0 52px 0 12px; }
+  .orkiva-portal .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner { font-size: 12px; line-height: 44px; }
+  .orkiva-portal .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { width: 44px; padding: 0; border-radius: 12px; overflow: hidden; }
+  .orkiva-portal .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button { border-radius: 12px; }
+}
+/* Tablets: tables marked .stack-until-lg keep the phone card layout until the wide desktop layout, where every column fits. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  table.stack-table.stack-until-lg { min-width: 0 !important; width: 100%; }
+  table.stack-table.stack-until-lg thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  table.stack-table.stack-until-lg tbody, table.stack-table.stack-until-lg tr { display: block; }
+  table.stack-table.stack-until-lg tr { padding: 0.6rem 1rem; }
+  table.stack-table.stack-until-lg tr + tr { border-top: 1px solid hsl(var(--border)); }
+  table.stack-table.stack-until-lg td { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; padding: 0.2rem 0 !important; text-align: end !important; border: 0 !important; }
+  table.stack-table.stack-until-lg td::before { content: attr(data-label); color: hsl(var(--muted-foreground)); font-size: 13px; font-weight: 400; text-align: start; flex-shrink: 0; }
+  table.stack-table.stack-until-lg td:not([data-label])::before, table.stack-table.stack-until-lg td[data-label=""]::before { content: none; }
+  table.stack-table.stack-until-lg td:not([data-label]), table.stack-table.stack-until-lg td[data-label=""] { justify-content: flex-start; text-align: start !important; }
+}

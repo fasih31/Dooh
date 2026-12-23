@@ -36,8 +36,9 @@ const DATE_OR_TIME = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4
 // A bare number followed by one of these words is a count or a length of time, not money.
 const NOT_MONEY_AFTER = /^\s*(?:%|percent|people|persons?|visitors?|screens?|sites?|locations?|days?|weeks?|months?|years?|hours?|hrs?|minutes?|mins?|seconds?|secs?|sec\b|times?|plays?|spots?|impressions?|km|kms|metres?|meters?|inch(?:es)?|"|أيام|يوم|أسابيع|أسبوع|أشهر|شهر|سنة|شاشة|شاشات)/i;
 
+/** Reads money in a brief. "20,000", "20000", "2000,00" (comma for decimals) and "20k AED" all work. */
 export function parseBudgetAed(text: string): number | null {
-  const normalized = text.replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/٬/g, "").replace(DATE_OR_TIME, " ");
+  const normalized = text.replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/(\d{3,}),(\d{1,2})(?![\d,])/g, "$1.$2").replace(/٬/g, "").replace(DATE_OR_TIME, " ");
   // Each suffix must end the token, so "2 months" is not read as "2m".
   const pattern = /(?:(?<![\p{L}])(aed|dhs?|dirhams?|درهم))?\s*(\d+(?:\.\d+)?)\s*(k|m|mn|thousand|million|ألف|الف|مليون)?(?![\p{L}\d])\s*(aed|dhs?|dirhams?|درهم)?(?![\p{L}])/giu;
   let best: number | null = null;

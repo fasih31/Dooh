@@ -164,7 +164,7 @@ function LockNote({ view, path }: { view: LayerView; path: string }) {
 
 function Toggle({ on, disabled, label, onChange, testId }: { on: boolean; disabled?: boolean; label: string; onChange: (next: boolean) => void; testId: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)} data-testid={testId}
-    className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${on ? 'bg-primary' : 'bg-muted'}`}>
+    className={`touch-switch relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${on ? 'bg-primary' : 'bg-muted'}`}>
     <span className={`absolute start-0 top-1 h-4 w-4 rounded-full bg-card shadow-sm transition-transform ${on ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'}`} />
   </button>;
 }
@@ -338,7 +338,7 @@ export function BlockedRequests({ testId = 'guardrails-blocked' }: { testId?: st
   return <section className="space-y-3" data-testid={testId} aria-labelledby={`${testId}-title`}>
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h3 id={`${testId}-title`} className="flex items-center gap-2 text-[16px] font-semibold"><ShieldAlert size={15} aria-hidden="true" /> {t('Blocked requests')}</h3>
-      <button type="button" className="text-[13px] font-medium text-primary hover:underline" onClick={() => void load()}>{t('Refresh')}</button>
+      <button type="button" className="min-h-[44px] px-1 text-[14px] font-medium text-primary hover:underline sm:min-h-0 sm:text-[13px]" onClick={() => void load()}>{t('Refresh')}</button>
     </div>
     <p className="text-[13px] leading-5 text-muted-foreground">{t('What kind of thing was found, never what was written.')}</p>
     {error ? <Problem text={error} onRetry={load} /> : !entries ? <Loading /> : !entries.length ? <p className="text-[14px] text-muted-foreground">{t('Nothing blocked yet.')}</p> :

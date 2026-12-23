@@ -1,4 +1,4 @@
-import { lh, t, tf } from "@/lib/site-lang";
+import { basePath, lh, t, tf } from "@/lib/site-lang";
 import {
   ArrowRight,
   BookOpen,
@@ -28,7 +28,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import { BrandMark } from "@/components/brand-mark";
+import { PublicFrame } from "@/pages/premium-public";
 
 type PublicSurface = {
   code: string;
@@ -705,7 +705,8 @@ export const publicSurfaces: Record<string, PublicSurface> = {
 
 export function PublicCatalogueRoute() {
   const [location] = useLocation();
-  const path = location.split("?")[0].replace(/\/$/, "") || "/";
+  // /ar/legal/refunds is the Arabic version of /legal/refunds.
+  const path = basePath(location.split("?")[0].replace(/\/$/, "") || "/");
   const surface = publicSurfaces[path];
   if (!surface) return <PublicNotFound />;
   const isLegal = ["Legal", "Policy", "Methodology", "Security"].includes(
@@ -719,10 +720,10 @@ export function PublicCatalogueRoute() {
         ? BookOpen
         : Layers3;
   return (
-    <CalmFrame>
+    <CalmFrame seo={{ title: surface.title, description: surface.description }}>
       <article className="mx-auto max-w-[720px] px-5 py-16 sm:py-24">
         <p className="text-[13px] text-muted-foreground">{t(surface.category)}</p>
-        <h1 className="mt-2 text-[34px] font-semibold leading-tight tracking-[-.02em] text-foreground sm:text-[42px]">
+        <h1 className="mt-2 text-[32px] font-semibold leading-tight tracking-[-.02em] text-foreground sm:text-[42px]">
           {t(surface.title)}
         </h1>
         <p className="mt-4 text-[16px] leading-7 text-muted-foreground">
@@ -732,7 +733,7 @@ export function PublicCatalogueRoute() {
           <div className="mt-10 space-y-8" data-testid="legal-text">
             {surface.sections.map((part) => (
               <section key={part.title}>
-                <h2 className="text-[19px] font-semibold tracking-[-.01em] text-foreground">{t(part.title)}</h2>
+                <h2 className="text-[20px] font-semibold tracking-[-.01em] text-foreground">{t(part.title)}</h2>
                 {part.text?.map((line) => <p key={line} className="mt-2 text-[15px] leading-7 text-muted-foreground">{t(line)}</p>)}
                 {part.items && <ul className="mt-2 list-disc space-y-1.5 ps-5 text-[15px] leading-7 text-muted-foreground">{part.items.map((item) => <li key={item}>{t(item)}</li>)}</ul>}
               </section>
@@ -750,7 +751,7 @@ export function PublicCatalogueRoute() {
                   <h2 className="mt-3 text-[16px] font-semibold tracking-[-.01em] text-foreground">{t(title)}</h2>
                   <p className="mt-1 text-[14px] leading-6 text-muted-foreground">{t(text)}</p>
                   {href && (
-                    <Link href={lh(href)} className="mt-2 inline-flex items-center gap-1 text-[14px] font-medium text-primary">
+                    <Link href={lh(href)} className="mt-1 inline-flex min-h-11 items-center gap-1 text-[14px] font-medium text-primary">
                       {t("Learn more")} <ChevronRight size={14} aria-hidden />
                     </Link>
                   )}
@@ -800,46 +801,18 @@ export function PublicCatalogueRoute() {
   );
 }
 
-function CalmFrame({ children }: { children: React.ReactNode }) {
+/** The catalogue pages and "not found" use the same header, footer, cookie note and help chat as the rest of the website. */
+function CalmFrame({ children, seo }: { children: React.ReactNode; seo: { title: string; description: string } }) {
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="border-b border-border">
-        <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between px-5">
-          <Link href={lh("/")} aria-label={t("ORKIVA VISION home")}>
-            <BrandMark />
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link
-              href={lh("/sign-in")}
-              className="rounded-full px-3 py-2 text-[14px] text-muted-foreground hover:text-foreground"
-            >
-              {t("Sign in")}
-            </Link>
-            <Link
-              href={lh("/create-account")}
-              className="rounded-full bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground"
-            >
-              {t("Get started")}
-            </Link>
-          </div>
-        </div>
-      </header>
-      <main className="flex-1">{children}</main>
-      <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-[1100px] flex-wrap gap-5 px-5 py-6 text-[13px] text-muted-foreground">
-          <Link href={lh("/legal/privacy")}>{t("Privacy")}</Link>
-          <Link href={lh("/legal/terms")}>{t("Terms")}</Link>
-          <Link href={lh("/legal/security-disclosure")}>{t("Report a problem")}</Link>
-          <Link href={lh("/contact")}>{t("Contact")}</Link>
-        </div>
-      </footer>
-    </div>
+    <PublicFrame page="home" seo={seo}>
+      <div className="pd-calm">{children}</div>
+    </PublicFrame>
   );
 }
 
 function PublicNotFound() {
   return (
-    <CalmFrame>
+    <CalmFrame seo={{ title: "Page not found", description: "The link may be old or mistyped." }}>
       <div className="mx-auto max-w-[560px] px-5 py-24 text-center sm:py-32">
         <p className="text-[13px] text-muted-foreground">{t("Page not found")}</p>
         <h1 className="mt-2 text-[32px] font-semibold tracking-[-.02em] text-foreground">

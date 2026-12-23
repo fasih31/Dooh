@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AccountError, bootstrapAdministrator, exportAccountData, finishCodeSignIn, privacySettings, requestAccountDeletion, setSignInCode, TERMS_VERSION, finishPasswordLink, finishSignup, inviteMember, resendSignup,
+  AccountError, bootstrapAdministrator, changePassword, exportAccountData, finishCodeSignIn, privacySettings, requestAccountDeletion, setSignInCode, TERMS_VERSION, finishPasswordLink, finishSignup, inviteMember, resendSignup,
   resetAccountsForTests, signInWithPassword, startPasswordReset, startSignup, teamOf,
 } from "../accounts";
 import { createSession, rememberIdentity, perspectiveFor, switchSessionPerspective, verifySessionToken, revokeOtherSessionsFor, type DemoIdentity, type SessionClaims } from "../session";
@@ -82,6 +82,19 @@ test("signing up creates nothing until the email is confirmed with the same pass
   await assert.rejects(finishSignup({ token, password: GOOD }), (error: AccountError) => error.code === "LINK_EXPIRED");
   const again = await signInWithPassword("SARA@example.com ", GOOD);
   assert.ok(again.ok);
+});
+
+test("a signed-in person changes their password: the current one first, the new one must be strong and new", async () => {
+  const issued = await signUp("sam@example.com", "advertiser");
+  const sub = issued.session.sub;
+  await assert.rejects(changePassword(sub, { currentPassword: "not-the-password-1", newPassword: "green-river-stone-77" }), (error: AccountError) => error.code === "PASSWORD_WRONG");
+  await assert.rejects(changePassword(sub, { currentPassword: GOOD, newPassword: "short" }), (error: AccountError) => error.code === "PASSWORD_WEAK");
+  await assert.rejects(changePassword(sub, { currentPassword: GOOD, newPassword: GOOD }), (error: AccountError) => error.code === "PASSWORD_SAME");
+  await changePassword(sub, { currentPassword: GOOD, newPassword: "green-river-stone-77" });
+  assert.deepEqual(await signInWithPassword("sam@example.com", GOOD), { ok: false, code: "INVALID_CREDENTIALS" });
+  assert.ok((await signInWithPassword("sam@example.com", "green-river-stone-77")).ok);
+  assert.ok(mailsTo("sam@example.com").some((m) => /password/i.test(m.subject)), "the owner is told by email");
+  assert.equal((await privacySettings(sub))?.hasPassword, true);
 });
 
 test("sign-up rejects weak passwords and bad details before sending anything", async () => {

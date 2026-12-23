@@ -96,8 +96,8 @@ function Breakdown({ title, counts, words, filter, base, testId }: { title: stri
     <h2 className="text-[15px] font-semibold">{title}</h2>
     {rows.length === 0 ? <p className="mt-2 text-[14px] text-muted-foreground">{t('Nothing yet.')}</p> : <ul className="mt-3 space-y-2">
       {rows.map(([key, n]) => <li key={key}>
-        <Link href={`${base}/list?${filter}=${encodeURIComponent(key)}`} className="group block rounded-md px-1 py-1 hover:bg-muted/60">
-          <div className="flex items-center justify-between gap-3 text-[14px]"><span className="truncate group-hover:underline">{words(key)}</span><b className="tabular-nums">{n}</b></div>
+        <Link href={`${base}/list?${filter}=${encodeURIComponent(key)}`} className="group block min-h-[44px] rounded-md px-1 py-1.5 hover:bg-muted/60">
+          <div className="flex items-center justify-between gap-3 text-[14px]"><span className="min-w-0 break-words group-hover:underline">{words(key)}</span><b className="shrink-0 tabular-nums">{n}</b></div>
           <div className="mt-1 h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-primary/70" style={{ width: `${Math.round((n / top) * 100)}%` }} /></div>
         </Link>
       </li>)}
@@ -195,7 +195,10 @@ export function CustomersListPage() {
   const filters = useMemo(() => readFilters(search), [search]);
   const [q, setQ] = useState(filters.q ?? '');
   useEffect(() => setQ(filters.q ?? ''), [filters.q]);
-  const data = useLoad(() => listCustomers({ ...filters, pageSize: 25 }), [search]);
+  const { session } = useWorkspace();
+  // Brands and agencies have no customer list, so nothing is asked of the server (it would only refuse).
+  const noList = session ? spaceOf(session) === 'brands' : false;
+  const data = useLoad(() => (noList ? Promise.resolve(null) : listCustomers({ ...filters, pageSize: 25 })), [search, noList]);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -212,6 +215,9 @@ export function CustomersListPage() {
     try { await downloadCustomersCsv(filters); } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
   const submitSearch = (event: FormEvent) => { event.preventDefault(); set({ q: q.trim() }); };
+  // Brands and agencies have no customer list: say why, as the dashboard does, rather than show an error.
+  if (noList) return <NoList kind={session?.portal === 'agency' ? 'agency' : 'brand'} />;
+  if (data.error && /no customer list/i.test(data.error)) return <NoList kind={/Agencies/.test(data.error) ? 'agency' : 'brand'} />;
 
   const notFoundForBrands = data.error && /no customer list/i.test(data.error);
   if (notFoundForBrands) return <NoList kind={/Agencies/.test(data.error) ? 'agency' : 'brand'} />;
@@ -265,8 +271,8 @@ export function CustomersListPage() {
     {!list ? (data.error ? null : <Loading />) : <>
       <p className="text-[14px] text-muted-foreground" role="status">{tf('{n} found', { n: list.total })}</p>
       {list.rows.length === 0 ? <div className={card}>{anyFilter ? t('No customers match these filters.') : team ? t('No companies yet.') : t('No brand has booked your screens yet.')}</div>
-        : <div className={`${card} overflow-x-auto p-0`}>
-          <table className="w-full min-w-[760px] text-[14px]" data-testid="customers-table">
+        : <div className={`${card} overflow-x-auto p-0 max-md:px-4`}>
+          <table className="stack-table stack-until-lg w-full min-w-[760px] text-[14px]" data-testid="customers-table">
             <thead><tr className="text-start text-muted-foreground">
               <th className="p-3 text-start font-medium">{t('Name')}</th>
               <th className="p-3 text-start font-medium">{t('Stage')}</th>
@@ -290,17 +296,17 @@ export function CustomersListPage() {
 
 function CustomerLine({ row, base }: { row: CustomerRow; base: string }) {
   return <tr className="border-t border-border align-top" data-testid={`customer-row-${row.id}`}>
-    <td className="p-3">
-      <Link href={`${base}/${encodeURIComponent(row.id)}`} className="font-semibold text-primary hover:underline">{row.name}</Link>
-      <div className="text-[13px] text-muted-foreground">{word(TYPE_LABEL, row.type)} · {word(STATUS_LABEL, row.status)}</div>
-      {row.attention.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{row.attention.map((reason) => <Pill key={reason} tone={reason === 'unpaid' ? 'bad' : 'wait'}>{t(ATTENTION_LABEL[reason])}</Pill>)}</div>}
-    </td>
-    <td className="p-3"><Pill tone={stageTone(row.stage)}>{word(STAGE_LABEL, row.stage)}</Pill></td>
-    <td className="p-3">{row.countries.length ? row.countries.map(countryWord).join(', ') : '—'}</td>
-    <td className="p-3 text-end tabular-nums">{row.bookings}</td>
-    <td className="whitespace-nowrap p-3 text-end tabular-nums">{money(row.value)}</td>
-    <td className="whitespace-nowrap p-3">{day(row.lastActivityAt)}</td>
-    <td className="p-3">{row.tags.length ? <div className="flex flex-wrap gap-1">{row.tags.map((tag) => <Pill key={tag}>{tag}</Pill>)}</div> : '—'}</td>
+    <td className="p-3"><span className="block">
+      <Link href={`${base}/${encodeURIComponent(row.id)}`} className="inline-flex min-h-[44px] items-center font-semibold text-primary hover:underline md:min-h-0">{row.name}</Link>
+      <span className="block text-[13px] text-muted-foreground">{word(TYPE_LABEL, row.type)} · {word(STATUS_LABEL, row.status)}</span>
+      {row.attention.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{row.attention.map((reason) => <Pill key={reason} tone={reason === 'unpaid' ? 'bad' : 'wait'}>{t(ATTENTION_LABEL[reason])}</Pill>)}</span>}
+    </span></td>
+    <td data-label={t('Stage')} className="p-3"><Pill tone={stageTone(row.stage)}>{word(STAGE_LABEL, row.stage)}</Pill></td>
+    <td data-label={t('Country')} className="p-3">{row.countries.length ? row.countries.map(countryWord).join(', ') : t('None yet')}</td>
+    <td data-label={t('Bookings')} className="p-3 text-end tabular-nums">{row.bookings}</td>
+    <td data-label={t('Booking value')} className="whitespace-nowrap p-3 text-end tabular-nums">{money(row.value)}</td>
+    <td data-label={t('Last activity')} className="whitespace-nowrap p-3">{day(row.lastActivityAt)}</td>
+    <td data-label={t('Tags')} className="p-3">{row.tags.length ? <div className="flex flex-wrap gap-1">{row.tags.map((tag) => <Pill key={tag}>{tag}</Pill>)}</div> : '—'}</td>
   </tr>;
 }
 
@@ -330,10 +336,10 @@ export function CustomerProfilePage({ id }: { id: string }) {
     {back}
     <Problem text={data.error ? t(data.error) : ''} onRetry={data.error ? data.refresh : undefined} />
     {!p ? (data.error ? null : <Loading />) : <>
-      <div role="tablist" aria-label={t('Customer sections')} className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1">
+      <div role="tablist" aria-label={t('Customer sections')} className="-mx-1 flex flex-wrap gap-1 border-b border-border px-1">
         {tabs.map(([key, name, count]) => <button key={key} type="button" role="tab" aria-selected={tab === key} id={`tab-${key}`} aria-controls={`panel-${key}`}
           onClick={() => setTab(key)} data-testid={`tab-${key}`}
-          className={`-mb-px shrink-0 border-b-2 px-3 py-2.5 text-[14px] font-medium transition ${tab === key ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+          className={`-mb-px min-h-[44px] shrink-0 border-b-2 px-3 py-2.5 text-[14px] font-medium transition ${tab === key ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
           {name}{count !== null ? <span className="ms-1.5 rounded-full bg-muted px-1.5 text-[12px] tabular-nums">{count}</span> : null}
         </button>)}
       </div>
@@ -355,7 +361,7 @@ function Overview({ profile, onChanged }: { profile: CustomerProfile; onChanged:
   const team = profile.level === 'team';
   return <>
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <Stat name={t('Bookings')} value={c.bookings} />
+      <Stat name={t('Current bookings')} value={c.bookings} hint={t('Held or booked, not released')} />
       <Stat name={team && (c.type === 'brand' || c.type === 'agency') ? t('Paid') : team ? t('Screen time sold') : t('Booked on your screens')} value={money(c.value)} />
       <Stat name={t('Bills past due')} value={c.overdue} tone={c.overdue ? 'bad' : undefined} />
       <Stat name={t('Last activity')} value={day(c.lastActivityAt)} />
@@ -421,9 +427,9 @@ function StageAndTags({ profile, onChanged }: { profile: CustomerProfile; onChan
 
 function People({ people }: { people: NonNullable<CustomerProfile['contacts']> }) {
   if (people.length === 0) return <div className={card}>{t('Nobody from this company has an account yet.')}</div>;
-  return <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[520px] text-[14px]" data-testid="customer-people">
+  return <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[520px] text-[14px]" data-testid="customer-people">
     <thead><tr className="text-muted-foreground"><th className="p-3 text-start font-medium">{t('Name')}</th><th className="p-3 text-start font-medium">{t('Email')}</th><th className="p-3 text-start font-medium">{t('Roles')}</th></tr></thead>
-    <tbody>{people.map((person) => <tr key={person.email} className="border-t border-border"><td className="p-3 font-semibold">{person.name}</td><td className="p-3" dir="ltr">{person.email}</td><td className="p-3">{person.roles.map((role) => t(role)).join(', ')}</td></tr>)}</tbody>
+    <tbody>{people.map((person) => <tr key={person.email} className="border-t border-border"><td className="p-3 font-semibold">{person.name}</td><td data-label={t('Email')} className="break-all p-3"><span dir="ltr">{person.email}</span></td><td data-label={t('Roles')} className="p-3">{person.roles.map((role) => t(role)).join(', ')}</td></tr>)}</tbody>
   </table></div>;
 }
 
@@ -444,14 +450,14 @@ function Bookings({ profile }: { profile: CustomerProfile }) {
   if (profile.bookings.length === 0) return <div className={card}>{t('No bookings yet.')}</div>;
   return <>
     {profile.level === 'company' && <p className="text-[13px] text-muted-foreground">{t('Only the part of each booking on your own screens is shown.')}</p>}
-    <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[640px] text-[14px]" data-testid="customer-bookings">
+    <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[640px] text-[14px]" data-testid="customer-bookings">
       <thead><tr className="text-muted-foreground"><th className="p-3 text-start font-medium">{t('Booking')}</th><th className="p-3 text-start font-medium">{t('Dates')}</th><th className="p-3 text-end font-medium">{t('Screens')}</th><th className="p-3 text-end font-medium">{t('Amount')}</th><th className="p-3 text-start font-medium">{t('Status')}</th></tr></thead>
       <tbody>{profile.bookings.map((b) => <tr key={b.id} className="border-t border-border">
-        <td className="p-3"><b>{b.title}</b><div className="text-[13px] text-muted-foreground">{tf('Made {date}', { date: day(b.createdAt) })}</div></td>
-        <td className="whitespace-nowrap p-3">{day(b.from)} – {day(b.to)}</td>
-        <td className="p-3 text-end tabular-nums">{b.screens}</td>
-        <td className="whitespace-nowrap p-3 text-end tabular-nums">{aed(b.amount, b.currency)}</td>
-        <td className="p-3"><div className="flex flex-wrap gap-1"><Pill tone={b.status === 'confirmed' ? 'good' : b.status === 'held' ? 'wait' : 'plain'}>{word(BOOKING_LABEL, b.status)}</Pill>{b.payment && <Pill tone={b.payment === 'paid' ? 'good' : b.payment === 'overdue' ? 'bad' : 'wait'}>{word(PAYMENT_LABEL, b.payment)}</Pill>}</div></td>
+        <td className="p-3"><span className="block"><b>{b.title}</b><span className="block text-[13px] text-muted-foreground">{tf('Made {date}', { date: day(b.createdAt) })}</span></span></td>
+        <td data-label={t('Dates')} className="whitespace-nowrap p-3">{day(b.from)} – {day(b.to)}</td>
+        <td data-label={t('Screens')} className="p-3 text-end tabular-nums">{b.screens}</td>
+        <td data-label={t('Amount')} className="whitespace-nowrap p-3 text-end tabular-nums">{aed(b.amount, b.currency)}</td>
+        <td data-label={t('Status')} className="p-3"><div className="flex flex-wrap gap-1"><Pill tone={b.status === 'confirmed' ? 'good' : b.status === 'held' ? 'wait' : 'plain'}>{word(BOOKING_LABEL, b.status)}</Pill>{b.payment && <Pill tone={b.payment === 'paid' ? 'good' : b.payment === 'overdue' ? 'bad' : 'wait'}>{word(PAYMENT_LABEL, b.payment)}</Pill>}</div></td>
       </tr>)}</tbody>
     </table></div>
   </>;
@@ -470,10 +476,10 @@ function SupportRequests({ rows }: { rows: NonNullable<CustomerProfile['support'
 }
 
 function Screens({ rows }: { rows: NonNullable<CustomerProfile['screens']> }) {
-  return <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[520px] text-[14px]" data-testid="customer-screens">
+  return <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[520px] text-[14px]" data-testid="customer-screens">
     <thead><tr className="text-muted-foreground"><th className="p-3 text-start font-medium">{t('Screen')}</th><th className="p-3 text-start font-medium">{t('Area')}</th><th className="p-3 text-start font-medium">{t('Country')}</th><th className="p-3 text-start font-medium">{t('Permit')}</th></tr></thead>
-    <tbody>{rows.map((s) => <tr key={s.id} className="border-t border-border"><td className="p-3 font-semibold">{s.name}</td><td className="p-3">{s.area}</td><td className="p-3">{countryWord(s.country)}</td>
-      <td className="p-3"><Pill tone={s.permit === 'accepted' ? 'good' : s.permit === 'refused' ? 'bad' : 'wait'}>{word(PERMIT_LABEL, s.permit)}</Pill></td></tr>)}</tbody>
+    <tbody>{rows.map((s) => <tr key={s.id} className="border-t border-border"><td className="p-3 font-semibold">{s.name}</td><td data-label={t('Area')} className="p-3">{s.area}</td><td data-label={t('Country')} className="p-3">{countryWord(s.country)}</td>
+      <td data-label={t('Permit')} className="p-3"><Pill tone={s.permit === 'accepted' ? 'good' : s.permit === 'refused' ? 'bad' : 'wait'}>{word(PERMIT_LABEL, s.permit)}</Pill></td></tr>)}</tbody>
   </table></div>;
 }
 

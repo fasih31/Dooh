@@ -98,7 +98,7 @@ export function AccountsPanel() {
                 : tf('Reactivate {name}? They can sign in again straight away.', { name: row.name })}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" disabled={busy} data-testid="button-account-confirm"
-                  className={asking.suspend ? 'inline-flex min-h-[38px] items-center justify-center rounded-lg bg-destructive px-4 py-2 text-[14px] font-medium text-destructive-foreground disabled:opacity-50' : primary}
+                  className={asking.suspend ? 'inline-flex min-h-[44px] items-center justify-center rounded-lg bg-destructive sm:min-h-[38px] px-4 py-2 text-[14px] font-medium text-destructive-foreground disabled:opacity-50' : primary}
                   onClick={() => void decide()}>
                   {busy ? t('Saving…') : asking.suspend ? t('Suspend and sign out') : t('Reactivate')}
                 </button>

@@ -109,7 +109,8 @@ export function Frame({ title, children, className = "", dark = false }: { title
     <div className={`hm-frame ${dark ? "is-dark" : ""} ${className}`}>
       <div className="hm-frame-bar" aria-hidden>
         <i /><i /><i />
-        <span>{t(title)}</span>
+        {/* An address bar: already in the reader's language, and web addresses stay as they are. */}
+        <span translate="no">{t(title)}</span>
       </div>
       <div className="hm-frame-body">{children}</div>
     </div>
@@ -232,10 +233,10 @@ function ResultsPanel() {
 }
 
 const STEPS: Array<[string, LucideIcon, () => ReactElement, string]> = [
-  ["Plan with AI", Sparkles, PlanPanel, "digital.orkiva.io/plan"],
-  ["Get approved", BadgeCheck, ApprovePanel, "digital.orkiva.io/ads/winter-sale"],
-  ["Pay and play", CircleDollarSign, PayPanel, "digital.orkiva.io/invoices"],
-  ["See results", BarChart3, ResultsPanel, "digital.orkiva.io/results"],
+  ["Plan with AI", Sparkles, PlanPanel, "/plan"],
+  ["Get approved", BadgeCheck, ApprovePanel, "/ads/winter-sale"],
+  ["Pay and play", CircleDollarSign, PayPanel, "/invoices"],
+  ["See results", BarChart3, ResultsPanel, "/results"],
 ];
 
 export function ProductShowcase() {
@@ -246,7 +247,11 @@ export function ProductShowcase() {
     const timer = window.setInterval(() => setStep((s) => (s + 1) % STEPS.length), 6000);
     return () => window.clearInterval(timer);
   }, [held]);
-  const [, , Panel, url] = STEPS[step]!;
+  const [, , Panel, path] = STEPS[step]!;
+  // The pretend address bar shows the site this page is on, kept left to right in Arabic too.
+  // On a phone it shows the page part only, so the bar stays on one line.
+  const host = typeof window === "undefined" || window.innerWidth < 640 ? "" : window.location.host;
+  const url = `\u2066${host}${path}\u2069`;
   return (
     <div className="hm-showcase" data-testid="home-showcase">
       <div className="hm-tabs" role="tablist" aria-label={t("How a booking works")}>
@@ -265,7 +270,7 @@ export function ProductShowcase() {
           </button>
         ))}
       </div>
-      <Frame title={`${t(url)} · ${t("Example")}`} className="hm-showcase-frame">
+      <Frame title={`${url} · ${t("Example")}`} className="hm-showcase-frame">
         <div key={step} className="hm-swap" role="tabpanel" aria-label={t(STEPS[step]![0])}>
           <Panel />
         </div>

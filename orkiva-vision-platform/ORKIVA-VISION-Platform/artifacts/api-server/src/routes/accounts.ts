@@ -4,7 +4,7 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { createHash } from "node:crypto";
 import {
   AccountError, finishPasswordLink, finishSignup, inviteMember, normalizeEmail,
-  acceptCurrentTerms, exportAccountData, privacySettings, setMarketingEmails, requestAccountDeletion, resendSignup, setSignInCode, startPasswordReset, startSignup,
+  acceptCurrentTerms, exportAccountData, privacySettings, setMarketingEmails, requestAccountDeletion, changePassword, resendSignup, setSignInCode, startPasswordReset, startSignup,
   teamOf, setAccountSuspended, setSignInPolicy, signInPolicy, type CodeChallenge,
   listAccounts, startTotpSetup, confirmTotpSetup, disableTotp, renewRecoveryCodes,
 } from "../auth/accounts";
@@ -289,6 +289,17 @@ router.post("/auth/privacy/marketing", async (req, res) => {
   try {
     await setMarketingEmails(session.sub, req.body.enabled);
     return res.json({ settings: await privacySettings(session.sub) });
+  } catch (error) { return fail(res, error); }
+});
+
+router.post("/auth/privacy/password", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (overLimit(`privacy:${session.sub}`, 10, 15 * 60_000)) return limited(res, 15);
+  try {
+    await changePassword(session.sub, req.body ?? {});
+    const signedOut = await revokeOtherSessionsFor(session.sub, session.sessionId);
+    return res.json({ changed: true, signedOut });
   } catch (error) { return fail(res, error); }
 });
 

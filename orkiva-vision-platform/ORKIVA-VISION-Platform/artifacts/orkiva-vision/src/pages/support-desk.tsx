@@ -6,7 +6,8 @@ import {
   type ContactRequest, type HelpArticle, type Stored, type SupportAnswer, type Ticket, type TicketCategory, type TicketContext, type TicketPriority, type TicketStatus,
 } from '@/lib/market-client';
 import { Loading, Page, Problem, card, field, label, primary, quiet, useLoad } from '@/pages/market';
-import { t, tf } from '@/lib/site-lang';
+import { siteLang, t, tf } from '@/lib/site-lang';
+import { sharedNavigation, spaceNavigation } from '@/components/space-nav';
 
 /**
  * Help (everyone signed in) and the support inbox (the ORKIVA team). A person
@@ -60,11 +61,21 @@ function StatusBadge({ status, customer }: { status: TicketStatus; customer?: bo
   return <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${STATUS_TONE[status]}`} data-testid="ticket-status">{t((customer ? STATUS_NAMES_CUSTOMER : STATUS_NAMES)[status])}</span>;
 }
 
+/** The menu name of a page in the app ("Book screens"), or its address when it has none. */
+function pageName(path: string) {
+  const bare = path.split(/[?#]/)[0];
+  for (const items of [...Object.values(spaceNavigation), sharedNavigation]) {
+    const item = items.find((entry) => entry.href === bare);
+    if (item) return siteLang() === 'ar' ? item.labelAr : item.label;
+  }
+  return path;
+}
+
 function ContextLine({ context }: { context?: TicketContext }) {
   if (!context?.page && !context?.ref) return null;
   const page = ownPage(context.page);
   return <div className="text-[12px] text-muted-foreground">
-    {page && <>{t('Asked from')} <Link href={page} className="font-medium text-primary">{page}</Link></>}
+    {page && <>{t('Asked from')} <Link href={page} className="-my-[14px] inline-block py-[14px] font-medium text-primary">{pageName(page)}</Link></>}
     {page && context.ref && ' · '}
     {context.ref && <>{t('About')} <span className="font-mono">{context.ref}</span></>}
   </div>;
@@ -75,7 +86,7 @@ function ChatBefore({ ticket }: { ticket: Stored<Ticket> }) {
   const chat = ticket.data.chat ?? [];
   if (!chat.length) return null;
   return <details className="mt-2 rounded-lg border border-border px-3 py-2 text-[13px]" data-testid="ticket-chat">
-    <summary className="cursor-pointer font-semibold text-muted-foreground">{tf('Chat before this ticket ({n})', { n: chat.length })}</summary>
+    <summary className="cursor-pointer py-3 font-semibold text-muted-foreground sm:py-0">{tf('Chat before this ticket ({n})', { n: chat.length })}</summary>
     <ul className="mt-2 space-y-1.5">{chat.map((line, index) => <li key={index} className="whitespace-pre-wrap"><span className="font-semibold">{line.from === 'person' ? ticket.data.createdBy.name : t('Help assistant')}:</span> {line.text}</li>)}</ul>
   </details>;
 }
@@ -180,8 +191,8 @@ export function HelpPage() {
         <input aria-label={t('e.g. How long does approval take?')} className={field} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t('e.g. How long does approval take?')} maxLength={600} data-testid="input-support-question" />
         <button className={primary} disabled={busy || question.trim().length < 2}>{busy ? <Loader2 size={14} className="animate-spin" /> : t('Ask')}</button>
       </form>
-      {answer && <div className="rounded-lg bg-muted p-3 text-[13px] leading-6">{t(answer.answer)}<div className="mt-2 text-[12px] text-muted-foreground">{t(aiLabel(answer.ai))}</div></div>}
-      <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground"><BookOpen size={14} aria-hidden /> {t('Step-by-step guides for every role are in')} <Link href="/guides" className="font-semibold text-primary">{t('Guides')}</Link>.</p>
+      {answer && <div className="rounded-lg bg-muted p-3 text-[14px] leading-6">{t(answer.answer)}<div className="mt-2 text-[12px] text-muted-foreground">{t(aiLabel(answer.ai))}</div></div>}
+      <p className="text-[14px] leading-6 text-muted-foreground"><BookOpen size={14} aria-hidden className="me-1.5 inline-block align-[-2px]" />{t('Step-by-step guides for every role are in')} <Link href="/guides" className="font-semibold text-primary underline-offset-2 hover:underline">{t('Guides')}</Link>.</p>
     </section>
     <div className="grid gap-5 lg:grid-cols-2">
       <section ref={ticketBox} id="send-ticket" className={`${card} space-y-3`}>
@@ -205,7 +216,7 @@ export function HelpPage() {
       </section>
       <section className={card}>
         <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Common questions')}</div>
-        <div className="mt-2 divide-y divide-border">{(articles.data ?? []).map((a) => <details key={a.id} className="py-2.5 text-[14px]"><summary className="cursor-pointer font-semibold">{t(a.question)}</summary><p className="mt-1.5 leading-5 text-muted-foreground">{t(a.answer)}</p></details>)}</div>
+        <div className="mt-2 divide-y divide-border">{(articles.data ?? []).map((a) => <details key={a.id} className="py-1 text-[14px]"><summary className="cursor-pointer py-3 font-semibold">{t(a.question)}</summary><p className="mt-1.5 leading-5 text-muted-foreground">{t(a.answer)}</p></details>)}</div>
       </section>
     </div>
     <section className={`${card} space-y-3`} data-testid="my-tickets">
@@ -214,7 +225,7 @@ export function HelpPage() {
       {!tickets.data ? (tickets.error ? null : <Loading />) : mine.length === 0 ? <p className="text-[13px] text-muted-foreground">{t('No requests yet.')}</p> : <>
         <p className="text-[13px] text-muted-foreground">{t('Everyone in your company can see and answer these.')}</p>
         <div className="space-y-2">{active.map((row) => <CustomerTicket key={row.id} ticket={row} onChange={tickets.refresh} />)}</div>
-        {closed.length > 0 && <details><summary className="cursor-pointer text-[13px] font-semibold text-muted-foreground">{tf('Closed ({count})', { count: closed.length })}</summary><div className="mt-2 space-y-2">{closed.map((row) => <CustomerTicket key={row.id} ticket={row} onChange={tickets.refresh} />)}</div></details>}
+        {closed.length > 0 && <details><summary className="cursor-pointer py-3 text-[14px] font-semibold text-muted-foreground sm:py-0 sm:text-[13px]">{tf('Closed ({count})', { count: closed.length })}</summary><div className="mt-2 space-y-2">{closed.map((row) => <CustomerTicket key={row.id} ticket={row} onChange={tickets.refresh} />)}</div></details>}
       </>}
     </section>
   </Page>;

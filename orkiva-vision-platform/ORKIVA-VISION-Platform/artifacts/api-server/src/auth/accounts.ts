@@ -886,6 +886,8 @@ export async function privacySettings(sub: string) {
     signinCodeRequiredByPolicy: policy.everyone,
     termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
     deletionRequestedAt: account.deletionRequestedAt ?? null, currentTermsVersion: TERMS_VERSION,
+    // False for someone who only signs in with Microsoft or UAE PASS: there is no password here to change.
+    hasPassword: Boolean(account.passwordHash),
     marketingEmails: Boolean(account.marketingEmails), marketingEmailsAt: account.marketingEmailsAt ?? null,
   };
 }
@@ -1037,6 +1039,21 @@ export async function requestAccountDeletion(sub: string, password: unknown): Pr
   for (const email of await store().emailsFor({ roles: ["Super Admin"] })) await queueEmail(emails.deletionWaiting(email, account.id));
   logger.info({ event: "privacy.deletion.requested", actorId: sub }, "Account deletion requested");
   return { requestedAt: (await store().findById(sub))?.deletionRequestedAt ?? new Date().toISOString() };
+}
+
+/**
+ * A signed-in person changes their own password: the current one first, then a new one that passes the
+ * same rules as sign-up. The route signs out their other devices; this one stays signed in.
+ */
+export async function changePassword(sub: string, input: Record<string, unknown>): Promise<void> {
+  const account = await confirmPassword(sub, input.currentPassword);
+  const next = typeof input.newPassword === "string" ? input.newPassword : "";
+  const problem = passwordProblem(next, account.email, account.name);
+  if (problem) throw new AccountError(422, "PASSWORD_WEAK", problem);
+  if (await verifyPassword(next, account.passwordHash)) throw new AccountError(422, "PASSWORD_SAME", "Choose a password you don't use here already.");
+  await store().update(account.id, { passwordHash: await hashPassword(next) });
+  await queueEmail(emails.passwordChanged(account.email));
+  logger.info({ event: "security.password.changed", actorId: sub }, "Password changed");
 }
 
 // ------------------------------------------------------------------ password reset and invitations

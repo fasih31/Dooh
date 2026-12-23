@@ -1,5 +1,5 @@
 import { getWorkspaceRequestHeaders } from './workspace-context';
-import { rememberPlacesIn } from './place-names';
+import { placeName, rememberPlacesIn } from './place-names';
 import { apiUrl } from './api-url';
 import { fmtDateTime } from './dates';
 import { siteLang, t, tf } from './site-lang';
@@ -40,7 +40,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 const post = <T>(url: string, body: unknown) => request<T>(url, { method: 'POST', body: JSON.stringify(body) });
 const put = <T>(url: string, body: unknown) => request<T>(url, { method: 'PUT', body: JSON.stringify(body) });
-const remove = <T>(url: string) => request<T>(url, { method: 'DELETE' });
+// The server takes changes only as JSON, so a delete carries an empty JSON body too.
+const remove = <T>(url: string) => request<T>(url, { method: 'DELETE', body: '{}' });
 
 export type Stored<T> = { kind: string; id: string; organizationId: string; status: string; data: T; createdAt: string; updatedAt: string };
 
@@ -111,9 +112,14 @@ export const views = (value: number) => value.toLocaleString('en-US');
 /** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
 export function describeScreen(d: ScreenDetails | undefined): string {
   if (!d) return '';
-  // In the reader's language: the owner's own building and street stay as typed.
-  const place = [d.building, d.street].filter(Boolean).join(siteLang() === 'ar' ? '، ' : ', ');
-  const size = d.widthM && d.heightM ? tf('{w} × {h} m', { w: d.widthM, h: d.heightM }) : '';
+  // In the reader's language. Arabic pages show the owner's Arabic address, else the building and
+  // street where ORKIVA knows their Arabic; a name with no Arabic is left out there, as on the cards.
+  const arabic = siteLang() === 'ar';
+  const place = arabic
+    ? (d.addressAr?.trim() || [d.building, d.street].map((part) => (part ? placeName(part) : '')).filter((part) => /[\u0621-\u064A]/.test(part)).join('، '))
+    : [d.building, d.street].filter(Boolean).join(', ');
+  // Sizes keep their left to right order inside Arabic text, so 10 × 4 never reads as 4 × 10.
+  const size = d.widthM && d.heightM ? tf('{w} × {h} m', { w: `\u2066${d.widthM}`, h: `${d.heightM}\u2069` }) : '';
   if (isPrinted(d)) return [
     place, size,
     t('printed billboard'), d.lit ? t('lit at night') : '',
@@ -121,7 +127,7 @@ export function describeScreen(d: ScreenDetails | undefined): string {
   ].filter(Boolean).join(' · ');
   return [
     place, size,
-    d.resolution ? `${d.resolution.replace('x', ' × ')} px` : '',
+    d.resolution ? `\u2066${d.resolution.replace('x', ' × ')} px\u2069` : '',
     d.orientation === 'portrait' ? t('portrait') : d.orientation === 'landscape' ? t('landscape') : '',
     d.openHours ? tf('on {start} to {end}', { start: d.openHours.start, end: d.openHours.end }) : t('on all day'),
     tf('{n}s per play', { n: d.spotSeconds }),
@@ -471,7 +477,8 @@ export const revokePartner = (id: string) => post<{ partner: PartnerRow }>(`/api
 /** Money in the currency it was charged in: AED in the UAE, SAR in Saudi Arabia, QAR in Qatar. */
 export const aed = (value: number, currency = 'AED') => {
   const cents = Math.round(value * 100) % 100 !== 0;
-  return `${currency} ${value.toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 })}`;
+  // A no-break space keeps the currency and the amount on one line.
+  return `${currency}\u00a0${value.toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 })}`;
 };
 /** A total over rows that may be in different currencies, e.g. "AED 1,000 + SAR 2,415". */
 export function moneyTotal(rows: Array<{ amount: number; currency?: string }>): string {

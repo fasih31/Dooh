@@ -95,6 +95,8 @@ export const demoIdentities: readonly DemoIdentity[] = process.env["ORKIVA_REFER
   { sub: "usr-ai-admin", email: "ai-admin@orkiva.demo", password: DEMO_PASSWORD, name: "Leena Shah", initials: "LS", role: "ORKIVA AI Administrator", portal: "ai-admin", organizationId: "org-orkiva", organizationName: "ORKIVA", homePath: "/app/ai-control" },
   { sub: "usr-admin", email: "admin@orkiva.demo", password: DEMO_PASSWORD, name: "Fasih Rehman", initials: "FR", role: "ORKIVA Platform Administrator", portal: "admin", organizationId: "org-orkiva", organizationName: "ORKIVA", homePath: "/app/admin" },
   { sub: "usr-regulator", email: "regulator@authority.demo", password: DEMO_PASSWORD, name: "Khalid Al Mansoori", initials: "KA", role: "Regulator", portal: "compliance", organizationId: "org-demo-authority", organizationName: "Demo Advertising Authority", homePath: "/app/regulator" },
+  // A second government office for the demo, set to review Saudi Arabia (deploy/sandbox/seed.mjs).
+  { sub: "usr-regulator-sa", email: "reviewer-sa@authority.demo", password: DEMO_PASSWORD, name: "Faisal Al Qahtani", initials: "FQ", role: "Regulator", portal: "compliance", organizationId: "org-demo-authority-sa", organizationName: "Demo Saudi Advertising Authority", homePath: "/app/regulator" },
   { sub: "usr-super-admin", email: "super-admin@orkiva.demo", password: DEMO_PASSWORD, name: "Maya Chen", initials: "MC", role: "Super Admin", portal: "admin", organizationId: "org-orkiva", organizationName: "ORKIVA", homePath: "/app/admin" },
 ] as const : [];
 

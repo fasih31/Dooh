@@ -35,7 +35,9 @@ export function useApprovalTimes(country: string | undefined) {
   return times;
 }
 
-const dayAndTime = (iso: string) => fmtDateTime(iso, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const dayAndTime = (iso: string) => fmtDateTime(iso, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, 'en-GB');
+/** "within an hour", never "within under an hour". */
+const withinText = (hours: number) => (hours < 1 ? t('an hour') : hoursText(hours));
 
 /** While booking: how long approval takes now, and a later start if the chosen one is too soon. */
 export function ApprovalMeter({ country, from, onUseStart }: { country: string | undefined; from: string; onUseStart?: (iso: string) => void }) {
@@ -49,12 +51,14 @@ export function ApprovalMeter({ country, from, onUseStart }: { country: string |
       <div className="min-w-0 space-y-1">
         <div className="font-semibold">{tf('Approval time in {country}', { country: t(times.countryName) })}</div>
         {times.typicalHours !== null && times.mostHours !== null
-          ? <p className="text-muted-foreground" data-testid="approval-meter-times">{tf('Half of ads are decided within {typical}, and most within {most}.', { typical: hoursText(times.typicalHours), most: hoursText(times.mostHours) })} <span className="whitespace-nowrap">{tf('Based on {n} decisions in the last {days} days.', { n: times.decided, days: times.days })}</span></p>
+          ? <p className="text-muted-foreground" data-testid="approval-meter-times">{withinText(times.typicalHours) === withinText(times.mostHours)
+            ? tf('Most ads are decided within {most}.', { most: withinText(times.mostHours) })
+            : tf('Half of ads are decided within {typical}, and most within {most}.', { typical: withinText(times.typicalHours), most: withinText(times.mostHours) })} <span>{tf('Based on {n} decisions in the last {days} days.', { n: times.decided, days: times.days })}</span></p>
           : <p className="text-muted-foreground" data-testid="approval-meter-times">{t('Too few recent decisions to measure. Reviewers aim to decide within a working day.')}</p>}
         {times.slowerThanUsual && <p className="text-amber-700 dark:text-amber-400" data-testid="approval-meter-slow">{tf('The queue is slower than usual: the oldest ad has waited {hours}.', { hours: hoursText(times.oldestWaitingHours ?? 0) })}</p>}
         {tooSoon && <div className="flex flex-wrap items-center gap-2 pt-0.5" data-testid="approval-meter-too-soon">
           <span className="text-amber-800 dark:text-amber-300">{tf('Your start may come before approval. We suggest {when} or later.', { when: dayAndTime(times.suggestedStart) })}</span>
-          {onUseStart && <button type="button" className="inline-flex min-h-[36px] items-center rounded-full border border-amber-500/50 px-3 text-[13px] font-semibold text-amber-800 hover:bg-amber-500/10 dark:text-amber-200" onClick={() => onUseStart(times.suggestedStart)} data-testid="button-use-suggested-start">{t('Use that start')}</button>}
+          {onUseStart && <button type="button" className="inline-flex min-h-[44px] items-center rounded-full border border-amber-500/50 px-3.5 text-[14px] font-semibold text-amber-800 hover:bg-amber-500/10 dark:text-amber-200" onClick={() => onUseStart(times.suggestedStart)} data-testid="button-use-suggested-start">{t('Use that start')}</button>}
         </div>}
       </div>
     </div>
@@ -70,8 +74,8 @@ export function ApprovalEta({ country, sentAt }: { country: string | undefined; 
   const late = usual !== null && waited > usual * 1.25 && waited > 2;
   return <p className={`text-[13px] ${late ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`} data-testid="approval-eta">
     {usual !== null
-      ? (late ? tf('Waiting {waited}, longer than usual. Most ads in {country} are decided within {most}.', { waited: hoursText(waited), country: t(times.countryName), most: hoursText(usual) })
-        : tf('Waiting {waited}. Most ads in {country} are decided within {most}.', { waited: hoursText(waited), country: t(times.countryName), most: hoursText(usual) }))
+      ? (late ? tf('Waiting {waited}, longer than usual. Most ads in {country} are decided within {most}.', { waited: hoursText(waited), country: t(times.countryName), most: withinText(usual) })
+        : tf('Waiting {waited}. Most ads in {country} are decided within {most}.', { waited: hoursText(waited), country: t(times.countryName), most: withinText(usual) }))
       : tf('Waiting {waited}. Reviewers aim to decide within a working day.', { waited: hoursText(waited) })}
   </p>;
 }
