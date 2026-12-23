@@ -12,7 +12,7 @@ import { registerScreen, reviewPermit } from "../../governance/service";
 import { setRecordStoreForTests } from "../../marketplace/records";
 import { setListing, markInvoicePaid } from "../../marketplace/commerce";
 import { decideSubmission, submitAd } from "../../marketplace/submissions";
-import { spaceOf } from "../../marketplace/spaces";
+import { canConfirmFinancial, spaceOf } from "../../marketplace/spaces";
 import { recordRegulator } from "../../marketplace/regulators";
 import { accountForProfile, finishUaePass, profileFrom, startUaePass, UAEPASS_MESSAGES } from "../uaepass";
 import { finishOidc, mfaRequired, oidcConfigured, startOidc } from "../oidc";
@@ -620,4 +620,22 @@ test("same role in two organizations uses distinct perspective IDs and switches 
   assert.equal(switchSessionPerspective(switched!.session, "not-assigned"), null);
   assert.throws(() => createSession(identity, "not-assigned"));
   assert.throws(() => createSession({...identity, perspectives:[a,{...b,id:a.id}]},a.id));
+});
+
+
+test("team invitations are least privilege; finance is explicit and limited to ORKIVA", async () => {
+ process.env["ORKIVA_ADMIN_EMAIL"] = "boss@orkiva.io";
+ await bootstrapAdministrator();
+ const admin = await finished(await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "boss@orkiva.io");
+ await inviteMember(admin.session, { email: "support@example.com", name: "Support Member", kind: "team" });
+ const support = await finished(await finishPasswordLink({ token: linkToken("support@example.com", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "support@example.com");
+ assert.equal(support.session.role, "Support Agent");
+ assert.equal(canConfirmFinancial(support.session), false);
+ await assert.rejects(markInvoicePaid(support.session, "synthetic", { reference: "TEST-ONLY" }), (error: { code?: string }) => error.code === "ROLE_FORBIDDEN");
+ await inviteMember(admin.session, { email: "finance@example.com", name: "Finance Member", kind: "team", teamRole: "finance" });
+ const finance = await finished(await finishPasswordLink({ token: linkToken("finance@example.com", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "finance@example.com");
+ assert.equal(finance.session.role, "ORKIVA Finance Admin");
+ assert.equal(canConfirmFinancial(finance.session), true);
+ assert.equal(canConfirmFinancial({...finance.session, organizationId: "org-orkiva-fake"}), false);
+ assert.equal(canConfirmFinancial({...finance.session, role: "Regulator"}), false);
 });
