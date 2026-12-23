@@ -181,6 +181,23 @@ check(
   `HTTP ${publicMarketplaceResponse.status}; sites=${Array.isArray(publicMarketplace.sites) ? publicMarketplace.sites.length : 0}`,
 );
 
+// No real ledger write: a nonexistent synthetic invoice must be rejected before issuance.
+for (const [email, expectedStatus, expectedCode] of [
+  ["support@orkiva.demo", 403, "ROLE_FORBIDDEN"],
+  ["finance-admin@orkiva.demo", 404, "INVOICE_NOT_FOUND"],
+]) {
+  const token = sessions.get(email);
+  if (!token) {
+    check(email + " credit note authorization", false, "No synthetic session");
+    continue;
+  }
+  const response = await request("/api/market/invoices/synthetic-credit-note-probe/credit-notes", token, {
+    method: "POST", body: JSON.stringify({ totalAed: 1, reason: "Synthetic absent invoice, no financial write" }),
+  });
+  const result = await json(response);
+  check(email + " credit note authorization", response.status === expectedStatus && result.code === expectedCode, `HTTP ${response.status}; code=${result.code ?? "missing"}`);
+}
+
 const failed = checks.filter((item) => !item.passed);
 for (const item of checks) {
   console.log(`${item.passed ? "PASS" : "FAIL"}  ${item.name}: ${item.evidence}`);
