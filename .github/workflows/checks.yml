@@ -120,3 +120,109 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: false
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+
+  isolated-runtime:
+    name: Isolated PostgreSQL runtime security and demo journeys
+    # This is an explicit, temporary PR gate; it never deploys or runs on main.
+    if: github.event_name == 'pull_request' && github.head_ref == 'security/vision-tenant-isolation-dec23'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-ci-fixture-only
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: orkiva-vision-platform/ORKIVA-VISION-Platform/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck:libs
+      - name: Run both runtime verifiers on isolated fresh databases
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node_bin="$(command -v node)"
+          test_user=orkiva-fixture
+          sudo useradd --create-home --shell /bin/bash "$test_user"
+          uid="$(id -u "$test_user")"
+          # Deny any non-loopback IPv4/IPv6 connections by the dedicated runtime
+          # UID; the Actions runner itself remains unaffected. Fail if rules cannot be installed.
+          sudo iptables -I OUTPUT 1 -m owner --uid-owner "$uid" ! -d 127.0.0.0/8 -j REJECT
+          sudo ip6tables -I OUTPUT 1 -m owner --uid-owner "$uid" ! -d ::1/128 -j REJECT
+          trap 'sudo pkill -TERM -u "$test_user" || true' EXIT
+          db_pass="$(openssl rand -hex 24)"
+          demo_pass="$(openssl rand -hex 24)"
+          session_secret="$(openssl rand -hex 48)"
+          echo "::add-mask::$db_pass"
+          echo "::add-mask::$demo_pass"
+          echo "::add-mask::$session_secret"
+          docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres <<SQL
+          CREATE ROLE fixture_user LOGIN PASSWORD '$db_pass' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+          CREATE DATABASE fixture_prod OWNER fixture_user;
+          CREATE DATABASE fixture_demo OWNER fixture_user;
+          SQL
+          prod_db="postgresql://fixture_user:$db_pass@127.0.0.1:5432/fixture_prod"
+          demo_db="postgresql://fixture_user:$db_pass@127.0.0.1:5432/fixture_demo"
+          # Script requests intentionally resemble browser requests; the application
+          # still enforces its actual browser-only, CORS and authorization checks.
+          shim="$(mktemp --suffix=.mjs)"
+          chmod 644 "$shim"
+          cat > "$shim" <<'JS'
+          const fetchImpl = globalThis.fetch;
+          globalThis.fetch = (url, init = {}) => {
+            const target = new URL(String(url));
+            if (target.hostname !== "127.0.0.1") throw new Error("Non-loopback fixture request denied");
+            return fetchImpl(url, { ...init, redirect: "error", headers: {
+              "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+              "accept": "application/json",
+              "accept-language": "en-US",
+              ...init.headers,
+            }});
+          };
+          JS
+          # Clean environment: no repository secrets or cloud credentials are passed
+          # to either runtime. SSL off applies only to this loopback CI database.
+          fixture() {
+            sudo -u "$test_user" env -i PATH="$(dirname "$node_bin"):/usr/bin:/bin" HOME="/home/$test_user" DB_SSL=false ORKIVA_AI_DISABLED=true ORKIVA_OCR=off ORKIVA_AUTO_MIGRATE=true "$@"
+          }
+          ORKIVA_REFERENCE_BUILD=false pnpm --dir artifacts/api-server run build
+          prod_result=0
+          fixture ORKIVA_TEST_DATABASE_URL="$prod_db" "$node_bin" --import "$shim" scripts/verify-orkiva-production-security.mjs || prod_result=$?
+          echo "Production verifier exit: $prod_result"
+          ORKIVA_REFERENCE_BUILD=true pnpm --dir artifacts/api-server run build
+          demo_log="$(mktemp)"
+          fixture NODE_ENV=production ORKIVA_REFERENCE_BUILD=true ORKIVA_ENVIRONMENT=demo ORKIVA_SEED_DEMO=true ORKIVA_SESSION_SECRET="$session_secret" ORKIVA_DEMO_PASSWORD="$demo_pass" ORKIVA_ALLOWED_ORIGINS=https://grid.example.com DATABASE_URL="$demo_db" PORT=5001 "$node_bin" artifacts/api-server/dist/index.mjs >"$demo_log" 2>&1 &
+          demo_ready=false
+          for attempt in $(seq 1 40); do
+            if curl -fsS --max-time 1 http://127.0.0.1:5001/api/readyz >/dev/null 2>&1; then demo_ready=true; break; fi
+            sleep 1
+          done
+          demo_result=1
+          if [ "$demo_ready" = true ]; then
+            demo_result=0
+            fixture ORKIVA_DEMO_PASSWORD="$demo_pass" ORKIVA_DEMO_API_URL=http://127.0.0.1:5001 ORKIVA_REQUIRE_DATABASE=true "$node_bin" --import "$shim" scripts/verify-orkiva-demo-runtime.mjs || demo_result=$?
+          else
+            echo "Demo API did not become ready"
+            tail -c 8000 "$demo_log"
+          fi
+          echo "Demo verifier exit: $demo_result"
+          rm -f "$shim" "$demo_log"
+          test "$prod_result" -eq 0 && test "$demo_result" -eq 0
