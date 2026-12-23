@@ -1,6 +1,7 @@
 import { forecastFor } from "../marketplace/forecast";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { requireSession, type SessionClaims } from "../auth/session";
+import { runOnce } from "../marketplace/once";
 import { guardContextOf, guardInput } from "../ai/guard";
 import { logger } from "../lib/logger";
 import { inspectAiInput } from "../security/ai-policy";
@@ -65,6 +66,26 @@ function handle(run: (req: Request, res: Response, session: NonNullable<ReturnTy
 }
 
 /**
+ * Like handle, for an action that moves money or books screens: it runs once for a
+ * double press, a retry or a replay, and every copy gets the first answer (VIS-02).
+ */
+function handleOnce(run: (req: Request, res: Response, session: NonNullable<ReturnType<typeof requireSession>>) => Promise<unknown>, status = 200) {
+  return async (req: Request, res: Response) => {
+    const session = requireSession(req, res);
+    if (!session) return;
+    try {
+      const path = req.originalUrl.split("?")[0] ?? req.path;
+      const result = await runOnce(session, { method: req.method, path, body: req.body ?? null, idempotencyKey: req.header("idempotency-key") }, status, () => run(req, res, session));
+      if (res.headersSent) return;
+      if (result.replayed) res.setHeader("Idempotency-Replayed", "true");
+      res.status(result.status).json(result.body);
+    } catch (error) {
+      fail(res, error);
+    }
+  };
+}
+
+/**
  * Questions go to a model, so they pass the same input checks as every other AI feature:
  * the ORKIVA guardrails first (the organisation's and the person's own settings included),
  * then the AI input policy.
@@ -102,13 +123,13 @@ router.put("/market/studies/:id", handle(async (req, _res, session) => ({ study:
 router.get("/market/packages", handle(async () => ({ packages: await audiencePackages() })));
 router.post("/market/plan", handle(async (req, _res, session) => planCampaign(session, body(req))));
 router.get("/market/submissions", handle(async (req, _res, session) => ({ submissions: await listSubmissions(session, statuses(req.query.status) as SubmissionStatus[] | undefined) })));
-router.post("/market/submissions", handle(async (req, _res, session) => submitAd(session, body(req)), 201));
+router.post("/market/submissions", handleOnce(async (req, _res, session) => submitAd(session, body(req)), 201));
 router.post("/market/ad-versions", handle(async (req, _res, session) => uploadAdVersion(session, body(req)), 201));
 router.get("/market/approval-times", handle(async (req, _res, session) => approvalTimes(session, req.query.country)));
 router.post("/market/ad-check", handle(async (req, _res, session) => previewAdCheck(session, body(req))));
 router.get("/market/brand-rules", handle(async (_req, _res, session) => myRules(session)));
 router.put("/market/brand-rules", handle(async (req, _res, session) => setMyRules(session, body(req))));
-router.post("/market/submissions/:id/repeat", handle(async (req, _res, session) => repeatAd(session, String(req.params.id), body(req)), 201));
+router.post("/market/submissions/:id/repeat", handleOnce(async (req, _res, session) => repeatAd(session, String(req.params.id), body(req)), 201));
 router.post("/market/submissions/:id/cancel", handle(async (req, _res, session) => cancelSubmission(session, String(req.params.id))));
 router.post("/market/submissions/:id/decision", handle(async (req, _res, session) => decideSubmission(session, String(req.params.id), body(req))));
 // Budget pacing: how a running ad is doing per screen, pausing weak screens, and automatic pausing.
@@ -268,8 +289,8 @@ router.post("/market/forecast", handle(async (req, _res, session) => forecastFor
 router.get("/market/bookings", handle(async (_req, _res, session) => ({ bookings: await listBookings(session) })));
 // paymentReady: false when no online payment provider is set up; the web then shows bank-transfer wording in place of Pay.
 router.get("/market/invoices", handle(async (_req, _res, session) => ({ invoices: await listInvoices(session), paymentReady: paymentReady() })));
-router.post("/market/invoices/:id/pay", handle(async (req, _res, session) => payInvoice(session, String(req.params.id))));
-router.post("/market/invoices/:id/mark-paid", handle(async (req, _res, session) => markInvoicePaid(session, String(req.params.id), body(req))));
+router.post("/market/invoices/:id/pay", handleOnce(async (req, _res, session) => payInvoice(session, String(req.params.id))));
+router.post("/market/invoices/:id/mark-paid", handleOnce(async (req, _res, session) => markInvoicePaid(session, String(req.params.id), body(req))));
 // E-invoices: the UBL XML file, the ZATCA QR, sending to the tax authority, and the chain check.
 // Credit notes have the same three, from the same chain.
 for (const [path, kind] of [["invoices", "invoice"], ["credit-notes", "credit_note"]] as const) {
@@ -301,7 +322,7 @@ for (const [path, kind] of [["invoices", "invoice"], ["credit-notes", "credit_no
   router.post(`/market/${path}/:id/einvoice/send`, handle(async (req, _res, session) => sendEInvoice(session, String(req.params.id), kind)));
 }
 router.get("/market/credit-notes", handle(async (_req, _res, session) => ({ creditNotes: await listCreditNotes(session) })));
-router.post("/market/invoices/:id/credit-notes", handle(async (req, _res, session) => issueCreditNote(session, String(req.params.id), body(req)), 201));
+router.post("/market/invoices/:id/credit-notes", handleOnce(async (req, _res, session) => issueCreditNote(session, String(req.params.id), body(req)), 201));
 router.get("/market/tax-details", handle(async (_req, _res, session) => myTaxDetails(session)));
 router.put("/market/tax-details", handle(async (req, _res, session) => setMyTaxDetails(session, body(req))));
 router.post("/market/screens/bulk", handle(async (req, _res, session) => bulkScreens(session, body(req))));
@@ -311,10 +332,10 @@ router.delete("/market/screens/:id/closed-days/:blockId", handle(async (req, _re
 router.post("/market/availability", handle(async (req, _res, session) => availabilityFor(session, body(req))));
 router.post("/market/swaps", handle(async (req, _res, session) => swapsFor(session, body(req))));
 router.get("/market/invoices/:id/refund-estimate", handle(async (req, _res, session) => refundEstimate(session, String(req.params.id))));
-router.post("/market/invoices/:id/refund-request", handle(async (req, _res, session) => requestRefund(session, String(req.params.id), body(req)), 201));
+router.post("/market/invoices/:id/refund-request", handleOnce(async (req, _res, session) => requestRefund(session, String(req.params.id), body(req)), 201));
 router.get("/market/refund-requests", handle(async (_req, _res, session) => ({ requests: await listRefunds(session) })));
 router.get("/market/refund-requests/:id/check", handle(async (req, _res, session) => refundCheck(session, String(req.params.id))));
-router.post("/market/refund-requests/:id/decision", handle(async (req, _res, session) => decideRefund(session, String(req.params.id), body(req))));
+router.post("/market/refund-requests/:id/decision", handleOnce(async (req, _res, session) => decideRefund(session, String(req.params.id), body(req))));
 router.get("/market/company-check", handle(async (_req, _res, session) => myCompanyCheck(session)));
 router.put("/market/company-check", handle(async (req, _res, session) => sendCompanyCheck(session, body(req))));
 // Suggests the number, expiry, name and issuer from the picked document; nothing is saved.
@@ -339,8 +360,8 @@ router.get("/market/company-checks/:orgId/file", async (req, res) => {
 });
 router.get("/market/einvoice/chain/:country", handle(async (req, _res, session) => verifyChain(session, String(req.params.country))));
 router.get("/market/earnings", handle(async (_req, _res, session) => ownerEarnings(session)));
-router.post("/market/payouts", handle(async (req, _res, session) => requestPayout(session, body(req)), 201));
-router.post("/market/payouts/:id/decision", handle(async (req, _res, session) => decidePayout(session, String(req.params.id), body(req))));
+router.post("/market/payouts", handleOnce(async (req, _res, session) => requestPayout(session, body(req)), 201));
+router.post("/market/payouts/:id/decision", handleOnce(async (req, _res, session) => decidePayout(session, String(req.params.id), body(req))));
 router.get("/market/admin", handle(async (_req, _res, session) => adminOverview(session)));
 // Who reviews: the government or ORKIVA Verification. Anyone may read the mode; only a Super Admin changes it.
 router.get("/public/approval-authority", async (_req, res) => {
