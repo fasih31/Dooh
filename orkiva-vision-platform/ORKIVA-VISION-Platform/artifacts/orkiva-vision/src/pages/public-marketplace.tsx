@@ -1,6 +1,8 @@
 import { lh, siteLang, t, tf } from "@/lib/site-lang";
 import { placeLine, placeList, placeMatches, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ScreenFilters, useScreenFilters } from "@/components/screen-filters";
+import { applyFilters, cityWords, EMPTY_FILTERS, faceArea, type FilterItem } from "@/lib/screen-filters";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -11,7 +13,6 @@ import {
   MapPin,
   Maximize2,
   MonitorUp,
-  Search,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -22,7 +23,7 @@ import { PublicFrame } from "@/pages/premium-public";
 import { SiteClosing } from "@/pages/site-pages";
 import { apiUrl } from "@/lib/api-url";
 import { track } from "@/lib/analytics";
-import { CITIES, cityOf } from "@/lib/cities";
+import { cityOf } from "@/lib/cities";
 import { inSiteCountry } from "@/lib/site-country";
 import { countText } from "@/lib/site-count";
 
@@ -92,6 +93,19 @@ const slotsOf = (site: PublicMarketplaceSite) => {
 const isFull = (site: PublicMarketplaceSite) => /fully booked/i.test(site.availability);
 const pixels = (r: string) => r.replace(/x/i, " × ");
 
+/** One screen as the shared filters see it. The public site has no prices: they show after sign-in. */
+function siteItem(site: PublicMarketplaceSite, rank: number): FilterItem {
+  const city = cityOf(site);
+  const slots = slotsOf(site);
+  return {
+    id: site.id, rank, country: site.country ?? "AE", city, area: site.location, areaAr: site.locationAr, type: site.category || undefined,
+    search: [site.name, site.venue, site.location, site.category, site.building, site.street, site.nameAr, site.venueAr, site.locationAr, site.addressAr, ...cityWords(city)],
+    shape: /portrait/i.test(site.orientation) ? "portrait" : /landscape/i.test(site.orientation) ? "landscape" : null,
+    format: site.format ?? "digital", areaM2: faceArea(null, null, site.size),
+    freeSlots: isFull(site) ? 0 : slots ? slots.free : null, people: site.dailyViews,
+  };
+}
+
 /** Remember the screen they liked, so booking opens with it picked after they sign up or sign in. */
 function rememberScreen(id: string) {
   try { localStorage.setItem("orkiva.screen", id); } catch { /* private mode */ }
@@ -153,11 +167,10 @@ export function PublicMarketplace() {
     queryFn: getPublicMarketplace,
     staleTime: 60_000,
   });
-  const params = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
-  const [query, setQuery] = useState(() => (params.get("q") ?? "").slice(0, 80));
-  const [city, setCity] = useState(() => CITIES.find((c) => c.name === params.get("city"))?.name ?? "All");
-  // A place tile on the home page opens this page with its screen type picked (?type=Mall).
-  const [category, setCategory] = useState(() => (params.get("type") ?? "").slice(0, 60) || "All");
+  // Search, city, type of place and the rest live in the address (?q=, ?city=Dubai, ?type=Mall from the home page tiles).
+  const [filters, setFilters] = useScreenFilters();
+  const city = filters.city || "All";
+  const category = filters.types.join(", ") || "All";
   // Analytics hears only the city and screen type picked, never the words typed in the search box.
   const firstFilter = useRef(true);
   useEffect(() => {
@@ -167,18 +180,23 @@ export function PublicMarketplace() {
   }, [city, category]);
   const [view, setView] = useState<"cards" | "map">("cards");
   const [selectedId, setSelectedId] = useState("");
-  const sites = marketplace.data?.sites ?? [];
-  const categories = useMemo(() => ["All", ...Array.from(new Set(sites.map((site) => site.category)))], [sites]);
+  const sites = useMemo(() => marketplace.data?.sites ?? [], [marketplace.data]);
+  const items = useMemo(() => sites.map((site, i) => siteItem(site, i)), [sites]);
   const visibleSites = useMemo(() => {
-    const normalized = query.trim();
-    return sites.filter((site) => {
-      const categoryMatch = (category === "All" || site.category === category) && (city === "All" || cityOf(site) === city);
-      const queryMatch = !normalized || placeMatches(normalized, [site.name, site.venue, site.location, site.category, site.building, site.street, site.nameAr, site.venueAr, site.locationAr, site.addressAr]);
-      return categoryMatch && queryMatch;
-    });
-  }, [sites, query, category, city]);
+    const byId = new globalThis.Map(sites.map((site) => [site.id, site] as const));
+    return applyFilters(items, filters).map((item) => byId.get(item.id)!);
+  }, [sites, items, filters]);
+  const filterKey = JSON.stringify(filters);
   const selected = visibleSites.find((site) => site.id === selectedId) ?? visibleSites[0];
-  const cities = CITIES.map((c) => [c.name, sites.filter((s) => cityOf(s) === c.name).length] as const).filter(([, n]) => n > 0);
+  // A pin picked on the map brings its card into view in the list beside it (the list scrolls on its own).
+  const listRef = useRef<HTMLUListElement | null>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    const row = list?.querySelector<HTMLElement>(`[data-site-id="${CSS.escape(selectedId)}"]`);
+    if (!list || !row || list.scrollHeight <= list.clientHeight) return;
+    const top = row.offsetTop - list.offsetTop;
+    if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTo({ top: top - 8, behavior: "smooth" });
+  }, [selectedId]);
   const [, navigate] = useLocation();
 
   return (
@@ -217,31 +235,12 @@ export function PublicMarketplace() {
           </div>
         </div>
 
-        <div className="pm-filterbar">
-          <label className="pm-search">
-            <Search size={16} />
-            <span className="sr-only">{t("Search screens")}</span>
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("Search area, building or venue")} data-testid="public-marketplace-search" />
-          </label>
-          {cities.length > 1 && (
-            <div className="pm-categories is-cities" aria-label={t("Filter by city")}>
-              {[["All", sites.length] as const, ...cities].map(([name, n]) => (
-                <button type="button" key={name} className={city === name ? "is-active" : ""} onClick={() => setCity(name)} aria-pressed={city === name} data-testid={`public-marketplace-city-${name.toLowerCase().replace(/\s+/g, "-")}`}>
-                  {t(name === "All" ? "All cities" : name)}
-                  <small>{n}</small>
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="pm-categories" aria-label={t("Filter by place")}>
-            {categories.map((item) => (
-              <button type="button" key={item} className={category === item ? "is-active" : ""} onClick={() => setCategory(item)} aria-pressed={category === item}>
-                {t(item)}
-                <small>{item === "All" ? sites.length : sites.filter((s) => s.category === item).length}</small>
-              </button>
-            ))}
+        {sites.length > 0 && (
+          <div className="pm-filters">
+            <ScreenFilters items={items} state={filters} onChange={setFilters} resultCount={visibleSites.length} features={{ free: "now", sorts: ["recommended", "people", "free"] }}
+              searchPlaceholder={t("Search area, building or venue")} quickCities="public-marketplace" testIds={{ root: "public-marketplace-filters", search: "public-marketplace-search", country: "select-country-pub" }} />
           </div>
-        </div>
+        )}
 
         {marketplace.isLoading && (
           <div className="pm-card-grid" role="status" aria-label={t("Loading screens")}>
@@ -261,8 +260,7 @@ export function PublicMarketplace() {
 
         {!marketplace.isLoading && !marketplace.isError && view === "cards" && visibleSites.length > 0 && (
           <>
-            <p className="ox-count" aria-live="polite">{countText(visibleSites.length, "screen")}{city !== "All" ? ` ${tf("in {place}", { place: t(city) })}` : ""}{category !== "All" ? ` · ${t(category)}` : ""}</p>
-            <div className="pm-card-grid ox-grid" key={`${category}|${query}|${city}`}>
+            <div className="pm-card-grid ox-grid" key={filterKey}>
               {visibleSites.map((site, i) => (
                 <div key={site.id} className="ox-grid-item" style={{ "--ox-i": Math.min(i, 8) } as CSSProperties}>
                   <ScreenCard site={site} onMap={() => { setSelectedId(site.id); setView("map"); }} />
@@ -275,10 +273,10 @@ export function PublicMarketplace() {
         {!marketplace.isLoading && !marketplace.isError && view === "map" && visibleSites.length > 0 && (
           <div className="ox-map-layout" data-testid="public-marketplace-map">
             <aside>
-              <ul className="ox-map-list">
+              <ul className="ox-map-list" ref={listRef}>
                 {visibleSites.map((site) => (
-                  <li key={site.id}>
-                    <button type="button" className={selected?.id === site.id ? "is-active" : ""} onClick={() => setSelectedId(site.id)}>
+                  <li key={site.id} data-site-id={site.id}>
+                    <button type="button" className={selected?.id === site.id ? "is-active" : ""} aria-pressed={selected?.id === site.id} onClick={() => setSelectedId(site.id)}>
                       <span className="ox-map-thumb">{site.photos?.[0] ? <img src={apiUrl(site.photos[0])} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} playing={selected?.id === site.id} />}</span>
                       <span><b>{placeName(site.name, site.nameAr)}</b><small>{placeLine([site.location, site.locationAr], [site.venue, site.venueAr])}</small></span>
                     </button>
@@ -314,9 +312,9 @@ export function PublicMarketplace() {
         {!marketplace.isLoading && !marketplace.isError && visibleSites.length === 0 && (
           <div className="pm-empty">
             <Compass size={25} />
-            <h3>{t(sites.length ? "No screens match that search." : "No screens are open for booking yet.")}</h3>
+            <h3>{t(sites.length ? "No screens match these filters." : "No screens are open for booking yet.")}</h3>
             {sites.length > 0 && (
-              <button type="button" onClick={() => { setQuery(""); setCategory("All"); setCity("All"); }}>{t("Clear filters")}</button>
+              <button type="button" onClick={() => setFilters({ ...EMPTY_FILTERS, sort: filters.sort })}>{t("Clear filters")}</button>
             )}
           </div>
         )}

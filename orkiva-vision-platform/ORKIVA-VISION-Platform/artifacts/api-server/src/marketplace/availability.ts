@@ -179,13 +179,15 @@ export async function availabilityFor(session: SessionClaims, input: Record<stri
     month, today, country,
     days: days.map((date) => {
       const busy: string[] = [];
+      // The ids too, so a screen filter can tell apart two screens with the same name.
+      const busyIds: string[] = [];
       for (const { screen, listing, country: here } of screens) {
         const start = dayStart(date, here);
         const closed = blocks.some((row) => row.data.screenId === screen.id && row.data.from <= date && row.data.to >= date);
-        if (closed || bookedThatDay(bookings, screen.id, start) >= listing.slots) busy.push(screen.name);
+        if (closed || bookedThatDay(bookings, screen.id, start) >= listing.slots) { busy.push(screen.name); busyIds.push(screen.id); }
       }
       const state = date < today ? "past" : busy.length === 0 ? "free" : busy.length === screens.length ? "full" : "some";
-      return { date, state, notFree: busy };
+      return { date, state, notFree: busy, notFreeIds: busyIds };
     }),
   };
 }

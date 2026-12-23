@@ -4,7 +4,7 @@ import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
 import {
   aed, aiLabel, myCompanyCheck, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, hourlyPricing,
-  audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, listAlerts, listSubmissions, marketMap, quote, forecast, screenHealth, sendAd, sendAlert, when,
+  audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, NEARBY, listAlerts, listSubmissions, marketMap, quote, forecast, screenHealth, sendAd, sendAlert, when,
   type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HourPrice, type Pricing, type Quote, type Forecast,
   type CampaignPlan, type Country, type ListingRow, type PlanResult, type Stored, type Submission, type Written,
 } from '@/lib/market-client';
@@ -18,6 +18,9 @@ import { ApprovalMeter } from '@/components/approval-meter';
 import { WhatChanged } from '@/components/what-changed';
 import { AiLearned } from '@/components/ai-learned';
 import { GetHelpLink } from '@/components/get-help';
+import { ScreenFilters, useScreenFilters } from '@/components/screen-filters';
+import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from '@/lib/screen-filters';
+import { useBusyOnDates } from '@/lib/screen-filter-dates';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate, fmtDateTime } from '@/lib/dates';
 
@@ -32,6 +35,7 @@ export const primary = `${button} bg-primary text-primary-foreground hover:opaci
 export const quiet = `${button} border border-border bg-card text-foreground hover:bg-muted`;
 export const field = 'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2.5 text-[16px] outline-none focus:border-foreground/35 focus-visible:ring-2 focus-visible:ring-accent/25 sm:text-[14px]';
 export const label = 'mb-1.5 block text-[13px] font-medium text-foreground/75';
+const NEAR_WORDS: Record<string, string> = Object.fromEntries(NEARBY);
 
 export function Page({ title, intro, children, testId, bare }: { title: string; intro?: string; children: ReactNode; testId: string; bare?: boolean }) {
   return <div className="mx-auto max-w-[1040px] space-y-7 sm:space-y-10" data-testid={testId}>
@@ -202,8 +206,10 @@ export function SendAdPage() {
   });
   useEffect(() => { try { localStorage.removeItem('orkiva.screen'); } catch { /* private mode */ } }, []);
   const [picked, setPicked] = useState<string[]>(() => (carried ? [carried] : []));
-  const [area, setArea] = useState('');
-  const [country, setCountry] = useState('');
+  // Country, city, area, search and the other screen filters, kept in the address.
+  const [filters, setFilters] = useScreenFilters();
+  const country = filters.country;
+  const setCountry = (code: string) => setFilters((now) => ({ ...now, country: code, city: '', area: '', min: null, max: null }));
   const [from, setFrom] = useState(() => localInput(new Date(Date.now() + 3_600_000)));
   const [to, setTo] = useState(() => localInput(new Date(Date.now() + 14 * 86_400_000)));
   const [hours, setHours] = useState({ start: '', end: '' });
@@ -264,13 +270,33 @@ export function SendAdPage() {
   }, [picked, from, to, dailyHours?.start, dailyHours?.end]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const countries = useMemo(() => [...new Set((screens.data ?? []).map((s) => s.country ?? 'AE'))], [screens.data]);
-  const inCountry = (s: BookableScreen) => !country || (s.country ?? 'AE') === country;
-  const areas = useMemo(() => [...new Set((screens.data ?? []).filter(inCountry).map((s) => s.area))], [screens.data, country]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [find, setFind] = useState('');
+  // Today's free slots come from the map; if it can't load, the free-slot filter and sort just don't show.
+  const freeToday = useLoad(() => marketMap().then((r) => new Map(r.screens.map((s) => [s.id, s.freeSlots]))).catch(() => new Map<string, number | null>()));
+  const filterItems = useMemo(() => (screens.data ?? []).map((s, rank): FilterItem => {
+    const city = cityFor({ area: s.area, name: s.name, latitude: (s as { latitude?: number }).latitude, longitude: (s as { longitude?: number }).longitude });
+    return {
+      id: s.id, rank, country: s.country ?? 'AE', city, area: s.area, areaAr: s.areaAr, type: s.venue || undefined,
+      search: [s.name, s.area, s.venue, s.owner, s.details?.building, s.details?.street, s.nameAr, s.areaAr, s.venueAr, s.details?.addressAr, ...cityWords(city)],
+      nearby: s.details?.nearby, price: s.dailyAed, currency: s.currency ?? 'AED', shape: s.details?.orientation ?? null, format: s.details?.format ?? 'digital',
+      areaM2: faceArea(s.details?.widthM, s.details?.heightM), freeSlots: freeToday.data?.get(s.id) ?? null, people: s.dailyViews,
+    };
+  }), [screens.data, freeToday.data]);
+  const freeOn = useBusyOnDates(useMemo(() => (screens.data ?? []).map((s) => ({ id: s.id, name: s.name, country: s.country ?? 'AE' })), [screens.data]), filters.from, filters.to, true);
+  const packageMap = useMemo(() => new Map((packages.data ?? []).map((p) => [p.id, p.screens])), [packages.data]);
   const [showAll, setShowAll] = useState(false);
-  const words = find.trim().toLowerCase();
-  const shown = (screens.data ?? []).filter((s) => inCountry(s) && (!area || s.area === area)
-    && (!words || placeMatches(words, [s.name, s.area, s.venue, s.owner, s.details?.building, s.details?.street, s.nameAr, s.areaAr, s.venueAr, s.details?.addressAr])));
+  const filterKey = JSON.stringify(filters);
+  useEffect(() => { setShowAll(false); }, [filterKey]);
+  const shown = useMemo(() => {
+    const byId = new Map((screens.data ?? []).map((s) => [s.id, s]));
+    return applyFilters(filterItems, filters, { busy: freeOn.busy, packages: packageMap }).map((item) => byId.get(item.id)!);
+  }, [screens.data, filterItems, filters, freeOn.busy, packageMap]);
+  // Dates picked in the filter become the booking's dates, so the screens shown are free when the ad plays.
+  useEffect(() => {
+    if (!filters.from || !filters.to || filters.to < filters.from) return;
+    const start = new Date(`${filters.from}T00:00`);
+    setFrom(localInput(new Date(Math.max(start.getTime(), Date.now() + 3_600_000))));
+    setTo(localInput(new Date(`${filters.to}T23:59`)));
+  }, [filters.from, filters.to]);
   const screenCountry = new Map((screens.data ?? []).map((s) => [s.id, s.country ?? 'AE']));
   const toggle = (id: string) => setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
   // A booking is for one country. Adding a group of screens keeps to the country already picked or chosen in the filter;
@@ -282,7 +308,7 @@ export function SendAdPage() {
       const counts = new Map<string, number>();
       for (const id of ids) { const c = screenCountry.get(id); if (c) counts.set(c, (counts.get(c) ?? 0) + 1); }
       target = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-      if (target && counts.size > 1) { setCountry(target); setArea(''); }
+      if (target && counts.size > 1) setCountry(target);
     }
     const next = [...new Set([...picked, ...ids.filter((id) => !target || screenCountry.get(id) === target)])];
     setPicked(next);
@@ -290,7 +316,7 @@ export function SendAdPage() {
   };
 
   const usePlan = (plan: CampaignPlan, result: PlanResult) => {
-    setCountry(result.ask.country); setArea('');
+    setCountry(result.ask.country);
     setPicked(plan.screens.map((s) => s.id));
     setFrom(localInput(new Date(plan.quote.from))); setTo(localInput(new Date(plan.quote.to)));
     setHours(result.ask.hours ?? { start: '', end: '' });
@@ -455,14 +481,12 @@ export function SendAdPage() {
             {t(p.name)} · {p.screens.length}</button>)}</div>
           <p className="mt-1 text-[13px] text-muted-foreground">{t('Tap one to add its screens.')}</p>
         </div>}
-        <div className={countries.length > 1 ? 'grid gap-2 sm:grid-cols-2' : ''}>
-          {countries.length > 1 && <select className={field} value={country} onChange={(e) => { setCountry(e.target.value); setArea(''); }} data-testid="select-country" aria-label={t('Country')}><option value="">{t('All countries')}</option>{countries.map((c) => <option key={c} value={c}>{t(countryName(c as 'AE'))}</option>)}</select>}
-          <select className={field} value={area} onChange={(e) => setArea(e.target.value)} aria-label={t('Area')}><option value="">{t('All areas')}</option>{areas.map((a) => <option key={a} value={a}>{placeName(a)}</option>)}</select>
-        </div>
-        <input className={field} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('Search by name, street or place')} aria-label={t('Search screens')} data-testid="input-screen-search" />
+        {screens.data && screens.data.length > 0 && <ScreenFilters items={filterItems} state={filters} onChange={setFilters} resultCount={shown.length}
+          features={{ price: true, free: 'today', dates: true, near: true }} packages={packages.data ?? []} nearWords={NEAR_WORDS} datesNote={freeOn.note}
+          searchPlaceholder={t('Search by name, street or place')} testIds={{ root: 'send-ad-filters', search: 'input-screen-search', country: 'select-country' }} />}
         {countries.length > 1 && <p className="text-[13px] text-muted-foreground">{t('One country per booking.')}</p>}
         <Problem text={screens.error} onRetry={screens.refresh} />
-        {!screens.data ? (screens.error ? null : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="h-[260px] animate-pulse rounded-xl bg-muted" />)}</div>) : shown.length === 0 ? <p className="text-[14px] text-muted-foreground">{find ? t('No screens match that search.') : t('No screens open yet.')}</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 ox-stagger" key={`${country}|${area}|${find}`} data-testid="screen-picker">
+        {!screens.data ? (screens.error ? null : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="h-[260px] animate-pulse rounded-xl bg-muted" />)}</div>) : shown.length === 0 ? <p className="text-[14px] text-muted-foreground">{screens.data.length ? t('No screens match these filters.') : t('No screens open yet.')}</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 ox-stagger" key={filterKey} data-testid="screen-picker">
           {shown.slice(0, showAll ? shown.length : 9).map((s: BookableScreen, i) => {
             const on = picked.includes(s.id);
             return <label key={s.id} style={{ '--ox-i': Math.min(i, 8) } as CSSProperties} className={`ox-pick group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-[14px] focus-within:ring-2 focus-within:ring-primary/40 ${on ? 'is-picked border-primary/60' : 'border-border'}`} data-testid={`pick-${s.id}`}>
@@ -661,6 +685,8 @@ export function FitList({ findings, testId }: { findings: FitFinding[]; testId?:
 }
 
 const pct = (share: number) => `${Math.round(share * 1000) / 10}%`;
+/** A permit's last day (yyyy-mm-dd) as people read it: 31 Dec 2027. */
+const permitDay = (value?: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? fmtDate(`${value}T12:00:00Z`, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }, 'en-GB') : value ?? '');
 const shortDay = (date: string) => fmtDate(`${date}T12:00:00Z`, { weekday: 'short', day: 'numeric', timeZone: 'UTC' }, 'en-GB');
 const kg = (value: number) => (value >= 1000 ? `${(value / 1000).toLocaleString('en-US', { maximumFractionDigits: 2 })} t` : `${value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 2 : 0 })} kg`);
 const grams = (value: number) => `${value.toLocaleString('en-US', { maximumFractionDigits: value < 100 ? 1 : 0 })} g`;
@@ -855,7 +881,7 @@ function PermitsToCheck() {
           <b className="text-[14px]">{placeName(p.name, p.nameAr)}</b>
           <span className="text-muted-foreground">{p.ownerOrganizationName} · {placeName(p.area, p.areaAr)} <span className="ms-1 rounded-full bg-muted px-2 py-0.5 text-[12px] font-medium text-foreground">{p.countryName}</span></span>
         </div>
-        <div className="mt-1">{p.renewal && <span className="me-2 rounded-full bg-primary/10 px-2 py-0.5 text-[12px] font-semibold text-primary" data-testid={`permit-renewal-tag-${p.id}`}>{t('Renewal')}</span>}{t('Permit')} <b>{p.permitRef}</b>, {tf('valid until {date}', { date: p.permitExpiresOn ?? '' })}{p.renewal && p.acceptedUntil ? <span className="text-muted-foreground"> · {tf('the current permit runs to {date}, so bookings continue until then', { date: p.acceptedUntil })}</span> : null}</div>
+        <div className="mt-1">{p.renewal && <span className="me-2 rounded-full bg-primary/10 px-2 py-0.5 text-[12px] font-semibold text-primary" data-testid={`permit-renewal-tag-${p.id}`}>{t('Renewal')}</span>}{t('Permit')} <b>{p.permitRef}</b>, {tf('valid until {date}', { date: permitDay(p.permitExpiresOn) })}{p.renewal && p.acceptedUntil ? <span className="text-muted-foreground"> · {tf('the current permit runs to {date}, so bookings continue until then', { date: permitDay(p.acceptedUntil) })}</span> : null}</div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {p.file
             ? <button type="button" className={quiet} onClick={() => setOpen(open === p.id ? '' : p.id)} data-testid={`permit-open-${p.id}`}>{open === p.id ? t('Hide permit') : t('Open permit')}</button>
@@ -997,7 +1023,7 @@ export function AreaReportsPage() {
 
 // ------------------------------------------------------------------ brands: results
 
-const stateText = { running: 'Running', scheduled: 'Starts soon', finished: 'Finished', pulled: 'Pulled by the regulator' } as const;
+const stateText = { running: 'Running', scheduled: 'Starts soon', finished: 'Finished', pulled: 'Taken off the screens' } as const;
 
 export function ResultsPage() {
   const [days, setDays] = useState(7);
@@ -1007,13 +1033,14 @@ export function ResultsPage() {
     <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap" role="group" aria-label={t('Period')}>{[7, 30, 90].map((d) => <button key={d} aria-pressed={days === d} className={`${days === d ? primary : quiet} px-2 sm:px-4`} onClick={() => setDays(d)}>{d === 7 ? t('This week') : tf('Last {n} days', { n: d })}</button>)}</div>
     <Problem text={results.error} onRetry={results.refresh} />
     {!results.data || !totals ? <Loading /> : <>
-      <Summary written={results.data} />
-      <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
+      {/* Before the first approved ad there is nothing to count: one clear next step instead of a row of zeros. */}
+      {totals.ads > 0 && <Summary written={results.data} />}
+      {totals.ads > 0 && <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
         <Stat name={t('Ads running')} value={tf('{running} of {ads} running', { running: totals.running, ads: totals.ads })} />
         <Stat name={t('Plays')} value={totals.plays.toLocaleString()} />
         <Stat name={t('Views (estimated)')} value={views(totals.views)} hint={tf('{n} hours on screen', { n: totals.hours })} />
-      </div>
-      {results.data.ads.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{t('No approved ads yet.')} <Link href="/send-ad" className="font-semibold text-primary">{t('Send an ad')}</Link> {t('to get started.')}</p></div>
+      </div>}
+      {results.data.ads.length === 0 ? <div className={card} data-testid="results-empty"><p className="text-[15px] font-semibold">{t('No approved ads yet.')}</p><p className="mt-1 text-[14px] text-muted-foreground">{t('Once an ad is approved and starts playing, its plays and estimated views show here.')}</p><Link href="/send-ad" className={`${primary} mt-3`}><Send size={14} /> {t('Book screens')}</Link></div>
         : results.data.ads.map((ad) => <section key={ad.tid} className={card}>
           <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[14px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{t(stateText[ad.state])}</span></div>
           <div className="mt-1 text-[14px] text-muted-foreground">{[
@@ -1143,8 +1170,15 @@ export function ScreenHealthPage() {
         <Stat name={t('Fix now')} value={health.data.counts.problem} tone={health.data.counts.problem ? 'bad' : undefined} />
       </div>
       <Summary written={health.data} />
+      {/* The fix for a screen that never connected or went offline is on the screen itself: say how, once, with the way there. */}
+      {health.data.screens.some((s) => s.reasons.some((r) => r.code === 'never_connected' || r.code === 'offline')) && <section className={`${card} flex flex-wrap items-center justify-between gap-3`} data-testid="connect-help">
+        <p className="min-w-0 flex-1 basis-[240px] text-[14px]"><b>{t('To connect a screen')}</b> <span className="text-muted-foreground">{t('open the player page in the browser on the screen itself, then enter that screen\'s player key.')}</span></p>
+        <Link href="/screen-player" className={quiet}>{t('Open the player page')}</Link>
+      </section>}
       <section className={card}><div className="divide-y divide-border">{health.data.screens.map((s) => <div key={s.id} className="py-3 text-[14px]">
-        <div className="flex flex-wrap items-center gap-3"><b className="min-w-0 flex-1">{placeName(s.name, s.nameAr)}</b><span className="text-muted-foreground">{s.format === 'printed' ? <>{placeName(s.area, s.areaAr)} · {t('printed billboard')} · <Link href="/print-jobs" className="font-semibold text-primary">{t('print jobs')}</Link></> : `${placeName(s.area, s.areaAr)} · ${tf('{n} plays this week · seen {date}', { n: s.playsThisWeek, date: when(s.lastSeenAt) })}`}</span><span className={`font-semibold ${tone[s.state]}`}>{t(word[s.state])}</span></div>
+        {/* Name and state on one line, the details under it: side by side the name was squeezed on a phone. */}
+        <div className="flex items-start justify-between gap-3"><b className="min-w-0 break-words">{placeName(s.name, s.nameAr)}</b><span className={`shrink-0 font-semibold ${tone[s.state]}`}>{t(word[s.state])}</span></div>
+        <div className="mt-0.5 text-muted-foreground">{s.format === 'printed' ? <>{placeName(s.area, s.areaAr)} · {t('printed billboard')} · <Link href="/print-jobs" className="font-semibold text-primary">{t('print jobs')}</Link></> : `${placeName(s.area, s.areaAr)} · ${s.lastSeenAt ? tf('{n} plays this week · seen {date}', { n: s.playsThisWeek, date: when(s.lastSeenAt) }) : t('never connected yet')}`}</div>
         {s.reasons.map((r) => <div key={r.code} className="mt-1.5 flex gap-2 text-muted-foreground"><AlertTriangle size={13} className={`mt-0.5 shrink-0 ${r.level === 'problem' ? 'text-destructive' : 'text-amber-500'}`} /><span>{r.text} <span className="text-foreground">{r.fix}</span></span></div>)}
       </div>)}</div></section>
     </>}

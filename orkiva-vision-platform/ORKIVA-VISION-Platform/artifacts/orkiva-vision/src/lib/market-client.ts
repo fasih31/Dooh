@@ -627,7 +627,7 @@ export const closeDays = (screenId: string, input: { from: string; to: string; n
 export const openDays = (screenId: string, blockId: string) => remove<{ opened: string }>(`/api/market/screens/${encodeURIComponent(screenId)}/closed-days/${encodeURIComponent(blockId)}`);
 
 // Brand view: which days are free on the screens they picked.
-export type FreeDay = { date: string; state: 'past' | 'free' | 'some' | 'full'; notFree: string[] };
+export type FreeDay = { date: string; state: 'past' | 'free' | 'some' | 'full'; notFree: string[]; notFreeIds?: string[] };
 /** Busy-day swaps: other dates and similar free screens when the picked ones are full or closed. */
 export type SwapDate = { validFrom: string; validTo: string; shiftDays: number; totalAed: number; currency: string; views: number };
 export type SwapScreen = PlaceArabic & { id: string; name: string; area: string; venue: string; dailyAed: number; currency: string; distanceKm: number; dailyViews: number; reasons: string[]; totalAed: number };

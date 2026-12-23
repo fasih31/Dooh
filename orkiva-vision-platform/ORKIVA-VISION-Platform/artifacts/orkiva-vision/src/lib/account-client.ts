@@ -66,8 +66,10 @@ export function landingFor(session: SessionIdentity): string {
   if (session.portal === 'advertiser' || session.portal === 'agency') {
     // A screen picked on the public site before signing up goes straight into booking.
     let picked = '';
-    try { picked = window.localStorage.getItem('orkiva.screen') ?? ''; } catch { /* storage blocked */ }
-    return picked ? '/send-ad' : '/market-map';
+    // Words typed into the planner on the public site wait on the home page's planner box, so they aren't lost.
+    let asked = '';
+    try { picked = window.localStorage.getItem('orkiva.screen') ?? ''; asked = window.localStorage.getItem('orkiva.ask') ?? ''; } catch { /* storage blocked */ }
+    return picked ? '/send-ad' : asked.trim() ? session.homePath : '/market-map';
   }
   return session.homePath;
 }

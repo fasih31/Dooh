@@ -2487,6 +2487,10 @@ function Router() {
             path={`${prefix}/create-account`}
             component={() => <AuthPage mode="create-account" />}
           />
+          {/* Addresses people type or say out loud: send them to the real page instead of "not found". */}
+          {["sign-up", "signup", "register", "join"].map((alias) => <Route key={alias} path={`${prefix}/${alias}`}>{() => <Redirect to={`${prefix}/create-account`} />}</Route>)}
+          {["login", "log-in", "signin"].map((alias) => <Route key={alias} path={`${prefix}/${alias}`}>{() => <Redirect to={`${prefix}/sign-in`} />}</Route>)}
+          <Route path={`${prefix}/how-it-works`}>{() => <Redirect to={`${prefix}/product`} />}</Route>
       {prefix ? (
         <Route
           path="/ar/marketplace"

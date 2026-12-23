@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { Link } from 'wouter';
 import { AlertTriangle, CheckCircle2, KeyRound, Loader2, Monitor, ShieldCheck, ShieldX, Upload } from 'lucide-react';
 import {
   getLedger, getOverview, issueApproval, listCreatives, pullApproval, registerScreen, uploadCreative, verifyLedger,
@@ -20,6 +21,8 @@ const card = 'rounded-xl border border-card-border bg-card p-5 shadow-sm';
 const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-[14px] font-semibold disabled:opacity-50 sm:min-h-[38px] sm:text-[13px]';
 
 const when = (iso: string | null) => (iso ? fmtDateTime(iso, { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }, 'en-GB') : '—');
+/** A permit's last day (yyyy-mm-dd) as people read it: 31 Dec 2027. */
+const ymd = (value?: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? fmtDateTime(`${value}T12:00:00Z`, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB') : value ?? '');
 const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 export function RegulatorConsole() {
@@ -50,29 +53,56 @@ export function RegulatorConsole() {
   if (!overview) return <div className="mx-auto max-w-[1180px] p-6 text-[12px] text-muted-foreground">{error || t('Loading…')}</div>;
   const { viewer } = overview;
   const canRegister = viewer.canApprove || viewer.role.includes('Publisher') || viewer.role.includes('Media Owner') || viewer.role.includes('Venue');
+  // Screen owners reach this page from "Permits and player" in their menu, so the heading says the same.
+  const ownerView = !viewer.canApprove && !viewer.seesAllScreens && canRegister;
 
   return <div className="mx-auto max-w-[1040px] space-y-10" data-testid="regulator-console">
     <header>
-      <h1 className="pt-2 text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.1] tracking-[-.02em]">{viewer.canApprove ? t('Live view') : t('All screens')}</h1>
+      <h1 className="pt-2 text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.1] tracking-[-.02em]">{viewer.canApprove ? t('Live view') : ownerView ? t('Permits and player') : t('All screens')}</h1>
       <p className="mt-3 max-w-xl text-[17px] leading-7 text-muted-foreground">
         {viewer.canApprove
           ? t('Every approval is signed. Every play is on record.')
           : t('Every screen, approval and play. Only the regulator approves.')}
       </p>
       <div className="mt-4 flex flex-wrap gap-2 text-[12px]">
-        <span className="rounded-full border border-border px-2.5 py-1">{tf('Signed in as {role}', { role: t(viewer.role) })}</span>
-        <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1"><KeyRound size={11} />{tf('Signing key {kid}', { kid: overview.signingKey.kid })}</span>
+        <span className="rounded-full border border-border px-2.5 py-1">{viewer.organizationName ? tf('Signed in for {office}', { office: viewer.organizationName }) : tf('Signed in as {role}', { role: t(viewer.role) })}</span>
+        <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1" title={t('Each approval carries this stamp, so anyone can check it came from here and was not changed.')}><KeyRound size={11} />{tf('Approvals are signed. Stamp {kid}', { kid: overview.signingKey.kid })}</span>
         {overview.signingKey.temporary && <span className="rounded-full border border-amber-500/50 px-2.5 py-1 text-amber-700 dark:text-amber-300">{t('Temporary key: approvals stop verifying when the server restarts')}</span>}
       </div>
     </header>
     {error && <p className="text-[13px] text-destructive">{error}</p>}
 
     <ScreensPanel screens={overview.screens} titles={titles} />
-    {canRegister && <RegisterScreen asRegulator={viewer.canApprove} onDone={refresh} />}
-    {viewer.canApprove && <ApprovePanel screens={overview.screens} onDone={refresh} />}
+    {/* What is live and on record comes first; the two forms wait behind a button so the oversight stays in view. */}
     <ApprovalsPanel approvals={overview.approvals} screenNames={screenNames} canPull={viewer.canApprove} onDone={refresh} />
     <LedgerPanel entries={ledger} titles={titles} screenNames={screenNames} canVerify={viewer.seesAllScreens} />
+    {(canRegister || viewer.canApprove) && <ToolsFold>
+      {canRegister && <Fold label={t('Register a screen')} testId="fold-register"><RegisterScreen asRegulator={viewer.canApprove} onDone={refresh} /></Fold>}
+      {viewer.canApprove && <Fold label={t('Approve a file directly')} testId="fold-approve"><ApprovePanel screens={overview.screens} onDone={refresh} /></Fold>}
+    </ToolsFold>}
   </div>;
+}
+
+function ToolsFold({ children }: { children: ReactNode }) {
+  return <section className="space-y-3" data-testid="regulator-tools">
+    <h2 className="text-[17px] font-semibold tracking-[-.02em]">{t('Other tools')}</h2>
+    {children}
+  </section>;
+}
+
+/** A form that opens on a press, so a long page shows what matters first. */
+function Fold({ label, testId, children }: { label: string; testId: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return <div>
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${button} border border-border bg-card`} data-testid={testId}>{open ? t('Close') : label}</button>
+    {open && <div className="mt-3">{children}</div>}
+  </div>;
+}
+
+/** A screen without a valid permit: a permit sent and waiting for a check reads as such, not as "None". */
+function PermitGap({ status }: { status: ScreenView['permitStatus'] }) {
+  if (status === 'unchecked') return <span className="font-semibold text-amber-600">{t('Being checked')}</span>;
+  return <span className="font-semibold text-destructive">{status === 'expired' ? t('Expired') : status === 'refused' ? t('Refused') : t('None')}</span>;
 }
 
 function ScreensPanel({ screens, titles }: { screens: ScreenView[]; titles: Map<string, string> }) {
@@ -84,7 +114,7 @@ function ScreensPanel({ screens, titles }: { screens: ScreenView[]; titles: Map<
       <div className="text-[13px] text-muted-foreground">{placeLine([screen.area, screen.areaAr], [screen.venue, screen.venueAr])}</div>
       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[13px]">
         <dt className="text-muted-foreground">{t('Owner')}</dt><dd className="min-w-0 break-words">{screen.ownerOrganizationName}</dd>
-        <dt className="text-muted-foreground">{t('Permit')}</dt><dd className="min-w-0 break-words">{screen.permitStatus === 'valid' ? <>{screen.permitRef} <span className="text-muted-foreground">{t('to')} {screen.permitExpiresOn}</span></> : <span className="font-semibold text-destructive">{screen.permitStatus === 'expired' ? t('Expired') : t('None')}</span>}</dd>
+        <dt className="text-muted-foreground">{t('Permit')}</dt><dd className="min-w-0 break-words">{screen.permitStatus === 'valid' ? <>{screen.permitRef} <span className="text-muted-foreground">{t('to')} {ymd(screen.permitExpiresOn)}</span></> : <PermitGap status={screen.permitStatus} />}</dd>
         <dt className="text-muted-foreground">{t('Status')}</dt><dd className="min-w-0">{screen.liveConnection ? <span className="text-emerald-600">● {t('Live link')}</span> : screen.online ? <span className="text-emerald-600">● {t('Online')}</span> : <span className="text-muted-foreground">○ {screen.lastSeenAt ? tf('Last seen {when}', { when: when(screen.lastSeenAt) }) : t('Never connected')}</span>}{screen.lastReport?.canVerify === false && <div className="font-semibold text-destructive">{t('Cannot check approvals')}</div>}</dd>
         <dt className="text-muted-foreground">{t('Approved ads')}</dt><dd>{screen.activeApprovals}</dd>
         <dt className="text-muted-foreground">{t('Playing now')}</dt><dd className="min-w-0 break-words">{screen.online && screen.lastReport?.playingTid ? titles.get(screen.lastReport.playingTid) ?? screen.lastReport.playingTid : '—'}</dd>
@@ -96,7 +126,7 @@ function ScreensPanel({ screens, titles }: { screens: ScreenView[]; titles: Map<
         <tbody>{screens.map((screen) => <tr key={screen.id} className="border-t border-border" data-testid={`screen-row-${screen.id}`}>
           <td className="py-2 pe-3"><div className="font-semibold">{placeName(screen.name, screen.nameAr)}</div><div className="text-[13px] text-muted-foreground">{placeLine([screen.area, screen.areaAr], [screen.venue, screen.venueAr])} · <span dir="ltr" data-no-translate className="font-mono text-[12px]">{screen.id}</span></div></td>
           <td className="pe-3">{screen.ownerOrganizationName}</td>
-          <td className="pe-3">{screen.permitStatus === 'valid' ? <span>{screen.permitRef}<br /><span className="text-[13px] text-muted-foreground">{t('to')} {screen.permitExpiresOn}</span></span> : <span className="font-semibold text-destructive">{screen.permitStatus === 'expired' ? t('Expired') : t('None')}</span>}</td>
+          <td className="pe-3">{screen.permitStatus === 'valid' ? <span>{screen.permitRef}<br /><span className="text-[13px] text-muted-foreground">{t('to')} {ymd(screen.permitExpiresOn)}</span></span> : <PermitGap status={screen.permitStatus} />}</td>
           <td className="pe-3">{screen.liveConnection ? <span className="text-emerald-600">● {t('Live link')}</span> : screen.online ? <span className="text-emerald-600">● {t('Online')}</span> : <span className="text-muted-foreground">○ {screen.lastSeenAt ? tf('Last seen {when}', { when: when(screen.lastSeenAt) }) : t('Never connected')}</span>}
             {screen.lastReport?.canVerify === false && <div className="text-[13px] font-semibold text-destructive">{t('Cannot check approvals')}</div>}</td>
           <td className="pe-3">{screen.activeApprovals}</td>
@@ -261,7 +291,7 @@ function ApprovalsPanel({ approvals, screenNames, canPull, onDone }: { approvals
   return <section className={card}>
     <div className="text-[17px] font-semibold tracking-[-.02em]">{tf('Approvals ({n})', { n: approvals.length })}</div>
     {message && <p className="mt-2 text-[13px]" data-testid="pull-message">{message}</p>}
-    {sorted.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">{t('No approvals yet.')}</p> : <div className="mt-3 space-y-2">{sorted.map((approval) => {
+    {sorted.length === 0 ? <p className="mt-3 text-[14px] text-muted-foreground">{t('No approvals yet.')} {canPull && <Link href="/approvals-queue" className="font-semibold text-primary">{t('See ads waiting for you')}</Link>}</p> : <div className="mt-3 space-y-2">{sorted.map((approval) => {
       const ended = Date.parse(approval.claims.validTo) <= Date.now();
       return <div key={approval.tid} className="rounded-lg border border-border p-3 text-[13px]" data-testid={`approval-${approval.tid}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -297,7 +327,7 @@ function LedgerPanel({ entries, titles, screenNames, canVerify }: { entries: Led
 
   return <section className={card}>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Play record')} <span className="font-normal text-muted-foreground">{violations ? tf('· latest {n}, {v} not allowed', { n: entries.length, v: violations }) : tf('· latest {n}', { n: entries.length })}</span></div>
+      <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Play record')} <span className="font-normal text-muted-foreground">{violations ? tf('· latest {n}, {v} not allowed', { n: entries.length, v: violations }) : entries.length ? tf('· latest {n}', { n: entries.length }) : null}</span></div>
       {canVerify && <button onClick={() => void run()} disabled={busy} className={`${button} border border-border`} data-testid="button-verify-ledger">{busy ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}{t('Check the whole record')}</button>}
     </div>
     {check && <div className={`mt-3 flex items-start gap-2 rounded-lg p-3 text-[13px] ${check.ok ? 'bg-emerald-500/10' : 'bg-destructive/10'}`} data-testid="ledger-check">

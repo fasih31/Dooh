@@ -111,7 +111,7 @@ export function CreativeStudio() {
             )}
           >
             <Plus size={13} />
-            {t("New variant")}
+            {t("New ad version")}
           </button>
           <button
             onClick={() => setView("copilot")}
@@ -125,7 +125,7 @@ export function CreativeStudio() {
             )}
           >
             <Sparkles size={13} />
-            {t("AI copilot")}
+            {t("Ask the AI")}
           </button>
         </div>
       </header>
@@ -134,7 +134,7 @@ export function CreativeStudio() {
         <div className="flex gap-3 rounded-xl border border-amber-600/20 bg-amber-500/10 p-4 text-[13px] text-amber-900 dark:text-amber-200">
           <CircleAlert size={15} />
           {t(
-            "Switch to Campaign Manager, Creative / Designer, or ORKIVA Admin to author and pre-check creative.",
+            "You can look at ad versions here. To make new ones, ask your company's owner to give you access.",
           )}
         </div>
       )}
@@ -205,8 +205,8 @@ function Library({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("Search creative, campaign, or language")}
-            aria-label={t("Search creative, campaign, or language")}
+            placeholder={t("Search by ad name or language")}
+            aria-label={t("Search by ad name or language")}
             className="w-full bg-transparent text-[14px] outline-none"
           />
         </label>
@@ -233,9 +233,9 @@ function Library({
       ) : (
         <div className="rounded-xl border border-dashed border-border py-20 text-center">
           <Palette size={24} className="mx-auto text-muted-foreground" />
-          <div className="mt-3 text-[15px] font-semibold">{t("No creative matches")}</div>
+          <div className="mt-3 text-[15px] font-semibold">{query.trim() ? t("No creative matches") : t("No ad versions yet")}</div>
           <p className="mt-1 px-4 text-[14px] text-muted-foreground">
-            {t("Clear the search, or make a new version of your ad.")}
+            {query.trim() ? t("Clear the search, or make a new version of your ad.") : t("Press New ad version to make one sized for each screen, or Ask the AI for ideas.")}
           </p>
         </div>
       )}

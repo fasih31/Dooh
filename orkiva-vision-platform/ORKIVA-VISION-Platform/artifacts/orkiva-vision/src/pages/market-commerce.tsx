@@ -25,6 +25,13 @@ import { DealRequestsPanel, PricingPageEditor, dealPrefillFor, type DealPrefill 
 const day = (iso: string) => fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB');
 /** A yyyy-mm-dd day (a permit's last day) as people read it: 31 Dec 2027. */
 const ymd = (value?: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? day(`${value}T12:00:00Z`) : value ?? '');
+/** A booking's state in words. A confirmed booking whose last day has passed reads as finished, not booked. */
+const bookingState = (b: { status: string; data: { to: string } }) => (b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? (Date.parse(b.data.to) < Date.now() ? t('Finished') : t('Booked')) : t('Released, not running'));
+/** Current and coming bookings first; finished ones after, folded away so the list stays short. */
+const splitBookings = <B extends { status: string; data: { from: string; to: string } }>(list: B[]) => {
+  const past = (b: B) => b.status !== 'held' && Date.parse(b.data.to) < Date.now();
+  return { now: list.filter((b) => !past(b)).sort((a, b) => Date.parse(a.data.from) - Date.parse(b.data.from)), past: list.filter(past).sort((a, b) => Date.parse(b.data.to) - Date.parse(a.data.to)) };
+};
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : t('Something went wrong'));
 /** A translated sentence with one link or button in it, standing where {slot} is. */
 const withNode = (text: string, node: ReactNode) => { const [before, after = ''] = text.split('{slot}'); return <>{before}{node}{after}</>; };
@@ -231,6 +238,9 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [problem, setProblem] = useState('');
+  // A screen that is listed with a checked permit folds into one line, so a long list stays easy to scan on a phone.
+  const needsWork = !current || row.permitStatus !== 'valid' || Boolean(row.renewalWaiting || row.renewalRefused) || renewSoon(row);
+  const [open, setOpen] = useState(needsWork);
 
   const save = async () => {
     setBusy(true); setProblem(''); setMessage('');
@@ -261,6 +271,14 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
         {!current && <div className="font-semibold text-amber-600">{t("Not listed yet, brands can't book it")}</div>}
       </div>
     </div>
+    {current && <div className="mt-3 flex flex-wrap items-center justify-between gap-2" data-testid={`listing-summary-${row.screenId}`}>
+      <p className="text-[14px] text-muted-foreground">
+        {current.audience?.cpmAed != null ? tf('{price} per 1000 views', { price: aed(current.audience.cpmAed, money) }) : tf('{price} a day', { price: aed(current.dailyAed, money) })}
+        {' · '}{current.paused ? <span className="font-semibold text-amber-600">{t('Not taking new bookings')}</span> : <span className="text-emerald-600">{t('Open for booking')}</span>}
+      </p>
+      <button type="button" className={quiet} aria-expanded={open} onClick={() => setOpen(!open)} data-testid={`listing-toggle-${row.screenId}`}>{open ? t('Close') : t('Edit screen')}</button>
+    </div>}
+    {open && <>
     <fieldset className="mt-3" data-testid={`format-${row.screenId}`}>
       <legend className={label}>{t('What kind of board')}</legend>
       <div className="flex flex-wrap gap-2">
@@ -292,7 +310,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       <label><span className={label}>{t('Latitude')}</span><input className={field} inputMode="decimal" placeholder={row.latitude.toFixed(4)} value={lat} onChange={(e) => setLat(e.target.value)} /></label>
       <label><span className={label}>{t('Longitude')}</span><input className={field} inputMode="decimal" placeholder={row.longitude.toFixed(4)} value={lng} onChange={(e) => setLng(e.target.value)} /></label>
     </div>
-    {country !== 'AE' && <p className="mt-1 text-[13px] text-muted-foreground">{country === 'SA' ? tf('Priced in {currency}, 15% VAT. Local regulator.', { currency: money }) : tf('Priced in {currency}, no VAT. Local regulator.', { currency: money })}</p>}
+    {country !== 'AE' && <p className="mt-1 text-[13px] text-muted-foreground">{country === 'SA' ? tf("Priced in {currency}, 15% VAT. That country's government office checks its permit.", { currency: money }) : tf("Priced in {currency}, no VAT. That country's government office checks its permit.", { currency: money })}</p>}
     <details className="mt-3 rounded-lg border border-border p-3" open={!current}>
       <summary className="cursor-pointer text-[14px] font-semibold">{t('Where it is and what it is')}</summary>
       <p className="mt-1 text-[13px] text-muted-foreground">{t("Skip what you don't know.")}</p>
@@ -328,6 +346,8 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       <button className={primary} disabled={busy || (priceBy === 'day' ? !dailyAed : !cpm)} onClick={save}>{busy ? t('Saving…') : current ? t('Save') : t('List this screen')}</button>
       <Link href="/pricing-ai" className={quiet}>{t('Suggest a price with AI')}</Link>
     </div>
+    </>}
+    {!open && message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
   </div>;
 }
 
@@ -463,7 +483,9 @@ export function ListingsPage() {
   const data = useLoad(() => listListings().then((r) => r.screens));
   const { session } = useWorkspace();
   const canAdd = session?.portal === 'publisher' || session?.portal === 'compliance';
-  return <Page testId="listings" title={t('Your screens')} intro={t('Add screens, set a price, add the permit.')}>
+  // The ORKIVA team opens this page as "Listings" from its menu and sees every owner's screens.
+  const team = session?.portal === 'admin';
+  return <Page testId="listings" title={team ? t('Listings') : t('Your screens')} intro={team ? t("Every owner's screens, their prices and permits.") : t('Add screens, set a price, add the permit.')}>
     <Problem text={data.error} onRetry={data.refresh} />
     <GetHelpLink topic="screens" label="Stuck adding a screen or a permit? Get help" />
     {canAdd && data.data && <div className="flex flex-wrap items-start gap-2 [&>.rounded-xl]:min-w-0 [&>.rounded-xl]:basis-full">
@@ -664,12 +686,24 @@ export function BillingPage() {
       </div>
       <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Your bookings')}</h2>
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>{t('No bookings yet.')} <Link href="/market-map" className="font-semibold text-primary">{t('Pick screens on the map')}</Link>.</div> :
-        <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th><th className="p-3 text-end">{t('Before VAT')}</th></tr></thead><tbody>
-          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.title}</td><td data-label={t('Dates')} className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td data-label={t('Screens')} className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
-            <td data-label={t('State')} className="p-3">{b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? t('Booked') : t('Released, not running')}</td><td data-label={t('Before VAT')} className="p-3 text-end">{aed(b.data.subtotalAed, b.data.currency)}</td></tr>)}
-        </tbody></table></div>}
+        <BookingGroups list={bookings.data} render={(rows) => <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th><th className="p-3 text-end">{t('Before VAT')}</th></tr></thead><tbody>
+          {rows.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.title}</td><td data-label={t('Dates')} className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td data-label={t('Screens')} className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
+            <td data-label={t('State')} className="p-3">{bookingState(b)}</td><td data-label={t('Before VAT')} className="p-3 text-end">{aed(b.data.subtotalAed, b.data.currency)}</td></tr>)}
+        </tbody></table></div>} />}
     </>}
   </Page>;
+}
+
+/** Current and coming bookings in view; finished ones behind one tap. */
+function BookingGroups<B extends { id: string; status: string; data: { from: string; to: string } }>({ list, render }: { list: B[]; render: (rows: B[]) => ReactNode }) {
+  const { now, past } = splitBookings(list);
+  return <div className="space-y-3">
+    {now.length ? render(now) : <div className={card}>{t('Nothing booked right now or coming up.')}</div>}
+    {past.length > 0 && <details className="group" data-testid="past-bookings">
+      <summary className={`${quiet} cursor-pointer list-none`}>{tf('Finished bookings ({n})', { n: past.length })}</summary>
+      <div className="mt-3">{render(past)}</div>
+    </details>}
+  </div>;
 }
 
 // ------------------------------------------------------------------ owners: earnings and payouts
@@ -700,7 +734,6 @@ export function EarningsPage() {
   return <Page testId="earnings" title={t('Bookings and earnings')} intro={t('Bookings, earnings and payouts.')}>
     <Problem text={data.error || bookings.error} />
     <GetHelpLink topic="payout" label="Questions about earnings or a payout? Get help" />
-    <CompanyCheckCard />
     {!data.data || !totals ? (data.error ? null : <Loading />) : <>
       {currencies.length > 1 && <div className="flex flex-wrap gap-1.5" data-testid="earnings-currency">{currencies.map((c) => <button key={c} type="button" onClick={() => setPicked(c)}
         className={`rounded-full border px-3 py-1 text-[14px] font-medium ${c === currency ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>{c}</button>)}</div>}
@@ -710,9 +743,11 @@ export function EarningsPage() {
         <Stat name={t('Paid out to you')} value={aed(totals.paidOutAed, currency)} />
         <Stat name={t('Ready to pay out')} value={aed(totals.availableAed, currency)} tone={totals.availableAed > 0 ? 'good' : undefined} />
       </div>
+      {/* The company check only matters for payouts, so it sits beside the payout box instead of above the figures. */}
+      <CompanyCheckCard />
       <div className={card}>
         <b id={`${uid}-payout`} className="text-[14px]">{t('Ask for a payout')}</b>
-        <p className="mt-1 text-[14px] text-muted-foreground">{t('Empty means everything ready.')}</p>
+        <p className="mt-1 text-[14px] text-muted-foreground">{t('Leave the amount empty to ask for everything that is ready.')}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <input aria-labelledby={`${uid}-payout`} className={`${field} sm:max-w-[220px]`} inputMode="decimal" placeholder={aed(totals.availableAed, currency)} value={amount} onChange={(e) => setAmount(e.target.value)} />
           <button className={primary} disabled={busy || totals.availableAed <= 0} onClick={ask}>{busy ? t('Sending…') : t('Ask for payout')}</button>
@@ -732,10 +767,10 @@ export function EarningsPage() {
         </tbody></table></div>}
       <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Bookings on your screens')}</h2>
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>{t('No bookings yet.')} <Link href="/listings" className="font-semibold text-primary">{t('Check your prices and slots')}</Link>.</div> :
-        <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Brand')}</th><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th></tr></thead><tbody>
-          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.brandName}</td><td data-label={t('Ad')} className="p-3">{b.data.title}</td><td data-label={t('Dates')} className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td data-label={t('Screens')} className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
-            <td data-label={t('State')} className="p-3">{b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? t('Booked') : t('Released, not running')}</td></tr>)}
-        </tbody></table></div>}
+        <BookingGroups list={bookings.data} render={(rows) => <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Brand')}</th><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th></tr></thead><tbody>
+          {rows.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.brandName}</td><td data-label={t('Ad')} className="p-3">{b.data.title}</td><td data-label={t('Dates')} className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td data-label={t('Screens')} className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
+            <td data-label={t('State')} className="p-3">{bookingState(b)}</td></tr>)}
+        </tbody></table></div>} />}
     </>}
   </Page>;
 }
