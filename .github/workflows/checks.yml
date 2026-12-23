@@ -225,7 +225,7 @@ jobs:
           demo_result=1
           if [ "$demo_ready" = true ]; then
             demo_result=0
-            fixture ORKIVA_DEMO_PASSWORD="$demo_pass" ORKIVA_DEMO_API_URL=http://127.0.0.1:5001 ORKIVA_REQUIRE_DATABASE=true "$node_bin" --import "$shim" scripts/verify-orkiva-demo-runtime.mjs || demo_result=$?
+            fixture ORKIVA_DEMO_PASSWORD="$demo_pass" ORKIVA_DEMO_API_URL=http://127.0.0.1:5001 ORKIVA_REQUIRE_DATABASE=true ORKIVA_CI_READ_LOAD=true "$node_bin" --import "$shim" scripts/verify-orkiva-demo-runtime.mjs || demo_result=$?
           else
             echo "Demo API did not become ready"
             tail -c 8000 "$demo_log"

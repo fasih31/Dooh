@@ -1,3 +1,4 @@
+import { runReadLoadSample } from "./verify-orkiva-read-load.mjs";
 const baseUrl = (process.env.ORKIVA_DEMO_API_URL ?? "http://127.0.0.1:5001").replace(/\/$/, "");
 const password = process.env.ORKIVA_DEMO_PASSWORD;
 const requireDatabase = process.env.ORKIVA_REQUIRE_DATABASE !== "false";
@@ -196,6 +197,12 @@ for (const [email, expectedStatus, expectedCode] of [
   });
   const result = await json(response);
   check(email + " credit note authorization", response.status === expectedStatus && result.code === expectedCode, `HTTP ${response.status}; code=${result.code ?? "missing"}`);
+}
+
+// An explicitly opted-in CI-only read sample; no extra sessions, no writes or external target.
+if (process.env.ORKIVA_CI_READ_LOAD === "true") {
+  const result = await runReadLoadSample({ baseUrl, requireDatabase, sessions, accounts, request });
+  check("Bounded localhost read-load and tenancy sample", result.passed, result.summary);
 }
 
 const failed = checks.filter((item) => !item.passed);
