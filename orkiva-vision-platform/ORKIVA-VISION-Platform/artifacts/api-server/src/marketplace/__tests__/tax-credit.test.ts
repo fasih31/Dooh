@@ -180,3 +180,13 @@ test("a Saudi credit note stays a ZATCA invoice document with type 381 and its o
   assert.match(file.xml, /<cac:InvoiceLine>/);
   assert.equal((await verifyChain(team, "SA")).ok, true);
 });
+
+
+test("support staff cannot issue a credit note; only designated finance/admin may reach invoice validation", async () => {
+  const support = session({sub:"synthetic-support", role:"Support Agent", portal:"operations", organizationId:"org-orkiva", organizationName:"ORKIVA"});
+  const finance = session({sub:"synthetic-finance", role:"ORKIVA Finance Admin", portal:"finance", organizationId:"org-orkiva", organizationName:"ORKIVA"});
+  const missing = "synthetic-credit-note-probe";
+  const input = {totalAed:1, reason:"No financial write"};
+  await assert.rejects(issueCreditNote(support,missing,input), (error: {code?:string}) => error.code === "ROLE_FORBIDDEN");
+  await assert.rejects(issueCreditNote(finance,missing,input), (error: {code?:string}) => error.code === "INVOICE_NOT_FOUND");
+});
