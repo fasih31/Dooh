@@ -1,6 +1,7 @@
 import { getWorkspaceRequestHeaders } from './workspace-context';
 import { placeName, rememberPlacesIn } from './place-names';
 import { apiUrl } from './api-url';
+import { countries as placeCountries, countryNameEn, currencyOfCountry, onCountriesChange } from './countries';
 import { fmtDateTime } from './dates';
 import { siteLang, t, tf } from './site-lang';
 
@@ -489,14 +490,19 @@ export function moneyTotal(rows: Array<{ amount: number; currency?: string }>): 
 }
 export const vatLabel = (rate: number | undefined) => `VAT ${Math.round((rate ?? 0.05) * 1000) / 10}%`;
 
-export type Country = 'AE' | 'SA' | 'QA';
-export const COUNTRIES: Array<{ code: Country; name: string; currency: string }> = [
-  { code: 'AE', name: 'United Arab Emirates', currency: 'AED' },
-  { code: 'SA', name: 'Saudi Arabia', currency: 'SAR' },
-  { code: 'QA', name: 'Qatar', currency: 'QAR' },
-];
-export const currencyOf = (country: Country | undefined) => COUNTRIES.find((c) => c.code === country)?.currency ?? 'AED';
-export const countryName = (country: Country | undefined) => COUNTRIES.find((c) => c.code === country)?.name ?? 'United Arab Emirates';
+/** A country code: AE, SA, QA, or one the ORKIVA Super Admin onboarded later (lib/countries). */
+export type Country = string;
+/**
+ * The countries forms offer, in order: the live ones, and pilot ones for the ORKIVA team. Kept in
+ * step with lib/countries (filled in place when the server's list arrives), so a select built from
+ * it offers only countries open today.
+ */
+export const COUNTRIES: Array<{ code: Country; name: string; currency: string }> = [];
+const fillCountries = () => { COUNTRIES.splice(0, COUNTRIES.length, ...placeCountries().map((c) => ({ code: c.code, name: c.nameEn, currency: c.currency }))); };
+fillCountries();
+onCountriesChange(fillCountries);
+export const currencyOf = (country: Country | undefined) => currencyOfCountry(country);
+export const countryName = (country: Country | undefined) => (country ? countryNameEn(country) : 'United Arab Emirates');
 export type RegulatorOffice = { organizationId: string; name: string; countries: Country[] };
 export const listRegulators = () => request<{ countries: Array<{ code: Country; name: string; currency: string; vatPercent: number }>; offices: RegulatorOffice[] }>('/api/market/regulators');
 export const saveRegulatorCountries = (organizationId: string, countries: Country[]) => put<{ offices: RegulatorOffice[] }>(`/api/market/regulators/${encodeURIComponent(organizationId)}`, { countries });
@@ -579,17 +585,17 @@ export function saveBlob(url: string, name: string) {
 // Company checks: the trade licence or commercial registration, checked once before ads or payouts.
 export type CompanyCheckStatus = 'missing' | 'waiting' | 'verified' | 'refused' | 'expired';
 export type CompanyCheck = {
-  kind: 'brand' | 'owner'; organizationName: string; legalName: string; country: Country; number: string; authority: string; expiresOn: string;
+  kind: 'brand' | 'owner'; organizationName: string; legalName: string; country: Country; number: string; taxNumber?: string; authority: string; expiresOn: string;
   file: { name: string; mimeType: string; size: number; uploadedAt: string };
   checks: Array<{ name: string; passed: boolean; blocking: boolean; detail: string }>;
   sentBy: { name: string; at: string }; decision?: { by: string; at: string; note: string };
 };
-export type CompanyDocuments = Record<Country, { document: string; numberHint: string; authorities: string[] }>;
+export type CompanyDocuments = Record<Country, { document: string; numberHint: string; authorities: string[]; taxIdLabel?: string; taxIdHint?: string }>;
 export type MyCompanyCheck = { status: CompanyCheckStatus; check: CompanyCheck | null; updatedAt: string | null; kind: 'brand' | 'owner'; required: boolean; documents: CompanyDocuments };
 export type CompanyCheckRow = { organizationId: string; status: CompanyCheckStatus; check: CompanyCheck; updatedAt: string };
 export type CompanyCheckSettings = { brandsBeforeAd: boolean; ownersBeforePayout: boolean; updatedBy?: { name: string; at: string } };
 export const myCompanyCheck = () => request<MyCompanyCheck>('/api/market/company-check');
-export const sendCompanyCheck = (input: { country: Country; legalName: string; number: string; authority: string; expiresOn: string; file: { name: string; mimeType: string; dataBase64: string } }) =>
+export const sendCompanyCheck = (input: { country: Country; legalName: string; number: string; taxNumber?: string; authority: string; expiresOn: string; file: { name: string; mimeType: string; dataBase64: string } }) =>
   put<{ status: CompanyCheckStatus; check: CompanyCheck }>('/api/market/company-check', input);
 /** Suggests the number, expiry, name and issuer from a picked document, read on the platform. Nothing is saved. */
 export const readCompanyDocument = (input: { country: Country; file: { name: string; mimeType: string; dataBase64: string } }) =>

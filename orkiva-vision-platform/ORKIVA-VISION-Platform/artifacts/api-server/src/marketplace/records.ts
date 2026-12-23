@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { databaseConfigured, getPool } from "@workspace/db";
 
 /**
@@ -6,7 +7,7 @@ import { databaseConfigured, getPool } from "@workspace/db";
  * set, otherwise memory, like the rest of the platform.
  */
 
-export type RecordKind = "submission" | "alert" | "support" | "listing" | "booking" | "invoice" | "payout" | "setting" | "partner" | "study" | "audience" | "partner-order" | "identity-link" | "install" | "link" | "credit_note" | "company_check" | "screen_block" | "refund_request" | "screen_media" | "workflow" | "workflow_run" | "workflow_step" | "guardrail" | "guardrail_log" | "deal_request";
+export type RecordKind = "submission" | "alert" | "support" | "listing" | "booking" | "invoice" | "payout" | "setting" | "partner" | "study" | "audience" | "partner-order" | "identity-link" | "install" | "link" | "credit_note" | "company_check" | "screen_block" | "refund_request" | "screen_media" | "workflow" | "workflow_run" | "workflow_step" | "guardrail" | "guardrail_log" | "deal_request" | "idempotency";
 
 export type StoredRecord<T> = {
   kind: RecordKind;
@@ -156,6 +157,28 @@ const localQueues = new Map<string, Promise<unknown>>();
  * Inside one server a queue does it; across servers a Postgres advisory lock
  * does. The local queue comes first so waiters don't tie up database connections.
  */
+// Each lock holder keeps one pool connection for the advisory lock while its work borrows another.
+// Without a cap, as many holders as the pool has connections take them all and every one of them
+// waits for a connection that never frees up (VIS-03). So at most half of the pool, less a reserve
+// for ordinary requests, may hold a lock at once; the rest queue here without taking a connection.
+// A lock taken inside another lock's work does not take a second slot, so nesting cannot deadlock.
+const lockDepth = new AsyncLocalStorage<number>();
+let lockHolders = 0;
+const lockSlotWaiters: Array<() => void> = [];
+function lockSlots(): number {
+  const configured = (getPool() as unknown as { options?: { max?: number } }).options?.max ?? Number(process.env.DB_POOL_MAX ?? "10");
+  const max = Number.isFinite(configured) && configured > 0 ? configured : 10;
+  return Math.max(1, Math.floor((Math.max(2, max) - 2) / 2));
+}
+function takeLockSlot(): Promise<void> {
+  if (lockHolders < lockSlots()) { lockHolders++; return Promise.resolve(); }
+  return new Promise<void>((resolve) => { lockSlotWaiters.push(resolve); });
+}
+function releaseLockSlot(): void {
+  const next = lockSlotWaiters.shift();
+  if (next) next(); else lockHolders = Math.max(0, lockHolders - 1);
+}
+
 export async function withLock<T>(key: string, work: () => Promise<T>): Promise<T> {
   const before = localQueues.get(key) ?? Promise.resolve();
   let release!: () => void;
@@ -165,11 +188,15 @@ export async function withLock<T>(key: string, work: () => Promise<T>): Promise<
   await before.catch(() => undefined);
   try {
     if (!databaseConfigured()) return await work();
-    const client = await getPool().connect();
+    const depth = lockDepth.getStore() ?? 0;
+    if (depth === 0) await takeLockSlot();
     try {
-      await client.query("select pg_advisory_lock(hashtext($1))", [`orkiva:${key}`]);
-      try { return await work(); } finally { await client.query("select pg_advisory_unlock(hashtext($1))", [`orkiva:${key}`]).catch(() => undefined); }
-    } finally { client.release(); }
+      const client = await getPool().connect();
+      try {
+        await client.query("select pg_advisory_lock(hashtext($1))", [`orkiva:${key}`]);
+        try { return await lockDepth.run(depth + 1, work); } finally { await client.query("select pg_advisory_unlock(hashtext($1))", [`orkiva:${key}`]).catch(() => undefined); }
+      } finally { client.release(); }
+    } finally { if (depth === 0) releaseLockSlot(); }
   } finally {
     release();
     if (localQueues.get(key) === chained) localQueues.delete(key);

@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl';
-import { mapStyle } from '@/lib/map-style';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, X } from 'lucide-react';
 import { Link } from 'wouter';
 import { aed, audiencePackages, audienceWords, describeScreen, marketMap, NEARBY, views, type MapScreen } from '@/lib/market-client';
-import { card, Loading, Page, Problem, primary, quiet, useLoad } from '@/pages/market';
+import { Loading, Page, Problem, primary, quiet, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
-import { placeLine, placeName } from '@/lib/place-names';
-import { ScreenFilters, useScreenFilters } from '@/components/screen-filters';
-import { applyFilters, cityFor, cityWords, EMPTY_FILTERS, faceArea, type FilterItem } from '@/lib/screen-filters';
+import { placeLine, placeList, placeName } from '@/lib/place-names';
+import { NoResults, ScreenFilters, useScreenFilters } from '@/components/screen-filters';
+import { CompactCard, CompactSkeleton, DetailDialog, ScreenResults, useSplit } from '@/components/screen-results';
+import { ScreenScene } from '@/components/motion';
+import { apiUrl } from '@/lib/api-url';
+import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from '@/lib/screen-filters';
+
+const ScreenResultsMap = lazy(() => import('@/components/screen-results-map'));
 import { useBusyOnDates } from '@/lib/screen-filter-dates';
 
 const NEAR_WORDS: Record<string, string> = Object.fromEntries(NEARBY);
@@ -18,7 +20,7 @@ const NEAR_WORDS: Record<string, string> = Object.fromEntries(NEARBY);
 function filterItem(s: MapScreen, rank: number): FilterItem {
   const city = cityFor({ area: s.area, name: s.name, latitude: s.latitude, longitude: s.longitude });
   return {
-    id: s.id, rank, country: s.country ?? 'AE', city, area: s.area, areaAr: s.areaAr, type: s.venue || undefined,
+    id: s.id, rank, name: placeName(s.name, s.nameAr), lat: s.latitude, lng: s.longitude, country: s.country ?? 'AE', city, area: s.area, areaAr: s.areaAr, type: s.venue || undefined,
     search: [s.name, s.nameAr, s.area, s.areaAr, s.venue, s.venueAr, s.owner, s.details?.building, s.details?.street, s.details?.addressAr, ...cityWords(city)],
     nearby: s.details?.nearby, price: s.dailyAed, currency: s.currency ?? 'AED', shape: s.details?.orientation ?? null, format: s.details?.format ?? 'digital',
     areaM2: faceArea(s.details?.widthM, s.details?.heightM), freeSlots: s.freeSlots, people: s.dailyViews,
@@ -52,19 +54,14 @@ export function MarketMapPage() {
   const data = useLoad(() => marketMap());
   const brand = data.data?.space === 'brands';
   const packages = useLoad(() => (brand ? audiencePackages() : Promise.resolve([])), [brand]);
-  const [filters, setFilters] = useScreenFilters();
+  // Filters picked on the public marketplace or Book screens come along here.
+  const [filters, setFilters] = useScreenFilters({ carry: true });
   const [selectedId, setSelectedId] = useState('');
-  const listRef = useRef<HTMLElement | null>(null);
-  const [mapError, setMapError] = useState('');
-  const node = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<MapLibreMap | null>(null);
-  const markers = useRef<Marker[]>([]);
-
-  useEffect(() => {
-    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setSelectedId(''); };
-    window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
-  }, []);
+  const [hoverId, setHoverId] = useState('');
+  const [detailId, setDetailId] = useState('');
+  const [mode, setMode] = useState<'list' | 'map'>('list');
+  const split = useSplit();
+  const listRef = useRef<HTMLDivElement | null>(null);
   const all = useMemo(() => data.data?.screens ?? [], [data.data]);
   // Recommended: for brands the screens with the most free slots and people first; for everyone else their own screens first.
   const items = useMemo(() => {
@@ -75,143 +72,115 @@ export function MarketMapPage() {
   const dates = useBusyOnDates(useMemo(() => all.map((s) => ({ id: s.id, name: s.name, country: s.country ?? 'AE' })), [all]), filters.from, filters.to, brand);
   const packageList = useMemo(() => (packages.data ?? []).filter((p) => p.screens.some((id) => all.some((s) => s.id === id))), [packages.data, all]);
   const packageMap = useMemo(() => new Map(packageList.map((p) => [p.id, p.screens])), [packageList]);
+  const ctx = useMemo(() => ({ busy: dates.busy, packages: packageMap }), [dates.busy, packageMap]);
   const screens = useMemo(() => {
     const byId = new Map(all.map((s) => [s.id, s]));
-    return applyFilters(items, filters, { busy: dates.busy, packages: packageMap }).map((item) => byId.get(item.id)!);
-  }, [all, items, filters, dates.busy, packageMap]);
+    return applyFilters(items, filters, ctx).map((item) => byId.get(item.id)!);
+  }, [all, items, filters, ctx]);
   const selected = screens.find((s) => s.id === selectedId) ?? null;
-  // A picked screen that the filters now hide is let go, so the map fits what is shown.
+  const detail = all.find((s) => s.id === detailId) ?? null;
+  const fitKey = JSON.stringify({ ...filters, box: '', sort: '' }) + (dates.busy ? dates.busy.size : '');
+  // A picked screen that the filters now hide is let go.
   useEffect(() => { if (selectedId && !screens.some((s) => s.id === selectedId)) setSelectedId(''); }, [screens, selectedId]);
-  // A pin picked on a wide screen brings its card into view in the list beside the map.
   useEffect(() => {
-    if (!selectedId || window.innerWidth < 1024) return;
-    listRef.current?.querySelector(`[data-screen-id="${CSS.escape(selectedId)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [selectedId]);
-
-  useEffect(() => {
-    if (!node.current || mapRef.current || !data.data) return;
-    let map: MapLibreMap;
-    try {
-      // The page's own language for the map's buttons and credit line, and its colours in dark mode.
-      const style = mapStyle(document.documentElement.classList.contains('dark'));
-      if (typeof style === 'object') for (const source of Object.values(style.sources)) if ('attribution' in source && source.attribution) source.attribution = t(source.attribution);
-      map = new maplibregl.Map({
-        container: node.current,
-        style,
-        center: [55.27, 25.2], zoom: 9.5, attributionControl: false,
-        locale: {
-          'NavigationControl.ZoomIn': t('Zoom in'), 'NavigationControl.ZoomOut': t('Zoom out'),
-          'AttributionControl.ToggleAttribution': t('Show map credits'), 'Map.Title': t('Map of the screens'),
-        },
-      });
-    } catch {
-      // Some browsers and older phones can't draw the map (no WebGL). The list beside it still works.
-      setMapError(t("This browser can't draw the map, so pick a screen from the list."));
-      return;
-    }
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
-    // Start with the credits folded to their small button; a tap opens them.
-    map.once('load', () => { const credits = node.current?.querySelector('.maplibregl-ctrl-attrib'); credits?.classList.remove('maplibregl-compact-show'); credits?.removeAttribute('open'); });
-    map.on('error', () => setMapError(t('The map pictures could not load right now. The list of screens still works.')));
-    mapRef.current = map;
-    return () => { markers.current.forEach((m) => m.remove()); markers.current = []; map.remove(); mapRef.current = null; };
-  }, [data.data]);
-
-  // Pins too close to tell apart at this zoom share one pin with their count; picking it zooms in on them.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const draw = () => {
-      markers.current.forEach((m) => m.remove());
-      const groups: Array<{ x: number; y: number; items: MapScreen[] }> = [];
-      for (const screen of screens) {
-        const point = map.project([screen.longitude, screen.latitude]);
-        const near = map.getZoom() < 16 ? groups.find((g) => Math.hypot(g.x - point.x, g.y - point.y) < 34) : undefined;
-        if (near) near.items.push(screen);
-        else groups.push({ x: point.x, y: point.y, items: [screen] });
-      }
-      markers.current = groups.map(({ items }) => {
-        const first = items[0]!;
-        const many = items.length > 1;
-        const picked = items.some((s) => s.id === selectedId);
-        const dot = document.createElement('button');
-        dot.type = 'button';
-        dot.setAttribute('aria-label', many ? tf('{n} screens here. Zoom in to see them', { n: items.length }) : placeName(first.name, first.nameAr));
-        // A 46px tap area around the small coloured dot, so the pin is easy to hit on a phone.
-        dot.style.cssText = 'width:46px;height:46px;display:grid;place-items:center;padding:0;border:0;background:transparent;cursor:pointer';
-        const pin = document.createElement('span');
-        if (many) {
-          pin.textContent = String(items.length);
-          pin.style.cssText = `min-width:${picked ? 32 : 28}px;height:${picked ? 32 : 28}px;padding:0 6px;display:grid;place-items:center;border-radius:999px;border:3px solid white;box-shadow:0 1px 6px rgba(0,0,0,.35);background:#0b0d18;color:white;font:700 13px/1 var(--app-font-sans, sans-serif)`;
-        } else {
-          const size = picked ? 22 : 16;
-          pin.style.cssText = `width:${size}px;height:${size}px;border-radius:999px;border:3px solid white;box-shadow:0 1px 6px rgba(0,0,0,.35);background:${colour(first)}`;
-        }
-        dot.appendChild(pin);
-        dot.addEventListener('click', () => {
-          if (!many) { setSelectedId(first.id); return; }
-          const bounds = new maplibregl.LngLatBounds();
-          items.forEach((s) => bounds.extend([s.longitude, s.latitude]));
-          map.fitBounds(bounds, { padding: 70, maxZoom: Math.max(map.getZoom() + 2, 16), duration: 600 });
-        });
-        const lng = items.reduce((sum, s) => sum + s.longitude, 0) / items.length;
-        const lat = items.reduce((sum, s) => sum + s.latitude, 0) / items.length;
-        return new maplibregl.Marker({ element: dot }).setLngLat(many ? [lng, lat] : [first.longitude, first.latitude]).addTo(map);
-      });
-    };
-    if (screens.length && !selectedId) {
-      const bounds = new maplibregl.LngLatBounds();
-      screens.forEach((s) => bounds.extend([s.longitude, s.latitude]));
-      map.fitBounds(bounds, { padding: 60, maxZoom: 13, duration: 0 });
-    }
-    draw();
-    map.on('zoomend', draw);
-    return () => { map.off('zoomend', draw); };
-  }, [screens, selectedId]);
-
-  const focus = (screen: MapScreen) => {
-    setSelectedId(screen.id);
-    mapRef.current?.flyTo({ center: [screen.longitude, screen.latitude], zoom: 14 });
-    // On a phone the map sits above the list: bring it into view so the picked screen is seen.
-    if (window.innerWidth < 1024) node.current?.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape' && !detailId) setSelectedId(''); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [detailId]);
+  // A pin picked beside the list brings its card into view.
+  const pickPin = (id: string) => {
+    setSelectedId(id);
+    if (!split) return;
+    const row = listRef.current?.querySelector<HTMLElement>(`[data-screen-id="${CSS.escape(id)}"]`);
+    if (!row) return;
+    const stick = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-stick')) || 0;
+    const box = row.getBoundingClientRect();
+    if (box.top < stick + 8 || box.bottom > window.innerHeight - 8) window.scrollTo({ top: window.scrollY + box.top - stick - 16, behavior: 'smooth' });
   };
+  const media = (s: MapScreen) => { const photo = (s as MapScreen & { photos?: string[] }).photos?.[0]; return photo ? <img src={apiUrl(photo)} alt="" loading="lazy" decoding="async" /> : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={false} />; };
+  const actionsFor = (s: MapScreen) => <>
+    {brand && s.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(s.id)}`} className="sfc-book" data-testid={`map-book-${s.id}`}>{t('Book')}</Link>}
+    {s.mine && <Link href="/listings" className="sfc-book is-quiet">{t('Edit')}</Link>}
+  </>;
+
+  const list = (
+    <div ref={listRef}>
+      {!data.data && !data.error && <div className="sfl-list" aria-hidden>{[0, 1, 2].map((i) => <CompactSkeleton key={i} />)}</div>}
+      {data.data && all.length === 0 && <p className="text-[14px] text-muted-foreground">{brand ? t('No screens are open for booking yet.') : t('No screens here yet.')}</p>}
+      {all.length > 0 && screens.length === 0 && <NoResults items={items} state={filters} onChange={setFilters} ctx={ctx} total={all.length} />}
+      {screens.length > 0 && <ul className="sfl-list" aria-label={t('Screens on the map')} data-testid="market-map-list">
+        {screens.map((s) => {
+          const name = placeName(s.name, s.nameAr);
+          return <li key={s.id}>
+            <CompactCard screenId={s.id} testId={`map-screen-${s.id}`} name={name} active={s.id === selectedId || s.id === hoverId} onHover={(on) => setHoverId(on ? s.id : '')} onSelect={split ? () => setSelectedId(s.id) : undefined}
+              onDetails={() => setDetailId(s.id)} detailsLabel={tf('See details of {name}', { name })} media={media(s)}
+              flag={brand && s.bookable ? undefined : <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: colour(s) }} aria-hidden />{s.mine ? t('yours') : stateShort(s)}</span>}
+              place={placeList([placeName(s.area, s.areaAr), t(s.venue)])}
+              facts={[
+                <>{tf('About {n} people a day (estimate)', { n: views(s.dailyViews) })}</>,
+                <b>{stateText(s)}</b>,
+              ]}
+              price={s.dailyAed !== null ? <>{aed(s.dailyAed, s.currency)} <small>{t('a day')}</small></> : undefined}
+              actions={<>
+                                {actionsFor(s)}
+              </>} />
+          </li>;
+        })}
+      </ul>}
+    </div>
+  );
+
+  const map = <>
+    <Suspense fallback={<div className="sfl-off">{t('Loading the map')}</div>}>
+      <ScreenResultsMap sites={screens.map((s) => ({ id: s.id, name: placeName(s.name, s.nameAr), latitude: s.latitude, longitude: s.longitude, colour: colour(s) }))}
+        selectedId={selectedId} hoverId={hoverId} onSelect={pickPin} onArea={(box) => setFilters((now) => ({ ...now, box }))} fitKey={fitKey}
+        label={t('Map of the screens')} dark={typeof document !== 'undefined' && document.documentElement.classList.contains('dark')} />
+    </Suspense>
+    {selected && <div className="sfl-mapcard" key={selected.id}>
+      <CompactCard screenId={selected.id} name={placeName(selected.name, selected.nameAr)} active media={media(selected)}
+        onDetails={() => setDetailId(selected.id)} detailsLabel={tf('See details of {name}', { name: placeName(selected.name, selected.nameAr) })}
+        place={placeList([placeName(selected.area, selected.areaAr), t(selected.venue)])} facts={[<b>{stateText(selected)}</b>]}
+        price={selected.dailyAed !== null ? <>{aed(selected.dailyAed, selected.currency)} <small>{t('a day')}</small></> : undefined}
+        actions={<>
+          <button type="button" className="sfc-pin" onClick={() => setSelectedId('')} aria-label={t('Close')} data-testid="button-close-map-screen"><X size={17} aria-hidden /></button>
+          {actionsFor(selected)}
+        </>} />
+    </div>}
+  </>;
 
   return <Page testId="market-map" title={t('Screen map')} intro={brand ? t('Every screen you can book today, with its price per day and free slots. Pick one to send an ad to it.') : t('Every screen, where it is and how it is doing. Green is open for bookings, amber is offline, red has a permit or booking problem.')}>
     <Problem text={data.error} />
-    {mapError && <p className="text-[14px] text-muted-foreground">{mapError}</p>}
-    {data.data && all.length > 0 && <ScreenFilters items={items} state={filters} onChange={(next) => { setFilters(next); setSelectedId(''); }} resultCount={screens.length}
-      features={{ price: true, free: 'today', dates: brand, near: true }} packages={packageList} nearWords={NEAR_WORDS} datesNote={dates.note} testIds={{ root: 'market-map-filters', country: 'select-country-map' }} />}
-    {!data.data ? (data.error ? null : <Loading />) : <div className={`${card} grid gap-0 overflow-hidden p-0 lg:grid-cols-[340px_1fr]`}>
-      <aside ref={listRef} className="order-2 space-y-2 lg:max-h-[620px] lg:overflow-y-auto border-t border-border p-4 lg:order-1 lg:border-e lg:border-t-0" aria-label={t('Screens on the map')} data-testid="market-map-list">
-        {all.length === 0 && <p className="text-[14px] text-muted-foreground">{brand ? t('No screens are open for booking yet.') : t('No screens here yet.')}</p>}
-        {all.length > 0 && screens.length === 0 && <div className="space-y-2 text-[14px] text-muted-foreground"><p>{t('No screens match these filters.')}</p>
-          <button type="button" className={quiet} onClick={() => setFilters({ ...EMPTY_FILTERS, sort: filters.sort })}>{t('Clear filters')}</button></div>}
-        {screens.map((s) => <button key={s.id} type="button" data-screen-id={s.id} aria-pressed={s.id === selectedId} onClick={() => focus(s)} className={`w-full rounded-lg border p-3 text-start text-[14px] ${s.id === selectedId ? 'border-primary/50 bg-primary/5' : 'border-border'}`}>
-          <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colour(s) }} /><b className="min-w-0 break-words">{placeName(s.name, s.nameAr)}</b></div>
-          <div className="mt-1 text-muted-foreground">{placeLine([s.area, s.areaAr], [s.venue, s.venueAr])}{s.mine ? ` · ${t('yours')}` : ''}</div>
-          <div className="mt-1">{s.dailyAed !== null ? `${tf('{price} a day', { price: aed(s.dailyAed, s.currency) })} · ` : ''}{stateText(s)}</div>
-          <div className="mt-1 text-muted-foreground">{tf('About {n} people a day (estimate)', { n: views(s.dailyViews) })}{s.cpmAed !== null ? ` · ${tf('{price} per 1000 views', { price: aed(s.cpmAed, s.currency) })}` : ''}</div>
-        </button>)}
-      </aside>
-      {/* With no map (the browser can't draw one), the box shrinks to just the picked screen's card. */}
-      <div className={mapError ? `order-1 scroll-mt-16 lg:order-2 ${selected ? 'p-4' : 'hidden lg:block'}` : 'relative order-1 h-[55vh] scroll-mt-16 min-h-[320px] lg:order-2 lg:h-auto lg:min-h-[560px]'}>
-        <div ref={node} className={mapError ? 'hidden' : 'absolute inset-0'} style={mapError ? undefined : { position: 'absolute', inset: 0 }} />
-        {selected && <div className={mapError ? 'rounded-xl border border-border bg-card p-4 text-[14px]' : 'absolute bottom-3 start-3 end-3 max-h-[70%] overflow-y-auto rounded-xl bg-card/95 p-4 text-[14px] shadow-lg backdrop-blur sm:end-auto sm:w-[320px]'}>
-          <div className="flex items-start gap-2"><MapPin size={14} className="mt-0.5 shrink-0 text-primary" /><div className="min-w-0 flex-1"><b className="text-[15px]">{placeName(selected.name, selected.nameAr)}</b><div className="text-muted-foreground">{placeLine([selected.area, selected.areaAr], [selected.venue, selected.venueAr], selected.owner)}</div></div>
-            <button type="button" onClick={() => setSelectedId('')} className="-me-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t('Close')} data-testid="button-close-map-screen"><X size={16} /></button></div>
-          {describeScreen(selected.details) && <div className="mt-2 text-muted-foreground">{describeScreen(selected.details)}</div>}
-          <div className="mt-2">{selected.dailyAed !== null ? `${tf('{price} a day.', { price: aed(selected.dailyAed, selected.currency) })} ` : ''}{stateText(selected)}. {selected.online ? t('Online now.') : t('Offline.')}</div>
-          <div className="mt-1">{selected.cpmAed !== null
-            ? tf('Estimated {n} views a day ({source}), so {price} per 1000 estimated views for one ad slot.', { n: views(selected.dailyViews), source: t(audienceWords[selected.audienceSource]), price: aed(selected.cpmAed, selected.currency) })
-            : tf('Estimated {n} views a day ({source}).', { n: views(selected.dailyViews), source: t(audienceWords[selected.audienceSource]) })}</div>
-          {!selected.pinned && <div className="mt-1 text-[13px] text-muted-foreground">{tf("Shown at the centre of {area}; the owner hasn't pinned the exact spot.", { area: placeName(selected.area, selected.areaAr) })}</div>}
-          <div className="mt-3 flex flex-wrap gap-2">
-            {brand && selected.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(selected.id)}`} className={primary}>{t('Send an ad here')}</Link>}
-            {selected.mine && <Link href="/listings" className={quiet}>{t('Edit price and slots')}</Link>}
-          </div>
-        </div>}
-      </div>
+    {!data.data && !data.error && <Loading />}
+    {data.data && all.length > 0 && <div>
+      <ScreenFilters items={items} state={filters} onChange={(next) => { setFilters(next); setSelectedId(''); }} resultCount={screens.length}
+        features={{ price: true, free: 'today', dates: brand ? 'check' : false }} packages={packageList} nearWords={NEAR_WORDS} datesNote={dates.note}
+        onPickScreen={(id) => { setSelectedId(id); setDetailId(id); }} testIds={{ root: 'market-map-filters' }} />
+      <ScreenResults mode={mode} onMode={setMode} list={list} map={map} floatBottom={84} below={68} empty={screens.length === 0} testId="market-map-results" />
     </div>}
+    {data.data && all.length === 0 && list}
+    <DetailDialog open={Boolean(detail)} onClose={() => setDetailId('')} title={detail ? placeName(detail.name, detail.nameAr) : ''} testId="screen-detail">
+      {detail && <div className="space-y-3 text-[15px] leading-6">
+        <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-[#0b0f1f]">{media(detail)}</div>
+        <p className="text-muted-foreground">{placeLine([detail.area, detail.areaAr], [detail.venue, detail.venueAr], detail.owner)}</p>
+        {describeScreen(detail.details) && <p className="text-muted-foreground">{describeScreen(detail.details)}</p>}
+        <p>{detail.dailyAed !== null ? `${tf('{price} a day.', { price: aed(detail.dailyAed, detail.currency) })} ` : ''}{stateText(detail)}. {detail.online ? t('Online now.') : t('Offline.')}</p>
+        <p>{detail.cpmAed !== null
+          ? tf('Estimated {n} views a day ({source}), so {price} per 1000 estimated views for one ad slot.', { n: views(detail.dailyViews), source: t(audienceWords[detail.audienceSource]), price: aed(detail.cpmAed, detail.currency) })
+          : tf('Estimated {n} views a day ({source}).', { n: views(detail.dailyViews), source: t(audienceWords[detail.audienceSource]) })}</p>
+        {!detail.pinned && <p className="text-[14px] text-muted-foreground">{tf("Shown at the centre of {area}; the owner hasn't pinned the exact spot.", { area: placeName(detail.area, detail.areaAr) })}</p>}
+        <div className="flex flex-wrap gap-2 pt-1">
+          {brand && detail.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(detail.id)}`} className={primary}>{t('Send an ad here')}</Link>}
+          {detail.mine && <Link href="/listings" className={quiet}>{t('Edit price and slots')}</Link>}
+          <button type="button" className={quiet} onClick={() => { setDetailId(''); setSelectedId(detail.id); if (!split) setMode('map'); }}>{t('Show on the map')}</button>
+        </div>
+      </div>}
+    </DetailDialog>
   </Page>;
+}
+
+function stateShort(screen: MapScreen) {
+  if (screen.permitStatus !== 'valid') return t('Permit problem');
+  if (screen.paused) return t('Paused');
+  if (!screen.online) return t('Offline');
+  return screen.bookable ? t('Taking bookings') : t('Not taking bookings');
 }

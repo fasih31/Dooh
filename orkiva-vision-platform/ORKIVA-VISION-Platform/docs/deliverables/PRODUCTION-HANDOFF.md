@@ -56,7 +56,12 @@ Publish only the generated web `dist/public` and API `artifacts/api-server/dist`
 
 Local build and static/live security checks are release-candidate evidence only. Production approval requires owner sign-off on identity, data, provider, privacy, monitoring and rollback controls.
 
-## Azure database provisioned
+## Alternative option: Azure database
+
+This records an Azure database that was provisioned as one hosting option. It is not a statement of
+where the live service runs: the test-site blueprint (`deploy/test-site/render.yaml`) declares Render's Frankfurt region,
+and the production host is decided at go-live. Whatever is chosen, set `DATA_HOSTING_LOCATION` (and
+`DATA_HOSTING_LOCATION_AR`) on the API to match it; the Privacy Notice shows that value and nothing else.
 
 - Resource group: `orkiva-prod-centralus-rg`
 - PostgreSQL Flexible Server: `orkiva-pg-prod-cus-001`

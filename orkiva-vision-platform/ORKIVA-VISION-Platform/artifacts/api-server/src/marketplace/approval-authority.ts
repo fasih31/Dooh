@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { effectiveRoleOf, getSessionClaims, type SessionClaims } from "../auth/session";
 import { recordStore, withLock, type RecordStore, type StoredRecord } from "./records";
+import { allCountries, countrySettings } from "./country-registry";
 
 /**
  * Who reviews ads, permits and emergency messages: the government's own
@@ -9,6 +10,11 @@ import { recordStore, withLock, type RecordStore, type StoredRecord } from "./re
  * government reviewer role is then refused, and the ORKIVA team reviews every
  * country under the name "ORKIVA Verification". Government review is the
  * default, so nothing changes until a Super Admin switches it.
+ *
+ * Each country can also follow its own setting (Admin settings, Countries):
+ * "default" follows this platform-wide switch, or the country names government
+ * review or ORKIVA Verification for itself. A government reviewer whose every
+ * country is reviewed by ORKIVA Verification is refused, as with the switch.
  *
  * This file imports nothing from governance/, so the governance service can use it.
  */
@@ -38,6 +44,18 @@ export async function approvalAuthority(): Promise<ApprovalAuthority> {
 
 export async function approvalMode(): Promise<ApprovalMode> {
   return (await approvalAuthority()).mode;
+}
+
+/** Who reviews in one country: its own setting, or the platform-wide switch when it follows that. */
+export async function approvalModeFor(country: unknown): Promise<ApprovalMode> {
+  const own = countrySettings(typeof country === "string" && country ? country : "AE")?.approvalMode;
+  return own === "government" || own === "orkiva" ? own : approvalMode();
+}
+
+/** The countries each kind of reviewer covers right now: government offices and ORKIVA Verification. */
+export async function countriesReviewedBy(mode: ApprovalMode): Promise<string[]> {
+  const global = await approvalMode();
+  return allCountries().filter((c) => (c.approvalMode === "government" || c.approvalMode === "orkiva" ? c.approvalMode : global) === mode).map((c) => c.code);
 }
 
 /** The last mode read, for wording built where nothing can wait (email texts). Government until read. */
@@ -78,14 +96,32 @@ export function isSuperAdmin(session: Pick<SessionClaims, "role" | "organization
  * act in is checked separately (government offices review their own countries;
  * ORKIVA Verification reviews every country).
  */
-export async function canReview(session: Pick<SessionClaims, "role" | "organizationId">): Promise<boolean> {
-  const mode = await approvalMode();
-  return mode === "government" ? isRegulatorSession(session) : isTeamReviewer(session);
+export async function canReview(session: Pick<SessionClaims, "role" | "organizationId">, country?: string): Promise<boolean> {
+  if (country) {
+    const mode = await approvalModeFor(country);
+    return mode === "government" ? isRegulatorSession(session) : isTeamReviewer(session);
+  }
+  // With no country named: whether this person reviews in at least one country.
+  if (isRegulatorSession(session)) return (await countriesReviewedBy("government")).length > 0;
+  if (isTeamReviewer(session)) return (await countriesReviewedBy("orkiva")).length > 0;
+  return false;
 }
 
-/** A government reviewer signed in while government review is switched off. */
-export async function regulatorDisabled(session: Pick<SessionClaims, "role">): Promise<boolean> {
-  return isRegulatorSession(session) && (await approvalMode()) === "orkiva";
+/** Which countries a government office reviews. Set at start-up by regulators.ts, so this file stays free of it. */
+let officeCountries: ((organizationId: string) => Promise<string[]>) | null = null;
+export function setOfficeCountryLookup(lookup: (organizationId: string) => Promise<string[]>) { officeCountries = lookup; }
+
+/**
+ * A government reviewer signed in while government review is switched off for every country
+ * their office reviews (or for every country, when their office isn't known yet).
+ */
+export async function regulatorDisabled(session: Pick<SessionClaims, "role"> & { organizationId?: string }): Promise<boolean> {
+  if (!isRegulatorSession(session)) return false;
+  const government = await countriesReviewedBy("government");
+  if (!government.length) return true;
+  if (!officeCountries || !session.organizationId) return false;
+  const mine = await officeCountries(session.organizationId);
+  return !mine.some((code) => government.includes(code));
 }
 
 export const ROLE_DISABLED_MESSAGE = "Government review is switched off. ORKIVA Verification reviews ads for now.";

@@ -7,10 +7,11 @@ import { governanceStore, type ApprovalRecord, type CreativeRecord, type PermitF
 import { notifyPermitDecision, notifyPermitWaiting } from "./permit-notices";
 import { liveValues, momentWeight, readLiveLine, readMoment, signalsIfNeeded } from "./moments";
 import { isCountry, signalPlaceOf, type Country } from "../marketplace/countries";
+import { countrySettings } from "../marketplace/country-registry";
 import { recordStore } from "../marketplace/records";
 import { qrRows, shortLinkFor } from "../marketplace/links";
 import { arabicOf, readArabicNames } from "../marketplace/place-names";
-import { canReview, isRegulatorSession, isTeamReviewer, approvalMode } from "../marketplace/approval-authority";
+import { canReview, countriesReviewedBy, isRegulatorSession, isTeamReviewer, approvalMode } from "../marketplace/approval-authority";
 import { fileFor, playBlockedReason, sha256Hex, signApproval, slotClaim, validDailyHours, verifyApproval, type ApprovalClaims, type DailyHours } from "./token";
 
 /**
@@ -118,8 +119,17 @@ export function setRegulatorCountryLookup(lookup: (organizationId: string) => Pr
  * ORKIVA Verification every country (only while it is switched on), anyone else none.
  */
 export async function reviewScope(session: SessionClaims): Promise<"all" | Country[]> {
-  if (isRegulatorSession(session)) return countryCheck(session.organizationId);
-  if (isTeamReviewer(session) && (await approvalMode()) === "orkiva") return "all";
+  // Each country names its own reviewer (Admin settings, Countries), or follows the platform-wide switch.
+  if (isRegulatorSession(session)) {
+    const government = await countriesReviewedBy("government");
+    return (await countryCheck(session.organizationId)).filter((c) => government.includes(c));
+  }
+  if (isTeamReviewer(session)) {
+    const orkiva = await countriesReviewedBy("orkiva");
+    if (!orkiva.length) return [];
+    // ORKIVA Verification reviewing every country sees every screen, those of countries added later too.
+    return (await countriesReviewedBy("government")).length === 0 ? "all" : orkiva;
+  }
   return [];
 }
 
@@ -235,7 +245,10 @@ export async function registerScreen(session: SessionClaims, input: Record<strin
   const arabic = readArabicNames(input);
   if (permitExpiresOn && !/^\d{4}-\d{2}-\d{2}$/.test(permitExpiresOn)) throw new GovernanceError(422, "PERMIT_DATE_INVALID", "Permit expiry must be a date like 2027-06-30");
   if (Boolean(permitRef) !== Boolean(permitExpiresOn)) throw new GovernanceError(422, "PERMIT_INCOMPLETE", "Give both the permit number and its expiry date, or neither");
-  const country: Country = input.country === undefined || input.country === "" ? "AE" : isCountry(input.country) ? input.country : (() => { throw new GovernanceError(422, "COUNTRY_INVALID", "Pick the UAE, Saudi Arabia or Qatar"); })();
+  const country: Country = input.country === undefined || input.country === "" ? "AE" : isCountry(input.country) ? input.country : (() => { throw new GovernanceError(422, "COUNTRY_INVALID", "Pick a country ORKIVA works in"); })();
+  // New screens go only in countries that take them (live, or pilot for the ORKIVA team). Admin settings, Countries.
+  const status = countrySettings(country)?.status;
+  if (!(status === "live" || (status === "pilot" && session.organizationId.startsWith("org-orkiva")))) throw new GovernanceError(422, "COUNTRY_CLOSED", "ORKIVA doesn't take new screens in that country right now");
   const file = input.permitFile ? readPermitFile(input.permitFile) : null;
   if (file && !permitRef) throw new GovernanceError(422, "PERMIT_INCOMPLETE", "Add the permit number and expiry with the permit file");
   if (asRegulator && !(await canReview(session))) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the reviewer registers screens for an owner");

@@ -7,7 +7,7 @@ import { aiBudgetLeft } from "../ai/budget";
 import { parseBudgetAed, parseFlightDays, parseStartDate } from "../ai/brief-parser";
 import type { AiTrace } from "../ai/types";
 import { inspectAiInput } from "../security/ai-policy";
-import { COUNTRIES, countryOr, isCountry, type Country } from "./countries";
+import { COUNTRIES, COUNTRY_IN_TEXT, countryOr, isCountry, utcOffsetMinutesOf, type Country } from "./countries";
 import { billFor, hoursFit, quoteBooking, type Quote } from "./commerce";
 import { NEARBY_IDS, isNearbyTag, nearbyLabel, placesOf, type NearbyTag } from "./places";
 import { spaceOf } from "./spaces";
@@ -69,7 +69,8 @@ export type Plan = {
 /** Pegged rates, so a budget given in one Gulf currency can be read in another. Units of each per 1 USD. */
 const PER_USD: Record<string, number> = { AED: 3.6725, SAR: 3.75, QAR: 3.64 };
 /** The country's name as it reads inside a sentence ("the United Arab Emirates"). */
-const countryName = (country: Country) => (country === "AE" ? `the ${COUNTRIES[country].name}` : COUNTRIES[country].name);
+/** The country as it reads in a sentence, from its settings: "the UAE", "Saudi Arabia". */
+const countryName = (country: Country) => (country === "AE" ? `the ${COUNTRIES[country]!.name}` : COUNTRY_IN_TEXT[country] ?? COUNTRIES[country]?.name ?? country);
 const convert = (amount: number, from: string, to: string) => Math.round((amount / PER_USD[from]!) * PER_USD[to]! * 100) / 100;
 
 const COUNTRY_WORDS: Array<[Country, RegExp]> = [
@@ -290,7 +291,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 function windowOf(ask: PlannerAsk): { from: Date; to: Date } {
   // The ad starts at 06:00 on the start day in the country's time and runs whole days.
-  const offset = ask.country === "AE" ? 4 : 3;
+  const offset = utcOffsetMinutesOf(ask.country) / 60;
   const from = new Date(Date.parse(`${ask.startOn}T06:00:00Z`) - offset * 3_600_000);
   const earliest = Date.now() + 15 * 60_000;
   const start = from.getTime() < earliest ? new Date(earliest) : from;

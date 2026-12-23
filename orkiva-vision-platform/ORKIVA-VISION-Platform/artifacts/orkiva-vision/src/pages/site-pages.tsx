@@ -39,6 +39,7 @@ import { track } from "@/lib/analytics";
 import { demoAvailable } from "@/lib/demo-link";
 import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
 import { AmbientBackground } from "@/components/motion";
+import { LegalValue, useLegalDetails } from "@/components/legal-details";
 import { HomePage } from "./site-home";
 import { ControlRoom } from "./site-showcase";
 import { PricingPage } from "./site-pricing";
@@ -546,6 +547,8 @@ function CookiesPage() {
 }
 
 function PrivacyPage() {
+  // Controller and hosting details come from the API server's settings; empty ones show a "To be completed" marker.
+  const { details, loaded } = useLegalDetails();
   return (
     <DocPage
       title={t("Privacy Notice")}
@@ -553,7 +556,13 @@ function PrivacyPage() {
       updated="December 2026"
     >
       <DocPart title={t("Who we are")}>
-        <p>{t("ORKIVA VISION is a marketplace for booking city screens in the UAE, Saudi Arabia and Qatar. It is run by ORKIVA, which is responsible for the personal data described here. For anything about your data, write to us from the")} <a href={lh("/contact")}>{t("contact page")}</a> {t("and choose Privacy request.")}</p>
+        <p>{t("ORKIVA VISION is a marketplace for booking city screens in the UAE, Saudi Arabia and Qatar.")} {t("The company responsible for the personal data described here (the data controller) is:")}</p>
+        <ul>
+          <li>{t("Legal name:")} <LegalValue value={details?.controller.legalName} setting="CONTROLLER_LEGAL_NAME" loaded={loaded} /></li>
+          <li>{t("Registered address:")} <LegalValue value={details?.controller.address} setting="CONTROLLER_ADDRESS" loaded={loaded} /></li>
+          <li>{t("Privacy contact:")} <LegalValue value={details?.controller.privacyEmail} setting="PRIVACY_CONTACT_EMAIL" loaded={loaded} email /></li>
+        </ul>
+        <p>{t("For anything about your data, write to the privacy contact above, or use the")} <a href={lh("/contact")}>{t("contact page")}</a> {t("and choose Privacy request.")}</p>
       </DocPart>
       <DocPart title={t("The laws we follow")}>
         <p>{t("We handle personal data under the UAE Federal Decree-Law No. 45 of 2021 on the Protection of Personal Data, the Saudi Personal Data Protection Law (overseen by SDAIA), and Qatar's Law No. 13 of 2016 on the Protection of Personal Data Privacy, depending on where you are and where the screens you work with are.")}</p>
@@ -593,7 +602,7 @@ function PrivacyPage() {
         <p>{t("The AI planner reads your brief to suggest screens. By default it runs on the platform itself. The AI only suggests: you decide every booking and payment.")}</p>
       </DocPart>
       <DocPart title={t("Where it's kept")}>
-        <p>{t("Where data is kept depends on where ORKIVA VISION is installed: it can be installed in a data centre in the customer's country or in a government cloud. The version ORKIVA hosts, including this website, currently runs in the European Union, in Frankfurt, Germany. When data leaves your country, we rely on the transfer safeguards your country's data protection law allows, such as contracts with our providers.")}</p>
+        <p>{t("Where data is kept depends on where ORKIVA VISION is installed: it can be installed in a data centre in the customer's country or in a government cloud.")} {t("The version ORKIVA hosts, including this website, keeps its data in:")} <LegalValue value={details?.hostingLocation} setting="DATA_HOSTING_LOCATION" loaded={loaded} />. {t("When data leaves your country, we rely on the transfer safeguards your country's data protection law allows, such as contracts with our providers.")}</p>
       </DocPart>
       <DocPart title={t("How long we keep it")}>
         <ul>
@@ -773,7 +782,7 @@ const PITCH = {
     name: "the UAE", people: "UAE", currency: "AED", vat: 5, other: ["/government/saudi", "Saudi Arabia"],
     cities: "Dubai, Abu Dhabi, Sharjah and the Northern Emirates",
     regulators: "the federal media regulator and each emirate's municipality",
-    security: "Designed with the UAE Information Assurance standards and the UAE Cyber Security Council's guidance in mind",
+    security: "Two-step sign-in for every reviewer and ORKIVA staff account, separate access for each organisation, and a security record of sign-ins and account changes",
     data: "Can be installed in a UAE data centre or your government cloud",
     vision: "Fits the UAE's digital government agenda: one licence check, one approval and one payment trail online.",
     rollout: ["Pilot in one emirate", "90 days with the municipality, its licensed screens and two or three malls."],
@@ -782,7 +791,7 @@ const PITCH = {
     name: "Saudi Arabia", people: "Saudi", currency: "SAR", vat: 15, other: ["/government/uae", "the UAE"],
     cities: "Riyadh, Jeddah, Dammam and Al Khobar",
     regulators: "the national media regulator and the municipalities",
-    security: "Designed with the NCA Essential Cybersecurity Controls and the Personal Data Protection Law in mind",
+    security: "Two-step sign-in for every reviewer and ORKIVA staff account, separate access for each organisation, and a security record of sign-ins and account changes",
     data: "Can be installed in a Saudi data centre or your government cloud",
     vision: "Supports Vision 2030: a regulated digital advertising market that grows local media owners and non-oil revenue.",
     rollout: ["Pilot in Riyadh", "90 days with the municipality, licensed roadside screens and the main malls."],
@@ -881,7 +890,7 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
             [Server, "On your premises", "Can be installed in a government data centre. It needs an email service to send messages; analytics and outside AI are optional."],
             [Database, "Where data is kept", `${p.data}.`],
             [Sparkles, "AI on the platform", "Planning and content checks run on the platform by default. An outside AI service is used only if you turn it on."],
-            [LockKeyhole, "Security standards", `${p.security}.`],
+            [LockKeyhole, "Security", `${p.security}.`],
             [Users, "Roles and sign-in codes", "Each reviewer sees only their own country's work. Sign-ins can be confirmed with an emailed code."],
             [ScrollText, "Full audit trail", "Every approval, payment and change is recorded."],
           ]}

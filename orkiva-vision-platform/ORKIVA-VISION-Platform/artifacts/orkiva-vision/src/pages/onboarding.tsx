@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { countries } from "@/lib/countries";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
@@ -253,9 +254,7 @@ export function Onboarding() {
                     disabled={!canEdit}
                     className="field"
                   >
-                    <option>United Arab Emirates</option>
-                    <option>Saudi Arabia</option>
-                    <option>Qatar</option>
+                    {countries().map((c) => <option key={c.code}>{c.nameEn}</option>)}
                     <option>GCC / multi-market</option>
                   </select>
                 </Field>

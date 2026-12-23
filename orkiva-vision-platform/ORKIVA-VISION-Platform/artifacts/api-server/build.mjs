@@ -216,6 +216,18 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     path.resolve(artifactDir, "../../lib/db/migrations/0025_authenticator_app.sql"),
     path.resolve(distDir, "0025_authenticator_app.sql"),
   );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0026_idempotent_money_actions.sql"),
+    path.resolve(distDir, "0026_idempotent_money_actions.sql"),
+  );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0027_data_erasure.sql"),
+    path.resolve(distDir, "0027_data_erasure.sql"),
+  );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0028_country_onboarding.sql"),
+    path.resolve(distDir, "0028_country_onboarding.sql"),
+  );
 }
 
 buildAll().catch((err) => {

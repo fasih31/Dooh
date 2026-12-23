@@ -12,7 +12,7 @@ import { fmtDate, fmtDateTime } from "@/lib/dates";
  * Privacy and security for one person: sign-in codes, signing out other
  * devices, downloading their data and asking for deletion. These are the
  * rights the UAE data protection law (PDPL) gives people, and the account
- * protections the UAE Information Assurance rules ask for.
+ * protections that go with them.
  */
 function Row({ icon, title, text, children }: { icon: ReactNode; title: string; text: string; children?: ReactNode }) {
   return (
@@ -164,7 +164,9 @@ export function PrivacySecurity() {
         </Row>
         <Row icon={<Trash2 size={17} strokeWidth={1.6} />} title={t("Delete your account")}
           text={settings?.deletionRequestedAt
-            ? t("You've asked us to delete your account. We'll finish within 30 days and email you.")
+            ? settings.deletionDueAt
+              ? tf("You've asked us to delete your account. It will be done by {date}, and we'll email you.", { date: fmtDate(settings.deletionDueAt) })
+              : t("You've asked us to delete your account. We'll finish within 30 days and email you.")
             : t("We remove your account and personal data within 30 days. Invoices are kept as long as the law asks.")}>
           {!settings?.deletionRequestedAt && asking !== "delete" && (
             <button type="button" data-testid="button-delete-account" className={`${button} text-destructive`} onClick={() => { setAsking("delete"); setPassword(""); setNote(null); }}>

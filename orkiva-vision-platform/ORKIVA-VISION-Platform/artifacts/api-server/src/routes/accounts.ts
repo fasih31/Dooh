@@ -16,6 +16,7 @@ import { logger } from "../lib/logger";
 import { GovernanceError } from "../governance/service";
 import { readCountries, recordRegulator } from "../marketplace/regulators";
 import { requireHumanCheck } from "../security/human-check";
+import { approveDeletionRequest, ErasureError, listDeletionRequests } from "../privacy/erasure";
 
 /**
  * Sign-up, email confirmation, password reset and invitations. Answers that
@@ -45,7 +46,7 @@ function limited(res: Response, minutes: number) {
 }
 
 function fail(res: Response, error: unknown) {
-  if (error instanceof AccountError || error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code });
+  if (error instanceof AccountError || error instanceof GovernanceError || error instanceof ErasureError) return res.status(error.status).json({ error: error.message, code: error.code });
   logger.error({ err: error, event: "auth.account.error", requestId: res.req?.id }, "Account request failed");
   return res.status(500).json({ error: "Something went wrong on our side. Try again in a minute.", code: "INTERNAL_ERROR" });
 }
@@ -201,6 +202,34 @@ for (const [path, suspended] of [["/admin/accounts/suspend", true], ["/admin/acc
     try { return res.json({ account: await setAccountSuspended(session, req.body ?? {}, suspended) }); } catch (error) { return fail(res, error); }
   });
 }
+
+/**
+ * Deletion requests, for an ORKIVA Super Admin: each request's dates and status (account numbers only).
+ * A request runs by itself when it falls due; "run now" approves it and carries it out at once.
+ */
+router.get("/admin/deletion-requests", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (spaceOf(session) !== "team" || !isSuperAdmin(session))
+    return res.status(403).json({ error: "Only an ORKIVA Super Admin can see deletion requests.", code: "ROLE_FORBIDDEN" });
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ requests: await listDeletionRequests() });
+  } catch (error) { return fail(res, error); }
+});
+
+router.post("/admin/deletion-requests/run", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (spaceOf(session) !== "team" || !isSuperAdmin(session))
+    return res.status(403).json({ error: "Only an ORKIVA Super Admin can run a deletion request.", code: "ROLE_FORBIDDEN" });
+  if (overLimit(`erase:${session.sub}`, 60, HOUR)) return limited(res, 60);
+  const accountId = typeof req.body?.accountId === "string" ? req.body.accountId.trim().slice(0, 120) : "";
+  try {
+    const outcome = await approveDeletionRequest(session, accountId);
+    return res.json({ request: { accountId: outcome.accountId, status: "completed", completedAt: outcome.completedAt } });
+  } catch (error) { return fail(res, error); }
+});
 
 // ------------------------------------------------------------------ privacy and security (UAE PDPL rights, account protection)
 

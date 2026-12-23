@@ -1,5 +1,7 @@
 import { apiUrl } from '@/lib/api-url';
 import { ApprovalAuthoritySetting } from '@/components/approval-authority-setting';
+import { CountriesLinkCard } from '@/pages/countries-admin';
+import { citiesOf, useCountries } from '@/lib/countries';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import {
@@ -18,7 +20,7 @@ import { track } from '@/lib/analytics';
 import { fmtDate } from '@/lib/dates';
 import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
 import { EmailSettings } from '@/components/email-admin';
-import { AccountsPanel } from '@/components/account-access';
+import { AccountsPanel, DeletionRequestsPanel } from '@/components/account-access';
 import { GetHelpLink } from '@/components/get-help';
 import { DealRequestsPanel, PricingPageEditor, dealPrefillFor, type DealPrefill } from '@/pages/pricing-admin';
 
@@ -306,7 +308,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     </div>
     <p className="mt-1 text-[13px] text-muted-foreground">{row.reach.source === 'counter' ? tf("From your own people counter: {views} a day over {days} days.", { views: views(row.reach.dailyViews), days: row.reach.countedDays ?? '' }) : t('Leave it empty to use our estimate from the type of venue. Nobody counts the people who see a screen.')}</p>
     <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <label><span className={label}>{t('Country')}</span><select className={field} value={country} onChange={(e) => setCountry(e.target.value as Country)} data-testid={`select-country-${row.screenId}`}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}</select></label>
+      <label><span className={label}>{t('Country')}</span><select className={field} value={country} onChange={(e) => setCountry(e.target.value as Country)} data-testid={`select-country-${row.screenId}`}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}{!COUNTRIES.some((c) => c.code === country) && <option value={country}>{t(countryName(country))}</option>}</select></label>
       <label><span className={label}>{t('Latitude')}</span><input className={field} inputMode="decimal" placeholder={row.latitude.toFixed(4)} value={lat} onChange={(e) => setLat(e.target.value)} /></label>
       <label><span className={label}>{t('Longitude')}</span><input className={field} inputMode="decimal" placeholder={row.longitude.toFixed(4)} value={lng} onChange={(e) => setLng(e.target.value)} /></label>
     </div>
@@ -414,7 +416,10 @@ function CalendarDetails({ screenId }: { screenId: string }) {
 
 function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
   const [shown, setShown] = useState(open);
-  const [form, setForm] = useState({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '', country: 'AE' as Country });
+  // Only countries that take new screens, and their cities and areas that are on (Admin settings, Countries).
+  const places = useCountries();
+  const [form, setForm] = useState({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '', country: (places[0]?.code ?? 'AE') as Country });
+  const areaChoices = citiesOf(form.country).flatMap((c) => [...c.areas.map((a) => (siteLang() === 'ar' ? a.nameAr : a.nameEn)), siteLang() === 'ar' ? c.nameAr : c.nameEn]);
   const [arabic, setArabic] = useState<ArabicNamesValue>(emptyArabic);
   const [file, setFile] = useState<PermitUpload | null>(null);
   const [busy, setBusy] = useState(false);
@@ -459,7 +464,7 @@ function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
     <p className="mt-1 text-[14px] text-muted-foreground">{t('Bookable once it has a permit and a price.')}</p>
     <div className="mt-3 grid gap-3 sm:grid-cols-3">
       <label><span className={label}>{t('Screen name')}</span><input className={field} required minLength={2} placeholder={t('e.g. Marina Walk north')} value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
-      <label><span className={label}>{t('Area')}</span><input className={field} required minLength={2} placeholder={t('e.g. Dubai Marina')} value={form.area} onChange={(e) => set({ area: e.target.value })} /></label>
+      <label><span className={label}>{t('Area')}</span><input className={field} required minLength={2} list="add-screen-areas" placeholder={t('e.g. Dubai Marina')} value={form.area} onChange={(e) => set({ area: e.target.value })} data-testid="add-screen-area" /><datalist id="add-screen-areas">{[...new Set(areaChoices)].map((name) => <option key={name} value={name} />)}</datalist></label>
       <label><span className={label}>{t('Venue (optional)')}</span><input className={field} placeholder={t('Mall, roadside, lobby…')} value={form.venue} onChange={(e) => set({ venue: e.target.value })} /></label>
       <label><span className={label}>{t('Country')}</span><select className={field} value={form.country} onChange={(e) => set({ country: e.target.value as Country })} data-testid="add-screen-country">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}</select></label>
       <div className="sm:col-span-2"><PermitFilePicker value={file} onChange={setFile} onProblem={setProblem} onRead={(found) => set({ ...(found.permitRef ? { permitRef: found.permitRef } : {}), ...(found.expiresOn ? { permitExpiresOn: found.expiresOn } : {}) })} testId="add-screen-permit-file" /></div>
@@ -995,12 +1000,14 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
 
   if (part === 'checks') return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}><CompanyChecksPanel /></Page>;
   if (part === 'settings') return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}>
+    <CountriesLinkCard />
     <ApprovalAuthoritySetting />
     <PartnersPanel />
     <RegulatorCountriesPanel />
     <EmailSettings />
     <InvitePeople />
     <AccountsPanel />
+    <DeletionRequestsPanel />
   </Page>;
 
   return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}>

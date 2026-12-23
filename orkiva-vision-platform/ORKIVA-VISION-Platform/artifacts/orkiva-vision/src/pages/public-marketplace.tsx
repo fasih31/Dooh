@@ -1,20 +1,20 @@
-import { lh, siteLang, t, tf } from "@/lib/site-lang";
-import { placeLine, placeList, placeMatches, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
+import { lh, t, tf } from "@/lib/site-lang";
+import { placeList, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ScreenFilters, useScreenFilters } from "@/components/screen-filters";
-import { applyFilters, cityWords, EMPTY_FILTERS, faceArea, type FilterItem } from "@/lib/screen-filters";
+import { NoResults, ScreenFilters, useScreenFilters } from "@/components/screen-filters";
+import { CompactCard, CompactSkeleton, DetailDialog, ScreenResults, useSplit } from "@/components/screen-results";
+import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from "@/lib/screen-filters";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   CalendarClock,
-  Compass,
-  Grid2X2,
   Map,
   MapPin,
   Maximize2,
   MonitorUp,
   ShieldCheck,
   Users,
+  X,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { ScreenScene } from "@/components/motion";
@@ -23,7 +23,6 @@ import { PublicFrame } from "@/pages/premium-public";
 import { SiteClosing } from "@/pages/site-pages";
 import { apiUrl } from "@/lib/api-url";
 import { track } from "@/lib/analytics";
-import { cityOf } from "@/lib/cities";
 import { inSiteCountry } from "@/lib/site-country";
 import { countText } from "@/lib/site-count";
 
@@ -83,7 +82,7 @@ async function getPublicMarketplace(): Promise<PublicMarketplaceResponse> {
   return { ...(body as PublicMarketplaceResponse), sites: body.sites.filter((site) => inSiteCountry(site.country)) };
 }
 
-const PublicScreenMap = lazy(() => import("@/components/public-screen-map"));
+const ScreenResultsMap = lazy(() => import("@/components/screen-results-map"));
 
 const compact = (n: number) => (n >= 1000 ? `${Math.round(n / 1000).toLocaleString("en-GB")}k` : n.toLocaleString("en-GB"));
 const slotsOf = (site: PublicMarketplaceSite) => {
@@ -95,10 +94,11 @@ const pixels = (r: string) => r.replace(/x/i, " × ");
 
 /** One screen as the shared filters see it. The public site has no prices: they show after sign-in. */
 function siteItem(site: PublicMarketplaceSite, rank: number): FilterItem {
-  const city = cityOf(site);
+  const city = cityFor({ area: site.location, name: site.name, latitude: site.latitude, longitude: site.longitude });
   const slots = slotsOf(site);
   return {
-    id: site.id, rank, country: site.country ?? "AE", city, area: site.location, areaAr: site.locationAr, type: site.category || undefined,
+    id: site.id, rank, name: placeName(site.name, site.nameAr), lat: site.latitude, lng: site.longitude,
+    country: site.country ?? "AE", city, area: site.location, areaAr: site.locationAr, type: site.category || undefined,
     search: [site.name, site.venue, site.location, site.category, site.building, site.street, site.nameAr, site.venueAr, site.locationAr, site.addressAr, ...cityWords(city)],
     shape: /portrait/i.test(site.orientation) ? "portrait" : /landscape/i.test(site.orientation) ? "landscape" : null,
     format: site.format ?? "digital", areaM2: faceArea(null, null, site.size),
@@ -167,8 +167,9 @@ export function PublicMarketplace() {
     queryFn: getPublicMarketplace,
     staleTime: 60_000,
   });
-  // Search, city, type of place and the rest live in the address (?q=, ?city=Dubai, ?type=Mall from the home page tiles).
-  const [filters, setFilters] = useScreenFilters();
+  // Search, place, type of place, dates and the rest live in the address (?q=, ?city=Dubai, ?type=Mall from the home page tiles),
+  // and come along through sign-in to Book screens.
+  const [filters, setFilters] = useScreenFilters({ carry: true });
   const city = filters.city || "All";
   const category = filters.types.join(", ") || "All";
   // Analytics hears only the city and screen type picked, never the words typed in the search box.
@@ -178,26 +179,99 @@ export function PublicMarketplace() {
     firstFilter.current = false;
     track("search", { search_term: `${city} / ${category}`, city, screen_type: category });
   }, [city, category]);
-  const [view, setView] = useState<"cards" | "map">("cards");
+  const [mode, setMode] = useState<"list" | "map">("list");
   const [selectedId, setSelectedId] = useState("");
+  const [hoverId, setHoverId] = useState("");
+  const [detailId, setDetailId] = useState("");
+  const split = useSplit();
   const sites = useMemo(() => marketplace.data?.sites ?? [], [marketplace.data]);
   const items = useMemo(() => sites.map((site, i) => siteItem(site, i)), [sites]);
   const visibleSites = useMemo(() => {
     const byId = new globalThis.Map(sites.map((site) => [site.id, site] as const));
     return applyFilters(items, filters).map((item) => byId.get(item.id)!);
   }, [sites, items, filters]);
-  const filterKey = JSON.stringify(filters);
-  const selected = visibleSites.find((site) => site.id === selectedId) ?? visibleSites[0];
-  // A pin picked on the map brings its card into view in the list beside it (the list scrolls on its own).
-  const listRef = useRef<HTMLUListElement | null>(null);
-  useEffect(() => {
-    const list = listRef.current;
-    const row = list?.querySelector<HTMLElement>(`[data-site-id="${CSS.escape(selectedId)}"]`);
-    if (!list || !row || list.scrollHeight <= list.clientHeight) return;
-    const top = row.offsetTop - list.offsetTop;
-    if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTo({ top: top - 8, behavior: "smooth" });
-  }, [selectedId]);
+  const fitKey = JSON.stringify({ ...filters, box: "", sort: "" });
+  const selected = visibleSites.find((site) => site.id === selectedId);
+  const detail = sites.find((site) => site.id === detailId);
+  useEffect(() => { if (selectedId && !visibleSites.some((s) => s.id === selectedId)) setSelectedId(""); }, [visibleSites, selectedId]);
+  // A pin picked on the map brings its card into view in the list beside it.
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const pickPin = (id: string) => {
+    setSelectedId(id);
+    if (!split) return;
+    const row = listRef.current?.querySelector<HTMLElement>(`[data-screen-id="${CSS.escape(id)}"]`);
+    if (!row) return;
+    const stick = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sf-stick")) || 0;
+    const box = row.getBoundingClientRect();
+    if (box.top < stick + 8 || box.bottom > window.innerHeight - 8) window.scrollTo({ top: window.scrollY + box.top - stick - 16, behavior: "smooth" });
+  };
   const [, navigate] = useLocation();
+  const book = (site: PublicMarketplaceSite) => { rememberScreen(site.id); navigate(lh("/create-account")); };
+
+  const list = (
+    <div ref={listRef} className="pm-results-list">
+      {marketplace.isLoading && <div className="sfl-list" role="status" aria-label={t("Loading screens")}>{[0, 1, 2, 3].map((i) => <CompactSkeleton key={i} />)}</div>}
+      {marketplace.isError && (
+        <div className="pm-error" role="alert">
+          <ShieldCheck size={20} />
+          <div>
+            <strong>{t("We couldn't load the screens just now.")}</strong>
+            <span>{t(marketplace.error.message)}</span>
+          </div>
+          <button type="button" onClick={() => marketplace.refetch()}>{t("Try again")}</button>
+        </div>
+      )}
+      {!marketplace.isLoading && !marketplace.isError && visibleSites.length === 0 && <NoResults items={items} state={filters} onChange={setFilters} total={sites.length} />}
+      {visibleSites.length > 0 && (
+        <ul className="sfl-list" data-testid="public-marketplace-list">
+          {visibleSites.map((site) => {
+            const slots = slotsOf(site);
+            const full = isFull(site);
+            const name = placeName(site.name, site.nameAr);
+            return (
+              <li key={site.id}>
+                <CompactCard testId={`public-site-${site.id}`} screenId={site.id} name={name} active={site.id === selectedId || site.id === hoverId}
+                  onHover={(on) => setHoverId(on ? site.id : "")} onSelect={split ? () => setSelectedId(site.id) : undefined} onDetails={() => setDetailId(site.id)} detailsLabel={tf("See details of {name}", { name })}
+                  media={site.photos?.[0] ? <img src={apiUrl(site.photos[0])} alt="" loading="lazy" decoding="async" /> : <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} playing={false} />}
+                  flag={full ? t("Fully booked") : undefined}
+                  place={placeList([placeName(site.location, site.locationAr), t(site.category)].filter(Boolean))}
+                  facts={[
+                    site.dailyViews ? <><Users size={13} aria-hidden /> {tf("{n} a day (estimate)", { n: t(compact(site.dailyViews)) })}</> : null,
+                    site.size ? <><Maximize2 size={13} aria-hidden /> <bdi>{t(site.size)}</bdi></> : null,
+                  ].filter(Boolean)}
+                  price={site.format === "printed" ? <small><CalendarClock size={13} aria-hidden className="inline" /> {tf("At least {days}", { days: countText(site.minDays ?? 7, "day") })}</small>
+                    : slots ? <small className="sfc-slots"><CalendarClock size={13} aria-hidden className="inline" /> <b>{tf("{free} of {total} free", { free: slots.free, total: slots.total })}</b></small> : undefined}
+                  actions={<>
+                                        <button type="button" className="sfc-book" onClick={() => book(site)} disabled={full} data-testid={`book-${site.id}`}>{t(full ? "Fully booked" : "Book")}{!full && <ArrowRight size={14} aria-hidden className="pm-arrow" />}</button>
+                  </>} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+
+  const map = (
+    <>
+      <Suspense fallback={<div className="sfl-off">{t("Loading the map")}</div>}>
+        <ScreenResultsMap sites={visibleSites.map((s) => ({ id: s.id, name: placeName(s.name, s.nameAr), latitude: s.latitude, longitude: s.longitude, colour: isFull(s) ? "#94a3b8" : "#6a4dff" }))}
+          selectedId={selectedId} hoverId={hoverId} onSelect={pickPin} onArea={(box) => setFilters((now) => ({ ...now, box }))} fitKey={fitKey} label={t("Map of screens you can book")} />
+      </Suspense>
+      {selected && (
+        <div className="sfl-mapcard" key={selected.id}>
+          <CompactCard screenId={selected.id} name={placeName(selected.name, selected.nameAr)} active
+            onDetails={() => setDetailId(selected.id)} detailsLabel={tf("See details of {name}", { name: placeName(selected.name, selected.nameAr) })}
+            media={selected.photos?.[0] ? <img src={apiUrl(selected.photos[0])} alt="" loading="lazy" /> : <ScreenScene id={selected.id} venue={selected.venue} resolution={selected.resolution} orientation={selected.orientation} />}
+            place={whereIs(selected)} facts={[t(selected.nextWindow)]}
+            actions={<>
+              <button type="button" className="sfc-pin" onClick={() => setSelectedId("")} aria-label={t("Close")} data-testid="button-close-map-screen"><X size={17} aria-hidden /></button>
+              <button type="button" className="sfc-book" onClick={() => book(selected)} disabled={isFull(selected)}>{t(isFull(selected) ? "Fully booked" : "Book")}</button>
+            </>} />
+        </div>
+      )}
+    </>
+  );
 
   return (
     <PublicFrame page="marketplace">
@@ -224,105 +298,22 @@ export function PublicMarketplace() {
             <span className="sx-eyebrow">{t("All screens")}</span>
             <h2 id="inventory-title">{t("Browse the screens.")}</h2>
           </div>
-          <div className="pm-view-switch ox-switch" aria-label={t("Marketplace view")} data-view={view}>
-            <span className="ox-switch-thumb" aria-hidden />
-            <button type="button" className={view === "cards" ? "is-active" : ""} onClick={() => setView("cards")} aria-pressed={view === "cards"}>
-              <Grid2X2 size={14} /> {t("Cards")}
-            </button>
-            <button type="button" className={view === "map" ? "is-active" : ""} onClick={() => setView("map")} aria-pressed={view === "map"} data-testid="public-marketplace-map-toggle">
-              <Map size={14} /> {t("Map")}
-            </button>
-          </div>
         </div>
 
-        {sites.length > 0 && (
-          <div className="pm-filters">
-            <ScreenFilters items={items} state={filters} onChange={setFilters} resultCount={visibleSites.length} features={{ free: "now", sorts: ["recommended", "people", "free"] }}
-              searchPlaceholder={t("Search area, building or venue")} quickCities="public-marketplace" testIds={{ root: "public-marketplace-filters", search: "public-marketplace-search", country: "select-country-pub" }} />
-          </div>
-        )}
+        <ScreenFilters items={items} state={filters} onChange={setFilters} resultCount={visibleSites.length} features={{ free: "now", dates: "carry", sorts: ["recommended", "people", "free"] }}
+          onPickScreen={(id) => { setSelectedId(id); setDetailId(id); }}
+          testIds={{ root: "public-marketplace-filters", search: "public-marketplace-search" }} />
 
-        {marketplace.isLoading && (
-          <div className="pm-card-grid" role="status" aria-label={t("Loading screens")}>
-            {[0, 1, 2, 3].map((i) => <div key={i} className="ox-skeleton" />)}
-          </div>
-        )}
-        {marketplace.isError && (
-          <div className="pm-error" role="alert">
-            <ShieldCheck size={20} />
-            <div>
-              <strong>{t("We couldn't load the screens just now.")}</strong>
-              <span>{t(marketplace.error.message)}</span>
-            </div>
-            <button type="button" onClick={() => marketplace.refetch()}>{t("Try again")}</button>
-          </div>
-        )}
-
-        {!marketplace.isLoading && !marketplace.isError && view === "cards" && visibleSites.length > 0 && (
-          <>
-            <div className="pm-card-grid ox-grid" key={filterKey}>
-              {visibleSites.map((site, i) => (
-                <div key={site.id} className="ox-grid-item" style={{ "--ox-i": Math.min(i, 8) } as CSSProperties}>
-                  <ScreenCard site={site} onMap={() => { setSelectedId(site.id); setView("map"); }} />
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {!marketplace.isLoading && !marketplace.isError && view === "map" && visibleSites.length > 0 && (
-          <div className="ox-map-layout" data-testid="public-marketplace-map">
-            <aside>
-              <ul className="ox-map-list" ref={listRef}>
-                {visibleSites.map((site) => (
-                  <li key={site.id} data-site-id={site.id}>
-                    <button type="button" className={selected?.id === site.id ? "is-active" : ""} aria-pressed={selected?.id === site.id} onClick={() => setSelectedId(site.id)}>
-                      <span className="ox-map-thumb">{site.photos?.[0] ? <img src={apiUrl(site.photos[0])} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} playing={selected?.id === site.id} />}</span>
-                      <span><b>{placeName(site.name, site.nameAr)}</b><small>{placeLine([site.location, site.locationAr], [site.venue, site.venueAr])}</small></span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </aside>
-            <div className="ox-map-wrap">
-              <Suspense fallback={<div className="ox-map ox-skeleton" />}>
-                <PublicScreenMap
-                  sites={visibleSites.map((s) => ({ id: s.id, name: placeName(s.name, s.nameAr), latitude: s.latitude, longitude: s.longitude, full: isFull(s) }))}
-                  selectedId={selected?.id}
-                  onSelect={setSelectedId}
-                />
-              </Suspense>
-              {selected && (
-                <div className="ox-map-card ox-fade" key={selected.id}>
-                  <div className="ox-map-card-media"><ScreenMediaView photos={selected.photos} videoUrl={selected.videoUrl} name={placeName(selected.name, selected.nameAr)} compact fallback={<ScreenScene id={selected.id} venue={selected.venue} resolution={selected.resolution} orientation={selected.orientation} />} /></div>
-                  <div>
-                    <b>{placeName(selected.name, selected.nameAr)}</b>
-                    <small>{whereIs(selected)}</small>
-                    <small>{t(selected.nextWindow)}</small>
-                    <button type="button" className="pg-button sx-btn" onClick={() => { rememberScreen(selected.id); navigate(lh("/create-account")); }} disabled={isFull(selected)}>
-                      {t(isFull(selected) ? "Fully booked" : "Book this screen")}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {!marketplace.isLoading && !marketplace.isError && visibleSites.length === 0 && (
-          <div className="pm-empty">
-            <Compass size={25} />
-            <h3>{t(sites.length ? "No screens match these filters." : "No screens are open for booking yet.")}</h3>
-            {sites.length > 0 && (
-              <button type="button" onClick={() => setFilters({ ...EMPTY_FILTERS, sort: filters.sort })}>{t("Clear filters")}</button>
-            )}
-          </div>
-        )}
+        <ScreenResults mode={mode} onMode={setMode} list={list} map={map} empty={!marketplace.isLoading && visibleSites.length === 0} testId="public-marketplace-results" />
 
         <p className="ox-signin-note">
           {t("Prices show once you're signed in.")} <Link href={lh("/sign-in?returnTo=/send-ad")}>{t("I have an account")} <ArrowRight size={13} /></Link>
         </p>
       </section>
+
+      <DetailDialog open={Boolean(detail)} onClose={() => setDetailId("")} title={detail ? placeName(detail.name, detail.nameAr) : ""} testId="screen-detail">
+        {detail && <ScreenCard site={detail} onMap={() => { setDetailId(""); setSelectedId(detail.id); if (!split) setMode("map"); }} />}
+      </DetailDialog>
 
       <SiteClosing />
     </PublicFrame>

@@ -1,5 +1,6 @@
 import express, { type Express } from "express";
 import { refuseDisabledReviewer } from "./marketplace/approval-authority";
+import { refreshCountriesIfStale } from "./marketplace/country-settings";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import { randomUUID } from "node:crypto";
@@ -131,6 +132,8 @@ app.use(["/api/ai/screen-passport", "/api/ai/content-check"], express.json({ lim
 app.use(["/api/governance/creatives", "/api/market/submissions", "/api/market/ad-versions", "/api/governance/screens", "/api/governance/permit-read", "/api/market/installs", "/api/market/company-check", "/api/market/screens/bulk", "/api/market/listings"], express.json({ limit: "12mb", strict: true, type: "application/json" }));
 app.use(express.json({ limit: "1mb", strict: true, type: "application/json" }));
 app.use("/api", resolveRequestSession);
+// Every server reads the country settings again when its copy is a few seconds old, so a change made on one reaches all.
+app.use("/api", (_req, _res, next) => { void refreshCountriesIfStale().finally(() => next()); });
 // While ORKIVA does the reviewing itself, government reviewer sign-ins can't use the API.
 app.use("/api", (req, res, next) => (req.path.startsWith("/auth/") || req.path.startsWith("/public/") ? next() : refuseDisabledReviewer(req, res, next)));
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, Loader2, Play, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Loader2, Play, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
 import {
@@ -18,7 +18,8 @@ import { ApprovalMeter } from '@/components/approval-meter';
 import { WhatChanged } from '@/components/what-changed';
 import { AiLearned } from '@/components/ai-learned';
 import { GetHelpLink } from '@/components/get-help';
-import { ScreenFilters, useScreenFilters } from '@/components/screen-filters';
+import { NoResults, ScreenFilters, useScreenFilters } from '@/components/screen-filters';
+import { CompactSkeleton } from '@/components/screen-results';
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from '@/lib/screen-filters';
 import { useBusyOnDates } from '@/lib/screen-filter-dates';
 import { t, tf } from '@/lib/site-lang';
@@ -207,7 +208,7 @@ export function SendAdPage() {
   useEffect(() => { try { localStorage.removeItem('orkiva.screen'); } catch { /* private mode */ } }, []);
   const [picked, setPicked] = useState<string[]>(() => (carried ? [carried] : []));
   // Country, city, area, search and the other screen filters, kept in the address.
-  const [filters, setFilters] = useScreenFilters();
+  const [filters, setFilters] = useScreenFilters({ carry: true });
   const country = filters.country;
   const setCountry = (code: string) => setFilters((now) => ({ ...now, country: code, city: '', area: '', min: null, max: null }));
   const [from, setFrom] = useState(() => localInput(new Date(Date.now() + 3_600_000)));
@@ -275,7 +276,7 @@ export function SendAdPage() {
   const filterItems = useMemo(() => (screens.data ?? []).map((s, rank): FilterItem => {
     const city = cityFor({ area: s.area, name: s.name, latitude: (s as { latitude?: number }).latitude, longitude: (s as { longitude?: number }).longitude });
     return {
-      id: s.id, rank, country: s.country ?? 'AE', city, area: s.area, areaAr: s.areaAr, type: s.venue || undefined,
+      id: s.id, rank, name: placeName(s.name, s.nameAr), country: s.country ?? 'AE', city, area: s.area, areaAr: s.areaAr, type: s.venue || undefined,
       search: [s.name, s.area, s.venue, s.owner, s.details?.building, s.details?.street, s.nameAr, s.areaAr, s.venueAr, s.details?.addressAr, ...cityWords(city)],
       nearby: s.details?.nearby, price: s.dailyAed, currency: s.currency ?? 'AED', shape: s.details?.orientation ?? null, format: s.details?.format ?? 'digital',
       areaM2: faceArea(s.details?.widthM, s.details?.heightM), freeSlots: freeToday.data?.get(s.id) ?? null, people: s.dailyViews,
@@ -286,10 +287,11 @@ export function SendAdPage() {
   const [showAll, setShowAll] = useState(false);
   const filterKey = JSON.stringify(filters);
   useEffect(() => { setShowAll(false); }, [filterKey]);
+  const filterCtx = useMemo(() => ({ busy: freeOn.busy, packages: packageMap }), [freeOn.busy, packageMap]);
   const shown = useMemo(() => {
     const byId = new Map((screens.data ?? []).map((s) => [s.id, s]));
-    return applyFilters(filterItems, filters, { busy: freeOn.busy, packages: packageMap }).map((item) => byId.get(item.id)!);
-  }, [screens.data, filterItems, filters, freeOn.busy, packageMap]);
+    return applyFilters(filterItems, filters, filterCtx).map((item) => byId.get(item.id)!);
+  }, [screens.data, filterItems, filters, filterCtx]);
   // Dates picked in the filter become the booking's dates, so the screens shown are free when the ad plays.
   useEffect(() => {
     if (!filters.from || !filters.to || filters.to < filters.from) return;
@@ -466,7 +468,7 @@ export function SendAdPage() {
         </div> : null;
       })()}
       <AiPlanner onUse={usePlan} />
-      <section className={`${card} space-y-3`}>
+      <section className={`${card} sf-in-card space-y-3`}>
         <div className="flex items-center justify-between"><div className="text-[17px] font-semibold tracking-[-.02em]">{t('Or pick screens yourself')}</div><span className="text-[14px] text-muted-foreground" data-testid="picked-count">{tf('Picked: {n}', { n: picked.length })}</span></div>
         {(packages.data ?? []).length > 0 && <div data-testid="audience-packages">
           <span className={label}>{t('Or reach an audience')}</span>
@@ -482,37 +484,45 @@ export function SendAdPage() {
           <p className="mt-1 text-[13px] text-muted-foreground">{t('Tap one to add its screens.')}</p>
         </div>}
         {screens.data && screens.data.length > 0 && <ScreenFilters items={filterItems} state={filters} onChange={setFilters} resultCount={shown.length}
-          features={{ price: true, free: 'today', dates: true, near: true }} packages={packages.data ?? []} nearWords={NEAR_WORDS} datesNote={freeOn.note}
-          searchPlaceholder={t('Search by name, street or place')} testIds={{ root: 'send-ad-filters', search: 'input-screen-search', country: 'select-country' }} />}
+          features={{ price: true, free: 'today', dates: 'check' }} packages={packages.data ?? []} nearWords={NEAR_WORDS} datesNote={freeOn.note}
+          searchPlaceholder={t('Search a city, place or screen')} testIds={{ root: 'send-ad-filters', search: 'input-screen-search' }} />}
         {countries.length > 1 && <p className="text-[13px] text-muted-foreground">{t('One country per booking.')}</p>}
         <Problem text={screens.error} onRetry={screens.refresh} />
-        {!screens.data ? (screens.error ? null : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="h-[260px] animate-pulse rounded-xl bg-muted" />)}</div>) : shown.length === 0 ? <p className="text-[14px] text-muted-foreground">{screens.data.length ? t('No screens match these filters.') : t('No screens open yet.')}</p> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 ox-stagger" key={filterKey} data-testid="screen-picker">
-          {shown.slice(0, showAll ? shown.length : 9).map((s: BookableScreen, i) => {
+        {!screens.data ? (screens.error ? null : <div className="sfl-picks" aria-hidden>{[0, 1, 2].map((i) => <CompactSkeleton key={i} />)}</div>)
+          : shown.length === 0 ? (screens.data.length ? <NoResults items={filterItems} state={filters} onChange={setFilters} ctx={filterCtx} total={screens.data.length} /> : <p className="text-[14px] text-muted-foreground">{t('No screens open yet.')}</p>)
+          : <ul className="sfl-picks" key={filterKey} data-testid="screen-picker">
+          {shown.slice(0, showAll ? shown.length : 12).map((s: BookableScreen) => {
             const on = picked.includes(s.id);
-            return <label key={s.id} style={{ '--ox-i': Math.min(i, 8) } as CSSProperties} className={`ox-pick group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border bg-card text-[14px] focus-within:ring-2 focus-within:ring-primary/40 ${on ? 'is-picked border-primary/60' : 'border-border'}`} data-testid={`pick-${s.id}`}>
-              <span className="relative block aspect-[16/9] overflow-hidden bg-[#0b0f1f]">
-                {s.photos?.[0] ? <img src={apiUrl(s.photos[0])} alt={tf('Photo of {name}', { name: s.name })} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-                  : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} label={tf('Preview of {name}', { name: placeName(s.name, s.nameAr) })} />}
-                {s.videoUrl && <span className="absolute bottom-2.5 end-2.5 inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[12px] font-medium text-white backdrop-blur"><Play size={11} fill="currentColor" /> {t('Video')}</span>}
-                <span className="absolute start-2.5 top-2.5 max-w-[calc(100%-3.75rem)] rounded-xl bg-black/55 px-2.5 py-1 text-[12px] font-medium leading-4 text-white backdrop-blur">{placeName(s.venue, s.venueAr)}</span>
-                {isPrinted(s.details) && <span className="absolute bottom-2.5 start-2.5 rounded-full bg-amber-400 px-2.5 py-1 text-[12px] font-semibold text-black" data-testid={`printed-badge-${s.id}`}>{t('Printed billboard')}</span>}
-                <span className={`absolute end-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full border-2 ${on ? 'border-white bg-primary text-primary-foreground' : 'border-white/80 bg-black/30'}`} aria-hidden><CheckCircle2 size={16} className="ox-check" /></span>
-              </span>
-              <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(s.id)} aria-label={tf('Pick the screen {name}', { name: s.name })} />
-              <span className="flex min-w-0 flex-1 flex-col gap-1 p-3.5">
-                <span className="break-words text-[15px] font-semibold">{placeName(s.name, s.nameAr)}</span>
-                <span className="break-words text-muted-foreground">{placeLine([s.area, s.areaAr], s.owner)}</span>
-                {describeScreen(s.details) && <span className="text-[13px] leading-5 text-muted-foreground">{describeScreen(s.details)}</span>}
-                <span className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-1 pt-2">
-                  <span className="whitespace-nowrap font-semibold">{aed(s.dailyAed, s.currency)}<span className="font-normal text-muted-foreground"> {t('a day')}{isPrinted(s.details) && s.details.printAed ? ` + ${tf('{amount} for printing', { amount: aed(s.details.printAed, s.currency) })}` : ''}</span></span>
-                  <span className="text-[13px] text-muted-foreground">{tf('About {n} people a day (estimate)', { n: views(s.dailyViews) })}</span>
+            const name = placeName(s.name, s.nameAr);
+            const free = freeToday.data?.get(s.id);
+            return <li key={s.id} className="grid">
+              <label className={`sfc${on ? ' is-picked' : ''}`} data-testid={`pick-${s.id}`} data-screen-id={s.id}>
+                <span className="sfc-media">
+                  {s.photos?.[0] ? <img src={apiUrl(s.photos[0])} alt={tf('Photo of {name}', { name: s.name })} loading="lazy" decoding="async" />
+                    : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} label={tf('Preview of {name}', { name })} />}
+                  {isPrinted(s.details) ? <span className="sfc-flag" data-testid={`printed-badge-${s.id}`}>{t('Printed billboard')}</span> : s.videoUrl ? <span className="sfc-flag"><Play size={10} fill="currentColor" className="inline" aria-hidden /> {t('Video')}</span> : null}
+                  <span className="sfc-tick" aria-hidden><CheckCircle2 size={16} /></span>
                 </span>
-              </span>
-            </label>;
+                <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(s.id)} aria-label={tf('Pick the screen {name}', { name: s.name })} />
+                <span className="sfc-body">
+                  <span className="sfc-name">{name}</span>
+                  <span className="sfc-place">{placeList([placeName(s.area, s.areaAr), t(s.venue)])}</span>
+                  <span className="sfc-facts">
+                    <span>{tf('About {n} people a day (estimate)', { n: views(s.dailyViews) })}</span>
+                    {s.details?.widthM && s.details?.heightM ? <span><bdi>{`${s.details.widthM} m x ${s.details.heightM} m`}</bdi></span> : null}
+                    {typeof free === 'number' && <b>{free ? tf('{free} of {total} slots free', { free, total: String(s.slots) }) : t('Full today')}</b>}
+                  </span>
+                  <span className="sfc-foot">
+                    <span className="sfc-price">{aed(s.dailyAed, s.currency)} <small>{t('a day')}{isPrinted(s.details) && s.details.printAed ? ` + ${tf('{amount} for printing', { amount: aed(s.details.printAed, s.currency) })}` : ''}</small></span>
+                    <span className={`sfc-book sfc-pickword${on ? '' : ' is-quiet'}`} aria-hidden>{on ? <><Check size={14} /> {t('Picked')}</> : t('Pick')}</span>
+                  </span>
+                </span>
+              </label>
+            </li>;
           })}
-        </div>}
+        </ul>}
         <div className="flex flex-wrap items-center gap-4">
-          {shown.length > 9 && !showAll && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary" onClick={() => setShowAll(true)}>{tf('Show all {n} screens', { n: shown.length })}</button>}
+          {shown.length > 12 && !showAll && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary" onClick={() => setShowAll(true)}>{tf('Show all {n} screens', { n: shown.length })}</button>}
           {shown.length > 0 && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary" onClick={() => addScreens(shown.map((s) => s.id))}>{t('Pick all shown')}</button>}
           {picked.length > 0 && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] text-muted-foreground hover:text-foreground" onClick={() => setPicked([])}>{t('Clear picks')}</button>}
         </div>

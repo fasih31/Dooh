@@ -16,11 +16,12 @@ import { mediaView, screenMediaMap } from "./screen-media";
 import { requireCompanyCheck } from "./company-checks";
 import { activeBlocks, blockOverlapping } from "./availability";
 import { COUNTRIES, COUNTRY_IN_TEXT, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
+import { countrySettings } from "./country-registry";
 import { brandRateFor, commissionSettings, governmentRateFor, ownerRateFor } from "./commission";
 import { audienceDays, audienceDayTotal, profileFor } from "./footfall";
 import { arabicOf, readArabicName, readArabicNames } from "./place-names";
 import { firePaid } from "./workflows";
-import { approvalMode } from "./approval-authority";
+import { approvalModeFor } from "./approval-authority";
 import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type ListingAudience, type Reach } from "./audience";
 
 /**
@@ -228,9 +229,20 @@ function canManageScreen(session: SessionClaims, screen: ScreenRecord) {
  * Checks a new listing the way setListing would, without a screen or saving
  * anything. Used to check every row of a bulk upload before any is added.
  */
-export function checkListingInput(input: Record<string, unknown>) {
+/**
+ * Whether new screens can go in this country: live countries for everyone, pilot countries
+ * only for the ORKIVA team, never a country that is switched off (Admin settings, Countries).
+ */
+export function takesNewScreens(country: Country, team = false) {
+  const status = countrySettings(country)?.status;
+  return status === "live" || (team && status === "pilot");
+}
+const CLOSED_COUNTRY = "ORKIVA doesn't take new screens in that country right now";
+
+export function checkListingInput(input: Record<string, unknown>, team = false) {
   if (input.country !== undefined && input.country !== "" && !isCountry(input.country)) throw new GovernanceError(422, "COUNTRY_INVALID", "ORKIVA sells screens in the UAE, Saudi Arabia and Qatar");
   const country: Country = isCountry(input.country) ? input.country : "AE";
+  if (!takesNewScreens(country, team)) throw new GovernanceError(422, "COUNTRY_CLOSED", CLOSED_COUNTRY);
   const place = COUNTRIES[country];
   const lat = input.latitude === undefined || input.latitude === null || input.latitude === "" ? null : Number(input.latitude);
   const lng = input.longitude === undefined || input.longitude === null || input.longitude === "" ? null : Number(input.longitude);
@@ -259,7 +271,10 @@ export async function setListing(session: SessionClaims, screenId: string, input
   if (!Number.isFinite(slots) || slots < 1 || slots > 20) throw new GovernanceError(422, "SLOTS_INVALID", "A screen can rotate between 1 and 20 ads");
   if (input.country !== undefined && !isCountry(input.country)) throw new GovernanceError(422, "COUNTRY_INVALID", "ORKIVA sells screens in the UAE, Saudi Arabia and Qatar");
   const country = isCountry(input.country) ? input.country : countryOr(existing?.data.country ?? screen.country);
-  const place = COUNTRIES[country];
+  // A screen already listed keeps running in its country; a new listing, or a move, needs a country that takes screens.
+  const before = existing ? countryOr(existing.data.country ?? screen.country) : null;
+  if (before !== country && !takesNewScreens(country, spaceOf(session) === "team")) throw new GovernanceError(422, "COUNTRY_CLOSED", CLOSED_COUNTRY);
+  const place = COUNTRIES[country]!;
   let latitude = existing?.data.latitude ?? null;
   let longitude = existing?.data.longitude ?? null;
   if (input.latitude !== undefined || input.longitude !== undefined) {
@@ -501,6 +516,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
     if (!listing) throw new GovernanceError(422, "SCREEN_NOT_LISTED", `${screen.name} has no price yet, so it can't be booked`);
     if (listing.paused) throw new GovernanceError(422, "SCREEN_PAUSED", `${screen.name} is not taking bookings right now`);
     const here = countryOr(listing.country);
+    if (countrySettings(here)?.status === "off") throw new GovernanceError(422, "COUNTRY_CLOSED", `ORKIVA isn't taking bookings in ${COUNTRY_IN_TEXT[here]} right now`);
     if (country && here !== country) throw new GovernanceError(422, "MIXED_COUNTRIES", "Book screens in one country at a time. Each country has its own currency, VAT and ad review.");
     country = here;
     // The owner closed some of these days on the screen's calendar.
@@ -525,7 +541,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
         screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
         ...lineArabic(screen),
         dailyAed: listing.dailyAed, days, amountAed: round2(listing.dailyAed * days + printAed),
-        ownerFeeRate: await ownerRateFor(screen.ownerOrganizationId, commission),
+        ownerFeeRate: await ownerRateFor(screen.ownerOrganizationId, commission, here),
         views: viewsFor(reach, days, 1, 1), audienceSource: reach.source,
         format: "printed", printAed, leadDays: lead,
       });
@@ -538,15 +554,16 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
       screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
       ...lineArabic(screen),
       dailyAed: listing.dailyAed, days, amountAed: round2(listing.dailyAed * days * dayShare),
-      ownerFeeRate: await ownerRateFor(screen.ownerOrganizationId, commission),
+      ownerFeeRate: await ownerRateFor(screen.ownerOrganizationId, commission, here),
       // Views follow how busy the booked hours are, not just how long they are.
       views: viewsFor(reach, audienceDayTotal(audienceDays(profileFor(screen), open, dailyHours, from, days, here), days), 1, listing.slots), audienceSource: reach.source,
     });
   }
   const subtotalAed = round2(lines.reduce((sum, line) => sum + line.amountAed, 0));
-  const brandFeeRate = brandOrganizationId ? await brandRateFor(brandOrganizationId, commission) : commission.brandPercent / 100;
-  const views = lines.reduce((sum, line) => sum + (line.views ?? 0), 0);
   const where = country ?? "AE";
+  // The country's own default fee, when the Super Admin set one, unless the brand has its own deal.
+  const brandFeeRate = brandOrganizationId ? await brandRateFor(brandOrganizationId, commission, where) : (countrySettings(where)?.brandFeePercent ?? commission.brandPercent) / 100;
+  const views = lines.reduce((sum, line) => sum + (line.views ?? 0), 0);
   return {
     from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), hoursShare: Math.round(hoursShareOf(dailyHours) * 1000) / 1000, lines, subtotalAed, brandFeeRate,
     country: where, currency: currencyOf(where), vatRate: vatOf(where), ...billFor(subtotalAed, brandFeeRate, vatOf(where)), views, cpmAed: cpmOf(subtotalAed, views),
@@ -667,7 +684,8 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
 
 /** The government's share on a new invoice, and who reviewed: none while ORKIVA Verification reviews. */
 async function governmentShareOf(country: Country): Promise<Pick<Invoice, "governmentShareRate" | "reviewAuthority">> {
-  const mode = await approvalMode();
+  // Who reviews follows the country's own setting, or the platform-wide switch.
+  const mode = await approvalModeFor(country);
   return { governmentShareRate: mode === "orkiva" ? 0 : await governmentRateFor(country), reviewAuthority: mode };
 }
 
@@ -951,7 +969,7 @@ export async function marketMap(session: SessionClaims) {
         const listing = listings.get(screen.id) ?? null;
         const permit = permitStatus(screen, at);
         const taken = slotsTaken(active, screen.id, at, nextDay);
-        const bookable = Boolean(listing && !listing.paused && permit === "valid" && taken < listing.slots);
+        const bookable = Boolean(listing && !listing.paused && permit === "valid" && taken < listing.slots && countrySettings(countryOr(listing.country ?? screen.country))?.status !== "off");
         return {
           id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, ...arabicOf(screen),
           mine: screen.ownerOrganizationId === session.organizationId,

@@ -1,0 +1,13 @@
+{
+  "The account and its personal data were deleted. The person has been emailed.": "حُذف الحساب وبياناته الشخصية، وأُرسل بريد إلى صاحبه.",
+  "Deletion requests": "طلبات الحذف",
+  "Each request runs by itself on its due date. Invoices and approval records are kept under a reference number instead of the person's name and email.": "يُنفَّذ كل طلب تلقائيًا في موعده. وتُحفظ الفواتير وسجلات الاعتماد برقم مرجعي بدلًا من اسم الشخص وبريده الإلكتروني.",
+  "No deletion requests.": "لا توجد طلبات حذف.",
+  "Asked on {date}": "طُلب في {date}",
+  "Deleted on {date}": "حُذف في {date}",
+  "Runs on {date}": "يُنفَّذ في {date}",
+  "Deleting…": "جارٍ الحذف…",
+  "Delete now": "احذف الآن",
+  "Run now": "نفّذ الآن",
+  "You've asked us to delete your account. It will be done by {date}, and we'll email you.": "طلبت حذف حسابك. سيتم ذلك بحلول {date}، وسنراسلك بالبريد الإلكتروني."
+}

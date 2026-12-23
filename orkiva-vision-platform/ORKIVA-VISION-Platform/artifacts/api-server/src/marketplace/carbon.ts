@@ -27,7 +27,7 @@ export function gridFactor(country: unknown): { kgPerKwh: number; source: "set" 
   const code = countryOr(country);
   const set = Number(process.env[`ORKIVA_GRID_KG_PER_KWH_${code}`]);
   if (Number.isFinite(set) && set > 0 && set < 2) return { kgPerKwh: set, source: "set" };
-  return { kgPerKwh: GRID_DEFAULTS[code], source: "default" };
+  return { kgPerKwh: GRID_DEFAULTS[code] ?? 0.5, source: "default" };
 }
 
 export type Power = { watts: number; basis: "owner" | "size" | "typical" | "unlit" };

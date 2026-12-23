@@ -18,6 +18,7 @@ import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
 import { loadCounts, reachFor } from "./audience";
 import { PLACES, countryOr, currencyOf, utcOffsetMinutesOf, type Country } from "./countries";
+import { countrySettings } from "./country-registry";
 import { recordRegulator, reviewCountriesFor } from "./regulators";
 import { approvalMode, canReview, isRegulatorSession } from "./approval-authority";
 import { cancelInstalls, createInstalls } from "./installs";
@@ -105,7 +106,9 @@ export async function bookableScreens(query?: unknown) {
   const counts = await loadCounts(now);
   const media = await screenMediaMap();
   const rows = await Promise.all((await governanceStore().listScreens())
-    .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id) && !listings.get(screen.id)!.paused && matchesPlace(query, screen))
+    // A country switched off (Admin settings, Countries) takes no new bookings, so its screens aren't offered.
+    .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id) && !listings.get(screen.id)!.paused && matchesPlace(query, screen)
+      && countrySettings(countryOr(listings.get(screen.id)!.country ?? screen.country))?.status !== "off")
     .map(async (screen) => {
       const listing = listings.get(screen.id)!;
       const reach = await reachFor(screen, listing.audience, detailsOf(listing).openHours, now, counts);

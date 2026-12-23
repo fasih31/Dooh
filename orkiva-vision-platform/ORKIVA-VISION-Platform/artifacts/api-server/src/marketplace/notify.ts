@@ -2,7 +2,7 @@ import { emailOfIdentity, emailsForOrganization, membersWithRole } from "../auth
 import type { CompanyCheck } from "./company-checks";
 import { countryOr } from "./countries";
 import { regulatorCountries } from "./regulators";
-import { approvalMode } from "./approval-authority";
+import { approvalMode, approvalModeFor } from "./approval-authority";
 import { queueEmails, type OutgoingEmail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { logger } from "../lib/logger";
@@ -40,7 +40,7 @@ async function brandRecipients(organizationId: string, submitterId?: string) {
  */
 export async function reviewersFor(country: ReturnType<typeof countryOr>): Promise<string[]> {
   const to = new Set<string>();
-  if ((await approvalMode()) === "orkiva") {
+  if ((await approvalModeFor(country)) === "orkiva") {
     for (const member of await membersWithRole(["Super Admin"]))
       if (member.organizationId.startsWith("org-orkiva")) to.add(member.email);
     return [...to];

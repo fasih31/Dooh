@@ -2,6 +2,7 @@ import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { COUNTRIES, COUNTRY_ADJECTIVE, COUNTRY_IN_TEXT, type Country } from "./countries";
 import { validVatNumber, type BuyerAddress } from "./einvoice";
+import { countrySettings } from "./country-registry";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
 
@@ -16,8 +17,8 @@ import { spaceOf } from "./spaces";
  * invoice instead.
  */
 
-/** Countries with VAT, where a buyer's VAT number goes on the invoice. Qatar has no VAT today. */
-export const VAT_COUNTRIES = (Object.keys(COUNTRIES) as Country[]).filter((country) => COUNTRIES[country].vatRate > 0);
+/** Countries with VAT, where a buyer's VAT number goes on the invoice. Qatar has no VAT today. Follows the country settings. */
+export const vatCountries = (): Country[] => (Object.keys(COUNTRIES) as Country[]).filter((country) => COUNTRIES[country]!.vatRate > 0);
 
 export type TaxRegistration = { vatNumber: string; address: BuyerAddress };
 export type TaxDetails = {
@@ -46,10 +47,10 @@ function brandsOnly(session: SessionClaims) {
   if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only brands give their tax details");
 }
 
-const formats = () => VAT_COUNTRIES.map((country) => ({
+const formats = () => vatCountries().map((country) => ({
   country,
-  name: COUNTRIES[country].name,
-  vatNumber: country === "SA" ? "15 digits, starting and ending with 3" : "15 digits (your TRN)",
+  name: COUNTRIES[country]!.name,
+  vatNumber: country === "SA" ? "15 digits, starting and ending with 3" : country === "AE" ? "15 digits (your TRN)" : countrySettings(country)?.taxIdHintEn || "As on your VAT certificate",
   address: country === "SA" ? "Building number (4 digits), street, district, city and postal code (5 digits)" : "Street, city and postal code or PO box",
 }));
 
@@ -68,9 +69,10 @@ function readRegistration(country: Country, input: unknown): TaxRegistration | n
   if (!vatNumber && !Object.values(raw).some((value) => clean(value, 120))) return null;
   const name = COUNTRY_IN_TEXT[country];
   if (!validVatNumber(country, vatNumber)) {
+    const hint = countrySettings(country)?.taxIdHintEn;
     throw new GovernanceError(422, "VAT_NUMBER_INVALID", country === "SA"
       ? "A Saudi VAT number is 15 digits, starting and ending with 3"
-      : `A ${COUNTRY_ADJECTIVE[country]} VAT number (TRN) is 15 digits`);
+      : country === "AE" ? `A ${COUNTRY_ADJECTIVE[country]} VAT number (TRN) is 15 digits` : `That VAT number doesn't match the rule for ${COUNTRY_IN_TEXT[country]}${hint ? `: ${hint}` : ""}`);
   }
   const address: BuyerAddress = {
     street: clean(raw.street, 120),
@@ -96,7 +98,7 @@ export async function setMyTaxDetails(session: SessionClaims, input: Record<stri
   const legalName = clean(input.legalName, 120).replace(/\s+/gu, " ");
   const given = (input.registrations && typeof input.registrations === "object" ? input.registrations : {}) as Record<string, unknown>;
   const registrations: TaxDetails["registrations"] = {};
-  for (const country of VAT_COUNTRIES) {
+  for (const country of vatCountries()) {
     const registration = readRegistration(country, given[country]);
     if (registration) registrations[country] = registration;
   }

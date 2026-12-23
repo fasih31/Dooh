@@ -48,7 +48,7 @@ export const confirmSignUp = (token: string, password: string) => call<Issued>('
 export const forgotPassword = (email: string) => call<{ ok: true; message: string }>('/api/auth/password/forgot', { email }, false, 'forgot');
 export const resetPassword = (token: string, password: string) => call<Issued | CodeStep>('/api/auth/password/reset', { token, password });
 export const acceptInvite = (token: string, password: string, acceptTerms: boolean) => call<Issued | CodeStep>('/api/auth/invitations/accept', { token, password, acceptTerms });
-export const invitePerson = (input: { email: string; name: string; kind: 'regulator' | 'team' | 'colleague'; organizationName?: string; countries?: Array<'AE' | 'SA' | 'QA'> }) =>
+export const invitePerson = (input: { email: string; name: string; kind: 'regulator' | 'team' | 'colleague'; organizationName?: string; countries?: string[] }) =>
   call<{ email: string; kind: string }>('/api/auth/invitations', input, true);
 
 /** Where to land after an account is created: owners add screens, brands pick screens. */
@@ -87,6 +87,8 @@ export function takeTokenFromUrl(): string {
 export type PrivacySettings = {
   signinCode: boolean; signinCodeChosen: boolean; signinCodeRequiredByRole: boolean;
   termsVersion: string | null; termsAcceptedAt: string | null; deletionRequestedAt: string | null; currentTermsVersion: string;
+  /** The day a deletion request runs by itself (ORKIVA can run it sooner). */
+  deletionDueAt?: string | null;
   marketingEmails: boolean; marketingEmailsAt: string | null;
   /** False for an account that signs in only with Microsoft or UAE PASS. */
   hasPassword?: boolean;
@@ -106,7 +108,7 @@ export const setSignInCodes = (enabled: boolean, password: string) =>
 export const acceptCurrentTerms = () => call<{ settings: PrivacySettings }>('/api/auth/privacy/accept-terms', {}, true);
 export const setMarketingEmails = (enabled: boolean) => call<{ settings: PrivacySettings }>('/api/auth/privacy/marketing', { enabled }, true);
 export const signOutOtherDevices = () => call<{ signedOut: number }>('/api/auth/sessions/sign-out-others', {}, true);
-export const requestDeletion = (password: string) => call<{ requestedAt: string }>('/api/auth/privacy/delete', { password }, true);
+export const requestDeletion = (password: string) => call<{ requestedAt: string; dueAt: string }>('/api/auth/privacy/delete', { password }, true);
 export const changePassword = (currentPassword: string, newPassword: string) => call<{ changed: boolean; signedOut: number }>('/api/auth/privacy/password', { currentPassword, newPassword }, true);
 
 /** Authenticator app: start setup (password again), confirm with a code, turn off, or make new recovery codes. */
@@ -137,6 +139,12 @@ export const listAccounts = (query: { q?: string; status?: AccountStatus | ''; p
 /** Suspends an account (it is signed out everywhere at once) or lifts the suspension. Super Admin only. */
 export const setAccountSuspended = (accountId: string, suspended: boolean) =>
   call<{ account: { id: string; email: string; status: AccountStatus } }>(suspended ? '/api/admin/accounts/suspend' : '/api/admin/accounts/reactivate', { accountId }, true);
+/** Deletion requests, for a Super Admin: account numbers and dates only. */
+export type DeletionRequestRow = { accountId: string; requestedAt: string; dueAt: string; approvedAt: string | null; completedAt: string | null; status: 'waiting' | 'approved' | 'completed' };
+export const listDeletionRequests = () => read<{ requests: DeletionRequestRow[] }>('/api/admin/deletion-requests');
+/** Approves a deletion request and carries it out at once. Super Admin only. */
+export const runDeletionRequest = (accountId: string) =>
+  call<{ request: { accountId: string; status: 'completed'; completedAt: string } }>('/api/admin/deletion-requests/run', { accountId }, true);
 /** Saves everything ORKIVA keeps about this account as a JSON file on this device. */
 export async function downloadMyData(): Promise<void> {
   const data = await read<unknown>('/api/auth/my-data');

@@ -22,7 +22,8 @@ export type ScreenRecord = {
   permitReviewedBy: string | null;
   permitReviewNote: string | null;
   /** The country the screen is in. Its government office checks the permit. */
-  country: "AE" | "SA" | "QA";
+  /** The country code (AE, SA, QA or one onboarded later under Admin settings, Countries). */
+  country: string;
   /** Last day of the most recently accepted permit. A renewal waiting for review keeps the screen bookable until then. */
   acceptedUntil?: string | null;
   /** The owner's own Arabic for the name, area and venue or address, shown on Arabic pages. Empty shows the English. */
@@ -258,7 +259,7 @@ function screenFromRow(row: Row): ScreenRecord {
     permitReview: (row.permit_review as ScreenRecord["permitReview"]) ?? "pending",
     permitReviewedAt: iso(row.permit_reviewed_at), permitReviewedBy: (row.permit_reviewed_by as string | null) ?? null,
     permitReviewNote: (row.permit_review_note as string | null) ?? null,
-    country: row.country === "SA" || row.country === "QA" ? row.country : "AE",
+    country: typeof row.country === "string" && /^[A-Z]{2}$/.test(row.country) ? row.country : "AE",
     acceptedUntil: dateOnly(row.accepted_until),
     nameAr: (row.name_ar as string | null) ?? null, areaAr: (row.area_ar as string | null) ?? null, venueAr: (row.venue_ar as string | null) ?? null,
   };

@@ -9,6 +9,7 @@ import { setBaseUrl } from '@workspace/api-client-react';
 import { installWakeRetry, warmApi } from '@/lib/wake-retry';
 import { WakeNotice } from '@/components/wake-notice';
 import { isArabicPath, loadAppArabic, setAppLang, siteLang } from '@/lib/site-lang';
+import { loadCountries } from '@/lib/countries';
 
 import './index.css';
 
@@ -17,6 +18,8 @@ document.documentElement.classList.toggle('dark', storedTheme === 'dark');
 setBaseUrl(apiOrigin || null);
 installWakeRetry();
 warmApi();
+// Countries, cities and areas as the ORKIVA Super Admin set them; the built-in ones are used until they arrive.
+void loadCountries();
 initializePwa();
 
 // The screen player: /ar/screen-player opens it in Arabic, and a screen with no choice yet follows its own language.
