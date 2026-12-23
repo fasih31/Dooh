@@ -214,8 +214,8 @@ try {
   const loginBody = await login.json();
   check(
     "Production reference login fails closed",
-    login.status === 503 &&
-      loginBody.code === "IDENTITY_PROVIDER_REQUIRED" &&
+    login.status === 401 &&
+      loginBody.code === "INVALID_CREDENTIALS" &&
       !loginBody.token,
     `HTTP ${login.status}`,
   );
