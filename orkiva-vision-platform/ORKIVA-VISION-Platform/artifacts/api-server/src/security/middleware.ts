@@ -16,7 +16,7 @@ type CachedMutation = {
   expiresAt: number;
 };
 const mutationCache = new Map<string, CachedMutation>();
-const pendingMutations = new Map<string, string>();
+const pendingMutations = new Map<string, { requestHash: string }>();
 const MAX_PENDING_MUTATIONS = 500;
 const BUSINESS_MUTATION = /^\/api\/(?:screenos|grid)(?:\/|$)/;
 
@@ -122,7 +122,7 @@ export function idempotencyGuard(
     res.setHeader("Idempotency-Replayed", "true");
     return res.status(cached.status).json(cached.body);
   }
-  const pendingHash = pendingMutations.get(cacheKey);
+  const pendingHash = pendingMutations.get(cacheKey)?.requestHash;
   if (pendingHash !== undefined) return res.status(409).json({
     error: pendingHash === requestHash ? "This request is already being processed. Retry using the same key." : "Idempotency key was already used with a different request",
     code: pendingHash === requestHash ? "IDEMPOTENCY_IN_PROGRESS" : "IDEMPOTENCY_CONFLICT",
@@ -133,8 +133,12 @@ export function idempotencyGuard(
     res.setHeader("Retry-After", "5");
     return res.status(503).json({ error: "Too many operations in progress", code: "IDEMPOTENCY_BUSY" });
   }
-  pendingMutations.set(cacheKey, requestHash);
-  res.once("finish", () => pendingMutations.delete(cacheKey));
+  const reservation = { requestHash };
+  pendingMutations.set(cacheKey, reservation);
+  const releaseReservation = () => {
+    if (pendingMutations.get(cacheKey) === reservation) pendingMutations.delete(cacheKey);
+  };
+  res.once("finish", releaseReservation);
   const originalJson = res.json.bind(res);
   res.json = ((body: unknown) => {
     if (res.statusCode < 500) {
@@ -146,7 +150,7 @@ export function idempotencyGuard(
         expiresAt: Date.now() + 24 * 60 * 60 * 1000,
       });
     }
-    pendingMutations.delete(cacheKey);
+    releaseReservation();
     return originalJson(body);
   }) as typeof res.json;
   return next();
