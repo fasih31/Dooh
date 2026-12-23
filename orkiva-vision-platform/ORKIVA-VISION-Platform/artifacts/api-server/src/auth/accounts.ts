@@ -1157,8 +1157,10 @@ export async function inviteMember(invitedBy: SessionClaims, input: Record<strin
   if (name.length < 2) throw new AccountError(422, "NAME_REQUIRED", "Enter the person's full name.");
   if (!kind) throw new AccountError(422, "KIND_INVALID", "Choose a government reviewer or an ORKIVA team member.");
   if (organizationName.length < 2) throw new AccountError(422, "ORGANIZATION_REQUIRED", "Enter the government body they review for.");
+  if (kind === "team" && input.teamRole !== undefined && input.teamRole !== "support" && input.teamRole !== "finance") throw new AccountError(422, "TEAM_ROLE_INVALID", "Choose support or finance for the team member.");
+  const finance = kind === "team" && input.teamRole === "finance";
   const membership: Membership = kind === "team"
-    ? { organizationId: "org-orkiva", organizationName: "ORKIVA", portal: "admin", role: "Super Admin", profile: "Administrator" }
+    ? { organizationId: "org-orkiva", organizationName: "ORKIVA", portal: finance ? "finance" : "operations", role: finance ? "ORKIVA Finance Admin" : "Support Agent", profile: finance ? "Administrator" : "Operator" }
     : { organizationId: `org-gov-${randomUUID()}`, organizationName, portal: "compliance", role: "Regulator", profile: "Reviewer" };
   const account: Account = { id: `usr-${randomUUID()}`, email, name, passwordHash: null, status: "invited", emailVerifiedAt: null, memberships: [membership] };
   await store().create(account, kind === "team" ? "platform" : "authority");
