@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, X } from 'lucide-react';
 import { Link } from 'wouter';
-import { aed, audiencePackages, audienceWords, describeScreen, marketMap, NEARBY, views, type MapScreen } from '@/lib/market-client';
+import { aed, audiencePackages, audienceWords, describeScreen, freeDays, marketMap, NEARBY, views, type MapScreen } from '@/lib/market-client';
 import { Loading, Page, Problem, primary, quiet, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
 import { placeLine, placeList, placeName } from '@/lib/place-names';
@@ -69,10 +69,12 @@ export function MarketMapPage() {
     const rank = new Map(order.map((s, i) => [s.id, i]));
     return all.map((s) => filterItem(s, rank.get(s.id) ?? 0));
   }, [all, brand]);
-  const dates = useBusyOnDates(useMemo(() => all.map((s) => ({ id: s.id, name: s.name, country: s.country ?? 'AE' })), [all]), filters.from, filters.to, brand);
+  const dates = useBusyOnDates(freeDays, 'brand', useMemo(() => all.map((s) => s.id), [all]), filters.from, filters.to, brand);
   const packageList = useMemo(() => (packages.data ?? []).filter((p) => p.screens.some((id) => all.some((s) => s.id === id))), [packages.data, all]);
   const packageMap = useMemo(() => new Map(packageList.map((p) => [p.id, p.screens])), [packageList]);
   const ctx = useMemo(() => ({ busy: dates.busy, packages: packageMap }), [dates.busy, packageMap]);
+  // The screens every filter but the dates leaves, for the free days the date picker shades.
+  const calendarIds = useMemo(() => applyFilters(items, { ...filters, from: '', to: '' }, { packages: packageMap }).map((item) => item.id), [items, filters, packageMap]);
   const screens = useMemo(() => {
     const byId = new Map(all.map((s) => [s.id, s]));
     return applyFilters(items, filters, ctx).map((item) => byId.get(item.id)!);
@@ -97,7 +99,8 @@ export function MarketMapPage() {
     const box = row.getBoundingClientRect();
     if (box.top < stick + 8 || box.bottom > window.innerHeight - 8) window.scrollTo({ top: window.scrollY + box.top - stick - 16, behavior: 'smooth' });
   };
-  const media = (s: MapScreen) => { const photo = (s as MapScreen & { photos?: string[] }).photos?.[0]; return photo ? <img src={apiUrl(photo)} alt="" loading="lazy" decoding="async" /> : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={false} />; };
+  // The owner's own photo when there is one; a drawn picture of the screen only when there is none.
+  const media = (s: MapScreen) => s.photo ? <img src={apiUrl(s.photo)} alt="" loading="lazy" decoding="async" /> : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={false} />;
   const actionsFor = (s: MapScreen) => <>
     {brand && s.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(s.id)}`} className="sfc-book" data-testid={`map-book-${s.id}`}>{t('Book')}</Link>}
     {s.mine && <Link href="/listings" className="sfc-book is-quiet">{t('Edit')}</Link>}
@@ -154,6 +157,7 @@ export function MarketMapPage() {
     {data.data && all.length > 0 && <div>
       <ScreenFilters items={items} state={filters} onChange={(next) => { setFilters(next); setSelectedId(''); }} resultCount={screens.length}
         features={{ price: true, free: 'today', dates: brand ? 'check' : false }} packages={packageList} nearWords={NEAR_WORDS} datesNote={dates.note}
+        freeDays={brand ? { load: freeDays, scope: 'brand', screens: calendarIds } : undefined}
         onPickScreen={(id) => { setSelectedId(id); setDetailId(id); }} testIds={{ root: 'market-map-filters' }} />
       <ScreenResults mode={mode} onMode={setMode} list={list} map={map} floatBottom={84} below={68} empty={screens.length === 0} testId="market-map-results" />
     </div>}

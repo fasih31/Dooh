@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowUp, Check, Map, Monitor, Repeat, Send, Wallet } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import {
-  aed, moneyTotal, brandResults, cancelAd, repeatAd, quote, type Quote, downloadExposure, listBookings, listInvoices, listListings, listSubmissions, myCompanyCheck, ownerEarnings, screenHealth, when, pacingFor, pauseScreen, setAutoPause, type ScreenPace,
+  aed, currentBookings, moneyTotal, brandResults, cancelAd, repeatAd, quote, type Quote, downloadExposure, listBookings, listInvoices, listListings, listSubmissions, myCompanyCheck, ownerEarnings, screenHealth, when, pacingFor, pauseScreen, setAutoPause, type ScreenPace,
   type AdResult, type Booking, type InvoiceRow, type Signoff, type Stored, type Submission,
 } from '@/lib/market-client';
 import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
@@ -124,7 +124,7 @@ export function MyAdsPage({ focus }: { focus?: string }) {
       {list.length > 0 && <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
         <Stat name={t('Waiting for review')} value={waiting} tone={waiting ? 'warn' : undefined} />
         <Stat name={t('Playing now')} value={playing} tone={playing ? 'good' : undefined} />
-        <Stat name={t('To pay')} value={moneyTotal(toPay.map((a) => ({ amount: a.invoice?.data.totalAed ?? 0, currency: a.invoice?.data.currency })))} tone={toPay.some((a) => a.invoice?.overdue) ? 'bad' : undefined} />
+        <Stat name={t('To pay')} value={moneyTotal(toPay.map((a) => ({ amount: a.invoice?.data.totalAed ?? 0, currency: a.invoice?.data.currency })), list.find((a) => a.invoice?.data.currency)?.invoice?.data.currency)} tone={toPay.some((a) => a.invoice?.overdue) ? 'bad' : undefined} />
       </div>}
       <section className={card}>
         {list.length === 0 ? <p className="text-[13px] text-muted-foreground" data-testid="empty-ads">{withLink(tf("You haven't sent an ad yet. {link}.", LINK), <Link href="/send-ad" className="font-semibold text-primary">{t('Send your first one')}</Link>)}</p>
@@ -392,7 +392,8 @@ export function OwnerHome() {
   const rows = screens.data ?? [];
   const bookable = rows.filter((r) => r.listing && !r.listing.paused && r.permitStatus === 'valid').length;
   const waitingWork = rows.filter((r) => !(r.listing && !r.listing.paused && r.permitStatus === 'valid'));
-  const active = (bookings.data ?? []).filter((b) => b.status !== 'released').length;
+  // Running now or coming up; ended bookings stay under Finished bookings on the Bookings and money page.
+  const active = currentBookings(bookings.data ?? []).length;
   const first = session?.name ? session.name.split(' ')[0] : '';
   return <Page bare testId="owner-home" title={first ? tf('Welcome, {name}', { name: first }) : t('Welcome')}>
     <Greeting title={first ? tf('Good to see you, {name}', { name: first }) : t('Good to see you')} text={rows.length ? t('Brands pay before their ad plays. You get paid after each booking.') : t('Add the place, size, permit and a daily price.')}>
@@ -412,7 +413,7 @@ export function OwnerHome() {
       {rows.length > 0 && <div className="mx-auto grid max-w-[760px] grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-8">
         <Stat name={t('Screens')} value={rows.length} />
         <Stat name={t('Open for booking')} value={bookable} tone={bookable ? 'good' : undefined} />
-        <Stat name={t('Bookings')} value={active} />
+        <Stat name={t('Bookings')} value={active} hint={t('Running now or coming up')} />
         <Stat name={t('Ready to pay out')} value={money.data ? aed(money.data.totals.availableAed, money.data.currency) : '…'} />
       </div>}
     </>}

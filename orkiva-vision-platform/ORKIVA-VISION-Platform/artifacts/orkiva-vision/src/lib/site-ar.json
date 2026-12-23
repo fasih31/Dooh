@@ -1697,5 +1697,13 @@
  "Previous month": "الشهر السابق",
  "Price": "السعر",
  "No screens in {place} yet.": "لا توجد شاشات في {place} بعد.",
- "Search a city, place or screen": "ابحث عن مدينة أو مكان أو شاشة"
+ "Search a city, place or screen": "ابحث عن مدينة أو مكان أو شاشة",
+ "Only a few screens free": "شاشات قليلة فقط متاحة",
+ "Only a few free": "شاشات قليلة متاحة",
+ "Checking which days are free…": "نتحقق من الأيام المتاحة…",
+ "Couldn't check free days just now. Every day can still be picked.": "تعذر التحقق من الأيام المتاحة الآن. لا يزال بإمكانك اختيار أي يوم.",
+ "Struck days have no free slot on any screen in your list. You can still pick them, but no screen will show for them.": "الأيام المشطوبة لا توجد فيها فترة متاحة على أي شاشة في قائمتك. يمكنك اختيارها، لكن لن تظهر لها أي شاشة.",
+ "Free on your dates": "متاحة في تواريخك",
+ "AED 0.00": "AED 0.00",
+ "SAR 0.00": "SAR 0.00"
 }

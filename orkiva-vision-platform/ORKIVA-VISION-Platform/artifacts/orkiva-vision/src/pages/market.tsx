@@ -4,7 +4,7 @@ import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
 import {
   aed, aiLabel, myCompanyCheck, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, hourlyPricing,
-  audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, NEARBY, listAlerts, listSubmissions, marketMap, quote, forecast, screenHealth, sendAd, sendAlert, when,
+  audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, NEARBY, listAlerts, listSubmissions, marketMap, freeDays, quote, forecast, screenHealth, sendAd, sendAlert, when,
   type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HourPrice, type Pricing, type Quote, type Forecast,
   type CampaignPlan, type Country, type ListingRow, type PlanResult, type Stored, type Submission, type Written,
 } from '@/lib/market-client';
@@ -282,8 +282,10 @@ export function SendAdPage() {
       areaM2: faceArea(s.details?.widthM, s.details?.heightM), freeSlots: freeToday.data?.get(s.id) ?? null, people: s.dailyViews,
     };
   }), [screens.data, freeToday.data]);
-  const freeOn = useBusyOnDates(useMemo(() => (screens.data ?? []).map((s) => ({ id: s.id, name: s.name, country: s.country ?? 'AE' })), [screens.data]), filters.from, filters.to, true);
+  const freeOn = useBusyOnDates(freeDays, 'brand', useMemo(() => (screens.data ?? []).map((s) => s.id), [screens.data]), filters.from, filters.to, true);
   const packageMap = useMemo(() => new Map((packages.data ?? []).map((p) => [p.id, p.screens])), [packages.data]);
+  // The screens every filter but the dates leaves, for the free days the date picker shades.
+  const calendarIds = useMemo(() => applyFilters(filterItems, { ...filters, from: '', to: '' }, { packages: packageMap }).map((item) => item.id), [filterItems, filters, packageMap]);
   const [showAll, setShowAll] = useState(false);
   const filterKey = JSON.stringify(filters);
   useEffect(() => { setShowAll(false); }, [filterKey]);
@@ -485,6 +487,7 @@ export function SendAdPage() {
         </div>}
         {screens.data && screens.data.length > 0 && <ScreenFilters items={filterItems} state={filters} onChange={setFilters} resultCount={shown.length}
           features={{ price: true, free: 'today', dates: 'check' }} packages={packages.data ?? []} nearWords={NEAR_WORDS} datesNote={freeOn.note}
+          freeDays={{ load: freeDays, scope: 'brand', screens: calendarIds }}
           searchPlaceholder={t('Search a city, place or screen')} testIds={{ root: 'send-ad-filters', search: 'input-screen-search' }} />}
         {countries.length > 1 && <p className="text-[13px] text-muted-foreground">{t('One country per booking.')}</p>}
         <Problem text={screens.error} onRetry={screens.refresh} />

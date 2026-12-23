@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSPropertie
 import { NoResults, ScreenFilters, useScreenFilters } from "@/components/screen-filters";
 import { CompactCard, CompactSkeleton, DetailDialog, ScreenResults, useSplit } from "@/components/screen-results";
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from "@/lib/screen-filters";
+import { publicFreeDays, useBusyOnDates } from "@/lib/screen-filter-dates";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -186,11 +187,17 @@ export function PublicMarketplace() {
   const split = useSplit();
   const sites = useMemo(() => marketplace.data?.sites ?? [], [marketplace.data]);
   const items = useMemo(() => sites.map((site, i) => siteItem(site, i)), [sites]);
+  // Picked dates are checked with the public free-days count: only screens with a free slot on every one of those days stay.
+  const dates = useBusyOnDates(publicFreeDays, "public", useMemo(() => sites.map((site) => site.id), [sites]), filters.from, filters.to, true);
+  const ctx = useMemo(() => ({ busy: dates.busy }), [dates.busy]);
+  const datesChecked = Boolean(filters.from && filters.to && dates.busy);
   const visibleSites = useMemo(() => {
     const byId = new globalThis.Map(sites.map((site) => [site.id, site] as const));
-    return applyFilters(items, filters).map((item) => byId.get(item.id)!);
-  }, [sites, items, filters]);
-  const fitKey = JSON.stringify({ ...filters, box: "", sort: "" });
+    return applyFilters(items, filters, ctx).map((item) => byId.get(item.id)!);
+  }, [sites, items, filters, ctx]);
+  // The screens every filter but the dates leaves, for the free days the date picker shades.
+  const calendarIds = useMemo(() => applyFilters(items, { ...filters, from: "", to: "" }).map((item) => item.id), [items, filters]);
+  const fitKey = JSON.stringify({ ...filters, box: "", sort: "" }) + (dates.busy ? dates.busy.size : "");
   const selected = visibleSites.find((site) => site.id === selectedId);
   const detail = sites.find((site) => site.id === detailId);
   useEffect(() => { if (selectedId && !visibleSites.some((s) => s.id === selectedId)) setSelectedId(""); }, [visibleSites, selectedId]);
@@ -221,12 +228,13 @@ export function PublicMarketplace() {
           <button type="button" onClick={() => marketplace.refetch()}>{t("Try again")}</button>
         </div>
       )}
-      {!marketplace.isLoading && !marketplace.isError && visibleSites.length === 0 && <NoResults items={items} state={filters} onChange={setFilters} total={sites.length} />}
+      {!marketplace.isLoading && !marketplace.isError && visibleSites.length === 0 && <NoResults items={items} state={filters} onChange={setFilters} ctx={ctx} total={sites.length} />}
       {visibleSites.length > 0 && (
         <ul className="sfl-list" data-testid="public-marketplace-list">
           {visibleSites.map((site) => {
             const slots = slotsOf(site);
-            const full = isFull(site);
+            // Full today, but free on every picked day: it can be booked for those days.
+            const full = isFull(site) && !datesChecked;
             const name = placeName(site.name, site.nameAr);
             return (
               <li key={site.id}>
@@ -239,7 +247,8 @@ export function PublicMarketplace() {
                     site.dailyViews ? <><Users size={13} aria-hidden /> {tf("{n} a day (estimate)", { n: t(compact(site.dailyViews)) })}</> : null,
                     site.size ? <><Maximize2 size={13} aria-hidden /> <bdi>{t(site.size)}</bdi></> : null,
                   ].filter(Boolean)}
-                  price={site.format === "printed" ? <small><CalendarClock size={13} aria-hidden className="inline" /> {tf("At least {days}", { days: countText(site.minDays ?? 7, "day") })}</small>
+                  price={datesChecked ? <small className="sfc-slots" data-testid={`free-on-dates-${site.id}`}><CalendarClock size={13} aria-hidden className="inline" /> <b>{t("Free on your dates")}</b></small>
+                    : site.format === "printed" ? <small><CalendarClock size={13} aria-hidden className="inline" /> {tf("At least {days}", { days: countText(site.minDays ?? 7, "day") })}</small>
                     : slots ? <small className="sfc-slots"><CalendarClock size={13} aria-hidden className="inline" /> <b>{tf("{free} of {total} free", { free: slots.free, total: slots.total })}</b></small> : undefined}
                   actions={<>
                                         <button type="button" className="sfc-book" onClick={() => book(site)} disabled={full} data-testid={`book-${site.id}`}>{t(full ? "Fully booked" : "Book")}{!full && <ArrowRight size={14} aria-hidden className="pm-arrow" />}</button>
@@ -300,7 +309,8 @@ export function PublicMarketplace() {
           </div>
         </div>
 
-        <ScreenFilters items={items} state={filters} onChange={setFilters} resultCount={visibleSites.length} features={{ free: "now", dates: "carry", sorts: ["recommended", "people", "free"] }}
+        <ScreenFilters items={items} state={filters} onChange={setFilters} resultCount={visibleSites.length} features={{ free: "now", dates: "check", sorts: ["recommended", "people", "free"] }} datesNote={dates.note}
+          freeDays={{ load: publicFreeDays, scope: "public", screens: calendarIds }}
           onPickScreen={(id) => { setSelectedId(id); setDetailId(id); }}
           testIds={{ root: "public-marketplace-filters", search: "public-marketplace-search" }} />
 

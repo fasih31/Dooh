@@ -2,12 +2,18 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { siteLang, t, tf } from "@/lib/site-lang";
 import { countText } from "@/lib/site-count";
+import { dayState, type DayCounts } from "@/lib/screen-filter-dates";
 
 /**
  * A date range calendar: two months side by side on a computer, one on a phone,
  * right to left in Arabic, with past days switched off. The first tap picks the
  * first day and the second the last day; arrow keys move between days.
  * Dates are yyyy-mm-dd strings, in the browser's own calendar.
+ *
+ * With `counts`, a day on which none of the screens being looked at has a free
+ * slot is struck through as fully booked, and a day with only a few free has a
+ * small dot. Those days can still be picked; the line under the calendar says so.
+ * `onMonths` hears which months are shown, so the counts load for them.
  */
 
 const MAX_DAYS = 92;
@@ -30,7 +36,10 @@ function monthDays(month: string): Array<string | null> {
   return [...Array.from({ length: blanks }, () => null), ...Array.from({ length: count }, (_, i) => `${month}-${pad(i + 1)}`)];
 }
 
-export function DateRangePicker({ from, to, min, months, onChange }: { from: string; to: string; min: string; months: 1 | 2; onChange: (from: string, to: string) => void }) {
+export function DateRangePicker({ from, to, min, months, onChange, counts, onMonths }: {
+  from: string; to: string; min: string; months: 1 | 2; onChange: (from: string, to: string) => void;
+  counts?: DayCounts | null; onMonths?: (months: string[]) => void;
+}) {
   const [view, setView] = useState(() => (from || min).slice(0, 7));
   const [focus, setFocus] = useState(() => from || min);
   const [hover, setHover] = useState("");
@@ -45,6 +54,13 @@ export function DateRangePicker({ from, to, min, months, onChange }: { from: str
   }), []);
   const monthTitle = (month: string) => parse(`${month}-01`).toLocaleDateString(locale(), { month: "long", year: "numeric" });
   const fullDate = (value: string) => parse(value).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+  const shownKey = shown.join(",");
+  const tell = useRef(onMonths);
+  tell.current = onMonths;
+  useEffect(() => { tell.current?.(shownKey.split(",")); }, [shownKey]);
+  const anyFull = Boolean(counts && shown.some((m) => monthDays(m).some((d) => d && d >= min && dayState(counts, d) === "full")));
+  const anyFew = Boolean(counts && shown.some((m) => monthDays(m).some((d) => d && d >= min && dayState(counts, d) === "few")));
 
   // After an arrow key, move keyboard focus to the new day.
   useEffect(() => {
@@ -123,13 +139,16 @@ export function DateRangePicker({ from, to, min, months, onChange }: { from: str
                     const isStart = day === from;
                     const isEnd = day === end && Boolean(end);
                     const inRange = Boolean(from && end && day > from && day < end);
+                    const state = past ? "" : dayState(counts, day);
+                    const stateWords = state === "full" ? t("Fully booked") : state === "few" ? t("Only a few screens free") : "";
                     return (
                       <span key={day} role="gridcell" className={`drp-cell${inRange ? " is-range" : ""}${isStart && end ? " is-from" : ""}${isEnd && day !== from ? " is-to" : ""}`}>
-                        <button type="button" className={`drp-day${isStart || isEnd ? " is-picked" : ""}${day === min ? " is-today" : ""}`} data-day={day}
-                          disabled={past} aria-disabled={past} aria-pressed={isStart || (isEnd && Boolean(to))} aria-label={fullDate(day)}
+                        <button type="button" className={`drp-day${isStart || isEnd ? " is-picked" : ""}${day === min ? " is-today" : ""}${state ? ` is-${state}` : ""}`} data-day={day} data-state={state || undefined}
+                          disabled={past} aria-disabled={past} aria-pressed={isStart || (isEnd && Boolean(to))} aria-label={stateWords ? `${fullDate(day)}, ${stateWords}` : fullDate(day)}
                           tabIndex={day === tabDay ? 0 : -1} onClick={() => { setFocus(day); pick(day); }} onKeyDown={(e) => onKey(e, day)}
                           onMouseEnter={() => setHover(day)} onFocus={() => setFocus(day)}>
-                          {Number(day.slice(8))}
+                          <span className="drp-num">{Number(day.slice(8))}</span>
+                          {state === "few" && <span className="drp-dot" aria-hidden />}
                         </button>
                       </span>
                     );
@@ -141,6 +160,20 @@ export function DateRangePicker({ from, to, min, months, onChange }: { from: str
           </div>
         ))}
       </div>
+      {counts && (
+        <div className="drp-legend" aria-live="polite" data-testid="dates-legend">
+          {counts.loading ? <p className="drp-hint">{t("Checking which days are free…")}</p>
+            : counts.failed ? <p className="drp-hint">{t("Couldn't check free days just now. Every day can still be picked.")}</p>
+              : counts.total === 0 ? null
+                : <>
+                  {(anyFull || anyFew) && <p className="drp-keys">
+                    {anyFull && <span className="drp-key"><span className="drp-day is-full is-sample" aria-hidden><span className="drp-num">7</span></span>{t("Fully booked")}</span>}
+                    {anyFew && <span className="drp-key"><span className="drp-day is-few is-sample" aria-hidden><span className="drp-num">8</span><span className="drp-dot" /></span>{t("Only a few free")}</span>}
+                  </p>}
+                  {anyFull && <p className="drp-hint" data-testid="dates-hint">{t("Struck days have no free slot on any screen in your list. You can still pick them, but no screen will show for them.")}</p>}
+                </>}
+        </div>
+      )}
     </div>
   );
 }

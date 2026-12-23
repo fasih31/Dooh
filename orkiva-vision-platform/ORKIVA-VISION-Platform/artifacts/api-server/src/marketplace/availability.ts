@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
 import type { SessionClaims } from "../auth/session";
 import { governanceStore, type ScreenRecord } from "../governance/store";
-import { clean, GovernanceError, logAction } from "../governance/service";
+import { clean, GovernanceError, logAction, permitStatus } from "../governance/service";
 import { countryOr, utcOffsetMinutesOf, type Country } from "./countries";
+import { areasIn, citiesIn, countrySettings } from "./country-registry";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
 
@@ -191,4 +192,108 @@ export async function availabilityFor(session: SessionClaims, input: Record<stri
       return { date, state, notFree: busy, notFreeIds: busyIds };
     }),
   };
+}
+
+// ------------------------------------------------------------------ free screens day by day, many at once
+
+/** The longest stretch one free-days count covers: two months side by side in the date picker, with room to spare. */
+export const MAX_FREE_RANGE_DAYS = 62;
+/** How many screens one count may name. */
+const MAX_FREE_SCREENS = 400;
+
+type Bookable = { id: string; area: string; slots: number; country: Country };
+
+/** Screens anyone may book: listed, not paused, with an accepted permit, in a country that is not switched off. */
+async function bookableScreens(): Promise<Bookable[]> {
+  const at = new Date();
+  const [screens, listings] = await Promise.all([
+    governanceStore().listScreens(),
+    recordStore().list<ListingLite>("listing", { statuses: ["active"], limit: "all" }),
+  ]);
+  const byId = new Map(listings.map((row) => [row.id, row.data]));
+  const out: Bookable[] = [];
+  for (const screen of screens) {
+    const listing = byId.get(screen.id);
+    if (!listing || listing.paused || permitStatus(screen, at) !== "valid") continue;
+    const country = countryOr(listing.country ?? screen.country);
+    if (countrySettings(country)?.status === "off") continue;
+    out.push({ id: screen.id, area: screen.area, slots: listing.slots, country });
+  }
+  return out;
+}
+
+/** For each day from `from` to `to`, the screens with at least one free slot: not closed, and fewer ads booked than slots. One read of bookings and one of closed days, however many screens and days. */
+export async function freeSetsByDay(screens: Array<Pick<Bookable, "id" | "slots" | "country">>, from: string, to: string): Promise<Array<{ date: string; free: Set<string> }>> {
+  const ids = new Set(screens.map((s) => s.id));
+  const [bookings, blocks] = await Promise.all([bookingsOn([...ids]), activeBlocks()]);
+  const booked = new Map<string, Array<[number, number]>>();
+  for (const row of bookings) {
+    const span: [number, number] = [Date.parse(row.data.from), Date.parse(row.data.to)];
+    for (const id of new Set(row.data.lines.map((line) => line.screenId))) if (ids.has(id)) booked.set(id, [...(booked.get(id) ?? []), span]);
+  }
+  const closed = new Map<string, Array<[string, string]>>();
+  for (const row of blocks) if (ids.has(row.data.screenId)) closed.set(row.data.screenId, [...(closed.get(row.data.screenId) ?? []), [row.data.from, row.data.to]]);
+  const days: Array<{ date: string; free: Set<string> }> = [];
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    const free = new Set<string>();
+    for (const screen of screens) {
+      if (screen.slots <= 0) continue;
+      if (closed.get(screen.id)?.some(([a, b]) => a <= date && b >= date)) continue;
+      const start = dayStart(date, screen.country);
+      const taken = (booked.get(screen.id) ?? []).filter(([a, b]) => a < start + DAY && b > start).length;
+      if (taken < screen.slots) free.add(screen.id);
+    }
+    days.push({ date, free });
+  }
+  return days;
+}
+
+/** The first and last day asked for, checked: real dates, in order, at most MAX_FREE_RANGE_DAYS long and within two years. */
+export function freeRangeOf(input: Record<string, unknown>, today: string) {
+  const from = clean(input.from, 10);
+  const to = clean(input.to, 10) || from;
+  if (!validDate(from) || !validDate(to)) throw new GovernanceError(422, "DATES_INVALID", "Give the first and last day like 2027-01-20");
+  if (to < from) throw new GovernanceError(422, "DATES_INVALID", "The last day must be on or after the first day");
+  const length = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY) + 1;
+  if (length > MAX_FREE_RANGE_DAYS) throw new GovernanceError(422, "DATES_TOO_LONG", `Check at most ${MAX_FREE_RANGE_DAYS} days at a time`);
+  if (to < addDays(today, -31) || from > addDays(today, 730)) throw new GovernanceError(422, "DATES_OUT_OF_RANGE", "Check dates from last month up to two years ahead");
+  return { from, to };
+}
+
+const listOf = (value: unknown) => (Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : []);
+
+/**
+ * How many screens have a free slot on each day of a stretch, and which screens
+ * are free on every one of those days. The screens are the ones anyone can book,
+ * narrowed by country, city and screen ids when given. Nothing about bookings,
+ * owners or prices comes back: only screen ids and whole counts.
+ */
+export async function freeScreensByDay(input: Record<string, unknown>) {
+  const country = typeof input.country === "string" && /^[A-Z]{2}$/.test(input.country) ? input.country : "";
+  const city = clean(input.city, 60).toLowerCase();
+  const asked = listOf(input.screens).map((id) => clean(id, 20)).filter(Boolean);
+  if (asked.length > MAX_FREE_SCREENS) throw new GovernanceError(422, "SCREENS_TOO_MANY", `Ask about at most ${MAX_FREE_SCREENS} screens at a time`);
+  const wanted = asked.length ? new Set(asked) : null;
+  // A city matches its own name or one of its areas, from the country setup.
+  const cityWords = city ? new Set([city, ...(country ? [country] : ["AE", "SA", "QA"]).flatMap((code) => citiesIn(code)
+    .filter((c) => c.nameEn.toLowerCase() === city).flatMap((c) => areasIn(c.id).map((a) => a.nameEn.toLowerCase())))]) : null;
+  const inCity = (area: string) => !cityWords || [...cityWords].some((word) => area.toLowerCase() === word || area.toLowerCase().includes(word));
+  const screens = (await bookableScreens()).filter((s) => (!wanted || wanted.has(s.id)) && (!country || s.country === country) && inCity(s.area));
+  const today = localDate(Date.now(), countryOr(country || screens[0]?.country || "AE"));
+  const { from, to } = freeRangeOf(input, today);
+  const days = await freeSetsByDay(screens, from, to);
+  const everyDay = screens.filter((s) => days.every((d) => d.free.has(s.id))).map((s) => s.id);
+  const free = new Set(everyDay);
+  return {
+    from, to, today, total: screens.length,
+    days: days.map((d) => ({ date: d.date, free: d.free.size, past: d.date < today })),
+    free: everyDay,
+    full: screens.filter((s) => !free.has(s.id)).map((s) => s.id),
+  };
+}
+
+/** Brands: the same count for the screens they are looking at, for the date picker and the date filter. */
+export async function freeDaysFor(session: SessionClaims, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Free days are for brands booking screens");
+  return freeScreensByDay(input);
 }

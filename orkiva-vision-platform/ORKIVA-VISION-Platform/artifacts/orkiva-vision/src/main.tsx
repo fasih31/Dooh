@@ -8,7 +8,7 @@ import { apiOrigin } from '@/lib/api-url';
 import { setBaseUrl } from '@workspace/api-client-react';
 import { installWakeRetry, warmApi } from '@/lib/wake-retry';
 import { WakeNotice } from '@/components/wake-notice';
-import { isArabicPath, loadAppArabic, setAppLang, siteLang } from '@/lib/site-lang';
+import { appLang, isArabicPath, loadAppArabic, setAppLang, siteLang } from '@/lib/site-lang';
 import { loadCountries } from '@/lib/countries';
 
 import './index.css';
@@ -31,7 +31,8 @@ if (window.location.pathname === '/ar/screen-player') {
 }
 
 // Someone who picked Arabic inside the app gets it from the first paint.
-const arabicApp = siteLang() === 'ar' && !isArabicPath(window.location.pathname);
+// That holds on an English public address too: a signed-in brand sent on from /marketplace lands in the app in Arabic.
+const arabicApp = (siteLang() === 'ar' && !isArabicPath(window.location.pathname)) || appLang() === 'ar';
 if (siteLang() === 'ar') { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }
 void (arabicApp ? loadAppArabic().catch(() => undefined) : Promise.resolve()).then(() => createRoot(document.getElementById('root')!, {
   // Keeps caught errors off reportError(), which would raise the dev overlay.

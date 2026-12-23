@@ -9,6 +9,7 @@ import { aed, COUNTRIES, spaceOf, when } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { useWorkspace } from '@/lib/workspace-context';
 import { fmtDate } from '@/lib/dates';
+import { currencyOfCountry } from '@/lib/countries';
 import { t, tf } from '@/lib/site-lang';
 
 /**
@@ -51,9 +52,10 @@ const SORT_LABEL: Record<string, string> = { name: 'Name', createdAt: 'Customer 
 
 const word = (map: Record<string, string>, key: string | null | undefined) => (key ? t(map[key] ?? key) : '—');
 const day = (iso: string | null | undefined) => (iso ? fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB') : '—');
-const money = (value: Record<string, number>) => {
-  const parts = Object.entries(value).filter(([, amount]) => amount > 0).map(([currency, amount]) => aed(amount, currency));
-  return parts.length ? parts.join(' + ') : '—';
+/** Booking value per currency; with none yet it is zero in the customer's own currency ("AED 0.00"), not a dash. */
+const money = (value: Record<string, number>, currency = 'AED') => {
+  const parts = Object.entries(value).filter(([, amount]) => amount > 0).map(([code, amount]) => aed(amount, code));
+  return parts.length ? parts.join(' + ') : aed(0, currency);
 };
 const countryWord = (code: string) => (code === 'unknown' ? t('Not known') : t(COUNTRIES.find((c) => c.code === code)?.name ?? code));
 const errorText = (problem: unknown) => (problem instanceof Error ? t(problem.message) : t('Something went wrong'));
@@ -304,7 +306,7 @@ function CustomerLine({ row, base }: { row: CustomerRow; base: string }) {
     <td data-label={t('Stage')} className="p-3"><Pill tone={stageTone(row.stage)}>{word(STAGE_LABEL, row.stage)}</Pill></td>
     <td data-label={t('Country')} className="p-3">{row.countries.length ? row.countries.map(countryWord).join(', ') : t('None yet')}</td>
     <td data-label={t('Bookings')} className="p-3 text-end tabular-nums">{row.bookings}</td>
-    <td data-label={t('Booking value')} className="whitespace-nowrap p-3 text-end tabular-nums">{money(row.value)}</td>
+    <td data-label={t('Booking value')} className="whitespace-nowrap p-3 text-end tabular-nums">{money(row.value, currencyOfCountry(row.countries[0]))}</td>
     <td data-label={t('Last activity')} className="whitespace-nowrap p-3">{day(row.lastActivityAt)}</td>
     <td data-label={t('Tags')} className="p-3">{row.tags.length ? <div className="flex flex-wrap gap-1">{row.tags.map((tag) => <Pill key={tag}>{tag}</Pill>)}</div> : '—'}</td>
   </tr>;
@@ -361,8 +363,8 @@ function Overview({ profile, onChanged }: { profile: CustomerProfile; onChanged:
   const team = profile.level === 'team';
   return <>
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <Stat name={t('Current bookings')} value={c.bookings} hint={t('Held or booked, not released')} />
-      <Stat name={team && (c.type === 'brand' || c.type === 'agency') ? t('Paid') : team ? t('Screen time sold') : t('Booked on your screens')} value={money(c.value)} />
+      <Stat name={t('Current bookings')} value={c.currentBookings ?? c.bookings} hint={t('Running now or coming up')} />
+      <Stat name={team && (c.type === 'brand' || c.type === 'agency') ? t('Paid') : team ? t('Screen time sold') : t('Booked on your screens')} value={money(c.value, currencyOfCountry(c.countries[0]))} />
       <Stat name={t('Bills past due')} value={c.overdue} tone={c.overdue ? 'bad' : undefined} />
       <Stat name={t('Last activity')} value={day(c.lastActivityAt)} />
       {team && c.people !== null && <Stat name={t('People with an account')} value={c.people} />}

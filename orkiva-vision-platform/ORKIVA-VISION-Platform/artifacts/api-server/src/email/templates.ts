@@ -79,7 +79,8 @@ ${stripe}<tr><td style="font-size:13px;font-weight:800;letter-spacing:.14em;colo
   return { to, subject, text: text.join("\n\n"), html: body };
 }
 
-const aed = (value: number, currency = "AED") => `${/^[A-Z]{3}$/.test(currency) ? currency : "AED"} ${Math.round(value).toLocaleString("en-US")}`;
+/** "AED 1,200"; zero is written in full, "AED 0.00", as on the website. */
+const aed = (value: number, currency = "AED") => `${/^[A-Z]{3}$/.test(currency) ? currency : "AED"} ${Math.round(value || 0) === 0 ? "0.00" : Math.round(value).toLocaleString("en-US")}`;
 
 export const emails = {
   verify(to: string, name: string, token: string) {

@@ -1,6 +1,7 @@
 import { getWorkspaceRequestHeaders } from './workspace-context';
 import { placeName, rememberPlacesIn } from './place-names';
 import { apiUrl } from './api-url';
+import { siteCurrency } from './site-country';
 import { countries as placeCountries, countryNameEn, currencyOfCountry, onCountriesChange } from './countries';
 import { fmtDateTime } from './dates';
 import { siteLang, t, tf } from './site-lang';
@@ -358,6 +359,10 @@ export type Forecast = {
 };
 export const forecast = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Forecast>('/api/market/forecast', input);
 export type Booking = { submissionId: string | null; title: string; brandName: string; from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; invoiceId?: string; country?: Country; currency?: string };
+/** A booking that has ended: its last day has passed. One waiting for approval hasn't run yet, so it never counts as ended. */
+export const bookingEnded = (b: { status: string; data: { to: string } }, now = Date.now()) => b.status !== 'held' && Date.parse(b.data.to) < now;
+/** Bookings running now or still to come: waiting for approval or booked, not released and not ended. The one count every bookings figure uses. */
+export const currentBookings = <B extends { status: string; data: { to: string } }>(list: B[], now = Date.now()) => list.filter((b) => b.status !== 'released' && !bookingEnded(b, now));
 export const listBookings = () => request<{ bookings: Array<Stored<Booking>> }>('/api/market/bookings');
 
 export type Invoice = {
@@ -441,6 +446,8 @@ export const decidePayout = (id: string, decision: 'send' | 'reject' | 'paid-by-
 export type MapScreen = PlaceArabic & {
   id: string; name: string; area: string; venue: string; owner: string; mine: boolean; dailyAed: number | null; slots: number | null; freeSlots: number | null;
   online: boolean; permitStatus: string; paused: boolean; bookable: boolean; latitude: number; longitude: number; pinned: boolean; details?: ScreenDetails; country?: Country; currency?: string;
+  /** The owner's first photo of the screen, the same picture the public marketplace shows; null when there is none. */
+  photo?: string | null;
 } & AudienceFields;
 export const marketMap = () => request<{ space: Space; screens: MapScreen[] }>('/api/market/map');
 
@@ -475,17 +482,29 @@ export const listPartners = () => request<{ partners: PartnerRow[] }>('/api/mark
 export const createPartner = (input: { name: string; contactEmail: string }) => post<{ partner: PartnerRow; key: string }>('/api/market/partners', input);
 export const revokePartner = (id: string) => post<{ partner: PartnerRow }>(`/api/market/partners/${encodeURIComponent(id)}/revoke`, {});
 
-/** Money in the currency it was charged in: AED in the UAE, SAR in Saudi Arabia, QAR in Qatar. */
-export const aed = (value: number, currency = 'AED') => {
-  const cents = Math.round(value * 100) % 100 !== 0;
+/**
+ * Money in the currency it was charged in: AED in the UAE, SAR in Saudi Arabia, QAR in Qatar.
+ * Zero (or a missing amount) is written in full, "AED 0.00", so it never reads as a bare 0 or a dash.
+ * Arabic pages show the same text: the site writes amounts with the currency code in both languages.
+ */
+export const aed = (value: number | null | undefined, currency: string | null | undefined = 'AED') => {
+  const code = currency && /^[A-Z]{3}$/.test(currency) ? currency : 'AED';
+  const amount = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  const rounded = Math.round(amount * 100) / 100;
   // A no-break space keeps the currency and the amount on one line.
-  return `${currency}\u00a0${value.toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 })}`;
+  if (rounded === 0) return `${code}\u00a00.00`;
+  const cents = Math.round(amount * 100) % 100 !== 0;
+  return `${code}\u00a0${rounded.toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 })}`;
 };
-/** A total over rows that may be in different currencies, e.g. "AED 1,000 + SAR 2,415". */
-export function moneyTotal(rows: Array<{ amount: number; currency?: string }>): string {
+/**
+ * A total over rows that may be in different currencies, e.g. "AED 1,000 + SAR 2,415".
+ * With nothing to add up it is zero in `currency` ("AED 0.00"), never a bare 0, so an
+ * empty total reads like every other amount.
+ */
+export function moneyTotal(rows: Array<{ amount: number; currency?: string }>, currency: string = siteCurrency): string {
   const sums = new Map<string, number>();
   for (const row of rows) sums.set(row.currency ?? 'AED', (sums.get(row.currency ?? 'AED') ?? 0) + row.amount);
-  if (!sums.size) return '0';
+  if (!sums.size) return aed(0, currency);
   return [...sums].map(([currency, amount]) => aed(Math.round(amount * 100) / 100, currency)).join(' + ');
 }
 export const vatLabel = (rate: number | undefined) => `VAT ${Math.round((rate ?? 0.05) * 1000) / 10}%`;
@@ -639,6 +658,8 @@ export type SwapDate = { validFrom: string; validTo: string; shiftDays: number; 
 export type SwapScreen = PlaceArabic & { id: string; name: string; area: string; venue: string; dailyAed: number; currency: string; distanceKm: number; dailyViews: number; reasons: string[]; totalAed: number };
 export type Swaps = { fits: boolean; problem: string | null; dates: SwapDate[]; swaps: Array<{ screenId: string; screenName: string; screenNameAr?: string | null; problem: string; code: string; options: SwapScreen[] }> };
 export const swapsFor = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Swaps>('/api/market/swaps', input);
+/** Brands: how many of these screens are free on each day of up to 62 days, and which are free on all of them (lib/screen-filter-dates). */
+export const freeDays = (input: { from: string; to: string; screens?: string[] }) => post<import('@/lib/screen-filter-dates').FreeDaysReply>('/api/market/availability/days', input);
 export const availability = (screens: string[], month?: string) => post<{ month: string; today: string; country: Country; days: FreeDay[] }>('/api/market/availability', { screens, month });
 
 // Refund requests: the brand asks, the ORKIVA team decides, and a credit note pays it back.

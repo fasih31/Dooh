@@ -342,8 +342,8 @@ export function facets(items: FilterItem[], state: FilterState, nearWords: Recor
   };
 }
 
-/** Money as the pages show it: "AED 1,200". */
-export const money = (value: number, currency: string) => `${currency}\u00a0${Math.round(value).toLocaleString("en-US")}`;
+/** Money as the pages show it: "AED 1,200"; zero in full, "AED 0.00", like every other amount (market-client aed). */
+export const money = (value: number, currency: string) => (Math.round(value) === 0 ? `${currency}\u00a00.00` : `${currency}\u00a0${Math.round(value).toLocaleString("en-US")}`);
 
 /** A short date for a chip: "24 Dec". */
 export function shortDate(iso: string): string {

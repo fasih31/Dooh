@@ -230,10 +230,27 @@
   width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--sf-ink);
   font: inherit; font-size: 15px; font-weight: 550; line-height: 1; font-variant-numeric: tabular-nums; cursor: pointer;
 }
-.drp-day:hover:not(:disabled):not(.is-picked) { box-shadow: inset 0 0 0 1.5px var(--sf-ink); }
+/* Only where there is a real pointer: on a phone a tap would leave the ring stuck on whatever day sits under the finger. */
+@media (hover: hover) { .drp-day:hover:not(:disabled):not(.is-picked) { box-shadow: inset 0 0 0 1.5px var(--sf-ink); } }
 .drp-day.is-today:not(.is-picked) { box-shadow: inset 0 0 0 1.5px var(--sf-line); font-weight: 700; }
 .drp-day.is-picked { background: var(--sf-pick); color: #fff; font-weight: 700; }
 .drp-day:disabled { color: color-mix(in srgb, var(--sf-muted) 50%, transparent); font-weight: 400; cursor: not-allowed; }
+/* Free days: struck and hatched when no screen in the list has a free slot, a dot when only a few do. */
+.drp-day { position: relative; display: inline-grid; place-items: center; }
+.drp-day.is-full:not(.is-picked) {
+  color: var(--sf-muted); font-weight: 450;
+  background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--sf-muted) 18%, transparent) 5px 6.5px);
+}
+.drp-day.is-full .drp-num { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.drp-dot { position: absolute; bottom: 5px; inset-inline-start: calc(50% - 2.5px); width: 5px; height: 5px; border-radius: 999px; background: #d97706; }
+.dark .drp-dot, .pg-site.is-dark .drp-dot { background: #fbbf24; }
+.drp-day.is-picked .drp-dot { background: #fff; }
+.drp-legend { display: grid; gap: 6px; }
+.drp-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin: 0; font-size: 14px; line-height: 1.4; color: var(--sf-ink); }
+.drp-key { display: inline-flex; align-items: center; gap: 8px; }
+.drp-day.is-sample { width: 32px; height: 32px; font-size: 14px; cursor: default; pointer-events: none; }
+.drp-day.is-sample .drp-dot { bottom: 3px; }
+.drp-hint { margin: 0; font-size: 14px; line-height: 1.45; color: var(--sf-muted); }
 
 /* Nothing matches. */
 .sf-empty { display: grid; justify-items: center; gap: 8px; padding: 32px 16px; border: 1px dashed var(--sf-line); border-radius: 18px; text-align: center; color: var(--sf-ink); }

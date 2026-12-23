@@ -16,7 +16,10 @@ export type CheckStatus = 'missing' | 'waiting' | 'verified' | 'refused' | 'expi
 export type CustomerRow = {
   id: string; name: string; type: CustomerType; status: string; countries: string[];
   createdAt: string | null; lastActivityAt: string | null; stage: string; stageSet: boolean; tags: string[];
-  people: number | null; screens: number; bookings: number; value: Record<string, number>; overdue: number;
+  people: number | null; screens: number; bookings: number;
+  /** Bookings running now or still to come; ended ones are left out. Older servers don't send it. */
+  currentBookings?: number;
+  value: Record<string, number>; overdue: number;
   openTickets: number; check: CheckStatus | null; attention: AttentionReason[];
 };
 

@@ -335,5 +335,8 @@
   "This workspace already has 50 moment rules": "تضم مساحة العمل هذه 50 قاعدة لحظة بالفعل",
   "Rule not found": "لم يُعثر على القاعدة",
   "Choose a signal that can be set by hand": "اختر مؤشرًا يمكن ضبطه يدويًا",
-  "Give a value for this signal": "أدخل قيمة لهذا المؤشر"
+  "Give a value for this signal": "أدخل قيمة لهذا المؤشر",
+  "Check at most 62 days at a time": "تحقق من 62 يومًا كحد أقصى في كل مرة",
+  "Check dates from last month up to two years ahead": "تحقق من تواريخ تبدأ من الشهر الماضي وحتى سنتين قادمتين",
+  "Ask about at most 400 screens at a time": "اسأل عن 400 شاشة كحد أقصى في كل مرة"
 }

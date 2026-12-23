@@ -38,6 +38,15 @@ export function ScreenResults({ list, map, mode, onMode, floatBottom = 20, below
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
+  // Not over the first cards when the page opens: the button comes once the person starts moving through the list.
+  const [moved, setMoved] = useState(false);
+  useEffect(() => {
+    if (moved) return;
+    const check = () => { if (window.scrollY > 60) setMoved(true); };
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    return () => window.removeEventListener("scroll", check);
+  }, [moved]);
   const showMap = (split || mode === "map") && !empty;
   // The floating button lives at the end of the page, so no moving parent can carry it away from the screen's bottom edge.
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -65,7 +74,7 @@ export function ScreenResults({ list, map, mode, onMode, floatBottom = 20, below
     <div ref={root} className={`sfl${split && !empty ? " is-split" : mode === "map" && !empty ? " is-phone-map" : ""}`} style={{ ["--sf-below" as string]: `${below}px` }} data-testid={testId}>
       {(split || mode === "list" || empty) && <div className="sfl-col">{list}</div>}
       {showMap && <div className="sfl-map" data-testid={testId ? `${testId}-map` : undefined}>{map}</div>}
-      {!split && !empty && inView && host && createPortal(
+      {!split && !empty && inView && (moved || mode === "map") && host && createPortal(
         <button type="button" className="sfl-float" style={{ bottom: `calc(${floatBottom}px + env(safe-area-inset-bottom))`, ...(centre ? { ["--sf-float-x" as string]: `${centre}px` } : {}) }} onClick={() => switchTo(mode === "list" ? "map" : "list")}
           data-testid={mode === "list" ? "button-show-map" : "button-show-list"}>
           {mode === "list" ? <><MapIcon size={18} aria-hidden /> {t("Map")}</> : <><List size={18} aria-hidden /> {t("List")}</>}
