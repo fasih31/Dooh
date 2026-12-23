@@ -110,3 +110,15 @@ test("concurrent duplicate work never reaches the business handler while the fir
   assert.equal(replay.statusCode,201);assert.deepEqual(replay.body,{id:"synthetic"});assert.equal(replay.headers["Idempotency-Replayed"],"true");
   assert.equal(executions,1);
 });
+
+
+test("late finish callback from failed request cannot release the next request reservation", () => {
+  const req = {method:"POST",originalUrl:"/api/grid/campaigns",body:{test:true},header:(key:string)=>key==="idempotency-key"?"synthetic-key-unique-0002":key==="authorization"?"Bearer synthetic-only":undefined} as unknown as Request;
+  const makeResponse = () => ({statusCode:200, body:undefined as unknown, finish:undefined as (()=>void)|undefined, once(_event:string,fn:()=>void){this.finish=fn;return this},status(n:number){this.statusCode=n;return this},json(body:unknown){this.body=body;return this},setHeader(){return this}});
+  let executions=0;const next=()=>{executions++};const first=makeResponse();const retry=makeResponse();const duplicate=makeResponse();
+  idempotencyGuard(req, first as unknown as Response,next);first.status(503).json({failed:true});
+  idempotencyGuard(req,retry as unknown as Response,next);first.finish?.();
+  idempotencyGuard(req,duplicate as unknown as Response,next);
+  assert.equal(executions,2);assert.equal(duplicate.statusCode,409);assert.equal((duplicate.body as {code:string}).code,"IDEMPOTENCY_IN_PROGRESS");
+  retry.json({ok:true});
+});
