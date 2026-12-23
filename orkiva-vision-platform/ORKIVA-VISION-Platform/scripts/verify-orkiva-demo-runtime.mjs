@@ -44,10 +44,38 @@ check(
 const catalogueResponse = await request("/api/auth/demo-accounts");
 const catalogue = await json(catalogueResponse);
 const accounts = Array.isArray(catalogue.accounts) ? catalogue.accounts : [];
+const expectedEmails = [
+  "advertiser@northstar.demo",
+  "smb@harborcoffee.demo",
+  "brand@northstar.demo",
+  "enterprise@meridian.demo",
+  "agency-user@atlas.demo",
+  "agency@atlas.demo",
+  "agency-admin@atlas.demo",
+  "owner@marinamedia.demo",
+  "publisher@marinamedia.demo",
+  "publisher-admin@marinamedia.demo",
+  "venue@assemblyhouse.demo",
+  "creative@northstar.demo",
+  "approver@northstar.demo",
+  "billing@northstar.demo",
+  "finance@marinamedia.demo",
+  "reviewer@northstar.demo",
+  "noc@orkiva.demo",
+  "support@orkiva.demo",
+  "internal-admin@orkiva.demo",
+  "finance-admin@orkiva.demo",
+  "compliance@orkiva.demo",
+  "ai-admin@orkiva.demo",
+  "admin@orkiva.demo",
+  "regulator@authority.demo",
+  "super-admin@orkiva.demo"
+];
+const actualEmails = accounts.map((account) => account.email);
 check(
   "Reference persona catalogue",
-  catalogueResponse.status === 200 && accounts.length === 24,
-  `${accounts.length}/24 personas returned`,
+  catalogueResponse.status === 200 && actualEmails.length === expectedEmails.length && new Set(actualEmails).size === expectedEmails.length && expectedEmails.every((email) => actualEmails.includes(email)),
+  `${actualEmails.length}/${expectedEmails.length} distinct expected personas returned`,
 );
 
 const sessions = new Map();
