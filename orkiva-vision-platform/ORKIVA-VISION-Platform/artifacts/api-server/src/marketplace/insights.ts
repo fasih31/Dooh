@@ -327,7 +327,9 @@ export async function screenHealth(session: SessionClaims) {
   const store = governanceStore();
   const now = new Date();
   const [all, approvals, totals] = await Promise.all([store.listScreens(), store.listApprovals(), store.playTotals({ from: new Date(now.getTime() - 7 * DAY_MS).toISOString() })]);
-  const screens = space === "owners" ? all.filter((screen) => screen.ownerOrganizationId === session.organizationId) : all;
+  // A screen owner sees its own screens; a government office its own countries' screens, never another country's.
+  const office = space === "government" ? await regulatorCountries(session.organizationId) : null;
+  const screens = space === "owners" ? all.filter((screen) => screen.ownerOrganizationId === session.organizationId) : office ? all.filter((screen) => office.includes(screen.country)) : all;
   const printed = new Set((await recordStore().list<Listing>("listing", { limit: "all" })).filter((row) => isPrinted(row.data.details)).map((row) => row.id));
   const rows = screens.map((screen) => {
     const reasons = healthReasons(screen, approvals, totals, now, printed.has(screen.id));

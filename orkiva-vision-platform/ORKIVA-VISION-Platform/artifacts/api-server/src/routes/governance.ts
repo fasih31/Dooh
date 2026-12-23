@@ -25,6 +25,7 @@ import { permitFileFor, permitsToCheck, readPermitDetails } from "../governance/
 import { canReview, refuseDisabledReviewer } from "../marketplace/approval-authority";
 import { recordStore } from "../marketplace/records";
 import { countryOr } from "../marketplace/countries";
+import { reviewerToday } from "../marketplace/reviewer-today";
 
 /** Regulator console and screen-owner registration: /api/governance/... */
 const router: IRouter = Router();
@@ -72,6 +73,13 @@ router.get("/governance/overview", async (req, res) => {
   } catch (error) {
     fail(res, error);
   }
+});
+
+/** The reviewer's "Today": four counts for the top of Live view, for the reviewer's own countries. Read only. */
+router.get("/governance/today", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  try { res.json(await reviewerToday(session)); } catch (error) { fail(res, error); }
 });
 
 router.post("/governance/screens", async (req, res) => {

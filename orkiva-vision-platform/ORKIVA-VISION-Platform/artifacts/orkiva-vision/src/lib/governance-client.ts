@@ -62,6 +62,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 const post = <T>(url: string, body: unknown) => request<T>(url, { method: 'POST', body: JSON.stringify(body) });
 
 export const getOverview = () => request<Overview>('/api/governance/overview');
+/** The reviewer's four counts for today, for its own countries. orkivaCountries: the office's countries ORKIVA Verification reviews. */
+export type ReviewerToday = { countries: string[]; orkivaCountries: string[]; adsWaiting: number; permitsWaiting: number; screensWithAlerts: number; playsWithoutApproval: number; since: string };
+export const getToday = () => request<ReviewerToday>('/api/governance/today');
 export const getLedger = (screenId?: string) => request<{ entries: LedgerEntry[] }>(`/api/governance/ledger${screenId ? `?screenId=${encodeURIComponent(screenId)}` : ''}`);
 export const verifyLedger = () => post<ChainCheck>('/api/governance/ledger/verify', {});
 export const listCreatives = () => request<{ creatives: CreativeSummary[] }>('/api/governance/creatives');

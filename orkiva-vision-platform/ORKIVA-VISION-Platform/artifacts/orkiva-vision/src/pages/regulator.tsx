@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'wouter';
-import { AlertTriangle, CheckCircle2, KeyRound, Loader2, Monitor, ShieldCheck, ShieldX, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, ClipboardCheck, FileCheck2, HeartPulse, KeyRound, Loader2, Monitor, ShieldAlert, ShieldCheck, ShieldX, Upload } from 'lucide-react';
 import {
-  getLedger, getOverview, issueApproval, listCreatives, pullApproval, registerScreen, uploadCreative, verifyLedger,
-  type ApprovalView, type ChainCheck, type CreativeSummary, type LedgerEntry, type Overview, type ScreenView,
+  getLedger, getOverview, getToday, issueApproval, listCreatives, pullApproval, registerScreen, uploadCreative, verifyLedger,
+  type ApprovalView, type ChainCheck, type CreativeSummary, type LedgerEntry, type Overview, type ReviewerToday, type ScreenView,
 } from '@/lib/governance-client';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDateTime } from '@/lib/dates';
-import { builtInArabic, placeLine, placeName } from '@/lib/place-names';
+import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
+import { countryNameOf } from '@/lib/countries';
 
 /**
  * Screen governance console. The regulator approves ads for screens, signs
@@ -72,6 +73,7 @@ export function RegulatorConsole() {
     </header>
     {error && <p className="text-[13px] text-destructive">{error}</p>}
 
+    {viewer.canApprove && <TodayPanel />}
     <ScreensPanel screens={overview.screens} titles={titles} />
     {/* What is live and on record comes first; the two forms wait behind a button so the oversight stays in view. */}
     <ApprovalsPanel approvals={overview.approvals} screenNames={screenNames} canPull={viewer.canApprove} onDone={refresh} />
@@ -81,6 +83,62 @@ export function RegulatorConsole() {
       {viewer.canApprove && <Fold label={t('Approve a file directly')} testId="fold-approve"><ApprovePanel screens={overview.screens} onDone={refresh} /></Fold>}
     </ToolsFold>}
   </div>;
+}
+
+/**
+ * "Today" for the reviewer: four counts, each one tap from the page that holds them.
+ * Counts are the reviewer's own countries only, and a country on ORKIVA Verification has no government queue.
+ */
+function TodayPanel() {
+  const [today, setToday] = useState<ReviewerToday | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(() => getToday().then((next) => { setToday(next); setFailed(false); }, () => setFailed(true)), []);
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => void load(), 30_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+  const toRecord = (event: MouseEvent) => {
+    event.preventDefault();
+    document.getElementById('play-record')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const tiles: Array<{ id: string; label: string; note?: string; count: number | undefined; zero: string; action: string; href: string; icon: typeof Monitor; tone: 'queue' | 'warn'; onClick?: (event: MouseEvent) => void }> = [
+    { id: 'ads', label: t('Ads waiting for approval'), count: today?.adsWaiting, zero: t('Nothing waiting'), action: t('Review ads'), href: '/approvals-queue', icon: ClipboardCheck, tone: 'queue' },
+    { id: 'permits', label: t('Permits waiting'), count: today?.permitsWaiting, zero: t('Nothing waiting'), action: t('Check permits'), href: '/approvals-queue#permits', icon: FileCheck2, tone: 'queue' },
+    { id: 'alerts', label: t('Screens with alerts'), count: today?.screensWithAlerts, zero: t('All clear'), action: t('See screens'), href: '/screen-health', icon: HeartPulse, tone: 'warn' },
+    { id: 'plays', label: t('Plays without an approval'), note: t('Last 24 hours'), count: today?.playsWithoutApproval, zero: t('All clear'), action: t('See plays'), href: '#play-record', icon: ShieldAlert, tone: 'warn', onClick: toRecord },
+  ];
+  const where = today?.countries.length ? placeList(today.countries.map((code) => countryNameOf(code))) : '';
+  return <section aria-labelledby="today-title" data-testid="regulator-today">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <h2 id="today-title" className="text-[17px] font-semibold tracking-[-.02em]">{t('Today')}</h2>
+      {where && <span className="text-[14px] text-muted-foreground" data-testid="today-countries">{today!.countries.length === 1 ? tf('Country: {countries}', { countries: where }) : tf('Countries: {countries}', { countries: where })}</span>}
+    </div>
+    {failed && !today ? <p className="mt-3 flex flex-wrap items-center gap-2 text-[14px] text-muted-foreground" role="status">{t("Today's counts could not load.")} <button type="button" className="inline-flex min-h-[44px] items-center font-semibold text-primary" onClick={() => void load()}>{t('Try again')}</button></p>
+      : <ul className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="today-tiles">
+        {tiles.map((tile) => {
+          const busy = tile.count === undefined;
+          const waiting = !busy && tile.count! > 0;
+          const accent = !waiting ? 'border-border' : tile.tone === 'queue' ? 'border-primary/40 bg-primary/[.04]' : 'border-amber-500/50 bg-amber-500/[.06]';
+          const body = <>
+            <span className="flex items-start justify-between gap-2">
+              <span className="min-w-0 text-[14px] font-medium leading-5 text-foreground/80">{tile.label}{tile.note && <span className="block text-[13px] font-normal text-muted-foreground">{tile.note}</span>}</span>
+              <tile.icon size={17} strokeWidth={1.7} className={`mt-0.5 shrink-0 ${waiting ? (tile.tone === 'queue' ? 'text-primary' : 'text-amber-600') : 'text-muted-foreground'}`} aria-hidden />
+            </span>
+            <span className="mt-auto block pt-2 text-[30px] font-semibold leading-none tracking-[-.02em] tabular-nums" data-testid={`today-count-${tile.id}`}>{busy ? <Loader2 size={20} className="animate-spin text-muted-foreground" aria-label={t('Loading…')} /> : tile.count}</span>
+            <span className={`mt-1.5 block text-[14px] leading-5 ${waiting ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>
+              {busy ? '\u00a0' : waiting ? <>{tile.action}<ChevronRight size={15} className="ms-0.5 inline-block align-[-3px] rtl:rotate-180" aria-hidden /></> : <><CheckCircle2 size={14} className="me-1 inline-block align-[-2px] text-emerald-600" aria-hidden />{tile.zero}</>}
+            </span>
+          </>;
+          const box = `flex h-full min-h-[132px] flex-col rounded-xl border bg-card p-3.5 shadow-sm transition hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:p-4 ${accent}`;
+          return <li key={tile.id} className="min-w-0">
+            {tile.onClick ? <a href={tile.href} onClick={tile.onClick} className={box} data-testid={`today-${tile.id}`}>{body}</a>
+              : <Link href={tile.href} className={box} data-testid={`today-${tile.id}`}>{body}</Link>}
+          </li>;
+        })}
+      </ul>}
+    {today && today.orkivaCountries.length > 0 && <p className="mt-3 text-[14px] text-muted-foreground" data-testid="today-orkiva-note">{tf('{countries}: ORKIVA Verification reviews ads and permits there, so nothing waits for you from there.', { countries: placeList(today.orkivaCountries.map((code) => countryNameOf(code))) })}</p>}
+  </section>;
 }
 
 function ToolsFold({ children }: { children: ReactNode }) {
@@ -325,7 +383,7 @@ function LedgerPanel({ entries, titles, screenNames, canVerify }: { entries: Led
     try { setCheck(await verifyLedger()); } catch { setCheck(null); } finally { setBusy(false); }
   };
 
-  return <section className={card}>
+  return <section className={`${card} scroll-mt-24`} id="play-record" data-testid="play-record">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Play record')} <span className="font-normal text-muted-foreground">{violations ? tf('· latest {n}, {v} not allowed', { n: entries.length, v: violations }) : entries.length ? tf('· latest {n}', { n: entries.length }) : null}</span></div>
       {canVerify && <button onClick={() => void run()} disabled={busy} className={`${button} border border-border`} data-testid="button-verify-ledger">{busy ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />}{t('Check the whole record')}</button>}

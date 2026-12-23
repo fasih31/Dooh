@@ -130,10 +130,17 @@ export function mergeFindings(rules: ContentFinding[], model: ContentFinding[]):
   return [...byId.values()].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || a.title.localeCompare(b.title));
 }
 
+/** Ads checked before the wording changed keep their old summary on record; people see today's wording. */
+const RENAMED_SUMMARIES: Record<string, string> = {
+  "Needs changes or supporting documents before submission.": "Needs changes or supporting documents.",
+  "No common issues found. A person still reviews and submits it.": "No common issues found. A person still reviews it.",
+};
+export const shownSummary = (summary: string): string => RENAMED_SUMMARIES[summary] ?? summary;
+
 export function verdictFor(findings: ContentFinding[]): { verdict: "clear" | "needs_changes" | "likely_refused"; summary: string } {
   if (findings.some((finding) => finding.severity === "high")) return { verdict: "likely_refused", summary: "Likely to be refused as it stands. Fix the high-risk items first." };
-  if (findings.some((finding) => finding.severity === "medium")) return { verdict: "needs_changes", summary: "Needs changes or supporting documents before submission." };
-  return { verdict: "clear", summary: "No common issues found. A person still reviews and submits it." };
+  if (findings.some((finding) => finding.severity === "medium")) return { verdict: "needs_changes", summary: "Needs changes or supporting documents." };
+  return { verdict: "clear", summary: "No common issues found. A person still reviews it." };
 }
 
 export function permitPack(findings: ContentFinding[], context: { advertiser?: string; screenCount: number; flightStart?: string | null; flightEnd?: string | null }) {

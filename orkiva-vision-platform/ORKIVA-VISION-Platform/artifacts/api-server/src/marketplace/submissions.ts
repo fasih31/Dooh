@@ -7,7 +7,7 @@ import { aiConfigured, guardFor } from "../ai/gateway";
 import { guardContextOf, guardInput } from "../ai/guard";
 import { aiBudgetLeft } from "../ai/budget";
 import { runContentCheck } from "../ai/content-check";
-import { verdictFor, type ContentFinding } from "../ai/content-rules";
+import { shownSummary, verdictFor, type ContentFinding } from "../ai/content-rules";
 import type { AiTrace } from "../ai/types";
 import { governanceStore } from "../governance/store";
 import { clean, GovernanceError, issueApproval, logAction, oldPermitRuns, permitStatus, pullApproval, refuseAdFileSize, uploadCreative } from "../governance/service";
@@ -354,8 +354,8 @@ export async function listSubmissions(session: SessionClaims, statuses?: Submiss
     statuses,
     limit: 300,
   });
-  if (space === "brands") return rows.map(({ data: { ownerWaivers: _waivers, ...data }, ...row }) => ({ ...row, data: { ...data, signoff: signoffForBrand(data.signoff) } }));
-  if (space !== "government") return rows.map((row) => ({ ...row, data: { ...row.data, signoff: signoffForTeam(row.data.signoff) } }));
+  if (space === "brands") return rows.map(({ data: { ownerWaivers: _waivers, ...data }, ...row }) => ({ ...row, data: { ...withShownSummary(data), signoff: signoffForBrand(data.signoff) } }));
+  if (space !== "government") return rows.map((row) => ({ ...row, data: { ...withShownSummary(row.data), signoff: signoffForTeam(row.data.signoff) } }));
   // Each government office sees the ads for the countries it reviews, once the brand's sign-off and the team's check are done.
   // While ORKIVA Verification reviews, a government office has no queue.
   if (!(await canReview(session))) throw new GovernanceError(403, "ROLE_DISABLED", "Government review is switched off. ORKIVA Verification reviews ads for now.");
@@ -363,7 +363,12 @@ export async function listSubmissions(session: SessionClaims, statuses?: Submiss
   const countries = await reviewCountriesFor(session);
   return rows
     .filter((row) => row.status !== "signoff" && countries.includes(countryOr(row.data.country)))
-    .map(({ data: { signoff: _signoff, ownerWaivers: _waivers, ...data }, ...row }) => ({ ...row, data }));
+    .map(({ data: { signoff: _signoff, ownerWaivers: _waivers, ...data }, ...row }) => ({ ...row, data: withShownSummary(data) }));
+}
+
+/** The content check's summary in today's wording (older ads keep the old words on record). */
+function withShownSummary<T extends { check?: { summary: string } }>(data: T): T {
+  return data.check ? { ...data, check: { ...data.check, summary: shownSummary(data.check.summary) } } : data;
 }
 
 /**
