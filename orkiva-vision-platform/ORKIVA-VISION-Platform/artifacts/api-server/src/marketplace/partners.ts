@@ -5,6 +5,7 @@ import { recordStore, withLock, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
 import { COUNTRIES } from "./countries";
 import { bookableScreens, submitAd, type Submission } from "./submissions";
+import { shownSummary } from "../ai/content-rules";
 
 /**
  * Programmatic selling. A demand partner (a DSP or an exchange) gets an API key
@@ -194,7 +195,7 @@ function orderView(row: StoredRecord<Submission>) {
     id: row.id,
     externalId: row.data.campaignId?.replace(/^partner:/, "") ?? null,
     status: row.status,
-    check: { verdict: row.data.check.verdict, summary: row.data.check.summary },
+    check: { verdict: row.data.check.verdict, summary: shownSummary(row.data.check.summary) },
     screens: row.data.screens,
     validFrom: row.data.validFrom, validTo: row.data.validTo,
     price: row.data.price ?? null,

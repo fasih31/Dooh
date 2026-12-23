@@ -1,0 +1,20 @@
+{
+  "Ads waiting for approval": "إعلانات بانتظار الموافقة",
+  "Permits waiting": "تصاريح بانتظار التحقق",
+  "Screens with alerts": "شاشات عليها تنبيهات",
+  "Plays without an approval": "عروض بلا موافقة",
+  "Last 24 hours": "آخر 24 ساعة",
+  "Nothing waiting": "لا شيء بانتظارك",
+  "All clear": "لا توجد مشكلات",
+  "Review ads": "راجع الإعلانات",
+  "Check permits": "تحقق من التصاريح",
+  "See screens": "اعرض الشاشات",
+  "See plays": "اعرض العروض",
+  "Country: {countries}": "الدولة: {countries}",
+  "Countries: {countries}": "الدول: {countries}",
+  "Today's counts could not load.": "تعذّر تحميل أرقام اليوم.",
+  "{countries}: ORKIVA Verification reviews ads and permits there, so nothing waits for you from there.": "{countries}: يتولى التحقق من ORKIVA مراجعة الإعلانات والتصاريح هناك، لذلك لا ينتظرك شيء منها.",
+  "All pages": "كل الصفحات",
+  "Close menu": "إغلاق القائمة",
+  "You are here": "أنت هنا"
+}

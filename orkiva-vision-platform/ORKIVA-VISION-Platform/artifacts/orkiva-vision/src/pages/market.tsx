@@ -420,6 +420,8 @@ export function SendAdPage() {
   const canNext = step === 0 ? picked.length > 0 : step === 1 ? Boolean(from && to) && !priceProblem : step === 2 ? Boolean((file || fixing) && title.trim()) && !(anyPrinted && file?.dataUrl.startsWith('data:video/')) : true;
   const why = step === 0 ? t('Pick at least one screen, or use an AI plan.') : step === 1 ? (priceProblem || t('Set the dates.')) : anyPrinted && file?.dataUrl.startsWith('data:video/') ? t('Printed billboards need a picture, not a video.') : t('Add the ad file and a name.');
   const pickedScreens = (screens.data ?? []).filter((s) => picked.includes(s.id));
+  // A new step starts at its top: after a long pick list, Next would otherwise land part way down the next step.
+  const goTo = (next: number) => { setStep(next); window.requestAnimationFrame(() => window.scrollTo({ top: 0 })); };
   const pickedPrinted = pickedScreens.filter((s) => isPrinted(s.details));
   if (sent) return <Page testId="send-ad" title={t('Sent for approval')}>
     <section className={`${card} space-y-3`} data-testid="send-ad-done">
@@ -623,12 +625,23 @@ export function SendAdPage() {
       <button className={`${primary} w-full py-3 text-[14px]`} disabled={busy || !price || blocked.length > 0 || !picked.length} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} {t('Send for approval')}</button>
     </section>}
     {/* The bar follows the reader only once there is something to go on with, so at first it covers nothing. */}
-    {step < 3 && <div className={`${step > 0 || picked.length > 0 ? 'sticky bottom-[calc(76px+env(safe-area-inset-bottom))] md:bottom-4' : ''} z-20 flex items-center gap-3 rounded-xl border border-border bg-background/95 p-3 backdrop-blur`} data-testid="send-ad-footer" data-sticky-actions>
-      {step > 0 && <button type="button" className={quiet} onClick={() => setStep(step - 1)}>{t('Back')}</button>}
-      <span className="min-w-0 flex-1 text-[14px] leading-5 text-muted-foreground" data-testid="send-ad-footer-text">{canNext ? (price ? <>{t('Total so far')} <b className="text-foreground">{aed(price.totalAed, price.currency)}</b></> : (picked.length === 1 ? t('1 screen picked') : tf('{n} screens picked', { n: picked.length }))) : why}</span>
-      <button type="button" className={primary} disabled={!canNext} onClick={() => setStep(step + 1)} data-testid="button-next-step">{t('Next')}</button>
-    </div>}
-    {step === 3 && <button type="button" className={quiet} onClick={() => setStep(2)}>{t('Back')}</button>}
+    {/* The pick bar: once a screen is picked it stays at the bottom of the screen, above the phone's menu, with the count, the total when it's known and Next. */}
+    {step < 3 && (() => {
+      const docked = step > 0 || picked.length > 0;
+      const count = picked.length === 1 ? t('1 screen picked') : tf('{n} screens picked', { n: picked.length });
+      return <div className={`${docked ? 'sticky bottom-[calc(76px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-12px_rgba(0,0,0,.25)] md:bottom-4' : ''} z-20 flex items-center gap-3 rounded-xl border border-border bg-background/95 p-3 backdrop-blur`}
+        data-testid="send-ad-footer" data-sticky-actions={docked ? '' : undefined}>
+        {step > 0 && <button type="button" className={quiet} onClick={() => goTo(step - 1)}>{t('Back')}</button>}
+        <span className="min-w-0 flex-1 text-[14px] leading-5" data-testid="send-ad-footer-text" aria-live="polite">
+          {canNext ? <>
+            <span className="block font-semibold text-foreground" data-testid="send-ad-footer-count">{count}</span>
+            {price && <span className="block text-muted-foreground" data-testid="send-ad-footer-total">{t('Total so far')} <b className="text-foreground">{aed(price.totalAed, price.currency)}</b></span>}
+          </> : <span className="text-muted-foreground">{why}</span>}
+        </span>
+        <button type="button" className={`${primary} shrink-0 px-5`} disabled={!canNext} onClick={() => goTo(step + 1)} data-testid="button-next-step">{t('Next')}</button>
+      </div>;
+    })()}
+    {step === 3 && <button type="button" className={quiet} onClick={() => goTo(2)}>{t('Back')}</button>}
   </Page>;
 }
 
@@ -880,12 +893,17 @@ function PermitsToCheck() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
   const [open, setOpen] = useState('');
+  // Reached from "Permits waiting" on Live view (#permits): bring the list into view once it has loaded.
+  const hasPermits = Boolean(permits.data?.length);
+  useEffect(() => {
+    if (hasPermits && window.location.hash === '#permits') document.getElementById('permits')?.scrollIntoView({ block: 'start' });
+  }, [hasPermits]);
   if (!reviewer || !permits.data || permits.data.length === 0) return permits.error ? <Problem text={permits.error} onRetry={permits.refresh} /> : null;
   const act = async (id: string, decision: 'accept' | 'refuse') => {
     setBusy(id);
     try { await reviewPermit(id, decision, notes[id] ?? ''); setOpen(''); await permits.refresh(); } catch (problem) { permits.setError(problem instanceof Error ? problem.message : t('That did not work')); } finally { setBusy(''); }
   };
-  return <section className={card} data-testid="permits-to-check">
+  return <section className={`${card} scroll-mt-24`} id="permits" data-testid="permits-to-check">
     <h2 className="text-[17px] font-semibold tracking-[-.02em]">{tf('Permits to check ({n})', { n: permits.data.length })}</h2>
     <p className="mt-1 text-[14px] text-muted-foreground">{t('Open each document here. Automatic checks point things out; you decide, and the owner gets an email.')}</p>
     <div className="mt-3 space-y-3">

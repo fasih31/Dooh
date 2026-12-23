@@ -11,9 +11,10 @@ import { currentApprovalMode } from '@/lib/approval-authority';
  * TO ADD AN ADMIN SCREEN (pricing, help center, anything new):
  *   1. Add its route in App.tsx as usual, guarded for the team
  *      (<OnlyFor spaces={["team"]}>).
- *   2. Add one item to a section of ADMIN_SECTIONS below, or a new section
- *      ({ id, label, labelAr, items }). Keep sections in the order a person
- *      works through them. Give every label an Arabic labelAr.
+ *   2. Add one item to one of the four groups of ADMIN_SECTIONS below (Money,
+ *      Companies, Content, Settings). Keep the groups to four: on a phone
+ *      they open from one "All pages" button as a short grouped list. Give
+ *      every label an Arabic labelAr.
  *   3. The page then shows inside the admin menu by itself. Leave out pages
  *      that need the full width, such as maps and live consoles: they stay in
  *      the main menu only.
@@ -43,7 +44,8 @@ export type SectionItem = {
   allowed?: PortalId[];
 };
 
-export type Section = { id: string; label: string; labelAr: string; items: SectionItem[] };
+/** top: a section drawn above the others without a heading (the admin dashboard). */
+export type Section = { id: string; label: string; labelAr: string; items: SectionItem[]; top?: boolean };
 
 /** An area: one menu, for one space, with a name shown above it. */
 export type SectionArea = { id: string; label: string; labelAr: string; sections: Section[] };
@@ -52,17 +54,10 @@ export type SectionArea = { id: string; label: string; labelAr: string; sections
 
 export const ADMIN_SECTIONS: Section[] = [
   {
-    id: 'overview', label: 'Overview', labelAr: 'نظرة عامة',
+    // The dashboard sits above the four groups, on its own.
+    id: 'overview', label: 'Overview', labelAr: 'نظرة عامة', top: true,
     items: [
       { href: '/admin-overview', label: 'Admin dashboard', labelAr: 'لوحة الإدارة', icon: Gauge, exact: true },
-    ],
-  },
-  {
-    id: 'customers', label: 'Customers', labelAr: 'العملاء',
-    items: [
-      { href: '/admin/customers', label: 'Customer dashboard', labelAr: 'لوحة العملاء', icon: LayoutDashboard, exact: true },
-      { href: '/admin/customers/list', label: 'All companies', labelAr: 'كل الشركات', icon: Building2, also: /^\/admin\/customers\/(?!list$)[^/]+$/ },
-      { href: '/admin/company-checks', label: 'Company checks', labelAr: 'التحقق من الشركات', icon: BadgeCheck },
     ],
   },
   {
@@ -74,22 +69,30 @@ export const ADMIN_SECTIONS: Section[] = [
     ],
   },
   {
-    id: 'support', label: 'Support', labelAr: 'الدعم',
+    id: 'companies', label: 'Companies', labelAr: 'الشركات',
     items: [
+      { href: '/admin/customers', label: 'Customer dashboard', labelAr: 'لوحة العملاء', icon: LayoutDashboard, exact: true },
+      { href: '/admin/customers/list', label: 'All companies', labelAr: 'كل الشركات', icon: Building2, also: /^\/admin\/customers\/(?!list$)[^/]+$/ },
+      { href: '/admin/company-checks', label: 'Company checks', labelAr: 'التحقق من الشركات', icon: BadgeCheck },
       { href: '/support-inbox', label: 'Support inbox', labelAr: 'صندوق الدعم', icon: Headphones },
       // Help center pages slot in here, for example:
       // { href: '/admin/help-center', label: 'Help center', labelAr: 'مركز المساعدة', icon: BookOpen },
     ],
   },
   {
-    id: 'platform', label: 'Platform', labelAr: 'المنصة',
+    id: 'content', label: 'Content', labelAr: 'المحتوى',
     items: [
       { href: '/approvals-queue', label: 'Ads to approve', labelAr: 'إعلانات بانتظار الموافقة', icon: ClipboardCheck },
       { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', icon: HeartPulse },
       { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity },
-      { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow },
+    ],
+  },
+  {
+    id: 'settings', label: 'Settings', labelAr: 'الإعدادات',
+    items: [
       { href: '/admin/settings', label: 'Admin settings', labelAr: 'إعدادات الإدارة', icon: Settings2 },
       { href: '/admin/countries', label: 'Countries', labelAr: 'الدول', icon: Globe2, also: /^\/admin\/countries\// },
+      { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow },
       // AI guardrails: ORKIVA baseline (locked), the Vision product layer, and the blocked-requests log.
       { href: '/admin/ai-guardrails', label: 'AI guardrails', labelAr: 'ضوابط الذكاء الاصطناعي', icon: ShieldCheck },
     ],
