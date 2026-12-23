@@ -11,5 +11,5 @@ CREATE INDEX IF NOT EXISTS identities_deletion_open_idx ON identities (deletion_
   WHERE deletion_requested_at IS NOT NULL AND deletion_completed_at IS NULL;
 
 INSERT INTO orkiva_schema_migrations(version)
-VALUES ('0026_data_erasure')
+VALUES ('0027_data_erasure')
 ON CONFLICT DO NOTHING;
