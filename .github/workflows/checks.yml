@@ -203,6 +203,11 @@ jobs:
           fixture() {
             sudo -u "$test_user" env -i PATH="$(dirname "$node_bin"):/usr/bin:/bin" HOME="/home/$test_user" DB_SSL=false ORKIVA_AI_DISABLED=true ORKIVA_OCR=off ORKIVA_AUTO_MIGRATE=true "$@"
           }
+          # A separate staging copy avoids exposing the runner home/credentials to the runtime UID.
+          stage_dir="$(mktemp -d /tmp/orkiva-fixture.XXXXXX)"
+          chmod 755 "$stage_dir"
+          rsync -a --exclude=".git" --exclude=".env*" ./ "$stage_dir/"
+          cd "$stage_dir"
           ORKIVA_REFERENCE_BUILD=false pnpm --dir artifacts/api-server run build
           prod_result=0
           fixture ORKIVA_TEST_DATABASE_URL="$prod_db" "$node_bin" --import "$shim" scripts/verify-orkiva-production-security.mjs || prod_result=$?
