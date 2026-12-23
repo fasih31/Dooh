@@ -4,7 +4,7 @@ import {
   AccountError, bootstrapAdministrator, exportAccountData, finishCodeSignIn, privacySettings, requestAccountDeletion, setSignInCode, TERMS_VERSION, finishPasswordLink, finishSignup, inviteMember, resendSignup,
   resetAccountsForTests, signInWithPassword, startPasswordReset, startSignup, teamOf,
 } from "../accounts";
-import { verifySessionToken, revokeOtherSessionsFor, type SessionClaims } from "../session";
+import { createSession, rememberIdentity, perspectiveFor, switchSessionPerspective, verifySessionToken, revokeOtherSessionsFor, type DemoIdentity, type SessionClaims } from "../session";
 import { redactPersonalDetails } from "../../ai/gateway";
 import { clearMemoryOutboxForTests, memoryOutboxForTests, useTestTransport } from "../../email/mailer";
 import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
@@ -603,4 +603,21 @@ test("the outbox forgets sent emails after a week", async () => {
   const before = memoryOutboxForTests().length;
   assert.equal(await purgeSentEmails(), 1);
   assert.equal(memoryOutboxForTests().length, before - 1);
+});
+
+
+test("same role in two organizations uses distinct perspective IDs and switches to the selected tenant", () => {
+  const a = perspectiveFor({portal:"advertiser", role:"Campaign Manager", organizationId:"synthetic-a", organizationName:"A"});
+  const b = perspectiveFor({portal:"advertiser", role:"Campaign Manager", organizationId:"synthetic-b", organizationName:"B"});
+  const identity: DemoIdentity = { sub:"synthetic-multi-tenant-user", email:"test@example.invalid", password:"", name:"Synthetic", initials:"S", role:a.role, portal:a.portal, organizationId:a.organizationId, organizationName:a.organizationName, homePath:a.homePath, perspectives:[a,b] };
+  rememberIdentity(identity);
+  assert.notEqual(a.id, b.id);
+  const first = createSession(identity, a.id);
+  assert.equal(first.session.organizationId, a.organizationId);
+  const switched = switchSessionPerspective(first.session, b.id);
+  assert.equal(switched?.session.organizationId, b.organizationId);
+  assert.equal(verifySessionToken(first.token), null);
+  assert.equal(switchSessionPerspective(switched!.session, "not-assigned"), null);
+  assert.throws(() => createSession(identity, "not-assigned"));
+  assert.throws(() => createSession({...identity, perspectives:[a,{...b,id:a.id}]},a.id));
 });
