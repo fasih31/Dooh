@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { listAccounts, setAccountSuspended, type AccountRow, type AccountStatus } from '@/lib/account-client';
+import { listAccounts, listDeletionRequests, runDeletionRequest, setAccountSuspended, type AccountRow, type AccountStatus, type DeletionRequestRow } from '@/lib/account-client';
+import { fmtDate } from '@/lib/dates';
 import { useWorkspace } from '@/lib/workspace-context';
 import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
@@ -114,5 +115,62 @@ export function AccountsPanel() {
       <span className="text-muted-foreground">{tf('Page {page} of {pages}', { page: data.page, pages: data.pages })}</span>
       <button type="button" className={quiet} disabled={query.page >= data.pages} onClick={() => setQuery((current) => ({ ...current, page: current.page + 1 }))}>{t('Next')}</button>
     </div>}
+  </section>;
+}
+
+/**
+ * Deletion requests, for an ORKIVA Super Admin. Each request runs by itself on its due date (within
+ * the 30 days the Privacy Notice promises); Run now carries it out straight away. Only account numbers
+ * and dates are shown.
+ */
+const REQUEST_WORDS: Record<DeletionRequestRow['status'], string> = { waiting: 'Waiting', approved: 'Approved', completed: 'Completed' };
+
+export function DeletionRequestsPanel() {
+  const { session } = useWorkspace();
+  const allowed = session?.role === 'Super Admin';
+  const list = useLoad(() => (allowed ? listDeletionRequests() : Promise.resolve(null)), [allowed]);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [message, setMessage] = useState('');
+  if (!allowed) return null;
+  const run = async (accountId: string) => {
+    setBusy(true); setProblem(''); setMessage('');
+    try {
+      await runDeletionRequest(accountId);
+      setMessage(t('The account and its personal data were deleted. The person has been emailed.'));
+      setAsking(null);
+      await list.refresh();
+    } catch (error) { setProblem(error instanceof Error ? error.message : t('That could not be completed.')); } finally { setBusy(false); }
+  };
+  const requests = list.data?.requests;
+  return <section className={card} data-testid="deletion-requests-panel">
+    <b className="text-[14px]">{t('Deletion requests')}</b>
+    <p className="mt-1 text-[14px] text-muted-foreground">{t('Each request runs by itself on its due date. Invoices and approval records are kept under a reference number instead of the person\'s name and email.')}</p>
+    <div className="mt-3 space-y-2">
+      <Problem text={t(list.error)} onRetry={list.refresh} />
+      <Problem text={t(problem)} />
+      {message && <p role="status" className="text-[14px] text-emerald-600">{message}</p>}
+    </div>
+    {!requests ? (list.error ? null : <div className="mt-3"><Loading /></div>) : requests.length === 0 ? (
+      <p className="mt-3 text-[14px] text-muted-foreground">{t('No deletion requests.')}</p>
+    ) : (
+      <ul className="mt-3 divide-y divide-border" data-testid="deletion-requests-list">
+        {requests.map((row) => <li key={row.accountId} className="flex flex-wrap items-center justify-between gap-3 py-3 text-[14px]">
+          <div className="min-w-0">
+            <div dir="ltr" className="break-all text-start font-medium">{row.accountId}</div>
+            <div className="text-[13px] text-muted-foreground">
+              {tf('Asked on {date}', { date: fmtDate(row.requestedAt) })} · {row.completedAt ? tf('Deleted on {date}', { date: fmtDate(row.completedAt) }) : tf('Runs on {date}', { date: fmtDate(row.dueAt) })} · {t(REQUEST_WORDS[row.status])}
+            </div>
+          </div>
+          {!row.completedAt && row.accountId !== session?.sub && (asking === row.accountId
+            ? <span className="flex gap-2">
+                <button type="button" disabled={busy} className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-destructive px-4 py-2 text-[14px] font-medium text-destructive-foreground disabled:opacity-50 sm:min-h-[38px]" onClick={() => void run(row.accountId)}>{busy ? t('Deleting…') : t('Delete now')}</button>
+                <button type="button" className={quiet} onClick={() => setAsking(null)}>{t('Cancel')}</button>
+              </span>
+            : <button type="button" className={`${quiet} text-destructive`} onClick={() => { setProblem(''); setMessage(''); setAsking(row.accountId); }}>{t('Run now')}</button>)}
+        </li>)}
+      </ul>
+    )}
   </section>;
 }

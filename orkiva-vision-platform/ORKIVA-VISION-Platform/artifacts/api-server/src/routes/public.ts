@@ -5,6 +5,7 @@ import { issueChallenge, readPurpose, requireHumanCheck } from "../security/huma
 import { isEmailAddress, queueEmail } from "../email/mailer";
 import { emails, type ContactAlertRequest } from "../email/templates";
 import { logger } from "../lib/logger";
+import { legalDetails } from "../privacy/legal-details";
 
 const router: IRouter = Router();
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -15,6 +16,12 @@ router.get("/public/human-check", (req, res) => {
   const purpose = readPurpose(req.query["purpose"]);
   if (!purpose) return res.status(400).json({ error: "Unknown form", code: "HUMAN_CHECK_PURPOSE" });
   return res.json(issueChallenge(purpose));
+});
+
+/** Who runs the service and where its data is kept, for the Privacy Notice. Empty settings come back as null. */
+router.get("/public/legal-details", (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=300");
+  return res.json(legalDetails());
 });
 
 router.post("/public/contact", requireHumanCheck("contact"), async (req, res, next) => {

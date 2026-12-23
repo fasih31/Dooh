@@ -10,6 +10,8 @@ import { purgeOldSecurityEvents, securityRecordDays } from "./security/events";
 import { runPacingSweep } from "./marketplace/pacing";
 import { runPermitReminders } from "./marketplace/permit-reminders";
 import { runWorkflowSweep } from "./marketplace/workflows";
+import { runErasureSweep } from "./privacy/erasure";
+import { missingLegalSettings } from "./privacy/legal-details";
 
 const rawPort = process.env["PORT"] ?? "5000";
 
@@ -23,6 +25,10 @@ await initializeDatabase();
 await initializeScreenOSPersistence();
 await bootstrapAdministrator().catch((error) => logger.error({ err: error, event: "auth.bootstrap.failed" }, "Could not invite the first administrator"));
 startEmailWorker();
+
+// The Privacy Notice shows a "To be completed" marker for each of these until it is set.
+const legalUnset = missingLegalSettings();
+if (legalUnset.length) logger.warn({ event: "legal.notice_incomplete", settings: legalUnset }, "Privacy Notice details are not set yet");
 
 // The security record is kept for a set time (one year unless ORKIVA_SECURITY_LOG_DAYS says otherwise), then removed.
 const purgeSecurityRecord = () => purgeOldSecurityEvents()
@@ -51,6 +57,13 @@ const sweepWorkflows = () => runWorkflowSweep()
   .catch((error) => logger.error({ err: error, event: "workflows.sweep_failed" }, "Workflow sweep failed"));
 void sweepWorkflows();
 timers.push(setInterval(() => void sweepWorkflows(), 3_600_000).unref());
+
+// Deletion requests: every hour, approved requests and requests that fell due are carried out.
+const erase = () => runErasureSweep()
+  .then((done) => { if (done.erased || done.failed) logger.info({ event: "privacy.deletion.sweep", ...done }, "Deletion requests carried out"); })
+  .catch((error) => logger.error({ err: error, event: "privacy.deletion.sweep_failed" }, "Deletion request sweep failed"));
+void erase();
+timers.push(setInterval(() => void erase(), 3_600_000).unref());
 
 const server = app.listen(port, (err) => {
   if (err) {

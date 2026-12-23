@@ -525,7 +525,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
         "We use a hosting provider, an email delivery provider, a payment provider when you pay online, Google Analytics only with consent, and an outside AI provider only if switched on. Each is bound by contract.",
       ] },
       { title: "Where it's kept", text: [
-        "In the hosting region chosen when ORKIVA VISION is installed. The version ORKIVA hosts currently runs in Frankfurt, Germany, in the European Union.",
+        "In the hosting region chosen when ORKIVA VISION is installed. For the version ORKIVA hosts, the Privacy Notice says where its data is kept.",
       ] },
       { title: "At the end", text: [
         "When your company's account ends, we delete its personal data within 30 days of a request, except records the law tells us to keep.",

@@ -9,6 +9,7 @@ import { listSecurityEvents } from "../security/events";
 import { recordStore } from "../marketplace/records";
 import { provisionOidcSuperAdmin } from "../persistence/auth-repository";
 import { open, seal, secretBoxReady, SecretBoxUnavailable } from "../security/secret-box";
+import { erasureDueAt } from "../privacy/erasure-schedule";
 import { newRecoveryCodes, newTotpSecret, normalizeRecoveryCode, otpauthUri, base32Encode, recoveryCodeHash, verifyTotp } from "./totp";
 import {
   createSession, perspectiveFor, persistSession, rememberIdentity, revokeAllSessionsFor,
@@ -38,6 +39,8 @@ export type Account = {
   totpEnabled?: boolean;
   termsVersion?: string | null; termsAcceptedAt?: string | null; deletionRequestedAt?: string | null;
   marketingEmails?: boolean; marketingEmailsAt?: string | null;
+  /** Without a database only: the erasure job's progress (the database keeps it in identities). */
+  deletionApprovedAt?: string | null; deletionCompletedAt?: string | null;
 };
 
 /** The version of the Terms and Privacy Notice a new account agrees to. Change it when either page changes. */
@@ -526,6 +529,33 @@ export function resetAccountsForTests(): void {
   memoryStore = new MemoryAccounts();
 }
 
+// Without a database, the erasure job (privacy/erasure.ts) works on the accounts kept in memory.
+/** Open deletion requests kept in memory. */
+export function memoryDeletionRequests(): Account[] {
+  return [...(memoryStore ??= new MemoryAccounts()).accounts.values()].filter((a) => a.deletionRequestedAt).map((a) => structuredClone(a));
+}
+/** Marks an in-memory request as approved to run now. False when there is no open request. */
+export function approveMemoryDeletion(id: string): boolean {
+  const account = (memoryStore ??= new MemoryAccounts()).accounts.get(id);
+  if (!account?.deletionRequestedAt || account.deletionCompletedAt) return false;
+  account.deletionApprovedAt ??= new Date().toISOString();
+  return true;
+}
+/** Removes an in-memory account's personal data and keeps it under a pseudonym. */
+export function eraseMemoryAccount(id: string, pseudonym: { email: string; name: string }): boolean {
+  const store = (memoryStore ??= new MemoryAccounts());
+  const account = store.accounts.get(id);
+  if (!account?.deletionRequestedAt || account.deletionCompletedAt) return false;
+  for (const [hash, row] of store.tokens) if (row.identityId === id || row.email === account.email) store.tokens.delete(hash);
+  store.totp.delete(id);
+  Object.assign(account, {
+    email: pseudonym.email, name: pseudonym.name, passwordHash: null, status: "suspended", memberships: [],
+    signinCodeRequired: false, totpEnabled: false, marketingEmails: false, marketingEmailsAt: new Date().toISOString(),
+    deletionCompletedAt: new Date().toISOString(),
+  } satisfies Partial<Account>);
+  return true;
+}
+
 // ------------------------------------------------------------------ sessions
 
 function initialsOf(name: string) {
@@ -695,7 +725,6 @@ export function needsSignInCode(account: Pick<Account, "memberships"> & { signin
   if (account.totpEnabled) return true;
   if (account.signinCodeRequired) return true;
   if (policy?.everyone) return true;
-  if (process.env["ORKIVA_STAFF_SIGNIN_CODE"] === "off" && process.env["NODE_ENV"] !== "production") return false;
   return isStaffAccount(account);
 }
 const CODE_LIFETIME = 10 * 60_000;
@@ -886,6 +915,8 @@ export async function privacySettings(sub: string) {
     signinCodeRequiredByPolicy: policy.everyone,
     termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
     deletionRequestedAt: account.deletionRequestedAt ?? null, currentTermsVersion: TERMS_VERSION,
+    // The day the request runs by itself, unless ORKIVA runs it sooner.
+    deletionDueAt: account.deletionRequestedAt ? erasureDueAt(account.deletionRequestedAt) : null,
     // False for someone who only signs in with Microsoft or UAE PASS: there is no password here to change.
     hasPassword: Boolean(account.passwordHash),
     marketingEmails: Boolean(account.marketingEmails), marketingEmailsAt: account.marketingEmailsAt ?? null,
@@ -1031,14 +1062,16 @@ export async function exportAccountData(sub: string) {
 }
 
 /** The UAE PDPL right to erasure: records the request, signs the person out everywhere, and tells them and the ORKIVA team. */
-export async function requestAccountDeletion(sub: string, password: unknown): Promise<{ requestedAt: string }> {
+export async function requestAccountDeletion(sub: string, password: unknown): Promise<{ requestedAt: string; dueAt: string }> {
   const account = await confirmPassword(sub, password);
   await store().updatePrivacy(sub, { deletionRequested: true });
   await revokeAllSessionsFor(sub);
-  await queueEmail(emails.deletionRequested(account.email));
-  for (const email of await store().emailsFor({ roles: ["Super Admin"] })) await queueEmail(emails.deletionWaiting(email, account.id));
+  const requestedAt = (await store().findById(sub))?.deletionRequestedAt ?? new Date().toISOString();
+  const dueAt = erasureDueAt(requestedAt);
+  await queueEmail(emails.deletionRequested(account.email, dueAt));
+  for (const email of await store().emailsFor({ roles: ["Super Admin"] })) await queueEmail(emails.deletionWaiting(email, account.id, dueAt));
   logger.info({ event: "privacy.deletion.requested", actorId: sub }, "Account deletion requested");
-  return { requestedAt: (await store().findById(sub))?.deletionRequestedAt ?? new Date().toISOString() };
+  return { requestedAt, dueAt };
 }
 
 /**

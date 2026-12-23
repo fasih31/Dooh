@@ -312,18 +312,25 @@ export const emails = {
       { button: "Reset my password", href: `${siteUrl()}/auth/forgot-password` },
     ]);
   },
-  deletionRequested(to: string) {
+  deletionRequested(to: string, dueAt: string) {
     return render(to, "We received your request to delete your ORKIVA VISION account", [
       { text: "You asked us to delete your account and the personal data we hold about you. Every device has been signed out." },
-      { text: "The ORKIVA team will finish the deletion within 30 days and email you when it's done. Invoices and the approval record are kept for as long as the law asks, without your contact details where we can." },
+      { text: `Your account and personal data will be deleted by ${dueAt.slice(0, 10)}, and we'll email you when it's done. Invoices and the approval record are kept for as long as the law asks, without your contact details.` },
       { small: "If you didn't ask for this, reply to this email or contact ORKIVA support straight away." },
     ]);
   },
-  deletionWaiting(to: string, accountId: string) {
-    return render(to, "Account deletion request to process", [
+  deletionWaiting(to: string, accountId: string, dueAt: string) {
+    return render(to, "Account deletion request received", [
       { text: "A person asked for their ORKIVA VISION account and personal data to be deleted. Their sessions have already ended." },
-      { rows: [["Account", oneLine(accountId, 80)]] },
-      { text: "Finish it within 30 days, keep what the law requires, and email the person when it's done." },
+      { rows: [["Account", oneLine(accountId, 80)], ["Runs by itself on", dueAt.slice(0, 10)]] },
+      { text: "The deletion runs by itself on that day. To run it sooner, use Deletion requests on the admin page." },
+    ]);
+  },
+  deletionCompleted(to: string) {
+    return render(to, "Your ORKIVA VISION account has been deleted", [
+      { text: "We deleted your account and the personal data we held about you, as you asked. You can no longer sign in with this email address." },
+      { text: "Invoices and the approval record are kept for as long as the law asks, under a reference number instead of your name and email." },
+      { small: "This is the last email we'll send you about this account." },
     ]);
   },
   ticketReply(to: string, subject: string, reply: string) {

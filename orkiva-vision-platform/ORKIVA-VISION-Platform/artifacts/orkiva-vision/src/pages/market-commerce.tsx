@@ -18,7 +18,7 @@ import { track } from '@/lib/analytics';
 import { fmtDate } from '@/lib/dates';
 import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
 import { EmailSettings } from '@/components/email-admin';
-import { AccountsPanel } from '@/components/account-access';
+import { AccountsPanel, DeletionRequestsPanel } from '@/components/account-access';
 import { GetHelpLink } from '@/components/get-help';
 import { DealRequestsPanel, PricingPageEditor, dealPrefillFor, type DealPrefill } from '@/pages/pricing-admin';
 
@@ -1001,6 +1001,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
     <EmailSettings />
     <InvitePeople />
     <AccountsPanel />
+    <DeletionRequestsPanel />
   </Page>;
 
   return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}>
