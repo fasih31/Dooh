@@ -11,7 +11,7 @@ import { stampInvoice, type BuyerAddress, type EInvoiceStamp } from "./einvoice"
 import { buyerFieldsFor } from "./tax-details";
 import { notifyPayment, notifyPayout } from "./notify";
 import { installsPaid } from "./installs";
-import { spaceOf } from "./spaces";
+import { canConfirmFinancial, spaceOf } from "./spaces";
 import { mediaView, screenMediaMap } from "./screen-media";
 import { requireCompanyCheck } from "./company-checks";
 import { activeBlocks, blockOverlapping } from "./availability";
@@ -778,7 +778,7 @@ export async function markInvoicePaid(session: SessionClaims, id: string, input:
 }
 
 async function markInvoicePaidNow(session: SessionClaims, id: string, input: Record<string, unknown>) {
-  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team records bank transfers");
+  if (!canConfirmFinancial(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only authorized ORKIVA finance administrators or platform administrators may confirm money movement");
   const reference = clean(input.reference, 80);
   if (reference.length < 4) throw new GovernanceError(422, "REFERENCE_REQUIRED", "Give the bank transfer reference");
   const records = recordStore();
@@ -869,7 +869,7 @@ export async function decidePayout(session: SessionClaims, id: string, input: Re
 }
 
 async function decidePayoutNow(session: SessionClaims, id: string, input: Record<string, unknown>) {
-  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team sends payouts");
+  if (!canConfirmFinancial(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only authorized ORKIVA finance administrators or platform administrators may confirm money movement");
   const decision = input.decision === "send" ? "send" : input.decision === "reject" ? "reject" : input.decision === "paid-by-transfer" ? "paid-by-transfer" : null;
   if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose send, paid by transfer, or reject");
   const note = clean(input.note, 300);
