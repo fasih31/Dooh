@@ -171,9 +171,11 @@ jobs:
           db_pass="$(openssl rand -hex 24)"
           demo_pass="$(openssl rand -hex 24)"
           session_secret="$(openssl rand -hex 48)"
+          signing_key="$(openssl genpkey -algorithm ed25519 | base64 -w0)"
           echo "::add-mask::$db_pass"
           echo "::add-mask::$demo_pass"
           echo "::add-mask::$session_secret"
+          echo "::add-mask::$signing_key"
           docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres <<SQL
           CREATE ROLE fixture_user LOGIN PASSWORD '$db_pass' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
           CREATE DATABASE fixture_prod OWNER fixture_user;
@@ -210,7 +212,7 @@ jobs:
           cd "$stage_dir"
           ORKIVA_REFERENCE_BUILD=false pnpm --dir artifacts/api-server run build
           prod_result=0
-          fixture ORKIVA_TEST_DATABASE_URL="$prod_db" "$node_bin" --import "$shim" scripts/verify-orkiva-production-security.mjs || prod_result=$?
+          fixture ORKIVA_APPROVAL_SIGNING_KEY="$signing_key" ORKIVA_TEST_DATABASE_URL="$prod_db" "$node_bin" --import "$shim" scripts/verify-orkiva-production-security.mjs || prod_result=$?
           echo "Production verifier exit: $prod_result"
           ORKIVA_REFERENCE_BUILD=true pnpm --dir artifacts/api-server run build
           demo_log="$(mktemp)"
