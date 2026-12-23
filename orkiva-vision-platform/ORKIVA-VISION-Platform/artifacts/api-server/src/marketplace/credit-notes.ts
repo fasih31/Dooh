@@ -6,7 +6,7 @@ import { COUNTRIES, countryOr } from "./countries";
 import { stampInvoice, type CreditFor, type EInvoiceStamp, type InvoiceForXml } from "./einvoice";
 import { notifyCreditNote } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
-import { spaceOf } from "./spaces";
+import { canConfirmFinancial, spaceOf } from "./spaces";
 
 /**
  * Credit notes: the tax document for money given back on a paid invoice.
@@ -37,7 +37,7 @@ export const creditedOf = (invoice: Invoice) => round2((invoice.credits ?? []).r
 
 /** The ORKIVA team issues a credit note on a paid invoice. */
 export async function issueCreditNote(session: SessionClaims, invoiceIdInput: string, input: Record<string, unknown>) {
-  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team issues credit notes");
+  if (!canConfirmFinancial(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team\x27s authorized finance or platform administrators may issue credit notes");
   const invoiceId = clean(invoiceIdInput, 40);
   const screenId = input.screenId ? clean(input.screenId, 40) : "";
   const note = await withLock(`invoice:${invoiceId}`, async () => {

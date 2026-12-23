@@ -82,6 +82,9 @@
   .sc-root.is-app { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .sc-root.is-app .sc-panel { max-height: calc(100vh - 180px); }
 }
+/* Inside the app a floating button would sit over cards and buttons. The chat opens from the top bar
+   (wider screens) or the menu (phones) instead; see portal-shell.tsx. */
+.sc-root.is-app .sc-launcher { display: none; }
 @media (max-width: 639px) {
   .sc-person { padding: 6px 8px; }
 }

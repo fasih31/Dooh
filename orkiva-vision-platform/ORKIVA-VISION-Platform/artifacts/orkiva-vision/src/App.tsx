@@ -1944,14 +1944,15 @@ function ActivityPage() {
         title={t("Activity")}
         description={t("What happened, when, and how sure we are.")}
       />
-      <div className="mb-5 flex items-center gap-2 overflow-x-auto">
+      {/* The filters only help once there is something to filter. */}
+      {items.length > 0 && <div className="mb-5 flex items-center gap-2 overflow-x-auto">
         {["all", "evidence", "ai", "booking", "device"].map((item) => (
           <button
             key={item}
             onClick={() => setFilter(item)}
             data-testid={`button-filter-activity-${item}`}
             className={cn(
-              "rounded-md px-3 py-2 text-[13px] font-semibold capitalize",
+              "min-h-[44px] shrink-0 rounded-md px-3 py-2 text-[14px] font-semibold sm:min-h-0 sm:text-[13px]",
               filter === item
                 ? "bg-primary text-primary-foreground"
                 : "border border-border bg-card text-muted-foreground hover:bg-secondary",
@@ -1960,7 +1961,7 @@ function ActivityPage() {
             {t(({ all: "All events", evidence: "Evidence", ai: "AI", booking: "Booking", device: "Device" } as Record<string, string>)[item] ?? item)}
           </button>
         ))}
-      </div>
+      </div>}
       <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm md:p-7">
         <div className="mb-7 flex items-center justify-between border-b border-border pb-4">
           <div>
@@ -1972,7 +1973,7 @@ function ActivityPage() {
             onClick={() => activityQuery.refetch()}
             data-testid="button-refresh-activity"
             aria-label={t("Refresh")}
-            className="rounded-lg border border-border p-2 text-muted-foreground hover:text-foreground"
+            className="grid h-11 w-11 place-items-center rounded-lg border border-border text-muted-foreground hover:text-foreground sm:h-9 sm:w-9"
           >
             <RefreshCw
               size={15}
@@ -1994,7 +1995,7 @@ function ActivityPage() {
         ) : (
           <div
             data-testid="empty-activity"
-            className="py-16 text-center text-[12px] text-muted-foreground"
+            className="py-10 text-center text-[14px] text-muted-foreground"
           >
             {t("Nothing here yet for this filter.")}
           </div>
@@ -2028,10 +2029,12 @@ function Settings() {
     onSuccess: () => { setSaved(true); window.setTimeout(() => setSaved(false), 2500); },
   });
   const card = "rounded-xl border border-card-border bg-card p-5 md:p-6";
-  const toggle = (on: boolean) => cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", on ? "bg-primary" : "bg-muted");
+  const toggle = (on: boolean) => cn("touch-switch relative h-6 w-11 shrink-0 rounded-full transition-colors", on ? "bg-primary" : "bg-muted");
   // Placed from the start edge, so the knob sits inside the track in both directions.
   const knob = (on: boolean) => cn("absolute start-0 top-1 h-4 w-4 rounded-full bg-card shadow-sm transition-transform", on ? "translate-x-6 rtl:-translate-x-6" : "translate-x-1 rtl:-translate-x-1");
-  const sections = [["#profile", "Your account"], ["#privacy", "Privacy and security"], ["#ai-safety", "AI safety for you"], ["#workspace", "Company"], ["#ai", "AI suggestions"], ["#emails", "Emails"]];
+  // Government reviewers don't book ads, so the ad suggestions and ad emails aren't theirs.
+  const reviewer = session ? spaceOf(session) === "government" : false;
+  const sections = [["#profile", "Your account"], ["#privacy", "Privacy and security"], ["#ai-safety", "AI safety for you"], ["#workspace", "Company"], ...(reviewer ? [] : [["#ai", "AI suggestions"], ["#emails", "Emails"]])];
   return (
     <div className="mx-auto max-w-[980px]">
       <PageIntro
@@ -2055,7 +2058,7 @@ function Settings() {
         </nav>
         <div className="space-y-5">
           <section id="profile" className={card} data-testid="profile-access-summary">
-            <h2 className="text-[16px] font-semibold">{identity.name}</h2>
+            <h2 className="text-[17px] font-semibold tracking-[-.02em]">{identity.name}</h2>
             <p className="mt-1 text-[13px] text-muted-foreground">{t("Your role is set by your company's owner or by ORKIVA, so it can't be changed here.")}</p>
             <dl className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
               {[
@@ -2073,7 +2076,7 @@ function Settings() {
             {portal === "admin" && (
               <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-[13px] leading-5 text-muted-foreground">{t("You can open every part of the platform. Big changes ask you to confirm, and every change is recorded.")}</p>
-                <Link href="/activity" className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-primary hover:underline">{t("See the record")} <ChevronRight size={13} className="rtl:rotate-180" /></Link>
+                <Link href="/activity" className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 text-[14px] font-medium text-primary hover:underline sm:min-h-0 sm:text-[13px]">{t("See the record")} <ChevronRight size={13} className="rtl:rotate-180" /></Link>
               </div>
             )}
           </section>
@@ -2082,7 +2085,7 @@ function Settings() {
           {/* Shows itself only to an organisation's admin or the ORKIVA Vision team. */}
           <GuardrailsSection testId="settings-guardrails" />
           <section id="workspace" className={card}>
-            <h2 className="text-[16px] font-semibold">{t("Company")}</h2>
+            <h2 className="text-[17px] font-semibold tracking-[-.02em]">{t("Company")}</h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <Field label={t("Company name")}>
                 <input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} data-testid="input-workspace-name" className="field" />
@@ -2092,8 +2095,9 @@ function Settings() {
               </Field>
             </div>
           </section>
+          {!reviewer && <>
           <section id="ai" className={card}>
-            <h2 className="text-[16px] font-semibold">{t("AI suggestions")}</h2>
+            <h2 className="text-[17px] font-semibold tracking-[-.02em]">{t("AI suggestions")}</h2>
             <p className="mt-1 text-[13px] text-muted-foreground">{t("The AI only suggests. You decide every booking and every payment.")}</p>
             <div className="mt-5 space-y-6">
               <div className="flex items-center justify-between gap-4">
@@ -2107,7 +2111,7 @@ function Settings() {
               </div>
               <div>
                 <div className="text-[14px] font-medium">{t("How sure the AI should be")}</div>
-                <div className="mt-3 grid grid-cols-3 gap-2">
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {[
                     ["conservative", "Careful", "Fewer, surer ideas"],
                     ["balanced", "Balanced", "Recommended"],
@@ -2130,7 +2134,7 @@ function Settings() {
             </div>
           </section>
           <section id="emails" className={card}>
-            <h2 className="text-[16px] font-semibold">{t("Emails")}</h2>
+            <h2 className="text-[17px] font-semibold tracking-[-.02em]">{t("Emails")}</h2>
             <div className="mt-5 space-y-5">
               {[
                 ["An ad needs attention", "When an ad stops playing as planned"],
@@ -2159,17 +2163,18 @@ function Settings() {
               })}
             </div>
           </section>
-          <div className="flex items-center gap-3">
+          </>}
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => savePreferencesMutation.mutate({ workspaceName, primaryMarket, requireVerifiedEvidence: policy, confidence, notifications })}
               disabled={savePreferencesMutation.isPending || workspaceName.trim().length < 2 || primaryMarket.trim().length < 2}
               data-testid="button-save-settings"
-              className="rounded-lg bg-primary px-5 py-2.5 text-[13px] font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+              className="min-h-[44px] rounded-lg bg-primary px-5 py-2.5 text-[14px] font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50 sm:min-h-0 sm:text-[13px]"
             >
               {savePreferencesMutation.isPending ? t("Saving…") : t("Save changes")}
             </button>
-            <span className="text-[12px] text-muted-foreground">{t("Saves company, AI and email choices.")}</span>
+            <span className="text-[12px] text-muted-foreground">{reviewer ? t("Saves your company details.") : t("Saves company, AI and email choices.")}</span>
           </div>
           {savePreferencesMutation.isError && <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-[13px] text-destructive">{savePreferencesMutation.error.message}</div>}
         </div>
@@ -2199,11 +2204,14 @@ function NotFound() {
 }
 
 /**
- * The older workspace pages ran a second, demo-style system. On the live site they
- * send people to the marketplace page that does the same job; the reference sandbox
- * and local development keep them.
+ * The older workspace pages ran a second, demo-style system. Every build, the
+ * self-serve demo (VITE_REFERENCE_SANDBOX) and local development included, sends
+ * people to the marketplace page that does the same job, so the demo shows exactly
+ * the pages of the live site; the sandbox only changes how people sign in and which
+ * sample data they see. A developer who needs the older pages for a moment can build
+ * with VITE_KEEP_OLDER_PAGES=true.
  */
-const keepOlderPages = import.meta.env.DEV || import.meta.env.VITE_REFERENCE_SANDBOX === "true";
+const keepOlderPages = import.meta.env.VITE_KEEP_OLDER_PAGES === "true";
 type MovedTarget = string | Partial<Record<"brands" | "owners" | "government" | "team", string>>;
 function Moved({ to, children }: { to: MovedTarget; children: ReactNode }) {
   const { session, status } = useWorkspace();
@@ -2745,7 +2753,13 @@ function Router() {
           path="/admin/ai-guardrails"
           component={() => (
             <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><GuardrailsSection testId="admin-guardrails" /></OnlyFor>
+              <OnlyFor spaces={["team"]}><div className="mx-auto max-w-[1040px] space-y-10">
+                <header>
+                  <h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.15] tracking-[-.025em]">{t("AI guardrails")}</h1>
+                  <p className="mt-2 max-w-lg text-[15px] leading-6 text-muted-foreground">{t("What the AI may do and say, for everyone on ORKIVA.")}</p>
+                </header>
+                <GuardrailsSection testId="admin-guardrails" />
+              </div></OnlyFor>
             </ProtectedArea>
           )}
         />

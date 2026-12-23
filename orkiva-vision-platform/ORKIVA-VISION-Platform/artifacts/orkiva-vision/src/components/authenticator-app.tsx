@@ -13,8 +13,8 @@ import { fmtDate } from "@/lib/dates";
  * switches it on and shows ten recovery codes, once. Turning it off needs the password and a
  * code from the app, or a recovery code.
  */
-const button = "inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-[13px] font-medium transition hover:bg-muted disabled:opacity-50";
-const quiet = "px-2 text-[13px] text-muted-foreground hover:text-foreground";
+const button = "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-[14px] font-medium transition hover:bg-muted disabled:opacity-50 sm:min-h-0 sm:text-[13px]";
+const quiet = "min-h-[44px] px-3 text-[14px] text-muted-foreground hover:text-foreground sm:min-h-0 sm:text-[13px]";
 
 type Step = null | "password" | "scan" | "codes" | "off" | "renew";
 

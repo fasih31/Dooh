@@ -1,5 +1,5 @@
-import { lh, siteLang, t, tf } from "@/lib/site-lang";
-import { placeList, placeName, rememberPlacesIn } from "@/lib/place-names";
+import { lh, siteLang, t } from "@/lib/site-lang";
+import { placeList, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -27,6 +27,7 @@ import { apiUrl } from "@/lib/api-url";
 import { CITIES, cityOf } from "@/lib/cities";
 import { inSiteCountry, SITE_COUNTRY, siteCountryName, siteCurrency } from "@/lib/site-country";
 import { CountUp, ScreenScene, useTypedPlaceholder } from "@/components/motion";
+import { countText, countWord } from "@/lib/site-count";
 import { ControlRoom, HeroCards, NetworkMap, ProductShowcase } from "./site-showcase";
 
 /**
@@ -125,7 +126,7 @@ function Hero({ sites }: { sites: HomeSite[] }) {
         <div className="hm-hero-copy">
           <span className="hm-pill">
             <i className="hm-live" aria-hidden />
-            {t(sites.length ? `${sites.length} screens open for booking` : `Screens across ${siteCountryName}`)}
+            {sites.length ? countText(sites.length, "screenOpenForBooking") : t(`Screens across ${siteCountryName}`)}
           </span>
           <h1 id="home-heading"><Words text={t("Your ad on city screens.")} /></h1>
           <p className="hm-hero-line ox-rise" style={{ "--d": "380ms" } as CSSProperties}>{t(`Digital billboard advertising in ${siteCountryName}. Tell us what you sell, where, and your budget, and AI suggests screens in malls, on roads, in metros and at airports.`)}</p>
@@ -162,12 +163,13 @@ function Hero({ sites }: { sites: HomeSite[] }) {
 
 function Stats({ sites }: { sites: HomeSite[] }) {
   // Only places that resolve to a known city count. With screens in one city, the emergency line shows instead.
+  // The numbers are the same list the hero pill, the city tabs and the network list count, shown as they are.
   const cities = new Set(sites.map((site) => cityOf(site)).filter(Boolean)).size;
   const cells: Array<[LucideIcon, ReactNode, string, string]> = sites.length
     ? [
-        [Building2, <CountUp value={sites.length} />, "screens open now", "violet"],
+        [Building2, <CountUp value={sites.length} testId="home-stat-screens" />, countWord(sites.length, "screenOpenNow"), "violet"],
         [Building2, "1 day", "shortest booking", "teal"],
-        cities > 1 ? [MapPin, <CountUp value={cities} />, "cities", "amber"] : [MapPin, "24/7", "emergency messages", "amber"],
+        cities > 1 ? [MapPin, <CountUp value={cities} testId="home-stat-cities" />, countWord(cities, "city"), "amber"] : [MapPin, "24/7", "emergency messages", "amber"],
         [Wallet, "0", "to pay if refused", "pink"],
       ]
     : [
@@ -196,13 +198,14 @@ const PLACES: Array<[string, string, LucideIcon, string]> = [
   ["Malls", "mall", ShoppingBag, "Mall"],
   ["Roadside", "road", Route, "Roadside"],
   ["Airports", "airport", Plane, "Airport"],
-  ["Metro", "metro", TrainFront, "Metro station"],
+  ["Metro", "metro", TrainFront, "Metro"],
   ["Family and play", "play", Gamepad2, "Kids play area"],
   ["Offices", "office", Building2, "Office tower"],
 ];
 
-const matches = (site: HomeSite, word: string) =>
-  [site.venue, site.category, site.name, site.building].filter(Boolean).join(" ").toLowerCase().includes(word);
+// A tile counts the screens of its type, and its link opens the marketplace with that type picked,
+// so the number on the tile is the number the marketplace shows.
+const ofType = (site: HomeSite, type: string) => (site.category ?? site.venue ?? "").toLowerCase() === type.toLowerCase();
 
 function Places({ sites }: { sites: HomeSite[] }) {
   return (
@@ -216,13 +219,13 @@ function Places({ sites }: { sites: HomeSite[] }) {
         </div>
         <div className="hm-places">
           {PLACES.map(([label, word, Icon, venue], i) => {
-            const count = sites.filter((site) => matches(site, word)).length;
+            const count = sites.filter((site) => ofType(site, venue)).length;
             return (
-              <Link key={label} href={`/marketplace?q=${word}`} className="hm-place ox-reveal" style={{ "--i": i } as CSSProperties}>
+              <Link key={label} href={lh(`/marketplace?type=${encodeURIComponent(venue)}`)} className="hm-place ox-reveal" style={{ "--i": i } as CSSProperties}>
                 <ScreenScene id={`place-${word}-7`} venue={venue} className="hm-place-scene" />
                 <span className="hm-place-shade" aria-hidden />
                 <span className="hm-place-icon"><Icon size={18} /></span>
-                <span className="hm-place-text"><b>{t(label)}</b><small>{count ? (count === 1 ? t("1 screen") : tf("{n} screens", { n: count })) : t("Browse")}</small></span>
+                <span className="hm-place-text"><b>{t(label)}</b><small>{count ? countText(count, "screen") : t("Browse")}</small></span>
                 <ArrowRight size={16} className="hm-place-go" />
               </Link>
             );
@@ -241,7 +244,7 @@ function ScreenCard({ site }: { site: HomeSite }) {
   const full = /fully booked/i.test(site.availability ?? "");
   const city = cityOf(site);
   return (
-    <Link href={`/marketplace?q=${encodeURIComponent(site.name)}`} className="hm-card" data-testid={`home-screen-${site.id}`}>
+    <Link href={lh(`/marketplace?q=${encodeURIComponent(site.name)}`)} className="hm-card" data-testid={`home-screen-${site.id}`}>
       <span className="hm-card-media">
         <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={placeList([placeName(site.name, site.nameAr), placeName(site.venue, site.venueAr)])} />
         <span className={`hm-tag ${full ? "is-muted" : ""}`}>{full ? "Fully booked" : <><i className="hm-live" aria-hidden /> {t("Free to book")}</>}</span>
@@ -249,7 +252,7 @@ function ScreenCard({ site }: { site: HomeSite }) {
       </span>
       <span className="hm-card-body">
         <b>{placeName(site.name, site.nameAr)}</b>
-        <small><MapPin size={12} /> {siteLang() === "ar" && site.addressAr ? site.addressAr : placeList([site.building, placeName(site.location, site.locationAr)].filter((part): part is string => Boolean(part)))}</small>
+        <small><MapPin size={12} /> {wherePlace(site)}</small>
         <span className="hm-card-facts">
           <span><Building2 size={13} /> {placeName(site.venue, site.venueAr)}</span>
           {site.size && <span><Maximize2 size={13} /> {t(site.size)}</span>}
@@ -282,8 +285,10 @@ function PopularScreens({ sites }: { sites: HomeSite[] }) {
         <div className="hm-tabs-row" role="tablist" aria-label={t("City")}>
           {TABS.map((name) => {
             const count = name === "All" ? sites.length : sites.filter((s) => cityOf(s) === name).length;
+            // A city with no screens yet gets no tab, so every tab does something.
+            if (!count) return null;
             return (
-              <button key={name} type="button" role="tab" aria-selected={tab === name} className={tab === name ? "is-active" : ""} onClick={() => setTab(name)} disabled={!count}>
+              <button key={name} type="button" role="tab" aria-selected={tab === name} className={tab === name ? "is-active" : ""} onClick={() => setTab(name)}>
                 {t(name)} <small>{count}</small>
               </button>
             );
@@ -321,8 +326,9 @@ function Network({ sites }: { sites: HomeSite[] }) {
           <ul className="hm-city-list">
             {rows.map(([name, n, country]) => (
               <li key={name}>
-                <Link href={`/marketplace?city=${encodeURIComponent(name)}`}>
-                  <span className="hm-flag">{t(country)}</span>
+                <Link href={lh(`/marketplace?city=${encodeURIComponent(name)}`)} className={siteLang() === "ar" ? "is-noflag" : undefined}>
+                  {/* The two-letter country code reads only in English; Arabic pages show the city alone. */}
+                  {siteLang() !== "ar" && <span className="hm-flag">{country}</span>}
                   <b>{t(name)}</b>
                   <span className="hm-city-bar"><span style={{ width: `${sites.length ? (n / top) * 100 : 40}%` }} /></span>
                   <small>{sites.length ? n : ""}</small>

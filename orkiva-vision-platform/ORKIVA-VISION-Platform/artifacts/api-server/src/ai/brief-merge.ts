@@ -3,13 +3,8 @@ import type { BriefObjective, StructuredBrief } from "./types";
 /**
  * Combines what the model read from a brief with the deterministic parser.
  * Figures the brief states (budget, length, start date), as read by the
- * deterministic parser and passed in as `stated`, always win; the model only fills gaps, and only with values ORKIVA can check.
+ * deterministic parser and passed in as `stated`, always win. Model suggestions never determine material financial or schedule fields.
  */
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-function isoDate(value: unknown): string | null {
-  return typeof value === "string" && ISO_DATE.test(value) && !Number.isNaN(Date.parse(value)) ? value : null;
-}
 
 export const OBJECTIVES: BriefObjective[] = ["awareness", "store_visits", "launch", "app_installs", "event", "recruitment"];
 export const VENUE_TYPES = ["Retail", "Office", "Fitness", "Transit", "Luxury", "Hospitality", "Community", "Culture", "Entertainment", "Events"];
@@ -45,20 +40,20 @@ export const BRIEF_SCHEMA = {
   },
 };
 
-/** The parser's figures win wherever the brief states them; the model fills the gaps. */
+/** Material figures are provided by the deterministic parser, never inferred by the model. */
 export type StatedFigures = { budgetAed: number | null; flightDays: number | null; startDate: string | null };
 
-export function mergeBrief(stated: StatedFigures, rules: StructuredBrief, model: ModelBrief | null, locations: string[], today = new Date()): StructuredBrief {
-  if (!model) return rules;
+export function mergeBrief(stated: StatedFigures, rules: StructuredBrief, model: ModelBrief | null, locations: string[], _today = new Date()): StructuredBrief {
+  if (!model || typeof model !== "object" || typeof model.objective !== "string" ||
+      typeof model.audience !== "string" || typeof model.orientation !== "string" ||
+      ![model.areas, model.venueTypes, model.languages, model.unresolved].every(
+        (values) => Array.isArray(values) && values.length <= 100 && values.every((value) => typeof value === "string" && value.length <= 1000),
+      )) return rules;
   const known = new Map(locations.map((location) => [location.toLowerCase(), location]));
   const modelAreas = model.areas.map((area) => known.get(area.trim().toLowerCase())).filter((area): area is string => Boolean(area));
-  const statedBudget = stated.budgetAed;
-  const modelBudget = model.budgetAed !== null && model.budgetAed >= 500 && model.budgetAed <= 10_000_000 ? Math.round(model.budgetAed) : null;
-  const budgetAed = statedBudget ?? modelBudget ?? rules.budgetAed;
-  const todayIso = today.toISOString().slice(0, 10);
-  const modelStart = isoDate(model.startDate) && String(model.startDate) >= todayIso ? model.startDate : null;
-  const flightDays = stated.flightDays ?? (model.flightDays && model.flightDays >= 1 && model.flightDays <= 365 ? model.flightDays : rules.flightDays);
-  const unresolved = [...new Set([...model.unresolved.map((item) => item.slice(0, 80)).slice(0, 6), ...(budgetAed ? [] : ["budget"])])];
+  const budgetAed = stated.budgetAed ?? rules.budgetAed;
+  const flightDays = stated.flightDays ?? rules.flightDays;
+  const unresolved = [...new Set([...model.unresolved.map((item) => item.slice(0, 80)).slice(0, 6), ...(!budgetAed ? ["budget"] : []), ...(stated.flightDays === null ? ["flightDays"] : []), ...(stated.startDate === null ? ["startDate"] : [])])];
   return {
     objective: OBJECTIVES.includes(model.objective as BriefObjective) ? (model.objective as BriefObjective) : rules.objective,
     objectiveText: rules.objectiveText,
@@ -67,7 +62,7 @@ export function mergeBrief(stated: StatedFigures, rules: StructuredBrief, model:
     audience: model.audience.slice(0, 160) || rules.audience,
     budgetAed,
     flightDays,
-    startDate: stated.startDate ?? modelStart,
+    startDate: stated.startDate ?? rules.startDate,
     languages: model.languages.length ? (model.languages.filter((language) => language === "en" || language === "ar") as Array<"en" | "ar">) : rules.languages,
     orientation: model.orientation === "landscape" || model.orientation === "portrait" ? model.orientation : rules.orientation,
     unresolved,

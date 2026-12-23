@@ -74,23 +74,24 @@ export function CreativeStudio() {
   );
 
   return (
-    <div className="mx-auto max-w-[1180px] space-y-6">
+    <div className="mx-auto max-w-[1040px] space-y-6">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="mt-2 text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">
+          <h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.15] tracking-[-.025em]">
             {t("Ad studio")}
           </h1>
-          <p className="mt-3 max-w-3xl text-[13px] leading-5 text-muted-foreground">
+          <p className="mt-2 max-w-3xl text-[15px] leading-6 text-muted-foreground">
             {t(
               "Make versions of your ad for each screen, check they follow the rules, and send them for approval.",
             )}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-3 gap-2 sm:flex" role="group" aria-label={t("Ad studio")}>
           <button
             onClick={() => setView("library")}
+            aria-pressed={view === "library"}
             className={cn(
-              "rounded-lg px-4 py-2.5 text-[13px] font-semibold",
+              "inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2 py-2.5 text-[14px] font-semibold sm:px-4",
               view === "library"
                 ? "bg-primary text-primary-foreground"
                 : "border border-border bg-card",
@@ -101,8 +102,9 @@ export function CreativeStudio() {
           <button
             onClick={() => setView("generate")}
             data-testid="button-open-creative-generator"
+            aria-pressed={view === "generate"}
             className={cn(
-              "inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-[13px] font-semibold",
+              "inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2.5 text-[14px] font-semibold sm:px-4",
               view === "generate"
                 ? "bg-primary text-primary-foreground"
                 : "border border-border bg-card",
@@ -114,8 +116,9 @@ export function CreativeStudio() {
           <button
             onClick={() => setView("copilot")}
             data-testid="button-open-creative-copilot"
+            aria-pressed={view === "copilot"}
             className={cn(
-              "inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-[13px] font-semibold",
+              "inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2.5 text-[14px] font-semibold sm:px-4",
               view === "copilot"
                 ? "bg-primary text-primary-foreground"
                 : "border border-border bg-card",
@@ -203,14 +206,15 @@ function Library({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t("Search creative, campaign, or language")}
-            className="w-full bg-transparent text-[13px] outline-none"
+            aria-label={t("Search creative, campaign, or language")}
+            className="w-full bg-transparent text-[14px] outline-none"
           />
         </label>
         <Link
-          href="/screenos/transactions"
-          className="rounded-lg border border-border px-3 py-2.5 text-center text-[13px] font-semibold"
+          href="/campaigns"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-border px-3 py-2.5 text-center text-[14px] font-semibold"
         >
-          {t("Open approval queue")}
+          {t("See your ads in review")}
         </Link>
       </div>
       {creatives.length ? (
@@ -229,8 +233,8 @@ function Library({
       ) : (
         <div className="rounded-xl border border-dashed border-border py-20 text-center">
           <Palette size={24} className="mx-auto text-muted-foreground" />
-          <div className="mt-3 text-[12px] font-semibold">{t("No creative matches")}</div>
-          <p className="mt-1 text-[12px] text-muted-foreground">
+          <div className="mt-3 text-[15px] font-semibold">{t("No creative matches")}</div>
+          <p className="mt-1 px-4 text-[14px] text-muted-foreground">
             {t("Clear the search, or make a new version of your ad.")}
           </p>
         </div>
@@ -407,11 +411,8 @@ function Generator({
             <WandSparkles size={18} />
           </span>
           <div>
-            <div className="text-[12px] text-muted-foreground">
-              {t("CR-004 / governed generation")}
-            </div>
-            <h2 className="mt-1 text-[16px] font-semibold">
-              {t("Generate a context-aware variant")}
+            <h2 className="text-[16px] font-semibold">
+              {t("Make a version of your ad")}
             </h2>
           </div>
         </div>
@@ -479,10 +480,8 @@ function Generator({
           </div>
         </div>
         <div className="mt-5 rounded-lg border border-amber-600/20 bg-amber-500/10 p-4 text-[13px] leading-5 text-amber-900 dark:text-amber-200">
-          <b>{t("Generation does not publish.")}</b>{" "}
-          {t(
-            "The created variant starts with pre-check, advertiser, publisher, and compliance gates unresolved.",
-          )}
+          <b>{t("Making a version doesn't send it.")}</b>{" "}
+          {t("Each version is checked and approved like any other ad before it plays.")}
         </div>
         <button
           onClick={submit}
@@ -494,7 +493,7 @@ function Generator({
             !form.prompt.trim()
           }
           data-testid="button-generate-creative"
-          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-40"
+          className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-[14px] font-semibold text-primary-foreground disabled:opacity-40"
         >
           {pending ? (
             <Loader2 size={13} className="animate-spin" />
@@ -510,15 +509,14 @@ function Generator({
       <aside className="space-y-5">
         <section className="rounded-xl border border-sidebar-border bg-sidebar p-5 text-sidebar-foreground">
           <div className="text-[12px] text-sidebar-primary">
-            {t("Creative matrix")}
+            {t("This version")}
           </div>
           <div className="mt-4 space-y-3">
             {[
-              ["Place", "Dubai Marina / destination intent"],
-              ["Time", "Golden hour + evening"],
+              ["Campaign", form.campaign],
               ["Language", t(form.locale)],
-              ["Evidence", "QR interaction + playback"],
-              ["Restrictions", "Venue and UAE content review"],
+              ["Format", t(form.format)],
+              ["Rules", t("Checked against each screen owner's rules")],
             ].map(([label, value]) => (
               <div
                 key={label}
@@ -528,7 +526,7 @@ function Generator({
                   {t(label)}
                 </div>
                 <div className="mt-1 text-[12px] font-semibold">
-                  {label === "Language" ? value : t(value)}
+                  {value}
                 </div>
               </div>
             ))}

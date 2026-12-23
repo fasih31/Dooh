@@ -20,10 +20,15 @@ test("the budget the brief states beats the model's figure", () => {
   assert.equal(merged.source, "claude");
 });
 
-test("the model fills a budget the parser missed, within bounds", () => {
+test("an unstated budget and schedule from the model are never accepted", () => {
   const rules = parseBriefWithRules("forty thousand dirhams for a launch", locations);
-  const merged = mergeBrief({ budgetAed: null, flightDays: null, startDate: null }, rules, modelBrief({ budgetAed: 40000 }), locations, today);
-  assert.equal(merged.budgetAed, 40000);
+  const merged = mergeBrief({ budgetAed: null, flightDays: null, startDate: null }, rules, modelBrief({ budgetAed: 40000, flightDays: 300, startDate: "2027-01-10" }), locations, today);
+  assert.equal(merged.budgetAed, rules.budgetAed);
+  assert.equal(merged.flightDays, rules.flightDays);
+  assert.equal(merged.startDate, rules.startDate);
+  assert.ok(merged.unresolved.includes("budget"));
+  assert.ok(merged.unresolved.includes("flightDays"));
+  assert.ok(merged.unresolved.includes("startDate"));
   const tooBig = mergeBrief({ budgetAed: null, flightDays: null, startDate: null }, rules, modelBrief({ budgetAed: 90_000_000 }), locations, today);
   assert.equal(tooBig.budgetAed, 0);
   assert.ok(tooBig.unresolved.includes("budget"));
@@ -36,15 +41,22 @@ test("areas the model invents are dropped; known ones are kept", () => {
   assert.deepEqual(merged.areas, [known]);
 });
 
-test("a start date in the past from the model is ignored", () => {
+test("past and future model-only start dates are ignored", () => {
   const rules = parseBriefWithRules("awareness, AED 20,000", locations);
   const merged = mergeBrief({ budgetAed: 20000, flightDays: null, startDate: null }, rules, modelBrief({ startDate: "2025-01-01" }), locations, today);
   assert.equal(merged.startDate, null);
   const future = mergeBrief({ budgetAed: 20000, flightDays: null, startDate: null }, rules, modelBrief({ startDate: "2027-01-10" }), locations, today);
-  assert.equal(future.startDate, "2027-01-10");
+  assert.equal(future.startDate, null);
 });
 
 test("with no model answer the rules brief is returned unchanged", () => {
   const rules = parseBriefWithRules("awareness, AED 20,000", locations);
   assert.equal(mergeBrief({ budgetAed: 20000, flightDays: null, startDate: null }, rules, null, locations, today), rules);
+});
+
+
+test("malformed provider arrays fail closed to rule-based planning", () => {
+  const rules = parseBriefWithRules("awareness", locations);
+  const malformed = { ...modelBrief(), areas: null } as unknown as ModelBrief;
+  assert.equal(mergeBrief({ budgetAed: null, flightDays: null, startDate: null }, rules, malformed, locations, today), rules);
 });

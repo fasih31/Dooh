@@ -106,7 +106,7 @@ function CardEditor({ row, index, count, limits, onChange, onMove, onRemove }: {
         <label className="block"><span className={label}>{t('Button link (a page on this site, like /create-account)')}</span>
           <input className={field} dir="ltr" value={row.buttonLink} maxLength={limits.buttonLink} onChange={(e) => set({ buttonLink: e.target.value.trim() })} aria-invalid={badLink} data-testid={`card-${index}-link`} />
         </label>
-        <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={row.featured} onChange={(e) => set({ featured: e.target.checked })} /> {t('Highlight this card')}</label>
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[14px] sm:min-h-0"><input type="checkbox" className="h-4 w-4" checked={row.featured} onChange={(e) => set({ featured: e.target.checked })} /> {t('Highlight this card')}</label>
       </div>
       {badLink && <p className="text-[13px] text-destructive">{t('The link must start with one "/" and point to a page on this site.')}</p>}
     </div>

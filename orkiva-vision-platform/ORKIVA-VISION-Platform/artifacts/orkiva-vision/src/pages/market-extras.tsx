@@ -26,7 +26,7 @@ function MonthHead({ month, onMove, minMonth, testId }: { month: string; onMove:
   return <div className="flex items-center justify-between gap-2">
     <button type="button" className="grid h-10 w-10 place-items-center rounded-lg border border-border hover:bg-muted disabled:opacity-40" aria-label={t('Previous month')} disabled={Boolean(minMonth && month <= minMonth)} onClick={() => onMove(shiftMonth(month, -1))} data-testid={`${testId}-prev`}><ChevronLeft size={16} className="rtl:rotate-180" aria-hidden /></button>
     <b className="text-[15px]" aria-live="polite">{monthTitle(month)}</b>
-    <button type="button" className="grid h-10 w-10 place-items-center rounded-lg border border-border hover:bg-muted" aria-label={t('Next month')} onClick={() => onMove(shiftMonth(month, 1))} data-testid={`${testId}-next`}><ChevronRight size={16} className="rtl:rotate-180" aria-hidden /></button>
+    <button type="button" className="grid h-11 w-11 place-items-center rounded-lg border border-border hover:bg-muted" aria-label={t('Next month')} onClick={() => onMove(shiftMonth(month, 1))} data-testid={`${testId}-next`}><ChevronRight size={16} className="rtl:rotate-180" aria-hidden /></button>
   </div>;
 }
 
@@ -185,7 +185,7 @@ export function ScreenCalendarPanel({ screenId, canClose }: { screenId: string; 
           const tone = day.closed ? 'bg-muted text-muted-foreground line-through' : day.full ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400' : day.booked ? 'bg-primary/10 text-primary' : 'bg-card';
           const words = `${niceDate(day.date)}: ${day.closed ? (day.closed.note ? tf('closed, {note}', { note: day.closed.note }) : t('closed')) : day.full ? t('full') : day.booked ? tf('{booked} of {slots} slots booked', { booked: day.booked, slots: view.slots }) : t('free')}`;
           return <button key={day.date} type="button" disabled={day.past || !canClose || Boolean(day.closed)} onClick={() => pickDay(day.date)} title={words} aria-label={words} aria-pressed={picked}
-            className={`flex aspect-square min-h-[38px] flex-col items-center justify-center rounded-lg border text-[13px] tabular-nums transition disabled:cursor-default ${day.past ? 'opacity-40' : ''} ${picked ? 'border-foreground ring-2 ring-foreground/30' : 'border-border'} ${tone}`}
+            data-tap="small" className={`flex aspect-square min-h-[38px] flex-col items-center justify-center rounded-lg border text-[13px] tabular-nums transition disabled:cursor-default ${day.past ? 'opacity-40' : ''} ${picked ? 'border-foreground ring-2 ring-foreground/30' : 'border-border'} ${tone}`}
             data-testid={`calendar-day-${day.date}`}>
             <span className="font-medium">{Number(day.date.slice(8))}</span>
             {!day.closed && day.booked > 0 && <span className="text-[10px] leading-none">{day.booked}/{view.slots}</span>}
@@ -313,7 +313,7 @@ export function FreeDaysCalendar({ screens }: { screens: string[] }) {
         {data.days.map((day) => {
           const words = `${niceDate(day.date)}: ${day.state === 'past' ? t('passed') : day.state === 'free' ? t('free on every screen') : day.state === 'full' ? t('no picked screen is free') : tf('not free on {screens}', { screens: day.notFree.join(', ') })}`;
           return <button key={day.date} type="button" disabled={day.state === 'past'} onClick={() => setShownDay(day)} title={words} aria-label={words}
-            className={`flex aspect-square min-h-[36px] items-center justify-center rounded-lg border border-border text-[13px] font-medium tabular-nums ${freeTone[day.state]} ${shownDay?.date === day.date ? 'ring-2 ring-foreground/30' : ''}`} data-testid={`free-day-${day.date}`}>
+            data-tap="small" className={`flex aspect-square min-h-[38px] items-center justify-center rounded-lg border border-border text-[13px] font-medium tabular-nums ${freeTone[day.state]} ${shownDay?.date === day.date ? 'ring-2 ring-foreground/30' : ''}`} data-testid={`free-day-${day.date}`}>
             {Number(day.date.slice(8))}
           </button>;
         })}

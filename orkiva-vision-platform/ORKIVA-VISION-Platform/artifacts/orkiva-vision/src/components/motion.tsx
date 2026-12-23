@@ -86,29 +86,55 @@ export function useScrollReveal(rootRef: RefObject<HTMLElement | null>, key?: un
 
 /* ---------- numbers that count up ---------- */
 
-export function CountUp({ value, format = (n) => Math.round(n).toLocaleString("en-GB"), ms = 1400 }: { value: number; format?: (n: number) => string; ms?: number }) {
+/**
+ * A number that counts up once when it scrolls into view. It only ever shows
+ * whole numbers between where it started and the real value, never below zero,
+ * and it lands exactly on the real value. With reduced motion, or when the
+ * value changes after it has counted, it shows the real value straight away.
+ * Screen readers always get the real value.
+ */
+export function CountUp({ value, format = (n) => Math.round(n).toLocaleString("en-GB"), ms = 1400, testId }: { value: number; format?: (n: number) => string; ms?: number; testId?: string }) {
   const ref = useRef<HTMLSpanElement | null>(null);
-  const [shown, setShown] = useState(() => (prefersReducedMotion() ? value : 0));
+  const done = useRef(false);
+  const target = Math.max(0, Number.isFinite(value) ? value : 0);
+  const [shown, setShown] = useState(() => (prefersReducedMotion() ? target : 0));
   useEffect(() => {
-    if (prefersReducedMotion() || typeof IntersectionObserver === "undefined") { setShown(value); return; }
+    if (done.current || prefersReducedMotion() || typeof IntersectionObserver === "undefined" || typeof requestAnimationFrame === "undefined") {
+      done.current = true;
+      setShown(target);
+      return;
+    }
     const node = ref.current;
     if (!node) return;
     let frame = 0;
+    let start = -1;
+    let started = false;
+    const tick = (now: number) => {
+      // The first frame sets the clock, so the time since start is never negative.
+      if (start < 0) start = now;
+      const p = Math.min(1, Math.max(0, (now - start) / ms));
+      const next = p >= 1 ? target : Math.min(target, Math.max(0, Math.floor(target * (1 - Math.pow(1 - p, 3)))));
+      setShown(next);
+      if (p < 1) frame = requestAnimationFrame(tick);
+      else done.current = true;
+    };
     const io = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return;
       io.disconnect();
-      const start = performance.now();
-      const tick = (t: number) => {
-        const p = Math.min(1, (t - start) / ms);
-        setShown(value * (1 - Math.pow(1 - p, 3)));
-        if (p < 1) frame = requestAnimationFrame(tick);
-      };
+      started = true;
       frame = requestAnimationFrame(tick);
     }, { threshold: 0.4 });
     io.observe(node);
-    return () => { io.disconnect(); cancelAnimationFrame(frame); };
-  }, [value, ms]);
-  return <span ref={ref} className="tabular-nums">{t(format(shown))}</span>;
+    // Stopped part way (the value changed or the page moved on): show the real value, don't count again.
+    return () => { io.disconnect(); cancelAnimationFrame(frame); if (started) { done.current = true; setShown(target); } };
+  }, [target, ms]);
+  const text = t(format(shown));
+  return (
+    <span ref={ref} className="tabular-nums" data-testid={testId} data-value={target}>
+      <span aria-hidden="true">{text}</span>
+      <span className="sr-only">{t(format(target))}</span>
+    </span>
+  );
 }
 
 /* ---------- a placeholder that types example asks ---------- */

@@ -11,7 +11,7 @@ import { stampInvoice, type BuyerAddress, type EInvoiceStamp } from "./einvoice"
 import { buyerFieldsFor } from "./tax-details";
 import { notifyPayment, notifyPayout } from "./notify";
 import { installsPaid } from "./installs";
-import { spaceOf } from "./spaces";
+import { canConfirmFinancial, spaceOf } from "./spaces";
 import { mediaView, screenMediaMap } from "./screen-media";
 import { requireCompanyCheck } from "./company-checks";
 import { activeBlocks, blockOverlapping } from "./availability";
@@ -208,6 +208,16 @@ export function placeFor(screen: Pick<ScreenRecord, "id" | "area">, listing: Pic
   return { latitude: round6(centre[0] + jitter(hash[0]!)), longitude: round6(centre[1] + jitter(hash[1]!)), pinned: false };
 }
 const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
+
+/**
+ * Where a screen shows on the public website: rounded to about a kilometre, so
+ * anyone can see which part of town it is in, but the exact spot stays behind
+ * sign-in with the rest of the booking details.
+ */
+export function areaPlace(place: { latitude: number; longitude: number }): { latitude: number; longitude: number } {
+  const round2 = (value: number) => Math.round(value * 100) / 100;
+  return { latitude: round2(place.latitude), longitude: round2(place.longitude) };
+}
 
 function canManageScreen(session: SessionClaims, screen: ScreenRecord) {
   const space = spaceOf(session);
@@ -778,7 +788,7 @@ export async function markInvoicePaid(session: SessionClaims, id: string, input:
 }
 
 async function markInvoicePaidNow(session: SessionClaims, id: string, input: Record<string, unknown>) {
-  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team records bank transfers");
+  if (!canConfirmFinancial(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team's authorized finance or platform administrators may confirm money movement");
   const reference = clean(input.reference, 80);
   if (reference.length < 4) throw new GovernanceError(422, "REFERENCE_REQUIRED", "Give the bank transfer reference");
   const records = recordStore();
@@ -869,7 +879,7 @@ export async function decidePayout(session: SessionClaims, id: string, input: Re
 }
 
 async function decidePayoutNow(session: SessionClaims, id: string, input: Record<string, unknown>) {
-  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team sends payouts");
+  if (!canConfirmFinancial(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team's authorized finance or platform administrators may confirm money movement");
   const decision = input.decision === "send" ? "send" : input.decision === "reject" ? "reject" : input.decision === "paid-by-transfer" ? "paid-by-transfer" : null;
   if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose send, paid by transfer, or reject");
   const note = clean(input.note, 300);
@@ -986,7 +996,7 @@ export async function publicMarketScreens() {
         capabilities: printed ? ["Permit checked by government", "Signed ad approvals", "Photo proof when the poster goes up"] : ["Permit checked by government", "Signed ad approvals", "Proof of play"],
         availability: free > 0 ? "Free to book" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} ${listing.slots === 1 ? "slot" : "slots"} free` : "Check availability",
         ...(({ dailyViews, audienceSource }) => ({ dailyViews, audienceSource }))(audienceView(await reachFor(screen, listing.audience, detailsOf(listing).openHours, at, counts), listing)),
-        ...placeFor(screen, listing),
+        ...areaPlace(placeFor(screen, listing)),
         country: countryOr(listing.country),
       };
     }));

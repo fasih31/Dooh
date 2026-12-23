@@ -23,6 +23,8 @@ import { GetHelpLink } from '@/components/get-help';
 import { DealRequestsPanel, PricingPageEditor, dealPrefillFor, type DealPrefill } from '@/pages/pricing-admin';
 
 const day = (iso: string) => fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB');
+/** A yyyy-mm-dd day (a permit's last day) as people read it: 31 Dec 2027. */
+const ymd = (value?: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? day(`${value}T12:00:00Z`) : value ?? '');
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : t('Something went wrong'));
 /** A translated sentence with one link or button in it, standing where {slot} is. */
 const withNode = (text: string, node: ReactNode) => { const [before, after = ''] = text.split('{slot}'); return <>{before}{node}{after}</>; };
@@ -114,7 +116,7 @@ function PermitFileLink({ screenId, name }: { screenId: string; name: string }) 
     setProblem('');
     try { const { url } = await openPermitFile(screenId); window.open(url, '_blank', 'noopener'); } catch (error) { setProblem(errorText(error)); }
   };
-  return <span><button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => void open()}>{name}</button>{problem && <span className="ms-2 text-destructive">{problem}</span>}</span>;
+  return <span><button type="button" className="-my-3 inline-block py-3 text-primary underline underline-offset-2" onClick={() => void open()}>{name}</button>{problem && <span className="ms-2 text-destructive">{problem}</span>}</span>;
 }
 
 /** Shown until a screen's permit is checked: send a permit number, or a new one after a refusal. */
@@ -139,15 +141,15 @@ function PermitForm({ row, onSaved }: { row: ListingRow; onSaved: () => void }) 
       onSaved();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
-  if (row.renewalWaiting) return <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[14px]" data-testid={`permit-renewal-${row.screenId}`}>{tf("New permit {ref}, valid until {until}, is waiting for a government check. Brands can still book this screen up to {accepted} meanwhile, and you'll get an email.", { ref: row.permitRef ?? '', until: row.permitExpiresOn ?? '', accepted: row.acceptedUntil ?? '' })}</p>;
+  if (row.renewalWaiting) return <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[14px]" data-testid={`permit-renewal-${row.screenId}`}>{tf("New permit {ref}, valid until {until}, is waiting for a government check. Brands can still book this screen up to {accepted} meanwhile, and you'll get an email.", { ref: row.permitRef ?? '', until: ymd(row.permitExpiresOn), accepted: ymd(row.acceptedUntil) })}</p>;
   if (row.permitStatus === 'unchecked') return <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[14px]">{row.permitFile ? withNode(tf('Permit {ref} is waiting for a government check, with {slot} attached.', { ref: row.permitRef ?? '', slot: '{slot}' }), <PermitFileLink screenId={row.screenId} name={row.permitFile.name} />) : tf('Permit {ref} is waiting for a government check.', { ref: row.permitRef ?? '' })} {t("Brands can book this screen once it's accepted, and you'll get an email.")}</p>;
   return <div className="mt-3 rounded-lg border border-amber-500/30 p-3 text-[14px]">
     {row.permitStatus === 'refused' && <p className="mb-2"><b>{tf("The reviewer didn't accept permit {ref}.", { ref: row.permitRef ?? '' })}</b>{row.permitReviewNote ? tf(' Their note: “{note}”', { note: row.permitReviewNote }) : ''} {t('Send the right permit below.')}</p>}
-    {row.permitStatus === 'expired' && <p className="mb-2"><b>{tf('Permit {ref} ended on {date}.', { ref: row.permitRef ?? '', date: row.permitExpiresOn ?? '' })}</b> {t('Send the renewed permit below.')}</p>}
-    {row.renewalRefused && <p className="mb-2" data-testid={`permit-renewal-refused-${row.screenId}`}><b>{tf("The reviewer didn't accept the new permit {ref}.", { ref: row.permitRef ?? '' })}</b>{row.permitReviewNote ? tf(' Their note: “{note}”', { note: row.permitReviewNote }) : ''} {tf('Brands can still book this screen up to {date}, when the current permit ends.', { date: row.acceptedUntil ?? '' })} {t('Send the right permit below.')}</p>}
-    {renewSoon(row) && <p className="mb-2" data-testid={`permit-renew-${row.screenId}`}><b>{(() => { const left = permitDaysLeft(row.permitExpiresOn) ?? 0; const values = { ref: row.permitRef ?? '', date: row.permitExpiresOn ?? '', n: left }; return left <= 0 ? tf('Permit {ref} ends on {date}, today.', values) : left === 1 ? tf('Permit {ref} ends on {date}, tomorrow.', values) : tf('Permit {ref} ends on {date}, in {n} days.', values); })()}</b> {t('Send the renewed permit now. Brands can keep booking up to that date while the government checks it.')}</p>}
+    {row.permitStatus === 'expired' && <p className="mb-2"><b>{tf('Permit {ref} ended on {date}.', { ref: row.permitRef ?? '', date: ymd(row.permitExpiresOn) })}</b> {t('Send the renewed permit below.')}</p>}
+    {row.renewalRefused && <p className="mb-2" data-testid={`permit-renewal-refused-${row.screenId}`}><b>{tf("The reviewer didn't accept the new permit {ref}.", { ref: row.permitRef ?? '' })}</b>{row.permitReviewNote ? tf(' Their note: “{note}”', { note: row.permitReviewNote }) : ''} {tf('Brands can still book this screen up to {date}, when the current permit ends.', { date: ymd(row.acceptedUntil) })} {t('Send the right permit below.')}</p>}
+    {renewSoon(row) && <p className="mb-2" data-testid={`permit-renew-${row.screenId}`}><b>{(() => { const left = permitDaysLeft(row.permitExpiresOn) ?? 0; const values = { ref: row.permitRef ?? '', date: ymd(row.permitExpiresOn), n: left }; return left <= 0 ? tf('Permit {ref} ends on {date}, today.', values) : left === 1 ? tf('Permit {ref} ends on {date}, tomorrow.', values) : tf('Permit {ref} ends on {date}, in {n} days.', values); })()}</b> {t('Send the renewed permit now. Brands can keep booking up to that date while the government checks it.')}</p>}
     {row.permitStatus === 'missing' && <p className="mb-2">{t('Bookable once the permit is checked.')}</p>}
-    <div className="grid gap-3 sm:grid-cols-[1fr_170px_1fr_auto] sm:items-end">
+    <div className="grid gap-3 sm:grid-cols-2 sm:items-end xl:grid-cols-[1fr_170px_1fr_auto]">
       <label><span className={label}>{t('Permit number')}</span><input className={field} value={permitRef} onChange={(e) => setRef(e.target.value)} maxLength={80} data-testid={`permit-ref-${row.screenId}`} /></label>
       <label><span className={label}>{t('Valid until')}</span><input className={field} type="date" value={permitExpiresOn} onChange={(e) => setExpires(e.target.value)} data-testid={`permit-date-${row.screenId}`} /></label>
       <PermitFilePicker value={file} onChange={setFile} onProblem={setProblem} onRead={(found) => { if (found.permitRef) setRef(found.permitRef); if (found.expiresOn) setExpires(found.expiresOn); }} testId={`permit-file-${row.screenId}`} />
@@ -194,7 +196,7 @@ function ArabicNamesEditor({ row, onSaved }: { row: ListingRow; onSaved: () => v
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
   return <details className="mt-3 rounded-lg border border-border p-3" data-testid={`arabic-names-${row.screenId}`}>
-    <summary className="cursor-pointer text-[14px] font-semibold">{t('Name in Arabic')}{own?.nameAr ? <span dir="rtl" lang="ar" className="ms-2 font-normal text-muted-foreground">{own.nameAr}</span> : null}</summary>
+    <summary className="cursor-pointer text-[14px] font-semibold">{t('Name in Arabic')}{own?.nameAr ? <span dir="rtl" lang="ar" className="mx-2 inline-block font-normal text-muted-foreground">{own.nameAr}</span> : null}</summary>
     <div className="mt-3"><ArabicNameFields value={value} onChange={setValue} area={row.area} testId={`arabic-${row.screenId}`} /></div>
     <Problem text={problem} />
     {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
@@ -252,8 +254,8 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
 
   return <div className={card} data-testid={`listing-${row.screenId}`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
-      <div><b className="text-[14px]">{placeName(row.name, row.nameAr)}</b><div className="text-[14px] text-muted-foreground">{placeLine([row.area, row.areaAr], [row.venue, row.venueAr], row.owner)}</div></div>
-      <div className="text-end text-[13px] text-muted-foreground">
+      <div className="min-w-0"><b className="text-[16px]">{placeName(row.name, row.nameAr)}</b><div className="text-[14px] text-muted-foreground">{placeLine([row.area, row.areaAr], [row.venue, row.venueAr], row.owner)}</div></div>
+      <div className="text-[14px] text-muted-foreground sm:text-end">
         <div className={row.permitStatus === 'valid' ? 'text-emerald-600' : 'font-semibold text-amber-600'}>{permitWords[row.permitStatus] ? t(permitWords[row.permitStatus]) : tf('Permit: {status}', { status: row.permitStatus })}</div>
         <div>{tf('{n} booked right now', { n: row.bookedNow })}</div>
         {!current && <div className="font-semibold text-amber-600">{t("Not listed yet, brands can't book it")}</div>}
@@ -269,14 +271,14 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
           </label>)}
       </div>
     </fieldset>
-    {printed && <div className="mt-3 grid gap-3 sm:grid-cols-4" data-testid={`printed-${row.screenId}`}>
+    {printed && <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid={`printed-${row.screenId}`}>
       <label><span className={label}>{tf('Print and put-up charge ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={print.printAed} onChange={(e) => setPrint({ ...print, printAed: e.target.value })} data-testid={`input-print-${row.screenId}`} /></label>
       <label><span className={label}>{t('Shortest booking (days)')}</span><input className={field} inputMode="numeric" value={print.minDays} onChange={(e) => setPrint({ ...print, minDays: e.target.value })} data-testid={`input-min-days-${row.screenId}`} /></label>
       <label><span className={label}>{t('Days to print and put up')}</span><input className={field} inputMode="numeric" value={print.leadDays} onChange={(e) => setPrint({ ...print, leadDays: e.target.value })} data-testid={`input-lead-${row.screenId}`} /></label>
-      <label className="flex items-end gap-2 pb-2 text-[14px]"><input type="checkbox" checked={print.lit} onChange={(e) => setPrint({ ...print, lit: e.target.checked })} /> {t('Lit at night')}</label>
+      <label className="flex min-h-[44px] items-center gap-2 self-end text-[14px]"><input type="checkbox" className="h-5 w-5" checked={print.lit} onChange={(e) => setPrint({ ...print, lit: e.target.checked })} /> {t('Lit at night')}</label>
     </div>}
     {printed && <p className="mt-1 text-[13px] text-muted-foreground">{t('One brand at a time, all day. The charge is added once per booking. Brands must pay before the print date.')}</p>}
-    <div className="mt-3 grid gap-3 sm:grid-cols-4">
+    <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <label><span className={label}>{t('Price by')}</span><select className={field} value={priceBy} onChange={(e) => setPriceBy(e.target.value as 'day' | 'views')} data-testid={`select-price-by-${row.screenId}`}><option value="day">{t('Day')}</option><option value="views">{t('1000 views')}</option></select></label>
       {priceBy === 'day'
         ? <label><span className={label}>{tf('Price per day ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={dailyAed} onChange={(e) => setDaily(e.target.value)} /></label>
@@ -285,10 +287,10 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       {!printed && <label><span className={label}>{t('Ads at once (slots)')}</span><input className={field} inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} /></label>}
     </div>
     <p className="mt-1 text-[13px] text-muted-foreground">{row.reach.source === 'counter' ? tf("From your own people counter: {views} a day over {days} days.", { views: views(row.reach.dailyViews), days: row.reach.countedDays ?? '' }) : t('Leave it empty to use our estimate from the type of venue. Nobody counts the people who see a screen.')}</p>
-    <div className="mt-3 grid gap-3 sm:grid-cols-4">
+    <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <label><span className={label}>{t('Country')}</span><select className={field} value={country} onChange={(e) => setCountry(e.target.value as Country)} data-testid={`select-country-${row.screenId}`}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}</select></label>
-      <label><span className={label}>{t('Latitude')}</span><input className={field} placeholder={row.latitude.toFixed(4)} value={lat} onChange={(e) => setLat(e.target.value)} /></label>
-      <label><span className={label}>{t('Longitude')}</span><input className={field} placeholder={row.longitude.toFixed(4)} value={lng} onChange={(e) => setLng(e.target.value)} /></label>
+      <label><span className={label}>{t('Latitude')}</span><input className={field} inputMode="decimal" placeholder={row.latitude.toFixed(4)} value={lat} onChange={(e) => setLat(e.target.value)} /></label>
+      <label><span className={label}>{t('Longitude')}</span><input className={field} inputMode="decimal" placeholder={row.longitude.toFixed(4)} value={lng} onChange={(e) => setLng(e.target.value)} /></label>
     </div>
     {country !== 'AE' && <p className="mt-1 text-[13px] text-muted-foreground">{country === 'SA' ? tf('Priced in {currency}, 15% VAT. Local regulator.', { currency: money }) : tf('Priced in {currency}, no VAT. Local regulator.', { currency: money })}</p>}
     <details className="mt-3 rounded-lg border border-border p-3" open={!current}>
@@ -310,7 +312,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       {(!printed || print.lit) && <p className="mt-1 text-[13px] text-muted-foreground">{t("Brands see an estimate of each booking's energy and CO₂. With the average power it uses your figure; without it, we work it out from the size.")}</p>}
       <fieldset className="mt-3" data-testid={`nearby-${row.screenId}`}>
         <legend className={label}>{t("What's nearby")}</legend>
-        <div className="flex flex-wrap gap-1.5">{NEARBY.map(([id, words]) => <label key={id} className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] focus-within:ring-2 focus-within:ring-primary/30 ${nearby.includes(id) ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border'}`}>
+        <div className="flex flex-wrap gap-1.5">{NEARBY.map(([id, words]) => <label key={id} className={`flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[14px] focus-within:ring-2 focus-within:ring-primary/30 ${nearby.includes(id) ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border'}`}>
           <input type="checkbox" className="sr-only" checked={nearby.includes(id)} onChange={() => setNearby((now) => now.includes(id) ? now.filter((x) => x !== id) : [...now, id])} data-testid={`nearby-${row.screenId}-${id}`} />{t(words)}</label>)}</div>
       </fieldset>
     </details>
@@ -318,7 +320,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     {(row.permitStatus !== 'valid' || row.renewalWaiting || row.renewalRefused || renewSoon(row)) && <PermitForm row={row} onSaved={onSaved} />}
     <CalendarDetails screenId={row.screenId} />
     <ScreenPhotos row={row} onSaved={onSaved} />
-    <label className="mt-3 flex items-center gap-2 text-[14px]"><input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> {t('Stop taking new bookings')}</label>
+    <label className="mt-3 flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> {t('Stop taking new bookings')}</label>
     {paused && <input aria-label={t('Why, for example: maintenance until 20 Dec')} className={`${field} mt-2`} placeholder={t('Why, for example: maintenance until 20 Dec')} value={pausedNote} onChange={(e) => setNote(e.target.value)} />}
     <Problem text={problem} />
     {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
@@ -361,13 +363,13 @@ function ScreenPhotos({ row, onSaved }: { row: ListingRow; onSaved: () => void }
     </summary>
     <p className="mt-2 text-[13px] text-muted-foreground">{t('Brands see these on the marketplace. Show the screen in its place, in daylight if you can.')}</p>
     {(photos.length > 0 || row.videoUrl) && <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {photos.map((url, i) => <figure key={url} className="relative overflow-hidden rounded-md bg-muted">
+      {photos.map((url, i) => <figure key={url} className="overflow-hidden rounded-md border border-border bg-muted">
         <img src={apiUrl(url)} alt={tf('Photo {n} of {name}', { name: row.name, n: i + 1 })} className="aspect-[16/10] w-full object-cover" loading="lazy" />
-        <button type="button" className="absolute end-1 top-1 rounded-full bg-black/60 px-2 py-0.5 text-[12px] text-white" onClick={() => void drop(url)} disabled={Boolean(busy)} aria-label={tf('Remove photo {n}', { n: i + 1 })}>{t('Remove')}</button>
+        <button type="button" className="flex min-h-[44px] w-full items-center justify-center bg-card text-[14px] text-muted-foreground hover:text-destructive" onClick={() => void drop(url)} disabled={Boolean(busy)} aria-label={tf('Remove photo {n}', { n: i + 1 })}>{t('Remove')}</button>
       </figure>)}
-      {row.videoUrl && <figure className="relative overflow-hidden rounded-md bg-black">
+      {row.videoUrl && <figure className="overflow-hidden rounded-md border border-border bg-black">
         <video src={apiUrl(row.videoUrl)} className="aspect-[16/10] w-full object-cover" muted playsInline controls preload="metadata" aria-label={tf('Video of {name}', { name: row.name })} />
-        <button type="button" className="absolute end-1 top-1 rounded-full bg-black/60 px-2 py-0.5 text-[12px] text-white" onClick={() => void drop(row.videoUrl!)} disabled={Boolean(busy)} aria-label={t('Remove the video')}>{t('Remove')}</button>
+        <button type="button" className="flex min-h-[44px] w-full items-center justify-center bg-card text-[14px] text-muted-foreground hover:text-destructive" onClick={() => void drop(row.videoUrl!)} disabled={Boolean(busy)} aria-label={t('Remove the video')}>{t('Remove')}</button>
       </figure>}
     </div>}
     <div className="mt-2 flex flex-wrap gap-2">
@@ -506,7 +508,7 @@ function BrandSafety() {
       <p className="text-[14px] text-muted-foreground">{t("These apply to all your screens. Every ad is checked against them on ORKIVA's own servers before a brand can send it.")}</p>
       <fieldset>
         <legend className={label}>{t("Topics you don't show")}</legend>
-        <div className="grid gap-1.5 sm:grid-cols-2">{loaded.data.topics.map((topic) => <label key={topic.id} className="flex items-center gap-2 text-[14px]">
+        <div className="grid gap-1 sm:grid-cols-2">{loaded.data.topics.map((topic) => <label key={topic.id} className="flex min-h-[44px] items-center gap-2 text-[14px]">
           <input type="checkbox" checked={topics.includes(topic.id)} onChange={() => setTopics(topics.includes(topic.id) ? topics.filter((t) => t !== topic.id) : [...topics, topic.id])} data-testid={`topic-${topic.id}`} /> {topic.label}
         </label>)}</div>
       </fieldset>
@@ -515,7 +517,7 @@ function BrandSafety() {
         <textarea aria-labelledby={`${uid}-brand-words`} className={field} rows={3} value={words} onChange={(e) => setWords(e.target.value)} maxLength={2200} placeholder={t("One per line, e.g. a tenant's competitors")} data-testid="input-brand-words" />
         <p className="mt-1 text-[13px] text-muted-foreground">{t('Up to 50. Whole words only, so "Centre" doesn\'t stop "Centrepoint".')}</p>
       </div>
-      <label className="flex items-start gap-2 text-[14px]"><input type="checkbox" className="mt-1" checked={protectKids} onChange={(e) => setProtectKids(e.target.checked)} data-testid="check-protect-kids" />
+      <label className="flex min-h-[44px] items-start gap-2 text-[14px]"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={protectKids} onChange={(e) => setProtectKids(e.target.checked)} data-testid="check-protect-kids" />
         <span>{t("Keep products that can't be advertised to children off screens near schools and kids areas")}<span className="block text-[13px] text-muted-foreground">{tf('Uses the "Nearby" places on each screen. Covers {topics}.', { topics: loaded.data.topics.filter((topic) => topic.kids).map((topic) => (siteLang() === 'ar' ? t(topic.label) : topic.label.toLowerCase())).join(siteLang() === 'ar' ? '، ' : ', ') })}</span></span>
       </label>
       <Problem text={problem} />
@@ -637,14 +639,14 @@ export function BillingPage() {
         {invoices.data.length === 0 && <div className={card}>{t('No invoices yet.')}</div>}
         {invoices.data.map((row) => <div key={row.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div><b className="text-[14px]">{row.data.title}</b><div className="text-[14px] text-muted-foreground">{row.id} · {`${day(row.data.from)} – ${day(row.data.to)}`}</div></div>
+            <div className="min-w-0"><b className="text-[15px]">{row.data.title}</b><div className="break-all text-[14px] text-muted-foreground">{row.id}</div><div className="text-[14px] text-muted-foreground">{`${day(row.data.from)} – ${day(row.data.to)}`}</div></div>
             <InvoiceState row={row} />
           </div>
           <table className="mt-3 w-full text-[14px]"><tbody>
-            {row.data.lines.map((line) => <tr key={line.screenId} className="border-t border-border"><td className="py-1.5">{placeName(line.screenName, line.screenNameAr)}<span className="text-muted-foreground"> · {placeName(line.area, line.areaAr)}</span></td><td className="whitespace-nowrap py-1.5 ps-2 text-end">{tf('{n} days × {price}', { n: line.days, price: aed(line.dailyAed, row.data.currency) })}</td><td className="whitespace-nowrap py-1.5 ps-2 text-end font-semibold">{aed(line.amountAed, row.data.currency)}</td></tr>)}
-            {(row.data.serviceFeeAed ?? 0) > 0 && <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{row.data.brandFeeRate !== undefined ? tf('ORKIVA service fee {rate}', { rate: percentText(row.data.brandFeeRate) }) : t('ORKIVA service fee')}</td><td className="py-1.5 text-end">{aed(row.data.serviceFeeAed ?? 0, row.data.currency)}</td></tr>}
-            <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{t(vatLabel(row.data.vatRate))}{row.data.country && row.data.country !== 'AE' ? ` (${t(countryName(row.data.country))})` : ''}</td><td className="py-1.5 text-end">{aed(row.data.vatAed, row.data.currency)}</td></tr>
-            <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end font-semibold">{t('Total')}</td><td className="py-1.5 text-end text-[14px] font-semibold">{aed(row.data.totalAed, row.data.currency)}</td></tr>
+            {row.data.lines.map((line) => <tr key={line.screenId} className="border-t border-border"><td className="py-1.5">{placeName(line.screenName, line.screenNameAr)}<span className="text-muted-foreground"> · {placeName(line.area, line.areaAr)}</span><span className="block text-muted-foreground sm:hidden">{tf('{n} days × {price}', { n: line.days, price: aed(line.dailyAed, row.data.currency) })}</span></td><td className="hidden whitespace-nowrap py-1.5 ps-2 text-end sm:table-cell">{tf('{n} days × {price}', { n: line.days, price: aed(line.dailyAed, row.data.currency) })}</td><td className="whitespace-nowrap py-1.5 ps-2 text-end font-semibold">{aed(line.amountAed, row.data.currency)}</td></tr>)}
+            {(row.data.serviceFeeAed ?? 0) > 0 && <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{row.data.brandFeeRate !== undefined ? tf('ORKIVA service fee {rate}', { rate: percentText(row.data.brandFeeRate) }) : t('ORKIVA service fee')}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end">{aed(row.data.serviceFeeAed ?? 0, row.data.currency)}</td></tr>}
+            <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{t(vatLabel(row.data.vatRate))}{row.data.country && row.data.country !== 'AE' ? ` (${t(countryName(row.data.country))})` : ''}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end">{aed(row.data.vatAed, row.data.currency)}</td></tr>
+            <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end font-semibold">{t('Total')}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end text-[14px] font-semibold">{aed(row.data.totalAed, row.data.currency)}</td></tr>
           </tbody></table>
           <EInvoiceBox id={row.id} stamp={row.data.einvoice} />
           {row.data.buyerVatNumber && <p className="mt-2 text-[14px] text-muted-foreground" data-testid={`invoice-buyer-${row.id}`}>{tf('Billed to {name} · VAT number {vat}', { name: row.data.buyerLegalName ?? row.data.brandName, vat: row.data.buyerVatNumber })}</p>}
@@ -660,11 +662,11 @@ export function BillingPage() {
           <div className="mt-3"><GetHelpLink topic="payment" refId={row.id} label="A problem with this bill or payment?" /></div>
         </div>)}
       </div>
-      <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Your bookings')}</h2>
+      <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Your bookings')}</h2>
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>{t('No bookings yet.')} <Link href="/market-map" className="font-semibold text-primary">{t('Pick screens on the map')}</Link>.</div> :
-        <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th><th className="p-3 text-end">{t('Before VAT')}</th></tr></thead><tbody>
-          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.title}</td><td className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
-            <td className="p-3">{b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? t('Booked') : t('Released, not running')}</td><td className="p-3 text-end">{aed(b.data.subtotalAed, b.data.currency)}</td></tr>)}
+        <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th><th className="p-3 text-end">{t('Before VAT')}</th></tr></thead><tbody>
+          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.title}</td><td data-label={t('Dates')} className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td data-label={t('Screens')} className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
+            <td data-label={t('State')} className="p-3">{b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? t('Booked') : t('Released, not running')}</td><td data-label={t('Before VAT')} className="p-3 text-end">{aed(b.data.subtotalAed, b.data.currency)}</td></tr>)}
         </tbody></table></div>}
     </>}
   </Page>;
@@ -696,7 +698,7 @@ export function EarningsPage() {
   };
 
   return <Page testId="earnings" title={t('Bookings and earnings')} intro={t('Bookings, earnings and payouts.')}>
-    <Problem text={data.error || bookings.error || problem} />
+    <Problem text={data.error || bookings.error} />
     <GetHelpLink topic="payout" label="Questions about earnings or a payout? Get help" />
     <CompanyCheckCard />
     {!data.data || !totals ? (data.error ? null : <Loading />) : <>
@@ -712,25 +714,27 @@ export function EarningsPage() {
         <b id={`${uid}-payout`} className="text-[14px]">{t('Ask for a payout')}</b>
         <p className="mt-1 text-[14px] text-muted-foreground">{t('Empty means everything ready.')}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <input aria-labelledby={`${uid}-payout`} className={`${field} sm:max-w-[220px]`} inputMode="decimal" placeholder={`${currency} ${totals.availableAed}`} value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input aria-labelledby={`${uid}-payout`} className={`${field} sm:max-w-[220px]`} inputMode="decimal" placeholder={aed(totals.availableAed, currency)} value={amount} onChange={(e) => setAmount(e.target.value)} />
           <button className={primary} disabled={busy || totals.availableAed <= 0} onClick={ask}>{busy ? t('Sending…') : t('Ask for payout')}</button>
         </div>
         {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
+        {/* Shown beside the button, so the reason a payout can't go is where the person is looking. */}
+        {problem && <div className="mt-3"><Problem text={problem} /></div>}
       </div>
-      {data.data.payouts.length > 0 && <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Asked')}</th><th className="p-3">{t('Amount')}</th><th className="p-3">{t('State')}</th><th className="p-3">{t('Note')}</th></tr></thead><tbody>
-        {data.data.payouts.map((p) => <tr key={p.id} className="border-t border-border"><td className="p-3">{when(p.data.requestedAt)}</td><td className="p-3 font-semibold">{aed(p.data.amountAed, p.data.currency)}</td>
-          <td className="p-3">{p.status === 'paid' ? t('Sent') : p.status === 'rejected' ? t('Not sent') : t('Waiting for ORKIVA')}</td><td className="p-3 text-muted-foreground">{p.data.decision?.note || (p.data.decision?.reference ? tf('Payment reference {ref}', { ref: p.data.decision.reference }) : '')}</td></tr>)}
+      {data.data.payouts.length > 0 && <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Asked')}</th><th className="p-3">{t('Amount')}</th><th className="p-3">{t('State')}</th><th className="p-3">{t('Note')}</th></tr></thead><tbody>
+        {data.data.payouts.map((p) => <tr key={p.id} className="border-t border-border"><td data-label={t('Asked')} className="p-3">{when(p.data.requestedAt)}</td><td data-label={t('Amount')} className="p-3 font-semibold">{aed(p.data.amountAed, p.data.currency)}</td>
+          <td data-label={t('State')} className="p-3">{p.status === 'paid' ? t('Sent') : p.status === 'rejected' ? t('Not sent') : t('Waiting for ORKIVA')}</td><td data-label={t('Note')} className="p-3 text-muted-foreground">{p.data.decision?.note || (p.data.decision?.reference ? tf('Payment reference {ref}', { ref: p.data.decision.reference }) : '')}</td></tr>)}
       </tbody></table></div>}
-      <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Earned from paid invoices')}</h2>
+      <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Earned from paid invoices')}</h2>
       {data.data.earnings.length === 0 ? <div className={card}>{t('Nothing yet.')}</div> :
-        <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Screen')}</th><th className="p-3">{t('Paid')}</th><th className="p-3 text-end">{t('Brand paid')}</th><th className="p-3 text-end">{t('You get')}</th></tr></thead><tbody>
-          {data.data.earnings.map((e) => <tr key={`${e.invoiceId}-${e.screenName}`} className="border-t border-border"><td className="p-3">{e.title}<div className="text-muted-foreground">{e.brandName}</div></td><td className="p-3">{placeName(e.screenName, e.screenNameAr)}</td><td className="p-3">{day(e.paidAt)}</td><td className="p-3 text-end">{aed(e.grossAed, e.currency)}</td><td className="p-3 text-end font-semibold">{aed(e.netAed, e.currency)}</td></tr>)}
+        <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Screen')}</th><th className="p-3">{t('Paid')}</th><th className="p-3 text-end">{t('Brand paid')}</th><th className="p-3 text-end">{t('You get')}</th></tr></thead><tbody>
+          {data.data.earnings.map((e) => <tr key={`${e.invoiceId}-${e.screenName}`} className="border-t border-border"><td className="p-3">{e.title}<div className="text-muted-foreground">{e.brandName}</div></td><td data-label={t('Screen')} className="p-3">{placeName(e.screenName, e.screenNameAr)}</td><td data-label={t('Paid')} className="p-3">{day(e.paidAt)}</td><td data-label={t('Brand paid')} className="p-3 text-end">{aed(e.grossAed, e.currency)}</td><td data-label={t('You get')} className="p-3 text-end font-semibold">{aed(e.netAed, e.currency)}</td></tr>)}
         </tbody></table></div>}
-      <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Bookings on your screens')}</h2>
+      <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Bookings on your screens')}</h2>
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>{t('No bookings yet.')} <Link href="/listings" className="font-semibold text-primary">{t('Check your prices and slots')}</Link>.</div> :
-        <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Brand')}</th><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th></tr></thead><tbody>
-          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3">{b.data.brandName}</td><td className="p-3">{b.data.title}</td><td className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
-            <td className="p-3">{b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? t('Booked') : t('Released, not running')}</td></tr>)}
+        <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Brand')}</th><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th></tr></thead><tbody>
+          {bookings.data.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.brandName}</td><td data-label={t('Ad')} className="p-3">{b.data.title}</td><td data-label={t('Dates')} className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td data-label={t('Screens')} className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
+            <td data-label={t('State')} className="p-3">{b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? t('Booked') : t('Released, not running')}</td></tr>)}
         </tbody></table></div>}
     </>}
   </Page>;
@@ -758,8 +762,8 @@ export function TeamPage() {
   };
   return <Page testId="team" title={t('Your team')} intro={t('People who can sign in. Only the owner invites.')}>
     <Problem text={team.error} onRetry={team.refresh} />
-    {!team.data ? (team.error ? null : <Loading />) : <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[480px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Name')}</th><th className="p-3">{t('Email')}</th><th className="p-3">{t('Role')}</th><th className="p-3">{t('State')}</th></tr></thead><tbody>
-      {team.data.map((m) => <tr key={m.email} className="border-t border-border"><td className="p-3 font-semibold">{m.name}</td><td className="p-3">{m.email}</td><td className="p-3">{t(m.role)}</td><td className="p-3">{m.status === 'active' ? t('Can sign in') : t('Invited, not joined yet')}</td></tr>)}
+    {!team.data ? (team.error ? null : <Loading />) : <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[480px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Name')}</th><th className="p-3">{t('Email')}</th><th className="p-3">{t('Role')}</th><th className="p-3">{t('State')}</th></tr></thead><tbody>
+      {team.data.map((m) => <tr key={m.email} className="border-t border-border"><td className="p-3 font-semibold">{m.name}</td><td data-label={t('Email')} className="break-all p-3">{m.email}</td><td data-label={t('Role')} className="p-3">{t(m.role)}</td><td data-label={t('State')} className="p-3">{m.status === 'active' ? t('Can sign in') : t('Invited, not joined yet')}</td></tr>)}
     </tbody></table></div>}
     {owner && <form className={card} onSubmit={invite}>
       <b className="text-[14px]">{t('Invite a colleague')}</b>
@@ -796,7 +800,7 @@ function RegulatorCountriesPanel() {
       ? <p className="mt-2 text-[14px] text-muted-foreground">{t('No office yet. Invite one below.')}</p>
       : <div className="mt-3 space-y-2">{offices.data.offices.map((o) => <div key={o.organizationId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-[14px]" data-testid={`office-${o.organizationId}`}>
           <b>{o.name}</b>
-          <div className="flex flex-wrap gap-3">{COUNTRIES.map((c) => <label key={c.code} className="flex items-center gap-1.5"><input type="checkbox" disabled={busy === o.organizationId} checked={o.countries.includes(c.code)} onChange={() => void toggle(o.organizationId, o.countries, c.code)} />{t(c.name)}</label>)}</div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">{COUNTRIES.map((c) => <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4" disabled={busy === o.organizationId} checked={o.countries.includes(c.code)} onChange={() => void toggle(o.organizationId, o.countries, c.code)} />{t(c.name)}</label>)}</div>
         </div>)}</div>)}
   </section>;
 }
@@ -904,7 +908,7 @@ function InvitePeople() {
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <label><span className={label}>{t('Who')}</span><select className={field} value={form.kind} onChange={(e) => set({ kind: e.target.value as 'regulator' | 'team' })}><option value="regulator">{t('Government reviewer')}</option><option value="team">{t('ORKIVA team member')}</option></select></label>
       {form.kind === 'regulator' && <label><span className={label}>{t('Government office')}</span><input className={field} placeholder={t('e.g. Dubai Municipality')} value={form.organizationName} onChange={(e) => set({ organizationName: e.target.value })} /></label>}
-      {form.kind === 'regulator' && <div className="sm:col-span-2"><span className={label}>{t('Reviews ads for')}</span><div className="flex flex-wrap gap-3 text-[14px]" data-testid="invite-countries">{COUNTRIES.map((c) => <label key={c.code} className="flex items-center gap-1.5"><input type="checkbox" checked={form.countries.includes(c.code)}
+      {form.kind === 'regulator' && <div className="sm:col-span-2"><span className={label}>{t('Reviews ads for')}</span><div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px]" data-testid="invite-countries">{COUNTRIES.map((c) => <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4" checked={form.countries.includes(c.code)}
         onChange={() => set({ countries: form.countries.includes(c.code) ? form.countries.filter((x) => x !== c.code) : [...form.countries, c.code] })} />{t(c.name)}</label>)}</div></div>}
       <label><span className={label}>{t('Full name')}</span><input className={field} required minLength={2} value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
       <label><span className={label}>{t('Email')}</span><input className={field} required type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} /></label>
@@ -980,7 +984,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
         }} />
       </>;
       if (part === 'money') return <>
-        <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Payouts to send')}</h2>
+        <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Payouts to send')}</h2>
         {waiting.length === 0 ? <div className={card}>{t('No payouts waiting.')}</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{p.data.ownerName}</b><div className="text-[14px] text-muted-foreground">{tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })}</div></div><b className="text-[16px]">{aed(p.data.amountAed, p.data.currency)}</b></div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -994,7 +998,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
           </div>
         </div>)}</div>}
 
-        <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Unpaid invoices')}</h2>
+        <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Unpaid invoices')}</h2>
         {unpaid.length === 0 ? <div className={card}>{t('Every invoice is paid.')}</div> : <div className="space-y-3">{unpaid.map((row) => <div key={row.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{row.data.brandName}</b> · {row.data.title}<div className="text-[14px] text-muted-foreground">{row.id} · {aed(row.data.totalAed, row.data.currency)}</div></div><InvoiceState row={row} /></div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -1050,7 +1054,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
         </div>
 
         {/* What waits on the team, each opening its own page in the admin menu. */}
-        <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Waiting on the team')}</h2>
+        <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Waiting on the team')}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="admin-waiting">
           <AdminShortcut id="payouts" href="/admin/money" name={t('Payouts to send')} value={waiting.length} tone={waiting.length ? 'warn' : undefined} />
           <AdminShortcut id="invoices" href="/admin/money" name={t('Unpaid invoices')} value={unpaid.length} tone={tot.invoicesOverdue ? 'bad' : unpaid.length ? 'warn' : undefined} />
@@ -1106,7 +1110,7 @@ function CreditNotesPanel() {
     if (picked) void issue('other', picked.id, { totalAed: Number(amount), reason });
   };
   return <section className="space-y-3" data-testid="credit-notes">
-    <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Money back to brands')}</h2>
+    <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Money back to brands')}</h2>
     <Problem text={invoices.error || notes.error || problem} />
     {done && <p className="text-[14px] text-emerald-700 dark:text-emerald-400" role="status">{done}</p>}
     {waiting.length > 0 && <div className="space-y-3">{waiting.map(({ row, screenId, pause, screen }) => <div key={`${row.id}-${screenId}`} className={card}>

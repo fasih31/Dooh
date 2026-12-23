@@ -60,7 +60,7 @@ function Screens({ screens }: { screens: LearnedScreen[] }) {
   const shown = all ? screens : screens.slice(0, 5);
   return <div>
     <ul className="divide-y divide-border">{shown.map((screen) => <ScreenRow key={screen.id} screen={screen} />)}</ul>
-    {screens.length > shown.length && <button type="button" className="mt-3 text-[13px] font-semibold text-primary hover:underline" onClick={() => setAll(true)}>{tf('Show all {n} screens', { n: screens.length })}</button>}
+    {screens.length > shown.length && <button type="button" className="mt-3 min-h-[44px] text-[14px] font-semibold text-primary hover:underline sm:min-h-0 sm:text-[13px]" onClick={() => setAll(true)}>{tf('Show all {n} screens', { n: screens.length })}</button>}
   </div>;
 }
 
@@ -97,8 +97,8 @@ export function AiLearned({ screenId, testId = 'ai-learned' }: { screenId?: stri
         </li>)}</ul>}
       </>}
       {data.space !== 'brands' && data.screens && <Screens screens={data.screens} />}
-      <details className="rounded-lg bg-muted/40 p-3 text-[13px] leading-5">
-        <summary className="cursor-pointer font-medium">{t('How the AI uses this')}</summary>
+      <details className="rounded-lg bg-muted/40 p-3 text-[14px] leading-5 sm:text-[13px]">
+        <summary className="cursor-pointer py-3 font-medium sm:py-0">{t('How the AI uses this')}</summary>
         <ul className="mt-2 space-y-1 text-muted-foreground">{data.howUsed.map((line) => <li key={line} className="flex gap-1.5"><span aria-hidden="true">•</span><span>{line}</span></li>)}</ul>
         <p className="mt-2 text-muted-foreground">{t('Each booking counts once and each week of plays counts once. Under 3 in total is little data, and then the AI leans on the usual estimate.')}</p>
       </details>

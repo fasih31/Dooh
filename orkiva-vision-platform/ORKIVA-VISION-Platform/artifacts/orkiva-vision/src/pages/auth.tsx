@@ -1,7 +1,9 @@
 import { lh, siteLang, t, tf } from "@/lib/site-lang";
+import { useAppArabic } from "@/lib/use-app-arabic";
 import { track } from "@/lib/analytics";
 import { LanguageSwitch } from "@/components/language-switch";
 import "@/site-rtl.css";
+import "@/site-fit.css";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
@@ -23,6 +25,7 @@ import { Link, useLocation } from "wouter";
 import { useWorkspace, type PortalId } from "@/lib/workspace-context";
 import { apiUrl } from "@/lib/api-url";
 import { PasswordSignup, ResendConfirmation } from "@/pages/account-pages";
+import { DemoRolePicker } from "@/components/demo-role-picker";
 
 type DemoAccount = {
   email: string;
@@ -155,6 +158,7 @@ export function AuthPage({
 }: {
   mode?: "sign-in" | "create-account";
 }) {
+  useAppArabic();
   const [, navigate] = useLocation();
   const { status, session, login, loginWithCode, register } = useWorkspace();
   const authEntry = useMemo(readAuthEntry, []);
@@ -340,6 +344,23 @@ export function AuthPage({
       setPending(false);
     }
   };
+  // The demo's role picker: one tap signs in as that sample account, with the demo's own password.
+  const [demoBusy, setDemoBusy] = useState("");
+  const [demoError, setDemoError] = useState("");
+  const pickDemoAccount = async (accountEmail: string) => {
+    if (demoBusy) return;
+    setDemoBusy(accountEmail);
+    setDemoError("");
+    try {
+      const next = await login(accountEmail, referencePassword);
+      track("login", { method: "demo" });
+      navigate(authorizedReturnPath(next, authEntry.returnTo));
+    } catch (reason) {
+      setDemoError(reason instanceof Error ? reason.message : "Sign in failed");
+    } finally {
+      setDemoBusy("");
+    }
+  };
   const submitRegistration = async (event: FormEvent) => {
     event.preventDefault();
     setPending(true);
@@ -383,14 +404,15 @@ export function AuthPage({
 
         <main className="flex min-h-screen flex-col">
           <div className="flex h-[72px] items-center justify-between border-b border-border px-5 sm:px-8">
-            <Link href={lh("/")} className="flex min-h-11 items-center">
+            <Link href={lh("/")} className="flex min-h-11 shrink-0 items-center whitespace-nowrap">
               <AuthMark />
             </Link>
             <div className="flex items-center gap-2 sm:gap-5">
             <Link
               href={lh("/")}
-              className="inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-foreground/80 hover:text-foreground"
+              className="hidden min-h-11 items-center gap-2 whitespace-nowrap text-[14px] font-semibold text-foreground/80 hover:text-foreground min-[480px]:inline-flex"
             >
+              {/* On small phones the logo is the way back, so the header stays on one line. */}
               <ArrowLeft size={14} /> {t("Back to website")}
             </Link>
             <LanguageSwitch />
@@ -419,19 +441,36 @@ export function AuthPage({
             </span>
             </div>
           </div>
-          <div className="mx-auto flex w-full max-w-[860px] flex-1 items-center px-5 py-12 sm:px-8">
+          <div className="mx-auto flex w-full max-w-[860px] flex-1 items-start px-5 py-10 sm:items-center sm:px-8 sm:py-12">
             {mode === "sign-in" ? (
-              <div className={isReferenceSandbox ? "grid w-full gap-10 xl:grid-cols-[.84fr_1.16fr]" : "mx-auto w-full max-w-[420px]"}>
+              <div className={isReferenceSandbox ? "grid w-full gap-10 lg:grid-cols-[1.2fr_.8fr] lg:items-start" : "mx-auto w-full max-w-[420px]"}>
+                {isReferenceSandbox ? (
+                  <div className="order-first min-w-0">
+                    <DemoRolePicker accounts={accounts} busyEmail={demoBusy} onPick={(accountEmail) => void pickDemoAccount(accountEmail)} />
+                    {demoError && (
+                      <div role="alert" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[14px] text-destructive">{t(demoError)}</div>
+                    )}
+                  </div>
+                ) : null}
                 <form
                   onSubmit={submitLogin}
-                  className="auth-signin-panel self-start"
+                  className={`auth-signin-panel self-start ${isReferenceSandbox ? "order-last border-t border-border pt-8 lg:border-t-0 lg:pt-0" : ""}`}
                 >
-                  <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">
-                    {t("Welcome back")}
-                  </h2>
-                  <p className="mt-3 text-[16px] leading-6 text-foreground/80">
-                    {t(isReferenceSandbox ? "Pick a sample account or sign in." : "Sign in with your email.")}
-                  </p>
+                  {isReferenceSandbox ? (
+                    <>
+                      <h2 className="text-[20px] font-semibold leading-tight tracking-[-.02em]">{t("Or sign in with an email")}</h2>
+                      <p className="mt-2 text-[14px] leading-6 text-foreground/80">{t("Any sample account's email works here, with the password already filled in.")}</p>
+                    </>
+                  ) : (
+                    <>
+                      <h1 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">
+                        {t("Welcome back")}
+                      </h1>
+                      <p className="mt-3 text-[16px] leading-6 text-foreground/80">
+                        {t("Sign in with your email.")}
+                      </p>
+                    </>
+                  )}
                   {challenge ? (
                     <div className="mt-7">
                       <p className="text-[13px] leading-5 text-foreground/80" data-testid="sign-in-code-intro">
@@ -478,12 +517,12 @@ export function AuthPage({
                         )}
                       </label>
                       {error && (
-                        <div role="alert" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5 text-destructive">
+                        <div role="alert" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[14px] leading-5 text-destructive">
                           {t(error)}
                         </div>
                       )}
                       {codeNote && !error && (
-                        <p role="status" className="mt-4 text-[13px] leading-5 text-foreground/80">{t(codeNote)}</p>
+                        <p role="status" className="mt-4 text-[14px] leading-5 text-foreground/80">{t(codeNote)}</p>
                       )}
                       <button
                         data-testid="button-sign-in-code"
@@ -497,7 +536,7 @@ export function AuthPage({
                           type="button"
                           data-testid="button-use-recovery-code"
                           onClick={() => { setUseRecovery(!useRecovery); setSignInCode(""); setError(""); }}
-                          className="mt-3 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline"
+                          className="mt-1 min-h-11 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline"
                         >
                           {useRecovery ? t("Use the code from my app") : t("Use a recovery code")}
                         </button>
@@ -507,7 +546,7 @@ export function AuthPage({
                           data-testid="button-resend-sign-in-code"
                           disabled={resending}
                           onClick={() => void resendCode()}
-                          className="mt-3 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline disabled:opacity-60"
+                          className="mt-1 min-h-11 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline disabled:opacity-60"
                         >
                           {t(resending ? "Sending…" : "Send a new code")}
                         </button>
@@ -515,7 +554,7 @@ export function AuthPage({
                       <button
                         type="button"
                         onClick={() => { setChallenge(""); setSignInCode(""); setError(""); setCodeNote(""); setCodeMethod("email"); setUseRecovery(false); window.sessionStorage.removeItem("orkiva-signed-in-via"); }}
-                        className="mt-3 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline"
+                        className="mt-1 min-h-11 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline"
                       >
                         {t("Start again")}
                       </button>
@@ -546,12 +585,12 @@ export function AuthPage({
                             onChange={(event) =>
                               setPassword(event.target.value)
                             }
-                            className="auth-field pr-11"
+                            className="auth-field pe-11"
                           />
                           <button
                             type="button"
                             onClick={() => setShowPassword((value) => !value)}
-                            className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                            className="absolute end-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
                             aria-label={
                               t(showPassword ? "Hide password" : "Show password")
                             }
@@ -601,14 +640,6 @@ export function AuthPage({
                         <ArrowRight size={14} />
                       </button>
                       <div className="mt-4 flex items-center justify-between gap-3 text-[14px] text-muted-foreground">
-                        {isReferenceSandbox && (
-                          <span>
-                            {t("Reference password:")}{t(" ")}
-                            <b className="text-foreground/80">
-                              {t(referencePassword || "provided by the sandbox")}
-                            </b>
-                          </span>
-                        )}
                         <Link
                           href={lh("/auth/forgot-password")}
                           className="inline-flex min-h-11 items-center font-semibold text-accent"
@@ -617,22 +648,7 @@ export function AuthPage({
                         </Link>
                       </div>
                       {uaePassOn && !challenge && <UaePassButton />}
-                      {isReferenceSandbox ? (
-                        <div className="mt-4 grid grid-cols-2 gap-2">
-                          <Link
-                            href={lh("/auth/passwordless")}
-                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 py-2 text-center text-[13px] font-semibold text-muted-foreground hover:text-foreground"
-                          >
-                            {t("Email sign-in link")}
-                          </Link>
-                          <a
-                            href={lh(apiUrl("/api/auth/oidc/start"))}
-                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-3 py-2 text-center text-[13px] font-semibold text-muted-foreground hover:text-foreground"
-                          >
-                            {t("Organization SSO")}
-                          </a>
-                        </div>
-                      ) : (
+                      {isReferenceSandbox ? null : (
                         <a
                           href={lh(apiUrl("/api/auth/oidc/start"))}
                           className="mt-4 inline-flex min-h-11 items-center gap-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground"
@@ -651,69 +667,15 @@ export function AuthPage({
                   </>
                   )}
                 </form>
-                {isReferenceSandbox ? (
-                  <section className="auth-perspective-panel">
-                    <div className="mb-3 flex items-center justify-between">
-                      <div>
-                        <div className="text-[14px] font-semibold">
-                          {t("Enter by responsibility")}
-                        </div>
-                        <div className="mt-1 text-[13px] text-muted-foreground">
-                          {t("Each account opens a different portal and navigation.")}
-                        </div>
-                      </div>
-                      <Users size={18} className="text-muted-foreground" />
-                    </div>
-                    <div className="grid max-h-[530px] grid-cols-1 gap-2 overflow-y-auto pe-1 sm:grid-cols-2 xl:grid-cols-1">
-                      {accounts.map((account) => (
-                        <button
-                          type="button"
-                          key={account.email}
-                          onClick={() => {
-                            setEmail(account.email);
-                            setPassword(referencePassword);
-                          }}
-                          className={`group flex min-w-0 items-center gap-3 rounded-xl border p-3 text-start transition ${email === account.email ? "border-foreground/25 bg-muted" : "border-border bg-muted/50 hover:border-border hover:bg-muted"}`}
-                        >
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted/50 text-[13px] text-muted-foreground">
-                            {t(account.name
-                              .split(" ")
-                              .map((part) => part[0])
-                              .join("")
-                              .slice(0, 2))}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[12px] font-semibold text-foreground/80">
-                              {t(account.name)} · {t(portalLabels[account.portal])}
-                            </span>
-                            <span className="mt-1 block truncate text-[13px] text-muted-foreground">
-                              {t(account.organizationName)} · {t(account.role)}
-                            </span>
-                          </span>
-                          {email === account.email ? (
-                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-foreground text-background">
-                              <Check size={11} />
-                            </span>
-                          ) : (
-                            <ChevronRight
-                              size={13}
-                              className="text-muted-foreground transition group-hover:translate-x-0.5"
-                            />
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                ) : null}
               </div>
             ) : isReferenceSandbox ? (
               <form
                 onSubmit={submitRegistration}
                 className="mx-auto w-full max-w-[560px]"
               >
-                <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">
+                <h1 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">
                   {t("Create your workspace")}
-                </h2>
+                </h1>
                 <p className="mt-3 text-[16px] leading-6 text-foreground/80">
                   {t("You become its first admin.")}
                 </p>
@@ -730,7 +692,7 @@ export function AuthPage({
                           }))
                         }
                         aria-pressed={registration.accountType === type}
-                        className={`auth-role-door rounded-xl border px-3 py-3 text-left ${registration.accountType === type ? "border-foreground bg-muted text-foreground" : "border-border bg-muted/50 text-muted-foreground"}`}
+                        className={`auth-role-door rounded-xl border px-3 py-3 text-start ${registration.accountType === type ? "border-foreground bg-muted text-foreground" : "border-border bg-muted/50 text-muted-foreground"}`}
                       >
                         <span className="auth-role-visual">
                           <Icon size={22} />

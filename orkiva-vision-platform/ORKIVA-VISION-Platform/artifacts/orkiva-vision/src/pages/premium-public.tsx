@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Download,
   Menu,
+  MessageCircle,
   Moon,
   Sun,
   X,
@@ -26,6 +27,7 @@ import "@/premium-public.css";
 import "@/site-pages.css";
 import "@/site-dark.css";
 import "@/site-rtl.css";
+import "@/site-fit.css";
 import { useSiteTheme } from "@/lib/site-theme";
 import { SITE_COUNTRY } from "@/lib/site-country";
 
@@ -209,12 +211,14 @@ const heroImage: Partial<Record<PublicExperiencePage, string>> = {
   contact: "/images/hfd-all-contact-v1.jpg",
 };
 
-function usePublicSeo(page: PublicExperiencePage) {
+function usePublicSeo(page: PublicExperiencePage, custom?: { title: string; description: string }) {
   useEffect(() => {
     const lang = siteLang();
-    const base = publicSeo[page];
+    const base: SeoEntry = custom
+      ? { path: window.location.pathname.replace(/^\/ar(?=\/|$)/, "") || "/", metaTitle: `${custom.title} | ORKIVA VISION`, metaDescription: custom.description, priority: "0.3" }
+      : publicSeo[page];
     const english = { ...base, metaTitle: forSiteCountry(base.metaTitle), metaDescription: forSiteCountry(base.metaDescription) };
-    const seo = lang === "ar" ? publicSeoAr[page] ?? english : english;
+    const seo = custom ? { ...english, path: lang === "ar" ? pathIn("ar", english.path) : english.path, metaTitle: `${t(custom.title)} | ORKIVA VISION`, metaDescription: t(custom.description) } : lang === "ar" ? publicSeoAr[page] ?? english : english;
     document.title = seo.metaTitle;
     document.documentElement.lang = lang;
     document.documentElement.dir = dirOf(lang);
@@ -339,7 +343,7 @@ function usePublicSeo(page: PublicExperiencePage) {
         },
       ],
     });
-  }, [page]);
+  }, [page, custom?.title, custom?.description]);
 }
 
 function Brand({ dark = false }: { dark?: boolean }) {
@@ -370,13 +374,22 @@ function SiteHeader({
   const [installable, setInstallable] = useState(canInstallPwa());
   const [installed, setInstalled] = useState(isStandalonePwa());
   useEffect(() => setOpen(false), [page]);
+  const headerRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
+    // A tap anywhere outside the header closes the phone menu too.
+    const outside = (event: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) setOpen(false);
+    };
     document.addEventListener("keydown", close);
-    return () => document.removeEventListener("keydown", close);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      document.removeEventListener("keydown", close);
+      document.removeEventListener("pointerdown", outside);
+    };
   }, [open]);
   useEffect(() => {
     const unsubscribe = subscribePwa(() => {
@@ -393,7 +406,7 @@ function SiteHeader({
   };
 
   return (
-    <header className={`pg-nav ${light ? "pg-nav-light" : ""}`}>
+    <header ref={headerRef} className={`pg-nav ${light ? "pg-nav-light" : ""}`}>
       <Link href={lh("/")} aria-label={t("ORKIVA VISION home")}>
         <Brand dark={light} />
       </Link>
@@ -426,6 +439,18 @@ function SiteHeader({
         <Link className="pg-button pg-nav-cta" href={lh("/create-account")}>
           {t("Get started")} <ArrowRight size={14} />
         </Link>
+        {page !== "support" && (
+          // Phones open the help chat from here, so no floating button sits over the page.
+          <button
+            className="pg-menu pg-ask"
+            type="button"
+            aria-label={t("Ask ORKIVA")}
+            data-testid="button-site-ask"
+            onClick={(event) => { setOpen(false); window.dispatchEvent(new CustomEvent("orkiva-open-chat", { detail: event.currentTarget })); }}
+          >
+            <MessageCircle size={20} />
+          </button>
+        )}
         <button
           className="pg-menu"
           type="button"
@@ -474,16 +499,19 @@ function SiteHeader({
             {dark ? <Sun size={16} /> : <Moon size={16} />}
             {t(dark ? "Light mode" : "Dark mode")}
           </button>
-          {!installed && (
+          {!installed && installable && (
             <button
               className="pg-mobile-install"
               type="button"
               onClick={() => void requestInstall()}
-              disabled={!installable}
             >
               <Download size={15} />
-              {t(installable ? "Install mobile app" : "Install from browser menu")}
+              {t("Install mobile app")}
             </button>
+          )}
+          {/* Where the browser can't install it from here, a hint instead of a button that does nothing. */}
+          {!installed && !installable && (
+            <p className="pg-mobile-install-note"><Download size={15} aria-hidden /> {t("Install from browser menu")}</p>
           )}
         </nav>
       )}
@@ -508,13 +536,16 @@ export function PublicSite({ page = "home" }: { page?: PublicPage }) {
 export function PublicFrame({
   page,
   light = false,
+  seo,
   children,
 }: {
   page: PublicExperiencePage;
   light?: boolean;
+  /** Title and description for a page that has no entry of its own in public-seo.json. */
+  seo?: { title: string; description: string };
   children: ReactNode;
 }) {
-  usePublicSeo(page);
+  usePublicSeo(page, seo);
   const mainRef = useRef<HTMLElement | null>(null);
   useScrollReveal(mainRef, page);
   const [dark, toggleTheme] = useSiteTheme();
@@ -546,11 +577,11 @@ function ConsentBanner() {
   }, [open]);
   if (!open) return null;
   const choose = (choice: ConsentChoice) => { setConsent(choice); reopened.current = false; setOpen(false); };
-  const button = "shrink-0 rounded-full bg-neutral-900 px-4 py-1.5 text-[13px] font-medium text-white";
+  const button = "inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-neutral-900 px-5 text-[14px] font-medium text-white";
   return (
-    <div role="region" aria-labelledby="consent-text" data-testid="consent-banner" className="pg-cookie fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-[560px] flex-wrap items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-[13px] leading-5 text-neutral-700 shadow-lg sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2">
-      <p id="consent-text" className="min-w-[220px] flex-1">{t("We'd like to use Google Analytics cookies to count visits and see how the site is used, so we can improve it. We don't use them for advertising, and you can change your choice any time in Cookie settings.")} <Link href={lh("/legal/cookies")} className="font-medium text-neutral-900 underline">{t("More")}</Link></p>
-      <div className="flex gap-2">
+    <div role="region" aria-labelledby="consent-text" data-testid="consent-banner" className="pg-cookie fixed inset-x-2 bottom-2 z-50 mx-auto flex max-w-[560px] flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-[14px] leading-5 text-neutral-700 shadow-lg sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2">
+      <p id="consent-text" className="min-w-[220px] flex-1">{t("May we use Google Analytics cookies to see how the site is used? Never for ads. You can change this any time in Cookie settings.")} <Link href={lh("/legal/cookies")} className="font-medium text-neutral-900 underline">{t("More")}</Link></p>
+      <div className="flex flex-1 justify-end gap-2 sm:flex-none">
         <button ref={firstButton} type="button" onClick={() => choose("granted")} data-testid="button-consent-accept" className={button}>{t("Accept")}</button>
         <button type="button" onClick={() => choose("denied")} data-testid="button-consent-decline" className={button}>{t("Decline")}</button>
       </div>
@@ -572,9 +603,9 @@ function EssentialCookieNote() {
   if (!open) return null;
   const close = () => { try { window.localStorage.setItem("orkiva-cookie-note", "seen"); } catch { /* private mode */ } setOpen(false); };
   return (
-    <div role="region" aria-label={t("Cookies")} data-testid="cookie-note" className="pg-cookie fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-[560px] items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-[13px] leading-5 text-neutral-700 shadow-lg sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2">
-      <p className="flex-1">{t("We don't use tracking cookies. We only keep what's needed to sign you in and remember your choices.")} <Link href={lh("/legal/cookies")} className="font-medium text-neutral-900 underline">{t("More")}</Link></p>
-      <button type="button" onClick={close} data-testid="button-cookie-ok" className="shrink-0 rounded-full bg-neutral-900 px-4 py-1.5 text-[13px] font-medium text-white">{t("OK")}</button>
+    <div role="region" aria-label={t("Cookies")} data-testid="cookie-note" className="pg-cookie fixed inset-x-2 bottom-2 z-50 mx-auto flex max-w-[560px] items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-2.5 text-[14px] leading-5 text-neutral-700 shadow-lg sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2">
+      <p className="flex-1">{t("We only use the cookies needed to sign you in and remember your choices.")} <Link href={lh("/legal/cookies")} className="font-medium text-neutral-900 underline">{t("More")}</Link></p>
+      <button type="button" onClick={close} data-testid="button-cookie-ok" className="inline-flex min-h-[44px] min-w-[56px] shrink-0 items-center justify-center rounded-full bg-neutral-900 px-5 text-[14px] font-medium text-white">{t("OK")}</button>
     </div>
   );
 }

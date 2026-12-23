@@ -46,8 +46,8 @@ export const spaceNames: Record<Space, { en: string; ar: string; short: string }
 
 /** While ORKIVA Verification is on, the team's reviewers get the reviewer's pages in their menu. */
 const verificationNavigation: SpaceNavItem[] = [
-  { href: '/approvals-queue', label: 'Ads to verify', labelAr: 'إعلانات بانتظار التحقق', shortAr: 'للتحقق', icon: ClipboardCheck, allowed: ['admin', 'compliance'] },
-  { href: '/emergency', label: 'Emergency messages', labelAr: 'رسائل الطوارئ', shortAr: 'الطوارئ', icon: Siren, allowed: ['admin', 'compliance'], more: true },
+  { href: '/approvals-queue', label: 'Ads to verify', labelAr: 'إعلانات بانتظار التحقق', short: 'Verify', shortAr: 'للتحقق', icon: ClipboardCheck, allowed: ['admin', 'compliance'] },
+  { href: '/emergency', label: 'Emergency messages', labelAr: 'رسائل الطوارئ', short: 'Alerts', shortAr: 'الطوارئ', icon: Siren, allowed: ['admin', 'compliance'], more: true },
 ];
 
 const HOME = '__home__';
@@ -68,9 +68,9 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
   ],
   owners: [
     { href: HOME, label: 'Home', labelAr: 'الرئيسية', icon: Home, exact: true },
-    { href: '/listings', label: 'My screens', labelAr: 'شاشاتي', icon: Monitor, allowed: ['publisher', 'admin'] },
-    { href: '/earnings', label: 'Bookings and money', labelAr: 'الحجوزات والأرباح', shortAr: 'الأرباح', icon: Wallet },
-    { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', shortAr: 'الحالة', icon: HeartPulse },
+    { href: '/listings', label: 'My screens', labelAr: 'شاشاتي', short: 'Screens', shortAr: 'شاشاتي', icon: Monitor, allowed: ['publisher', 'admin'] },
+    { href: '/earnings', label: 'Bookings and money', labelAr: 'الحجوزات والأرباح', short: 'Money', shortAr: 'الأرباح', icon: Wallet },
+    { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', short: 'Health', shortAr: 'الحالة', icon: HeartPulse },
     // The brands that booked your screens: dashboard, list and a page per customer.
     { href: '/customers', label: 'Customers', labelAr: 'العملاء', icon: Users },
     { href: '/print-jobs', label: 'Print jobs', labelAr: 'أعمال الطباعة', shortAr: 'الطباعة', icon: Printer, more: true },
@@ -81,21 +81,21 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true },
   ],
   government: [
-    { href: '/app/regulator', label: 'Live view', labelAr: 'العرض المباشر', shortAr: 'مباشر', icon: Radio, exact: true },
-    { href: '/approvals-queue', label: 'Ads to approve', labelAr: 'إعلانات بانتظار الموافقة', shortAr: 'للموافقة', icon: ClipboardCheck },
-    { href: '/emergency', label: 'Emergency messages', labelAr: 'رسائل الطوارئ', shortAr: 'الطوارئ', icon: Siren },
+    { href: '/app/regulator', label: 'Live view', labelAr: 'العرض المباشر', short: 'Live', shortAr: 'مباشر', icon: Radio, exact: true },
+    { href: '/approvals-queue', label: 'Ads to approve', labelAr: 'إعلانات بانتظار الموافقة', short: 'Approve', shortAr: 'للموافقة', icon: ClipboardCheck },
+    { href: '/emergency', label: 'Emergency messages', labelAr: 'رسائل الطوارئ', short: 'Alerts', shortAr: 'الطوارئ', icon: Siren },
     { href: '/area-reports', label: 'Reports', labelAr: 'التقارير', icon: BarChart3 },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
   ],
   team: [
     { href: '/admin-overview', label: 'Admin', labelAr: 'الإدارة', icon: Gauge, exact: true },
-    { href: '/app/regulator', label: 'All screens', labelAr: 'كل الشاشات', shortAr: 'الشاشات', icon: Monitor, allowed: ['compliance', 'publisher', 'operations', 'admin'] },
+    { href: '/app/regulator', label: 'All screens', labelAr: 'كل الشاشات', short: 'Screens', shortAr: 'الشاشات', icon: Monitor, allowed: ['compliance', 'publisher', 'operations', 'admin'] },
     { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', shortAr: 'الحالة', icon: HeartPulse, more: true },
     { href: '/print-jobs', label: 'Print jobs', labelAr: 'أعمال الطباعة', shortAr: 'الطباعة', icon: Printer, more: true },
     { href: '/area-reports', label: 'Reports', labelAr: 'التقارير', icon: BarChart3 },
-    { href: '/support-inbox', label: 'Support inbox', labelAr: 'صندوق الدعم', shortAr: 'الدعم', icon: Headphones },
+    { href: '/support-inbox', label: 'Support inbox', labelAr: 'صندوق الدعم', short: 'Support', shortAr: 'الدعم', icon: Headphones },
     // Every onboarded company. Its pages carry the admin menu (components/admin-sections.ts).
-    { href: '/admin/customers', label: 'Customers', labelAr: 'العملاء', icon: Building2 },
+    { href: '/admin/customers', label: 'Customers', labelAr: 'العملاء', short: 'Clients', icon: Building2 },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
     { href: '/listings', label: 'Listings', labelAr: 'القوائم', icon: Compass, more: true },
     { href: '/app/ai-control', label: 'AI settings', labelAr: 'إعدادات الذكاء', icon: Bot, allowed: ['ai-admin', 'admin'], more: true },

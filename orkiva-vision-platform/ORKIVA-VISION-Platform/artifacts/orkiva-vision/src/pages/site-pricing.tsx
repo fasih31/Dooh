@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useAppArabic } from "@/lib/use-app-arabic";
 import { ArrowRight, Check, CircleCheck } from "lucide-react";
 import { Link } from "wouter";
 import { lh, siteLang, t } from "@/lib/site-lang";
@@ -131,6 +132,7 @@ const COUNTRIES: Array<[string, string]> = [["AE", "UAE"], ["SA", "Saudi Arabia"
 
 /** "Need a custom deal?": goes to the ORKIVA team's list of deal requests, with the contact form's security check. */
 function CustomDeal() {
+  useAppArabic();
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -184,7 +186,7 @@ function CustomDeal() {
               {COUNTRIES.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
             </select>
           </label>
-          <label className="is-wide"><span>{t("Monthly spend or number of screens")}</span><input name="volume" maxLength={120} placeholder={t("e.g. AED 50,000 a month, or 40 screens")} /></label>
+          <label className="is-wide"><span>{t("Monthly spend or number of screens")}</span><input name="volume" maxLength={120} placeholder={t("e.g. 50,000 a month")} /></label>
           <label className="is-wide"><span>{t("Message (optional)")}</span><textarea name="message" maxLength={2000} placeholder={t("What do you have in mind?")} /></label>
           <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
           <button className="pg-button sx-btn is-wide" type="submit" disabled={pending} data-testid="button-custom-deal">

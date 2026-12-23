@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, FileCheck2, KeyRound, LogOut, Mail, Trash2 } from "lucide-react";
+import { Download, FileCheck2, KeyRound, LockKeyhole, LogOut, Mail, Trash2 } from "lucide-react";
 import { AuthenticatorAppRow } from "@/components/authenticator-app";
 import { Link } from "wouter";
-import { acceptCurrentTerms, downloadMyData, getPrivacy, setMarketingEmails, getSecurityEvents, requestDeletion, setSignInCodes, signOutOtherDevices } from "@/lib/account-client";
+import { acceptCurrentTerms, changePassword, downloadMyData, getPrivacy, setMarketingEmails, getSecurityEvents, requestDeletion, setSignInCodes, signOutOtherDevices } from "@/lib/account-client";
 import { useWorkspace } from "@/lib/workspace-context";
 import { t, tf } from "@/lib/site-lang";
 import { fmtDate, fmtDateTime } from "@/lib/dates";
@@ -29,15 +29,19 @@ function Row({ icon, title, text, children }: { icon: ReactNode; title: string; 
   );
 }
 
-const button = "inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-[13px] font-medium transition hover:bg-muted disabled:opacity-50";
+const cancelButton = "min-h-[44px] px-3 text-[14px] text-muted-foreground hover:text-foreground sm:min-h-0 sm:text-[13px]";
+const button = "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-[14px] font-medium transition hover:bg-muted disabled:opacity-50 sm:min-h-0 sm:text-[13px]";
 
 export function PrivacySecurity() {
   const { logout } = useWorkspace();
   const queryClient = useQueryClient();
   const privacy = useQuery({ queryKey: ["privacy-settings"], queryFn: getPrivacy, retry: false });
   const settings = privacy.data?.settings ?? null;
-  const [asking, setAsking] = useState<"code" | "delete" | null>(null);
+  const [asking, setAsking] = useState<"code" | "delete" | "password" | null>(null);
   const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [repeatPassword, setRepeatPassword] = useState("");
+  const [mismatch, setMismatch] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
   const codes = useMutation({
@@ -59,20 +63,56 @@ export function PrivacySecurity() {
       setNote(data.settings.marketingEmails ? t("You'll get news and offers by email.") : t("No more news and offers by email. Account emails still come."));
     },
   });
+  const passwordChange = useMutation({
+    mutationFn: () => changePassword(password, newPassword),
+    onSuccess: (data) => {
+      setAsking(null); setPassword(""); setNewPassword(""); setRepeatPassword("");
+      setNote(data.signedOut === 1 ? t("Password changed. 1 other device was signed out.") : data.signedOut ? tf("Password changed. {n} other devices were signed out.", { n: data.signedOut }) : t("Password changed. We've emailed you to confirm."));
+    },
+  });
   const download = useMutation({ mutationFn: downloadMyData, onSuccess: () => setNote(t("Your data file is downloading.")) });
   const removal = useMutation({ mutationFn: () => requestDeletion(password), onSuccess: () => { void logout(); } });
 
-  const error = (codes.error ?? marketing.error ?? others.error ?? download.error ?? removal.error) as Error | null;
+  const error = (codes.error ?? passwordChange.error ?? marketing.error ?? others.error ?? download.error ?? removal.error) as Error | null;
   const minutes = privacy.data?.sessionMinutes;
 
   return (
     <section id="privacy" data-testid="privacy-security" className="rounded-xl border border-card-border bg-card p-5 md:p-6">
-      <h2 className="text-[16px] font-semibold">{t("Privacy and security")}</h2>
+      <h2 className="text-[17px] font-semibold tracking-[-.02em]">{t("Privacy and security")}</h2>
       <p className="mt-1 text-[13px] text-muted-foreground">
         {minutes ? tf("You're signed out after {idle} minutes without use, and after {hours} hours at most.", { idle: minutes.idle, hours: minutes.longest / 60 }) : t("Your account, your devices and your data.")}
       </p>
       <div className="mt-5 divide-y divide-border">
         <AuthenticatorAppRow settings={settings} onSettings={(next) => queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: next })} />
+        <Row icon={<LockKeyhole size={17} strokeWidth={1.6} />} title={t("Password")}
+          text={settings?.hasPassword === false
+            ? t("You sign in with Microsoft or UAE PASS, so there's no password here to change.")
+            : t("Change it any time. Your other devices are signed out, and we email you to confirm.")}>
+          {settings && settings.hasPassword !== false && asking !== "password" && (
+            <button type="button" data-testid="button-change-password" className={button} onClick={() => { setAsking("password"); setPassword(""); setNewPassword(""); setRepeatPassword(""); setMismatch(false); setNote(null); passwordChange.reset(); }}>
+              {t("Change password")}
+            </button>
+          )}
+        </Row>
+        {asking === "password" && (
+          <form className="grid gap-2 pb-4 sm:grid-cols-3" data-testid="change-password-form" onSubmit={(event) => {
+            event.preventDefault();
+            if (newPassword !== repeatPassword) { setMismatch(true); return; }
+            setMismatch(false); passwordChange.mutate();
+          }}>
+            <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
+              placeholder={t("Your current password")} aria-label={t("Your current password")} className="field" data-testid="input-current-password" />
+            <input type="password" autoComplete="new-password" required minLength={10} value={newPassword} onChange={(event) => setNewPassword(event.target.value)}
+              placeholder={t("New password, 10 or more characters")} aria-label={t("New password, 10 or more characters")} className="field" data-testid="input-new-password" />
+            <input type="password" autoComplete="new-password" required value={repeatPassword} onChange={(event) => { setRepeatPassword(event.target.value); setMismatch(false); }}
+              placeholder={t("New password again")} aria-label={t("New password again")} aria-invalid={mismatch || undefined} className="field" data-testid="input-repeat-password" />
+            {mismatch && <p role="alert" className="text-[13px] text-destructive sm:col-span-3">{t("The two new passwords don't match.")}</p>}
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
+              <button type="submit" disabled={passwordChange.isPending || !password || !newPassword || !repeatPassword} className={button} data-testid="button-save-password">{passwordChange.isPending ? t("Saving…") : t("Save new password")}</button>
+              <button type="button" className={cancelButton} onClick={() => setAsking(null)}>{t("Cancel")}</button>
+            </div>
+          </form>
+        )}
         <Row icon={<KeyRound size={17} strokeWidth={1.6} />} title={t("Sign-in codes")}
           text={settings?.authenticatorApp?.enabled
             ? t("Your authenticator app confirms each sign-in, so we don't email you codes.")
@@ -89,11 +129,11 @@ export function PrivacySecurity() {
           {settings?.signinCodeRequiredByRole && !settings.authenticatorApp?.enabled && <span className="text-[13px] text-muted-foreground">{t("Always on")}</span>}
         </Row>
         {asking === "code" && (
-          <form className="flex flex-col gap-2 pb-4 sm:flex-row" onSubmit={(event) => { event.preventDefault(); codes.mutate(); }}>
+          <form className="flex flex-col gap-2 pb-4 sm:flex-row sm:items-center" onSubmit={(event) => { event.preventDefault(); codes.mutate(); }}>
             <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
               placeholder={t("Your current password")} aria-label={t("Your current password")} className="field sm:max-w-[260px]" data-testid="input-privacy-password" />
             <button type="submit" disabled={codes.isPending || !password} className={button}>{codes.isPending ? t("Saving…") : t("Confirm")}</button>
-            <button type="button" className="px-2 text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setAsking(null)}>{t("Cancel")}</button>
+            <button type="button" className={cancelButton} onClick={() => setAsking(null)}>{t("Cancel")}</button>
           </form>
         )}
         <Row icon={<Mail size={17} strokeWidth={1.6} />} title={t("News and offers by email")}
@@ -133,13 +173,13 @@ export function PrivacySecurity() {
           )}
         </Row>
         {asking === "delete" && (
-          <form className="flex flex-col gap-2 pb-1 sm:flex-row" onSubmit={(event) => { event.preventDefault(); removal.mutate(); }}>
+          <form className="flex flex-col gap-2 pb-1 sm:flex-row sm:items-center" onSubmit={(event) => { event.preventDefault(); removal.mutate(); }}>
             <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
               placeholder={t("Your current password")} aria-label={t("Your current password to confirm deletion")} className="field sm:max-w-[260px]" />
-            <button type="submit" disabled={removal.isPending || !password} className="rounded-lg bg-destructive px-3.5 py-2 text-[13px] font-medium text-destructive-foreground disabled:opacity-50">
+            <button type="submit" disabled={removal.isPending || !password} className="min-h-[44px] rounded-lg bg-destructive px-3.5 py-2 text-[14px] font-medium text-destructive-foreground disabled:opacity-50 sm:min-h-0 sm:text-[13px]">
               {removal.isPending ? t("Sending…") : t("Delete and sign out")}
             </button>
-            <button type="button" className="px-2 text-[13px] text-muted-foreground hover:text-foreground" onClick={() => setAsking(null)}>{t("Cancel")}</button>
+            <button type="button" className={cancelButton} onClick={() => setAsking(null)}>{t("Cancel")}</button>
           </form>
         )}
       </div>
@@ -159,12 +199,14 @@ const EVENT_WORDS: Record<string, string> = {
   "auth.logout": "Signed out",
   "auth.perspective.switched": "Switched role",
   "auth.perspective.denied": "Role switch refused",
+  "auth.signup.started": "Sign-up started",
   "auth.signup.completed": "Account created",
   "auth.reset.completed": "Password reset",
   "auth.invite.completed": "Invitation accepted",
   "auth.invite.sent": "Invitation sent",
   "security.signin_code.changed": "Sign-in codes changed",
   "security.sessions.revoked_others": "Other devices signed out",
+  "security.password.changed": "Password changed",
   "security.totp.setup_started": "Authenticator app setup started",
   "security.totp.enabled": "Authenticator app turned on",
   "security.totp.disabled": "Authenticator app turned off",
@@ -187,7 +229,7 @@ export function SecurityRecord() {
   const events = record.data?.events ?? [];
   return (
     <section data-testid="security-record" className="mt-5 rounded-xl border border-card-border bg-card p-5 md:p-6">
-      <h2 className="text-[16px] font-semibold">{t("Sign-ins and security")}</h2>
+      <h2 className="text-[17px] font-semibold tracking-[-.02em]">{t("Sign-ins and security")}</h2>
       <p className="mt-1 text-[13px] text-muted-foreground">{t("Kept for one year. Network addresses are stored only as a code.")}</p>
       {record.isLoading && <p className="mt-4 text-[13px] text-muted-foreground">{t("Loading…")}</p>}
       {record.isError && <p className="mt-4 text-[13px] text-muted-foreground">{t("The record couldn't be loaded right now.")}</p>}

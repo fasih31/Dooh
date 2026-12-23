@@ -110,7 +110,7 @@ function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; o
     {job.pulled && job.status !== 'down' && job.status !== 'cancelled' && <p className="mt-3 text-[14px] font-medium text-red-600">{job.status === 'up' ? t('The regulator pulled this ad. Take the poster down now and add a photo.') : t("The regulator pulled this ad. Don't print it or put it up.")}</p>}
     <JobPhotos job={job} />
     {owner && next && <div className="mt-4 space-y-2 border-t border-border pt-4">
-      {next !== 'printed' && <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={shareWhere} onChange={(e) => setShareWhere(e.target.checked)} /><MapPin size={14} aria-hidden /> {t("Add where I'm standing, so the brand sees it was taken at the board")}</label>}
+      {next !== 'printed' && <label className="flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5" checked={shareWhere} onChange={(e) => setShareWhere(e.target.checked)} /><MapPin size={14} aria-hidden /> {t("Add where I'm standing, so the brand sees it was taken at the board")}</label>}
       <input aria-label={t('Note for the brand (optional)')} className={field} maxLength={300} placeholder={t('Note for the brand (optional)')} value={note} onChange={(e) => setNote(e.target.value)} />
       {next === 'printed'
         ? <div className="flex flex-wrap gap-2"><button className={primary} disabled={busy} onClick={() => void run('printed')} data-testid={`printed-${job.id}`}>{busy ? t('Saving…') : t('Mark as printed')}</button>
@@ -177,13 +177,13 @@ export function ScanResults({ submissionId }: { submissionId: string }) {
       <button type="button" className={quiet} onClick={() => void saveCsv()}><Download size={15} aria-hidden /> {t('Scans as CSV')}</button>
     </div>
     {!results.live && <p className="text-[13px] text-muted-foreground">{t('The links start working once the ad is approved.')}</p>}
-    <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-[14px]">
+    <div className="overflow-x-auto"><table className="stack-table stack-until-lg w-full min-w-[480px] text-[14px]">
       <thead><tr className="text-start text-[13px] text-muted-foreground"><th className="py-1.5 font-medium">{t('Screen')}</th><th className="font-medium">{t('Scans')}</th><th className="font-medium">{t('Per 1000 views')}</th><th className="font-medium"><span className="sr-only">{t('QR code')}</span></th></tr></thead>
       <tbody>{results.screens.map((row) => <tr key={row.code} className="border-t border-border">
-        <td className="py-2">{placeName(row.screenName, row.screenNameAr)}<div className="text-[12px] text-muted-foreground">{placeName(row.area, row.areaAr)} · {row.link.replace(/^https:\/\//, '')}</div></td>
-        <td className="tabular-nums">{views(row.scans)}</td>
-        <td className="tabular-nums">{row.perThousandViews ?? '—'}</td>
-        <td className="text-end"><button type="button" className="rounded-md px-2 py-1 text-[13px] font-medium text-primary hover:bg-muted" onClick={() => void saveQr(row.code)}>{t('QR code')}</button></td>
+        <td className="py-2"><span className="block">{placeName(row.screenName, row.screenNameAr)}<span className="block break-all text-[13px] text-muted-foreground">{placeName(row.area, row.areaAr)} · {row.link.replace(/^https:\/\//, '')}</span></span></td>
+        <td data-label={t('Scans')} className="tabular-nums">{views(row.scans)}</td>
+        <td data-label={t('Per 1000 views')} className="tabular-nums">{row.perThousandViews ?? t('Not yet')}</td>
+        <td className="text-end"><button type="button" className="min-h-[44px] rounded-md px-2 py-1 text-[14px] font-medium text-primary hover:bg-muted" onClick={() => void saveQr(row.code)}>{t('QR code')}</button></td>
       </tr>)}</tbody>
     </table></div>
     <p className="text-[12px] text-muted-foreground">{tf("Each phone counts once every 30 minutes. Link previews and bots aren't counted. Visits carry utm_source=orkiva and utm_campaign={campaign} for your own analytics.", { campaign: results.utm.campaign })}</p>

@@ -9,6 +9,9 @@ const locations = [...new Set(screens.map((screen) => screen.location))];
 test("reads budgets written in different ways", () => {
   assert.equal(parseBudgetAed("Budget AED 50,000 for two weeks"), 50000);
   assert.equal(parseBudgetAed("we have 75k dirhams"), 75000);
+  assert.equal(parseBudgetAed("Budget 2000,00 AED for 2 weeks"), 2000);
+  assert.equal(parseBudgetAed("AED 15000,5 for the launch"), 15000.5);
+  assert.equal(parseBudgetAed("Budget AED 1,250,000"), 1250000);
   assert.equal(parseBudgetAed("ميزانية 40 ألف درهم"), 40000);
   assert.equal(parseBudgetAed("run for 14 days on 3 screens"), null);
   assert.equal(parseBudgetAed("AED 1.5m for the launch"), 1500000);

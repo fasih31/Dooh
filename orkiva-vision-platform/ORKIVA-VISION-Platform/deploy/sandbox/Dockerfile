@@ -1,6 +1,7 @@
 # ORKIVA VISION self-serve demo: the website, the portals and a reference API with sample data,
-# in one container that fits a free web service. No database: the sample data lives in memory and
-# resets whenever the service restarts. Anyone can sign in with the demo accounts the sign-in page lists.
+# in one container that fits a free web service. No database: the sample data (deploy/sandbox/seed.mjs)
+# lives in memory and is made again whenever the service restarts. It shows the same pages as the live
+# site; only the way in differs: visitors pick a sample account on the sign-in page, with no password.
 # Build from the platform folder:  docker build -f deploy/sandbox/Dockerfile .
 FROM node:22-bookworm-slim AS build
 WORKDIR /src
@@ -36,6 +37,7 @@ COPY --from=build /src/artifacts/orkiva-vision/dist/public /usr/share/nginx/html
 COPY deploy/test-site/nginx.conf.template /app/nginx.conf.template
 COPY deploy/test-site/start-api.sh /app/start-api.sh
 COPY deploy/sandbox/start.sh /app/start.sh
+COPY deploy/sandbox/seed.mjs /app/demo-seed.mjs
 ENV NODE_ENV=production PORT=10000 API_PORT=5000 \
     ORKIVA_ENVIRONMENT=demo ORKIVA_REFERENCE_BUILD=true ORKIVA_AI_DISABLED=true ORKIVA_TRUST_PROXY=2
 EXPOSE 10000

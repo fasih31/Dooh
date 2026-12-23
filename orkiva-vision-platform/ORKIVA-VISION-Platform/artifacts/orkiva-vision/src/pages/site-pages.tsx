@@ -1,4 +1,5 @@
 import { lh, t, tf } from "@/lib/site-lang";
+import { useAppArabic } from "@/lib/use-app-arabic";
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -684,6 +685,7 @@ function TrustPage() {
 const DEMO_ROLE_OPTION: Record<string, string> = { advertiser: "Brand", agency: "Agency", publisher: "Screen owner", admin: "Other" };
 
 function ContactPage() {
+  useAppArabic();
   const query = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);
   const isDemo = query.get("topic") === "demo";
   const isGovernment = query.get("topic") === "government";

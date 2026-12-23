@@ -17,7 +17,7 @@ import { builtInArabic, placeLine, placeName } from '@/lib/place-names';
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const card = 'rounded-xl border border-card-border bg-card p-5 shadow-sm';
-const button = 'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[13px] font-semibold disabled:opacity-50';
+const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-[14px] font-semibold disabled:opacity-50 sm:min-h-[38px] sm:text-[13px]';
 
 const when = (iso: string | null) => (iso ? fmtDateTime(iso, { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }, 'en-GB') : '—');
 const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -78,11 +78,23 @@ export function RegulatorConsole() {
 function ScreensPanel({ screens, titles }: { screens: ScreenView[]; titles: Map<string, string> }) {
   return <section className={card}>
     <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><Monitor size={15} className="text-primary" />{tf('Screens ({n})', { n: screens.length })}</div>
-    {screens.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">{t('No screens registered yet.')}</p> : <div className="mt-3 overflow-x-auto">
-      <table className="w-full min-w-[640px] text-start text-[13px]">
+    {screens.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">{t('No screens registered yet.')}</p> : <>
+    <ul className="mt-3 divide-y divide-border md:hidden" data-testid="screen-cards">{screens.map((screen) => <li key={screen.id} className="py-3 text-[14px]" data-testid={`screen-card-${screen.id}`}>
+      <div className="font-semibold">{placeName(screen.name, screen.nameAr)}</div>
+      <div className="text-[13px] text-muted-foreground">{placeLine([screen.area, screen.areaAr], [screen.venue, screen.venueAr])}</div>
+      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[13px]">
+        <dt className="text-muted-foreground">{t('Owner')}</dt><dd className="min-w-0 break-words">{screen.ownerOrganizationName}</dd>
+        <dt className="text-muted-foreground">{t('Permit')}</dt><dd className="min-w-0 break-words">{screen.permitStatus === 'valid' ? <>{screen.permitRef} <span className="text-muted-foreground">{t('to')} {screen.permitExpiresOn}</span></> : <span className="font-semibold text-destructive">{screen.permitStatus === 'expired' ? t('Expired') : t('None')}</span>}</dd>
+        <dt className="text-muted-foreground">{t('Status')}</dt><dd className="min-w-0">{screen.liveConnection ? <span className="text-emerald-600">● {t('Live link')}</span> : screen.online ? <span className="text-emerald-600">● {t('Online')}</span> : <span className="text-muted-foreground">○ {screen.lastSeenAt ? tf('Last seen {when}', { when: when(screen.lastSeenAt) }) : t('Never connected')}</span>}{screen.lastReport?.canVerify === false && <div className="font-semibold text-destructive">{t('Cannot check approvals')}</div>}</dd>
+        <dt className="text-muted-foreground">{t('Approved ads')}</dt><dd>{screen.activeApprovals}</dd>
+        <dt className="text-muted-foreground">{t('Playing now')}</dt><dd className="min-w-0 break-words">{screen.online && screen.lastReport?.playingTid ? titles.get(screen.lastReport.playingTid) ?? screen.lastReport.playingTid : '—'}</dd>
+      </dl>
+    </li>)}</ul>
+    <div className="mt-3 hidden overflow-x-auto md:block">
+      <table className="w-full min-w-[640px] text-start text-[13px] [&_th]:text-start">
         <thead className="text-[13px] text-muted-foreground"><tr><th className="py-1.5 pe-3">{t('Screen')}</th><th className="pe-3">{t('Owner')}</th><th className="pe-3">{t('Permit')}</th><th className="pe-3">{t('Status')}</th><th className="pe-3">{t('Approved ads')}</th><th>{t('Playing now')}</th></tr></thead>
         <tbody>{screens.map((screen) => <tr key={screen.id} className="border-t border-border" data-testid={`screen-row-${screen.id}`}>
-          <td className="py-2 pe-3"><div className="font-semibold">{placeName(screen.name, screen.nameAr)}</div><div className="text-[13px] text-muted-foreground">{placeLine([screen.area, screen.areaAr], [screen.venue, screen.venueAr], screen.id)}</div></td>
+          <td className="py-2 pe-3"><div className="font-semibold">{placeName(screen.name, screen.nameAr)}</div><div className="text-[13px] text-muted-foreground">{placeLine([screen.area, screen.areaAr], [screen.venue, screen.venueAr])} · <span dir="ltr" data-no-translate className="font-mono text-[12px]">{screen.id}</span></div></td>
           <td className="pe-3">{screen.ownerOrganizationName}</td>
           <td className="pe-3">{screen.permitStatus === 'valid' ? <span>{screen.permitRef}<br /><span className="text-[13px] text-muted-foreground">{t('to')} {screen.permitExpiresOn}</span></span> : <span className="font-semibold text-destructive">{screen.permitStatus === 'expired' ? t('Expired') : t('None')}</span>}</td>
           <td className="pe-3">{screen.liveConnection ? <span className="text-emerald-600">● {t('Live link')}</span> : screen.online ? <span className="text-emerald-600">● {t('Online')}</span> : <span className="text-muted-foreground">○ {screen.lastSeenAt ? tf('Last seen {when}', { when: when(screen.lastSeenAt) }) : t('Never connected')}</span>}
@@ -91,7 +103,7 @@ function ScreensPanel({ screens, titles }: { screens: ScreenView[]; titles: Map<
           <td>{screen.online && screen.lastReport?.playingTid ? titles.get(screen.lastReport.playingTid) ?? screen.lastReport.playingTid : '—'}</td>
         </tr>)}</tbody>
       </table>
-    </div>}
+    </div></>}
   </section>;
 }
 
@@ -124,7 +136,7 @@ function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone:
       <input className="field" aria-label={t('Arabic area (optional)')} dir="rtl" lang="ar" maxLength={120} placeholder={builtInArabic(form.area) ?? t('Arabic area (optional)')} value={form.areaAr} onChange={set('areaAr')} data-testid="input-screen-area-ar" />
       <input aria-label={t('Arabic address or venue (optional)')} className="field" dir="rtl" lang="ar" maxLength={120} placeholder={t('Arabic address or venue (optional)')} value={form.venueAr} onChange={set('venueAr')} data-testid="input-screen-venue-ar" />
       <input aria-label={t('Permit number')} className="field" placeholder={t('Permit number')} value={form.permitRef} onChange={set('permitRef')} data-testid="input-permit-ref" />
-      <label className="text-[13px] text-muted-foreground">{t('Permit expires')}<input type="date" className="field mt-1" value={form.permitExpiresOn} onChange={set('permitExpiresOn')} data-testid="input-permit-expiry" /></label>
+      <label className="text-[13px] text-muted-foreground sm:col-span-1">{t('Permit expires')}<input type="date" aria-label={t('Permit expires')} className="field mt-1" value={form.permitExpiresOn} onChange={set('permitExpiresOn')} data-testid="input-permit-expiry" /></label>
       {asRegulator && <input aria-label={t('Owner company (if not you)')} className="field" placeholder={t('Owner company (if not you)')} value={form.ownerOrganizationName} onChange={set('ownerOrganizationName')} />}
     </div>
     {error && <p className="mt-2 text-[13px] text-destructive">{error}</p>}
@@ -134,7 +146,7 @@ function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone:
       <p className="mt-1 text-muted-foreground">{t('This key is shown only once. Open')} <span className="">/screen-player</span> {t('on the screen and paste it there. Anyone with the key can report plays as this screen, so keep it on the device.')}</p>
       <div className="mt-2 flex gap-2"><code className="flex-1 break-all rounded bg-secondary px-2 py-1.5 text-[13px]" data-testid="device-key">{issued.key}</code>
         <button onClick={() => void navigator.clipboard?.writeText(issued.key)} className={`${button} border border-border`}>{t('Copy')}</button></div>
-      <div className="mt-2 flex justify-end"><button onClick={() => setIssued(null)} className="text-[13px] text-muted-foreground underline">{t("I've saved it")}</button></div>
+      <div className="mt-2 flex justify-end"><button onClick={() => setIssued(null)} className="min-h-[44px] px-2 text-[13px] text-muted-foreground underline sm:min-h-0">{t("I've saved it")}</button></div>
     </div>}
   </section>;
 }
@@ -186,12 +198,12 @@ function ApprovePanel({ screens, onDone }: { screens: ScreenView[]; onDone: () =
 
   return <section className={card}>
     <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><ShieldCheck size={15} className="text-primary" />{t('Approve an ad')}</div>
-    <div className="mt-3 grid gap-4 lg:grid-cols-2">
-      <div className="space-y-2">
+    <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="min-w-0 space-y-2">
         <div id={`${uid}-file`} className="text-[13px] font-semibold">{t('1. The exact file')}</div>
         <div className="flex flex-wrap gap-2">
-          <input aria-label={t('Title')} className="field flex-1" placeholder={t('Title')} value={title} onChange={(event) => setTitle(event.target.value)} />
-          <input type="file" aria-labelledby={`${uid}-file`} accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="text-[13px]" data-testid="input-creative-file" />
+          <input aria-label={t('Title')} className="field min-w-0 basis-full sm:basis-auto sm:flex-1" placeholder={t('Title')} value={title} onChange={(event) => setTitle(event.target.value)} />
+          <input type="file" aria-labelledby={`${uid}-file`} accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="min-h-[44px] w-full min-w-0 text-[14px] sm:w-auto sm:flex-1 file:me-3 file:min-h-[44px] file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-border file:bg-card file:px-3 file:text-[14px] file:font-semibold file:text-foreground" data-testid="input-creative-file" />
           <button onClick={() => void upload()} disabled={!file || busy} className={`${button} border border-border`} data-testid="button-upload-creative"><Upload size={13} />{t('Upload')}</button>
         </div>
         <select className="field" aria-label={t('Choose an uploaded file…')} value={creativeId} onChange={(event) => setCreativeId(event.target.value)} data-testid="select-creative">
@@ -200,18 +212,23 @@ function ApprovePanel({ screens, onDone }: { screens: ScreenView[]; onDone: () =
         </select>
         <p className="text-[13px] text-muted-foreground">{t('Screens refuse any other file.')}</p>
       </div>
-      <div className="space-y-2">
+      <div className="min-w-0 space-y-2">
         <div className="text-[13px] font-semibold">{t('2. Screens, dates and hours')}</div>
         {eligible.length === 0 ? <p className="text-[13px] text-muted-foreground">{t('No screen has a valid permit yet.')}</p> :
-          <div className="max-h-36 space-y-1 overflow-y-auto rounded-lg border border-border p-2">{eligible.map((screen) => <label key={screen.id} className="flex items-center gap-2 text-[13px]">
-            <input type="checkbox" checked={chosen.includes(screen.id)} onChange={(event) => setChosen(event.target.checked ? [...chosen, screen.id] : chosen.filter((id) => id !== screen.id))} data-testid={`check-screen-${screen.id}`} />{placeName(screen.name, screen.nameAr)} <span className="text-muted-foreground">· {placeName(screen.area, screen.areaAr)}</span></label>)}</div>}
-        <div className="grid grid-cols-2 gap-2">
+          <div className="max-h-56 overflow-y-auto rounded-lg border border-border px-2 py-1">{eligible.map((screen) => <label key={screen.id} className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px]">
+            <input type="checkbox" checked={chosen.includes(screen.id)} onChange={(event) => setChosen(event.target.checked ? [...chosen, screen.id] : chosen.filter((id) => id !== screen.id))} data-testid={`check-screen-${screen.id}`} className="h-4 w-4 shrink-0" /><span className="min-w-0">{placeName(screen.name, screen.nameAr)} <span className="text-muted-foreground">· {placeName(screen.area, screen.areaAr)}</span></span></label>)}</div>}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <label className="text-[13px] text-muted-foreground">{t('From')}<input type="datetime-local" className="field mt-1" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
           <label className="text-[13px] text-muted-foreground">{t('Until')}<input type="datetime-local" className="field mt-1" value={to} onChange={(event) => setTo(event.target.value)} /></label>
         </div>
-        <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={hours.on} onChange={(event) => setHours({ ...hours, on: event.target.checked })} />{t('Only between')}
-          <input type="time" aria-label={t('Starts')} className="field w-24" value={hours.start} disabled={!hours.on} onChange={(event) => setHours({ ...hours, start: event.target.value })} />{t('and')}
-          <input type="time" aria-label={t('Ends')} className="field w-24" value={hours.end} disabled={!hours.on} onChange={(event) => setHours({ ...hours, end: event.target.value })} />{t('UAE time')}</label>
+        <div className="flex flex-wrap items-center gap-2 text-[14px]">
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={hours.on} onChange={(event) => setHours({ ...hours, on: event.target.checked })} />{t('Only between')}</label>
+          <span className="flex w-full items-center gap-2 sm:w-auto">
+            <input type="time" aria-label={t('Starts')} className="field min-w-0 flex-1 sm:w-[7.5rem] sm:flex-none" value={hours.start} disabled={!hours.on} onChange={(event) => setHours({ ...hours, start: event.target.value })} />{t('and')}
+            <input type="time" aria-label={t('Ends')} className="field min-w-0 flex-1 sm:w-[7.5rem] sm:flex-none" value={hours.end} disabled={!hours.on} onChange={(event) => setHours({ ...hours, end: event.target.value })} />
+          </span>
+          <span className="text-muted-foreground">{t('UAE time')}</span>
+        </div>
         <input aria-label={t('Advertising permit number (optional)')} className="field" placeholder={t('Advertising permit number (optional)')} value={permitRef} onChange={(event) => setPermitRef(event.target.value)} />
       </div>
     </div>
@@ -249,7 +266,7 @@ function ApprovalsPanel({ approvals, screenNames, canPull, onDone }: { approvals
       return <div key={approval.tid} className="rounded-lg border border-border p-3 text-[13px]" data-testid={`approval-${approval.tid}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <div className="font-semibold">{approval.claims.title} <span className={`ms-1 rounded-full px-2 py-0.5 text-[12px] ${approval.status === 'pulled' ? 'bg-destructive/10 text-destructive' : ended ? 'bg-secondary text-muted-foreground' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}>{approval.status === 'pulled' ? t('Pulled') : ended ? t('Ended') : t('Active')}</span></div>
+            <div className="font-semibold"><span data-no-translate>{approval.claims.title}</span> <span className={`ms-1 rounded-full px-2 py-0.5 text-[12px] ${approval.status === 'pulled' ? 'bg-destructive/10 text-destructive' : ended ? 'bg-secondary text-muted-foreground' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}>{approval.status === 'pulled' ? t('Pulled') : ended ? t('Ended') : t('Active')}</span></div>
             <div className="mt-1 text-[13px] text-muted-foreground">{approval.claims.dailyHours
               ? tf('{from} to {to} · {start} to {end} daily · {screens}', { from: when(approval.claims.validFrom), to: when(approval.claims.validTo), start: approval.claims.dailyHours.start, end: approval.claims.dailyHours.end, screens: approval.claims.screens.map((id) => screenNames.get(id) ?? id).join(', ') })
               : tf('{from} to {to} · {screens}', { from: when(approval.claims.validFrom), to: when(approval.claims.validTo), screens: approval.claims.screens.map((id) => screenNames.get(id) ?? id).join(', ') })}</div>
@@ -288,8 +305,14 @@ function LedgerPanel({ entries, titles, screenNames, canVerify }: { entries: Led
       {check.ok ? <span>{tf('All {n} entries are intact. Latest fingerprint', { n: check.checked })} <span className="">{check.head.slice(0, 16)}…</span></span> : <span>{tf('The record was changed at entry {seq}: {problem}.', { seq: check.brokenAtSeq ?? '', problem: check.problem ?? '' })}</span>}
     </div>}
     <p className="mt-2 text-[13px] text-muted-foreground">{t('Tamper-evident: changing an entry breaks the chain, so the change shows.')}</p>
-    {entries.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">{t('No plays recorded yet.')}</p> : <div className="mt-3 max-h-96 overflow-auto">
-      <table className="w-full min-w-[560px] text-start text-[13px]">
+    {entries.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">{t('No plays recorded yet.')}</p> : <>
+    <ul className="mt-3 max-h-[28rem] divide-y divide-border overflow-y-auto md:hidden" data-testid="ledger-cards">{entries.map((entry) => <li key={entry.seq} className="py-2.5 text-[14px]">
+      <div className="flex items-baseline justify-between gap-2"><span className="font-semibold">{entry.tid ? titles.get(entry.tid) ?? entry.tid : <span className="text-muted-foreground">{t('no approval')}</span>}</span><span className="shrink-0 text-[13px] text-muted-foreground">#{entry.seq}</span></div>
+      <div className="text-[13px] text-muted-foreground">{screenNames.get(entry.screenId) ?? entry.screenId} · {when(entry.playedAt)} · {tf('{n} s', { n: Math.round(entry.durationMs / 1000) })}</div>
+      <div className="text-[13px]">{entry.outcome === 'played' ? <span className="text-emerald-700 dark:text-emerald-300">{t('Allowed')}</span> : <span className="font-semibold text-destructive">{tf('Not allowed: {reason}', { reason: entry.reason ?? '' })}</span>}</div>
+    </li>)}</ul>
+    <div className="mt-3 hidden max-h-96 overflow-auto md:block">
+      <table className="w-full min-w-[560px] text-start text-[13px] [&_th]:text-start">
         <thead className="sticky top-0 bg-card text-[13px] text-muted-foreground"><tr><th className="py-1.5 pe-3">#</th><th className="pe-3">{t('Played')}</th><th className="pe-3">{t('Screen')}</th><th className="pe-3">{t('Ad')}</th><th className="pe-3">{t('Length')}</th><th>{t('Result')}</th></tr></thead>
         <tbody>{entries.map((entry) => <tr key={entry.seq} className="border-t border-border">
           <td className="py-1.5 pe-3 text-[13px]">{entry.seq}</td>
@@ -300,6 +323,6 @@ function LedgerPanel({ entries, titles, screenNames, canVerify }: { entries: Led
           <td>{entry.outcome === 'played' ? <span className="text-emerald-700 dark:text-emerald-300">{t('Allowed')}</span> : <span className="font-semibold text-destructive"title={entry.reason ?? ''}>{tf('Not allowed: {reason}', { reason: entry.reason ?? '' })}</span>}</td>
         </tr>)}</tbody>
       </table>
-    </div>}
+    </div></>}
   </section>;
 }

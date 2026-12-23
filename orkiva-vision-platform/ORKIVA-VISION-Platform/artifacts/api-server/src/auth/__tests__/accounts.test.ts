@@ -1,10 +1,10 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AccountError, bootstrapAdministrator, exportAccountData, finishCodeSignIn, privacySettings, requestAccountDeletion, setSignInCode, TERMS_VERSION, finishPasswordLink, finishSignup, inviteMember, resendSignup,
+  AccountError, bootstrapAdministrator, changePassword, exportAccountData, finishCodeSignIn, privacySettings, requestAccountDeletion, setSignInCode, TERMS_VERSION, finishPasswordLink, finishSignup, inviteMember, resendSignup,
   resetAccountsForTests, signInWithPassword, startPasswordReset, startSignup, teamOf,
 } from "../accounts";
-import { verifySessionToken, revokeOtherSessionsFor, type SessionClaims } from "../session";
+import { createSession, rememberIdentity, perspectiveFor, switchSessionPerspective, verifySessionToken, revokeOtherSessionsFor, type DemoIdentity, type SessionClaims } from "../session";
 import { redactPersonalDetails } from "../../ai/gateway";
 import { clearMemoryOutboxForTests, memoryOutboxForTests, useTestTransport } from "../../email/mailer";
 import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
@@ -12,7 +12,7 @@ import { registerScreen, reviewPermit } from "../../governance/service";
 import { setRecordStoreForTests } from "../../marketplace/records";
 import { setListing, markInvoicePaid } from "../../marketplace/commerce";
 import { decideSubmission, submitAd } from "../../marketplace/submissions";
-import { spaceOf } from "../../marketplace/spaces";
+import { canConfirmFinancial, spaceOf } from "../../marketplace/spaces";
 import { recordRegulator } from "../../marketplace/regulators";
 import { accountForProfile, finishUaePass, profileFrom, startUaePass, UAEPASS_MESSAGES } from "../uaepass";
 import { finishOidc, mfaRequired, oidcConfigured, startOidc } from "../oidc";
@@ -82,6 +82,19 @@ test("signing up creates nothing until the email is confirmed with the same pass
   await assert.rejects(finishSignup({ token, password: GOOD }), (error: AccountError) => error.code === "LINK_EXPIRED");
   const again = await signInWithPassword("SARA@example.com ", GOOD);
   assert.ok(again.ok);
+});
+
+test("a signed-in person changes their password: the current one first, the new one must be strong and new", async () => {
+  const issued = await signUp("sam@example.com", "advertiser");
+  const sub = issued.session.sub;
+  await assert.rejects(changePassword(sub, { currentPassword: "not-the-password-1", newPassword: "green-river-stone-77" }), (error: AccountError) => error.code === "PASSWORD_WRONG");
+  await assert.rejects(changePassword(sub, { currentPassword: GOOD, newPassword: "short" }), (error: AccountError) => error.code === "PASSWORD_WEAK");
+  await assert.rejects(changePassword(sub, { currentPassword: GOOD, newPassword: GOOD }), (error: AccountError) => error.code === "PASSWORD_SAME");
+  await changePassword(sub, { currentPassword: GOOD, newPassword: "green-river-stone-77" });
+  assert.deepEqual(await signInWithPassword("sam@example.com", GOOD), { ok: false, code: "INVALID_CREDENTIALS" });
+  assert.ok((await signInWithPassword("sam@example.com", "green-river-stone-77")).ok);
+  assert.ok(mailsTo("sam@example.com").some((m) => /password/i.test(m.subject)), "the owner is told by email");
+  assert.equal((await privacySettings(sub))?.hasPassword, true);
 });
 
 test("sign-up rejects weak passwords and bad details before sending anything", async () => {
@@ -603,4 +616,39 @@ test("the outbox forgets sent emails after a week", async () => {
   const before = memoryOutboxForTests().length;
   assert.equal(await purgeSentEmails(), 1);
   assert.equal(memoryOutboxForTests().length, before - 1);
+});
+
+
+test("same role in two organizations uses distinct perspective IDs and switches to the selected tenant", () => {
+  const a = perspectiveFor({portal:"advertiser", role:"Campaign Manager", organizationId:"synthetic-a", organizationName:"A"});
+  const b = perspectiveFor({portal:"advertiser", role:"Campaign Manager", organizationId:"synthetic-b", organizationName:"B"});
+  const identity: DemoIdentity = { sub:"synthetic-multi-tenant-user", email:"test@example.invalid", password:"", name:"Synthetic", initials:"S", role:a.role, portal:a.portal, organizationId:a.organizationId, organizationName:a.organizationName, homePath:a.homePath, perspectives:[a,b] };
+  rememberIdentity(identity);
+  assert.notEqual(a.id, b.id);
+  const first = createSession(identity, a.id);
+  assert.equal(first.session.organizationId, a.organizationId);
+  const switched = switchSessionPerspective(first.session, b.id);
+  assert.equal(switched?.session.organizationId, b.organizationId);
+  assert.equal(verifySessionToken(first.token), null);
+  assert.equal(switchSessionPerspective(switched!.session, "not-assigned"), null);
+  assert.throws(() => createSession(identity, "not-assigned"));
+  assert.throws(() => createSession({...identity, perspectives:[a,{...b,id:a.id}]},a.id));
+});
+
+
+test("team invitations are least privilege; finance is explicit and limited to ORKIVA", async () => {
+ process.env["ORKIVA_ADMIN_EMAIL"] = "boss@orkiva.io";
+ await bootstrapAdministrator();
+ const admin = await finished(await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "boss@orkiva.io");
+ await inviteMember(admin.session, { email: "support@example.com", name: "Support Member", kind: "team" });
+ const support = await finished(await finishPasswordLink({ token: linkToken("support@example.com", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "support@example.com");
+ assert.equal(support.session.role, "Support Agent");
+ assert.equal(canConfirmFinancial(support.session), false);
+ await assert.rejects(markInvoicePaid(support.session, "synthetic", { reference: "TEST-ONLY" }), (error: { code?: string }) => error.code === "ROLE_FORBIDDEN");
+ await inviteMember(admin.session, { email: "finance@example.com", name: "Finance Member", kind: "team", teamRole: "finance" });
+ const finance = await finished(await finishPasswordLink({ token: linkToken("finance@example.com", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "finance@example.com");
+ assert.equal(finance.session.role, "ORKIVA Finance Admin");
+ assert.equal(canConfirmFinancial(finance.session), true);
+ assert.equal(canConfirmFinancial({...finance.session, organizationId: "org-orkiva-fake"}), false);
+ assert.equal(canConfirmFinancial({...finance.session, role: "Regulator"}), false);
 });

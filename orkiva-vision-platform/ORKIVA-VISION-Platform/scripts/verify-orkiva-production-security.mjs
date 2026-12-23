@@ -106,6 +106,20 @@ try {
   );
 
   const port = await freePort();
+  const missingSigningKey = launch({
+    ORKIVA_SESSION_SECRET: randomBytes(48).toString("base64url"),
+    ORKIVA_ALLOWED_ORIGINS: "https://grid.example.com",
+    ORKIVA_APPROVAL_SIGNING_KEY: "",
+    ORKIVA_ENVIRONMENT: "production",
+    DATABASE_URL: "",
+    PORT: String(port),
+  });
+  const keyExit = await waitForExit(missingSigningKey.child);
+  check(
+    "Missing production approval signing key is rejected before listening",
+    keyExit !== 0 && /ORKIVA_APPROVAL_SIGNING_KEY is required/i.test(missingSigningKey.output()) && !/Server listening/i.test(missingSigningKey.output()),
+    `exit=${keyExit}`,
+  );
   running = launch({
     ORKIVA_SESSION_SECRET: randomBytes(48).toString("base64url"),
     ORKIVA_ALLOWED_ORIGINS: "https://grid.example.com",
@@ -116,7 +130,7 @@ try {
   const databaseExit = await waitForExit(running.child);
   check(
     "Missing production database is rejected at startup",
-    databaseExit !== 0 && /DATABASE_URL is required/i.test(running.output()),
+    databaseExit !== 0 && /DATABASE_URL is required/i.test(running.output()) && !/Server listening/i.test(running.output()),
     `exit=${databaseExit}`,
   );
 
@@ -214,8 +228,8 @@ try {
   const loginBody = await login.json();
   check(
     "Production reference login fails closed",
-    login.status === 503 &&
-      loginBody.code === "IDENTITY_PROVIDER_REQUIRED" &&
+    login.status === 401 &&
+      loginBody.code === "INVALID_CREDENTIALS" &&
       !loginBody.token,
     `HTTP ${login.status}`,
   );

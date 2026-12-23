@@ -1,5 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { mergeAsk, readBriefWithRules } from "../planner";
 import { deflateRawSync } from "node:zlib";
 import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, setGovernanceStoreForTests, governanceStore } from "../../governance/store";
@@ -326,4 +327,17 @@ test("an Excel file is read from its first sheet, with Arabic headers and an Exc
 
   // A broken zip is refused plainly.
   await assert.rejects(bulkScreens(owner, { file: Buffer.concat([file.subarray(0, 40), Buffer.alloc(10)]).toString("base64"), fileName: "screens.xlsx" }), /couldn't be read/);
+});
+
+
+test("model-only campaign budget, currency, territory and dates never override rules", () => {
+ const rules = readBriefWithRules("Launch new product", null, new Date("2026-12-01T00:00:00Z"));
+ const model = { product:"A product", ageMin:null, ageMax:null, interests:[], places:[], country:"SA", budget:9876543, budgetCurrency:"SAR", days:300, startOn:"2027-10-03", cities:["Riyadh"], notForMinors:null };
+ const merged = mergeAsk(rules, model, "Launch new product", null);
+ assert.equal(merged.budget, rules.budget);
+ assert.equal(merged.country, rules.country);
+ assert.equal(merged.days, rules.days);
+ assert.equal(merged.startOn, rules.startOn);
+ assert.deepEqual(merged.cities, rules.cities);
+ assert.equal(mergeAsk(rules, {...model, places:null} as unknown as typeof model, "Launch new product", null), rules);
 });

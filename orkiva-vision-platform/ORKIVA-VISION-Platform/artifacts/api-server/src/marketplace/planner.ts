@@ -238,10 +238,10 @@ const ASK_SCHEMA = {
 } as const;
 
 /** Merges the model's reading into the rules' reading. Figures the brief states in words win over the model's. */
-function mergeAsk(rules: PlannerAsk, model: ModelAsk | null, text: string, countryHint: Country | null): PlannerAsk {
-  if (!model) return rules;
+export function mergeAsk(rules: PlannerAsk, model: ModelAsk | null, _text: string, _countryHint: Country | null): PlannerAsk {
+  if (!model || typeof model.product !== "string" ||
+      ![model.interests, model.places, model.cities].every((values) => Array.isArray(values) && values.length <= 100 && values.every((value) => typeof value === "string" && value.length <= 1000))) return rules;
   const ask = { ...rules, notes: [...rules.notes] };
-  if (!countryHint && isCountry(model.country) && model.country !== rules.country && !COUNTRY_WORDS.some(([c, w]) => c === rules.country && w.test(text))) ask.country = model.country;
   if (model.product?.trim()) ask.product = clean(model.product, 140);
   const okAge = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 99;
   if (rules.ageMin === null && okAge(model.ageMin)) ask.ageMin = model.ageMin;
@@ -250,19 +250,12 @@ function mergeAsk(rules: PlannerAsk, model: ModelAsk | null, text: string, count
   ask.interests = [...new Set([...rules.interests, ...(model.interests ?? []).map((i) => clean(i, 30).toLowerCase()).filter(Boolean)])].slice(0, 8);
   const modelPlaces = (model.places ?? []).filter(isNearbyTag);
   if (modelPlaces.length) ask.places = [...new Set([...modelPlaces, ...rules.places])].slice(0, 6);
-  if (rules.budget === null && typeof model.budget === "number" && model.budget >= 500 && model.budget <= 10_000_000) {
-    const from = model.budgetCurrency && PER_USD[model.budgetCurrency] ? model.budgetCurrency : COUNTRIES[ask.country].currency;
-    ask.budget = convert(model.budget, from, COUNTRIES[ask.country].currency);
-  } else if (ask.country !== rules.country && rules.budget !== null) {
-    ask.budget = readBudget(text, ask.country).amount;
-  }
-  if (parseFlightDays(text) === null && Number.isInteger(model.days) && model.days! >= 1 && model.days! <= 365) ask.days = model.days!;
-  const today = new Date().toISOString().slice(0, 10);
-  if (!parseStartDate(text) && model.startOn && /^\d{4}-\d{2}-\d{2}$/.test(model.startOn) && model.startOn >= today) ask.startOn = model.startOn;
+  // Model output cannot establish budget, country/currency, campaign duration or start date.
+  // These remain rule-derived or explicitly changed by the user.
   const knownCities = CITY_WORDS.filter(([c]) => c === ask.country).map(([, , name]) => name);
-  ask.cities = [...new Set([...rules.cities, ...(model.cities ?? []).filter((c) => knownCities.includes(c))])];
+  ask.cities = rules.cities.filter((c) => knownCities.includes(c));
   ask.hours = hoursFor(ask.ageMin, ask.ageMax, ask.places);
-  if (!ask.blocked && model.notForMinors && ask.ageMin !== null && ask.ageMin < 18) ask.blocked = `Ads for ${clean(model.notForMinors, 40)} can't be aimed at under-18s, so ORKIVA won't plan screens for this audience.`;
+  if (!ask.blocked && typeof model.notForMinors === "string" && model.notForMinors && ask.ageMin !== null && ask.ageMin < 18) ask.blocked = `Ads for ${clean(model.notForMinors, 40)} can't be aimed at under-18s, so ORKIVA won't plan screens for this audience.`;
   return ask;
 }
 

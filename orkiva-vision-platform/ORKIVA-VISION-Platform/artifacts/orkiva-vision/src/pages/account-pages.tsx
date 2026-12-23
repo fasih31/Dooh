@@ -1,4 +1,5 @@
 import { lh, t, tf } from "@/lib/site-lang";
+import { useAppArabic } from "@/lib/use-app-arabic";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Eye, EyeOff, KeyRound, Layers3, LockKeyhole, Mail, MonitorUp, Target } from "lucide-react";
 import { Link, useLocation } from "wouter";
@@ -9,10 +10,11 @@ import {
 import { useWorkspace } from "@/lib/workspace-context";
 import { primeHumanCheck } from "@/lib/human-check";
 import { track } from "@/lib/analytics";
+import "@/site-fit.css";
 
 /** Says that the form is protected by ORKIVA's own human check, which runs by itself. */
 function HumanCheckNote() {
-  return <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground"><ShieldCheck size={13} aria-hidden /> {t("Protected by ORKIVA's own security check. No outside service.")}</p>;
+  return <p className="mt-3 flex items-center justify-center gap-1.5 text-[14px] leading-[1.45] text-muted-foreground"><ShieldCheck size={13} aria-hidden /> {t("Protected by ORKIVA's own security check. No outside service.")}</p>;
 }
 
 const problemOf = (error: unknown) => (error instanceof Error ? error.message : "That could not be completed.");
@@ -30,9 +32,9 @@ function PasswordField({ value, onChange, label = "Password", autoComplete = "ne
           autoComplete={autoComplete}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="auth-field pr-12"
+          className="auth-field pe-12"
         />
-        <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground" aria-label={t(show ? "Hide password" : "Show password")}>
+        <button type="button" onClick={() => setShow((v) => !v)} className="absolute end-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground" aria-label={t(show ? "Hide password" : "Show password")}>
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </span>
@@ -58,6 +60,7 @@ const ACCOUNT_TYPES: Array<{ type: AccountType; label: string; detail: string; i
 
 /** Create an account with email and password. Nothing is created until the email is confirmed. */
 export function PasswordSignup() {
+  useAppArabic();
   const [form, setForm] = useState(() => {
     const wanted = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("as");
     const accountType: AccountType = wanted === "publisher" || wanted === "agency" ? wanted : "advertiser";
@@ -88,7 +91,7 @@ export function PasswordSignup() {
   if (sentTo) return (
     <section className="mx-auto w-full max-w-[520px]" data-testid="signup-check-email">
       <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600"><Mail size={22} /></span>
-      <h2 className="mt-5 text-[30px] font-semibold tracking-[-.02em]">{t("Check your email")}</h2>
+      <h1 className="mt-5 text-[30px] font-semibold tracking-[-.02em]">{t("Check your email")}</h1>
       <p className="mt-3 text-[15px] leading-6 text-foreground/80">
         {t("We sent a link to")} <b className="text-foreground">{t(sentTo)}</b>{t(". Open it to finish.")}
       </p>
@@ -104,14 +107,14 @@ export function PasswordSignup() {
 
   return (
     <form onSubmit={submit} className="mx-auto w-full max-w-[560px]" data-testid="signup-form">
-      <h2 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">{t("Create your account")}</h2>
+      <h1 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">{t("Create your account")}</h1>
       <p className="mt-3 text-[16px] leading-6 text-foreground/80">{t("Free to join. Pick what fits you.")}</p>
       <div className="mt-6 grid grid-cols-1 gap-2 min-[480px]:grid-cols-3" role="radiogroup" aria-label={t("Account type")}>
         {ACCOUNT_TYPES.map(({ type, label, detail, icon: Icon }) => (
           <button
             type="button" key={type} role="radio" aria-checked={form.accountType === type}
             onClick={() => set({ accountType: type })}
-            className={`flex min-h-[76px] items-start gap-3 rounded-xl border px-3 py-3 text-left transition ${form.accountType === type ? "border-foreground bg-muted text-foreground" : "border-border bg-muted/50 text-foreground/80 hover:border-border"}`}
+            className={`flex min-h-[76px] items-start gap-3 rounded-xl border px-3 py-3 text-start transition ${form.accountType === type ? "border-foreground bg-muted text-foreground" : "border-border bg-muted/50 text-foreground/80 hover:border-border"}`}
           >
             <Icon size={20} className="mt-0.5 shrink-0" />
             <span><strong className="block text-[14px]">{t(label)}</strong><small className="block text-[14px] leading-4 text-muted-foreground">{t(detail)}</small></span>
@@ -183,6 +186,7 @@ const COPY: Record<LinkKind, { title: string; intro: string; action: string; ico
 };
 
 export function AccountLinkPage({ kind }: { kind: LinkKind }) {
+  useAppArabic();
   const [, navigate] = useLocation();
   const { adoptSession } = useWorkspace();
   const [token] = useState(() => (kind === "forgot" ? "" : takeTokenFromUrl()));
@@ -222,7 +226,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
         <Link href={lh("/sign-in")} className="mb-6 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={14} className="rtl-flip" /> {t("Back to sign in")}</Link>
         <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-foreground"><Icon size={20} /></span>
-          <h1 className="mt-5 text-[28px] font-semibold leading-[1.1] tracking-[-.02em]">{t(copy.title)}</h1>
+          <h1 className="mt-5 text-[30px] font-semibold leading-[1.1] tracking-[-.02em]">{t(copy.title)}</h1>
           {missingToken ? (
             <>
               <p className="mt-3 text-[14px] leading-6 text-foreground/80">{t("This page needs the link from your email. Open the newest email from ORKIVA VISION and tap its button again.")}</p>
@@ -269,7 +273,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
               {kind === "forgot" && !sent && <HumanCheckNote />}
             </form>
           )}
-          <p className="mt-6 border-t border-border pt-4 text-[14px] leading-5 text-muted-foreground">{t("We never ask for your password by email or phone.")}</p>
+          <p className="mt-6 border-t border-border pt-4 text-[14px] leading-[1.45] text-muted-foreground">{t("We never ask for your password by email or phone.")}</p>
         </div>
       </div>
     </div>

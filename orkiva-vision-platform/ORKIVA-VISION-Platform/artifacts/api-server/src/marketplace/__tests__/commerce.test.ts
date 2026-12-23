@@ -563,6 +563,8 @@ test("the AI planner reads a brief and picks screens across the country where th
   const read = readBriefWithRules("I have a new game for teens between 12-17 in Saudi Arabia, budget 20,000 SAR for 2 weeks", null);
   assert.deepEqual([read.country, read.ageMin, read.ageMax, read.budget, read.days], ["SA", 12, 17, 20_000, 14]);
   assert.equal(read.product, "A new game", "a short product name, not the whole brief");
+  const comma = readBriefWithRules("I have a new mobile game for teens aged 12 to 17 in Saudi Arabia. Budget 2000,00 SAR for 2 weeks, starting next Sunday.", null);
+  assert.deepEqual([comma.country, comma.budget, comma.days], ["SA", 2000, 14], "a comma for decimals and the country named in the brief");
   assert.deepEqual(read.places.slice(0, 4).sort(), ["cinema", "kids", "mall", "school"], "teens with a game: malls, school routes, kids and gaming spots");
   assert.deepEqual(read.hours, { start: "14:00", end: "22:00" }, "after school and evenings");
 

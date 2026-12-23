@@ -1,3 +1,4 @@
+import { runReadLoadSample } from "./verify-orkiva-read-load.mjs";
 const baseUrl = (process.env.ORKIVA_DEMO_API_URL ?? "http://127.0.0.1:5001").replace(/\/$/, "");
 const password = process.env.ORKIVA_DEMO_PASSWORD;
 const requireDatabase = process.env.ORKIVA_REQUIRE_DATABASE !== "false";
@@ -44,10 +45,38 @@ check(
 const catalogueResponse = await request("/api/auth/demo-accounts");
 const catalogue = await json(catalogueResponse);
 const accounts = Array.isArray(catalogue.accounts) ? catalogue.accounts : [];
+const expectedEmails = [
+  "advertiser@northstar.demo",
+  "smb@harborcoffee.demo",
+  "brand@northstar.demo",
+  "enterprise@meridian.demo",
+  "agency-user@atlas.demo",
+  "agency@atlas.demo",
+  "agency-admin@atlas.demo",
+  "owner@marinamedia.demo",
+  "publisher@marinamedia.demo",
+  "publisher-admin@marinamedia.demo",
+  "venue@assemblyhouse.demo",
+  "creative@northstar.demo",
+  "approver@northstar.demo",
+  "billing@northstar.demo",
+  "finance@marinamedia.demo",
+  "reviewer@northstar.demo",
+  "noc@orkiva.demo",
+  "support@orkiva.demo",
+  "internal-admin@orkiva.demo",
+  "finance-admin@orkiva.demo",
+  "compliance@orkiva.demo",
+  "ai-admin@orkiva.demo",
+  "admin@orkiva.demo",
+  "regulator@authority.demo",
+  "super-admin@orkiva.demo"
+];
+const actualEmails = accounts.map((account) => account.email);
 check(
   "Reference persona catalogue",
-  catalogueResponse.status === 200 && accounts.length === 24,
-  `${accounts.length}/24 personas returned`,
+  catalogueResponse.status === 200 && actualEmails.length === expectedEmails.length && new Set(actualEmails).size === expectedEmails.length && expectedEmails.every((email) => actualEmails.includes(email)),
+  `${actualEmails.length}/${expectedEmails.length} distinct expected personas returned`,
 );
 
 const sessions = new Map();
@@ -152,6 +181,29 @@ check(
     ),
   `HTTP ${publicMarketplaceResponse.status}; sites=${Array.isArray(publicMarketplace.sites) ? publicMarketplace.sites.length : 0}`,
 );
+
+// No real ledger write: a nonexistent synthetic invoice must be rejected before issuance.
+for (const [email, expectedStatus, expectedCode] of [
+  ["support@orkiva.demo", 403, "ROLE_FORBIDDEN"],
+  ["finance-admin@orkiva.demo", 404, "INVOICE_NOT_FOUND"],
+]) {
+  const token = sessions.get(email);
+  if (!token) {
+    check(email + " credit note authorization", false, "No synthetic session");
+    continue;
+  }
+  const response = await request("/api/market/invoices/synthetic-credit-note-probe/credit-notes", token, {
+    method: "POST", body: JSON.stringify({ totalAed: 1, reason: "Synthetic absent invoice, no financial write" }),
+  });
+  const result = await json(response);
+  check(email + " credit note authorization", response.status === expectedStatus && result.code === expectedCode, `HTTP ${response.status}; code=${result.code ?? "missing"}`);
+}
+
+// An explicitly opted-in CI-only read sample; no extra sessions, no writes or external target.
+if (process.env.ORKIVA_CI_READ_LOAD === "true") {
+  const result = await runReadLoadSample({ baseUrl, requireDatabase, sessions, accounts, request });
+  check("Bounded localhost read-load and tenancy sample", result.passed, result.summary);
+}
 
 const failed = checks.filter((item) => !item.passed);
 for (const item of checks) {

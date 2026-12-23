@@ -95,6 +95,8 @@ export const demoIdentities: readonly DemoIdentity[] = process.env["ORKIVA_REFER
   { sub: "usr-ai-admin", email: "ai-admin@orkiva.demo", password: DEMO_PASSWORD, name: "Leena Shah", initials: "LS", role: "ORKIVA AI Administrator", portal: "ai-admin", organizationId: "org-orkiva", organizationName: "ORKIVA", homePath: "/app/ai-control" },
   { sub: "usr-admin", email: "admin@orkiva.demo", password: DEMO_PASSWORD, name: "Fasih Rehman", initials: "FR", role: "ORKIVA Platform Administrator", portal: "admin", organizationId: "org-orkiva", organizationName: "ORKIVA", homePath: "/app/admin" },
   { sub: "usr-regulator", email: "regulator@authority.demo", password: DEMO_PASSWORD, name: "Khalid Al Mansoori", initials: "KA", role: "Regulator", portal: "compliance", organizationId: "org-demo-authority", organizationName: "Demo Advertising Authority", homePath: "/app/regulator" },
+  // A second government office for the demo, set to review Saudi Arabia (deploy/sandbox/seed.mjs).
+  { sub: "usr-regulator-sa", email: "reviewer-sa@authority.demo", password: DEMO_PASSWORD, name: "Faisal Al Qahtani", initials: "FQ", role: "Regulator", portal: "compliance", organizationId: "org-demo-authority-sa", organizationName: "Demo Saudi Advertising Authority", homePath: "/app/regulator" },
   { sub: "usr-super-admin", email: "super-admin@orkiva.demo", password: DEMO_PASSWORD, name: "Maya Chen", initials: "MC", role: "Super Admin", portal: "admin", organizationId: "org-orkiva", organizationName: "ORKIVA", homePath: "/app/admin" },
 ] as const : [];
 
@@ -118,8 +120,9 @@ function constantTimeEqual(left: string, right: string): boolean {
   return leftBytes.length === rightBytes.length && timingSafeEqual(leftBytes, rightBytes);
 }
 
-function assignmentId(portal: PortalId, role: string): string {
-  return `${portal}-${role.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48)}`;
+function assignmentId(portal: PortalId, role: string, organizationId: string): string {
+  // Encode the complete membership tuple; no organization or role is truncated.
+  return `membership-${Buffer.from(JSON.stringify([organizationId, portal, role])).toString("base64url")}`;
 }
 
 function profileFor(role: string, portal: PortalId): PerspectiveAssignment["profile"] {
@@ -139,7 +142,7 @@ function labelFor(portal: PortalId): string {
 function perspectivesForIdentity(identity: DemoIdentity): PerspectiveAssignment[] {
   if (identity.perspectives?.length) return identity.perspectives.map((item) => ({ ...item }));
   return [{
-    id: assignmentId(identity.portal, identity.role),
+    id: assignmentId(identity.portal, identity.role, identity.organizationId),
     label: labelFor(identity.portal),
     role: identity.role,
     portal: identity.portal,
@@ -157,7 +160,8 @@ function identityBySub(sub: string): DemoIdentity | undefined {
 export function createSession(identity: DemoIdentity, perspectiveId?: string, inheritedAuthTime?: number): { token: string; session: SessionClaims } {
   const now = Math.floor(Date.now() / 1000);
   const perspectives = perspectivesForIdentity(identity);
-  const active = perspectives.find((item) => item.id === perspectiveId) ?? perspectives[0];
+  const matches = perspectiveId === undefined ? perspectives.slice(0, 1) : perspectives.filter((item) => item.id === perspectiveId);
+  const active = matches.length === 1 ? matches[0] : undefined;
   if (!active) throw new Error("At least one authorized perspective is required");
   const session: SessionClaims = {
     sub: identity.sub,
@@ -234,12 +238,12 @@ async function resolveDatabaseSession(token: string): Promise<SessionClaims | nu
   const active = result.rows.find((row) => row.organizationId === claims.organizationId && row.portal === claims.portal && row.role === claims.role);
   if (!active) return null;
   const perspectives = result.rows.map((row) => ({
-    id: assignmentId(row.portal, row.role), label: labelFor(row.portal), role: row.role, portal: row.portal,
+    id: assignmentId(row.portal, row.role, row.organizationId), label: labelFor(row.portal), role: row.role, portal: row.portal,
     homePath: homePathFor(row.portal, row.role),
     profile: row.profile, organizationId: row.organizationId, organizationName: row.organizationName,
   }));
   await getPool().query("update sessions set last_seen_at=now() where id=$1::uuid", [claims.sessionId]);
-  return { ...claims, email: active.email, name: active.displayName, initials: active.displayName.split(/\s+/).slice(0,2).map((part) => part[0]?.toUpperCase()).join(""), organizationName: active.organizationName, profile: active.profile, perspectives };
+  return { ...claims, activePerspectiveId: assignmentId(active.portal, active.role, active.organizationId), email: active.email, name: active.displayName, initials: active.displayName.split(/\s+/).slice(0,2).map((part) => part[0]?.toUpperCase()).join(""), organizationName: active.organizationName, profile: active.profile, perspectives };
 }
 
 export async function resolveRequestSession(req: Request, _res: Response, next: NextFunction) {
@@ -340,14 +344,15 @@ export function revokeSession(session: SessionClaims): void {
 
 export function switchSessionPerspective(session: SessionClaims, perspectiveId: string): { token: string; session: SessionClaims } | null {
   const identity = identityBySub(session.sub);
-  if (!identity || !perspectivesForIdentity(identity).some((item) => item.id === perspectiveId)) return null;
+  if (!identity || perspectivesForIdentity(identity).filter((item) => item.id === perspectiveId).length !== 1) return null;
   revokeSession(session);
   return createSession(identity, perspectiveId, session.authTime);
 }
 
 export async function switchDurableSessionPerspective(session: SessionClaims, perspectiveId: string): Promise<{ token: string; session: SessionClaims } | null> {
-  const target = session.perspectives.find((item) => item.id === perspectiveId);
-  if (!target) return null;
+  const targets = session.perspectives.filter((item) => item.id === perspectiveId);
+  if (targets.length !== 1) return null;
+  const target = targets[0]!;
   await persistSessionRevocation(session);
   revokeSession(session);
   const identity: DemoIdentity = {
@@ -416,7 +421,7 @@ export function homePathFor(portal: PortalId, role = ""): string {
 /** A perspective built the same way database sessions build theirs, so both modes agree on ids. */
 export function perspectiveFor(input: { portal: PortalId; role: string; profile?: PerspectiveAssignment["profile"]; organizationId: string; organizationName: string }): PerspectiveAssignment {
   return {
-    id: assignmentId(input.portal, input.role),
+    id: assignmentId(input.portal, input.role, input.organizationId),
     label: labelFor(input.portal),
     role: input.role,
     portal: input.portal,

@@ -17,9 +17,14 @@ type RegulatorSettings = { offices: Record<string, Office>; updatedBy?: { name: 
 
 const SETTING_ID = "regulator-countries";
 
+/** The self-serve demo's two sample offices (auth/session.ts demoIdentities): one reviews the UAE, the other Saudi Arabia. */
+const DEMO_OFFICES: Record<string, Office> = process.env["ORKIVA_REFERENCE_BUILD"] === "true"
+  ? { "org-demo-authority": { name: "Demo Advertising Authority", countries: ["AE"] }, "org-demo-authority-sa": { name: "Demo Saudi Advertising Authority", countries: ["SA"] } }
+  : {};
+
 async function load(): Promise<RegulatorSettings> {
   const found = await recordStore().get<RegulatorSettings>("setting", SETTING_ID);
-  return { offices: found?.data.offices ?? {} };
+  return { offices: { ...DEMO_OFFICES, ...(found?.data.offices ?? {}) } };
 }
 
 async function save(next: RegulatorSettings, by: string) {

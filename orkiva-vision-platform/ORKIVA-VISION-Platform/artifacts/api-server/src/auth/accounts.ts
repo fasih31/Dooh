@@ -886,6 +886,8 @@ export async function privacySettings(sub: string) {
     signinCodeRequiredByPolicy: policy.everyone,
     termsVersion: account.termsVersion ?? null, termsAcceptedAt: account.termsAcceptedAt ?? null,
     deletionRequestedAt: account.deletionRequestedAt ?? null, currentTermsVersion: TERMS_VERSION,
+    // False for someone who only signs in with Microsoft or UAE PASS: there is no password here to change.
+    hasPassword: Boolean(account.passwordHash),
     marketingEmails: Boolean(account.marketingEmails), marketingEmailsAt: account.marketingEmailsAt ?? null,
   };
 }
@@ -1039,6 +1041,21 @@ export async function requestAccountDeletion(sub: string, password: unknown): Pr
   return { requestedAt: (await store().findById(sub))?.deletionRequestedAt ?? new Date().toISOString() };
 }
 
+/**
+ * A signed-in person changes their own password: the current one first, then a new one that passes the
+ * same rules as sign-up. The route signs out their other devices; this one stays signed in.
+ */
+export async function changePassword(sub: string, input: Record<string, unknown>): Promise<void> {
+  const account = await confirmPassword(sub, input.currentPassword);
+  const next = typeof input.newPassword === "string" ? input.newPassword : "";
+  const problem = passwordProblem(next, account.email, account.name);
+  if (problem) throw new AccountError(422, "PASSWORD_WEAK", problem);
+  if (await verifyPassword(next, account.passwordHash)) throw new AccountError(422, "PASSWORD_SAME", "Choose a password you don't use here already.");
+  await store().update(account.id, { passwordHash: await hashPassword(next) });
+  await queueEmail(emails.passwordChanged(account.email));
+  logger.info({ event: "security.password.changed", actorId: sub }, "Password changed");
+}
+
 // ------------------------------------------------------------------ password reset and invitations
 
 export async function startPasswordReset(emailInput: unknown): Promise<void> {
@@ -1157,8 +1174,10 @@ export async function inviteMember(invitedBy: SessionClaims, input: Record<strin
   if (name.length < 2) throw new AccountError(422, "NAME_REQUIRED", "Enter the person's full name.");
   if (!kind) throw new AccountError(422, "KIND_INVALID", "Choose a government reviewer or an ORKIVA team member.");
   if (organizationName.length < 2) throw new AccountError(422, "ORGANIZATION_REQUIRED", "Enter the government body they review for.");
+  if (kind === "team" && input.teamRole !== undefined && input.teamRole !== "support" && input.teamRole !== "finance") throw new AccountError(422, "TEAM_ROLE_INVALID", "Choose support or finance for the team member.");
+  const finance = kind === "team" && input.teamRole === "finance";
   const membership: Membership = kind === "team"
-    ? { organizationId: "org-orkiva", organizationName: "ORKIVA", portal: "admin", role: "Super Admin", profile: "Administrator" }
+    ? { organizationId: "org-orkiva", organizationName: "ORKIVA", portal: finance ? "finance" : "operations", role: finance ? "ORKIVA Finance Admin" : "Support Agent", profile: finance ? "Administrator" : "Operator" }
     : { organizationId: `org-gov-${randomUUID()}`, organizationName, portal: "compliance", role: "Regulator", profile: "Reviewer" };
   const account: Account = { id: `usr-${randomUUID()}`, email, name, passwordHash: null, status: "invited", emailVerifiedAt: null, memberships: [membership] };
   await store().create(account, kind === "team" ? "platform" : "authority");

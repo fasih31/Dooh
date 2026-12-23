@@ -2,6 +2,15 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { deviceFetch, deviceJson, type ApprovalClaims, type Manifest } from '@/lib/governance-client';
 import { fillLiveLine, type LiveValues } from '@/lib/live-line';
 import { canVerifyHere, importSigningKey, msUntilPlayEnds, playBlockedReason, sha256HexOf, verifyAlertToken, verifyToken, type ScreenAlert } from '@/lib/approval-verify';
+import { appLang, setAppLang, t, tf } from '@/lib/site-lang';
+import { fmtTime } from '@/lib/dates';
+
+/** English or Arabic for the player's own words. The page loads again so every text, and the reading direction, change together. */
+function PlayerLanguage({ className = '' }: { className?: string }) {
+  const arabic = appLang() === 'ar';
+  return <button type="button" onClick={() => { setAppLang(arabic ? 'en' : 'ar'); window.location.reload(); }} lang={arabic ? 'en' : 'ar'}
+    className={`min-h-[44px] rounded-lg border border-white/20 px-3 text-[14px] font-semibold text-white/80 hover:text-white ${className}`} data-testid="button-player-language">{arabic ? 'English' : 'العربية'}</button>;
+}
 
 /**
  * The screen player. It runs on the screen itself, signed in with the
@@ -47,7 +56,7 @@ function QrCorner({ qr }: { qr: NonNullable<Playable['qr']> }) {
   const size = qr.rows.length + 8;
   const path = qr.rows.flatMap((row, y) => [...row].map((bit, x) => (bit === '1' ? `M${x + 4} ${y + 4}h1v1h-1z` : ''))).join('');
   return <div className="pointer-events-none absolute right-[2.5vmin] top-[2.5vmin] flex flex-col items-center gap-1 rounded-xl bg-white p-[1vmin] text-black shadow-lg" data-testid="player-qr">
-    <svg viewBox={`0 0 ${size} ${size}`} className="h-[18vmin] w-[18vmin]" shapeRendering="crispEdges" role="img" aria-label={`QR code for ${qr.link}`}><rect width={size} height={size} fill="#fff" /><path d={path} fill="#000" /></svg>
+    <svg viewBox={`0 0 ${size} ${size}`} className="h-[18vmin] w-[18vmin]" shapeRendering="crispEdges" role="img" aria-label={tf('QR code for {link}', { link: qr.link })}><rect width={size} height={size} fill="#fff" /><path d={path} fill="#000" /></svg>
     <span className="max-w-[18vmin] truncate font-mono text-[clamp(9px,1.4vmin,16px)] font-semibold">{qr.link}</span>
   </div>;
 }
@@ -67,26 +76,29 @@ export function ScreenPlayer() {
   const pair = async () => {
     const key = pairInput.trim();
     setPairError('');
-    if (!/^scr-[a-f0-9]{10}\.[A-Za-z0-9_-]{20,}$/.test(key)) return setPairError('That does not look like a screen key. It starts with scr- and was shown once when the screen was registered.');
+    if (!/^scr-[a-f0-9]{10}\.[A-Za-z0-9_-]{20,}$/.test(key)) return setPairError(t('That does not look like a screen key. It starts with scr- and was shown once when the screen was registered.'));
     try {
       const manifest = await deviceJson<Manifest>(key, '/api/player/manifest');
       localStorage.setItem(KEY_STORE, key);
       localStorage.setItem(PIN_STORE, JSON.stringify({ kid: manifest.signingKey.kid, x: manifest.signingKey.x } satisfies Pin));
       setDeviceKey(key);
     } catch (problem) {
-      setPairError(problem instanceof Error ? problem.message : 'The screen could not be paired');
+      setPairError(problem instanceof Error ? t(problem.message) : t('The screen could not be paired'));
     }
   };
 
   if (!deviceKey) {
-    return <div className="flex min-h-screen items-center justify-center bg-black p-6 text-white">
+    return <div className="flex min-h-[100dvh] items-center justify-center bg-black p-5 text-white sm:p-6">
       <div className="w-full max-w-lg space-y-4">
-        <div className="font-mono text-[10px] uppercase tracking-[.2em] text-white/50">ORKIVA VISION · screen player</div>
-        <h1 id={`${uid}-pair`} className="text-2xl font-extrabold">Pair this screen</h1>
-        <p id={`${uid}-pair-hint`} className="text-sm text-white/70">Paste the screen key that was shown when the screen was registered. The screen remembers it and the regulator's signing key, and plays only ads the regulator has approved for it.</p>
-        <input aria-labelledby={`${uid}-pair`} aria-describedby={`${uid}-pair-hint`} value={pairInput} onChange={(event) => setPairInput(event.target.value)} placeholder="scr-…" autoComplete="off" spellCheck={false} data-testid="input-device-key" className="w-full rounded-lg border border-white/20 bg-white/5 px-3 py-2.5 font-mono text-sm outline-none focus:border-white/60" />
-        {pairError && <p className="text-sm text-red-300">{pairError}</p>}
-        <button onClick={() => void pair()} data-testid="button-pair" className="rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-black">Pair screen</button>
+        <div className="flex items-center justify-between gap-3">
+          <div className="text-[13px] font-semibold tracking-[.08em] text-white/60"><span dir="ltr">ORKIVA VISION</span> · {t('Screen player')}</div>
+          <PlayerLanguage />
+        </div>
+        <h1 id={`${uid}-pair`} className="text-[26px] font-extrabold leading-tight">{t('Pair this screen')}</h1>
+        <p id={`${uid}-pair-hint`} className="text-[15px] leading-6 text-white/75">{t("Paste the screen key that was shown when the screen was registered. The screen remembers it and the regulator's signing key, and plays only ads the regulator has approved for it.")}</p>
+        <input aria-labelledby={`${uid}-pair`} aria-describedby={`${uid}-pair-hint`} value={pairInput} onChange={(event) => setPairInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void pair(); }} placeholder={appLang() === 'ar' ? t('Screen key') : 'scr-…'} dir="ltr" autoComplete="off" spellCheck={false} data-testid="input-device-key" className="min-h-[48px] w-full rounded-lg border border-white/20 bg-white/5 px-3 py-2.5 font-mono text-[16px] outline-none placeholder:font-sans focus:border-white/60" />
+        {pairError && <p role="alert" className="text-[15px] text-red-300">{pairError}</p>}
+        <button onClick={() => void pair()} data-testid="button-pair" className="min-h-[48px] w-full rounded-lg bg-white px-4 py-2.5 text-[16px] font-bold text-black sm:w-auto">{t('Pair screen')}</button>
       </div>
     </div>;
   }
@@ -179,7 +191,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     playlistRef.current = playlistRef.current.filter((item) => item.tid !== tid);
     setPlaylist(playlistRef.current);
     if (currentRef.current?.item.tid === tid) {
-      setNotice('An ad was withdrawn by the regulator and has stopped.');
+      setNotice(t('An ad was withdrawn by the regulator and has stopped.'));
       playNext();
     }
   }, [playNext]);
@@ -205,13 +217,13 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       setScreenId(manifest.screen.id);
       const pin = readJson<Pin | null>(PIN_STORE, null);
       if (!pin || pin.kid !== manifest.signingKey.kid || pin.x !== manifest.signingKey.x) {
-        setProblem("The regulator's signing key has changed since this screen was paired. Nothing will play until the screen is paired again.");
+        setProblem(t("The regulator's signing key has changed since this screen was paired. Nothing will play until the screen is paired again."));
         playlistRef.current = [];
         setPlaylist([]);
         return;
       }
       if (!keyRef.current) keyRef.current = await importSigningKey(pin.x);
-      if (manifest.screen.permitStatus !== 'valid') setProblem(`This screen's permit is ${manifest.screen.permitStatus}, so nothing is approved to play.`);
+      if (manifest.screen.permitStatus !== 'valid') setProblem(tf("This screen's permit is {status}, so nothing is approved to play.", { status: t(manifest.screen.permitStatus) }));
       else setProblem('');
       for (const tid of manifest.pulled) pulledRef.current.add(tid);
       setLiveValues(manifest.live);
@@ -245,7 +257,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       if (!currentRef.current) playNext();
     } catch (error) {
       const status = (error as { status?: number }).status;
-      if (status === 401) setProblem('This screen key is no longer accepted. Pair the screen again.');
+      if (status === 401) setProblem(t('This screen key is no longer accepted. Pair the screen again.'));
       // Otherwise keep playing what was already verified; dates and hours are still checked before every play.
     }
   }, [deviceKey, playNext, acceptAlert]);
@@ -341,12 +353,12 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   const pending = readJson<PlayReport[]>(QUEUE_STORE, []).length;
 
   return <div className="relative h-[100dvh] w-screen overflow-hidden bg-black text-white" data-testid="screen-player">
-    {verifier === 'unsupported' ? <SafeScreen title="This device cannot check approvals" detail="Its browser cannot verify the regulator's signatures, so it will not play any ads. Use a current version of Chrome, Edge, Firefox or Safari." />
-      : problem ? <SafeScreen title="Nothing is playing" detail={problem} />
+    {verifier === 'unsupported' ? <SafeScreen title={t('This device cannot check approvals')} detail={t("Its browser cannot verify the regulator's signatures, so it will not play any ads. Use a current version of Chrome, Edge, Firefox or Safari.")} />
+      : problem ? <SafeScreen title={t('Nothing is playing')} detail={problem} />
       : current ? (current.item.mime.startsWith('video/')
         ? <video key={`${current.item.tid}-${current.run}`} src={current.item.url} autoPlay muted playsInline onEnded={() => playNext()} className="h-full w-full object-contain" data-testid="player-video" />
         : <img key={`${current.item.tid}-${current.run}`} src={current.item.url} alt={current.item.title} className="h-full w-full object-contain" data-testid="player-image" />)
-      : <SafeScreen title={screenName || 'Screen ready'} detail="No approved ads to play right now." />}
+      : <SafeScreen title={screenName || t('Screen ready')} detail={t('No approved ads to play right now.')} />}
 
     {current && !problem && !alert && current.item.claims.liveLine && (() => {
       const line = fillLiveLine(current.item.claims.liveLine.template, liveValues, clock);
@@ -359,18 +371,18 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
 
     {alert && <AlertOverlay alert={alert} />}
 
-    {notice && <div className="absolute left-1/2 top-6 -translate-x-1/2 rounded-lg bg-red-600/90 px-4 py-2 text-sm font-bold" data-testid="player-notice">{notice}</div>}
+    {notice && <div className="absolute inset-x-4 top-6 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-lg bg-red-600/90 px-4 py-2 text-center text-[15px] font-bold" data-testid="player-notice">{notice}</div>}
 
-    {showStatus && <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-black/70 px-3 py-2 font-mono text-[10px] text-white/80" data-testid="player-status">
+    {showStatus && <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-black/70 px-3 py-2 text-[13px] text-white/80" data-testid="player-status">
       <span>{screenName || screenId}</span>
-      <span>{verifier === 'ok' ? 'approvals verified on this screen' : verifier === 'checking' ? 'checking…' : 'cannot verify'}</span>
-      <span className={live ? 'text-emerald-300' : 'text-amber-300'}>{live ? 'live link to regulator' : 'checking every 30 s'}</span>
-      <span>{playlist.length} approved ad{playlist.length === 1 ? '' : 's'}</span>
-      {current && <span>now: {current.item.title}</span>}
-      <span>{pending} play{pending === 1 ? '' : 's'} waiting to send</span>
-      {lastSync && <span>synced {new Date(lastSync).toLocaleTimeString()}</span>}
-      <span className="ml-auto text-white/40">press s to hide</span>
-      <button onClick={onUnpair} className="rounded border border-white/20 px-2 py-0.5 text-white/60 hover:text-white">Unpair</button>
+      <span>{verifier === 'ok' ? t('approvals verified on this screen') : verifier === 'checking' ? t('checking…') : t('cannot verify')}</span>
+      <span className={live ? 'text-emerald-300' : 'text-amber-300'}>{live ? t('live link to regulator') : t('checking every 30 seconds')}</span>
+      <span>{playlist.length === 1 ? t('1 approved ad') : tf('{n} approved ads', { n: playlist.length })}</span>
+      {current && <span>{tf('now: {title}', { title: current.item.title })}</span>}
+      <span>{pending === 1 ? t('1 play waiting to send') : tf('{n} plays waiting to send', { n: pending })}</span>
+      {lastSync && <span>{tf('synced {time}', { time: fmtTime(lastSync) })}</span>}
+      <span className="ms-auto text-white/50">{t('press s to hide')}</span>
+      <button onClick={onUnpair} className="min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white">{t('Unpair')}</button>
     </div>}
   </div>;
 }
@@ -382,7 +394,7 @@ const ALERT_WORD_AR = { emergency: 'تنبيه طارئ', warning: 'تحذير',
 /** Covers the ads while a signed emergency message is live. */
 function AlertOverlay({ alert }: { alert: ScreenAlert }) {
   return <div className={`absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 p-10 text-center ${ALERT_STYLE[alert.severity]}`} data-testid="player-alert" role="alert">
-    <div className="font-mono text-sm uppercase tracking-[.3em] text-white/80">{ALERT_WORD[alert.severity]} · <span dir="rtl">{ALERT_WORD_AR[alert.severity]}</span></div>
+    <div className="font-mono text-sm uppercase tracking-[.3em] text-white/80"><span dir="ltr">{ALERT_WORD[alert.severity]}</span> · <span dir="rtl">{ALERT_WORD_AR[alert.severity]}</span></div>
     <div className="max-w-5xl text-[clamp(36px,6vw,88px)] font-extrabold leading-tight">{alert.headline}</div>
     <div className="max-w-4xl text-[clamp(20px,2.6vw,40px)] leading-snug">{alert.message}</div>
     {alert.messageAr && <div dir="rtl" className="max-w-4xl text-[clamp(20px,2.6vw,40px)] leading-snug">{alert.messageAr}</div>}
@@ -392,8 +404,8 @@ function AlertOverlay({ alert }: { alert: ScreenAlert }) {
 
 function SafeScreen({ title, detail }: { title: string; detail: string }) {
   return <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-8 text-center" data-testid="player-safe-screen">
-    <div className="font-mono text-[11px] uppercase tracking-[.25em] text-white/40">ORKIVA VISION</div>
+    <div className="font-mono text-[13px] uppercase tracking-[.25em] text-white/50" dir="ltr">ORKIVA VISION</div>
     <div className="text-2xl font-extrabold">{title}</div>
-    <div className="max-w-xl text-sm text-white/60">{detail}</div>
+    <div className="max-w-xl text-[15px] leading-6 text-white/70">{detail}</div>
   </div>;
 }

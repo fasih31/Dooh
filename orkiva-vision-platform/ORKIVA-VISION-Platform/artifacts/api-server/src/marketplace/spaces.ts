@@ -21,3 +21,8 @@ export function spaceOf(session: Pick<SessionClaims, "role" | "organizationId">)
 export function inSpace(session: Pick<SessionClaims, "role" | "organizationId">, ...spaces: Space[]): boolean {
   return spaces.includes(spaceOf(session));
 }
+
+/** Only platform administrators or explicitly assigned finance administrators may confirm money movement. */
+export function canConfirmFinancial(session: Pick<SessionClaims, "role" | "organizationId">): boolean {
+  return session.organizationId === "org-orkiva" && ["Super Admin", "ORKIVA Finance Admin", "ORKIVA Platform Administrator", "ORKIVA Admin", "Internal ORKIVA Admin"].includes(session.role);
+}
