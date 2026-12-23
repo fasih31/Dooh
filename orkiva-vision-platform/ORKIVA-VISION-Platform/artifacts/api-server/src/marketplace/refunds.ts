@@ -8,7 +8,7 @@ import { creditedOf, issueCreditNote } from "./credit-notes";
 import { notifyRefundRefused, notifyRefundRequested } from "./notify";
 import type { PausedScreen } from "./pacing";
 import { recordStore, type StoredRecord, withLock } from "./records";
-import { spaceOf } from "./spaces";
+import { canConfirmFinancial, spaceOf } from "./spaces";
 import { cancelPaidBeforeStart } from "./submissions";
 
 /**
@@ -132,7 +132,7 @@ export async function listRefunds(session: SessionClaims) {
 }
 
 export async function decideRefund(session: SessionClaims, id: string, input: Record<string, unknown>) {
-  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team decides refunds");
+  if (!canConfirmFinancial(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only authorized ORKIVA finance administrators or platform administrators may confirm money movement");
   const decision = input.decision === "approve" ? "approve" : input.decision === "refuse" ? "refuse" : null;
   if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose approve or refuse");
   const note = clean(input.note, 400).replace(/\s+/gu, " ");
