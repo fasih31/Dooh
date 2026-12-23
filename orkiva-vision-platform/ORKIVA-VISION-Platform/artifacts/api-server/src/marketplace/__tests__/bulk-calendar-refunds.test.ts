@@ -7,7 +7,7 @@ import { recordStore, setRecordStoreForTests } from "../records";
 import { decideSubmission, submitAd } from "../submissions";
 import { listInvoices, ownerEarnings, payInvoice, setListing } from "../commerce";
 import { bulkScreens, parseCsv, TEMPLATE_HEADER } from "../bulk-screens";
-import { availabilityFor, closeDays, openDays, screenCalendar } from "../availability";
+import { availabilityFor, closeDays, freeDaysFor, freeScreensByDay, MAX_FREE_RANGE_DAYS, openDays, screenCalendar } from "../availability";
 import { decideRefund, listRefunds, refundEstimate, requestRefund } from "../refunds";
 import { issueCreditNote } from "../credit-notes";
 
@@ -175,6 +175,45 @@ test("brands see which days are free, some or full, without other brands' detail
 
   const single = await availabilityFor(brand, { screens: [lobby], month: dayIn(3).slice(0, 7) });
   assert.equal(single.days.find((d) => d.date === dayIn(3))!.state, "full");
+});
+
+test("one request counts the free screens on each day, for the date picker and the public site", async () => {
+  const lobby = await listed("Lift Lobby");
+  const road = await listed("Bridge Screen", 500, 2);
+  const hidden = await listed("Paused Screen");
+  await setListing(owner, hidden, { dailyAed: 500, slots: 1, paused: true });
+  await paidAd([lobby], inDays(3), inDays(4), "Taken");
+  await closeDays(owner, road, { from: dayIn(10), to: dayIn(10), note: "Private event for Acme" });
+
+  // Asking is checked: real dates, in order, not too long, not too many screens.
+  await assert.rejects(freeScreensByDay({ from: "soon", to: dayIn(2) }), (e: { code?: string }) => e.code === "DATES_INVALID");
+  await assert.rejects(freeScreensByDay({ from: dayIn(5), to: dayIn(2) }), (e: { code?: string }) => e.code === "DATES_INVALID");
+  await assert.rejects(freeScreensByDay({ from: dayIn(1), to: dayIn(1 + MAX_FREE_RANGE_DAYS) }), (e: { code?: string }) => e.code === "DATES_TOO_LONG");
+  await assert.rejects(freeScreensByDay({ from: dayIn(900), to: dayIn(901) }), (e: { code?: string }) => e.code === "DATES_OUT_OF_RANGE");
+  await assert.rejects(freeScreensByDay({ from: dayIn(1), screens: Array.from({ length: 401 }, (_, i) => `scr-${i}`) }), (e: { code?: string }) => e.code === "SCREENS_TOO_MANY");
+  const longest = await freeScreensByDay({ from: dayIn(1), to: dayIn(MAX_FREE_RANGE_DAYS) });
+  assert.equal(longest.days.length, MAX_FREE_RANGE_DAYS);
+
+  const reply = await freeScreensByDay({ from: dayIn(2), to: dayIn(11) });
+  // Only screen ids and whole counts come back: no prices, bookings, owners or notes.
+  assert.deepEqual(Object.keys(reply).sort(), ["days", "free", "from", "full", "to", "today", "total"]);
+  assert.deepEqual(Object.keys(reply.days[0]!).sort(), ["date", "free", "past"]);
+  const text = JSON.stringify(reply);
+  for (const secret of ["Acme", "Taken", "Marina Mall", "500", "dailyAed", "latitude", "owner"]) assert.ok(!text.includes(secret), `${secret} stays private`);
+  assert.equal(reply.total, 2, "a paused screen is not counted");
+  const on = (date: string) => reply.days.find((d) => d.date === date)!.free;
+  assert.equal(on(dayIn(2)), 2);
+  assert.equal(on(dayIn(3)), 1, "the lobby's one slot is taken");
+  assert.equal(on(dayIn(10)), 1, "the bridge is closed that day");
+  assert.deepEqual(reply.free, [], "neither is free on every day");
+  assert.deepEqual(reply.full.sort(), [lobby, road].sort());
+
+  const later = await freeScreensByDay({ from: dayIn(20), to: dayIn(21), screens: `${lobby},${hidden}` });
+  assert.deepEqual(later.free, [lobby], "a list of ids narrows the count, and only bookable screens count");
+  assert.equal((await freeScreensByDay({ from: dayIn(20), country: "SA" })).total, 0);
+
+  await assert.rejects(freeDaysFor(owner, { from: dayIn(2) }), /for brands/);
+  assert.equal((await freeDaysFor(brand, { from: dayIn(3), to: dayIn(3), screens: [lobby, road] })).days[0]!.free, 1);
 });
 
 test("a refund before the ad starts cancels it, frees the screen and pays the owner nothing", async () => {

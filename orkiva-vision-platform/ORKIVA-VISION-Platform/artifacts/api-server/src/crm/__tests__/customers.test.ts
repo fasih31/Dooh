@@ -14,7 +14,7 @@ import { openTicket } from "../../marketplace/assistant";
 import { finishSignup, resetAccountsForTests, startSignup } from "../../auth/accounts";
 import { clearMemoryOutboxForTests, memoryOutboxForTests, useTestTransport } from "../../email/mailer";
 import { setCrmStoreForTests } from "../store";
-import { addCustomerNote, crmDashboard, customerProfile, customersCsv, listCustomers, scopeOf, updateCustomer } from "../customers";
+import { addCustomerNote, crmDashboard, customerProfile, customersCsv, isCurrentBooking, listCustomers, scopeOf, updateCustomer } from "../customers";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
 process.env["ORKIVA_REFERENCE_BUILD"] = "true";
@@ -96,6 +96,7 @@ test("the ORKIVA team's list has every onboarded company, with filters, sorting 
   assert.equal(marinaRow.type, "owner");
   assert.equal(marinaRow.screens, 1);
   assert.equal(marinaRow.bookings, 1);
+  assert.equal(marinaRow.currentBookings, 1, "a booking still to come counts as current");
   assert.deepEqual(marinaRow.countries, ["AE"]);
   const northstarRow = all.rows.find((row) => row.id === "org-northstar")!;
   assert.equal(northstarRow.type, "brand");
@@ -137,6 +138,7 @@ test("a screen owner sees only the brands that booked its own screens", async ()
   assert.deepEqual(mine.rows.map((row) => row.id), ["org-northstar"]);
   assert.equal(mine.rows[0]!.name, "Northstar Retail");
   assert.ok((mine.rows[0]!.value.AED ?? 0) > 0, "only Marina's own screen time");
+  assert.equal(mine.rows[0]!.currentBookings, 1);
   assert.deepEqual((await listCustomers(desert, {})).rows.map((row) => row.id), ["org-harbor"]);
   // Someone else's customer, or a company that never booked: the same not-found answer.
   for (const id of ["org-harbor", "org-desert", "org-nobody"]) {
@@ -319,4 +321,13 @@ test("the team downloads its whole list as a CSV file", async () => {
   const profile = await call(teamToken, "GET", "/crm/customers/org-marina");
   assert.equal(profile.status, 200);
   assert.equal((profile.body as { customer: { id: string } }).customer.id, "org-marina");
+});
+
+test("a booking counts as current while it waits or runs, and not once it has ended or been released", () => {
+  const now = new Date("2027-03-10T12:00:00Z");
+  const row = (status: string, to: string) => ({ id: "b", status, data: { to } }) as unknown as Parameters<typeof isCurrentBooking>[0];
+  assert.equal(isCurrentBooking(row("held", "2027-03-01T00:00:00Z"), now), true, "waiting for approval has not run yet");
+  assert.equal(isCurrentBooking(row("confirmed", "2027-03-20T00:00:00Z"), now), true);
+  assert.equal(isCurrentBooking(row("confirmed", "2027-03-09T00:00:00Z"), now), false, "its last day has passed");
+  assert.equal(isCurrentBooking(row("released", "2027-03-20T00:00:00Z"), now), false);
 });

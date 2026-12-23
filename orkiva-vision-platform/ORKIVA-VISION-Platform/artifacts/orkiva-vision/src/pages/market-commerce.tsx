@@ -5,7 +5,7 @@ import { citiesOf, useCountries } from '@/lib/countries';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import {
-  adminOverview, aed, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
+  adminOverview, aed, currentBookings, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
   requestPayout, saveListing, saveScreenNames, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
@@ -29,10 +29,16 @@ const day = (iso: string) => fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeri
 const ymd = (value?: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? day(`${value}T12:00:00Z`) : value ?? '');
 /** A booking's state in words. A confirmed booking whose last day has passed reads as finished, not booked. */
 const bookingState = (b: { status: string; data: { to: string } }) => (b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? (Date.parse(b.data.to) < Date.now() ? t('Finished') : t('Booked')) : t('Released, not running'));
-/** Current and coming bookings first; finished ones after, folded away so the list stays short. */
+/**
+ * Current and coming bookings first; finished and released ones after, folded away so the list stays short.
+ * "Current" is the same rule as the Bookings figure on the home page (currentBookings), so the two always agree.
+ */
 const splitBookings = <B extends { status: string; data: { from: string; to: string } }>(list: B[]) => {
-  const past = (b: B) => b.status !== 'held' && Date.parse(b.data.to) < Date.now();
-  return { now: list.filter((b) => !past(b)).sort((a, b) => Date.parse(a.data.from) - Date.parse(b.data.from)), past: list.filter(past).sort((a, b) => Date.parse(b.data.to) - Date.parse(a.data.to)) };
+  const current = new Set(currentBookings(list));
+  return {
+    now: list.filter((b) => current.has(b)).sort((a, b) => Date.parse(a.data.from) - Date.parse(b.data.from)),
+    past: list.filter((b) => !current.has(b)).sort((a, b) => Date.parse(b.data.to) - Date.parse(a.data.to)),
+  };
 };
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : t('Something went wrong'));
 /** A translated sentence with one link or button in it, standing where {slot} is. */
@@ -650,6 +656,8 @@ export function BillingPage() {
     } catch (error) { setProblem(errorText(error)); } finally { setPaying(''); }
   };
   const due = (invoices.data ?? []).filter((i) => i.status === 'due');
+  // With nothing to pay, the total still shows in the currency the person's bills are in.
+  const billCurrency = (invoices.data ?? []).find((i) => i.data.currency)?.data.currency;
 
   return <Page testId="billing" title={t('Bills')} intro={t('Pay each invoice before the ad starts.')}>
     <Problem text={invoices.error || bookings.error || problem} />
@@ -658,9 +666,9 @@ export function BillingPage() {
     <TaxDetailsForm />
     {!invoices.data ? (invoices.error ? null : <Loading />) : <>
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
-        <Stat name={t('To pay')} value={moneyTotal(due.map((i) => ({ amount: i.data.totalAed, currency: i.data.currency })))} tone={due.some((i) => i.overdue) ? 'bad' : undefined} />
+        <Stat name={t('To pay')} value={moneyTotal(due.map((i) => ({ amount: i.data.totalAed, currency: i.data.currency })), billCurrency)} tone={due.some((i) => i.overdue) ? 'bad' : undefined} />
         <Stat name={t('Overdue')} value={due.filter((i) => i.overdue).length} tone={due.some((i) => i.overdue) ? 'bad' : 'good'} />
-        <Stat name={t('Paid so far')} value={moneyTotal(invoices.data.filter((i) => i.status === 'paid').map((i) => ({ amount: i.data.totalAed, currency: i.data.currency })))} />
+        <Stat name={t('Paid so far')} value={moneyTotal(invoices.data.filter((i) => i.status === 'paid').map((i) => ({ amount: i.data.totalAed, currency: i.data.currency })), billCurrency)} />
       </div>
       <div className="space-y-3">
         {invoices.data.length === 0 && <div className={card}>{t('No invoices yet.')}</div>}
@@ -703,9 +711,10 @@ export function BillingPage() {
 function BookingGroups<B extends { id: string; status: string; data: { from: string; to: string } }>({ list, render }: { list: B[]; render: (rows: B[]) => ReactNode }) {
   const { now, past } = splitBookings(list);
   return <div className="space-y-3">
+    {now.length > 0 && <p className="text-[14px] font-semibold text-muted-foreground" data-testid="current-bookings-count">{tf('Running now or coming up ({n})', { n: now.length })}</p>}
     {now.length ? render(now) : <div className={card}>{t('Nothing booked right now or coming up.')}</div>}
     {past.length > 0 && <details className="group" data-testid="past-bookings">
-      <summary className={`${quiet} cursor-pointer list-none`}>{tf('Finished bookings ({n})', { n: past.length })}</summary>
+      <summary className={`${quiet} cursor-pointer list-none`}>{past.some((b) => b.status === 'released') ? tf('Finished or released bookings ({n})', { n: past.length }) : tf('Finished bookings ({n})', { n: past.length })}</summary>
       <div className="mt-3">{render(past)}</div>
     </details>}
   </div>;

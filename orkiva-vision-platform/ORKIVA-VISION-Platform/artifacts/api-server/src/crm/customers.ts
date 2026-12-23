@@ -69,6 +69,8 @@ export type CustomerRow = {
   people: number | null;
   screens: number;
   bookings: number;
+  /** Of those, the ones running now or still to come: ended bookings are left out. */
+  currentBookings: number;
   /** Booking value per currency: what a brand paid, or the screen time an owner sold (team list); your own screen time they booked (a screen owner's list). */
   value: Record<string, number>;
   /** Bookings or invoices past their due date and not paid. */
@@ -179,6 +181,13 @@ type TeamExtra = {
   onboarding: Array<{ id: string; done: boolean; at: string | null }>;
 };
 
+/**
+ * A booking that is running now or still to come: waiting for approval, or booked with its last day
+ * not yet passed. Released and ended bookings are left out. The web app counts the same way (currentBookings).
+ */
+export const isCurrentBooking = (row: StoredRecord<Booking>, now: Date) =>
+  row.status === "held" || (row.status === "confirmed" && Date.parse(row.data.to) >= now.getTime());
+
 function teamRows(data: Snapshot, profiles: Map<string, CrmProfileRow>): Array<CustomerRow & TeamExtra> {
   const { now } = data;
   const accounts = new Map(data.organizations.map((org) => [org.id, org]));
@@ -272,6 +281,7 @@ function teamRows(data: Snapshot, profiles: Map<string, CrmProfileRow>): Array<C
       tags: profile?.tags ?? [],
       screens: screens.length,
       bookings: bookings.length,
+      currentBookings: bookings.filter((row) => isCurrentBooking(row, now)).length,
       check: checkStatus,
     });
   }
@@ -323,7 +333,7 @@ function companyRows(data: Snapshot, owner: string, profiles: Map<string, CrmPro
       createdAt, lastActivityAt,
       stage: (profile?.stage as Stage | null) ?? autoStage, stageSet: Boolean(profile?.stage), tags: profile?.tags ?? [],
       people: null, screens: new Set(live.flatMap((row) => row.data.lines.map((line) => line.screenId))).size,
-      bookings: live.length, value, overdue, openTickets: 0, check: null, attention,
+      bookings: live.length, currentBookings: live.filter((row) => isCurrentBooking(row, now)).length, value, overdue, openTickets: 0, check: null, attention,
     });
   }
   return rows;

@@ -9,6 +9,7 @@ import {
   type FilterContext, type FilterItem, type FilterState, type Option, type SortKey, type Suggestion,
 } from "@/lib/screen-filters";
 import { DateRangePicker } from "@/components/date-range-picker";
+import { useDayCounts, type FreeDaysLoad } from "@/lib/screen-filter-dates";
 import "./screen-filters.css";
 
 /**
@@ -72,7 +73,10 @@ type Props = {
   onPickScreen?: (id: string) => void;
   /** Extra buttons at the end of the results line (a map button, "Pick all shown"). */
   actions?: ReactNode;
+  /** Free screens by day for the date picker: how to ask, and the screens the other filters leave (dates aside). */
+  freeDays?: { load: FreeDaysLoad; scope: string; screens: string[] };
 };
+const NO_SCREENS: string[] = [];
 
 /** A phone or narrow window gets sheets from the bottom; wider ones get small panels under each filter. */
 export function useNarrow(max = 767) {
@@ -351,7 +355,7 @@ export function NoResults({ items, state, onChange, ctx, total, testId = "filter
   );
 }
 
-export function ScreenFilters({ items, state, onChange, resultCount, features = {}, packages, nearWords, datesNote, searchPlaceholder, testIds = {}, onPickScreen, actions }: Props) {
+export function ScreenFilters({ items, state, onChange, resultCount, features = {}, packages, nearWords, datesNote, searchPlaceholder, testIds = {}, onPickScreen, actions, freeDays }: Props) {
   const uid = useId().replace(/:/g, "");
   const narrow = useNarrow();
   const top = useHeaderBottom();
@@ -363,6 +367,9 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
   const anchorPrice = useRef<HTMLButtonElement | null>(null);
   const anchorMore = useRef<HTMLButtonElement | null>(null);
   const all = useMemo(() => facets(items, EMPTY_FILTERS, nearWords), [items, nearWords]);
+  // The months the date picker shows, so the free-days count loads for them when it opens and when the month changes.
+  const [shownMonths, setShownMonths] = useState<string[]>([]);
+  const dayCounts = useDayCounts(freeDays?.load, freeDays?.scope ?? "", freeDays?.screens ?? NO_SCREENS, shownMonths, open === "dates" && Boolean(features.dates));
   const f = useMemo(() => facets(items, state, nearWords), [items, state, nearWords]);
   const chips = useMemo(() => activeChips(state, items, { packages, nearWords, freeNow: features.free === "now" }), [state, items, packages, nearWords, features.free]);
   const set = (patch: Partial<FilterState>) => onChange({ ...state, ...patch });
@@ -578,7 +585,7 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
       {features.dates && (
         <Panel open={open === "dates"} onClose={close} anchor={anchorDates} title={t("Dates")} narrow={narrow} width={720} tall={600} id={`${uid}-dates`} testId="panel-dates"
           footer={footer(() => set({ from: "", to: "" }), !state.from && !state.to)}>
-          <DateRangePicker from={state.from} to={state.to} min={isoToday()} months={narrow ? 1 : 2} onChange={(from, to) => set({ from, to })} />
+          <DateRangePicker from={state.from} to={state.to} min={isoToday()} months={narrow ? 1 : 2} onChange={(from, to) => set({ from, to })} counts={freeDays ? dayCounts : undefined} onMonths={setShownMonths} />
           <p className="sf-note">{features.dates === "check" ? (datesNote || t("Only screens free on every one of these days are shown.")) : t("Free dates are checked once you sign in. Your dates come with you.")}</p>
         </Panel>
       )}

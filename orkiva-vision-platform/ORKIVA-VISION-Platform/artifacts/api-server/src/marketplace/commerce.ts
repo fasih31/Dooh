@@ -959,6 +959,8 @@ export async function marketMap(session: SessionClaims) {
   const listings = new Map(listingRows.map((row) => [row.id, row.data]));
   const nextDay = new Date(at.getTime() + DAY);
   const counts = await loadCounts(at);
+  // The first photo the owner added, for the list and the map card; the same picture the public marketplace shows.
+  const media = await screenMediaMap();
   // A government office sees only the screens in the countries it reviews, as on its other pages.
   const seen = space === "government" ? await Promise.all(screens.map((screen) => seesScreen(session, screen))) : null;
   const rows = await Promise.all(screens
@@ -976,6 +978,7 @@ export async function marketMap(session: SessionClaims) {
           dailyAed: listing?.dailyAed ?? null, slots: listing?.slots ?? null, freeSlots: listing ? Math.max(0, listing.slots - taken) : null,
           online: Boolean(screen.lastSeenAt && at.getTime() - Date.parse(screen.lastSeenAt) < ONLINE_WINDOW_MS),
           permitStatus: permit, paused: listing?.paused ?? false, bookable, details: detailsOf(listing),
+          photo: mediaView(media.get(screen.id)).photos[0] ?? null,
           ...audienceView(await reachFor(screen, listing?.audience, detailsOf(listing).openHours, at, counts), listing),
           ...placeFor(screen, listing),
           country: countryOr(listing?.country), currency: currencyOf(listing?.country),

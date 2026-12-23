@@ -28,7 +28,7 @@ import { einvoiceQrSvg, einvoiceXml, sendEInvoice, verifyChain } from "../market
 import { issueCreditNote, listCreditNotes } from "../marketplace/credit-notes";
 import { myTaxDetails, setMyTaxDetails } from "../marketplace/tax-details";
 import { companyCheckFile, decideCompanyCheck, listCompanyChecks, myCompanyCheck, readCompanyDocument, sendCompanyCheck, setCheckSettings } from "../marketplace/company-checks";
-import { availabilityFor, closeDays, openDays, screenCalendar } from "../marketplace/availability";
+import { availabilityFor, closeDays, freeDaysFor, freeScreensByDay, openDays, screenCalendar } from "../marketplace/availability";
 import { bulkScreens } from "../marketplace/bulk-screens";
 import { decideRefund, listRefunds, refundEstimate, requestRefund } from "../marketplace/refunds";
 import { refundCheck } from "../marketplace/refund-check";
@@ -54,6 +54,23 @@ function fail(res: Response, error: unknown) {
   return res.status(500).json({ error: "The request could not be completed", code: "INTERNAL_ERROR" });
 }
 const body = (req: Request): Record<string, unknown> => (req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {});
+
+/** A tighter limit for the public free-days count than the site-wide one: 40 a minute from one address. */
+const PUBLIC_FREE_PER_MINUTE = 40;
+const publicFreeHits = new Map<string, { count: number; resetAt: number }>();
+function publicFreeLimit(req: Request, res: Response, next: () => void) {
+  const now = Date.now();
+  if (publicFreeHits.size > 5_000) for (const [key, value] of publicFreeHits) if (value.resetAt <= now) publicFreeHits.delete(key);
+  const key = req.ip ?? req.socket.remoteAddress ?? "unknown";
+  const current = publicFreeHits.get(key);
+  const bucket = !current || current.resetAt <= now ? { count: 1, resetAt: now + 60_000 } : { ...current, count: current.count + 1 };
+  publicFreeHits.set(key, bucket);
+  if (bucket.count > PUBLIC_FREE_PER_MINUTE) {
+    res.setHeader("Retry-After", String(Math.ceil((bucket.resetAt - now) / 1000)));
+    return void res.status(429).json({ error: "Too many requests. Try again in a minute.", code: "RATE_LIMITED" });
+  }
+  next();
+}
 
 function handle(run: (req: Request, res: Response, session: NonNullable<ReturnType<typeof requireSession>>) => Promise<unknown>, status = 200) {
   return async (req: Request, res: Response) => {
@@ -333,6 +350,19 @@ router.get("/market/screens/:id/calendar", handle(async (req, _res, session) => 
 router.post("/market/screens/:id/closed-days", handle(async (req, _res, session) => closeDays(session, String(req.params.id), body(req)), 201));
 router.delete("/market/screens/:id/closed-days/:blockId", handle(async (req, _res, session) => openDays(session, String(req.params.id), String(req.params.blockId))));
 router.post("/market/availability", handle(async (req, _res, session) => availabilityFor(session, body(req))));
+// How many screens are free on each day of up to 62 days, and which are free on all of them, in one request.
+router.post("/market/availability/days", handle(async (req, _res, session) => freeDaysFor(session, body(req))));
+// The same for anyone on the website: listed screens only, screen ids and whole counts, nothing about bookings, owners or money.
+router.get("/public/availability", publicFreeLimit, async (req, res) => {
+  try {
+    const query = req.query as Record<string, unknown>;
+    const reply = await freeScreensByDay({ from: query.from, to: query.to, screens: query.screens, country: query.country, city: query.city });
+    res.setHeader("Cache-Control", "public, max-age=60");
+    res.json(reply);
+  } catch (error) {
+    fail(res, error);
+  }
+});
 router.post("/market/swaps", handle(async (req, _res, session) => swapsFor(session, body(req))));
 router.get("/market/invoices/:id/refund-estimate", handle(async (req, _res, session) => refundEstimate(session, String(req.params.id))));
 router.post("/market/invoices/:id/refund-request", handleOnce(async (req, _res, session) => requestRefund(session, String(req.params.id), body(req)), 201));
