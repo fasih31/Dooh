@@ -423,6 +423,8 @@ export type Quote = Omit<Booking, "submissionId" | "title" | "brandName" | "invo
   country: Country; currency: string; vatRate: number;
   /** Expected views across all screens, and the screen-time price per 1000 of them. */
   views: number; cpmAed: number | null;
+  /** What the brand pays all in (screen time, ORKIVA fee and VAT) per 1000 expected views: the same basis as totalAed. */
+  cpmAllInAed: number | null;
 };
 
 /** What the brand pays for a booking: screen time, the brand fee, and VAT on both. */
@@ -564,9 +566,10 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
   // The country's own default fee, when the Super Admin set one, unless the brand has its own deal.
   const brandFeeRate = brandOrganizationId ? await brandRateFor(brandOrganizationId, commission, where) : (countrySettings(where)?.brandFeePercent ?? commission.brandPercent) / 100;
   const views = lines.reduce((sum, line) => sum + (line.views ?? 0), 0);
+  const bill = billFor(subtotalAed, brandFeeRate, vatOf(where));
   return {
     from: from.toISOString(), to: to.toISOString(), days, dayShare: round2(dayShare), hoursShare: Math.round(hoursShareOf(dailyHours) * 1000) / 1000, lines, subtotalAed, brandFeeRate,
-    country: where, currency: currencyOf(where), vatRate: vatOf(where), ...billFor(subtotalAed, brandFeeRate, vatOf(where)), views, cpmAed: cpmOf(subtotalAed, views),
+    country: where, currency: currencyOf(where), vatRate: vatOf(where), ...bill, views, cpmAed: cpmOf(subtotalAed, views), cpmAllInAed: cpmOf(bill.totalAed, views),
   };
 }
 

@@ -327,7 +327,7 @@ export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dail
   put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
 
 export type BookingLine = { screenId: string; screenName: string; area: string; screenNameAr?: string | null; areaAr?: string | null; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number; ownerFeeRate?: number; views?: number; audienceSource?: AudienceSource; format?: 'digital' | 'printed'; printAed?: number; leadDays?: number };
-export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number; views: number; cpmAed: number | null; country?: Country; currency?: string; vatRate?: number };
+export type Quote = { from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number; views: number; cpmAed: number | null; cpmAllInAed?: number | null; country?: Country; currency?: string; vatRate?: number };
 export type PlannerAsk = {
   product: string; ageMin: number | null; ageMax: number | null; interests: string[]; places: NearbyTag[]; country: Country;
   budget: number | null; days: number; startOn: string; hours: { start: string; end: string } | null; cities: string[]; blocked: string | null; notes: string[];
@@ -351,6 +351,8 @@ export type Forecast = {
   days: number; country: string; currency: string;
   views: { expected: number; low: number; high: number; ifNoMoreBook: number };
   cpmAed: number | null;
+  /** All in, with the ORKIVA fee and VAT: the basis the booking's total uses. */
+  cpmAllInAed?: number | null;
   daily: Array<{ date: string; views: number; weekend: boolean }>;
   busiestHours: { start: string; end: string } | null;
   screens: ForecastScreen[];

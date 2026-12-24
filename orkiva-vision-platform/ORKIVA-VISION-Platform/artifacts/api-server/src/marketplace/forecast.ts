@@ -50,6 +50,8 @@ export type Forecast = {
   days: number; country: string; currency: string;
   views: { expected: number; low: number; high: number; ifNoMoreBook: number };
   cpmAed: number | null;
+  /** All in (screen time, ORKIVA fee and VAT) per 1000 expected views, the basis the booking's total uses. */
+  cpmAllInAed: number | null;
   daily: Array<{ date: string; views: number; weekend: boolean }>;
   busiestHours: { start: string; end: string } | null;
   screens: ForecastScreen[];
@@ -162,6 +164,7 @@ export async function forecastFor(session: SessionClaims, input: Record<string, 
     days: quote.days, country: quote.country, currency: quote.currency,
     views: { expected, low: Math.round(low), high: Math.round(high), ifNoMoreBook: Math.round(ifNoMoreBook) },
     cpmAed: expected > 0 ? Math.round((quote.subtotalAed / expected) * 1000 * 100) / 100 : null,
+    cpmAllInAed: expected > 0 ? Math.round((quote.totalAed / expected) * 1000 * 100) / 100 : null,
     daily: daily.map((day) => ({ ...day, views: Math.round(day.views) })),
     busiestHours: busiest,
     screens,

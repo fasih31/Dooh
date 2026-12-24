@@ -286,8 +286,11 @@ export function SwapSuggestions({ screens, from, to, dailyHours, problem, onDate
 }
 
 /** Brands: for the screens they picked, which days in a month every screen can take the ad. */
-export function FreeDaysCalendar({ screens }: { screens: string[] }) {
-  const [month, setMonth] = useState('');
+export function FreeDaysCalendar({ screens, start }: { screens: string[]; /** The booking's first day (YYYY-MM-DD...), so the calendar opens on its month. */ start?: string }) {
+  const startMonth = /^\d{4}-\d{2}/.test(start ?? '') && start!.slice(0, 7) > new Date().toISOString().slice(0, 7) ? start!.slice(0, 7) : '';
+  const [month, setMonth] = useState(startMonth);
+  // A new start date in another month moves the calendar to it.
+  useEffect(() => { setMonth(startMonth); }, [startMonth]);
   const key = screens.join(',');
   const [data, setData] = useState<{ month: string; today: string; days: FreeDay[] } | null>(null);
   const [problem, setProblem] = useState('');
