@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Loader2, Play, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Loader2, Play, Plus, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
 import {
@@ -24,7 +24,7 @@ import { NoResults, ScreenFilters, useScreenFilters } from '@/components/screen-
 import { CompactSkeleton } from '@/components/screen-results';
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from '@/lib/screen-filters';
 import { useBusyOnDates } from '@/lib/screen-filter-dates';
-import { t, tf } from '@/lib/site-lang';
+import { siteLang, t, tf } from '@/lib/site-lang';
 import { fmtDate, fmtDateTime } from '@/lib/dates';
 
 /**
@@ -33,6 +33,8 @@ import { fmtDate, fmtDateTime } from '@/lib/dates';
  */
 
 export const card = 'rounded-xl border border-card-border bg-card p-5 sm:p-6';
+/** On a phone a step's card gives its room to the text: no frame, no inner padding, so nothing sits three boxes deep. */
+const flatOnPhone = 'max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0';
 export const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:text-[14px]';
 export const primary = `${button} bg-primary text-primary-foreground hover:opacity-90`;
 export const quiet = `${button} border border-border bg-card text-foreground hover:bg-muted`;
@@ -87,7 +89,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
 }
 
 const verdictText = { clear: 'Looks fine', needs_changes: 'Needs changes', likely_refused: 'Likely to be refused' } as const;
-const verdictTone = { clear: 'text-emerald-500', needs_changes: 'text-amber-500', likely_refused: 'text-destructive' } as const;
+const verdictTone = { clear: 'text-emerald-700 dark:text-emerald-400', needs_changes: 'text-amber-700 dark:text-amber-400', likely_refused: 'text-destructive' } as const;
 const fmtDay = (local: string) => { const d = new Date(local); return Number.isNaN(d.getTime()) ? local.replace('T', ' ') : fmtDateTime(d, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, 'en-GB'); };
 const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 /** Ad files are sent as base64 and stored whole, so the API takes up to 8 MB (see the API's MAX_MEDIA_BYTES). */
@@ -96,11 +98,38 @@ const megabytes = (bytes: number) => (Math.ceil((bytes / (1024 * 1024)) * 10) / 
 
 // ------------------------------------------------------------------ brands: the AI planner
 
+/** "(estimate)" stays on the line with the words before it, so it never wraps onto a line of its own. */
+/** A comma between items in the reader's language. */
+const listSep = () => (siteLang() === 'ar' ? '، ' : ', ');
+export const keepTogether = (text: string) => text.replace(/ \(/g, '\u00a0(');
+/**
+ * A count with its noun. English has one word for 1 and one for more; Arabic has its own word for 1 and 2,
+ * the plural for 3 to 10 and the singular from 11, so those are separate keys read only on Arabic pages.
+ */
+export function counted(n: number, words: { one: string; two: string; few: string; many: string }): string {
+  if (n === 1) return t(words.one);
+  if (siteLang() === 'ar') {
+    if (n === 2) return t(words.two);
+    if (n % 100 >= 3 && n % 100 <= 10) return tf(words.few, { n: n.toLocaleString('en-US') });
+  }
+  return tf(words.many, { n: n.toLocaleString('en-US') });
+}
+export const screensCounted = (n: number) => counted(n, { one: '1 screen', two: '2 screens', few: '{n} screens, 3 to 10', many: '{n} screens' });
+export const daysCounted = (n: number) => counted(n, { one: '1 day', two: '2 days', few: '{n} days, 3 to 10', many: '{n} days' });
+
+/** The plan's one line, with the counts in the reader's language (Arabic counts take a different word for 3 to 10). */
+function planSummary(plan: CampaignPlan, budget: boolean): string {
+  const n = plan.screens.length;
+  if (plan.id === 'best' && n > 1) return tf(budget ? 'The {screens} closest to where this audience spends time, within your budget.' : 'The {screens} closest to where this audience spends time.', { screens: screensCounted(n) });
+  if (plan.id === 'reach') return tf('The most views for the money among matching screens: about {views} over {days}.', { views: views(plan.quote.views), days: daysCounted(plan.quote.days) });
+  return plan.summary;
+}
+
 const PLANNER_EXAMPLE = 'I have a new mobile game for teens aged 12 to 17 in Saudi Arabia. Budget 20,000 SAR for 2 weeks, starting next Sunday.';
 const ageWords = (min: number | null, max: number | null) => min === null && max === null ? t('Anyone') : max === null ? tf('{min} and over', { min: min ?? 0 }) : `${min ?? 0}–${max}`;
 
 /** A brand says what it's advertising, to whom, where and for how much; the AI finds the screens across the country that fit. */
-function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) => void }) {
+function AiPlanner({ onUse, onPlanned }: { onUse: (plan: CampaignPlan, result: PlanResult) => void; onPlanned?: (result: PlanResult) => void }) {
   const [brief, setBrief] = useState(() => (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('ask') ?? '').slice(0, 2000));
   const [country, setCountry] = useState<'' | Country>('');
   const [busy, setBusy] = useState(false);
@@ -112,7 +141,7 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
     setError(''); setUsed('');
     if (brief.trim().length < 10) { setError(t("What, who for, and your budget.")); return; }
     setBusy(true);
-    try { setResult(await planCampaign({ brief: brief.trim(), country: country || undefined })); }
+    try { const next = await planCampaign({ brief: brief.trim(), country: country || undefined }); setResult(next); onPlanned?.(next); }
     catch (problem) { setResult(null); setError(problem instanceof Error ? problem.message : t('The planner could not run')); }
     finally { setBusy(false); }
   };
@@ -123,7 +152,7 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
 
   const ask = result?.ask;
   const currency = ask ? COUNTRIES.find((c) => c.code === ask.country)?.currency ?? 'AED' : 'AED';
-  return <section className={`${card} space-y-3`} data-testid="ai-planner">
+  return <section className={`${card} ${flatOnPhone} space-y-3`} data-testid="ai-planner">
     <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><Sparkles size={15} className="text-accent" /> {t('Ask the AI planner')}</div>
     <p className="text-[14px] text-muted-foreground">{t("Say what it is, who it's for and your budget. AI picks the screens.")}</p>
     <textarea className={field} rows={3} maxLength={2000} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={t(PLANNER_EXAMPLE)} data-testid="input-plan-brief" aria-label={t("What you're advertising")} />
@@ -151,25 +180,50 @@ function AiPlanner({ onUse }: { onUse: (plan: CampaignPlan, result: PlanResult) 
         </div>
         {ask.places.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="plan-places">{ask.places.map((p) => <span key={p} className="rounded-full bg-muted px-2.5 py-0.5 text-[13px] font-medium text-foreground">{result.placeLabels[p] ?? p}</span>)}</div>}
         {ask.notes.map((note) => <p key={note} className="mt-1 text-[13px] text-muted-foreground">{note}</p>)}
-        <div className="mt-2 text-[12px] text-muted-foreground">{t(aiLabel(result.trace))} · {tf(result.considered === 1 ? '1 screen in {country} looked at' : '{n} screens in {country} looked at', { n: result.considered, country: t(countryName(ask.country)) })}</div>
+        <div className="mt-2 text-[13px] text-muted-foreground">{t(aiLabel(result.trace))} · {tf('Screens looked at in {country}: {n}', { n: result.considered, country: t(countryName(ask.country)) })}</div>
       </div>
       {result.message && <p className={`text-[14px] ${ask.blocked ? 'font-semibold text-destructive' : 'text-muted-foreground'}`} data-testid="plan-message">{result.message}</p>}
-      {result.plans.map((plan) => <div key={plan.id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`plan-${plan.id}`}>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div><div className="text-[13px] font-semibold">{plan.name}</div><div className="text-muted-foreground">{plan.summary}</div></div>
-          <div className="text-end"><div className="text-[14px] font-semibold" data-testid={`plan-${plan.id}-total`}>{aed(plan.quote.totalAed, plan.quote.currency)}</div>
-            <div className="text-[13px] text-muted-foreground">{tf('About {n} views', { n: views(plan.quote.views) })}{plan.quote.cpmAed !== null ? ` · ${tf('{amount} per 1000', { amount: aed(plan.quote.cpmAed, plan.quote.currency) })}` : ''}</div></div>
-        </div>
-        <ul className="mt-2 space-y-1.5">{plan.screens.map((s) => <li key={s.id} className="rounded-md bg-muted/30 px-2 py-1.5">
-          <div className="flex justify-between gap-2"><b className="truncate">{placeName(s.name, s.nameAr)}</b><span className="shrink-0 text-muted-foreground">{placeName(s.area, s.areaAr)}</span></div>
-          <div className="text-[13px] text-muted-foreground">{s.why}</div>
-          {s.learned && <div className="mt-0.5 flex items-start gap-1.5 text-[13px] text-foreground/80" data-testid={`plan-learned-${s.id}`}><Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" /><span>{s.learned}</span></div>}
-        </li>)}</ul>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" className="min-h-[44px] rounded-lg border border-primary/50 px-3 py-1.5 text-[14px] font-semibold text-primary hover:bg-primary/10" onClick={() => { onUse(plan, result); setUsed(plan.id); }} data-testid={`button-use-${plan.id}`}>{t('Use this plan')}</button>
-          {used === plan.id && <span className="text-[13px] text-emerald-600">{t('Screens, dates and hours are picked. Press Next.')}</span>}
-        </div>
-      </div>)}
+      {result.plans.map((plan) => {
+        const q = plan.quote;
+        const inUse = used === plan.id;
+        // The same basis as the total: what the brand pays all in, per 1000 expected views.
+        const perThousand = q.cpmAllInAed ?? (q.views > 0 ? Math.round((q.totalAed / q.views) * 100000) / 100 : null);
+        const why = (s: (typeof plan.screens)[number]) => {
+          const near = placeList(s.places.slice(0, 3).map((label) => (siteLang() === 'ar' ? t(label) : label.toLowerCase())));
+          const people = s.dailyViews ? views(s.dailyViews) : '';
+          return keepTogether(near && people ? tf('Near {places} · about {people} people a day (estimate)', { places: near, people })
+            : near ? tf('Near {places}', { places: near }) : people ? tf('About {n} people a day (estimate)', { n: people }) : s.why);
+        };
+        return <div key={plan.id} className={`rounded-xl border p-4 text-[14px] transition-colors ${inUse ? 'border-primary ring-1 ring-primary' : 'border-border'}`} data-testid={`plan-${plan.id}`}>
+          <div className="text-[16px] font-semibold tracking-[-.01em]">{t(plan.name)}</div>
+          <p className="mt-0.5 text-muted-foreground [text-wrap:pretty]">{planSummary(plan, ask.budget !== null)}</p>
+          <div className="mt-3 border-t border-border pt-3" data-testid={`plan-${plan.id}-price`}>
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-[20px] font-semibold tracking-[-.02em]" data-testid={`plan-${plan.id}-total`}>{aed(q.totalAed, q.currency)}</span>
+              <span className="text-[14px] text-muted-foreground">{t('all in, with fee and VAT')}</span>
+            </div>
+            <div className="mt-0.5 text-[14px] text-muted-foreground" data-testid={`plan-${plan.id}-views`}>
+              {tf('About {n} views', { n: views(q.views) })}{perThousand !== null ? <> · <span className="whitespace-nowrap">{tf('{amount} per 1000 views, all in', { amount: aed(perThousand, q.currency) })}</span></> : null}
+            </div>
+          </div>
+          <ul className="mt-3 divide-y divide-border border-y border-border" aria-label={t('Screens in this plan')}>{plan.screens.map((s) => <li key={s.id} className="py-2.5">
+            <div className="font-semibold [overflow-wrap:anywhere]">{placeName(s.name, s.nameAr)}</div>
+            <div className="text-muted-foreground">{placeName(s.area, s.areaAr)}</div>
+            <div className="mt-0.5 text-muted-foreground [text-wrap:pretty]">{why(s)}</div>
+            {s.learned && <div className="mt-1 flex items-start gap-1.5 text-foreground/80" data-testid={`plan-learned-${s.id}`}><Sparkles className="mt-1 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" /><span>{s.learned}</span></div>}
+          </li>)}</ul>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button type="button" className={`${used && !inUse ? quiet : primary} max-sm:w-full`} onClick={() => {
+              onUse(plan, result); setUsed(plan.id);
+              // The note under the button says what happened; bring it up above the pick bar.
+              window.requestAnimationFrame(() => document.querySelector(`[data-testid="plan-${plan.id}-used"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+            }} aria-pressed={inUse} data-testid={`button-use-${plan.id}`}>
+              {inUse ? <><Check size={16} aria-hidden /> {t('Plan in use')}</> : t('Use this plan')}
+            </button>
+            {inUse && <span className="text-[14px] text-emerald-700 dark:text-emerald-400" role="status" data-testid={`plan-${plan.id}-used`}>{t('Screens, dates and hours are picked. Press Next.')}</span>}
+          </div>
+        </div>;
+      })}
     </div>}
   </section>;
 }
@@ -225,6 +279,8 @@ export function SendAdPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState<Stored<Submission> | null>(null);
+  // The total the brand saw before sending, kept for the confirmation: the bill after approval is for this amount.
+  const [sentTotal, setSentTotal] = useState<{ amount: number; currency?: string } | null>(null);
   const [step, setStep] = useState(0);
   const [price, setPrice] = useState<Quote | null>(null);
   const [priceProblem, setPriceProblem] = useState('');
@@ -292,10 +348,32 @@ export function SendAdPage() {
   const filterKey = JSON.stringify(filters);
   useEffect(() => { setShowAll(false); }, [filterKey]);
   const filterCtx = useMemo(() => ({ busy: freeOn.busy, packages: packageMap }), [freeOn.busy, packageMap]);
+  // The booking's country: the picked screens' country once there is a pick. Until then the country chosen in the filter (or by a plan).
+  const countryOf = (id: string) => (screens.data ?? []).find((s) => s.id === id)?.country ?? 'AE';
+  const fixedCountry = picked.length && screens.data ? countryOf(picked[0]!) : undefined;
+  const listCountry = fixedCountry || country;
   const shown = useMemo(() => {
     const byId = new Map((screens.data ?? []).map((s) => [s.id, s]));
-    return applyFilters(filterItems, filters, filterCtx).map((item) => byId.get(item.id)!);
-  }, [screens.data, filterItems, filters, filterCtx]);
+    return applyFilters(filterItems, filters, filterCtx).map((item) => byId.get(item.id)!).filter((s) => !fixedCountry || (s.country ?? 'AE') === fixedCountry);
+  }, [screens.data, filterItems, filters, filterCtx, fixedCountry]);
+  // A pick made elsewhere (a link, a refused ad being fixed) shows its country in the filter too.
+  useEffect(() => { if (fixedCountry && filters.country !== fixedCountry) setFilters((f) => ({ ...f, country: fixedCountry })); }, [fixedCountry]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Changing the country while screens are picked asks first, because the picks are in the old country.
+  const [pendingCountry, setPendingCountry] = useState<string | null>(null);
+  const onFilters: typeof setFilters = (next) => {
+    const wanted = typeof next === 'function' ? next(filters) : next;
+    if (fixedCountry && wanted.country !== fixedCountry) { setPendingCountry(wanted.country); setFilters({ ...wanted, country: fixedCountry, city: filters.city, area: filters.area }); return; }
+    setFilters(wanted);
+  };
+  // Audience chips count only the screens a tap would add: the booking's country, or with none yet the country most of the group is in.
+  const packageView = useMemo(() => (packages.data ?? []).map((p) => {
+    const ids = p.screens.filter((id) => (screens.data ?? []).some((s) => s.id === id));
+    const counts = new Map<string, number>();
+    for (const id of ids) { const c = countryOf(id); counts.set(c, (counts.get(c) ?? 0) + 1); }
+    const target = listCountry || [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    return { ...p, screens: ids.filter((id) => countryOf(id) === target) };
+  }).filter((p) => p.screens.length > 0), [packages.data, screens.data, listCountry]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownCountries = new Set(shown.map((s) => s.country ?? 'AE'));
   // Dates picked in the filter become the booking's dates, so the screens shown are free when the ad plays.
   useEffect(() => {
     if (!filters.from || !filters.to || filters.to < filters.from) return;
@@ -304,7 +382,14 @@ export function SendAdPage() {
     setTo(localInput(new Date(`${filters.to}T23:59`)));
   }, [filters.from, filters.to]);
   const screenCountry = new Map((screens.data ?? []).map((s) => [s.id, s.country ?? 'AE']));
-  const toggle = (id: string) => setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
+  // One country per booking: the first pick fixes it, and a screen in another country can't be added.
+  const toggle = (id: string) => {
+    if (picked.includes(id)) { setPicked(picked.filter((x) => x !== id)); return; }
+    const here = screenCountry.get(id);
+    if (fixedCountry && here !== fixedCountry) return;
+    if (!picked.length && here && country !== here) setFilters((f) => ({ ...f, country: here }));
+    setPicked([...picked, id]);
+  };
   // A booking is for one country. Adding a group of screens keeps to the country already picked or chosen in the filter;
   // with neither, it takes the country most of the group is in and shows that country in the filter.
   const addScreens = (ids: string[]) => {
@@ -321,8 +406,10 @@ export function SendAdPage() {
     return next;
   };
 
+  // A finished plan fixes the country, so the list, counts and audience chips below follow it (the country chip changes it).
+  const onPlanned = (result: PlanResult) => { if (!picked.length && result.plans.length && country !== result.ask.country) setCountry(result.ask.country); };
   const usePlan = (plan: CampaignPlan, result: PlanResult) => {
-    setCountry(result.ask.country);
+    setCountry(result.ask.country); setPendingCountry(null);
     setPicked(plan.screens.map((s) => s.id));
     setFrom(localInput(new Date(plan.quote.from))); setTo(localInput(new Date(plan.quote.to)));
     setHours(result.ask.hours ?? { start: '', end: '' });
@@ -375,6 +462,7 @@ export function SendAdPage() {
         versions: versions.length ? versions : undefined,
       });
       setSent(result);
+      setSentTotal(price ? { amount: price.totalAed, currency: price.currency } : null);
       setFile(null); setPicked([]); setCopy(''); setLandingUrl(''); setMade([]); setFits({}); setFixing(null); setFixNote('');
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t('The ad could not be sent'));
@@ -427,7 +515,7 @@ export function SendAdPage() {
   const pickedPrinted = pickedScreens.filter((s) => isPrinted(s.details));
   if (sent) return <Page testId="send-ad" title={t('Sent for approval')}>
     <section className={`${card} space-y-3`} data-testid="send-ad-done">
-      <div className="text-[13px]">
+      <div className="text-[14px]">
           <div className={`font-semibold ${verdictTone[sent.data.check.verdict]}`}>{tf('Sent. Content check: {verdict}', { verdict: t(verdictText[sent.data.check.verdict]) })}</div>
           <p className="mt-1 text-muted-foreground">{sent.data.check.summary}</p>
           {(sent.data.check.fit ?? []).some((f) => f.level === 'fix') && <p className="mt-1 text-amber-700 dark:text-amber-400" data-testid="sent-fit">{sent.data.check.fit!.filter((f) => f.level === 'fix').map((f) => f.title).join('. ')}. {t('The reviewer sees these too.')}</p>}
@@ -435,15 +523,19 @@ export function SendAdPage() {
       {sent.status === 'signoff' && <p className="rounded-lg bg-amber-500/10 p-3 text-[13px] text-amber-700 dark:text-amber-300" data-testid="sent-signoff">
         <b>{t("Waiting for your team's sign-off")}.</b> {tf('Your workflows ask for a sign-off first. The screens are held until {date}, and the regulator sees the ad once it is signed off.', { date: when(sent.data.signoff?.expiresAt ?? sent.data.validFrom) })} <Link href="/workflows" className="font-semibold underline">{t('Open Workflows')}</Link>
       </p>}
-      <ol className="space-y-1.5 text-[13px]">
+      {sentTotal && <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-y border-border py-3 text-[14px]" data-testid="sent-total">
+        <span className="text-muted-foreground">{t('To pay once approved, with fee and VAT')}</span>
+        <b className="whitespace-nowrap text-[18px]">{aed(sentTotal.amount, sentTotal.currency)}</b>
+      </div>}
+      <ol className="space-y-2 text-[14px]">
         <li><b>1.</b> {t('Government review, usually within a day.')}</li>
-        <li><b>2.</b> {t('Pay the invoice before the start.')}</li>
+        <li><b>2.</b> {t('Once approved, the bill shows under Bills. Pay it before the start.')} <Link href="/billing" className="font-semibold text-primary underline-offset-2 hover:underline" data-testid="link-sent-bills">{t('Open Bills')}</Link></li>
         <li><b>3.</b> {t('It plays once paid. Refused means nothing to pay.')}</li>
         {sent.data.links?.length ? <li><b>4.</b> {t("Each screen has its own QR code. Scans show under Results once it's approved.")}</li> : null}
       </ol>
       <div className="flex flex-wrap gap-2 pt-1">
-        <Link href="/campaigns" className={primary} data-testid="button-see-ads">{t('See your ads')}</Link>
-        <button type="button" className={quiet} onClick={() => { setSent(null); setStep(0); }}>{t('Book more screens')}</button>
+        <Link href="/campaigns" className={`${primary} max-sm:flex-1`} data-testid="button-see-ads">{t('See your ads')}</Link>
+        <button type="button" className={`${quiet} max-sm:flex-1`} onClick={() => { setSent(null); setSentTotal(null); setStep(0); }} data-testid="button-book-more">{t('Book more screens')}</button>
       </div>
       <GetHelpLink topic="approval" refId={sent.id} label="Questions about this ad? Get help" />
     </section>
@@ -473,12 +565,13 @@ export function SendAdPage() {
           <button type="button" className="min-h-[44px] rounded-full bg-foreground px-4 py-1.5 text-[14px] font-semibold text-background" onClick={() => { setStep(1); window.scrollTo({ top: 0 }); }} data-testid="button-carried-next">{t('Choose dates')}</button>
         </div> : null;
       })()}
-      <AiPlanner onUse={usePlan} />
-      <section className={`${card} sf-in-card space-y-3`}>
+      <AiPlanner onUse={usePlan} onPlanned={onPlanned} />
+      <hr className="border-border sm:hidden" aria-hidden />
+      <section className={`${card} ${flatOnPhone} sf-in-card space-y-3`} data-testid="pick-yourself">
         <div className="flex items-center justify-between"><div className="text-[17px] font-semibold tracking-[-.02em]">{t('Or pick screens yourself')}</div><span className="text-[14px] text-muted-foreground" data-testid="picked-count">{tf('Picked: {n}', { n: picked.length })}</span></div>
-        {(packages.data ?? []).length > 0 && <div data-testid="audience-packages">
+        {packageView.length > 0 && <div data-testid="audience-packages">
           <span className={label}>{t('Or reach an audience')}</span>
-          <div className="flex flex-wrap gap-1.5">{packages.data!.map((p) => <button key={p.id} type="button" title={`${t(p.description)}. ${tf('{n} screens in {areas}', { n: p.screens.length, areas: placeList(p.areas.map((area) => placeName(area))) })}`}
+          <div className="flex flex-wrap gap-1.5">{packageView.map((p) => <button key={p.id} type="button" title={`${t(p.description)}. ${tf('{n} screens in {areas}', { n: p.screens.length, areas: placeList(p.areas.map((area) => placeName(area))) })}`}
             className={`min-h-[44px] rounded-full border px-3.5 py-2 text-[14px] font-medium ${p.screens.every((id) => picked.includes(id)) ? 'border-primary bg-primary/10 text-primary' : 'border-border hover:border-primary/40'}`}
             onClick={() => {
               const next = addScreens(p.screens);
@@ -489,11 +582,24 @@ export function SendAdPage() {
             {t(p.name)} · {p.screens.length}</button>)}</div>
           <p className="mt-1 text-[13px] text-muted-foreground">{t('Tap one to add its screens.')}</p>
         </div>}
-        {screens.data && screens.data.length > 0 && <ScreenFilters items={filterItems} state={filters} onChange={setFilters} resultCount={shown.length}
-          features={{ price: true, free: 'today', dates: 'check' }} packages={packages.data ?? []} nearWords={NEAR_WORDS} datesNote={freeOn.note}
+        {screens.data && screens.data.length > 0 && <ScreenFilters items={filterItems} state={filters} onChange={onFilters} resultCount={shown.length}
+          features={{ price: true, free: 'today', dates: 'check' }} packages={packageView} nearWords={NEAR_WORDS} datesNote={freeOn.note}
           freeDays={{ load: freeDays, scope: 'brand', screens: calendarIds }}
           searchPlaceholder={t('Search a city, place or screen')} testIds={{ root: 'send-ad-filters', search: 'input-screen-search' }} />}
-        {countries.length > 1 && <p className="text-[13px] text-muted-foreground">{t('One country per booking.')}</p>}
+        {pendingCountry !== null && fixedCountry && <div role="alert" className="ox-fade rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-[14px]" data-testid="country-change">
+          <p><b className="font-semibold">{tf('You picked {screens} in {country}.', { screens: screensCounted(picked.length), country: t(countryName(fixedCountry as Country)) })}</b>{' '}
+            {pendingCountry ? tf('A booking is for one country, so showing {other} clears your picks.', { other: t(countryName(pendingCountry as Country)) }) : t('A booking is for one country, so only its screens show while they are picked.')}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className={primary} onClick={() => { setPicked([]); setFilters((f) => ({ ...f, country: pendingCountry, city: '', area: '', min: null, max: null })); setPendingCountry(null); }} data-testid="button-country-switch">
+              {pendingCountry ? tf('Clear picks and show {other}', { other: t(countryName(pendingCountry as Country)) }) : t('Clear picks and show every country')}</button>
+            <button type="button" className={quiet} onClick={() => setPendingCountry(null)} data-testid="button-country-keep">{tf('Keep {country}', { country: t(countryName(fixedCountry as Country)) })}</button>
+          </div>
+        </div>}
+        {fixedCountry ? pendingCountry === null && <div className="flex flex-wrap items-center gap-x-3 text-[14px] text-muted-foreground" data-testid="booking-country">
+          <span>{tf('Booking in {country}. One country per booking, so only its screens show.', { country: t(countryName(fixedCountry as Country)) })}</span>
+          {countries.length > 1 && <button type="button" className="inline-flex min-h-[44px] items-center font-semibold text-primary" onClick={() => setPendingCountry('')} data-testid="button-change-country">{t('Change country')}</button>}
+        </div>
+          : countries.length > 1 && !country && <p className="text-[14px] text-muted-foreground" data-testid="one-country-note">{t('One country per booking. Your first pick sets it.')}</p>}
         <Problem text={screens.error} onRetry={screens.refresh} />
         {!screens.data ? (screens.error ? null : <div className="sfl-picks" aria-hidden>{[0, 1, 2].map((i) => <CompactSkeleton key={i} />)}</div>)
           : shown.length === 0 ? (screens.data.length ? <NoResults items={filterItems} state={filters} onChange={setFilters} ctx={filterCtx} total={screens.data.length} /> : <p className="text-[14px] text-muted-foreground">{t('No screens open yet.')}</p>)
@@ -508,20 +614,19 @@ export function SendAdPage() {
                   {s.photos?.[0] ? <img src={apiUrl(s.photos[0])} alt={tf('Photo of {name}', { name: s.name })} loading="lazy" decoding="async" />
                     : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} label={tf('Preview of {name}', { name })} />}
                   {isPrinted(s.details) ? <span className="sfc-flag" data-testid={`printed-badge-${s.id}`}>{t('Printed billboard')}</span> : s.videoUrl ? <span className="sfc-flag"><Play size={10} fill="currentColor" className="inline" aria-hidden /> {t('Video')}</span> : null}
-                  <span className="sfc-tick" aria-hidden><CheckCircle2 size={16} /></span>
                 </span>
                 <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(s.id)} aria-label={tf('Pick the screen {name}', { name: s.name })} />
                 <span className="sfc-body">
                   <span className="sfc-name">{name}</span>
                   <span className="sfc-place">{placeList([placeName(s.area, s.areaAr), t(s.venue)])}</span>
                   <span className="sfc-facts">
-                    <span>{tf('About {n} people a day (estimate)', { n: views(s.dailyViews) })}</span>
+                    <span className="[text-wrap:pretty]">{keepTogether(tf('About {n} people a day (estimate)', { n: views(s.dailyViews) }))}</span>
                     {s.details?.widthM && s.details?.heightM ? <span><bdi>{`${s.details.widthM} m x ${s.details.heightM} m`}</bdi></span> : null}
                     {typeof free === 'number' && <b>{free ? tf('{free} of {total} slots free', { free, total: String(s.slots) }) : t('Full today')}</b>}
                   </span>
                   <span className="sfc-foot">
                     <span className="sfc-price">{aed(s.dailyAed, s.currency)} <small>{t('a day')}{isPrinted(s.details) && s.details.printAed ? ` + ${tf('{amount} for printing', { amount: aed(s.details.printAed, s.currency) })}` : ''}</small></span>
-                    <span className={`sfc-book sfc-pickword${on ? '' : ' is-quiet'}`} aria-hidden>{on ? <><Check size={14} /> {t('Picked')}</> : t('Pick')}</span>
+                    <span className={`sfc-book sfc-pickword${on ? '' : ' is-quiet'}`} aria-hidden>{on ? <><Check size={16} /> {t('Picked')}</> : <><Plus size={16} /> {t('Pick')}</>}</span>
                   </span>
                 </span>
               </label>
@@ -530,12 +635,14 @@ export function SendAdPage() {
         </ul>}
         <div className="flex flex-wrap items-center gap-4">
           {shown.length > 12 && !showAll && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary" onClick={() => setShowAll(true)}>{tf('Show all {n} screens', { n: shown.length })}</button>}
-          {shown.length > 0 && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary" onClick={() => addScreens(shown.map((s) => s.id))}>{t('Pick all shown')}</button>}
-          {picked.length > 0 && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] text-muted-foreground hover:text-foreground" onClick={() => setPicked([])}>{t('Clear picks')}</button>}
+          {shown.length > 0 && (shownCountries.size === 1
+            ? <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary" onClick={() => addScreens(shown.map((s) => s.id))} data-testid="button-pick-all">{tf('Pick all {n} shown', { n: shown.length })}</button>
+            : <span className="text-[14px] text-muted-foreground" data-testid="pick-all-note">{t('Choose a country to pick all shown.')}</span>)}
+          {picked.length > 0 && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] text-muted-foreground hover:text-foreground" onClick={() => { setPicked([]); setPendingCountry(null); }} data-testid="button-clear-picks">{t('Clear picks')}</button>}
         </div>
       </section>
     </>}
-    {step === 1 && <section className={`${card} ox-fade space-y-4`}>
+    {step === 1 && <section className={`${card} ${flatOnPhone} ox-fade space-y-4`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">{t('When should it play?')}</div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><span id={`${uid}-from`} className={label}>{t('From')}</span><input aria-labelledby={`${uid}-from`} type="datetime-local" className={field} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
@@ -543,7 +650,7 @@ export function SendAdPage() {
           {!anyPrinted && <><div><span id={`${uid}-daily-start`} className={label}>{t("Daily start (optional, screen's local time)")}</span><input aria-labelledby={`${uid}-daily-start`} type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
           <div><span id={`${uid}-daily-end`} className={label}>{t('Daily end')}</span><input aria-labelledby={`${uid}-daily-end`} type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div></>}
         </div>
-        <FreeDaysCalendar screens={picked} />
+        <FreeDaysCalendar screens={picked} start={from} />
         <ApprovalMeter country={bookingCountry} from={from} onUseStart={(iso) => {
           const length = new Date(to).getTime() - new Date(from).getTime();
           setFrom(localInput(new Date(iso)));
@@ -573,7 +680,7 @@ export function SendAdPage() {
         onSwap={(oldId, newId) => setPicked((now) => [...new Set(now.map((id) => (id === oldId ? newId : id)))])} />
       {outlook && <ForecastPanel outlook={outlook} />}
     </section>}
-    {step === 2 && <section className={`${card} ox-fade space-y-4`}>
+    {step === 2 && <section className={`${card} ${flatOnPhone} ox-fade space-y-4`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Add your ad')}</div>
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[14px] text-muted-foreground hover:border-primary/40">
           <Upload size={18} />
@@ -601,12 +708,12 @@ export function SendAdPage() {
         </div>
       <p className="text-[14px] text-muted-foreground">{t('We check it first. UAE and Saudi ads need Arabic text.')}</p>
     </section>}
-    {step === 3 && <section className={`${card} ox-fade space-y-3`}>
+    {step === 3 && <section className={`${card} ${flatOnPhone} ox-fade space-y-3`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Check and send')}</div>
-      <div className="grid gap-2 text-[13px] sm:grid-cols-2">
-        <div><span className="text-muted-foreground">{t('Ad:')} </span><b>{title}</b>{file ? ` (${file.name})` : fixing ? ` (${t('same file as before')})` : ''}</div>
-        <div><span className="text-muted-foreground">{t('Dates:')} </span>{tf('from {from} to {to}', { from: fmtDay(from), to: fmtDay(to) })}{hours.start && hours.end ? `, ${tf('{start} to {end} daily', { start: hours.start, end: hours.end })}` : ''}</div>
-        <div className="sm:col-span-2"><span className="text-muted-foreground">{t('Screens:')} </span>{pickedScreens.map((s) => `${placeName(s.name, s.nameAr)} (${placeName(s.area, s.areaAr)}${isPrinted(s.details) ? `, ${t('printed')}` : ''})`).join(', ')}</div>
+      <div className="grid gap-2 text-[14px] sm:grid-cols-2" data-testid="send-ad-summary">
+        <div><span className="text-muted-foreground">{t('Ad:')} </span><b><bdi>{title}</bdi></b>{file ? <> (<bdi>{file.name}</bdi>)</> : fixing ? ` (${t('same file as before')})` : ''}</div>
+        <div><span className="text-muted-foreground">{t('Dates:')} </span>{tf('from {from} to {to}', { from: fmtDay(from), to: fmtDay(to) })}{hours.start && hours.end ? `${listSep()}${tf('{start} to {end} daily', { start: hours.start, end: hours.end })}` : ''}</div>
+        <div className="sm:col-span-2"><span className="text-muted-foreground">{t('Screens:')} </span>{placeList(pickedScreens.map((s) => `${placeName(s.name, s.nameAr)} (${placeName(s.area, s.areaAr)}${isPrinted(s.details) ? `${listSep()}${t('printed')}` : ''})`))}</div>
         {landingUrl.trim() && <div className="sm:col-span-2"><span className="text-muted-foreground">{t('QR codes to:')} </span>{landingUrl.trim()}</div>}
         {made.length > 0 && <div className="sm:col-span-2" data-testid="send-ad-versions"><span className="text-muted-foreground">{t('Resized:')} </span>{made.map((v) => (v.screens.length === 1 ? tf('{size} version for 1 screen', { size: `${v.width}×${v.height}` }) : tf('{size} version for {n} screens', { size: `${v.width}×${v.height}`, n: v.screens.length }))).join(', ')}. {t('The reviewer approves each one.')}</div>}
       </div>
@@ -614,17 +721,23 @@ export function SendAdPage() {
       <Problem text={priceProblem} />
       <ApprovalMeter country={bookingCountry} from={from} />
       <AdCheckPanel check={adCheck} checking={checking} onRemove={(ids) => { setPicked(picked.filter((id) => !ids.includes(id))); setAdCheck(null); }} />
-        {price && <div className="rounded-lg border border-border p-3 text-[14px]" data-testid="send-ad-quote">
-          <div className="flex justify-between gap-3"><span className="text-muted-foreground">{tf('{days} of play on {screens}', { days: price.days === 1 ? t('1 day') : tf('{n} days', { n: price.days }), screens: price.lines.length === 1 ? t('1 screen') : tf('{n} screens', { n: price.lines.length }) })}{price.dayShare < 1 ? `, ${tf('{pct}% of each day', { pct: Math.round(price.dayShare * 100) })}` : ''}</span><span className="whitespace-nowrap">{aed(price.subtotalAed, price.currency)}</span></div>
-          {price.lines.some((l) => l.printAed) && <div className="flex justify-between text-muted-foreground"><span>{t('Includes printing and putting up')}</span><span>{aed(price.lines.reduce((sum, l) => sum + (l.printAed ?? 0), 0), price.currency)}</span></div>}
-          {price.serviceFeeAed > 0 && <div className="flex justify-between"><span className="text-muted-foreground">{tf('ORKIVA service fee {pct}', { pct: percentText(price.brandFeeRate) })}</span><span>{aed(price.serviceFeeAed, price.currency)}</span></div>}
-          <div className="flex justify-between"><span className="text-muted-foreground" data-testid="send-ad-vat">{t(vatLabel(price.vatRate))}{price.country && price.country !== 'AE' ? ` (${t(countryName(price.country))})` : ''}</span><span>{aed(price.vatAed, price.currency)}</span></div>
-          <div className="mt-1 flex justify-between border-t border-border pt-1 font-semibold"><span>{t('Total')}</span><span data-testid="send-ad-total">{aed(price.totalAed, price.currency)}</span></div>
-          {price.views > 0 && <div className="mt-1 flex justify-between text-muted-foreground" data-testid="send-ad-views"><span>{t('Expected views')}{price.lines.some((l) => l.audienceSource === 'estimate') ? ` ${t('(partly ORKIVA estimates)')}` : ''}</span><span>{outlook && outlook.views.high > outlook.views.low ? tf('Likely {low} to {high}', { low: views(outlook.views.low), high: views(outlook.views.high) }) : views(price.views)}{price.cpmAed !== null ? ` · ${tf('{amount} per 1000', { amount: aed(price.cpmAed, price.currency) })}` : ''}</span></div>}
-          <p className="mt-1 text-muted-foreground">{t('Slots held during review. Pay after approval, nothing if refused.')}</p>
+        {price && <div className="rounded-lg border border-border p-3 text-[14px] sm:p-4" data-testid="send-ad-quote">
+          <div className="flex justify-between gap-3"><span className="text-muted-foreground">{tf('{days} of play on {screens}', { days: daysCounted(price.days), screens: screensCounted(price.lines.length) })}{price.dayShare < 1 ? `${listSep()}${tf('{pct}% of each day', { pct: Math.round(price.dayShare * 100) })}` : ''}</span><span className="whitespace-nowrap">{aed(price.subtotalAed, price.currency)}</span></div>
+          {price.lines.some((l) => l.printAed) && <div className="flex justify-between gap-3 text-muted-foreground"><span>{t('Includes printing and putting up')}</span><span className="whitespace-nowrap">{aed(price.lines.reduce((sum, l) => sum + (l.printAed ?? 0), 0), price.currency)}</span></div>}
+          {price.serviceFeeAed > 0 && <div className="flex justify-between gap-3"><span className="text-muted-foreground">{tf('ORKIVA service fee {pct}', { pct: percentText(price.brandFeeRate) })}</span><span className="whitespace-nowrap">{aed(price.serviceFeeAed, price.currency)}</span></div>}
+          <div className="flex justify-between gap-3"><span className="text-muted-foreground" data-testid="send-ad-vat">{t(vatLabel(price.vatRate))}{price.country && price.country !== 'AE' ? ` (${t(countryName(price.country))})` : ''}</span><span className="whitespace-nowrap">{aed(price.vatAed, price.currency)}</span></div>
+          <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-border pt-2 font-semibold"><span>{t('Total, with fee and VAT')}</span><span className="whitespace-nowrap text-[16px]" data-testid="send-ad-total">{aed(price.totalAed, price.currency)}</span></div>
+          {price.views > 0 && <div className="mt-2 text-muted-foreground" data-testid="send-ad-views">
+            <div>{t('Expected views')}{price.lines.some((l) => l.audienceSource === 'estimate') ? ` ${t('(partly ORKIVA estimates)')}` : ''}</div>
+            <div className="text-foreground">{outlook && outlook.views.high > outlook.views.low ? tf('Likely {low} to {high}', { low: views(outlook.views.low), high: views(outlook.views.high) }) : views(price.views)}{(price.cpmAllInAed ?? price.cpmAed) !== null ? <> · <span className="whitespace-nowrap">{tf('{amount} per 1000 views, all in', { amount: aed((price.cpmAllInAed ?? price.cpmAed)!, price.currency) })}</span></> : null}</div>
+          </div>}
+          <p className="mt-2 text-muted-foreground">{t('Slots held during review. Pay after approval, nothing if refused.')}</p>
         </div>}
       <Problem text={error} />
-      <button className={`${primary} w-full py-3 text-[14px]`} disabled={busy || !price || blocked.length > 0 || !picked.length} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} {t('Send for approval')}</button>
+      <div className="flex items-center gap-2 pt-1">
+        <button type="button" className={quiet} onClick={() => goTo(2)} data-testid="button-review-back">{t('Back')}</button>
+        <button className={`${primary} min-w-0 flex-1 py-3 text-[15px]`} disabled={busy || !price || blocked.length > 0 || !picked.length} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} {t('Send for approval')}</button>
+      </div>
     </section>}
     {/* The bar follows the reader only once there is something to go on with, so at first it covers nothing. */}
     {/* The pick bar: once a screen is picked it stays at the bottom of the screen, above the phone's menu, with the count, the total when it's known and Next. */}
@@ -643,7 +756,6 @@ export function SendAdPage() {
         <button type="button" className={`${primary} shrink-0 px-5`} disabled={!canNext} onClick={() => goTo(step + 1)} data-testid="button-next-step">{t('Next')}</button>
       </div>;
     })()}
-    {step === 3 && <button type="button" className={quiet} onClick={() => goTo(2)}>{t('Back')}</button>}
   </Page>;
 }
 
@@ -653,22 +765,22 @@ function FitToScreens({ groups, made, fits, onChange, problem }: { groups: Shape
   return <div className="space-y-3 rounded-xl border border-border p-3" data-testid="fit-to-screens">
     <div>
       <div className="text-[15px] font-semibold">{t('Fit to each screen')}</div>
-      <p className="text-[13px] text-muted-foreground">{t('Some screens you picked are a different shape. We made a version for each shape here in your browser. Fit keeps your whole ad on a soft background; Crop fills the screen and trims the edges.')}</p>
+      <p className="text-[14px] text-muted-foreground sm:text-[13px]">{t('Some screens you picked are a different shape. We made a version for each shape here in your browser. Fit keeps your whole ad on a soft background; Crop fills the screen and trims the edges.')}</p>
     </div>
     <ul className="space-y-3">
       {groups.map((group) => {
         const mode = fits[group.key] ?? 'fill';
         const version = made.find((v) => v.key === group.key);
         const box = group.width >= group.height ? { width: 168, height: Math.round(168 * group.height / group.width) } : { width: Math.round(120 * group.width / group.height), height: 120 };
-        return <li key={group.key} className="flex flex-wrap items-center gap-3" data-testid={`fit-group-${group.key}`}>
+        return <li key={group.key} className="flex flex-col items-start gap-3 sm:flex-row sm:items-center" data-testid={`fit-group-${group.key}`}>
           <div className="flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted" style={{ width: box.width, height: box.height }}>
             {mode !== 'off' && version ? <img src={version.dataUrl} alt={tf('Your ad shaped for {shape} screens', { shape: t(shapeWord(group)).toLowerCase() })} className="h-full w-full object-contain" /> : <span className="px-2 text-center text-[12px] text-muted-foreground">{mode === 'off' ? t('Sent as it is') : '…'}</span>}
           </div>
-          <div className="min-w-0 flex-1 text-[13px]">
-            <div className="font-semibold">{t(shapeWord(group))}, {version && mode !== 'off' ? `${version.width}×${version.height}` : `${group.width}×${group.height}`}</div>
-            <div className="text-muted-foreground">{group.screens.slice(0, 3).map((s) => s.name).join(', ')}{group.screens.length > 3 ? ` ${tf('and {n} more', { n: group.screens.length - 3 })}` : ''}</div>
-            <div className="mt-1.5 inline-flex overflow-hidden rounded-full border border-border" role="radiogroup" aria-label={tf('How to fit {shape} screens', { shape: t(shapeWord(group)).toLowerCase() })}>
-              {modes.map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => onChange(group.key, value)} className={`px-3 py-1 text-[13px] font-medium ${mode === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`} data-testid={`fit-${group.key}-${value}`}>{t(text)}</button>)}
+          <div className="w-full min-w-0 flex-1 text-[14px] sm:w-auto sm:text-[13px]">
+            <div className="font-semibold">{t(shapeWord(group))}{listSep()}<bdi>{version && mode !== 'off' ? `${version.width}×${version.height}` : `${group.width}×${group.height}`}</bdi></div>
+            <div className="text-muted-foreground">{placeList(group.screens.slice(0, 3).map((s) => placeName(s.name, (s as { nameAr?: string | null }).nameAr)))}{group.screens.length > 3 ? ` ${tf('and {n} more', { n: group.screens.length - 3 })}` : ''}</div>
+            <div className="mt-2 flex w-full overflow-hidden rounded-full border border-border sm:inline-flex sm:w-auto" role="radiogroup" aria-label={tf('How to fit {shape} screens', { shape: t(shapeWord(group)).toLowerCase() })}>
+              {modes.map(([value, text]) => <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => onChange(group.key, value)} className={`inline-flex min-h-[44px] flex-1 items-center justify-center px-3 text-[14px] font-medium sm:min-h-[36px] sm:flex-none sm:text-[13px] ${mode === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`} data-testid={`fit-${group.key}-${value}`}>{t(text)}</button>)}
             </div>
           </div>
         </li>;
@@ -701,11 +813,11 @@ const levelTone: Record<FitFinding['level'], string> = { blocked: 'text-destruct
 const levelWord: Record<FitFinding['level'], string> = { blocked: 'Not accepted', fix: 'Fix before approval', tip: 'Tip' };
 
 /** One line per thing the check found, with the screens it applies to. */
-export function FitList({ findings, testId }: { findings: FitFinding[]; testId?: string }) {
+export function FitList({ findings, testId, flat }: { findings: FitFinding[]; testId?: string; /** Inside a panel that already has a frame: rows with lines between them, not boxes in a box. */ flat?: boolean }) {
   if (!findings.length) return null;
-  return <ul className="space-y-2 text-[14px] sm:text-[13px]" data-testid={testId}>
-    {findings.map((finding) => <li key={finding.id} className="rounded-lg border border-border p-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3"><b className="font-semibold">{finding.title}</b><span className={`text-[12px] font-semibold ${levelTone[finding.level]}`}>{t(levelWord[finding.level])}</span></div>
+  return <ul className={flat ? 'divide-y divide-foreground/10 border-t border-foreground/10 text-[14px]' : 'space-y-2 text-[14px] sm:text-[13px]'} data-testid={testId}>
+    {findings.map((finding) => <li key={finding.id} className={flat ? 'py-2.5 last:pb-0' : 'rounded-lg border border-border p-2.5'}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3"><b className="font-semibold">{finding.title}</b><span className={`text-[13px] font-semibold ${levelTone[finding.level]}`}>{t(levelWord[finding.level])}</span></div>
       <p className="mt-0.5 text-muted-foreground">{finding.detail}</p>
       <p className="mt-0.5 text-muted-foreground">{finding.screens.length === 1 ? placeName(finding.screens[0]!.name, finding.screens[0]!.nameAr) : `${tf('{n} screens: {names}', { n: finding.screens.length, names: placeList(finding.screens.slice(0, 4).map((s) => placeName(s.name, s.nameAr))) })}${finding.screens.length > 4 ? '…' : ''}`}{finding.matched?.length ? ` · "${finding.matched.join('", "')}"` : ''}</p>
     </li>)}
@@ -716,9 +828,9 @@ const pct = (share: number) => `${Math.round(share * 1000) / 10}%`;
 /** A permit's last day (yyyy-mm-dd) as people read it: 31 Dec 2027. */
 const permitDay = (value?: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? fmtDate(`${value}T12:00:00Z`, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }, 'en-GB') : value ?? '');
 const shortDay = (date: string) => fmtDate(`${date}T12:00:00Z`, { weekday: 'short', day: 'numeric', timeZone: 'UTC' }, 'en-GB');
-const kg = (value: number) => (value >= 1000 ? `${(value / 1000).toLocaleString('en-US', { maximumFractionDigits: 2 })} t` : `${value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 2 : 0 })} kg`);
-const grams = (value: number) => `${value.toLocaleString('en-US', { maximumFractionDigits: value < 100 ? 1 : 0 })} g`;
-const kwh = (value: number) => `${value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 2 : 0 })} kWh`;
+const kg = (value: number) => (value >= 1000 ? `${(value / 1000).toLocaleString('en-US', { maximumFractionDigits: 2 })} ${t('tonnes')}` : `${value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 2 : 0 })} ${t('kg')}`);
+const grams = (value: number) => `${value.toLocaleString('en-US', { maximumFractionDigits: value < 100 ? 1 : 0 })} ${t('g')}`;
+const kwh = (value: number) => `${value.toLocaleString('en-US', { maximumFractionDigits: value < 10 ? 2 : 0 })} ${t('kWh')}`;
 const sourceText = { counter: "from a people counter the owner fitted", owner: "the owner's own figure", estimate: 'ORKIVA estimate from the type of venue' } as const;
 
 /** What a brand can expect before booking: views per day, the likely range, and its share of each screen's time. */
@@ -730,9 +842,9 @@ function ForecastPanel({ outlook }: { outlook: Forecast }) {
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <div><div className="text-[13px] text-muted-foreground">{t('Estimated views')}</div>
         <div className="text-[22px] font-semibold tracking-[-.02em]" data-testid="forecast-expected">{views(v.expected)}</div></div>
-      <div className="text-end text-[13px] text-muted-foreground" data-testid="forecast-range">{tf('Likely {low} to {high}', { low: views(v.low), high: views(v.high) })}{outlook.cpmAed !== null ? <><br />{tf('{amount} per 1000 views', { amount: aed(outlook.cpmAed, outlook.currency) })}</> : null}</div>
+      <div className="text-end text-[14px] text-muted-foreground max-sm:w-full max-sm:text-start" data-testid="forecast-range">{tf('Likely {low} to {high}', { low: views(v.low), high: views(v.high) })}{(outlook.cpmAllInAed ?? outlook.cpmAed) !== null ? <><br />{tf('{amount} per 1000 views, all in', { amount: aed((outlook.cpmAllInAed ?? outlook.cpmAed)!, outlook.currency) })}</> : null}</div>
     </div>
-    <p className="text-[12px] text-muted-foreground" data-testid="forecast-estimate-note">{t('Estimates, not measured. ORKIVA does not count the people who see a screen: these figures come from the type of venue and its usual busy hours, or from the owner.')}</p>
+    <p className="text-[13px] text-muted-foreground" data-testid="forecast-estimate-note">{t('Estimates, not measured. ORKIVA does not count the people who see a screen: these figures come from the type of venue and its usual busy hours, or from the owner.')}</p>
     {v.ifNoMoreBook > v.expected && <p className="text-[13px] text-emerald-600 dark:text-emerald-400" data-testid="forecast-upside">{tf('Up to {n} if no other brand books the free slots.', { n: views(v.ifNoMoreBook) })}</p>}
     {daily.length > 1 && <div>
       <div className="flex h-16 items-end gap-[2px]" role="img" aria-label={t('Expected views each day')} data-testid="forecast-days">
@@ -743,7 +855,7 @@ function ForecastPanel({ outlook }: { outlook: Forecast }) {
     {outlook.busiestHours && <p className="text-[13px] text-muted-foreground" data-testid="forecast-busiest">{t('Usually busiest hours on your screens (estimate):')} <b className="text-foreground">{`${outlook.busiestHours.start}–${outlook.busiestHours.end}`}</b>, {t('screen local time.')}</p>}
     <ul className="divide-y divide-border" data-testid="forecast-screens">
       {rows.map((row) => <li key={row.id} className="py-2 first:pt-0">
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-semibold">{placeName(row.name, row.nameAr)}<span className="font-normal text-muted-foreground">, {placeName(row.area, row.areaAr)}</span></span><span className="text-[13px]">{tf('{n} views a day', { n: views(row.viewsPerDay) })}</span></div>
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2"><span className="font-semibold">{placeName(row.name, row.nameAr)}<span className="font-normal text-muted-foreground">{listSep()}{placeName(row.area, row.areaAr)}</span></span><span className="shrink-0 text-[14px]">{tf('{n} views a day', { n: views(row.viewsPerDay) })}</span></div>
         <div className="mt-1 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: pct(row.share) }} /></div><span className="shrink-0 whitespace-nowrap text-end text-[12px] text-muted-foreground" data-testid={`forecast-share-${row.id}`}>{tf('{pct} of screen time', { pct: pct(row.share) })}</span></div>
         <div className="mt-1 text-[12px] text-muted-foreground">{row.format === 'printed' ? t('Your poster is the only ad on this board.') : <>{row.playsPerDay !== null ? tf('About {n} plays a day', { n: row.playsPerDay.toLocaleString() }) : t('Plays in rotation')}. {row.otherAds === 0 ? tf('The screen takes turns between {slots} ads, and no other brand has booked these dates yet.', { slots: row.slots }) : row.otherAds === 1 ? tf('The screen takes turns between {slots} ads, and 1 other brand has booked these dates.', { slots: row.slots }) : tf('The screen takes turns between {slots} ads, and {n} other brands have booked these dates.', { slots: row.slots, n: row.otherAds })}</>} {tf('Views: {source}.', { source: t(sourceText[row.source]) })}</div>
       </li>)}
@@ -751,9 +863,9 @@ function ForecastPanel({ outlook }: { outlook: Forecast }) {
     {outlook.carbon.kWh > 0 && <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-muted/60 px-3 py-2" data-testid="forecast-carbon">
       <span><span className="text-muted-foreground">{t('Estimated footprint:')} </span><b>{kg(outlook.carbon.kgCo2e)} CO₂e</b><span className="text-muted-foreground"> {tf('from {kwh} of power', { kwh: kwh(outlook.carbon.kWh) })}</span></span>
       {outlook.carbon.gramsPerThousandViews !== null && <span className="text-[13px] text-muted-foreground">{tf('{amount} per 1000 views', { amount: grams(outlook.carbon.gramsPerThousandViews) })}</span>}
-      <span className="w-full text-[12px] text-muted-foreground">{tf("Your share of the screens' power, at {rate} kg CO₂e per kWh", { rate: outlook.carbon.gridKgPerKwh })}{outlook.carbon.gridSource === 'default' ? `, ${t('the approximate grid average')}` : ''}.</span>
+      <span className="w-full text-[13px] text-muted-foreground">{tf("Your share of the screens' power, at {rate} kg CO₂e per kWh", { rate: outlook.carbon.gridKgPerKwh })}{outlook.carbon.gridSource === 'default' ? `${listSep()}${t('the approximate grid average')}` : ''}.</span>
     </div>}
-    {outlook.notes.length > 0 && <ul className="space-y-1 text-[12px] text-muted-foreground">{outlook.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
+    {outlook.notes.length > 0 && <ul className="space-y-1 text-[13px] text-muted-foreground">{outlook.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
   </div>;
 }
 
@@ -766,13 +878,13 @@ function AdCheckPanel({ check, checking, onRemove }: { check: AdCheck | null; ch
     <div className="flex items-start gap-2">
       {blocked.length ? <XCircle size={16} className="mt-0.5 shrink-0 text-destructive" /> : others.some((f) => f.level === 'fix') ? <AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" /> : <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600" />}
       <div className="min-w-0"><div className="font-semibold" data-testid="ad-check-summary">{check.summary}</div>
-        <p className="text-[13px] text-muted-foreground">{t("Checked on ORKIVA's own servers against each screen owner's rules, the screen's shape and slot length.")}{check.media?.width ? ` ${tf('Your file: {size}.', { size: `${check.media.width}×${check.media.height}${check.media.seconds ? `, ${tf('{n} sec', { n: check.media.seconds })}` : ''}` })}` : ''}</p></div>
+        <p className="text-[14px] text-muted-foreground">{t("Checked on ORKIVA's own servers against each screen owner's rules, the screen's shape and slot length.")}{check.media?.width ? ` ${tf('Your file: {size}.', { size: `${check.media.width}×${check.media.height}${check.media.seconds ? `, ${tf('{n} sec', { n: check.media.seconds })}` : ''}` })}` : ''}</p></div>
     </div>
     {blocked.length > 0 && <div className="space-y-2" data-testid="ad-check-blocked">
-      <ul className="space-y-1 text-[13px]">{blocked.map((screen) => <li key={screen.id}><b className="font-semibold">{placeName(screen.name)}</b>: {screen.reasons.join('; ')}.</li>)}</ul>
+      <ul className="space-y-1 text-[14px]">{blocked.map((screen) => <li key={screen.id}><b className="font-semibold">{placeName(screen.name)}</b>: {screen.reasons.join('; ')}.</li>)}</ul>
       <button type="button" className={quiet} onClick={() => onRemove(blocked.map((screen) => screen.id))} data-testid="button-remove-blocked">{blocked.length === 1 ? t('Remove this screen') : tf('Remove these {n} screens', { n: blocked.length })}</button>
     </div>}
-    <FitList findings={others} testId="ad-check-findings" />
+    <FitList findings={others} testId="ad-check-findings" flat />
   </div>;
 }
 

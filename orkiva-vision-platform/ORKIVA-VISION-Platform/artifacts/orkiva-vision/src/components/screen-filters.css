@@ -290,7 +290,7 @@ html.dark body > .sfl-float, .pg-site.is-dark > .sfl-float { background: #f2f1ee
   background: var(--sf-surface); color: var(--sf-ink); text-align: start; transition: border-color .15s, box-shadow .15s;
 }
 .sfc.is-active { border-color: var(--sf-pick); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sf-pick) 40%, transparent); }
-.sfc.is-picked { border-color: var(--sf-pick); background: color-mix(in srgb, var(--sf-pick) 6%, var(--sf-surface)); }
+.sfc.is-picked { border-color: var(--sf-pick); background: color-mix(in srgb, var(--sf-pick) 6%, var(--sf-surface)); box-shadow: inset 0 0 0 1px var(--sf-pick); }
 .sfc-media { position: relative; display: block; width: 96px; height: 100%; min-height: 96px; overflow: hidden; border-radius: 12px; background: #0b0f1f; }
 .sfc-media > :not(.sfc-flag):not(.sfc-tick) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sfc-flag { position: absolute; inset-inline-start: 6px; top: 6px; z-index: 1; padding: 3px 8px; border-radius: 999px; background: rgb(0 0 0 / .62); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.3; }
@@ -357,8 +357,9 @@ span.sfc-media { cursor: default; }
 .orkiva-portal .sf { --sf-bleed: 20px; }
 @media (min-width: 768px) { .orkiva-portal .sf { --sf-bleed: 40px; } }
 .sfl-col { min-width: 0; }
-.sf-in-card .sf { --sf-bleed: 20px; --sf-page: hsl(var(--card)); }
-@media (min-width: 640px) { .sf-in-card .sf { --sf-bleed: 24px; } }
+/* On a phone the Book screens list has no card around it (the page's own background); from 640px it sits in a card. */
+.sf-in-card .sf { --sf-bleed: 20px; }
+@media (min-width: 640px) { .sf-in-card .sf { --sf-bleed: 24px; --sf-page: hsl(var(--card)); } }
 .sfl-picks { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 @media (min-width: 1100px) { .sfl-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 label.sfc { cursor: pointer; }

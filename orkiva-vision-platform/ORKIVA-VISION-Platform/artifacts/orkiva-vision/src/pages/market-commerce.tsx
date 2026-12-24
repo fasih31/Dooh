@@ -720,9 +720,9 @@ export function BillingPage() {
       </div>
       <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Your bookings')}</h2>
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>{t('No bookings yet.')} <Link href="/market-map" className="font-semibold text-primary">{t('Pick screens on the map')}</Link>.</div> :
-        <BookingGroups list={bookings.data} render={(rows) => <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th><th className="p-3 text-end">{t('Before VAT')}</th></tr></thead><tbody>
+        <BookingGroups list={bookings.data} render={(rows) => <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th><th className="p-3 text-end">{t('Screen time, before fee and VAT')}</th></tr></thead><tbody>
           {rows.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.title}</td><td data-label={t('Dates')} className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td data-label={t('Screens')} className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
-            <td data-label={t('State')} className="p-3">{bookingState(b)}</td><td data-label={t('Before VAT')} className="p-3 text-end">{aed(b.data.subtotalAed, b.data.currency)}</td></tr>)}
+            <td data-label={t('State')} className="p-3">{bookingState(b)}</td><td data-label={t('Screen time, before fee and VAT')} className="p-3 text-end">{aed(b.data.subtotalAed, b.data.currency)}</td></tr>)}
         </tbody></table></div>} />}
     </>}
   </Page>;

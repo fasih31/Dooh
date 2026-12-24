@@ -343,6 +343,9 @@ test("screens show their audience, quotes show views and the price per 1000, and
   assert.equal(quote.lines[0]!.views, 56_000, "seven days of a fifth of 40,000");
   assert.equal(quote.views, 56_000);
   assert.equal(quote.cpmAed, 62.5);
+  // All in: the same AED 3,500 of screen time plus the fee and VAT, over the same 56,000 views, so it matches the total shown.
+  assert.equal(quote.cpmAllInAed, Math.round((quote.totalAed / 56) * 100) / 100);
+  assert.ok(quote.cpmAllInAed! > quote.cpmAed!, "the all-in figure includes the fee and VAT");
 
   // Priced per 1000 views: the daily price follows the audience and the slots.
   await assert.rejects(setListing(owner, s.id, { cpmAed: 5000 }), /per 1000 views/);
