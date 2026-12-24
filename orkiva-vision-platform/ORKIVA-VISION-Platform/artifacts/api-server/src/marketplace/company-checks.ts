@@ -165,7 +165,7 @@ async function autoChecks(organizationId: string, country: Country, number: stri
   const daysLeft = Math.round((Date.parse(`${expiresOn}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
   checks.push({
     name: "Expiry date", passed: daysLeft >= 0, blocking: true,
-    detail: daysLeft < 0 ? "The document has expired" : daysLeft === 0 ? "Still valid, but ends today" : daysLeft < 30 ? `Still valid, but ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}` : `Valid until ${expiresOn}`,
+    detail: daysLeft < 0 ? "The document has expired" : daysLeft === 0 ? "Still valid, but ends today" : daysLeft < 30 ? `Still valid, but ends in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}` : `Still valid until ${expiresOn}`,
   });
   if (read && read.source !== "none") {
     const shown = squash(read.text).includes(squash(number));

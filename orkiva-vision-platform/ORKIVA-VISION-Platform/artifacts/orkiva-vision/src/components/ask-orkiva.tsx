@@ -12,8 +12,9 @@ import { t } from '@/lib/site-lang';
 
 const examples: Record<Space, { en: string[]; ar: string[] }> = {
   brands: {
-    en: ['50 screens in Dubai Marina for two weeks, AED 40,000', 'Cheapest screens in Riyadh', 'Most seen screens near malls in Dubai'],
-    ar: ['أريد حملة في دبي مارينا لمدة أسبوعين', 'كيف كان أداء إعلاناتي؟'],
+    // Things people come here to do, not only screen searches: paying, results, finding screens.
+    en: ['Pay my bill', 'How are my ads doing?', 'Find screens near malls in Dubai', 'Plan a campaign in Riyadh, SAR 20,000'],
+    ar: ['دفع الفاتورة', 'كيف كان أداء إعلاناتي؟', 'شاشات قرب المولات في دبي', 'خطة حملة في الرياض بميزانية 20,000 ريال'],
   },
   owners: {
     en: ['How many of my screens are free tomorrow?', 'What should I charge at night?', 'One of my screens is offline'],
@@ -87,7 +88,7 @@ export function AskOrkiva({ open, onClose, space, rtl }: { open: boolean; onClos
         <p className="whitespace-pre-line text-[14px] leading-6" data-testid="ask-answer">{answer.answer}</p>
         <div className="flex flex-wrap gap-2">
           {answer.actions.map((action) => <button key={action.id} type="button" onClick={() => go(action.path)} className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-[14px] font-semibold text-primary-foreground" data-testid={`ask-action-${action.id}`}>
-            {action.label} <ArrowRight size={13} className={rtl ? 'rotate-180' : ''} />
+            {t(action.label)} <ArrowRight size={13} className={rtl ? 'rotate-180' : ''} />
           </button>)}
           <button type="button" onClick={() => go('/help')} className="min-h-[44px] rounded-lg border border-border px-3.5 py-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground">{rtl ? 'اسأل الدعم' : 'Ask support'}</button>
         </div>

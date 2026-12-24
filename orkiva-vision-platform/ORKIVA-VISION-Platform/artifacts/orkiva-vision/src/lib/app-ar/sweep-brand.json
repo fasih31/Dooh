@@ -1,0 +1,22 @@
+{
+  "The reviewer approved it after reading this.": "اعتمده المراجع بعد الاطلاع على ذلك.",
+  "screen price, before fee and VAT": "سعر الشاشة، قبل الرسوم وضريبة القيمة المضافة",
+  "{amount} in total, with fee and VAT": "{amount} إجمالًا، شاملًا الرسوم وضريبة القيمة المضافة",
+  "paid": "مدفوعة",
+  "Open the bill": "افتح الفاتورة",
+  "Nothing has played yet. Plays start once the bill is paid.": "لم يُعرض شيء بعد. يبدأ العرض بعد دفع الفاتورة.",
+  "Nothing has played yet.": "لم يُعرض شيء بعد.",
+  "Approved. Pay to start it.": "تمت الموافقة. ادفع ليبدأ العرض.",
+  "It plays only once paid, so pay by {date}.": "لا يُعرض إلا بعد الدفع، لذا ادفع قبل {date}.",
+  "Pay {amount}": "ادفع {amount}",
+  "Refused. Fix it and send it again.": "رُفض الإعلان. عدّله وأرسله مرة أخرى.",
+  "No invoice, so nothing to pay.": "لا توجد فاتورة، فلا شيء للدفع.",
+  "It is paid, so only our team can cancel and refund it.": "تم الدفع، لذا لا يلغيه ويعيد المبلغ إلا فريقنا.",
+  "Its first day has come, so only our team can cancel it.": "حلّ يومه الأول، لذا لا يلغيه إلا فريقنا.",
+  "Make a version of your ad sized for each screen you book.": "أنشئ نسخة من إعلانك بمقاس كل شاشة تحجزها.",
+  "For now, saved rules are cleared when ORKIVA is updated, so keep a copy of any rule you need.": "حاليًا، تُمسح القواعد المحفوظة عند تحديث ORKIVA، لذا احتفظ بنسخة من أي قاعدة تحتاجها.",
+  "You have the most workflows a company can have ({n}). Delete one to add another.": "لديك أقصى عدد من سير العمل المسموح به للشركة ({n}). احذف واحدًا لتضيف آخر.",
+  "1 approved ad starts once its bill is paid.": "إعلان معتمد واحد يبدأ بعد سداد فاتورته.",
+  "{n} approved ads start once their bills are paid.": "إعلانات معتمدة تبدأ بعد سداد فواتيرها: {n}.",
+  "The reviewer said:": "قال المراجع:"
+}

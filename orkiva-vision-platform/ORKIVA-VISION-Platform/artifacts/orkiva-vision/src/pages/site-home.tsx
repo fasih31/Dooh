@@ -170,13 +170,13 @@ function Stats({ sites }: { sites: HomeSite[] }) {
         [Building2, <CountUp value={sites.length} testId="home-stat-screens" />, countWord(sites.length, "screenOpenNow"), "violet"],
         [Building2, "1 day", "shortest booking", "teal"],
         cities > 1 ? [MapPin, <CountUp value={cities} testId="home-stat-cities" />, countWord(cities, "city"), "amber"] : [MapPin, "24/7", "emergency messages", "amber"],
-        [Wallet, `${siteCurrency} 0.00`, "to pay if refused", "pink"],
+        [Wallet, `${siteCurrency} 0`, "to pay if refused", "pink"],
       ]
     : [
         [Sparkles, "2 min", "to plan and price", "violet"],
         [Building2, "1 day", "shortest booking", "teal"],
         SITE_COUNTRY ? [MapPin, "24/7", "emergency messages", "amber"] : [MapPin, "3", "countries", "amber"],
-        [Wallet, `${siteCurrency} 0.00`, "to pay if refused", "pink"],
+        [Wallet, `${siteCurrency} 0`, "to pay if refused", "pink"],
       ];
   return (
     <div className="sx-wrap">

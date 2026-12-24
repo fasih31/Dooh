@@ -3,10 +3,11 @@ import { ApprovalAuthoritySetting } from '@/components/approval-authority-settin
 import { CountriesLinkCard } from '@/pages/countries-admin';
 import { citiesOf, useCountries } from '@/lib/countries';
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { countText } from '@/lib/site-count';
 import { Link, useLocation } from 'wouter';
 import {
   adminOverview, aed, currentBookings, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
-  requestPayout, saveListing, saveScreenNames, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, invoiceNumber, shortInvoiceId, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
+  myCompanyCheck, requestPayout, saveListing, saveScreenNames, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, invoiceNumber, shortInvoiceId, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
@@ -228,6 +229,14 @@ function ArabicNamesEditor({ row, onSaved }: { row: ListingRow; onSaved: () => v
   </details>;
 }
 
+/** Whether the screen's player is connected, in the same words as Screen health, so the list and Home agree. */
+const PLAYER_ONLINE_MS = 90_000;
+function Connected({ row }: { row: ListingRow }) {
+  if (row.listing?.details?.format === 'printed' || row.lastSeenAt === undefined) return null;
+  if (row.lastSeenAt && Date.now() - Date.parse(row.lastSeenAt) < PLAYER_ONLINE_MS) return <div className="text-emerald-600" data-testid={`listing-online-${row.screenId}`}>{t('Player connected')}</div>;
+  return <Link href="/screen-health" className="inline-flex min-h-[44px] items-center font-semibold text-destructive underline-offset-2 hover:underline sm:min-h-0" data-testid={`listing-offline-${row.screenId}`}>{row.lastSeenAt ? t('Player offline, see Screen health') : t('Player not connected yet, see how')}</Link>;
+}
+
 function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
   const current = row.listing;
   const [dailyAed, setDaily] = useState(String(current?.dailyAed ?? ''));
@@ -285,6 +294,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       <div className="text-[14px] text-muted-foreground sm:text-end">
         <div className={row.permitStatus === 'valid' ? 'text-emerald-600' : 'font-semibold text-amber-600'}>{permitWords[row.permitStatus] ? t(permitWords[row.permitStatus]) : tf('Permit: {status}', { status: row.permitStatus })}</div>
         <div>{tf('{n} booked right now', { n: row.bookedNow })}</div>
+        <Connected row={row} />
         {!current && <div className="font-semibold text-amber-600">{t("Not listed yet, brands can't book it")}</div>}
       </div>
     </div>
@@ -653,6 +663,12 @@ function TaxDetailsForm() {
   </details>;
 }
 
+/** Bills to pay first (overdue at the top), then the rest as they came. */
+function billsInOrder<B extends { status: string; overdue?: boolean }>(rows: B[]): B[] {
+  const rank = (row: B) => (row.status === 'due' ? (row.overdue ? 0 : 1) : 2);
+  return rows.map((row, index) => ({ row, index })).sort((a, b) => rank(a.row) - rank(b.row) || a.index - b.index).map(({ row }) => row);
+}
+
 export function BillingPage() {
   const invoiceData = useLoad(() => listInvoices());
   const invoices = { ...invoiceData, data: invoiceData.data?.invoices ?? null };
@@ -677,6 +693,12 @@ export function BillingPage() {
     } catch (error) { setProblem(errorText(error)); } finally { setPaying(''); }
   };
   const due = (invoices.data ?? []).filter((i) => i.status === 'due');
+  const loaded = Boolean(invoices.data);
+  // "Pay now" on Home and on an ad's page opens /billing#invoice-<id>: show that bill once the list is in.
+  useEffect(() => {
+    if (!loaded || !/^#invoice-[\w-]+$/.test(window.location.hash)) return;
+    window.setTimeout(() => document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'start' }), 60);
+  }, [loaded]);
   // With nothing to pay, the total still shows in the currency the person's bills are in.
   const billCurrency = (invoices.data ?? []).find((i) => i.data.currency)?.data.currency;
 
@@ -693,13 +715,14 @@ export function BillingPage() {
       </div>
       <div className="space-y-3">
         {invoices.data.length === 0 && <div className={card}>{t('No invoices yet.')}</div>}
-        {invoices.data.map((row) => <div key={row.id} className={card}>
+        {billsInOrder(invoices.data).map((row) => <div key={row.id} id={`invoice-${row.id}`} className={`${card} scroll-mt-24`} data-testid={`invoice-${row.id}`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0"><b className="text-[15px]">{row.data.title}</b><div className="text-[14px] font-medium text-foreground/80" data-testid={`invoice-number-${row.id}`}>{tf('Invoice {number}', { number: invoiceNumber(row) })}</div><div className="text-[14px] text-muted-foreground">{`${day(row.data.from)} – ${day(row.data.to)}`}</div></div>
             <InvoiceState row={row} />
           </div>
           <table className="mt-3 w-full text-[14px]"><tbody>
-            {row.data.lines.map((line) => <tr key={line.screenId} className="border-t border-border"><td className="py-1.5">{placeName(line.screenName, line.screenNameAr)}<span className="text-muted-foreground"> · {placeName(line.area, line.areaAr)}</span><span className="block text-muted-foreground sm:hidden">{tf('{n} days × {price}', { n: line.days, price: aed(line.dailyAed, row.data.currency) })}</span></td><td className="hidden whitespace-nowrap py-1.5 ps-2 text-end sm:table-cell">{tf('{n} days × {price}', { n: line.days, price: aed(line.dailyAed, row.data.currency) })}</td><td className="whitespace-nowrap py-1.5 ps-2 text-end font-semibold"><span>{aed(line.amountAed, row.data.currency)}</span></td></tr>)}
+            {/* Two cells on every width (the days and daily price sit under the screen name), so each amount lines up with the fee, VAT and total below it. */}
+            {row.data.lines.map((line) => <tr key={line.screenId} className="border-t border-border"><td colSpan={2} className="py-1.5">{placeName(line.screenName, line.screenNameAr)}<span className="text-muted-foreground"> · {placeName(line.area, line.areaAr)}</span><span className="block text-muted-foreground">{countText(line.days, 'day')} × {aed(line.dailyAed, row.data.currency)}</span></td><td className="whitespace-nowrap py-1.5 ps-3 text-end align-top font-semibold"><span>{aed(line.amountAed, row.data.currency)}</span></td></tr>)}
             {(row.data.serviceFeeAed ?? 0) > 0 && <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{row.data.brandFeeRate !== undefined ? tf('ORKIVA service fee {rate}', { rate: percentText(row.data.brandFeeRate) }) : t('ORKIVA service fee')}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end"><span>{aed(row.data.serviceFeeAed ?? 0, row.data.currency)}</span></td></tr>}
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{t(vatLabel(row.data.vatRate))}{row.data.country && row.data.country !== 'AE' ? ` (${t(countryName(row.data.country))})` : ''}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end"><span>{aed(row.data.vatAed, row.data.currency)}</span></td></tr>
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end font-semibold">{t('Total')}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end text-[14px] font-semibold"><span>{aed(row.data.totalAed, row.data.currency)}</span></td></tr>
@@ -729,11 +752,16 @@ export function BillingPage() {
 }
 
 /** Current and coming bookings in view; finished ones behind one tap. */
+const FIRST_BOOKINGS = 8;
 function BookingGroups<B extends { id: string; status: string; data: { from: string; to: string } }>({ list, render }: { list: B[]; render: (rows: B[]) => ReactNode }) {
   const { now, past } = splitBookings(list);
+  // A long list shows the next few first; the rest are one press away, so the page doesn't run for screens.
+  const [all, setAll] = useState(false);
+  const shown = all ? now : now.slice(0, FIRST_BOOKINGS);
   return <div className="space-y-3">
     {now.length > 0 && <p className="text-[14px] font-semibold text-muted-foreground" data-testid="current-bookings-count">{tf('Running now or coming up ({n})', { n: now.length })}</p>}
-    {now.length ? render(now) : <div className={card}>{t('Nothing booked right now or coming up.')}</div>}
+    {now.length ? render(shown) : <div className={card}>{t('Nothing booked right now or coming up.')}</div>}
+    {now.length > FIRST_BOOKINGS && <button type="button" className={quiet} aria-expanded={all} onClick={() => setAll(!all)} data-testid="button-more-bookings">{all ? t('Show fewer') : tf('Show all {n}', { n: now.length })}</button>}
     {past.length > 0 && <details className="group" data-testid="past-bookings">
       <summary className={`${quiet} cursor-pointer list-none`}>{past.some((b) => b.status === 'released') ? tf('Finished or released bookings ({n})', { n: past.length }) : tf('Finished bookings ({n})', { n: past.length })}</summary>
       <div className="mt-3">{render(past)}</div>
@@ -747,6 +775,9 @@ export function EarningsPage() {
   const uid = useId();
   const data = useLoad(() => ownerEarnings());
   const bookings = useLoad(() => listBookings().then((r) => r.bookings));
+  // Payouts wait for the company check when ORKIVA asks for one, so the button says so instead of failing on a press.
+  const companyCheck = useLoad(() => myCompanyCheck().catch(() => null));
+  const payoutBlocked = Boolean(companyCheck.data?.required && companyCheck.data.status !== 'verified');
   const [amount, setAmount] = useState('');
   const [picked, setPicked] = useState('');
   const [busy, setBusy] = useState(false);
@@ -779,14 +810,16 @@ export function EarningsPage() {
         <Stat name={t('Ready to pay out')} value={aed(totals.availableAed, currency)} tone={totals.availableAed > 0 ? 'good' : undefined} />
       </div>
       {/* The company check only matters for payouts, so it sits beside the payout box instead of above the figures. */}
-      <CompanyCheckCard />
+      <CompanyCheckCard onChanged={companyCheck.refresh} />
       <div className={card}>
         <b id={`${uid}-payout`} className="text-[14px]">{t('Ask for a payout')}</b>
         <p className="mt-1 text-[14px] text-muted-foreground">{t('Leave the amount empty to ask for everything that is ready.')}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <input aria-labelledby={`${uid}-payout`} className={`${field} sm:max-w-[220px]`} inputMode="decimal" placeholder={aed(totals.availableAed, currency)} value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <button className={primary} disabled={busy || totals.availableAed <= 0} onClick={ask}>{busy ? t('Sending…') : t('Ask for payout')}</button>
+          <button className={primary} disabled={busy || totals.availableAed <= 0 || payoutBlocked} onClick={ask} data-testid="button-ask-payout">{busy ? t('Sending…') : t('Ask for payout')}</button>
         </div>
+        {payoutBlocked && <p className="mt-2 text-[14px] text-muted-foreground" data-testid="payout-needs-check">{companyCheck.data?.status === 'waiting' ? t('Payouts open once the ORKIVA team has checked your company.') : t('Verify your company above first. Payouts open once the ORKIVA team has checked it.')}</p>}
+        {!payoutBlocked && totals.availableAed <= 0 && <p className="mt-2 text-[14px] text-muted-foreground">{t('Nothing is ready to pay out yet. Money is ready once a brand has paid.')}</p>}
         {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
         {/* Shown beside the button, so the reason a payout can't go is where the person is looking. */}
         {problem && <div className="mt-3"><Problem text={problem} /></div>}
@@ -1109,7 +1142,6 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
                 <Stat name={t('Paid by brands')} value={aed(tot.paidAed)} />
                 <Stat name={t('Platform fees')} value={aed(tot.feesAed)} hint={tf('{owners} from owners ({ownerPercent}%), {brands} from brands ({brandPercent}%)', { owners: aed(tot.ownerFeesAed), ownerPercent: tot.ownerPercent, brands: aed(tot.brandFeesAed), brandPercent: tot.brandPercent })} tone="good" />
                 <Stat name={t('Government share')} value={aed(tot.governmentShareAed ?? 0)} hint={tf('{n}% of UAE fees goes to the regulator. ORKIVA keeps {amount}.', { n: tot.governmentPercent?.AE ?? 0, amount: aed(tot.orkivaNetAed ?? tot.feesAed) })} />
-                <Stat name={t('Payouts to send')} value={`${tot.payoutsRequested} · ${aed(tot.payoutsRequestedAed)}`} tone={tot.payoutsRequested ? 'warn' : undefined} />
               </> : <>
                 <Stat name={t('Owed by brands')} value={aed(o.due, cur)} />
                 <Stat name={t('Paid by brands')} value={aed(o.paid, cur)} />
@@ -1128,8 +1160,8 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
 
         {/* What waits on the team, each opening its own page in the admin menu. */}
         <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Waiting on the team')}</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="admin-waiting">
-          <AdminShortcut id="payouts" href="/admin/money" name={t('Payouts to send')} value={waiting.length} tone={waiting.length ? 'warn' : undefined} />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="admin-waiting">
+          <AdminShortcut id="payouts" href="/admin/money" name={t('Payouts to send')} value={waiting.length} hint={tot.payoutsRequested ? aed(tot.payoutsRequestedAed) : undefined} tone={waiting.length ? 'warn' : undefined} />
           <AdminShortcut id="invoices" href="/admin/money" name={t('Unpaid invoices')} value={unpaid.length} tone={tot.invoicesOverdue ? 'bad' : unpaid.length ? 'warn' : undefined} />
           <AdminShortcut id="checks" href="/admin/company-checks" name={t('Company checks waiting')} value={checksWaiting ?? '—'} tone={checksWaiting ? 'warn' : undefined} />
           <AdminShortcut id="customers" href="/admin/customers" name={t('Customers needing attention')} value={crm ? tf('{n} of {total}', { n: crm.needingAttention, total: crm.customers }) : '—'} tone={crm?.needingAttention ? 'warn' : undefined} />
@@ -1140,11 +1172,13 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
 }
 
 /** One tile on the admin dashboard that opens the page behind it. */
-function AdminShortcut({ id, href, name, value, tone }: { id: string; href: string; name: string; value: ReactNode; tone?: 'bad' | 'warn' }) {
+function AdminShortcut({ id, href, name, value, tone, hint }: { id: string; href: string; name: string; value: ReactNode; tone?: 'bad' | 'warn'; hint?: string }) {
   const color = tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-amber-600 dark:text-amber-400' : '';
-  return <Link href={href} className={`${card} block transition hover:bg-muted/50`} data-testid={`admin-shortcut-${id}`}>
-    <div className="text-[13px] text-muted-foreground">{name}</div>
-    <div className={`mt-1 text-[22px] font-semibold tracking-[-.02em] tabular-nums ${color}`}>{value}</div>
+  // Two to a row on a phone, with the same height and the count on the same line, so the tiles read as one set.
+  return <Link href={href} className={`${card} flex h-full flex-col p-4 transition hover:bg-muted/50`} data-testid={`admin-shortcut-${id}`}>
+    <div className="text-[13px] leading-5 text-muted-foreground">{name}</div>
+    <div className={`mt-auto pt-2 text-[22px] font-semibold tracking-[-.02em] tabular-nums ${color}`}>{value}</div>
+    {hint && <div className="text-[13px] text-muted-foreground">{hint}</div>}
   </Link>;
 }
 
@@ -1287,7 +1321,7 @@ function CommissionPanel({ organizations, onSaved, prefill }: { organizations: A
           <td className="py-2 text-end"><button type="button" className="text-[13px] font-semibold text-primary" disabled={busy === d.organizationId} onClick={() => void run(d.organizationId, () => removeCommissionDeal(d.kind, d.organizationId), tf('{name} is back on the standard rate.', { name: d.name }))}>{t('Use standard rate')}</button></td>
         </tr>)}
       </tbody></table></div>}
-      <form id="commission-deal-form" className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_2fr_auto] sm:items-end" onSubmit={saveDeal}>
+      <form id="commission-deal-form" className="mt-3 grid gap-3 sm:grid-cols-[2fr_minmax(10rem,1fr)_2fr_auto] sm:items-end" onSubmit={saveDeal}>
         <label><span className={label}>{t('Company')}</span><select className={field} value={deal.organizationId} onChange={(e) => setDeal({ ...deal, organizationId: e.target.value })} data-testid="select-deal-company">
           <option value="">{t('Pick a company')}</option>
           {organizations.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.kind === 'owner' ? t('screen owner') : t('brand')})</option>)}

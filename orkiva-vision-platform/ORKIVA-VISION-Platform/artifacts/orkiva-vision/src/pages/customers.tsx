@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
-import { AlertTriangle, ArrowDownUp, ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
+import { AlertTriangle, ArrowDownUp, ChevronLeft, ChevronRight, Download, Search, SlidersHorizontal } from 'lucide-react';
 import {
   addCustomerNote, crmDashboard, customerProfile, downloadCustomersCsv, listCustomers, updateCustomer,
   type ActivityItem, type AttentionReason, type CustomerProfile, type CustomerRow, type CustomerType, type ListFilters,
@@ -52,7 +52,7 @@ const SORT_LABEL: Record<string, string> = { name: 'Name', createdAt: 'Customer 
 
 const word = (map: Record<string, string>, key: string | null | undefined) => (key ? t(map[key] ?? key) : '—');
 const day = (iso: string | null | undefined) => (iso ? fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB') : '—');
-/** Booking value per currency; with none yet it is zero in the customer's own currency ("AED 0.00"), not a dash. */
+/** Booking value per currency; with none yet it is zero in the customer's own currency ("AED 0"), not a dash. */
 const money = (value: Record<string, number>, currency = 'AED') => {
   const parts = Object.entries(value).filter(([, amount]) => amount > 0).map(([code, amount]) => aed(amount, code));
   return parts.length ? parts.join(' + ') : aed(0, currency);
@@ -91,11 +91,12 @@ function NoList({ kind }: { kind: 'brand' | 'agency' }) {
 // ------------------------------------------------------------------ dashboard
 
 /** Counts by one thing (type, stage, status, country), each opening the list filtered to it. */
-function Breakdown({ title, counts, words, filter, base, testId }: { title: string; counts: Record<string, number>; words: (key: string) => string; filter: string; base: string; testId: string }) {
+function Breakdown({ title, counts, words, filter, base, testId, note }: { title: string; counts: Record<string, number>; words: (key: string) => string; filter: string; base: string; testId: string; note?: string }) {
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const top = Math.max(1, ...rows.map(([, n]) => n));
   return <section className={card} data-testid={testId}>
     <h2 className="text-[15px] font-semibold">{title}</h2>
+    {note && <p className="mt-1 text-[13px] text-muted-foreground">{note}</p>}
     {rows.length === 0 ? <p className="mt-2 text-[14px] text-muted-foreground">{t('Nothing yet.')}</p> : <ul className="mt-3 space-y-2">
       {rows.map(([key, n]) => <li key={key}>
         <Link href={`${base}/list?${filter}=${encodeURIComponent(key)}`} className="group block min-h-[44px] rounded-md px-1 py-1.5 hover:bg-muted/60">
@@ -107,10 +108,12 @@ function Breakdown({ title, counts, words, filter, base, testId }: { title: stri
   </section>;
 }
 
-function ActivityList({ items, base, showName }: { items: ActivityItem[]; base: string; showName: boolean }) {
+function ActivityList({ items, base, showName, first }: { items: ActivityItem[]; base: string; showName: boolean; /** Show this many, with the rest one press away. */ first?: number }) {
+  const [all, setAll] = useState(false);
   if (items.length === 0) return <p className="text-[14px] text-muted-foreground">{t('Nothing yet.')}</p>;
-  return <ol className="space-y-3">
-    {items.map((item, index) => <li key={`${item.at}-${item.kind}-${index}`} className="flex gap-3 text-[14px]">
+  const shown = first && !all ? items.slice(0, first) : items;
+  return <><ol className="space-y-3">
+    {shown.map((item, index) => <li key={`${item.at}-${item.kind}-${index}`} className="flex gap-3 text-[14px]">
       <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary/60" aria-hidden />
       <div className="min-w-0">
         <div>
@@ -122,7 +125,9 @@ function ActivityList({ items, base, showName }: { items: ActivityItem[]; base: 
         <div className="text-[13px] text-muted-foreground">{when(item.at)}{item.by ? ` · ${item.by}` : ''}</div>
       </div>
     </li>)}
-  </ol>;
+  </ol>
+  {first && items.length > first && <button type="button" className={`${quiet} mt-3`} aria-expanded={all} onClick={() => setAll(!all)} data-testid="button-more-activity">{all ? t('Show fewer') : tf('Show all {n}', { n: items.length })}</button>}
+  </>;
 }
 
 export function CustomersDashboardPage() {
@@ -140,7 +145,7 @@ export function CustomersDashboardPage() {
         <Stat name={t('Customers')} value={d.totals.customers} />
         <Stat name={t('New this month')} value={d.totals.newThisMonth} tone={d.totals.newThisMonth ? 'good' : undefined} />
         <Stat name={t('Need attention')} value={d.totals.needingAttention} tone={d.totals.needingAttention ? 'warn' : undefined} />
-        <Stat name={t('Bookings')} value={d.totals.bookings} />
+        <Stat name={t('Bookings')} value={d.totals.bookings} hint={t('All time, any state')} />
         <Stat name={team ? t('Paid by brands') : t('Booked on your screens')} value={money(d.value)} />
         <Stat name={t('Bills past due')} value={d.totals.overdue} tone={d.totals.overdue ? 'bad' : undefined} />
         {team && <Stat name={t('Open support requests')} value={d.totals.openTickets} tone={d.totals.openTickets ? 'warn' : undefined} />}
@@ -155,7 +160,8 @@ export function CustomersDashboardPage() {
         {team && <Breakdown title={t('By type')} counts={d.byType} words={(k) => word(TYPE_LABEL, k)} filter="type" base={base} testId="customers-by-type" />}
         <Breakdown title={t('By stage')} counts={d.byStage} words={(k) => word(STAGE_LABEL, k)} filter="stage" base={base} testId="customers-by-stage" />
         <Breakdown title={t('By status')} counts={d.byStatus} words={(k) => word(STATUS_LABEL, k)} filter="status" base={base} testId="customers-by-status" />
-        <Breakdown title={t('By country')} counts={d.byCountry} words={countryWord} filter="country" base={base} testId="customers-by-country" />
+        <Breakdown title={t('By country')} counts={d.byCountry} words={countryWord} filter="country" base={base} testId="customers-by-country"
+          note={Object.values(d.byCountry).reduce((a, b) => a + b, 0) > d.totals.customers ? t('A company that works in two countries is counted in each.') : undefined} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -171,7 +177,7 @@ export function CustomersDashboardPage() {
         </section>
         <section className={card} data-testid="customers-recent">
           <h2 className="mb-3 text-[15px] font-semibold">{t('Recent activity')}</h2>
-          <ActivityList items={d.recent} base={base} showName />
+          <ActivityList items={d.recent} base={base} showName first={5} />
         </section>
       </div>
     </>}
@@ -203,6 +209,8 @@ export function CustomersListPage() {
   const data = useLoad(() => (noList ? Promise.resolve(null) : listCustomers({ ...filters, pageSize: 25 })), [search, noList]);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  // On a phone the six filters and the sort wait behind one button, so the list starts on the first screen.
+  const [showFilters, setShowFilters] = useState(false);
 
   // Every filter is kept in the address, so a filtered list can be shared or opened again.
   const set = (changes: Partial<Record<FilterKey, string | number | undefined>>) => {
@@ -233,6 +241,7 @@ export function CustomersListPage() {
     </select>
   </label>;
   const anyFilter = FILTER_KEYS.some((key) => key !== 'sort' && key !== 'dir' && key !== 'page' && (filters as Record<string, unknown>)[key]);
+  const filtersOn = (['type', 'status', 'country', 'stage', 'tag', 'attention'] as const).filter((key) => (filters as Record<string, unknown>)[key]).length;
 
   return <Page testId="customers-list" title={team ? t('All companies') : t('Your customers')}
     intro={team ? t('Search and filter every onboarded company. Open one to see its people, deals, bookings and notes.') : t('Search and filter the brands that booked your screens. Open one to see its bookings and your notes.')}>
@@ -246,7 +255,13 @@ export function CustomersListPage() {
         </div>
         <button className={primary}>{t('Search')}</button>
       </form>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="flex flex-wrap items-center gap-2 md:hidden">
+        <button type="button" className={quiet} aria-expanded={showFilters} aria-controls="customer-filters" onClick={() => setShowFilters(!showFilters)} data-testid="button-show-filters">
+          <SlidersHorizontal size={14} aria-hidden /> {filtersOn ? tf('Filters and sort ({n} on)', { n: filtersOn }) : t('Filters and sort')}
+        </button>
+        {anyFilter && <button type="button" className={quiet} onClick={() => navigate(`${base}/list`, { replace: true })}>{t('Clear filters')}</button>}
+      </div>
+      <div id="customer-filters" className={`${showFilters ? 'grid' : 'hidden'} gap-3 sm:grid-cols-2 md:grid lg:grid-cols-3`}>
         {select('type', t('Type'), (facets?.types ?? []).map((k) => [k, word(TYPE_LABEL, k)]))}
         {select('status', t('Status'), (facets?.statuses ?? []).map((k) => [k, word(STATUS_LABEL, k)]))}
         {select('country', t('Country'), [...COUNTRIES.map((c) => [c.code, t(c.name)] as [string, string]), ['unknown', t('Not known')]])}
@@ -254,7 +269,7 @@ export function CustomersListPage() {
         {select('tag', t('Tag'), (facets?.tags ?? []).map((k) => [k, k]))}
         {select('attention', t('Needs attention'), [['any', t('Any reason')], ...Object.entries(ATTENTION_LABEL).filter(([k]) => team || k === 'inactive' || k === 'unpaid').map(([k, v]) => [k, t(v)] as [string, string])])}
       </div>
-      <div className="flex flex-wrap items-end gap-2">
+      <div className={`${showFilters ? 'flex' : 'hidden'} flex-wrap items-end gap-2 md:flex`}>
         <label className="block"><span className={label}>{t('Sort by')}</span>
           <select className={field} value={filters.sort ?? 'name'} onChange={(e) => set({ sort: e.target.value })} data-testid="filter-sort">
             {Object.entries(SORT_LABEL).filter(([k]) => team || k !== 'type').map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
@@ -263,7 +278,7 @@ export function CustomersListPage() {
         <button type="button" className={quiet} onClick={() => set({ dir: filters.dir === 'desc' ? undefined : 'desc' })} data-testid="button-sort-direction">
           <ArrowDownUp size={14} aria-hidden /> {filters.dir === 'desc' ? t('Highest or newest first') : t('Lowest or oldest first')}
         </button>
-        {anyFilter && <button type="button" className={quiet} onClick={() => navigate(`${base}/list`, { replace: true })}>{t('Clear filters')}</button>}
+        {anyFilter && <button type="button" className={`${quiet} max-md:hidden`} onClick={() => navigate(`${base}/list`, { replace: true })}>{t('Clear filters')}</button>}
         <button type="button" className={`${quiet} ms-auto`} disabled={busy} onClick={() => void exportCsv()} data-testid="button-customers-csv">
           <Download size={14} aria-hidden /> {busy ? t('Preparing…') : t('Download CSV')}
         </button>
@@ -280,11 +295,11 @@ export function CustomersListPage() {
               <th className="p-3 text-start font-medium">{t('Stage')}</th>
               <th className="p-3 text-start font-medium">{t('Country')}</th>
               <th className="p-3 text-end font-medium">{t('Bookings')}</th>
-              <th className="p-3 text-end font-medium">{t('Booking value')}</th>
+              <th className="p-3 text-end font-medium">{valueLabel(team)}</th>
               <th className="p-3 text-start font-medium">{t('Last activity')}</th>
               <th className="p-3 text-start font-medium">{t('Tags')}</th>
             </tr></thead>
-            <tbody>{list.rows.map((row) => <CustomerLine key={row.id} row={row} base={base} />)}</tbody>
+            <tbody>{list.rows.map((row) => <CustomerLine key={row.id} row={row} base={base} team={team} />)}</tbody>
           </table>
         </div>}
       {list.pages > 1 && <nav className="flex items-center justify-between gap-2" aria-label={t('Pages')}>
@@ -296,7 +311,10 @@ export function CustomersListPage() {
   </Page>;
 }
 
-function CustomerLine({ row, base }: { row: CustomerRow; base: string }) {
+/** What the money column adds up: paid invoices for the team, confirmed bookings on a screen owner's screens. */
+const valueLabel = (team: boolean) => (team ? t('Paid so far') : t('Confirmed value'));
+
+function CustomerLine({ row, base, team }: { row: CustomerRow; base: string; team: boolean }) {
   return <tr className="border-t border-border align-top" data-testid={`customer-row-${row.id}`}>
     <td className="p-3"><span className="block">
       <Link href={`${base}/${encodeURIComponent(row.id)}`} className="inline-flex min-h-[44px] items-center font-semibold text-primary hover:underline md:min-h-0">{row.name}</Link>
@@ -306,9 +324,9 @@ function CustomerLine({ row, base }: { row: CustomerRow; base: string }) {
     <td data-label={t('Stage')} className="p-3"><Pill tone={stageTone(row.stage)}>{word(STAGE_LABEL, row.stage)}</Pill></td>
     <td data-label={t('Country')} className="p-3">{row.countries.length ? row.countries.map(countryWord).join(', ') : t('None yet')}</td>
     <td data-label={t('Bookings')} className="p-3 text-end tabular-nums">{row.bookings}</td>
-    <td data-label={t('Booking value')} className="whitespace-nowrap p-3 text-end tabular-nums">{money(row.value, currencyOfCountry(row.countries[0]))}</td>
+    <td data-label={valueLabel(team)} className="whitespace-nowrap p-3 text-end tabular-nums">{money(row.value, currencyOfCountry(row.countries[0]))}</td>
     <td data-label={t('Last activity')} className="whitespace-nowrap p-3">{day(row.lastActivityAt)}</td>
-    <td data-label={t('Tags')} className="p-3">{row.tags.length ? <div className="flex flex-wrap gap-1">{row.tags.map((tag) => <Pill key={tag}>{tag}</Pill>)}</div> : '—'}</td>
+    <td data-label={t('Tags')} data-empty={row.tags.length ? undefined : 'true'} className="p-3">{row.tags.length ? <div className="flex flex-wrap gap-1">{row.tags.map((tag) => <Pill key={tag}>{tag}</Pill>)}</div> : '—'}</td>
   </tr>;
 }
 

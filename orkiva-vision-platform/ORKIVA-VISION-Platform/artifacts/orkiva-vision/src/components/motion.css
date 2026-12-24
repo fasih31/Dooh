@@ -136,7 +136,8 @@
 .ox-skeleton { min-height: 360px; border-radius: 16px; background: linear-gradient(100deg, #f1f0ee 30%, #fafaf9 50%, #f1f0ee 70%); background-size: 300% 100%; animation: ox-shimmer 1.4s linear infinite; }
 @keyframes ox-shimmer { to { background-position: -300% 0; } }
 .ox-signin-note { margin-top: 28px; color: #6b6b6b; font-size: 14px; text-align: center; }
-.ox-signin-note a { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; color: var(--sx-ink, #111); font-weight: 600; }
+.ox-signin-note a { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 6px; color: var(--sx-ink, #111); font-weight: 600; }
+.ox-signin-note.is-top { margin: 4px 0 12px; text-align: start; }
 
 /* map view */
 .ox-map-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; margin-top: 28px; }

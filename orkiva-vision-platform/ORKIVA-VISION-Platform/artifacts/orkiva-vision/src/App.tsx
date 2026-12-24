@@ -1945,7 +1945,7 @@ function ActivityPage() {
     <div className="mx-auto max-w-[1100px]">
       <PageIntro
         title={t("Activity")}
-        description={t("What happened, when, and how sure we are.")}
+        description={t("What happened on ORKIVA, and when.")}
       />
       {/* The filters only help once there is something to filter. */}
       {items.length > 0 && <div className="mb-5 flex items-center gap-2 overflow-x-auto">
@@ -2000,7 +2000,7 @@ function ActivityPage() {
             data-testid="empty-activity"
             className="py-10 text-center text-[14px] text-muted-foreground"
           >
-            {t("Nothing here yet for this filter.")}
+            {items.length ? t("Nothing here yet for this filter.") : t("Nothing recorded yet. Bookings, ad checks and screen events show here as they happen.")}
           </div>
         )}
       </section>

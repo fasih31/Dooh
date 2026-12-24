@@ -9,6 +9,7 @@ import { t, tf } from '@/lib/site-lang';
 import { fmtDateTime } from '@/lib/dates';
 import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
 import { countryNameOf } from '@/lib/countries';
+import { isReviewOff, ReviewOffNotice } from '@/components/review-off';
 
 /**
  * Screen governance console. The regulator approves ads for screens, signs
@@ -51,7 +52,11 @@ export function RegulatorConsole() {
   const titles = useMemo(() => new Map((overview?.approvals ?? []).map((a) => [a.tid, a.claims.title])), [overview]);
   const screenNames = useMemo(() => new Map((overview?.screens ?? []).map((s) => [s.id, placeName(s.name, s.nameAr)])), [overview]);
 
-  if (!overview) return <div className="mx-auto max-w-[1180px] p-6 text-[12px] text-muted-foreground">{error || t('Loading…')}</div>;
+  if (!overview && isReviewOff(error)) return <div className="mx-auto max-w-[1040px] space-y-6" data-testid="regulator-console">
+    <h1 className="pt-2 text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.1] tracking-[-.02em]">{t('Live view')}</h1>
+    <ReviewOffNotice />
+  </div>;
+  if (!overview) return <div className="mx-auto max-w-[1180px] p-6 text-[14px] text-muted-foreground" role={error ? 'alert' : 'status'}>{error || t('Loading…')}</div>;
   const { viewer } = overview;
   const canRegister = viewer.canApprove || viewer.role.includes('Publisher') || viewer.role.includes('Media Owner') || viewer.role.includes('Venue');
   // Screen owners reach this page from "Permits and player" in their menu, so the heading says the same.
@@ -67,14 +72,14 @@ export function RegulatorConsole() {
       </p>
       <div className="mt-4 flex flex-wrap gap-2 text-[12px]">
         <span className="rounded-full border border-border px-2.5 py-1">{viewer.organizationName ? tf('Signed in for {office}', { office: viewer.organizationName }) : tf('Signed in as {role}', { role: t(viewer.role) })}</span>
-        <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1" title={t('Each approval carries this stamp, so anyone can check it came from here and was not changed.')}><KeyRound size={11} />{tf('Approvals are signed. Stamp {kid}', { kid: overview.signingKey.kid })}</span>
+        <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1" title={`${t('Each approval carries this stamp, so anyone can check it came from here and was not changed.')} ${tf('Stamp {kid}', { kid: overview.signingKey.kid })}`}><KeyRound size={11} aria-hidden />{t('Approvals are digitally signed')}</span>
         {overview.signingKey.temporary && <span className="rounded-full border border-amber-500/50 px-2.5 py-1 text-amber-700 dark:text-amber-300">{t('Temporary key: approvals stop verifying when the server restarts')}</span>}
       </div>
     </header>
     {error && <p className="text-[13px] text-destructive">{error}</p>}
 
     {viewer.canApprove && <TodayPanel />}
-    <ScreensPanel screens={overview.screens} titles={titles} />
+    <ScreensPanel screens={overview.screens} titles={titles} showOwner={!ownerView} />
     {/* What is live and on record comes first; the two forms wait behind a button so the oversight stays in view. */}
     <ApprovalsPanel approvals={overview.approvals} screenNames={screenNames} canPull={viewer.canApprove} onDone={refresh} />
     <LedgerPanel entries={ledger} titles={titles} screenNames={screenNames} canVerify={viewer.seesAllScreens} />
@@ -163,7 +168,16 @@ function PermitGap({ status }: { status: ScreenView['permitStatus'] }) {
   return <span className="font-semibold text-destructive">{status === 'expired' ? t('Expired') : status === 'refused' ? t('Refused') : t('None')}</span>;
 }
 
-function ScreensPanel({ screens, titles }: { screens: ScreenView[]; titles: Map<string, string> }) {
+/** Connection, in words and colour that match Screen health: a screen that never connected needs fixing. */
+function Connection({ screen }: { screen: ScreenView }) {
+  if (screen.liveConnection) return <span className="text-emerald-600">● {t('Live link')}</span>;
+  if (screen.online) return <span className="text-emerald-600">● {t('Online')}</span>;
+  return screen.lastSeenAt
+    ? <span className="text-amber-700 dark:text-amber-400">○ {tf('Offline, last seen {when}', { when: when(screen.lastSeenAt) })}</span>
+    : <span className="font-medium text-destructive">○ {t('Never connected')}</span>;
+}
+
+function ScreensPanel({ screens, titles, showOwner }: { screens: ScreenView[]; titles: Map<string, string>; showOwner: boolean }) {
   return <section className={card}>
     <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><Monitor size={15} className="text-primary" />{tf('Screens ({n})', { n: screens.length })}</div>
     {screens.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">{t('No screens registered yet.')}</p> : <>
@@ -171,24 +185,25 @@ function ScreensPanel({ screens, titles }: { screens: ScreenView[]; titles: Map<
       <div className="font-semibold">{placeName(screen.name, screen.nameAr)}</div>
       <div className="text-[13px] text-muted-foreground">{placeLine([screen.area, screen.areaAr], [screen.venue, screen.venueAr])}</div>
       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[13px]">
-        <dt className="text-muted-foreground">{t('Owner')}</dt><dd className="min-w-0 break-words">{screen.ownerOrganizationName}</dd>
+        {showOwner && <><dt className="text-muted-foreground">{t('Owner')}</dt><dd className="min-w-0 break-words">{screen.ownerOrganizationName}</dd></>}
         <dt className="text-muted-foreground">{t('Permit')}</dt><dd className="min-w-0 break-words">{screen.permitStatus === 'valid' ? <>{screen.permitRef} <span className="text-muted-foreground">{t('to')} {ymd(screen.permitExpiresOn)}</span></> : <PermitGap status={screen.permitStatus} />}</dd>
-        <dt className="text-muted-foreground">{t('Status')}</dt><dd className="min-w-0">{screen.liveConnection ? <span className="text-emerald-600">● {t('Live link')}</span> : screen.online ? <span className="text-emerald-600">● {t('Online')}</span> : <span className="text-muted-foreground">○ {screen.lastSeenAt ? tf('Last seen {when}', { when: when(screen.lastSeenAt) }) : t('Never connected')}</span>}{screen.lastReport?.canVerify === false && <div className="font-semibold text-destructive">{t('Cannot check approvals')}</div>}</dd>
+        <dt className="text-muted-foreground">{t('Status')}</dt><dd className="min-w-0"><Connection screen={screen} />{screen.lastReport?.canVerify === false && <div className="font-semibold text-destructive">{t('Cannot check approvals')}</div>}</dd>
         <dt className="text-muted-foreground">{t('Approved ads')}</dt><dd>{screen.activeApprovals}</dd>
-        <dt className="text-muted-foreground">{t('Playing now')}</dt><dd className="min-w-0 break-words">{screen.online && screen.lastReport?.playingTid ? titles.get(screen.lastReport.playingTid) ?? screen.lastReport.playingTid : '—'}</dd>
+        {/* An offline screen plays nothing, so the line shows only while it is connected. */}
+        {screen.online && <><dt className="text-muted-foreground">{t('Playing now')}</dt><dd className="min-w-0 break-words">{screen.lastReport?.playingTid ? titles.get(screen.lastReport.playingTid) ?? t('An approved ad') : t('Nothing playing')}</dd></>}
       </dl>
     </li>)}</ul>
     <div className="mt-3 hidden overflow-x-auto md:block">
       <table className="w-full min-w-[640px] text-start text-[13px] [&_th]:text-start">
-        <thead className="text-[13px] text-muted-foreground"><tr><th className="py-1.5 pe-3">{t('Screen')}</th><th className="pe-3">{t('Owner')}</th><th className="pe-3">{t('Permit')}</th><th className="pe-3">{t('Status')}</th><th className="pe-3">{t('Approved ads')}</th><th>{t('Playing now')}</th></tr></thead>
+        <thead className="text-[13px] text-muted-foreground"><tr><th className="py-1.5 pe-3">{t('Screen')}</th>{showOwner && <th className="pe-3">{t('Owner')}</th>}<th className="pe-3">{t('Permit')}</th><th className="pe-3">{t('Status')}</th><th className="pe-3">{t('Approved ads')}</th><th>{t('Playing now')}</th></tr></thead>
         <tbody>{screens.map((screen) => <tr key={screen.id} className="border-t border-border" data-testid={`screen-row-${screen.id}`}>
           <td className="py-2 pe-3"><div className="font-semibold">{placeName(screen.name, screen.nameAr)}</div><div className="text-[13px] text-muted-foreground">{placeLine([screen.area, screen.areaAr], [screen.venue, screen.venueAr])} · <span dir="ltr" data-no-translate className="font-mono text-[12px]">{screen.id}</span></div></td>
-          <td className="pe-3">{screen.ownerOrganizationName}</td>
+          {showOwner && <td className="pe-3">{screen.ownerOrganizationName}</td>}
           <td className="pe-3">{screen.permitStatus === 'valid' ? <span>{screen.permitRef}<br /><span className="text-[13px] text-muted-foreground">{t('to')} {ymd(screen.permitExpiresOn)}</span></span> : <PermitGap status={screen.permitStatus} />}</td>
-          <td className="pe-3">{screen.liveConnection ? <span className="text-emerald-600">● {t('Live link')}</span> : screen.online ? <span className="text-emerald-600">● {t('Online')}</span> : <span className="text-muted-foreground">○ {screen.lastSeenAt ? tf('Last seen {when}', { when: when(screen.lastSeenAt) }) : t('Never connected')}</span>}
+          <td className="pe-3"><Connection screen={screen} />
             {screen.lastReport?.canVerify === false && <div className="text-[13px] font-semibold text-destructive">{t('Cannot check approvals')}</div>}</td>
           <td className="pe-3">{screen.activeApprovals}</td>
-          <td>{screen.online && screen.lastReport?.playingTid ? titles.get(screen.lastReport.playingTid) ?? screen.lastReport.playingTid : '—'}</td>
+          <td>{screen.online ? (screen.lastReport?.playingTid ? titles.get(screen.lastReport.playingTid) ?? t('An approved ad') : <span className="text-muted-foreground">{t('Nothing playing')}</span>) : <span className="text-muted-foreground">{t('Offline')}</span>}</td>
         </tr>)}</tbody>
       </table>
     </div></>}
@@ -230,7 +245,7 @@ function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone:
     {error && <p className="mt-2 text-[13px] text-destructive">{error}</p>}
     <div className="mt-3 flex justify-end"><button onClick={() => void submit()} disabled={busy || !form.name || !form.area} className={`${button} bg-primary text-primary-foreground`} data-testid="button-register-screen">{busy && <Loader2 size={13} className="animate-spin" />}{t('Register')}</button></div>
     {issued && <div className="mt-4 rounded-lg border border-amber-500/50 bg-amber-500/5 p-3 text-[13px]" data-testid="device-key-panel">
-      <div className="font-semibold">{tf('Screen key for {name}', { name: issued.name })}</div>
+      <div className="font-semibold">{tf('Player key for {name}', { name: issued.name })}</div>
       <p className="mt-1 text-muted-foreground">{t('This key is shown only once. Open')} <span className="">/screen-player</span> {t('on the screen and paste it there. Anyone with the key can report plays as this screen, so keep it on the device.')}</p>
       <div className="mt-2 flex gap-2"><code className="flex-1 break-all rounded bg-secondary px-2 py-1.5 text-[13px]" data-testid="device-key">{issued.key}</code>
         <button onClick={() => void navigator.clipboard?.writeText(issued.key)} className={`${button} border border-border`}>{t('Copy')}</button></div>
@@ -291,7 +306,11 @@ function ApprovePanel({ screens, onDone }: { screens: ScreenView[]; onDone: () =
         <div id={`${uid}-file`} className="text-[13px] font-semibold">{t('1. The exact file')}</div>
         <div className="flex flex-wrap gap-2">
           <input aria-label={t('Title')} className="field min-w-0 basis-full sm:basis-auto sm:flex-1" placeholder={t('Title')} value={title} onChange={(event) => setTitle(event.target.value)} />
-          <input type="file" aria-labelledby={`${uid}-file`} accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="min-h-[44px] w-full min-w-0 text-[14px] sm:w-auto sm:flex-1 file:me-3 file:min-h-[44px] file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-border file:bg-card file:px-3 file:text-[14px] file:font-semibold file:text-foreground" data-testid="input-creative-file" />
+          {/* Our own words on the file button: the browser's reads "Choose File" in English on Arabic pages. */}
+          <label className={`${button} min-w-0 basis-full cursor-pointer justify-start border border-border bg-card focus-within:ring-2 focus-within:ring-primary/30 sm:basis-auto sm:flex-1`}>
+            <Upload size={13} aria-hidden /><span className={`min-w-0 truncate ${file ? '' : 'font-normal text-muted-foreground'}`}>{file ? file.name : t('Choose a file')}</span>
+            <input type="file" aria-labelledby={`${uid}-file`} accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="sr-only" data-testid="input-creative-file" />
+          </label>
           <button onClick={() => void upload()} disabled={!file || busy} className={`${button} border border-border`} data-testid="button-upload-creative"><Upload size={13} />{t('Upload')}</button>
         </div>
         <select className="field" aria-label={t('Choose an uploaded file…')} value={creativeId} onChange={(event) => setCreativeId(event.target.value)} data-testid="select-creative">
@@ -338,8 +357,8 @@ function ApprovalsPanel({ approvals, screenNames, canPull, onDone }: { approvals
     try {
       const result = await pullApproval(tid, reason);
       setMessage(result.screensNotifiedNow === 1
-        ? t('Pulled. 1 connected screen told at once; the rest stop within 30 seconds of their next check.')
-        : tf('Pulled. {n} connected screens told at once; the rest stop within 30 seconds of their next check.', { n: result.screensNotifiedNow }));
+        ? t('Taken off. 1 connected screen stopped at once; the rest stop within 30 seconds of their next check.')
+        : tf('Taken off. {n} connected screens stopped at once; the rest stop within 30 seconds of their next check.', { n: result.screensNotifiedNow }));
       setPulling(null); setReason('');
       await onDone();
     } catch (problem) { setMessage(problem instanceof Error ? problem.message : t('The approval could not be pulled')); }
@@ -349,27 +368,30 @@ function ApprovalsPanel({ approvals, screenNames, canPull, onDone }: { approvals
   return <section className={card}>
     <div className="text-[17px] font-semibold tracking-[-.02em]">{tf('Approvals ({n})', { n: approvals.length })}</div>
     {message && <p className="mt-2 text-[13px]" data-testid="pull-message">{message}</p>}
-    {sorted.length === 0 ? <p className="mt-3 text-[14px] text-muted-foreground">{t('No approvals yet.')} {canPull && <Link href="/approvals-queue" className="font-semibold text-primary">{t('See ads waiting for you')}</Link>}</p> : <div className="mt-3 space-y-2">{sorted.map((approval) => {
+    {sorted.length === 0 ? <p className="mt-3 text-[14px] text-muted-foreground">{t('No approvals yet.')} {canPull && <Link href="/approvals-queue" className="font-semibold text-primary">{t('See ads waiting for you')}</Link>}</p> : <ul className="mt-3 divide-y divide-border">{sorted.map((approval) => {
       const ended = Date.parse(approval.claims.validTo) <= Date.now();
-      return <div key={approval.tid} className="rounded-lg border border-border p-3 text-[13px]" data-testid={`approval-${approval.tid}`}>
+      return <li key={approval.tid} className="py-3 text-[13px]" data-testid={`approval-${approval.tid}`}>
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <div className="font-semibold"><span data-no-translate>{approval.claims.title}</span> <span className={`ms-1 rounded-full px-2 py-0.5 text-[12px] ${approval.status === 'pulled' ? 'bg-destructive/10 text-destructive' : ended ? 'bg-secondary text-muted-foreground' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}>{approval.status === 'pulled' ? t('Pulled') : ended ? t('Ended') : t('Active')}</span></div>
+          <div className="min-w-0">
+            <div className="text-[14px] font-semibold"><span data-no-translate>{approval.claims.title}</span> <span className={`ms-1 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] ${approval.status === 'pulled' ? 'bg-destructive/10 text-destructive' : ended ? 'bg-secondary text-muted-foreground' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'}`}>{approval.status === 'pulled' ? t('Taken off') : ended ? t('Ended') : t('Active')}</span></div>
             <div className="mt-1 text-[13px] text-muted-foreground">{approval.claims.dailyHours
               ? tf('{from} to {to} · {start} to {end} daily · {screens}', { from: when(approval.claims.validFrom), to: when(approval.claims.validTo), start: approval.claims.dailyHours.start, end: approval.claims.dailyHours.end, screens: approval.claims.screens.map((id) => screenNames.get(id) ?? id).join(', ') })
               : tf('{from} to {to} · {screens}', { from: when(approval.claims.validFrom), to: when(approval.claims.validTo), screens: approval.claims.screens.map((id) => screenNames.get(id) ?? id).join(', ') })}</div>
-            <div className="mt-1 text-[12px] text-muted-foreground">{approval.tid} · {tf('file {hash}…', { hash: approval.claims.creativeSha256.slice(0, 16) })} · {tf('signed by {name}, {organization}', { name: approval.claims.issuedBy.name, organization: approval.claims.issuedBy.organization })}</div>
-            {approval.status === 'pulled' && <div className="mt-1 text-[13px] text-destructive">{tf('Pulled {when}: {reason}', { when: when(approval.pulledAt), reason: approval.pullReason ?? '' })}</div>}
+            <div className="mt-1 text-[13px]">{tf('Signed by {name}, {organization}', { name: approval.claims.issuedBy.name, organization: approval.claims.issuedBy.organization })}</div>
+            {/* The reference and file fingerprint stay reachable for anyone checking a signature, without filling the line. */}
+            <div className="mt-0.5 text-[12px] text-muted-foreground" title={tf('file {hash}…', { hash: approval.claims.creativeSha256.slice(0, 16) })}>{t('Reference')} <span dir="ltr" data-no-translate>{approval.tid}</span></div>
+            {approval.status === 'pulled' && <div className="mt-1 text-[13px] text-destructive">{tf('Taken off {when}: {reason}', { when: when(approval.pulledAt), reason: approval.pullReason ?? '' })}</div>}
           </div>
-          {canPull && approval.status === 'active' && !ended && pulling !== approval.tid && <button onClick={() => { setPulling(approval.tid); setReason(''); }} className={`${button} border border-destructive/50 text-destructive`} data-testid={`button-pull-${approval.tid}`}><ShieldX size={13} />{t('Pull')}</button>}
+          {canPull && approval.status === 'active' && !ended && pulling !== approval.tid && <button onClick={() => { setPulling(approval.tid); setReason(''); }} className={`${button} border border-destructive/50 text-destructive`} data-testid={`button-pull-${approval.tid}`}><ShieldX size={13} aria-hidden />{t('Take off screens')}</button>}
         </div>
         {pulling === approval.tid && <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
-          <input aria-label={t('Reason, kept on the record')} className="field flex-1" placeholder={t('Reason, kept on the record')} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={300} data-testid="input-pull-reason" />
-          <button onClick={() => void pull(approval.tid)} disabled={busy || reason.trim().length < 5} className={`${button} bg-destructive text-destructive-foreground`} data-testid="button-confirm-pull">{t('Pull from every screen')}</button>
+          <p className="basis-full text-[13px] text-muted-foreground">{t('The ad stops on every screen. The brand is told, and the reason stays on the record.')}</p>
+          <input aria-label={t('Reason, kept on the record')} className="field min-w-0 basis-full sm:basis-auto sm:flex-1" placeholder={t('Reason, kept on the record')} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={300} data-testid="input-pull-reason" />
+          <button onClick={() => void pull(approval.tid)} disabled={busy || reason.trim().length < 5} className={`${button} bg-destructive text-destructive-foreground`} data-testid="button-confirm-pull">{t('Take off every screen')}</button>
           <button onClick={() => setPulling(null)} className={`${button} border border-border`}>{t('Cancel')}</button>
         </div>}
-      </div>;
-    })}</div>}
+      </li>;
+    })}</ul>}
   </section>;
 }
 
@@ -392,7 +414,7 @@ function LedgerPanel({ entries, titles, screenNames, canVerify }: { entries: Led
       {check.ok ? <CheckCircle2 size={14} className="mt-0.5 text-emerald-600" /> : <AlertTriangle size={14} className="mt-0.5 text-destructive" />}
       {check.ok ? <span>{tf('All {n} entries are intact. Latest fingerprint', { n: check.checked })} <span className="">{check.head.slice(0, 16)}…</span></span> : <span>{tf('The record was changed at entry {seq}: {problem}.', { seq: check.brokenAtSeq ?? '', problem: check.problem ?? '' })}</span>}
     </div>}
-    <p className="mt-2 text-[13px] text-muted-foreground">{t('Tamper-evident: changing an entry breaks the chain, so the change shows.')}</p>
+    <p className="mt-2 text-[13px] text-muted-foreground">{t('Each play is linked to the one before it, so any later change to the record shows.')}</p>
     {entries.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">{t('No plays recorded yet.')}</p> : <>
     <ul className="mt-3 max-h-[28rem] divide-y divide-border overflow-y-auto md:hidden" data-testid="ledger-cards">{entries.map((entry) => <li key={entry.seq} className="py-2.5 text-[14px]">
       <div className="flex items-baseline justify-between gap-2"><span className="font-semibold">{entry.tid ? titles.get(entry.tid) ?? entry.tid : <span className="text-muted-foreground">{t('no approval')}</span>}</span><span className="shrink-0 text-[13px] text-muted-foreground">#{entry.seq}</span></div>

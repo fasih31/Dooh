@@ -21,7 +21,7 @@ import {
  */
 
 const card = 'rounded-xl border border-card-border bg-card p-5 sm:p-6';
-const button = 'inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50';
+const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50';
 const field = 'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-[14px] outline-none focus:border-foreground/35 focus-visible:ring-2 focus-visible:ring-accent/25 disabled:opacity-60';
 
 const RANK: Record<Level, number> = { off: 0, warn: 1, block: 2 };
@@ -34,6 +34,8 @@ const WHO: Record<LayerName, string> = {
 };
 
 const LEVEL_LABEL: Record<Level, string> = { off: 'Allow', warn: 'Allow and record', block: 'Block' };
+/** The same, read as a state where the setting is fixed above. */
+const LEVEL_STATE: Record<Level, string> = { off: 'Allowed', warn: 'Allowed and recorded', block: 'Blocked' };
 
 type FieldDef = { path: string; label: string; help?: string };
 
@@ -192,15 +194,17 @@ function LevelRow({ view, draft, def, onChange }: { view: LayerView; draft: Laye
   const parent = read(view.parent, def.path) as Level;
   const value = shown(view, draft, def.path) as Level;
   const locked = lockedAbove(view, def.path);
-  return <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+  return <div className={`flex items-center justify-between gap-x-4 gap-y-1 py-2.5 ${locked ? '' : 'flex-wrap'}`}>
     <div className="min-w-0">
       <div className="text-[14px]">{t(def.label)}</div>
       {(locked || parent !== 'off') && <LockNote view={view} path={def.path} />}
     </div>
-    <select className={`${field} w-auto min-w-[170px]`} value={value} disabled={locked} aria-label={t(def.label)} data-testid={`guardrail-level-${def.path}`}
+    {/* Fixed above: the setting is read, not picked, so it shows as a short label instead of a greyed-out list. */}
+    {locked ? <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[13px] font-medium text-muted-foreground" data-testid={`guardrail-level-${def.path}`}>{t(LEVEL_STATE[value])}</span>
+      : <select className={`${field} w-auto min-w-[170px]`} value={value} aria-label={t(def.label)} data-testid={`guardrail-level-${def.path}`}
       onChange={(event) => { const next = event.target.value as Level; onChange(write(draft, def.path, next === parent ? undefined : next)); }}>
       {(['off', 'warn', 'block'] as Level[]).map((level) => <option key={level} value={level} disabled={RANK[level] < RANK[parent]}>{t(LEVEL_LABEL[level])}</option>)}
-    </select>
+    </select>}
   </div>;
 }
 
@@ -211,7 +215,7 @@ function LimitRow({ view, draft, def, onChange }: { view: LayerView; draft: Laye
   return <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
     <div className="min-w-0">
       <div className="text-[14px]">{t(def.label)}</div>
-      <div className="text-[12px] text-muted-foreground">{tf('At most {n}.', { n: parent })} {whoSet(view, def.path)}</div>
+      <div className="text-[12px] text-muted-foreground">{tf('At most {n}.', { n: parent.toLocaleString('en-US') })} {whoSet(view, def.path)}</div>
       {tooHigh && <div className="text-[12px] text-destructive" role="alert">{tf('Use {n} or less.', { n: parent })}</div>}
     </div>
     <input type="number" min={0} max={parent} inputMode="numeric" className={`${field} w-[140px]`} aria-label={t(def.label)} data-testid={`guardrail-limit-${def.path}`}

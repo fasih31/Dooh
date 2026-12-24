@@ -31,6 +31,8 @@ function Row({ icon, title, text, children }: { icon: ReactNode; title: string; 
 
 const cancelButton = "min-h-[44px] px-3 text-[14px] text-muted-foreground hover:text-foreground sm:min-h-0 sm:text-[13px]";
 const button = "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-[14px] font-medium transition hover:bg-muted disabled:opacity-50 sm:min-h-0 sm:text-[13px]";
+/** The step forward in a form: filled, so it is the strongest button there. */
+const submitButton = "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-[14px] font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50 sm:min-h-0 sm:text-[13px]";
 
 export function PrivacySecurity() {
   const { logout } = useWorkspace();
@@ -108,7 +110,7 @@ export function PrivacySecurity() {
               placeholder={t("New password again")} aria-label={t("New password again")} aria-invalid={mismatch || undefined} className="field" data-testid="input-repeat-password" />
             {mismatch && <p role="alert" className="text-[13px] text-destructive sm:col-span-3">{t("The two new passwords don't match.")}</p>}
             <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
-              <button type="submit" disabled={passwordChange.isPending || !password || !newPassword || !repeatPassword} className={button} data-testid="button-save-password">{passwordChange.isPending ? t("Saving…") : t("Save new password")}</button>
+              <button type="submit" disabled={passwordChange.isPending || !password || !newPassword || !repeatPassword} className={submitButton} data-testid="button-save-password">{passwordChange.isPending ? t("Saving…") : t("Save new password")}</button>
               <button type="button" className={cancelButton} onClick={() => setAsking(null)}>{t("Cancel")}</button>
             </div>
           </form>
@@ -132,7 +134,7 @@ export function PrivacySecurity() {
           <form className="flex flex-col gap-2 pb-4 sm:flex-row sm:items-center" onSubmit={(event) => { event.preventDefault(); codes.mutate(); }}>
             <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
               placeholder={t("Your current password")} aria-label={t("Your current password")} className="field sm:max-w-[260px]" data-testid="input-privacy-password" />
-            <button type="submit" disabled={codes.isPending || !password} className={button}>{codes.isPending ? t("Saving…") : t("Confirm")}</button>
+            <button type="submit" disabled={codes.isPending || !password} className={submitButton}>{codes.isPending ? t("Saving…") : t("Confirm")}</button>
             <button type="button" className={cancelButton} onClick={() => setAsking(null)}>{t("Cancel")}</button>
           </form>
         )}
@@ -220,6 +222,7 @@ const EVENT_WORDS: Record<string, string> = {
   "privacy.export.downloaded": "Data downloaded",
   "privacy.deletion.requested": "Deletion requested",
   "privacy.consent.recorded": "Consent recorded",
+  "security.player_key.replaced": "New player key issued",
 };
 
 /** The sign-in and security record, for ORKIVA administrators and company owners. */
@@ -241,7 +244,7 @@ export function SecurityRecord() {
           {events.map((event) => (
             <li key={event.id} className="flex items-center justify-between gap-4 py-2.5 text-[13px]">
               <span>{t(EVENT_WORDS[event.event]) ?? event.event.replace(/^[a-z]+\./, "").replace(/[._]/g, " ")}</span>
-              <time className="shrink-0 text-muted-foreground" dateTime={event.at}>{fmtDateTime(event.at, { dateStyle: "medium", timeStyle: "short" }, [])}</time>
+              <time className="shrink-0 text-muted-foreground" dateTime={event.at}>{fmtDateTime(event.at, { dateStyle: "medium", timeStyle: "short" }, "en-GB")}</time>
             </li>
           ))}
         </ul>

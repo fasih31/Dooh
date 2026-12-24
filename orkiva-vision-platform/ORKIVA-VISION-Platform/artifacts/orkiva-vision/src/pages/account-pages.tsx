@@ -114,10 +114,14 @@ export function PasswordSignup() {
           <button
             type="button" key={type} role="radio" aria-checked={form.accountType === type}
             onClick={() => set({ accountType: type })}
-            className={`flex min-h-[76px] items-start gap-3 rounded-xl border px-3 py-3 text-start transition ${form.accountType === type ? "border-foreground bg-muted text-foreground" : "border-border bg-muted/50 text-foreground/80 hover:border-border"}`}
+            className={`flex min-h-[76px] items-start gap-3 rounded-xl border px-3 py-3 text-start transition ${form.accountType === type ? "border-foreground bg-background text-foreground ring-1 ring-foreground" : "border-border bg-muted/50 text-foreground/80 hover:border-foreground/40"}`}
           >
             <Icon size={20} className="mt-0.5 shrink-0" />
-            <span><strong className="block text-[14px]">{t(label)}</strong><small className="block text-[14px] leading-4 text-muted-foreground">{t(detail)}</small></span>
+            <span className="min-w-0 flex-1"><strong className="block text-[14px]">{t(label)}</strong><small className="block text-[14px] leading-5 text-muted-foreground">{t(detail)}</small></span>
+            {/* A radio dot, so the picked type shows by shape as well as by border. */}
+            <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${form.accountType === type ? "border-foreground" : "border-muted-foreground/50"}`}>
+              {form.accountType === type && <span className="h-2.5 w-2.5 rounded-full bg-foreground" />}
+            </span>
           </button>
         ))}
       </div>
@@ -221,7 +225,19 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
 
   const missingToken = kind !== "forgot" && !token;
   return (
-    <div className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-background px-5 py-12 text-foreground" data-testid={`account-${kind}`}>
+    <div className="flex min-h-[100dvh] flex-col bg-background text-foreground" data-testid={`account-${kind}`}>
+      {/* The same top bar as the sign-in page, so these pages read as part of ORKIVA, with the way home. */}
+      <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-border px-5 sm:px-8">
+        <Link href={lh("/")} className="flex min-h-11 items-center gap-2.5" aria-label={t("Orkiva Vision home")}>
+          <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-background" aria-hidden>
+            <span className="absolute h-4 w-4 rounded-full border border-current" />
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+          </span>
+          <span className="text-[16px] font-semibold tracking-[-.02em] text-foreground">{t("Orkiva")} <span className="font-normal text-muted-foreground">{t("Vision")}</span></span>
+        </Link>
+        {/* No language link here: these pages have one address, and a reload would lose the link from the email. */}
+      </div>
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden px-5 py-10">
             <div className="relative w-full max-w-[480px]">
         <Link href={lh("/sign-in")} className="mb-6 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={14} className="rtl-flip" /> {t("Back to sign in")}</Link>
         <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
@@ -275,6 +291,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
           )}
           <p className="mt-6 border-t border-border pt-4 text-[14px] leading-[1.45] text-muted-foreground">{t("We never ask for your password by email or phone.")}</p>
         </div>
+      </div>
       </div>
     </div>
   );

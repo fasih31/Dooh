@@ -210,6 +210,9 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const listings = new Map((await recordStore().list<Listing>("listing", { limit: "all" })).map((row) => [row.id, row.data]));
   const counts = await loadCounts();
   const jobs = await listInstalls(session);
+  // Approved ads whose bill is still to pay don't play yet: they are shown as waiting for payment, not as running.
+  const unpaid = new Set((await recordStore().list<Invoice>("invoice", { organizationId: session.organizationId, statuses: ["due"], limit: 500 }))
+    .map((row) => row.data.submissionId).filter((id): id is string => Boolean(id)));
   // People who saw each play: the screen's audience while the spot shows. An estimate, said so on the page.
   const viewsOf = async (screenId: string, plays: number, durationMs: number) => {
     const screen = screenName.get(screenId);
@@ -238,10 +241,11 @@ export async function brandResults(session: SessionClaims, input: Record<string,
       .sort((a, b) => b.plays - a.plays);
     const now = Date.now();
     const state = ad.status === "pulled" ? "pulled" : Date.parse(ad.claims.validTo) <= now ? "finished" : Date.parse(ad.claims.validFrom) > now ? "scheduled" : "running";
+    const awaitingPayment = state !== "pulled" && state !== "finished" && Boolean(ad.claims.permitRef && unpaid.has(ad.claims.permitRef));
     const ownJobs = jobs.filter((job) => job.data.submissionId === ad.claims.permitRef && job.status !== "cancelled");
     const posters = ownJobs.length ? { boards: ownJobs.length, up: ownJobs.filter((job) => job.status === "up").length, daysOnDisplay: ownJobs.reduce((sum, job) => sum + job.daysOnDisplay, 0) } : null;
     return {
-      tid: ad.tid, title: ad.claims.title, state, validFrom: ad.claims.validFrom, validTo: ad.claims.validTo,
+      tid: ad.tid, title: ad.claims.title, state, awaitingPayment, validFrom: ad.claims.validFrom, validTo: ad.claims.validTo,
       screensBooked: ad.claims.screens.length, screensPlayed: perScreen.length,
       plays: played.reduce((sum, total) => sum + total.plays, 0),
       views: perScreen.reduce((sum, row) => sum + row.views, 0),
@@ -255,13 +259,16 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const plays = byAd.reduce((sum, ad) => sum + ad.plays, 0);
   const views = byAd.reduce((sum, ad) => sum + ad.views, 0);
   const tips: string[] = [];
-  const silent = byAd.filter((ad) => ad.state === "running" && ad.plays === 0 && (!ad.posters || ad.posters.boards < ad.screensBooked));
+  const isRunning = (ad: { state: string; awaitingPayment: boolean }) => ad.state === "running" && !ad.awaitingPayment;
+  const silent = byAd.filter((ad) => isRunning(ad) && ad.plays === 0 && (!ad.posters || ad.posters.boards < ad.screensBooked));
   if (silent.length) tips.push(`${silent.length} running ${plural(silent.length, "ad has", "ads have")} no plays yet. The screens may be offline; we can check with the owners.`);
   const pulled = byAd.filter((ad) => ad.state === "pulled");
   if (pulled.length) tips.push(`${pulled.length} ${plural(pulled.length, "ad was", "ads were")} pulled by the regulator. ${plural(pulled.length, "The reason is listed under the ad.", "Their reasons are listed under each ad.")}`);
   const best = byAd.find((ad) => ad.topScreens.length);
   if (best?.topScreens[0]) tips.push(`${best.topScreens[0].name} played "${best.title}" the most. Similar screens nearby may be worth adding.`);
-  const running = byAd.filter((ad) => ad.state === "running").length;
+  const running = byAd.filter(isRunning).length;
+  const toPay = byAd.filter((ad) => ad.awaitingPayment).length;
+  if (toPay) tips.unshift(toPay === 1 ? "1 approved ad starts once its bill is paid." : `${toPay} approved ads start once their bills are paid.`);
   const runningText = byAd.length === 1
     ? (running ? "Your approved ad is running." : "Your approved ad isn't running right now.")
     : `${running} of your ${byAd.length} approved ads ${plural(running, "is", "are")} running.`;
@@ -273,7 +280,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
     tips,
   };
   const written = await summarise(session, "brand_weekly_summary", "You write a short weekly summary of a brand's ads on digital screens in the UAE, then up to three practical tips for next week.", { period: range, ads: byAd.slice(0, 20) }, fallback);
-  return { period: range, totals: { ads: byAd.length, running: byAd.filter((ad) => ad.state === "running").length, plays, views, hours: hours(byAd.reduce((sum, ad) => sum + ad.hours * 3_600_000, 0)) }, ads: byAd, ...written };
+  return { period: range, totals: { ads: byAd.length, running, plays, views, hours: hours(byAd.reduce((sum, ad) => sum + ad.hours * 3_600_000, 0)) }, ads: byAd, ...written };
 }
 
 /** An ad's share of everything played on its screens: its seconds over all seconds played there. */
@@ -305,7 +312,7 @@ export function healthReasons(screen: ScreenRecord, approvals: ApprovalRecord[],
   const seen = screen.lastSeenAt ? Date.parse(screen.lastSeenAt) : null;
   // A printed billboard has no player: only its permit matters here. Its posters are tracked as print jobs.
   if (printed) return permitReasons(screen, now);
-  if (seen === null) reasons.push({ code: "never_connected", level: "problem", text: "This screen has never connected.", fix: "Open the player link on the screen and enter its device key." });
+  if (seen === null) reasons.push({ code: "never_connected", level: "problem", text: "This screen has never connected.", fix: "Open the player page on the screen and enter its player key." });
   else if (now.getTime() - seen >= ONLINE_WINDOW_MS) {
     const minutes = Math.round((now.getTime() - seen) / 60_000);
     reasons.push({ code: "offline", level: minutes > 60 ? "problem" : "attention", text: `Offline for ${minutes >= 120 ? `${Math.round(minutes / 60)} hours` : `${minutes} ${plural(minutes, "minute", "minutes")}`}.`, fix: "Check the screen has power and internet, then reload the player." });

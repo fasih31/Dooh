@@ -1705,5 +1705,14 @@
  "Struck days have no free slot on any screen in your list. You can still pick them, but no screen will show for them.": "الأيام المشطوبة لا توجد فيها فترة متاحة على أي شاشة في قائمتك. يمكنك اختيارها، لكن لن تظهر لها أي شاشة.",
  "Free on your dates": "متاحة في تواريخك",
  "AED 0.00": "AED 0.00",
- "SAR 0.00": "SAR 0.00"
+ "SAR 0.00": "SAR 0.00",
+ "Government reviewer": "مراجع حكومي",
+ "Approve ads and pull them": "اعتمد الإعلانات أو أوقفها",
+ "AED 0": "AED 0",
+ "SAR 0": "SAR 0",
+ "QAR 0": "QAR 0",
+ "{w} m x {h} m": "{w} م × {h} م",
+ "{free} of {total} ad slots free": "{free} من {total} فترات إعلانية متاحة",
+ "Ad slots free": "فترات إعلانية متاحة",
+ "Orkiva Vision home": "الصفحة الرئيسية لـ Orkiva Vision"
 }

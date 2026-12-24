@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Loader2, Play, Plus, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Download, Loader2, Play, Plus, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
 import {
@@ -25,6 +25,7 @@ import { CompactSkeleton } from '@/components/screen-results';
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from '@/lib/screen-filters';
 import { useBusyOnDates } from '@/lib/screen-filter-dates';
 import { siteLang, t, tf } from '@/lib/site-lang';
+import { isReviewOff, ReviewOffNotice } from '@/components/review-off';
 import { fmtDate, fmtDateTime } from '@/lib/dates';
 
 /**
@@ -38,6 +39,8 @@ const flatOnPhone = 'max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent m
 export const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:text-[14px]';
 export const primary = `${button} bg-primary text-primary-foreground hover:opacity-90`;
 export const quiet = `${button} border border-border bg-card text-foreground hover:bg-muted`;
+/** A secondary button that removes, suspends or refuses: red words and border, so it never looks like the next step. */
+export const danger = `${button} border border-destructive/45 bg-card text-destructive hover:bg-destructive/10`;
 export const field = 'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2.5 text-[16px] outline-none focus:border-foreground/35 focus-visible:ring-2 focus-visible:ring-accent/25 sm:text-[14px]';
 export const label = 'mb-1.5 block text-[13px] font-medium text-foreground/75';
 const NEAR_WORDS: Record<string, string> = Object.fromEntries(NEARBY);
@@ -922,21 +925,29 @@ export function ApprovalsQueuePage() {
   const [busy, setBusy] = useState('');
   // A refusal needs a note for the brand: asked for beside the field, before anything is sent.
   const [needNote, setNeedNote] = useState('');
+  // Refusing sends the ad back to the brand, so it asks once more before it goes.
+  const [confirmRefuse, setConfirmRefuse] = useState('');
+  // Ten at a time: each ad is a full card, so a long queue would run for many screens on a phone.
+  const [limit, setLimit] = useState(10);
+  useEffect(() => setLimit(10), [tab]);
   const act = async (id: string, decision: 'approve' | 'refuse') => {
     if (decision === 'refuse' && !(notes[id] ?? '').trim()) { setNeedNote(id); return; }
-    setNeedNote('');
+    if (decision === 'refuse' && confirmRefuse !== id) { setNeedNote(''); setConfirmRefuse(id); return; }
+    setNeedNote(''); setConfirmRefuse('');
     setBusy(id);
     try { await decide(id, decision, notes[id] ?? ''); await queue.refresh(); } catch (problem) { queue.setError(problem instanceof Error ? problem.message : t('That did not work')); } finally { setBusy(''); }
   };
-  return <Page testId="approvals-queue" title={mode === 'orkiva' ? t('Ads to verify') : t('Ads to approve')} intro={canAct ? t('Already checked against the rules. Approve or refuse with a reason.') : t('Already checked against the rules.')}>
+  return <Page testId="approvals-queue" title={mode === 'orkiva' ? t('Ads to verify') : t('Ads to approve')} intro={isReviewOff(queue.error) ? undefined : canAct ? t('Already checked against the rules. Approve or refuse with a reason.') : t('Already checked against the rules.')}>
     <ReviewerNotice testId="approvals-reviewer-notice" what="ads" />
+    {isReviewOff(queue.error) ? <ReviewOffNotice /> : <>
     <PermitsToCheck />
     <div className="flex flex-wrap gap-2">
       <button className={tab === 'waiting' ? primary : quiet} onClick={() => setTab('waiting')}>{t('Waiting')}</button>
       <button className={tab !== 'waiting' ? primary : quiet} onClick={() => setTab('approved,refused')}>{t('Decided')}</button>
+      {queue.data && queue.data.length > 0 && <span className="self-center text-[14px] text-muted-foreground" data-testid="queue-count">{tab === 'waiting' ? (queue.data.length === 1 ? t('1 ad waiting') : tf('{n} ads waiting', { n: queue.data.length })) : (queue.data.length === 1 ? t('1 decision') : tf('{n} decisions', { n: queue.data.length }))}</span>}
     </div>
     <Problem text={queue.error} onRetry={queue.refresh} />
-    {!queue.data ? (queue.error ? null : <Loading />) : queue.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{tab === 'waiting' ? t('Nothing is waiting. New ads appear here as brands send them.') : t('No decisions yet.')}</p></div> : queue.data.map((s) => <section key={s.id} className={`${card} grid gap-4 md:grid-cols-[260px_1fr]`} data-testid={`submission-${s.id}`}>
+    {!queue.data ? (queue.error ? null : <Loading />) : queue.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{tab === 'waiting' ? t('Nothing is waiting. New ads appear here as brands send them.') : t('No decisions yet.')}</p></div> : queue.data.slice(0, limit).map((s) => <section key={s.id} className={`${card} grid gap-4 md:grid-cols-[260px_1fr]`} data-testid={`submission-${s.id}`}>
       <Preview creativeId={s.data.creativeId} mime={s.data.mime} />
       <div className="space-y-2.5 text-[14px]">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]" data-no-translate>{s.data.title}</h2><span className="text-muted-foreground">{tf('sent by {org}', { org: s.data.submittedBy.organization })} · {when(s.createdAt)}</span></div>
@@ -949,7 +960,8 @@ export function ApprovalsQueuePage() {
         <div className={`font-semibold ${verdictTone[s.data.check.verdict]}`}>{tf('Content check: {verdict}', { verdict: t(verdictText[s.data.check.verdict]) })}</div>
         <p className="text-muted-foreground">{s.data.check.summary}</p>
         {s.data.check.findings.length > 0 && <ul className="space-y-1">{s.data.check.findings.slice(0, 5).map((f) => <li key={f.ruleId + f.detail} className="flex gap-2"><AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-500" /><span><b>{f.title}.</b> {f.detail}</span></li>)}</ul>}
-        {(s.data.versions ?? []).length > 0 && <div className="rounded-lg border border-border p-2.5" data-testid={`versions-${s.id}`}>
+        {/* Sections of the card are divided by a line, not boxed again inside the card. */}
+        {(s.data.versions ?? []).length > 0 && <div className="border-t border-border pt-3" data-testid={`versions-${s.id}`}>
           <div className="font-semibold">{tf('Resized versions ({n})', { n: s.data.versions!.length })}</div>
           <p className="text-[13px] text-muted-foreground">{t('The same ad, reshaped for some screens. Approving approves each version, and each screen plays only its own.')}</p>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{s.data.versions!.map((v) => <div key={v.creativeId} className="space-y-1 text-[12px]">
@@ -957,7 +969,7 @@ export function ApprovalsQueuePage() {
             <div>{v.width}×{v.height}, {v.fit === 'crop' ? t('cropped') : t('fitted')} · {v.screens.length === 1 ? t('1 screen') : tf('{n} screens', { n: v.screens.length })}</div>
           </div>)}</div>
         </div>}
-        {(s.data.check.fit ?? []).length > 0 && <details className="rounded-lg border border-border p-2.5" data-testid={`fit-${s.id}`}>
+        {(s.data.check.fit ?? []).length > 0 && <details className="border-t border-border" data-testid={`fit-${s.id}`}>
           <summary className="cursor-pointer py-3 font-semibold sm:py-0">{tf('How it fits the screens ({n})', { n: s.data.check.fit!.length })}</summary>
           <div className="mt-2"><FitList findings={s.data.check.fit!} /></div>
         </details>}
@@ -965,11 +977,19 @@ export function ApprovalsQueuePage() {
         {s.status === 'waiting' ? !canAct ? <div className="text-[13px] text-muted-foreground" data-testid={`waiting-read-only-${s.id}`}>{t('Waiting for review')}</div> : <div className="flex flex-wrap items-center gap-2 pt-1">
           <input aria-label={t('Note for the brand (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the brand (needed to refuse)')} value={notes[s.id] ?? ''} onChange={(e) => { setNotes({ ...notes, [s.id]: e.target.value }); if (needNote === s.id) setNeedNote(''); }} maxLength={400} aria-invalid={needNote === s.id || undefined} autoFocus={needNote === s.id} key={needNote === s.id ? 'note-needed' : 'note'} />
           {needNote === s.id && <p className="basis-full text-[13px] font-semibold text-destructive" role="alert" data-testid={`refuse-needs-note-${s.id}`}>{t('Say why the ad is refused, so the brand can fix it')}</p>}
-          <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} /> {t('Approve')}</button>
-          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')}><XCircle size={14} /> {t('Refuse')}</button>
+          {confirmRefuse === s.id ? <div className="flex basis-full flex-wrap items-center gap-2 rounded-lg bg-destructive/10 p-3" role="alertdialog" aria-label={t('Refuse this ad?')} data-testid={`refuse-confirm-${s.id}`}>
+            <span className="basis-full text-[14px]">{t('Refuse this ad? The brand gets your note and can send a fixed version.')}</span>
+            <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')} data-testid={`refuse-yes-${s.id}`}><XCircle size={14} aria-hidden /> {t('Refuse the ad')}</button>
+            <button className={quiet} onClick={() => setConfirmRefuse('')}>{t('Cancel')}</button>
+          </div> : <>
+          <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} aria-hidden /> {t('Approve')}</button>
+          <button className={`${button} border border-destructive/50 bg-card text-destructive hover:bg-destructive/10`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')} data-testid={`refuse-${s.id}`}><XCircle size={14} aria-hidden /> {t('Refuse')}</button>
+          </>}
         </div> : <div className="font-semibold">{s.status === 'approved' ? tf('Approved by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) }) : tf('Refused by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) })}{s.data.decision?.note ? `: ${s.data.decision.note}` : ''}</div>}
       </div>
     </section>)}
+    {queue.data && queue.data.length > limit && <button type="button" className={`${quiet} w-full sm:w-auto`} onClick={() => setLimit(limit + 10)} data-testid="button-queue-more">{tf('Show 10 more ({n} left)', { n: queue.data.length - limit })}</button>}
+    </>}
   </Page>;
 }
 
@@ -1000,6 +1020,18 @@ function PermitViewer({ screenId, name, onClose }: { screenId: string; name: str
   </div>;
 }
 
+/** What the automatic permit checks found: problems and things to check by eye are counted apart, so the line agrees with the list below it. */
+function PermitFlags({ checks }: { checks: PermitToCheck['checks'] }) {
+  const problems = checks.filter((c) => c.ok === false).length;
+  const look = checks.filter((c) => c.ok === null).length;
+  if (!problems && !look) return <span className="text-[13px] text-emerald-600">{t('Automatic checks found nothing wrong')}</span>;
+  const parts = [
+    problems ? (problems === 1 ? t('1 problem') : tf('{n} problems', { n: problems })) : '',
+    look ? (look === 1 ? t('1 thing to check') : tf('{n} things to check', { n: look })) : '',
+  ].filter(Boolean);
+  return <span className={`text-[13px] font-medium ${problems ? 'text-destructive' : 'text-amber-700 dark:text-amber-400'}`}>{parts.join(siteLang() === 'ar' ? '، ' : ', ')}</span>;
+}
+
 function PermitsToCheck() {
   // The government reviewer, or ORKIVA's administrators and compliance staff while ORKIVA Verification is on.
   const { canAct: reviewer } = useReviewRights();
@@ -1007,6 +1039,8 @@ function PermitsToCheck() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
   const [open, setOpen] = useState('');
+  const [needNote, setNeedNote] = useState('');
+  const [confirmRefuse, setConfirmRefuse] = useState('');
   // Reached from "Permits waiting" on Live view (#permits): bring the list into view once it has loaded.
   const hasPermits = Boolean(permits.data?.length);
   useEffect(() => {
@@ -1014,6 +1048,10 @@ function PermitsToCheck() {
   }, [hasPermits]);
   if (!reviewer || !permits.data || permits.data.length === 0) return permits.error ? <Problem text={permits.error} onRetry={permits.refresh} /> : null;
   const act = async (id: string, decision: 'accept' | 'refuse') => {
+    // A refusal tells the owner why, and asks once more before it goes.
+    if (decision === 'refuse' && !(notes[id] ?? '').trim()) { setNeedNote(id); return; }
+    if (decision === 'refuse' && confirmRefuse !== id) { setNeedNote(''); setConfirmRefuse(id); return; }
+    setNeedNote(''); setConfirmRefuse('');
     setBusy(id);
     try { await reviewPermit(id, decision, notes[id] ?? ''); setOpen(''); await permits.refresh(); } catch (problem) { permits.setError(problem instanceof Error ? problem.message : t('That did not work')); } finally { setBusy(''); }
   };
@@ -1024,14 +1062,14 @@ function PermitsToCheck() {
       {permits.data.map((p) => <div key={p.id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`permit-${p.id}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <b className="text-[14px]">{placeName(p.name, p.nameAr)}</b>
-          <span className="text-muted-foreground">{p.ownerOrganizationName} · {placeName(p.area, p.areaAr)} <span className="ms-1 rounded-full bg-muted px-2 py-0.5 text-[12px] font-medium text-foreground">{p.countryName}</span></span>
+          <span className="text-muted-foreground">{p.ownerOrganizationName} · {placeName(p.area, p.areaAr)} <span className="ms-1 inline-block whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[12px] font-medium text-foreground">{t(p.countryName)}</span></span>
         </div>
         <div className="mt-1">{p.renewal && <span className="me-2 rounded-full bg-primary/10 px-2 py-0.5 text-[12px] font-semibold text-primary" data-testid={`permit-renewal-tag-${p.id}`}>{t('Renewal')}</span>}{t('Permit')} <b>{p.permitRef}</b>, {tf('valid until {date}', { date: permitDay(p.permitExpiresOn) })}{p.renewal && p.acceptedUntil ? <span className="text-muted-foreground"> · {tf('the current permit runs to {date}, so bookings continue until then', { date: permitDay(p.acceptedUntil) })}</span> : null}</div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {p.file
             ? <button type="button" className={quiet} onClick={() => setOpen(open === p.id ? '' : p.id)} data-testid={`permit-open-${p.id}`}>{open === p.id ? t('Hide permit') : t('Open permit')}</button>
             : <span className="text-amber-600">{t('No document attached')}</span>}
-          <span className={`text-[13px] ${p.flagged ? 'text-destructive' : 'text-emerald-600'}`}>{p.flagged ? (p.flagged === 1 ? t('1 thing to look at') : tf('{n} things to look at', { n: p.flagged })) : t('Automatic checks found nothing wrong')}</span>
+          <PermitFlags checks={p.checks} />
         </div>
         {open === p.id && p.file && <PermitViewer screenId={p.id} name={p.file.name} onClose={() => setOpen('')} />}
         <ul className="mt-3 grid gap-1.5 sm:grid-cols-2" data-testid={`permit-checks-${p.id}`}>
@@ -1041,9 +1079,16 @@ function PermitsToCheck() {
           </li>)}
         </ul>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <input aria-label={t('Note for the owner (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the owner (needed to refuse)')} value={notes[p.id] ?? ''} onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })} maxLength={400} data-testid={`permit-note-${p.id}`} />
-          <button className={primary} disabled={busy === p.id} onClick={() => void act(p.id, 'accept')} data-testid={`permit-accept-${p.id}`}><CheckCircle2 size={14} /> {t('Accept')}</button>
-          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === p.id} onClick={() => void act(p.id, 'refuse')} data-testid={`permit-refuse-${p.id}`}><XCircle size={14} /> {t('Refuse')}</button>
+          <input aria-label={t('Note for the owner (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the owner (needed to refuse)')} value={notes[p.id] ?? ''} onChange={(e) => { setNotes({ ...notes, [p.id]: e.target.value }); if (needNote === p.id) setNeedNote(''); }} maxLength={400} aria-invalid={needNote === p.id || undefined} data-testid={`permit-note-${p.id}`} />
+          {needNote === p.id && <p className="basis-full text-[13px] font-semibold text-destructive" role="alert">{t('Say why the permit is refused, so the owner can fix it')}</p>}
+          {confirmRefuse === p.id ? <div className="flex basis-full flex-wrap items-center gap-2 rounded-lg bg-destructive/10 p-3" role="alertdialog" aria-label={t('Refuse this permit?')} data-testid={`permit-refuse-confirm-${p.id}`}>
+            <span className="basis-full text-[14px]">{t('Refuse this permit? The owner gets your note, and brands still can\'t book the screen.')}</span>
+            <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === p.id} onClick={() => void act(p.id, 'refuse')} data-testid={`permit-refuse-yes-${p.id}`}><XCircle size={14} aria-hidden /> {t('Refuse the permit')}</button>
+            <button className={quiet} onClick={() => setConfirmRefuse('')}>{t('Cancel')}</button>
+          </div> : <>
+          <button className={primary} disabled={busy === p.id} onClick={() => void act(p.id, 'accept')} data-testid={`permit-accept-${p.id}`}><CheckCircle2 size={14} aria-hidden /> {t('Accept')}</button>
+          <button className={`${button} border border-destructive/50 bg-card text-destructive hover:bg-destructive/10`} disabled={busy === p.id} onClick={() => void act(p.id, 'refuse')} data-testid={`permit-refuse-${p.id}`}><XCircle size={14} aria-hidden /> {t('Refuse')}</button>
+          </>}
         </div>
       </div>)}
     </div>
@@ -1074,6 +1119,8 @@ export function EmergencyPage() {
   const stop = async (id: string) => { try { await endAlert(id); await alerts.refresh(); } catch (problem) { alerts.setError(problem instanceof Error ? problem.message : t('Could not end it')); } };
   const live = (alerts.data ?? []).filter((a) => a.status === 'live');
 
+  // While ORKIVA Verification reviews this office's countries the server refuses the list; say why instead of a form that can't send.
+  if (isReviewOff(alerts.error)) return <Page testId="emergency" title={t('Emergency messages')}><ReviewOffNotice /></Page>;
   return <Page testId="emergency" title={t('Emergency messages')} intro={t('Show a signed message on every screen, or chosen areas, in seconds.')}>
     <ReviewerNotice testId="emergency-reviewer-notice" what="messages" />
     {canAct && <section className={`${card} space-y-3 border-destructive/30`}>
@@ -1092,7 +1139,10 @@ export function EmergencyPage() {
       </div>
       <Problem text={error} />
       {!confirm
-        ? <button className={`${button} bg-destructive text-destructive-foreground`} disabled={!form.headline.trim() || !form.message.trim()} onClick={() => setConfirm(true)} data-testid="button-alert-review"><Siren size={14} /> {t('Review and send')}</button>
+        ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={!form.headline.trim() || !form.message.trim()} onClick={() => setConfirm(true)} data-testid="button-alert-review"><Siren size={14} aria-hidden /> {t('Review and send')}</button>
+          {(!form.headline.trim() || !form.message.trim()) && <span className="text-[13px] text-muted-foreground">{t('Write a headline and the English message first.')}</span>}
+        </div>
         : <div className="flex flex-wrap items-center gap-3 rounded-lg bg-destructive/10 p-3 text-[14px]">
           <span className="flex-1">{tf('This shows “{headline}” on {where} for {duration}.', { headline: form.headline, where: picked.length ? tf('screens in {areas}', { areas: placeList(picked.map((area) => placeName(area))) }) : t('every screen'), duration: form.minutes === 60 ? t('1 hour') : form.minutes >= 60 ? tf('{n} hours', { n: form.minutes / 60 }) : tf('{n} minutes', { n: form.minutes }) })}</span>
           <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy} onClick={() => void send()} data-testid="button-alert-send">{busy ? <Loader2 size={14} className="animate-spin" /> : <Siren size={14} />} {t('Send now')}</button>
@@ -1100,7 +1150,8 @@ export function EmergencyPage() {
         </div>}
     </section>}
     <section className={card}>
-      <div className="text-[17px] font-semibold tracking-[-.02em]">{tf('On screens now: {n}', { n: live.length })}</div>
+      <div className="text-[17px] font-semibold tracking-[-.02em]">{live.length ? tf('On screens now: {n}', { n: live.length }) : t('On screens now')}</div>
+      {alerts.data && !live.length && <p className="mt-1 text-[14px] text-muted-foreground" data-testid="no-live-alert">{alerts.data.length ? t('No message is showing right now. Earlier messages are listed below.') : t('No message is showing, and none has been sent yet.')}</p>}
       <Problem text={alerts.error} onRetry={alerts.refresh} />
       {!alerts.data ? (alerts.error ? null : <Loading />) : <div className="mt-3 divide-y divide-border">{alerts.data.slice(0, 30).map((a: Stored<AlertRecord>) => <div key={a.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[14px]">
         <span className={`h-2 w-2 rounded-full ${a.status === 'live' ? 'animate-pulse bg-destructive' : 'bg-muted-foreground/40'}`} />
@@ -1132,20 +1183,24 @@ export function AreaReportsPage() {
   };
   const totals = report.data?.totals;
   return <Page testId="area-reports" title={t('Reports')} intro={t('Screens, permits, approvals and plays by area.')}>
-    <div className="flex flex-wrap gap-2">{[7, 30, 90, 365].map((d) => <button key={d} className={days === d ? primary : quiet} onClick={() => setDays(d)}>{d === 365 ? t('Last year') : tf('Last {n} days', { n: d })}</button>)}<button className={quiet} onClick={download} disabled={!report.data}>{t('Download CSV')}</button></div>
+    {/* The period is picked from the group; the download is an action of its own, set apart from it. */}
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t('Period')}>{[7, 30, 90, 365].map((d) => <button key={d} className={days === d ? primary : quiet} aria-pressed={days === d} onClick={() => setDays(d)}>{d === 365 ? t('Last year') : tf('Last {n} days', { n: d })}</button>)}</div>
+      <button className={quiet} onClick={download} disabled={!report.data} data-testid="button-report-csv"><Download size={14} aria-hidden /> {t('Download CSV')}</button>
+    </div>
     <Problem text={report.error} onRetry={report.refresh} />
     {!report.data || !totals ? <Loading /> : <>
       <Summary written={report.data} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat name={t('Screens')} value={tf('{online} of {total} online', { online: totals.online, total: totals.screens })} />
         <Stat name={t('Permits needing action')} value={totals.permitsExpired + totals.permitsMissing + totals.permitsExpiringSoon} tone={totals.permitsExpired + totals.permitsMissing ? 'bad' : totals.permitsExpiringSoon ? 'warn' : 'good'} />
-        <Stat name={t('Ads approved / pulled')} value={`${totals.approvalsIssued} / ${totals.approvalsPulled}`} />
+        <Stat name={t('Ads approved / taken off')} value={`${totals.approvalsIssued} / ${totals.approvalsPulled}`} />
         <Stat name={t('Plays without approval')} value={totals.violations} tone={totals.violations ? 'bad' : 'good'} />
       </div>
       {(report.data.revenue ?? []).map((r) => <section key={r.country} className={card} data-testid={`government-revenue-${r.country}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[17px] font-semibold tracking-[-.02em]">{tf('Revenue to government, {country}', { country: t(r.countryName) })}</h2>
-          <span className="text-[13px] text-muted-foreground">{tf('{n} paid bookings in this period', { n: r.bookingsPaid })}</span>
+          <span className="text-[13px] text-muted-foreground">{r.bookingsPaid === 1 ? t('1 paid booking in this period') : tf('{n} paid bookings in this period', { n: r.bookingsPaid })}</span>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat name={t('Government share')} value={`${r.currency} ${amount(r.governmentAed)}`} hint={tf('{pct}% of platform fees', { pct: r.governmentPercent })} tone="good" />
@@ -1158,8 +1213,8 @@ export function AreaReportsPage() {
       {report.data.fees && <div className={card}><span className="text-[14px] text-muted-foreground">{t('Approval fees in this period:')} </span><b>AED {report.data.fees.totalAed.toLocaleString()}</b> <span className="text-[13px] text-muted-foreground">{tf('(AED {n} per approval)', { n: report.data.fees.perApprovalAed })}</span></div>}
       <section className={`${card} overflow-x-auto`} data-testid="area-table">
         <table className="stack-table w-full min-w-[720px] text-start text-[14px] [&_th]:pe-3 [&_th]:text-start">
-          <thead className="text-[13px] text-muted-foreground"><tr><th className="py-2">{t('Area')}</th><th>{t('Screens')}</th><th>{t('Permits OK')}</th><th>{t('Ending soon')}</th><th>{t('No permit')}</th><th>{t('Approved')}</th><th>{t('Pulled')}</th><th>{t('Plays')}</th><th>{t('Without approval')}</th><th>{t('Hours')}</th><th>{t('Alerts')}</th></tr></thead>
-          <tbody className="divide-y divide-border">{report.data.areas.map((r) => <tr key={r.area}><td className="py-2 pe-3 font-semibold">{placeName(r.area)}</td><td data-label={t('Screens')}>{r.online}/{r.screens}</td><td data-label={t('Permits OK')}>{r.permits.valid}</td><td data-label={t('Ending soon')} className={r.permits.expiringSoon ? 'text-amber-500' : ''}>{r.permits.expiringSoon}</td><td data-label={t('No permit')} className={r.permits.expired + r.permits.missing ? 'text-destructive' : ''}>{r.permits.expired + r.permits.missing}</td><td data-label={t('Approved')}>{r.approvalsIssued}</td><td data-label={t('Pulled')}>{r.approvalsPulled}</td><td data-label={t('Plays')}>{r.plays}</td><td data-label={t('Without approval')} className={r.violations ? 'font-semibold text-destructive' : ''}>{r.violations}</td><td data-label={t('Hours')}>{r.playHours}</td><td data-label={t('Alerts')}>{r.alerts}</td></tr>)}</tbody>
+          <thead className="text-[13px] text-muted-foreground"><tr><th className="py-2">{t('Area')}</th><th>{t('Screens online')}</th><th>{t('Permits OK')}</th><th>{t('Ending soon')}</th><th>{t('No permit')}</th><th>{t('Approved')}</th><th>{t('Taken off')}</th><th>{t('Plays')}</th><th>{t('Without approval')}</th><th>{t('Hours played')}</th><th>{t('Alerts')}</th></tr></thead>
+          <tbody className="divide-y divide-border">{report.data.areas.map((r) => <tr key={r.area}><td className="py-2 pe-3 font-semibold">{placeName(r.area)}</td><td data-label={t('Screens online')}>{tf('{online} of {total}', { online: r.online, total: r.screens })}</td><td data-label={t('Permits OK')}>{r.permits.valid}</td><td data-label={t('Ending soon')} data-empty={r.permits.expiringSoon ? undefined : 'true'} className={r.permits.expiringSoon ? 'text-amber-500' : ''}>{r.permits.expiringSoon}</td><td data-label={t('No permit')} className={r.permits.expired + r.permits.missing ? 'text-destructive' : ''}>{r.permits.expired + r.permits.missing}</td><td data-label={t('Approved')}>{r.approvalsIssued}</td><td data-label={t('Taken off')} data-empty={r.approvalsPulled ? undefined : 'true'}>{r.approvalsPulled}</td><td data-label={t('Plays')}>{r.plays}</td><td data-label={t('Without approval')} className={r.violations ? 'font-semibold text-destructive' : ''}>{r.violations}</td><td data-label={t('Hours played')} data-empty={r.playHours ? undefined : 'true'}>{r.playHours}</td><td data-label={t('Alerts')} data-empty={r.alerts ? undefined : 'true'}>{r.alerts}</td></tr>)}</tbody>
         </table>
       </section>
     </>}
@@ -1175,7 +1230,8 @@ export function ResultsPage() {
   const results = useLoad<BrandResults>(() => brandResults(days), [days]);
   const totals = results.data?.totals;
   return <Page testId="results" title={t('Results')} intro={t('Plays counted by the screens, not estimated.')}>
-    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap" role="group" aria-label={t('Period')}>{[7, 30, 90].map((d) => <button key={d} aria-pressed={days === d} className={`${days === d ? primary : quiet} px-2 sm:px-4`} onClick={() => setDays(d)}>{d === 7 ? t('This week') : tf('Last {n} days', { n: d })}</button>)}</div>
+    {/* The period only matters once there is something to count. */}
+    {totals?.ads !== 0 && <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap" role="group" aria-label={t('Period')}>{[7, 30, 90].map((d) => <button key={d} aria-pressed={days === d} className={`${days === d ? primary : quiet} px-2 sm:px-4`} onClick={() => setDays(d)}>{tf('Last {n} days', { n: d })}</button>)}</div>}
     <Problem text={results.error} onRetry={results.refresh} />
     {!results.data || !totals ? <Loading /> : <>
       {/* Before the first approved ad there is nothing to count: one clear next step instead of a row of zeros. */}
@@ -1187,8 +1243,9 @@ export function ResultsPage() {
       </div>}
       {results.data.ads.length === 0 ? <div className={card} data-testid="results-empty"><p className="text-[15px] font-semibold">{t('No approved ads yet.')}</p><p className="mt-1 text-[14px] text-muted-foreground">{t('Once an ad is approved and starts playing, its plays and estimated views show here.')}</p><Link href="/send-ad" className={`${primary} mt-3`}><Send size={14} /> {t('Book screens')}</Link></div>
         : results.data.ads.map((ad) => <section key={ad.tid} className={card}>
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[14px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{t(stateText[ad.state])}</span></div>
-          <div className="mt-1 text-[14px] text-muted-foreground">{[
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[14px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.awaitingPayment ? 'text-amber-600' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{ad.awaitingPayment ? t('Starts once paid') : t(stateText[ad.state])}</span></div>
+          {/* Before the first play, one plain line instead of a row of zeros. */}
+          <div className="mt-1 text-[14px] text-muted-foreground">{!ad.plays && !ad.lastPlayedAt ? (ad.awaitingPayment ? <>{t('Nothing has played yet. Plays start once the bill is paid.')} <Link href="/billing" className="font-semibold text-primary">{t('Open bills')}</Link></> : t('Nothing has played yet.')) : [
             ad.plays === 1 ? t('1 play') : tf('{n} plays', { n: ad.plays.toLocaleString() }),
             tf('about {views} views', { views: views(ad.views) }),
             ad.hours === 1 ? t('1 hour') : tf('{n} hours', { n: ad.hours }),
@@ -1310,7 +1367,7 @@ export function ScreenHealthPage() {
     <Problem text={health.error} onRetry={health.refresh} />
     <GetHelpLink topic="screens" label="A screen still offline after checking power and internet? Get help" />
     {!health.data ? (health.error ? null : <Loading />) : <>
-      <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
         <Stat name={t('Fine')} value={health.data.counts.good} tone="good" />
         <Stat name={t('Need a look')} value={health.data.counts.attention} tone={health.data.counts.attention ? 'warn' : undefined} />
         <Stat name={t('Fix now')} value={health.data.counts.problem} tone={health.data.counts.problem ? 'bad' : undefined} />

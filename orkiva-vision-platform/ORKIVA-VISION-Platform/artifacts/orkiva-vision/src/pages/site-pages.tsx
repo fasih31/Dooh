@@ -691,7 +691,7 @@ function TrustPage() {
   );
 }
 
-const DEMO_ROLE_OPTION: Record<string, string> = { advertiser: "Brand", agency: "Agency", publisher: "Screen owner", admin: "Other" };
+const DEMO_ROLE_OPTION: Record<string, string> = { advertiser: "Brand", agency: "Agency", publisher: "Screen owner", compliance: "Government", admin: "Other" };
 
 function ContactPage() {
   useAppArabic();

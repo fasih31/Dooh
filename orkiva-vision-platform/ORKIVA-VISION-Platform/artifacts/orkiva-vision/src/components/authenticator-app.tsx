@@ -14,6 +14,8 @@ import { fmtDate } from "@/lib/dates";
  * code from the app, or a recovery code.
  */
 const button = "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-[14px] font-medium transition hover:bg-muted disabled:opacity-50 sm:min-h-0 sm:text-[13px]";
+/** The step forward in a form: filled, so it is the strongest button there. */
+const submitButton = "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-[14px] font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50 sm:min-h-0 sm:text-[13px]";
 const quiet = "min-h-[44px] px-3 text-[14px] text-muted-foreground hover:text-foreground sm:min-h-0 sm:text-[13px]";
 
 type Step = null | "password" | "scan" | "codes" | "off" | "renew";
@@ -108,7 +110,7 @@ export function AuthenticatorAppRow({ settings, onSettings }: { settings: Privac
       {step === "password" && (
         <form className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center" onSubmit={start}>
           {passwordField}
-          <button type="submit" disabled={busy} className={button}>{busy ? t("Checking…") : t("Continue")}</button>
+          <button type="submit" disabled={busy} className={submitButton}>{busy ? t("Checking…") : t("Continue")}</button>
           {cancel}
           <p className="w-full text-[12px] text-muted-foreground">{t("If you sign in with Microsoft or UAE PASS and have no password here, leave it empty.")}</p>
         </form>
@@ -127,7 +129,7 @@ export function AuthenticatorAppRow({ settings, onSettings }: { settings: Privac
           <p className="text-[12px] leading-5 text-muted-foreground">{t("Typing the key in? Choose a time based key. The account name can be your email.")}</p>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             {codeField(false)}
-            <button type="submit" disabled={busy || !code.trim()} className={button} data-testid="button-authenticator-confirm">{busy ? t("Checking…") : t("Turn on")}</button>
+            <button type="submit" disabled={busy || !code.trim()} className={submitButton} data-testid="button-authenticator-confirm">{busy ? t("Checking…") : t("Turn on")}</button>
             {cancel}
           </div>
           <p className="text-[12px] text-muted-foreground">{t("Then enter the 6-digit code the app shows to finish.")}</p>
@@ -154,7 +156,7 @@ export function AuthenticatorAppRow({ settings, onSettings }: { settings: Privac
         <form className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center" onSubmit={step === "off" ? off : renew}>
           {passwordField}
           {codeField(step === "off" && useRecovery)}
-          <button type="submit" disabled={busy || !code.trim()} className={button}>
+          <button type="submit" disabled={busy || !code.trim()} className={submitButton}>
             {busy ? t("Checking…") : step === "off" ? t("Turn off") : t("Make new codes")}
           </button>
           {cancel}
