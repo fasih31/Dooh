@@ -291,7 +291,8 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
             try {
               const event = JSON.parse(data) as { type?: string; tid?: string; aid?: string; token?: string };
               if (event.type === 'pull' && event.tid) stopIfPulled(event.tid);
-              if (event.type === 'manifest') void sync();
+              // The owner got a new player key: syncing now shows at once that this key is no longer accepted.
+              if (event.type === 'manifest' || event.type === 'key-replaced') void sync();
               if (event.type === 'alert' && event.token) void acceptAlert(event.token, screenIdRef.current);
               if (event.type === 'alert-end' && event.aid) setAlerts((now) => now.filter((alert) => alert.aid !== event.aid));
             } catch { /* ignore a malformed event */ }

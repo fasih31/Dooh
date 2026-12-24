@@ -6,6 +6,7 @@ import { approvalMode, approvalModeFor } from "./approval-authority";
 import { queueEmails, type OutgoingEmail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { logger } from "../lib/logger";
+import { invoiceNumberOf } from "./invoice-number";
 import type { BookingLine, Invoice, Payout } from "./commerce";
 import type { StoredRecord } from "./records";
 import type { Submission } from "./submissions";
@@ -85,7 +86,7 @@ export function notifyDecision(submission: StoredRecord<Submission>, invoice: St
     const out: OutgoingEmail[] = [];
     const brand = await brandRecipients(submission.organizationId, submission.data.submittedBy.id);
     if (submission.status === "approved") {
-      out.push(...brand.map((to) => emails.adApproved(to, submission.data.title, invoice ? { id: invoice.id, totalAed: invoice.data.totalAed, currency: invoice.data.currency } : undefined)));
+      out.push(...brand.map((to) => emails.adApproved(to, submission.data.title, invoice ? { number: invoiceNumberOf(invoice), totalAed: invoice.data.totalAed, currency: invoice.data.currency } : undefined)));
       const feeRate = invoice?.data.feeRate ?? 0;
       const byOwner = new Map<string, BookingLine[]>();
       for (const line of lines) byOwner.set(line.ownerOrganizationId, [...(byOwner.get(line.ownerOrganizationId) ?? []), line]);
@@ -106,7 +107,7 @@ export function notifyPayment(invoice: StoredRecord<Invoice>) {
     const payment = invoice.data.payment;
     if (!payment) return [];
     return (await emailsForOrganization(invoice.organizationId, [...BRAND_PORTALS]))
-      .map((to) => emails.paymentReceipt(to, invoice.id, invoice.data.totalAed, payment.reference, payment.provider, invoice.data.currency));
+      .map((to) => emails.paymentReceipt(to, invoiceNumberOf(invoice), invoice.data.totalAed, payment.reference, payment.provider, invoice.data.currency));
   });
 }
 

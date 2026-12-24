@@ -969,6 +969,14 @@ async function confirmIdentity(session: Pick<SessionClaims, "sub" | "authTime">,
   return account;
 }
 
+/**
+ * The same check before another sensitive action, such as a screen's new player key: the password again,
+ * or for an account without one a sign-in in the last 10 minutes.
+ */
+export async function confirmSensitiveAction(session: Pick<SessionClaims, "sub" | "authTime">, password: unknown): Promise<void> {
+  await confirmIdentity(session, password);
+}
+
 const SETUP_CODE_WRONG = "That code isn't right. Check that the time on your phone is set automatically, then enter the newest code.";
 
 /**

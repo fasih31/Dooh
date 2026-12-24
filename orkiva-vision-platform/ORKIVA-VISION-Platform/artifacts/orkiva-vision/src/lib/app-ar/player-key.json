@@ -1,0 +1,19 @@
+{
+  "Get a new player key": "احصل على مفتاح مشغّل جديد",
+  "The old key stops working at once. The screen stops playing ads until you connect it again with the new key.": "يتوقف المفتاح القديم عن العمل فورًا، وتتوقف الشاشة عن عرض الإعلانات حتى تربطها من جديد بالمفتاح الجديد.",
+  "Use this if the key is lost, or if someone who shouldn't have it may have it. Your company's administrators get an email about it.": "استخدم هذا إذا ضاع المفتاح، أو إذا احتمل أن يكون قد وصل إلى شخص لا ينبغي أن يملكه. يصل إلى مديري شركتك بريد إلكتروني بذلك.",
+  "To keep screens safe, enter your password again.": "لحماية الشاشات، أدخل كلمة المرور مرة أخرى.",
+  "To keep screens safe, this works only within 10 minutes of signing in.": "لحماية الشاشات، يعمل هذا فقط خلال 10 دقائق من تسجيل الدخول.",
+  "Enter your password.": "أدخل كلمة المرور.",
+  "Getting the key…": "جارٍ إصدار المفتاح…",
+  "Get the new key": "أصدر المفتاح الجديد",
+  "The old key no longer works. This new key is shown once, so copy it now.": "لم يعد المفتاح القديم يعمل. يظهر هذا المفتاح الجديد مرة واحدة فقط، فانسخه الآن.",
+  "If the screen still uses the old key, choose Unpair on it first, then paste the new key.": "إذا كانت الشاشة لا تزال تستخدم المفتاح القديم، فاختر «إلغاء الربط» عليها أولًا، ثم الصق المفتاح الجديد.",
+  "Player key": "مفتاح المشغّل",
+  "The screen's player signs in with this key, shown once when the screen was added. If it's lost, get a new one. The old key stops working at once.": "يسجّل مشغّل الشاشة دخوله بهذا المفتاح الذي ظهر مرة واحدة عند إضافة الشاشة. إذا ضاع، فاحصل على مفتاح جديد. يتوقف المفتاح القديم عن العمل فورًا.",
+  "Lost the key? Get a new one on the screen below.": "هل ضاع المفتاح؟ احصل على مفتاح جديد من الشاشة أدناه.",
+  "Invoice {number}": "فاتورة رقم {number}",
+  "Reference for support": "المرجع لفريق الدعم",
+  "Get a new player key?": "هل تريد مفتاح مشغّل جديدًا؟",
+  "New player key": "مفتاح المشغّل الجديد"
+}

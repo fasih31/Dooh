@@ -6,7 +6,7 @@ import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'reac
 import { Link, useLocation } from 'wouter';
 import {
   adminOverview, aed, currentBookings, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
-  requestPayout, saveListing, saveScreenNames, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
+  requestPayout, saveListing, saveScreenNames, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, invoiceNumber, shortInvoiceId, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
@@ -22,6 +22,7 @@ import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-name
 import { EmailSettings } from '@/components/email-admin';
 import { AccountsPanel, DeletionRequestsPanel } from '@/components/account-access';
 import { GetHelpLink } from '@/components/get-help';
+import { canGetPlayerKey, PlayerKeyButton } from '@/components/player-key';
 import { DealRequestsPanel, PricingPageEditor, dealPrefillFor, type DealPrefill } from '@/pages/pricing-admin';
 
 const day = (iso: string) => fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB');
@@ -75,6 +76,14 @@ function EInvoiceBox({ id, stamp, credit }: { id: string; stamp?: EInvoiceStamp;
     </div>
     <button type="button" className={quiet} onClick={() => void download()}>{t('Download e-invoice (XML)')}</button>
   </div>;
+}
+
+/** The internal id, folded away: support asks for it, people read the invoice number. */
+function InvoiceReference({ id }: { id: string }) {
+  return <details className="text-[14px] text-muted-foreground" data-testid={`invoice-reference-${id}`}>
+    <summary className="cursor-pointer py-[11px] leading-[22px] sm:py-1">{t('Reference for support')}</summary>
+    <code className="block select-all break-all pb-1 text-[13px]"><bdi dir="ltr">{id}</bdi></code>
+  </details>;
 }
 
 function InvoiceState({ row }: { row: InvoiceRow }) {
@@ -346,6 +355,7 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
     {(row.permitStatus !== 'valid' || row.renewalWaiting || row.renewalRefused || renewSoon(row)) && <PermitForm row={row} onSaved={onSaved} />}
     <CalendarDetails screenId={row.screenId} />
     <ScreenPhotos row={row} onSaved={onSaved} />
+    {d?.format !== 'printed' && <PlayerKeyDetails row={row} />}
     <label className="mt-3 flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> {t('Stop taking new bookings')}</label>
     {paused && <input aria-label={t('Why, for example: maintenance until 20 Dec')} className={`${field} mt-2`} placeholder={t('Why, for example: maintenance until 20 Dec')} value={pausedNote} onChange={(e) => setNote(e.target.value)} />}
     <Problem text={problem} />
@@ -411,6 +421,17 @@ function ScreenPhotos({ row, onSaved }: { row: ListingRow; onSaved: () => void }
 }
 
 /** Opens the screen's month view only when asked, so a long list of screens loads fast. */
+/** The screen's player key: shown once when the screen was added; a lost one is replaced here. */
+function PlayerKeyDetails({ row }: { row: ListingRow }) {
+  const { session } = useWorkspace();
+  if (!canGetPlayerKey(session)) return null;
+  return <details className="mt-3 rounded-lg border border-border p-3" data-testid={`player-key-box-${row.screenId}`}>
+    <summary className="cursor-pointer text-[14px] font-semibold">{t('Player key')}</summary>
+    <p className="mt-2 text-[14px] leading-6 text-muted-foreground">{t("The screen's player signs in with this key, shown once when the screen was added. If it's lost, get a new one. The old key stops working at once.")}</p>
+    <div className="mt-3"><PlayerKeyButton screenId={row.screenId} screenName={placeName(row.name, row.nameAr)} /></div>
+  </details>;
+}
+
 function CalendarDetails({ screenId }: { screenId: string }) {
   const [open, setOpen] = useState(false);
   const { session } = useWorkspace();
@@ -674,14 +695,14 @@ export function BillingPage() {
         {invoices.data.length === 0 && <div className={card}>{t('No invoices yet.')}</div>}
         {invoices.data.map((row) => <div key={row.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0"><b className="text-[15px]">{row.data.title}</b><div className="break-all text-[14px] text-muted-foreground">{row.id}</div><div className="text-[14px] text-muted-foreground">{`${day(row.data.from)} – ${day(row.data.to)}`}</div></div>
+            <div className="min-w-0"><b className="text-[15px]">{row.data.title}</b><div className="text-[14px] font-medium text-foreground/80" data-testid={`invoice-number-${row.id}`}>{tf('Invoice {number}', { number: invoiceNumber(row) })}</div><div className="text-[14px] text-muted-foreground">{`${day(row.data.from)} – ${day(row.data.to)}`}</div></div>
             <InvoiceState row={row} />
           </div>
           <table className="mt-3 w-full text-[14px]"><tbody>
-            {row.data.lines.map((line) => <tr key={line.screenId} className="border-t border-border"><td className="py-1.5">{placeName(line.screenName, line.screenNameAr)}<span className="text-muted-foreground"> · {placeName(line.area, line.areaAr)}</span><span className="block text-muted-foreground sm:hidden">{tf('{n} days × {price}', { n: line.days, price: aed(line.dailyAed, row.data.currency) })}</span></td><td className="hidden whitespace-nowrap py-1.5 ps-2 text-end sm:table-cell">{tf('{n} days × {price}', { n: line.days, price: aed(line.dailyAed, row.data.currency) })}</td><td className="whitespace-nowrap py-1.5 ps-2 text-end font-semibold">{aed(line.amountAed, row.data.currency)}</td></tr>)}
-            {(row.data.serviceFeeAed ?? 0) > 0 && <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{row.data.brandFeeRate !== undefined ? tf('ORKIVA service fee {rate}', { rate: percentText(row.data.brandFeeRate) }) : t('ORKIVA service fee')}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end">{aed(row.data.serviceFeeAed ?? 0, row.data.currency)}</td></tr>}
-            <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{t(vatLabel(row.data.vatRate))}{row.data.country && row.data.country !== 'AE' ? ` (${t(countryName(row.data.country))})` : ''}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end">{aed(row.data.vatAed, row.data.currency)}</td></tr>
-            <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end font-semibold">{t('Total')}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end text-[14px] font-semibold">{aed(row.data.totalAed, row.data.currency)}</td></tr>
+            {row.data.lines.map((line) => <tr key={line.screenId} className="border-t border-border"><td className="py-1.5">{placeName(line.screenName, line.screenNameAr)}<span className="text-muted-foreground"> · {placeName(line.area, line.areaAr)}</span><span className="block text-muted-foreground sm:hidden">{tf('{n} days × {price}', { n: line.days, price: aed(line.dailyAed, row.data.currency) })}</span></td><td className="hidden whitespace-nowrap py-1.5 ps-2 text-end sm:table-cell">{tf('{n} days × {price}', { n: line.days, price: aed(line.dailyAed, row.data.currency) })}</td><td className="whitespace-nowrap py-1.5 ps-2 text-end font-semibold"><span>{aed(line.amountAed, row.data.currency)}</span></td></tr>)}
+            {(row.data.serviceFeeAed ?? 0) > 0 && <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{row.data.brandFeeRate !== undefined ? tf('ORKIVA service fee {rate}', { rate: percentText(row.data.brandFeeRate) }) : t('ORKIVA service fee')}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end"><span>{aed(row.data.serviceFeeAed ?? 0, row.data.currency)}</span></td></tr>}
+            <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{t(vatLabel(row.data.vatRate))}{row.data.country && row.data.country !== 'AE' ? ` (${t(countryName(row.data.country))})` : ''}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end"><span>{aed(row.data.vatAed, row.data.currency)}</span></td></tr>
+            <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end font-semibold">{t('Total')}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end text-[14px] font-semibold"><span>{aed(row.data.totalAed, row.data.currency)}</span></td></tr>
           </tbody></table>
           <EInvoiceBox id={row.id} stamp={row.data.einvoice} />
           {row.data.buyerVatNumber && <p className="mt-2 text-[14px] text-muted-foreground" data-testid={`invoice-buyer-${row.id}`}>{tf('Billed to {name} · VAT number {vat}', { name: row.data.buyerLegalName ?? row.data.brandName, vat: row.data.buyerVatNumber })}</p>}
@@ -694,7 +715,7 @@ export function BillingPage() {
           {row.status === 'paid' && <RefundBox row={row} requests={refunds.data ?? []} onChanged={() => { void refunds.refresh(); void credits.refresh(); void invoices.refresh(); }} />}
           {row.status === 'due' && !payOnline && <p className="mt-3 text-[14px] text-muted-foreground">{t('Pay this bill by bank transfer. The ORKIVA team marks it paid when the money arrives.')}</p>}
           {row.status === 'due' && payOnline && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? t('Paying…') : tf('Pay {amount} now', { amount: aed(row.data.totalAed, row.data.currency) })}</button>}
-          <div className="mt-3"><GetHelpLink topic="payment" refId={row.id} label="A problem with this bill or payment?" /></div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><GetHelpLink topic="payment" refId={row.id} label="A problem with this bill or payment?" /><InvoiceReference id={row.id} /></div>
         </div>)}
       </div>
       <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Your bookings')}</h2>
@@ -1051,7 +1072,8 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
 
         <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Unpaid invoices')}</h2>
         {unpaid.length === 0 ? <div className={card}>{t('Every invoice is paid.')}</div> : <div className="space-y-3">{unpaid.map((row) => <div key={row.id} className={card}>
-          <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{row.data.brandName}</b> · {row.data.title}<div className="text-[14px] text-muted-foreground">{row.id} · {aed(row.data.totalAed, row.data.currency)}</div></div><InvoiceState row={row} /></div>
+          <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><b>{row.data.brandName}</b> · {row.data.title}<div className="text-[14px] text-muted-foreground">{tf('Invoice {number}', { number: invoiceNumber(row) })} · {aed(row.data.totalAed, row.data.currency)}</div></div><InvoiceState row={row} /></div>
+          <InvoiceReference id={row.id} />
           <div className="mt-3 flex flex-wrap gap-2">
             <input aria-label={t('Bank transfer reference')} className={`${field} sm:max-w-[260px]`} data-testid={`invoice-ref-${row.id}`} placeholder={t('Bank transfer reference')} value={note(row.id)} onChange={(e) => setNoteFor(row.id, e.target.value)} />
             <button className={quiet} data-testid={`button-mark-paid-${row.id}`} disabled={busy === row.id || note(row.id).trim().length < 4} onClick={() => run(row.id, () => markInvoicePaid(row.id, note(row.id)))}>{t('Mark paid by bank transfer')}</button>
@@ -1177,7 +1199,7 @@ function CreditNotesPanel() {
         <label className="block"><span className={label}>{t('Paid invoice')}</span>
           <select className={field} value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)} data-testid="select-credit-invoice">
             <option value="">{t('Pick an invoice')}</option>
-            {open.map((row) => <option key={row.id} value={row.id}>{tf('{number} · {brand} · {amount} left', { number: row.data.einvoice?.number ?? '', brand: row.data.brandName, amount: aed(Math.round((row.data.totalAed - creditedOn(row)) * 100) / 100, row.data.currency) })}</option>)}
+            {open.map((row) => <option key={row.id} value={row.id}>{tf('{number} · {brand} · {amount} left', { number: invoiceNumber(row), brand: row.data.brandName, amount: aed(Math.round((row.data.totalAed - creditedOn(row)) * 100) / 100, row.data.currency) })}</option>)}
           </select>
         </label>
         <div className="grid gap-3 sm:grid-cols-[180px_1fr]">

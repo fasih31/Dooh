@@ -385,6 +385,10 @@ export type EInvoiceStamp = {
   clearance: { status: 'not_sent' | 'sent' | 'accepted' | 'rejected'; at?: string; reference?: string };
 };
 export type InvoiceRow = Stored<Invoice> & { overdue: boolean };
+/** A short, readable form of an invoice's internal id, for an invoice from before e-invoices: "INV-741C7887". */
+export const shortInvoiceId = (id: string) => `INV-${(id.replace(/^inv-(\d{4}-)?/i, '').replace(/[^a-z0-9]/gi, '') || id).slice(0, 8).toUpperCase()}`;
+/** The number people see on a bill: its e-invoice number ("AE-2026-000012"), or the short form for an old one. */
+export const invoiceNumber = (row: { id: string; data: { einvoice?: { number?: string } | null } }) => row.data.einvoice?.number || shortInvoiceId(row.id);
 
 // ------------------------------------------------------------------ budget pacing
 

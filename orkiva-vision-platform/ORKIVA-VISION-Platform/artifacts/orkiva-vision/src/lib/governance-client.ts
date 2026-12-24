@@ -70,6 +70,9 @@ export const verifyLedger = () => post<ChainCheck>('/api/governance/ledger/verif
 export const listCreatives = () => request<{ creatives: CreativeSummary[] }>('/api/governance/creatives');
 export const registerScreen = (input: { name: string; area: string; venue?: string; nameAr?: string; areaAr?: string; venueAr?: string; country?: CountryCode; permitRef?: string; permitExpiresOn?: string; permitFile?: PermitUpload; ownerOrganizationName?: string }) =>
   post<{ screen: ScreenView; deviceKey: string }>('/api/governance/screens', input);
+/** A new player key for one screen. The old key stops working at once; the new one is answered this once. */
+export const replacePlayerKey = (screenId: string, password: string) =>
+  post<{ screenId: string; deviceKey: string; replacedAt: string }>(`/api/governance/screens/${encodeURIComponent(screenId)}/player-key`, { password });
 export const updatePermit = (screenId: string, input: { permitRef: string; permitExpiresOn: string; permitFile?: PermitUpload }) =>
   post<ScreenView>(`/api/governance/screens/${encodeURIComponent(screenId)}/permit`, input);
 export const reviewPermit = (screenId: string, decision: 'accept' | 'refuse', note = '') =>
