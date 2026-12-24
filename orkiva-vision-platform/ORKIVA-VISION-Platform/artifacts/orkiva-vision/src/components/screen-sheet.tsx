@@ -11,11 +11,13 @@ import "./screen-sheet.css";
 export type SheetFact = { icon: LucideIcon; label: string; value: ReactNode; title?: string; testId?: string };
 export type SheetChip = { icon?: LucideIcon; text: string; tone?: "good" | "warn" | "bad" | "plain"; testId?: string };
 
-export function ScreenSheet({ media, place, address, chips, facts, price, sections, testId }: {
+export function ScreenSheet({ media, place, address, chips, notice, facts, price, sections, testId }: {
   media: ReactNode;
   place: ReactNode;
   address?: string;
   chips: SheetChip[];
+  /** A plain-words line under the chips that explains one of them (for example what Offline means for a booking). */
+  notice?: ReactNode;
   facts: SheetFact[];
   /** The price block: beside the picture on a computer, under it on a phone. */
   price?: ReactNode;
@@ -39,6 +41,7 @@ export function ScreenSheet({ media, place, address, chips, facts, price, sectio
               ))}
             </ul>
           )}
+          {notice ? <p className="ssh-notice" role="note" data-testid="sheet-notice">{notice}</p> : null}
           {price}
         </div>
       </div>

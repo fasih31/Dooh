@@ -930,6 +930,8 @@ export function TeamPage() {
 /** Programmatic partners: the team gives an exchange or DSP a key to read screens and send orders. */
 function RegulatorCountriesPanel() {
   const offices = useLoad(() => listRegulators());
+  // The server says who may change which office reviews which country (a Super Admin); everyone else sees it read-only.
+  const canChangeOffices = offices.data?.canChange === true;
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   const toggle = async (organizationId: string, current: Country[], code: Country) => {
@@ -944,16 +946,22 @@ function RegulatorCountriesPanel() {
     {offices.data && <p className="mt-2 text-[14px]">{offices.data.countries.map((c) => tf('{country}: {currency}, VAT {n}%', { country: t(c.name), currency: c.currency, n: c.vatPercent })).join(' · ')}</p>}
     <Problem text={offices.error || problem} />
     {offices.data && (offices.data.offices.length === 0
-      ? <p className="mt-2 text-[14px] text-muted-foreground">{t('No office yet. Invite one below.')}</p>
+      ? <p className="mt-2 text-[14px] text-muted-foreground">{canChangeOffices ? t('No office yet. Invite one below.') : t('No office yet.')}</p>
       : <div className="mt-3 space-y-2">{offices.data.offices.map((o) => <div key={o.organizationId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-[14px]" data-testid={`office-${o.organizationId}`}>
           <b>{o.name}</b>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">{COUNTRIES.map((c) => <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4" disabled={busy === o.organizationId} checked={o.countries.includes(c.code)} onChange={() => void toggle(o.organizationId, o.countries, c.code)} />{t(c.name)}</label>)}</div>
+          {canChangeOffices
+            ? <div className="flex flex-wrap gap-x-4 gap-y-1">{COUNTRIES.map((c) => <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4" disabled={busy === o.organizationId} checked={o.countries.includes(c.code)} onChange={() => void toggle(o.organizationId, o.countries, c.code)} />{t(c.name)}</label>)}</div>
+            : <span className="text-muted-foreground" data-testid={`office-countries-${o.organizationId}`}>{tf('Reviews: {countries}', { countries: placeList(COUNTRIES.filter((c) => o.countries.includes(c.code)).map((c) => t(c.name))) })}</span>}
         </div>)}</div>)}
+    {offices.data && !canChangeOffices && <p className="mt-2 text-[13px] text-muted-foreground" data-testid="regulator-countries-read-only">{t('Only a Super Admin can change this.')}</p>}
   </section>;
 }
 
 function PartnersPanel() {
-  const partners = useLoad(() => listPartners());
+  const loaded = useLoad(() => listPartners());
+  const partners = { data: loaded.data?.partners, error: loaded.error, refresh: loaded.refresh };
+  // Only a Super Admin issues a key (the server's rule); any team member may still turn one off.
+  const canCreate = loaded.data?.canCreate === true;
   const [form, setForm] = useState({ name: '', contactEmail: '' });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -980,11 +988,13 @@ function PartnersPanel() {
       {partners.data!.map((p) => <tr key={p.id} className="border-t border-border"><td className="py-2"><b>{p.name}</b><span className="block text-muted-foreground">{p.contactEmail}</span></td><td className="">{p.keyPrefix}…</td><td>{p.lastUsedAt ? when(p.lastUsedAt) : t('Not yet')}</td>
         <td className="text-end">{p.status === 'active' ? <button className={quiet} disabled={busy} onClick={() => void revoke(p.id)}>{t('Turn off key')}</button> : <span className="text-muted-foreground">{t('Turned off')}</span>}</td></tr>)}
     </tbody></table></div>}
-    <form className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={submit}>
+    {loaded.data && (partners.data ?? []).length === 0 && !canCreate && <p className="mt-2 text-[14px] text-muted-foreground">{t('No partners yet.')}</p>}
+    {loaded.data && !canCreate && <p className="mt-2 text-[13px] text-muted-foreground" data-testid="partners-read-only">{t('Only a Super Admin can add a partner. Any team member can turn off a key.')}</p>}
+    {canCreate && <form className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={submit}>
       <label><span className={label}>{t('Partner name')}</span><input className={field} required minLength={2} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} data-testid="input-partner-name" /></label>
       <label><span className={label}>{t('Contact email')}</span><input className={field} required type="email" value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} data-testid="input-partner-email" /></label>
       <button className={primary} disabled={busy} data-testid="button-add-partner">{t('Add partner')}</button>
-    </form>
+    </form>}
     <Problem text={problem} />
     {key && <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[14px]" data-testid="partner-key">
       <b>{t("Copy this key now. It won't be shown again.")}</b>
@@ -1310,6 +1320,8 @@ function CommissionPanel({ organizations, onSaved, prefill }: { organizations: A
   const [problem, setProblem] = useState('');
   const [message, setMessage] = useState('');
   const current = settings.data;
+  // The server says who may change the rates and company deals (a Super Admin or an ORKIVA finance admin); everyone else reads them.
+  const canChange = current?.canChange === true;
   const gov = current?.governmentPercent ?? {};
   const shown = rates ?? (current ? { owner: String(current.ownerPercent), brand: String(current.brandPercent), AE: String(gov.AE ?? 0), SA: String(gov.SA ?? 0), QA: String(gov.QA ?? 0) } : { owner: '', brand: '', AE: '', SA: '', QA: '' });
   const picked = organizations.find((o) => o.id === deal.organizationId);
@@ -1344,7 +1356,16 @@ function CommissionPanel({ organizations, onSaved, prefill }: { organizations: A
     <Problem text={settings.error || problem} />
     {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
     {!current ? (settings.error ? null : <Loading />) : <>
-      <form className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={saveRates}>
+      {!canChange && <div data-testid="commission-read-only">
+        <dl className="mt-3 grid gap-3 text-[14px] sm:grid-cols-2">
+          <div className="rounded-lg border border-border px-3 py-2"><dt className="text-[13px] text-muted-foreground">{t('From screen owners (% of their earnings)')}</dt><dd className="mt-0.5 text-[17px] font-semibold" data-testid="read-owner-percent">{percentText(current.ownerPercent / 100)}</dd></div>
+          <div className="rounded-lg border border-border px-3 py-2"><dt className="text-[13px] text-muted-foreground">{t('From brands (% added to their bill)')}</dt><dd className="mt-0.5 text-[17px] font-semibold" data-testid="read-brand-percent">{percentText(current.brandPercent / 100)}</dd></div>
+          <div className="rounded-lg border border-border px-3 py-2 sm:col-span-2"><dt className="text-[13px] text-muted-foreground">{t("Government share (% of ORKIVA's fees paid to each country's regulator; brands and owners pay nothing extra)")}</dt>
+            <dd className="mt-0.5 flex flex-wrap gap-x-5 gap-y-1 font-semibold">{(['AE', 'SA', 'QA'] as const).map((c) => <span key={c}>{c === 'AE' ? t('UAE') : c === 'SA' ? t('Saudi Arabia') : t('Qatar')}: {percentText((gov[c] ?? 0) / 100)}</span>)}</dd></div>
+        </dl>
+        <p className="mt-2 text-[13px] text-muted-foreground">{t('Only a Super Admin or a finance admin can change these rates.')}</p>
+      </div>}
+      {canChange && <form className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={saveRates}>
         <label><span className={label}>{t('From screen owners (% of their earnings)')}</span><input className={field} inputMode="decimal" value={shown.owner} onChange={(e) => setRates({ ...shown, owner: e.target.value })} data-testid="input-owner-percent" /></label>
         <label><span className={label}>{t('From brands (% added to their bill)')}</span><input className={field} inputMode="decimal" value={shown.brand} onChange={(e) => setRates({ ...shown, brand: e.target.value })} data-testid="input-brand-percent" /></label>
         <button className={primary} disabled={busy === 'rates'} data-testid="button-save-commission">{busy === 'rates' ? t('Saving…') : t('Save rates')}</button>
@@ -1354,7 +1375,7 @@ function CommissionPanel({ organizations, onSaved, prefill }: { organizations: A
             {(['AE', 'SA', 'QA'] as const).map((c) => <label key={c}><span className="text-[13px] text-muted-foreground">{c === 'AE' ? t('UAE') : c === 'SA' ? t('Saudi Arabia') : t('Qatar')}</span><input className={field} inputMode="decimal" value={shown[c]} onChange={(e) => setRates({ ...shown, [c]: e.target.value })} data-testid={`input-government-${c}`} /></label>)}
           </div>
         </div>
-      </form>
+      </form>}
       {current.updatedBy && <p className="mt-2 text-[13px] text-muted-foreground">{tf('Last changed by {name}, {when}', { name: current.updatedBy.name, when: when(current.updatedBy.at) })}</p>}
 
       <div className="mt-4 text-[13px] font-semibold">{t('Companies with their own rate')}</div>
@@ -1362,10 +1383,10 @@ function CommissionPanel({ organizations, onSaved, prefill }: { organizations: A
         {current.deals.map((d) => <tr key={`${d.kind}-${d.organizationId}`} className="border-t border-border">
           <td className="py-2 font-semibold">{d.name}</td><td className="py-2">{d.kind === 'owner' ? t('Screen owner') : t('Brand')}</td>
           <td className="py-2 text-end font-semibold">{d.percent}%</td><td className="py-2 ps-3 text-muted-foreground">{d.note}</td>
-          <td className="py-2 text-end"><button type="button" className="text-[13px] font-semibold text-primary" disabled={busy === d.organizationId} onClick={() => void run(d.organizationId, () => removeCommissionDeal(d.kind, d.organizationId), tf('{name} is back on the standard rate.', { name: d.name }))}>{t('Use standard rate')}</button></td>
+          {canChange && <td className="py-2 text-end"><button type="button" className="text-[13px] font-semibold text-primary" disabled={busy === d.organizationId} onClick={() => void run(d.organizationId, () => removeCommissionDeal(d.kind, d.organizationId), tf('{name} is back on the standard rate.', { name: d.name }))}>{t('Use standard rate')}</button></td>}
         </tr>)}
       </tbody></table></div>}
-      <form id="commission-deal-form" className="mt-3 grid gap-3 sm:grid-cols-[2fr_minmax(10rem,1fr)_2fr_auto] sm:items-end" onSubmit={saveDeal}>
+      {canChange && <form id="commission-deal-form" className="mt-3 grid gap-3 sm:grid-cols-[2fr_minmax(10rem,1fr)_2fr_auto] sm:items-end" onSubmit={saveDeal}>
         <label><span className={label}>{t('Company')}</span><select className={field} value={deal.organizationId} onChange={(e) => setDeal({ ...deal, organizationId: e.target.value })} data-testid="select-deal-company">
           <option value="">{t('Pick a company')}</option>
           {organizations.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.kind === 'owner' ? t('screen owner') : t('brand')})</option>)}
@@ -1373,7 +1394,7 @@ function CommissionPanel({ organizations, onSaved, prefill }: { organizations: A
         <label><span className={label}>{picked?.kind === 'brand' ? t('Brand fee %') : t('Owner commission %')}</span><input className={field} inputMode="decimal" required value={deal.percent} onChange={(e) => setDeal({ ...deal, percent: e.target.value })} data-testid="input-deal-percent" /></label>
         <label><span className={label}>{t('Note (optional)')}</span><input className={field} maxLength={200} placeholder={t('e.g. 12-month launch deal')} value={deal.note} onChange={(e) => setDeal({ ...deal, note: e.target.value })} /></label>
         <button className={quiet} disabled={busy === 'deal'} data-testid="button-save-deal">{busy === 'deal' ? t('Saving…') : t('Set rate')}</button>
-      </form>
+      </form>}
       <p className="mt-2 text-[13px] text-muted-foreground">{tf('Example at these rates: a brand books AED 1,000 of screen time. The brand pays {brandPays} with VAT, the owner earns {ownerEarns}, the UAE regulator gets {regulatorGets}, and ORKIVA keeps {orkivaKeeps} before VAT.', { brandPays: aed(1000 * (1 + current.brandPercent / 100) * 1.05), ownerEarns: aed(1000 * (1 - current.ownerPercent / 100)), regulatorGets: aed(1000 * (current.brandPercent + current.ownerPercent) / 100 * (gov.AE ?? 0) / 100), orkivaKeeps: aed(1000 * (current.brandPercent + current.ownerPercent) / 100 * (1 - (gov.AE ?? 0) / 100)) })}</p>
     </>}
   </div>;

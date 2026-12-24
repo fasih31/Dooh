@@ -65,6 +65,19 @@
 .sf-suggest-label { min-width: 0; font-weight: 600; color: var(--sf-ink); overflow-wrap: anywhere; }
 .sf-suggest-detail { flex: none; max-width: 55%; font-size: 13px; color: var(--sf-muted); text-align: end; }
 
+/* The quick filters and, at their end, the Map / List switch (phone and tablet). */
+/* Same outer box as the pill row had before (its 3px room for focus rings), so the bar lines up as it did. */
+.sf-pillbar { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px; margin: -3px; }
+.sf-pillbar > .sf-pills { flex: 1 1 auto; }
+.sf-toggle-slot { display: flex; flex: none; }
+.sf-toggle-slot:empty { display: none; }
+.sfl-toggle {
+  display: inline-flex; min-height: 44px; min-width: 44px; align-items: center; justify-content: center; gap: 6px; padding: 0 16px; border: 0; border-radius: 999px;
+  background: #0b0d1a; color: #fff; font: inherit; font-size: 15px; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer;
+}
+html.dark .sfl-toggle, .pg-site.is-dark .sfl-toggle { background: #f2f1ee; color: #0b0c10; }
+.pg-site:not(.is-dark) .sfl-toggle { background: #0b0d1a; color: #fff; }
+.sfl-toggle:focus-visible { outline: 2px solid var(--sf-ring); outline-offset: 2px; }
 .sf-pills { display: flex; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; }
 /* A soft edge where more filters are off to the side, so it is clear the row scrolls. */
 .sf-pills.is-more { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
@@ -342,6 +355,8 @@ html.dark body > .sfl-float, .pg-site.is-dark > .sfl-float { background: #f2f1ee
 .sfl.is-split .sfl-map { top: calc(var(--sf-stick, 136px) + 12px); height: calc(100vh - var(--sf-stick, 136px) - 28px); min-height: 420px; }
 .sfl.is-phone-map .sfl-map { height: calc(100dvh - var(--sf-stick, 120px) - var(--sf-below, 0px) - 16px); min-height: 340px; }
 .sfl.is-phone-map .sfl-mapcard { bottom: 66px; }
+/* With the switch in the filter bar, nothing floats over the map, so its card sits at the bottom. */
+.sfl.is-phone-map.is-docked .sfl-mapcard { bottom: 10px; }
 .sfc-media { padding: 0; border: 0; cursor: pointer; }
 span.sfc-media { cursor: default; }
 .sfc.is-skeleton .sfc-media { background: var(--sf-soft); }

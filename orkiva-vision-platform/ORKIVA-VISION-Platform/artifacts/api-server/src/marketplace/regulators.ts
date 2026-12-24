@@ -102,12 +102,18 @@ export async function listRegulators(session: SessionClaims) {
   return {
     countries: Object.entries(COUNTRIES).map(([code, c]) => ({ code, name: c.name, currency: c.currency, vatPercent: Math.round(c.vatRate * 10_000) / 100 })),
     offices: Object.entries(offices).map(([organizationId, office]) => ({ organizationId, ...office })).sort((a, b) => a.name.localeCompare(b.name)),
+    canChange: canSetRegulatorCountries(session),
   };
+}
+
+/** Who may change which office reviews which country; the web reads it as canChange to show the controls or a read-only view. */
+export function canSetRegulatorCountries(session: Pick<SessionClaims, "role" | "organizationId">): boolean {
+  return spaceOf(session) === "team" && isOrkivaAdministrator(session);
 }
 
 export async function setRegulatorCountries(session: SessionClaims, organizationId: string, input: Record<string, unknown>) {
   // Which office reviews which country decides who may approve ads, so only a Super Admin changes it (as with inviting reviewers).
-  if (spaceOf(session) !== "team" || !isOrkivaAdministrator(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA Super Admin changes which office reviews which country");
+  if (!canSetRegulatorCountries(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA Super Admin changes which office reviews which country");
   const id = clean(organizationId, 80);
   const countries = readCountries(input.countries);
   await withLock(`setting:${SETTING_ID}`, async () => {

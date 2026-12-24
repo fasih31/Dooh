@@ -177,6 +177,8 @@ export function CompanyChecksPanel() {
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
   if (!loaded.data) return loaded.error ? <Problem text={loaded.error} onRetry={loaded.refresh} /> : <Loading />;
   const { checks, settings, off } = loaded.data;
+  // The server says who may switch the checks on or off (a Super Admin); everyone else sees the settings read-only.
+  const canChangeSettings = loaded.data.canChangeSettings === true;
   const waiting = checks.filter((c) => c.status === 'waiting');
   const shown = showAll ? checks : waiting;
 
@@ -209,10 +211,18 @@ export function CompanyChecksPanel() {
     </div>
     <p className="mt-1 text-[14px] text-muted-foreground">{t('Trade licences and commercial registrations. Open the document, compare it with what they typed, then decide. The company gets an email.')}</p>
     <div className="mt-3 text-[13px] font-medium text-foreground/75">{t('Who needs a company check')}</div>
-    <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
+    {canChangeSettings ? <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
       <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.brandsBeforeAd} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ brandsBeforeAd: e.target.checked }))} data-testid="toggle-brands-check" /> {t('Brands need it before their first ad')}</label>
       <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.ownersBeforePayout} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ ownersBeforePayout: e.target.checked }))} data-testid="toggle-owners-check" /> {t('Owners need it before their first payout')}</label>
-    </div>
+    </div> : <div data-testid="check-settings-read-only">
+      <ul className="mt-1 space-y-1.5 text-[14px]">
+        {([['brandsBeforeAd', 'Brands need it before their first ad'], ['ownersBeforePayout', 'Owners need it before their first payout']] as const).map(([key, text]) => <li key={key} className="flex items-start gap-2">
+          {settings[key] ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden /> : <XCircle size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />}
+          <span>{t(text)}: <b>{settings[key] ? t('Yes') : t('No')}</b></span>
+        </li>)}
+      </ul>
+      <p className="mt-1.5 text-[13px] text-muted-foreground">{t('Only a Super Admin can change this.')}</p>
+    </div>}
     {off && <p className="mt-2 text-[13px] text-amber-600">{t('Checks are switched off on this server, so nothing is held.')}</p>}
     {done && <p className="mt-3 rounded-lg bg-emerald-500/10 px-3 py-2 text-[14px] font-medium text-emerald-800 dark:text-emerald-300" role="status" data-testid="company-check-done">{done}</p>}
     <Problem text={problem} />

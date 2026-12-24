@@ -22,7 +22,7 @@ import { canGetPlayerKey, PlayerKeyButton } from '@/components/player-key';
 import { useWorkspace } from '@/lib/workspace-context';
 import { NoResults, ScreenFilters, useScreenFilters } from '@/components/screen-filters';
 import { CompactSkeleton, DetailDialog } from '@/components/screen-results';
-import { BrandScreenSheet } from '@/pages/screen-details';
+import { BrandScreenSheet, isOfflineScreen, OfflineFootNote } from '@/pages/screen-details';
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from '@/lib/screen-filters';
 import { useBusyOnDates } from '@/lib/screen-filter-dates';
 import { siteLang, t, tf } from '@/lib/site-lang';
@@ -699,12 +699,14 @@ export function SendAdPage() {
         if (!open) return null;
         const on = picked.includes(open.id);
         return <DetailDialog open onClose={() => setDetailId('')} title={placeName(open.name, open.nameAr)} testId="screen-detail"
-          foot={<div className="ssh-foot">
+          foot={<div className="ssh-foot-wrap">
+            {isOfflineScreen(open) && <OfflineFootNote />}
+            <div className="ssh-foot">
             {on ? <>
               <button type="button" className="sf-quiet" onClick={() => toggle(open.id)} data-testid="detail-unpick">{t('Remove from picks')}</button>
               <button type="button" className="sf-primary" onClick={() => setDetailId('')} data-testid="detail-done"><Check size={18} aria-hidden className="me-1.5" />{t('Picked, back to the list')}</button>
             </> : <button type="button" className="sf-primary" onClick={() => { toggle(open.id); setDetailId(''); }} data-testid={`detail-pick-${open.id}`}><Plus size={18} aria-hidden className="me-1.5" />{t('Pick this screen')}</button>}
-          </div>}>
+          </div></div>}>
           <BrandScreenSheet screen={{ ...open, freeSlots: freeToday.data?.get(open.id) ?? null }} all={screens.data ?? []} showPrice showFreeDays
             dates={from && to ? { from, to, kind: 'local', hours: hours.start && hours.end ? hours : undefined } : null} />
         </DetailDialog>;
@@ -1057,7 +1059,11 @@ export function ApprovalsQueuePage() {
         </details>}
         <div className="text-[12px] text-muted-foreground">{t(aiLabel(s.data.check.ai))}</div>
         {s.status === 'waiting' ? !canAct ? <div className="text-[13px] text-muted-foreground" data-testid={`waiting-read-only-${s.id}`}>{t('Waiting for review')}</div> : <div className="flex flex-wrap items-center gap-2 pt-1">
-          <input aria-label={t('Note for the brand (needed to ask for changes or refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the brand')} value={notes[s.id] ?? ''} onChange={(e) => { setNotes({ ...notes, [s.id]: e.target.value }); if (needNote === s.id) setNeedNote(''); }} maxLength={400} aria-invalid={needNote === s.id || undefined} autoFocus={needNote === s.id} key={needNote === s.id ? 'note-needed' : 'note'} />
+          {/* The guidance is a visible label above the field, so it never gets cut off on a phone. */}
+          <label className="block min-w-0 basis-full" htmlFor={`review-note-${s.id}`}>
+            <span className={label}>{t('Note for the brand (needed to ask for changes or refuse)')}</span>
+            <input id={`review-note-${s.id}`} className={field} value={notes[s.id] ?? ''} onChange={(e) => { setNotes({ ...notes, [s.id]: e.target.value }); if (needNote === s.id) setNeedNote(''); }} maxLength={400} aria-invalid={needNote === s.id || undefined} autoFocus={needNote === s.id} key={needNote === s.id ? 'note-needed' : 'note'} data-testid={`review-note-${s.id}`} />
+          </label>
           {needNote === s.id && <p className="basis-full text-[13px] font-semibold text-destructive" role="alert" data-testid={`refuse-needs-note-${s.id}`}>{needFor === 'changes' ? t('Say what to change, so the brand can fix it') : t('Say why the ad is refused, so the brand can fix it')}</p>}
           {confirmRefuse === s.id ? <div className="flex basis-full flex-wrap items-center gap-2 rounded-lg bg-destructive/10 p-3" role="alertdialog" aria-label={t('Refuse this ad?')} data-testid={`refuse-confirm-${s.id}`}>
             <span className="basis-full text-[14px]">{t('Refuse this ad? The brand gets your note and can send a fixed version.')}</span>
@@ -1067,7 +1073,7 @@ export function ApprovalsQueuePage() {
           <button className={`${primary} basis-full sm:basis-auto`} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} aria-hidden /> {t('Approve')}</button>
           {(s.data.changeRounds ?? []).length < 3 && <button className={`${quiet} flex-1 sm:flex-none`} disabled={busy === s.id} onClick={() => void act(s.id, 'changes')} data-testid={`changes-${s.id}`}><PencilLine size={14} aria-hidden /> {t('Ask for changes')}</button>}
           <button className={`${button} flex-1 border border-destructive/50 bg-card text-destructive hover:bg-destructive/10 sm:flex-none`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')} data-testid={`refuse-${s.id}`}><XCircle size={14} aria-hidden /> {t('Refuse')}</button>
-          <p className="basis-full text-[13px] text-muted-foreground">{t('A note is needed to ask for changes or to refuse. Asking for changes keeps the booking and dates, and the fixed ad comes back here.')}</p>
+          <p className="basis-full text-[13px] text-muted-foreground">{t('Asking for changes keeps the booking and dates, and the fixed ad comes back here.')}</p>
           </>}
         </div> : s.status === 'changes' ? <div className="font-semibold" data-testid={`changes-asked-${s.id}`}>{tf('Changes asked by {name} on {date}', { name: s.data.changesAsked?.name ?? '', date: when(s.data.changesAsked?.at ?? null) })}: <bdi className="font-normal">{s.data.changesAsked?.note}</bdi> <span className="font-normal text-muted-foreground">{t('Waiting for the brand to send the changed ad.')}</span></div>
         : <div className="font-semibold">{s.status === 'approved' ? tf('Approved by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) }) : tf('Refused by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) })}{s.data.decision?.note ? `: ${s.data.decision.note}` : ''}</div>}

@@ -482,7 +482,9 @@ export type AdminOverview = {
 export const adminOverview = () => request<AdminOverview>('/api/market/admin');
 
 export type CommissionDeal = { organizationId: string; name: string; kind: 'owner' | 'brand'; percent: number; note: string; setBy: string; setAt: string };
-export type CommissionSettings = { ownerPercent: number; brandPercent: number; deals: CommissionDeal[]; governmentPercent?: Record<string, number>; updatedBy: { name: string; at: string } | null };
+export type CommissionSettings = { ownerPercent: number; brandPercent: number; deals: CommissionDeal[]; governmentPercent?: Record<string, number>; updatedBy: { name: string; at: string } | null;
+  /** The team's view only: whether this person may change the rates and deals (the server's own rule). */
+  canChange?: boolean };
 export const commissionSettings = () => request<CommissionSettings>('/api/market/commission');
 export const myCommission = () => request<{ ownerPercent?: number; brandPercent?: number; governmentPercent?: Record<string, number>; ownDeal?: boolean }>('/api/market/commission');
 export const saveCommission = (input: { ownerPercent?: number; brandPercent?: number; governmentPercent?: Record<string, number> }) => put<CommissionSettings>('/api/market/commission', input);
@@ -494,7 +496,8 @@ const percentText = (rate: number) => `${Math.round(rate * 10_000) / 100}%`;
 export { percentText };
 
 export type PartnerRow = { id: string; name: string; contactEmail: string; keyPrefix: string; status: 'active' | 'revoked'; createdAt: string; revokedAt: string | null; lastUsedAt: string | null };
-export const listPartners = () => request<{ partners: PartnerRow[] }>('/api/market/partners').then((r) => r.partners);
+/** canCreate: whether this person may issue a partner key (the server's own rule); any team member may turn one off. */
+export const listPartners = () => request<{ partners: PartnerRow[]; canCreate?: boolean }>('/api/market/partners');
 export const createPartner = (input: { name: string; contactEmail: string }) => post<{ partner: PartnerRow; key: string }>('/api/market/partners', input);
 export const revokePartner = (id: string) => post<{ partner: PartnerRow }>(`/api/market/partners/${encodeURIComponent(id)}/revoke`, {});
 
@@ -540,7 +543,7 @@ onCountriesChange(fillCountries);
 export const currencyOf = (country: Country | undefined) => currencyOfCountry(country);
 export const countryName = (country: Country | undefined) => (country ? countryNameEn(country) : 'United Arab Emirates');
 export type RegulatorOffice = { organizationId: string; name: string; countries: Country[] };
-export const listRegulators = () => request<{ countries: Array<{ code: Country; name: string; currency: string; vatPercent: number }>; offices: RegulatorOffice[] }>('/api/market/regulators');
+export const listRegulators = () => request<{ countries: Array<{ code: Country; name: string; currency: string; vatPercent: number }>; offices: RegulatorOffice[]; canChange?: boolean }>('/api/market/regulators');
 export const saveRegulatorCountries = (organizationId: string, countries: Country[]) => put<{ offices: RegulatorOffice[] }>(`/api/market/regulators/${encodeURIComponent(organizationId)}`, { countries });
 
 
@@ -636,7 +639,7 @@ export const sendCompanyCheck = (input: { country: Country; legalName: string; n
 /** Suggests the number, expiry, name and issuer from a picked document, read on the platform. Nothing is saved. */
 export const readCompanyDocument = (input: { country: Country; file: { name: string; mimeType: string; dataBase64: string } }) =>
   post<{ number: string | null; expiresOn: string | null; legalName: string | null; authority: string | null; readable: boolean; note: string }>('/api/market/company-check/read', input);
-export const listCompanyChecks = () => request<{ checks: CompanyCheckRow[]; settings: CompanyCheckSettings; off: boolean }>('/api/market/company-checks');
+export const listCompanyChecks = () => request<{ checks: CompanyCheckRow[]; settings: CompanyCheckSettings; off: boolean; canChangeSettings?: boolean }>('/api/market/company-checks');
 export const decideCompanyCheck = (organizationId: string, decision: 'verify' | 'refuse', note: string) =>
   post<{ status: CompanyCheckStatus }>(`/api/market/company-checks/${encodeURIComponent(organizationId)}/decision`, { decision, note });
 export const saveCompanyCheckSettings = (input: Partial<Pick<CompanyCheckSettings, 'brandsBeforeAd' | 'ownersBeforePayout'>>) =>

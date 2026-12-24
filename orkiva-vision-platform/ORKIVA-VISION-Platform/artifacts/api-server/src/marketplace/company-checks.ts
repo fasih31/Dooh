@@ -117,10 +117,15 @@ export async function checkSettings(): Promise<CheckSettings> {
   return stored?.data ?? { brandsBeforeAd: true, ownersBeforePayout: true };
 }
 
+/** Who may switch the company checks on or off; listCompanyChecks carries it as canChangeSettings for the web. */
+export function canSetCheckSettings(session: Pick<SessionClaims, "role" | "organizationId">): boolean {
+  return spaceOf(session) === "team" && isOrkivaAdministrator(session);
+}
+
 export async function setCheckSettings(session: SessionClaims, input: Record<string, unknown>) {
   teamOnly(session);
   // Switching a check off removes a control before ads and payouts, so only a Super Admin may.
-  if (!isOrkivaAdministrator(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA Super Admin changes when company checks are needed");
+  if (!canSetCheckSettings(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA Super Admin changes when company checks are needed");
   const current = await checkSettings();
   const at = new Date().toISOString();
   const next: CheckSettings = {
@@ -279,7 +284,7 @@ export async function listCompanyChecks(session: SessionClaims) {
   const order = { waiting: 0, expired: 1, refused: 2, verified: 3, missing: 4 } as const;
   const rows = records.map((record) => ({ organizationId: record.id, status: statusOf(record), check: record.data, updatedAt: record.updatedAt }))
     .sort((a, b) => order[a.status] - order[b.status] || b.updatedAt.localeCompare(a.updatedAt));
-  return { checks: rows, settings: await checkSettings(), off: checksOff() };
+  return { checks: rows, settings: await checkSettings(), off: checksOff(), canChangeSettings: canSetCheckSettings(session) };
 }
 
 export async function decideCompanyCheck(session: SessionClaims, organizationId: string, input: Record<string, unknown>) {

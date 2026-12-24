@@ -473,6 +473,9 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
           <SearchBox items={items} state={state} onChange={onChange} nearWords={nearWords} placeholder={searchPlaceholder ?? t("Search a city, place or screen")}
             testId={testIds.search} onPickScreen={onPickScreen} focusNow={searching} onDone={searching ? stopSearching : undefined} />
         )}
+        {/* The quick filters, and at their end a slot where the results put their Map / List switch on a phone or tablet,
+            so the switch stays in reach without floating over the cards. */}
+        <div className="sf-pillbar">
         <div ref={pillRow} className={`sf-pills${pillsMore ? " is-more" : ""}`} role="group" aria-label={t("Quick filters")} onScroll={checkPills}>
           {folded && (
             <span className={`sf-pill${state.q ? " is-on" : ""}`}>
@@ -493,6 +496,8 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
             onClear={() => set({ min: null, max: null })} controls={`${uid}-price`} testId="pill-price" />}
           <Pill label={t("More filters")} value="" badge={more} open={open === "more"} onOpen={() => openPanel("more")} anchor={anchorMore} controls={`${uid}-more`} testId="button-open-filters"
             icon={<SlidersHorizontal size={16} aria-hidden />} />
+        </div>
+        <div className="sf-toggle-slot" data-sf-toggle-slot />
         </div>
       </div>
 
