@@ -134,7 +134,7 @@ function ScreenCard({ site, onMap }: { site: PublicMarketplaceSite; onMap: () =>
           {site.dailyViews ? <div><dt><Users size={13} /> {t("People a day (estimate)")}</dt><dd title={t("Estimated from the type of venue, not counted")}>{t(compact(site.dailyViews))}</dd></div> : null}
           {site.size ? <div><dt><Maximize2 size={13} /> {t("Size")}</dt><dd>{t(site.size)}</dd></div> : null}
           {site.format === "printed" ? <div><dt><CalendarClock size={13} /> {t("Shortest booking")}</dt><dd>{site.minDays ?? 7} {t("days")}</dd></div>
-          : <div><dt><CalendarClock size={13} /> {t("Free slots")}</dt><dd>{t(slots ? `${slots.free} of ${slots.total}` : full ? "None" : "Ask")}</dd></div>}
+          : <div><dt><CalendarClock size={13} /> {t("Ad slots free")}</dt><dd>{t(slots ? `${slots.free} of ${slots.total}` : full ? "None" : "Ask")}</dd></div>}
         </dl>
         {slots && (
           <div className="ox-meter" role="img" aria-label={tf("{free} of {total} slots free", { free: slots.free, total: slots.total })}>
@@ -249,7 +249,7 @@ export function PublicMarketplace() {
                   ].filter(Boolean)}
                   price={datesChecked ? <small className="sfc-slots" data-testid={`free-on-dates-${site.id}`}><CalendarClock size={13} aria-hidden className="inline" /> <b>{t("Free on your dates")}</b></small>
                     : site.format === "printed" ? <small><CalendarClock size={13} aria-hidden className="inline" /> {tf("At least {days}", { days: countText(site.minDays ?? 7, "day") })}</small>
-                    : slots ? <small className="sfc-slots"><CalendarClock size={13} aria-hidden className="inline" /> <b>{tf("{free} of {total} free", { free: slots.free, total: slots.total })}</b></small> : undefined}
+                    : slots ? <small className="sfc-slots"><CalendarClock size={13} aria-hidden className="inline" /> <b>{tf("{free} of {total} ad slots free", { free: slots.free, total: slots.total })}</b></small> : undefined}
                   actions={<>
                                         <button type="button" className="sfc-book" onClick={() => book(site)} disabled={full} data-testid={`book-${site.id}`}>{t(full ? "Fully booked" : "Book")}{!full && <ArrowRight size={14} aria-hidden className="pm-arrow" />}</button>
                   </>} />
@@ -314,11 +314,12 @@ export function PublicMarketplace() {
           onPickScreen={(id) => { setSelectedId(id); setDetailId(id); }}
           testIds={{ root: "public-marketplace-filters", search: "public-marketplace-search" }} />
 
-        <ScreenResults mode={mode} onMode={setMode} list={list} map={map} empty={!marketplace.isLoading && visibleSites.length === 0} testId="public-marketplace-results" />
-
-        <p className="ox-signin-note">
+        {/* Said before the list, so nobody scrolls 13 cards wondering where the prices are. */}
+        <p className="ox-signin-note is-top" data-testid="public-prices-note">
           {t("Prices show once you're signed in.")} <Link href={lh("/sign-in?returnTo=/send-ad")}>{t("I have an account")} <ArrowRight size={13} /></Link>
         </p>
+        <ScreenResults mode={mode} onMode={setMode} list={list} map={map} empty={!marketplace.isLoading && visibleSites.length === 0} testId="public-marketplace-results" />
+
       </section>
 
       <DetailDialog open={Boolean(detail)} onClose={() => setDetailId("")} title={detail ? placeName(detail.name, detail.nameAr) : ""} testId="screen-detail">

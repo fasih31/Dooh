@@ -295,12 +295,12 @@ export function priceHint(record: TrackRecord, dailyPrice: number | null, curren
   if (record.bookedShare >= 0.8 && record.bookings >= 3) {
     const low = Math.max(10, roundPrice(dailyPrice * 1.1));
     const high = Math.max(low, roundPrice(dailyPrice * 1.25));
-    return { kind: "raise", low, high, currency, text: `You could ask more: ${money(low)} to ${money(high)} ${currency} a day.` };
+    return { kind: "raise", low, high, currency, text: `You could ask more: ${currency} ${money(low)} to ${money(high)} a day.` };
   }
   if (record.bookedShare <= 0.2 && record.days >= 30) {
     const low = Math.max(10, roundPrice(dailyPrice * 0.8));
     const high = Math.max(low, roundPrice(dailyPrice * 0.9));
-    return { kind: "lower", low, high, currency, text: `A lower price could fill more days: ${money(low)} to ${money(high)} ${currency} a day.` };
+    return { kind: "lower", low, high, currency, text: `A lower price could fill more days: ${currency} ${money(low)} to ${money(high)} a day.` };
   }
   return { kind: "keep", low: null, high: null, currency, text: "The price looks right for how often it is booked." };
 }

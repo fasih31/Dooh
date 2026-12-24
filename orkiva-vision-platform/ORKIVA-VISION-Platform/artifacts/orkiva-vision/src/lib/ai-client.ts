@@ -86,6 +86,6 @@ export async function fileToImagePayload(file: File, maxSide = 1600): Promise<Im
   return { mediaType: 'image/jpeg', data: dataUrl.slice(dataUrl.indexOf(',') + 1) };
 }
 
-/** Zero is written in full, "AED 0.00", like every other amount (market-client aed). */
-export const aed = (value: number) => (Math.round(value || 0) === 0 ? 'AED 0.00' : `AED ${Math.round(value).toLocaleString('en-AE')}`);
+/** Zero keeps its currency, "AED 0", in the same whole units as every other amount (market-client aed). */
+export const aed = (value: number) => (Math.round(value || 0) === 0 ? 'AED 0' : `AED ${Math.round(value).toLocaleString('en-AE')}`);
 export const compact = (value: number) => new Intl.NumberFormat('en-AE', { notation: 'compact', maximumFractionDigits: 1 }).format(value);

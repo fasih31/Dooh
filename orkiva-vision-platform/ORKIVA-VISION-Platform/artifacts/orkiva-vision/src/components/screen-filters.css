@@ -373,3 +373,11 @@ label.sfc:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sf-ring)
 .sfl-map .maplibregl-ctrl-group button { width: 44px; height: 44px; }
 .sfl-map .maplibregl-ctrl-attrib-button { width: 44px; height: 44px; background-position: center; background-repeat: no-repeat; }
 .sfl-map .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 44px; }
+/* Screen details sheet: the sheet is the card, so the screen card inside it has no second border, and its name
+   (already the sheet's title) is not repeated. */
+.sf-panel.is-detail .pm-card { overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; transform: none; }
+.sf-panel.is-detail .pm-card .ox-card-media { border-radius: 16px; }
+.sf-panel.is-detail .pm-card .ox-card-body { padding: 16px 0 4px; }
+.sf-panel.is-detail .pm-card .ox-card-body > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Room under the last card, so the floating Map button never sits on it at the end of the list. */
+@media (max-width: 1023px) { .sfl:not(.is-split) > .sfl-col { padding-bottom: 64px; } }

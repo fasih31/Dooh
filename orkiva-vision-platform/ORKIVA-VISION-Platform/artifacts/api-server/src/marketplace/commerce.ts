@@ -371,6 +371,8 @@ export async function listListings(session: SessionClaims) {
       // A renewed permit waiting for the reviewer, while the screen runs on the current one until acceptedUntil.
       renewalWaiting: renewalWaiting(screen, at), renewalRefused: renewalRefused(screen, at), acceptedUntil: screen.acceptedUntil ?? null,
       bookedNow: slotsTaken(active, screen.id, at, new Date(at.getTime() + DAY)),
+      // When the player last checked in, so the list can say which screens are connected (as Screen health does).
+      lastSeenAt: screen.lastSeenAt ?? null,
       reach: await reachFor(screen, listing?.audience, detailsOf(listing).openHours, at, counts),
       ...placeFor(screen, listing),
     };

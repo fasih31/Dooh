@@ -193,6 +193,8 @@ export const governmentReport = (days: number) => request<GovernmentReport>(`/ap
 
 export type AdResult = {
   tid: string; title: string; state: 'running' | 'scheduled' | 'finished' | 'pulled'; validFrom: string; validTo: string;
+  /** Approved, but its bill is still to pay, so it doesn't play yet. */
+  awaitingPayment?: boolean;
   screensBooked: number; screensPlayed: number; plays: number; hours: number; lastPlayedAt: string | null; pullReason: string | null;
   views: number;
   /** The ad's share of all play time on its screens in the period, 0 to 1. Null before anything played. */
@@ -311,6 +313,8 @@ export type ListingRow = PlaceArabic & {
   reach: { dailyViews: number; source: AudienceSource; countedDays?: number };
   /** The owner's photos of the screen, and its video. */
   photos?: string[]; videoUrl?: string | null;
+  /** When the screen's player last checked in; null when it never connected. */
+  lastSeenAt?: string | null;
 };
 export const listListings = () => request<{ screens: ListingRow[] }>('/api/market/listings');
 export type ScreenMediaResult = { photos: string[]; videoUrl: string | null };
@@ -490,7 +494,8 @@ export const revokePartner = (id: string) => post<{ partner: PartnerRow }>(`/api
 
 /**
  * Money in the currency it was charged in: AED in the UAE, SAR in Saudi Arabia, QAR in Qatar.
- * Zero (or a missing amount) is written in full, "AED 0.00", so it never reads as a bare 0 or a dash.
+ * Zero (or a missing amount) keeps its currency, "AED 0", so it never reads as a bare 0 or a dash,
+ * and uses the same whole units as the amounts beside it.
  * Arabic pages show the same text: the site writes amounts with the currency code in both languages.
  */
 export const aed = (value: number | null | undefined, currency: string | null | undefined = 'AED') => {
@@ -498,13 +503,13 @@ export const aed = (value: number | null | undefined, currency: string | null | 
   const amount = typeof value === 'number' && Number.isFinite(value) ? value : 0;
   const rounded = Math.round(amount * 100) / 100;
   // A no-break space keeps the currency and the amount on one line.
-  if (rounded === 0) return `${code}\u00a00.00`;
+  if (rounded === 0) return `${code}\u00a00`;
   const cents = Math.round(amount * 100) % 100 !== 0;
   return `${code}\u00a0${rounded.toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 })}`;
 };
 /**
  * A total over rows that may be in different currencies, e.g. "AED 1,000 + SAR 2,415".
- * With nothing to add up it is zero in `currency` ("AED 0.00"), never a bare 0, so an
+ * With nothing to add up it is zero in `currency` ("AED 0"), never a bare 0, so an
  * empty total reads like every other amount.
  */
 export function moneyTotal(rows: Array<{ amount: number; currency?: string }>, currency: string = siteCurrency): string {

@@ -76,7 +76,7 @@ export function ScreenPlayer() {
   const pair = async () => {
     const key = pairInput.trim();
     setPairError('');
-    if (!/^scr-[a-f0-9]{10}\.[A-Za-z0-9_-]{20,}$/.test(key)) return setPairError(t('That does not look like a screen key. It starts with scr- and was shown once when the screen was registered.'));
+    if (!/^scr-[a-f0-9]{10}\.[A-Za-z0-9_-]{20,}$/.test(key)) return setPairError(t('That does not look like a player key. It starts with scr- and was shown when the screen was added.'));
     try {
       const manifest = await deviceJson<Manifest>(key, '/api/player/manifest');
       localStorage.setItem(KEY_STORE, key);
@@ -95,8 +95,8 @@ export function ScreenPlayer() {
           <PlayerLanguage />
         </div>
         <h1 id={`${uid}-pair`} className="text-[26px] font-extrabold leading-tight">{t('Pair this screen')}</h1>
-        <p id={`${uid}-pair-hint`} className="text-[15px] leading-6 text-white/75">{t("Paste the screen key that was shown when the screen was registered. The screen remembers it and the regulator's signing key, and plays only ads the regulator has approved for it.")}</p>
-        <input aria-labelledby={`${uid}-pair`} aria-describedby={`${uid}-pair-hint`} value={pairInput} onChange={(event) => setPairInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void pair(); }} placeholder={appLang() === 'ar' ? t('Screen key') : 'scr-…'} dir="ltr" autoComplete="off" spellCheck={false} data-testid="input-device-key" className="min-h-[48px] w-full rounded-lg border border-white/20 bg-white/5 px-3 py-2.5 font-mono text-[16px] outline-none placeholder:font-sans focus:border-white/60" />
+        <p id={`${uid}-pair-hint`} className="text-[15px] leading-6 text-white/75">{t('Enter the player key you got when the screen was added. The screen keeps it and plays only ads the regulator has approved for it.')}</p>
+        <input aria-labelledby={`${uid}-pair`} aria-describedby={`${uid}-pair-hint`} value={pairInput} onChange={(event) => setPairInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void pair(); }} placeholder={appLang() === 'ar' ? t('Player key') : 'scr-…'} dir="ltr" autoComplete="off" spellCheck={false} data-testid="input-device-key" className="min-h-[48px] w-full rounded-lg border border-white/20 bg-white/5 px-3 py-2.5 font-mono text-[16px] outline-none placeholder:font-sans focus:border-white/60" />
         {pairError && <p role="alert" className="text-[15px] text-red-300">{pairError}</p>}
         <button onClick={() => void pair()} data-testid="button-pair" className="min-h-[48px] w-full rounded-lg bg-white px-4 py-2.5 text-[16px] font-bold text-black sm:w-auto">{t('Pair screen')}</button>
       </div>
@@ -257,7 +257,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       if (!currentRef.current) playNext();
     } catch (error) {
       const status = (error as { status?: number }).status;
-      if (status === 401) setProblem(t('This screen key is no longer accepted. Pair the screen again.'));
+      if (status === 401) setProblem(t('This player key is no longer accepted. Get a new key on Screen health and pair the screen again.'));
       // Otherwise keep playing what was already verified; dates and hours are still checked before every play.
     }
   }, [deviceKey, playNext, acceptAlert]);

@@ -384,7 +384,8 @@ export async function crmDashboard(session: SessionClaims) {
       customers: rows.length,
       newThisMonth: rows.filter((row) => row.createdAt && monthOf(row.createdAt) === month).length,
       needingAttention: rows.filter((row) => row.attention.length > 0).length,
-      bookings: rows.reduce((sum, row) => sum + row.bookings, 0),
+      // For the team each booking belongs to a brand and to an owner; it is counted once, on the buyer's side, like the value above.
+      bookings: rows.reduce((sum, row) => sum + (scope.level === "company" || row.type === "brand" || row.type === "agency" ? row.bookings : 0), 0),
       openTickets: rows.reduce((sum, row) => sum + row.openTickets, 0),
       overdue: rows.reduce((sum, row) => sum + row.overdue, 0),
     },

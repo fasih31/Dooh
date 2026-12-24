@@ -5,7 +5,7 @@ import {
   type ActionKind, type ConditionKind, type Country, type Recipient, type SignoffItem, type TriggerId, type Workflow, type WorkflowAction,
   type WorkflowCondition, type WorkflowCurrency, type WorkflowInput, type WorkflowRun, type WorkflowsView, type LockedRuleId, type RunOutcome,
 } from '@/lib/market-client';
-import { card, field, label, Loading, Page, primary, Problem, quiet, useLoad } from '@/pages/market';
+import { card, field, label, Loading, Page, primary, Problem, quiet, danger, useLoad } from '@/pages/market';
 import { siteLang, t, tf } from '@/lib/site-lang';
 import { useApprovalAuthority } from '@/lib/approval-authority';
 
@@ -143,19 +143,24 @@ export function WorkflowsPage() {
             {data.canEdit && <button type="button" className={primary} onClick={() => setEditing('new')} disabled={data.workflows.length >= data.catalogue.limits.workflows} data-testid="button-new-workflow"><Plus size={14} /> {t('New workflow')}</button>}
           </div>
           {!data.canEdit && <p className="text-[14px] text-muted-foreground">{t('Only managers in your company can create or change workflows.')}</p>}
+          {/* A grey button says why it can't be pressed. */}
+          {data.canEdit && data.workflows.length >= data.catalogue.limits.workflows && <p className="text-[14px] text-muted-foreground" data-testid="workflow-limit-note">{tf('You have the most workflows a company can have ({n}). Delete one to add another.', { n: data.catalogue.limits.workflows })}</p>}
           <Problem text={problem} />
           <div className="divide-y divide-border">
             {data.workflows.length === 0 && <p className="py-3 text-[14px] text-muted-foreground" data-testid="no-workflows">{t('No workflows yet. Start from a ready-made one below.')}</p>}
-            {data.workflows.map((wf) => <div key={wf.id} className="flex flex-wrap items-start gap-3 py-3" data-testid={`row-workflow-${wf.id}`}>
+            {data.workflows.map((wf) => <div key={wf.id} className="flex items-start gap-3 py-3" data-testid={`row-workflow-${wf.id}`}>
               <Switch on={wf.enabled} disabled={!data.canEdit} name={tf('Switch {name} on or off', { name: t(wf.name) })} onChange={(on) => void act(() => setWorkflowOn(wf.id, on))} />
-              <div className="min-w-0 flex-1 basis-[200px]">
-                <div className="flex flex-wrap items-center gap-2"><b className="text-[14px]">{t(wf.name)}</b>{!wf.enabled && <Pill tone="plain">{t('Off')}</Pill>}</div>
-                <p className="mt-0.5 text-[14px] text-muted-foreground">{sentence(wf, data)}</p>
+              {/* Words and buttons share one column beside the switch, so on a phone the buttons sit under the words, not under the switch. */}
+              <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                <div className="min-w-0 flex-1 basis-[200px]">
+                  <b className="text-[14px]">{t(wf.name)}</b>{!wf.enabled && <span className="ms-2 inline-block whitespace-nowrap align-middle"><Pill tone="plain">{t('Off')}</Pill></span>}
+                  <p className="mt-0.5 text-[14px] text-muted-foreground">{sentence(wf, data)}</p>
+                </div>
+                {data.canEdit && <div className="flex gap-1.5">
+                  <button type="button" className={quiet} onClick={() => setEditing(wf)} aria-label={tf('Edit {name}', { name: t(wf.name) })}><Pencil size={14} aria-hidden /></button>
+                  <DeleteButton name={t(wf.name)} onDelete={() => act(() => deleteWorkflow(wf.id))} />
+                </div>}
               </div>
-              {data.canEdit && <div className="flex gap-1.5">
-                <button type="button" className={quiet} onClick={() => setEditing(wf)} aria-label={tf('Edit {name}', { name: t(wf.name) })}><Pencil size={14} /></button>
-                <DeleteButton name={t(wf.name)} onDelete={() => act(() => deleteWorkflow(wf.id))} />
-              </div>}
             </div>)}
             {data.locked.map((rule) => <div key={rule.id} className="flex flex-wrap items-start gap-3 py-3" data-testid={`locked-${rule.id}`}>
               <Lock size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -174,10 +179,10 @@ export function WorkflowsPage() {
 
 function DeleteButton({ name, onDelete }: { name: string; onDelete: () => Promise<unknown> }) {
   const [asking, setAsking] = useState(false);
-  if (!asking) return <button type="button" className={quiet} onClick={() => setAsking(true)} aria-label={tf('Delete {name}', { name })}><Trash2 size={14} /></button>;
+  if (!asking) return <button type="button" className={danger} onClick={() => setAsking(true)} aria-label={tf('Delete {name}', { name })}><Trash2 size={14} aria-hidden /></button>;
   return <span className="flex flex-wrap items-center gap-1.5 text-[13px]">
     <span>{t('Delete it?')}</span>
-    <button type="button" className={`${quiet} text-destructive`} onClick={() => void onDelete().finally(() => setAsking(false))}>{t('Delete')}</button>
+    <button type="button" className={danger} onClick={() => void onDelete().finally(() => setAsking(false))}>{t('Delete')}</button>
     <button type="button" className={quiet} onClick={() => setAsking(false)}>{t('Keep')}</button>
   </span>;
 }

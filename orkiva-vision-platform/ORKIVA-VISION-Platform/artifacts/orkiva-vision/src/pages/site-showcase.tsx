@@ -296,12 +296,14 @@ export function ControlRoom({ country = "AE", pins, compact = false }: { country
     [country],
   );
   const shown = pins?.length ? pins : fallback;
+  // The "Waiting" number counts the same ads the "Waiting for approval" list shows, so the two always agree.
+  const queue = QUEUE.slice(0, compact ? 2 : 3);
   return (
     <Frame title={`${t("Example")} · ${t("Reviewing authority")} · ${t(country === "SA" ? "Saudi Arabia" : "UAE")}`} dark className={`hm-control ${compact ? "is-compact" : ""}`}>
       <div className="hm-cr-stats">
         <div><small><Radio size={12} /> {t("Screens live")}</small><b>{shown.filter((p) => p.state !== "paused").length}</b></div>
         <div><small><Eye size={12} /> {t("Ads today")}</small><b>214</b></div>
-        <div><small><Clock3 size={12} /> {t("Waiting")}</small><b>{shown.filter((p) => p.state === "waiting").length}</b></div>
+        <div><small><Clock3 size={12} /> {t("Waiting")}</small><b>{queue.length}</b></div>
       </div>
       <div className="hm-cr-grid">
         <div className="hm-cr-map">
@@ -311,7 +313,7 @@ export function ControlRoom({ country = "AE", pins, compact = false }: { country
         <div className="hm-cr-queue">
           <b>{t("Waiting for approval")}</b>
           <ul>
-            {QUEUE.slice(0, compact ? 2 : 3).map(([ad, brand, screens]) => (
+            {queue.map(([ad, brand, screens]) => (
               <li key={ad}>
                 <span className="hm-q-thumb"><ScreenScene id={`q-${ad}`} venue="Mall" playing={false} /></span>
                 <span><b>{t(ad)}</b><small>{t(brand)} · {t(screens)}</small></span>

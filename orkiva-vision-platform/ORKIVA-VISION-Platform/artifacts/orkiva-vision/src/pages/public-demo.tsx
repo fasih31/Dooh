@@ -2,6 +2,7 @@ import { lh, t, tf } from "@/lib/site-lang";
 import {
   ArrowRight,
   BriefcaseBusiness,
+  Landmark,
   MonitorUp,
   ShieldCheck,
   Target,
@@ -15,6 +16,7 @@ const demoRoles = [
   { id: "advertiser", label: "Brand", title: "Book screens", homePath: "/app/advertiser", icon: Target, accent: "violet" },
   { id: "agency", label: "Agency", title: "Book for clients", homePath: "/app/agency", icon: BriefcaseBusiness, accent: "cyan" },
   { id: "publisher", label: "Screen owner", title: "List and earn", homePath: "/app/publisher", icon: MonitorUp, accent: "gold" },
+  { id: "compliance", label: "Government reviewer", title: "Approve ads and pull them", homePath: "/app/regulator", icon: Landmark, accent: "cyan" },
   { id: "admin", label: "Admin", title: "Run the marketplace", homePath: "/app/admin", icon: ShieldCheck, accent: "violet" },
 ];
 

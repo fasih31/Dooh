@@ -3,7 +3,7 @@ import { ShieldCheck } from 'lucide-react';
 import { listAccounts, listDeletionRequests, runDeletionRequest, setAccountSuspended, type AccountRow, type AccountStatus, type DeletionRequestRow } from '@/lib/account-client';
 import { fmtDate } from '@/lib/dates';
 import { useWorkspace } from '@/lib/workspace-context';
-import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
+import { card, field, label, Loading, primary, Problem, quiet, danger, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
 
 /**
@@ -76,8 +76,9 @@ export function AccountsPanel() {
           const own = row.id === session?.sub;
           const open = asking?.row.id === row.id;
           return <li key={row.id} className="py-3" data-testid={`account-${row.id}`}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
+            {/* Name on the start side, the action on the end side of every row, so the buttons line up down the list. */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <b className="text-[14px]">{row.name}</b>
                   <span className={`rounded-full border px-2 py-0.5 text-[12px] font-medium ${STATUS_TONE[row.status]}`} data-testid={`account-status-${row.id}`}>{t(STATUS_WORDS[row.status])}</span>
@@ -90,8 +91,8 @@ export function AccountsPanel() {
                 </div>}
               </div>
               {!own && !open && (row.status === 'suspended'
-                ? <button type="button" className={quiet} data-testid={`button-reactivate-${row.id}`} onClick={() => { setProblem(''); setMessage(''); setAsking({ row, suspend: false }); }}>{t('Reactivate')}</button>
-                : <button type="button" className={`${quiet} text-destructive`} data-testid={`button-suspend-${row.id}`} onClick={() => { setProblem(''); setMessage(''); setAsking({ row, suspend: true }); }}>{t('Suspend')}</button>)}
+                ? <button type="button" className={`${quiet} shrink-0`} data-testid={`button-reactivate-${row.id}`} onClick={() => { setProblem(''); setMessage(''); setAsking({ row, suspend: false }); }}>{t('Reactivate')}</button>
+                : <button type="button" className={`${danger} shrink-0`} data-testid={`button-suspend-${row.id}`} onClick={() => { setProblem(''); setMessage(''); setAsking({ row, suspend: true }); }}>{t('Suspend')}</button>)}
             </div>
             {open && <div className="mt-3 rounded-lg border border-border bg-muted/40 p-3 text-[14px]" role="alertdialog" aria-label={asking.suspend ? t('Suspend this account?') : t('Reactivate this account?')} data-testid="account-confirm">
               <p>{asking.suspend
@@ -168,7 +169,7 @@ export function DeletionRequestsPanel() {
                 <button type="button" disabled={busy} className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-destructive px-4 py-2 text-[14px] font-medium text-destructive-foreground disabled:opacity-50 sm:min-h-[38px]" onClick={() => void run(row.accountId)}>{busy ? t('Deleting…') : t('Delete now')}</button>
                 <button type="button" className={quiet} onClick={() => setAsking(null)}>{t('Cancel')}</button>
               </span>
-            : <button type="button" className={`${quiet} text-destructive`} onClick={() => { setProblem(''); setMessage(''); setAsking(row.accountId); }}>{t('Run now')}</button>)}
+            : <button type="button" className={danger} onClick={() => { setProblem(''); setMessage(''); setAsking(row.accountId); }}>{t('Run now')}</button>)}
         </li>)}
       </ul>
     )}

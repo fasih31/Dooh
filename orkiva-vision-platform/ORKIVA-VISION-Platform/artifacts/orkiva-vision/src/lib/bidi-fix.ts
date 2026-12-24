@@ -13,6 +13,8 @@ import { arabicDates } from "@/lib/date-text";
  */
 const ARABIC = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
 const LATIN = /[A-Za-z]/;
+/** A currency code and its amount, not already kept apart by a left-to-right isolate. */
+const MONEY = /(?<!\u2066)\b(?:AED|SAR|QAR|USD)[\s\u00a0]?-?\d[\d,]*(?:\.\d+)?/g;
 const SKIP = new Set(["SCRIPT", "STYLE", "INPUT", "TEXTAREA", "SELECT", "OPTION", "SVG", "CODE", "PRE", "KBD"]);
 /** Text this module wrote, so a change it made is not looked at again. */
 const written = new WeakMap<Text, string>();
@@ -37,7 +39,10 @@ function look(node: Text) {
   }
   // Looked at before the dates change, so English text keeps its own direction.
   const english = !el.hasAttribute("dir") && !ARABIC.test(el.textContent ?? "");
-  const dated = arabicDates(text);
+  let dated = arabicDates(text);
+  // An amount inside an Arabic sentence ("AED 180 من المالكين") is kept as one left-to-right unit,
+  // so the currency stays before the number instead of flipping to "180 AED".
+  if (ARABIC.test(dated)) dated = dated.replace(MONEY, (amount) => `\u2066${amount}\u2069`);
   if (dated !== text) write(dated);
   if (english) el.setAttribute("dir", "auto");
 }

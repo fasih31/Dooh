@@ -185,6 +185,18 @@ export function HelpPage() {
   const mine = tickets.data ?? [];
   const active = mine.filter((row) => statusOf(row) !== 'closed');
   const closed = mine.filter((row) => statusOf(row) === 'closed');
+  // Open requests come first, above the questions, so a reply is the first thing seen; with none, the empty note sits at the end.
+  const requests = (
+    <section className={`${card} space-y-3`} data-testid="my-tickets">
+        <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Your support requests')}</div>
+        <Problem text={tickets.error} onRetry={tickets.refresh} />
+        {!tickets.data ? (tickets.error ? null : <Loading />) : mine.length === 0 ? <p className="text-[13px] text-muted-foreground">{t('No requests yet.')}</p> : <>
+          <p className="text-[13px] text-muted-foreground">{t('Everyone in your company can see and answer these.')}</p>
+          <div className="space-y-2">{active.map((row) => <CustomerTicket key={row.id} ticket={row} onChange={tickets.refresh} />)}</div>
+          {closed.length > 0 && <details><summary className="cursor-pointer py-3 text-[14px] font-semibold text-muted-foreground sm:py-0 sm:text-[13px]">{tf('Closed ({count})', { count: closed.length })}</summary><div className="mt-2 space-y-2">{closed.map((row) => <CustomerTicket key={row.id} ticket={row} onChange={tickets.refresh} />)}</div></details>}
+        </>}
+      </section>
+  );
   return <Page testId="help" title={t('Help')} intro={t("Ask in English or Arabic. A person replies if the answer isn't here.")}>
     <section className={`${card} space-y-3`}>
       <form className="flex flex-col gap-2 min-[480px]:flex-row" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
@@ -194,6 +206,7 @@ export function HelpPage() {
       {answer && <div className="rounded-lg bg-muted p-3 text-[14px] leading-6">{t(answer.answer)}<div className="mt-2 text-[12px] text-muted-foreground">{t(aiLabel(answer.ai))}</div></div>}
       <p className="text-[14px] leading-6 text-muted-foreground"><BookOpen size={14} aria-hidden className="me-1.5 inline-block align-[-2px]" />{t('Step-by-step guides for every role are in')} <Link href="/guides" className="font-semibold text-primary underline-offset-2 hover:underline">{t('Guides')}</Link>.</p>
     </section>
+    {mine.length > 0 && requests}
     <div className="grid gap-5 lg:grid-cols-2">
       <section ref={ticketBox} id="send-ticket" className={`${card} space-y-3`}>
         <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Send a ticket to the team')}</div>
@@ -219,15 +232,7 @@ export function HelpPage() {
         <div className="mt-2 divide-y divide-border">{(articles.data ?? []).map((a) => <details key={a.id} className="py-1 text-[14px]"><summary className="cursor-pointer py-3 font-semibold">{t(a.question)}</summary><p className="mt-1.5 leading-5 text-muted-foreground">{t(a.answer)}</p></details>)}</div>
       </section>
     </div>
-    <section className={`${card} space-y-3`} data-testid="my-tickets">
-      <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Your support requests')}</div>
-      <Problem text={tickets.error} onRetry={tickets.refresh} />
-      {!tickets.data ? (tickets.error ? null : <Loading />) : mine.length === 0 ? <p className="text-[13px] text-muted-foreground">{t('No requests yet.')}</p> : <>
-        <p className="text-[13px] text-muted-foreground">{t('Everyone in your company can see and answer these.')}</p>
-        <div className="space-y-2">{active.map((row) => <CustomerTicket key={row.id} ticket={row} onChange={tickets.refresh} />)}</div>
-        {closed.length > 0 && <details><summary className="cursor-pointer py-3 text-[14px] font-semibold text-muted-foreground sm:py-0 sm:text-[13px]">{tf('Closed ({count})', { count: closed.length })}</summary><div className="mt-2 space-y-2">{closed.map((row) => <CustomerTicket key={row.id} ticket={row} onChange={tickets.refresh} />)}</div></details>}
-      </>}
-    </section>
+    {mine.length === 0 && requests}
   </Page>;
 }
 

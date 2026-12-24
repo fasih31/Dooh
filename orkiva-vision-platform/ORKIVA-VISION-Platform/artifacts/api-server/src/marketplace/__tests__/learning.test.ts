@@ -155,9 +155,9 @@ test("owners get plain lessons and a price hint from demand, as a suggestion onl
   assert.ok(lessons.every((line) => !/[–—]| - /.test(line)), "no dashes in what people read");
   assert.deepEqual(ownerLessons(record({})), ["No bookings in the last 90 days yet, so the AI uses the usual estimate for this screen."]);
 
-  assert.deepEqual(priceHint(busy, 400, "AED"), { kind: "raise", low: 440, high: 500, currency: "AED", text: "You could ask more: 440 to 500 AED a day." });
+  assert.deepEqual(priceHint(busy, 400, "AED"), { kind: "raise", low: 440, high: 500, currency: "AED", text: "You could ask more: AED 440 to 500 a day." });
   const quiet = record({ bookings: 1, brands: 1, bookedShare: 0.07, days: 70, confidence: "low" });
-  assert.equal(priceHint(quiet, 1500, "SAR")!.text, "A lower price could fill more days: 1,200 to 1,350 SAR a day.");
+  assert.equal(priceHint(quiet, 1500, "SAR")!.text, "A lower price could fill more days: SAR 1,200 to 1,350 a day.");
   assert.equal(priceHint(record({ bookings: 2, bookedShare: 0.5, confidence: "low" }), 400, "AED")!.kind, "keep");
   assert.equal(priceHint(record({ days: 5, bookedShare: null }), 400, "AED")!.kind, "wait");
   assert.equal(priceHint(busy, null, "AED"), null, "no price, no hint");

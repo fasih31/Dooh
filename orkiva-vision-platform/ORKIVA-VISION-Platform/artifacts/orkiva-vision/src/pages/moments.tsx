@@ -58,7 +58,7 @@ export function Moments() {
     </header>
 
     <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm">
-      <textarea aria-label={t('Describe when the ad should play')} value={text} onChange={(event) => setText(event.target.value)} dir="auto" lang={arabic && /^[\x00-\x7F]*$/.test(text) ? 'en' : undefined} maxLength={400} data-testid="input-moment-text" className="field min-h-20" />
+      <textarea aria-label={t('Describe when the ad should play')} value={text} onChange={(event) => setText(event.target.value)} dir="auto" lang={arabic && /^[\x00-\x7F]*$/.test(text) ? 'en' : undefined} maxLength={400} data-testid="input-moment-text" rows={3} className="field min-h-[112px]" />
       {/* The examples are English phrasings the rule reader knows; kept whole, so no part of them is half translated. */}
       {/* The rule reader understands English phrasings best: an example fills in its words in the reader's language and is read from its English. */}
       {arabic && <p className="mt-2 text-[14px] text-muted-foreground">{t('Start from an example. A rule you write yourself is read best in English for now.')}</p>}
@@ -78,7 +78,7 @@ export function Moments() {
       <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm">
         <div className="flex items-center gap-2 text-[13px] font-semibold"><Zap size={15} className="text-primary" />{t('Saved rules')}</div>
         {saved.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">{t('No rules yet.')}</p> : <div className="mt-3 space-y-2">{saved.map((rule) => <div key={rule.id} className="flex items-start justify-between gap-3 rounded-lg border border-border p-3 text-[13px]"><div><div className="font-semibold">{rule.description}</div><div className="mt-1 text-[13px] text-muted-foreground">{rule.status === 'awaiting_publisher_approval' ? t('Waiting for publisher approval') : rule.status === 'paused' ? t('Paused') : rule.status} · {tf('waits {n} min before playing again', { n: rule.cooldownMinutes })}</div></div><button onClick={() => void remove(rule.id)} aria-label={t('Delete rule')} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:text-destructive"><Trash2 size={14} /></button></div>)}</div>}
-        <p className="mt-3 text-[13px] text-muted-foreground">{t('Rules are kept in memory on this server for now and reset when it restarts.')}</p>
+        <p className="mt-3 text-[13px] text-muted-foreground">{t('For now, saved rules are cleared when ORKIVA is updated, so keep a copy of any rule you need.')}</p>
       </section>
       <section className="rounded-xl border border-card-border bg-card p-5 shadow-sm">
         <div className="text-[13px] font-semibold">{t('Conditions right now')}</div>

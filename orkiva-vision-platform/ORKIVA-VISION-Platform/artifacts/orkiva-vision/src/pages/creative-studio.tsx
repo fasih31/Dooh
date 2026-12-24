@@ -6,12 +6,12 @@ import {
   Clock3,
   FileCheck2,
   Languages,
-  LayoutGrid,
   Loader2,
   MonitorPlay,
   Palette,
   Plus,
   ScanLine,
+  Search,
   Sparkles,
   WandSparkles,
 } from "lucide-react";
@@ -148,6 +148,7 @@ export function CreativeStudio() {
           setQuery={setQuery}
           canCreate={canCreate}
           precheck={(id) => precheckMutation.mutate(id)}
+          onNew={() => setView("generate")}
           pendingId={
             precheckMutation.isPending ? precheckMutation.variables : undefined
           }
@@ -175,6 +176,7 @@ function Library({
   setQuery,
   canCreate,
   precheck,
+  onNew,
   pendingId,
   loading,
 }: {
@@ -183,6 +185,7 @@ function Library({
   setQuery: (value: string) => void;
   canCreate: boolean;
   precheck: (id: string) => void;
+  onNew: () => void;
   pendingId?: string;
   loading: boolean;
 }) {
@@ -201,7 +204,7 @@ function Library({
     <div className="space-y-5">
       <div className="flex flex-col gap-3 rounded-xl border border-card-border bg-card p-4 shadow-sm sm:flex-row sm:items-center">
         <label className="flex flex-1 items-center gap-2 rounded-lg bg-secondary/55 px-3 py-2.5">
-          <LayoutGrid size={14} className="text-muted-foreground" />
+          <Search size={14} className="text-muted-foreground" aria-hidden />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -235,8 +238,14 @@ function Library({
           <Palette size={24} className="mx-auto text-muted-foreground" />
           <div className="mt-3 text-[15px] font-semibold">{query.trim() ? t("No creative matches") : t("No ad versions yet")}</div>
           <p className="mt-1 px-4 text-[14px] text-muted-foreground">
-            {query.trim() ? t("Clear the search, or make a new version of your ad.") : t("Press New ad version to make one sized for each screen, or Ask the AI for ideas.")}
+            {query.trim() ? t("Clear the search, or make a new version of your ad.") : t("Make a version of your ad sized for each screen you book.")}
           </p>
+          {/* The empty state carries the action that fills it. */}
+          {canCreate && !query.trim() && (
+            <button type="button" onClick={onNew} className="mt-4 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-[14px] font-semibold text-primary-foreground" data-testid="button-empty-new-version">
+              <Plus size={14} aria-hidden /> {t("New ad version")}
+            </button>
+          )}
         </div>
       )}
     </div>

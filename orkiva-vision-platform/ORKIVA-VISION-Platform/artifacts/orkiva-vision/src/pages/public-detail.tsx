@@ -824,13 +824,13 @@ function PublicNotFound() {
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link
             href={lh("/")}
-            className="rounded-full bg-primary px-5 py-2.5 text-[14px] font-medium text-primary-foreground"
+            className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-[14px] font-medium text-primary-foreground"
           >
             {t("Go to home")}
           </Link>
           <Link
             href={lh("/sign-in")}
-            className="rounded-full border border-border px-5 py-2.5 text-[14px] font-medium text-foreground"
+            className="inline-flex min-h-11 items-center rounded-full border border-border px-5 text-[14px] font-medium text-foreground"
           >
             {t("Sign in")}
           </Link>

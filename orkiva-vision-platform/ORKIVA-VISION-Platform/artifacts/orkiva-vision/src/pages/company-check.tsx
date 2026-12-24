@@ -4,7 +4,7 @@ import {
   COUNTRIES, spaceOf, companyCheckFileUrl, countryName, decideCompanyCheck, listCompanyChecks, myCompanyCheck, readCompanyDocument, saveCompanyCheckSettings, sendCompanyCheck,
   type CompanyCheck, type CompanyCheckStatus, type Country, type MyCompanyCheck,
 } from '@/lib/market-client';
-import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
+import { card, danger, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
 import { useWorkspace } from '@/lib/workspace-context';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate } from '@/lib/dates';
@@ -26,7 +26,7 @@ const tone = (status: CompanyCheckStatus) => status === 'verified' ? 'bg-emerald
   : status === 'waiting' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : 'bg-destructive/10 text-destructive';
 
 function StatusPill({ status }: { status: CompanyCheckStatus }) {
-  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${tone(status)}`}>{t(statusWords[status])}</span>;
+  return <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${tone(status)}`}>{t(statusWords[status])}</span>;
 }
 
 function readFile(file: File): Promise<{ name: string; mimeType: string; dataBase64: string }> {
@@ -50,13 +50,13 @@ function Checks({ check }: { check: CompanyCheck }) {
 }
 
 /** On Bills for brands and Earnings for owners: send the document, and see where the check stands. */
-export function CompanyCheckCard() {
+export function CompanyCheckCard({ onChanged }: { /** Told after a document is sent, so the page can update what waits on the check. */ onChanged?: () => unknown } = {}) {
   const { session } = useWorkspace();
   const space = session ? spaceOf(session) : null;
-  return space === 'brands' || space === 'owners' ? <MyCompanyCheckCard /> : null;
+  return space === 'brands' || space === 'owners' ? <MyCompanyCheckCard onChanged={onChanged} /> : null;
 }
 
-function MyCompanyCheckCard() {
+function MyCompanyCheckCard({ onChanged }: { onChanged?: () => unknown }) {
   const loaded = useLoad(() => myCompanyCheck());
   const [editing, setEditing] = useState(false);
   if (!loaded.data) return loaded.error ? <Problem text={loaded.error} onRetry={loaded.refresh} /> : null;
@@ -75,7 +75,7 @@ function MyCompanyCheckCard() {
       <button className={`${quiet} mt-3`} onClick={() => setEditing(true)}>{t('Send it again')}</button>
     </section>;
   }
-  return <CompanyCheckForm view={view} onDone={async () => { setEditing(false); await loaded.refresh(); }} onCancel={view.status === 'verified' || view.status === 'waiting' ? () => setEditing(false) : undefined} />;
+  return <CompanyCheckForm view={view} onDone={async () => { setEditing(false); await loaded.refresh(); await onChanged?.(); }} onCancel={view.status === 'verified' || view.status === 'waiting' ? () => setEditing(false) : undefined} />;
 }
 
 function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; onDone: () => Promise<unknown>; onCancel?: () => void }) {
@@ -140,8 +140,10 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
       <label><span className={label}>{tf('{label} (optional)', { label: t(docs.taxIdLabel ?? 'Tax number') })}</span><input className={field} value={taxNumber} onChange={(e) => setTaxNumber(e.target.value)} maxLength={30} inputMode="numeric" placeholder={docs.taxIdHint ? t(docs.taxIdHint) : undefined} data-testid="company-tax-number" /></label>
       <label><span className={label}>{t('Valid until')}</span><input className={field} type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} required data-testid="company-expires" /></label>
       <label><span className={label}>{tf('Copy of the {document}', { document: t(docs.document).toLowerCase() })}</span>
-        <span className={`${field} flex min-h-[48px] items-stretch gap-2 !py-0`}><FileText size={16} className="shrink-0 self-center text-muted-foreground" />
-          <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="min-h-[46px] min-w-0 flex-1 cursor-pointer text-[14px] file:me-2 file:mt-[7px] file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-[14px]"
+        {/* The browser's own file button reads "Choose File" in English on Arabic pages, so the words here are ours. */}
+        <span className={`${field} flex min-h-[48px] cursor-pointer items-center gap-2 focus-within:ring-2 focus-within:ring-primary/30`}><FileText size={16} className="shrink-0 text-muted-foreground" aria-hidden />
+          <span className={`min-w-0 truncate ${file ? '' : 'text-muted-foreground'}`}>{file ? file.name : t('Choose a file')}</span>
+          <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="sr-only"
             onChange={(e) => void picked(e.target.files?.[0])} data-testid="company-file" />
         </span>
         {(reading || readNote) && <span className="mt-1.5 flex items-start gap-1.5 text-[13px] text-muted-foreground" data-testid="company-file-note">
@@ -164,6 +166,9 @@ export function CompanyChecksPanel() {
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   const [showAll, setShowAll] = useState(false);
+  // Refusing asks for a note and once more before it goes, like the other review queues.
+  const [needNote, setNeedNote] = useState('');
+  const [confirmRefuse, setConfirmRefuse] = useState('');
   const [preview, setPreview] = useState<{ id: string; url: string; mime: string } | null>(null);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
   if (!loaded.data) return loaded.error ? <Problem text={loaded.error} onRetry={loaded.refresh} /> : <Loading />;
@@ -182,11 +187,12 @@ export function CompanyChecksPanel() {
 
   return <section className={card} data-testid="company-checks">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 className="text-[17px] font-semibold tracking-[-.02em]">{tf('Company checks ({n} waiting)', { n: waiting.length })}</h2>
+      <h2 className="text-[17px] font-semibold tracking-[-.02em]">{tf('Waiting for a decision ({n})', { n: waiting.length })}</h2>
       {checks.length > waiting.length && <button className="min-h-[44px] text-[14px] font-semibold text-primary sm:min-h-0 sm:text-[13px]" onClick={() => setShowAll(!showAll)}>{showAll ? t('Show waiting only') : tf('Show all {n}', { n: checks.length })}</button>}
     </div>
     <p className="mt-1 text-[14px] text-muted-foreground">{t('Trade licences and commercial registrations. Open the document, compare it with what they typed, then decide. The company gets an email.')}</p>
-    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
+    <div className="mt-3 text-[13px] font-medium text-foreground/75">{t('Who needs a company check')}</div>
+    <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
       <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.brandsBeforeAd} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ brandsBeforeAd: e.target.checked }))} data-testid="toggle-brands-check" /> {t('Brands need it before their first ad')}</label>
       <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.ownersBeforePayout} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ ownersBeforePayout: e.target.checked }))} data-testid="toggle-owners-check" /> {t('Owners need it before their first payout')}</label>
     </div>
@@ -196,7 +202,7 @@ export function CompanyChecksPanel() {
       {shown.map(({ organizationId: id, status, check }) => <div key={id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`company-check-${id}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <b>{check.organizationName}</b>
-          <span className="flex items-center gap-2 text-muted-foreground">{check.kind === 'brand' ? t('Brand') : t('Screen owner')} · {t(countryName(check.country))} <StatusPill status={status} /></span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">{check.kind === 'brand' ? t('Brand') : t('Screen owner')} · {t(countryName(check.country))} <StatusPill status={status} /></span>
         </div>
         <div className="mt-1">{check.legalName} · {check.country === 'AE' ? t('Trade licence') : t('Commercial registration')} <b>{check.number}</b> · {check.authority} · {tf('valid until {date}', { date: dayText(check.expiresOn) })}</div>
         <div className="mt-1 text-[13px] text-muted-foreground">{tf('Sent by {name}', { name: check.sentBy.name })}{check.decision ? ` · ${status === 'verified' ? tf('Verified by {name}', { name: check.decision.by }) : tf('Refused by {name}', { name: check.decision.by })}${check.decision.note ? `: ${check.decision.note}` : ''}` : ''}</div>
@@ -207,9 +213,17 @@ export function CompanyChecksPanel() {
           : <img src={preview.url} alt={tf('{name} document', { name: check.organizationName })} className="mt-3 max-h-[480px] w-auto max-w-full rounded-lg border border-border" />)}
         {preview?.id === id && <a href={preview.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[13px] font-semibold text-primary">{t('Open full size in a new tab')}</a>}
         {status === 'waiting' && <div className="mt-3 flex flex-wrap items-center gap-2">
-          <input aria-label={t('Note for the company (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the company (needed to refuse)')} value={notes[id] ?? ''} onChange={(e) => setNotes({ ...notes, [id]: e.target.value })} maxLength={500} data-testid={`company-note-${id}`} />
-          <button className={primary} disabled={busy === id || check.checks.some((c) => c.blocking && !c.passed)} onClick={() => void act(id, () => decideCompanyCheck(id, 'verify', notes[id] ?? ''))} data-testid={`company-verify-${id}`}><CheckCircle2 size={14} /> {t('Verify')}</button>
-          <button className={`${primary} bg-destructive`} disabled={busy === id} onClick={() => void act(id, () => decideCompanyCheck(id, 'refuse', notes[id] ?? ''))} data-testid={`company-refuse-${id}`}><XCircle size={14} /> {t('Refuse')}</button>
+          <input aria-label={t('Note for the company (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the company')} value={notes[id] ?? ''} onChange={(e) => { setNotes({ ...notes, [id]: e.target.value }); if (needNote === id) setNeedNote(''); }} maxLength={500} aria-invalid={needNote === id || undefined} data-testid={`company-note-${id}`} />
+          {needNote === id && <p className="basis-full text-[13px] font-semibold text-destructive" role="alert">{t('Say why it is refused, so the company can send the right document')}</p>}
+          {confirmRefuse === id ? <div className="flex basis-full flex-wrap items-center gap-2 rounded-lg bg-destructive/10 p-3" role="alertdialog" aria-label={t('Refuse this company check?')}>
+            <span className="basis-full text-[14px]">{t('Refuse this company check? The company gets your note by email and can send it again.')}</span>
+            <button className={`${primary} bg-destructive text-destructive-foreground`} disabled={busy === id} onClick={() => { setConfirmRefuse(''); void act(id, () => decideCompanyCheck(id, 'refuse', notes[id] ?? '')); }} data-testid={`company-refuse-yes-${id}`}><XCircle size={14} aria-hidden /> {t('Refuse the check')}</button>
+            <button className={quiet} onClick={() => setConfirmRefuse('')}>{t('Cancel')}</button>
+          </div> : <>
+          <button className={primary} disabled={busy === id || check.checks.some((c) => c.blocking && !c.passed)} onClick={() => void act(id, () => decideCompanyCheck(id, 'verify', notes[id] ?? ''))} data-testid={`company-verify-${id}`}><CheckCircle2 size={14} aria-hidden /> {t('Verify')}</button>
+          <button className={danger} disabled={busy === id} onClick={() => { if (!(notes[id] ?? '').trim()) { setNeedNote(id); return; } setNeedNote(''); setConfirmRefuse(id); }} data-testid={`company-refuse-${id}`}><XCircle size={14} aria-hidden /> {t('Refuse')}</button>
+          </>}
+          {check.checks.some((c) => c.blocking && !c.passed) && <p className="basis-full text-[13px] text-muted-foreground">{t('Verify opens once every check marked with a red cross passes. Ask the company to send a corrected document.')}</p>}
         </div>}
       </div>)}
     </div>}
