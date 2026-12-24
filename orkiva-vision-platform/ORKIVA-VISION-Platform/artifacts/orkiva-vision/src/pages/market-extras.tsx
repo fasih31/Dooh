@@ -8,6 +8,7 @@ import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate } from '@/lib/dates';
 import { placeName } from '@/lib/place-names';
+import { csvCell } from '@/lib/csv';
 
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : t('Something went wrong'));
 /** A calendar date like 2027-01-20, shown as 20 Jan 2027. Dates here have no time, so they are read in UTC. */
@@ -77,7 +78,8 @@ export function BulkUpload({ onAdded }: { onAdded: () => void }) {
   };
   const keys = () => {
     if (!result) return;
-    const lines = ['screen,player key', ...result.added.map((row) => `"${row.name.replace(/"/g, '""')}",${row.deviceKey}`)];
+    // The screen name is the owner's own text, so it is made safe for spreadsheets; the key stays exactly as issued.
+    const lines = ['screen,player key', ...result.added.map((row) => `${csvCell(row.name)},${row.deviceKey}`)];
     saveBlob(URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv' })), 'orkiva-player-keys.csv');
   };
   const reset = () => { setUpload(null); setFileName(''); setResult(null); setProblem(''); };

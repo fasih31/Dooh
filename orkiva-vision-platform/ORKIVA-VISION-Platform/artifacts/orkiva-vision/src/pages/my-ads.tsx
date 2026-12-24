@@ -15,6 +15,7 @@ import { fmtDate } from '@/lib/dates';
 import { countText } from '@/lib/site-count';
 import { placeName } from '@/lib/place-names';
 import { GetHelpLink } from '@/components/get-help';
+import { SendChanges } from '@/components/send-changes';
 
 /**
  * "Campaigns" for a brand is simply the ads they sent through the marketplace:
@@ -58,7 +59,7 @@ function useAds() {
 }
 
 function reviewWords(status: string) {
-  return status === 'approved' ? t('Approved') : status === 'refused' ? t('Refused') : status === 'cancelled' ? t('Cancelled') : status === 'signoff' ? t("Waiting for your team's sign-off") : t('Waiting for approval');
+  return status === 'approved' ? t('Approved') : status === 'refused' ? t('Refused') : status === 'changes' ? t('Changes asked') : status === 'cancelled' ? t('Cancelled') : status === 'signoff' ? t("Waiting for your team's sign-off") : t('Waiting for approval');
 }
 
 /** Waiting on the regulator, or on the brand's own sign-off first. */
@@ -162,13 +163,15 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
     <header><h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold tracking-[-.02em]">{s.data.title}</h1>
       <p className="mt-1 text-[13px] text-muted-foreground">{`${day(s.data.validFrom)} – ${day(s.data.validTo)}`}{s.data.dailyHours ? `, ${tf('{start} to {end} each day', { start: s.data.dailyHours.start, end: s.data.dailyHours.end })}` : ''} · {tf('sent by {name}', { name: s.data.submittedBy.name })}</p>
       {s.data.landingUrl && <p className="mt-1 break-all text-[13px] text-muted-foreground">{tf('QR codes go to {url}', { url: s.data.landingUrl })}</p>}
-      {s.data.fixOf && <p className="mt-1 text-[13px] text-muted-foreground" data-testid="fix-of">{withLink(tf('A fixed version of {link}, which was refused.', LINK), <Link href={`/campaigns/${s.data.fixOf.id}`} className="font-semibold text-primary">{s.data.fixOf.title}</Link>)}</p>}
+      {s.data.fixOf?.asked && <p className="mt-1 text-[13px] text-muted-foreground" data-testid="fix-of">{tf('Sent back with the changes {name} asked for.', { name: s.data.fixOf.refusedBy || t('the reviewer') })}</p>}
+      {s.data.fixOf && !s.data.fixOf.asked && <p className="mt-1 text-[13px] text-muted-foreground" data-testid="fix-of">{withLink(tf('A fixed version of {link}, which was refused.', LINK), <Link href={`/campaigns/${s.data.fixOf.id}`} className="font-semibold text-primary">{s.data.fixOf.title}</Link>)}</p>}
       {s.status === 'waiting' && <div className="mt-1"><ApprovalEta country={s.data.country ?? 'AE'} sentAt={s.createdAt} /></div>}
       {s.data.repeatOf && <p className="mt-1 text-[13px] text-muted-foreground">{withLink(tf('Booked again from {link}', LINK), <Link href={`/campaigns/${s.data.repeatOf.id}`} className="font-semibold text-primary">{s.data.repeatOf.title}</Link>)}</p>}</header>
     {unpaid(ad) && ad.invoice && <div className="flex flex-col gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="ad-next-pay">
       <p className="text-[14px]"><b>{t('Approved. Pay to start it.')}</b> <span className="text-muted-foreground">{tf('It plays only once paid, so pay by {date}.', { date: day(ad.invoice.data.dueOn) })}</span></p>
       <Link href={`/billing#invoice-${ad.invoice.id}`} className={`${primary} w-full justify-center sm:w-auto`} data-testid="button-pay-ad">{tf('Pay {amount}', { amount: aed(ad.invoice.data.totalAed, ad.invoice.data.currency) })}</Link>
     </div>}
+    {s.status === 'changes' && <SendChanges key={s.updatedAt} ad={s} onDone={refresh} />}
     {s.status === 'refused' && !s.data.fixedBy && <div className="flex flex-col gap-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="ad-next-fix">
       <p className="text-[14px]"><b>{t('Refused. Fix it and send it again.')}</b>{s.data.decision?.note ? <span className="text-muted-foreground"> {t('The reviewer said:')} <bdi>{s.data.decision.note}</bdi></span> : null}</p>
       <Link href={`/send-ad?fixes=${encodeURIComponent(s.id)}`} className={`${primary} w-full justify-center sm:w-auto`} data-testid="button-fix-ad"><Send size={14} /> {t('Fix and send again')}</Link>
@@ -351,7 +354,9 @@ export function BrandHome() {
   const { ads, error, refresh } = useAds();
   const list = ads ?? [];
   const toPay = list.filter(unpaid);
-  const fix = list.filter((a) => a.submission.status === 'refused');
+  // A refused ad already sent again as a new ad needs nothing more.
+  const fix = list.filter((a) => a.submission.status === 'refused' && !a.submission.data.fixedBy);
+  const changes = list.filter((a) => a.submission.status === 'changes');
   const waiting = list.filter(inReview).length;
   const signoff = list.filter((a) => a.submission.status === 'signoff');
   const playing = list.filter(playingNow).length;
@@ -374,6 +379,7 @@ export function BrandHome() {
           checkTodo ? <Todo key="company-check" href="/billing" tone={checkTodo === 'refused' || checkTodo === 'expired' ? 'bad' : undefined} title={checkTodo === 'refused' ? t('Send your company document again') : checkTodo === 'expired' ? t('Send your renewed company document') : t('Verify your company')} text={t('Needed once before you send your first ad. The ORKIVA team checks your trade licence or commercial registration.')} action={t('Open')} /> : null,
           ...toPay.map((ad) => <Todo key={`pay-${ad.submission.id}`} href={`/billing#invoice-${ad.invoice!.id}`} tone={ad.invoice?.overdue ? 'bad' : undefined} title={tf('Pay for "{title}"', { title: ad.submission.data.title })} text={tf('{amount}. It plays only once paid, so pay by {date}.', { amount: aed(ad.invoice!.data.totalAed, ad.invoice!.data.currency), date: day(ad.invoice!.data.dueOn) })} action={t('Pay now')} />),
           ...signoff.map((ad) => <Todo key={`signoff-${ad.submission.id}`} href="/workflows" title={tf('Sign off "{title}"', { title: ad.submission.data.title })} text={t('It waits for your team before it goes for approval.')} action={t('Open')} />),
+          ...changes.map((ad) => <Todo key={`changes-${ad.submission.id}`} href={`/campaigns/${encodeURIComponent(ad.submission.id)}`} tone="bad" title={tf('Change "{title}"', { title: ad.submission.data.title })} text={t('The reviewer asked for changes. Your screens stay held.')} action={t('Change it')} />),
           ...fix.map((ad) => <Todo key={`fix-${ad.submission.id}`} href={`/campaigns/${encodeURIComponent(ad.submission.id)}`} tone="bad" title={tf('Fix "{title}"', { title: ad.submission.data.title })} text={t('Changes asked. Fix and send again.')} action={t('See why')} />),
         ]}
       </NeedsYou>

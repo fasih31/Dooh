@@ -12,7 +12,7 @@ import { audiencePackages } from "../marketplace/packages";
 import { planCampaign } from "../marketplace/planner";
 import { createPartner, listPartners, revokePartner } from "../marketplace/partners";
 import { exposureCsv, exposureLog, listStudies, requestStudy, updateStudy } from "../marketplace/measurement";
-import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, repeatAd, submitAd, uploadAdVersion, type SubmissionStatus } from "../marketplace/submissions";
+import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, repeatAd, sendChanges, submitAd, uploadAdVersion, type SubmissionStatus } from "../marketplace/submissions";
 import { endAlert, issueAlert, listAlertsFor } from "../marketplace/alerts";
 import { approvalAuthorityFor, publicApprovalAuthority, refuseDisabledReviewer, setApprovalAuthority } from "../marketplace/approval-authority";
 import { commissionFor, removeCommissionDeal, setCommission, setCommissionDeal } from "../marketplace/commission";
@@ -152,6 +152,7 @@ router.put("/market/brand-rules", handle(async (req, _res, session) => setMyRule
 router.post("/market/submissions/:id/repeat", handleOnce(async (req, _res, session) => repeatAd(session, String(req.params.id), body(req)), 201));
 router.post("/market/submissions/:id/cancel", handle(async (req, _res, session) => cancelSubmission(session, String(req.params.id))));
 router.post("/market/submissions/:id/decision", handle(async (req, _res, session) => decideSubmission(session, String(req.params.id), body(req))));
+router.post("/market/submissions/:id/changes", handleOnce(async (req, _res, session) => sendChanges(session, String(req.params.id), body(req))));
 // Budget pacing: how a running ad is doing per screen, pausing weak screens, and automatic pausing.
 router.get("/market/submissions/:id/pacing", handle(async (req, _res, session) => pacingFor(session, String(req.params.id))));
 router.put("/market/submissions/:id/pacing", handle(async (req, _res, session) => setAutoPause(session, String(req.params.id), body(req))));

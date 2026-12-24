@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { recordStore, withLock, type StoredRecord } from "./records";
-import { spaceOf } from "./spaces";
+import { isOrkivaAdministrator, spaceOf } from "./spaces";
 import { COUNTRIES } from "./countries";
 import { bookableScreens, submitAd, type Submission } from "./submissions";
 import { shownSummary } from "../ai/content-rules";
@@ -51,6 +51,8 @@ export async function listPartners(session: SessionClaims) {
 /** Makes a partner and returns its key once. Only a hash of the key is kept. */
 export async function createPartner(session: SessionClaims, input: Record<string, unknown>) {
   teamOnly(session);
+  // A partner key can book screens and send ads, so only a Super Admin issues one. Any team member may still revoke one.
+  if (!isOrkivaAdministrator(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA Super Admin creates partner keys");
   const name = clean(input.name, 80);
   const contactEmail = clean(input.contactEmail, 254).toLowerCase();
   if (name.length < 2) throw new GovernanceError(422, "PARTNER_NAME", "Give the partner's name");

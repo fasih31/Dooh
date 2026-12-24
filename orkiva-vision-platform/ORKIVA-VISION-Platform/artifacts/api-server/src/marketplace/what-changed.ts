@@ -50,6 +50,8 @@ export type FixOf = {
   sameFile: boolean;
   /** The brand's own words on what they changed. */
   brandNote?: string;
+  /** The same ad, changed after the reviewer asked for changes (not refused): note, refusedBy and refusedAt are the request. */
+  asked?: boolean;
 };
 
 const MAX_WORDS = 160;

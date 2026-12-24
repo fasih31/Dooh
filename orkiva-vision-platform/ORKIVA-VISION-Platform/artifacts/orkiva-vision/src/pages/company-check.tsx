@@ -4,7 +4,7 @@ import {
   COUNTRIES, spaceOf, companyCheckFileUrl, countryName, decideCompanyCheck, listCompanyChecks, myCompanyCheck, readCompanyDocument, saveCompanyCheckSettings, sendCompanyCheck,
   type CompanyCheck, type CompanyCheckStatus, type Country, type MyCompanyCheck,
 } from '@/lib/market-client';
-import { card, danger, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
+import { card, counted, danger, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
 import { useWorkspace } from '@/lib/workspace-context';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate } from '@/lib/dates';
@@ -81,7 +81,9 @@ function MyCompanyCheckCard({ onChanged }: { onChanged?: () => unknown }) {
 function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; onDone: () => Promise<unknown>; onCancel?: () => void }) {
   const previous = view.check;
   const [country, setCountry] = useState<Country>(previous?.country ?? 'AE');
-  const [legalName, setLegalName] = useState(previous?.legalName ?? '');
+  // The company name on the account is the usual starting point; the document read below corrects it.
+  const accountName = useWorkspace().session?.organizationName ?? '';
+  const [legalName, setLegalName] = useState(previous?.legalName ?? accountName);
   const [number, setNumber] = useState(view.status === 'refused' || view.status === 'verified' ? '' : previous?.number ?? '');
   // A country onboarded after this page loaded asks for its commercial registration.
   const docs = view.documents[country] ?? { document: 'Commercial registration', numberHint: 'The registration number, as printed on it', authorities: [] };
@@ -130,15 +132,6 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
         <select className={field} value={country} onChange={(e) => setCountry(e.target.value as Country)} data-testid="company-country">
           {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}
         </select></label>
-      <label><span className={label}>{t('Registered company name')}</span><input className={field} value={legalName} onChange={(e) => setLegalName(e.target.value)} maxLength={120} required autoComplete="organization" data-testid="company-legal-name" /></label>
-      <label><span className={label}>{tf('{document} number', { document: t(docs.document) })}</span><input className={field} value={number} onChange={(e) => setNumber(e.target.value)} maxLength={30} required placeholder={t(docs.numberHint)} inputMode={country === 'SA' ? 'numeric' : 'text'} data-testid="company-number" /></label>
-      <label><span className={label}>{t('Issued by')}</span>
-        {docs.authorities.length ? <select className={field} value={authority} onChange={(e) => setAuthority(e.target.value)} data-testid="company-authority">
-          {docs.authorities.map((a) => <option key={a} value={a}>{t(a)}</option>)}
-        </select> : <input className={field} value={authority} onChange={(e) => setAuthority(e.target.value)} maxLength={100} required data-testid="company-authority" />}</label>
-      {/* The tax number is checked against the rule set for the country under Admin settings, Countries. */}
-      <label><span className={label}>{tf('{label} (optional)', { label: t(docs.taxIdLabel ?? 'Tax number') })}</span><input className={field} value={taxNumber} onChange={(e) => setTaxNumber(e.target.value)} maxLength={30} inputMode="numeric" placeholder={docs.taxIdHint ? t(docs.taxIdHint) : undefined} data-testid="company-tax-number" /></label>
-      <label><span className={label}>{t('Valid until')}</span><input className={field} type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} required data-testid="company-expires" /></label>
       <label><span className={label}>{tf('Copy of the {document}', { document: t(docs.document).toLowerCase() })}</span>
         {/* The browser's own file button reads "Choose File" in English on Arabic pages, so the words here are ours. */}
         <span className={`${field} flex min-h-[48px] cursor-pointer items-center gap-2 focus-within:ring-2 focus-within:ring-primary/30`}><FileText size={16} className="shrink-0 text-muted-foreground" aria-hidden />
@@ -148,7 +141,17 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
         </span>
         {(reading || readNote) && <span className="mt-1.5 flex items-start gap-1.5 text-[13px] text-muted-foreground" data-testid="company-file-note">
           <span aria-hidden className="mt-[3px] h-2 w-2 shrink-0 rounded-full bg-primary" />{reading ? t('Reading the document…') : readNote}
-        </span>}</label>
+        </span>}
+        {!file && !reading && !readNote && <span className="mt-1.5 block text-[13px] text-muted-foreground" data-testid="company-file-hint">{t('Add it first. We read it and fill in what we can.')}</span>}</label>
+      <label><span className={label}>{t('Registered company name')}</span><input className={field} value={legalName} onChange={(e) => setLegalName(e.target.value)} maxLength={120} required autoComplete="organization" data-testid="company-legal-name" /></label>
+      <label><span className={label}>{tf('{document} number', { document: t(docs.document) })}</span><input className={field} value={number} onChange={(e) => setNumber(e.target.value)} maxLength={30} required placeholder={t(docs.numberHint)} inputMode={country === 'SA' ? 'numeric' : 'text'} data-testid="company-number" /></label>
+      <label><span className={label}>{t('Issued by')}</span>
+        {docs.authorities.length ? <select className={field} value={authority} onChange={(e) => setAuthority(e.target.value)} data-testid="company-authority">
+          {docs.authorities.map((a) => <option key={a} value={a}>{t(a)}</option>)}
+        </select> : <input className={field} value={authority} onChange={(e) => setAuthority(e.target.value)} maxLength={100} required data-testid="company-authority" />}</label>
+      {/* The tax number is checked against the rule set for the country under Admin settings, Countries. */}
+      <label><span className={label}>{tf('{label} (optional)', { label: t(docs.taxIdLabel ?? 'Tax number') })}</span><input className={field} value={taxNumber} onChange={(e) => setTaxNumber(e.target.value)} maxLength={30} inputMode="numeric" placeholder={docs.taxIdHint ? t(docs.taxIdHint) : undefined} data-testid="company-tax-number" /></label>
+      <label><span className={label}>{t('Valid until')}</span><input className={field} type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} required data-testid="company-expires" /></label>
     </div>
     <p className="mt-2 text-[13px] text-muted-foreground">{tf('PDF or photo, up to 8 MB. Only the ORKIVA team sees it. Issued in {country}.', { country: t(countryName(country)) })}</p>
     <Problem text={problem} />
@@ -170,6 +173,7 @@ export function CompanyChecksPanel() {
   const [needNote, setNeedNote] = useState('');
   const [confirmRefuse, setConfirmRefuse] = useState('');
   const [preview, setPreview] = useState<{ id: string; url: string; mime: string } | null>(null);
+  const [done, setDone] = useState('');
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
   if (!loaded.data) return loaded.error ? <Problem text={loaded.error} onRetry={loaded.refresh} /> : <Loading />;
   const { checks, settings, off } = loaded.data;
@@ -184,6 +188,19 @@ export function CompanyChecksPanel() {
     if (preview?.id === id) { setPreview(null); return; }
     try { setPreview({ id, url: await companyCheckFileUrl(id), mime }); } catch (error) { setProblem(errorText(error)); }
   };
+  // After a decision the next company comes into view with its document open, so the team never goes back to the list.
+  const decided = async (id: string, decision: 'verify' | 'refuse') => {
+    const next = waiting[waiting.findIndex((c) => c.organizationId === id) + 1];
+    setDone(''); setBusy(id); setProblem('');
+    try { await decideCompanyCheck(id, decision, notes[id] ?? ''); await loaded.refresh(); }
+    catch (error) { setProblem(errorText(error)); return; } finally { setBusy(''); }
+    const left = waiting.length - 1;
+    setDone(`${decision === 'verify' ? t('Verified.') : t('Refused.')} ${left <= 0 ? t('Nothing else is waiting.') : counted(left, { one: '1 company left.', two: '2 companies left.', few: '{n} companies left, 3 to 10', many: '{n} companies left.' })}`);
+    if (next) {
+      if (next.check.file.size > 0) void open(next.organizationId, next.check.file.mimeType);
+      window.requestAnimationFrame(() => document.querySelector(`[data-testid="company-check-${next.organizationId}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    }
+  };
 
   return <section className={card} data-testid="company-checks">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -197,6 +214,7 @@ export function CompanyChecksPanel() {
       <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.ownersBeforePayout} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ ownersBeforePayout: e.target.checked }))} data-testid="toggle-owners-check" /> {t('Owners need it before their first payout')}</label>
     </div>
     {off && <p className="mt-2 text-[13px] text-amber-600">{t('Checks are switched off on this server, so nothing is held.')}</p>}
+    {done && <p className="mt-3 rounded-lg bg-emerald-500/10 px-3 py-2 text-[14px] font-medium text-emerald-800 dark:text-emerald-300" role="status" data-testid="company-check-done">{done}</p>}
     <Problem text={problem} />
     {shown.length === 0 ? <p className="mt-3 text-[14px] text-muted-foreground">{t('Nothing waiting.')}</p> : <div className="mt-3 space-y-3">
       {shown.map(({ organizationId: id, status, check }) => <div key={id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`company-check-${id}`}>
@@ -217,10 +235,10 @@ export function CompanyChecksPanel() {
           {needNote === id && <p className="basis-full text-[13px] font-semibold text-destructive" role="alert">{t('Say why it is refused, so the company can send the right document')}</p>}
           {confirmRefuse === id ? <div className="flex basis-full flex-wrap items-center gap-2 rounded-lg bg-destructive/10 p-3" role="alertdialog" aria-label={t('Refuse this company check?')}>
             <span className="basis-full text-[14px]">{t('Refuse this company check? The company gets your note by email and can send it again.')}</span>
-            <button className={`${primary} bg-destructive text-destructive-foreground`} disabled={busy === id} onClick={() => { setConfirmRefuse(''); void act(id, () => decideCompanyCheck(id, 'refuse', notes[id] ?? '')); }} data-testid={`company-refuse-yes-${id}`}><XCircle size={14} aria-hidden /> {t('Refuse the check')}</button>
+            <button className={`${primary} bg-destructive text-destructive-foreground`} disabled={busy === id} onClick={() => { setConfirmRefuse(''); void decided(id, 'refuse'); }} data-testid={`company-refuse-yes-${id}`}><XCircle size={14} aria-hidden /> {t('Refuse the check')}</button>
             <button className={quiet} onClick={() => setConfirmRefuse('')}>{t('Cancel')}</button>
           </div> : <>
-          <button className={primary} disabled={busy === id || check.checks.some((c) => c.blocking && !c.passed)} onClick={() => void act(id, () => decideCompanyCheck(id, 'verify', notes[id] ?? ''))} data-testid={`company-verify-${id}`}><CheckCircle2 size={14} aria-hidden /> {t('Verify')}</button>
+          <button className={primary} disabled={busy === id || check.checks.some((c) => c.blocking && !c.passed)} onClick={() => void decided(id, 'verify')} data-testid={`company-verify-${id}`}><CheckCircle2 size={14} aria-hidden /> {t('Verify')}</button>
           <button className={danger} disabled={busy === id} onClick={() => { if (!(notes[id] ?? '').trim()) { setNeedNote(id); return; } setNeedNote(''); setConfirmRefuse(id); }} data-testid={`company-refuse-${id}`}><XCircle size={14} aria-hidden /> {t('Refuse')}</button>
           </>}
           {check.checks.some((c) => c.blocking && !c.passed) && <p className="basis-full text-[13px] text-muted-foreground">{t('Verify opens once every check marked with a red cross passes. Ask the company to send a corrected document.')}</p>}

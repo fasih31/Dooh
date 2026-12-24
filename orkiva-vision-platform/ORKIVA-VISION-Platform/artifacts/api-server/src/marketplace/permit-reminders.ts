@@ -40,7 +40,7 @@ const sentId = (screen: Pick<ScreenRecord, "id" | "permitExpiresOn">, stage: str
 /** Booked ads (waiting or approved) on this screen that run past the permit's last day. */
 async function adsRunningPast(screenId: string, expiresOn: string): Promise<number> {
   const lastMoment = Date.parse(`${expiresOn}T20:00:00Z`); // midnight UAE time at the end of that day
-  const rows = await recordStore().list<Submission>("submission", { statuses: ["waiting", "approved"], limit: "all" });
+  const rows = await recordStore().list<Submission>("submission", { statuses: ["waiting", "changes", "approved"], limit: "all" });
   return rows.filter((row) => row.data.screens.includes(screenId) && Date.parse(row.data.validTo) > lastMoment).length;
 }
 

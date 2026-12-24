@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Download, Loader2, Play, Plus, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { AlertTriangle, Check, CheckCircle2, Download, Loader2, PencilLine, Play, Plus, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
 import {
@@ -27,6 +27,8 @@ import { useBusyOnDates } from '@/lib/screen-filter-dates';
 import { siteLang, t, tf } from '@/lib/site-lang';
 import { isReviewOff, ReviewOffNotice } from '@/components/review-off';
 import { fmtDate, fmtDateTime } from '@/lib/dates';
+import { csvText } from '@/lib/csv';
+import { clearDraft, loadDraft, saveDraft } from '@/lib/drafts';
 
 /**
  * The simple marketplace's own pages. Each one does one job in plain words,
@@ -244,6 +246,11 @@ function hoursFit(open: { start: string; end: string } | null, wanted: { start: 
   return true;
 }
 
+type BookingDraft = {
+  picked: string[]; from: string; to: string; hours: { start: string; end: string }; title: string; copy: string; landingUrl: string; qrOnScreen: boolean;
+  momentAction: 'always' | 'show' | 'pause' | 'boost'; momentText: string; liveText: string; livePosition: 'top' | 'bottom'; step: number; fileName: string;
+};
+
 export function SendAdPage() {
   const uid = useId();
   const screens = useLoad(() => bookableScreens().then((r) => r.screens));
@@ -309,6 +316,35 @@ export function SendAdPage() {
     }).catch(() => undefined);
     return () => { live = false; };
   }, [fixesId]);
+
+  // "Continue where you left off": the picks, dates and words are kept in this browser while booking,
+  // so a reload, a trip to Bills for the company check or a new sign-in doesn't lose them. Files aren't kept.
+  const owner = useWorkspace().session?.sub;
+  // A screen picked on a link starts a new booking, so the old draft isn't offered then.
+  const [draft, setDraft] = useState(() => (fixesId || carried ? null : loadDraft<BookingDraft>('booking', owner)));
+  const [draftFile, setDraftFile] = useState('');
+  useEffect(() => { if (!draft && !fixesId && !carried && owner) setDraft(loadDraft<BookingDraft>('booking', owner)); }, [owner]); // eslint-disable-line react-hooks/exhaustive-deps
+  const resume = (saved: BookingDraft) => {
+    const open = new Set((screens.data ?? []).map((s) => s.id));
+    const keep = saved.picked.filter((id) => !screens.data || open.has(id));
+    setPicked([...new Set([...picked, ...keep])]);
+    if (Date.parse(saved.from) > Date.now() && saved.to > saved.from) { setFrom(saved.from); setTo(saved.to); }
+    setHours(saved.hours); setTitle(saved.title); setCopy(saved.copy); setLandingUrl(saved.landingUrl); setQrOnScreen(saved.qrOnScreen);
+    setMomentAction(saved.momentAction); setMomentText(saved.momentText); setLiveText(saved.liveText); setLivePosition(saved.livePosition);
+    setDraftFile(saved.fileName);
+    setDraft(null);
+    // With screens already picked, the next thing to do is the dates (the Screens step stays one tap away).
+    goTo(keep.length ? Math.max(1, Math.min(saved.step, 2)) : 0);
+  };
+  const startOver = () => { clearDraft('booking', owner); setDraft(null); };
+  useEffect(() => {
+    if (fixing || fixesId || sent || draft) return;
+    if (!picked.length && !title.trim() && !copy.trim()) return;
+    const timer = window.setTimeout(() => saveDraft<BookingDraft>('booking', owner, {
+      picked, from, to, hours, title, copy, landingUrl, qrOnScreen, momentAction, momentText, liveText, livePosition, step, fileName: file?.name ?? draftFile,
+    }), 400);
+    return () => window.clearTimeout(timer);
+  }, [picked, from, to, hours, title, copy, landingUrl, qrOnScreen, momentAction, momentText, liveText, livePosition, step, file, owner, fixing, sent, draft]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Printed billboards show one poster all day: no daily hours, moments or live text, and no video.
   const anyPrinted = (screens.data ?? []).some((s) => picked.includes(s.id) && isPrinted(s.details));
@@ -465,6 +501,7 @@ export function SendAdPage() {
         versions: versions.length ? versions : undefined,
       });
       setSent(result);
+      clearDraft('booking', owner); setDraftFile('');
       setSentTotal(price ? { amount: price.totalAed, currency: price.currency } : null);
       setFile(null); setPicked([]); setCopy(''); setLandingUrl(''); setMade([]); setFits({}); setFixing(null); setFixNote('');
     } catch (problem) {
@@ -545,6 +582,14 @@ export function SendAdPage() {
   </Page>;
   const bookingCountry = picked.length ? screenCountry.get(picked[0]!) : undefined;
   return <Page testId="send-ad" title={fixing ? t('Fix and send again') : t('Book screens')}>
+    {draft && (draft.value.picked.length > 0 || draft.value.title.trim()) && <div className="ox-fade flex flex-col gap-3 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-[14px] sm:flex-row sm:items-center sm:justify-between" role="region" aria-label={t('Continue where you left off')} data-testid="booking-draft">
+      <p className="min-w-0"><b className="block font-semibold">{t('Continue where you left off?')}</b>
+        <span className="text-muted-foreground">{[draft.value.picked.length ? screensCounted(draft.value.picked.length) : '', draft.value.title.trim() ? `“${draft.value.title.trim()}”` : '', tf('saved {when}', { when: when(new Date(draft.savedAt).toISOString()) })].filter(Boolean).join(' · ')}</span></p>
+      <div className="flex shrink-0 gap-2">
+        <button type="button" className={`${primary} flex-1 sm:flex-none`} onClick={() => resume(draft.value)} data-testid="button-draft-continue">{t('Continue')}</button>
+        <button type="button" className={`${quiet} flex-1 sm:flex-none`} onClick={startOver} data-testid="button-draft-start-over">{t('Start over')}</button>
+      </div>
+    </div>}
     <CompanyCheckNotice />
     <GetHelpLink topic={fixing ? 'approval' : 'booking'} refId={fixing?.id} label="Stuck booking? Get help" />
     {fixing && <div className="ox-fade space-y-1 rounded-2xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-[14px]" data-testid="fixing-banner">
@@ -687,7 +732,7 @@ export function SendAdPage() {
       <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Add your ad')}</div>
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[14px] text-muted-foreground hover:border-primary/40">
           <Upload size={18} />
-          {file ? <span className="font-semibold text-foreground">{file.name}</span> : fixing ? <span data-testid="fix-keeps-file">{t("Keeping the refused ad's file. Add a new file to replace it.")}</span> : <span>{anyPrinted ? t('PNG, JPEG or WebP picture, up to 8 MB. Printed billboards need a picture.') : t('PNG, JPEG or WebP picture, or MP4 or WebM video, up to 8 MB')}</span>}
+          {file ? <span className="font-semibold text-foreground">{file.name}</span> : draftFile && !fixing ? <span data-testid="draft-file-again">{tf('Add the file again: {name}. Files aren\'t kept while you book.', { name: draftFile })}</span> : fixing ? <span data-testid="fix-keeps-file">{t("Keeping the refused ad's file. Add a new file to replace it.")}</span> : <span>{anyPrinted ? t('PNG, JPEG or WebP picture, up to 8 MB. Printed billboards need a picture.') : t('PNG, JPEG or WebP picture, or MP4 or WebM video, up to 8 MB')}</span>}
           <input type="file" accept={anyPrinted ? 'image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp,video/mp4,video/webm'} className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
         </label>
         {anyDigital && !anyPrinted && <div className="space-y-1 text-[13px] text-muted-foreground" data-testid="video-requirements">
@@ -919,23 +964,39 @@ function ReviewerNotice({ testId, what }: { testId: string; what: 'ads' | 'messa
 
 export function ApprovalsQueuePage() {
   const { mode, canAct } = useReviewRights();
-  const [tab, setTab] = useState<'waiting' | 'approved,refused'>('waiting');
+  const [tab, setTab] = useState<'waiting' | 'approved,refused,changes'>('waiting');
   const queue = useLoad(() => listSubmissions(tab).then((r) => r.submissions), [tab]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
-  // A refusal needs a note for the brand: asked for beside the field, before anything is sent.
+  // A refusal or a request for changes needs a note for the brand: asked for beside the field, before anything is sent.
   const [needNote, setNeedNote] = useState('');
+  const [needFor, setNeedFor] = useState<'refuse' | 'changes'>('refuse');
+  // After a decision: what was done, and the next ad comes into view so the reviewer doesn't go back to the list.
+  const [done, setDone] = useState('');
   // Refusing sends the ad back to the brand, so it asks once more before it goes.
   const [confirmRefuse, setConfirmRefuse] = useState('');
   // Ten at a time: each ad is a full card, so a long queue would run for many screens on a phone.
   const [limit, setLimit] = useState(10);
   useEffect(() => setLimit(10), [tab]);
-  const act = async (id: string, decision: 'approve' | 'refuse') => {
-    if (decision === 'refuse' && !(notes[id] ?? '').trim()) { setNeedNote(id); return; }
+  const act = async (id: string, decision: 'approve' | 'refuse' | 'changes') => {
+    if (decision !== 'approve' && (notes[id] ?? '').trim().length < 5) { setNeedNote(id); setNeedFor(decision); return; }
     if (decision === 'refuse' && confirmRefuse !== id) { setNeedNote(''); setConfirmRefuse(id); return; }
-    setNeedNote(''); setConfirmRefuse('');
+    setNeedNote(''); setConfirmRefuse(''); setDone('');
     setBusy(id);
-    try { await decide(id, decision, notes[id] ?? ''); await queue.refresh(); } catch (problem) { queue.setError(problem instanceof Error ? problem.message : t('That did not work')); } finally { setBusy(''); }
+    const rows = queue.data ?? [];
+    const next = rows[rows.findIndex((row) => row.id === id) + 1]?.id;
+    try {
+      await decide(id, decision, notes[id] ?? '');
+      const left = rows.length - 1;
+      setDone(`${decision === 'approve' ? t('Approved.') : decision === 'changes' ? t('Changes asked. The brand gets your note.') : t('Refused.')} ${left === 0 ? t('Nothing else is waiting.') : counted(left, { one: '1 ad left.', two: '2 ads left.', few: '{n} ads left, 3 to 10', many: '{n} ads left.' })}`);
+      await queue.refresh();
+      // The next ad comes into view, with its first button ready for the keyboard.
+      window.requestAnimationFrame(() => {
+        const card = next ? document.querySelector<HTMLElement>(`[data-testid="submission-${next}"]`) : null;
+        card?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        card?.querySelector<HTMLElement>('[data-testid^="approve-"]')?.focus({ preventScroll: true });
+      });
+    } catch (problem) { queue.setError(problem instanceof Error ? problem.message : t('That did not work')); } finally { setBusy(''); }
   };
   return <Page testId="approvals-queue" title={mode === 'orkiva' ? t('Ads to verify') : t('Ads to approve')} intro={isReviewOff(queue.error) ? undefined : canAct ? t('Already checked against the rules. Approve or refuse with a reason.') : t('Already checked against the rules.')}>
     <ReviewerNotice testId="approvals-reviewer-notice" what="ads" />
@@ -943,9 +1004,10 @@ export function ApprovalsQueuePage() {
     <PermitsToCheck />
     <div className="flex flex-wrap gap-2">
       <button className={tab === 'waiting' ? primary : quiet} onClick={() => setTab('waiting')}>{t('Waiting')}</button>
-      <button className={tab !== 'waiting' ? primary : quiet} onClick={() => setTab('approved,refused')}>{t('Decided')}</button>
+      <button className={tab !== 'waiting' ? primary : quiet} onClick={() => { setTab('approved,refused,changes'); setDone(''); }}>{t('Decided')}</button>
       {queue.data && queue.data.length > 0 && <span className="self-center text-[14px] text-muted-foreground" data-testid="queue-count">{tab === 'waiting' ? (queue.data.length === 1 ? t('1 ad waiting') : tf('{n} ads waiting', { n: queue.data.length })) : (queue.data.length === 1 ? t('1 decision') : tf('{n} decisions', { n: queue.data.length }))}</span>}
     </div>
+    {done && <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-[14px] font-medium text-emerald-800 dark:text-emerald-300" role="status" data-testid="queue-done">{done}</p>}
     <Problem text={queue.error} onRetry={queue.refresh} />
     {!queue.data ? (queue.error ? null : <Loading />) : queue.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{tab === 'waiting' ? t('Nothing is waiting. New ads appear here as brands send them.') : t('No decisions yet.')}</p></div> : queue.data.slice(0, limit).map((s) => <section key={s.id} className={`${card} grid gap-4 md:grid-cols-[260px_1fr]`} data-testid={`submission-${s.id}`}>
       <Preview creativeId={s.data.creativeId} mime={s.data.mime} />
@@ -975,17 +1037,20 @@ export function ApprovalsQueuePage() {
         </details>}
         <div className="text-[12px] text-muted-foreground">{t(aiLabel(s.data.check.ai))}</div>
         {s.status === 'waiting' ? !canAct ? <div className="text-[13px] text-muted-foreground" data-testid={`waiting-read-only-${s.id}`}>{t('Waiting for review')}</div> : <div className="flex flex-wrap items-center gap-2 pt-1">
-          <input aria-label={t('Note for the brand (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the brand (needed to refuse)')} value={notes[s.id] ?? ''} onChange={(e) => { setNotes({ ...notes, [s.id]: e.target.value }); if (needNote === s.id) setNeedNote(''); }} maxLength={400} aria-invalid={needNote === s.id || undefined} autoFocus={needNote === s.id} key={needNote === s.id ? 'note-needed' : 'note'} />
-          {needNote === s.id && <p className="basis-full text-[13px] font-semibold text-destructive" role="alert" data-testid={`refuse-needs-note-${s.id}`}>{t('Say why the ad is refused, so the brand can fix it')}</p>}
+          <input aria-label={t('Note for the brand (needed to ask for changes or refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the brand')} value={notes[s.id] ?? ''} onChange={(e) => { setNotes({ ...notes, [s.id]: e.target.value }); if (needNote === s.id) setNeedNote(''); }} maxLength={400} aria-invalid={needNote === s.id || undefined} autoFocus={needNote === s.id} key={needNote === s.id ? 'note-needed' : 'note'} />
+          {needNote === s.id && <p className="basis-full text-[13px] font-semibold text-destructive" role="alert" data-testid={`refuse-needs-note-${s.id}`}>{needFor === 'changes' ? t('Say what to change, so the brand can fix it') : t('Say why the ad is refused, so the brand can fix it')}</p>}
           {confirmRefuse === s.id ? <div className="flex basis-full flex-wrap items-center gap-2 rounded-lg bg-destructive/10 p-3" role="alertdialog" aria-label={t('Refuse this ad?')} data-testid={`refuse-confirm-${s.id}`}>
             <span className="basis-full text-[14px]">{t('Refuse this ad? The brand gets your note and can send a fixed version.')}</span>
             <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')} data-testid={`refuse-yes-${s.id}`}><XCircle size={14} aria-hidden /> {t('Refuse the ad')}</button>
             <button className={quiet} onClick={() => setConfirmRefuse('')}>{t('Cancel')}</button>
           </div> : <>
-          <button className={primary} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} aria-hidden /> {t('Approve')}</button>
-          <button className={`${button} border border-destructive/50 bg-card text-destructive hover:bg-destructive/10`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')} data-testid={`refuse-${s.id}`}><XCircle size={14} aria-hidden /> {t('Refuse')}</button>
+          <button className={`${primary} basis-full sm:basis-auto`} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} aria-hidden /> {t('Approve')}</button>
+          {(s.data.changeRounds ?? []).length < 3 && <button className={`${quiet} flex-1 sm:flex-none`} disabled={busy === s.id} onClick={() => void act(s.id, 'changes')} data-testid={`changes-${s.id}`}><PencilLine size={14} aria-hidden /> {t('Ask for changes')}</button>}
+          <button className={`${button} flex-1 border border-destructive/50 bg-card text-destructive hover:bg-destructive/10 sm:flex-none`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')} data-testid={`refuse-${s.id}`}><XCircle size={14} aria-hidden /> {t('Refuse')}</button>
+          <p className="basis-full text-[13px] text-muted-foreground">{t('A note is needed to ask for changes or to refuse. Asking for changes keeps the booking and dates, and the fixed ad comes back here.')}</p>
           </>}
-        </div> : <div className="font-semibold">{s.status === 'approved' ? tf('Approved by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) }) : tf('Refused by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) })}{s.data.decision?.note ? `: ${s.data.decision.note}` : ''}</div>}
+        </div> : s.status === 'changes' ? <div className="font-semibold" data-testid={`changes-asked-${s.id}`}>{tf('Changes asked by {name} on {date}', { name: s.data.changesAsked?.name ?? '', date: when(s.data.changesAsked?.at ?? null) })}: <bdi className="font-normal">{s.data.changesAsked?.note}</bdi> <span className="font-normal text-muted-foreground">{t('Waiting for the brand to send the changed ad.')}</span></div>
+        : <div className="font-semibold">{s.status === 'approved' ? tf('Approved by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) }) : tf('Refused by {name} on {date}', { name: s.data.decision?.name ?? '', date: when(s.data.decision?.at ?? null) })}{s.data.decision?.note ? `: ${s.data.decision.note}` : ''}</div>}
       </div>
     </section>)}
     {queue.data && queue.data.length > limit && <button type="button" className={`${quiet} w-full sm:w-auto`} onClick={() => setLimit(limit + 10)} data-testid="button-queue-more">{tf('Show 10 more ({n} left)', { n: queue.data.length - limit })}</button>}
@@ -1174,7 +1239,7 @@ export function AreaReportsPage() {
     if (!report.data) return;
     const rows = [['Area', 'Screens', 'Online', 'Permits valid', 'Ending in 30 days', 'Expired', 'Missing', 'Approved', 'Pulled', 'Plays', 'Plays without approval', 'Play hours', 'Emergency messages'],
       ...report.data.areas.map((r) => [r.area, r.screens, r.online, r.permits.valid, r.permits.expiringSoon, r.permits.expired, r.permits.missing, r.approvalsIssued, r.approvalsPulled, r.plays, r.violations, r.playHours, r.alerts])];
-    const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = csvText(rows);
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
     link.download = `orkiva-report-${days}-days.csv`;
@@ -1393,14 +1458,22 @@ export function ScreenHealthPage() {
 // Help and the support inbox are in support-desk.tsx.
 
 /** Tells a brand before it starts that ads wait for the company check, and where to send it. */
+// The company check form opens right here in the booking, so nobody leaves their picks to go to Bills.
+const CompanyCheckCard = lazy(() => import('@/pages/company-check').then((m) => ({ default: m.CompanyCheckCard })));
+
 function CompanyCheckNotice() {
   const check = useLoad(() => myCompanyCheck().catch(() => null));
+  const [open, setOpen] = useState(false);
   const view = check.data;
+  if (open) return <div className="space-y-2" data-testid="company-check-inline">
+    <Suspense fallback={<Loading />}><CompanyCheckCard onChanged={() => check.refresh()} /></Suspense>
+    <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary" onClick={() => setOpen(false)} data-testid="button-company-check-close">{view?.status === 'waiting' ? t('Back to the booking') : t('Close')}</button>
+  </div>;
   if (!view || !view.required || view.status === 'verified') return null;
   const text = view.status === 'waiting'
     ? t("The ORKIVA team is still checking your company. You can prepare the ad now and send it once it's verified.")
     : view.status === 'refused' ? t("Your company document wasn't accepted. Send it again before you send ads.")
     : view.status === 'expired' ? t('Your company document has expired. Send the renewed one before you send ads.')
     : t('Before your first ad, send your trade licence or commercial registration. The ORKIVA team checks it once.');
-  return <p className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-[14px]" data-testid="company-check-notice">{text} {view.status !== 'waiting' && <Link href="/billing" className="font-semibold text-primary">{t('Send it under Bills')}</Link>}</p>;
+  return <p className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-[14px]" data-testid="company-check-notice">{text} {view.status !== 'waiting' && <button type="button" className="inline-flex min-h-[44px] items-center font-semibold text-primary underline-offset-2 hover:underline" onClick={() => setOpen(true)} data-testid="button-company-check-open">{t('Send it now')}</button>}</p>;
 }

@@ -13,7 +13,7 @@ import { governanceStore } from "../governance/store";
 import { clean, GovernanceError, issueApproval, logAction, oldPermitRuns, permitStatus, pullApproval, refuseAdFileSize, uploadCreative } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { readLiveLine, readMoment, type LiveLine, type MomentRule } from "../governance/moments";
-import { notifyCancelled, notifyDecision, notifyReviewExpired } from "./notify";
+import { notifyAdWaiting, notifyCancelled, notifyDecision, notifyReviewExpired } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
 import { loadCounts, reachFor } from "./audience";
@@ -22,11 +22,11 @@ import { countrySettings } from "./country-registry";
 import { recordRegulator, reviewCountriesFor } from "./regulators";
 import { approvalMode, canReview, isRegulatorSession } from "./approval-authority";
 import { cancelInstalls, createInstalls } from "./installs";
-import { createLinks, readLandingUrl } from "./links";
+import { createLinks, readLandingUrl, type ShortLink } from "./links";
 import { checkAd, bytesOfDataUrl, mediaFacts, refuseFileProblems, slotSecondsOf, targetOf, type AdCheckFinding, type MediaFacts } from "./brand-safety";
 import { arabicOf, matchesPlace } from "./place-names";
 import { applyWaivers, closeSignoff, enteredReview, fireDecision, ownerWaivers, setBookingSignoff, signoffForBrand, signoffForTeam, startSignoff, willWaitForSignoff, type Signoff } from "./workflows";
-import { audienceView, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Listing, type Quote } from "./commerce";
+import { audienceView, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Booking, type Listing, type Quote } from "./commerce";
 
 /**
  * A brand sends an ad to the regulator in one step. ORKIVA checks it against
@@ -79,6 +79,12 @@ export type Submission = {
   fixOf?: FixOf;
   /** On a refused ad: the ad that was sent again to fix it. */
   fixedBy?: { id: string; title: string; at: string };
+  /**
+   * "Ask for changes": the reviewer's request while the booking and its dates stay held. Cleared when
+   * the brand sends the changed ad back; every request is kept in changeRounds for the record.
+   */
+  changesAsked?: { by: string; name: string; at: string; note: string; reviewer?: "orkiva" };
+  changeRounds?: Array<{ by: string; name: string; at: string; note: string; sentAt?: string; reviewer?: "orkiva" }>;
   /** The brand's own sign-off, and the ORKIVA team's check, before the regulator sees the ad. See workflows.ts. */
   signoff?: Signoff;
   /** Screens whose owner's own rules were lifted by the owner's workflow for a trusted brand. Never kids protections. */
@@ -92,7 +98,11 @@ export type Submission = {
 export type AdVersion = { creativeId: string; sha256: string; mime: string; width: number; height: number; screens: string[]; fit: "fill" | "crop" };
 
 /** "signoff": waiting for the brand's own sign-off or the ORKIVA team's check; the regulator and owners don't see it yet. */
-export type SubmissionStatus = "signoff" | "waiting" | "approved" | "refused" | "cancelled";
+/** "changes": the reviewer asked for changes; the screens stay held while the brand edits the ad and sends it back. */
+export type SubmissionStatus = "signoff" | "waiting" | "changes" | "approved" | "refused" | "cancelled";
+
+/** How many times a reviewer may ask for changes on one ad before it must be approved or refused. */
+export const MAX_CHANGE_ROUNDS = 3;
 
 const MAX_DAYS = 366;
 
@@ -392,6 +402,7 @@ export async function repeatAd(session: SessionClaims, id: string, input: Record
   if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That ad was not found");
   if (found.status === "refused") throw new GovernanceError(409, "REPEAT_REFUSED", "This ad wasn't approved. Change it and send it as a new ad.");
   if (found.status === "waiting") throw new GovernanceError(409, "REPEAT_WAITING", "This ad is still waiting for review. Book it again once it's decided.");
+  if (found.status === "changes") throw new GovernanceError(409, "REPEAT_CHANGES", "The reviewer asked for changes to this ad. Send the changes first.");
   if (found.status === "signoff") throw new GovernanceError(409, "REPEAT_SIGNOFF", "This ad is still waiting for your team's sign-off. Book it again once it's decided.");
   const creative = await governanceStore().getCreative(found.data.creativeId);
   if (!creative || creative.organizationId !== session.organizationId) throw new GovernanceError(410, "REPEAT_FILE_GONE", "The ad's file is no longer stored. Send it as a new ad.");
@@ -494,18 +505,20 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
   if (!(await canReview(session))) throw new GovernanceError(403, isRegulatorSession(session) ? "ROLE_DISABLED" : "ROLE_FORBIDDEN", isRegulatorSession(session)
     ? "Government review is switched off. ORKIVA Verification reviews ads for now."
     : (await approvalMode()) === "government" ? "The government reviewer approves or refuses ads" : "Only the reviewer approves or refuses ads");
-  const decision = input.decision === "approve" ? "approve" : input.decision === "refuse" ? "refuse" : null;
-  if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose approve or refuse");
+  const decision = input.decision === "approve" ? "approve" : input.decision === "refuse" ? "refuse" : input.decision === "changes" ? "changes" : null;
+  if (!decision) throw new GovernanceError(422, "DECISION_INVALID", "Choose approve, ask for changes or refuse");
   const note = clean(input.note, 400);
   if (decision === "refuse" && note.length < 5) throw new GovernanceError(422, "NOTE_REQUIRED", "Say why the ad is refused, so the brand can fix it");
+  if (decision === "changes" && note.length < 5) throw new GovernanceError(422, "NOTE_REQUIRED", "Say what to change, so the brand can fix it");
   const records = recordStore();
   const found = await records.get<Submission>("submission", clean(id, 40));
   // An ad still waiting for the brand's sign-off or the team's check isn't the regulator's yet.
   if (!found || found.status === "signoff") throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That submission was not found");
   if (!(await reviewCountriesFor(session)).includes(countryOr(found.data.country)))
     throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That submission was not found");
-  if (found.status !== "waiting") throw new GovernanceError(409, "ALREADY_DECIDED", `This ad was already ${found.status}`);
+  if (found.status !== "waiting") throw new GovernanceError(409, "ALREADY_DECIDED", found.status === "changes" ? "Changes were already asked for. The brand is fixing the ad." : `This ad was already ${found.status}`);
   const at = new Date().toISOString();
+  if (decision === "changes") return askForChanges(session, found, note, at);
   let tid: string | undefined;
   if (decision === "approve") {
     const approval = await issueApproval(session, {
@@ -534,6 +547,143 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
   await logAction(session, `submission.${updated.status}`, found.id, { tid: tid ?? null, note: note || null });
   await notifyDecision(updated, invoice, invoice?.data.lines ?? []);
   await fireDecision(updated);
+  return updated;
+}
+
+// ------------------------------------------------------------------ ask for changes
+
+/**
+ * The reviewer's third decision. The booking, its screens and dates stay held and nothing is charged;
+ * the brand gets an email and a task, edits the ad and sends it back to the same queue with one press.
+ * It's recorded like the other decisions: in the audit log, and on the ad for the reviewer's trail.
+ */
+async function askForChanges(session: SessionClaims, found: StoredRecord<Submission>, note: string, at: string) {
+  const rounds = found.data.changeRounds ?? [];
+  if (rounds.length >= MAX_CHANGE_ROUNDS) throw new GovernanceError(409, "CHANGES_LIMIT", `Changes were asked for ${MAX_CHANGE_ROUNDS} times already. Approve or refuse this ad.`);
+  const asked = { by: session.sub, name: session.name, at, note, ...(isRegulatorSession(session) ? {} : { reviewer: "orkiva" as const }) };
+  const updated: StoredRecord<Submission> = {
+    ...found, status: "changes", updatedAt: at,
+    data: { ...found.data, changesAsked: asked, changeRounds: [...rounds, asked] },
+  };
+  await recordStore().put(updated);
+  await logAction(session, "submission.changes_asked", found.id, { note, round: rounds.length + 1 });
+  await notifyDecision(updated, null, []);
+  return updated;
+}
+
+/**
+ * The brand sends the changed ad back. The screens, dates and hours stay as booked (they're still held);
+ * the file, name, words, website and live text can change. The checks run again, the reviewer sees what
+ * changed next to their note, and the ad goes back to the same queue.
+ */
+export async function sendChanges(session: SessionClaims, id: string, input: Record<string, unknown>) {
+  return withLock(`submission:${clean(id, 40)}`, () => sendChangesNow(session, id, input));
+}
+
+async function sendChangesNow(session: SessionClaims, id: string, input: Record<string, unknown>) {
+  if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the brand that sent an ad can send changes");
+  const records = recordStore();
+  const found = await records.get<Submission>("submission", clean(id, 40));
+  if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That ad was not found");
+  if (found.status !== "changes" || !found.data.changesAsked) throw new GovernanceError(409, "CHANGES_NOT_ASKED", "No changes were asked for on this ad");
+  const old = found.data;
+  const store = governanceStore();
+  const title = input.title === undefined ? old.title : clean(input.title, 120);
+  if (!title) throw new GovernanceError(422, "TITLE_REQUIRED", "Give the ad a name");
+  const copy = input.copy === undefined ? old.copy : clean(input.copy, 600);
+  const landingUrl = input.landingUrl === undefined ? old.landingUrl ?? null : readLandingUrl(input.landingUrl);
+  if (old.landingUrl && !landingUrl) throw new GovernanceError(422, "LINK_REQUIRED", "This ad's QR codes are already made. Give the website, changed if needed.");
+  const liveLine = input.liveLine === undefined ? old.liveLine ?? null : readLiveLine(input.liveLine);
+  const booking = old.bookingId ? await records.get<Booking>("booking", old.bookingId) : null;
+  const lines = booking?.data.lines ?? [];
+  const printed = lines.filter((line) => line.format === "printed");
+  const newFile = typeof input.dataUrl === "string" ? bytesOfDataUrl(input.dataUrl) : null;
+  if (typeof input.dataUrl === "string" && !newFile) throw new GovernanceError(415, "FILE_INVALID", "Add the ad as a picture or a video");
+  if (printed.length && newFile && /^video\//.test(newFile.mime)) throw new GovernanceError(422, "PRINTED_NEEDS_PICTURE", `${printed.map((line) => line.screenName).join(", ")} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so send a picture, not a video`);
+  if (printed.length && liveLine && !old.liveLine) throw new GovernanceError(422, "PRINTED_NO_MOMENTS", "Printed billboards can't show live text");
+  if (newFile) refuseAdFileSize(newFile.bytes.length, newFile.mime);
+  let dataUrl = typeof input.dataUrl === "string" ? input.dataUrl : null;
+  if (!dataUrl) {
+    const creative = await store.getCreative(old.creativeId);
+    if (!creative || creative.organizationId !== session.organizationId) throw new GovernanceError(410, "FIX_FILE_GONE", "The ad's file is no longer stored. Add the file again.");
+    dataUrl = `data:${creative.mime};base64,${creative.bytes.toString("base64")}`;
+  }
+  const file = bytesOfDataUrl(dataUrl)!;
+  const sha256 = createHash("sha256").update(file.bytes).digest("hex");
+  const sameFile = sha256 === old.sha256;
+  // Resized versions were made from the old picture, so a new file plays as it is until it's booked again with versions.
+  const versions = sameFile ? old.versions ?? [] : [];
+  const media = mediaFacts(file.bytes, file.mime);
+  const screenMedia = new Map<string, MediaFacts>();
+  for (const version of versions) for (const screenId of version.screens) screenMedia.set(screenId, { kind: "image", width: version.width, height: version.height, seconds: null, bytes: 0 });
+  const adWords = [title, copy, liveLine?.template ?? ""].filter(Boolean).join(" \n ");
+  const currency = old.price?.currency ?? "AED";
+  const ownerCheckRaw = await checkAd({ screens: old.screens, text: adWords, media, screenMedia });
+  refuseFileProblems(ownerCheckRaw);
+  const adFacts = { title, copy, validFrom: old.validFrom, validTo: old.validTo, country: countryOr(old.country), moment: old.moment, liveLine: liveLine ?? undefined };
+  refuseBlocked(applyWaivers(ownerCheckRaw, await ownerWaivers(session.organizationId, { ...adFacts, check: { verdict: "clear", imageText: null } }, lines, currency, ownerCheckRaw)).blockedScreens);
+  const after: AdSnapshot = {
+    title, copy, sha256, creativeId: "", mime: file.mime, screens: await screenNames(old.screens), validFrom: old.validFrom, validTo: old.validTo, dailyHours: old.dailyHours,
+    landingUrl: landingUrl ?? undefined, moment: old.moment?.description, liveLine: liveLine?.template,
+  };
+  const before: AdSnapshot = {
+    title: old.title, copy: old.copy, sha256: old.sha256, creativeId: old.creativeId, mime: old.mime, screens: after.screens, validFrom: old.validFrom, validTo: old.validTo,
+    dailyHours: old.dailyHours, landingUrl: old.landingUrl, moment: old.moment?.description, liveLine: old.liveLine?.template,
+  };
+  const changes = adChanges(before, after, PLACES[countryOr(old.country)].timeZone);
+  if (!changes.length) throw new GovernanceError(422, "FIX_NOTHING_CHANGED", "Nothing is different yet. Change what the reviewer asked for, then send it.");
+
+  const creative = sameFile ? { id: old.creativeId, title, mime: old.mime, sha256: old.sha256 } : await uploadCreative(session, { title, dataUrl });
+  const photo = !sameFile && /^image\/(png|jpeg|webp)$/.test(creative.mime) ? [{ mediaType: creative.mime as "image/png" | "image/jpeg" | "image/webp", data: dataUrl.replace(/^data:[^,]+,/, "") }] : [];
+  const contentInput = { headline: copy || title, body: [copy && copy !== title ? title : "", liveLine?.template ?? ""].filter(Boolean).join(" ") || undefined, flightStart: old.validFrom.slice(0, 10), flightEnd: old.validTo.slice(0, 10) };
+  const guarded = await guardInput(guardContextOf(session), "content_check", { headline: contentInput.headline, body: contentInput.body ?? "" });
+  const useModel = guarded.ok && aiConfigured() && aiBudgetLeft(session) && (photo.length === 0 || photo[0]!.data.length < 5 * 1024 * 1024 * 1.37);
+  const checked = await runContentCheck(contentInput, {
+    photo: useModel ? photo : [],
+    useModel,
+    skipReason: !guarded.ok ? "The safety check kept this ad's words away from the model; rule pack only." : aiConfigured() ? "AI budget for this period is used up; rule pack only." : "ORKIVA's built-in checks, run on the platform.",
+    guard: guardFor(session, [contentInput.headline, contentInput.body ?? ""], { inputChecked: true }),
+  });
+  const verdict = verdictFor(checked.findings);
+  const fitRaw = checked.imageText ? await checkAd({ screens: old.screens, text: `${adWords} \n ${checked.imageText}`, media, screenMedia }) : ownerCheckRaw;
+  const waivers = await ownerWaivers(session.organizationId, { ...adFacts, check: { verdict: verdict.verdict, imageText: checked.imageText } }, lines, currency, fitRaw);
+  const fitCheck = applyWaivers(fitRaw, waivers);
+  refuseBlocked(fitCheck.blockedScreens);
+
+  const at = new Date().toISOString();
+  const asked = old.changesAsked!;
+  const brandNote = clean(input.fixNote, 300);
+  let links = old.links;
+  if (landingUrl && landingUrl !== old.landingUrl) {
+    if (links?.length) {
+      for (const link of links) {
+        const row = await records.get<ShortLink>("link", link.code);
+        if (row && row.data.submissionId === found.id) await records.put({ ...row, updatedAt: at, data: { ...row.data, url: landingUrl } });
+      }
+    } else links = await createLinks(found.id, session.organizationId, old.screens, landingUrl);
+  }
+  const { changesAsked: _asked, versions: _versions, ownerWaivers: _waived, liveLine: _live, landingUrl: _landing, qrOnScreen: _qr, ...kept } = old;
+  const updated: StoredRecord<Submission> = {
+    ...found, status: "waiting", updatedAt: at,
+    data: {
+      ...kept,
+      title: creative.title, creativeId: creative.id, mime: creative.mime, sha256: creative.sha256, copy,
+      ...(liveLine ? { liveLine } : {}),
+      ...(landingUrl ? { landingUrl, qrOnScreen: old.qrOnScreen ?? (printed.length < lines.length), links } : {}),
+      ...(versions.length ? { versions } : {}),
+      ...(waivers.length ? { ownerWaivers: waivers } : {}),
+      check: { ...verdict, findings: checked.findings, imageText: checked.imageText, ai: checked.trace, fit: fitCheck.findings, media },
+      fixOf: {
+        id: found.id, title: old.title, note: asked.note, refusedBy: asked.name, refusedAt: asked.at, asked: true,
+        before: { creativeId: old.creativeId, mime: old.mime }, changes, sameFile, ...(brandNote ? { brandNote } : {}),
+      },
+      changeRounds: (old.changeRounds ?? []).map((round, index, all) => (index === all.length - 1 ? { ...round, sentAt: at } : round)),
+      reviewFrom: at,
+    },
+  };
+  await records.put(updated);
+  await logAction(session, "submission.changes_sent", found.id, { changes: changes.map((c) => c.what), sameFile, round: (old.changeRounds ?? []).length });
+  await notifyAdWaiting(updated);
   return updated;
 }
 

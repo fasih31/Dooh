@@ -9,7 +9,7 @@ import {
   adminOverview, aed, currentBookings, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
   myCompanyCheck, requestPayout, saveListing, saveScreenNames, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, invoiceNumber, shortInvoiceId, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
 } from '@/lib/market-client';
-import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
+import { card, counted, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
 import { invitePerson, listTeam, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
@@ -237,7 +237,24 @@ function Connected({ row }: { row: ListingRow }) {
   return <Link href="/screen-health" className="inline-flex min-h-[44px] items-center font-semibold text-destructive underline-offset-2 hover:underline sm:min-h-0" data-testid={`listing-offline-${row.screenId}`}>{row.lastSeenAt ? t('Player offline, see Screen health') : t('Player not connected yet, see how')}</Link>;
 }
 
-function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
+/**
+ * The waiting payouts as plain lines, one per owner, with a total per currency, for finance or the bank's
+ * batch transfer. Nothing is paid by copying: each payout is still marked here once it's sent.
+ */
+function CopyPayouts({ rows }: { rows: Array<{ id: string; data: { ownerName: string; amountAed: number; currency?: string; requestedAt: string } }> }) {
+  const [copied, setCopied] = useState(false);
+  const text = () => {
+    const lines = rows.map((p) => `${p.data.ownerName}\t${aed(p.data.amountAed, p.data.currency)}\t${tf('asked {date}', { date: when(p.data.requestedAt) })}\t${p.id}`);
+    const totals = new Map<string, number>();
+    for (const p of rows) totals.set(p.data.currency ?? 'AED', (totals.get(p.data.currency ?? 'AED') ?? 0) + p.data.amountAed);
+    return [...lines, '', ...[...totals].map(([currency, amount]) => tf('Total {amount}', { amount: aed(amount, currency) }))].join('\n');
+  };
+  return <button type="button" className={quiet} onClick={() => { void navigator.clipboard?.writeText(text()).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2500); }); }} data-testid="button-copy-payouts">
+    {copied ? t('Copied') : counted(rows.length, { one: 'Copy 1 payout for the bank', two: 'Copy 2 payouts for the bank', few: 'Copy {n} payouts for the bank, 3 to 10', many: 'Copy {n} payouts for the bank' })}
+  </button>;
+}
+
+function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved: () => void; /** The owner's other listed screens, to copy settings from. */ others?: ListingRow[] }) {
   const current = row.listing;
   const [dailyAed, setDaily] = useState(String(current?.dailyAed ?? ''));
   const [priceBy, setPriceBy] = useState<'day' | 'views'>(current?.audience?.cpmAed ? 'views' : 'day');
@@ -261,6 +278,25 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
   const printed = format === 'printed';
   const [print, setPrint] = useState({ printAed: String(d?.printAed ?? 0), minDays: String(d?.minDays ?? 7), leadDays: String(d?.leadDays ?? 3), lit: d?.lit ?? false });
   const setDetail = (patch: Partial<typeof details>) => setDetails((now) => ({ ...now, ...patch }));
+  // A new screen often matches one already listed: its price, size, hours and kind of board are copied in one pick.
+  // The place (address, map pin, what's nearby) and the audience count stay this screen's own.
+  const [copiedFrom, setCopiedFrom] = useState('');
+  const copyFrom = (id: string) => {
+    const from = others.find((o) => o.screenId === id)?.listing;
+    if (!from) return;
+    const fd = from.details;
+    setCopiedFrom(id);
+    if (from.audience?.cpmAed != null) { setPriceBy('views'); setCpm(String(from.audience.cpmAed)); } else { setPriceBy('day'); setDaily(String(from.dailyAed)); }
+    setSlots(String(from.slots)); setCountry(from.country ?? country);
+    setFormat(fd?.format ?? 'digital');
+    setDetails((now) => ({ ...now,
+      widthM: fd?.widthM != null ? String(fd.widthM) : now.widthM, heightM: fd?.heightM != null ? String(fd.heightM) : now.heightM,
+      resolution: fd?.resolution || now.resolution, orientation: fd?.orientation ?? now.orientation,
+      openFrom: fd?.openHours?.start ?? now.openFrom, openTo: fd?.openHours?.end ?? now.openTo, spotSeconds: String(fd?.spotSeconds ?? now.spotSeconds),
+      powerW: fd?.powerW != null ? String(fd.powerW) : now.powerW }));
+    if (fd?.format === 'printed') setPrint({ printAed: String(fd.printAed ?? 0), minDays: String(fd.minDays ?? 7), leadDays: String(fd.leadDays ?? 3), lit: fd.lit ?? false });
+  };
+  const copyChoices = !current ? others.filter((o) => o.listing && o.screenId !== row.screenId) : [];
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [problem, setProblem] = useState('');
@@ -306,6 +342,14 @@ function ListingEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void 
       <button type="button" className={quiet} aria-expanded={open} onClick={() => setOpen(!open)} data-testid={`listing-toggle-${row.screenId}`}>{open ? t('Close') : t('Edit screen')}</button>
     </div>}
     {open && <>
+    {copyChoices.length > 0 && <div className="mt-3 rounded-lg border border-primary/30 bg-primary/5 p-3" data-testid={`copy-from-${row.screenId}`}>
+      <label className="block"><span className={label}>{t('Same as another screen? Copy its settings')}</span>
+        <select className={field} value={copiedFrom} onChange={(e) => copyFrom(e.target.value)} data-testid={`copy-from-select-${row.screenId}`}>
+          <option value="">{t('Choose a screen to copy from')}</option>
+          {copyChoices.map((o) => <option key={o.screenId} value={o.screenId}>{placeName(o.name, o.nameAr)}</option>)}
+        </select></label>
+      <p className="mt-1.5 text-[13px] text-muted-foreground">{copiedFrom ? t('Copied the price, size, hours and kind of board. Check them, add the address and map pin, then save.') : t('Copies the price, size, hours and kind of board. The address and map pin stay this screen\'s own.')}</p>
+    </div>}
     <fieldset className="mt-3" data-testid={`format-${row.screenId}`}>
       <legend className={label}>{t('What kind of board')}</legend>
       <div className="flex flex-wrap gap-2">
@@ -536,7 +580,7 @@ export function ListingsPage() {
     </div>}
     {session?.portal === 'publisher' && data.data && data.data.length > 0 && <BrandSafety />}
     {!data.data ? (data.error ? null : <Loading />) : data.data.length === 0 ? <div className={card}>{t('You have no screens yet. Add your first one above.')}</div> : <div className="space-y-3">
-      {data.data.map((row) => <ListingEditor key={row.screenId} row={row} onSaved={() => void data.refresh()} />)}
+      {data.data.map((row) => <ListingEditor key={row.screenId} row={row} onSaved={() => void data.refresh()} others={data.data!} />)}
     </div>}
   </Page>;
 }
@@ -1089,7 +1133,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
         }} />
       </>;
       if (part === 'money') return <>
-        <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Payouts to send')}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-4"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{t('Payouts to send')}</h2>{waiting.length > 0 && <CopyPayouts rows={waiting} />}</div>
         {waiting.length === 0 ? <div className={card}>{t('No payouts waiting.')}</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{p.data.ownerName}</b><div className="text-[14px] text-muted-foreground">{tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })}</div></div><b className="text-[16px]">{aed(p.data.amountAed, p.data.currency)}</b></div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">

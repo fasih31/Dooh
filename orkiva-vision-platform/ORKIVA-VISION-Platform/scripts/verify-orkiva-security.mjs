@@ -40,6 +40,15 @@ const files = {
   apiClient: read("lib/api-client-react/src/custom-fetch.ts"),
   apiSpec: read("lib/api-spec/openapi.yaml"),
   productionEnv: read(".env.production.example"),
+  spaces: read("artifacts/api-server/src/marketplace/spaces.ts"),
+  regulators: read("artifacts/api-server/src/marketplace/regulators.ts"),
+  commission: read("artifacts/api-server/src/marketplace/commission.ts"),
+  companyChecks: read("artifacts/api-server/src/marketplace/company-checks.ts"),
+  partners: read("artifacts/api-server/src/marketplace/partners.ts"),
+  partnerRoutes: read("artifacts/api-server/src/routes/partner.ts"),
+  securityRecord: read("lib/db/migrations/0029_security_record_protected.sql"),
+  csv: read("artifacts/orkiva-vision/src/lib/csv.ts"),
+  accessMatrix: read("artifacts/api-server/src/security/__tests__/access-matrix.test.ts"),
   demoEnv: read(".env.demo.example"),
 };
 
@@ -338,6 +347,37 @@ check(
     files.database.includes("checkDatabaseAccount") &&
     files.productionEnv.includes("ORKIVA_DB_STRICT=true"),
   "audit and approval records cannot be changed, and the website uses a limited database account",
+);
+check(
+  "Team settings limited to administrators",
+  files.spaces.includes("export function isOrkivaAdministrator") &&
+    files.regulators.includes("isOrkivaAdministrator(session)") &&
+    files.companyChecks.includes("isOrkivaAdministrator(session)") &&
+    files.partners.includes("isOrkivaAdministrator(session)") &&
+    files.commission.includes("canConfirmFinancial(session)") &&
+    files.accessMatrix.includes("which office reviews which country"),
+  "support agents can't change who reviews a country, fees, company checks or partner keys; a role matrix test proves each refusal",
+);
+check(
+  "Large uploads read only after sign-in",
+  files.app.includes("signedInBeforeBody") &&
+    files.app.indexOf('app.use("/api", resolveRequestSession)') < files.app.indexOf("express.json({ limit: \"24mb\"") &&
+    files.partnerRoutes.indexOf("router.use(partner)") < files.partnerRoutes.indexOf("express.json(") &&
+    files.app.includes("REQUEST_UNREADABLE"),
+  "the session or partner key is checked before a multi-megabyte body is read; malformed requests get a 4xx without detail",
+);
+check(
+  "Security record protected",
+  files.securityRecord.includes("BEFORE UPDATE OR DELETE ON security_events") &&
+    files.securityRecord.includes("interval '30 days'") &&
+    files.database.includes("0029_security_record_protected.sql") &&
+    files.publicRoutes.includes("contactAllowed"),
+  "sign-in and account events can't be changed or deleted early; the contact form has its own per-address limit",
+);
+check(
+  "Spreadsheet exports can't run formulas",
+  files.csv.includes("[=+\\-@\\t\\r]") && read("artifacts/orkiva-vision/src/pages/market.tsx").includes("csvText(rows)"),
+  "text starting with = + - @ in a downloaded CSV is written as text",
 );
 const failed = checks.filter((item) => !item.passed);
 for (const item of checks)

@@ -270,6 +270,15 @@ export const emails = {
       { button: "See your ads", href: `${siteUrl()}/campaigns` },
     ]);
   },
+  adChangesAsked(to: string, title: string, note: string, submissionId: string) {
+    return render(to, `Changes asked: ${oneLine(title, 80)}`, [
+      { text: `${reviewerName()} asked for changes to your ad "${oneLine(title, 80)}". Your screens and dates stay held and nothing is charged yet.` },
+      { rows: [["What to change", oneLine(note, 400)]] },
+      { text: "Change the ad and send it back. It goes straight back to the same review." },
+      { button: "Change the ad", href: `${siteUrl()}/campaigns/${encodeURIComponent(submissionId)}` },
+      { small: "طُلبت تعديلات على إعلانك. شاشاتك وتواريخك محجوزة. عدّل الإعلان وأرسله من جديد في ORKIVA." },
+    ]);
+  },
   adRefused(to: string, title: string, note: string) {
     return render(to, `Not approved: ${oneLine(title, 80)}`, [
       { text: `Your ad "${oneLine(title, 80)}" was not approved. The screens you picked have been released and you haven't been charged.` },

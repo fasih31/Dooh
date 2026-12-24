@@ -24,7 +24,29 @@ router.get("/public/legal-details", (_req, res) => {
   return res.json(legalDetails());
 });
 
+/**
+ * Each message also emails the ORKIVA team, so one address may send a few an hour, like the custom deal
+ * form. The human check slows a script down; this stops it filling the team's inbox.
+ */
+const CONTACT_WINDOW_MS = 60 * 60_000;
+const CONTACT_LIMIT = 10;
+const contactBuckets = new Map<string, { count: number; resetAt: number }>();
+export function resetContactLimitForTests() { contactBuckets.clear(); }
+function contactAllowed(address: string): boolean {
+  const now = Date.now();
+  if (contactBuckets.size >= 5_000) for (const [key, value] of contactBuckets) if (value.resetAt <= now) contactBuckets.delete(key);
+  if (contactBuckets.size >= 5_000) contactBuckets.clear();
+  const current = contactBuckets.get(address);
+  const bucket = !current || current.resetAt <= now ? { count: 1, resetAt: now + CONTACT_WINDOW_MS } : { ...current, count: current.count + 1 };
+  contactBuckets.set(address, bucket);
+  return bucket.count <= CONTACT_LIMIT;
+}
+
 router.post("/public/contact", requireHumanCheck("contact"), async (req, res, next) => {
+  if (!contactAllowed(req.ip ?? req.socket.remoteAddress ?? "unknown")) {
+    res.setHeader("Retry-After", "3600");
+    return res.status(429).json({ error: "Too many messages from here. Try again in an hour, or email us.", code: "RATE_LIMITED" });
+  }
   if (!databaseConfigured()) return res.status(503).json({ error: "Contact intake is temporarily unavailable", code: "CONTACT_UNAVAILABLE" });
   if (clean(req.body?.website, 200)) return res.status(202).json({ accepted: true });
   const request = {

@@ -963,6 +963,7 @@ async function firedBefore(organizationId: string, key: string): Promise<boolean
 
 /** The note an ad gets when the regulator didn't decide it in time. */
 export const NOT_REVIEWED_NOTE = "Not reviewed before its start date";
+export const CHANGES_NOT_SENT_NOTE = "The changes asked for weren't sent before its start date";
 /** An ad that starts straight away still gets a working day in the queue before it runs out. */
 const REVIEW_GRACE = 24 * HOUR;
 
@@ -999,20 +1000,23 @@ export async function runWorkflowSweep(at = new Date()) {
 
   // An ad the regulator hasn't decided by its start date doesn't hold its screens forever: it is refused
   // with a plain reason, its screens go back on sale and the brand is told, as with any refusal.
-  for (const row of await records.list<Submission>("submission", { statuses: ["waiting"], limit: "all" })) {
+  // An ad whose reviewer asked for changes ends the same way if the changes weren't sent by then.
+  for (const row of await records.list<Submission>("submission", { statuses: ["waiting", "changes"], limit: "all" })) {
     if (reviewDeadline(row) > at.getTime()) continue;
     await withLock(`submission:${row.id}`, async () => {
       const submission = await records.get<Submission>("submission", row.id);
-      if (submission?.status !== "waiting" || reviewDeadline(submission) > at.getTime()) return;
+      if ((submission?.status !== "waiting" && submission?.status !== "changes") || reviewDeadline(submission) > at.getTime()) return;
+      const changesDue = submission.status === "changes";
       await releaseBooking(submission.data.bookingId);
       const when = nowIso();
+      const { changesAsked: _asked, ...kept } = submission.data;
       const updated: StoredRecord<Submission> = {
         ...submission, status: "refused", updatedAt: when,
-        data: { ...submission.data, decision: { by: SYSTEM.sub, name: "ORKIVA", at: when, note: NOT_REVIEWED_NOTE } },
+        data: { ...kept, decision: { by: SYSTEM.sub, name: "ORKIVA", at: when, note: changesDue ? CHANGES_NOT_SENT_NOTE : NOT_REVIEWED_NOTE } },
       };
       await records.put(updated);
       result.unreviewed += 1;
-      await logAction(SYSTEM, "submission.refused", submission.id, { automatic: true, reason: "not_reviewed_before_start", validFrom: submission.data.validFrom }).catch(() => undefined);
+      await logAction(SYSTEM, "submission.refused", submission.id, { automatic: true, reason: changesDue ? "changes_not_sent_before_start" : "not_reviewed_before_start", validFrom: submission.data.validFrom }).catch(() => undefined);
       await notifyDecision(updated, null, []);
       await fireDecision(updated);
     }).catch((error) => logger.warn({ event: "workflow.unreviewed_failed", err: error }, "An ad not reviewed in time could not be ended"));

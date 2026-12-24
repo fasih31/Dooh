@@ -1,0 +1,15 @@
+{
+  "Choose approve, ask for changes or refuse": "اختر الموافقة أو طلب تعديلات أو الرفض",
+  "Changes were already asked for. The brand is fixing the ad.": "طُلبت التعديلات بالفعل. العلامة التجارية تُصلح الإعلان.",
+  "The reviewer asked for changes to this ad. Send the changes first.": "طلب المراجِع تعديلات على هذا الإعلان. أرسل التعديلات أولًا.",
+  "Changes were asked for 3 times already. Approve or refuse this ad.": "طُلبت التعديلات 3 مرات بالفعل. وافق على هذا الإعلان أو ارفضه.",
+  "Only the brand that sent an ad can send changes": "فقط العلامة التجارية التي أرسلت الإعلان يمكنها إرسال التعديلات",
+  "No changes were asked for on this ad": "لم تُطلب أي تعديلات على هذا الإعلان",
+  "Give the ad a name": "أعطِ الإعلان اسمًا",
+  "This ad's QR codes are already made. Give the website, changed if needed.": "رموز QR لهذا الإعلان جاهزة بالفعل. أدخل الموقع الإلكتروني، معدّلًا إن لزم.",
+  "Add the ad as a picture or a video": "أضف الإعلان كصورة أو فيديو",
+  "Printed billboards can't show live text": "اللوحات المطبوعة لا تعرض نصًا مباشرًا",
+  "The ad's file is no longer stored. Add the file again.": "ملف الإعلان لم يعد محفوظًا. أضف الملف مرة أخرى.",
+  "Nothing is different yet. Change what the reviewer asked for, then send it.": "لا يوجد أي اختلاف بعد. غيّر ما طلبه المراجِع، ثم أرسله.",
+  "The changes asked for weren't sent before its start date": "لم تُرسل التعديلات المطلوبة قبل تاريخ بدئه"
+}

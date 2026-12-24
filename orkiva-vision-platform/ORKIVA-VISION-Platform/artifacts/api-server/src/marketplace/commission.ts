@@ -5,7 +5,7 @@ import { countrySettings } from "./country-registry";
 import { regulatorCountries } from "./regulators";
 import { approvalMode } from "./approval-authority";
 import { recordStore, type StoredRecord, withLock } from "./records";
-import { spaceOf } from "./spaces";
+import { canConfirmFinancial, spaceOf } from "./spaces";
 
 /**
  * ORKIVA earns on both sides of each booking:
@@ -159,6 +159,8 @@ async function save(session: SessionClaims, next: CommissionSettings, action: st
 
 function teamOnly(session: SessionClaims) {
   if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team sets commission rates");
+  // Rates are money: a Super Admin or an ORKIVA finance administrator sets them, not every team member.
+  if (!canConfirmFinancial(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA Super Admin or finance administrator sets commission rates");
 }
 
 /** The team changes the standard rates. New bookings use them; existing bills keep theirs. */
