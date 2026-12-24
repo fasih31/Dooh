@@ -279,7 +279,7 @@ function ReportPreview({
             Live report preview
           </div>
           <h2 className="mt-2 text-[20px] font-semibold">{name}</h2>
-          <div className="mt-1 text-[12px] text-sidebar-foreground/45">
+          <div className="mt-1 text-[12px] text-sidebar-foreground/72">
             {state.organization.companyName} · {state.organization.market} ·
             generated from current scoped state
           </div>
@@ -319,13 +319,13 @@ function ReportPreview({
             </span>
             <div>
               <div className="text-[13px] font-semibold">{item.name}</div>
-              <div className="mt-1 text-[12px] text-sidebar-foreground/45">
+              <div className="mt-1 text-[12px] text-sidebar-foreground/72">
                 {item.methodology}
               </div>
             </div>
             <div>
               <div className="text-[13px]">{item.value}</div>
-              <div className="mt-1 text-[12px] text-sidebar-foreground/45">
+              <div className="mt-1 text-[12px] text-sidebar-foreground/72">
                 {item.provider} · {item.freshness}
               </div>
             </div>
@@ -335,7 +335,7 @@ function ReportPreview({
           </div>
         ))}
       </div>
-      <div className="mt-5 flex gap-3 rounded-lg border border-sidebar-border p-4 text-[12px] leading-4 text-sidebar-foreground/55">
+      <div className="mt-5 flex gap-3 rounded-lg border border-sidebar-border p-4 text-[12px] leading-4 text-sidebar-foreground/72">
         <ShieldCheck size={15} className="shrink-0 text-sidebar-primary" />
         Higher evidence levels may be observed, modeled, or directional. The
         report keeps each label, methodology, provider, freshness, and
@@ -347,7 +347,7 @@ function ReportPreview({
 function ReportMetric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-sidebar-border bg-sidebar-accent/30 p-3">
-      <div className="text-[12px] text-sidebar-foreground/40">
+      <div className="text-[12px] text-sidebar-foreground/72">
         {label}
       </div>
       <div className="mt-2 text-[16px] font-semibold text-sidebar-primary">

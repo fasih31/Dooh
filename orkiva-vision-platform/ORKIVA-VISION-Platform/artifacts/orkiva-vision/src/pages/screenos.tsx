@@ -305,7 +305,7 @@ export function ScreenOS() {
           label="Evidence coverage"
           value={`${state.platform.evidenceCoverage}%`}
         />
-        <span className="ml-auto text-[12px] text-sidebar-foreground/45">
+        <span className="ml-auto text-[12px] text-sidebar-foreground/72">
           SYNC{" "}
           {fmtTime(state.generatedAt, {
             hour: "2-digit",
@@ -632,7 +632,7 @@ function Exchange({
               key={label}
               className="rounded-lg border border-sidebar-border bg-sidebar-accent/40 p-3"
             >
-              <div className="text-[12px] text-sidebar-foreground/45">
+              <div className="text-[12px] text-sidebar-foreground/72">
                 {label}
               </div>
               <div className="mt-2 text-[13px] text-sidebar-primary">
@@ -832,7 +832,7 @@ function Transactions({
                   key={label as string}
                   className="flex items-center justify-between text-[13px]"
                 >
-                  <span className="text-sidebar-foreground/55">
+                  <span className="text-sidebar-foreground/72">
                     {label as string}
                   </span>
                   <span className="">
@@ -859,7 +859,7 @@ function Transactions({
                   ? "Authorize checkout"
                   : "Campaign or approver role required"}
             </button>
-            <p className="mt-3 text-[12px] leading-4 text-sidebar-foreground/45">
+            <p className="mt-3 text-[12px] leading-4 text-sidebar-foreground/72">
               {transactions.checkout.paymentMode}. No payment credentials or
               real funds are used.
             </p>
@@ -1172,7 +1172,7 @@ function Publisher({ state }: { state: ScreenOSState }) {
                       <div className="mt-2 text-[13px] text-sidebar-primary">
                         {item.impact}
                       </div>
-                      <div className="mt-2 text-[12px] leading-4 text-sidebar-foreground/55">
+                      <div className="mt-2 text-[12px] leading-4 text-sidebar-foreground/72">
                         {item.confidence}% confidence · {item.boundary}
                       </div>
                     </div>
@@ -1180,7 +1180,7 @@ function Publisher({ state }: { state: ScreenOSState }) {
                 </div>
               ))
             ) : (
-              <p className="text-[13px] leading-5 text-sidebar-foreground/55">
+              <p className="text-[13px] leading-5 text-sidebar-foreground/72">
                 Revenue recommendations stay unavailable until this organization
                 owns a verified Screen Passport.
               </p>
@@ -1375,7 +1375,7 @@ function Measure({ state }: { state: ScreenOSState }) {
                 style={{ width: `${state.measure.evidenceCoverage}%` }}
               />
             </div>
-            <p className="mt-4 text-[13px] leading-5 text-sidebar-foreground/55">
+            <p className="mt-4 text-[13px] leading-5 text-sidebar-foreground/72">
               {state.measure.unresolved} evidence items require reconciliation.
               Higher-level outcomes never overwrite lower-level playback facts.
             </p>
@@ -1661,18 +1661,18 @@ function AuditRow({ item }: { item: AuditEvent }) {
     <div className="border-b border-sidebar-border py-3 last:border-0">
       <div className="flex items-start justify-between gap-2">
         <div className="text-[13px] font-semibold">{item.action}</div>
-        <span className="shrink-0 text-[12px] text-sidebar-foreground/40">
+        <span className="shrink-0 text-[12px] text-sidebar-foreground/72">
           {item.time}
         </span>
       </div>
-      <div className="mt-1 text-[12px] text-sidebar-foreground/50">
+      <div className="mt-1 text-[12px] text-sidebar-foreground/72">
         {item.actor} · {item.authority}
       </div>
       <div className="mt-2 flex items-center justify-between">
         <span className="text-[12px] text-sidebar-primary">
           {item.result}
         </span>
-        <span className="text-[12px] text-sidebar-foreground/40">
+        <span className="text-[12px] text-sidebar-foreground/72">
           {item.reversible ? "Reversible" : "Final event"}
         </span>
       </div>
@@ -1724,7 +1724,7 @@ function Signal({
   return (
     <div className="flex items-center gap-2">
       <Icon size={14} className="text-sidebar-primary" />
-      <span className="text-[12px] text-sidebar-foreground/50">{label}</span>
+      <span className="text-[12px] text-sidebar-foreground/72">{label}</span>
       <span className="text-[13px] text-sidebar-primary">
         {value}
       </span>

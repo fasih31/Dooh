@@ -209,7 +209,7 @@ export function TrustCenter() {
                           PENDING
                         </span>
                       </div>
-                      <p className="mt-2 text-[12px] leading-4 text-sidebar-foreground/55">
+                      <p className="mt-2 text-[12px] leading-4 text-sidebar-foreground/72">
                         {item.detail}
                       </p>
                     </div>

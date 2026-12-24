@@ -1,0 +1,48 @@
+/* ===================================================================
+   Contrast for the public website, light and dark. Loaded last.
+   Words 4.5:1, field outlines and focus rings 3:1, nothing faded by opacity.
+   =================================================================== */
+.pg-site ::placeholder { color: var(--sx-muted); opacity: 1; }
+/* Form fields: an outline you can see (3:1), and a solid ring when focused from the keyboard. */
+.pg-site .sx-form :is(input, select, textarea),
+.pg-site .pg-contact-form :is(input, select, textarea) { border-color: var(--sx-field); }
+.pg-site .sx-form :is(input, select, textarea):focus,
+.pg-site .pg-contact-form :is(input, select, textarea):focus { border-color: var(--sx-accent); box-shadow: 0 0 0 2px var(--sx-accent); outline: none; }
+.pg-site .sx-ask { border-color: var(--sx-field); }
+.pg-site .sx-ask:focus-within { border-color: var(--sx-accent); box-shadow: 0 0 0 2px var(--sx-accent); }
+/* Footer headings and notes: full strength in the muted colour, not faded. */
+.pg-site .pg-footer-links strong, .pg-site .pg-footer-links small { opacity: 1; color: var(--sx-muted); }
+.pg-site .pg-footer-links a, .pg-site .pg-footer-links span { opacity: 1; }
+/* Numbered steps in dark mode: white on a deeper violet (6:1). */
+html .pg-site.is-dark .sx-step-n { background: #5b4ad6; color: #fff; }
+/* Figures and words in colour on the government and home pages. */
+.pg-site .sx-doc-date, .pg-site .sx-doc-head .sx-doc-date { opacity: 1; color: var(--sx-muted); }
+.pg-site:not(.is-dark) mark[data-testid^="legal-missing"] { background: #fef3c7; color: #78350f; }
+.pg-site.is-dark mark[data-testid^="legal-missing"] { background: #3b2a06; color: #fde68a; }
+/* Home page panels: the small grey, green and red words follow the panel they sit on. */
+.pg-site .hm-frame.is-dark, .pg-site.is-dark .hm-float, .pg-site.is-dark .hm-side-chip, .pg-site.is-dark .gv-chain { --hm-quiet: #a9adbd; --hm-red: #f87171; --hm-green: #4ade80; }
+.pg-site.is-dark .hm-float-head { color: #b7acff; }
+/* Map labels keep a dark halo, so they read over the coloured dots. */
+.pg-site .hm-map-label { paint-order: stroke; stroke: rgb(7 9 18 / .85); stroke-width: 3px; stroke-linejoin: round; }
+/* Guide search and the support question: the field itself has an outline. */
+.pg-site .sx-assist-form input { border: 1px solid var(--sx-field); border-radius: 12px; padding: 0 12px; }
+.pg-site .sx-assist-form input:focus-visible { border-color: var(--sx-accent); box-shadow: 0 0 0 2px var(--sx-accent); outline: none; }
+/* Keyboard focus: the accent itself (5:1 light, 6:1 dark), and a deep violet inside the white ask box. */
+.pg-site :focus-visible { outline-color: var(--sx-accent); }
+.pg-site .hm-ask :focus-visible, .pg-site .hm-ask:focus-within { outline-color: #5a3ff0; }
+/* Photo heroes: lighter words, and a steadier shade on a phone where the words cover the whole photo. */
+html .pg-site .sx-hero.is-photo .sx-eyebrow { color: #e7e3ff; }
+html .pg-site .sx-hero.is-photo .sx-lead { color: #e6e7ee; }
+@media (max-width: 767px) { html .pg-site .sx-hero.is-photo .sx-hero-shade { background: linear-gradient(0deg, rgb(7 9 18 / .86), rgb(7 9 18 / .74)); } }
+/* Keyboard focus on dark heroes and on the white buttons there: a white ring. */
+.pg-site .sx-hero.is-photo :focus-visible, .pg-site .hm-btn-light:focus-visible, .pg-site .hm-gov :focus-visible, .pg-site .hm-hero :focus-visible { outline-color: #fff; }
+/* Home showcase details. */
+html .pg-site .hm-earn-tag { color: #5c6070; }
+html .pg-site:not(.is-dark) .hm-float-head { color: #5a4bd8; }
+html .pg-site .hm-stamp { background: #15803d; }
+/* Arabic: the words sit on the right, so the photo shade is darkest on the right. */
+html[dir="rtl"] .pg-site .hm-hero:not(.is-short) .hm-hero-shade, html[dir="rtl"] .pg-site .gv-hero-shade { background: linear-gradient(270deg, rgb(7 9 18 / .95) 0%, rgb(7 9 18 / .82) 38%, rgb(7 9 18 / .45) 72%, rgb(7 9 18 / .6) 100%), linear-gradient(0deg, rgb(7 9 18 / .9) 0%, transparent 38%); }
+html[dir="rtl"] .pg-site .hm-gov-shade { background: linear-gradient(270deg, rgb(7 9 18 / .95), rgb(7 9 18 / .7) 55%, rgb(7 9 18 / .85)); }
+@media (min-width: 768px) { html[dir="rtl"] .pg-site .sx-hero.is-photo .sx-hero-shade { background: linear-gradient(270deg, rgb(7 9 18 / .92), rgb(7 9 18 / .72) 50%, rgb(7 9 18 / .35)), linear-gradient(0deg, rgb(7 9 18 / .7), transparent 50%); } }
+/* The home ask box: a violet ring around it while you type. */
+.pg-site .hm-ask:focus-within { box-shadow: 0 24px 60px -20px rgb(0 0 0 / .6), 0 0 0 3px #8b7bff; }

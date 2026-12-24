@@ -12,10 +12,12 @@
   --sf-on-accent: hsl(var(--primary-foreground));
   --sf-ring: hsl(var(--ring));
   --sf-pick: hsl(var(--primary));
+  --sf-field-line: hsl(var(--input));
 }
 .pg-site .sf, .pg-site .sf-layer, .pg-site .sf-panel, .pg-site .sfl, .pg-site .sfc {
   --sf-page: var(--pg-bg); --sf-surface: var(--pg-surface); --sf-ink: var(--pg-text); --sf-muted: var(--pg-muted); --sf-line: var(--pg-border);
   --sf-field: var(--pg-surface); --sf-soft: var(--pg-surface-2); --sf-accent: var(--pg-strong); --sf-on-accent: var(--pg-surface); --sf-ring: var(--pg-violet); --sf-pick: var(--pg-violet);
+  --sf-field-line: var(--sx-field, #8c8a87);
 }
 .pg-site.is-dark .sf, .pg-site.is-dark .sf-layer, .pg-site.is-dark .sf-panel, .pg-site.is-dark .sfl, .pg-site.is-dark .sfc { --sf-accent: #f2f1ee; --sf-on-accent: #0b0c10; }
 
@@ -37,10 +39,10 @@
 .sf-search-wrap { position: relative; min-width: 0; }
 .sf-search {
   position: relative; display: flex; align-items: center; gap: 8px; min-height: 46px;
-  padding-inline: 14px 4px; border: 1px solid var(--sf-line); border-radius: 999px; background: var(--sf-field); color: var(--sf-muted);
+  padding-inline: 14px 4px; border: 1px solid var(--sf-field-line); border-radius: 999px; background: var(--sf-field); color: var(--sf-muted);
   box-shadow: 0 1px 2px rgb(15 18 34 / .05);
 }
-.sf-search:focus-within { border-color: var(--sf-ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sf-ring) 22%, transparent); }
+.sf-search:focus-within { border-color: var(--sf-ring); box-shadow: 0 0 0 2px var(--sf-ring); }
 .sf-search input {
   flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; color: var(--sf-ink);
   font: inherit; font-size: 16px; line-height: 1.3;
@@ -106,7 +108,7 @@
 .sf-sort { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--sf-muted); font-size: 14px; }
 .sf-sort-label { font-weight: 500; }
 .sf-sort select {
-  min-height: 44px; max-width: 240px; padding: 0 30px 0 12px; border: 1px solid var(--sf-line); border-radius: 999px; background: var(--sf-surface); color: var(--sf-ink);
+  min-height: 44px; max-width: 240px; padding: 0 30px 0 12px; border: 1px solid var(--sf-field-line); border-radius: 999px; background: var(--sf-surface); color: var(--sf-ink);
   font: inherit; font-size: 16px; font-weight: 600; line-height: 1.2; appearance: none; -webkit-appearance: none; cursor: pointer; text-overflow: clip;
 }
 [dir="rtl"] .sf-sort select { padding: 0 12px 0 30px; }
@@ -201,10 +203,10 @@
 .sf-field { display: grid; gap: 4px; min-width: 0; }
 .sf-sub { display: block; font-size: 14px; line-height: 1.35; color: var(--sf-muted); }
 .sf-input {
-  width: 100%; min-width: 0; min-height: 46px; padding: 0 12px; border: 1px solid var(--sf-line); border-radius: 12px;
+  width: 100%; min-width: 0; min-height: 46px; padding: 0 12px; border: 1px solid var(--sf-field-line); border-radius: 12px;
   background: var(--sf-field); color: var(--sf-ink); font: inherit; font-size: 16px; line-height: 1.3; outline: 0;
 }
-.sf-input:focus-visible { border-color: var(--sf-ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sf-ring) 22%, transparent); }
+.sf-input:focus-visible { border-color: var(--sf-ring); box-shadow: 0 0 0 2px var(--sf-ring); }
 .sf-ranges { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.45; color: var(--sf-ink); }
 
 /* The date range calendar. */
@@ -290,7 +292,7 @@ html.dark body > .sfl-float, .pg-site.is-dark > .sfl-float { background: #f2f1ee
   background: var(--sf-surface); color: var(--sf-ink); text-align: start; transition: border-color .15s, box-shadow .15s;
 }
 .sfc.is-active { border-color: var(--sf-pick); box-shadow: 0 0 0 2px color-mix(in srgb, var(--sf-pick) 40%, transparent); }
-.sfc.is-picked { border-color: var(--sf-pick); background: color-mix(in srgb, var(--sf-pick) 6%, var(--sf-surface)); box-shadow: inset 0 0 0 1px var(--sf-pick); }
+.sfc.is-picked { border-color: var(--sf-pick); background: color-mix(in srgb, var(--sf-pick) 4%, var(--sf-surface)); box-shadow: inset 0 0 0 1px var(--sf-pick); }
 .sfc-media { position: relative; display: block; width: 96px; height: 100%; min-height: 96px; overflow: hidden; border-radius: 12px; background: #0b0f1f; }
 .sfc-media > :not(.sfc-flag):not(.sfc-tick) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sfc-flag { position: absolute; inset-inline-start: 6px; top: 6px; z-index: 1; padding: 3px 8px; border-radius: 999px; background: rgb(0 0 0 / .62); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.3; }

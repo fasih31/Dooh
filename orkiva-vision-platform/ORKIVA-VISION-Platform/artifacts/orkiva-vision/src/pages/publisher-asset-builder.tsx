@@ -408,7 +408,7 @@ export function PublisherAssetBuilder() {
             <div className="mt-2 text-[12px] font-semibold">
               Verification required
             </div>
-            <div className="mt-4 space-y-2 text-[12px] text-sidebar-foreground/55">
+            <div className="mt-4 space-y-2 text-[12px] text-sidebar-foreground/72">
               {[
                 "Ownership and authority",
                 "Location and permit",

@@ -1429,8 +1429,8 @@ function screenConfig(
 const shown = (value: string) => value.split(" / ").map((part) => t(part)).join(" / ");
 
 function toneClass(tone?: Tone) {
-  if (tone === "live") return "text-[#2dd4bf]";
-  if (tone === "warning") return "text-orange-400";
+  if (tone === "live") return "text-teal-700 dark:text-teal-300";
+  if (tone === "warning") return "text-orange-700 dark:text-orange-300";
   return "text-primary";
 }
 
@@ -1552,7 +1552,7 @@ export function PortalHome({
               <h2 className="mt-1 text-xl font-semibold tracking-[-.035em]">
                 {t("Every platform domain, without hidden menus")}
               </h2>
-              <p className="mt-2 max-w-3xl text-[12px] leading-5 text-sidebar-foreground/52">
+              <p className="mt-2 max-w-3xl text-[12px] leading-5 text-sidebar-foreground/72">
                 {t("Your Super Admin profile can enter every platform-level operating and governance module. Customer workspace impersonation remains separate and must be explicitly assigned.")}
               </p>
             </div>
@@ -1578,10 +1578,10 @@ export function PortalHome({
                     </span>
                     <ChevronRight
                       size={14}
-                      className="text-sidebar-foreground/24 transition group-hover:translate-x-0.5 group-hover:text-sidebar-primary rtl:rotate-180"
+                      className="text-sidebar-foreground/55 transition group-hover:translate-x-0.5 group-hover:text-sidebar-primary rtl:rotate-180"
                     />
                   </span>
-                  <span className="mt-1.5 block text-[13px] leading-4 text-sidebar-foreground/48">
+                  <span className="mt-1.5 block text-[13px] leading-4 text-sidebar-foreground/72">
                     {t(item.detail)}
                   </span>
                   <span className="mt-3 inline-flex rounded-md bg-sidebar-accent px-2 py-1 text-[12px] text-sidebar-primary">
@@ -1690,7 +1690,7 @@ export function PortalHome({
                       }
                     >
                       {cellIndex > 0 && (
-                        <span className="me-2 text-[12px] text-muted-foreground/50 md:hidden">
+                        <span className="me-2 text-[12px] text-muted-foreground md:hidden">
                           {config.columns[cellIndex]} /
                         </span>
                       )}
@@ -1749,7 +1749,7 @@ export function PortalHome({
                       <div className="text-[12px] font-semibold leading-5">
                         {item.title}
                       </div>
-                      <p className="mt-1 text-[13px] leading-4 text-sidebar-foreground/55">
+                      <p className="mt-1 text-[13px] leading-4 text-sidebar-foreground/72">
                         {item.detail}
                       </p>
                       <div className="mt-2 inline-flex rounded-md bg-sidebar-primary/10 px-2 py-1 text-[12px] text-sidebar-primary">
@@ -1760,7 +1760,7 @@ export function PortalHome({
                 </div>
               ))
             ) : (
-              <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/35 p-4 text-[13px] leading-5 text-sidebar-foreground/55">
+              <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/35 p-4 text-[13px] leading-5 text-sidebar-foreground/72">
                 {t("No suggestions right now.")}
               </div>
             )}
@@ -1848,7 +1848,7 @@ export function PortalHome({
               <div className="absolute h-24 w-24 rounded-full border border-emerald-500/30" />
               <div className="absolute h-16 w-16 rounded-full border border-sidebar-primary/35" />
               <ShieldCheck size={25} className="text-sidebar-primary" />
-              <span className="absolute -end-3 top-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[6px] text-emerald-600">
+              <span className="absolute -end-3 top-4 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[6px] text-emerald-800 dark:text-emerald-300">
                 {t("POLICY OK")}
               </span>
             </div>

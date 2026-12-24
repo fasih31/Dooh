@@ -509,7 +509,7 @@ export function Onboarding() {
             <div className="mt-2 text-[13px] font-semibold">
               Setup is not verification
             </div>
-            <p className="mt-3 text-[13px] leading-5 text-sidebar-foreground/55">
+            <p className="mt-3 text-[13px] leading-5 text-sidebar-foreground/72">
               Company details, signatory authority, tax information, and
               documents require independent review before transaction authority
               expands.

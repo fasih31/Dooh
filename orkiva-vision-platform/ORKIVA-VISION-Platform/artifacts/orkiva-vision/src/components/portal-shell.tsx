@@ -87,7 +87,7 @@ const workspaceManagerRoles = new Set([
 function Logo({ href }: { href: string }) {
   return (
     <Link href={href} className="flex min-h-10 items-center">
-      <BrandMark markClassName="bg-sidebar-primary text-sidebar-primary-foreground" textClassName="text-sidebar-foreground" subClassName="text-sidebar-foreground/50" />
+      <BrandMark markClassName="bg-sidebar-primary text-sidebar-primary-foreground" textClassName="text-sidebar-foreground" subClassName="text-sidebar-foreground/72" />
     </Link>
   );
 }
@@ -124,7 +124,7 @@ function NavLink({ item, active, onPick, small }: { item: NavItem; active: boole
       href={item.href}
       onClick={onPick}
       aria-current={active ? "page" : undefined}
-      className={`flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium transition md:min-h-[36px] md:py-1.5 ${active ? "bg-sidebar-accent text-sidebar-foreground": "text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"}`}
+      className={`flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium transition md:min-h-[36px] md:py-1.5 ${active ? "bg-sidebar-accent text-sidebar-foreground": "text-sidebar-foreground/72 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"}`}
       data-testid={`portal-nav-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
     >
       <item.icon size={small ? 15 : 16} strokeWidth={1.6} className="opacity-80" />
@@ -274,7 +274,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <Logo href={session.homePath} />
           <button
             onClick={() => setMobileOpen(false)}
-            className="grid h-11 w-11 place-items-center rounded-lg text-sidebar-foreground/45 md:hidden"
+            className="grid h-11 w-11 place-items-center rounded-lg text-sidebar-foreground/72 md:hidden"
             aria-label={t("Close navigation drawer")}
           >
             <X size={17} />
@@ -285,7 +285,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <div className="break-words text-[13px] font-semibold leading-5 text-sidebar-foreground">
               {session.organizationName}
             </div>
-            <div className="break-words text-[13px] leading-5 text-sidebar-foreground/50">
+            <div className="break-words text-[13px] leading-5 text-sidebar-foreground/72">
               {spaceLabel}
             </div>
           </div>
@@ -313,7 +313,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setMoreOpen(!showMore)}
                 aria-expanded={showMore}
-                className="mt-3 flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium text-sidebar-foreground/50 hover:text-sidebar-foreground md:mt-2 md:min-h-[36px] md:py-1.5"
+                className="mt-3 flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium text-sidebar-foreground/72 hover:text-sidebar-foreground md:mt-2 md:min-h-[36px] md:py-1.5"
                 data-testid="button-nav-more"
               >
                 <ChevronRight size={15} className={`transition ${showMore ? "rotate-90": rtl ? "rotate-180": ""}`} />
@@ -340,14 +340,14 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <div className="mx-2 mb-1 grid grid-cols-2 gap-2 md:hidden">
             <button
               onClick={toggleTheme}
-              className="min-h-[44px] rounded-lg border border-sidebar-border px-2 py-2 text-[13px] font-semibold text-sidebar-foreground/55"
+              className="min-h-[44px] rounded-lg border border-sidebar-border px-2 py-2 text-[13px] font-semibold text-sidebar-foreground/72"
               aria-label={t("Toggle theme in navigation")}
             >
               {dark ? t("Light") : t("Dark")}
             </button>
             <button
               onClick={toggleLanguage}
-              className="min-h-[44px] rounded-lg border border-sidebar-border px-2 py-2 text-[13px] font-semibold text-sidebar-foreground/55"
+              className="min-h-[44px] rounded-lg border border-sidebar-border px-2 py-2 text-[13px] font-semibold text-sidebar-foreground/72"
               aria-label={t("Toggle interface language")}
             >
               {rtl ? "English" : "العربية"}
@@ -368,15 +368,15 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 <span className="block break-words text-[13px] font-semibold leading-5 text-sidebar-foreground">
                   {identity.name}
                 </span>
-                <span className="block break-words text-[13px] leading-5 text-sidebar-foreground/60 md:text-[12px] md:leading-4">
+                <span className="block break-words text-[13px] leading-5 text-sidebar-foreground/72 md:text-[12px] md:leading-4">
                   {roleName(session.role, rtl)}
                 </span>
               </span>
-              <ChevronRight size={13} className="text-sidebar-foreground/28 rtl:rotate-180 md:hidden" />
+              <ChevronRight size={13} className="text-sidebar-foreground/55 rtl:rotate-180 md:hidden" />
             </button>
             <button
               onClick={signOut}
-              className="grid h-11 w-11 shrink-0 md:h-9 md:w-9 place-items-center rounded-lg text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              className="grid h-11 w-11 shrink-0 md:h-9 md:w-9 place-items-center rounded-lg text-sidebar-foreground/72 hover:bg-sidebar-accent hover:text-sidebar-foreground"
               aria-label={t("Sign out")}
               data-testid="button-sign-out"
             >

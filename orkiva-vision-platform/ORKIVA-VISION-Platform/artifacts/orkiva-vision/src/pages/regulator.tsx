@@ -135,7 +135,7 @@ function TodayPanel() {
               {busy ? '\u00a0' : waiting ? <>{tile.action}<ChevronRight size={15} className="ms-0.5 inline-block align-[-3px] rtl:rotate-180" aria-hidden /></> : <><CheckCircle2 size={14} className="me-1 inline-block align-[-2px] text-emerald-600" aria-hidden />{tile.zero}</>}
             </span>
           </>;
-          const box = `flex h-full min-h-[132px] flex-col rounded-xl border bg-card p-3.5 shadow-sm transition hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:p-4 ${accent}`;
+          const box = `flex h-full min-h-[132px] flex-col rounded-xl border bg-card p-3.5 shadow-sm transition hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4 ${accent}`;
           return <li key={tile.id} className="min-w-0">
             {tile.onClick ? <a href={tile.href} onClick={tile.onClick} className={box} data-testid={`today-${tile.id}`}>{body}</a>
               : <Link href={tile.href} className={box} data-testid={`today-${tile.id}`}>{body}</Link>}

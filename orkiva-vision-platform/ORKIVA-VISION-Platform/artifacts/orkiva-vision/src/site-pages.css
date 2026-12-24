@@ -204,8 +204,9 @@
    settles the look of every public page (website, marketplace, demo).
    =================================================================== */
 .pg-site {
-  --sx-ink: #1a1a1a; --sx-body: #5f5f5f; --sx-line: #e8e6e3; --sx-tint: #f8f7f5;
-  --sx-accent: #6b5cf0; --sx-radius: 16px;
+  /* Contrast: muted text 5:1 on white, hairlines visible (1.4:1), field outlines 3:1, accent text 4.8:1. */
+  --sx-ink: #1a1a1a; --sx-body: #5f5f5f; --sx-line: #dcd9d4; --sx-tint: #f8f7f5; --sx-muted: #636363; --sx-field: #8c8a87;
+  --sx-accent: #6b5cf0; --sx-accent-text: #5b4ad6; --sx-radius: 16px;
   background: #fff; color: var(--sx-ink);
   font-family: "Inter Variable", "Inter", ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -215,7 +216,7 @@
 /* Header: white, one hairline, dark pill button */
 .pg-site .pg-nav { min-height: 64px; background: rgb(255 255 255 / 0.9); border-bottom: 1px solid var(--sx-line); box-shadow: none; }
 .pg-site .pg-nav .pg-brand, .pg-site .pg-footer .pg-brand { color: var(--sx-ink); font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
-.pg-site .pg-brand .pg-brand-sub { color: #8a8a8a; font-weight: 400; }
+.pg-site .pg-brand .pg-brand-sub { color: var(--sx-muted); font-weight: 400; }
 .pg-site .pg-mark { width: 26px; height: 26px; border-radius: 99px; background: var(--sx-ink) !important; color: #fff !important; box-shadow: none !important; }
 .pg-mark { position: relative; }
 .pg-mark-ring { position: absolute; top: 50%; left: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; border: 1px solid currentColor; border-radius: 99px; }
@@ -237,7 +238,7 @@
 .pg-site .sx-link:hover { color: var(--sx-accent); }
 
 /* Type: one weight for headings, calm sizes */
-.pg-site .sx-eyebrow { color: #8a8a8a; font-size: 13px; font-weight: 500; }
+.pg-site .sx-eyebrow { color: var(--sx-muted); font-size: 13px; font-weight: 500; }
 .pg-site .sx-hero h1, .pg-site .sx-home2 h1 { color: var(--sx-ink); font-size: clamp(36px, 4.6vw, 56px); font-weight: 600; line-height: 1.08; letter-spacing: -0.035em; }
 .pg-site .sx-hero h1 em, .pg-site .sx-head h1 em { background: none; color: inherit; -webkit-text-fill-color: currentColor; }
 .pg-site .sx-head h2 { font-size: clamp(28px, 3vw, 38px); font-weight: 600; line-height: 1.15; letter-spacing: -0.03em; }
@@ -259,7 +260,7 @@
 .sx-ask { display: flex; align-items: flex-end; gap: 8px; width: 100%; max-width: 680px; margin-top: 36px; padding: 10px 10px 10px 18px; border: 1px solid var(--sx-line); border-radius: 24px; background: #fff; text-align: left; box-shadow: 0 1px 2px rgb(0 0 0 / 0.03), 0 10px 30px -16px rgb(0 0 0 / 0.18); transition: border-color .15s; }
 .sx-ask:focus-within { border-color: #c9c5bf; }
 .sx-ask textarea { flex: 1; min-height: 52px; padding: 8px 0; border: 0; outline: none; resize: none; background: transparent; color: var(--sx-ink); font: inherit; font-size: 16px; line-height: 1.5; }
-.sx-ask textarea::placeholder { color: #9a9a9a; }
+.sx-ask textarea::placeholder { color: var(--sx-muted); }
 .sx-ask button { display: grid; flex: none; width: 38px; height: 38px; place-items: center; border: 0; border-radius: 99px; background: var(--sx-ink); color: #fff; cursor: pointer; }
 .sx-ask button:disabled { opacity: 0.2; cursor: default; }
 .sx-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
@@ -273,19 +274,19 @@
 .pg-site .sx-strip { border: 0; background: #fff; padding: 40px 0 0; }
 .pg-site .sx-strip-grid { justify-content: center; gap: 12px 40px; color: #5f5f5f; font-size: 14px; }
 .pg-site .sx-strip-grid span { display: inline-flex; align-items: center; gap: 8px; }
-.pg-site .sx-strip-grid svg { color: #8a8a8a; width: 16px; height: 16px; }
+.pg-site .sx-strip-grid svg { color: var(--sx-muted); width: 16px; height: 16px; }
 
 /* Features and steps: plain text columns with thin lines */
 .pg-site .sx-features { gap: 0 40px; margin-top: 44px; }
 .pg-site .sx-features li { padding: 24px 0 0; border: 0; border-top: 1px solid var(--sx-line); border-radius: 0; background: none; box-shadow: none; }
-.pg-site .sx-icon { width: auto; height: auto; place-items: start; border-radius: 0; background: none; color: #8a8a8a; }
+.pg-site .sx-icon { width: auto; height: auto; place-items: start; border-radius: 0; background: none; color: var(--sx-muted); }
 .pg-site .sx-icon svg { width: 18px; height: 18px; }
 .pg-site .sx-features h3 { margin: 14px 0 0; color: var(--sx-ink); font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 .pg-site .sx-features p { margin: 6px 0 0; color: var(--sx-body); font-size: 15px; line-height: 1.5; }
 .pg-site .sx-steps { gap: 40px; margin-top: 44px; text-align: left; }
 .pg-site .sx-steps::before { display: none; }
 .pg-site .sx-steps li { padding-top: 24px; border-top: 1px solid var(--sx-line); }
-.pg-site .sx-step-n { width: auto; height: auto; margin: 0; place-items: start; border-radius: 0; background: none; box-shadow: none; color: #9a9a9a; font-size: 14px; font-weight: 500; }
+.pg-site .sx-step-n { width: auto; height: auto; margin: 0; place-items: start; border-radius: 0; background: none; box-shadow: none; color: var(--sx-muted); font-size: 14px; font-weight: 500; }
 .pg-site .sx-steps h3 { margin: 12px 0 0; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; }
 .pg-site .sx-steps p { margin: 6px 0 0; color: var(--sx-body); font-size: 15px; }
 
@@ -313,7 +314,7 @@
 .pg-site .sx-qa { gap: 0; border-top: 1px solid var(--sx-line); }
 .pg-site .sx-qa details { border: 0; border-bottom: 1px solid var(--sx-line); border-radius: 0; background: none; box-shadow: none; }
 .pg-site .sx-qa summary { padding: 20px 0; font-size: 16px; font-weight: 500; }
-.pg-site .sx-qa summary::after { color: #9a9a9a; font-weight: 300; }
+.pg-site .sx-qa summary::after { color: var(--sx-muted); font-weight: 300; }
 .pg-site .sx-qa p { padding: 0 0 20px; font-size: 15px; }
 
 /* Hero on inner pages: calm, photo softly rounded */
@@ -323,7 +324,7 @@
 /* Pricing, contact */
 .pg-site .sx-plans article { border-radius: 20px; box-shadow: none; padding: 32px; }
 .pg-site .sx-plans article.is-featured { border: 1px solid var(--sx-ink); box-shadow: none; }
-.pg-site .sx-plan-who { color: #8a8a8a; font-size: 14px; font-weight: 500; }
+.pg-site .sx-plan-who { color: var(--sx-muted); font-size: 14px; font-weight: 500; }
 .pg-site .sx-plans h3 { font-size: 30px; font-weight: 600; }
 .pg-site .sx-form { border-radius: 20px; box-shadow: none; }
 .pg-site .sx-form label > span { font-size: 14px; font-weight: 500; }
@@ -345,7 +346,7 @@
 .pg-site .pg-footer-links strong { color: var(--sx-ink); font-size: 13px; font-weight: 600; }
 .pg-site .pg-footer-links a { color: #5f5f5f; opacity: 1; font-size: 14px; }
 .pg-site .pg-footer-links a:hover { color: var(--sx-ink); }
-.pg-site .pg-footer-base { max-width: 1080px; color: #8a8a8a; opacity: 1; border-color: var(--sx-line); }
+.pg-site .pg-footer-base { max-width: 1080px; color: var(--sx-muted); opacity: 1; border-color: var(--sx-line); }
 
 @media (max-width: 960px) {
   .pg-site .sx-split-stack { grid-template-columns: 1fr; }
@@ -381,13 +382,13 @@
 .pg-site .pm-view-switch button { border-radius: 99px; padding: 7px 14px; color: #5f5f5f; font-weight: 500; }
 .pg-site .pm-view-switch button.is-active { background: var(--sx-ink); color: #fff; }
 .pg-site .pm-search, .pg-site .pm-categories { border: 1px solid var(--sx-line); border-radius: 99px; background: #fff; }
-.pg-site .pm-search { color: #8a8a8a; }
+.pg-site .pm-search { color: var(--sx-muted); }
 .pg-site .pm-search input { min-height: 44px; color: var(--sx-ink); font-size: 15px; }
-.pg-site .pm-search input::placeholder { color: #9a9a9a; }
+.pg-site .pm-search input::placeholder { color: var(--sx-muted); }
 .pg-site .pm-categories { padding: 3px; }
 .pg-site .pm-categories button { border-radius: 99px; padding: 8px 14px; color: #5f5f5f; font-weight: 500; }
 .pg-site .pm-categories button.is-active { background: var(--sx-tint); color: var(--sx-ink); }
-.pg-site .pm-loading, .pg-site .pm-empty { border: 1px dashed var(--sx-line); color: #8a8a8a; }
+.pg-site .pm-loading, .pg-site .pm-empty { border: 1px dashed var(--sx-line); color: var(--sx-muted); }
 .pg-site .pm-empty h3 { color: var(--sx-ink); font-weight: 600; }
 .pg-site .pm-error { border-color: #f3c5c5; background: #fff5f5; color: #a33; }
 .pg-site .pm-error button, .pg-site .pm-empty button { border-radius: 99px; background: var(--sx-ink); color: #fff; font-weight: 500; }

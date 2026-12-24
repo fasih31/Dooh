@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Download, Loader2, PencilLine, Play, Plus, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Download, Info, Loader2, PencilLine, Play, Plus, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
 import {
@@ -21,7 +21,8 @@ import { GetHelpLink } from '@/components/get-help';
 import { canGetPlayerKey, PlayerKeyButton } from '@/components/player-key';
 import { useWorkspace } from '@/lib/workspace-context';
 import { NoResults, ScreenFilters, useScreenFilters } from '@/components/screen-filters';
-import { CompactSkeleton } from '@/components/screen-results';
+import { CompactSkeleton, DetailDialog } from '@/components/screen-results';
+import { BrandScreenSheet } from '@/pages/screen-details';
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from '@/lib/screen-filters';
 import { useBusyOnDates } from '@/lib/screen-filter-dates';
 import { siteLang, t, tf } from '@/lib/site-lang';
@@ -43,7 +44,7 @@ export const primary = `${button} bg-primary text-primary-foreground hover:opaci
 export const quiet = `${button} border border-border bg-card text-foreground hover:bg-muted`;
 /** A secondary button that removes, suspends or refuses: red words and border, so it never looks like the next step. */
 export const danger = `${button} border border-destructive/45 bg-card text-destructive hover:bg-destructive/10`;
-export const field = 'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2.5 text-[16px] outline-none focus:border-foreground/35 focus-visible:ring-2 focus-visible:ring-accent/25 sm:text-[14px]';
+export const field = 'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2.5 text-[16px] outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:text-[14px]';
 export const label = 'mb-1.5 block text-[13px] font-medium text-foreground/75';
 const NEAR_WORDS: Record<string, string> = Object.fromEntries(NEARBY);
 
@@ -78,7 +79,7 @@ function Summary({ written }: { written: Written }) {
 }
 
 export function Stat({ name, value, tone, hint }: { name: string; value: ReactNode; tone?: 'good' | 'bad' | 'warn'; hint?: string }) {
-  const color = tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-amber-500' : tone === 'good' ? 'text-emerald-600' : '';
+  const color = tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-amber-600' : tone === 'good' ? 'text-emerald-600' : '';
   return <div className="min-w-0 border-t border-border pt-4"><div className="text-[13px] text-muted-foreground">{name}</div><div className={`mt-1 break-words text-[22px] font-semibold leading-tight tracking-[-.025em] tabular-nums sm:text-[24px] ${color}`}>{value}</div>{hint && <div className="mt-1 text-[13px] text-muted-foreground">{hint}</div>}</div>;
 }
 
@@ -273,6 +274,8 @@ export function SendAdPage() {
   });
   useEffect(() => { try { localStorage.removeItem('orkiva.screen'); } catch { /* private mode */ } }, []);
   const [picked, setPicked] = useState<string[]>(() => (carried ? [carried] : []));
+  // The screen whose full details are open over the list.
+  const [detailId, setDetailId] = useState('');
   // Country, city, area, search and the other screen filters, kept in the address.
   const [filters, setFilters] = useScreenFilters({ carry: true });
   const country = filters.country;
@@ -657,13 +660,15 @@ export function SendAdPage() {
             const name = placeName(s.name, s.nameAr);
             const free = freeToday.data?.get(s.id);
             return <li key={s.id} className="grid">
-              <label className={`sfc${on ? ' is-picked' : ''}`} data-testid={`pick-${s.id}`} data-screen-id={s.id}>
-                <span className="sfc-media">
-                  {s.photos?.[0] ? <img src={apiUrl(s.photos[0])} alt={tf('Photo of {name}', { name: s.name })} loading="lazy" decoding="async" />
-                    : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} label={tf('Preview of {name}', { name })} />}
+              <label className={`sfc${on ? ' is-picked' : ''}`} htmlFor={`${uid}-pick-${s.id}`} data-testid={`pick-${s.id}`} data-screen-id={s.id}>
+                <button type="button" className="sfc-media" onClick={(event) => { event.preventDefault(); setDetailId(s.id); }} aria-label={tf('See details of {name}', { name })} data-testid={`details-${s.id}`}>
+                  {s.photos?.[0] ? <img src={apiUrl(s.photos[0])} alt="" loading="lazy" decoding="async" />
+                    : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} />}
                   {isPrinted(s.details) ? <span className="sfc-flag" data-testid={`printed-badge-${s.id}`}>{t('Printed billboard')}</span> : s.videoUrl ? <span className="sfc-flag"><Play size={10} fill="currentColor" className="inline" aria-hidden /> {t('Video')}</span> : null}
-                </span>
-                <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(s.id)} aria-label={tf('Pick the screen {name}', { name: s.name })} />
+                  <span className="sfc-info" aria-hidden><Info size={13} /> {t('Details')}</span>
+                </button>
+                {/* The label names its checkbox, so a tap on the card picks it while the picture's button opens the details. */}
+                <input id={`${uid}-pick-${s.id}`} type="checkbox" className="sr-only" checked={on} onChange={() => toggle(s.id)} aria-label={tf('Pick the screen {name}', { name: s.name })} />
                 <span className="sfc-body">
                   <span className="sfc-name">{name}</span>
                   <span className="sfc-place">{placeList([placeName(s.area, s.areaAr), t(s.venue)])}</span>
@@ -689,6 +694,21 @@ export function SendAdPage() {
           {picked.length > 0 && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] text-muted-foreground hover:text-foreground" onClick={() => { setPicked([]); setPendingCountry(null); }} data-testid="button-clear-picks">{t('Clear picks')}</button>}
         </div>
       </section>
+      {(() => {
+        const open = (screens.data ?? []).find((row) => row.id === detailId);
+        if (!open) return null;
+        const on = picked.includes(open.id);
+        return <DetailDialog open onClose={() => setDetailId('')} title={placeName(open.name, open.nameAr)} testId="screen-detail"
+          foot={<div className="ssh-foot">
+            {on ? <>
+              <button type="button" className="sf-quiet" onClick={() => toggle(open.id)} data-testid="detail-unpick">{t('Remove from picks')}</button>
+              <button type="button" className="sf-primary" onClick={() => setDetailId('')} data-testid="detail-done"><Check size={18} aria-hidden className="me-1.5" />{t('Picked, back to the list')}</button>
+            </> : <button type="button" className="sf-primary" onClick={() => { toggle(open.id); setDetailId(''); }} data-testid={`detail-pick-${open.id}`}><Plus size={18} aria-hidden className="me-1.5" />{t('Pick this screen')}</button>}
+          </div>}>
+          <BrandScreenSheet screen={{ ...open, freeSlots: freeToday.data?.get(open.id) ?? null }} all={screens.data ?? []} showPrice showFreeDays
+            dates={from && to ? { from, to, kind: 'local', hours: hours.start && hours.end ? hours : undefined } : null} />
+        </DetailDialog>;
+      })()}
     </>}
     {step === 1 && <section className={`${card} ${flatOnPhone} ox-fade space-y-4`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">{t('When should it play?')}</div>
@@ -1279,7 +1299,7 @@ export function AreaReportsPage() {
       <section className={`${card} overflow-x-auto`} data-testid="area-table">
         <table className="stack-table w-full min-w-[720px] text-start text-[14px] [&_th]:pe-3 [&_th]:text-start">
           <thead className="text-[13px] text-muted-foreground"><tr><th className="py-2">{t('Area')}</th><th>{t('Screens online')}</th><th>{t('Permits OK')}</th><th>{t('Ending soon')}</th><th>{t('No permit')}</th><th>{t('Approved')}</th><th>{t('Taken off')}</th><th>{t('Plays')}</th><th>{t('Without approval')}</th><th>{t('Hours played')}</th><th>{t('Alerts')}</th></tr></thead>
-          <tbody className="divide-y divide-border">{report.data.areas.map((r) => <tr key={r.area}><td className="py-2 pe-3 font-semibold">{placeName(r.area)}</td><td data-label={t('Screens online')}>{tf('{online} of {total}', { online: r.online, total: r.screens })}</td><td data-label={t('Permits OK')}>{r.permits.valid}</td><td data-label={t('Ending soon')} data-empty={r.permits.expiringSoon ? undefined : 'true'} className={r.permits.expiringSoon ? 'text-amber-500' : ''}>{r.permits.expiringSoon}</td><td data-label={t('No permit')} className={r.permits.expired + r.permits.missing ? 'text-destructive' : ''}>{r.permits.expired + r.permits.missing}</td><td data-label={t('Approved')}>{r.approvalsIssued}</td><td data-label={t('Taken off')} data-empty={r.approvalsPulled ? undefined : 'true'}>{r.approvalsPulled}</td><td data-label={t('Plays')}>{r.plays}</td><td data-label={t('Without approval')} className={r.violations ? 'font-semibold text-destructive' : ''}>{r.violations}</td><td data-label={t('Hours played')} data-empty={r.playHours ? undefined : 'true'}>{r.playHours}</td><td data-label={t('Alerts')} data-empty={r.alerts ? undefined : 'true'}>{r.alerts}</td></tr>)}</tbody>
+          <tbody className="divide-y divide-border">{report.data.areas.map((r) => <tr key={r.area}><td className="py-2 pe-3 font-semibold">{placeName(r.area)}</td><td data-label={t('Screens online')}>{tf('{online} of {total}', { online: r.online, total: r.screens })}</td><td data-label={t('Permits OK')}>{r.permits.valid}</td><td data-label={t('Ending soon')} data-empty={r.permits.expiringSoon ? undefined : 'true'} className={r.permits.expiringSoon ? 'text-amber-600' : ''}>{r.permits.expiringSoon}</td><td data-label={t('No permit')} className={r.permits.expired + r.permits.missing ? 'text-destructive' : ''}>{r.permits.expired + r.permits.missing}</td><td data-label={t('Approved')}>{r.approvalsIssued}</td><td data-label={t('Taken off')} data-empty={r.approvalsPulled ? undefined : 'true'}>{r.approvalsPulled}</td><td data-label={t('Plays')}>{r.plays}</td><td data-label={t('Without approval')} className={r.violations ? 'font-semibold text-destructive' : ''}>{r.violations}</td><td data-label={t('Hours played')} data-empty={r.playHours ? undefined : 'true'}>{r.playHours}</td><td data-label={t('Alerts')} data-empty={r.alerts ? undefined : 'true'}>{r.alerts}</td></tr>)}</tbody>
         </table>
       </section>
     </>}
@@ -1308,7 +1328,7 @@ export function ResultsPage() {
       </div>}
       {results.data.ads.length === 0 ? <div className={card} data-testid="results-empty"><p className="text-[15px] font-semibold">{t('No approved ads yet.')}</p><p className="mt-1 text-[14px] text-muted-foreground">{t('Once an ad is approved and starts playing, its plays and estimated views show here.')}</p><Link href="/send-ad" className={`${primary} mt-3`}><Send size={14} /> {t('Book screens')}</Link></div>
         : results.data.ads.map((ad) => <section key={ad.tid} className={card}>
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[14px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.awaitingPayment ? 'text-amber-600' : ad.state === 'running' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{ad.awaitingPayment ? t('Starts once paid') : t(stateText[ad.state])}</span></div>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[14px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.awaitingPayment ? 'text-amber-600' : ad.state === 'running' ? 'text-emerald-600' : 'text-muted-foreground'}`}>{ad.awaitingPayment ? t('Starts once paid') : t(stateText[ad.state])}</span></div>
           {/* Before the first play, one plain line instead of a row of zeros. */}
           <div className="mt-1 text-[14px] text-muted-foreground">{!ad.plays && !ad.lastPlayedAt ? (ad.awaitingPayment ? <>{t('Nothing has played yet. Plays start once the bill is paid.')} <Link href="/billing" className="font-semibold text-primary">{t('Open bills')}</Link></> : t('Nothing has played yet.')) : [
             ad.plays === 1 ? t('1 play') : tf('{n} plays', { n: ad.plays.toLocaleString() }),
@@ -1426,7 +1446,7 @@ export function ScreenHealthPage() {
   const health = useLoad<Health>(() => screenHealth());
   const keys = canGetPlayerKey(useWorkspace().session);
   useEffect(() => { const timer = window.setInterval(() => void health.refresh(), 30_000); return () => window.clearInterval(timer); }, [health.refresh]);
-  const tone = { good: 'text-emerald-500', attention: 'text-amber-500', problem: 'text-destructive' } as const;
+  const tone = { good: 'text-emerald-600', attention: 'text-amber-600', problem: 'text-destructive' } as const;
   const word = { good: 'Fine', attention: 'Needs a look', problem: 'Fix now' } as const;
   return <Page testId="screen-health" title={t('Screen health')} intro={t('Which screens need a look. Updates every 30 seconds.')}>
     <Problem text={health.error} onRetry={health.refresh} />

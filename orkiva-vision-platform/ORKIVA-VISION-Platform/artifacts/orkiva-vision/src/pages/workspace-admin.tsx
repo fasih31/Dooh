@@ -461,7 +461,7 @@ export function WorkspaceAdmin() {
                               className="mx-auto text-emerald-600"
                             />
                           ) : (
-                            <span className="text-[13px] text-muted-foreground/25">
+                            <span className="text-[13px] text-muted-foreground">
                               —
                             </span>
                           )}

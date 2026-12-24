@@ -4,12 +4,12 @@
    look stays exactly as it is.
    =================================================================== */
 .pg-site.is-dark {
-  --sx-ink: #f2f1ee; --sx-body: #a9abb3; --sx-line: #262932; --sx-tint: #14161c;
-  --sx-accent: #9d92ff; --sx-surface: #121419; --sx-raised: #181b22; --sx-muted: #7e818b;
+  --sx-ink: #f2f1ee; --sx-body: #a9abb3; --sx-line: #343845; --sx-tint: #14161c; --sx-field: #6b6f7b;
+  --sx-accent: #9d92ff; --sx-accent-text: #a99fff; --sx-surface: #121419; --sx-raised: #181b22; --sx-muted: #9a9da6;
   --pg-bg: #0b0c10; --pg-bg-soft: #101217; --pg-surface: #121419; --pg-surface-2: #181b22;
-  --pg-text: #f2f1ee; --pg-strong: #ffffff; --pg-muted: #a9abb3; --pg-border: #262932;
+  --pg-text: #f2f1ee; --pg-strong: #ffffff; --pg-muted: #a9abb3; --pg-border: #343845;
   --pg-on: 255, 255, 255; --pg-on-s: 255 255 255; --pg-violet: #9d92ff; --pg-paper: #121419;
-  --pg-ink: #f2f1ee; --pg-light-muted: #a9abb3; --pg-light-border: #262932;
+  --pg-ink: #f2f1ee; --pg-light-muted: #a9abb3; --pg-light-border: #343845;
   background: #0b0c10; color: var(--sx-ink); color-scheme: dark;
 }
 .pg-site.is-dark .sx-hero, .pg-site.is-dark .sx-strip, .pg-site.is-dark .sx-section.is-tint { background: transparent; }
@@ -47,7 +47,7 @@
 .pg-site.is-dark .sx-qa details { background: transparent; }
 .pg-site.is-dark .sx-plans article.is-featured { border-color: #6f6a90; }
 .pg-site.is-dark .sx-checks svg { color: var(--sx-ink); background: rgb(255 255 255 / .06); }
-.pg-site.is-dark .sx-form input, .pg-site.is-dark .sx-form select, .pg-site.is-dark .sx-form textarea { background: #0e1014; border-color: var(--sx-line); color: var(--sx-ink); }
+.pg-site.is-dark .sx-form input, .pg-site.is-dark .sx-form select, .pg-site.is-dark .sx-form textarea { background: #0e1014; border-color: var(--sx-field); color: var(--sx-ink); }
 .pg-site.is-dark .sx-note { background: rgb(52 211 153 / .1); color: #6ee7b7; }
 .pg-site.is-dark .sx-note.is-bad { background: rgb(240 86 110 / .12); color: #ff9aa9; }
 .pg-site.is-dark .sx-closing { background: var(--sx-tint); border-color: var(--sx-line); }

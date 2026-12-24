@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, X } from 'lucide-react';
 import { Link } from 'wouter';
-import { aed, audiencePackages, audienceWords, describeScreen, freeDays, marketMap, NEARBY, views, type MapScreen } from '@/lib/market-client';
-import { Loading, Page, Problem, primary, quiet, useLoad } from '@/pages/market';
+import { aed, audiencePackages, bookableScreens, freeDays, marketMap, NEARBY, views, type MapScreen } from '@/lib/market-client';
+import { BrandScreenSheet } from '@/pages/screen-details';
+import { Loading, Page, Problem, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
-import { placeLine, placeList, placeName } from '@/lib/place-names';
+import { placeList, placeName } from '@/lib/place-names';
 import { NoResults, ScreenFilters, useScreenFilters } from '@/components/screen-filters';
 import { CompactCard, CompactSkeleton, DetailDialog, ScreenResults, useSplit } from '@/components/screen-results';
 import { ScreenScene } from '@/components/motion';
@@ -54,6 +55,9 @@ export function MarketMapPage() {
   const data = useLoad(() => marketMap());
   const brand = data.data?.space === 'brands';
   const packages = useLoad(() => (brand ? audiencePackages() : Promise.resolve([])), [brand]);
+  // The owner's photos and video for the details: the map sends one photo per screen, Book screens' list has them all.
+  const bookable = useLoad(() => (brand ? bookableScreens().then((r) => r.screens).catch(() => []) : Promise.resolve([])), [brand]);
+  const media2 = useMemo(() => new Map((bookable.data ?? []).map((b) => [b.id, { photos: b.photos, videoUrl: b.videoUrl }] as const)), [bookable.data]);
   // Filters picked on the public marketplace or Book screens come along here.
   const [filters, setFilters] = useScreenFilters({ carry: true });
   const [selectedId, setSelectedId] = useState('');
@@ -162,22 +166,15 @@ export function MarketMapPage() {
       <ScreenResults mode={mode} onMode={setMode} list={list} map={map} floatBottom={84} below={68} empty={screens.length === 0} testId="market-map-results" />
     </div>}
     {data.data && all.length === 0 && list}
-    <DetailDialog open={Boolean(detail)} onClose={() => setDetailId('')} title={detail ? placeName(detail.name, detail.nameAr) : ''} testId="screen-detail">
-      {detail && <div className="space-y-3 text-[15px] leading-6">
-        <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-[#0b0f1f]">{media(detail)}</div>
-        <p className="text-muted-foreground">{placeLine([detail.area, detail.areaAr], [detail.venue, detail.venueAr], detail.owner)}</p>
-        {describeScreen(detail.details) && <p className="text-muted-foreground">{describeScreen(detail.details)}</p>}
-        <p>{detail.dailyAed !== null ? `${tf('{price} a day.', { price: aed(detail.dailyAed, detail.currency) })} ` : ''}{stateText(detail)}. {detail.online ? t('Online now.') : t('Offline.')}</p>
-        <p>{detail.cpmAed !== null
-          ? tf('Estimated {n} views a day ({source}), so {price} per 1000 estimated views for one ad slot.', { n: views(detail.dailyViews), source: t(audienceWords[detail.audienceSource]), price: aed(detail.cpmAed, detail.currency) })
-          : tf('Estimated {n} views a day ({source}).', { n: views(detail.dailyViews), source: t(audienceWords[detail.audienceSource]) })}</p>
-        {!detail.pinned && <p className="text-[14px] text-muted-foreground">{tf("Shown at the centre of {area}; the owner hasn't pinned the exact spot.", { area: placeName(detail.area, detail.areaAr) })}</p>}
-        <div className="flex flex-wrap gap-2 pt-1">
-          {brand && detail.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(detail.id)}`} className={primary}>{t('Send an ad here')}</Link>}
-          {detail.mine && <Link href="/listings" className={quiet}>{t('Edit price and slots')}</Link>}
-          <button type="button" className={quiet} onClick={() => { setDetailId(''); setSelectedId(detail.id); if (!split) setMode('map'); }}>{t('Show on the map')}</button>
-        </div>
-      </div>}
+    <DetailDialog open={Boolean(detail)} onClose={() => setDetailId('')} title={detail ? placeName(detail.name, detail.nameAr) : ''} testId="screen-detail"
+      foot={detail ? <div className="ssh-foot">
+        <button type="button" className={brand && detail.bookable ? 'sf-quiet is-icon' : 'sf-quiet'} onClick={() => { setDetailId(''); setSelectedId(detail.id); if (!split) setMode('map'); }}
+          aria-label={t('Show on the map')} data-testid="button-detail-map"><MapPin size={18} aria-hidden />{brand && detail.bookable ? null : <span className="ms-1.5">{t('Show on the map')}</span>}</button>
+        {brand && detail.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(detail.id)}`} className="sf-primary" data-testid={`detail-book-${detail.id}`}>{t('Book this screen')}</Link>}
+        {detail.mine && <Link href="/listings" className={brand ? 'sf-quiet' : 'sf-primary'}>{t('Edit price and slots')}</Link>}
+      </div> : undefined}>
+      {detail && <BrandScreenSheet screen={{ ...detail, ...(media2.get(detail.id) ?? {}) }} all={all} showPrice={brand} showFreeDays={brand && detail.bookable}
+        dates={brand && filters.from && filters.to ? { from: filters.from, to: filters.to, kind: 'day' } : null} />}
     </DetailDialog>
   </Page>;
 }

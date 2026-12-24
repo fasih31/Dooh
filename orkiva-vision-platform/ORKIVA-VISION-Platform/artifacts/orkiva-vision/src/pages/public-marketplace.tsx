@@ -3,12 +3,14 @@ import { placeList, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { NoResults, ScreenFilters, useScreenFilters } from "@/components/screen-filters";
 import { CompactCard, CompactSkeleton, DetailDialog, ScreenResults, useSplit } from "@/components/screen-results";
+import { ScreenSheet, SheetSection, type SheetChip, type SheetFact } from "@/components/screen-sheet";
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from "@/lib/screen-filters";
 import { publicFreeDays, useBusyOnDates } from "@/lib/screen-filter-dates";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   CalendarClock,
+  Image as ImageIcon,
   Map,
   MapPin,
   Maximize2,
@@ -112,53 +114,45 @@ function rememberScreen(id: string) {
   try { localStorage.setItem("orkiva.screen", id); } catch { /* private mode */ }
 }
 
-function ScreenCard({ site, onMap }: { site: PublicMarketplaceSite; onMap: () => void }) {
-  const [, navigate] = useLocation();
+/** A screen's details for someone not signed in: picture, where, key facts, when it's free. Prices show after sign-in. */
+function PublicDetails({ site, freeOnDates }: { site: PublicMarketplaceSite; freeOnDates: boolean }) {
   const slots = slotsOf(site);
-  const full = isFull(site);
+  const full = isFull(site) && !freeOnDates;
+  const printed = site.format === "printed";
+  const name = placeName(site.name, site.nameAr);
+  const chips: SheetChip[] = [
+    ...(site.verified ? [{ icon: ShieldCheck, text: t("Permit checked"), tone: "good" as const }] : []),
+    full ? { text: t("Fully booked"), tone: "warn" as const } : { icon: CalendarClock, text: t(freeOnDates ? "Free on your dates" : "Free to book"), tone: "good" as const },
+    { icon: printed ? ImageIcon : MonitorUp, text: t(printed ? "Printed billboard" : "Digital screen") },
+  ];
+  const facts: SheetFact[] = [
+    ...(site.dailyViews ? [{ icon: Users, label: t("People a day (estimate)"), value: t(compact(site.dailyViews)), title: t("Estimated from the type of venue, not counted") }] : []),
+    ...(site.size ? [{ icon: Maximize2, label: t("Size"), value: <bdi>{t(site.size)}</bdi> }] : []),
+    ...(!printed ? [{ icon: MonitorUp, label: t("Screen"), value: <>{t(site.orientation)}{/\d/.test(site.resolution) ? <> · <bdi dir="ltr">{pixels(site.resolution)}</bdi></> : null}</> }] : []),
+    ...(site.category ? [{ icon: MapPin, label: t("Type of place"), value: t(site.category) }] : []),
+    printed ? { icon: CalendarClock, label: t("Shortest booking"), value: countText(site.minDays ?? 7, "day") }
+      : { icon: CalendarClock, label: t("Ad slots free today"), value: t(slots ? `${slots.free} of ${slots.total}` : full ? "None" : "Ask") },
+  ];
   return (
-    <article className="pm-card ox-card" data-testid={`public-site-${site.id}`}>
-      <div className="ox-card-media">
-        <ScreenMediaView photos={site.photos} videoUrl={site.videoUrl} name={placeName(site.name, site.nameAr)}
-          fallback={<ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={placeList([placeName(site.name, site.nameAr), placeName(site.venue, site.venueAr)])} />} />
-        <span className={`ox-chip ${full ? "is-muted" : ""}`}>
-          {full ? t("Fully booked") : <><i className="ox-live" aria-hidden /> {t("Free to book")}</>}
-        </span>
-        {site.verified && <span className="ox-chip is-right"><ShieldCheck size={12} /> {t("Permit checked")}</span>}
-        <span className="ox-chip is-bottom"><MonitorUp size={12} /> {t(site.orientation)}{/\d/.test(site.resolution) ? <> · <bdi dir="ltr">{pixels(site.resolution)}</bdi></> : null}</span>
-      </div>
-      <div className="ox-card-body">
-        <h3>{placeName(site.name, site.nameAr)}</h3>
-        <p className="ox-card-place"><MapPin size={13} /> {whereIs(site)} · {placeName(site.venue, site.venueAr)}</p>
-        <dl className="ox-facts">
-          {site.dailyViews ? <div><dt><Users size={13} /> {t("People a day (estimate)")}</dt><dd title={t("Estimated from the type of venue, not counted")}>{t(compact(site.dailyViews))}</dd></div> : null}
-          {site.size ? <div><dt><Maximize2 size={13} /> {t("Size")}</dt><dd>{t(site.size)}</dd></div> : null}
-          {site.format === "printed" ? <div><dt><CalendarClock size={13} /> {t("Shortest booking")}</dt><dd>{site.minDays ?? 7} {t("days")}</dd></div>
-          : <div><dt><CalendarClock size={13} /> {t("Ad slots free")}</dt><dd>{t(slots ? `${slots.free} of ${slots.total}` : full ? "None" : "Ask")}</dd></div>}
-        </dl>
-        {slots && (
-          <div className="ox-meter" role="img" aria-label={tf("{free} of {total} slots free", { free: slots.free, total: slots.total })}>
-            <span style={{ width: `${slots.total ? (slots.free / slots.total) * 100 : 0}%` }} />
-          </div>
-        )}
-        <div className="ox-card-actions">
-          <button
-            type="button"
-            className="pg-button sx-btn ox-book"
-            onClick={() => { rememberScreen(site.id); navigate(lh("/create-account")); }}
-            data-testid={`book-${site.id}`}
-            disabled={full}
-          >
-            {t(full ? "Fully booked" : "Book this screen")} {!full && <ArrowRight size={14} />}
-          </button>
-          {site.latitude !== undefined && (
-            <button type="button" className="ox-ghost" onClick={onMap} aria-label={tf("Show {name} on the map", { name: placeName(site.name, site.nameAr) })}>
-              <Map size={15} />
-            </button>
-          )}
-        </div>
-      </div>
-    </article>
+    <ScreenSheet testId="public-screen-sheet"
+      media={<ScreenMediaView photos={site.photos} videoUrl={site.videoUrl} name={name}
+        fallback={<ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={placeList([name, placeName(site.venue, site.venueAr)])} />} />}
+      place={placeList([whereIs(site), placeName(site.venue, site.venueAr)].filter(Boolean))}
+      chips={chips} facts={facts}
+      price={
+        <SheetSection title={t("Price")} tone="price" testId="public-sheet-price">
+          <p className="ssh-note">{t("Prices show once you're signed in.")} {t("Creating an account is free.")}</p>
+          <Link className="ssh-link" href={lh("/sign-in?returnTo=/send-ad")}>{t("I have an account")} <ArrowRight size={14} className="pm-arrow" aria-hidden /></Link>
+        </SheetSection>}
+      sections={[
+        <SheetSection key="free" title={t("When it's free")} testId="public-sheet-free">
+          {slots && !printed ? <>
+            <p className="ssh-note">{freeOnDates ? t("Free on every day you picked.") : tf("{free} of {total} slots free", { free: slots.free, total: slots.total })}</p>
+            <div className="ox-meter" role="img" aria-label={tf("{free} of {total} slots free", { free: slots.free, total: slots.total })}><span style={{ width: `${slots.total ? (slots.free / slots.total) * 100 : 0}%` }} /></div>
+          </> : <p className="ssh-note">{printed ? tf("Shows your poster all day, for at least {days}.", { days: countText(site.minDays ?? 7, "day") }) : t(site.availability)}</p>}
+          {!freeOnDates && <p className="ssh-note">{t("Pick dates in the filters to check your days.")}</p>}
+        </SheetSection>,
+      ]} />
   );
 }
 
@@ -322,8 +316,14 @@ export function PublicMarketplace() {
 
       </section>
 
-      <DetailDialog open={Boolean(detail)} onClose={() => setDetailId("")} title={detail ? placeName(detail.name, detail.nameAr) : ""} testId="screen-detail">
-        {detail && <ScreenCard site={detail} onMap={() => { setDetailId(""); setSelectedId(detail.id); if (!split) setMode("map"); }} />}
+      <DetailDialog open={Boolean(detail)} onClose={() => setDetailId("")} title={detail ? placeName(detail.name, detail.nameAr) : ""} testId="screen-detail"
+        foot={detail ? <div className="ssh-foot">
+          {detail.latitude !== undefined && <button type="button" className="sf-quiet is-icon" onClick={() => { setDetailId(""); setSelectedId(detail.id); if (!split) setMode("map"); }} aria-label={tf("Show {name} on the map", { name: placeName(detail.name, detail.nameAr) })} data-testid="button-detail-map"><Map size={18} aria-hidden /></button>}
+          <button type="button" className="sf-primary" onClick={() => book(detail)} disabled={isFull(detail) && !datesChecked} data-testid={`detail-book-${detail.id}`}>
+            {t(isFull(detail) && !datesChecked ? "Fully booked" : "Book this screen")}{!(isFull(detail) && !datesChecked) && <ArrowRight size={16} className="pm-arrow" aria-hidden />}
+          </button>
+        </div> : undefined}>
+        {detail && <PublicDetails site={detail} freeOnDates={datesChecked} />}
       </DetailDialog>
 
       <SiteClosing />

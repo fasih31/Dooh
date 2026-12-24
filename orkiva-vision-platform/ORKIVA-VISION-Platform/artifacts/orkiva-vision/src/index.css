@@ -4,6 +4,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Contrast: the green and amber used for status words read at 4.5:1 or better, on white and on dark cards. */
+@theme {
+  --color-emerald-600: #047857;
+  --color-amber-600: #b45309;
+}
+
 @theme inline {
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
@@ -82,19 +88,20 @@
 
   --foreground: 0 0% 11%;
 
-  --border: 30 6% 90%;
+  /* Contrast: card and divider hairlines 1.45:1 on white, field outlines 3.4:1, red 5.6:1 both ways. */
+  --border: 30 6% 84%;
 
   --card: 0 0% 100%;
 
   --card-foreground: 0 0% 11%;
 
-  --card-border: 30 6% 90%;
+  --card-border: 30 6% 84%;
 
   --sidebar: 40 11% 97%;
 
   --sidebar-foreground: 0 0% 18%;
 
-  --sidebar-border: 30 6% 91%;
+  --sidebar-border: 30 6% 85%;
 
   --sidebar-primary: 0 0% 11%;
 
@@ -110,7 +117,7 @@
 
   --popover-foreground: 0 0% 11%;
 
-  --popover-border: 30 6% 90%;
+  --popover-border: 30 6% 84%;
 
   --primary: 0 0% 11%;
 
@@ -122,17 +129,17 @@
 
   --muted: 40 11% 96%;
 
-  --muted-foreground: 0 0% 42%;
+  --muted-foreground: 0 0% 40%;
 
   --accent: 252 70% 62%;
 
   --accent-foreground: 0 0% 100%;
 
-  --destructive: 0 72% 54%;
+  --destructive: 0 64% 47%;
 
   --destructive-foreground: 0 0% 100%;
 
-  --input: 30 6% 86%;
+  --input: 30 2% 54%;
   --ring: 252 70% 62%;
   --chart-1: 252 70% 62%;
   --chart-2: 172 66% 50%;
@@ -143,7 +150,7 @@
   --live: 172 66% 50%;
   --success: 142 71% 45%;
   --warning: 39 92% 55%;
-  --critical: 0 72% 54%;
+  --critical: 0 64% 47%;
 
   --app-font-sans:
     "Inter Variable", "Inter", "Avenir Next", ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
@@ -237,19 +244,20 @@
 
   --foreground: 0 0% 93%;
 
-  --border: 0 0% 18%;
+  /* Contrast: hairlines 1.6:1 on the page, field outlines 3.7:1 on cards, red text 5.7:1 (dark text on red buttons). */
+  --border: 0 0% 24%;
 
   --card: 0 0% 12%;
 
   --card-foreground: 0 0% 93%;
 
-  --card-border: 0 0% 18%;
+  --card-border: 0 0% 24%;
 
   --sidebar: 0 0% 7%;
 
   --sidebar-foreground: 0 0% 88%;
 
-  --sidebar-border: 0 0% 15%;
+  --sidebar-border: 0 0% 22%;
 
   --sidebar-primary: 0 0% 93%;
 
@@ -265,7 +273,7 @@
 
   --popover-foreground: 0 0% 93%;
 
-  --popover-border: 0 0% 18%;
+  --popover-border: 0 0% 24%;
 
   --primary: 0 0% 93%;
 
@@ -283,12 +291,14 @@
 
   --accent-foreground: 0 0% 9%;
 
-  --destructive: 0 72% 58%;
+  --destructive: 0 80% 69%;
 
-  --destructive-foreground: 0 0% 100%;
+  --destructive-foreground: 0 60% 6%;
 
   /* Used as the border around inputs. Dark mode: Should be a border that is light enough to have high contrast when rendered on a --card background. More contrast than standard --border */
-  --input: 0 0% 24%;
+  --input: 0 0% 47%;
+  --color-emerald-600: #34d399;
+  --color-amber-600: #fbbf24;
   --ring: 252 80% 72%;
   --chart-1: 252 80% 72%;
   --chart-2: 172 66% 50%;
@@ -299,7 +309,7 @@
   --live: 172 66% 50%;
   --success: 142 71% 45%;
   --warning: 39 92% 55%;
-  --critical: 0 72% 58%;
+  --critical: 0 80% 69%;
 
   --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
   --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0);
@@ -469,6 +479,12 @@
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
+  /* Placeholder words read at 4.5:1 (the browser default is the text colour at half strength). */
+  input::placeholder,
+  textarea::placeholder {
+    color: hsl(var(--muted-foreground));
+    opacity: 1;
+  }
 }
 
 @layer utilities {
@@ -545,7 +561,8 @@
     border-color: hsl(var(--foreground) / 0.35);
   }
   .auth-field:focus-visible {
-    box-shadow: 0 0 0 3px hsl(var(--accent) / 0.18);
+    border-color: hsl(var(--ring));
+    box-shadow: 0 0 0 2px hsl(var(--ring));
   }
   .auth-field::placeholder {
     color: hsl(var(--muted-foreground));
@@ -563,6 +580,9 @@
   .field:focus {
     border-color: hsl(var(--ring));
     box-shadow: 0 0 0 3px hsl(var(--ring) / 0.12);
+  }
+  .field:focus-visible {
+    box-shadow: 0 0 0 2px hsl(var(--ring));
   }
 }
 
