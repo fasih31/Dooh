@@ -272,7 +272,7 @@ export function Finance() {
               <div className="mt-2 text-[13px] font-semibold">
                 Publisher Finance or ORKIVA Admin
               </div>
-              <p className="mt-3 text-[12px] leading-4 text-sidebar-foreground/55">
+              <p className="mt-3 text-[12px] leading-4 text-sidebar-foreground/72">
                 Only reconciled evidence in Ready state can release a settlement.
                 Pricing AI cannot cross a publisher floor.
               </p>

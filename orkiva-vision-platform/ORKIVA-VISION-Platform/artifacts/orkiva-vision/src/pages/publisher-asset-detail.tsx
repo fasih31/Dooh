@@ -167,7 +167,7 @@ export function PublisherAssetDetail() {
               >
                 <span className="text-[13px] font-semibold">{label}</span>
                 <span
-                  className={`text-[12px] ${passed ? "text-emerald-300": "text-sidebar-foreground/40"}`}
+                  className={`text-[12px] ${passed ? "text-emerald-300": "text-sidebar-foreground/72"}`}
                 >
                   {passed ? "passed" : "pending"}
                 </span>
@@ -175,7 +175,7 @@ export function PublisherAssetDetail() {
             ))}
           </div>
           <div className="mt-5 border-t border-sidebar-border pt-4">
-            <div className="text-[12px] text-sidebar-foreground/50">
+            <div className="text-[12px] text-sidebar-foreground/72">
               Projected revenue
             </div>
             <div className="mt-1 text-[22px] text-sidebar-primary">

@@ -28,6 +28,7 @@ import "@/site-pages.css";
 import "@/site-dark.css";
 import "@/site-rtl.css";
 import "@/site-fit.css";
+import "@/site-contrast.css";
 import { useSiteTheme } from "@/lib/site-theme";
 import { useWorkspace } from "@/lib/workspace-context";
 import { SITE_COUNTRY } from "@/lib/site-country";

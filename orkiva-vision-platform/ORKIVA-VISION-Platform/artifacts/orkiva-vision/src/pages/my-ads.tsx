@@ -302,7 +302,7 @@ function NeedsYou({ children, empty }: { children: ReactNode[]; empty: string })
     window.addEventListener('orkiva-show-needs-you', show);
     return () => window.removeEventListener('orkiva-show-needs-you', show);
   }, []);
-  return <section id="needs-you" tabIndex={-1} className="mx-auto w-full max-w-[680px] scroll-mt-20 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary/40" data-testid="needs-you">
+  return <section id="needs-you" tabIndex={-1} className="mx-auto w-full max-w-[680px] scroll-mt-20 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="needs-you">
     {items.length ? <>
       <Heading>{items.length === 1 ? t('1 thing needs you') : tf('{n} things need you', { n: items.length })}</Heading>
       <div className="divide-y divide-border">{items}</div>
@@ -331,7 +331,7 @@ function AskBox() {
   // A screen they picked while browsing before signing up: carry on booking it.
   useEffect(() => { try { if (localStorage.getItem('orkiva.screen')) navigate('/send-ad', { replace: true }); } catch { /* private mode */ } }, [navigate]);
   return <>
-    <form className="mt-7 flex items-end gap-2 rounded-[22px] border border-border bg-card p-2 ps-4 text-start shadow-[0_1px_2px_rgb(0_0_0/.03),0_8px_28px_-14px_rgb(0_0_0/.14)] transition focus-within:border-foreground/25" onSubmit={(e) => { e.preventDefault(); go(text); }} data-testid="home-ask">
+    <form className="mt-7 flex items-end gap-2 rounded-[22px] border border-input bg-card p-2 ps-4 text-start shadow-[0_1px_2px_rgb(0_0_0/.03),0_8px_28px_-14px_rgb(0_0_0/.14)] transition focus-within:border-ring focus-within:ring-2 focus-within:ring-ring" onSubmit={(e) => { e.preventDefault(); go(text); }} data-testid="home-ask">
       <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(text); } }}
         placeholder={t('What are you advertising, who for, and your budget?')} aria-label={t('What you want to advertise')} maxLength={2000}
         className="min-h-[52px] flex-1 resize-none bg-transparent py-2 text-[16px] leading-6 outline-none placeholder:text-muted-foreground" data-testid="input-home-ask" />

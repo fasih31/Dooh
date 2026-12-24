@@ -7,7 +7,7 @@
   --pg-text: #0f1222;
   --pg-strong: #0b0d1a;
   --pg-muted: #575e72;
-  --pg-border: #e3e6ef;
+  --pg-border: #d1d5df;
   --pg-on: 15, 18, 34;
   --pg-on-s: 15 18 34;
   --pg-violet: #6a4dff;
@@ -19,7 +19,7 @@
   --pg-paper: #fff;
   --pg-ink: #11192a;
   --pg-light-muted: #606a79;
-  --pg-light-border: #d8dbe1;
+  --pg-light-border: #ccd0d8;
   --pg-green: #0b846b;
   --pg-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 12px 32px -12px rgb(16 24 40 / 0.14);
   min-height: 100vh;

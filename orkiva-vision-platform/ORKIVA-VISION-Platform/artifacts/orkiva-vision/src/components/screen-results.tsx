@@ -119,7 +119,7 @@ export function CompactSkeleton() {
  * dialog in the middle on a computer. Escape, Back, the close button and a tap
  * outside close it.
  */
-export function DetailDialog({ open, onClose, title, children, testId }: { open: boolean; onClose: () => void; title: string; children: ReactNode; testId?: string }) {
+export function DetailDialog({ open, onClose, title, children, testId, foot }: { open: boolean; onClose: () => void; title: string; children: ReactNode; testId?: string; /** The main action, kept in view under the details. */ foot?: ReactNode }) {
   const panel = useRef<HTMLDivElement | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -165,6 +165,7 @@ export function DetailDialog({ open, onClose, title, children, testId }: { open:
               <button type="button" className="sf-icon-button" onClick={onClose} aria-label={t("Close")} data-autofocus data-testid="button-close-detail"><X size={18} /></button>
             </div>
             <div className="sf-panel-body">{children}</div>
+            {foot ? <div className="sf-panel-foot">{foot}</div> : null}
           </div>
         </div>,
         host,

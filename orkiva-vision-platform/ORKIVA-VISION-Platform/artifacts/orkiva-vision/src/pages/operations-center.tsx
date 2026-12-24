@@ -294,7 +294,7 @@ export function OperationsCenter() {
                     <div className="text-[13px] font-semibold">{item.subject}</div>
                     <State value={item.status} />
                   </div>
-                  <div className="mt-2 text-[12px] text-sidebar-foreground/45">
+                  <div className="mt-2 text-[12px] text-sidebar-foreground/72">
                     {item.kind} · {item.requiredRole} · {item.reason}
                   </div>
                 </div>

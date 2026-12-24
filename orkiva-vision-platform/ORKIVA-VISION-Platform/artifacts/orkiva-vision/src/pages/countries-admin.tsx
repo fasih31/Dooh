@@ -19,7 +19,7 @@ const card = 'rounded-xl border border-card-border bg-card p-4 sm:p-6';
 const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50';
 const primary = `${button} bg-primary text-primary-foreground hover:opacity-90`;
 const quiet = `${button} border border-border bg-card text-foreground hover:bg-muted`;
-const field = 'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2.5 text-[16px] outline-none focus:border-foreground/35 focus-visible:ring-2 focus-visible:ring-accent/25 sm:text-[14px]';
+const field = 'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2.5 text-[16px] outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:text-[14px]';
 const labelText = 'mb-1.5 block text-[13px] font-medium text-foreground/75';
 const help = 'mt-1.5 block text-[13px] leading-5 text-muted-foreground';
 const h2 = 'text-[18px] font-semibold tracking-[-.02em]';
@@ -518,7 +518,7 @@ function CityForm({ title, city, onSubmit, onCancel, testId }: { title: string; 
 function OnOff({ on, busy, onChange, testId, name }: { on: boolean; busy: boolean; onChange: (on: boolean) => void; testId: string; name: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={tf('{name} is on', { name })} disabled={busy} onClick={() => onChange(!on)} data-testid={testId}
     className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-1 text-[14px] font-medium disabled:opacity-50">
-    <span className={`relative inline-block h-6 w-11 rounded-full transition ${on ? 'bg-primary' : 'bg-muted-foreground/35'}`}>
+    <span className={`relative inline-block h-6 w-11 rounded-full transition ${on ? 'bg-primary' : 'bg-input'}`}>
       <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'start-[22px]' : 'start-0.5'}`} />
     </span>
     {on ? t('On') : t('Off')}

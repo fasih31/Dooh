@@ -203,7 +203,7 @@ function Library({
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 rounded-xl border border-card-border bg-card p-4 shadow-sm sm:flex-row sm:items-center">
-        <label className="flex flex-1 items-center gap-2 rounded-lg bg-secondary/55 px-3 py-2.5">
+        <label className="flex flex-1 items-center gap-2 rounded-lg border border-input bg-secondary/55 px-3 py-2.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring">
           <Search size={14} className="text-muted-foreground" aria-hidden />
           <input
             value={query}
@@ -531,7 +531,7 @@ function Generator({
                 key={label}
                 className="rounded-lg border border-sidebar-border bg-sidebar-accent/35 p-3"
               >
-                <div className="text-[12px] text-sidebar-foreground/40">
+                <div className="text-[12px] text-sidebar-foreground/72">
                   {t(label)}
                 </div>
                 <div className="mt-1 text-[12px] font-semibold">

@@ -60,7 +60,7 @@ function Pill({ tone, children }: { tone: 'good' | 'bad' | 'wait' | 'plain'; chi
 
 function Switch({ on, onChange, disabled, name }: { on: boolean; onChange: (next: boolean) => void; disabled?: boolean; name: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={name} disabled={disabled} onClick={() => onChange(!on)}
-    className={`touch-switch flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition disabled:cursor-not-allowed disabled:opacity-50 ${on ? 'justify-end bg-primary' : 'justify-start bg-muted-foreground/30'}`}>
+    className={`touch-switch flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition disabled:cursor-not-allowed disabled:opacity-50 ${on ? 'justify-end bg-primary' : 'justify-start bg-input'}`}>
     <span className="h-5 w-5 rounded-full bg-background shadow-sm" />
   </button>;
 }

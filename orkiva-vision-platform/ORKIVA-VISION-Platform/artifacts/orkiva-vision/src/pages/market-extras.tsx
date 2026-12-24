@@ -267,7 +267,7 @@ export function SwapSuggestions({ screens, from, to, dailyHours, problem, onDate
   return <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3 sm:p-4" data-testid="swaps">
     {found.dates.length > 0 && <div>
       <b className="text-[15px]">{t('These dates work for every screen')}</b>
-      <div className="mt-2 flex flex-wrap gap-2">{found.dates.map((date) => <button key={date.validFrom} type="button" className="flex min-h-11 min-w-0 flex-col items-start rounded-lg border border-border bg-card px-3 py-2 text-start text-[14px] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30" onClick={() => onDates(date.validFrom, date.validTo)} data-testid={`swap-date-${date.shiftDays}`}>
+      <div className="mt-2 flex flex-wrap gap-2">{found.dates.map((date) => <button key={date.validFrom} type="button" className="flex min-h-11 min-w-0 flex-col items-start rounded-lg border border-border bg-card px-3 py-2 text-start text-[14px] hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onDates(date.validFrom, date.validTo)} data-testid={`swap-date-${date.shiftDays}`}>
         <span className="font-semibold">{rangeWords(date.validFrom, date.validTo)}</span>
         <span className="text-[13px] font-normal text-muted-foreground">{tf(date.shiftDays > 0 ? '{days} later · {amount} in all' : '{days} earlier · {amount} in all', { days: Math.abs(date.shiftDays) === 1 ? t('1 day') : tf('{n} days', { n: Math.abs(date.shiftDays) }), amount: aed(date.totalAed, date.currency) })}</span>
       </button>)}</div>

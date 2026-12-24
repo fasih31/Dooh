@@ -1714,5 +1714,12 @@
  "{w} m x {h} m": "{w} م × {h} م",
  "{free} of {total} ad slots free": "{free} من {total} فترات إعلانية متاحة",
  "Ad slots free": "فترات إعلانية متاحة",
- "Orkiva Vision home": "الصفحة الرئيسية لـ Orkiva Vision"
+ "Orkiva Vision home": "الصفحة الرئيسية لـ Orkiva Vision",
+ "Screen": "الشاشة",
+ "Ad slots free today": "فترات إعلانية متاحة اليوم",
+ "Creating an account is free.": "إنشاء الحساب مجاني.",
+ "When it's free": "متى تكون متاحة",
+ "Free on every day you picked.": "متاحة في كل يوم اخترته.",
+ "Shows your poster all day, for at least {days}.": "تعرض ملصقك طوال اليوم، لمدة {days} على الأقل.",
+ "Pick dates in the filters to check your days.": "اختر التواريخ من عوامل التصفية لتتحقق من أيامك."
 }
