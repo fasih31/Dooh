@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, X } from 'lucide-react';
 import { Link } from 'wouter';
 import { aed, audiencePackages, bookableScreens, freeDays, marketMap, NEARBY, views, type MapScreen } from '@/lib/market-client';
-import { BrandScreenSheet } from '@/pages/screen-details';
+import { BrandScreenSheet, isOfflineScreen, OfflineFootNote } from '@/pages/screen-details';
 import { Loading, Page, Problem, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
 import { placeList, placeName } from '@/lib/place-names';
@@ -167,12 +167,14 @@ export function MarketMapPage() {
     </div>}
     {data.data && all.length === 0 && list}
     <DetailDialog open={Boolean(detail)} onClose={() => setDetailId('')} title={detail ? placeName(detail.name, detail.nameAr) : ''} testId="screen-detail"
-      foot={detail ? <div className="ssh-foot">
+      foot={detail ? <div className="ssh-foot-wrap">
+        {brand && detail.bookable && isOfflineScreen(detail) && <OfflineFootNote />}
+        <div className="ssh-foot">
         <button type="button" className={brand && detail.bookable ? 'sf-quiet is-icon' : 'sf-quiet'} onClick={() => { setDetailId(''); setSelectedId(detail.id); if (!split) setMode('map'); }}
           aria-label={t('Show on the map')} data-testid="button-detail-map"><MapPin size={18} aria-hidden />{brand && detail.bookable ? null : <span className="ms-1.5">{t('Show on the map')}</span>}</button>
         {brand && detail.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(detail.id)}`} className="sf-primary" data-testid={`detail-book-${detail.id}`}>{t('Book this screen')}</Link>}
         {detail.mine && <Link href="/listings" className={brand ? 'sf-quiet' : 'sf-primary'}>{t('Edit price and slots')}</Link>}
-      </div> : undefined}>
+      </div></div> : undefined}>
       {detail && <BrandScreenSheet screen={{ ...detail, ...(media2.get(detail.id) ?? {}) }} all={all} showPrice={brand} showFreeDays={brand && detail.bookable}
         dates={brand && filters.from && filters.to ? { from: filters.from, to: filters.to, kind: 'day' } : null} />}
     </DetailDialog>

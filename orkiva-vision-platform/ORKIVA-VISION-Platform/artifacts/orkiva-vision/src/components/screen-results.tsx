@@ -18,8 +18,9 @@ export function useSplit(min = 1024) {
 /**
  * The results under the filter bar. On a computer the list sits on the left and
  * the map on the right, the map staying in view while the list scrolls. On a
- * phone or tablet the list comes first, with a floating Map button that stays in
- * reach (and a List button on the map) while the results are on screen.
+ * phone or tablet the list comes first, with a Map button (a List button on the
+ * map) at the end of the sticky filter bar, so it stays in reach without covering
+ * the cards; it floats at the bottom only on a page without a filter bar.
  */
 export function ScreenResults({ list, map, mode, onMode, floatBottom = 20, below = 0, testId, empty = false }: {
   list: ReactNode; map: ReactNode; mode: "list" | "map"; onMode: (mode: "list" | "map") => void; floatBottom?: number;
@@ -48,6 +49,14 @@ export function ScreenResults({ list, map, mode, onMode, floatBottom = 20, below
     return () => window.removeEventListener("scroll", check);
   }, [moved]);
   const showMap = (split || mode === "map") && !empty;
+  // The filter bar above keeps a slot for the Map / List switch, so on a phone it never floats over the cards' text.
+  // Without a filter bar on the page, the switch floats at the bottom as before.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    let node: HTMLElement | null = root.current?.parentElement ?? null;
+    while (node && !node.querySelector("[data-sf-toggle-slot]")) node = node.parentElement;
+    setSlot(node?.querySelector<HTMLElement>("[data-sf-toggle-slot]") ?? null);
+  }, []);
   // The floating button lives at the end of the page, so no moving parent can carry it away from the screen's bottom edge.
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => { setHost((root.current?.closest(".pg-site") as HTMLElement | null) ?? document.body); }, []);
@@ -71,10 +80,17 @@ export function ScreenResults({ list, map, mode, onMode, floatBottom = 20, below
     });
   };
   return (
-    <div ref={root} className={`sfl${split && !empty ? " is-split" : mode === "map" && !empty ? " is-phone-map" : ""}`} style={{ ["--sf-below" as string]: `${below}px` }} data-testid={testId}>
+    <div ref={root} className={`sfl${split && !empty ? " is-split" : mode === "map" && !empty ? " is-phone-map" : ""}${slot ? " is-docked" : ""}`} style={{ ["--sf-below" as string]: `${below}px` }} data-testid={testId}>
       {(split || mode === "list" || empty) && <div className="sfl-col">{list}</div>}
       {showMap && <div className="sfl-map" data-testid={testId ? `${testId}-map` : undefined}>{map}</div>}
-      {!split && !empty && inView && (moved || mode === "map") && host && createPortal(
+      {!split && !empty && slot && createPortal(
+        <button type="button" className="sfl-toggle" onClick={() => switchTo(mode === "list" ? "map" : "list")}
+          data-testid={mode === "list" ? "button-show-map" : "button-show-list"}>
+          {mode === "list" ? <><MapIcon size={18} aria-hidden /> {t("Map")}</> : <><List size={18} aria-hidden /> {t("List")}</>}
+        </button>,
+        slot,
+      )}
+      {!split && !empty && !slot && inView && (moved || mode === "map") && host && createPortal(
         <button type="button" className="sfl-float" style={{ bottom: `calc(${floatBottom}px + env(safe-area-inset-bottom))`, ...(centre ? { ["--sf-float-x" as string]: `${centre}px` } : {}) }} onClick={() => switchTo(mode === "list" ? "map" : "list")}
           data-testid={mode === "list" ? "button-show-map" : "button-show-list"}>
           {mode === "list" ? <><MapIcon size={18} aria-hidden /> {t("Map")}</> : <><List size={18} aria-hidden /> {t("List")}</>}

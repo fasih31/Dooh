@@ -128,7 +128,7 @@ export async function commissionFor(session: SessionClaims) {
   const settings = await commissionSettings();
   const space = spaceOf(session);
   // While ORKIVA Verification reviews, new invoices carry no government share (see commerce.ts confirmBooking).
-  if (space === "team") return { ...settings, governmentShareCharged: (await approvalMode()) === "government" };
+  if (space === "team") return { ...settings, governmentShareCharged: (await approvalMode()) === "government", canChange: canSetCommission(session) };
   if (space === "owners") {
     const deal = settings.deals.find((row) => row.kind === "owner" && row.organizationId === session.organizationId);
     return { ownerPercent: deal?.percent ?? settings.ownerPercent, ownDeal: Boolean(deal) };
@@ -157,10 +157,15 @@ async function save(session: SessionClaims, next: CommissionSettings, action: st
   return record.data;
 }
 
+/** Who may change the rates and company deals; the team's view carries it as canChange so the web shows the controls or a read-only view. */
+export function canSetCommission(session: Pick<SessionClaims, "role" | "organizationId">): boolean {
+  return spaceOf(session) === "team" && canConfirmFinancial(session);
+}
+
 function teamOnly(session: SessionClaims) {
   if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team sets commission rates");
   // Rates are money: a Super Admin or an ORKIVA finance administrator sets them, not every team member.
-  if (!canConfirmFinancial(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA Super Admin or finance administrator sets commission rates");
+  if (!canSetCommission(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA Super Admin or finance administrator sets commission rates");
 }
 
 /** The team changes the standard rates. New bookings use them; existing bills keep theirs. */

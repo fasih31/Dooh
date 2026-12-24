@@ -35,6 +35,22 @@ function loadTrack(): Promise<Map<string, string>> {
   return trackLines;
 }
 
+/**
+ * "Offline" means the screen's player hasn't checked in during the last 90 seconds (ONLINE_WINDOW_MS on the server).
+ * The platform still takes bookings for it (bookable ignores it); the ad plays on the booked dates once the player is
+ * back and has fetched it. Days with no plays are not taken off by themselves: the brand asks for a refund under
+ * Bills, and the ORKIVA team checks the play records (refund-check.ts suggests dark days back in full).
+ * Printed billboards have no player, so they are never called offline.
+ */
+export function isOfflineScreen(screen: Pick<SheetScreen, 'online' | 'details'>): boolean {
+  return screen.online === false && !isPrinted(screen.details);
+}
+
+/** The short line above Book or Pick for an offline screen. */
+export function OfflineFootNote() {
+  return <p className="ssh-foot-note" data-testid="detail-offline-note"><Radio size={16} aria-hidden />{t('Player offline now. Your ad plays once it reconnects.')}</p>;
+}
+
 const permitText: Record<string, string> = { expired: 'Permit expired', missing: 'Permit missing', unchecked: 'Permit unchecked', refused: 'Permit refused' };
 
 export function BrandScreenSheet({ screen, all, dates, showPrice, showFreeDays }: {
@@ -68,7 +84,8 @@ export function BrandScreenSheet({ screen, all, dates, showPrice, showFreeDays }
   const permitOk = (s.permitStatus ?? 'valid') === 'valid';
   const chips: SheetChip[] = [
     permitOk ? { icon: ShieldCheck, text: t('Permit checked'), tone: 'good', testId: 'sheet-permit' } : { icon: ShieldAlert, text: t(permitText[s.permitStatus ?? ''] ?? 'Permit problem'), tone: 'bad', testId: 'sheet-permit' },
-    ...(s.online === undefined ? [] : [s.online ? { icon: Radio, text: t('Online now'), tone: 'good' as const } : { icon: Radio, text: t('Offline'), tone: 'warn' as const }]),
+    // A printed billboard has no player, so it is neither online nor offline.
+    ...(s.online === undefined || printed ? [] : [s.online ? { icon: Radio, text: t('Online now'), tone: 'good' as const } : { icon: Radio, text: t('Offline'), tone: 'warn' as const, testId: 'sheet-offline' }]),
     ...(s.paused ? [{ text: t('Not taking bookings'), tone: 'warn' as const }] : []),
     { icon: printed ? ImageIcon : MonitorUp, text: t(printed ? 'Printed billboard' : 'Digital screen') },
   ];
@@ -131,7 +148,10 @@ export function BrandScreenSheet({ screen, all, dates, showPrice, showFreeDays }
     media={<ScreenMediaView photos={s.photos ?? (s.photo ? [s.photo] : [])} videoUrl={s.videoUrl} name={name}
       fallback={s.photo ? <img src={apiUrl(s.photo)} alt="" /> : <ScreenScene id={s.id} venue={s.venue} resolution={d?.resolution} orientation={d?.orientation ?? undefined} label={tf('Preview of {name}', { name })} />} />}
     place={placeList([placeName(s.area, s.areaAr), t(s.venue)])} address={place || undefined}
-    chips={chips} facts={facts} price={priceBlock} sections={sections} />;
+    chips={chips} facts={facts} price={priceBlock} sections={sections}
+    notice={isOfflineScreen(s) ? (showPrice && permitOk && !s.paused
+      ? t("This screen's player isn't connected right now. You can still book it, and your ad plays on your dates once the player is back online. If days pass without plays, you can ask for a refund for them under Bills. The ORKIVA team checks the screen's play records.")
+      : t("This screen's player isn't connected right now.")) : undefined} />;
 }
 
 /** The booking form's local date and time, as the day it falls on. */

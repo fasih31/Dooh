@@ -10,7 +10,7 @@ import { GovernanceError } from "../governance/service";
 import { spaceOf } from "../marketplace/spaces";
 import { audiencePackages } from "../marketplace/packages";
 import { planCampaign } from "../marketplace/planner";
-import { createPartner, listPartners, revokePartner } from "../marketplace/partners";
+import { canCreatePartners, createPartner, listPartners, revokePartner } from "../marketplace/partners";
 import { exposureCsv, exposureLog, listStudies, requestStudy, updateStudy } from "../marketplace/measurement";
 import { bookableScreens, cancelSubmission, decideSubmission, listSubmissions, repeatAd, sendChanges, submitAd, uploadAdVersion, type SubmissionStatus } from "../marketplace/submissions";
 import { endAlert, issueAlert, listAlertsFor } from "../marketplace/alerts";
@@ -126,7 +126,7 @@ router.get("/market/me", handle(async (_req, _res, session) => ({ space: spaceOf
 
 // Send an ad, and the regulator's queue
 router.get("/market/screens", handle(async (req) => ({ screens: await bookableScreens(typeof req.query.q === "string" ? req.query.q : undefined) })));
-router.get("/market/partners", handle(async (_req, _res, session) => ({ partners: await listPartners(session) })));
+router.get("/market/partners", handle(async (_req, _res, session) => ({ partners: await listPartners(session), canCreate: canCreatePartners(session) })));
 router.post("/market/partners", handle(async (req, _res, session) => createPartner(session, body(req)), 201));
 router.post("/market/partners/:id/revoke", handle(async (req, _res, session) => ({ partner: await revokePartner(session, String(req.params.id)) })));
 router.get("/market/submissions/:id/exposure", handle(async (req, res, session) => {

@@ -48,11 +48,16 @@ export async function listPartners(session: SessionClaims) {
   return (await recordStore().list<Partner>("partner", { limit: 200 })).map(view);
 }
 
+/** Who may issue a partner key (any team member may still revoke one); the partner list carries it as canCreate for the web. */
+export function canCreatePartners(session: Pick<SessionClaims, "role" | "organizationId">): boolean {
+  return spaceOf(session) === "team" && isOrkivaAdministrator(session);
+}
+
 /** Makes a partner and returns its key once. Only a hash of the key is kept. */
 export async function createPartner(session: SessionClaims, input: Record<string, unknown>) {
   teamOnly(session);
   // A partner key can book screens and send ads, so only a Super Admin issues one. Any team member may still revoke one.
-  if (!isOrkivaAdministrator(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA Super Admin creates partner keys");
+  if (!canCreatePartners(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA Super Admin creates partner keys");
   const name = clean(input.name, 80);
   const contactEmail = clean(input.contactEmail, 254).toLowerCase();
   if (name.length < 2) throw new GovernanceError(422, "PARTNER_NAME", "Give the partner's name");

@@ -158,6 +158,26 @@ for (const row of rows) {
   });
 }
 
+// The web shows these team settings read-only to anyone the server would refuse; it reads the flag from the
+// same read, so each flag must match the write rule above for every team role.
+const flags = [
+  { why: "which office reviews which country", read: "/api/market/regulators", flag: "canChange", allow: ["superAdmin"] },
+  { why: "commission rates", read: "/api/market/commission", flag: "canChange", allow: ["finance", "superAdmin"] },
+  { why: "switching company checks off", read: "/api/market/company-checks", flag: "canChangeSettings", allow: ["superAdmin"] },
+  { why: "a new partner API key", read: "/api/market/partners", flag: "canCreate", allow: ["superAdmin"] },
+] as const;
+for (const row of flags) {
+  test(`the ${row.flag} flag on ${row.read} matches who may change ${row.why}`, async () => {
+    const writeRow = rows.find((r) => r.why === row.why)!;
+    assert.deepEqual([...writeRow.allow].sort(), [...row.allow].sort(), "the flag and the write rule list the same roles");
+    for (const role of ["support", "finance", "superAdmin"] as const) {
+      const answer = await send(role, "GET", row.read);
+      assert.equal(answer.status, 200, `${role} reads ${row.read}`);
+      assert.equal(JSON.parse(answer.text)[row.flag], (row.allow as readonly string[]).includes(role), `${role} ${row.flag}`);
+    }
+  });
+}
+
 test("a stranger can't make the API read a large upload: the sign-in is checked before the body", async () => {
   // Bodies just over each limit: read first, they would be refused as too large (413); unread, as signed out (401).
   const over = (megabytes: number) => JSON.stringify({ title: "x", dataUrl: `data:image/png;base64,${"A".repeat(megabytes * 1024 * 1024 + 1024)}` });

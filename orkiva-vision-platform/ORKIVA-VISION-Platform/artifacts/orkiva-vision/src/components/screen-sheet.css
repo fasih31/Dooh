@@ -55,8 +55,17 @@
 .ssh-list li { display: flex; align-items: flex-start; gap: 8px; }
 .ssh-list svg { flex: none; margin-top: 3px; color: var(--sf-muted); }
 .ssh-section details { border-radius: 12px; }
+/* A line under the chips explaining one of them, such as what Offline means for a booking. */
+.ssh-notice { margin: 0; padding: 10px 12px; border: 1px solid #f0c674; border-radius: 12px; background: #fff8e6; color: #5c3200; font-size: 14px; line-height: 1.5; }
+.dark .ssh-notice, .pg-site.is-dark .ssh-notice { border-color: #7a5612; background: #2a1f08; color: #f8dfa6; }
+.pg-site:not(.is-dark) .ssh-notice { border-color: #f0c674; background: #fff8e6; color: #5c3200; }
 /* The main action stays in view at the foot of the sheet. */
 .ssh-foot { display: flex; align-items: center; gap: 10px; width: 100%; }
+/* A short line just above the main action, when something about the screen changes what booking means. */
+.ssh-foot-wrap { display: grid; gap: 8px; width: 100%; min-width: 0; }
+.ssh-foot-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--sf-ink); font-size: 14px; line-height: 1.4; }
+.ssh-foot-note svg { flex: none; margin-top: 2px; color: #b45309; }
+.dark .ssh-foot-note svg, .pg-site.is-dark .ssh-foot-note svg { color: #f8cf74; }
 .ssh-foot .sf-primary { flex: 1; gap: 8px; text-decoration: none; }
 .ssh-foot .sf-quiet { text-decoration: none; }
 .ssh-foot .sf-quiet.is-icon { width: 48px; flex: none; padding: 0; }

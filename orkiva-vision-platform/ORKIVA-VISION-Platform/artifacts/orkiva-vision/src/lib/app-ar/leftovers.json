@@ -1,0 +1,11 @@
+{
+  "No office yet.": "لا توجد جهة بعد.",
+  "Reviews: {countries}": "تراجع: {countries}",
+  "No partners yet.": "لا يوجد شركاء بعد.",
+  "Only a Super Admin can add a partner. Any team member can turn off a key.": "لا يضيف شريكًا إلا المسؤول الأعلى. ويمكن لأي عضو في الفريق إيقاف أي مفتاح.",
+  "Only a Super Admin or a finance admin can change these rates.": "لا يغيّر هذه النسب إلا المسؤول الأعلى أو مسؤول المالية.",
+  "Asking for changes keeps the booking and dates, and the fixed ad comes back here.": "طلب التعديلات يُبقي الحجز والتواريخ، ويعود الإعلان المعدّل إلى هنا.",
+  "Player offline now. Your ad plays once it reconnects.": "المشغّل غير متصل الآن. يُعرض إعلانك عندما يعود للاتصال.",
+  "This screen's player isn't connected right now. You can still book it, and your ad plays on your dates once the player is back online. If days pass without plays, you can ask for a refund for them under Bills. The ORKIVA team checks the screen's play records.": "مشغّل هذه الشاشة غير متصل الآن. ما زال بإمكانك حجزها، ويُعرض إعلانك في تواريخك عندما يعود المشغّل للاتصال. إذا مرّت أيام بلا عرض، يمكنك طلب استرداد مبلغها من صفحة الفواتير. يراجع فريق ORKIVA سجلات العرض لهذه الشاشة.",
+  "This screen's player isn't connected right now.": "مشغّل هذه الشاشة غير متصل الآن."
+}
