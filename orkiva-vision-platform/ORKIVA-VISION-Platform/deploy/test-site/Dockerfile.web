@@ -30,5 +30,8 @@ COPY --from=build /src/artifacts/orkiva-vision/dist/public /usr/share/nginx/html
 # and SITE_INDEXABLE=true. See 45-analytics.sh. Before setting GA_MEASUREMENT_ID, in GA4 > Admin > Data streams >
 # the stream > Enhanced measurement > Page views > Show advanced settings, turn off "Page changes based on browser
 # history events".
-ENV API_UPSTREAM="" API_HOST="" NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|API_HOST|PORT)$" PORT=10000
+# ORKIVA_EDGE_SECRET (empty by default) is sent to the API as the X-Orkiva-Edge header, so the API can refuse anything
+# that didn't come through this website. Set the same long random value here first, then on the API; to switch it off,
+# remove it from the API first, then here. It is read when the container starts, never at build time.
+ENV API_UPSTREAM="" API_HOST="" ORKIVA_EDGE_SECRET="" NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|API_HOST|PORT|ORKIVA_EDGE_SECRET)$" PORT=10000
 EXPOSE 10000

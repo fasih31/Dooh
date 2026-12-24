@@ -5,7 +5,10 @@
 set -eu
 WEB_PORT="${PORT:-10000}"
 export API_UPSTREAM="http://127.0.0.1:${API_PORT:-5000}" API_HOST="127.0.0.1" PORT="$WEB_PORT"
-envsubst '${API_UPSTREAM} ${API_HOST} ${PORT}' < /app/nginx.conf.template > /etc/nginx/conf.d/default.conf
+# The API here listens only inside the container, so the website-only header isn't needed: it stays empty (nginx then
+# sends no header) unless ORKIVA_EDGE_SECRET is set on this service, which the API in the same container then reads too.
+export ORKIVA_EDGE_SECRET="${ORKIVA_EDGE_SECRET:-}"
+envsubst '${API_UPSTREAM} ${API_HOST} ${PORT} ${ORKIVA_EDGE_SECRET}' < /app/nginx.conf.template > /etc/nginx/conf.d/default.conf
 # The demo is open to anyone with the link and stays out of search engines.
 sed -i 's/^\(\s*\)auth_basic .*;/\1auth_basic off;/; /auth_basic_user_file/d' /etc/nginx/conf.d/default.conf
 # The test-site template clears Authorization so its site password never reaches the API. Here there is

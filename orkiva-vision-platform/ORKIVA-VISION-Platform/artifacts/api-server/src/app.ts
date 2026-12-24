@@ -17,6 +17,7 @@ import {
 } from "./security/middleware";
 import { validateSecurityConfiguration } from "./security/config";
 import { browserGuard, crawlerGuard } from "./security/bot-guard";
+import { edgeGuard } from "./security/edge-guard";
 import { getSessionClaims, requireSession, resolveRequestSession } from "./auth/session";
 import { AD_FILE_TOO_BIG, setRegulatorCountryLookup } from "./governance/service";
 import { regulatorCountries } from "./marketplace/regulators";
@@ -91,6 +92,10 @@ app.use(
     },
   }),
 );
+// Website-only access: with ORKIVA_EDGE_SECRET set, only requests forwarded by the website's nginx (which adds
+// the X-Orkiva-Edge header) get through; direct calls to the API's own address are refused. Off when unset.
+// See src/security/edge-guard.ts.
+app.use(edgeGuard());
 app.use(
   cors({
     origin(origin, callback) {

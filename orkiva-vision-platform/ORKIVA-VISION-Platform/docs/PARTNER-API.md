@@ -4,6 +4,11 @@ For exchanges and DSPs that buy ORKIVA screens by machine. The ORKIVA team
 adds a partner on the admin page and gives them a key once. Only a hash of the
 key is stored; turning the key off on the admin page stops it at once.
 
+Send every call to the website's own address, for example
+`https://<website address>/api/partner/inventory`. Where the server answers only
+requests that come through the website (website-only access, `ORKIVA_EDGE_SECRET`),
+calls to the server's own address get `403 Not available`.
+
 Every call sends:
 
 ```

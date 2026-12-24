@@ -55,6 +55,8 @@ async function call(token, method, path, body, { quiet = false } = {}) {
   for (let attempt = 0, waited = 0; waited < 20 * 60_000; attempt++) {
     const headers = { "content-type": "application/json", origin: ORIGIN, "idempotency-key": `seed-${randomUUID()}` };
     if (token) headers.authorization = `Bearer ${token}`;
+    // A server with website-only access on (ORKIVA_EDGE_SECRET) needs the website's header.
+    if (env.ORKIVA_EDGE_SECRET?.trim()) headers["x-orkiva-edge"] = env.ORKIVA_EDGE_SECRET.trim();
     const response = await fetch(API + path, { method, headers, body: method === "GET" ? undefined : JSON.stringify(body ?? {}) });
     let json = null;
     try { json = await response.json(); } catch { /* empty body */ }
