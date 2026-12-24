@@ -18,6 +18,8 @@ import { ApprovalMeter } from '@/components/approval-meter';
 import { WhatChanged } from '@/components/what-changed';
 import { AiLearned } from '@/components/ai-learned';
 import { GetHelpLink } from '@/components/get-help';
+import { canGetPlayerKey, PlayerKeyButton } from '@/components/player-key';
+import { useWorkspace } from '@/lib/workspace-context';
 import { NoResults, ScreenFilters, useScreenFilters } from '@/components/screen-filters';
 import { CompactSkeleton } from '@/components/screen-results';
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from '@/lib/screen-filters';
@@ -1188,6 +1190,7 @@ export function PricingAiPage() {
 
 export function ScreenHealthPage() {
   const health = useLoad<Health>(() => screenHealth());
+  const keys = canGetPlayerKey(useWorkspace().session);
   useEffect(() => { const timer = window.setInterval(() => void health.refresh(), 30_000); return () => window.clearInterval(timer); }, [health.refresh]);
   const tone = { good: 'text-emerald-500', attention: 'text-amber-500', problem: 'text-destructive' } as const;
   const word = { good: 'Fine', attention: 'Needs a look', problem: 'Fix now' } as const;
@@ -1203,7 +1206,7 @@ export function ScreenHealthPage() {
       <Summary written={health.data} />
       {/* The fix for a screen that never connected or went offline is on the screen itself: say how, once, with the way there. */}
       {health.data.screens.some((s) => s.reasons.some((r) => r.code === 'never_connected' || r.code === 'offline')) && <section className={`${card} flex flex-wrap items-center justify-between gap-3`} data-testid="connect-help">
-        <p className="min-w-0 flex-1 basis-[240px] text-[14px]"><b>{t('To connect a screen')}</b> <span className="text-muted-foreground">{t('open the player page in the browser on the screen itself, then enter that screen\'s player key.')}</span></p>
+        <p className="min-w-0 flex-1 basis-[240px] text-[14px]"><b>{t('To connect a screen')}</b> <span className="text-muted-foreground">{t('open the player page in the browser on the screen itself, then enter that screen\'s player key.')}</span>{keys && <span className="text-muted-foreground"> {t('Lost the key? Get a new one on the screen below.')}</span>}</p>
         <Link href="/screen-player" className={quiet}>{t('Open the player page')}</Link>
       </section>}
       <section className={card}><div className="divide-y divide-border">{health.data.screens.map((s) => <div key={s.id} className="py-3 text-[14px]">
@@ -1211,6 +1214,8 @@ export function ScreenHealthPage() {
         <div className="flex items-start justify-between gap-3"><b className="min-w-0 break-words">{placeName(s.name, s.nameAr)}</b><span className={`shrink-0 font-semibold ${tone[s.state]}`}>{t(word[s.state])}</span></div>
         <div className="mt-0.5 text-muted-foreground">{s.format === 'printed' ? <>{placeName(s.area, s.areaAr)} · {t('printed billboard')} · <Link href="/print-jobs" className="font-semibold text-primary">{t('print jobs')}</Link></> : `${placeName(s.area, s.areaAr)} · ${s.lastSeenAt ? tf('{n} plays this week · seen {date}', { n: s.playsThisWeek, date: when(s.lastSeenAt) }) : t('never connected yet')}`}</div>
         {s.reasons.map((r) => <div key={r.code} className="mt-1.5 flex gap-2 text-muted-foreground"><AlertTriangle size={13} className={`mt-0.5 shrink-0 ${r.level === 'problem' ? 'text-destructive' : 'text-amber-500'}`} /><span>{r.text} <span className="text-foreground">{r.fix}</span></span></div>)}
+        {/* A screen that never connected or went offline may have lost its key: a new one is a tap away. */}
+        {keys && s.format !== 'printed' && s.reasons.some((r) => r.code === 'never_connected' || r.code === 'offline') && <div className="mt-2"><PlayerKeyButton screenId={s.id} screenName={placeName(s.name, s.nameAr)} /></div>}
       </div>)}</div></section>
     </>}
   </Page>;

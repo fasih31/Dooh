@@ -4,7 +4,9 @@ export type ScreenEvent =
   | { type: "pull"; tid: string; reason: string; at: string }
   | { type: "manifest"; at: string }
   | { type: "alert"; aid: string; token: string; at: string }
-  | { type: "alert-end"; aid: string; at: string };
+  | { type: "alert-end"; aid: string; at: string }
+  /** The owner got a new player key: a connection made with the old key is closed. */
+  | { type: "key-replaced"; at: string };
 
 type Listener = (event: ScreenEvent) => void;
 

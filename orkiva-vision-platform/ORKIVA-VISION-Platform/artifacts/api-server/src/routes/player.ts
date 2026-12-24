@@ -121,6 +121,9 @@ router.get("/events", device, (req, res) => {
   res.write(`event: hello\ndata: ${JSON.stringify({ screenId: current.id, at: new Date().toISOString() })}\n\n`);
   const unsubscribe = subscribeScreen(current.id, (event) => {
     res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+    // A new player key was issued: this connection was opened with the old one, so it ends here.
+    // The player's next request with the old key is refused.
+    if (event.type === "key-replaced") res.end();
   });
   const ping = setInterval(() => res.write(`: ping\n\n`), 25_000);
   req.on("close", () => {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
-  aed, availability, BULK_TEMPLATE, bulkScreens, closeDays, decideRefund, listRefunds, openDays, refundCheck, refundEstimate, refundReasonWords, requestRefund, saveBlob, screenCalendar, swapsFor,
+  aed, availability, BULK_TEMPLATE, bulkScreens, closeDays, decideRefund, listRefunds, openDays, refundCheck, refundEstimate, refundReasonWords, requestRefund, saveBlob, screenCalendar, shortInvoiceId, swapsFor,
   type BulkResult, type BulkUpload as BulkFile, type FreeDay, type RefundCheck, type Swaps, type InvoiceRow, type RefundEstimate, type RefundReason, type RefundRequest, type ScreenCalendar, type Stored,
 } from '@/lib/market-client';
 import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
@@ -406,7 +406,7 @@ function RefundDecision({ request, onDone }: { request: Stored<RefundRequest>; o
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
   };
   return <li className="border-t border-border py-3 text-[14px]" data-testid={`refund-decide-${request.id}`}>
-    <div className="flex flex-wrap items-baseline justify-between gap-2"><b className="min-w-0 break-words">{request.data.brandName} · {request.data.title}</b><span className="text-muted-foreground">{request.data.invoiceNumber ?? request.data.invoiceId}</span></div>
+    <div className="flex flex-wrap items-baseline justify-between gap-2"><b className="min-w-0 break-words">{request.data.brandName} · {request.data.title}</b><span className="text-muted-foreground">{tf('Invoice {number}', { number: request.data.invoiceNumber || shortInvoiceId(request.data.invoiceId) })}</span></div>
     <div className="text-muted-foreground">{t(refundReasonWords[request.data.reason])}{request.data.reason === 'cancel' ? `, ${request.data.beforeStart ? t('before the ad starts') : t('while it runs')}` : ''} · {tf('asked by {name}', { name: request.data.requestedBy })}</div>
     {request.data.note && <p className="mt-1 break-words">“{request.data.note}”</p>}
     <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[160px_1fr]">

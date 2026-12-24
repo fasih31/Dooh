@@ -22,6 +22,7 @@ import {
   verifyWholeLedger,
 } from "../governance/service";
 import { permitFileFor, permitsToCheck, readPermitDetails } from "../governance/permits";
+import { replacePlayerKey } from "../governance/player-key";
 import { canReview, refuseDisabledReviewer } from "../marketplace/approval-authority";
 import { recordStore } from "../marketplace/records";
 import { countryOr } from "../marketplace/countries";
@@ -103,6 +104,23 @@ router.post("/governance/screens/:id/permit-review", async (req, res) => {
   const session = requireSession(req, res);
   if (!session) return;
   try { res.json(await reviewPermit(session, String(req.params.id), body(req))); } catch (error) { fail(res, error); }
+});
+
+/**
+ * A new player key for a screen whose key was lost. The old key stops working at once, the new one
+ * is answered this once, and the password is asked again first. The owner's administrators or the
+ * ORKIVA administrators only (replacePlayerKey checks); a few times an hour per screen.
+ */
+router.post("/governance/screens/:id/player-key", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    res.json(await replacePlayerKey(session, String(req.params.id), body(req)));
+  } catch (error) {
+    if (error instanceof GovernanceError && error.status === 429) res.setHeader("Retry-After", error.message.includes("15 minutes") ? "900" : "3600");
+    fail(res, error);
+  }
 });
 
 /** Reads a permit document the owner picked and suggests its number and expiry. Nothing is saved. */

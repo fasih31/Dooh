@@ -88,6 +88,8 @@ export interface GovernanceStore {
   getScreen(id: string): Promise<ScreenRecord | null>;
   listScreens(): Promise<ScreenRecord[]>;
   touchScreen(id: string, at: string, report: ScreenRecord["lastReport"]): Promise<void>;
+  /** A new player key: only its hash is kept, and the old key stops working at once. */
+  setDeviceSecret(id: string, deviceSecretHash: string): Promise<void>;
   /** A new permit number and expiry; the check starts again. */
   setPermit(id: string, permitRef: string | null, permitExpiresOn: string | null): Promise<void>;
   reviewPermit(id: string, review: PermitReview): Promise<void>;
@@ -113,6 +115,8 @@ export interface GovernanceStore {
   listLedger(filter: { screenId?: string; tid?: string; afterSeq?: number; limit: number; order: "asc" | "desc" }): Promise<LedgerEntry[]>;
   recordAction(action: GovernanceAction): Promise<void>;
   listActions(limit: number): Promise<GovernanceAction[]>;
+  /** How many times an action was recorded since a time, for one subject or by one person (for limits). */
+  countActions(filter: { action: string; since: string; subject?: string; actorId?: string }): Promise<number>;
   /** Plays added up by screen, approval and outcome, for results and reports. */
   playTotals(filter: { from?: string; to?: string; tids?: string[] }): Promise<PlayTotal[]>;
 }
@@ -157,6 +161,10 @@ export function createMemoryStore(): GovernanceStore {
     async touchScreen(id, at, report) {
       const found = screens.get(id);
       if (found) screens.set(id, { ...found, lastSeenAt: at, lastReport: report ?? found.lastReport });
+    },
+    async setDeviceSecret(id, deviceSecretHash) {
+      const found = screens.get(id);
+      if (found) screens.set(id, { ...found, deviceSecretHash });
     },
     async setPermit(id, permitRef, permitExpiresOn) {
       const found = screens.get(id);
@@ -231,6 +239,9 @@ export function createMemoryStore(): GovernanceStore {
     },
     async listActions(limit) {
       return [...actions].reverse().slice(0, limit);
+    },
+    async countActions({ action, since, subject, actorId }) {
+      return actions.filter((a) => a.action === action && a.at >= since && (!subject || a.subject === subject) && (!actorId || a.actorId === actorId)).length;
     },
     async playTotals({ from, to, tids }) {
       return addUp(ledger.filter((entry) =>
@@ -314,6 +325,9 @@ export function createPostgresStore(): GovernanceStore {
         `update governance_screens set last_seen_at=$2, last_report=coalesce($3::jsonb,last_report) where id=$1`,
         [id, at, report ? JSON.stringify(report) : null],
       );
+    },
+    async setDeviceSecret(id, deviceSecretHash) {
+      await pool().query(`update governance_screens set device_secret_hash=$2 where id=$1`, [id, deviceSecretHash]);
     },
     async setPermit(id, permitRef, permitExpiresOn) {
       await pool().query(
@@ -466,6 +480,13 @@ export function createPostgresStore(): GovernanceStore {
         id: String(row.id), actorId: String(row.actor_id), actorName: String(row.actor_name), action: String(row.action),
         subject: String(row.subject), detail: row.detail as Record<string, unknown>, at: iso(row.at) ?? "",
       }));
+    },
+    async countActions({ action, since, subject, actorId }) {
+      const result = await pool().query(
+        `select count(*)::int n from governance_actions where action=$1 and at >= $2 and ($3::text is null or subject=$3) and ($4::text is null or actor_id=$4)`,
+        [action, since, subject ?? null, actorId ?? null],
+      );
+      return Number(result.rows[0]?.n ?? 0);
     },
     async playTotals({ from, to, tids }) {
       const where: string[] = [];

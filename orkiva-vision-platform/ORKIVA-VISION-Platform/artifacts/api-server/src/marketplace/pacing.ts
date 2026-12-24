@@ -13,6 +13,7 @@
 import type { SessionClaims } from "../auth/session";
 import { notifyScreens } from "../governance/events";
 import { clean, GovernanceError, logAction } from "../governance/service";
+import { invoiceNumberOf } from "./invoice-number";
 import { governanceStore } from "../governance/store";
 import { openTicket } from "./assistant";
 import { loadCounts, reachFor, viewsFromPlays } from "./audience";
@@ -182,7 +183,7 @@ export async function pauseScreen(session: SessionClaims, submissionId: string, 
   const ticket = result.paused.refundAed > 0
     ? await openTicket({ ...session, organizationId: submission.organizationId, organizationName: result.invoice.data.brandName }, {
         subject: `Refund for a paused screen on "${result.invoice.data.title}"`.slice(0, 120),
-        message: `${result.line.screenName} was paused ${result.paused.auto ? "automatically" : `by ${result.paused.by}`} on ${result.paused.at.slice(0, 10)}: ${reason}. ${result.paused.unusedDays} unused ${result.paused.unusedDays === 1 ? "day" : "days"}, ${result.paused.refundAed.toLocaleString("en-US")} ${currency} including the service fee and VAT, on invoice ${result.invoice.data.einvoice?.number ?? result.invoice.id}.`,
+        message: `${result.line.screenName} was paused ${result.paused.auto ? "automatically" : `by ${result.paused.by}`} on ${result.paused.at.slice(0, 10)}: ${reason}. ${result.paused.unusedDays} unused ${result.paused.unusedDays === 1 ? "day" : "days"}, ${result.paused.refundAed.toLocaleString("en-US")} ${currency} including the service fee and VAT, on invoice ${invoiceNumberOf(result.invoice)}.`,
       }).catch(() => null)
     : null;
   if (ticket) {

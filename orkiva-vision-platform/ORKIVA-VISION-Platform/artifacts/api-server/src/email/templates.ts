@@ -189,6 +189,16 @@ export const emails = {
       { button: "Add the new permit", href: `${siteUrl()}/listings` },
     ], country);
   },
+  /** A screen got a new player key. The key itself is never in the email. */
+  playerKeyReplaced(to: string, screen: string, by: string, at: string, country?: EmailCountry) {
+    return render(to, `New player key for ${oneLine(screen, 80)}`, [
+      { text: `A new player key was issued for the screen "${oneLine(screen, 80)}". The old key stopped working at once, so the screen plays nothing until it is connected again with the new key.` },
+      { rows: [["Screen", oneLine(screen, 80)], ["Issued by", oneLine(by, 120)], ["When", `${at.slice(0, 16).replace("T", " ")} UTC`]] },
+      { text: "The key is shown only once, to the person who asked for it. It is not in this email." },
+      { text: "If nobody in your company asked for this, get a new player key yourself straight away and tell ORKIVA support." },
+      { button: "See your screens", href: `${siteUrl()}/listings` },
+    ], country);
+  },
   companyCheckSent(to: string, company: string, kind: "brand" | "owner", country: string) {
     return render(to, `Company check to review: ${oneLine(company, 80)}`, [
       { text: `${oneLine(company, 80)} sent its ${country === "SA" || country === "QA" ? "commercial registration" : "trade licence"} for checking. It can't ${kind === "brand" ? "send ads" : "take payouts"} until someone on the team verifies it.` },
@@ -243,11 +253,11 @@ export const emails = {
       { button: "See your bookings", href: `${siteUrl()}/earnings` },
     ]);
   },
-  adApproved(to: string, title: string, invoice?: { id: string; totalAed: number; currency?: string }) {
+  adApproved(to: string, title: string, invoice?: { number: string; totalAed: number; currency?: string }) {
     return render(to, `Approved: ${oneLine(title, 80)}`, [
       { text: `Your ad "${oneLine(title, 80)}" was approved by ${reviewerName()}.` },
       ...(invoice ? [
-        { rows: [["Invoice", invoice.id], ["Total with VAT", aed(invoice.totalAed, invoice.currency)]] as Array<[string, string]> },
+        { rows: [["Invoice", invoice.number], ["Total with VAT", aed(invoice.totalAed, invoice.currency)]] as Array<[string, string]> },
         { text: "Your ad plays only after the invoice is paid. Pay before the start date so it starts on time." },
         { button: "Pay the invoice", href: `${siteUrl()}/billing` },
       ] : [{ button: "See your ads", href: `${siteUrl()}/campaigns` }]),
@@ -288,10 +298,11 @@ export const emails = {
       { button: "See the photo", href: `${siteUrl()}/campaigns` },
     ]);
   },
-  paymentReceipt(to: string, invoiceId: string, totalAed: number, reference: string, provider: string, currency = "AED") {
-    return render(to, `Payment received for ${invoiceId}`, [
+  /** invoiceNumber: the e-invoice number people see on the bill (invoiceNumberOf), not the internal id. */
+  paymentReceipt(to: string, invoiceNumber: string, totalAed: number, reference: string, provider: string, currency = "AED") {
+    return render(to, `Payment received for invoice ${invoiceNumber}`, [
       { text: "Thank you, your payment was received." },
-      { rows: [["Invoice", invoiceId], ["Amount", aed(totalAed, currency)], ["Paid by", provider], ["Reference", oneLine(reference, 80)]] },
+      { rows: [["Invoice", invoiceNumber], ["Amount", aed(totalAed, currency)], ["Paid by", provider], ["Reference", oneLine(reference, 80)]] },
       { button: "See your bills", href: `${siteUrl()}/billing` },
     ], countryOfCurrency(currency));
   },
