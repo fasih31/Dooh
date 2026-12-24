@@ -8,6 +8,21 @@ if [ -z "${API_UPSTREAM:-}" ] || [ -z "${API_HOST:-}" ]; then
   echo "Set API_UPSTREAM and API_HOST" >&2
   exit 1
 fi
+# ORKIVA_EDGE_SECRET goes into the nginx config as a header value, so only plain characters are allowed
+# (letters, digits and + / = _ . ~ -, which covers Render's generated values). Anything else stops the start
+# here with a clear message; on Render the previous deploy then keeps serving.
+EDGE_SECRET="${ORKIVA_EDGE_SECRET:-}"
+if [ -n "$EDGE_SECRET" ]; then
+  if ! printf '%s' "$EDGE_SECRET" | grep -Eq '^[A-Za-z0-9+/=_.~-]+$'; then
+    echo "ORKIVA_EDGE_SECRET may only contain letters, digits and + / = _ . ~ - (no spaces or quotes)" >&2
+    exit 1
+  fi
+  if [ "${#EDGE_SECRET}" -lt 32 ]; then
+    echo "Warning: ORKIVA_EDGE_SECRET is shorter than 32 characters; the API ignores it and stays open to direct calls" >&2
+  else
+    echo "Website-only access: the API header is sent"
+  fi
+fi
 # SITE_INDEXABLE=true (only together with SITE_PUBLIC=true) lets search engines index the site by
 # dropping the X-Robots-Tag "noindex" header. Set it only on the production website, never on demos.
 if [ "${SITE_INDEXABLE:-false}" = "true" ] && [ "${SITE_PUBLIC:-false}" = "true" ]; then

@@ -24,11 +24,15 @@ server {
     return 200 "ok";
   }
 
+  # Every location that forwards to the API sends X-Orkiva-Edge with ORKIVA_EDGE_SECRET. With the setting on, the API
+  # refuses anything without it, so only this website can reach it (see artifacts/api-server/src/security/edge-guard.ts).
+  # When ORKIVA_EDGE_SECRET is empty, nginx sends no such header at all, and any header a visitor sent is dropped.
   location /api/ {
     proxy_pass ${API_UPSTREAM};
     proxy_ssl_server_name on;
     proxy_http_version 1.1;
     proxy_set_header Host ${API_HOST};
+    proxy_set_header X-Orkiva-Edge "${ORKIVA_EDGE_SECRET}";
     proxy_set_header Authorization "";
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto https;
@@ -42,6 +46,7 @@ server {
     proxy_ssl_server_name on;
     proxy_http_version 1.1;
     proxy_set_header Host ${API_HOST};
+    proxy_set_header X-Orkiva-Edge "${ORKIVA_EDGE_SECRET}";
     proxy_set_header Authorization "";
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_read_timeout 15s;

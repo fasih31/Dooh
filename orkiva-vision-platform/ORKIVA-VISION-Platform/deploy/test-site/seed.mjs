@@ -9,11 +9,18 @@ const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
 await db.connect();
 const done = await db.query("select 1 from identities where email='ops@gulfscreens.example' limit 1").catch(() => ({ rowCount: 0 }));
 let ip = 1;
+// Each call comes from its own made-up address, placed where the API reads it: as many hops from the end of
+// X-Forwarded-For as ORKIVA_TRUST_PROXY trusts (3 on the test site), so per-address limits don't trip.
+const HOPS = Math.min(5, Math.max(1, Number.parseInt(process.env.ORKIVA_TRUST_PROXY || '3', 10) || 3));
+const forwardedFor = () => [`10.7.0.${ip++ % 250}`, ...Array.from({ length: HOPS - 1 }, (_, i) => `10.0.0.${i + 1}`)].join(', ');
+// With website-only access on (ORKIVA_EDGE_SECRET), calls made beside the API carry the website's header too.
+const EDGE = (process.env.ORKIVA_EDGE_SECRET || '').trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function call(token, method, path, body) {
   // The live API answers web browsers only; this seed runs beside the API on its own server and says what it is.
-  const headers = { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (ORKIVA test-site seed)', accept: 'application/json', 'accept-language': 'en', origin: SITE, 'x-forwarded-for': `10.7.0.${ip++ % 250}, 10.0.0.1, 10.0.0.2`, 'idempotency-key': 'k-' + randomUUID() };
+  const headers = { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (ORKIVA test-site seed)', accept: 'application/json', 'accept-language': 'en', origin: SITE, 'x-forwarded-for': forwardedFor(), 'idempotency-key': 'k-' + randomUUID() };
   if (token) headers.authorization = `Bearer ${token}`;
+  if (EDGE) headers['x-orkiva-edge'] = EDGE;
   // A slow step (the human check) can outlast the API's idle connection, so a closed socket is tried again.
   let r;
   for (let attempt = 1; ; attempt++) {

@@ -29,6 +29,9 @@ ORKIVA_ALLOWED_ORIGINS=https://digital.orkiva.io
 # Number of reverse proxies in front of the API (Hostinger has one). Without it, rate limits and
 # sign-in lockouts treat every visitor as the same address.
 ORKIVA_TRUST_PROXY=1
+# ORKIVA_EDGE_SECRET (website-only access) stays unset here: browsers call api-digital.orkiva.io directly.
+# Set it only where a website's nginx forwards every /api call (the Render test site, deploy/test-site), and on
+# that website first. Values shorter than 32 characters are ignored.
 PUBLIC_SITE_URL=https://digital.orkiva.io
 PUBLIC_API_URL=https://api-digital.orkiva.io
 ENTRA_TENANT_ID=efed63d7-2e4a-40fa-b301-56f267051104

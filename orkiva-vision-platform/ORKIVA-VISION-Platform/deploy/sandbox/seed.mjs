@@ -16,6 +16,8 @@ async function call(token, method, path, body) {
   const headers = { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0 (ORKIVA demo seed)', accept: 'application/json', 'accept-language': 'en', 'idempotency-key': 'k-' + randomUUID() };
   if (SITE) headers.origin = SITE;
   if (token) headers.authorization = `Bearer ${token}`;
+  // Only when website-only access is switched on for this container (ORKIVA_EDGE_SECRET); off by default.
+  if (process.env.ORKIVA_EDGE_SECRET?.trim()) headers['x-orkiva-edge'] = process.env.ORKIVA_EDGE_SECRET.trim();
   const response = await fetch(API + path, { method, headers, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) });
   let json = null; try { json = await response.json(); } catch {}
   if (response.status >= 400) console.log('demo seed:', method, path, response.status, JSON.stringify(json).slice(0, 160));
