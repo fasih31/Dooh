@@ -2,7 +2,7 @@ import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { COUNTRIES, isCountry, type Country } from "./countries";
 import { recordStore, withLock, type StoredRecord } from "./records";
-import { spaceOf } from "./spaces";
+import { isOrkivaAdministrator, spaceOf } from "./spaces";
 import { canReview, countriesReviewedBy, isRegulatorSession, isTeamReviewer, setOfficeCountryLookup } from "./approval-authority";
 import { governanceStore } from "../governance/store";
 import { countryOr } from "./countries";
@@ -106,7 +106,8 @@ export async function listRegulators(session: SessionClaims) {
 }
 
 export async function setRegulatorCountries(session: SessionClaims, organizationId: string, input: Record<string, unknown>) {
-  if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team changes which office reviews which country");
+  // Which office reviews which country decides who may approve ads, so only a Super Admin changes it (as with inviting reviewers).
+  if (spaceOf(session) !== "team" || !isOrkivaAdministrator(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA Super Admin changes which office reviews which country");
   const id = clean(organizationId, 80);
   const countries = readCountries(input.countries);
   await withLock(`setting:${SETTING_ID}`, async () => {

@@ -18,6 +18,7 @@ import {
   type ScreenOSState,
 } from "@/lib/screenos-client";
 import { useWorkspace } from "@/lib/workspace-context";
+import { csvText } from "@/lib/csv";
 
 const cn = (...classes: Array<string | false | undefined>) =>
   classes.filter(Boolean).join(" ");
@@ -389,11 +390,7 @@ function exportEvidenceCsv(state: ScreenOSState) {
       item.methodology,
     ]),
   ];
-  const csv = rows
-    .map((row) =>
-      row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","),
-    )
-    .join("\n");
+  const csv = csvText(rows);
   const url = URL.createObjectURL(
     new Blob([csv], { type: "text/csv;charset=utf-8" }),
   );

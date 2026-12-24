@@ -3,6 +3,7 @@ import { apiUrl } from './api-url';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { takeHumanCheck, type HumanCheckProof } from '@/lib/human-check';
+import { clearAllDrafts } from '@/lib/drafts';
 
 export const WORKSPACE_ROLES = [
   'Organization Owner',
@@ -229,6 +230,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     const token = getStoredSessionToken();
     storeSessionToken(null);
+    clearAllDrafts();
     queryClient.clear();
     setSession(null);
     setStatus('anonymous');

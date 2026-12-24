@@ -36,6 +36,7 @@ const migrations = [
   "0026_idempotent_money_actions.sql",
   "0027_data_erasure.sql",
   "0028_country_onboarding.sql",
+  "0029_security_record_protected.sql",
 ] as const;
 
 /**

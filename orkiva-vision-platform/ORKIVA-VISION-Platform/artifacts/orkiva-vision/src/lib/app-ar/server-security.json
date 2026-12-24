@@ -1,0 +1,9 @@
+{
+  "Only an ORKIVA Super Admin changes which office reviews which country": "لا يغيّر الجهة التي تراجع كل دولة إلا مسؤول ORKIVA الأعلى",
+  "Only an ORKIVA Super Admin or finance administrator sets commission rates": "لا يحدد نسب العمولة إلا مسؤول ORKIVA الأعلى أو مسؤول المالية",
+  "Only an ORKIVA Super Admin changes when company checks are needed": "لا يغيّر متى يلزم التحقق من الشركات إلا مسؤول ORKIVA الأعلى",
+  "Only an ORKIVA Super Admin creates partner keys": "لا ينشئ مفاتيح الشركاء إلا مسؤول ORKIVA الأعلى",
+  "Too many messages from here. Try again in an hour, or email us.": "رسائل كثيرة من هذا المكان. حاول مرة أخرى بعد ساعة، أو راسلنا بالبريد الإلكتروني.",
+  "Not found": "غير موجود",
+  "The request could not be read": "تعذّرت قراءة الطلب"
+}

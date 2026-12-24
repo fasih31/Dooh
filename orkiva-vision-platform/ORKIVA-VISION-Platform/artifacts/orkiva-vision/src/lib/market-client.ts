@@ -68,12 +68,15 @@ export type Submission = {
   fixOf?: FixOf;
   /** On a refused ad: the new ad sent to fix it. */
   fixedBy?: { id: string; title: string; at: string };
+  /** The reviewer asked for changes: the screens stay held while the brand edits the ad and sends it back. */
+  changesAsked?: { by: string; name: string; at: string; note: string; reviewer?: 'orkiva' };
+  changeRounds?: Array<{ by: string; name: string; at: string; note: string; sentAt?: string }>;
   /** Your own team's sign-off, and the ORKIVA team's check, before the regulator sees the ad. */
   signoff?: Signoff;
 };
 export type WordPart = { text: string; kind: 'same' | 'added' | 'removed' };
 export type AdChange = { what: 'file' | 'name' | 'words' | 'screens' | 'dates' | 'hours' | 'website' | 'moment' | 'live'; label: string; before?: string; after?: string; parts?: WordPart[]; added?: string[]; removed?: string[] };
-export type FixOf = { id: string; title: string; note: string; refusedBy: string; refusedAt: string; before: { creativeId: string; mime: string }; changes: AdChange[]; sameFile: boolean; brandNote?: string };
+export type FixOf = { id: string; title: string; note: string; refusedBy: string; refusedAt: string; before: { creativeId: string; mime: string }; changes: AdChange[]; sameFile: boolean; brandNote?: string; asked?: boolean };
 export type ApprovalTimes = {
   country: Country; countryName: string; decided: number; days: number; typicalHours: number | null; mostHours: number | null; approvedPercent: number | null;
   waiting: number; oldestWaitingHours: number | null; slowerThanUsual: boolean; suggestedStart: string; summary: string;
@@ -156,7 +159,10 @@ export const uploadAdVersion = (input: { title: string; dataUrl: string }) => po
 export const repeatAd = (id: string, input: { validFrom: string; validTo: string }) =>
   post<{ submission: Stored<Submission>; leftOut: Array<{ id: string; name: string }> }>(`/api/market/submissions/${encodeURIComponent(id)}/repeat`, input);
 export const cancelAd = (id: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/cancel`, {});
-export const decide = (id: string, decision: 'approve' | 'refuse', note: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/decision`, { decision, note });
+/** The brand sends a changed ad back to the same review: same screens and dates, new file, name, words, website or live text. */
+export const sendChanges = (id: string, input: { title?: string; copy?: string; dataUrl?: string; landingUrl?: string; liveLine?: { template: string; position: 'top' | 'bottom' }; fixNote?: string }) =>
+  post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/changes`, input);
+export const decide = (id: string, decision: 'approve' | 'refuse' | 'changes', note: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/decision`, { decision, note });
 export const creativeFileUrl = (id: string) => `/api/market/creatives/${encodeURIComponent(id)}/file`;
 export async function creativeBlobUrl(id: string): Promise<string> {
   const response = await fetch(apiUrl(creativeFileUrl(id)), { headers: getWorkspaceRequestHeaders() });

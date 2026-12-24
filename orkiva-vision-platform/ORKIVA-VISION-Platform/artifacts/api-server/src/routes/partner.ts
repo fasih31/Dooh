@@ -32,8 +32,6 @@ router.use((req, res, next) => {
   if (!allowed(`ip:${req.ip}`, 120)) return res.status(429).json({ error: "Too many requests", code: "RATE_LIMITED" });
   return next();
 });
-// Orders carry the ad file, up to 8 MB (about 11 MB as base64).
-router.use(express.json({ limit: "12mb", strict: true, type: "application/json" }));
 
 async function partner(req: Request, res: Response, next: NextFunction) {
   const found = await authenticatePartner(req.get("authorization")).catch(() => null);
@@ -55,8 +53,12 @@ function handle(run: (req: Request, found: StoredRecord<Partner>) => Promise<unk
   };
 }
 
-router.get("/inventory", partner, handle(() => partnerInventory()));
-router.post("/orders", partner, handle((req, found) => partnerOrder(found, req.body && typeof req.body === "object" ? req.body : {}), 201));
-router.get("/orders/:id", partner, handle((req, found) => partnerOrderStatus(found, String(req.params.id))));
+// The key is checked before the body is read: orders carry the ad file, up to 8 MB (about 11 MB as
+// base64), and only a known partner may make the server read that much.
+router.use(partner);
+router.use(express.json({ limit: "12mb", strict: true, type: "application/json" }));
+router.get("/inventory", handle(() => partnerInventory()));
+router.post("/orders", handle((req, found) => partnerOrder(found, req.body && typeof req.body === "object" ? req.body : {}), 201));
+router.get("/orders/:id", handle((req, found) => partnerOrderStatus(found, String(req.params.id))));
 
 export default router;

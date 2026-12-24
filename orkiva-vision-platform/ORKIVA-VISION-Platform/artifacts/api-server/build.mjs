@@ -228,6 +228,10 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     path.resolve(artifactDir, "../../lib/db/migrations/0028_country_onboarding.sql"),
     path.resolve(distDir, "0028_country_onboarding.sql"),
   );
+  await copyFile(
+    path.resolve(artifactDir, "../../lib/db/migrations/0029_security_record_protected.sql"),
+    path.resolve(distDir, "0029_security_record_protected.sql"),
+  );
 }
 
 buildAll().catch((err) => {

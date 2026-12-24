@@ -22,6 +22,15 @@ export function inSpace(session: Pick<SessionClaims, "role" | "organizationId">,
   return spaces.includes(spaceOf(session));
 }
 
+/**
+ * An ORKIVA platform administrator (the Super Admin on the live site). Settings that decide who reviews,
+ * which controls are on or who gets an API key belong to them, not to every member of the ORKIVA team:
+ * support agents and finance administrators are refused.
+ */
+export function isOrkivaAdministrator(session: Pick<SessionClaims, "role" | "organizationId">): boolean {
+  return session.organizationId === "org-orkiva" && ["Super Admin", "ORKIVA Platform Administrator", "ORKIVA Admin", "Internal ORKIVA Admin"].includes(session.role);
+}
+
 /** Only platform administrators or explicitly assigned finance administrators may confirm money movement. */
 export function canConfirmFinancial(session: Pick<SessionClaims, "role" | "organizationId">): boolean {
   return session.organizationId === "org-orkiva" && ["Super Admin", "ORKIVA Finance Admin", "ORKIVA Platform Administrator", "ORKIVA Admin", "Internal ORKIVA Admin"].includes(session.role);

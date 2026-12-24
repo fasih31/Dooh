@@ -17,7 +17,7 @@ import {
 } from "./security/middleware";
 import { validateSecurityConfiguration } from "./security/config";
 import { browserGuard, crawlerGuard } from "./security/bot-guard";
-import { resolveRequestSession } from "./auth/session";
+import { getSessionClaims, requireSession, resolveRequestSession } from "./auth/session";
 import { AD_FILE_TOO_BIG, setRegulatorCountryLookup } from "./governance/service";
 import { regulatorCountries } from "./marketplace/regulators";
 
@@ -124,14 +124,22 @@ app.use("/api/player", playerRouter);
 // Programmatic partners sign in with their own key, the same way.
 app.use("/api/partner", partnerRouter);
 app.use("/api", apiNoStore, apiRateLimit, browserGuard, mutationOriginGuard);
+// The session is read from the Authorization header before any body, so the large uploads below are
+// only read for someone signed in: a stranger can't make the server take in megabytes for nothing.
+app.use("/api", resolveRequestSession);
+const signedInBeforeBody: express.RequestHandler = (req, res, next) => {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS" || getSessionClaims(req)) return next();
+  requireSession(req, res);
+};
+const AI_UPLOADS = ["/api/ai/screen-passport", "/api/ai/content-check"];
+const FILE_UPLOADS = ["/api/governance/creatives", "/api/market/submissions", "/api/market/ad-versions", "/api/governance/screens", "/api/governance/permit-read", "/api/market/installs", "/api/market/company-check", "/api/market/screens/bulk", "/api/market/listings"];
 // Screen photos and ad images for the AI checks need a larger body; everything else stays at 1 MB.
-app.use(["/api/ai/screen-passport", "/api/ai/content-check"], express.json({ limit: "24mb", strict: true, type: "application/json" }));
+app.use(AI_UPLOADS, signedInBeforeBody, express.json({ limit: "24mb", strict: true, type: "application/json" }));
 // Ad files sent to the regulator for approval: up to 8 MB, which is about 11 MB as base64.
 // Permit files (PDF or photo, up to 8 MB) come with a new screen or a permit update.
 // Screen photos and the screen's video (up to 8 MB) are added to a listing.
-app.use(["/api/governance/creatives", "/api/market/submissions", "/api/market/ad-versions", "/api/governance/screens", "/api/governance/permit-read", "/api/market/installs", "/api/market/company-check", "/api/market/screens/bulk", "/api/market/listings"], express.json({ limit: "12mb", strict: true, type: "application/json" }));
+app.use(FILE_UPLOADS, signedInBeforeBody, express.json({ limit: "12mb", strict: true, type: "application/json" }));
 app.use(express.json({ limit: "1mb", strict: true, type: "application/json" }));
-app.use("/api", resolveRequestSession);
 // Every server reads the country settings again when its copy is a few seconds old, so a change made on one reaches all.
 app.use("/api", (_req, _res, next) => { void refreshCountriesIfStale().finally(() => next()); });
 // While ORKIVA does the reviewing itself, government reviewer sign-ins can't use the API.
@@ -157,6 +165,10 @@ app.use("/api/screenos", (req, res, next) => {
 });
 
 app.use("/api", idempotencyGuard, router);
+// Any other /api address answers in JSON, like every API answer, not with the framework's HTML page.
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "Not found", code: "NOT_FOUND" });
+});
 
 app.use(
   (
@@ -190,6 +202,15 @@ app.use(
     }
     if (bodyType === "encoding.unsupported" || bodyType === "charset.unsupported") {
       res.status(415).json({ error: "The request encoding is not supported", code: "ENCODING_UNSUPPORTED" });
+      return;
+    }
+    // Other mistakes in the request itself (an address that can't be decoded, a body that isn't valid
+    // compressed data, a cut-off upload) are the client's: a 4xx without detail, not a server error.
+    const clientStatus = error && typeof error === "object" ? Number((error as { status?: unknown; statusCode?: unknown }).status ?? (error as { statusCode?: unknown }).statusCode) : NaN;
+    const readable = error instanceof Error && (error as { expose?: unknown }).expose === true;
+    if (bodyType !== "entity.parse.failed" && Number.isInteger(clientStatus) && clientStatus >= 400 && clientStatus < 500 && (readable || error instanceof URIError || bodyType !== "")) {
+      logger.warn({ event: "api.request.rejected", requestId: req.id, path: req.path, status: clientStatus, type: bodyType || error?.constructor?.name }, "API request rejected as unreadable");
+      res.status(clientStatus === 413 ? 413 : 400).json({ error: "The request could not be read", code: "REQUEST_UNREADABLE", requestId: req.id });
       return;
     }
     const malformedJson =

@@ -349,7 +349,8 @@ router.post("/auth/perspective", async (req, res, next) => {
     typeof req.body?.perspectiveId === "string"
       ? req.body.perspectiveId.trim()
       : "";
-  if (!/^[a-z0-9-]{3,80}$/i.test(perspectiveId))
+  // Ids of saved accounts are "membership-" and the base64url of the membership, so they hold "_" and run past 80 characters.
+  if (!/^[a-z0-9_-]{3,200}$/i.test(perspectiveId))
     return res.status(400).json({
       error: "A valid assigned perspective is required",
       code: "PERSPECTIVE_INVALID",

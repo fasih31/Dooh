@@ -6,7 +6,7 @@ import { COUNTRY_ADJECTIVE, isCountry, type Country } from "./countries";
 import { allCountries, countrySettings, taxIdMatches } from "./country-registry";
 import { notifyCompanyCheckDecided, notifyCompanyCheckSent } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
-import { spaceOf } from "./spaces";
+import { isOrkivaAdministrator, spaceOf } from "./spaces";
 import { pdfText } from "../governance/permits";
 import { documentText, type DocumentText } from "../ocr/document-text";
 import { authorityIn, companyNameIn, companyNumberIn, expiryIn, squash } from "../ocr/document-fields";
@@ -119,6 +119,8 @@ export async function checkSettings(): Promise<CheckSettings> {
 
 export async function setCheckSettings(session: SessionClaims, input: Record<string, unknown>) {
   teamOnly(session);
+  // Switching a check off removes a control before ads and payouts, so only a Super Admin may.
+  if (!isOrkivaAdministrator(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA Super Admin changes when company checks are needed");
   const current = await checkSettings();
   const at = new Date().toISOString();
   const next: CheckSettings = {

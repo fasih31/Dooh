@@ -39,9 +39,9 @@ function Change({ change }: { change: AdChange }) {
 
 export function WhatChanged({ fix, after, preview }: { fix: FixOf; after: { creativeId: string; mime: string }; preview: (creativeId: string, mime: string) => ReactNode }) {
   return <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3" data-testid="what-changed">
-    <div className="flex items-center gap-2 font-semibold"><History size={15} className="text-primary" aria-hidden /> {tf('Sent again after a refusal: "{title}"', { title: fix.title })}</div>
+    <div className="flex items-center gap-2 font-semibold"><History size={15} className="text-primary" aria-hidden /> {fix.asked ? t('Sent back with the changes asked for') : tf('Sent again after a refusal: "{title}"', { title: fix.title })}</div>
     <div className="rounded-md border border-border bg-background p-2.5 text-[14px]">
-      <div className="text-[13px] text-muted-foreground">{tf('Refused by {name} on {date}', { name: fix.refusedBy || t('the reviewer'), date: fmtDate(fix.refusedAt, { day: 'numeric', month: 'short', year: 'numeric' }) })}</div>
+      <div className="text-[13px] text-muted-foreground">{(() => { const said = { name: fix.refusedBy || t('the reviewer'), date: fmtDate(fix.refusedAt, { day: 'numeric', month: 'short', year: 'numeric' }) }; return fix.asked ? tf('Changes asked by {name} on {date}', said) : tf('Refused by {name} on {date}', said); })()}</div>
       <div className="mt-0.5" dir="auto">“{fix.note}”</div>
     </div>
     {fix.brandNote && <div className="text-[14px]"><span className="text-muted-foreground">{t('What the brand says they changed:')} </span><span dir="auto">“{fix.brandNote}”</span></div>}
@@ -52,9 +52,9 @@ export function WhatChanged({ fix, after, preview }: { fix: FixOf; after: { crea
       </li>)}
     </ul>
     {fix.sameFile
-      ? <p className="text-[13px] font-medium text-amber-700 dark:text-amber-400" data-testid="what-changed-same-file">{t('The picture or video is the same file as the refused ad.')}</p>
+      ? <p className="text-[13px] font-medium text-amber-700 dark:text-amber-400" data-testid="what-changed-same-file">{fix.asked ? t('The picture or video is the same file as before.') : t('The picture or video is the same file as the refused ad.')}</p>
       : <div className="grid grid-cols-2 gap-2" data-testid="what-changed-files">
-        <div className="space-y-1 text-[12px]"><div className="font-semibold text-muted-foreground">{t('Refused version')}</div>{preview(fix.before.creativeId, fix.before.mime)}</div>
+        <div className="space-y-1 text-[12px]"><div className="font-semibold text-muted-foreground">{fix.asked ? t('Before') : t('Refused version')}</div>{preview(fix.before.creativeId, fix.before.mime)}</div>
         <div className="space-y-1 text-[12px]"><div className="font-semibold text-muted-foreground">{t('New version')}</div>{preview(after.creativeId, after.mime)}</div>
       </div>}
   </div>;

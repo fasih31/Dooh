@@ -97,6 +97,8 @@ export function notifyDecision(submission: StoredRecord<Submission>, invoice: St
       }
     } else if (submission.status === "refused") {
       out.push(...brand.map((to) => emails.adRefused(to, submission.data.title, submission.data.decision?.note ?? "")));
+    } else if (submission.status === "changes") {
+      out.push(...brand.map((to) => emails.adChangesAsked(to, submission.data.title, submission.data.changesAsked?.note ?? "", submission.id)));
     }
     return out;
   });
