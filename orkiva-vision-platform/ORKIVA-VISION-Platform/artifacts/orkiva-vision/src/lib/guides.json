@@ -1,6 +1,6 @@
 {
   "about": "The ORKIVA VISION user guides and support answers. The public Guides and Support pages, the on-site support assistant and the Markdown manuals in docs/manuals are all made from this one file, so edit it here. The assistant answers only from this file: it never calls an outside service.",
-  "updated": "22 December 2026",
+  "updated": "25 December 2026",
   "guides": [
     {
       "id": "brands",
@@ -181,8 +181,8 @@
           "title": "Approval",
           "steps": [
             "Your ad appears in Your ads as Waiting.",
-            "The reviewing authority approves it or refuses it with a reason. You get an email either way.",
-            "If it is refused, the slots are released and you pay nothing. Fix what the note says and book again."
+            "The reviewing authority approves it, asks for changes or refuses it with a reason. You get an email each time.",
+            "If changes are asked for, your screens and dates stay held: open the ad in Your ads, change it and send it back. If it is refused, the slots are released and you pay nothing. Fix what the note says and book again."
           ],
           "tips": [
             "The reviewing authority is the office that reviews ads for the screens' country: a government office where one takes part, otherwise ORKIVA's own verification team."
@@ -635,7 +635,7 @@
           ],
           "tips": [
             "If a screen shows offline, check its power and internet, then reload the player page.",
-            "Anyone with the key can report plays as that screen, so keep it on the device only. Lost it? Send a ticket from Help."
+            "Anyone with the key can report plays as that screen, so keep it on the device only. Lost it? Your company's owner or administrators can replace it: in My screens, open Player key on the screen and press Get a new player key. The old key stops working at once."
           ],
           "links": [
             {
@@ -650,7 +650,7 @@
           "faqs": [
             {
               "q": "I lost my screen's player key. What now?",
-              "a": "The key is shown only once, when you add the screen. Send a ticket from Help and the ORKIVA team will help."
+              "a": "The key is shown only once, so get a new one. In My screens, open Player key on the screen and press Get a new player key, then paste it on the screen's player page. The old key stops working at once. Only your company's owner or administrators can do this."
             }
           ]
         },
@@ -771,6 +771,7 @@
           ],
           "tips": [
             "You see only the screens and ads in the country you review.",
+            "You can use an authenticator app instead of the emailed code: set it up in Settings, under Privacy and security.",
             "While ORKIVA Verification reviews ads in place of government review, government accounts can't sign in. Access comes back when government review is switched on again."
           ],
           "links": [
@@ -821,7 +822,7 @@
           "steps": [
             "Open Ads to approve. Each ad has already been checked against the content rules, and the result is shown. How it fits the screens lists anything about its shape, length, words or missing Arabic. If the brand resized the ad for some screens, every version is shown under Resized versions; approving the ad approves each version.",
             "Look at the ad, its screens and its dates.",
-            "Press Approve, or Refuse with a reason the brand will read. Every decision is signed and kept in a tamper-evident record."
+            "Press Approve, Ask for changes or Refuse. Asking for changes or refusing needs a note, which the brand will read. Asking for changes keeps the booking and its dates, and the changed ad comes back to you. Every decision is signed and kept in a tamper-evident record."
           ],
           "links": [
             {
@@ -1194,7 +1195,8 @@
             "To switch language, press العربية at the top of the page, and English to switch back."
           ],
           "tips": [
-            "ORKIVA staff always confirm each sign-in with an emailed code.",
+            "Prefer an app to email? In the same place, set up Authenticator app and use its code each time you sign in. Save the recovery codes it gives you, in case you lose your phone.",
+            "ORKIVA staff always confirm each sign-in with a code, by email or from an authenticator app.",
             "If a page says your session has ended, sign in again to carry on."
           ],
           "links": [
@@ -1425,7 +1427,7 @@
           "steps": [
             "Open Screen health. It shows when each screen was last seen and what may be wrong.",
             "Check the screen has power and internet, then reload the player page on it.",
-            "If the player page asks you to pair the screen again, paste its player key. The key was shown once, when you added the screen; if you no longer have it, send a ticket from Help.",
+            "If the player page asks you to pair the screen again, paste its player key. The key was shown once, when you added the screen; if you no longer have it, press Get a new player key on Screen health or in My screens. The old key stops working at once.",
             "If the screen's permit has expired, no new ads can be approved for it until you renew the permit.",
             "Still not playing? Press the Get help link on Screen health."
           ],

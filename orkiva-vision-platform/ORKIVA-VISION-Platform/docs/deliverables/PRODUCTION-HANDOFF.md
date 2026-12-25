@@ -74,4 +74,4 @@ and the production host is decided at go-live. Whatever is chosen, set `DATA_HOS
 - Host: `orkiva-pg-prod-cus-001.postgres.database.azure.com`
 - Public network access: Disabled until the Hostinger API egress IP is confirmed.
 
-The administrator password was rotated after provisioning and is not stored in this repository or chat. Put the rotated credential into the production secret manager only.
+The administrator password was rotated after provisioning and is not stored in this repository. Put the rotated credential into the production secret manager only.

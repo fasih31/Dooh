@@ -1,10 +1,10 @@
 # ORKIVA VISION: Guide for brands
 
-For: Brands and advertisers. Last updated 22 December 2026.
+For: Brands and advertisers. Last updated 25 December 2026.
 
 Book digital screens in the UAE and Saudi Arabia, get your ad approved, pay, and see what played.
 
-Online version: https://digital.orkiva.io/guides/brands
+Online version: https://vision.orkiva.io/guides/brands
 
 ## Contents
 
@@ -37,7 +37,7 @@ Good to know:
 - Use your work email. Anyone you invite later joins your company's account.
 - After 3 wrong passwords the page runs a short security check in the background before you can try again.
 
-Go to: [Create an account](https://digital.orkiva.io/create-account)
+Go to: [Create an account](https://vision.orkiva.io/create-account)
 
 Questions:
 
@@ -58,7 +58,7 @@ Good to know:
 
 - Screens marked Fully booked can't take more ads on the dates shown. Try other dates or nearby screens.
 
-Go to: [Browse screens](https://digital.orkiva.io/marketplace), [Screen map](https://digital.orkiva.io/market-map)
+Go to: [Browse screens](https://vision.orkiva.io/marketplace), [Screen map](https://vision.orkiva.io/market-map)
 
 Questions:
 
@@ -102,7 +102,7 @@ Good to know:
 - Estimated views: as soon as you pick dates, ORKIVA shows an estimate of the views, a likely range, the views for each day (weekends are darker), the busiest hours on your screens, and your share of each screen's time. Your ad takes one turn in each screen's rotation, so a screen that takes turns between 4 ads gives you a quarter of its time. If no other brand books the free turns, you get more, and the forecast says up to how much. These are estimates, not measurements: nobody counts the people who see a screen. They come from the type of venue and its usual busy hours, or from a figure the owner gave, which gives a narrower range.
 - Estimated footprint: the forecast also shows the energy and CO₂ for your share of the screens' time, and the grams of CO₂ for every 1000 views. It uses the owner's measured power where they gave it, otherwise the screen's size, and the country's approximate grid average. It is an estimate for your reports, not a certified figure.
 
-Go to: [Book screens](https://digital.orkiva.io/send-ad)
+Go to: [Book screens](https://vision.orkiva.io/send-ad)
 
 Questions:
 
@@ -125,7 +125,7 @@ Good to know:
 - The reviewer approves each resized version, and each screen plays only the version made for it.
 - Ad studio, under More, is where your team can make and check new versions of an ad with AI help. Making a version never sends it: you still book it in Book screens.
 
-Go to: [Book screens](https://digital.orkiva.io/send-ad), [Ad studio](https://digital.orkiva.io/studio)
+Go to: [Book screens](https://vision.orkiva.io/send-ad), [Ad studio](https://vision.orkiva.io/studio)
 
 Questions:
 
@@ -141,7 +141,7 @@ Questions:
 4. The price adds the owner's one-off print and put-up charge. Pay the bill by its due date so the owner has time to print.
 5. Under Your ads you'll see when the poster is up, with the owner's photo and how far from the board it was taken.
 
-Go to: [Book screens](https://digital.orkiva.io/send-ad)
+Go to: [Book screens](https://vision.orkiva.io/send-ad)
 
 Questions:
 
@@ -152,14 +152,14 @@ Questions:
 ## 7. Approval
 
 1. Your ad appears in Your ads as Waiting.
-2. The reviewing authority approves it or refuses it with a reason. You get an email either way.
-3. If it is refused, the slots are released and you pay nothing. Fix what the note says and book again.
+2. The reviewing authority approves it, asks for changes or refuses it with a reason. You get an email each time.
+3. If changes are asked for, your screens and dates stay held: open the ad in Your ads, change it and send it back. If it is refused, the slots are released and you pay nothing. Fix what the note says and book again.
 
 Good to know:
 
 - The reviewing authority is the office that reviews ads for the screens' country: a government office where one takes part, otherwise ORKIVA's own verification team.
 
-Go to: [Your ads](https://digital.orkiva.io/campaigns)
+Go to: [Your ads](https://vision.orkiva.io/campaigns)
 
 Questions:
 
@@ -178,7 +178,7 @@ Good to know:
 
 - You get an email when your ad is approved or refused, so you don't need to keep checking.
 
-Go to: [Your ads](https://digital.orkiva.io/campaigns)
+Go to: [Your ads](https://vision.orkiva.io/campaigns)
 
 Questions:
 
@@ -196,7 +196,7 @@ Your ad plays only after its bill is paid.
 4. If your company is registered for VAT, open Your company's tax details at the top of Bills. Add your registered company name, your VAT number and your registered address for each country you're registered in. Bills issued after you save are full tax invoices with your VAT number, so you can claim the VAT back. In Saudi Arabia that makes it a standard tax invoice, which needs your national address: building number, street, district, city and 5-digit postal code. A bill that was already issued doesn't change.
 5. When the ORKIVA team gives money back, for a screen you paused or for another reason, you get an email and a credit note appears under the bill. It shows the amount with VAT and the reason, and you can download it as an e-invoice file like the bill.
 
-Go to: [Bills](https://digital.orkiva.io/billing)
+Go to: [Bills](https://vision.orkiva.io/billing)
 
 Questions:
 
@@ -210,7 +210,7 @@ Questions:
 2. Before approval, or after approval but before you pay and before it starts, cancelling is free and the slots are released.
 3. If you have already paid, or the ad has started, ask the ORKIVA team from Help. They stop it and handle any refund under the terms.
 
-Go to: [Your ads](https://digital.orkiva.io/campaigns)
+Go to: [Your ads](https://vision.orkiva.io/campaigns)
 
 Questions:
 
@@ -225,7 +225,7 @@ Questions:
 3. Each ad also shows its share of the play time on its screens, and an estimated energy and CO₂ footprint for the time it actually played.
 4. For proof of play by screen and hour, open the ad in Your ads and press Download exposure log (CSV). It holds where and when the ad played, with no personal data.
 
-Go to: [Results](https://digital.orkiva.io/results), [Your ads](https://digital.orkiva.io/campaigns)
+Go to: [Results](https://vision.orkiva.io/results), [Your ads](https://vision.orkiva.io/campaigns)
 
 Questions:
 
@@ -241,7 +241,7 @@ Questions:
 4. Open the ad in Your ads to see scans per screen, download each QR code, or get the scans as a CSV.
 5. Visits carry utm_source=orkiva and your ad's id as utm_campaign, so your own analytics can count them.
 
-Go to: [Your ads](https://digital.orkiva.io/campaigns)
+Go to: [Your ads](https://vision.orkiva.io/campaigns)
 
 Questions:
 
@@ -255,7 +255,7 @@ Questions:
 2. Enter a colleague's name and email and press Invite. They get an email to set their password.
 3. Only the account owner can invite people.
 
-Go to: [Team](https://digital.orkiva.io/team)
+Go to: [Team](https://vision.orkiva.io/team)
 
 Questions:
 
@@ -264,4 +264,4 @@ Questions:
 
 ## Need help?
 
-Ask the support assistant at https://digital.orkiva.io/support, or send a message at https://digital.orkiva.io/contact and a person will reply by email.
+Ask the support assistant at https://vision.orkiva.io/support, or send a message at https://vision.orkiva.io/contact and a person will reply by email.

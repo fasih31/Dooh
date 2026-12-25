@@ -29,6 +29,10 @@ ORKIVA_ALLOWED_ORIGINS=https://digital.orkiva.io
 # Number of reverse proxies in front of the API (Hostinger has one). Without it, rate limits and
 # sign-in lockouts treat every visitor as the same address.
 ORKIVA_TRUST_PROXY=1
+# Key that encrypts each person's authenticator app key: 32 random bytes, base64 (openssl rand -base64 32).
+# Without it nobody can turn on an authenticator app. Never change it once people use it.
+ORKIVA_TOTP_KEY=<HOSTINGER-ENCRYPTED-SECRET>
+# More optional settings, each with a note, are in .env.production.example.
 # ORKIVA_EDGE_SECRET (website-only access) stays unset here: browsers call api-digital.orkiva.io directly.
 # Set it only where a website's nginx forwards every /api call (the Render test site, deploy/test-site), and on
 # that website first. Values shorter than 32 characters are ignored.

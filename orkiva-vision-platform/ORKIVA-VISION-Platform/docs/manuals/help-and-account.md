@@ -1,10 +1,10 @@
 # ORKIVA VISION: Account, bills and fixing problems
 
-For: Everyone who uses ORKIVA VISION. Last updated 22 December 2026.
+For: Everyone who uses ORKIVA VISION. Last updated 25 December 2026.
 
 Signing in, bills and payouts, what to do when something goes wrong, your privacy, and how to reach a person.
 
-Online version: https://digital.orkiva.io/guides/help-and-account
+Online version: https://vision.orkiva.io/guides/help-and-account
 
 ## Contents
 
@@ -36,9 +36,9 @@ Good to know:
 - No email? Check spam, or press Send the link again.
 - Invited by a colleague? Open the invitation within 7 days and set your password. You join their company's account.
 
-Video: https://digital.orkiva.io/help-videos/everyone-sign-up.mp4
+Video: https://vision.orkiva.io/help-videos/everyone-sign-up.mp4
 
-Go to: [Create an account](https://digital.orkiva.io/create-account)
+Go to: [Create an account](https://vision.orkiva.io/create-account)
 
 Questions:
 
@@ -57,10 +57,11 @@ Brands, agencies and screen owners create their own account. Government and ORKI
 
 Good to know:
 
-- ORKIVA staff always confirm each sign-in with an emailed code.
+- Prefer an app to email? In the same place, set up Authenticator app and use its code each time you sign in. Save the recovery codes it gives you, in case you lose your phone.
+- ORKIVA staff always confirm each sign-in with a code, by email or from an authenticator app.
 - If a page says your session has ended, sign in again to carry on.
 
-Go to: [Sign in](https://digital.orkiva.io/sign-in), [Settings](https://digital.orkiva.io/settings)
+Go to: [Sign in](https://vision.orkiva.io/sign-in), [Settings](https://vision.orkiva.io/settings)
 
 Questions:
 
@@ -81,7 +82,7 @@ Good to know:
 
 - After 3 wrong passwords the page runs a short security check in the background before you can try again.
 
-Go to: [Reset your password](https://digital.orkiva.io/auth/forgot-password), [Contact us](https://digital.orkiva.io/contact)
+Go to: [Reset your password](https://vision.orkiva.io/auth/forgot-password), [Contact us](https://vision.orkiva.io/contact)
 
 Questions:
 
@@ -100,7 +101,7 @@ Good to know:
 
 - We never ask for your password by email or phone.
 
-Go to: [Reset your password](https://digital.orkiva.io/auth/forgot-password)
+Go to: [Reset your password](https://vision.orkiva.io/auth/forgot-password)
 
 Questions:
 
@@ -123,7 +124,7 @@ Good to know:
 - If the reviewing authority refuses your ad, its screens are released and there's nothing to pay.
 - The currency follows the screens' country: AED in the UAE, SAR in Saudi Arabia and QAR in Qatar.
 
-Go to: [Bills](https://digital.orkiva.io/billing)
+Go to: [Bills](https://vision.orkiva.io/billing)
 
 Questions:
 
@@ -145,7 +146,7 @@ Good to know:
 - It's a trade licence in the UAE and Qatar, and a commercial registration in Saudi Arabia.
 - Send the renewed document before the old one expires.
 
-Go to: [Bills](https://digital.orkiva.io/billing), [Bookings and money](https://digital.orkiva.io/earnings)
+Go to: [Bills](https://vision.orkiva.io/billing), [Bookings and money](https://vision.orkiva.io/earnings)
 
 Questions:
 
@@ -160,7 +161,7 @@ Questions:
 3. If it says the bill is already paid, reload Bills: it shows when it was paid and its reference.
 4. Still stuck? Under the bill, press A problem with this bill or payment? Your ticket then names the bill for you.
 
-Go to: [Bills](https://digital.orkiva.io/billing)
+Go to: [Bills](https://vision.orkiva.io/billing)
 
 Questions:
 
@@ -181,7 +182,7 @@ Good to know:
 
 - Questions about a payout? Press the Get help link at the top of Bookings and money.
 
-Go to: [Bookings and money](https://digital.orkiva.io/earnings)
+Go to: [Bookings and money](https://vision.orkiva.io/earnings)
 
 Questions:
 
@@ -200,7 +201,7 @@ Good to know:
 
 - ORKIVA's content check shows the most common reasons for refusal before you send.
 
-Go to: [Your ads](https://digital.orkiva.io/campaigns)
+Go to: [Your ads](https://vision.orkiva.io/campaigns)
 
 Questions:
 
@@ -214,11 +215,11 @@ For screen owners.
 
 1. Open Screen health. It shows when each screen was last seen and what may be wrong.
 2. Check the screen has power and internet, then reload the player page on it.
-3. If the player page asks you to pair the screen again, paste its player key. The key was shown once, when you added the screen; if you no longer have it, send a ticket from Help.
+3. If the player page asks you to pair the screen again, paste its player key. The key was shown once, when you added the screen; if you no longer have it, press Get a new player key on Screen health or in My screens. The old key stops working at once.
 4. If the screen's permit has expired, no new ads can be approved for it until you renew the permit.
 5. Still not playing? Press the Get help link on Screen health.
 
-Go to: [Screen health](https://digital.orkiva.io/screen-health)
+Go to: [Screen health](https://vision.orkiva.io/screen-health)
 
 Questions:
 
@@ -237,7 +238,7 @@ Good to know:
 
 - Read more on the Security page and in the Privacy notice.
 
-Go to: [Settings](https://digital.orkiva.io/settings), [Security](https://digital.orkiva.io/security)
+Go to: [Settings](https://vision.orkiva.io/settings), [Security](https://vision.orkiva.io/security)
 
 Questions:
 
@@ -259,7 +260,7 @@ Good to know:
 
 - Everyone in your company can see your company's requests, so never put a password in one.
 
-Go to: [Help](https://digital.orkiva.io/help), [Contact us](https://digital.orkiva.io/contact)
+Go to: [Help](https://vision.orkiva.io/help), [Contact us](https://vision.orkiva.io/contact)
 
 Questions:
 
@@ -268,4 +269,4 @@ Questions:
 
 ## Need help?
 
-Ask the support assistant at https://digital.orkiva.io/support, or send a message at https://digital.orkiva.io/contact and a person will reply by email.
+Ask the support assistant at https://vision.orkiva.io/support, or send a message at https://vision.orkiva.io/contact and a person will reply by email.

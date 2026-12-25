@@ -1,7 +1,7 @@
 import fs from "node:fs";
 
 const source = fs.readFileSync(
-  "C:/Users/pc/dooh/hfd-previews/orkiva-premium-all-pages-hfd.html",
+  new URL("./orkiva-premium-all-pages-hfd.html", import.meta.url),
   "utf8",
 );
 

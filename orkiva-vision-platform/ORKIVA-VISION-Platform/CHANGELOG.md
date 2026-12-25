@@ -1,0 +1,116 @@
+# ORKIVA VISION changelog
+
+What changed for the people who use ORKIVA VISION, newest first. Dates are the day the change was
+added to the code. The [user manuals](docs/manuals/README.md) explain how to use each part.
+
+## 25 December 2026
+
+- The guides, in English and Arabic, now cover replacing a lost player key, answering a reviewer who asks for changes, and signing in with an authenticator app.
+- The developer reference, technical document and on-site guides use the current address, `vision.orkiva.io`.
+
+## 24 December 2026
+
+**Brands and agencies**
+- Book screens covers one country at a time and shows all-in prices, with clearer plan and pick cards.
+- A reviewer can ask for changes instead of refusing. The screens and dates stay held while the ad is edited and sent back.
+- An unfinished booking is kept in the same browser for a week, so it can be picked up where it was left. Files have to be added again.
+- Bills show the real invoice number.
+
+**Screen owners**
+- A lost player key can be replaced by the company's owner or administrators. The old key stops working at once.
+- Screen settings can be copied from another screen.
+
+**Reviewers and the ORKIVA team**
+- After a decision, the next item in the queue opens.
+- People who can see a team setting but not change it get a read-only view.
+
+**Everyone**
+- Readable colours on every screen, in light and dark.
+- Clearer numbers, main actions, empty states, Arabic and phone layouts on every page.
+
+## 23 December 2026
+
+- Countries, cities and areas can be set up by the ORKIVA team, each with its own currency, VAT, weekend and reviewing authority.
+- One set of screen filters on every page, with the map beside the list.
+- Booked days show in the calendar, and screen photos show on the map.
+- Government reviewers see a summary of what is waiting today.
+- The ORKIVA admin menu is grouped into money, companies, content and settings.
+- Account deletion requests run by themselves when they are due, or sooner when a Super Admin approves them.
+- The privacy notice takes the company's details and the hosting place from the platform's settings.
+- A repeated press or a lost connection can no longer make a payment, payout, refund or booking twice.
+
+## 22 December 2026
+
+- Sign-in with an authenticator app, with recovery codes.
+- The ORKIVA team can suspend an account, which signs the person out everywhere.
+- The ORKIVA team can choose who reviews ads: a government office, or ORKIVA's own verification team until one takes part.
+- Videos are checked for length, size and frame rate before they are sent.
+- A Try the demo button on the website.
+
+## 19 December 2026
+
+- A public help centre: guides for every kind of user, with steps, links and questions, in English and Arabic.
+- Talk to a person from the help chat on any page.
+- A support desk with ticket status, priority and owner, and emails both ways.
+- Customer lists for the ORKIVA team and for screen owners.
+- A pricing page the ORKIVA team can edit, and requests for a custom deal.
+- AI guardrails in four layers: ORKIVA, product, company and person.
+- Permits and trade licences are read from photos and scans, in English and Arabic, on ORKIVA's own servers.
+
+## 17 December 2026
+
+- The product is now called Orkiva Vision. It was ORKIVA GRID before.
+- A demo with sample data that anyone can open.
+- Visitor statistics on the website, only with the visitor's consent and off unless switched on.
+- Contact and demo requests are emailed to the ORKIVA team.
+
+## 14 December 2026
+
+- Workflows: each company can add its own sign-off steps and alerts.
+- Arabic names for screens, areas and venues, and dates and times in Arabic form.
+- Suggestions learn from past bookings and plays on the platform.
+
+## 13 December 2026
+
+**Booking and ads**
+- Printed billboards, with print jobs and photo proof.
+- A tracked QR code and short link for each screen.
+- A picture ad is resized to fit each screen shape it is booked on.
+- Ad checks, and rules for what each owner's screens won't show.
+- Expected views and an estimated carbon footprint before booking.
+- Book the same ad again, and swaps when a screen is full on the chosen dates.
+- Budget pacing, which can pause a screen that plays too little.
+
+**Money and companies**
+- E-invoices for the UAE and Saudi Arabia, buyer VAT numbers and credit notes.
+- Refund requests, checked against the play records.
+- Company checks before a brand's first ad and an owner's first payout.
+
+**Screen owners**
+- Add many screens from one file, close days on a screen, and add photos and a short video.
+- Reminders before a permit runs out.
+
+**Website and app**
+- The website and the signed-in app in Arabic, with right-to-left layout.
+- A chat box on every public page, and ORKIVA's own base map.
+- Guides, a support page and user manuals for every role.
+- UAE PASS sign-in is built and stays off until its credentials are issued.
+
+## 12 December 2026
+
+- Plan with AI: describe the audience and budget and get suggested screens.
+- Screens in Saudi Arabia and Qatar, beside the UAE.
+- Audience packages, and prices per 1000 views.
+- Moments: play an ad only when a condition holds, such as hot weather or a match, with live text the reviewer approves.
+- An API for programmatic partners.
+- Exposure logs and footfall studies.
+- Commission on both sides, set by the ORKIVA team, and the government's revenue share.
+- An ad plays only after its bill is paid.
+- Terms and privacy consent, dark mode, and an on-premises install.
+
+## 11 December 2026
+
+- The marketplace, with a space each for brands, screen owners, government reviewers and the ORKIVA team.
+- Accounts, emails, screen listing, bookings, payments and payouts.
+- Signed approvals, a play record that shows any change, the reviewer's live view and pulling an ad from screens.
+- The screen player and emergency messages.

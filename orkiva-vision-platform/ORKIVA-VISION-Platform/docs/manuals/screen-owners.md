@@ -1,10 +1,10 @@
 # ORKIVA VISION: Guide for screen owners
 
-For: Screen owners and building owners. Last updated 22 December 2026.
+For: Screen owners and building owners. Last updated 25 December 2026.
 
 List your screens with their permits, set prices with AI help, accept bookings and get paid.
 
-Online version: https://digital.orkiva.io/guides/screen-owners
+Online version: https://vision.orkiva.io/guides/screen-owners
 
 ## Contents
 
@@ -26,7 +26,7 @@ Online version: https://digital.orkiva.io/guides/screen-owners
 2. Confirm your email from the link ORKIVA sends you, then sign in.
 3. Your Home page shows what needs you: screens without a price, permits to send and payouts ready.
 
-Go to: [Create an account](https://digital.orkiva.io/create-account)
+Go to: [Create an account](https://vision.orkiva.io/create-account)
 
 Questions:
 
@@ -46,7 +46,7 @@ Good to know:
 - Average power is optional: give the screen's average power in watts from its meter or spec sheet, and brands get a more accurate energy and CO₂ estimate.
 - Many screens? In My screens press Add many screens from a file, fill in the template (up to 200 rows) or use your own spreadsheet, and check what ORKIVA read before adding them.
 
-Go to: [My screens](https://digital.orkiva.io/listings)
+Go to: [My screens](https://vision.orkiva.io/listings)
 
 Questions:
 
@@ -68,7 +68,7 @@ Good to know:
 - When a permit expires, no new ads can be approved on that screen until you send the renewed one.
 - ORKIVA reads the document on its own servers, in English and Arabic, from a PDF or a photo. Nothing is sent to an outside service. Always check what it filled in.
 
-Go to: [My screens](https://digital.orkiva.io/listings)
+Go to: [My screens](https://vision.orkiva.io/listings)
 
 Questions:
 
@@ -82,7 +82,7 @@ Questions:
 2. On the screen, set the price per day (or per 1000 views) and how many ads it rotates at once, which are its slots.
 3. Prices are in the screen's currency: AED in the UAE, SAR in Saudi Arabia. You always set the final price.
 
-Go to: [AI pricing](https://digital.orkiva.io/pricing-ai), [My screens](https://digital.orkiva.io/listings)
+Go to: [AI pricing](https://vision.orkiva.io/pricing-ai), [My screens](https://vision.orkiva.io/listings)
 
 Questions:
 
@@ -96,7 +96,7 @@ Questions:
 2. Set the daily price, the print and put-up charge, the shortest booking and the days you need to print and put up.
 3. A printed billboard takes one brand at a time. Like any screen, it needs a permit the reviewing authority has checked.
 
-Go to: [My screens](https://digital.orkiva.io/listings)
+Go to: [My screens](https://vision.orkiva.io/listings)
 
 Questions:
 
@@ -113,13 +113,13 @@ Questions:
 Good to know:
 
 - If a screen shows offline, check its power and internet, then reload the player page.
-- Anyone with the key can report plays as that screen, so keep it on the device only. Lost it? Send a ticket from Help.
+- Anyone with the key can report plays as that screen, so keep it on the device only. Lost it? Your company's owner or administrators can replace it: in My screens, open Player key on the screen and press Get a new player key. The old key stops working at once.
 
-Go to: [Player page](https://digital.orkiva.io/screen-player), [Screen health](https://digital.orkiva.io/screen-health)
+Go to: [Player page](https://vision.orkiva.io/screen-player), [Screen health](https://vision.orkiva.io/screen-health)
 
 Questions:
 
-- **I lost my screen's player key. What now?** The key is shown only once, when you add the screen. Send a ticket from Help and the ORKIVA team will help.
+- **I lost my screen's player key. What now?** The key is shown only once, so get a new one. In My screens, open Player key on the screen and press Get a new player key, then paste it on the screen's player page. The old key stops working at once. Only your company's owner or administrators can do this.
 - **How do I connect my screen?** Copy the screen's device key from Permits and player, open the ORKIVA player link in a browser on the screen and enter the key. The screen then plays only approved, paid ads.
 
 <a id="bookings"></a>
@@ -128,7 +128,7 @@ Questions:
 1. Open Bookings and money to see each booking on your screens, what the brand paid, and what you earn after the ORKIVA commission.
 2. Tick Stop taking new bookings on a screen to pause it, for example for maintenance; bookings already made still play.
 
-Go to: [Bookings and money](https://digital.orkiva.io/earnings)
+Go to: [Bookings and money](https://vision.orkiva.io/earnings)
 
 Questions:
 
@@ -143,7 +143,7 @@ Questions:
 3. Each photo can be used once. Add the take-down photo from the day before the booking ends.
 4. Jobs waiting for payment show the artwork only once the brand pays. We email you when one is ready to print.
 
-Go to: [Print jobs](https://digital.orkiva.io/print-jobs)
+Go to: [Print jobs](https://vision.orkiva.io/print-jobs)
 
 Questions:
 
@@ -157,7 +157,7 @@ Questions:
 2. Press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it was sent and the reference.
 3. You are paid in the currency your screens earned.
 
-Go to: [Bookings and money](https://digital.orkiva.io/earnings)
+Go to: [Bookings and money](https://vision.orkiva.io/earnings)
 
 Questions:
 
@@ -173,7 +173,7 @@ Questions:
 4. Keep "kids areas protected" on to keep products that can't be advertised to children off screens marked near a school or kids area.
 5. Press Save rules. Every ad is checked against them on ORKIVA's own servers. A brand sees which of your screens won't take their ad before sending, and can't send it to them.
 
-Go to: [My screens](https://digital.orkiva.io/listings)
+Go to: [My screens](https://vision.orkiva.io/listings)
 
 Questions:
 
@@ -182,4 +182,4 @@ Questions:
 
 ## Need help?
 
-Ask the support assistant at https://digital.orkiva.io/support, or send a message at https://digital.orkiva.io/contact and a person will reply by email.
+Ask the support assistant at https://vision.orkiva.io/support, or send a message at https://vision.orkiva.io/contact and a person will reply by email.

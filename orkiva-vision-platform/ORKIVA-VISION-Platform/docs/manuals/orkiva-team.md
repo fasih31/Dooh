@@ -1,10 +1,10 @@
 # ORKIVA VISION: Guide for the ORKIVA team
 
-For: The ORKIVA team. Last updated 22 December 2026.
+For: The ORKIVA team. Last updated 25 December 2026.
 
 Run the platform: people and companies, who reviews ads, commission rates, bills, payouts and support.
 
-Online version: https://digital.orkiva.io/guides/orkiva-team
+Online version: https://vision.orkiva.io/guides/orkiva-team
 
 ## Contents
 
@@ -22,7 +22,7 @@ Online version: https://digital.orkiva.io/guides/orkiva-team
 1. The first administrator is invited by email when the platform starts for the first time; that person invites the rest of the team.
 2. Team members sign in with a password and then a 6-digit code sent by email.
 
-Go to: [Sign in](https://digital.orkiva.io/sign-in)
+Go to: [Sign in](https://vision.orkiva.io/sign-in)
 
 Questions:
 
@@ -36,7 +36,7 @@ Questions:
 2. Under Admin settings, invite government reviewers and choose the country each one reviews ads for.
 3. Admin settings also sets who reviews ads: government reviewers, or ORKIVA Verification until a government signs on. Only a Super Admin can switch it, and each switch is logged.
 
-Go to: [Admin](https://digital.orkiva.io/admin-overview), [Admin settings](https://digital.orkiva.io/admin/settings)
+Go to: [Admin](https://vision.orkiva.io/admin-overview), [Admin settings](https://vision.orkiva.io/admin/settings)
 
 Questions:
 
@@ -50,7 +50,7 @@ Questions:
 2. You can agree a different rate with one company.
 3. Each booking keeps the rates it was made with, so a change never alters an existing bill.
 
-Go to: [Admin](https://digital.orkiva.io/admin-overview)
+Go to: [Admin](https://vision.orkiva.io/admin-overview)
 
 Questions:
 
@@ -66,7 +66,7 @@ Questions:
 4. Every refund on a paid bill needs a credit note. Under Money back to brands, a screen a brand paused shows with its unused days and the amount with VAT: press Issue credit note. For any other refund, pick the paid bill, type the amount with VAT and the reason, which goes on the credit note. The total of credit notes can't go above the bill. The brand is emailed; then send the money back the way they paid.
 5. A credit note takes the next number in the country's e-invoice chain (for example AE-CN-2026-000001) and carries the same buyer details as the bill. A credit for a paused screen matches the days already taken off the owner's earnings. Any other credit comes out of ORKIVA's side and doesn't change what owners earn.
 
-Go to: [Admin](https://digital.orkiva.io/admin-overview)
+Go to: [Admin](https://vision.orkiva.io/admin-overview)
 
 Questions:
 
@@ -83,7 +83,7 @@ Brands send a trade licence or commercial registration before their first ad, an
 3. Press Verify, or write a note and press Refuse. A note is needed to refuse. The company gets an email either way.
 4. Use the two switches to choose whether brands need it before their first ad and owners before their first payout.
 
-Go to: [Admin](https://digital.orkiva.io/admin-overview)
+Go to: [Admin](https://vision.orkiva.io/admin-overview)
 
 Questions:
 
@@ -104,7 +104,7 @@ Good to know:
 - Website messages, the second tab, lists what people sent from the Contact and Book a demo forms. They have no account: reply by email from your own mailbox, then mark the message handled, or track it in the inbox as a ticket.
 - A ticket sent from the help chat carries the chat with the assistant, under Chat before this ticket, so you can see what was already tried.
 
-Go to: [Support inbox](https://digital.orkiva.io/support-inbox)
+Go to: [Support inbox](https://vision.orkiva.io/support-inbox)
 
 Questions:
 
@@ -117,7 +117,7 @@ Questions:
 1. All screens and Screen health show every screen, its permit state and when it was last seen.
 2. Activity lists every action taken on the platform, for audits.
 
-Go to: [Screen health](https://digital.orkiva.io/screen-health), [Activity](https://digital.orkiva.io/activity)
+Go to: [Screen health](https://vision.orkiva.io/screen-health), [Activity](https://vision.orkiva.io/activity)
 
 Questions:
 
@@ -126,4 +126,4 @@ Questions:
 
 ## Need help?
 
-Ask the support assistant at https://digital.orkiva.io/support, or send a message at https://digital.orkiva.io/contact and a person will reply by email.
+Ask the support assistant at https://vision.orkiva.io/support, or send a message at https://vision.orkiva.io/contact and a person will reply by email.

@@ -1,10 +1,10 @@
 # ORKIVA VISION: Guide for government reviewers
 
-For: Government reviewers. Last updated 22 December 2026.
+For: Government reviewers. Last updated 25 December 2026.
 
 Check permits, approve or refuse ads, see every screen live, pull an ad and send emergency messages.
 
-Online version: https://digital.orkiva.io/guides/government
+Online version: https://vision.orkiva.io/guides/government
 
 ## Contents
 
@@ -26,9 +26,10 @@ Online version: https://digital.orkiva.io/guides/government
 Good to know:
 
 - You see only the screens and ads in the country you review.
+- You can use an authenticator app instead of the emailed code: set it up in Settings, under Privacy and security.
 - While ORKIVA Verification reviews ads in place of government review, government accounts can't sign in. Access comes back when government review is switched on again.
 
-Go to: [Sign in](https://digital.orkiva.io/sign-in)
+Go to: [Sign in](https://vision.orkiva.io/sign-in)
 
 Questions:
 
@@ -42,7 +43,7 @@ Questions:
 2. Open the permit document, which the owner attached, and compare the number and expiry date. ORKIVA has already run automatic checks on it.
 3. Accept it, or refuse it with a note. The owner is told and can send a corrected permit.
 
-Go to: [Ads to approve](https://digital.orkiva.io/approvals-queue)
+Go to: [Ads to approve](https://vision.orkiva.io/approvals-queue)
 
 Questions:
 
@@ -54,9 +55,9 @@ Questions:
 
 1. Open Ads to approve. Each ad has already been checked against the content rules, and the result is shown. How it fits the screens lists anything about its shape, length, words or missing Arabic. If the brand resized the ad for some screens, every version is shown under Resized versions; approving the ad approves each version.
 2. Look at the ad, its screens and its dates.
-3. Press Approve, or Refuse with a reason the brand will read. Every decision is signed and kept in a tamper-evident record.
+3. Press Approve, Ask for changes or Refuse. Asking for changes or refusing needs a note, which the brand will read. Asking for changes keeps the booking and its dates, and the changed ad comes back to you. Every decision is signed and kept in a tamper-evident record.
 
-Go to: [Ads to approve](https://digital.orkiva.io/approvals-queue)
+Go to: [Ads to approve](https://vision.orkiva.io/approvals-queue)
 
 Questions:
 
@@ -69,7 +70,7 @@ Questions:
 1. If a brand adds a website, it shows on the ad under Website behind the QR codes.
 2. Approving the ad approves that page too. The short links only forward while the ad stays approved.
 
-Go to: [Ads to approve](https://digital.orkiva.io/approvals-queue)
+Go to: [Ads to approve](https://vision.orkiva.io/approvals-queue)
 
 Questions:
 
@@ -83,7 +84,7 @@ Questions:
 2. To take an ad down, find it and press Pull. Connected screens stop it within seconds; others when they reconnect.
 3. The pull is written to the same tamper-evident record. Use the record check to confirm nothing was changed.
 
-Go to: [Live view](https://digital.orkiva.io/app/regulator)
+Go to: [Live view](https://vision.orkiva.io/app/regulator)
 
 Questions:
 
@@ -97,7 +98,7 @@ Questions:
 2. Write a short headline and message, in Arabic too if you like, choose the areas (or all screens) and how long it shows.
 3. Confirm. It appears over the ads on connected screens in those areas within seconds, and on others when they reconnect, signed so screens know it came from you. Press End now to stop it early.
 
-Go to: [Emergency messages](https://digital.orkiva.io/emergency)
+Go to: [Emergency messages](https://vision.orkiva.io/emergency)
 
 Questions:
 
@@ -110,7 +111,7 @@ Questions:
 1. Open Reports for screens, permits, approvals and plays by area.
 2. Pick the last 7, 30 or 90 days or the last year, then press Download CSV for a spreadsheet with one row per area.
 
-Go to: [Reports](https://digital.orkiva.io/area-reports)
+Go to: [Reports](https://vision.orkiva.io/area-reports)
 
 Questions:
 
@@ -119,4 +120,4 @@ Questions:
 
 ## Need help?
 
-Ask the support assistant at https://digital.orkiva.io/support, or send a message at https://digital.orkiva.io/contact and a person will reply by email.
+Ask the support assistant at https://vision.orkiva.io/support, or send a message at https://vision.orkiva.io/contact and a person will reply by email.

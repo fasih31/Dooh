@@ -24,19 +24,19 @@ Chambers Data Protection and Privacy 2026 (UAE chapter).
 | --- | --- | --- | --- |
 | Passwords | IA access control | scrypt hashing, strength check, never stored or logged in plain text | `api-server/src/auth/passwords.ts`, logger redaction |
 | Sign-in protection | IA access control | Lock-out per account and per network address; rate limits | `routes/auth.ts`, `app.ts` |
-| Two-step sign-in | IA access control, CSC cloud policy | Emailed code always on for ORKIVA staff, admins and government reviewers; anyone can turn it on in Settings | `auth/accounts.ts` `needsSignInCode`, `POST /api/auth/privacy/signin-code` |
+| Two-step sign-in | IA access control, CSC cloud policy | A code, by email or from an authenticator app, always on for ORKIVA staff, admins and government reviewers; anyone can turn it on in Settings | `auth/accounts.ts` `needsSignInCode`, `auth/totp.ts`, `POST /api/auth/privacy/signin-code` |
 | Optional company single sign-on | IA access control | Microsoft Entra ID, or any OpenID Connect server the organisation runs itself (AD FS, Keycloak, UAE PASS) through `OIDC_ISSUER`; RS256 tokens only, issuer and audience checked, MFA required (`ENTRA_REQUIRE_MFA`) | `auth/oidc.ts` |
 | On-premises install | CSC cloud policy (sovereign data) | Docker files for the database, API and website; the database has no outside route; maps, email, sign-in, weather and AI can all point at services inside the organisation's network, or be off | `deploy/onprem/`, `docs/deploy/ON-PREMISES.md` |
 | Sessions | IA access control | Signed sessions, 45 minutes idle, 2 hours at most, rotated on role switch, all ended on password reset or deletion request, "sign out other devices" | `auth/session.ts`, `POST /api/auth/sessions/sign-out-others` |
 | Least privilege | IA access control, PDPL security duty | Each company sees only its own data; roles decide pages and actions; server checks every request | `requireSession`, `requireRoles`, marketplace spaces |
-| Security record (logging and monitoring) | IA operations monitoring and incident management, CSC incident framework | Every sign-in, failed try, lock-out, security change and data request is kept in `security_events`, with the network address only as a keyed hash; kept 365 days (`ORKIVA_SECURITY_LOG_DAYS`), then removed; administrators and company owners can read it | `src/security/events.ts`, migration `0009`, `GET /api/security/events` |
+| Security record (logging and monitoring) | IA operations monitoring and incident management, CSC incident framework | Every sign-in, failed try, lock-out, security change and data request is kept in `security_events`, with the network address only as a keyed hash; kept 365 days (`ORKIVA_SECURITY_LOG_DAYS`), then removed; the database refuses earlier changes or deletes; administrators and company owners can read it | `src/security/events.ts`, migrations `0009` and `0029`, `GET /api/security/events` |
 | Tamper-evident approvals | IA operations and communications security | Every ad approval is signed with Ed25519 and kept in a ledger screens can check | `governance/` |
 | Encryption in transit | National Encryption Policy | HTTPS only with HSTS; database connections use verified TLS by default | `app.ts`, `lib/db` (`DB_SSL`) |
 | Web protection | IA operations and communications security | Strict CSP, frame blocking, CORS allow-list, origin check on changes, idempotency keys, body size limits | `app.ts`, `public/_headers` |
 | One-time links and codes | IA access control | Stored only as hashes, short lifetimes, attempt limits | `auth/accounts.ts` |
 | AI | CSC AI policy, PDPL minimisation | Email addresses and phone numbers removed from briefs before any AI call; AI only suggests, people decide bookings and payments; every AI answer carries a trace | `ai/gateway.ts` |
 | PDPL right of access and portability | PDPL access and portability | Download my data as JSON (Settings) | `GET /api/auth/my-data` |
-| PDPL right to erasure | PDPL erasure | Delete my account: signs out everywhere, emails the person and ORKIVA admins, 30-day deadline | `POST /api/auth/privacy/delete` |
+| PDPL right to erasure | PDPL erasure | Delete my account: signs out everywhere and emails the person and ORKIVA admins. A Super Admin can carry it out at once; otherwise it runs by itself after 25 days (`ORKIVA_ERASURE_AFTER_DAYS`), within the 30-day promise | `POST /api/auth/privacy/delete`, `src/privacy` |
 | Consent and terms | PDPL lawful processing and consent | Sign-up and invitations need a ticked, never pre-ticked box for the Terms and Privacy Notice; the version and time are recorded and logged. Email offers are a separate, optional box, off by default, that can be turned off any time in Settings. People are asked again when the terms change. | `identities.terms_version`, `identities.marketing_emails` (migration `0010`), `POST /api/auth/privacy/accept-terms`, `POST /api/auth/privacy/marketing` |
 | Cookies and tracking | PDPL transparency | No tracking or advertising cookies; sign-in is kept in the browser tab; a cookie notice explains the rest | `/legal/cookies` |
 | Supply chain | IA operations security | `pnpm audit` shows no known vulnerable packages (December 2026); new package versions must be a day old before install | `pnpm-workspace.yaml` |
@@ -60,8 +60,8 @@ Chambers Data Protection and Privacy 2026 (UAE chapter).
    Data Office and affected people. Practise it once a year.
 7. **Sign data processing agreements** with the hosting, email, payment and AI providers, and
    record the legal basis for any transfer outside the UAE (adequacy or contract safeguards).
-8. **Penetration test** by an independent assessor before public launch, then yearly, plus
-   dependency and secret scanning in CI.
+8. **Penetration test** by an independent assessor before public launch, then yearly. Dependency
+   and secret scanning already run on every pull request (`.github/workflows/checks.yml`).
 9. **Have a lawyer finish** the Terms, Privacy Notice, cookie notice and advertiser and owner terms
    (the website pages are plain-language drafts), and confirm whether a free-zone (DIFC or ADGM)
    entity changes which law applies.

@@ -1,6 +1,8 @@
 # ORKIVA VISION - BRD and HFD implementation traceability
 
-This repository implements the supplied ScreenOS blueprint and Master Screen, State, Flow & UX Catalogue as one reusable, role-aware operating system. It does not model the catalogue as hundreds of unrelated static pages. Shared shell, organization context, permissions, components, policy state, AI state, data state, and responsive behavior compose the experience.
+Written in August 2026 for the first release. It maps the ScreenOS blueprint to the pages of that time and is kept as a record. Pages, menus and checks have changed since: use [docs/TECHNICAL.md](docs/TECHNICAL.md) and the [user manuals](docs/manuals/README.md) for the product today.
+
+This repository implements the ScreenOS blueprint and Master Screen, State, Flow & UX Catalogue as one reusable, role-aware operating system. It does not model the catalogue as hundreds of unrelated static pages. Shared shell, organization context, permissions, components, policy state, AI state, data state, and responsive behavior compose the experience.
 
 ## Implemented product flows
 
@@ -64,7 +66,7 @@ Local reference enforcement includes organization scope, server-side RBAC and pr
 
 External production gates include tenant-grade transactional storage and migrations, SSO/MFA/SCIM, identity-provider role provisioning, hosted TLS and managed secrets, payment and settlement providers, CMS/edge hardware, OpenRTB/OpenDirect connectors, publisher contracts/rate cards, measurement-provider validation, UAE permit/compliance authority, production observability/SRE, penetration testing, privacy/legal approval and deployment infrastructure.
 
-## Current acceptance evidence - 2026-08-26
+## Acceptance evidence, 26 August 2026
 
 1. API and GRID client TypeScript checks pass.
 2. API and GRID production bundles build successfully.
