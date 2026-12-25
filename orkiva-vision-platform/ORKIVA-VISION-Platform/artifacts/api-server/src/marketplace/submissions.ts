@@ -1,4 +1,5 @@
 import { mediaView, screenMediaMap } from "./screen-media";
+import { sampleOwners } from "./sample-screens";
 import { createHash, randomBytes } from "node:crypto";
 import { adChanges, type AdSnapshot, type FixOf } from "./what-changed";
 import { requireCompanyCheck } from "./company-checks";
@@ -115,14 +116,16 @@ export async function bookableScreens(query?: unknown) {
   const listings = new Map((await recordStore().list<Listing>("listing", { statuses: ["active"], limit: "all" })).map((row) => [row.id, row.data]));
   const counts = await loadCounts(now);
   const media = await screenMediaMap();
-  const rows = await Promise.all((await governanceStore().listScreens())
+  const screens = await governanceStore().listScreens();
+  const samples = await sampleOwners(screens);
+  const rows = await Promise.all(screens
     // A country switched off (Admin settings, Countries) takes no new bookings, so its screens aren't offered.
     .filter((screen) => permitStatus(screen, now) === "valid" && listings.has(screen.id) && !listings.get(screen.id)!.paused && matchesPlace(query, screen)
       && countrySettings(countryOr(listings.get(screen.id)!.country ?? screen.country))?.status !== "off")
     .map(async (screen) => {
       const listing = listings.get(screen.id)!;
       const reach = await reachFor(screen, listing.audience, detailsOf(listing).openHours, now, counts);
-      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, ...arabicOf(screen), owner: screen.ownerOrganizationName, dailyAed: listing.dailyAed, slots: listing.slots, latitude: listing.latitude, longitude: listing.longitude, country: countryOr(listing.country), currency: currencyOf(listing.country), details: detailsOf(listing), ...audienceView(reach, listing), ...mediaView(media.get(screen.id)) };
+      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, ...arabicOf(screen), owner: screen.ownerOrganizationName, sample: samples.has(screen.ownerOrganizationId), dailyAed: listing.dailyAed, slots: listing.slots, latitude: listing.latitude, longitude: listing.longitude, country: countryOr(listing.country), currency: currencyOf(listing.country), details: detailsOf(listing), ...audienceView(reach, listing), ...mediaView(media.get(screen.id)) };
     }));
   return rows
     .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));

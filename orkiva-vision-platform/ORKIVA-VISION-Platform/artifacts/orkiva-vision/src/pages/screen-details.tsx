@@ -18,6 +18,8 @@ export type SheetScreen = {
   details?: ScreenDetails; photos?: string[]; photo?: string | null; videoUrl?: string | null;
   dailyViews: number; audienceSource: AudienceSource; cpmAed: number | null;
   permitStatus?: string; online?: boolean; paused?: boolean; bookable?: boolean; pinned?: boolean; mine?: boolean;
+  /** A made-up screen that shows how booking works. */
+  sample?: boolean;
 };
 
 /** Dates as the filter bar keeps them (YYYY-MM-DD) or as the booking form keeps them (local date and time). */
@@ -83,7 +85,7 @@ export function BrandScreenSheet({ screen, all, dates, showPrice, showFreeDays }
 
   const permitOk = (s.permitStatus ?? 'valid') === 'valid';
   const chips: SheetChip[] = [
-    permitOk ? { icon: ShieldCheck, text: t('Permit checked'), tone: 'good', testId: 'sheet-permit' } : { icon: ShieldAlert, text: t(permitText[s.permitStatus ?? ''] ?? 'Permit problem'), tone: 'bad', testId: 'sheet-permit' },
+    s.sample ? { text: t('Sample screen'), tone: 'warn', testId: 'sheet-sample' } : permitOk ? { icon: ShieldCheck, text: t('Permit checked'), tone: 'good', testId: 'sheet-permit' } : { icon: ShieldAlert, text: t(permitText[s.permitStatus ?? ''] ?? 'Permit problem'), tone: 'bad', testId: 'sheet-permit' },
     // A printed billboard has no player, so it is neither online nor offline.
     ...(s.online === undefined || printed ? [] : [s.online ? { icon: Radio, text: t('Online now'), tone: 'good' as const } : { icon: Radio, text: t('Offline'), tone: 'warn' as const, testId: 'sheet-offline' }]),
     ...(s.paused ? [{ text: t('Not taking bookings'), tone: 'warn' as const }] : []),

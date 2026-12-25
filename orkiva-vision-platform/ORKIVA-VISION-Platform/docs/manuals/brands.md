@@ -64,6 +64,7 @@ Questions:
 
 - **Can I see screens before I sign up?** Yes. Open Screens on the website to browse every screen you can book, with its area, size, people a day and free slots.
 - **What does Permit checked mean?** The screen's permit from the local authority was sent and checked. Only screens with a checked permit can be booked.
+- **What does Sample mean?** The screen is made up, to show how booking works. It isn't a real screen.
 
 <a id="plan"></a>
 ## 3. Plan with AI

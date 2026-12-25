@@ -111,7 +111,7 @@ export type AudienceFields = { dailyViews: number; audienceSource: AudienceSourc
 export type PlaceArabic = { nameAr?: string | null; areaAr?: string | null; venueAr?: string | null };
 /** What the owner typed themselves, so the edit form shows only their own words. */
 export type OwnArabic = { nameAr: string | null; areaAr: string | null; venueAr: string | null };
-export type BookableScreen = PlaceArabic & { id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; country?: Country; currency?: string; details: ScreenDetails; photos?: string[]; videoUrl?: string | null } & AudienceFields;
+export type BookableScreen = PlaceArabic & { /** A made-up screen that shows how booking works. */ sample?: boolean; id: string; name: string; area: string; venue: string; owner: string; dailyAed: number; slots: number; country?: Country; currency?: string; details: ScreenDetails; photos?: string[]; videoUrl?: string | null } & AudienceFields;
 export const audienceWords: Record<AudienceSource, string> = { counter: 'from a people counter the owner fitted', owner: "owner's figure", estimate: 'ORKIVA estimate from the type of venue' };
 export const views = (value: number) => value.toLocaleString('en-US');
 /** One short line about where a screen is and what it is, leaving out what the owner hasn't filled in. */
@@ -460,7 +460,7 @@ export const decidePayout = (id: string, decision: 'send' | 'reject' | 'paid-by-
   post<Stored<Payout>>(`/api/market/payouts/${encodeURIComponent(id)}/decision`, { decision, note, ...(reference ? { reference } : {}) });
 
 export type MapScreen = PlaceArabic & {
-  id: string; name: string; area: string; venue: string; owner: string; mine: boolean; dailyAed: number | null; slots: number | null; freeSlots: number | null;
+  id: string; name: string; area: string; venue: string; owner: string; mine: boolean; sample?: boolean; dailyAed: number | null; slots: number | null; freeSlots: number | null;
   online: boolean; permitStatus: string; paused: boolean; bookable: boolean; latitude: number; longitude: number; pinned: boolean; details?: ScreenDetails; country?: Country; currency?: string;
   /** The owner's first photo of the screen, the same picture the public marketplace shows; null when there is none. */
   photo?: string | null;

@@ -664,7 +664,7 @@ export function SendAdPage() {
                 <button type="button" className="sfc-media" onClick={(event) => { event.preventDefault(); setDetailId(s.id); }} aria-label={tf('See details of {name}', { name })} data-testid={`details-${s.id}`}>
                   {s.photos?.[0] ? <img src={apiUrl(s.photos[0])} alt="" loading="lazy" decoding="async" />
                     : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} />}
-                  {isPrinted(s.details) ? <span className="sfc-flag" data-testid={`printed-badge-${s.id}`}>{t('Printed billboard')}</span> : s.videoUrl ? <span className="sfc-flag"><Play size={10} fill="currentColor" className="inline" aria-hidden /> {t('Video')}</span> : null}
+                  {s.sample ? <span className="sfc-flag" data-testid={`sample-badge-${s.id}`}>{t('Sample')}</span> : isPrinted(s.details) ? <span className="sfc-flag" data-testid={`printed-badge-${s.id}`}>{t('Printed billboard')}</span> : s.videoUrl ? <span className="sfc-flag"><Play size={10} fill="currentColor" className="inline" aria-hidden /> {t('Video')}</span> : null}
                   <span className="sfc-info" aria-hidden><Info size={13} /> {t('Details')}</span>
                 </button>
                 {/* The label names its checkbox, so a tap on the card picks it while the picture's button opens the details. */}

@@ -307,7 +307,7 @@ export function ControlRoom({ country = "AE", pins, compact = false }: { country
       </div>
       <div className="hm-cr-grid">
         <div className="hm-cr-map">
-          <NetworkMap pins={shown} view={country} label={t("Map of licensed screens")} />
+          <NetworkMap pins={shown} view={country} label={t("Map of the screens")} />
           <span className="hm-cr-legend"><i className="is-live" /> {t("Playing")} <i className="is-waiting" /> {t("Waiting")} <i className="is-paused" /> {t("Paused")}</span>
         </div>
         <div className="hm-cr-queue">

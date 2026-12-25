@@ -679,7 +679,7 @@ function TrustPage() {
         <Features
           items={[
             [ShieldCheck, "Every ad approved", "The reviewing authority checks each one."],
-            [BadgeCheck, "Real permits", "Only screens with a checked permit."],
+            [BadgeCheck, "Permits checked", "A screen needs a checked permit before real bookings."],
             [Receipt, "Full price up front", "Service fee and VAT shown first."],
             [Wallet, "Nothing if refused", "No charge when an ad is turned down."],
             [Layers3, "Owners paid fairly", "Payout after every booking."],

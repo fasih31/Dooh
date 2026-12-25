@@ -5,6 +5,8 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 
 ## 25 December 2026
 
+- Sample screens are marked Sample on the home page, the marketplace, Book screens and the map, in English and Arabic. They are counted as sample screens, not as open for booking, and no longer say their permit was checked.
+- The website no longer says that every screen is licensed. It says a screen needs a checked permit before it can be booked.
 - The guides, in English and Arabic, now cover replacing a lost player key, answering a reviewer who asks for changes, and signing in with an authenticator app.
 - The developer reference, technical document and on-site guides use the current address, `vision.orkiva.io`.
 

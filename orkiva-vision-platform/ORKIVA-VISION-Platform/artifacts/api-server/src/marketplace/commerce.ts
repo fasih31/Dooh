@@ -13,6 +13,7 @@ import { notifyPayment, notifyPayout } from "./notify";
 import { installsPaid } from "./installs";
 import { canConfirmFinancial, spaceOf } from "./spaces";
 import { mediaView, screenMediaMap } from "./screen-media";
+import { sampleOwners } from "./sample-screens";
 import { requireCompanyCheck } from "./company-checks";
 import { activeBlocks, blockOverlapping } from "./availability";
 import { COUNTRIES, COUNTRY_IN_TEXT, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
@@ -966,6 +967,7 @@ export async function marketMap(session: SessionClaims) {
   const counts = await loadCounts(at);
   // The first photo the owner added, for the list and the map card; the same picture the public marketplace shows.
   const media = await screenMediaMap();
+  const samples = await sampleOwners(screens);
   // A government office sees only the screens in the countries it reviews, as on its other pages.
   const seen = space === "government" ? await Promise.all(screens.map((screen) => seesScreen(session, screen))) : null;
   const rows = await Promise.all(screens
@@ -979,7 +981,7 @@ export async function marketMap(session: SessionClaims) {
         const bookable = Boolean(listing && !listing.paused && permit === "valid" && taken < listing.slots && countrySettings(countryOr(listing.country ?? screen.country))?.status !== "off");
         return {
           id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, owner: screen.ownerOrganizationName, ...arabicOf(screen),
-          mine: screen.ownerOrganizationId === session.organizationId,
+          mine: screen.ownerOrganizationId === session.organizationId, sample: samples.has(screen.ownerOrganizationId),
           dailyAed: listing?.dailyAed ?? null, slots: listing?.slots ?? null, freeSlots: listing ? Math.max(0, listing.slots - taken) : null,
           online: Boolean(screen.lastSeenAt && at.getTime() - Date.parse(screen.lastSeenAt) < ONLINE_WINDOW_MS),
           permitStatus: permit, paused: listing?.paused ?? false, bookable, details: detailsOf(listing),
@@ -1003,6 +1005,7 @@ export async function publicMarketScreens() {
   const nextDay = new Date(at.getTime() + DAY);
   const counts = await loadCounts(at);
   const media = await screenMediaMap();
+  const samples = await sampleOwners(screens);
   const rows = await Promise.all(screens
     .filter((screen) => { const listing = listings.get(screen.id); return Boolean(listing && !listing.paused && permitStatus(screen, at) === "valid"); })
     .map(async (screen) => {
@@ -1015,11 +1018,13 @@ export async function publicMarketScreens() {
         ...(({ nameAr, areaAr, venueAr }) => ({ nameAr, locationAr: areaAr, venueAr }))(arabicOf(screen)), addressAr: detailsOf(listing).addressAr ?? null,
         ...(({ photos, videoUrl }) => ({ imageUrl: photos[0] ?? "/images/orkiva-grid-city-network-v1.jpg", photos, videoUrl }))(mediaView(media.get(screen.id))), status: printed ? "Printed" : online ? "Live" : "Available", score: 0, format: printed ? "printed" : "digital",
         orientation: printed ? "Printed billboard" : shapeOf(detailsOf(listing)) === "portrait" ? "Portrait" : shapeOf(detailsOf(listing)) === "landscape" ? "Landscape" : "Digital screen",
-        resolution: printed ? screen.ownerOrganizationName : detailsOf(listing).resolution || screen.ownerOrganizationName, verified: true,
+        resolution: printed ? screen.ownerOrganizationName : detailsOf(listing).resolution || screen.ownerOrganizationName,
+        // A sample screen shows how booking works. It has no real permit, so it is never called checked.
+        sample: samples.has(screen.ownerOrganizationId), verified: !samples.has(screen.ownerOrganizationId),
         ...(printed ? { minDays: detailsOf(listing).minDays ?? 7 } : {}),
         building: detailsOf(listing).building, street: detailsOf(listing).street,
         size: detailsOf(listing).widthM && detailsOf(listing).heightM ? `${detailsOf(listing).widthM} m x ${detailsOf(listing).heightM} m` : "",
-        capabilities: printed ? ["Permit checked by government", "Signed ad approvals", "Photo proof when the poster goes up"] : ["Permit checked by government", "Signed ad approvals", "Proof of play"],
+        capabilities: samples.has(screen.ownerOrganizationId) ? ["Signed ad approvals"] : printed ? ["Permit checked by government", "Signed ad approvals", "Photo proof when the poster goes up"] : ["Permit checked by government", "Signed ad approvals", "Proof of play"],
         availability: free > 0 ? "Free to book" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} ${listing.slots === 1 ? "slot" : "slots"} free` : "Check availability",
         ...(({ dailyViews, audienceSource }) => ({ dailyViews, audienceSource }))(audienceView(await reachFor(screen, listing.audience, detailsOf(listing).openHours, at, counts), listing)),
         ...areaPlace(placeFor(screen, listing)),

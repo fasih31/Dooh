@@ -27,7 +27,7 @@ import { SiteClosing } from "@/pages/site-pages";
 import { apiUrl } from "@/lib/api-url";
 import { track } from "@/lib/analytics";
 import { inSiteCountry } from "@/lib/site-country";
-import { countText } from "@/lib/site-count";
+import { countedScreens, countText } from "@/lib/site-count";
 
 type PublicMarketplaceSite = {
   id: string;
@@ -41,6 +41,8 @@ type PublicMarketplaceSite = {
   orientation: string;
   resolution: string;
   verified: boolean;
+  /** A made-up screen that shows how booking works; every page marks it. */
+  sample?: boolean;
   capabilities: string[];
   availability: string;
   nextWindow: string;
@@ -121,8 +123,8 @@ function PublicDetails({ site, freeOnDates }: { site: PublicMarketplaceSite; fre
   const printed = site.format === "printed";
   const name = placeName(site.name, site.nameAr);
   const chips: SheetChip[] = [
-    ...(site.verified ? [{ icon: ShieldCheck, text: t("Permit checked"), tone: "good" as const }] : []),
-    full ? { text: t("Fully booked"), tone: "warn" as const } : { icon: CalendarClock, text: t(freeOnDates ? "Free on your dates" : "Free to book"), tone: "good" as const },
+    ...(site.sample ? [{ text: t("Sample screen"), tone: "warn" as const, testId: "public-sheet-sample" }] : site.verified ? [{ icon: ShieldCheck, text: t("Permit checked"), tone: "good" as const }] : []),
+    ...(site.sample ? [] : [full ? { text: t("Fully booked"), tone: "warn" as const } : { icon: CalendarClock, text: t(freeOnDates ? "Free on your dates" : "Free to book"), tone: "good" as const }]),
     { icon: printed ? ImageIcon : MonitorUp, text: t(printed ? "Printed billboard" : "Digital screen") },
   ];
   const facts: SheetFact[] = [
@@ -138,7 +140,7 @@ function PublicDetails({ site, freeOnDates }: { site: PublicMarketplaceSite; fre
       media={<ScreenMediaView photos={site.photos} videoUrl={site.videoUrl} name={name}
         fallback={<ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={placeList([name, placeName(site.venue, site.venueAr)])} />} />}
       place={placeList([whereIs(site), placeName(site.venue, site.venueAr)].filter(Boolean))}
-      chips={chips} facts={facts}
+      chips={chips} facts={facts} notice={site.sample ? t("This is a sample that shows how booking works. It isn't a real screen.") : undefined}
       price={
         <SheetSection title={t("Price")} tone="price" testId="public-sheet-price">
           <p className="ssh-note">{t("Prices show once you're signed in.")} {t("Creating an account is free.")}</p>
@@ -180,6 +182,7 @@ export function PublicMarketplace() {
   const [detailId, setDetailId] = useState("");
   const split = useSplit();
   const sites = useMemo(() => marketplace.data?.sites ?? [], [marketplace.data]);
+  const { counted, samplesOnly, hasSamples } = useMemo(() => countedScreens(sites), [sites]);
   const items = useMemo(() => sites.map((site, i) => siteItem(site, i)), [sites]);
   // Picked dates are checked with the public free-days count: only screens with a free slot on every one of those days stay.
   const dates = useBusyOnDates(publicFreeDays, "public", useMemo(() => sites.map((site) => site.id), [sites]), filters.from, filters.to, true);
@@ -235,7 +238,7 @@ export function PublicMarketplace() {
                 <CompactCard testId={`public-site-${site.id}`} screenId={site.id} name={name} active={site.id === selectedId || site.id === hoverId}
                   onHover={(on) => setHoverId(on ? site.id : "")} onSelect={split ? () => setSelectedId(site.id) : undefined} onDetails={() => setDetailId(site.id)} detailsLabel={tf("See details of {name}", { name })}
                   media={site.photos?.[0] ? <img src={apiUrl(site.photos[0])} alt="" loading="lazy" decoding="async" /> : <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} playing={false} />}
-                  flag={full ? t("Fully booked") : undefined}
+                  flag={site.sample ? t("Sample") : full ? t("Fully booked") : undefined}
                   place={placeList([placeName(site.location, site.locationAr), t(site.category)].filter(Boolean))}
                   facts={[
                     site.dailyViews ? <><Users size={13} aria-hidden /> {tf("{n} a day (estimate)", { n: t(compact(site.dailyViews)) })}</> : null,
@@ -245,7 +248,7 @@ export function PublicMarketplace() {
                     : site.format === "printed" ? <small><CalendarClock size={13} aria-hidden className="inline" /> {tf("At least {days}", { days: countText(site.minDays ?? 7, "day") })}</small>
                     : slots ? <small className="sfc-slots"><CalendarClock size={13} aria-hidden className="inline" /> <b>{tf("{free} of {total} ad slots free", { free: slots.free, total: slots.total })}</b></small> : undefined}
                   actions={<>
-                                        <button type="button" className="sfc-book" onClick={() => book(site)} disabled={full} data-testid={`book-${site.id}`}>{t(full ? "Fully booked" : "Book")}{!full && <ArrowRight size={14} aria-hidden className="pm-arrow" />}</button>
+                                        <button type="button" className="sfc-book" onClick={() => book(site)} disabled={full} data-testid={`book-${site.id}`}>{t(full ? "Fully booked" : site.sample ? "Try it" : "Book")}{!full && <ArrowRight size={14} aria-hidden className="pm-arrow" />}</button>
                   </>} />
               </li>
             );
@@ -263,13 +266,13 @@ export function PublicMarketplace() {
       </Suspense>
       {selected && (
         <div className="sfl-mapcard" key={selected.id}>
-          <CompactCard screenId={selected.id} name={placeName(selected.name, selected.nameAr)} active
+          <CompactCard screenId={selected.id} name={placeName(selected.name, selected.nameAr)} active flag={selected.sample ? t("Sample") : undefined}
             onDetails={() => setDetailId(selected.id)} detailsLabel={tf("See details of {name}", { name: placeName(selected.name, selected.nameAr) })}
             media={selected.photos?.[0] ? <img src={apiUrl(selected.photos[0])} alt="" loading="lazy" /> : <ScreenScene id={selected.id} venue={selected.venue} resolution={selected.resolution} orientation={selected.orientation} />}
             place={whereIs(selected)} facts={[t(selected.nextWindow)]}
             actions={<>
               <button type="button" className="sfc-pin" onClick={() => setSelectedId("")} aria-label={t("Close")} data-testid="button-close-map-screen"><X size={17} aria-hidden /></button>
-              <button type="button" className="sfc-book" onClick={() => book(selected)} disabled={isFull(selected)}>{t(isFull(selected) ? "Fully booked" : "Book")}</button>
+              <button type="button" className="sfc-book" onClick={() => book(selected)} disabled={isFull(selected)}>{t(isFull(selected) ? "Fully booked" : selected.sample ? "Try it" : "Book")}</button>
             </>} />
         </div>
       )}
@@ -283,10 +286,12 @@ export function PublicMarketplace() {
         <div className="hm-hero-shade" aria-hidden />
         <div className="hm-hero-scan" aria-hidden />
         <div className="sx-wrap hm-short">
-          <span className="hm-pill"><i className="hm-live" aria-hidden /> {sites.length ? countText(sites.length, "screenOpenForBooking") : t("Screens you can book")}</span>
+          <span className="hm-pill"><i className="hm-live" aria-hidden /> {sites.length ? countText(counted.length, samplesOnly ? "sampleScreen" : "screenOpenForBooking") : t("Screens you can book")}</span>
           <h1 id="marketplace-title"><span className="ox-words"><span className="sr-only">{t("Find a screen. Book it in minutes.")}</span>{t("Find a screen. Book it in minutes.").split(" ").map((w, i) => <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>{w}{"\u00a0"}</span>)}</span></h1>
           <p className="hm-hero-line ox-rise" style={{ "--d": "420ms" } as CSSProperties}>
-            {t("Every screen has a checked permit.")}
+            {t(samplesOnly ? "These are sample screens that show how booking works. A real screen needs a checked permit first."
+              : hasSamples ? "Screens marked Sample only show how booking works. Every other screen has a checked permit."
+              : "A screen needs a checked permit before it can be booked.")}
           </p>
           <div className="hm-hero-actions ox-rise" style={{ "--d": "560ms" } as CSSProperties}>
             <a className="pg-button sx-btn hm-btn-light" href="#inventory">{t("See the screens")}</a>
@@ -320,7 +325,7 @@ export function PublicMarketplace() {
         foot={detail ? <div className="ssh-foot">
           {detail.latitude !== undefined && <button type="button" className="sf-quiet is-icon" onClick={() => { setDetailId(""); setSelectedId(detail.id); if (!split) setMode("map"); }} aria-label={tf("Show {name} on the map", { name: placeName(detail.name, detail.nameAr) })} data-testid="button-detail-map"><Map size={18} aria-hidden /></button>}
           <button type="button" className="sf-primary" onClick={() => book(detail)} disabled={isFull(detail) && !datesChecked} data-testid={`detail-book-${detail.id}`}>
-            {t(isFull(detail) && !datesChecked ? "Fully booked" : "Book this screen")}{!(isFull(detail) && !datesChecked) && <ArrowRight size={16} className="pm-arrow" aria-hidden />}
+            {t(isFull(detail) && !datesChecked ? "Fully booked" : detail.sample ? "Try booking" : "Book this screen")}{!(isFull(detail) && !datesChecked) && <ArrowRight size={16} className="pm-arrow" aria-hidden />}
           </button>
         </div> : undefined}>
         {detail && <PublicDetails site={detail} freeOnDates={datesChecked} />}

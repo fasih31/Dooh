@@ -27,7 +27,7 @@ import { apiUrl } from "@/lib/api-url";
 import { CITIES, cityOf } from "@/lib/cities";
 import { inSiteCountry, SITE_COUNTRY, siteCountryName, siteCurrency } from "@/lib/site-country";
 import { CountUp, ScreenScene, useTypedPlaceholder } from "@/components/motion";
-import { countText, countWord } from "@/lib/site-count";
+import { countedScreens, countText, countWord } from "@/lib/site-count";
 import { ControlRoom, HeroCards, NetworkMap, ProductShowcase } from "./site-showcase";
 
 /**
@@ -62,6 +62,8 @@ export type HomeSite = {
   venueAr?: string | null;
   locationAr?: string | null;
   addressAr?: string | null;
+  /** A made-up screen that shows how booking works; every page marks it. */
+  sample?: boolean;
 };
 
 function usePublicSites() {
@@ -107,6 +109,7 @@ const IDEAS_LONG = SITE_COUNTRY === "SA"
 /* ---------- hero ---------- */
 
 function Hero({ sites }: { sites: HomeSite[] }) {
+  const { counted, samplesOnly } = countedScreens(sites);
   const [, navigate] = useLocation();
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
@@ -126,7 +129,7 @@ function Hero({ sites }: { sites: HomeSite[] }) {
         <div className="hm-hero-copy">
           <span className="hm-pill">
             <i className="hm-live" aria-hidden />
-            {sites.length ? countText(sites.length, "screenOpenForBooking") : t(`Screens across ${siteCountryName}`)}
+            {sites.length ? countText(counted.length, samplesOnly ? "sampleScreen" : "screenOpenForBooking") : t(`Screens across ${siteCountryName}`)}
           </span>
           <h1 id="home-heading"><Words text={t("Your ad on city screens.")} /></h1>
           <p className="hm-hero-line ox-rise" style={{ "--d": "380ms" } as CSSProperties}>{t(`Digital billboard advertising in ${siteCountryName}. Tell us what you sell, where, and your budget, and AI suggests screens in malls, on roads, in metros and at airports.`)}</p>
@@ -164,10 +167,11 @@ function Hero({ sites }: { sites: HomeSite[] }) {
 function Stats({ sites }: { sites: HomeSite[] }) {
   // Only places that resolve to a known city count. With screens in one city, the emergency line shows instead.
   // The numbers are the same list the hero pill, the city tabs and the network list count, shown as they are.
-  const cities = new Set(sites.map((site) => cityOf(site)).filter(Boolean)).size;
+  const { counted, samplesOnly } = countedScreens(sites);
+  const cities = new Set(counted.map((site) => cityOf(site)).filter(Boolean)).size;
   const cells: Array<[LucideIcon, ReactNode, string, string]> = sites.length
     ? [
-        [Building2, <CountUp value={sites.length} testId="home-stat-screens" />, countWord(sites.length, "screenOpenNow"), "violet"],
+        [Building2, <CountUp value={counted.length} testId="home-stat-screens" />, countWord(counted.length, samplesOnly ? "sampleScreen" : "screenOpenNow"), "violet"],
         [Building2, "1 day", "shortest booking", "teal"],
         cities > 1 ? [MapPin, <CountUp value={cities} testId="home-stat-cities" />, countWord(cities, "city"), "amber"] : [MapPin, "24/7", "emergency messages", "amber"],
         [Wallet, `${siteCurrency} 0`, "to pay if refused", "pink"],
@@ -208,6 +212,7 @@ const PLACES: Array<[string, string, LucideIcon, string]> = [
 const ofType = (site: HomeSite, type: string) => (site.category ?? site.venue ?? "").toLowerCase() === type.toLowerCase();
 
 function Places({ sites }: { sites: HomeSite[] }) {
+  const { counted, samplesOnly } = countedScreens(sites);
   return (
     <section className="hm-section" aria-labelledby="places-heading">
       <div className="sx-wrap">
@@ -219,13 +224,13 @@ function Places({ sites }: { sites: HomeSite[] }) {
         </div>
         <div className="hm-places">
           {PLACES.map(([label, word, Icon, venue], i) => {
-            const count = sites.filter((site) => ofType(site, venue)).length;
+            const count = counted.filter((site) => ofType(site, venue)).length;
             return (
               <Link key={label} href={lh(`/marketplace?type=${encodeURIComponent(venue)}`)} className="hm-place ox-reveal" style={{ "--i": i } as CSSProperties}>
                 <ScreenScene id={`place-${word}-7`} venue={venue} className="hm-place-scene" />
                 <span className="hm-place-shade" aria-hidden />
                 <span className="hm-place-icon"><Icon size={18} /></span>
-                <span className="hm-place-text"><b>{t(label)}</b><small>{count ? countText(count, "screen") : t("Browse")}</small></span>
+                <span className="hm-place-text"><b>{t(label)}</b><small>{count ? countText(count, samplesOnly ? "sampleScreen" : "screen") : t("Browse")}</small></span>
                 <ArrowRight size={16} className="hm-place-go" />
               </Link>
             );
@@ -247,7 +252,7 @@ function ScreenCard({ site }: { site: HomeSite }) {
     <Link href={lh(`/marketplace?q=${encodeURIComponent(site.name)}`)} className="hm-card" data-testid={`home-screen-${site.id}`}>
       <span className="hm-card-media">
         <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={placeList([placeName(site.name, site.nameAr), placeName(site.venue, site.venueAr)])} />
-        <span className={`hm-tag ${full ? "is-muted" : ""}`}>{full ? "Fully booked" : <><i className="hm-live" aria-hidden /> {t("Free to book")}</>}</span>
+        <span className={`hm-tag ${full && !site.sample ? "is-muted" : ""}`}>{site.sample ? t("Sample") : full ? "Fully booked" : <><i className="hm-live" aria-hidden /> {t("Free to book")}</>}</span>
         {city && <span className="hm-tag is-right">{t(city)}</span>}
       </span>
       <span className="hm-card-body">
@@ -272,13 +277,14 @@ function PopularScreens({ sites }: { sites: HomeSite[] }) {
     [sites, tab],
   );
   if (!sites.length) return null;
+  const { samplesOnly } = countedScreens(sites);
   return (
     <section className="hm-section is-tint" aria-labelledby="popular-heading">
       <div className="sx-wrap">
         <div className="hm-head">
           <div>
-            <span className="sx-eyebrow"><i className="hm-live" aria-hidden /> {t("Open for booking")}</span>
-            <h2 id="popular-heading">{t("Popular screens")}</h2>
+            <span className="sx-eyebrow"><i className="hm-live" aria-hidden /> {t(samplesOnly ? "Sample screens" : "Open for booking")}</span>
+            <h2 id="popular-heading">{t(samplesOnly ? "Browse the screens." : "Popular screens")}</h2>
           </div>
           <Link className="hm-more" href={lh("/marketplace")} data-testid="home-see-screens">{t("See every screen")} <ArrowRight size={15} /></Link>
         </div>
@@ -305,6 +311,7 @@ function PopularScreens({ sites }: { sites: HomeSite[] }) {
 /* ---------- the network on a map ---------- */
 
 function Network({ sites }: { sites: HomeSite[] }) {
+  const { samplesOnly } = countedScreens(sites);
   const pins = sites
     .filter((s) => typeof s.latitude === "number" && typeof s.longitude === "number")
     .map((s) => ({ lat: s.latitude!, lng: s.longitude!, state: /fully booked/i.test(s.availability ?? "") ? ("waiting" as const) : ("live" as const) }));
@@ -321,7 +328,7 @@ function Network({ sites }: { sites: HomeSite[] }) {
           <NetworkMap pins={shownPins} view={SITE_COUNTRY ?? "all"} label={`Map of ${sites.length || "the"} screens across ${SITE_COUNTRY ? siteCountryName : "the UAE and Saudi Arabia"}`} />
         </div>
         <div className="hm-network-side">
-          <span className="sx-eyebrow">{t("The network")}</span>
+          <span className="sx-eyebrow">{t(samplesOnly ? "Sample screens" : "The network")}</span>
           <h2 id="network-heading">{t(SITE_COUNTRY === "SA" ? "Screens across Saudi Arabia." : SITE_COUNTRY === "AE" ? "Screens across the UAE." : "Screens across the UAE and Saudi Arabia.")}</h2>
           <ul className="hm-city-list">
             {rows.map(([name, n, country]) => (
@@ -444,7 +451,7 @@ function Government({ sites }: { sites: HomeSite[] }) {
       <div className="sx-wrap hm-gov-grid">
         <div>
           <span className="hm-pill"><Landmark size={14} /> {t("For governments")}</span>
-          <h2 id="gov-heading">{t("Every screen licensed. Every ad approved.")}</h2>
+          <h2 id="gov-heading">{t("Check every permit. Approve every ad.")}</h2>
           <ul className="hm-gov-points">
             <li><b>{t("1 tap")}</b><span>{t("to pull an ad or send an emergency message")}</span></li>
             <li><b>100%</b><span>{t("of ads approved before they play")}</span></li>

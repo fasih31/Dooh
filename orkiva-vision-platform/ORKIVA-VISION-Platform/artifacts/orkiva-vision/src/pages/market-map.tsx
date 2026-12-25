@@ -121,7 +121,7 @@ export function MarketMapPage() {
           return <li key={s.id}>
             <CompactCard screenId={s.id} testId={`map-screen-${s.id}`} name={name} active={s.id === selectedId || s.id === hoverId} onHover={(on) => setHoverId(on ? s.id : '')} onSelect={split ? () => setSelectedId(s.id) : undefined}
               onDetails={() => setDetailId(s.id)} detailsLabel={tf('See details of {name}', { name })} media={media(s)}
-              flag={brand && s.bookable ? undefined : <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: colour(s) }} aria-hidden />{s.mine ? t('yours') : stateShort(s)}</span>}
+              flag={brand && s.bookable ? (s.sample ? t('Sample') : undefined) : <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: colour(s) }} aria-hidden />{s.mine ? t('yours') : stateShort(s)}</span>}
               place={placeList([placeName(s.area, s.areaAr), t(s.venue)])}
               facts={[
                 <>{tf('About {n} people a day (estimate)', { n: views(s.dailyViews) })}</>,
@@ -144,7 +144,7 @@ export function MarketMapPage() {
         label={t('Map of the screens')} dark={typeof document !== 'undefined' && document.documentElement.classList.contains('dark')} />
     </Suspense>
     {selected && <div className="sfl-mapcard" key={selected.id}>
-      <CompactCard screenId={selected.id} name={placeName(selected.name, selected.nameAr)} active media={media(selected)}
+      <CompactCard screenId={selected.id} name={placeName(selected.name, selected.nameAr)} active flag={selected.sample ? t('Sample') : undefined} media={media(selected)}
         onDetails={() => setDetailId(selected.id)} detailsLabel={tf('See details of {name}', { name: placeName(selected.name, selected.nameAr) })}
         place={placeList([placeName(selected.area, selected.areaAr), t(selected.venue)])} facts={[<b>{stateText(selected)}</b>]}
         price={selected.dailyAed !== null ? <>{aed(selected.dailyAed, selected.currency)} <small>{t('a day')}</small></> : undefined}
