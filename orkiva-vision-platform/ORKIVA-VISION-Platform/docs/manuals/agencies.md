@@ -1,10 +1,10 @@
 # ORKIVA VISION: Guide for agencies
 
-For: Media agencies. Last updated 22 December 2026.
+For: Media agencies. Last updated 25 December 2026.
 
 Book screens for several clients from one login, keep each client apart, and pay each client's bills.
 
-Online version: https://digital.orkiva.io/guides/agencies
+Online version: https://vision.orkiva.io/guides/agencies
 
 ## Contents
 
@@ -21,7 +21,7 @@ Online version: https://digital.orkiva.io/guides/agencies
 2. Confirm your email from the link ORKIVA sends you, then sign in.
 3. Invite your planners from Team. Only the account owner can invite.
 
-Go to: [Create an account](https://digital.orkiva.io/create-account)
+Go to: [Create an account](https://vision.orkiva.io/create-account)
 
 Questions:
 
@@ -41,7 +41,7 @@ Good to know:
 
 - Use Plan with AI on Home to turn a client brief into a plan in one line.
 
-Go to: [Book screens](https://digital.orkiva.io/send-ad)
+Go to: [Book screens](https://vision.orkiva.io/send-ad)
 
 Questions:
 
@@ -55,7 +55,7 @@ Questions:
 2. Approved bookings get their own bill in Bills. Pay it before the ad starts; the ad plays only once it is paid.
 3. Refused bookings cost nothing and release their slots.
 
-Go to: [Bills](https://digital.orkiva.io/billing)
+Go to: [Bills](https://vision.orkiva.io/billing)
 
 Questions:
 
@@ -68,7 +68,7 @@ Questions:
 1. Open Results for plays, air time and best screens per ad.
 2. The numbers come from the screens' own play records, kept so that any change shows, so you can share them with clients as proof.
 
-Go to: [Results](https://digital.orkiva.io/results)
+Go to: [Results](https://vision.orkiva.io/results)
 
 Questions:
 
@@ -81,7 +81,7 @@ Questions:
 1. Cancel from Your ads before the bill is paid and before the start date, at no cost.
 2. After payment or after the start, ask the ORKIVA team from Help.
 
-Go to: [Your ads](https://digital.orkiva.io/campaigns)
+Go to: [Your ads](https://vision.orkiva.io/campaigns)
 
 Questions:
 
@@ -90,4 +90,4 @@ Questions:
 
 ## Need help?
 
-Ask the support assistant at https://digital.orkiva.io/support, or send a message at https://digital.orkiva.io/contact and a person will reply by email.
+Ask the support assistant at https://vision.orkiva.io/support, or send a message at https://vision.orkiva.io/contact and a person will reply by email.

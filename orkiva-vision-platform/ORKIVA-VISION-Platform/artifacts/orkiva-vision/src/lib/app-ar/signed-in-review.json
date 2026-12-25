@@ -4,7 +4,7 @@
   "How do I change or reset my password?": "كيف أغيّر كلمة المرور أو أعيد تعيينها؟",
   "Sign out, then on the sign-in page press Forgot password and enter your email. Open the link we send within 1 hour and choose a new password of at least 10 characters. Your other devices are signed out.": "سجّل الخروج، ثم اضغط «نسيت كلمة المرور» في صفحة تسجيل الدخول وأدخل بريدك الإلكتروني. افتح الرابط الذي نرسله خلال ساعة واحدة واختر كلمة مرور جديدة من 10 أحرف على الأقل. يُسجَّل خروجك من أجهزتك الأخرى.",
   "Where is my screen's player key?": "أين مفتاح مشغّل شاشتي؟",
-  "A screen's player key is shown once, when you add the screen (or in the keys file when you add many from a file). Paste it on the screen's player page and press Pair screen. If it's lost, send a ticket from Help.": "يظهر مفتاح مشغّل الشاشة مرة واحدة عند إضافة الشاشة (أو في ملف المفاتيح عند إضافة شاشات كثيرة من ملف). الصقه في صفحة المشغّل على الشاشة واضغط «اربط الشاشة». إن ضاع، أرسل طلب دعم من صفحة المساعدة.",
+  "A screen's player key is shown once, when you add the screen (or in the keys file when you add many from a file). Paste it on the screen's player page and press Pair screen. If it's lost, open Player key on the screen in Your screens and press Get a new player key. The old key stops working at once.": "يظهر مفتاح مشغّل الشاشة مرة واحدة عند إضافة الشاشة (أو في ملف المفاتيح عند إضافة شاشات كثيرة من ملف). الصقه في صفحة المشغّل على الشاشة واضغط «اربط الشاشة». إن ضاع، افتح «مفتاح المشغّل» عند الشاشة في «شاشاتك» واضغط «احصل على مفتاح مشغّل جديد». يتوقف المفتاح القديم عن العمل فورًا.",
   "lit at night": "مضاءة ليلًا",
   "{n}+ days": "{n} أيام أو أكثر",
   "{n} days to put up": "{n} أيام للتركيب",

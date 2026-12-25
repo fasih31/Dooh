@@ -9,7 +9,8 @@ const content = JSON.parse(await readFile(resolve(root, "artifacts/orkiva-vision
 const out = resolve(root, "docs/manuals");
 await mkdir(out, { recursive: true });
 
-const site = "https://digital.orkiva.io";
+// The live website.
+const site = "https://vision.orkiva.io";
 for (const guide of content.guides) {
   const lines = [`# ORKIVA VISION: ${guide.title}`, "", `For: ${guide.audience}. Last updated ${content.updated}.`, "", guide.summary, "", `Online version: ${site}${guide.path}`, "", "## Contents", ""];
   guide.sections.forEach((section, index) => lines.push(`${index + 1}. [${section.title}](#${section.id})`));

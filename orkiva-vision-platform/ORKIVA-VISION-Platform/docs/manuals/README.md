@@ -1,6 +1,6 @@
 # ORKIVA VISION user manuals
 
-One manual for each kind of user. Last updated 22 December 2026.
+One manual for each kind of user. Last updated 25 December 2026.
 
 - [Guide for brands](brands.md): Book digital screens in the UAE and Saudi Arabia, get your ad approved, pay, and see what played.
 - [Guide for agencies](agencies.md): Book screens for several clients from one login, keep each client apart, and pay each client's bills.
