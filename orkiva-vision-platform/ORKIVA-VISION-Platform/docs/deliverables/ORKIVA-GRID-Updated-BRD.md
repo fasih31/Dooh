@@ -1,4 +1,4 @@
-# ORKIVA VISION â€” Updated BRD (Release Candidate)
+# ORKIVA VISION — Updated BRD (Release Candidate)
 
 **Date:** 26 August 2026  
 **Product:** ScreenOS / Physical Advertising Internet  

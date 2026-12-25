@@ -55,7 +55,7 @@ services:
       # Website-only access: ORKIVA_EDGE_SECRET (set in the dashboard, never here). Add it to every website that
       # forwards to this API first (orkiva-vision-web and the two country demos), wait for them to be live, then add
       # the same value here. Switch off in the opposite order. ORKIVA_EDGE_SECRET_PREVIOUS lets it change without a gap.
-      # See launch/render-steps.md and artifacts/api-server/src/security/edge-guard.ts.
+      # See artifacts/api-server/src/security/edge-guard.ts.
       - key: ORKIVA_SESSION_SECRET
         generateValue: true
       # Encrypts authenticator app keys. Render's generated value is 32 random bytes in base64.

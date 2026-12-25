@@ -1,4 +1,4 @@
-# Production Runbook â€” digital.orkiva.io
+# Production Runbook — digital.orkiva.io
 
 ## Preflight
 1. Provision hosting and managed runtime; set `PUBLIC_SITE_URL=https://digital.orkiva.io`.
