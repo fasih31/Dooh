@@ -5,8 +5,8 @@ node_modules/
 .local/
 .data/
 .runtime/
-.qodo/
-.conversation/
+/.*/
+!/.github/
 tmp/
 .audit-*/
 dist/
