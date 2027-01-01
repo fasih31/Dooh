@@ -19,6 +19,7 @@ import {
 import { ScreenScene, prefersReducedMotion } from "@/components/motion";
 import "@/site-home.css";
 import { SITE_COUNTRY } from "@/lib/site-country";
+import { useMotionPaused } from "@/lib/motion-pref";
 
 /**
  * Drawn previews of the product for the public website: a map of the
@@ -130,15 +131,15 @@ function Bar({ value, tone = "violet" }: { value: number; tone?: string }) {
 // The UAE site shows a UAE example; the Saudi and two-country sites show the Riyadh one.
 const UAE_EXAMPLE = SITE_COUNTRY === "AE";
 const PLAN_ROWS: Array<[string, string, number, string]> = UAE_EXAMPLE ? [
-  ["Yas Mall Grand Atrium", "Mall · Abu Dhabi", 95, "Families at weekends"],
-  ["Downtown Fashion Avenue", "Mall · Dubai", 92, "Shoppers in the evening"],
-  ["Marina Walk", "Waterfront · Dubai", 87, "Visitors after work"],
+  ["Oasis Island Mall Atrium", "Mall · Abu Dhabi", 95, "Families at weekends"],
+  ["Golden Dune Mall Avenue", "Mall · Dubai", 92, "Shoppers in the evening"],
+  ["Pearl Harbour Mall Walk", "Mall · Dubai", 87, "Visitors after work"],
 ] : [
-  ["Boulevard Gaming Arena", "Gaming arena · Riyadh", 96, "Teens after school"],
-  ["Al Noor School Road", "Roadside · Riyadh", 91, "School route, 7 am and 2 pm"],
-  ["Riyadh Park Atrium", "Mall · Riyadh", 88, "Families at weekends"],
+  ["Sand Rose Mall Atrium", "Mall · Riyadh", 96, "Families at weekends"],
+  ["Date Palm Road", "Roadside · Riyadh", 91, "Drivers on the way home"],
+  ["Silver Tower Lobby", "Office tower · Riyadh", 88, "Office workers at lunch"],
 ];
-const PLAN_ASK = UAE_EXAMPLE ? "A winter sale for families in Dubai and Abu Dhabi malls. Budget AED 15,000." : "A new mobile game for teens 12 to 17 in Riyadh. Budget SAR 20,000.";
+const PLAN_ASK = UAE_EXAMPLE ? "A winter sale for families in Dubai and Abu Dhabi malls. Budget AED 15,000." : "A new family restaurant in Riyadh. Budget SAR 20,000.";
 const PLAN_TOTAL = UAE_EXAMPLE ? "AED 14,200" : "SAR 18,400";
 // The invoice example uses the country's currency and VAT (5% in the UAE, 15% in Saudi Arabia).
 const SA_MONEY = SITE_COUNTRY === "SA";
@@ -233,7 +234,7 @@ function ResultsPanel() {
 }
 
 const STEPS: Array<[string, LucideIcon, () => ReactElement, string]> = [
-  ["Plan with AI", Sparkles, PlanPanel, "/plan"],
+  ["Plan it", Sparkles, PlanPanel, "/plan"],
   ["Get approved", BadgeCheck, ApprovePanel, "/ads/winter-sale"],
   ["Pay and play", CircleDollarSign, PayPanel, "/invoices"],
   ["See results", BarChart3, ResultsPanel, "/results"],
@@ -242,11 +243,12 @@ const STEPS: Array<[string, LucideIcon, () => ReactElement, string]> = [
 export function ProductShowcase() {
   const [step, setStep] = useState(0);
   const [held, setHeld] = useState(false);
+  const [paused] = useMotionPaused();
   useEffect(() => {
     if (held || prefersReducedMotion()) return;
     const timer = window.setInterval(() => setStep((s) => (s + 1) % STEPS.length), 6000);
     return () => window.clearInterval(timer);
-  }, [held]);
+  }, [held, paused]);
   const [, , Panel, path] = STEPS[step]!;
   // The pretend address bar shows the site this page is on, kept left to right in Arabic too.
   // On a phone it shows the page part only, so the bar stays on one line.
@@ -266,7 +268,7 @@ export function ProductShowcase() {
           >
             <span className="hm-tab-n">{i + 1}</span>
             <Icon size={16} /> {t(name)}
-            {i === step && !held && <span className="hm-tab-timer" aria-hidden />}
+            {i === step && !held && !paused && <span className="hm-tab-timer" aria-hidden />}
           </button>
         ))}
       </div>
@@ -283,7 +285,7 @@ export function ProductShowcase() {
 
 const QUEUE: Array<[string, string, string]> = [
   ["Ramadan offers", "Desert Café", "6 screens"],
-  ["New game launch", "Falcon Games", "4 screens"],
+  ["New menu launch", "Falcon Kitchen", "4 screens"],
   ["Savings week", "Oasis Savings", "12 screens"],
 ];
 
@@ -337,7 +339,7 @@ export function HeroCards() {
   return (
     <div className="hm-float-stack" aria-hidden>
       <div className="hm-float hm-float-plan">
-        <div className="hm-float-head"><Sparkles size={14} /> {t("AI plan")} <span>{t("Example")}</span></div>
+        <div className="hm-float-head"><Sparkles size={14} /> {t("Your plan")} <span>{t("Example")}</span></div>
         <ul className="hm-rows is-small">
           {PLAN_ROWS.map(([name, place, match], i) => (
             <li key={name}>

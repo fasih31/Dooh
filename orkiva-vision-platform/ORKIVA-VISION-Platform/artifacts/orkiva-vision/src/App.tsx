@@ -70,7 +70,7 @@ import type {
   GridOverview,
 } from "@workspace/api-client-react";
 import { Link, Redirect, Route, Switch, useLocation, useParams } from "wouter";
-import { appLang, basePath, dirOf, isArabicPath, isLocalized, t, tf } from "@/lib/site-lang";
+import { appLang, basePath, dirOf, isArabicPath, isLocalized, lh, t, tf } from "@/lib/site-lang";
 import { syncPageContext, track, trackPageView } from "@/lib/analytics";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
@@ -89,8 +89,7 @@ import { PublicFrame, PublicSite, type HelpPage } from "@/pages/premium-public";
 import { GuidePage, GuidesIndexPage, SupportPage } from "@/pages/site-help";
 import { guidesFor } from "@/lib/support-answer";
 import { AuthPage } from "@/pages/auth";
-import { PublicCatalogueRoute } from "@/pages/public-detail";
-import { AuthStatePage } from "@/pages/auth-state";
+import { isCataloguePath, PublicCatalogueRoute } from "@/pages/public-detail";
 import { AccountLinkPage } from "@/pages/account-pages";
 import { getCampaignJourney, runCampaignJourneyAction, type CampaignJourneyAction } from "@/lib/campaign-journey";
 import { getWorkspacePreferences, updateWorkspacePreferences, type WorkspacePreferences } from "@/lib/screenos-client";
@@ -2382,7 +2381,7 @@ function Router() {
       "/guides",
     ]);
     const isPublic =
-      publicPaths.has(path) || path.startsWith("/guides/");
+      publicPaths.has(path) || path.startsWith("/guides/") || isCataloguePath(path);
     let robots = document.head.querySelector<HTMLMetaElement>(
       'meta[name="robots"]',
     );
@@ -2512,7 +2511,8 @@ function Router() {
         <Route path="/auth/forgot-password" component={() => <AccountLinkPage kind="forgot" />} />
         <Route path="/auth/reset-password" component={() => <AccountLinkPage kind="reset" />} />
         <Route path="/auth/accept-invite" component={() => <AccountLinkPage kind="invite" />} />
-        <Route path="/auth/:state" component={AuthStatePage} />
+        {/* No other account page exists: old addresses go to the sign-in page. */}
+        <Route path="/auth/:state">{() => <Redirect to={lh("/sign-in")} replace />}</Route>
 
         <Route
           path="/app/advertiser"

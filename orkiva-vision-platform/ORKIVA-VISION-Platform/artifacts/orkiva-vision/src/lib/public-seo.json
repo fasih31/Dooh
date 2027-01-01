@@ -2,15 +2,15 @@
   "home": {
     "path": "/",
     "metaTitle": "Digital Billboard Advertising in the UAE and Saudi Arabia",
-    "metaDescription": "Book digital billboard advertising on city screens in Dubai, Abu Dhabi, Riyadh and Jeddah. See prices in AED or SAR, get your ad approved and pay online.",
+    "metaDescription": "Book digital billboard advertising on city screens in Dubai, Abu Dhabi, Riyadh and Jeddah. See prices in AED or SAR, get your ad approved, pay, and see what played.",
     "priority": "1.0",
     "h1": "Digital billboard advertising in the UAE and Saudi Arabia",
-    "summary": "Find digital billboards and screens, plan with AI, get approval and pay before your ad runs."
+    "summary": "Find digital billboards and screens, plan your campaign, get approval and pay before your ad runs."
   },
   "product": {
     "path": "/product",
     "metaTitle": "How ORKIVA VISION Works | DOOH Booking, Approval and Payment",
-    "metaDescription": "How ORKIVA VISION works: find screens, plan with built-in AI, send your ad for approval by the reviewing authority, pay the invoice and see proof of play.",
+    "metaDescription": "How ORKIVA VISION works: find screens, plan from a short brief, send your ad for approval by the reviewing authority, pay the invoice and see proof of play.",
     "priority": "0.9",
     "h1": "How ORKIVA VISION works",
     "summary": "From finding a screen to seeing where your ad played."
@@ -25,16 +25,16 @@
   },
   "agencies": {
     "path": "/solutions/agencies",
-    "metaTitle": "DOOH Platform for Agencies | Book Screens for Every Client",
-    "metaDescription": "Book digital billboards for many clients from one account, with separate client spaces, approvals, invoices and play reports in the UAE and Saudi Arabia.",
+    "metaTitle": "DOOH Platform for Agencies | Book Screens for Your Clients",
+    "metaDescription": "Book digital billboards for your clients from one login, with every booking in one list, a bill for each ad, and play results in the UAE and Saudi Arabia.",
     "priority": "0.8",
-    "h1": "Book screens for every client",
-    "summary": "One account for all your clients' screen campaigns."
+    "h1": "Book screens for your clients",
+    "summary": "One login for all your clients' screen campaigns."
   },
   "publishers": {
     "path": "/solutions/publishers",
     "metaTitle": "List Your Digital Screens | Earn in the UAE and KSA",
-    "metaDescription": "List your digital billboards and indoor screens, upload the permit, set prices with AI help, accept bookings and get paid by bank transfer.",
+    "metaDescription": "List your digital billboards and indoor screens, upload the permit, set prices with suggestions from similar screens, accept bookings and get paid by bank transfer.",
     "priority": "0.8",
     "h1": "Earn from your screens",
     "summary": "List screens, get bookings and receive payouts."
@@ -42,31 +42,31 @@
   "security": {
     "path": "/security",
     "metaTitle": "Security | How ORKIVA VISION Protects Your Account and Data",
-    "metaDescription": "How ORKIVA VISION keeps accounts and ads safe: separate spaces for each role, sign-in codes for staff, tamper-evident records, and no outside AI unless switched on.",
+    "metaDescription": "How ORKIVA VISION keeps accounts and ads safe: separate spaces for each role, sign-in codes for staff, tamper-evident records, and no outside AI service.",
     "priority": "0.8",
     "h1": "Security at ORKIVA VISION",
     "summary": "How we protect your account, your ads and your data."
   },
   "government-uae": {
     "path": "/government/uae",
-    "metaTitle": "For UAE Regulators | Screen Permits and Ad Approvals",
-    "metaDescription": "How UAE authorities check screen permits, approve ads in Arabic and English, watch live screens and send emergency messages on ORKIVA VISION.",
+    "metaTitle": "For UAE Authorities | Screen Permits and Ad Approvals",
+    "metaDescription": "How a UAE authority could check screen permits, approve ads in Arabic and English and watch live screens with ORKIVA VISION, a private platform.",
     "priority": "0.8",
-    "h1": "For UAE regulators",
-    "summary": "Permit checks, ad approvals and a live view of every screen."
+    "h1": "How a UAE authority could check permits and approve ads with ORKIVA VISION",
+    "summary": "ORKIVA VISION is a private platform. It is not affiliated with or endorsed by any government body. Until an authority takes part, ORKIVA's own team reviews ads."
   },
   "government-saudi": {
     "path": "/government/saudi",
-    "metaTitle": "For Saudi Regulators | Screen Permits and Ad Approvals",
-    "metaDescription": "How Saudi authorities check screen permits, approve ads, watch live screens on ORKIVA VISION, which can be installed in a Saudi data centre.",
+    "metaTitle": "For Saudi Authorities | Screen Permits and Ad Approvals",
+    "metaDescription": "How a Saudi authority could check screen permits, approve ads and watch live screens with ORKIVA VISION, a private platform that can run in a Saudi data centre.",
     "priority": "0.8",
-    "h1": "For Saudi regulators",
-    "summary": "Permit checks, ad approvals and in-Kingdom hosting."
+    "h1": "How a Saudi authority could check permits and approve ads with ORKIVA VISION",
+    "summary": "ORKIVA VISION is a private platform. It is not affiliated with or endorsed by any government body. Until an authority takes part, ORKIVA's own team reviews ads."
   },
   "trust": {
     "path": "/trust-center",
     "metaTitle": "Trust Center | ORKIVA VISION Security Controls and Evidence",
-    "metaDescription": "See the security controls ORKIVA VISION has in place, what is recorded for every action, and what still needs review before launch.",
+    "metaDescription": "See the security controls ORKIVA VISION has in place, how screens and ads are checked, and what is recorded for every action.",
     "priority": "0.8",
     "h1": "Trust center",
     "summary": "The controls we run and the records we keep."
@@ -82,7 +82,7 @@
   "contact": {
     "path": "/contact",
     "metaTitle": "Contact ORKIVA VISION | Talk to Our Team",
-    "metaDescription": "Questions about booking screens, listing your billboards or government access? Send a message and a person replies by email.",
+    "metaDescription": "Questions about booking screens, listing your billboards or a complaint? Send a message and a person replies by email.",
     "priority": "0.8",
     "h1": "Contact us",
     "summary": "A person on our team will reply by email."
@@ -98,7 +98,7 @@
   "demo": {
     "path": "/demo",
     "metaTitle": "ORKIVA VISION Demo | See Every Role in Action",
-    "metaDescription": "Try a guided demo of ORKIVA VISION, the DOOH booking platform, and see how brands, agencies, screen owners and government reviewers each use it.",
+    "metaDescription": "Try a guided demo of ORKIVA VISION, the DOOH booking platform, and see how brands, agencies, screen owners and ad reviewers each use it.",
     "priority": "0.8",
     "h1": "Guided demo",
     "summary": "See how each role uses ORKIVA VISION."
@@ -122,10 +122,10 @@
   "terms": {
     "path": "/legal/terms",
     "metaTitle": "Terms of Service | ORKIVA VISION",
-    "metaDescription": "The agreement for booking and listing screens on ORKIVA VISION: accounts, payment before ads run, cancelling, ad rules and AI.",
+    "metaDescription": "The agreement for booking and listing screens on ORKIVA VISION: accounts, payment before ads run, cancelling, refunds, complaints and ad rules.",
     "priority": "0.5",
     "h1": "Terms of Service",
-    "summary": "The agreement for booking and listing screens on ORKIVA VISION: accounts, payment before ads run, cancelling, ad rules and AI."
+    "summary": "The agreement for booking and listing screens on ORKIVA VISION: accounts, payment before ads run, cancelling, refunds, complaints and ad rules."
   },
   "cookies": {
     "path": "/legal/cookies",
@@ -162,18 +162,18 @@
   "guide-agencies": {
     "path": "/guides/agencies",
     "metaTitle": "Guide for agencies | ORKIVA VISION Help",
-    "metaDescription": "Step-by-step guide for agencies: book screens for several clients from one login, keep each client apart, and pay each client's bills.",
+    "metaDescription": "Step-by-step guide for agencies: book screens for several clients from one login, name each booking after its client, and pay each bill.",
     "priority": "0.5",
     "h1": "Guide for agencies",
-    "summary": "Book screens for several clients from one login, keep each client apart, and pay each client's bills."
+    "summary": "Book screens for several clients from one login, name each booking after its client, and pay each bill."
   },
   "guide-screen-owners": {
     "path": "/guides/screen-owners",
     "metaTitle": "Guide for screen owners | ORKIVA VISION Help",
-    "metaDescription": "Step-by-step guide for screen owners: list your screens with their permits, set prices with AI help, accept bookings and get paid.",
+    "metaDescription": "Step-by-step guide for screen owners: list your screens with their permits, set prices with suggestions, accept bookings and get paid.",
     "priority": "0.5",
     "h1": "Guide for screen owners",
-    "summary": "List your screens with their permits, set prices with AI help, accept bookings and get paid."
+    "summary": "List your screens with their permits, set prices with suggestions, accept bookings and get paid."
   },
   "guide-government": {
     "path": "/guides/government",
@@ -198,5 +198,21 @@
     "priority": "0.5",
     "h1": "Account, bills and fixing problems",
     "summary": "Signing in, bills and payouts, what to do when something goes wrong, your privacy, and how to reach a person."
+  },
+  "policies": {
+    "path": "/legal",
+    "metaTitle": "All Policies | ORKIVA VISION",
+    "metaDescription": "Every ORKIVA VISION policy in one place: terms, privacy, refunds, payments, what ads may show, complaints and how we measure.",
+    "priority": "0.4",
+    "h1": "All policies",
+    "summary": "Every policy in one place, in plain words."
+  },
+  "accessibility": {
+    "path": "/accessibility",
+    "metaTitle": "Accessibility | ORKIVA VISION",
+    "metaDescription": "What ORKIVA VISION does so that everyone can use it, what we are still working on, and how to tell us when something is hard to use.",
+    "priority": "0.4",
+    "h1": "Accessibility",
+    "summary": "What helps today, what we are still working on, and how to tell us when something gets in your way."
   }
 }

@@ -473,6 +473,7 @@ export function contactTopic(source: string, role: string): string {
   const picked = role.trim();
   if (picked === "Security report" || picked === "بلاغ أمني") return "Security report";
   if (picked === "Privacy request" || picked === "طلب خصوصية") return "Privacy request";
+  if (picked === "Complaint" || picked === "شكوى") return "Complaint";
   if (picked === "Government" || picked === "جهة حكومية") return "Message from a government office";
   return "Contact request";
 }

@@ -75,8 +75,8 @@
           "title": "Plan with AI",
           "intro": "Describe your campaign in one line and ORKIVA suggests where your audience is.",
           "steps": [
-            "On Home, type who you want to reach, where, your budget and your dates. For example: \"A new mobile game for teens aged 12 to 17 in Saudi Arabia, SAR 20,000 for 2 weeks from next Sunday.\"",
-            "ORKIVA reads the audience, places and budget, and shows the screens that fit, such as screens near schools, malls or family areas, with the reasons.",
+            "On Home, type who you want to reach, where, your budget and your dates. For example: \"A new family restaurant in Riyadh, SAR 20,000 for 2 weeks from next Sunday.\"",
+            "ORKIVA reads the audience, places and budget, and shows the screens that fit, such as screens in malls, offices or family areas, with the reasons.",
             "Pick a plan and press the button to book it. Nothing is booked until you send it in the next steps."
           ],
           "tips": [
@@ -259,7 +259,7 @@
           "steps": [
             "Open Your ads, open the ad and press Cancel this ad.",
             "Before approval, or after approval but before you pay and before it starts, cancelling is free and the slots are released.",
-            "If you have already paid, or the ad has started, ask the ORKIVA team from Help. They stop it and handle any refund under the terms."
+            "If you have already paid, press Ask for a refund on the bill. Before the start you get everything back; after it, the days not played."
           ],
           "links": [
             {
@@ -270,7 +270,7 @@
           "faqs": [
             {
               "q": "I already paid. Can I still cancel?",
-              "a": "Ask the ORKIVA team from Help, or press Ask for a refund on the paid bill. Money given back comes with a credit note."
+              "a": "Press Ask for a refund on the paid bill. Before the start you get everything back; after it, the days not played. Money given back comes with a credit note."
             }
           ]
         },
@@ -469,7 +469,7 @@
           "title": "Cancelling",
           "steps": [
             "Cancel from Your ads before the bill is paid and before the start date, at no cost.",
-            "After payment or after the start, ask the ORKIVA team from Help."
+            "After payment, press Ask for a refund on the bill. Before the start you get everything back; after it, the days not played."
           ],
           "links": [
             {
@@ -480,7 +480,7 @@
           "faqs": [
             {
               "q": "Is cancelling free?",
-              "a": "Yes, before the bill is paid and before the start date. After that, ask the ORKIVA team from Help."
+              "a": "Yes, before the bill is paid and before the start date. After you pay, ask for a refund from Bills."
             },
             {
               "q": "What happens to a refused booking?",
@@ -1639,7 +1639,7 @@
     {
       "id": "ai-plan",
       "q": "Can AI plan my campaign?",
-      "a": "Yes. Describe your product, audience, budget and dates in one line on your Home page. ORKIVA suggests the screens where that audience is, such as near schools, malls or family areas. You choose; nothing is booked by the AI.",
+      "a": "Yes. Describe your product, audience, budget and dates in one line on your Home page. ORKIVA suggests the screens where that audience is, such as in malls, offices or family areas. You choose; nothing is booked on its own.",
       "link": "/guides/brands#plan",
       "words": [
         "ai",
@@ -1699,7 +1699,7 @@
     {
       "id": "pay",
       "q": "When and how do I pay?",
-      "a": "After your ad is approved, a bill appears in Bills. Pay it before the ad starts; the ad plays only once it is paid. If the ad is refused you pay nothing.",
+      "a": "After your ad is approved, a bill appears in Bills. Pay it before the ad starts, by bank transfer, or by card where card payment is available. The ad plays only once it is paid. If the ad is refused you pay nothing.",
       "link": "/guides/brands#pay",
       "words": [
         "pay",
@@ -1716,7 +1716,7 @@
     {
       "id": "cancel",
       "q": "Can I cancel a booking?",
-      "a": "Yes. Cancel from Your ads (Cancel this ad) at no cost before you pay and before the ad starts. After payment or after the start, ask the ORKIVA team from Help and they handle it under the terms.",
+      "a": "Yes. Cancel from Your ads (Cancel this ad) at no cost before you pay and before the ad starts. After you pay, ask for a refund from Bills: before the start you get everything back, and after it the days not played.",
       "link": "/guides/brands#cancel",
       "words": [
         "cancel",
@@ -1845,7 +1845,7 @@
     {
       "id": "security",
       "q": "Is my data safe?",
-      "a": "Each company sees only its own work, every action is recorded, staff sign in with a code by email, and the website has its own bot protection with no outside service. Read more on the Security page.",
+      "a": "Each company sees only its own work, every action is recorded, staff confirm with a code, by email or an authenticator app, and the website has its own bot protection with no outside service. Read more on the Security page.",
       "link": "/security",
       "words": [
         "safe",

@@ -48,7 +48,7 @@ export type Account = {
 };
 
 /** The version of the Terms and Privacy Notice a new account agrees to. Change it when either page changes. */
-export const TERMS_VERSION = "2026-12";
+export const TERMS_VERSION = "2027-01";
 type PrivacyPatch = { signinCodeRequired?: boolean; termsVersion?: string; deletionRequested?: boolean; marketingEmails?: boolean };
 type Purpose = "signup" | "reset" | "invite" | "signin";
 type SignupPayload = { name: string; company: string; accountType: AccountType; passwordHash: string; codeHash?: string; marketingEmails?: boolean; method?: SignInMethod };

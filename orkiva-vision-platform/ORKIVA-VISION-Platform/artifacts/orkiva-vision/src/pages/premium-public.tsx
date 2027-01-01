@@ -1,6 +1,8 @@
 import { dirOf, lh, pathIn, siteLang, t, tf } from "@/lib/site-lang";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useScrollReveal } from "@/components/motion";
+import { MotionToggle, useScrollReveal } from "@/components/motion";
+import { CompanyBlock, NotGovernment } from "@/components/legal-details";
+import { useMotionPaused } from "@/lib/motion-pref";
 import { analyticsEnabled, onConsentSettingsOpen, openConsentSettings, setConsent, storedConsent, type ConsentChoice } from "@/lib/analytics";
 import {
   ArrowRight,
@@ -64,7 +66,7 @@ export type HelpPage =
   | "guide-orkiva-team"
   | "guide-help-and-account";
 
-export type PublicExperiencePage = PublicPage | HelpPage | "marketplace" | "demo";
+export type PublicExperiencePage = PublicPage | HelpPage | "marketplace" | "demo" | "policies" | "accessibility";
 
 type SeoEntry = {
   path: string;
@@ -75,135 +77,6 @@ type SeoEntry = {
 
 const publicSeo = publicSeoData as Record<PublicExperiencePage, SeoEntry>;
 const publicSeoAr = publicSeoArabic as Record<PublicExperiencePage, SeoEntry>;
-
-const pageNavigation: Record<
-  PublicExperiencePage,
-  Array<{ label: string; href: string }>
-> = {
-  home: [
-    { label: "How it works", href: "#how-it-works" },
-    { label: "Who it's for", href: "#who-its-for" },
-    { label: "Screens", href: "/marketplace" },
-    { label: "Pricing", href: "/pricing" },
-  ],
-  product: [
-    { label: "Overview", href: "#overview" },
-    { label: "Operating loop", href: "#operating-loop" },
-    { label: "Architecture", href: "#architecture" },
-  ],
-  advertisers: [
-    { label: "Discover", href: "#discover" },
-    { label: "Plan", href: "#plan" },
-    { label: "Measure", href: "#measure" },
-  ],
-  agencies: [
-    { label: "Portfolio", href: "#portfolio" },
-    { label: "Approvals", href: "#approvals" },
-    { label: "Reporting", href: "#reporting" },
-  ],
-  publishers: [
-    { label: "Inventory", href: "#inventory" },
-    { label: "ScreenOS", href: "#screenos" },
-    { label: "Revenue", href: "#revenue" },
-  ],
-  security: [
-    { label: "Architecture", href: "#architecture" },
-    { label: "AI policy", href: "#ai-policy" },
-    { label: "Disclosure", href: "/legal/security-disclosure" },
-  ],
-  trust: [
-    { label: "Posture", href: "#posture" },
-    { label: "Evidence", href: "#evidence" },
-    { label: "Boundaries", href: "#boundaries" },
-  ],
-  pricing: [
-    { label: "Plans", href: "#plans" },
-    { label: "Media boundary", href: "#boundaries" },
-    { label: "FAQ", href: "#faq" },
-  ],
-  contact: [
-    { label: "Product", href: "/product" },
-    { label: "Security", href: "/security" },
-    { label: "Pricing", href: "/pricing" },
-  ],
-  privacy: [
-    { label: "Your rights", href: "#rights" },
-    { label: "Security", href: "/security" },
-    { label: "Report a problem", href: "/legal/security-disclosure" },
-  ],
-  terms: [
-    { label: "Booking", href: "#booking" },
-    { label: "Payments", href: "#payments" },
-    { label: "Cancelling", href: "#cancel" },
-    { label: "Ad rules", href: "#content" },
-  ],
-  cookies: [
-    { label: "Privacy", href: "/legal/privacy" },
-    { label: "Terms", href: "/legal/terms" },
-  ],
-  disclosure: [
-    { label: "How to report", href: "#report" },
-    { label: "Security", href: "/security" },
-    { label: "Privacy", href: "/legal/privacy" },
-  ],
-  "government-uae": [
-    { label: "Saudi Arabia", href: "/government/saudi" },
-    { label: "Security", href: "/security" },
-    { label: "Contact", href: "/contact" },
-  ],
-  "government-saudi": [
-    { label: "UAE", href: "/government/uae" },
-    { label: "Security", href: "/security" },
-    { label: "Contact", href: "/contact" },
-  ],
-  support: [
-    { label: "Ask a question", href: "#main-content" },
-    { label: "Guides", href: "/guides" },
-    { label: "Common questions", href: "/support#questions" },
-  ],
-  guides: [
-    { label: "Brands", href: "/guides/brands" },
-    { label: "Screen owners", href: "/guides/screen-owners" },
-    { label: "Support", href: "/support" },
-  ],
-  "guide-brands": [
-    { label: "All guides", href: "/guides" },
-    { label: "Support", href: "/support" },
-  ],
-  "guide-agencies": [
-    { label: "All guides", href: "/guides" },
-    { label: "Support", href: "/support" },
-  ],
-  "guide-screen-owners": [
-    { label: "All guides", href: "/guides" },
-    { label: "Support", href: "/support" },
-  ],
-  "guide-government": [
-    { label: "All guides", href: "/guides" },
-    { label: "Support", href: "/support" },
-  ],
-  "guide-orkiva-team": [
-    { label: "All guides", href: "/guides" },
-    { label: "Support", href: "/support" },
-  ],
-  "guide-help-and-account": [
-    { label: "All guides", href: "/guides" },
-    { label: "Support", href: "/support" },
-    { label: "Contact", href: "/contact" },
-  ],
-  marketplace: [
-    { label: "Explore", href: "#inventory" },
-    { label: "How it works", href: "#how-it-works" },
-    { label: "Security", href: "/security" },
-    { label: "Demo", href: "/demo" },
-  ],
-  demo: [
-    { label: "Demo journey", href: "#demo-journey" },
-    { label: "Perspectives", href: "#demo-perspectives" },
-    { label: "Marketplace", href: "/marketplace" },
-    { label: "Security", href: "/security" },
-  ],
-};
 
 const heroImage: Partial<Record<PublicExperiencePage, string>> = {
   home: "/images/hfd-all-home-v1.jpg",
@@ -546,11 +419,6 @@ function SiteHeader({
   );
 }
 
-function PublicSubnav({ page, light }: { page: PublicExperiencePage; light: boolean }) {
-  const items = pageNavigation[page];
-  return <div className={`pg-subnav ${light ? "pg-subnav-light" : ""}`}><div className="pg-subnav-inner"><span className="pg-subnav-label">{t(page === "home" ? "Explore Orkiva Vision" : page === "marketplace" ? "Inventory" : page === "demo" ? "Guided demo" : "In this section")}</span>{items.slice(0, 4).map(item => <Link key={`sub-${page}-${item.label}`} href={lh(item.href)}>{t(item.label)}<ChevronRight size={12} /></Link>)}<Link className="pg-subnav-end" href={lh("/contact")}>{t("Talk to ORKIVA")} <ArrowRight size={12} /></Link></div></div>;
-}
-
 export function PublicSite({ page = "home" }: { page?: PublicPage }) {
   return (
     <PublicFrame page={page}>
@@ -576,8 +444,9 @@ export function PublicFrame({
   const mainRef = useRef<HTMLElement | null>(null);
   useScrollReveal(mainRef, page);
   const [dark, toggleTheme] = useSiteTheme();
+  const [still] = useMotionPaused();
   return (
-    <div className={`pg-site ${light ? "pg-site-light" : ""} ${dark ? "is-dark" : ""}`}>
+    <div className={`pg-site ${light ? "pg-site-light" : ""} ${dark ? "is-dark" : ""} ${still ? "is-still" : ""}`}>
       <a className="pg-skip" href="#main-content">
         {t("Skip to main content")}
       </a>
@@ -592,7 +461,7 @@ export function PublicFrame({
 
 /**
  * Where the server has turned analytics on, visitors choose: Accept or Decline, both equal.
- * Until they accept, Google's tag runs with every kind of storage denied.
+ * Until they accept, Google's tag isn't loaded and nothing is sent.
  */
 function ConsentBanner() {
   const [open, setOpen] = useState(() => storedConsent() === null);
@@ -656,10 +525,22 @@ function SiteFooter({ light }: { light: boolean }) {
       "Trust",
       [
         ["Security", "/security"],
-        ["Privacy", "/legal/privacy"],
+        ["Trust center", "/trust-center"],
+        ["Smart features", "/product/ai"],
+        ["How we measure", "/methodology/measurement"],
+        ["Report a security problem", "/legal/security-disclosure"],
+      ],
+    ],
+    [
+      "Legal",
+      [
         ["Terms", "/legal/terms"],
+        ["Privacy", "/legal/privacy"],
         ["Cookies", "/legal/cookies"],
-        ["Report a problem", "/legal/security-disclosure"],
+        ["Refunds", "/legal/refunds"],
+        ["What ads may show", "/legal/content-policy"],
+        ["Complaints", "/legal/complaints"],
+        ["All policies", "/legal"],
       ],
     ],
     [
@@ -667,16 +548,10 @@ function SiteFooter({ light }: { light: boolean }) {
       [
         ["Support", "/support"],
         ["Guides", "/guides"],
-        ["Guide for brands", "/guides/brands"],
-        ["Guide for screen owners", "/guides/screen-owners"],
-      ],
-    ],
-    [
-      "Access",
-      [
+        ["Contact", "/contact"],
+        ["Accessibility", "/accessibility"],
         ["Sign in", "/sign-in"],
         ["Create account", "/create-account"],
-        ["Contact", "/contact"],
       ],
     ],
   ] as Array<[string, string[][]]>;
@@ -688,6 +563,7 @@ function SiteFooter({ light }: { light: boolean }) {
           <p>
             {t("City screens, booked in minutes.")}
           </p>
+          <CompanyBlock className="pg-footer-company" />
         </div>
         <div className="pg-footer-links">
           {groups.map(([title, links]) => (
@@ -702,13 +578,15 @@ function SiteFooter({ light }: { light: boolean }) {
           ))}
         </div>
       </div>
+      <NotGovernment className="pg-footer-note" />
       <div className="pg-footer-base">
-        <span>{t("© 2026 Orkiva Vision")}</span>
+        <span>{tf("© {year} Orkiva Vision", { year: new Date().getFullYear() })}</span>
         {analyticsEnabled() && (
           <button type="button" onClick={openConsentSettings} data-testid="button-cookie-settings" style={{ font: "inherit", color: "inherit", background: "none", border: 0, padding: 0, textDecoration: "underline", cursor: "pointer" }}>
             {t("Cookie settings")}
           </button>
         )}
+        <MotionToggle />
         <span>{t("Dubai, United Arab Emirates")}</span>
         <a href="https://orkiva.io/">{t("Part of ORKIVA Group")}</a>
       </div>

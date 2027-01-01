@@ -536,3 +536,9 @@
   .pg-site .pm-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pg-site .pm-card-grid .ox-facts { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 }
+
+/* Footer: the company block and the line on government bodies. */
+.pg-site .pg-footer-company { max-width: 320px; margin-top: 16px; color: var(--sx-body); }
+.pg-site .pg-footer-company dd { color: var(--sx-ink); }
+.pg-site .pg-footer-company a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.pg-site .pg-footer-note { max-width: 1080px; margin: 24px auto 0; color: var(--sx-body); font-size: 14px; line-height: 1.5; }
