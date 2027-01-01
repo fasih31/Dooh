@@ -32,13 +32,13 @@ const adPicture = (name) => {
 };
 
 const SCREENS = [
-  ['Marina Walk', 'Dubai Marina', 'Mall', ['ممشى المارينا', 'مرسى دبي', 'مرسى مول، شارع الشيخ زايد'], { country: 'AE', latitude: 25.077, longitude: 55.139, dailyAed: 400, dailyViews: 22000, building: 'Marina Mall', street: 'Sheikh Zayed Road', widthM: 6, heightM: 3, resolution: '1920x1080', openFrom: '08:00', openTo: '23:00', nearby: ['mall'] }],
-  ['Downtown Fashion Avenue', 'Downtown Dubai', 'Mall', ['شارع الموضة، وسط مدينة دبي', 'وسط مدينة دبي', 'دبي مول، شارع المركز المالي'], { country: 'AE', latitude: 25.198, longitude: 55.279, dailyAed: 2500, dailyViews: 60000, building: 'The Dubai Mall', street: 'Financial Centre Road', widthM: 10, heightM: 4, resolution: '1920x1080', openFrom: '10:00', openTo: '23:59', nearby: ['mall'] }],
-  ['Union Metro Concourse', 'Dubai Deira', 'Metro', ['ردهة محطة مترو الاتحاد', 'ديرة، دبي', 'محطة مترو الاتحاد، شارع الرقة'], { country: 'AE', latitude: 25.266, longitude: 55.314, dailyAed: 650, dailyViews: 40000, building: 'Union Metro Station', street: 'Al Rigga Road', widthM: 3, heightM: 2, resolution: '1080x1920', openFrom: '05:00', openTo: '23:59', nearby: ['metro'] }],
-  ['Corniche Road Tower', 'Abu Dhabi Corniche', 'Roadside', ['برج طريق الكورنيش', 'كورنيش أبوظبي', 'شارع الكورنيش'], { country: 'AE', latitude: 24.476, longitude: 54.336, dailyAed: 1300, dailyViews: 45000, street: 'Corniche Road', widthM: 12, heightM: 5, resolution: '1920x1080', openFrom: '06:00', openTo: '23:59', nearby: ['road'] }],
-  ['Riyadh Park Atrium', 'Riyadh Al Aqiq', 'Mall', ['ردهة الرياض بارك', 'العقيق، الرياض', 'الرياض بارك مول، الطريق الدائري الشمالي'], { country: 'SA', latitude: 24.756, longitude: 46.630, dailyAed: 1200, dailyViews: 35000, building: 'Riyadh Park Mall', street: 'Northern Ring Road', widthM: 5, heightM: 3, resolution: '1920x1080', openFrom: '10:00', openTo: '23:59', nearby: ['mall'] }],
-  ['KAFD Tower Lobby', 'Riyadh KAFD', 'Office tower', ['ردهة برج كافد', 'مركز الملك عبدالله المالي، الرياض', 'برج 2، طريق الملك فهد'], { country: 'SA', latitude: 24.76, longitude: 46.64, dailyAed: 1500, dailyViews: 9000, building: 'KAFD Tower 2', street: 'King Fahd Road', widthM: 3, heightM: 5, resolution: '1080x1920', openFrom: '07:00', openTo: '20:00', nearby: ['office'] }],
-  ['Red Sea Waterfront LED', 'Jeddah Corniche', 'Roadside', ['شاشة الواجهة البحرية، البحر الأحمر', 'كورنيش جدة', 'شارع الكورنيش'], { country: 'SA', latitude: 21.54, longitude: 39.15, dailyAed: 950, dailyViews: 26000, street: 'Corniche Road', widthM: 10, heightM: 4, resolution: '1920x1080', openFrom: '06:00', openTo: '23:59', nearby: ['road'] }],
+  ['Pearl Harbour Mall Walk', 'Dubai Marina', 'Mall', ['ممشى مول مرفأ اللؤلؤ', 'مرسى دبي', 'مول مرفأ اللؤلؤ، شارع اللؤلؤ'], { country: 'AE', latitude: 25.077, longitude: 55.139, dailyAed: 400, dailyViews: 22000, building: 'Pearl Harbour Mall', street: 'Pearl Street', widthM: 6, heightM: 3, resolution: '1920x1080', openFrom: '08:00', openTo: '23:00', nearby: ['mall'] }],
+  ['Golden Dune Mall Avenue', 'Downtown Dubai', 'Mall', ['ممشى مول الكثيب الذهبي', 'وسط مدينة دبي', 'مول الكثيب الذهبي، شارع الكثيب'], { country: 'AE', latitude: 25.198, longitude: 55.279, dailyAed: 2500, dailyViews: 60000, building: 'Golden Dune Mall', street: 'Dune Street', widthM: 10, heightM: 4, resolution: '1920x1080', openFrom: '10:00', openTo: '23:59', nearby: ['mall'] }],
+  ['Sample Metro Concourse', 'Dubai Deira', 'Metro', ['ردهة محطة مترو نموذجية', 'ديرة، دبي', 'محطة المترو النموذجية، شارع المحطة'], { country: 'AE', latitude: 25.266, longitude: 55.314, dailyAed: 650, dailyViews: 40000, building: 'Sample Metro Station', street: 'Station Street', widthM: 3, heightM: 2, resolution: '1080x1920', openFrom: '05:00', openTo: '23:59', nearby: ['metro'] }],
+  ['Seabreeze Road Screen', 'Abu Dhabi Corniche', 'Roadside', ['شاشة طريق نسيم البحر', 'كورنيش أبوظبي', 'طريق نسيم البحر'], { country: 'AE', latitude: 24.476, longitude: 54.336, dailyAed: 1300, dailyViews: 45000, street: 'Seabreeze Road', widthM: 12, heightM: 5, resolution: '1920x1080', openFrom: '06:00', openTo: '23:59', nearby: ['road'] }],
+  ['Sand Rose Mall Atrium', 'Riyadh Al Aqiq', 'Mall', ['ردهة مول وردة الرمال', 'العقيق، الرياض', 'مول وردة الرمال، شارع الواحة'], { country: 'SA', latitude: 24.756, longitude: 46.630, dailyAed: 1200, dailyViews: 35000, building: 'Sand Rose Mall', street: 'Oasis Street', widthM: 5, heightM: 3, resolution: '1920x1080', openFrom: '10:00', openTo: '23:59', nearby: ['mall'] }],
+  ['Silver Tower Lobby', 'Riyadh Al Olaya', 'Office tower', ['ردهة البرج الفضي', 'العليا، الرياض', 'البرج الفضي، شارع الفضة'], { country: 'SA', latitude: 24.76, longitude: 46.64, dailyAed: 1500, dailyViews: 9000, building: 'Silver Tower', street: 'Silver Street', widthM: 3, heightM: 5, resolution: '1080x1920', openFrom: '07:00', openTo: '20:00', nearby: ['office'] }],
+  ['Coral Waterfront Screen', 'Jeddah Corniche', 'Roadside', ['شاشة واجهة المرجان البحرية', 'كورنيش جدة', 'واجهة المرجان البحرية'], { country: 'SA', latitude: 21.54, longitude: 39.15, dailyAed: 950, dailyViews: 26000, street: 'Coral Waterfront', widthM: 10, heightM: 4, resolution: '1920x1080', openFrom: '06:00', openTo: '23:59', nearby: ['road'] }],
 ];
 
 async function seed() {
@@ -64,7 +64,7 @@ async function seed() {
     ids[name] = { id, deviceKey: made.json.deviceKey };
     await call(owner, 'PUT', `/api/market/listings/${id}`, { slots: 4, spotSeconds: 15, ...listing });
     // One Saudi permit stays waiting, so the Saudi reviewer has a permit to check.
-    if (name === 'Red Sea Waterfront LED') continue;
+    if (name === 'Coral Waterfront Screen') continue;
     await call(listing.country === 'SA' ? saudi : uae, 'POST', `/api/governance/screens/${id}/permit-review`, { decision: 'accept' });
   }
 
@@ -83,20 +83,20 @@ async function seed() {
     return made.json?.id ?? null;
   };
   // One ad that is approved, paid for and playing now, so the screen player has something to show at once.
-  const playing = await send(brand, 'Gulf coast weekends', 'Gulf coast weekends. From Friday to Sunday. عطلات على شاطئ الخليج. من الجمعة إلى الأحد', 'Marina Walk', 2 / 1440, 21, 'gulf-weekends.jpg');
+  const playing = await send(brand, 'Gulf coast weekends', 'Gulf coast weekends. From Friday to Sunday. عطلات على شاطئ الخليج. من الجمعة إلى الأحد', 'Pearl Harbour Mall Walk', 2 / 1440, 21, 'gulf-weekends.jpg');
   if (playing) {
     await call(uae, 'POST', `/api/market/submissions/${playing}/decision`, { decision: 'approve', note: 'Meets the rules' });
     const bill = ((await call(brand, 'GET', '/api/market/invoices')).json?.invoices ?? []).find((row) => JSON.stringify(row).includes(playing));
     if (bill) await call(brand, 'POST', `/api/market/invoices/${bill.id}/pay`);
   }
   // And one that is approved and waits for the brand to pay its bill.
-  const approved = await send(brand, 'Winter sale', 'Winter sale. Up to 40% off. تخفيضات الشتاء. خصم يصل إلى 40%', 'Marina Walk', 1, 8, 'winter-sale.jpg');
+  const approved = await send(brand, 'Winter sale', 'Winter sale. Up to 40% off. تخفيضات الشتاء. خصم يصل إلى 40%', 'Pearl Harbour Mall Walk', 1, 8, 'winter-sale.jpg');
   if (approved) await call(uae, 'POST', `/api/market/submissions/${approved}/decision`, { decision: 'approve', note: 'Meets the rules' });
-  await send(brand, 'New year collection', 'New year collection. In store now. مجموعة العام الجديد. في المتجر الآن', 'Downtown Fashion Avenue', 5, 12, 'new-collection.jpg');
-  await send(smb, 'Morning coffee', 'Morning coffee. Fresh, near the station. قهوة الصباح. طازجة وقرب المحطة', 'Union Metro Concourse', 3, 10, 'morning-coffee.jpg');
-  await send(smb, 'Harbor Coffee in Riyadh', 'Now open in Riyadh Park. Come in for a coffee. افتتحنا في الرياض بارك. تفضلوا لتناول القهوة', 'Riyadh Park Atrium', 4, 11, 'riyadh-opening.jpg');
+  await send(brand, 'New year collection', 'New year collection. In store now. مجموعة العام الجديد. في المتجر الآن', 'Golden Dune Mall Avenue', 5, 12, 'new-collection.jpg');
+  await send(smb, 'Morning coffee', 'Morning coffee. Fresh, near the station. قهوة الصباح. طازجة وقرب المحطة', 'Sample Metro Concourse', 3, 10, 'morning-coffee.jpg');
+  await send(smb, 'Harbor Coffee in Riyadh', 'Now open in Riyadh. Come in for a coffee. افتتحنا في الرياض. تفضلوا لتناول القهوة', 'Sand Rose Mall Atrium', 4, 11, 'riyadh-opening.jpg');
   console.log('demo seed: screens', Object.keys(ids).length);
-  await playSampleScreens(Object.entries(ids).filter(([name]) => name !== 'KAFD Tower Lobby' && name !== 'Red Sea Waterfront LED').map(([, screen]) => screen));
+  await playSampleScreens(Object.entries(ids).filter(([name]) => name !== 'Silver Tower Lobby' && name !== 'Coral Waterfront Screen').map(([, screen]) => screen));
 }
 
 /**

@@ -44,9 +44,9 @@ Open Book screens, pick screens or an audience, choose dates and hours, upload y
 
 More: https://vision.orkiva.io/guides/brands#book
 
-## Can AI plan my campaign?
+## Can ORKIVA plan my campaign?
 
-Yes. Describe your product, audience, budget and dates in one line on your Home page. ORKIVA suggests the screens where that audience is, such as near schools, malls or family areas. You choose; nothing is booked by the AI.
+Yes. Describe your product, audience, budget and dates in one line on your Home page. ORKIVA suggests the screens where that audience is, such as in malls, offices or family areas. You choose; nothing is booked on its own.
 
 More: https://vision.orkiva.io/guides/brands#plan
 
@@ -64,13 +64,13 @@ More: https://vision.orkiva.io/guides/brands#book
 
 ## When and how do I pay?
 
-After your ad is approved, a bill appears in Bills. Pay it before the ad starts; the ad plays only once it is paid. If the ad is refused you pay nothing.
+After your ad is approved, a bill appears in Bills. Pay it before the ad starts, by bank transfer, or by card where card payment is available. The ad plays only once it is paid. If the ad is refused you pay nothing.
 
 More: https://vision.orkiva.io/guides/brands#pay
 
 ## Can I cancel a booking?
 
-Yes. Cancel from Your ads (Cancel this ad) at no cost before you pay and before the ad starts. After payment or after the start, ask the ORKIVA team from Help and they handle it under the terms.
+Yes. Cancel from Your ads (Cancel this ad) at no cost before you pay and before the ad starts. After you pay, ask for a refund from Bills: before the start you get everything back, and after it the days not played.
 
 More: https://vision.orkiva.io/guides/brands#cancel
 
@@ -118,13 +118,13 @@ More: https://vision.orkiva.io/guides/government
 
 ## Is my data safe?
 
-Each company sees only its own work, every action is recorded, staff sign in with a code by email, and the website has its own bot protection with no outside service. Read more on the Security page.
+Each company sees only its own work, every action is recorded, staff confirm with a code, by email or an authenticator app, and the website has its own bot protection with no outside service. Read more on the Security page.
 
 More: https://vision.orkiva.io/security
 
-## Does the AI act on its own?
+## Do the suggestions act on their own?
 
-No. The AI suggests plans, checks ads against the rules, reads permits and suggests prices. A person always books, pays, approves or changes anything.
+No. ORKIVA suggests plans, checks ads against the rules, reads permits and suggests prices, with fixed rules and the platform's own data. A person always books, pays, approves or changes anything.
 
 More: https://vision.orkiva.io/security
 

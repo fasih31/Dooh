@@ -2,7 +2,7 @@
 
 For: Screen owners and building owners. Last updated 25 December 2026.
 
-List your screens with their permits, set prices with AI help, accept bookings and get paid.
+List your screens with their permits, set prices with suggestions, accept bookings and get paid.
 
 Online version: https://vision.orkiva.io/guides/screen-owners
 

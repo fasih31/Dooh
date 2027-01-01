@@ -588,6 +588,7 @@ function PrivacyPage() {
           <li>{t("A sign-in record: when you signed in, failed tries, and security changes. Network addresses are kept only as a one-way code.")}</li>
           <li>{t("Company documents: trade licences, commercial registrations and screen permits. The platform reads their text itself to fill in the details for you to check; nothing is sent to an outside service for this.")}</li>
           <li>{t("Your ads and their files, bookings, invoices, credit notes and payouts.")}</li>
+          <li>{t("For screen owners, the bank account your payouts go to. It is stored encrypted, and the pages show only its last digits.")}</li>
           <li>{t("Play records: which ad each screen played and when. ORKIVA supplies no cameras. A screen owner may send daily people counts from its own counter: totals only, no images or personal data.")}</li>
           <li>{t("Support tickets, your chats with the help assistant when you send them to us, and messages from the contact form.")}</li>
         </ul>
@@ -622,7 +623,7 @@ function PrivacyPage() {
         <ul>
           <li>{t("The sign-in record: one year.")}</li>
           <li>{t("Invoices, credit notes and payment records: as long as the tax law of the screen's country requires.")}</li>
-          <li>{t("Messages from the contact form: 12 months.")}</li>
+          <li>{t("Messages from the contact form and custom deal requests: 12 months.")}</li>
           <li>{t("Emails waiting to be sent: codes and links for 1 hour, everything else for 7 days.")}</li>
           <li>{t("Everything else: while your account is active, and after that only as long as the law requires.")}</li>
         </ul>

@@ -1201,7 +1201,7 @@
  "Reads the number and expiry date from a permit or licence, for a person to confirm.": "يقرأ الرقم وتاريخ الانتهاء من التصريح أو الرخصة، ليؤكدهما شخص.",
  "Suggests a daily price from similar checked screens, and prices by hour of the day. The owner sets the final price.": "يقترح سعرًا يوميًا استنادًا إلى شاشات مماثلة تم التحقق منها، وأسعارًا حسب ساعات اليوم. ويحدد المالك السعر النهائي.",
  "Moments": "اللحظات",
- "Turns a sentence like play when it's over 40 degrees into a rule, checked against the time, the weather and other readings.": "يحوّل جملة مثل «اعرض عندما تتجاوز الحرارة 40 درجة» إلى قاعدة تُطابق مع الوقت والطقس وقراءات أخرى.",
+ "Turns a sentence like \"play at iftar\" into a rule the screen follows. Prayer and iftar times are worked out for each city. Weather and match rules are offered only where live data is connected.": "يحوّل جملة مثل «اعرض وقت الإفطار» إلى قاعدة تتبعها الشاشة. تُحسب أوقات الصلاة والإفطار لكل مدينة. ولا تُعرض قواعد الطقس والمباريات إلا حيث تتوفر بيانات مباشرة.",
  "What ORKIVA VISION connects to today. Each connection is switched on by whoever runs the platform, and stays off until it is set up.": "ما يرتبط به ORKIVA VISION اليوم. يشغّل كلَّ ربط من يدير المنصة، ويبقى متوقفًا حتى يُعدّ.",
  "Each screen runs the ORKIVA VISION player in a web browser with its own device key. It gets approved ads, reports each play, and receives pulls and emergency messages over a live connection.": "تشغّل كل شاشة مشغّل ORKIVA VISION في متصفح ويب بمفتاح جهاز خاص بها. تستلم الإعلانات المعتمدة، وتبلّغ عن كل عرض، وتتلقى أوامر السحب ورسائل الطوارئ عبر اتصال مباشر.",
  "Partner API": "واجهة API للشركاء",
@@ -1619,7 +1619,7 @@
  "Each may use the data only to provide that service, under its agreement with us.": "لا يجوز لأي منهم استخدام البيانات إلا لتقديم تلك الخدمة، بموجب اتفاقه معنا.",
  "Smart features and AI": "الميزات الذكية والذكاء الاصطناعي",
  "The campaign planner reads your brief to suggest screens. Today it uses fixed rules and the platform's own data, and no outside AI service is switched on. It only suggests: you decide every booking and payment.": "يقرأ مخطط الحملات وصفك ليقترح الشاشات. وهو يعمل اليوم بقواعد ثابتة وببيانات المنصة نفسها، ولا توجد أي خدمة ذكاء اصطناعي خارجية مفعّلة. دوره الاقتراح فقط، وأنت من يقرر كل حجز وكل دفعة.",
- "Messages from the contact form: 12 months.": "رسائل نموذج التواصل: 12 شهرًا.",
+ "Messages from the contact form and custom deal requests: 12 months.": "رسائل نموذج التواصل وطلبات العروض الخاصة: 12 شهرًا.",
  "Emails waiting to be sent: codes and links for 1 hour, everything else for 7 days.": "الرسائل التي تنتظر الإرسال: الرموز والروابط ساعة واحدة، وما عداها 7 أيام.",
  "When you ask us to delete your account, we finish within 30 days. Where our emails are switched on, we also tell you when it is done. Records the law tells us to keep stay, without your contact details where we can.": "عندما تطلب حذف حسابك، ننجز ذلك خلال 30 يومًا، ونبلغك عند الانتهاء إذا كان بريدنا مفعّلًا. وتبقى السجلات التي يلزمنا القانون بحفظها، دون بيانات التواصل الخاصة بك متى أمكن ذلك.",
  "Object to a decision made only by a computer. Nothing on ORKIVA is booked or charged by a suggestion alone.": "الاعتراض على قرار اتخذه الحاسوب وحده. ولا يُحجز شيء على ORKIVA ولا يُحتسب عليك مبلغ بناءً على اقتراح وحده.",
@@ -1704,5 +1704,6 @@
  "Mall · Abu Dhabi": "مول · أبوظبي",
  "Mall · Dubai": "مول · دبي",
  "Office tower · Riyadh": "برج مكاتب · الرياض",
- "Gaming arena": "صالة ألعاب"
+ "Gaming arena": "صالة ألعاب",
+ "For screen owners, the bank account your payouts go to. It is stored encrypted, and the pages show only its last digits.": "لمالكي الشاشات: الحساب البنكي الذي تُحوَّل إليه دفعاتك. يُحفظ مشفّرًا، ولا تعرض الصفحات إلا أرقامه الأخيرة."
 }

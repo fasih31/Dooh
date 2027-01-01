@@ -55,7 +55,7 @@ export const publicSurfaces: Record<string, PublicSurface> = {
       { icon: ListChecks, title: "Content check", text: "Before you send, your ad is checked against the content rules of the screen's country, and you see what to fix." },
       { icon: ScanText, title: "Reads permits", text: "Reads the number and expiry date from a permit or licence, for a person to confirm." },
       { icon: Tag, title: "Suggested prices", text: "Suggests a daily price from similar checked screens, and prices by hour of the day. The owner sets the final price." },
-      { icon: CloudSun, title: "Moments", text: "Turns a sentence like play when it's over 40 degrees into a rule, checked against the time, the weather and other readings." },
+      { icon: CloudSun, title: "Moments", text: "Turns a sentence like \"play at iftar\" into a rule the screen follows. Prayer and iftar times are worked out for each city. Weather and match rules are offered only where live data is connected." },
       { icon: ShieldCheck, title: "A record of every answer", text: "Each suggestion is kept with a note of how it was made. If an outside AI service is ever offered, each company can keep it off." },
     ],
     note: "Nothing is booked, approved, paid or published on its own. A person always decides.",

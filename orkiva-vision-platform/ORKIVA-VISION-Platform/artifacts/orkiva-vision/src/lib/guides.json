@@ -72,7 +72,7 @@
         },
         {
           "id": "plan",
-          "title": "Plan with AI",
+          "title": "Plan a campaign in one line",
           "intro": "Describe your campaign in one line and ORKIVA suggests where your audience is.",
           "steps": [
             "On Home, type who you want to reach, where, your budget and your dates. For example: \"A new family restaurant in Riyadh, SAR 20,000 for 2 weeks from next Sunday.\"",
@@ -396,7 +396,7 @@
             "Check the total with the ORKIVA service fee and VAT, then send it for approval."
           ],
           "tips": [
-            "Use Plan with AI on Home to turn a client brief into a plan in one line."
+            "Type a client's brief on Home to turn it into a plan in one line."
           ],
           "links": [
             {

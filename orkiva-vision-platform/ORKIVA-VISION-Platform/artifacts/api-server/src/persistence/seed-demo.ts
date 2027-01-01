@@ -14,6 +14,7 @@ const organizationNames: Record<string, [string, string]> = {
   "org-downtown": ["Downtown Screen Network", "publisher"],
   "org-towergrid": ["TowerGrid Media", "publisher"],
   "org-demo-authority": ["Demo Advertising Authority", "regulator"],
+  "org-demo-authority-sa": ["Demo Saudi Advertising Authority", "regulator"],
 };
 
 const places = [

@@ -10,7 +10,7 @@ Online version: https://vision.orkiva.io/guides/brands
 
 1. [Create your account](#start)
 2. [Find screens](#find)
-3. [Plan with AI](#plan)
+3. [Plan a campaign in one line](#plan)
 4. [Book screens](#book)
 5. [Your ad file](#ad-file)
 6. [Book printed billboards](#printed)
@@ -66,23 +66,23 @@ Questions:
 - **What does Permit checked mean?** The screen's permit from the local authority was sent and checked. Only screens with a checked permit can be booked.
 
 <a id="plan"></a>
-## 3. Plan with AI
+## 3. Plan a campaign in one line
 
 Describe your campaign in one line and ORKIVA suggests where your audience is.
 
-1. On Home, type who you want to reach, where, your budget and your dates. For example: "A new mobile game for teens aged 12 to 17 in Saudi Arabia, SAR 20,000 for 2 weeks from next Sunday."
-2. ORKIVA reads the audience, places and budget, and shows the screens that fit, such as screens near schools, malls or family areas, with the reasons.
+1. On Home, type who you want to reach, where, your budget and your dates. For example: "A new family restaurant in Riyadh, SAR 20,000 for 2 weeks from next Sunday."
+2. ORKIVA reads the audience, places and budget, and shows the screens that fit, such as screens in malls, offices or family areas, with the reasons.
 3. Pick a plan and press the button to book it. Nothing is booked until you send it in the next steps.
 
 Good to know:
 
-- The AI suggests; it never books or pays for you.
+- ORKIVA suggests; it never books or pays for you.
 - Prices show in the screens' currency: AED for the UAE, SAR for Saudi Arabia.
 
 Questions:
 
-- **Does the AI book or pay for me?** No. It suggests screens and plans with its reasons. Nothing is booked until you send it yourself.
-- **Can AI plan my campaign?** Yes. Describe your product, audience, budget and dates in one line on your Home page. ORKIVA suggests the screens where that audience is, such as near schools, malls or family areas. You choose; nothing is booked by the AI.
+- **Does the planner book or pay for me?** No. It suggests screens and plans with its reasons. Nothing is booked until you send it yourself.
+- **Can ORKIVA plan my campaign?** Yes. Describe your product, audience, budget and dates in one line on your Home page. ORKIVA suggests the screens where that audience is, such as in malls, offices or family areas. You choose; nothing is booked on its own.
 
 <a id="book"></a>
 ## 4. Book screens
@@ -201,21 +201,21 @@ Go to: [Bills](https://vision.orkiva.io/billing)
 Questions:
 
 - **Can I pay by bank transfer?** Yes. Put the bill number in the transfer reference. The ORKIVA team marks the bill paid when the money arrives.
-- **When and how do I pay?** After your ad is approved, a bill appears in Bills. Pay it before the ad starts; the ad plays only once it is paid. If the ad is refused you pay nothing.
+- **When and how do I pay?** After your ad is approved, a bill appears in Bills. Pay it before the ad starts, by bank transfer, or by card where card payment is available. The ad plays only once it is paid. If the ad is refused you pay nothing.
 
 <a id="cancel"></a>
 ## 10. Cancel a booking
 
 1. Open Your ads, open the ad and press Cancel this ad.
 2. Before approval, or after approval but before you pay and before it starts, cancelling is free and the slots are released.
-3. If you have already paid, or the ad has started, ask the ORKIVA team from Help. They stop it and handle any refund under the terms.
+3. If you have already paid, press Ask for a refund on the bill. Before the start you get everything back; after it, the days not played.
 
 Go to: [Your ads](https://vision.orkiva.io/campaigns)
 
 Questions:
 
-- **I already paid. Can I still cancel?** Ask the ORKIVA team from Help, or press Ask for a refund on the paid bill. Money given back comes with a credit note.
-- **Can I cancel a booking?** Yes. Cancel from Your ads (Cancel this ad) at no cost before you pay and before the ad starts. After payment or after the start, ask the ORKIVA team from Help and they handle it under the terms.
+- **I already paid. Can I still cancel?** Press Ask for a refund on the paid bill. Before the start you get everything back; after it, the days not played. Money given back comes with a credit note.
+- **Can I cancel a booking?** Yes. Cancel from Your ads (Cancel this ad) at no cost before you pay and before the ad starts. After you pay, ask for a refund from Bills: before the start you get everything back, and after it the days not played.
 
 <a id="results"></a>
 ## 11. See results

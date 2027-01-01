@@ -39,14 +39,14 @@ Agencies book exactly like brands. Name each booking after the client so it is e
 
 Good to know:
 
-- Use Plan with AI on Home to turn a client brief into a plan in one line.
+- Type a client's brief on Home to turn it into a plan in one line.
 
 Go to: [Book screens](https://vision.orkiva.io/send-ad)
 
 Questions:
 
 - **How do I keep each client's bookings apart?** Start each ad's name with the client's name, for example "Acme Cola: Ramadan", so it's easy to find in Your ads, Bills and Results.
-- **Can AI turn a client brief into a plan?** Yes. Type the brief in one line on Home and ORKIVA suggests screens with its reasons. Nothing is booked until you send it.
+- **Can ORKIVA turn a client brief into a plan?** Yes. Type the brief in one line on Home and ORKIVA suggests screens with its reasons. Nothing is booked until you send it.
 
 <a id="approval-pay"></a>
 ## 3. Approval and payment
@@ -79,13 +79,13 @@ Questions:
 ## 5. Cancelling
 
 1. Cancel from Your ads before the bill is paid and before the start date, at no cost.
-2. After payment or after the start, ask the ORKIVA team from Help.
+2. After payment, press Ask for a refund on the bill. Before the start you get everything back; after it, the days not played.
 
 Go to: [Your ads](https://vision.orkiva.io/campaigns)
 
 Questions:
 
-- **Is cancelling free?** Yes, before the bill is paid and before the start date. After that, ask the ORKIVA team from Help.
+- **Is cancelling free?** Yes, before the bill is paid and before the start date. After you pay, ask for a refund from Bills.
 - **What happens to a refused booking?** It costs nothing and its slots are released.
 
 ## Need help?

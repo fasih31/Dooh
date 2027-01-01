@@ -5,7 +5,7 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 
 ## 2 January 2027
 
-- Publishing an ad in the demo now works from start to end: the sample screen owner can get a player key without a password, and one approved, paid ad is always playing on the Marina Walk screen.
+- Publishing an ad in the demo now works from start to end: the sample screen owner can get a player key without a password, and one approved, paid ad is always playing on a sample screen.
 - **Play on this device** opens the player with the screen's key already in it, from a new screen or a new key.
 - The screen player says why nothing is playing: the next ad's start, an ad that waits for payment, a paused ad, or nothing booked.
 - Book screens is shorter. Daily hours and moments share one optional section, the view estimate shows its working only when asked, and the ad step has a clear button and shows the picture you picked. The demo also offers a sample ad.
@@ -15,6 +15,26 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 - A reviewer sees that the last decision went through while the next ad comes up.
 - The demo shows who you are on every page and lets you change role, with the next step after sending, approving and paying. Its sample screens are connected and playing.
 - The sign-up page says so when email isn't switched on, instead of promising a confirmation link.
+
+**Ask ORKIVA**
+- The question box now answers, in English and Arabic, from your own account: which of your ads are playing and what each one waits for, why an ad was refused, what you owe, what you earned, which screens are offline, what a week in an area costs with fees and VAT, and what waits for a reviewer.
+- When it has no figures for a question it uses the help articles and guides, and it says so when it doesn't know. Every answer comes with a button to the right page.
+
+**Ads and review**
+- Ads are checked against one list of banned products and words for each country, in English and Arabic, before they can be sent. Booking asks for the ad permit number where one is needed.
+- Iftar and prayer times are worked out for each city. A moment with no live data behind it is refused instead of never playing.
+- The planner reads Arabic, keeps to the city you name, and writes natural ad text.
+- A reviewer opens the ad file before approving. Emergency messages need Arabic, and show exactly where they will appear before they go out.
+
+**Money**
+- When a reviewer takes an ad off the screens, its bill is cancelled or a refund is opened for the days left, and both sides are told.
+- An unpaid ad can be cancelled from Bills. A booking can't start in the past.
+- Owners earn day by day as an ad runs, save their bank account once, and see what is ready and what is on the way. Totals are after refunds.
+- A document without a real VAT number is called a bill, never a tax invoice.
+
+**Screens and pages**
+- Activity shows what people really did. Pages that only looked as if they worked are gone, and Ad maker's pictures can be downloaded or used in a booking.
+- Actions that move money or turn a screen off ask first, and say what will happen.
 
 **Website, policies and privacy**
 - The company that runs ORKIVA VISION can be named in the footer, the Terms, the Contact page and the Privacy Notice. A detail that isn't set is never shown as a gap to fill.
