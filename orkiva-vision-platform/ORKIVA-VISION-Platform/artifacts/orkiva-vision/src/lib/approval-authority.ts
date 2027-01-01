@@ -31,6 +31,14 @@ export function currentApprovalMode(): ApprovalMode {
   return current.mode;
 }
 
+/**
+ * A sentence written for the government reviewer, in the words that are true now: while ORKIVA reviews,
+ * it names ORKIVA Verification. Both versions have their Arabic, so call it inside t().
+ */
+export function reviewerWords(text: string, mode: ApprovalMode = current.mode): string {
+  return mode === 'orkiva' ? text.replace(/[Tt]he government reviewer/g, 'ORKIVA Verification') : text;
+}
+
 /** Reads the mode once per page load; call again with fresh to read it after a change. */
 export function loadApprovalAuthority(fresh = false): Promise<ApprovalAuthority> {
   if (loading && !fresh) return loading;

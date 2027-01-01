@@ -341,7 +341,7 @@ export const addScreenMedia = (screenId: string, input: { kind: 'photo' | 'video
 export const removeScreenMedia = (screenId: string, url: string) =>
   remove<ScreenMediaResult>(`/api/market/listings/${encodeURIComponent(screenId)}/media/${encodeURIComponent(url.split('/').pop() ?? '')}`);
 export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number; nearby?: NearbyTag[]; format?: 'digital' | 'printed'; printAed?: number; minDays?: number; leadDays?: number; lit?: boolean; powerW?: number | null };
-export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'country' | 'paused' | 'pausedNote'>> & DetailsInput & { dailyViews?: number | null; cpmAed?: number | null }) =>
+export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'country' | 'paused' | 'pausedNote'>> & DetailsInput & { nameAr?: string; areaAr?: string; venueAr?: string; dailyViews?: number | null; cpmAed?: number | null }) =>
   put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
 
 export type BookingLine = { screenId: string; screenName: string; area: string; screenNameAr?: string | null; areaAr?: string | null; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number; ownerFeeRate?: number; views?: number; audienceSource?: AudienceSource; format?: 'digital' | 'printed'; printAed?: number; leadDays?: number };

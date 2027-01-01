@@ -41,6 +41,13 @@ async function send<T>(path: string, body: unknown, withSession = false): Promis
   return data as T;
 }
 
+/** What sign-in offers here, and whether ORKIVA can send email now. */
+export async function authOptions(): Promise<{ email?: { configured?: boolean } }> {
+  const response = await fetch(apiUrl('/api/auth/options'));
+  if (!response.ok) throw new Error('That could not be completed.');
+  return await response.json() as { email?: { configured?: boolean } };
+}
+
 export const signUp = (input: { name: string; email: string; company: string; accountType: AccountType; password: string; acceptTerms: boolean; marketingEmails: boolean }) =>
   call<{ ok: true; message: string }>('/api/auth/signup', input, false, 'signup');
 export const resendConfirmation = (email: string) => call<{ ok: true; message: string }>('/api/auth/signup/resend', { email }, false, 'resend');

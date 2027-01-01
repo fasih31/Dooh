@@ -10,7 +10,6 @@
   "Optional. Arabic pages show these instead of the English. Leave a field empty to keep the English.": "اختياري. تعرض الصفحات العربية هذه الأسماء بدل الإنجليزية. اترك الحقل فارغًا لإبقاء الاسم الإنجليزي.",
   "Empty area uses ours: {slot}": "إذا تركت المنطقة فارغة نستخدم اسمنا لها: {slot}",
   "Arabic names saved.": "حُفظت الأسماء العربية.",
-  "Save Arabic names": "حفظ الأسماء العربية",
   "{n} screens free": "{n} شاشات متاحة",
   "The Arabic name must be written as text": "يجب أن يكون حقل الاسم العربي نصًا",
   "The Arabic name can't have < or > or hidden control characters in it": "لا يمكن أن يحتوي حقل الاسم العربي على < أو > أو رموز تحكم مخفية",

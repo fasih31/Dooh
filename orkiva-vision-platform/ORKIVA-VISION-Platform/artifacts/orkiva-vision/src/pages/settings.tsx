@@ -37,7 +37,7 @@ export function SettingsPage() {
             <dd className="mt-1 text-[14px] [overflow-wrap:anywhere]">{value}</dd>
           </div>)}</dl>
           <p className="mt-4 border-t border-border pt-4 text-[13px] leading-5 text-muted-foreground">
-            {space === 'team' ? t('An ORKIVA Super Admin sets names and roles under Admin settings, People.')
+            {space === 'team' ? t('An ORKIVA Super Admin sets names and roles under Admin, People.')
               : <>{t("Your name, role and company name can't be changed here.")} <Link href="/help" className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline">{t('To change them, ask us from Help')}</Link></>}
           </p>
         </section>

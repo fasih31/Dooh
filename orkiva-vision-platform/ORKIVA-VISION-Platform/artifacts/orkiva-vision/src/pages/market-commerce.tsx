@@ -7,12 +7,15 @@ import { countText } from '@/lib/site-count';
 import { Link, useLocation } from 'wouter';
 import {
   adminOverview, aed, currentBookings, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
-  myCompanyCheck, requestPayout, saveListing, saveScreenNames, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, invoiceNumber, shortInvoiceId, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
+  myCompanyCheck, requestPayout, saveListing, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, type InvoiceRow, invoiceNumber, shortInvoiceId, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
 } from '@/lib/market-client';
 import { card, counted, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
-import { invitePerson, listTeam, type TeamMember } from '@/lib/account-client';
+import { authOptions, invitePerson, listTeam, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
+import { useReviewRights } from '@/lib/approval-authority';
+import { ConfirmStep } from '@/components/confirm-step';
+import { PinField, type Pin } from '@/components/pin-field';
 import { CompanyCheckCard, CompanyChecksPanel } from '@/pages/company-check';
 import { crmDashboard } from '@/lib/crm-client';
 import { BulkUpload, RefundBox, RefundRequestsPanel, ScreenCalendarPanel, useRefunds } from '@/pages/market-extras';
@@ -100,13 +103,13 @@ function InvoiceState({ row }: { row: InvoiceRow }) {
 
 const permitWords: Record<string, string> = {
   valid: 'Permit checked',
-  unchecked: 'Permit waiting for a government check',
+  unchecked: 'Permit waiting to be checked',
   refused: 'Permit not accepted',
   expired: 'Permit expired',
   missing: 'No permit yet',
 };
 
-/** Picks the permit document: a PDF, or a clear photo of it. It goes to the government office with the number. */
+/** Picks the permit document: a PDF, or a clear photo of it. It goes to the reviewer with the number. */
 function PermitFilePicker({ value, onChange, onProblem, onRead, testId }: { value: PermitUpload | null; onChange: (file: PermitUpload | null) => void; onProblem: (text: string) => void; onRead: (found: { permitRef: string | null; expiresOn: string | null }) => void; testId: string }) {
   const [reading, setReading] = useState(false);
   const [note, setNote] = useState('');
@@ -152,7 +155,9 @@ const permitDaysLeft = (expiresOn: string | null) => expiresOn ? Math.round((Dat
 /** A checked permit that ends within 30 days, which the owner can renew now without stopping bookings. */
 const renewSoon = (row: ListingRow) => row.permitStatus === 'valid' && !row.renewalWaiting && (permitDaysLeft(row.permitExpiresOn) ?? 999) <= 30;
 
-function PermitForm({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
+type PermitDraft = { permitRef: string; permitExpiresOn: string; permitFile?: PermitUpload };
+function PermitForm({ row, onSaved, onDraft }: { row: ListingRow; onSaved: () => void; /** The screen's own Save sends the permit too, so this has no button of its own. */ onDraft?: (draft: PermitDraft | null) => void }) {
+  const { mode } = useReviewRights();
   const fresh = row.permitStatus === 'refused' || row.permitStatus === 'expired' || renewSoon(row) || Boolean(row.renewalRefused);
   const [permitRef, setRef] = useState(fresh ? '' : row.permitRef ?? '');
   const [permitExpiresOn, setExpires] = useState(fresh ? '' : row.permitExpiresOn ?? '');
@@ -160,6 +165,7 @@ function PermitForm({ row, onSaved }: { row: ListingRow; onSaved: () => void }) 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [message, setMessage] = useState('');
+  useEffect(() => { onDraft?.(permitRef.trim() || permitExpiresOn || file ? { permitRef: permitRef.trim(), permitExpiresOn, ...(file ? { permitFile: file } : {}) } : null); }, [permitRef, permitExpiresOn, file]); // eslint-disable-line react-hooks/exhaustive-deps
   const send = async () => {
     setBusy(true); setProblem(''); setMessage('');
     try {
@@ -168,21 +174,21 @@ function PermitForm({ row, onSaved }: { row: ListingRow; onSaved: () => void }) 
       onSaved();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
-  if (row.renewalWaiting) return <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[14px]" data-testid={`permit-renewal-${row.screenId}`}>{tf("New permit {ref}, valid until {until}, is waiting for a government check. Brands can still book this screen up to {accepted} meanwhile, and you'll get an email.", { ref: row.permitRef ?? '', until: ymd(row.permitExpiresOn), accepted: ymd(row.acceptedUntil) })}</p>;
-  if (row.permitStatus === 'unchecked') return <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[14px]">{row.permitFile ? withNode(tf('Permit {ref} is waiting for a government check, with {slot} attached.', { ref: row.permitRef ?? '', slot: '{slot}' }), <PermitFileLink screenId={row.screenId} name={row.permitFile.name} />) : tf('Permit {ref} is waiting for a government check.', { ref: row.permitRef ?? '' })} {t("Brands can book this screen once it's accepted, and you'll get an email.")}</p>;
+  if (row.renewalWaiting) return <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[14px]" data-testid={`permit-renewal-${row.screenId}`}>{tf("New permit {ref}, valid until {until}, is waiting to be checked. Brands can still book this screen up to {accepted} meanwhile, and you'll get an email.", { ref: row.permitRef ?? '', until: ymd(row.permitExpiresOn), accepted: ymd(row.acceptedUntil) })}</p>;
+  if (row.permitStatus === 'unchecked') return <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[14px]">{row.permitFile ? withNode(tf('Permit {ref} is waiting to be checked, with {slot} attached.', { ref: row.permitRef ?? '', slot: '{slot}' }), <PermitFileLink screenId={row.screenId} name={row.permitFile.name} />) : tf('Permit {ref} is waiting to be checked.', { ref: row.permitRef ?? '' })} {t("Brands can book this screen once it's accepted, and you'll get an email.")}</p>;
   return <div className="mt-3 rounded-lg border border-amber-500/30 p-3 text-[14px]">
     {row.permitStatus === 'refused' && <p className="mb-2"><b>{tf("The reviewer didn't accept permit {ref}.", { ref: row.permitRef ?? '' })}</b>{row.permitReviewNote ? tf(' Their note: “{note}”', { note: row.permitReviewNote }) : ''} {t('Send the right permit below.')}</p>}
     {row.permitStatus === 'expired' && <p className="mb-2"><b>{tf('Permit {ref} ended on {date}.', { ref: row.permitRef ?? '', date: ymd(row.permitExpiresOn) })}</b> {t('Send the renewed permit below.')}</p>}
     {row.renewalRefused && <p className="mb-2" data-testid={`permit-renewal-refused-${row.screenId}`}><b>{tf("The reviewer didn't accept the new permit {ref}.", { ref: row.permitRef ?? '' })}</b>{row.permitReviewNote ? tf(' Their note: “{note}”', { note: row.permitReviewNote }) : ''} {tf('Brands can still book this screen up to {date}, when the current permit ends.', { date: ymd(row.acceptedUntil) })} {t('Send the right permit below.')}</p>}
-    {renewSoon(row) && <p className="mb-2" data-testid={`permit-renew-${row.screenId}`}><b>{(() => { const left = permitDaysLeft(row.permitExpiresOn) ?? 0; const values = { ref: row.permitRef ?? '', date: ymd(row.permitExpiresOn), n: left }; return left <= 0 ? tf('Permit {ref} ends on {date}, today.', values) : left === 1 ? tf('Permit {ref} ends on {date}, tomorrow.', values) : tf('Permit {ref} ends on {date}, in {n} days.', values); })()}</b> {t('Send the renewed permit now. Brands can keep booking up to that date while the government checks it.')}</p>}
+    {renewSoon(row) && <p className="mb-2" data-testid={`permit-renew-${row.screenId}`}><b>{(() => { const left = permitDaysLeft(row.permitExpiresOn) ?? 0; const values = { ref: row.permitRef ?? '', date: ymd(row.permitExpiresOn), n: left }; return left <= 0 ? tf('Permit {ref} ends on {date}, today.', values) : left === 1 ? tf('Permit {ref} ends on {date}, tomorrow.', values) : tf('Permit {ref} ends on {date}, in {n} days.', values); })()}</b> {t('Send the renewed permit now. Brands can keep booking up to that date while it is checked.')}</p>}
     {row.permitStatus === 'missing' && <p className="mb-2">{t('Bookable once the permit is checked.')}</p>}
     <div className="grid gap-3 sm:grid-cols-2 sm:items-end xl:grid-cols-[1fr_170px_1fr_auto]">
       <label><span className={label}>{t('Permit number')}</span><input className={field} value={permitRef} onChange={(e) => setRef(e.target.value)} maxLength={80} data-testid={`permit-ref-${row.screenId}`} /></label>
       <label><span className={label}>{t('Valid until')}</span><input className={field} type="date" value={permitExpiresOn} onChange={(e) => setExpires(e.target.value)} data-testid={`permit-date-${row.screenId}`} /></label>
       <PermitFilePicker value={file} onChange={setFile} onProblem={setProblem} onRead={(found) => { if (found.permitRef) setRef(found.permitRef); if (found.expiresOn) setExpires(found.expiresOn); }} testId={`permit-file-${row.screenId}`} />
-      <button className={primary} disabled={busy || !permitRef.trim() || !permitExpiresOn} onClick={send} data-testid={`permit-send-${row.screenId}`}>{busy ? t('Sending…') : renewSoon(row) ? t('Renew the permit') : t('Send for checking')}</button>
+      {!onDraft && <button className={primary} disabled={busy || !permitRef.trim() || !permitExpiresOn} onClick={send} data-testid={`permit-send-${row.screenId}`}>{busy ? t('Sending…') : renewSoon(row) ? t('Renew the permit') : t('Send for checking')}</button>}
     </div>
-    <p className="mt-2 text-[13px] text-muted-foreground">{tf('The document goes only to the government office that checks screens in {country}.', { country: t(countryName(row.country ?? 'AE')) })}</p>
+    <p className="mt-2 text-[13px] text-muted-foreground">{mode === 'orkiva' ? t('The document goes only to ORKIVA Verification.') : tf('The document goes only to the government reviewer for {country}.', { country: t(countryName(row.country ?? 'AE')) })}</p>
     <Problem text={problem} />
     {message && <p className="mt-2 text-emerald-600">{message}</p>}
   </div>;
@@ -204,31 +210,6 @@ function ArabicNameFields({ value, onChange, area, testId }: { value: ArabicName
     <p className="mt-1 text-[13px] text-muted-foreground">{t('Optional. Arabic pages show these instead of the English. Leave a field empty to keep the English.')}</p>
     {areaHint && !value.areaAr.trim() && <p className="mt-1 text-[13px] text-muted-foreground">{withNode(t('Empty area uses ours: {slot}'), <span dir="rtl" lang="ar" className="font-medium text-foreground">{areaHint}</span>)}</p>}
   </div>;
-}
-
-/** On the screen's own card: the owner's Arabic names, saved on their own. */
-function ArabicNamesEditor({ row, onSaved }: { row: ListingRow; onSaved: () => void }) {
-  const own = row.ownArabic;
-  const [value, setValue] = useState<ArabicNamesValue>({ nameAr: own?.nameAr ?? '', areaAr: own?.areaAr ?? '', venueAr: own?.venueAr ?? '' });
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [problem, setProblem] = useState('');
-  const save = async () => {
-    setBusy(true); setProblem(''); setMessage('');
-    try {
-      const saved = await saveScreenNames(row.screenId, { nameAr: value.nameAr.trim(), areaAr: value.areaAr.trim(), venueAr: value.venueAr.trim() });
-      setValue({ nameAr: saved.ownArabic.nameAr ?? '', areaAr: saved.ownArabic.areaAr ?? '', venueAr: saved.ownArabic.venueAr ?? '' });
-      setMessage(t('Arabic names saved.'));
-      onSaved();
-    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
-  };
-  return <details className="mt-3 rounded-lg border border-border p-3" data-testid={`arabic-names-${row.screenId}`}>
-    <summary className="cursor-pointer text-[14px] font-semibold">{t('Name in Arabic')}{own?.nameAr ? <span dir="rtl" lang="ar" className="mx-2 inline-block font-normal text-muted-foreground">{own.nameAr}</span> : null}</summary>
-    <div className="mt-3"><ArabicNameFields value={value} onChange={setValue} area={row.area} testId={`arabic-${row.screenId}`} /></div>
-    <Problem text={problem} />
-    {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
-    <button className={`${quiet} mt-3`} disabled={busy} onClick={() => void save()} data-testid={`save-arabic-${row.screenId}`}>{busy ? t('Saving…') : t('Save Arabic names')}</button>
-  </details>;
 }
 
 /** Whether the screen's player is connected, in the same words as Screen health, so the list and Home agree. */
@@ -265,8 +246,9 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
   const [slots, setSlots] = useState(String(current?.slots ?? 6));
   const [country, setCountry] = useState<Country>(current?.country ?? row.country ?? 'AE');
   const money = currencyOf(country);
-  const [lat, setLat] = useState(current?.latitude != null ? String(current.latitude) : '');
-  const [lng, setLng] = useState(current?.longitude != null ? String(current.longitude) : '');
+  const [pin, setPin] = useState<Pin | null>(current?.latitude != null && current.longitude != null ? { latitude: current.latitude, longitude: current.longitude } : null);
+  const [arabic, setArabic] = useState<ArabicNamesValue>({ nameAr: row.ownArabic?.nameAr ?? '', areaAr: row.ownArabic?.areaAr ?? '', venueAr: row.ownArabic?.venueAr ?? '' });
+  const [permit, setPermit] = useState<PermitDraft | null>(null);
   const [paused, setPaused] = useState(current?.paused ?? false);
   const [pausedNote, setNote] = useState(current?.pausedNote ?? '');
   const d = current?.details;
@@ -304,15 +286,32 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
   const [problem, setProblem] = useState('');
   // A screen that is listed with a checked permit folds into one line, so a long list stays easy to scan on a phone.
   const needsWork = !current || row.permitStatus !== 'valid' || Boolean(row.renewalWaiting || row.renewalRefused) || renewSoon(row);
-  const [open, setOpen] = useState(needsWork);
+  // "Use on this screen" in Suggested prices opens this screen with the price filled in; only Save changes it.
+  const [suggested] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const price = Number(params.get('views-price'));
+    return params.get('screen') === row.screenId && Number.isFinite(price) && price > 0 ? String(price) : '';
+  });
+  useEffect(() => {
+    if (!suggested) return;
+    setPriceBy('views'); setCpm(suggested);
+    window.history.replaceState(null, '', window.location.pathname);
+    window.setTimeout(() => document.getElementById(`listing-${row.screenId}`)?.scrollIntoView({ block: 'start' }), 60);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [open, setOpen] = useState(needsWork || Boolean(suggested));
 
   const save = async () => {
+    // A permit already waiting to be checked isn't sent again.
+    const sendPermit = !current && row.permitStatus !== 'unchecked' && !row.renewalWaiting ? permit : null;
+    if (sendPermit && (!sendPermit.permitRef || !sendPermit.permitExpiresOn)) { setMessage(''); setProblem(t('Add both the permit number and its last day, or leave the permit empty for now.')); return; }
+    const arabicChanged = (['nameAr', 'areaAr', 'venueAr'] as const).some((key) => arabic[key].trim() !== (row.ownArabic?.[key] ?? ''));
     setBusy(true); setProblem(''); setMessage('');
     try {
       await saveListing(row.screenId, {
         ...(priceBy === 'views' ? { cpmAed: Number(cpm) } : { dailyAed: Number(dailyAed) }),
         dailyViews: dailyViews.trim() ? Number(dailyViews.replace(/,/g, '')) : null, slots: printed ? 1 : Number(slots), paused, pausedNote: paused ? pausedNote : '',
-        country, latitude: lat.trim() ? Number(lat) : null, longitude: lng.trim() ? Number(lng) : null,
+        country, latitude: pin?.latitude ?? null, longitude: pin?.longitude ?? null,
+        ...(arabicChanged ? { nameAr: arabic.nameAr.trim(), areaAr: arabic.areaAr.trim(), venueAr: arabic.venueAr.trim() } : {}),
         building: details.building.trim(), street: details.street.trim(),
         widthM: details.widthM.trim() ? Number(details.widthM) : null, heightM: details.heightM.trim() ? Number(details.heightM) : null,
         resolution: details.resolution.trim(), orientation: details.orientation === 'landscape' || details.orientation === 'portrait' ? details.orientation : null,
@@ -321,12 +320,16 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
           ? { printAed: Number(print.printAed || 0), minDays: Number(print.minDays || 1), leadDays: Number(print.leadDays || 0), lit: print.lit }
           : { openFrom: details.openFrom, openTo: details.openTo, spotSeconds: Number(details.spotSeconds) }),
       });
-      setMessage(t('Saved. Brands see the new price straight away.'));
+      if (sendPermit) {
+        try { await updatePermit(row.screenId, sendPermit); }
+        catch (error) { onSaved(); setProblem(tf("The price is saved, but the permit wasn't sent: {reason}", { reason: t(errorText(error)) })); return; }
+      }
+      setMessage(row.permitStatus === 'valid' ? t('Saved. Brands see the new price straight away.') : sendPermit || row.permitStatus === 'unchecked' ? t("Saved. Brands can book this screen once its permit is accepted.") : t('Saved. Add the permit so brands can book this screen.'));
       onSaved();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
 
-  return <div className={card} data-testid={`listing-${row.screenId}`}>
+  return <div id={`listing-${row.screenId}`} className={`${card} scroll-mt-24`} data-testid={`listing-${row.screenId}`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0"><b className="text-[16px]">{placeName(row.name, row.nameAr)}</b><div className="text-[14px] text-muted-foreground">{placeLine([row.area, row.areaAr], [row.venue, row.venueAr], row.owner)}</div></div>
       <div className="text-[14px] text-muted-foreground sm:text-end">
@@ -362,6 +365,13 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
           </label>)}
       </div>
     </fieldset>
+    {suggested && <p className="mt-3 rounded-lg bg-primary/5 px-3 py-2 text-[14px]" data-testid={`suggested-price-${row.screenId}`}>{t('The suggested price is filled in below. Press Save to use it.')}</p>}
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <label><span className={label}>{t('Price by')}</span><select className={field} value={priceBy} onChange={(e) => setPriceBy(e.target.value as 'day' | 'views')} data-testid={`select-price-by-${row.screenId}`}><option value="day">{t('Day')}</option><option value="views">{t('1000 views')}</option></select></label>
+      {priceBy === 'day'
+        ? <label><span className={label}>{tf('Price per day ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={dailyAed} onChange={(e) => setDaily(e.target.value)} /></label>
+        : <label><span className={label}>{tf('Price per 1000 views ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={cpm} onChange={(e) => setCpm(e.target.value)} data-testid={`input-cpm-${row.screenId}`} /></label>}
+    </div>
     {printed && <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid={`printed-${row.screenId}`}>
       <label><span className={label}>{tf('Print and put-up charge ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={print.printAed} onChange={(e) => setPrint({ ...print, printAed: e.target.value })} data-testid={`input-print-${row.screenId}`} /></label>
       <label><span className={label}>{t('Shortest booking (days)')}</span><input className={field} inputMode="numeric" value={print.minDays} onChange={(e) => setPrint({ ...print, minDays: e.target.value })} data-testid={`input-min-days-${row.screenId}`} /></label>
@@ -369,25 +379,18 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
       <label className="flex min-h-[44px] items-center gap-2 self-end text-[14px]"><input type="checkbox" className="h-5 w-5" checked={print.lit} onChange={(e) => setPrint({ ...print, lit: e.target.checked })} /> {t('Lit at night')}</label>
     </div>}
     {printed && <p className="mt-1 text-[13px] text-muted-foreground">{t('One brand at a time, all day. The charge is added once per booking. Brands must pay before the print date.')}</p>}
-    <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <label><span className={label}>{t('Price by')}</span><select className={field} value={priceBy} onChange={(e) => setPriceBy(e.target.value as 'day' | 'views')} data-testid={`select-price-by-${row.screenId}`}><option value="day">{t('Day')}</option><option value="views">{t('1000 views')}</option></select></label>
-      {priceBy === 'day'
-        ? <label><span className={label}>{tf('Price per day ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={dailyAed} onChange={(e) => setDaily(e.target.value)} /></label>
-        : <label><span className={label}>{tf('Price per 1000 views ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={cpm} onChange={(e) => setCpm(e.target.value)} data-testid={`input-cpm-${row.screenId}`} /></label>}
-      <label><span className={label}>{t('People passing a day (estimate)')}</span><input className={field} inputMode="numeric" placeholder={`${views(row.reach.dailyViews)} (${t(audienceWords[row.reach.source])})`} value={dailyViews} onChange={(e) => setViews(e.target.value)} data-testid={`input-views-${row.screenId}`} /></label>
-      {!printed && <label><span className={label}>{t('Ads at once (slots)')}</span><input className={field} inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} /></label>}
-    </div>
-    <p className="mt-1 text-[13px] text-muted-foreground">{row.reach.source === 'counter' ? tf("From your own people counter: {views} a day over {days} days.", { views: views(row.reach.dailyViews), days: row.reach.countedDays ?? '' }) : t('Leave it empty to use our estimate from the type of venue. Nobody counts the people who see a screen.')}</p>
-    <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_2fr]">
       <label><span className={label}>{t('Country')}</span><select className={field} value={country} onChange={(e) => setCountry(e.target.value as Country)} data-testid={`select-country-${row.screenId}`}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}{!COUNTRIES.some((c) => c.code === country) && <option value={country}>{t(countryName(country))}</option>}</select></label>
-      <label><span className={label}>{t('Latitude')}</span><input className={field} inputMode="decimal" placeholder={row.latitude.toFixed(4)} value={lat} onChange={(e) => setLat(e.target.value)} /></label>
-      <label><span className={label}>{t('Longitude')}</span><input className={field} inputMode="decimal" placeholder={row.longitude.toFixed(4)} value={lng} onChange={(e) => setLng(e.target.value)} /></label>
+      <PinField value={pin} onChange={setPin} needed={country !== 'AE'} testId={`pin-${row.screenId}`} />
     </div>
-    {country !== 'AE' && <p className="mt-1 text-[13px] text-muted-foreground">{country === 'SA' ? tf("Priced in {currency}, 15% VAT. That country's government office checks its permit.", { currency: money }) : tf("Priced in {currency}, no VAT. That country's government office checks its permit.", { currency: money })}</p>}
-    <details className="mt-3 rounded-lg border border-border p-3" open={!current}>
-      <summary className="cursor-pointer text-[14px] font-semibold">{t('Where it is and what it is')}</summary>
+    {country !== 'AE' && <p className="mt-1 text-[13px] text-muted-foreground">{country === 'SA' ? tf('Priced in {currency}, 15% VAT.', { currency: money }) : tf('Priced in {currency}, no VAT.', { currency: money })}</p>}
+    {(row.permitStatus !== 'valid' || row.renewalWaiting || row.renewalRefused || renewSoon(row)) && <PermitForm row={row} onSaved={onSaved} onDraft={current ? undefined : setPermit} />}
+    <details className="mt-3 rounded-lg border border-border p-3" data-testid={`more-${row.screenId}`}>
+      <summary className="cursor-pointer text-[14px] font-semibold">{t('More details')}</summary>
       <p className="mt-1 text-[13px] text-muted-foreground">{t("Skip what you don't know.")}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label><span className={label}>{t('People passing a day (estimate)')}</span><input className={field} inputMode="numeric" placeholder={`${views(row.reach.dailyViews)} (${t(audienceWords[row.reach.source])})`} value={dailyViews} onChange={(e) => setViews(e.target.value)} data-testid={`input-views-${row.screenId}`} /></label>
+        {!printed && <label><span className={label}>{t('Ads at once (slots)')}</span><input className={field} inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} /></label>}
         <label><span className={label}>{t('Building or mall')}</span><input className={field} maxLength={120} placeholder={t('e.g. Marina Mall')} value={details.building} onChange={(e) => setDetail({ building: e.target.value })} /></label>
         <label><span className={label}>{t('Street')}</span><input className={field} maxLength={120} placeholder={t('e.g. Sheikh Zayed Road')} value={details.street} onChange={(e) => setDetail({ street: e.target.value })} /></label>
         <label><span className={label}>{t('Width (metres)')}</span><input className={field} inputMode="decimal" placeholder={t('e.g. 6')} value={details.widthM} onChange={(e) => setDetail({ widthM: e.target.value })} /></label>
@@ -399,6 +402,7 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
         <label><span className={label}>{t('Each ad shows for')}</span><select className={field} value={details.spotSeconds} onChange={(e) => setDetail({ spotSeconds: e.target.value })}>{[5, 10, 15, 20, 30, 60].map((n) => <option key={n} value={n}>{tf('{n} seconds', { n })}</option>)}</select></label></>}
         {(!printed || print.lit) && <label><span className={label}>{t('Average power (watts)')}</span><input className={field} inputMode="numeric" placeholder={t('From the meter or spec sheet')} value={details.powerW} onChange={(e) => setDetail({ powerW: e.target.value })} data-testid={`input-power-${row.screenId}`} /></label>}
       </div>
+      <p className="mt-1 text-[13px] text-muted-foreground">{row.reach.source === 'counter' ? tf("From your own people counter: {views} a day over {days} days.", { views: views(row.reach.dailyViews), days: row.reach.countedDays ?? '' }) : t('Leave it empty to use our estimate from the type of venue. Nobody counts the people who see a screen.')}</p>
       {!printed && <p className="mt-2 text-[13px] text-muted-foreground">{t('Empty hours mean on all day.')}</p>}
       {(!printed || print.lit) && <p className="mt-1 text-[13px] text-muted-foreground">{t("Brands see an estimate of each booking's energy and CO₂. With the average power it uses your figure; without it, we work it out from the size.")}</p>}
       <fieldset className="mt-3" data-testid={`nearby-${row.screenId}`}>
@@ -406,20 +410,19 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
         <div className="flex flex-wrap gap-1.5">{NEARBY.map(([id, words]) => <label key={id} className={`flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[14px] focus-within:ring-2 focus-within:ring-primary/30 ${nearby.includes(id) ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border'}`}>
           <input type="checkbox" className="sr-only" checked={nearby.includes(id)} onChange={() => setNearby((now) => now.includes(id) ? now.filter((x) => x !== id) : [...now, id])} data-testid={`nearby-${row.screenId}-${id}`} />{t(words)}</label>)}</div>
       </fieldset>
+      <div className="mt-4 border-t border-border pt-4"><ArabicNameFields value={arabic} onChange={setArabic} area={row.area} testId={`arabic-${row.screenId}`} /></div>
     </details>
-    <ArabicNamesEditor row={row} onSaved={onSaved} />
-    {(row.permitStatus !== 'valid' || row.renewalWaiting || row.renewalRefused || renewSoon(row)) && <PermitForm row={row} onSaved={onSaved} />}
-    <CalendarDetails screenId={row.screenId} />
-    <ScreenPhotos row={row} onSaved={onSaved} />
-    {d?.format !== 'printed' && <PlayerKeyDetails row={row} />}
     <label className="mt-3 flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> {t('Stop taking new bookings')}</label>
     {paused && <input aria-label={t('Why, for example: maintenance until 20 Dec')} className={`${field} mt-2`} placeholder={t('Why, for example: maintenance until 20 Dec')} value={pausedNote} onChange={(e) => setNote(e.target.value)} />}
     <Problem text={problem} />
     {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
     <div className="mt-3 flex flex-wrap gap-2">
       <button className={primary} disabled={busy || (priceBy === 'day' ? !dailyAed : !cpm)} onClick={save}>{busy ? t('Saving…') : current ? t('Save') : t('List this screen')}</button>
-      <Link href="/pricing-ai" className={quiet}>{t('Suggest a price with AI')}</Link>
+      <Link href="/pricing-ai" className={quiet}>{t('Suggest a price')}</Link>
     </div>
+    <CalendarDetails screenId={row.screenId} />
+    <ScreenPhotos row={row} onSaved={onSaved} />
+    {d?.format !== 'printed' && <PlayerKeyDetails row={row} />}
     </>}
     {!open && message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
   </div>;
@@ -498,16 +501,19 @@ function CalendarDetails({ screenId }: { screenId: string }) {
 }
 
 function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
+  const { mode } = useReviewRights();
   const [shown, setShown] = useState(open);
   // Only countries that take new screens, and their cities and areas that are on (Admin settings, Countries).
   const places = useCountries();
-  const [form, setForm] = useState({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '', country: (places[0]?.code ?? 'AE') as Country });
+  const [form, setForm] = useState({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '', price: '', country: (places[0]?.code ?? 'AE') as Country });
+  const [pin, setPin] = useState<Pin | null>(null);
+  const currency = currencyOf(form.country);
   const areaChoices = citiesOf(form.country).flatMap((c) => [...c.areas.map((a) => (siteLang() === 'ar' ? a.nameAr : a.nameEn)), siteLang() === 'ar' ? c.nameAr : c.nameEn]);
   const [arabic, setArabic] = useState<ArabicNamesValue>(emptyArabic);
   const [file, setFile] = useState<PermitUpload | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const [added, setAdded] = useState<{ name: string; deviceKey: string } | null>(null);
+  const [added, setAdded] = useState<{ name: string; deviceKey: string; priced: boolean; why?: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
 
@@ -521,8 +527,14 @@ function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
         permitRef: form.permitRef.trim() || undefined, permitExpiresOn: form.permitExpiresOn || undefined,
         ...(file ? { permitFile: file } : {}),
       });
-      setAdded({ name: result.screen.name, deviceKey: result.deviceKey });
-      setForm({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '', country: form.country });
+      // The screen exists and its key is shown once, so a price that didn't save never hides the key.
+      let priced = false; let why: string | undefined;
+      if (form.price.trim()) {
+        try { await saveListing(result.screen.id, { dailyAed: Number(form.price.replace(/,/g, '')), country: form.country, ...(pin ?? {}) }); priced = true; } catch (error) { why = errorText(error); }
+      }
+      setAdded({ name: result.screen.name, deviceKey: result.deviceKey, priced, why });
+      setForm({ name: '', area: '', venue: '', permitRef: '', permitExpiresOn: '', price: '', country: form.country });
+      setPin(null);
       setArabic(emptyArabic());
       setFile(null);
       onAdded();
@@ -530,7 +542,8 @@ function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
   };
 
   if (added) return <div className={`${card} border-emerald-500/40`} data-testid="screen-added">
-    <b className="text-[14px]">{tf('{name} is added. Set its price below to list it.', { name: added.name })}</b>
+    <b className="text-[14px]">{added.priced ? tf('{name} is added, with its price.', { name: added.name }) : tf('{name} is added. Set its price below to list it.', { name: added.name })}</b>
+    {added.why && <p className="mt-1 text-[14px] text-destructive" role="alert">{tf("The price wasn't saved: {reason}", { reason: t(added.why) })}</p>}
     <p className="mt-2 text-[14px] text-muted-foreground">{t("This is the screen's player key. It is shown once, so copy it before you leave this page.")}</p>
     <code dir="ltr" className="mt-2 block break-all rounded-lg bg-muted px-3 py-2 text-[14px]">{added.deviceKey}</code>
     <div className="mt-2"><PlayElsewhereNote /></div>
@@ -545,21 +558,23 @@ function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
 
   return <form className={card} onSubmit={submit} data-testid="add-screen">
     <b className="text-[14px]">{t('Add a screen')}</b>
-    <p className="mt-1 text-[14px] text-muted-foreground">{t('Bookable once it has a permit and a price.')}</p>
+    <p className="mt-1 text-[14px] text-muted-foreground">{t('Brands can book it once it has a price and an accepted permit. You can add either later.')}</p>
     <div className="mt-3 grid gap-3 sm:grid-cols-3">
       <label><span className={label}>{t('Screen name')}</span><input className={field} required minLength={2} placeholder={t('e.g. Marina Walk north')} value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
       <label><span className={label}>{t('Area')}</span><input className={field} required minLength={2} list="add-screen-areas" placeholder={t('e.g. Dubai Marina')} value={form.area} onChange={(e) => set({ area: e.target.value })} data-testid="add-screen-area" /><datalist id="add-screen-areas">{[...new Set(areaChoices)].map((name) => <option key={name} value={name} />)}</datalist></label>
-      <label><span className={label}>{t('Venue (optional)')}</span><input className={field} placeholder={t('Mall, roadside, lobby…')} value={form.venue} onChange={(e) => set({ venue: e.target.value })} /></label>
+      <label><span className={label}>{tf('Price per day ({currency})', { currency })}</span><input className={field} inputMode="decimal" placeholder={t('e.g. 500')} value={form.price} onChange={(e) => set({ price: e.target.value })} data-testid="add-screen-price" /></label>
       <label><span className={label}>{t('Country')}</span><select className={field} value={form.country} onChange={(e) => set({ country: e.target.value as Country })} data-testid="add-screen-country">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}</select></label>
-      <div className="sm:col-span-2"><PermitFilePicker value={file} onChange={setFile} onProblem={setProblem} onRead={(found) => set({ ...(found.permitRef ? { permitRef: found.permitRef } : {}), ...(found.expiresOn ? { permitExpiresOn: found.expiresOn } : {}) })} testId="add-screen-permit-file" /></div>
+      <div className="sm:col-span-2"><PinField value={pin} onChange={setPin} needed={form.country !== 'AE'} testId="add-screen-pin" /></div>
+      <div className="sm:col-span-3"><PermitFilePicker value={file} onChange={setFile} onProblem={setProblem} onRead={(found) => set({ ...(found.permitRef ? { permitRef: found.permitRef } : {}), ...(found.expiresOn ? { permitExpiresOn: found.expiresOn } : {}) })} testId="add-screen-permit-file" /></div>
       <label><span className={label}>{t('Permit number (optional)')}</span><input className={field} value={form.permitRef} onChange={(e) => set({ permitRef: e.target.value })} data-testid="add-screen-permit" /></label>
       <label><span className={label}>{t('Permit expiry')}</span><input className={field} type="date" value={form.permitExpiresOn} onChange={(e) => set({ permitExpiresOn: e.target.value })} data-testid="add-screen-permit-date" /></label>
     </div>
     <details className="mt-3 rounded-lg border border-border p-3" data-testid="add-screen-arabic">
-      <summary className="cursor-pointer text-[14px] font-semibold">{t('Name in Arabic (optional)')}</summary>
+      <summary className="cursor-pointer text-[14px] font-semibold">{t('More details')}</summary>
+      <label className="mt-3 block"><span className={label}>{t('Venue (optional)')}</span><input className={field} placeholder={t('Mall, roadside, lobby…')} value={form.venue} onChange={(e) => set({ venue: e.target.value })} /></label>
       <div className="mt-3"><ArabicNameFields value={arabic} onChange={setArabic} area={form.area} testId="add-screen-ar" /></div>
     </details>
-    <p className="mt-2 text-[13px] text-muted-foreground">{tf('The permit goes to the screen regulator for {country}, who checks it in their own portal.', { country: t(countryName(form.country)) })}</p>
+    <p className="mt-2 text-[13px] text-muted-foreground">{mode === 'orkiva' ? t('ORKIVA Verification checks the permit.') : tf('The government reviewer for {country} checks the permit.', { country: t(countryName(form.country)) })}</p>
     <Problem text={problem} />
     <div className="mt-3 flex flex-wrap gap-2">
       <button className={primary} disabled={busy}>{busy ? t('Adding…') : t('Add screen')}</button>
@@ -726,19 +741,24 @@ export function BillingPage() {
   const refunds = useRefunds();
   const [paying, setPaying] = useState('');
   const [justPaid, setJustPaid] = useState(false);
-  const [problem, setProblem] = useState('');
+  // What happened to a payment, shown on the bill it was for.
+  const [result, setResult] = useState<{ id: string; problem?: string; paid?: boolean } | null>(null);
 
   const pay = async (id: string) => {
-    setPaying(id); setProblem('');
+    setPaying(id); setResult(null);
     // Only the amount and currency go to analytics, never the invoice or the company.
     const invoice = invoices.data?.find((row) => row.id === id);
     const money = invoice ? { value: invoice.data.totalAed, currency: invoice.data.currency ?? 'AED' } : {};
     track('begin_checkout', money);
     try {
       const paid = await payInvoice(id);
-      if (paid.status === 'paid') { track('purchase', money); setJustPaid(true); }
+      const settled = paid.status === 'paid';
+      if (settled) { track('purchase', money); setJustPaid(true); }
+      setResult({ id, paid: settled });
       await invoices.refresh();
-    } catch (error) { setProblem(errorText(error)); } finally { setPaying(''); }
+      // A paid bill moves down the list: keep it, and what it says, in view.
+      window.setTimeout(() => document.getElementById(`invoice-${id}`)?.scrollIntoView({ block: 'center' }), 60);
+    } catch (error) { setResult({ id, problem: errorText(error) }); } finally { setPaying(''); }
   };
   const due = (invoices.data ?? []).filter((i) => i.status === 'due');
   const loaded = Boolean(invoices.data);
@@ -751,8 +771,7 @@ export function BillingPage() {
   const billCurrency = (invoices.data ?? []).find((i) => i.data.currency)?.data.currency;
 
   return <Page testId="billing" title={t('Bills')} intro={t('Pay each invoice before the ad starts.')}>
-    <Problem text={invoices.error || bookings.error || problem} />
-    {problem && <GetHelpLink topic="payment" label="Payment didn't go through? Get help" />}
+    <Problem text={invoices.error || bookings.error} />
     {/* A bill to pay comes first; the company's own papers wait under the bills. */}
     {loaded && !invoices.data?.length && <><CompanyCheckCard /><TaxDetailsForm /></>}
     {justPaid && <DemoNextStep role="publisher" text={t('Paid. Next in this demo: open the screen owner, go to Screen health and get a player key to see the ad play.')} action={t('Open the screen owner')} />}
@@ -778,6 +797,9 @@ export function BillingPage() {
           </tbody></table>
           {row.status === 'due' && !payOnline && <p className="mt-3 text-[14px] text-muted-foreground">{t('Pay this bill by bank transfer. The ORKIVA team marks it paid when the money arrives.')}</p>}
           {row.status === 'due' && payOnline && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? t('Paying…') : tf('Pay {amount} now', { amount: aed(row.data.totalAed, row.data.currency) })}</button>}
+          {result?.id === row.id && (result.problem
+            ? <div className="mt-3 space-y-1" data-testid={`pay-problem-${row.id}`}><Problem text={`${t("The payment didn't go through.")} ${t(result.problem)}`} /><GetHelpLink topic="payment" refId={row.id} label="Payment didn't go through? Get help" /></div>
+            : <p role="status" className="mt-3 rounded-lg bg-emerald-500/10 px-3 py-2.5 text-[14px] font-medium text-emerald-800 dark:text-emerald-300" data-testid={`pay-done-${row.id}`}>{!result.paid ? t('Your payment is being confirmed. This bill changes to paid when it arrives.') : Date.parse(row.data.from) > Date.now() ? tf('Paid. Your ad plays from {date}.', { date: day(row.data.from) }) : t('Paid. Your ad can play now.')}</p>)}
           <EInvoiceBox id={row.id} stamp={row.data.einvoice} />
           {row.data.buyerVatNumber && <p className="mt-2 text-[14px] text-muted-foreground" data-testid={`invoice-buyer-${row.id}`}>{tf('Billed to {name} · VAT number {vat}', { name: row.data.buyerLegalName ?? row.data.brandName, vat: row.data.buyerVatNumber })}</p>}
           {(credits.data ?? []).filter((note) => note.data.invoiceId === row.id).map((note) => <div key={note.id} className="mt-3 rounded-xl bg-emerald-500/5 p-3 text-[14px]" data-testid={`credit-note-${note.id}`}>
@@ -895,6 +917,23 @@ export function EarningsPage() {
 
 // ------------------------------------------------------------------ brands and owners: their own team
 
+/** Whether ORKIVA can send email now. Taken as on until read, so nothing flashes; the server decides in any case. */
+function useEmailOn(): boolean {
+  const options = useLoad(() => authOptions().catch(() => null));
+  return options.data?.email?.configured !== false;
+}
+
+/** Shown once, when email is off: the one-time link, for the inviter to pass on. */
+function InviteLink({ link }: { link: { url: string; name: string } }) {
+  const [copied, setCopied] = useState(false);
+  return <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[14px]" data-testid="invite-link">
+    <b>{tf('Send this link to {name} yourself. Nothing was emailed.', { name: link.name })}</b>
+    <code dir="ltr" className="mt-2 block break-all rounded-lg bg-background px-3 py-2 text-[13px]">{link.url}</code>
+    <p className="mt-2 text-muted-foreground">{t('It works once, for 7 days, and it is shown only now. Anyone who has it can join in their name, so send it only to them.')}</p>
+    <button type="button" className={`${quiet} mt-2`} onClick={() => { void navigator.clipboard?.writeText(link.url).then(() => setCopied(true)); }}>{copied ? t('Copied') : t('Copy the link')}</button>
+  </div>;
+}
+
 export function TeamPage() {
   const { session } = useWorkspace();
   const team = useLoad(() => listTeam());
@@ -903,13 +942,16 @@ export function TeamPage() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [message, setMessage] = useState('');
+  const [link, setLink] = useState<{ url: string; name: string } | null>(null);
+  const emailOn = useEmailOn();
   const owner = (team.data ?? []).some((m: TeamMember) => m.role === 'Owner' && m.email === session?.email);
   const invite = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true); setProblem(''); setMessage('');
     try {
-      await invitePerson({ name: name.trim(), email: email.trim(), kind: 'colleague' });
-      setMessage(tf('Invitation sent to {email}. The link works for 7 days.', { email: email.trim() }));
+      const invited = await invitePerson({ name: name.trim(), email: email.trim(), kind: 'colleague' });
+      setLink(invited.link ? { url: invited.link, name: name.trim() } : null);
+      setMessage(invited.link ? '' : tf('Invitation sent to {email}. The link works for 7 days.', { email: email.trim() }));
       setName(''); setEmail(''); await team.refresh();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
@@ -923,10 +965,12 @@ export function TeamPage() {
       <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <label><span className={label}>{t('Full name')}</span><input className={field} required minLength={2} value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label><span className={label}>{t('Work email')}</span><input className={field} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <button className={primary} disabled={busy}>{busy ? t('Sending…') : t('Send invitation')}</button>
+        <button className={primary} disabled={busy}>{busy ? t('One moment…') : emailOn ? t('Send invitation') : t('Make an invitation link')}</button>
       </div>
+      {!emailOn && <p className="mt-2 text-[14px] text-muted-foreground" data-testid="invite-email-off">{t("ORKIVA can't send email right now, so you get a link to send them yourself.")}</p>}
       <Problem text={problem} />
-      {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
+      {message && <p role="status" className="mt-2 text-[14px] text-emerald-600">{message}</p>}
+      {link && <InviteLink link={link} />}
     </form>}
   </Page>;
 }
@@ -952,7 +996,7 @@ function RegulatorCountriesPanel() {
     {offices.data && <p className="mt-2 text-[14px]">{offices.data.countries.map((c) => tf('{country}: {currency}, VAT {n}%', { country: t(c.name), currency: c.currency, n: c.vatPercent })).join(' · ')}</p>}
     <Problem text={offices.error || problem} />
     {offices.data && (offices.data.offices.length === 0
-      ? <p className="mt-2 text-[14px] text-muted-foreground">{canChangeOffices ? t('No office yet. Invite one below.') : t('No office yet.')}</p>
+      ? <p className="mt-2 text-[14px] text-muted-foreground">{canChangeOffices ? t('No office yet. Invite its first reviewer under People.') : t('No office yet.')}</p>
       : <div className="mt-3 space-y-2">{offices.data.offices.map((o) => <div key={o.organizationId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-[14px]" data-testid={`office-${o.organizationId}`}>
           <b>{o.name}</b>
           {canChangeOffices
@@ -982,17 +1026,18 @@ function PartnersPanel() {
       await partners.refresh();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
-  const revoke = async (id: string) => {
-    setBusy(true); setProblem('');
-    try { await revokePartner(id); await partners.refresh(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  const [done, setDone] = useState('');
+  const revoke = async (id: string, name: string) => {
+    setBusy(true); setProblem(''); setDone('');
+    try { await revokePartner(id); setDone(tf("{name}'s key is off.", { name })); await partners.refresh(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
   return <section className={card} data-testid="partners-panel">
     <b className="text-[14px]">{t('Programmatic partners')}</b>
     <p className="mt-1 text-[14px] text-muted-foreground">{t('Partners book through the API. Their ads still get checked.')}</p>
     <Problem text={partners.error} onRetry={partners.refresh} />
-    {(partners.data ?? []).length > 0 && <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[520px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="py-2">{t('Partner')}</th><th>{t('Key starts')}</th><th>{t('Last used')}</th><th /></tr></thead><tbody>
-      {partners.data!.map((p) => <tr key={p.id} className="border-t border-border"><td className="py-2"><b>{p.name}</b><span className="block text-muted-foreground">{p.contactEmail}</span></td><td className="">{p.keyPrefix}…</td><td>{p.lastUsedAt ? when(p.lastUsedAt) : t('Not yet')}</td>
-        <td className="text-end">{p.status === 'active' ? <button className={quiet} disabled={busy} onClick={() => void revoke(p.id)}>{t('Turn off key')}</button> : <span className="text-muted-foreground">{t('Turned off')}</span>}</td></tr>)}
+    {(partners.data ?? []).length > 0 && <div className="mt-3 overflow-x-auto"><table className="stack-table w-full min-w-[520px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="py-2">{t('Partner')}</th><th>{t('Key starts')}</th><th>{t('Last used')}</th><th /></tr></thead><tbody>
+      {partners.data!.map((p) => <tr key={p.id} className="border-t border-border"><td className="py-2"><b>{p.name}</b><span className="block text-muted-foreground">{p.contactEmail}</span></td><td data-label={t('Key starts')}><bdi dir="ltr">{p.keyPrefix}…</bdi></td><td data-label={t('Last used')}>{p.lastUsedAt ? when(p.lastUsedAt) : t('Not yet')}</td>
+        <td className="text-end">{p.status === 'active' ? <ConfirmStep tone="danger" label={t('Turn off key')} question={tf("Turn off {name}'s key? It stops working at once and can't be turned on again. They would need a new key.", { name: p.name })} yes={t('Yes, turn it off')} busy={busy} onYes={() => revoke(p.id, p.name)} testId={`partner-off-${p.id}`} /> : <span className="text-muted-foreground">{t('Turned off')}</span>}</td></tr>)}
     </tbody></table></div>}
     {loaded.data && (partners.data ?? []).length === 0 && !canCreate && <p className="mt-2 text-[14px] text-muted-foreground">{t('No partners yet.')}</p>}
     {loaded.data && !canCreate && <p className="mt-2 text-[13px] text-muted-foreground" data-testid="partners-read-only">{t('Only a Super Admin can add a partner. Any team member can turn off a key.')}</p>}
@@ -1002,6 +1047,7 @@ function PartnersPanel() {
       <button className={primary} disabled={busy} data-testid="button-add-partner">{t('Add partner')}</button>
     </form>}
     <Problem text={problem} />
+    {done && <p role="status" className="mt-2 text-[14px] text-emerald-600">{done}</p>}
     {key && <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-[14px]" data-testid="partner-key">
       <b>{t("Copy this key now. It won't be shown again.")}</b>
       <code className="mt-1 block break-all">{key}</code>
@@ -1010,75 +1056,53 @@ function PartnersPanel() {
   </section>;
 }
 
-/** Footfall studies brands asked for: the team arranges them with a data partner and enters the result. Not shown until a data partner is in place. */
-export function StudiesPanel() {
-  const studies = useLoad(() => listStudies());
-  const [open, setOpen] = useState('');
-  const [form, setForm] = useState({ summary: '', visitsExposed: '', visitsControl: '', provider: '' });
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState('');
-  const save = async (id: string, status: 'running' | 'done' | 'declined') => {
-    setBusy(true); setProblem('');
-    try {
-      await updateStudy(id, status === 'done' ? { status, summary: form.summary, provider: form.provider, visitsExposed: form.visitsExposed ? Number(form.visitsExposed) : null, visitsControl: form.visitsControl ? Number(form.visitsControl) : null } : { status });
-      setOpen(''); setForm({ summary: '', visitsExposed: '', visitsControl: '', provider: '' });
-      await studies.refresh();
-    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
-  };
-  if (!studies.data?.length && !studies.error) return null;
-  return <section className={card} data-testid="studies-panel">
-    <b className="text-[14px]">{t('Footfall studies')}</b>
-    <Problem text={studies.error} onRetry={studies.refresh} />
-    <div className="mt-2 space-y-2 text-[14px]">{(studies.data ?? []).map((row) => <div key={row.id} className="rounded-lg border border-border p-3">
-      <div className="flex flex-wrap justify-between gap-2"><span><b>{row.data.requestedBy.organization}</b> · "{row.data.title}" · {row.data.places}</span><span className="font-semibold">{t(row.status)}</span></div>
-      {row.data.result && <p className="mt-1 text-muted-foreground">{row.data.result.summary}{row.data.result.liftPercent !== null ? tf(' Lift {n}%.', { n: row.data.result.liftPercent }) : ''}</p>}
-      {row.status !== 'done' && row.status !== 'declined' && (open !== row.id ? <div className="mt-2 flex flex-wrap gap-2">
-        {row.status === 'requested' && <button className={quiet} disabled={busy} onClick={() => void save(row.id, 'running')}>{t('Mark running')}</button>}
-        <button className={quiet} onClick={() => setOpen(row.id)}>{t('Enter result')}</button>
-        <button className={quiet} disabled={busy} onClick={() => void save(row.id, 'declined')}>{t('Decline')}</button>
-      </div> : <div className="mt-2 grid gap-2 sm:grid-cols-3">
-        <textarea aria-label={t('What the study found')} className={`${field} sm:col-span-3`} rows={2} placeholder={t('What the study found')} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} />
-        <input aria-label={t('Visits, people who passed')} className={field} inputMode="numeric" placeholder={t('Visits, people who passed')} value={form.visitsExposed} onChange={(e) => setForm({ ...form, visitsExposed: e.target.value })} />
-        <input aria-label={t("Visits, same-size group who didn't")} className={field} inputMode="numeric" placeholder={t("Visits, same-size group who didn't")} value={form.visitsControl} onChange={(e) => setForm({ ...form, visitsControl: e.target.value })} />
-        <input aria-label={t('Data partner')} className={field} placeholder={t('Data partner')} value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })} />
-        <div className="flex gap-2 sm:col-span-3"><button className={primary} disabled={busy} onClick={() => void save(row.id, 'done')}>{t('Save result')}</button><button className={quiet} onClick={() => setOpen('')}>{t('Close')}</button></div>
-      </div>)}
-    </div>)}</div>
-    <Problem text={problem} />
-  </section>;
-}
-
 function InvitePeople() {
   const { session } = useWorkspace();
-  const [form, setForm] = useState({ email: '', name: '', kind: 'regulator' as 'regulator' | 'team', organizationName: '', countries: ['AE'] as Country[] });
+  const allowed = session?.role === 'Super Admin';
+  const offices = useLoad(() => (allowed ? listRegulators().then((r) => r.offices) : Promise.resolve([])), [allowed]);
+  const emailOn = useEmailOn();
+  // officeId: an office already here, or '' for a new one.
+  const [form, setForm] = useState({ email: '', name: '', kind: 'regulator' as 'regulator' | 'team', officeId: '', organizationName: '', countries: ['AE'] as Country[] });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [message, setMessage] = useState('');
-  if (session?.role !== 'Super Admin') return null;
+  const [link, setLink] = useState<{ url: string; name: string } | null>(null);
+  if (!allowed) return null;
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
+  const reviewer = form.kind === 'regulator';
+  const newOffice = reviewer && !form.officeId;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setBusy(true); setProblem(''); setMessage('');
+    setBusy(true); setProblem(''); setMessage(''); setLink(null);
     try {
-      await invitePerson({ email: form.email.trim(), name: form.name.trim(), kind: form.kind, organizationName: form.kind === 'regulator' ? form.organizationName.trim() || undefined : undefined, ...(form.kind === 'regulator' ? { countries: form.countries } : {}) });
-      setMessage(tf('Invitation sent to {email}. The link works for 7 days.', { email: form.email.trim() }));
+      const invited = await invitePerson({ email: form.email.trim(), name: form.name.trim(), kind: form.kind,
+        ...(reviewer && form.officeId ? { organizationId: form.officeId } : {}), ...(newOffice ? { organizationName: form.organizationName.trim() || undefined, countries: form.countries } : {}) });
+      setLink(invited.link ? { url: invited.link, name: form.name.trim() } : null);
+      setMessage(invited.link ? '' : tf('Invitation sent to {email}. The link works for 7 days.', { email: form.email.trim() }));
       setForm((current) => ({ ...current, email: '', name: '' }));
+      await offices.refresh();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
   return <form className={card} onSubmit={submit} data-testid="invite-people">
     <b className="text-[14px]">{t('Invite a government reviewer or a team member')}</b>
-    <p className="mt-1 text-[14px] text-muted-foreground">{t('Each person gets an email to set a password.')}</p>
+    <p className="mt-1 text-[14px] text-muted-foreground" data-testid={emailOn ? undefined : 'invite-email-off'}>{emailOn ? t('Each person gets an email to set a password.') : t("Email isn't set up, so nothing can be sent. You get a one-time link to pass on yourself. Reviewers and ORKIVA staff also confirm each sign-in with an emailed code, so set up email before they start.")}</p>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <label><span className={label}>{t('Who')}</span><select className={field} value={form.kind} onChange={(e) => set({ kind: e.target.value as 'regulator' | 'team' })}><option value="regulator">{t('Government reviewer')}</option><option value="team">{t('ORKIVA team member')}</option></select></label>
-      {form.kind === 'regulator' && <label><span className={label}>{t('Government office')}</span><input className={field} placeholder={t('e.g. Dubai Municipality')} value={form.organizationName} onChange={(e) => set({ organizationName: e.target.value })} /></label>}
-      {form.kind === 'regulator' && <div className="sm:col-span-2"><span className={label}>{t('Reviews ads for')}</span><div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px]" data-testid="invite-countries">{COUNTRIES.map((c) => <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4" checked={form.countries.includes(c.code)}
+      {reviewer && <label><span className={label}>{t('Government office')}</span><select className={field} value={form.officeId} onChange={(e) => set({ officeId: e.target.value })} data-testid="invite-office">
+        <option value="">{t('A new office')}</option>
+        {(offices.data ?? []).map((office) => <option key={office.organizationId} value={office.organizationId}>{office.name}</option>)}
+      </select></label>}
+      {newOffice && <label className="sm:col-span-2"><span className={label}>{t("The new office's name")}</span><input className={field} required minLength={2} placeholder={t('e.g. Dubai Municipality')} value={form.organizationName} onChange={(e) => set({ organizationName: e.target.value })} data-testid="invite-office-name" /></label>}
+      {newOffice && <div className="sm:col-span-2"><span className={label}>{t('Reviews ads for')}</span><div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px]" data-testid="invite-countries">{COUNTRIES.map((c) => <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={form.countries.includes(c.code)}
         onChange={() => set({ countries: form.countries.includes(c.code) ? form.countries.filter((x) => x !== c.code) : [...form.countries, c.code] })} />{t(c.name)}</label>)}</div></div>}
+      {reviewer && form.officeId && <p className="text-[14px] text-muted-foreground sm:col-span-2">{tf('They join this office and review the same countries: {countries}.', { countries: placeList((offices.data?.find((o) => o.organizationId === form.officeId)?.countries ?? []).map((c) => t(countryName(c)))) })}</p>}
       <label><span className={label}>{t('Full name')}</span><input className={field} required minLength={2} value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
       <label><span className={label}>{t('Email')}</span><input className={field} required type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} /></label>
     </div>
     <Problem text={problem} />
-    {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
-    <button className={`${primary} mt-3`} disabled={busy}>{busy ? t('Sending…') : t('Send invitation')}</button>
+    {message && <p role="status" className="mt-2 text-[14px] text-emerald-600">{message}</p>}
+    {link && <InviteLink link={link} />}
+    <button className={`${primary} mt-3`} disabled={busy || (newOffice && !form.countries.length)}>{busy ? t('One moment…') : emailOn ? t('Send invitation') : t('Make an invitation link')}</button>
   </form>;
 }
 
@@ -1086,17 +1110,19 @@ function InvitePeople() {
  * The ORKIVA team's admin, one page per part instead of everything on one
  * screen. Each part has its own address and sits in the admin menu
  * (components/admin-sections.ts): the dashboard at /admin-overview, then
- * /admin/money, /admin/commission, /admin/company-checks and /admin/settings.
+ * /admin/money, /admin/commission, /admin/company-checks, /admin/settings, /admin/people and /admin/partners.
  * Every panel is the same as before; only where it is shown changed.
  */
-export type AdminPart = 'dashboard' | 'money' | 'commission' | 'pricing' | 'checks' | 'settings';
+export type AdminPart = 'dashboard' | 'money' | 'commission' | 'pricing' | 'checks' | 'settings' | 'people' | 'partners';
 const ADMIN_PARTS: Record<AdminPart, { title: string; intro: string; testId: string }> = {
   dashboard: { title: 'Admin dashboard', intro: 'Screens, bookings, money and people.', testId: 'admin-overview' },
   money: { title: 'Payouts and invoices', intro: 'Payouts to send, unpaid invoices and money back to brands.', testId: 'admin-money' },
   commission: { title: 'Commission', intro: 'What ORKIVA keeps from owners and adds for brands, and companies with their own rate.', testId: 'admin-commission' },
   pricing: { title: 'Pricing page and custom deals', intro: 'What visitors see on the pricing page, and requests for a custom deal.', testId: 'admin-pricing' },
   checks: { title: 'Company checks', intro: 'Trade licences and commercial registrations sent by companies.', testId: 'admin-company-checks' },
-  settings: { title: 'Admin settings', intro: 'Partners, studies, government offices, email and inviting people.', testId: 'admin-settings' },
+  settings: { title: 'Who reviews', intro: 'Who approves ads and permits, and in which countries.', testId: 'admin-settings' },
+  people: { title: 'People', intro: 'Invite reviewers and team members, and see or suspend any account.', testId: 'admin-people' },
+  partners: { title: 'Partners and email', intro: 'Access keys for booking partners, and the email ORKIVA sends from.', testId: 'admin-partners' },
 };
 
 export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) {
@@ -1107,9 +1133,11 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
 
-  const run = async (id: string, action: () => Promise<unknown>) => {
-    setBusy(id); setProblem('');
-    try { await action(); await data.refresh(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
+  // What a money action did, said at the top of the list it changed.
+  const [done, setDone] = useState('');
+  const run = async (id: string, action: () => Promise<unknown>, after: string | ((result: unknown) => string)) => {
+    setBusy(id); setProblem(''); setDone('');
+    try { const result = await action(); setDone(typeof after === 'function' ? after(result) : after); await data.refresh(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
   };
   const note = (id: string) => notes[id] ?? '';
   const setNoteFor = (id: string, value: string) => setNotes((all) => ({ ...all, [id]: value }));
@@ -1123,14 +1151,18 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
 
   if (part === 'checks') return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}><CompanyChecksPanel /></Page>;
   if (part === 'settings') return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}>
-    <CountriesLinkCard />
     <ApprovalAuthoritySetting />
-    <PartnersPanel />
     <RegulatorCountriesPanel />
-    <EmailSettings />
+    <CountriesLinkCard />
+  </Page>;
+  if (part === 'people') return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}>
     <InvitePeople />
     <AccountsPanel />
     <DeletionRequestsPanel />
+  </Page>;
+  if (part === 'partners') return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}>
+    <PartnersPanel />
+    <EmailSettings />
   </Page>;
 
   return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}>
@@ -1149,6 +1181,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
         }} />
       </>;
       if (part === 'money') return <>
+        {done && <p role="status" className="sticky top-[calc(60px+env(safe-area-inset-top))] z-20 rounded-lg border border-emerald-600/25 bg-emerald-50 px-4 py-3 text-[14px] font-medium text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" data-testid="money-done">{done}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-4"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{t('Payouts to send')}</h2>{waiting.length > 0 && <CopyPayouts rows={waiting} />}</div>
         {waiting.length === 0 ? <div className={card}>{t('No payouts waiting.')}</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{p.data.ownerName}</b><div className="text-[14px] text-muted-foreground">{tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })}</div></div><b className="text-[16px]">{aed(p.data.amountAed, p.data.currency)}</b></div>
@@ -1157,9 +1190,15 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
             <input aria-label={t('Bank transfer reference, if you paid by transfer')} className={field} placeholder={t('Bank transfer reference, if you paid by transfer')} value={note(`ref-${p.id}`)} onChange={(e) => setNoteFor(`ref-${p.id}`, e.target.value)} />
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button className={primary} disabled={busy === p.id} onClick={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id)))}>{t('Send with payment provider')}</button>
-            <button className={quiet} disabled={busy === p.id || note(`ref-${p.id}`).trim().length < 4} onClick={() => run(p.id, () => decidePayout(p.id, 'paid-by-transfer', note(p.id), note(`ref-${p.id}`).trim()))}>{t('Mark paid by bank transfer')}</button>
-            <button className={quiet} disabled={busy === p.id || note(p.id).trim().length < 5} onClick={() => run(p.id, () => decidePayout(p.id, 'reject', note(p.id)))}>{t('Reject')}</button>
+            <ConfirmStep tone="main" label={t('Send with payment provider')} busy={busy === p.id} testId={`payout-send-${p.id}`}
+              question={tf("Send {amount} to {name} now? Once it's sent you can't take it back here.", { amount: aed(p.data.amountAed, p.data.currency), name: p.data.ownerName })} yes={tf('Yes, send {amount}', { amount: aed(p.data.amountAed, p.data.currency) })}
+              onYes={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id)), (result) => { const live = (result as { data?: { decision?: { live?: boolean } } }).data?.decision?.live; return tf(live ? '{amount} was sent to {name}. They were told by email.' : '{amount} to {name} is recorded as sent on the test ledger. No real money moved.', { amount: aed(p.data.amountAed, p.data.currency), name: p.data.ownerName }); })} />
+            <ConfirmStep label={t('Mark paid by bank transfer')} busy={busy === p.id} disabled={note(`ref-${p.id}`).trim().length < 4} testId={`payout-paid-${p.id}`}
+              question={tf('Mark {amount} to {name} as paid, with reference {ref}? Do this only after the bank shows the transfer.', { amount: aed(p.data.amountAed, p.data.currency), name: p.data.ownerName, ref: note(`ref-${p.id}`).trim() })} yes={t('Yes, mark it paid')}
+              onYes={() => run(p.id, () => decidePayout(p.id, 'paid-by-transfer', note(p.id), note(`ref-${p.id}`).trim()), tf('{amount} to {name} is marked as paid.', { amount: aed(p.data.amountAed, p.data.currency), name: p.data.ownerName }))} />
+            <ConfirmStep tone="danger" label={t('Reject')} busy={busy === p.id} disabled={note(p.id).trim().length < 5} testId={`payout-reject-${p.id}`}
+              question={tf('Reject the payout of {amount} to {name}? They get your note, and the money stays ready for them to ask again.', { amount: aed(p.data.amountAed, p.data.currency), name: p.data.ownerName })} yes={t('Yes, reject it')}
+              onYes={() => run(p.id, () => decidePayout(p.id, 'reject', note(p.id)), tf('The payout to {name} was rejected. They have your note.', { name: p.data.ownerName }))} />
           </div>
         </div>)}</div>}
 
@@ -1169,7 +1208,9 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
           <InvoiceReference id={row.id} />
           <div className="mt-3 flex flex-wrap gap-2">
             <input aria-label={t('Bank transfer reference')} className={`${field} sm:max-w-[260px]`} data-testid={`invoice-ref-${row.id}`} placeholder={t('Bank transfer reference')} value={note(row.id)} onChange={(e) => setNoteFor(row.id, e.target.value)} />
-            <button className={quiet} data-testid={`button-mark-paid-${row.id}`} disabled={busy === row.id || note(row.id).trim().length < 4} onClick={() => run(row.id, () => markInvoicePaid(row.id, note(row.id)))}>{t('Mark paid by bank transfer')}</button>
+            <ConfirmStep label={t('Mark paid by bank transfer')} busy={busy === row.id} disabled={note(row.id).trim().length < 4} testId={`button-mark-paid-${row.id}`}
+              question={tf('Mark {amount} from {name} as paid, with reference {ref}? Their ad can then play. Do this only after the money is in the bank.', { amount: aed(row.data.totalAed, row.data.currency), name: row.data.brandName, ref: note(row.id).trim() })} yes={t('Yes, mark it paid')}
+              onYes={() => run(row.id, () => markInvoicePaid(row.id, note(row.id)), tf('The bill of {amount} for {name} is marked as paid.', { amount: aed(row.data.totalAed, row.data.currency), name: row.data.brandName }))} />
           </div>
         </div>)}</div>}
 
@@ -1272,10 +1313,6 @@ function CreditNotesPanel() {
       await Promise.all([invoices.refresh(), notes.refresh()]);
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
   };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (picked) void issue('other', picked.id, { totalAed: Number(amount), reason });
-  };
   return <section className="space-y-3" data-testid="credit-notes">
     <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Money back to brands')}</h2>
     <Problem text={invoices.error || notes.error || problem} />
@@ -1285,9 +1322,11 @@ function CreditNotesPanel() {
         <div><b>{row.data.brandName}</b> · {row.data.title}<div className="text-[14px] text-muted-foreground">{tf('{screen} paused {date} · {n} unused days · invoice {number}', { screen, date: day(pause.at), n: pause.unusedDays, number: row.data.einvoice?.number ?? '' })}</div></div>
         <b className="text-[16px]">{aed(pause.refundAed, row.data.currency)}</b>
       </div>
-      <button className={`${primary} mt-3`} disabled={busy !== ''} onClick={() => void issue(`${row.id}-${screenId}`, row.id, { screenId })} data-testid={`button-credit-paused-${row.id}-${screenId}`}>{busy === `${row.id}-${screenId}` ? t('Issuing…') : t('Issue credit note')}</button>
+      <div className="mt-3 flex flex-wrap"><ConfirmStep tone="main" label={t('Issue credit note')} busy={busy !== ''} testId={`button-credit-paused-${row.id}-${screenId}`}
+        question={tf("Issue a credit note of {amount} to {name}? It's a tax document, so it can't be deleted afterwards.", { amount: aed(pause.refundAed, row.data.currency), name: row.data.brandName })} yes={t('Yes, issue it')}
+        onYes={() => issue(`${row.id}-${screenId}`, row.id, { screenId })} /></div>
     </div>)}</div>}
-    <form className={`${card} space-y-3`} onSubmit={submit}>
+    <div className={`${card} space-y-3`}>
       <b className="text-[15px]">{t('Give back another amount')}</b>
       {open.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('No paid invoices with money left to give back.')}</p> : <>
         <label className="block"><span className={label}>{t('Paid invoice')}</span>
@@ -1300,11 +1339,13 @@ function CreditNotesPanel() {
           <label className="block"><span className={label}>{picked ? tf('Amount with VAT ({currency})', { currency: picked.data.currency ?? 'AED' }) : t('Amount with VAT')}</span><input className={field} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid="input-credit-amount" /></label>
           <label className="block"><span className={label}>{t('Reason, shown on the credit note')}</span><input className={field} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder={t('e.g. Screen was off for a day')} data-testid="input-credit-reason" /></label>
         </div>
-        <button className={quiet} disabled={busy !== '' || !picked || !(Number(amount) > 0) || reason.trim().length < 4} data-testid="button-credit-other">{busy === 'other' ? t('Issuing…') : t('Issue credit note')}</button>
+        <div className="flex flex-wrap"><ConfirmStep label={t('Issue credit note')} busy={busy !== ''} disabled={!picked || !(Number(amount) > 0) || reason.trim().length < 4} testId="button-credit-other"
+          question={tf("Issue a credit note of {amount} to {name}? It's a tax document, so it can't be deleted afterwards.", { amount: aed(Number(amount) || 0, picked?.data.currency), name: picked?.data.brandName ?? '' })} yes={t('Yes, issue it')}
+          onYes={() => (picked ? issue('other', picked.id, { totalAed: Number(amount), reason }) : undefined)} /></div>
       </>}
-    </form>
-    {(notes.data ?? []).length > 0 && <div className={`${card} overflow-x-auto p-0`}><table className="w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Credit note')}</th><th className="p-3">{t('Brand')}</th><th className="p-3">{t('Reason')}</th><th className="p-3 text-end">{t('Amount')}</th></tr></thead><tbody>
-      {notes.data!.slice(0, 20).map((note) => <tr key={note.id} className="border-t border-border"><td className="p-3 font-semibold">{note.data.einvoice?.number}<div className="font-normal text-muted-foreground">{tf('For invoice {number}', { number: note.data.credit.invoiceNumber })}</div></td><td className="p-3">{note.data.brandName}</td><td className="p-3">{note.data.credit.reason}</td><td className="whitespace-nowrap p-3 text-end">{aed(note.data.totalAed, note.data.currency)}</td></tr>)}
+    </div>
+    {(notes.data ?? []).length > 0 && <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Credit note')}</th><th className="p-3">{t('Brand')}</th><th className="p-3">{t('Reason')}</th><th className="p-3 text-end">{t('Amount')}</th></tr></thead><tbody>
+      {notes.data!.slice(0, 20).map((note) => <tr key={note.id} className="border-t border-border"><td className="p-3 font-semibold">{note.data.einvoice?.number}<div className="font-normal text-muted-foreground">{tf('For invoice {number}', { number: note.data.credit.invoiceNumber })}</div></td><td data-label={t('Brand')} className="p-3">{note.data.brandName}</td><td data-label={t('Reason')} className="p-3">{note.data.credit.reason}</td><td data-label={t('Amount')} className="whitespace-nowrap p-3 text-end">{aed(note.data.totalAed, note.data.currency)}</td></tr>)}
     </tbody></table></div>}
   </section>;
 }
@@ -1385,10 +1426,10 @@ function CommissionPanel({ organizations, onSaved, prefill }: { organizations: A
       {current.updatedBy && <p className="mt-2 text-[13px] text-muted-foreground">{tf('Last changed by {name}, {when}', { name: current.updatedBy.name, when: when(current.updatedBy.at) })}</p>}
 
       <div className="mt-4 text-[13px] font-semibold">{t('Companies with their own rate')}</div>
-      {current.deals.length === 0 ? <p className="mt-1 text-[14px] text-muted-foreground">{t('None yet. Everyone pays the rates above.')}</p> : <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[480px] text-[14px]"><tbody>
+      {current.deals.length === 0 ? <p className="mt-1 text-[14px] text-muted-foreground">{t('None yet. Everyone pays the rates above.')}</p> : <div className="mt-2 overflow-x-auto"><table className="stack-table w-full min-w-[480px] text-[14px]"><tbody>
         {current.deals.map((d) => <tr key={`${d.kind}-${d.organizationId}`} className="border-t border-border">
-          <td className="py-2 font-semibold">{d.name}</td><td className="py-2">{d.kind === 'owner' ? t('Screen owner') : t('Brand')}</td>
-          <td className="py-2 text-end font-semibold">{d.percent}%</td><td className="py-2 ps-3 text-muted-foreground">{d.note}</td>
+          <td className="py-2 font-semibold">{d.name}</td><td data-label={t('Kind')} className="py-2">{d.kind === 'owner' ? t('Screen owner') : t('Brand')}</td>
+          <td data-label={t('Rate')} className="py-2 text-end font-semibold">{d.percent}%</td><td data-label={t('Note')} data-empty={d.note ? undefined : 'true'} className="py-2 ps-3 text-muted-foreground">{d.note}</td>
           {canChange && <td className="py-2 text-end"><button type="button" className="text-[13px] font-semibold text-primary" disabled={busy === d.organizationId} onClick={() => void run(d.organizationId, () => removeCommissionDeal(d.kind, d.organizationId), tf('{name} is back on the standard rate.', { name: d.name }))}>{t('Use standard rate')}</button></td>}
         </tr>)}
       </tbody></table></div>}

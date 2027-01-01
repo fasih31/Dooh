@@ -977,8 +977,8 @@
           "title": "The admin page",
           "steps": [
             "Open Admin for screens, bookings, money and people at a glance, per country and currency.",
-            "Under Admin settings, invite government reviewers and choose the country each one reviews ads for.",
-            "Admin settings also sets who reviews ads: government reviewers, or ORKIVA Verification until a government signs on. Only a Super Admin can switch it, and each switch is logged."
+            "Under People, invite government reviewers and choose the country each one reviews ads for.",
+            "Who reviews sets who checks ads: government reviewers, or ORKIVA Verification until a government signs on. Only a Super Admin can switch it, and each switch is logged."
           ],
           "links": [
             {
@@ -986,14 +986,18 @@
               "href": "/admin-overview"
             },
             {
-              "label": "Admin settings",
+              "label": "People",
+              "href": "/admin/people"
+            },
+            {
+              "label": "Who reviews",
               "href": "/admin/settings"
             }
           ],
           "faqs": [
             {
               "q": "How do I add a government reviewer?",
-              "a": "Invite them from Admin settings and choose the country they review ads for."
+              "a": "Invite them from People, under Admin, and choose the country they review ads for."
             },
             {
               "q": "Can I see each country on its own?",

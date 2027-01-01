@@ -8,6 +8,7 @@ import { queueEmails, type OutgoingEmail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { recordStore, withLock, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
+import { cachedApprovalMode } from "./approval-authority";
 import { COUNTRIES, countryOr, type Country } from "./countries";
 import { TOPICS, type AdCheck, type AdCheckFinding } from "./brand-safety";
 import { checkSettings } from "./company-checks";
@@ -363,11 +364,14 @@ function check(workflow: rules.Workflow, facts: rules.Facts) {
 
 // ------------------------------------------------------------------ alerts
 
+/** Who reviews ads now, for the notes people get. */
+const reviewer = () => (cachedApprovalMode() === "orkiva" ? "ORKIVA Verification" : "the government reviewer");
+
 const HEADLINES: Record<rules.TriggerId, (item: WorkflowRun["item"], extra: string) => string> = {
   ad_sent: (item) => `"${item.title}"${item.brand ? ` from ${item.brand}` : ""} was sent for approval.`,
-  ad_for_my_screens: (item) => `"${item.title}"${item.brand ? ` from ${item.brand}` : ""} is booked on your screens and is now with the regulator.`,
-  ad_approved: (item) => `"${item.title}" was approved by the regulator.`,
-  ad_refused: (item) => `"${item.title}" was refused by the regulator.`,
+  ad_for_my_screens: (item) => `"${item.title}"${item.brand ? ` from ${item.brand}` : ""} is booked on your screens and is now with ${reviewer()}.`,
+  ad_approved: (item) => `"${item.title}" was approved by ${reviewer()}.`,
+  ad_refused: (item) => `"${item.title}" was refused by ${reviewer()}.`,
   booking_paid: (item) => `"${item.title}" was paid.`,
   booking_ending: (item, extra) => `"${item.title}" ends on ${extra}.`,
   plays_behind: (item) => `"${item.title}" is getting fewer views than booked.`,
@@ -487,7 +491,7 @@ export function applyWaivers(check: AdCheck, waivers: NonNullable<Submission["ow
     .filter((f) => f.screens.length > 0);
   if (allowed.length) findings.push({
     id: "owner-allowed", level: "tip", from: "owner", title: "Allowed by the screen owner",
-    detail: "The screen owner's own rules would keep this ad off, but the owner accepts trusted brands. The regulator still reviews it.",
+    detail: "The screen owner's own rules would keep this ad off, but the owner accepts trusted brands. It is still reviewed like any ad.",
     screens: allowed.map((s) => ({ id: s.id, name: s.name })),
   });
   return { ...check, blockedScreens: check.blockedScreens.filter((s) => !freed(s.id)), findings };

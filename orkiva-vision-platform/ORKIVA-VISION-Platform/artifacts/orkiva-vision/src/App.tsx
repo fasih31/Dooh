@@ -15,6 +15,7 @@ import {
 } from "@/lib/workspace-context";
 import { PortalShell } from "@/components/portal-shell";
 import { GuardrailsSection } from "@/components/guardrails-section";
+import { AiLearned } from "@/components/ai-learned";
 import { PublicFrame, PublicSite, type HelpPage } from "@/pages/premium-public";
 import { GuidePage, GuidesIndexPage, SupportPage } from "@/pages/site-help";
 import { guidesFor } from "@/lib/support-answer";
@@ -546,6 +547,7 @@ function Router() {
                   <p className="mt-2 max-w-lg text-[15px] leading-6 text-muted-foreground">{t("What the AI may do and say, for everyone on ORKIVA.")}</p>
                 </header>
                 <GuardrailsSection testId="admin-guardrails" />
+                <AiLearned />
               </div></OnlyFor>
             </ProtectedArea>
           )}
@@ -558,6 +560,11 @@ function Router() {
             </ProtectedArea>
           )}
         />
+        {(["people", "partners"] as const).map((part) => <Route key={part} path={`/admin/${part}`}>{() => (
+          <ProtectedArea allowed={allHumanPortals}>
+            <OnlyFor spaces={["team"]}><AdminOverviewPage part={part} /></OnlyFor>
+          </ProtectedArea>
+        )}</Route>)}
         {/* Country and city onboarding (Admin settings, Countries). The server lets only a Super Admin in. */}
         <Route
           path="/admin/countries"

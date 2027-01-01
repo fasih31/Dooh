@@ -1,4 +1,4 @@
-import { Activity, BadgeCheck, Globe2, Building2, ClipboardCheck, Gauge, Headphones, HeartPulse, LayoutDashboard, Percent, Settings2, ShieldCheck, Tags, Users, Wallet, Workflow } from 'lucide-react';
+import { Activity, BadgeCheck, Globe2, Building2, ClipboardCheck, Gauge, Headphones, HeartPulse, KeyRound, LayoutDashboard, Percent, ShieldCheck, Tags, Users, Wallet, Workflow } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
 import type { Space } from '@/lib/market-client';
 import { currentApprovalMode } from '@/lib/approval-authority';
@@ -24,7 +24,7 @@ import { currentApprovalMode } from '@/lib/approval-authority';
  *
  * The admin dashboard used to hold every admin panel on one page. Each panel
  * now has its own page (pages/market-commerce.tsx, AdminOverviewPage's part):
- * money, commission, company checks and settings, listed below.
+ * money, commission, company checks, who reviews, people and partners, listed below.
  *
  * The main menu on the left (components/space-nav.ts) still lists the areas;
  * these sections are the menu inside each area. The server checks the role on
@@ -90,7 +90,9 @@ export const ADMIN_SECTIONS: Section[] = [
   {
     id: 'settings', label: 'Settings', labelAr: 'الإعدادات',
     items: [
-      { href: '/admin/settings', label: 'Admin settings', labelAr: 'إعدادات الإدارة', icon: Settings2 },
+      { href: '/admin/settings', label: 'Who reviews', labelAr: 'من يراجع', icon: ClipboardCheck },
+      { href: '/admin/people', label: 'People', labelAr: 'الأشخاص', icon: Users },
+      { href: '/admin/partners', label: 'Partners and email', labelAr: 'الشركاء والبريد', icon: KeyRound },
       { href: '/admin/countries', label: 'Countries', labelAr: 'الدول', icon: Globe2, also: /^\/admin\/countries\// },
       { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow },
       // AI guardrails: ORKIVA baseline (locked), the Vision product layer, and the blocked-requests log.
@@ -111,20 +113,10 @@ export const COMPANY_CUSTOMER_SECTIONS: Section[] = [
   },
 ];
 
-/**
- * A screen owner's company owner signs in to organization administration,
- * which counts as the brands space. The server still gives them their own
- * customers, so they get the same menu; other brand portals don't.
- */
-const OWNER_ADMIN_SECTIONS: Section[] = COMPANY_CUSTOMER_SECTIONS.map((section) => ({
-  ...section, items: section.items.map((item) => ({ ...item, allowed: ['workspace-admin'] as PortalId[] })),
-}));
-
 /** Which areas each space has. A space that is not listed has no inner menus. */
 export const SECTION_AREAS: Partial<Record<Space, SectionArea[]>> = {
   team: [{ id: 'admin', label: 'ORKIVA admin', labelAr: 'إدارة ORKIVA', sections: ADMIN_SECTIONS }],
   owners: [{ id: 'customers', label: 'Customers', labelAr: 'العملاء', sections: COMPANY_CUSTOMER_SECTIONS }],
-  brands: [{ id: 'customers', label: 'Customers', labelAr: 'العملاء', sections: OWNER_ADMIN_SECTIONS }],
 };
 
 const pathOnly = (location: string) => location.split(/[?#]/)[0] || '/';
