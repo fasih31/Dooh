@@ -6,13 +6,14 @@ import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'reac
 import { countText } from '@/lib/site-count';
 import { Link, useLocation } from 'wouter';
 import {
-  adminOverview, aed, currentBookings, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
+  adminOverview, aed, cancelAd, currentBookings, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
   myCompanyCheck, requestPayout, saveListing, saveScreenNames, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, invoiceNumber, shortInvoiceId, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
 } from '@/lib/market-client';
 import { card, counted, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
 import { invitePerson, listTeam, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
+import { PayoutAccountCard, PayoutBankDetails, usePayoutAccount } from '@/components/payout-account';
 import { CompanyCheckCard, CompanyChecksPanel } from '@/pages/company-check';
 import { crmDashboard } from '@/lib/crm-client';
 import { BulkUpload, RefundBox, RefundRequestsPanel, ScreenCalendarPanel, useRefunds } from '@/pages/market-extras';
@@ -32,7 +33,7 @@ const day = (iso: string) => fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeri
 /** A yyyy-mm-dd day (a permit's last day) as people read it: 31 Dec 2027. */
 const ymd = (value?: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? day(`${value}T12:00:00Z`) : value ?? '');
 /** A booking's state in words. A confirmed booking whose last day has passed reads as finished, not booked. */
-const bookingState = (b: { status: string; data: { to: string } }) => (b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? (Date.parse(b.data.to) < Date.now() ? t('Finished') : t('Booked')) : t('Released, not running'));
+const bookingState = (b: { status: string; data: { to: string; pulled?: { reason: string } } }) => (b.data.pulled ? tf('Taken off by the reviewer: {reason}', { reason: b.data.pulled.reason }) : b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? (Date.parse(b.data.to) < Date.now() ? t('Finished') : t('Booked')) : t('Released, not running'));
 /**
  * Current and coming bookings first; finished and released ones after, folded away so the list stays short.
  * "Current" is the same rule as the Bookings figure on the home page (currentBookings), so the two always agree.
@@ -48,6 +49,9 @@ const errorText = (problem: unknown) => (problem instanceof Error ? problem.mess
 /** A translated sentence with one link or button in it, standing where {slot} is. */
 const withNode = (text: string, node: ReactNode) => { const [before, after = ''] = text.split('{slot}'); return <>{before}{node}{after}</>; };
 
+/** A plain bill, made while ORKIVA's tax details aren't set up: never called a tax invoice. */
+const plainBill = (stamp?: EInvoiceStamp) => stamp?.taxDocument === false;
+
 /** The e-invoice part of a bill or credit note: its number, the ZATCA QR in Saudi Arabia, and the XML file. */
 function EInvoiceBox({ id, stamp, credit }: { id: string; stamp?: EInvoiceStamp; credit?: boolean }) {
   const [qr, setQr] = useState('');
@@ -60,6 +64,10 @@ function EInvoiceBox({ id, stamp, credit }: { id: string; stamp?: EInvoiceStamp;
     return () => { live = false; if (url) URL.revokeObjectURL(url); };
   }, [id, stamp?.qr, credit]);
   if (!stamp) return null;
+  if (plainBill(stamp)) return <div className="mt-3 rounded-xl border border-border p-3 text-[14px]" data-testid={`einvoice-${id}`}>
+    <div className="font-semibold">{credit ? t('Credit note') : t('Bill')} {stamp.number}</div>
+    <div className="text-muted-foreground">{credit ? t("Not a tax credit note. ORKIVA's tax details aren't set up yet.") : t("Not a tax invoice. ORKIVA's tax details aren't set up yet.")}</div>
+  </div>;
   const download = async () => {
     setProblem('');
     try { const url = await (credit ? creditNoteXmlUrl : einvoiceXmlUrl)(id); saveBlob(url, `${stamp.number}.xml`); window.setTimeout(() => URL.revokeObjectURL(url), 10_000); } catch (error) { setProblem(errorText(error)); }
@@ -72,9 +80,9 @@ function EInvoiceBox({ id, stamp, credit }: { id: string; stamp?: EInvoiceStamp;
   return <div className="mt-3 flex flex-wrap items-center gap-4 rounded-xl border border-border p-3" data-testid={`einvoice-${id}`}>
     {qr && <img src={qr} alt={credit ? tf('ZATCA QR code for credit note {number}', { number: stamp.number }) : tf('ZATCA QR code for invoice {number}', { number: stamp.number })} className="h-24 w-24 rounded bg-white p-1" />}
     <div className="min-w-[12rem] flex-1 text-[14px]">
-      <div className="font-semibold">{credit ? t('Credit note') : t('Tax invoice')} {stamp.number}</div>
+      <div className="font-semibold">{stamp.sampleSeller ? (credit ? t('Sample credit note') : t('Sample tax invoice')) : credit ? t('Credit note') : t('Tax invoice')} {stamp.number}</div>
       <div className="text-muted-foreground">{kind} · {sent}</div>
-      {stamp.sampleSeller && <div className="text-muted-foreground">{t('Sample seller VAT number, for testing')}</div>}
+      {stamp.sampleSeller && <div className="text-muted-foreground">{t("Sample only, for this demo. The seller's VAT number and address are made up.")}</div>}
       {problem && <div className="text-destructive">{problem}</div>}
     </div>
     <button type="button" className={quiet} onClick={() => void download()}>{t('Download e-invoice (XML)')}</button>
@@ -682,6 +690,7 @@ function TaxDetailsForm() {
       <span className="text-[14px] text-muted-foreground">{registered.length ? tf('VAT number for {countries}', { countries: registered.map((c) => t(countryName(c))).join(t(' and ')) }) : t('None yet')}</span>
     </summary>
     <form className="mt-4 space-y-5" onSubmit={(event) => void save(event)}>
+      {view.countries.some((info) => info.taxInvoices === false) && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-[14px] text-amber-700 dark:text-amber-400" data-testid="tax-not-ready">{tf("ORKIVA's own tax details aren't set up yet for {countries}, so bills there aren't tax invoices and can't be used to claim VAT back.", { countries: view.countries.filter((info) => info.taxInvoices === false).map((info) => t(info.name)).join(t(' and ')) })}</p>}
       <p className="text-[14px] text-muted-foreground">{t("If your company is registered for VAT, add your number so your invoices are full tax invoices you can claim the VAT back on. It applies to invoices issued after you save. Leave a country empty if you aren't registered there.")}</p>
       <label className="block"><span className={label}>{t('Registered company name')}</span>
         <input className={field} value={legalName} onChange={(e) => setLegalName(e.target.value)} maxLength={120} placeholder={t('As it is on your VAT certificate')} autoComplete="organization" data-testid="input-legal-name" />
@@ -721,6 +730,7 @@ export function BillingPage() {
   const invoices = { ...invoiceData, data: invoiceData.data?.invoices ?? null };
   // Online card payment isn't set up everywhere; then the bill is paid by bank transfer.
   const payOnline = invoiceData.data?.paymentReady !== false;
+  const bankFor = (row: InvoiceRow) => invoiceData.data?.bankDetails?.[row.data.country ?? 'AE'] ?? null;
   const credits = useLoad(() => listCreditNotes().then((r) => r.creditNotes));
   const bookings = useLoad(() => listBookings().then((r) => r.bookings));
   const refunds = useRefunds();
@@ -766,7 +776,7 @@ export function BillingPage() {
         {invoices.data.length === 0 && <div className={card}>{t('No invoices yet.')}</div>}
         {billsInOrder(invoices.data).map((row) => <div key={row.id} id={`invoice-${row.id}`} className={`${card} scroll-mt-24`} data-testid={`invoice-${row.id}`}>
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0"><b className="text-[15px]">{row.data.title}</b><div className="text-[14px] font-medium text-foreground/80" data-testid={`invoice-number-${row.id}`}>{tf('Invoice {number}', { number: invoiceNumber(row) })}</div><div className="text-[14px] text-muted-foreground">{`${day(row.data.from)} – ${day(row.data.to)}`}</div></div>
+            <div className="min-w-0"><b className="text-[15px]">{row.data.title}</b><div className="text-[14px] font-medium text-foreground/80" data-testid={`invoice-number-${row.id}`}>{tf(plainBill(row.data.einvoice) ? 'Bill {number}' : 'Invoice {number}', { number: invoiceNumber(row) })}</div><div className="text-[14px] text-muted-foreground">{`${day(row.data.from)} – ${day(row.data.to)}`}</div></div>
             <InvoiceState row={row} />
           </div>
           <table className="mt-3 w-full text-[14px]"><tbody>
@@ -776,7 +786,13 @@ export function BillingPage() {
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{t(vatLabel(row.data.vatRate))}{row.data.country && row.data.country !== 'AE' ? ` (${t(countryName(row.data.country))})` : ''}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end"><span>{aed(row.data.vatAed, row.data.currency)}</span></td></tr>
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end font-semibold">{t('Total')}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end text-[14px] font-semibold"><span>{aed(row.data.totalAed, row.data.currency)}</span></td></tr>
           </tbody></table>
-          {row.status === 'due' && !payOnline && <p className="mt-3 text-[14px] text-muted-foreground">{t('Pay this bill by bank transfer. The ORKIVA team marks it paid when the money arrives.')}</p>}
+          {row.status === 'due' && (!payOnline || bankFor(row)) && <div className="mt-3 rounded-xl border border-border p-3 text-[14px]" data-testid={`bank-details-${row.id}`}>
+            <p>{payOnline ? t('You can also pay by bank transfer.') : t('Pay this bill by bank transfer.')} {t('The ORKIVA team marks it paid when the money arrives.')}</p>
+            {bankFor(row) ? <>
+              <p className="mt-2 select-text whitespace-pre-line break-words font-medium"><bdi dir="ltr" className="whitespace-pre-line" data-no-translate>{bankFor(row)!.join('\n')}</bdi></p>
+              <p className="mt-2 text-muted-foreground">{tf('Write {number} as the transfer reference.', { number: invoiceNumber(row) })}</p>
+            </> : <p className="mt-1 text-muted-foreground">{t("We'll send you the bank details. Ask from Help if you don't have them yet.")} <Link href="/help" className="inline-flex min-h-[44px] items-center font-semibold text-primary sm:min-h-0">{t('Open Help')}</Link></p>}
+          </div>}
           {row.status === 'due' && payOnline && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? t('Paying…') : tf('Pay {amount} now', { amount: aed(row.data.totalAed, row.data.currency) })}</button>}
           <EInvoiceBox id={row.id} stamp={row.data.einvoice} />
           {row.data.buyerVatNumber && <p className="mt-2 text-[14px] text-muted-foreground" data-testid={`invoice-buyer-${row.id}`}>{tf('Billed to {name} · VAT number {vat}', { name: row.data.buyerLegalName ?? row.data.brandName, vat: row.data.buyerVatNumber })}</p>}
@@ -828,13 +844,15 @@ export function EarningsPage() {
   // Payouts wait for the company check when ORKIVA asks for one, so the button says so instead of failing on a press.
   const companyCheck = useLoad(() => myCompanyCheck().catch(() => null));
   const payoutBlocked = Boolean(companyCheck.data?.required && companyCheck.data.status !== 'verified');
+  const account = usePayoutAccount();
+  const noAccount = Boolean(account.data && !account.data.account);
   const [amount, setAmount] = useState('');
   const [picked, setPicked] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [message, setMessage] = useState('');
   // Screens in more than one country earn in more than one currency; each is paid out on its own.
-  const currencies = data.data ? Object.entries(data.data.byCurrency ?? {}).filter(([c, t]) => c === (data.data!.currency ?? 'AED') || t.earnedAed > 0 || t.paidOutAed > 0).map(([c]) => c) : [];
+  const currencies = data.data ? Object.entries(data.data.byCurrency ?? {}).filter(([c, t]) => c === (data.data!.currency ?? 'AED') || t.earnedAed > 0 || t.paidOutAed > 0 || t.paidAheadAed > 0).map(([c]) => c) : [];
   const currency = picked && currencies.includes(picked) ? picked : data.data?.currency ?? 'AED';
   const totals = data.data ? data.data.byCurrency?.[currency] ?? data.data.totals : null;
 
@@ -853,23 +871,28 @@ export function EarningsPage() {
     {!data.data || !totals ? (data.error ? null : <Loading />) : <>
       {currencies.length > 1 && <div className="flex flex-wrap gap-1.5" data-testid="earnings-currency">{currencies.map((c) => <button key={c} type="button" onClick={() => setPicked(c)}
         className={`rounded-full border px-3 py-1 text-[14px] font-medium ${c === currency ? 'border-primary bg-primary/10 text-primary' : 'border-border'}`}>{c}</button>)}</div>}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat name={t('Paid by brands')} value={aed(totals.grossAed, currency)} />
         <Stat name={tf('ORKIVA fee ({n}%)', { n: data.data.feePercent })} value={aed(totals.feeAed, currency)} />
         <Stat name={t('Paid out to you')} value={aed(totals.paidOutAed, currency)} />
+        <Stat name={t('On the way')} value={aed(totals.onTheWayAed, currency)} hint={t('Gets ready as each booked day runs')} />
         <Stat name={t('Ready to pay out')} value={aed(totals.availableAed, currency)} tone={totals.availableAed > 0 ? 'good' : undefined} />
       </div>
+      <p className="text-[14px] text-muted-foreground" data-testid="earnings-how">{t('Brands pay before their ad plays. Your share gets ready to pay out as each booked day runs.')}</p>
+      {totals.paidAheadAed > 0 && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-[14px] text-amber-700 dark:text-amber-400" data-testid="earnings-paid-ahead">{tf('You were paid {amount} ahead for days that were later refunded. It comes off your next bookings.', { amount: aed(totals.paidAheadAed, currency) })}</p>}
       {/* The company check only matters for payouts, so it sits beside the payout box instead of above the figures. */}
       <CompanyCheckCard onChanged={companyCheck.refresh} />
+      <PayoutAccountCard account={account} />
       <div className={card}>
         <b id={`${uid}-payout`} className="text-[14px]">{t('Ask for a payout')}</b>
         <p className="mt-1 text-[14px] text-muted-foreground">{t('Leave the amount empty to ask for everything that is ready.')}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <input aria-labelledby={`${uid}-payout`} className={`${field} sm:max-w-[220px]`} inputMode="decimal" placeholder={aed(totals.availableAed, currency)} value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <button className={primary} disabled={busy || totals.availableAed <= 0 || payoutBlocked} onClick={ask} data-testid="button-ask-payout">{busy ? t('Sending…') : t('Ask for payout')}</button>
+          <button className={primary} disabled={busy || totals.availableAed <= 0 || payoutBlocked || noAccount} onClick={ask} data-testid="button-ask-payout">{busy ? t('Sending…') : t('Ask for payout')}</button>
         </div>
         {payoutBlocked && <p className="mt-2 text-[14px] text-muted-foreground" data-testid="payout-needs-check">{companyCheck.data?.status === 'waiting' ? t('Payouts open once the ORKIVA team has checked your company.') : t('Verify your company above first. Payouts open once the ORKIVA team has checked it.')}</p>}
-        {!payoutBlocked && totals.availableAed <= 0 && <p className="mt-2 text-[14px] text-muted-foreground">{t('Nothing is ready to pay out yet. Money is ready once a brand has paid.')}</p>}
+        {!payoutBlocked && totals.availableAed <= 0 && <p className="mt-2 text-[14px] text-muted-foreground">{totals.onTheWayAed > 0 ? tf('Nothing is ready to pay out yet. {amount} is on the way and gets ready as each booked day runs.', { amount: aed(totals.onTheWayAed, currency) }) : t('Nothing is ready to pay out yet. Your share gets ready as each paid booking runs.')}</p>}
+        {!payoutBlocked && noAccount && account.data?.ready && totals.availableAed > 0 && <p className="mt-2 text-[14px] text-muted-foreground" data-testid="payout-needs-account">{t('Add your bank account above first.')}</p>}
         {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
         {/* Shown beside the button, so the reason a payout can't go is where the person is looking. */}
         {problem && <div className="mt-3"><Problem text={problem} /></div>}
@@ -881,7 +904,7 @@ export function EarningsPage() {
       <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Earned from paid invoices')}</h2>
       {data.data.earnings.length === 0 ? <div className={card}>{t('Nothing yet.')}</div> :
         <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Screen')}</th><th className="p-3">{t('Paid')}</th><th className="p-3 text-end">{t('Brand paid')}</th><th className="p-3 text-end">{t('You get')}</th></tr></thead><tbody>
-          {data.data.earnings.map((e) => <tr key={`${e.invoiceId}-${e.screenName}`} className="border-t border-border"><td className="p-3">{e.title}<div className="text-muted-foreground">{e.brandName}</div></td><td data-label={t('Screen')} className="p-3">{placeName(e.screenName, e.screenNameAr)}</td><td data-label={t('Paid')} className="p-3">{day(e.paidAt)}</td><td data-label={t('Brand paid')} className="p-3 text-end">{aed(e.grossAed, e.currency)}</td><td data-label={t('You get')} className="p-3 text-end font-semibold">{aed(e.netAed, e.currency)}</td></tr>)}
+          {data.data.earnings.map((e) => <tr key={`${e.invoiceId}-${e.screenName}`} className="border-t border-border"><td className="p-3">{e.title}<div className="text-muted-foreground">{e.brandName}</div></td><td data-label={t('Screen')} className="p-3">{placeName(e.screenName, e.screenNameAr)}</td><td data-label={t('Paid')} className="p-3">{day(e.paidAt)}</td><td data-label={t('Brand paid')} className="p-3 text-end">{aed(e.grossAed, e.currency)}</td><td data-label={t('You get')} className="p-3 text-end font-semibold">{aed(e.netAed, e.currency)}{e.onTheWayAed > 0 && <div className="font-normal text-muted-foreground">{tf('{amount} on the way', { amount: aed(e.onTheWayAed, e.currency) })}</div>}</td></tr>)}
         </tbody></table></div>}
       <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Bookings on your screens')}</h2>
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>{t('No bookings yet.')} <Link href="/listings" className="font-semibold text-primary">{t('Check your prices and slots')}</Link>.</div> :
@@ -1152,6 +1175,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-4"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{t('Payouts to send')}</h2>{waiting.length > 0 && <CopyPayouts rows={waiting} />}</div>
         {waiting.length === 0 ? <div className={card}>{t('No payouts waiting.')}</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{p.data.ownerName}</b><div className="text-[14px] text-muted-foreground">{tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })}</div></div><b className="text-[16px]">{aed(p.data.amountAed, p.data.currency)}</b></div>
+          <PayoutBankDetails payoutId={p.id} changed={p.accountChanged} />
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <input aria-label={t('Note (needed to reject)')} className={field} placeholder={t('Note (needed to reject)')} value={note(p.id)} onChange={(e) => setNoteFor(p.id, e.target.value)} />
             <input aria-label={t('Bank transfer reference, if you paid by transfer')} className={field} placeholder={t('Bank transfer reference, if you paid by transfer')} value={note(`ref-${p.id}`)} onChange={(e) => setNoteFor(`ref-${p.id}`, e.target.value)} />
@@ -1171,6 +1195,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
             <input aria-label={t('Bank transfer reference')} className={`${field} sm:max-w-[260px]`} data-testid={`invoice-ref-${row.id}`} placeholder={t('Bank transfer reference')} value={note(row.id)} onChange={(e) => setNoteFor(row.id, e.target.value)} />
             <button className={quiet} data-testid={`button-mark-paid-${row.id}`} disabled={busy === row.id || note(row.id).trim().length < 4} onClick={() => run(row.id, () => markInvoicePaid(row.id, note(row.id)))}>{t('Mark paid by bank transfer')}</button>
           </div>
+          {row.data.submissionId && <CancelUnpaid title={row.data.title} busy={busy === row.id} onCancel={() => run(row.id, () => cancelAd(row.data.submissionId!))} id={row.id} />}
         </div>)}</div>}
 
         <RefundRequestsPanel />
@@ -1199,14 +1224,14 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4" data-testid="admin-money">
               {cur === 'AED' || !o ? <>
                 <Stat name={t('Owed by brands')} value={aed(tot.dueAed)} tone={tot.invoicesOverdue ? 'bad' : undefined} />
-                <Stat name={t('Paid by brands')} value={aed(tot.paidAed)} />
+                <Stat name={t('Paid by brands')} value={aed(tot.paidAed)} hint={tot.refundedAed ? tf('After {amount} given back', { amount: aed(tot.refundedAed) }) : undefined} />
                 <Stat name={t('Platform fees')} value={aed(tot.feesAed)} hint={tf('{owners} from owners ({ownerPercent}%), {brands} from brands ({brandPercent}%)', { owners: aed(tot.ownerFeesAed), ownerPercent: tot.ownerPercent, brands: aed(tot.brandFeesAed), brandPercent: tot.brandPercent })} tone="good" />
                 <Stat name={t('Government share')} value={aed(tot.governmentShareAed ?? 0)} hint={tf('{n}% of UAE fees goes to the regulator. ORKIVA keeps {amount}.', { n: tot.governmentPercent?.AE ?? 0, amount: aed(tot.orkivaNetAed ?? tot.feesAed) })} />
               </> : <>
                 <Stat name={t('Owed by brands')} value={aed(o.due, cur)} />
-                <Stat name={t('Paid by brands')} value={aed(o.paid, cur)} />
+                <Stat name={t('Paid by brands')} value={aed(o.paid, cur)} hint={o.refunded ? tf('After {amount} given back', { amount: aed(o.refunded, cur) }) : undefined} />
                 <Stat name={t('Platform fees')} value={aed(o.fees, cur)} hint={tf('Owners {owner}%, brands {brand}%', { owner: tot.ownerPercent, brand: tot.brandPercent })} tone="good" />
-                <Stat name={t('Government share')} value={aed(o.government ?? 0, cur)} hint={tf('ORKIVA keeps {amount}.', { amount: aed(Math.round(((o.fees ?? 0) - (o.government ?? 0)) * 100) / 100, cur) })} />
+                <Stat name={t('Government share')} value={aed(o.government ?? 0, cur)} hint={tf('ORKIVA keeps {amount}.', { amount: aed(o.net ?? Math.round(((o.fees ?? 0) - (o.government ?? 0)) * 100) / 100, cur) })} />
               </>}
             </div>
           </>;
@@ -1229,6 +1254,16 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
       </>;
     })()}
   </Page>;
+}
+
+/** Finance: drops an approved ad whose bill was never paid. The slots go back on sale and the brand is emailed. */
+function CancelUnpaid({ id, title, busy, onCancel }: { id: string; title: string; busy: boolean; onCancel: () => unknown }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <button type="button" className={`${quiet} mt-2 min-h-[44px]`} disabled={busy} onClick={() => setAsking(true)} data-testid={`button-cancel-unpaid-${id}`}>{t('Cancel this bill and its ad')}</button>;
+  return <div className="mt-2 text-[14px]">
+    <p>{tf('Cancel "{title}"?', { title })} {t("The brand pays nothing, the screens are released and the brand is emailed. This can't be undone.")}</p>
+    <div className="mt-2 flex flex-wrap gap-2"><button type="button" className={`${primary} min-h-[44px] bg-destructive`} disabled={busy} onClick={() => void onCancel()} data-testid={`button-confirm-cancel-unpaid-${id}`}>{busy ? t('Cancelling…') : t('Yes, cancel it')}</button><button type="button" className={`${quiet} min-h-[44px]`} disabled={busy} onClick={() => setAsking(false)}>{t('Keep it')}</button></div>
+  </div>;
 }
 
 /** One tile on the admin dashboard that opens the page behind it. */
@@ -1259,7 +1294,7 @@ function CreditNotesPanel() {
   const [reason, setReason] = useState('');
   const paid = (invoices.data ?? []).filter((row) => row.status === 'paid' && row.data.einvoice);
   const waiting = paid.flatMap((row) => Object.entries(row.data.paused ?? {})
-    .filter(([screenId, pause]) => pause.refundAed > 0 && !(row.data.credits ?? []).some((c) => c.screenId === screenId))
+    .filter(([screenId, pause]) => pause.refundAed > 0 && !pause.refunded && !pause.refundRequestId && !(row.data.credits ?? []).some((c) => c.screenId === screenId))
     .map(([screenId, pause]) => ({ row, screenId, pause, screen: row.data.lines.find((line) => line.screenId === screenId)?.screenName ?? screenId })).map((item) => ({ ...item, screen: placeName(item.screen, item.row.data.lines.find((line) => line.screenId === item.screenId)?.screenNameAr) })));
   const open = paid.filter((row) => row.data.totalAed - creditedOn(row) > 0.004);
   const picked = open.find((row) => row.id === invoiceId);

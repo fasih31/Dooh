@@ -34,7 +34,11 @@ export const STRONG_ABOVE = 1.1;
 
 export type PausedScreen = { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string;
   /** Already given back by an approved refund, so no second credit note for these days. */
-  refunded?: boolean };
+  refunded?: boolean;
+  /** The reviewer took the ad off: the refund request that decides what goes back for these days. */
+  refundRequestId?: string;
+  /** The ORKIVA team refused that request, so the money for these days stays with ORKIVA. */
+  kept?: boolean };
 export type PacingInvoice = Invoice;
 
 export type ScreenPace = {

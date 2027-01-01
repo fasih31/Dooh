@@ -138,7 +138,7 @@ test("the team credits a paused screen with a credit note that takes the next pl
   const next = await approvedAd([a.id], regulator, inDays(11), inDays(13));
   assert.match(next.invoice.data.einvoice!.number, /^AE-\d{4}-000002$/);
   assert.equal(next.invoice.data.einvoice!.icv, 3);
-  assert.deepEqual(await verifyChain(team, "AE"), { country: "AE", invoices: 2, creditNotes: 1, ok: true, problems: [] });
+  assert.deepEqual(await verifyChain(team, "AE"), { country: "AE", invoices: 2, creditNotes: 1, bills: 0, ok: true, problems: [] });
 
   const [updated] = (await listInvoices(team)).filter((row) => row.id === ad.invoice.id);
   assert.deepEqual(updated!.data.credits!.map((row) => [row.number, row.totalAed, row.screenId]), [[note.data.einvoice!.number, paused.refundAed, b.id]]);

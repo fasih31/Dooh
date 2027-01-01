@@ -4,7 +4,7 @@ import { clean, GovernanceError, logAction, uaeToday } from "../governance/servi
 import { governanceStore, type ScreenRecord } from "../governance/store";
 import { logger } from "../lib/logger";
 import { commissionSettings } from "../marketplace/commission";
-import type { Booking, Invoice, Listing } from "../marketplace/commerce";
+import { invoiceOverdue, type Booking, type Invoice, type Listing } from "../marketplace/commerce";
 import type { CompanyCheck } from "../marketplace/company-checks";
 import { statusOf as checkStatusOf, type CheckStatus } from "../marketplace/company-checks";
 import { isCountry, type Country } from "../marketplace/countries";
@@ -160,8 +160,7 @@ async function snapshot(level: "team" | "company"): Promise<Snapshot> {
   };
 }
 
-const overdueInvoice = (invoice: StoredRecord<Invoice> | undefined, now: Date) =>
-  Boolean(invoice && invoice.status === "due" && uaeToday(now) > invoice.data.dueOn);
+const overdueInvoice = (invoice: StoredRecord<Invoice> | undefined, now: Date) => Boolean(invoice && invoiceOverdue(invoice, now));
 
 function typeOf(org: OrganizationSummary | undefined, id: string, ownsScreen: boolean, isOffice: boolean): CustomerType {
   const kind = org?.kind ?? "";

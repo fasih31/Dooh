@@ -173,5 +173,5 @@ test("a brand can't send ads, nor an owner take payouts, until the company is ve
   // The team can switch the owners' rule off.
   await assert.rejects(setCheckSettings(owner, { ownersBeforePayout: false }), /Only the ORKIVA team/);
   await setCheckSettings(team, { ownersBeforePayout: false });
-  await assert.rejects(requestPayout(owner, {}), /nothing to pay out/);
+  await assert.rejects(requestPayout(owner, {}), /nothing ready to pay out/);
 });

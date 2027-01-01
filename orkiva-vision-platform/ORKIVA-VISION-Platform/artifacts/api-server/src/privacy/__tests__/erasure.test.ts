@@ -7,7 +7,7 @@ import {
 } from "../../auth/accounts";
 import { verifySessionToken } from "../../auth/session";
 import { clearMemoryOutboxForTests, memoryOutboxForTests, useTestTransport } from "../../email/mailer";
-import { setRecordStoreForTests } from "../../marketplace/records";
+import { recordStore, setRecordStoreForTests } from "../../marketplace/records";
 import { listSecurityEvents, resetSecurityEventsForTests } from "../../security/events";
 import { logger } from "../../lib/logger";
 import { approveDeletionRequest, ERASED_NAME, ErasureError, listDeletionRequests, pseudonymFor, runErasureSweep } from "../erasure";
@@ -49,6 +49,9 @@ test("a deletion request runs by itself once it falls due, within the 30 days th
   delete process.env["ORKIVA_ERASURE_AFTER_DAYS"];
 
   const signed = await signUp("leaving@example.com");
+  const account = (organizationId: string, id: string) => recordStore().put({ kind: "setting", id: `payout-account:${organizationId}`, organizationId, status: "active", createdAt: "2027-01-01T00:00:00.000Z", updatedAt: "2027-01-01T00:00:00.000Z", data: { sealed: "v1.x", tail: "AE •••• 3456", updatedBy: { id, name: "x", at: "2027-01-01T00:00:00.000Z" } } });
+  await account("org-a", signed.session.sub);
+  await account("org-b", "usr-someone-else");
   const { requestedAt, dueAt } = await requestAccountDeletion(signed.session.sub, GOOD);
   assert.equal(dueAt, erasureDueAt(requestedAt));
   assert.ok(Date.parse(dueAt) - Date.parse(requestedAt) <= 30 * DAY);
@@ -63,6 +66,8 @@ test("a deletion request runs by itself once it falls due, within the 30 days th
   assert.equal((await accountById(signed.session.sub))?.email, "leaving@example.com");
 
   assert.deepEqual(await runErasureSweep(Date.now() + 26 * DAY), { erased: 1, failed: 0 });
+  assert.equal(await recordStore().get("setting", "payout-account:org-a"), null, "the sealed bank account the person entered goes too");
+  assert.ok(await recordStore().get("setting", "payout-account:org-b"), "another person's stays");
   const erased = await accountById(signed.session.sub);
   assert.equal(erased?.email, pseudonymFor(signed.session.sub).email);
   assert.equal(erased?.name, ERASED_NAME);

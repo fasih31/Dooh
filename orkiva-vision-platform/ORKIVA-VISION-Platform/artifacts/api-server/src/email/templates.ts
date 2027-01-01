@@ -49,7 +49,7 @@ function render(to: string, subject: string, blocks: Block[], countryCode?: unkn
       html.push(`<h1 style="margin:0 0 16px;font-size:20px;line-height:26px;font-weight:700;color:#1d2133">${escapeHtml(block.heading)}</h1>`);
     } else if ("text" in block) {
       text.push(block.text);
-      html.push(`<p style="margin:0 0 14px;font-size:15px;line-height:22px;color:#1d2133">${escapeHtml(block.text)}</p>`);
+      html.push(`<p style="margin:0 0 14px;font-size:15px;line-height:22px;color:#1d2133">${escapeHtml(block.text).replace(/\n/g, "<br>")}</p>`);
     } else if ("button" in block) {
       text.push(`${block.button}: ${block.href}`);
       html.push(`<p style="margin:22px 0"><a href="${escapeHtml(block.href)}" style="display:inline-block;background:#6247f5;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 22px;border-radius:10px">${escapeHtml(block.button)}</a></p>`);
@@ -240,26 +240,70 @@ export const emails = {
       { button: "See your ads", href: `${siteUrl()}/campaigns` },
     ], countryOfCurrency(currency));
   },
-  adCancelled(to: string, title: string, voided: boolean) {
+  adCancelled(to: string, title: string, voided: boolean, byTeam = false) {
     return render(to, `Cancelled: ${oneLine(title, 80)}`, [
-      { text: `Your ad "${oneLine(title, 80)}" is cancelled and the screens are released.${voided ? " Its invoice is cancelled too, so there is nothing to pay." : " You haven't been charged."}` },
+      { text: `${byTeam && voided ? `The ORKIVA team cancelled your ad "${oneLine(title, 80)}" because its bill wasn't paid. The screens are released.` : `Your ad "${oneLine(title, 80)}" is cancelled and the screens are released.`}${voided ? " Its bill is cancelled too, so there is nothing to pay." : byTeam ? " The refund comes on a credit note." : " You haven't been charged."}` },
       { button: "See your ads", href: `${siteUrl()}/campaigns` },
     ]);
   },
-  bookingCancelled(to: string, title: string, screens: string[], from: string, toDate: string) {
+  bookingCancelled(to: string, title: string, screens: string[], from: string, toDate: string, unpaid = false) {
     return render(to, `Booking cancelled: ${oneLine(title, 80)}`, [
-      { text: "A brand cancelled an ad booked on your screens before it started. The slots are open for booking again." },
+      { text: unpaid
+        ? "An ad booked on your screens was cancelled before it was paid, so it never played. The slots are open for booking again."
+        : "An ad booked on your screens was cancelled before it started. The slots are open for booking again." },
       { rows: [["Ad", oneLine(title, 80)], ["Screens", screens.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`]] },
       { button: "See your bookings", href: `${siteUrl()}/earnings` },
     ]);
   },
-  adApproved(to: string, title: string, invoice?: { number: string; totalAed: number; currency?: string }) {
+  /** The reviewer took an approved ad off the screens. bill: what happened to what the brand pays. */
+  adPulled(to: string, title: string, reason: string, bill: "none" | "cancelled" | "refund_requested" | "nothing_left", submissionId: string, refund?: { amount: number; currency: string }) {
+    const money = bill === "cancelled" ? "Its bill is cancelled, so there is nothing to pay."
+      : bill === "refund_requested" ? `You already paid, so we asked the ORKIVA team to refund the days that didn't play${refund ? `: about ${aed(refund.amount, refund.currency)}, with fee and VAT` : ""}. They check it and email you.`
+      : bill === "nothing_left" ? "No whole day was left to play, so there is nothing to refund. If you think that's wrong, ask from Bills."
+      : "You haven't been charged.";
+    return render(to, `Taken off the screens: ${oneLine(title, 80)}`, [
+      { text: `${ReviewerName()} took your ad "${oneLine(title, 80)}" off the screens. It no longer plays anywhere.` },
+      { rows: [["Reason given", oneLine(reason, 300)]] },
+      { text: money },
+      { text: "You can change the ad and send it as a new one." },
+      { button: "See the ad", href: `${siteUrl()}/campaigns/${encodeURIComponent(submissionId)}` },
+    ], countryOfCurrency(refund?.currency));
+  },
+  bookingPulled(to: string, title: string, screens: string[], reason: string) {
+    return render(to, `Ad taken off your screens: ${oneLine(title, 80)}`, [
+      { text: `${ReviewerName()} took an ad off your screens. You don't need to do anything on digital screens: they stop playing it by themselves. Take down a printed poster.` },
+      { rows: [["Ad", oneLine(title, 80)], ["Screens", screens.join(", ").slice(0, 300)], ["Reason given", oneLine(reason, 300)]] },
+      { text: "The slots are open for booking again. If the ad was paid, you keep your share for the days it ran." },
+      { button: "See your bookings", href: `${siteUrl()}/earnings` },
+    ]);
+  },
+  adNotPaid(to: string, title: string) {
+    return render(to, `Not paid, so cancelled: ${oneLine(title, 80)}`, [
+      { text: `The bill for "${oneLine(title, 80)}" wasn't paid by its last day, so the ad never played. The bill is cancelled and there is nothing to pay.` },
+      { text: "If you already sent the money, tell us from Help and the ORKIVA team sends it back." },
+      { text: "You can book it again with new dates." },
+      { button: "See your ads", href: `${siteUrl()}/campaigns` },
+    ]);
+  },
+  payoutAccountChanged(to: string, by: string, ending: string) {
+    return render(to, "Your bank account for payouts was changed", [
+      { text: `${oneLine(by, 80)} saved a bank account for your company's payouts. ORKIVA sends your payouts there from now on.` },
+      { rows: [["Account", oneLine(ending, 30)]] },
+      { text: "If nobody in your company did this, change your password straight away and tell ORKIVA support before you ask for a payout." },
+      { button: "Check the account", href: `${siteUrl()}/earnings` },
+    ]);
+  },
+  adApproved(to: string, title: string, invoice?: { number: string; totalAed: number; currency?: string; bank?: string[] | null; payOnline?: boolean }) {
     return render(to, `Approved: ${oneLine(title, 80)}`, [
       { text: `Your ad "${oneLine(title, 80)}" was approved by ${reviewerName()}.` },
       ...(invoice ? [
-        { rows: [["Invoice", invoice.number], ["Total with VAT", aed(invoice.totalAed, invoice.currency)]] as Array<[string, string]> },
-        { text: "Your ad plays only after the invoice is paid. Pay before the start date so it starts on time." },
-        { button: "Pay the invoice", href: `${siteUrl()}/billing` },
+        { rows: [["Bill", invoice.number], ["Total with VAT", aed(invoice.totalAed, invoice.currency)]] as Array<[string, string]> },
+        { text: "Your ad plays only after the bill is paid. Pay before the start date so it starts on time." },
+        ...(invoice.bank?.length ? [
+          { text: `${invoice.payOnline ? "You can also pay by bank transfer" : "Pay by bank transfer"}. Write ${invoice.number} as the reference:` },
+          { text: invoice.bank.map((line) => oneLine(line, 200)).join("\n") },
+        ] : invoice.payOnline ? [] : [{ text: "Pay by bank transfer. We'll send you the bank details. Ask from Help if you don't have them yet." }]),
+        { button: invoice.payOnline ? "Pay the bill" : "See the bill", href: `${siteUrl()}/billing` },
       ] : [{ button: "See your ads", href: `${siteUrl()}/campaigns` }]),
     ], countryOfCurrency(invoice?.currency));
   },
@@ -291,6 +335,7 @@ export const emails = {
     return render(to, `Booked: ${oneLine(title, 80)} on your screens`, [
       { text: `An approved ad was booked on your screens.` },
       { rows: [["Ad", oneLine(title, 80)], ["Screens", screens.join(", ").slice(0, 300)], ["Dates", `${from.slice(0, 10)} to ${toDate.slice(0, 10)}`], ["Your share before VAT", aed(earnedAed, currency)]] },
+      { text: "Once the brand pays, your share gets ready to pay out as each booked day runs." },
       { button: "See your earnings", href: `${siteUrl()}/earnings` },
     ], countryOfCurrency(currency));
   },
@@ -309,16 +354,16 @@ export const emails = {
   },
   /** invoiceNumber: the e-invoice number people see on the bill (invoiceNumberOf), not the internal id. */
   paymentReceipt(to: string, invoiceNumber: string, totalAed: number, reference: string, provider: string, currency = "AED") {
-    return render(to, `Payment received for invoice ${invoiceNumber}`, [
+    return render(to, `Payment received for bill ${invoiceNumber}`, [
       { text: "Thank you, your payment was received." },
-      { rows: [["Invoice", invoiceNumber], ["Amount", aed(totalAed, currency)], ["Paid by", provider], ["Reference", oneLine(reference, 80)]] },
+      { rows: [["Bill", invoiceNumber], ["Amount", aed(totalAed, currency)], ["Paid by", provider], ["Reference", oneLine(reference, 80)]] },
       { button: "See your bills", href: `${siteUrl()}/billing` },
     ], countryOfCurrency(currency));
   },
   creditNoteIssued(to: string, number: string, invoiceNumber: string, totalAed: number, reason: string, currency = "AED") {
     return render(to, `Credit note ${number}: ${aed(totalAed, currency)} back to you`, [
-      { text: `We issued a credit note on invoice ${invoiceNumber}. The ORKIVA team sends the money back the way you paid.` },
-      { rows: [["Credit note", number], ["On invoice", invoiceNumber], ["Amount, with VAT", aed(totalAed, currency)], ["Reason", oneLine(reason, 200)]] },
+      { text: `We issued a credit note on bill ${invoiceNumber}. The ORKIVA team sends the money back the way you paid.` },
+      { rows: [["Credit note", number], ["On bill", invoiceNumber], ["Amount, with VAT", aed(totalAed, currency)], ["Reason", oneLine(reason, 200)]] },
       { button: "See your bills", href: `${siteUrl()}/billing` },
     ], countryOfCurrency(currency));
   },

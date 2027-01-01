@@ -14,6 +14,7 @@ import { recordStore, setRecordStoreForTests } from "../records";
 import { decideSubmission, submitAd } from "../submissions";
 import { listInvoices, payInvoice, setListing } from "../commerce";
 import { runOnce } from "../once";
+import { daysPass, givePayoutAccount } from "./support/money";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
 process.env["ORKIVA_REFERENCE_BUILD"] = "true";
@@ -65,6 +66,8 @@ async function ownerWithEarnings() {
   await decideSubmission(regulator, sent.id, { decision: "approve" });
   const [invoice] = await listInvoices(brand);
   await payInvoice(brand, invoice!.id);
+  await daysPass(5);
+  await givePayoutAccount(claims(ownerId));
 }
 
 test("two copies of the same payout request at once make one payout", async () => {

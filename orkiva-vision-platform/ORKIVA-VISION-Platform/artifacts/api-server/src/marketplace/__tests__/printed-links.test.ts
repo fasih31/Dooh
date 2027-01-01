@@ -2,6 +2,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, setGovernanceStoreForTests, governanceStore } from "../../governance/store";
+import { localDate } from "../availability";
 import { manifestFor, pullApproval, registerScreen, reviewPermit } from "../../governance/service";
 import { setRecordStoreForTests } from "../records";
 import { setProofStoreForTests } from "../proof-store";
@@ -80,7 +81,7 @@ test("a printed booking becomes a print job: paid, printed, put up with a photo,
   const sent = await submitAd(brand, { title: "Winter sale", dataUrl: png, screens: [s.id], validFrom: inDays(4), validTo: inDays(14) });
   await decideSubmission(regulator, sent.id, { decision: "approve" });
   const invoice = (await listInvoices(brand)).find((row) => row.data.submissionId === sent.id);
-  assert.ok(invoice!.data.dueOn <= inDays(1).slice(0, 10), "paid early enough to print: start date less the 3 lead days");
+  assert.ok(invoice!.data.dueOn <= localDate(Date.parse(inDays(1)), "AE"), "paid early enough to print: start date less the 3 lead days");
   let [job] = await listInstalls(owner, sent.id);
   assert.equal(job!.status, "awaiting_payment");
   await assert.rejects(advanceInstall(owner, job!.id, { step: "printed" }), /hasn't paid yet/);

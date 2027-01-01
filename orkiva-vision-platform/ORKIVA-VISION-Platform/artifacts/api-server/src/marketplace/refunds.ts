@@ -26,10 +26,15 @@ import { cancelPaidBeforeStart } from "./submissions";
  * cancelled; once running, each screen still playing drops the ad and its
  * unused days come out of the owner's earnings, like a paused screen.
  *
+ * - "pulled": the reviewer took a paid ad off the screens. ORKIVA opens the
+ *   request by itself for the part that didn't play. The ad has already stopped
+ *   and those days are already out of the owners' earnings; the team decides
+ *   what goes back to the brand. Nothing is refunded without that decision.
+ *
  * One open request per invoice at a time.
  */
 
-export type RefundReason = "cancel" | "not_shown" | "other";
+export type RefundReason = "cancel" | "not_shown" | "other" | "pulled";
 export type RefundRequest = {
   invoiceId: string;
   invoiceNumber: string | null;
@@ -46,12 +51,14 @@ export type RefundRequest = {
   beforeStart: boolean;
   requestedBy: string;
   requestedAt: string;
+  /** When the reviewer took the ad off the screens, on a request opened or overtaken by that. */
+  pulledAt?: string;
   decision?: { by: string; at: string; approved: boolean; amountAed?: number; note: string; creditNoteId?: string; creditNoteNumber?: string };
 };
 
 const DAY = 86_400_000;
 const round2 = (value: number) => Math.round(value * 100) / 100;
-export const REASON_WORDS: Record<RefundReason, string> = { cancel: "Cancel the ad", not_shown: "The ad didn't play as booked", other: "Something else" };
+export const REASON_WORDS: Record<RefundReason, string> = { cancel: "Cancel the ad", not_shown: "The ad didn't play as booked", other: "Something else", pulled: "Taken off by the reviewer" };
 
 type Unused = { screenId: string; unusedDays: number; unusedAed: number; refundAed: number };
 
@@ -106,7 +113,7 @@ export async function requestRefund(session: SessionClaims, invoiceId: string, i
     if (reason === "cancel" && estimate.finished) throw new GovernanceError(409, "FINISHED", "This ad has finished, so there's nothing left to cancel. Choose another reason if something went wrong.");
     if (reason === "cancel" && !estimate.beforeStart && !estimate.lines.length) throw new GovernanceError(409, "NOTHING_LEFT", "There are no whole days left to give back on the screens still playing");
     const open = (await recordStore().list<RefundRequest>("refund_request", { organizationId: invoice.organizationId, statuses: ["open"], limit: "all" })).find((row) => row.data.invoiceId === invoice.id);
-    if (open) throw new GovernanceError(409, "REQUEST_OPEN", "You already asked for a refund on this bill. The ORKIVA team is checking it.");
+    if (open) throw new GovernanceError(409, "REQUEST_OPEN", open.data.reason === "pulled" ? "A refund for the days that didn't play is already with the ORKIVA team." : "You already asked for a refund on this bill. The ORKIVA team is checking it.");
     const at = new Date().toISOString();
     const row: StoredRecord<RefundRequest> = {
       kind: "refund_request", id: `rf-${randomBytes(6).toString("hex")}`, organizationId: invoice.organizationId, status: "open", createdAt: at, updatedAt: at,
@@ -122,6 +129,67 @@ export async function requestRefund(session: SessionClaims, invoiceId: string, i
   await logAction(session, "refund.requested", record.id, { invoiceId: record.data.invoiceId, reason, suggestedAed: record.data.suggestedAed });
   await notifyRefundRequested(record.data.brandName, record.data.title, REASON_WORDS[reason], record.data.suggestedAed === null ? "The team decides after checking" : `${record.data.currency} ${record.data.suggestedAed.toLocaleString("en-US")}`);
   return record;
+}
+
+/**
+ * The reviewer took a paid ad off: asks the ORKIVA team to give back the part that didn't play, and takes
+ * those days out of the owners' earnings. Run inside the ad's own lock. Running it again changes nothing.
+ * Null when every day had played or nothing is left on the bill.
+ */
+export async function openPulledRefund(session: SessionClaims, invoiceId: string, pulled: { at: string; reason: string }): Promise<StoredRecord<RefundRequest> | null> {
+  const records = recordStore();
+  const when = new Date(pulled.at);
+  let fresh = false;
+  const request = await withLock(`refund-invoice:${invoiceId}`, async () => {
+    const mine = (await records.list<RefundRequest>("refund_request", { limit: "all" })).filter((row) => row.data.invoiceId === invoiceId);
+    const made = mine.find((row) => row.data.pulledAt);
+    if (made) return made;
+    const invoice = (await records.get<Invoice>("invoice", invoiceId))!;
+    const estimate = cancelEstimate(invoice.data, when);
+    if (estimate.finished || estimate.suggestedAed <= 0 || !estimate.lines.length) return null;
+    fresh = true;
+    const at = new Date().toISOString();
+    const open = mine.find((row) => row.status === "open");
+    // The brand had already asked about this bill: that request now covers the days that won't play.
+    const row: StoredRecord<RefundRequest> = open
+      ? { ...open, updatedAt: at, data: { ...open.data, pulledAt: pulled.at, suggestedAed: Math.max(open.data.suggestedAed ?? 0, estimate.suggestedAed) } }
+      : {
+        kind: "refund_request", id: `rf-${randomBytes(6).toString("hex")}`, organizationId: invoice.organizationId, status: "open", createdAt: at, updatedAt: at,
+        data: {
+          invoiceId: invoice.id, invoiceNumber: invoice.data.einvoice?.number ?? null, submissionId: invoice.data.submissionId, title: invoice.data.title, brandName: invoice.data.brandName,
+          currency: invoice.data.currency ?? COUNTRIES[countryOr(invoice.data.country)].currency, from: invoice.data.from, to: invoice.data.to,
+          reason: "pulled", note: pulled.reason, suggestedAed: estimate.suggestedAed, beforeStart: estimate.beforeStart, requestedBy: "ORKIVA", requestedAt: at, pulledAt: pulled.at,
+        },
+      };
+    await records.put(row);
+    return row;
+  });
+  if (!request) return null;
+  await withLock(`invoice:${invoiceId}`, async () => {
+    const latest = (await records.get<Invoice>("invoice", invoiceId))!;
+    const paused: Record<string, PausedScreen> = { ...(latest.data.paused ?? {}) };
+    for (const line of cancelEstimate(latest.data, when).lines)
+      paused[line.screenId] = { at: pulled.at, by: REASON_WORDS.pulled, auto: false, unusedDays: line.unusedDays, unusedAed: line.unusedAed, refundAed: line.refundAed, reason: pulled.reason, refundRequestId: request.id };
+    await records.put({ ...latest, updatedAt: new Date().toISOString(), data: { ...latest.data, paused } });
+  });
+  if (fresh) {
+    await logAction(session, "refund.requested", request.id, { invoiceId, reason: "pulled", suggestedAed: request.data.suggestedAed });
+    await notifyRefundRequested(request.data.brandName, request.data.title, REASON_WORDS.pulled, `${request.data.currency} ${(request.data.suggestedAed ?? 0).toLocaleString("en-US")}`);
+  }
+  return request;
+}
+
+/** Once the team decides, the days the reviewer stopped count as given back, or as kept by ORKIVA. */
+async function settlePulledDays(request: StoredRecord<RefundRequest>, givenBack: boolean) {
+  if (!request.data.pulledAt) return;
+  const records = recordStore();
+  await withLock(`invoice:${request.data.invoiceId}`, async () => {
+    const latest = await records.get<Invoice>("invoice", request.data.invoiceId);
+    if (!latest) return;
+    const paused = Object.fromEntries(Object.entries(latest.data.paused ?? {})
+      .map(([screenId, row]) => [screenId, row.refundRequestId === request.id ? { ...row, ...(givenBack ? { refunded: true } : { kept: true }) } : row]));
+    await records.put({ ...latest, updatedAt: new Date().toISOString(), data: { ...latest.data, paused } });
+  });
 }
 
 /** Brands see their own requests; the team sees every one. */
@@ -146,6 +214,7 @@ export async function decideRefund(session: SessionClaims, id: string, input: Re
       if (note.length < 5) throw new GovernanceError(422, "NOTE_REQUIRED", "Say why, so the brand knows");
       const refused = { ...found, status: "refused", updatedAt: at.toISOString(), data: { ...found.data, decision: { by: session.name, at: at.toISOString(), approved: false, note } } };
       await records.put(refused);
+      await settlePulledDays(found, false);
       await logAction(session, "refund.refused", found.id, { note });
       await notifyRefundRefused(found.organizationId, found.data.title, note);
       return refused;
@@ -171,6 +240,7 @@ export async function decideRefund(session: SessionClaims, id: string, input: Re
       });
     }
     const credit = await issueCreditNote(session, invoice.id, { totalAed: amount, reason: `Refund: ${REASON_WORDS[found.data.reason].toLowerCase()}${note ? `. ${note}` : ""}`.slice(0, 300) });
+    await settlePulledDays(found, true);
     if (found.data.reason === "cancel" && estimate.beforeStart) await cancelPaidBeforeStart(session, invoice.data.submissionId);
     else if (stopped.length) notifyScreens(stopped, { type: "manifest", at: at.toISOString() });
     const approved = {

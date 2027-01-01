@@ -7,7 +7,9 @@ import { governanceStore, type ScreenRecord } from "../governance/store";
 import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus, renewalRefused, renewalWaiting, seesScreen } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord, withLock } from "./records";
-import { stampInvoice, type BuyerAddress, type EInvoiceStamp } from "./einvoice";
+import { shownStamp, stampInvoice, type BuyerAddress, type EInvoiceStamp } from "./einvoice";
+import { creditedOf } from "./credit-notes";
+import { payoutAccountTail, requirePayoutAccount } from "./payout-account";
 import { buyerFieldsFor } from "./tax-details";
 import { notifyPayment, notifyPayout } from "./notify";
 import { installsPaid } from "./installs";
@@ -15,7 +17,7 @@ import { canConfirmFinancial, spaceOf } from "./spaces";
 import { mediaView, screenMediaMap } from "./screen-media";
 import { sampleOwners } from "./sample-screens";
 import { requireCompanyCheck } from "./company-checks";
-import { activeBlocks, blockOverlapping } from "./availability";
+import { activeBlocks, blockOverlapping, dayStart, localDate } from "./availability";
 import { COUNTRIES, COUNTRY_IN_TEXT, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
 import { countrySettings } from "./country-registry";
 import { brandRateFor, commissionSettings, governmentRateFor, ownerRateFor } from "./commission";
@@ -23,6 +25,7 @@ import { audienceDays, audienceDayTotal, profileFor } from "./footfall";
 import { arabicOf, readArabicName, readArabicNames } from "./place-names";
 import { firePaid } from "./workflows";
 import { approvalModeFor } from "./approval-authority";
+import { transferDetailsFor } from "./bank-details";
 import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type ListingAudience, type Reach } from "./audience";
 
 /**
@@ -36,6 +39,7 @@ import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type
  * - Approval issues the brand an invoice: the screen time, the ORKIVA brand
  *   fee, and 5% UAE VAT on both. The brand pays it through the payment provider.
  * - Paid invoices become owner earnings, less the ORKIVA owner commission.
+ *   They are on the way until the booked days have run, then ready to pay out.
  *   Owners ask for a payout and the ORKIVA team sends it.
  * - Both rates come from commission.ts and are kept on each booking, so a
  *   later change of rate never changes an existing bill.
@@ -420,6 +424,8 @@ export type Booking = {
   invoiceId?: string;
   /** Held while the brand's sign-off or the ORKIVA team's check waits: the slots are taken, but owners don't see it yet. */
   inSignoff?: boolean;
+  /** The reviewer took the ad off the screens: when, why, and the last day it had been booked to. */
+  pulled?: { at: string; reason: string; bookedTo: string };
 };
 export type Quote = Omit<Booking, "submissionId" | "title" | "brandName" | "invoiceId"> & {
   serviceFeeAed: number; brandFeeRate: number; vatAed: number; totalAed: number;
@@ -430,20 +436,41 @@ export type Quote = Omit<Booking, "submissionId" | "title" | "brandName" | "invo
   cpmAllInAed: number | null;
 };
 
-/** What the brand pays for a booking: screen time, the brand fee, and VAT on both. */
-/** Who gets what from one paid invoice: owners, ORKIVA and the government. Amounts are in the invoice's currency. */
+/**
+ * What has gone back to the brand on a paid invoice, with fee and VAT: its credit notes, plus screens
+ * stopped early whose money hasn't been given back or kept yet, so nobody counts it as income meanwhile.
+ */
+export function givenBackOn(invoice: Invoice): number {
+  const byScreen = new Set((invoice.credits ?? []).map((row) => row.screenId).filter(Boolean));
+  const waiting = Object.entries(invoice.paused ?? {})
+    .filter(([screenId, row]) => !row.refunded && !row.kept && !byScreen.has(screenId))
+    .reduce((sum, [, row]) => sum + row.refundAed, 0);
+  return round2(Math.min(invoice.totalAed, creditedOf(invoice) + waiting));
+}
+
+/**
+ * Who gets what from one paid invoice after refunds: owners, ORKIVA and the government, in the invoice's
+ * currency. Screen time, fees and VAT shrink with the share of the bill given back. Owners keep what they
+ * earned for the days that ran, so a refund that isn't for unused days comes out of ORKIVA's own part.
+ */
 export function splitOf(invoice: StoredRecord<Invoice>) {
-  const screenTime = invoice.data.subtotalAed;
-  const ownerFees = invoice.data.lines.reduce((s, line) => s + line.amountAed * (line.ownerFeeRate ?? invoice.data.feeRate), 0);
-  const brandFees = invoice.data.serviceFeeAed ?? 0;
+  const data = invoice.data;
+  const kept = data.totalAed > 0 ? 1 - givenBackOn(data) / data.totalAed : 1;
+  const screenTime = data.subtotalAed * kept;
+  const ownerFees = data.lines.reduce((s, line) => s + line.amountAed * (line.ownerFeeRate ?? data.feeRate), 0) * kept;
+  const brandFees = (data.serviceFeeAed ?? 0) * kept;
+  const owners = data.lines.reduce((s, line) => s + (line.amountAed - (data.paused?.[line.screenId]?.unusedAed ?? 0)) * (1 - (line.ownerFeeRate ?? data.feeRate)), 0);
   const platform = ownerFees + brandFees;
-  const government = platform * (invoice.data.governmentShareRate ?? 0);
+  const government = platform * (data.governmentShareRate ?? 0);
+  const absorbed = owners - (screenTime - ownerFees);
   return {
-    screenTimeAed: round2(screenTime), ownersAed: round2(screenTime - ownerFees), ownerFeesAed: round2(ownerFees), brandFeesAed: round2(brandFees),
-    platformFeesAed: round2(platform), governmentAed: round2(government), orkivaNetAed: round2(platform - government), vatAed: round2(invoice.data.vatAed ?? 0),
+    screenTimeAed: round2(screenTime), ownersAed: round2(owners), ownerFeesAed: round2(ownerFees), brandFeesAed: round2(brandFees),
+    platformFeesAed: round2(platform), governmentAed: round2(government), orkivaNetAed: round2(platform - government - absorbed), vatAed: round2((data.vatAed ?? 0) * kept),
+    fullyRefunded: kept < 0.0005,
   };
 }
 
+/** What the brand pays for a booking: screen time, the brand fee, and VAT on both. */
 export function billFor(subtotalAed: number, brandFeeRate: number, vatRate = VAT_RATE) {
   const serviceFeeAed = round2(subtotalAed * brandFeeRate);
   const vatAed = round2((subtotalAed + serviceFeeAed) * vatRate);
@@ -501,6 +528,22 @@ export async function withLineArabic<T extends { data: { lines: BookingLine[] } 
       }),
     },
   }));
+}
+
+/** A form opened just before midnight and sent just after still starts "now", not "yesterday". */
+const LATE_FORM_MS = 2 * 3_600_000;
+
+/**
+ * When a booking really starts. A start before today, in the screens' own country, is refused. One from
+ * earlier today starts now, and is priced from now, so nobody pays for hours that have gone.
+ */
+export async function bookingStart(screenIds: string[], wanted: Date, at = now()): Promise<Date> {
+  if (wanted.getTime() >= at.getTime()) return wanted;
+  const id = screenIds[0] ?? "";
+  const country = countryOr((await getListing(id))?.data.country ?? (await governanceStore().getScreen(id))?.country);
+  const today = dayStart(localDate(at.getTime(), country), country);
+  if (wanted.getTime() < today && at.getTime() - wanted.getTime() > LATE_FORM_MS) throw new GovernanceError(422, "START_PAST", "The ad can't start before today. Pick today or a later day.");
+  return at;
 }
 
 /** Prices the booking and checks every screen is listed, open and has a free slot for those dates. */
@@ -580,7 +623,8 @@ export async function quoteFor(session: SessionClaims, input: Record<string, unk
   if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Prices are for brands booking screens");
   const screens = Array.isArray(input.screens) ? [...new Set(input.screens.map((id) => clean(id, 20)).filter(Boolean))].slice(0, 500) : [];
   if (!screens.length) throw new GovernanceError(422, "SCREENS_REQUIRED", "Pick at least one screen");
-  const from = new Date(clean(input.validFrom, 40) || now().toISOString());
+  const wanted = new Date(clean(input.validFrom, 40) || now().toISOString());
+  const from = Number.isNaN(wanted.getTime()) ? wanted : await bookingStart(screens, wanted);
   const to = new Date(clean(input.validTo, 40));
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to <= from) throw new GovernanceError(422, "WINDOW_INVALID", "Give a start and an end after it");
   const raw = input.dailyHours as Partial<DailyHours> | undefined;
@@ -622,7 +666,24 @@ export async function releaseBooking(bookingId: string | undefined) {
   await recordStore().put({ ...found, status: "released", updatedAt: now().toISOString() });
 }
 
-/** A brand cancelled before the ad started: the slots go back on sale. Returns the lines that were booked. */
+/**
+ * The reviewer took the ad off the screens. An ad that was running keeps the days it ran and is free from
+ * then on; one that never played is released altogether. Returns the lines that were booked.
+ */
+export async function endBookingEarly(bookingId: string | undefined, pulled: { at: string; reason: string }, played: boolean): Promise<BookingLine[]> {
+  if (!bookingId) return [];
+  const found = await recordStore().get<Booking>("booking", bookingId);
+  if (!found || (found.status !== "held" && found.status !== "confirmed")) return found?.data.lines ?? [];
+  if (found.data.pulled) return found.data.lines;
+  const running = played && pulled.at > found.data.from;
+  await recordStore().put({
+    ...found, status: running ? "confirmed" : "released", updatedAt: now().toISOString(),
+    data: { ...found.data, ...(running && pulled.at < found.data.to ? { to: pulled.at } : {}), pulled: { ...pulled, bookedTo: found.data.to } },
+  });
+  return found.data.lines;
+}
+
+/** An ad cancelled before it was paid or before it started: the slots go back on sale. Returns the lines that were booked. */
 export async function cancelBooking(bookingId: string | undefined): Promise<BookingLine[]> {
   if (!bookingId) return [];
   const found = await recordStore().get<Booking>("booking", bookingId);
@@ -635,12 +696,11 @@ export async function cancelBooking(bookingId: string | undefined): Promise<Book
  * Cancels an unpaid invoice inside the invoice's own lock, so it can't be paid
  * at the same moment. Throws if it was paid first.
  */
-export async function voidInvoice(session: SessionClaims, id: string | undefined, check: () => void): Promise<void> {
-  if (!id) { check(); return; }
+export async function voidInvoice(session: SessionClaims, id: string | undefined): Promise<void> {
+  if (!id) return;
   await withLock(`invoice:${clean(id, 40)}`, async () => {
     const found = await recordStore().get<Invoice>("invoice", id);
     if (found?.status === "paid") throw new GovernanceError(409, "INVOICE_PAID", "This ad is paid, so ask for a refund from Bills. The ORKIVA team checks it and cancels the ad.");
-    check();
     if (found && found.status === "due") {
       const at = now().toISOString();
       await recordStore().put({ ...found, status: "void", updatedAt: at });
@@ -665,7 +725,9 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
   // Paid before it starts: the ad doesn't play until the invoice is paid.
   // A printed board also needs its lead time to print and put the poster up.
   const lead = Math.max(0, ...found.data.lines.map((line) => line.leadDays ?? 0));
-  const dueMs = Math.max(issued.getTime(), Math.min(start - lead * DAY, issued.getTime() + 7 * DAY));
+  // A day in the screens' own country; an ad that starts at midnight is due the day before.
+  const dueMs = Math.max(issued.getTime(), Math.min(start - lead * DAY - 1, issued.getTime() + 7 * DAY));
+  const dueOn = localDate(dueMs, countryOr(found.data.country));
   const invoice: StoredRecord<Invoice> = {
     kind: "invoice", id: `inv-${issued.getUTCFullYear()}-${randomBytes(8).toString("hex")}`, organizationId: found.organizationId, status: "due",
     createdAt: issued.toISOString(), updatedAt: issued.toISOString(),
@@ -674,7 +736,7 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
       from: found.data.from, to: found.data.to, lines: found.data.lines,
       subtotalAed: found.data.subtotalAed, serviceFeeAed: bill.serviceFeeAed, brandFeeRate, vatAed: bill.vatAed, totalAed: bill.totalAed,
       country: countryOr(found.data.country), currency: found.data.currency ?? "AED", vatRate,
-      feeRate: (await commissionSettings()).ownerPercent / 100, issuedAt: issued.toISOString(), dueOn: new Date(dueMs).toISOString().slice(0, 10),
+      feeRate: (await commissionSettings()).ownerPercent / 100, issuedAt: issued.toISOString(), dueOn,
       // While ORKIVA Verification reviews, no government reviews the ad, so no government share is charged.
       ...await governmentShareOf(countryOr(found.data.country)),
       // A business brand that saved its VAT number gets a full tax invoice.
@@ -737,14 +799,15 @@ export type Invoice = {
   /** E-invoice number, counter, hash chain and ZATCA QR, given when issued. */
   einvoice?: EInvoiceStamp;
   /** Screens paused part-way, with the unused days going back to the brand. See pacing.ts. */
-  paused?: Record<string, { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string; refunded?: boolean }>;
+  paused?: Record<string, { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string; refunded?: boolean; refundRequestId?: string; kept?: boolean }>;
   /** The brand asked for weak screens to be paused automatically. */
   autoPause?: boolean;
   payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
 };
 
-const overdue = (row: StoredRecord<Invoice>, at = now()) => row.status === "due" && at.toISOString().slice(0, 10) > row.data.dueOn;
-const withState = (row: StoredRecord<Invoice>) => ({ ...row, overdue: overdue(row) });
+/** Past due by the date in the bill's own country. The one rule every page and the customer list use. */
+export const invoiceOverdue = (row: Pick<StoredRecord<Invoice>, "status" | "data">, at = now()) => row.status === "due" && localDate(at.getTime(), countryOr(row.data.country)) > row.data.dueOn;
+const withState = (row: StoredRecord<Invoice>) => ({ ...row, data: { ...row.data, einvoice: shownStamp(row.data.einvoice) }, overdue: invoiceOverdue(row) });
 
 /**
  * An invoice as a brand sees it. The government's share and ORKIVA's commission from the
@@ -761,11 +824,26 @@ export function paymentReady(): boolean {
   return Boolean(process.env["PAYMENT_PROVIDER_URL"]?.trim() && process.env["PAYMENT_PROVIDER_API_KEY"]?.trim());
 }
 
+/** ORKIVA's bank details for each country with an unpaid bill here; null for a country where none are set yet. */
+export function bankDetailsFor(invoices: Array<StoredRecord<Invoice>>): Record<string, string[] | null> {
+  const countries = new Set(invoices.filter((row) => row.status === "due").map((row) => countryOr(row.data.country)));
+  return Object.fromEntries([...countries].map((country) => [country, transferDetailsFor(country)]));
+}
+
 export async function listInvoices(session: SessionClaims) {
   const space = spaceOf(session);
   if (space !== "brands" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Invoices are for brands and the ORKIVA team");
   const rows = (await withLineArabic(await recordStore().list<Invoice>("invoice", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 }))).map(withState);
   return space === "brands" ? rows.map(invoiceForBrand) : rows;
+}
+
+/** An ad the reviewer took off the screens has nothing left to pay for. */
+async function refusePulledAd(invoice: StoredRecord<Invoice>) {
+  if (invoice.status === "paid" || !invoice.data.submissionId) return;
+  const ad = await recordStore().get<{ pulled?: unknown; decision?: { tid?: string } }>("submission", invoice.data.submissionId);
+  const tid = ad?.data.decision?.tid;
+  if (ad?.data.pulled || (ad?.status === "approved" && tid && (await governanceStore().getApproval(tid))?.status === "pulled"))
+    throw new GovernanceError(409, "AD_PULLED", "The reviewer took this ad off the screens, so there is nothing to pay on this bill. If money was already sent, the ORKIVA team sends it back.");
 }
 
 export async function payInvoice(session: SessionClaims, id: string) {
@@ -777,6 +855,7 @@ async function payInvoiceNow(session: SessionClaims, id: string) {
   const records = recordStore();
   const found = await records.get<Invoice>("invoice", clean(id, 40));
   if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "INVOICE_NOT_FOUND", "That invoice was not found");
+  await refusePulledAd(found);
   if (found.status !== "due") throw new GovernanceError(409, "INVOICE_NOT_DUE", `This invoice is already ${found.status}`);
   let result;
   try {
@@ -818,6 +897,7 @@ async function markInvoicePaidNow(session: SessionClaims, id: string, input: Rec
   const records = recordStore();
   const found = await records.get<Invoice>("invoice", clean(id, 40));
   if (!found) throw new GovernanceError(404, "INVOICE_NOT_FOUND", "That invoice was not found");
+  await refusePulledAd(found);
   if (found.status !== "due") throw new GovernanceError(409, "INVOICE_NOT_DUE", `This invoice is already ${found.status}`);
   const at = now().toISOString();
   const paid: StoredRecord<Invoice> = { ...found, status: "paid", updatedAt: at, data: { ...found.data, payment: { provider: "Bank transfer", reference, live: true, at, by: session.name } } };
@@ -836,18 +916,43 @@ export type Payout = {
   ownerOrganizationId: string; ownerName: string; amountAed: number; requestedBy: string; requestedAt: string;
   /** The payout's currency; amountAed is in it. Older payouts are AED. */
   currency?: string;
+  /** The end of the bank account on file when it was asked for, and when that account was saved. Older payouts have none. */
+  account?: { tail: string; savedAt: string };
   decision?: { by: string; at: string; note: string; provider?: string; reference?: string; live?: boolean };
 };
 
-async function earningsOf(organizationId: string, wanted?: string) {
+/** How much of a line the owner has earned so far: its booked days that have fully run, or all of them once the booking ends. */
+export function shareRun(line: Pick<BookingLine, "days">, from: string, to: string, unusedDays: number, at: number): number {
+  const daysToRun = line.days - unusedDays;
+  if (daysToRun <= 0 || at >= Date.parse(to)) return 1;
+  return Math.min(1, Math.max(0, Math.floor((at - Date.parse(from)) / DAY)) / daysToRun);
+}
+
+type EarningsTotals = {
+  grossAed: number; feeAed: number;
+  /** The owner's whole share of paid bookings: what is ready and what is still on the way. */
+  earnedAed: number;
+  paidOutAed: number;
+  /** Ready to ask for: earned for days that have run, less payouts asked for or sent. Never below zero. */
+  availableAed: number;
+  /** Comes in as the booked days run. Anything paid out ahead is taken from this first. */
+  onTheWayAed: number;
+  /** Paid out beyond what is left to earn, after refunds. It comes off the next bookings. */
+  paidAheadAed: number;
+};
+
+async function earningsOf(organizationId: string, wanted?: string, at = Date.now()) {
   const paid = await withLineArabic(await recordStore().list<Invoice>("invoice", { statuses: ["paid"], limit: "all" }));
   const rows = paid.flatMap((invoice) => invoice.data.lines
     .filter((line) => line.ownerOrganizationId === organizationId)
     .map((line) => {
-      // Days the brand paused aren't earned: they go back to the brand.
-      const gross = round2(line.amountAed - (invoice.data.paused?.[line.screenId]?.unusedAed ?? 0));
+      const stopped = invoice.data.paused?.[line.screenId];
+      // Days a screen didn't run because the ad was stopped aren't earned: they go back to the brand.
+      const gross = round2(line.amountAed - (stopped?.unusedAed ?? 0));
       const fee = round2(gross * (line.ownerFeeRate ?? invoice.data.feeRate));
-      return { invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName, screenName: line.screenName, screenNameAr: line.screenNameAr ?? null, from: invoice.data.from, to: invoice.data.to, paidAt: invoice.data.payment?.at ?? invoice.updatedAt, currency: invoice.data.currency ?? "AED", grossAed: gross, feeAed: fee, netAed: round2(gross - fee) };
+      const net = round2(gross - fee);
+      const ready = round2(net * shareRun(line, invoice.data.from, invoice.data.to, stopped?.unusedDays ?? 0, at));
+      return { invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName, screenName: line.screenName, screenNameAr: line.screenNameAr ?? null, from: invoice.data.from, to: invoice.data.to, paidAt: invoice.data.payment?.at ?? invoice.updatedAt, currency: invoice.data.currency ?? "AED", grossAed: gross, feeAed: fee, netAed: net, readyAed: ready, onTheWayAed: round2(net - ready) };
     }));
   const payouts = await recordStore().list<Payout>("payout", { organizationId, limit: "all" });
   // Money in each currency is kept apart: an owner with screens in two countries is paid in each currency.
@@ -856,10 +961,15 @@ async function earningsOf(organizationId: string, wanted?: string) {
     const own = rows.filter((row) => row.currency === currency);
     const theirs = payouts.filter((row) => (row.data.currency ?? "AED") === currency);
     const earned = round2(own.reduce((sum, row) => sum + row.netAed, 0));
+    const ready = round2(own.reduce((sum, row) => sum + row.readyAed, 0));
     const committed = round2(theirs.filter((row) => row.status === "requested" || row.status === "paid").reduce((sum, row) => sum + row.data.amountAed, 0));
     const paidOut = round2(theirs.filter((row) => row.status === "paid").reduce((sum, row) => sum + row.data.amountAed, 0));
-    return [currency, { grossAed: round2(own.reduce((s, r) => s + r.grossAed, 0)), feeAed: round2(own.reduce((s, r) => s + r.feeAed, 0)), earnedAed: earned, paidOutAed: paidOut, availableAed: round2(earned - committed) }];
-  })) as Record<string, { grossAed: number; feeAed: number; earnedAed: number; paidOutAed: number; availableAed: number }>;
+    const totals: EarningsTotals = {
+      grossAed: round2(own.reduce((s, r) => s + r.grossAed, 0)), feeAed: round2(own.reduce((s, r) => s + r.feeAed, 0)), earnedAed: earned, paidOutAed: paidOut,
+      availableAed: round2(Math.max(0, ready - committed)), onTheWayAed: round2(Math.max(0, earned - Math.max(ready, committed))), paidAheadAed: round2(Math.max(0, committed - earned)),
+    };
+    return [currency, totals];
+  })) as Record<string, EarningsTotals>;
   // The main currency is the one asked for, else the one with the most earned.
   const currency = wanted && byCurrency[wanted] ? wanted : currencies.reduce((best, c) => (byCurrency[c]!.earnedAed > byCurrency[best]!.earnedAed ? c : best), "AED");
   return {
@@ -886,12 +996,14 @@ async function requestPayoutNow(session: SessionClaims, input: Record<string, un
   await requireCompanyCheck(session, "owner");
   const { totals, currency } = await earningsOf(session.organizationId, typeof input.currency === "string" ? clean(input.currency, 3).toUpperCase() : undefined);
   const amount = input.amountAed === undefined ? totals.availableAed : round2(Number(input.amountAed));
-  if (!Number.isFinite(amount) || amount < 1) throw new GovernanceError(422, "AMOUNT_INVALID", "There's nothing to pay out yet");
+  if (!Number.isFinite(amount) || amount < 1) throw new GovernanceError(422, "AMOUNT_INVALID", "There's nothing ready to pay out yet. Your share gets ready as each booked day runs.");
   if (amount > totals.availableAed) throw new GovernanceError(422, "AMOUNT_TOO_HIGH", `You can ask for up to ${currency} ${totals.availableAed.toLocaleString("en-US")}`);
+  // Money only goes out to a bank account the owner gave.
+  const account = await requirePayoutAccount(session.organizationId);
   const at = now().toISOString();
   const record: StoredRecord<Payout> = {
     kind: "payout", id: `po-${randomBytes(6).toString("hex")}`, organizationId: session.organizationId, status: "requested", createdAt: at, updatedAt: at,
-    data: { ownerOrganizationId: session.organizationId, ownerName: session.organizationName, amountAed: amount, currency, requestedBy: session.name, requestedAt: at },
+    data: { ownerOrganizationId: session.organizationId, ownerName: session.organizationName, amountAed: amount, currency, requestedBy: session.name, requestedAt: at, account },
   };
   await recordStore().put(record);
   await logAction(session, "payout.requested", record.id, { amountAed: amount });
@@ -1051,9 +1163,13 @@ export async function adminOverview(session: SessionClaims) {
   const paidAll = invoices.filter((row) => row.status === "paid");
   const paid = paidAll.filter(inAed);
   const due = invoices.filter((row) => row.status === "due" && inAed(row));
-  const ownerFees = round2(paid.reduce((sum, row) => sum + row.data.lines.reduce((s, line) => s + line.amountAed * (line.ownerFeeRate ?? row.data.feeRate), 0), 0));
-  const brandFees = round2(paid.reduce((sum, row) => sum + (row.data.serviceFeeAed ?? 0), 0));
-  const governmentShare = round2(paid.reduce((sum, row) => sum + splitOf(row).governmentAed, 0));
+  // Every total is after refunds: money given back is nobody's income.
+  const splits = paid.map(splitOf);
+  const add = (pick: (row: ReturnType<typeof splitOf>) => number) => round2(splits.reduce((sum, row) => sum + pick(row), 0));
+  const ownerFees = add((row) => row.ownerFeesAed);
+  const brandFees = add((row) => row.brandFeesAed);
+  const governmentShare = add((row) => row.governmentAed);
+  const keptOf = (row: StoredRecord<Invoice>) => row.data.totalAed - creditedOf(row.data);
   const commission = await commissionSettings();
   const sum = (rows: Array<StoredRecord<Invoice>>) => round2(rows.reduce((s, r) => s + r.data.totalAed, 0));
   const organizations = new Map<string, { name: string; kind: "owner" | "brand"; screens: number; bookings: number; spentAed: number }>();
@@ -1069,17 +1185,20 @@ export async function adminOverview(session: SessionClaims) {
   }
   for (const invoice of paid) {
     const org = organizations.get(invoice.organizationId);
-    if (org) org.spentAed = round2(org.spentAed + invoice.data.totalAed);
+    if (org) org.spentAed = round2(org.spentAed + keptOf(invoice));
   }
   // Saudi and Qatari money is reported in its own currency, never added to AED.
-  const otherCurrencies: Record<string, { paid: number; due: number; fees: number; government: number }> = {};
+  const otherCurrencies: Record<string, { paid: number; due: number; fees: number; government: number; net: number; refunded: number }> = {};
   for (const row of invoices.filter((r) => !inAed(r) && (r.status === "paid" || r.status === "due"))) {
-    const entry = (otherCurrencies[row.data.currency!] ??= { paid: 0, due: 0, fees: 0, government: 0 });
+    const entry = (otherCurrencies[row.data.currency!] ??= { paid: 0, due: 0, fees: 0, government: 0, net: 0, refunded: 0 });
     if (row.status === "due") entry.due = round2(entry.due + row.data.totalAed);
     else {
-      entry.paid = round2(entry.paid + row.data.totalAed);
-      entry.fees = round2(entry.fees + (row.data.serviceFeeAed ?? 0) + row.data.lines.reduce((s, line) => s + line.amountAed * (line.ownerFeeRate ?? row.data.feeRate), 0));
-      entry.government = round2(entry.government + splitOf(row).governmentAed);
+      const split = splitOf(row);
+      entry.paid = round2(entry.paid + keptOf(row));
+      entry.fees = round2(entry.fees + split.platformFeesAed);
+      entry.government = round2(entry.government + split.governmentAed);
+      entry.net = round2(entry.net + split.orkivaNetAed);
+      entry.refunded = round2(entry.refunded + creditedOf(row.data));
     }
   }
   const payoutsAed = payouts.filter((row) => (row.data.currency ?? "AED") === "AED");
@@ -1094,9 +1213,9 @@ export async function adminOverview(session: SessionClaims) {
       bookingsConfirmed: bookings.filter((row) => row.status === "confirmed").length,
       adsWaiting: submissions.length,
       invoicesDue: due.length, dueAed: sum(due),
-      invoicesOverdue: due.filter((row) => overdue(row, at)).length,
-      paidAed: sum(paid), feesAed: round2(ownerFees + brandFees), ownerFeesAed: ownerFees, brandFeesAed: brandFees,
-      governmentShareAed: governmentShare, orkivaNetAed: round2(ownerFees + brandFees - governmentShare),
+      invoicesOverdue: due.filter((row) => invoiceOverdue(row, at)).length,
+      paidAed: round2(paid.reduce((s, row) => s + keptOf(row), 0)), refundedAed: round2(paid.reduce((s, row) => s + creditedOf(row.data), 0)), feesAed: round2(ownerFees + brandFees), ownerFeesAed: ownerFees, brandFeesAed: brandFees,
+      governmentShareAed: governmentShare, orkivaNetAed: add((row) => row.orkivaNetAed),
       payoutsRequested: payouts.filter((row) => row.status === "requested").length,
       payoutsRequestedAed: round2(payoutsAed.filter((row) => row.status === "requested").reduce((s, r) => s + r.data.amountAed, 0)),
       payoutsPaidAed: round2(payoutsAed.filter((row) => row.status === "paid").reduce((s, r) => s + r.data.amountAed, 0)),
@@ -1105,7 +1224,12 @@ export async function adminOverview(session: SessionClaims) {
       governmentPercent: commission.governmentPercent,
     },
     otherCurrencies,
-    payouts: payouts.slice(0, 50),
+    // With the end of each owner's bank account as it is now, and whether it changed since the payout was asked for.
+    payouts: await Promise.all(payouts.slice(0, 50).map(async (row) => {
+      if (row.status !== "requested") return row;
+      const current = await payoutAccountTail(row.data.ownerOrganizationId);
+      return { ...row, accountNow: current, accountChanged: Boolean(current && row.data.account && current.savedAt !== row.data.account.savedAt) };
+    })),
     invoices: invoices.slice(0, 50).map(withState),
     organizations: [...organizations.entries()].map(([id, org]) => ({ id, ...org })).sort((a, b) => a.name.localeCompare(b.name)),
   };

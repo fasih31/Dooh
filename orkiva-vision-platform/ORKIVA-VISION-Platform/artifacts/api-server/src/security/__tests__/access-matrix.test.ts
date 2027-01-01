@@ -107,7 +107,7 @@ const rows: Row[] = [
   { why: "refund request on another brand's bill", method: "POST", path: () => `/api/market/invoices/${ids.invoicePaid}/refund-request`, body: () => ({ reason: "other", note: "Synthetic refund request note" }), allow: ["brandA"] },
   { why: "credit note by a non-finance role", method: "POST", path: () => `/api/market/invoices/${ids.invoicePaid}/credit-notes`, body: () => ({ amountAed: 1, reason: "Synthetic credit" }), allow: ["finance", "superAdmin"], prove: undefined },
   { why: "marking a bill paid", method: "POST", path: () => `/api/market/invoices/${ids.invoicePaid}/mark-paid`, body: () => ({ reference: "SYN-1" }), allow: ["finance", "superAdmin"], prove: undefined },
-  { why: "cancelling another brand's ad", method: "POST", path: () => `/api/market/submissions/${ids.subB}/cancel`, allow: ["brandB"] },
+  { why: "cancelling another brand's ad", method: "POST", path: () => `/api/market/submissions/${ids.subB}/cancel`, allow: ["brandB", "finance", "superAdmin"], prove: "brandB" },
   { why: "repeating another brand's ad", method: "POST", path: () => `/api/market/submissions/${ids.subApproved}/repeat`, body: () => ({ validFrom: inDays(40), validTo: inDays(41) }), allow: ["brandA"], prove: undefined },
   // Country offices: a reviewer acts on its own countries only; nobody else decides.
   { why: "deciding an ad for another country", method: "POST", path: () => `/api/market/submissions/${ids.subWaiting}/decision`, body: () => ({ decision: "refuse", note: "Synthetic refusal reason for the brand" }), allow: ["uae"] },
@@ -122,6 +122,9 @@ const rows: Row[] = [
   { why: "a new player key for another owner's screen", method: "POST", path: () => `/api/governance/screens/${ids.screenAE}/player-key`, body: () => ({ password: "not-the-password" }), allow: ["ownerA", "superAdmin"], prove: undefined },
   { why: "another owner's permit", method: "POST", path: () => `/api/governance/screens/${ids.screenAE}/permit`, body: () => ({ permitRef: "P-NEW", permitExpiresOn: inDays(310).slice(0, 10) }), allow: ["ownerA", "uae"], prove: "ownerA" },
   { why: "payouts for non-owners", method: "POST", path: () => "/api/market/payouts", body: () => ({ amountAed: 1 }), allow: ["ownerA", "ownerB"], prove: undefined },
+  { why: "an owner's bank account for payouts", method: "GET", path: () => "/api/market/payout-account", allow: ["ownerA", "ownerB"] },
+  { why: "changing an owner's bank account", method: "PUT", path: () => "/api/market/payout-account", body: () => ({ accountName: "Synthetic Screens", bankName: "Synthetic Bank", iban: "AE070331234567890123456" }), allow: ["ownerA", "ownerB"] },
+  { why: "the full bank account behind a payout", method: "GET", path: () => "/api/market/payouts/pay-synthetic/account", allow: ["finance", "superAdmin"], prove: undefined },
   { why: "deciding a payout", method: "POST", path: () => "/api/market/payouts/pay-synthetic/decision", body: () => ({ decision: "approve" }), allow: ["finance", "superAdmin"], prove: undefined },
   { why: "another company's support ticket", method: "GET", path: () => `/api/market/tickets/${ids.ticketB}`, allow: ["brandB", "support", "finance", "superAdmin"] },
   { why: "replying to another company's ticket", method: "POST", path: () => `/api/market/tickets/${ids.ticketB}/reply`, body: () => ({ message: "Synthetic reply text" }), allow: ["brandB", "support", "finance", "superAdmin"], prove: "brandB" },

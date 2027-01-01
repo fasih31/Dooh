@@ -11,6 +11,10 @@
  * Peppol-based system need. Signing the XML and sending it to ZATCA, or to a UAE accredited
  * service provider, needs credentials that only the business can get: see
  * integrations/einvoice-provider.ts. Until then each invoice is kept with status "not_sent".
+ *
+ * Until ORKIVA's own VAT number is set for a country, what it issues there is a plain bill, not a tax
+ * invoice: it says so, carries no VAT number, address or QR, and counts in a series of its own
+ * (AE-B-2027-000001). The made-up sample seller is used only in the demo build and in tests.
  */
 import { createHash, randomUUID } from "node:crypto";
 import type { SessionClaims } from "../auth/session";
@@ -42,6 +46,8 @@ export type EInvoiceStamp = {
   qr?: string;
   /** True when the seller's VAT number is a sample, because none is set up yet. */
   sampleSeller: boolean;
+  /** False on a plain bill, issued while ORKIVA's tax details weren't set up. Left out on tax documents. */
+  taxDocument?: false;
   /** The seller's details as they were when issued, so later changes to settings don't change old invoices. */
   seller: Seller;
   /** Sending to the tax authority: not yet, because no provider is connected. */
@@ -56,6 +62,26 @@ const SAMPLE_ADDRESS: Partial<Record<Country, { street: string; city: string; po
   SA: { street: "King Fahd Road", city: "Riyadh", postalCode: "12271" },
   AE: { street: "Sheikh Zayed Road", city: "Dubai", postalCode: "00000" },
 };
+
+/** The demo build and tests may show the sample seller. Everywhere else a made-up VAT number must never appear. */
+export const sampleSellerAllowed = () => process.env["ORKIVA_REFERENCE_BUILD"] === "true" || process.env["NODE_ENV"] === "test";
+
+/** Whether documents for this country are tax invoices: ORKIVA's VAT number is set, or this is the demo with its sample. */
+export const issuesTaxInvoices = (country: Country) => !sellerFor(country).sample || sampleSellerAllowed();
+
+/**
+ * A stored e-invoice stamp as people may see it. One made with the sample seller before this rule existed
+ * shows as a plain bill on the live site: no made-up VAT number, address or QR.
+ */
+export function shownStamp(stamp: EInvoiceStamp): EInvoiceStamp;
+export function shownStamp(stamp: EInvoiceStamp | undefined): EInvoiceStamp | undefined;
+export function shownStamp(stamp: EInvoiceStamp | undefined): EInvoiceStamp | undefined {
+  if (!stamp || !stamp.sampleSeller || sampleSellerAllowed()) return stamp;
+  const { qr: _qr, ...rest } = stamp;
+  return { ...rest, taxDocument: false, seller: plainSeller(stamp.seller) };
+}
+
+const plainSeller = (seller: Seller): Seller => ({ ...seller, vatNumber: "", street: "", city: "", postalCode: "" });
 
 /** ORKIVA's own details as the seller in a country, from settings, or samples until they are set. */
 export function sellerFor(country: Country): Seller {
@@ -314,7 +340,10 @@ export async function stampInvoice(invoice: StoredRecord<InvoiceForXml & { einvo
   const country = countryOr(invoice.data.country);
   return withLock(`einvoice:${country}`, async () => {
     const records = recordStore();
-    const chainId = `einvoice-chain-${country}`;
+    // Plain bills have their own numbers and chain, so they never take a place among tax invoices.
+    const tax = issuesTaxInvoices(country);
+    const chainId = tax ? `einvoice-chain-${country}` : `bill-chain-${country}`;
+    const prefix = tax ? country : `${country}-B`;
     const stored = await records.get<Chain>("setting", chainId);
     const year = new Date(invoice.data.issuedAt).getUTCFullYear();
     const chain: Chain = stored?.data ?? { icv: 0, lastHash: FIRST_PREVIOUS_HASH, year, yearCount: 0 };
@@ -322,18 +351,19 @@ export async function stampInvoice(invoice: StoredRecord<InvoiceForXml & { einvo
     // Invoices and credit notes each count from 1 every year; the counter (ICV) never resets.
     const yearCount = isCredit ? chain.yearCount : chain.year === year ? chain.yearCount + 1 : 1;
     const creditCount = isCredit ? (chain.creditYear === year ? (chain.creditCount ?? 0) + 1 : 1) : chain.creditCount;
-    const seller = sellerFor(country);
-    const profile = profileOf(country);
+    const seller = tax ? sellerFor(country) : plainSeller(sellerFor(country));
+    const profile = tax ? profileOf(country) : "basic";
     const base = {
       number: isCredit
-        ? `${country}-CN-${year}-${String(creditCount).padStart(6, "0")}`
-        : `${country}-${year}-${String(yearCount).padStart(6, "0")}`,
+        ? `${prefix}-CN-${year}-${String(creditCount).padStart(6, "0")}`
+        : `${prefix}-${year}-${String(yearCount).padStart(6, "0")}`,
       uuid: randomUUID(),
       icv: chain.icv + 1,
       previousHash: chain.lastHash,
       profile,
       type: (invoice.data.buyerVatNumber ? "standard" : "simplified") as EInvoiceStamp["type"],
       sampleSeller: seller.sample,
+      ...(tax ? {} : { taxDocument: false as const }),
       seller,
     };
     const hash = hashOf(buildInvoiceXml(invoice.data, base, seller));
@@ -375,6 +405,7 @@ async function ownInvoice(session: SessionClaims, id: string, kind: Document = "
 export async function einvoiceXml(session: SessionClaims, id: string, kind: Document = "invoice") {
   const found = await ownInvoice(session, id, kind);
   const stamp = found.data.einvoice;
+  if (shownStamp(stamp).taxDocument === false) throw new GovernanceError(409, "NOT_A_TAX_DOCUMENT", "This isn't a tax invoice, so there is no e-invoice file. ORKIVA's tax details aren't set up yet.");
   const text = buildInvoiceXml(found.data, stamp, stamp.seller);
   if (hashOf(text) !== stamp.hash) throw new GovernanceError(409, "EINVOICE_CHANGED", "This invoice no longer matches what was issued. The ORKIVA team has been told.");
   return { filename: `${stamp.number}.xml`, xml: text };
@@ -383,8 +414,8 @@ export async function einvoiceXml(session: SessionClaims, id: string, kind: Docu
 /** The ZATCA QR as an SVG picture, for the invoice page and the PDF. */
 export async function einvoiceQrSvg(session: SessionClaims, id: string, kind: Document = "invoice") {
   const found = await ownInvoice(session, id, kind);
-  if (!found.data.einvoice.qr) throw new GovernanceError(404, "EINVOICE_NO_QR", "Only Saudi invoices carry a ZATCA QR code");
-  return qrSvg(found.data.einvoice.qr);
+  if (!shownStamp(found.data.einvoice).qr) throw new GovernanceError(404, "EINVOICE_NO_QR", "Only Saudi invoices carry a ZATCA QR code");
+  return qrSvg(found.data.einvoice.qr!);
 }
 
 /** Checks the whole chain for a country: counters in order and every hash linking to the one before. */
@@ -400,16 +431,23 @@ export async function verifyChain(session: SessionClaims, countryInput: unknown)
     .filter((row) => row.data.einvoice && countryOr(row.data.country) === country)
     .sort((a, b) => a.data.einvoice!.icv - b.data.einvoice!.icv);
   const problems: string[] = [];
-  let previous = FIRST_PREVIOUS_HASH;
-  all.forEach((row, index) => {
-    const stamp = row.data.einvoice!;
-    if (stamp.icv !== index + 1) problems.push(`${stamp.number}: counter ${stamp.icv}, expected ${index + 1}`);
-    if (stamp.previousHash !== previous) problems.push(`${stamp.number}: does not link to the invoice before it`);
-    if (hashOf(buildInvoiceXml(row.data, stamp, stamp.seller)) !== stamp.hash) problems.push(`${stamp.number}: changed after it was issued`);
-    previous = stamp.hash;
-  });
-  const creditNotes = all.filter((row) => row.data.credit).length;
-  return { country, invoices: all.length - creditNotes, creditNotes, ok: problems.length === 0, problems };
+  const check = (rows: typeof all) => {
+    let previous = FIRST_PREVIOUS_HASH;
+    rows.forEach((row, index) => {
+      const stamp = row.data.einvoice!;
+      if (stamp.icv !== index + 1) problems.push(`${stamp.number}: counter ${stamp.icv}, expected ${index + 1}`);
+      if (stamp.previousHash !== previous) problems.push(`${stamp.number}: does not link to the invoice before it`);
+      if (hashOf(buildInvoiceXml(row.data, stamp, stamp.seller)) !== stamp.hash) problems.push(`${stamp.number}: changed after it was issued`);
+      previous = stamp.hash;
+    });
+  };
+  // Plain bills, issued before ORKIVA's tax details were set, have a chain of their own.
+  const bills = all.filter((row) => row.data.einvoice!.taxDocument === false);
+  const taxed = all.filter((row) => row.data.einvoice!.taxDocument !== false);
+  check(taxed);
+  check(bills);
+  const creditNotes = taxed.filter((row) => row.data.credit).length;
+  return { country, invoices: taxed.length - creditNotes, creditNotes, bills: bills.length, ok: problems.length === 0, problems };
 }
 
 /** Sends an issued invoice to ZATCA or the UAE service provider. Off until a provider is connected. */

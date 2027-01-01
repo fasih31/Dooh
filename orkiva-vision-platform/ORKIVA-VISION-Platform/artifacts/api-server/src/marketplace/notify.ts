@@ -8,6 +8,7 @@ import { emails } from "../email/templates";
 import { logger } from "../lib/logger";
 import { invoiceNumberOf } from "./invoice-number";
 import type { BookingLine, Invoice, Payout } from "./commerce";
+import { transferDetailsFor } from "./bank-details";
 import type { StoredRecord } from "./records";
 import type { Submission } from "./submissions";
 import type { Ticket } from "./assistant";
@@ -18,6 +19,9 @@ import type { Ticket } from "./assistant";
  */
 const BRAND_PORTALS = ["advertiser", "agency", "workspace-admin"] as const;
 const OWNER_PORTALS = ["publisher", "workspace-admin"] as const;
+
+/** Same rule as paymentReady in commerce.ts, which imports this file. */
+const onlinePayment = () => process.env["ORKIVA_REFERENCE_BUILD"] === "true" || Boolean(process.env["PAYMENT_PROVIDER_URL"]?.trim() && process.env["PAYMENT_PROVIDER_API_KEY"]?.trim());
 
 async function send(work: () => Promise<OutgoingEmail[]>) {
   try {
@@ -65,17 +69,51 @@ export function notifyAdReceived(submission: StoredRecord<Submission>, lines: Bo
     .map((to) => emails.adReceived(to, submission.data.title, lines.map((line) => line.screenName), submission.data.validFrom, submission.data.validTo, submission.data.price?.totalAed ?? 0, submission.data.price?.currency)));
 }
 
+/** The owners whose screens the lines are on, with their own lines. */
+function linesByOwner(lines: BookingLine[]) {
+  const byOwner = new Map<string, BookingLine[]>();
+  for (const line of lines) byOwner.set(line.ownerOrganizationId, [...(byOwner.get(line.ownerOrganizationId) ?? []), line]);
+  return byOwner;
+}
+
+/** The reviewer took an approved ad off: the brand hears why and what happens to its bill, the owners that the slots are free again. */
+export function notifyPulled(submission: StoredRecord<Submission>, lines: BookingLine[], refund: { amount: number; currency: string } | null) {
+  return send(async () => {
+    const pulled = submission.data.pulled!;
+    const out: OutgoingEmail[] = (await brandRecipients(submission.organizationId, submission.data.submittedBy.id))
+      .map((to) => emails.adPulled(to, submission.data.title, pulled.reason, pulled.bill, submission.id, refund ?? undefined));
+    for (const [ownerId, ownerLines] of linesByOwner(lines))
+      for (const to of await emailsForOrganization(ownerId, [...OWNER_PORTALS]))
+        out.push(emails.bookingPulled(to, submission.data.title, ownerLines.map((line) => line.screenName), pulled.reason));
+    return out;
+  });
+}
+
+/** The ad's last day passed with its bill unpaid: it never played, and the slots are free. */
+export function notifyNotPaidInTime(submission: StoredRecord<Submission>, lines: BookingLine[]) {
+  return send(async () => {
+    const out: OutgoingEmail[] = (await brandRecipients(submission.organizationId, submission.data.submittedBy.id)).map((to) => emails.adNotPaid(to, submission.data.title));
+    for (const [ownerId, ownerLines] of linesByOwner(lines))
+      for (const to of await emailsForOrganization(ownerId, [...OWNER_PORTALS]))
+        out.push(emails.bookingCancelled(to, submission.data.title, ownerLines.map((line) => line.screenName), submission.data.validFrom, submission.data.validTo, true));
+    return out;
+  });
+}
+
+/** Everyone who runs the owner's account hears when its payout bank account changes, in case it wasn't them. */
+export function notifyPayoutAccountChanged(organizationId: string, by: string, ending: string) {
+  return send(async () => (await emailsForOrganization(organizationId, [...OWNER_PORTALS])).map((to) => emails.payoutAccountChanged(to, by, ending)));
+}
+
 /** The brand gets a confirmation; owners hear only if the booking had been confirmed on their screens. */
 export function notifyCancelled(submission: StoredRecord<Submission>, lines: BookingLine[], wasApproved: boolean, voided: boolean) {
   return send(async () => {
     const out: OutgoingEmail[] = (await brandRecipients(submission.organizationId, submission.data.submittedBy.id))
-      .map((to) => emails.adCancelled(to, submission.data.title, voided));
+      .map((to) => emails.adCancelled(to, submission.data.title, voided, submission.data.cancelled?.who === "team"));
     if (wasApproved) {
-      const byOwner = new Map<string, BookingLine[]>();
-      for (const line of lines) byOwner.set(line.ownerOrganizationId, [...(byOwner.get(line.ownerOrganizationId) ?? []), line]);
-      for (const [ownerId, ownerLines] of byOwner)
+      for (const [ownerId, ownerLines] of linesByOwner(lines))
         for (const to of await emailsForOrganization(ownerId, [...OWNER_PORTALS]))
-          out.push(emails.bookingCancelled(to, submission.data.title, ownerLines.map((line) => line.screenName), submission.data.validFrom, submission.data.validTo));
+          out.push(emails.bookingCancelled(to, submission.data.title, ownerLines.map((line) => line.screenName), submission.data.validFrom, submission.data.validTo, voided));
     }
     return out;
   });
@@ -86,11 +124,9 @@ export function notifyDecision(submission: StoredRecord<Submission>, invoice: St
     const out: OutgoingEmail[] = [];
     const brand = await brandRecipients(submission.organizationId, submission.data.submittedBy.id);
     if (submission.status === "approved") {
-      out.push(...brand.map((to) => emails.adApproved(to, submission.data.title, invoice ? { number: invoiceNumberOf(invoice), totalAed: invoice.data.totalAed, currency: invoice.data.currency } : undefined)));
+      out.push(...brand.map((to) => emails.adApproved(to, submission.data.title, invoice ? { number: invoiceNumberOf(invoice), totalAed: invoice.data.totalAed, currency: invoice.data.currency, bank: transferDetailsFor(countryOr(invoice.data.country)), payOnline: onlinePayment() } : undefined)));
       const feeRate = invoice?.data.feeRate ?? 0;
-      const byOwner = new Map<string, BookingLine[]>();
-      for (const line of lines) byOwner.set(line.ownerOrganizationId, [...(byOwner.get(line.ownerOrganizationId) ?? []), line]);
-      for (const [ownerId, ownerLines] of byOwner) {
+      for (const [ownerId, ownerLines] of linesByOwner(lines)) {
         const share = ownerLines.reduce((sum, line) => sum + line.amountAed * (1 - (line.ownerFeeRate ?? feeRate)), 0);
         for (const to of await emailsForOrganization(ownerId, [...OWNER_PORTALS]))
           out.push(emails.screenBooked(to, submission.data.title, ownerLines.map((line) => line.screenName), submission.data.validFrom, submission.data.validTo, share, invoice?.data.currency ?? submission.data.price?.currency));

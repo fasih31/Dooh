@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { effectiveRoleOf, type SessionClaims } from "../auth/session";
+import { logger } from "../lib/logger";
 import { signingKey } from "./keys";
 import { notifyScreens } from "./events";
 import { verifyChain, type ChainCheck, type LedgerEntry, type LedgerFields } from "./ledger";
@@ -442,7 +443,16 @@ export async function pullApprovalAsReviewer(session: SessionClaims, tid: string
     const screen = await store.getScreen(id);
     if (!screen || !(await reviewsCountry(session, screen.country))) throw new GovernanceError(404, "APPROVAL_NOT_ACTIVE", "No active approval with that id");
   }
-  return pullApproval(session, approval.tid, reasonInput);
+  const result = await pullApproval(session, approval.tid, reasonInput);
+  // A booked ad: its bill, slots and refund follow, and the brand and owners are told. The screens have
+  // already stopped, so a problem here never undoes the pull; the hourly sweep finishes what is left.
+  const ref = approval.claims.permitRef;
+  if (ref?.startsWith("sub-")) {
+    const { reviewerOf, settleReviewerPull } = await import("../marketplace/ad-ends");
+    await settleReviewerPull(session, ref, reviewerOf(session, result.approval))
+      .catch((error) => logger.error({ err: error, event: "approval.pull_settle_failed" }, "The bill and booking of a pulled ad could not be settled yet"));
+  }
+  return result;
 }
 
 /** Pulls an approval. The caller has already checked who may: the reviewer's console, or a brand cancelling its own ad. */
@@ -605,7 +615,7 @@ export async function recordPlays(screen: ScreenRecord, plays: unknown): Promise
         const verified = verifyApproval(approval.token, key.publicKey);
         if (!verified.ok) reason = `approval did not verify: ${verified.reason}`;
         else if (fileFor(verified.claims, screen.id).sha256 !== sha) reason = "the file played is not the approved file";
-        else if (approval.pulledAt && Date.parse(approval.pulledAt) <= started.getTime()) reason = "played after the regulator pulled it";
+        else if (approval.pulledAt && Date.parse(approval.pulledAt) <= started.getTime()) reason = "played after it was taken off the screens";
         else reason = playBlockedReason(verified.claims, screen.id, started);
       }
     }

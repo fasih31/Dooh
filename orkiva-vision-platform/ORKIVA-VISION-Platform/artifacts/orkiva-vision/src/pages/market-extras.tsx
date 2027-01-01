@@ -418,8 +418,10 @@ function RefundDecision({ request, onDone }: { request: Stored<RefundRequest>; o
       <label className="min-w-0"><span className={label}>{tf('Give back ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-testid={`refund-amount-${request.id}`} /></label>
       <label className="min-w-0"><span className={label}>{t('Note for the brand (needed to refuse)')}</span><input className={field} maxLength={400} value={note} onChange={(e) => setNote(e.target.value)} data-testid={`refund-decide-note-${request.id}`} /></label>
     </div>
-    {request.data.suggestedAed !== null && <p className="mt-1 text-[13px] text-muted-foreground">{tf("Suggested {amount}. Approving a cancel also stops the ad and takes the refunded days out of the owners' earnings.", { amount: aed(request.data.suggestedAed, money) })}</p>}
-    <PlayCheck requestId={request.id} open={request.data.reason !== 'cancel'} onUse={(value) => setAmount(String(value))} />
+    {request.data.suggestedAed !== null && <p className="mt-1 text-[13px] text-muted-foreground">{request.data.reason === 'pulled'
+      ? tf("Suggested {amount} for the days that didn't play. The ad has already stopped, and those days are already out of the owners' earnings.", { amount: aed(request.data.suggestedAed, money) })
+      : tf("Suggested {amount}. Approving a cancel also stops the ad and takes the refunded days out of the owners' earnings.", { amount: aed(request.data.suggestedAed, money) })}</p>}
+    <PlayCheck requestId={request.id} open={request.data.reason !== 'cancel' && request.data.reason !== 'pulled'} onUse={(value) => setAmount(String(value))} />
     <Problem text={problem} />
     <div className="mt-2 flex flex-wrap gap-2">
       <button type="button" className={primary} disabled={Boolean(busy) || !(Number(amount) > 0)} onClick={() => decide('approve')} data-testid={`refund-approve-${request.id}`}>{busy === 'approve' ? t('Approving…') : tf('Approve {amount}', { amount: Number(amount) > 0 ? aed(Number(amount), money) : '' })}</button>

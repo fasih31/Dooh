@@ -29,6 +29,7 @@ import { issueCreditNote, listCreditNotes } from "../marketplace/credit-notes";
 import { myTaxDetails, setMyTaxDetails } from "../marketplace/tax-details";
 import { companyCheckFile, decideCompanyCheck, listCompanyChecks, myCompanyCheck, readCompanyDocument, sendCompanyCheck, setCheckSettings } from "../marketplace/company-checks";
 import { availabilityFor, closeDays, freeDaysFor, freeScreensByDay, openDays, screenCalendar } from "../marketplace/availability";
+import { myPayoutAccount, payoutAccountFor, setMyPayoutAccount } from "../marketplace/payout-account";
 import { bulkScreens } from "../marketplace/bulk-screens";
 import { decideRefund, listRefunds, refundEstimate, requestRefund } from "../marketplace/refunds";
 import { refundCheck } from "../marketplace/refund-check";
@@ -38,7 +39,7 @@ import { brandResults, governmentReport, hourlyPricing, screenHealth } from "../
 import { askOrkiva, askSupport, helpFor, listTickets, openTicket, replyTicket } from "../marketplace/assistant";
 import { contactRequestToTicket, getTicket, listContactRequests, supportAgents, updateContactRequest, updateTicket } from "../marketplace/support-desk";
 import {
-  adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, paymentReady, quoteFor,
+  adminOverview, bankDetailsFor, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, paymentReady, quoteFor,
   requestPayout, setListing, setScreenNames,
 } from "../marketplace/commerce";
 
@@ -309,7 +310,10 @@ router.post("/market/quote", handle(async (req, _res, session) => quoteFor(sessi
 router.post("/market/forecast", handle(async (req, _res, session) => forecastFor(session, body(req))));
 router.get("/market/bookings", handle(async (_req, _res, session) => ({ bookings: await listBookings(session) })));
 // paymentReady: false when no online payment provider is set up; the web then shows bank-transfer wording in place of Pay.
-router.get("/market/invoices", handle(async (_req, _res, session) => ({ invoices: await listInvoices(session), paymentReady: paymentReady() })));
+router.get("/market/invoices", handle(async (_req, _res, session) => {
+  const invoices = await listInvoices(session);
+  return { invoices, paymentReady: paymentReady(), bankDetails: bankDetailsFor(invoices) };
+}));
 router.post("/market/invoices/:id/pay", handleOnce(async (req, _res, session) => payInvoice(session, String(req.params.id))));
 router.post("/market/invoices/:id/mark-paid", handleOnce(async (req, _res, session) => markInvoicePaid(session, String(req.params.id), body(req))));
 // E-invoices: the UBL XML file, the ZATCA QR, sending to the tax authority, and the chain check.
@@ -394,6 +398,13 @@ router.get("/market/company-checks/:orgId/file", async (req, res) => {
 });
 router.get("/market/einvoice/chain/:country", handle(async (req, _res, session) => verifyChain(session, String(req.params.country))));
 router.get("/market/earnings", handle(async (_req, _res, session) => ownerEarnings(session)));
+// The owner's bank account for payouts: masked for the owner, in full only for finance, each look logged.
+router.get("/market/payout-account", handle(async (_req, _res, session) => myPayoutAccount(session)));
+router.put("/market/payout-account", handle(async (req, _res, session) => setMyPayoutAccount(session, body(req))));
+router.get("/market/payouts/:id/account", handle(async (req, res, session) => {
+  res.setHeader("Cache-Control", "no-store");
+  return payoutAccountFor(session, String(req.params.id));
+}));
 router.post("/market/payouts", handleOnce(async (req, _res, session) => requestPayout(session, body(req)), 201));
 router.post("/market/payouts/:id/decision", handleOnce(async (req, _res, session) => decidePayout(session, String(req.params.id), body(req))));
 router.get("/market/admin", handle(async (_req, _res, session) => adminOverview(session)));

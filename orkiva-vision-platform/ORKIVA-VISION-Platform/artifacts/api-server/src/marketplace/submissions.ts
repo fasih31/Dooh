@@ -16,7 +16,7 @@ import { validDailyHours, type DailyHours } from "../governance/token";
 import { readLiveLine, readMoment, type LiveLine, type MomentRule } from "../governance/moments";
 import { notifyAdWaiting, notifyCancelled, notifyDecision, notifyReviewExpired } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
-import { spaceOf } from "./spaces";
+import { canConfirmFinancial, spaceOf } from "./spaces";
 import { loadCounts, reachFor } from "./audience";
 import { PLACES, countryOr, currencyOf, utcOffsetMinutesOf, type Country } from "./countries";
 import { countrySettings } from "./country-registry";
@@ -27,7 +27,7 @@ import { createLinks, readLandingUrl, type ShortLink } from "./links";
 import { checkAd, bytesOfDataUrl, mediaFacts, refuseFileProblems, slotSecondsOf, targetOf, type AdCheckFinding, type MediaFacts } from "./brand-safety";
 import { arabicOf, matchesPlace } from "./place-names";
 import { applyWaivers, closeSignoff, enteredReview, fireDecision, ownerWaivers, setBookingSignoff, signoffForBrand, signoffForTeam, startSignoff, willWaitForSignoff, type Signoff } from "./workflows";
-import { audienceView, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Booking, type Listing, type Quote } from "./commerce";
+import { audienceView, bookingStart, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Booking, type Listing, type Quote } from "./commerce";
 
 /**
  * A brand sends an ad to the regulator in one step. ORKIVA checks it against
@@ -65,8 +65,17 @@ export type Submission = {
   price?: { subtotalAed: number; serviceFeeAed?: number; vatAed: number; totalAed: number; days: number; currency?: string; vatRate?: number };
   /** reviewer "orkiva": decided by ORKIVA Verification while government review was switched off. */
   decision?: { by: string; name: string; at: string; note: string; tid?: string; reviewer?: "orkiva" };
-  /** expired: nobody reviewed it in time, so the held screens were released. */
-  cancelled?: { by: string; name: string; at: string; expired?: boolean };
+  /**
+   * Who ended the ad and when. expired: nobody reviewed it in time, so the held screens were released.
+   * unpaid: its last day passed with the bill not paid. Ads cancelled before 2027 have no "who".
+   */
+  cancelled?: { by: string; name: string; at: string; expired?: boolean; who?: "brand" | "team" | "reviewer" | "system"; unpaid?: boolean };
+  /** The reviewer took the approved ad off the screens: when, why, and what happened to its bill. */
+  pulled?: {
+    at: string; name: string; reason: string; reviewer?: "orkiva";
+    bill: "none" | "cancelled" | "refund_requested" | "nothing_left";
+    refundRequestId?: string;
+  };
   /** The brand's website: each screen gets its own short link and QR code to it. Approved with the ad. */
   landingUrl?: string;
   /** Digital screens draw the screen's QR code in a corner of the ad. */
@@ -145,9 +154,11 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   }
   const renewing = [];
   for (const id of screens) { const screen = (await store.getScreen(id))!; if (oldPermitRuns(screen, now)) renewing.push(screen); }
-  const validFrom = new Date(clean(input.validFrom, 40) || now.toISOString());
+  const wantedFrom = new Date(clean(input.validFrom, 40) || now.toISOString());
   const validTo = new Date(clean(input.validTo, 40));
-  if (Number.isNaN(validFrom.getTime()) || Number.isNaN(validTo.getTime())) throw new GovernanceError(422, "WINDOW_INVALID", "Give the start and end dates");
+  if (Number.isNaN(wantedFrom.getTime()) || Number.isNaN(validTo.getTime())) throw new GovernanceError(422, "WINDOW_INVALID", "Give the start and end dates");
+  // Never in the past: a start from earlier today becomes now, and is priced from now.
+  const validFrom = await bookingStart(screens, wantedFrom, now);
   if (validTo <= validFrom || validTo <= now) throw new GovernanceError(422, "WINDOW_INVALID", "The end must be after the start and in the future");
   if (validTo.getTime() - validFrom.getTime() > MAX_DAYS * 86_400_000) throw new GovernanceError(422, "WINDOW_TOO_LONG", "An ad can run for at most one year per approval");
   // While a renewed permit waits for the reviewer, a screen can be booked only until its current permit ends.
@@ -385,13 +396,6 @@ function withShownSummary<T extends { check?: { summary: string } }>(data: T): T
 }
 
 /**
- * A brand cancels its own ad. While it waits for the regulator, the held slots
- * are released. Once approved, it can still be cancelled until it starts as
- * long as the invoice isn't paid: the approval is pulled so no screen plays it,
- * the slots are released and the invoice is cancelled. A paid ad is cancelled
- * and refunded by the ORKIVA team.
- */
-/**
  * "Book again": the same ad, on the same screens, on new dates. The file,
  * words, hours, moments, QR link and resized versions are reused, so nothing
  * is uploaded again. It is a new order: the content check runs again, the
@@ -403,6 +407,7 @@ export async function repeatAd(session: SessionClaims, id: string, input: Record
   if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only brands and agencies book ads");
   const found = await recordStore().get<Submission>("submission", clean(id, 40));
   if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That ad was not found");
+  if (found.data.pulled) throw new GovernanceError(409, "REPEAT_PULLED", "The reviewer took this ad off the screens. Change it and send it as a new ad.");
   if (found.status === "refused") throw new GovernanceError(409, "REPEAT_REFUSED", "This ad wasn't approved. Change it and send it as a new ad.");
   if (found.status === "waiting") throw new GovernanceError(409, "REPEAT_WAITING", "This ad is still waiting for review. Book it again once it's decided.");
   if (found.status === "changes") throw new GovernanceError(409, "REPEAT_CHANGES", "The reviewer asked for changes to this ad. Send the changes first.");
@@ -436,32 +441,42 @@ export async function repeatAd(session: SessionClaims, id: string, input: Record
   return { submission: record, leftOut: left.map((screenId) => ({ id: screenId, name: names.get(screenId)?.name ?? screenId, nameAr: names.get(screenId)?.nameAr ?? null })) };
 }
 
+/**
+ * A brand cancels its own ad. While it waits for the regulator, the held slots
+ * are released. Once approved, it can be cancelled on any date as long as the
+ * bill isn't paid, since an unpaid ad never plays: the approval is pulled, the
+ * slots are released and the bill is cancelled. The ORKIVA team's finance and
+ * administrators can do the same for an approved, unpaid ad. A paid ad is
+ * cancelled and refunded from Bills.
+ */
 export async function cancelSubmission(session: SessionClaims, id: string) {
   return withLock(`submission:${clean(id, 40)}`, () => cancelSubmissionNow(session, id));
 }
 
 async function cancelSubmissionNow(session: SessionClaims, id: string) {
-  if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the brand that sent an ad can cancel it");
+  const team = canConfirmFinancial(session);
+  if (!team && spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the brand that sent an ad can cancel it");
   const records = recordStore();
   const found = await records.get<Submission>("submission", clean(id, 40));
-  if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That ad was not found");
+  if (!found || (!team && found.organizationId !== session.organizationId)) throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That ad was not found");
   if (found.status === "cancelled") throw new GovernanceError(409, "ALREADY_CANCELLED", "This ad is already cancelled");
   if (found.status === "refused") throw new GovernanceError(409, "ALREADY_REFUSED", "This ad was refused, so nothing is booked or charged");
   const wasApproved = found.status === "approved";
-  let voided = false;
-  await voidInvoice(session, wasApproved ? found.data.invoiceId : undefined, () => {
-    if (wasApproved && Date.parse(found.data.validFrom) <= Date.now())
-      throw new GovernanceError(409, "ALREADY_STARTED", "This ad has already started. Ask for a refund of the days left from Bills.");
-    voided = wasApproved && Boolean(found.data.invoiceId);
-  });
+  if (team && !wasApproved) throw new GovernanceError(409, "STILL_IN_REVIEW", "This ad is still waiting for its decision, so the brand can cancel it");
+  // Refused when it was paid, whatever the date.
+  await voidInvoice(session, wasApproved ? found.data.invoiceId : undefined);
+  const voided = wasApproved && Boolean(found.data.invoiceId);
+  // Free of charge and with no bill, an ad that has started may be on screen: only unpaid bills can be dropped at any time.
+  if (wasApproved && !voided && Date.parse(found.data.validFrom) <= Date.now())
+    throw new GovernanceError(409, "ALREADY_STARTED", "This ad has already started. Ask the ORKIVA team from Help to stop it.");
   if (wasApproved && found.data.decision?.tid) {
-    try { await pullApproval(session, found.data.decision.tid, "Cancelled by the brand before it started"); }
+    try { await pullApproval(session, found.data.decision.tid, team ? "Cancelled by the ORKIVA team because it wasn't paid" : "Cancelled by the brand before it was paid"); }
     catch (error) { if ((error as { code?: string }).code !== "APPROVAL_NOT_ACTIVE") throw error; }
   }
   const lines = await cancelBooking(found.data.bookingId);
   if (wasApproved) await cancelInstalls(session, found.id);
   const at = new Date().toISOString();
-  const updated: StoredRecord<Submission> = { ...found, status: "cancelled", updatedAt: at, data: { ...found.data, cancelled: { by: session.sub, name: session.name, at } } };
+  const updated: StoredRecord<Submission> = { ...found, status: "cancelled", updatedAt: at, data: { ...found.data, cancelled: { by: session.sub, name: session.name, at, who: team ? "team" : "brand" } } };
   if (found.status === "signoff" && updated.data.signoff) {
     // Its sign-off steps close too, so nobody is asked to sign a cancelled ad.
     updated.data.signoff = { ...updated.data.signoff, state: "cancelled", endedAt: at };
@@ -490,7 +505,7 @@ export async function cancelPaidBeforeStart(session: SessionClaims, submissionId
     const lines = await cancelBooking(found.data.bookingId);
     await cancelInstalls(session, found.id);
     const at = new Date().toISOString();
-    const updated: StoredRecord<Submission> = { ...found, status: "cancelled", updatedAt: at, data: { ...found.data, cancelled: { by: session.sub, name: session.name, at } } };
+    const updated: StoredRecord<Submission> = { ...found, status: "cancelled", updatedAt: at, data: { ...found.data, cancelled: { by: session.sub, name: session.name, at, who: "team" } } };
     await records.put(updated);
     await logAction(session, "submission.cancelled", found.id, { wasApproved: true, refunded: true });
     await notifyCancelled(updated, lines, true, false);
@@ -710,7 +725,7 @@ export async function expireWaitingReviews(at = new Date()): Promise<{ expired: 
       if (!found || found.status !== "waiting" || !reviewOverdue(found, at)) return;
       const lines = await cancelBooking(found.data.bookingId);
       const when = at.toISOString();
-      const updated: StoredRecord<Submission> = { ...found, status: "cancelled", updatedAt: when, data: { ...found.data, cancelled: { by: "system-review-expiry", name: "Not reviewed in time", at: when, expired: true } } };
+      const updated: StoredRecord<Submission> = { ...found, status: "cancelled", updatedAt: when, data: { ...found.data, cancelled: { by: "system-review-expiry", name: "Not reviewed in time", at: when, expired: true, who: "system" } } };
       await records.put(updated);
       await logAction(REVIEW_SWEEP, "submission.review_expired", found.id, { waitedSince: found.data.reviewFrom ?? found.createdAt, screens: lines.length });
       await notifyReviewExpired(updated);

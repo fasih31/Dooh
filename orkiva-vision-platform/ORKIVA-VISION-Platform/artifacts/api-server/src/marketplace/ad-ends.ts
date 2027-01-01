@@ -1,0 +1,138 @@
+import type { SessionClaims } from "../auth/session";
+import { clean, logAction } from "../governance/service";
+import { governanceStore, type ApprovalRecord } from "../governance/store";
+import { logger } from "../lib/logger";
+import { isRegulatorSession, reviewerRoleName } from "./approval-authority";
+import { cancelBooking, endBookingEarly, type Invoice } from "./commerce";
+import { cancelInstalls } from "./installs";
+import { notifyNotPaidInTime, notifyPulled } from "./notify";
+import { openPulledRefund } from "./refunds";
+import { recordStore, type StoredRecord, withLock } from "./records";
+import type { Submission } from "./submissions";
+
+/**
+ * What happens to the money and the slots when an ad ends before its time, other than by the brand's
+ * own cancel (submissions.ts) or refund (refunds.ts):
+ *
+ * - the reviewer takes an approved ad off the screens: an unpaid bill is cancelled, a paid one gets a
+ *   refund request for the part that didn't play (the ORKIVA team decides it), the slots go back on sale
+ *   from that moment, and the brand and the screen owners are told why;
+ * - an approved ad is never paid and its last day passes: the bill is cancelled and the slots released.
+ */
+
+type Reviewer = { by: string; name: string; at: string; reason: string; team: boolean };
+
+/**
+ * Settles the booked ad behind an approval the reviewer just pulled. Safe to run again: each part is
+ * done once, and the hourly sweep finishes one that was cut short. Null when there's nothing to settle.
+ */
+export async function settleReviewerPull(session: SessionClaims, submissionId: string, reviewer: Reviewer): Promise<StoredRecord<Submission> | null> {
+  return withLock(`submission:${clean(submissionId, 40)}`, async () => {
+    const records = recordStore();
+    const found = await records.get<Submission>("submission", clean(submissionId, 40));
+    if (!found || found.status !== "approved") return null;
+    const invoiceId = found.data.invoiceId ?? (found.data.bookingId ? (await records.get<{ invoiceId?: string }>("booking", found.data.bookingId))?.data.invoiceId : undefined);
+    const bill = invoiceId ? await withLock(`invoice:${invoiceId}`, async () => {
+      const invoice = await records.get<Invoice>("invoice", invoiceId);
+      if (invoice?.status !== "due") return invoice;
+      const voided: StoredRecord<Invoice> = { ...invoice, status: "void", updatedAt: new Date().toISOString() };
+      await records.put(voided);
+      await logAction(session, "invoice.voided", invoice.id, { totalAed: invoice.data.totalAed, reason: "taken off by the reviewer" });
+      return voided;
+    }) : null;
+    const paid = bill?.status === "paid";
+    const refund = paid ? await openPulledRefund(session, bill.id, reviewer) : null;
+    const lines = await endBookingEarly(found.data.bookingId, { at: reviewer.at, reason: reviewer.reason }, paid);
+    const updated: StoredRecord<Submission> = {
+      ...found, status: "cancelled", updatedAt: new Date().toISOString(),
+      data: {
+        ...found.data,
+        cancelled: { by: reviewer.by, name: reviewer.name, at: reviewer.at, who: "reviewer" },
+        pulled: {
+          at: reviewer.at, name: reviewer.name, reason: reviewer.reason, ...(reviewer.team ? { reviewer: "orkiva" as const } : {}),
+          bill: !bill ? "none" : paid ? (refund ? "refund_requested" : "nothing_left") : "cancelled",
+          ...(refund ? { refundRequestId: refund.id } : {}),
+        },
+      },
+    };
+    await records.put(updated);
+    await logAction(session, "submission.pulled", found.id, { reason: reviewer.reason, bill: updated.data.pulled!.bill, refundRequestId: refund?.id ?? null });
+    await notifyPulled(updated, lines, refund ? { amount: refund.data.suggestedAed ?? 0, currency: refund.data.currency } : null);
+    return updated;
+  });
+}
+
+/** The reviewer's own act on an approval: who, when and why, from the pulled approval. */
+export function reviewerOf(session: SessionClaims, approval: ApprovalRecord): Reviewer {
+  return { by: session.sub, name: session.name, at: approval.pulledAt ?? new Date().toISOString(), reason: approval.pullReason ?? "", team: !isRegulatorSession(session) };
+}
+
+/**
+ * Whether the reviewer ended this approval. The brand cancelling, a refund, or the system cancelling an
+ * unpaid ad also pulls an approval, and none of those is the reviewer's act.
+ */
+export async function pulledByReviewer(approval: ApprovalRecord): Promise<boolean> {
+  if (approval.status !== "pulled") return false;
+  const ref = approval.claims.permitRef;
+  // A notice the reviewer approved directly has no booked ad behind it: only the reviewer can pull it.
+  if (!ref?.startsWith("sub-")) return true;
+  const ad = await recordStore().get<Submission>("submission", ref);
+  return !ad || Boolean(ad.data.pulled) || ad.status === "approved";
+}
+
+const DAY = 86_400_000;
+const SWEEP: SessionClaims = {
+  sub: "system-ad-ends", email: "ad-ends@orkiva.invalid", name: "ORKIVA", initials: "OR", role: "System", portal: "admin",
+  organizationId: "", organizationName: "ORKIVA", homePath: "/", activePerspectiveId: "system", profile: "Operator", perspectives: [], sessionId: "system", authTime: 0, issuedAt: 0, exp: 0,
+};
+
+/** Runs every hour: bills never paid by the ad's last day are cancelled and their slots released, and a pull that was cut short is finished. */
+export async function runAdEndSweep(at = new Date()): Promise<{ unpaid: number; pulled: number }> {
+  const records = recordStore();
+  const done = { unpaid: 0, pulled: 0 };
+  for (const bill of await records.list<Invoice>("invoice", { statuses: ["due"], limit: "all" })) {
+    if (Date.parse(bill.data.to) > at.getTime()) continue;
+    try { if (await endUnpaid(bill.id, bill.data.submissionId, at)) done.unpaid += 1; }
+    catch (error) { logger.warn({ event: "ads.unpaid_end_failed", err: error }, "An unpaid bill past its last day could not be cancelled"); }
+  }
+  const ads = new Set((await records.list<Submission>("submission", { statuses: ["approved"], limit: "all" })).map((row) => row.id));
+  for (const approval of ads.size ? await governanceStore().listApprovals() : []) {
+    const ref = approval.claims.permitRef;
+    if (approval.status !== "pulled" || !ref || !ads.has(ref)) continue;
+    try {
+      // The reviewer's name isn't on the approval, so their office's role stands in for it.
+      if (await settleReviewerPull(SWEEP, ref, { by: approval.pulledBy ?? "", name: reviewerRoleName(), at: approval.pulledAt ?? at.toISOString(), reason: approval.pullReason ?? "", team: false })) done.pulled += 1;
+    } catch (error) { logger.warn({ event: "ads.pull_settle_failed", err: error }, "An ad the reviewer took off could not be settled"); }
+  }
+  return done;
+}
+
+async function endUnpaid(invoiceId: string, submissionId: string | null, at: Date): Promise<boolean> {
+  const records = recordStore();
+  return withLock(`submission:${submissionId ?? invoiceId}`, async () => {
+    const voided = await withLock(`invoice:${invoiceId}`, async () => {
+      const invoice = await records.get<Invoice>("invoice", invoiceId);
+      // Paid at the last moment: nothing to end.
+      if (!invoice || invoice.status !== "due") return null;
+      const next: StoredRecord<Invoice> = { ...invoice, status: "void", updatedAt: at.toISOString() };
+      await records.put(next);
+      await logAction(SWEEP, "invoice.voided", invoice.id, { totalAed: invoice.data.totalAed, reason: "not paid by the ad's last day" });
+      return next;
+    });
+    if (!voided) return false;
+    const lines = await cancelBooking(voided.data.bookingId);
+    const ad = submissionId ? await records.get<Submission>("submission", submissionId) : null;
+    if (ad?.status === "approved") {
+      await cancelInstalls(SWEEP, ad.id);
+      const updated: StoredRecord<Submission> = {
+        ...ad, status: "cancelled", updatedAt: at.toISOString(),
+        data: { ...ad.data, cancelled: { by: SWEEP.sub, name: "ORKIVA", at: at.toISOString(), who: "system", unpaid: true } },
+      };
+      await records.put(updated);
+      await logAction(SWEEP, "submission.cancelled", ad.id, { automatic: true, reason: "not_paid_by_last_day" });
+      // A bill from long ago is tidied up quietly.
+      if (at.getTime() - Date.parse(voided.data.to) < 7 * DAY) await notifyNotPaidInTime(updated, lines);
+    }
+    return true;
+  });
+}

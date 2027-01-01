@@ -1,0 +1,86 @@
+import { useState, type FormEvent } from 'react';
+import { getPayoutAccount, payoutAccountFor, savePayoutAccount, when, type FullPayoutAccount } from '@/lib/market-client';
+import { card, field, label, primary, Problem, quiet, useLoad } from '@/pages/market';
+import { t, tf } from '@/lib/site-lang';
+
+const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : t('Something went wrong'));
+
+/** Loads the owner's payout account once, for the card and for the payout button beside it. */
+export const usePayoutAccount = () => useLoad(() => getPayoutAccount());
+
+/** An owner's bank account for payouts: shown with most of the IBAN hidden, and changed only by typing it again in full. */
+export function PayoutAccountCard({ account }: { account: ReturnType<typeof usePayoutAccount> }) {
+  const view = account.data;
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ accountName: '', bankName: '', iban: '' });
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [saved, setSaved] = useState(false);
+  if (!view) return account.error ? <Problem text={account.error} onRetry={account.refresh} /> : null;
+  const open = editing || !view.account;
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true); setProblem(''); setSaved(false);
+    try {
+      await savePayoutAccount(form);
+      // The full number leaves the page as soon as it is stored.
+      setForm({ accountName: '', bankName: '', iban: '' });
+      setEditing(false); setSaved(true);
+      await account.refresh();
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+  const input = (key: keyof typeof form, name: string, extra: { placeholder?: string; hint?: string; ltr?: boolean } = {}) => <label className="block">
+    <span className={label}>{name}</span>
+    <input className={field} value={form[key]} onChange={(e) => setForm((all) => ({ ...all, [key]: e.target.value }))} placeholder={extra.placeholder} maxLength={120} autoComplete="off" spellCheck={false} {...(extra.ltr ? { dir: 'ltr' as const } : {})} data-testid={`input-payout-${key}`} />
+    {extra.hint && <span className="mt-1 block text-[13px] text-muted-foreground">{extra.hint}</span>}
+  </label>;
+  return <div className={card} data-testid="payout-account">
+    <b className="text-[14px]">{t('Your bank account for payouts')}</b>
+    {!view.ready ? <p className="mt-1 text-[14px] text-muted-foreground" data-testid="payout-account-not-ready">{t("Payouts can't be set up yet. ORKIVA has to finish setting up how bank accounts are kept safe.")}</p> : <>
+      {view.account && !editing && <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 text-[14px]">
+          <div className="break-words font-medium">{view.account.accountName}</div>
+          <div className="text-muted-foreground">{view.account.bankName} · <bdi dir="ltr" data-testid="payout-iban-masked">{view.account.iban}</bdi></div>
+          <div className="text-[13px] text-muted-foreground">{tf('Saved by {name}, {when}', { name: view.account.updatedBy, when: when(view.account.updatedAt) })}</div>
+        </div>
+        <button type="button" className={`${quiet} min-h-[44px]`} onClick={() => { setEditing(true); setSaved(false); }} data-testid="button-change-payout-account">{t('Change account')}</button>
+      </div>}
+      {saved && !editing && <p className="mt-2 text-[14px] text-emerald-700 dark:text-emerald-400" role="status">{t('Saved. Your payouts go to this account.')}</p>}
+      {open && <form className="mt-2 space-y-3" onSubmit={(event) => void save(event)}>
+        <p className="text-[14px] text-muted-foreground">{t('ORKIVA sends your payouts here. It is stored encrypted, and only the ORKIVA finance team can open it in full.')}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {input('accountName', t('Account name'), { placeholder: t('As it is at the bank') })}
+          {input('bankName', t('Bank'))}
+        </div>
+        {input('iban', 'IBAN', { placeholder: 'AE00 0000 0000 0000 0000 000', hint: t('It is on your bank statement and in your banking app.'), ltr: true })}
+        <Problem text={problem} />
+        <div className="flex flex-wrap gap-2">
+          <button className={`${primary} min-h-[44px]`} disabled={busy || !form.accountName.trim() || !form.bankName.trim() || form.iban.trim().length < 10} data-testid="button-save-payout-account">{busy ? t('Saving…') : t('Save account')}</button>
+          {view.account && <button type="button" className={`${quiet} min-h-[44px]`} disabled={busy} onClick={() => { setEditing(false); setProblem(''); setForm({ accountName: '', bankName: '', iban: '' }); }}>{t('Cancel')}</button>}
+        </div>
+      </form>}
+    </>}
+  </div>;
+}
+
+/** Finance: the full bank account behind one payout, opened on a press. Each look is written to the activity log. */
+export function PayoutBankDetails({ payoutId, changed }: { payoutId: string; changed?: boolean }) {
+  const [full, setFull] = useState<FullPayoutAccount | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const show = async () => {
+    setBusy(true); setProblem('');
+    try { setFull(await payoutAccountFor(payoutId)); } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  };
+  return <div className="mt-3 text-[14px]" data-testid={`payout-bank-${payoutId}`}>
+    {(changed || full?.changedSinceAsked) && <p className="mb-2 rounded-lg bg-amber-500/10 px-3 py-2 text-amber-700 dark:text-amber-400" data-testid={`payout-bank-changed-${payoutId}`}>{t('The bank account was changed after this payout was asked for. Check with the owner by phone before you send it.')}</p>}
+    {full ? <dl className="rounded-lg border border-border px-3 py-2">
+      <div className="flex flex-wrap justify-between gap-x-3"><dt className="text-muted-foreground">{t('Account name')}</dt><dd className="break-words font-medium">{full.accountName}</dd></div>
+      <div className="flex flex-wrap justify-between gap-x-3"><dt className="text-muted-foreground">{t('Bank')}</dt><dd className="break-words font-medium">{full.bankName}</dd></div>
+      <div className="flex flex-wrap justify-between gap-x-3"><dt className="text-muted-foreground">IBAN</dt><dd className="select-all break-all font-medium"><bdi dir="ltr">{full.iban}</bdi></dd></div>
+      <button type="button" className={`${quiet} mt-2 min-h-[44px]`} onClick={() => setFull(null)}>{t('Hide')}</button>
+    </dl> : <button type="button" className={`${quiet} min-h-[44px]`} disabled={busy} onClick={() => void show()} data-testid={`button-payout-bank-${payoutId}`}>{busy ? t('Opening…') : t('Show bank account')}</button>}
+    {!full && <span className="ms-2 text-[13px] text-muted-foreground">{t('Each look is logged.')}</span>}
+    <Problem text={problem} />
+  </div>;
+}

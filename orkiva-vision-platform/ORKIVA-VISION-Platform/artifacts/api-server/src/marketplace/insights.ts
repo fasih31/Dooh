@@ -9,6 +9,7 @@ import { governanceStore, type ApprovalRecord, type PlayTotal, type ScreenRecord
 import { GovernanceError, ONLINE_WINDOW_MS, permitStatus, uaeToday } from "../governance/service";
 import { listAlerts } from "./alerts";
 import { spaceOf } from "./spaces";
+import { reviewerName } from "./approval-authority";
 import { loadCounts, reachFor, viewsFromPlays } from "./audience";
 import { recordStore } from "./records";
 import { detailsOf, isPrinted, splitOf, type Invoice, type Listing } from "./commerce";
@@ -16,10 +17,13 @@ import { listInstalls } from "./installs";
 import { cpmOf } from "./audience";
 import type { InventoryScreen } from "../ai/types";
 import { commissionSettings } from "./commission";
+import { creditedOf } from "./credit-notes";
 import { PROFILES, weekendDays } from "./footfall";
 import { gramsPerThousand, gridFactor, powerOf } from "./carbon";
 import { COUNTRIES, countryOr, type Country } from "./countries";
 import { regulatorCountries } from "./regulators";
+import { pulledByReviewer } from "./ad-ends";
+import type { Submission } from "./submissions";
 import { priceHint, trackRecords, type PriceHint } from "./learning";
 
 /**
@@ -126,11 +130,14 @@ export async function governmentReport(session: SessionClaims, input: Record<str
     } else r.permits[status] += 1;
   }
   const inPeriod = (at: string | null) => Boolean(at && at >= range.from && at <= range.to);
+  // Only what the reviewer took off counts as pulled: a brand cancelling, or a refund, ends an approval too.
+  const pulled = new Set<string>();
+  for (const approval of approvals) if (approval.status === "pulled" && inPeriod(approval.pulledAt) && await pulledByReviewer(approval)) pulled.add(approval.tid);
   for (const approval of approvals) {
     const areas = new Set(approval.claims.screens.map((id) => areaOf.get(id)).filter((area): area is string => Boolean(area)));
     for (const area of areas) {
       if (inPeriod(approval.issuedAt)) row(area).approvalsIssued += 1;
-      if (approval.status === "pulled" && inPeriod(approval.pulledAt)) row(area).approvalsPulled += 1;
+      if (pulled.has(approval.tid)) row(area).approvalsPulled += 1;
     }
   }
   for (const total of totals) {
@@ -154,7 +161,7 @@ export async function governmentReport(session: SessionClaims, input: Record<str
     permitsUnchecked: sum((r) => r.permits.unchecked), permitsRefused: sum((r) => r.permits.refused),
     // One approval can cover several areas, so the totals count each approval once.
     approvalsIssued: approvals.filter((a) => inPeriod(a.issuedAt)).length,
-    approvalsPulled: approvals.filter((a) => a.status === "pulled" && inPeriod(a.pulledAt)).length,
+    approvalsPulled: pulled.size,
     plays: sum((r) => r.plays), violations: sum((r) => r.violations), playHours: Math.round(sum((r) => r.playHours) * 10) / 10, alerts: sum((r) => r.alerts),
   };
   const fee = Number(process.env["ORKIVA_APPROVAL_FEE_AED"]);
@@ -164,11 +171,13 @@ export async function governmentReport(session: SessionClaims, input: Record<str
   const revenue = countries.map((country) => {
     const mine = invoiceRows.filter((row) => countryOr(row.data.country) === country);
     const paid = mine.filter((row) => row.status === "paid" && inPeriod(paidAt(row)));
+    // After refunds: money that went back to a brand earned nobody anything.
     const split = paid.map(splitOf);
     const add = (pick: (row: ReturnType<typeof splitOf>) => number) => Math.round(split.reduce((t, r) => t + pick(r), 0) * 100) / 100;
     return {
       country, countryName: COUNTRIES[country].name, currency: COUNTRIES[country].currency,
-      bookingsPaid: paid.length,
+      bookingsPaid: split.filter((row) => !row.fullyRefunded).length,
+      refundedAed: Math.round(paid.reduce((t, row) => t + creditedOf(row.data), 0) * 100) / 100,
       screenTimeAed: add((r) => r.screenTimeAed), toOwnersAed: add((r) => r.ownersAed), platformFeesAed: add((r) => r.platformFeesAed),
       governmentAed: add((r) => r.governmentAed), vatAed: add((r) => r.vatAed),
       dueAed: Math.round(mine.filter((row) => row.status === "due").reduce((t, row) => t + row.data.totalAed, 0) * 100) / 100,
@@ -213,6 +222,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   // Approved ads whose bill is still to pay don't play yet: they are shown as waiting for payment, not as running.
   const unpaid = new Set((await recordStore().list<Invoice>("invoice", { organizationId: session.organizationId, statuses: ["due"], limit: 500 }))
     .map((row) => row.data.submissionId).filter((id): id is string => Boolean(id)));
+  const sent = new Map((await recordStore().list<Submission>("submission", { organizationId: session.organizationId, limit: "all" })).map((row) => [row.id, row]));
   // People who saw each play: the screen's audience while the spot shows. An estimate, said so on the page.
   const viewsOf = async (screenId: string, plays: number, durationMs: number) => {
     const screen = screenName.get(screenId);
@@ -240,8 +250,11 @@ export async function brandResults(session: SessionClaims, input: Record<string,
     const perScreen = (await Promise.all(played.map(async (total) => ({ screenId: total.screenId, name: screenName.get(total.screenId)?.name ?? total.screenId, area: screenName.get(total.screenId)?.area ?? "", nameAr: screenName.get(total.screenId)?.nameAr ?? null, plays: total.plays, hours: hours(total.durationMs), views: await viewsOf(total.screenId, total.plays, total.durationMs) }))))
       .sort((a, b) => b.plays - a.plays);
     const now = Date.now();
-    const state = ad.status === "pulled" ? "pulled" : Date.parse(ad.claims.validTo) <= now ? "finished" : Date.parse(ad.claims.validFrom) > now ? "scheduled" : "running";
-    const awaitingPayment = state !== "pulled" && state !== "finished" && Boolean(ad.claims.permitRef && unpaid.has(ad.claims.permitRef));
+    // "pulled" is the reviewer's act alone; the brand's own cancel or a refund reads as cancelled.
+    const submission = ad.claims.permitRef ? sent.get(ad.claims.permitRef) : undefined;
+    const ended = ad.status === "pulled" ? (submission?.status === "cancelled" && !submission.data.pulled ? "cancelled" : "pulled") : null;
+    const state = ended ?? (Date.parse(ad.claims.validTo) <= now ? "finished" : Date.parse(ad.claims.validFrom) > now ? "scheduled" : "running");
+    const awaitingPayment = !ended && state !== "finished" && Boolean(ad.claims.permitRef && unpaid.has(ad.claims.permitRef));
     const ownJobs = jobs.filter((job) => job.data.submissionId === ad.claims.permitRef && job.status !== "cancelled");
     const posters = ownJobs.length ? { boards: ownJobs.length, up: ownJobs.filter((job) => job.status === "up").length, daysOnDisplay: ownJobs.reduce((sum, job) => sum + job.daysOnDisplay, 0) } : null;
     return {
@@ -251,7 +264,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
       views: perScreen.reduce((sum, row) => sum + row.views, 0),
       hours: hours(played.reduce((sum, total) => sum + total.durationMs, 0)),
       lastPlayedAt: played.map((total) => total.lastPlayedAt).sort().at(-1) ?? null,
-      pullReason: ad.pullReason, topScreens: perScreen.slice(0, 5), posters,
+      pullReason: ended === "pulled" ? ad.pullReason : null, topScreens: perScreen.slice(0, 5), posters,
       shareOfScreenTime: shareOf(played, everyone, ad.claims.screens),
       carbon: carbonFor(played, perScreen.reduce((sum, row) => sum + row.views, 0)),
     };
@@ -263,7 +276,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const silent = byAd.filter((ad) => isRunning(ad) && ad.plays === 0 && (!ad.posters || ad.posters.boards < ad.screensBooked));
   if (silent.length) tips.push(`${silent.length} running ${plural(silent.length, "ad has", "ads have")} no plays yet. The screens may be offline; we can check with the owners.`);
   const pulled = byAd.filter((ad) => ad.state === "pulled");
-  if (pulled.length) tips.push(`${pulled.length} ${plural(pulled.length, "ad was", "ads were")} pulled by the regulator. ${plural(pulled.length, "The reason is listed under the ad.", "Their reasons are listed under each ad.")}`);
+  if (pulled.length) tips.push(`${pulled.length} ${plural(pulled.length, "ad was", "ads were")} taken off the screens by ${reviewerName()}. ${plural(pulled.length, "The reason is listed under the ad.", "Their reasons are listed under each ad.")}`);
   const best = byAd.find((ad) => ad.topScreens.length);
   if (best?.topScreens[0]) tips.push(`${best.topScreens[0].name} played "${best.title}" the most. Similar screens nearby may be worth adding.`);
   const running = byAd.filter(isRunning).length;
