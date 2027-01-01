@@ -437,7 +437,9 @@ async function waiting({ session, lang, say }: Asked): Promise<DataAnswer> {
 async function decided({ session, lang, say, text }: Asked): Promise<DataAnswer> {
   const span = spanOf(text) ?? { from: new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10), en: "in the last 30 days", ar: "في آخر 30 يوماً" };
   const approvedAsked = /approv|موافق/.test(text) && !/refus|reject|declin|رفض|مرفوض/.test(text);
-  const rows = (await listSubmissions(session, [approvedAsked ? "approved" : "refused"])).filter((row) => inSpan(row.data.decision?.at ?? row.updatedAt, span.from)).sort((a, b) => (b.data.decision?.at ?? "").localeCompare(a.data.decision?.at ?? ""));
+  const rows = (await listSubmissions(session, approvedAsked ? ["approved", "cancelled"] : ["refused"]))
+    // An approved ad that was later cancelled or taken off was still approved that day.
+    .filter((row) => row.status !== "cancelled" || row.data.decision?.tid).filter((row) => inSpan(row.data.decision?.at ?? row.updatedAt, span.from)).sort((a, b) => (b.data.decision?.at ?? "").localeCompare(a.data.decision?.at ?? ""));
   if (!rows.length) return plain(approvedAsked ? say(`No ads were approved ${span.en}.`, `لم تتم الموافقة على أي إعلان ${span.ar}.`) : say(`No ads were refused ${span.en}.`, `لم يُرفض أي إعلان ${span.ar}.`), "queue");
   const names = rows.slice(0, 4).map((row) => `${row.data.title} (${row.data.submittedBy.organization}${say(", ", "، ")}${day(row.data.decision?.at ?? row.updatedAt, lang)})${!approvedAsked && row.data.decision?.note ? `: ${row.data.decision.note}` : ""}`);
   const count = rows.length;
