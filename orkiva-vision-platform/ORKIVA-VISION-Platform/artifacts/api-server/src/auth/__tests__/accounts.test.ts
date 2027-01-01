@@ -661,6 +661,41 @@ test("the outbox forgets sent emails after a week", async () => {
 });
 
 
+test("with email off, forgot password says nothing was sent, the same for every address, and makes no link", async () => {
+  process.env["ORKIVA_HUMAN_CHECK_BITS"] = "10";
+  const express = (await import("express")).default;
+  const { default: accountsRouter } = await import("../../routes/accounts");
+  const { issueChallenge } = await import("../../security/human-check");
+  const { solve } = await import("../../../../orkiva-vision/src/lib/human-check-solver");
+  await signUp("has.account@example.com", "advertiser", "Known Coffee");
+  const app = express().use(express.json()).use(accountsRouter);
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const ask = async (email: string) => {
+    const challenge = issueChallenge("forgot");
+    const response = await fetch(`${base}/auth/password/forgot`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, humanCheck: { token: challenge.token, nonce: solve(challenge.salt, challenge.bits) } }) });
+    return { status: response.status, body: await response.json() };
+  };
+  const realEnv = process.env["NODE_ENV"];
+  try {
+    clearMemoryOutboxForTests();
+    useTestTransport(null);
+    process.env["NODE_ENV"] = "production";
+    const known = await ask("has.account@example.com");
+    const unknown = await ask("nobody.here@example.com");
+    assert.equal(known.status, 202);
+    assert.deepEqual(known, unknown, "the answer never tells whether an account exists");
+    assert.match(known.body.message, /no email was sent/);
+    assert.equal(memoryOutboxForTests().length, 0);
+    assert.deepEqual((await (await fetch(`${base}/auth/options`)).json()).email, { configured: false });
+    useTestTransport(async () => undefined);
+    const on = await ask("has.account@example.com");
+    assert.match(on.body.message, /Check your inbox/);
+    assert.equal(memoryOutboxForTests().filter((m) => m.to === "has.account@example.com").length, 1);
+  } finally { process.env["NODE_ENV"] = realEnv; useTestTransport(async () => undefined); server.close(); }
+});
+
 test("same role in two organizations uses distinct perspective IDs and switches to the selected tenant", () => {
   const a = perspectiveFor({portal:"advertiser", role:"Campaign Manager", organizationId:"synthetic-a", organizationName:"A"});
   const b = perspectiveFor({portal:"advertiser", role:"Campaign Manager", organizationId:"synthetic-b", organizationName:"B"});
