@@ -3,6 +3,15 @@
 What changed for the people who use ORKIVA VISION, newest first. Dates are the day the change was
 added to the code. The [user manuals](docs/manuals/README.md) explain how to use each part.
 
+## 2 January 2027
+
+- Publishing an ad in the demo now works from start to end: the sample screen owner can get a player key without a password, and one approved, paid ad is always playing on the Marina Walk screen.
+- **Play on this device** opens the player with the screen's key already in it, from a new screen or a new key.
+- The screen player says why nothing is playing: the next ad's start, an ad that waits for payment, a paused ad, or nothing booked.
+- Book screens is shorter. Daily hours and moments share one optional section, the view estimate shows its working only when asked, and the ad step has a clear button and shows the picture you picked. The demo also offers a sample ad.
+- Choosing a role on the website's demo page opens the demo in that role, without asking again.
+- The sign-up page says so when email isn't switched on, instead of promising a confirmation link.
+
 ## 25 December 2026
 
 - Sample screens are marked Sample on the home page, the marketplace, Book screens and the map, in English and Arabic. They are counted as sample screens, not as open for booking, and no longer say their permit was checked.
