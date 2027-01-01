@@ -3,7 +3,7 @@ import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import type { Invoice } from "./commerce";
 import { COUNTRIES, countryOr } from "./countries";
-import { stampInvoice, type CreditFor, type EInvoiceStamp, type InvoiceForXml } from "./einvoice";
+import { shownStamp, stampInvoice, type CreditFor, type EInvoiceStamp, type InvoiceForXml } from "./einvoice";
 import { notifyCreditNote } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { canConfirmFinancial, spaceOf } from "./spaces";
@@ -55,7 +55,8 @@ export async function issueCreditNote(session: SessionClaims, invoiceIdInput: st
       const paused = invoice.data.paused?.[screenId];
       const line = invoice.data.lines.find((row) => row.screenId === screenId);
       if (!paused || !line) throw new GovernanceError(404, "SCREEN_NOT_PAUSED", "That screen wasn't paused on this invoice");
-      if (paused.refunded || (invoice.data.credits ?? []).some((row) => row.screenId === screenId)) throw new GovernanceError(409, "ALREADY_CREDITED", "A credit note was already issued for that screen");
+      if (paused.refundRequestId && !paused.kept && !paused.refunded) throw new GovernanceError(409, "REFUND_OPEN", "These days are already part of a refund request. Decide it under Refund requests.");
+      if (paused.refunded || paused.kept || (invoice.data.credits ?? []).some((row) => row.screenId === screenId)) throw new GovernanceError(409, "ALREADY_CREDITED", "A credit note was already issued for that screen");
       gross = paused.refundAed;
       reason ||= `${line.screenName} paused on ${paused.at.slice(0, 10)}: ${paused.unusedDays} unused ${paused.unusedDays === 1 ? "day" : "days"}`;
       itemName = `Unused days on ${line.screenName}, ${line.area}`;
@@ -94,12 +95,15 @@ export async function issueCreditNote(session: SessionClaims, invoiceIdInput: st
   });
   await logAction(session, "credit-note.issued", note.id, { invoiceId, number: note.data.einvoice?.number, totalAed: note.data.totalAed, screenId: screenId || undefined });
   await notifyCreditNote(note.organizationId, note.data.einvoice!.number, note.data.credit.invoiceNumber, note.data.totalAed, note.data.credit.reason, note.data.currency);
-  return note;
+  return asShown(note);
 }
+
+/** As people may see it: see shownStamp in einvoice.ts. */
+const asShown = (note: StoredRecord<CreditNote>): StoredRecord<CreditNote> => ({ ...note, data: { ...note.data, einvoice: shownStamp(note.data.einvoice) } });
 
 /** Brands see their own credit notes; the ORKIVA team sees all of them. */
 export async function listCreditNotes(session: SessionClaims) {
   const space = spaceOf(session);
   if (space !== "brands" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Credit notes are for brands and the ORKIVA team");
-  return recordStore().list<CreditNote>("credit_note", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 });
+  return (await recordStore().list<CreditNote>("credit_note", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 })).map(asShown);
 }

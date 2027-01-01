@@ -26,7 +26,7 @@ import { SendChanges } from '@/components/send-changes';
 
 const day = (iso: string) => fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB');
 const verdictText = { clear: 'Looks fine', needs_changes: 'Needs changes', likely_refused: 'Likely to be refused' } as const;
-const playText: Record<AdResult['state'], string> = { running: 'Playing now', scheduled: 'Starts soon', finished: 'Finished', pulled: 'Taken off the screens' };
+const playText: Record<AdResult['state'], string> = { running: 'Playing now', scheduled: 'Starts soon', finished: 'Finished', pulled: 'Taken off the screens', cancelled: 'Cancelled' };
 
 /** A translated sentence with a link inside it: the sentence marks the link's place with {link}. */
 const LINK = { link: '{link}' };
@@ -61,6 +61,9 @@ function useAds() {
 function reviewWords(status: string) {
   return status === 'approved' ? t('Approved') : status === 'refused' ? t('Refused') : status === 'changes' ? t('Changes asked') : status === 'cancelled' ? t('Cancelled') : status === 'signoff' ? t("Waiting for your team's sign-off") : t('Waiting for approval');
 }
+
+/** The ad's state in words. One the reviewer took off, or that was never paid, says so instead of a bare "Cancelled". */
+const adWords = (s: Stored<Submission>) => (s.data.pulled ? t('Taken off by the reviewer') : s.status === 'cancelled' && s.data.cancelled?.unpaid ? t('Cancelled, not paid in time') : reviewWords(s.status));
 
 /** Waiting on the regulator, or on the brand's own sign-off first. */
 const inReview = (ad: Ad) => ad.submission.status === 'waiting' || ad.submission.status === 'signoff';
@@ -105,10 +108,10 @@ function AdRow({ ad }: { ad: Ad }) {
     <span className="min-w-0 sm:flex-1"><span className="block break-words text-[15px] font-medium">{s.data.title}</span>
       <span className="text-muted-foreground">{`${day(s.data.validFrom)} – ${day(s.data.validTo)}`} · {s.data.screens.length === 1 ? t('1 screen') : tf('{n} screens', { n: s.data.screens.length })}{s.data.price ? ` · ${aed(s.data.price.totalAed, s.data.price.currency)}` : ''}</span></span>
     <span className="flex flex-wrap gap-1.5 sm:justify-end">
-      <Pill tone={s.status === 'approved' ? 'good' : s.status === 'refused' ? 'bad' : s.status === 'cancelled' ? 'plain' : 'wait'}>{reviewWords(s.status)}</Pill>
+      <Pill tone={s.status === 'approved' ? 'good' : s.status === 'refused' || s.data.pulled ? 'bad' : s.status === 'cancelled' ? 'plain' : 'wait'}>{adWords(s)}</Pill>
       {s.status === 'cancelled' && (s.data.signoff?.state === 'declined' || s.data.signoff?.state === 'expired') && <Pill tone="bad">{t(s.data.signoff.state === 'declined' ? 'Not signed off' : 'Sign-off ran out of time')}</Pill>}
       {payWords(ad.invoice)}
-      {ad.result && !unpaid(ad) && <Pill tone={ad.result.state === 'pulled' ? 'bad' : ad.result.state === 'running' ? 'good' : 'plain'}>{t(playText[ad.result.state])}</Pill>}
+      {ad.result && s.status === 'approved' && !unpaid(ad) && <Pill tone={ad.result.state === 'pulled' ? 'bad' : ad.result.state === 'running' ? 'good' : 'plain'}>{t(playText[ad.result.state])}</Pill>}
     </span>
   </Link>;
 }
@@ -146,9 +149,10 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
   const steps: Array<{ name: string; state: ReactNode; detail: ReactNode }> = [
     { name: t('Content check'), state: t(verdictText[s.data.check.verdict]), detail: s.status === 'approved' && s.data.check.verdict !== 'clear' ? <><span>{s.data.check.summary}</span> <span>{t('The reviewer approved it after reading this.')}</span></> : s.data.check.summary },
     ...(s.data.signoff ? [{ name: t("Your team's sign-off"), state: s.data.signoff.state === 'waiting' ? t("Waiting for your team's sign-off") : s.data.signoff.state === 'cleared' ? t('Signed off') : t(gateWords[s.data.signoff.state === 'declined' ? 'declined' : s.data.signoff.state === 'expired' ? 'expired' : 'cancelled']), detail: <SignoffSteps signoff={s.data.signoff} /> }] : []),
-    { name: t('Approval'), state: s.status === 'signoff' ? t('After your sign-off') : reviewWords(s.status), detail: s.status === 'signoff' ? t('Reviewers and screen owners see it once your team signs it off.') : s.data.decision ? <>{s.data.decision.name}, {when(s.data.decision.at)}{s.data.decision.note ? <>: <bdi>{s.data.decision.note}</bdi></> : null}</> : tf('Sent {when}', { when: when(s.createdAt) }) },
+    { name: t('Approval'), state: s.status === 'signoff' ? t('After your sign-off') : adWords(s), detail: s.status === 'signoff' ? t('Reviewers and screen owners see it once your team signs it off.') : s.data.decision ? <>{s.data.decision.name}, {when(s.data.decision.at)}{s.data.decision.note ? <>: <bdi>{s.data.decision.note}</bdi></> : null}</> : tf('Sent {when}', { when: when(s.createdAt) }) },
     { name: t('Booking'), state: ad.booking ? (ad.booking.status === 'held' ? t('Slots held') : ad.booking.status === 'confirmed' ? t('Booked') : t('Released')) : t('None'), detail: ad.booking ? ad.booking.data.lines.map((l) => `${placeName(l.screenName, l.screenNameAr)} (${placeName(l.area, l.areaAr)}): ${daysWords(l.days)} × ${aed(l.dailyAed, ad.booking!.data.currency)}${ad.booking!.data.dayShare < 1 ? `, ${tf('{n}% of each day', { n: Math.round(ad.booking!.data.dayShare * 100) })}` : ''} = ${aed(l.amountAed, ad.booking!.data.currency)}`).join('; ') + ` (${t('screen price, before fee and VAT')})` : t('Slots are held when you send the ad.') },
-    ...(s.status === 'cancelled' && s.data.cancelled ? [{ name: t('Cancelled'), state: t('Yes'), detail: `${s.data.cancelled.name}, ${when(s.data.cancelled.at)}` }] : []),
+    ...(s.data.pulled ? [{ name: t('Taken off the screens'), state: t('By the reviewer'), detail: <>{s.data.pulled.name}, {when(s.data.pulled.at)}: <bdi>{s.data.pulled.reason}</bdi></> }] : []),
+    ...(s.status === 'cancelled' && s.data.cancelled && !s.data.pulled ? [{ name: t('Cancelled'), state: t('Yes'), detail: `${s.data.cancelled.name}, ${when(s.data.cancelled.at)}` }] : []),
     { name: t('Invoice'), state: ad.invoice ? (ad.invoice.status === 'void' ? t('Cancelled') : ad.invoice.status === 'paid' ? t('Paid') : ad.invoice.overdue ? t('Overdue') : t('To pay')) : s.status === 'refused' || s.status === 'cancelled' ? t('None') : t('Not yet'), detail: ad.invoice ? <>{tf('{amount} in total, with fee and VAT', { amount: aed(ad.invoice.data.totalAed, ad.invoice.data.currency) })} · {ad.invoice.status === 'paid' ? t('paid') : tf('due {date}', { date: day(ad.invoice.data.dueOn) })} · <Link href={`/billing#invoice-${ad.invoice.id}`} className="font-semibold text-primary">{t('Open the bill')}</Link></> : s.status === 'refused' || s.status === 'cancelled' ? t('No invoice, so nothing to pay.') : t('An invoice is made once the ad is approved.') },
     { name: t('Plays'), state: unpaid(ad) ? t('Starts once paid') : ad.result ? t(playText[ad.result.state]) : s.status === 'approved' ? t('No plays yet') : t('Not playing'), detail: unpaid(ad) ? t('Nothing has played yet. Plays start once the bill is paid.') : ad.result && !ad.result.plays && !ad.result.lastPlayedAt ? t('Nothing has played yet.') : ad.result ? [
       ad.result.plays === 1 ? t('1 play') : tf('{n} plays', { n: ad.result.plays.toLocaleString() }),
@@ -171,6 +175,13 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
       <p className="text-[14px]"><b>{t('Approved. Pay to start it.')}</b> <span className="text-muted-foreground">{tf('It plays only once paid, so pay by {date}.', { date: day(ad.invoice.data.dueOn) })}</span></p>
       <Link href={`/billing#invoice-${ad.invoice.id}`} className={`${primary} w-full justify-center sm:w-auto`} data-testid="button-pay-ad">{tf('Pay {amount}', { amount: aed(ad.invoice.data.totalAed, ad.invoice.data.currency) })}</Link>
     </div>}
+    {s.data.pulled && <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-[14px]" data-testid="ad-pulled">
+      <p><b>{t('The reviewer took this ad off the screens.')}</b> <span className="text-muted-foreground">{t('The reviewer said:')} <bdi>{s.data.pulled.reason}</bdi></span></p>
+      <p className="mt-1 text-muted-foreground">{s.data.pulled.bill === 'cancelled' ? t('Its bill is cancelled. You pay nothing.')
+        : s.data.pulled.bill === 'refund_requested' ? <>{t("You already paid, so we asked the ORKIVA team to refund the days that didn't play.")} <Link href={`/billing#invoice-${ad.invoice?.id ?? ''}`} className="font-semibold text-primary">{t('See the refund in Bills')}</Link></>
+          : s.data.pulled.bill === 'nothing_left' ? <>{t('No whole day was left to play, so no refund was asked for.')} <Link href={`/billing#invoice-${ad.invoice?.id ?? ''}`} className="font-semibold text-primary">{t("Ask for one from Bills if that's wrong")}</Link></>
+            : t("You haven't been charged.")}</p>
+    </div>}
     {s.status === 'changes' && <SendChanges key={s.updatedAt} ad={s} onDone={refresh} />}
     {s.status === 'refused' && !s.data.fixedBy && <div className="flex flex-col gap-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="ad-next-fix">
       <p className="text-[14px]"><b>{t('Refused. Fix it and send it again.')}</b>{s.data.decision?.note ? <span className="text-muted-foreground"> {t('The reviewer said:')} <bdi>{s.data.decision.note}</bdi></span> : null}</p>
@@ -184,7 +195,7 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
       ? <p className="text-[14px]" data-testid="fixed-by">{withLink(tf('Sent again as {link}, {when}.', { ...LINK, when: when(s.data.fixedBy.at) }), <Link href={`/campaigns/${s.data.fixedBy.id}`} className="font-semibold text-primary">{s.data.fixedBy.title}</Link>)}</p>
       : null)}
     {s.status === 'cancelled' && <Link href="/send-ad" className={primary}><Send size={14} /> {t('Send a new version')}</Link>}
-    {(s.status === 'approved' || s.status === 'cancelled') && <BookAgain ad={ad} onDone={refresh} />}
+    {(s.status === 'approved' || s.status === 'cancelled') && !s.data.pulled && <BookAgain ad={ad} onDone={refresh} />}
     {s.status === 'approved' && <PosterProgress submissionId={s.id} />}
     {s.status !== 'refused' && s.data.links?.length ? <ScanResults submissionId={s.id} /> : null}
     {s.status === 'approved' && ad.invoice?.status === 'paid' && <Pacing submissionId={s.id} />}
@@ -413,7 +424,7 @@ export function OwnerHome() {
   const active = currentBookings(bookings.data ?? []).length;
   const first = session?.name ? session.name.split(' ')[0] : '';
   return <Page bare testId="owner-home" title={first ? tf('Welcome, {name}', { name: first }) : t('Welcome')}>
-    <Greeting title={first ? tf('Good to see you, {name}', { name: first }) : t('Good to see you')} text={rows.length ? t('Brands pay before their ad plays. You get paid after each booking.') : t('Add the place, size, permit and a daily price.')}>
+    <Greeting title={first ? tf('Good to see you, {name}', { name: first }) : t('Good to see you')} text={rows.length ? t('Brands pay before their ad plays. Your share gets ready to pay out as each booked day runs.') : t('Add the place, size, permit and a daily price.')}>
       <div className="mt-7 flex flex-wrap justify-center gap-2">
         <Link href="/listings" className={primary} data-testid="button-home-add-screen"><Monitor size={15} /> {rows.length ? t('Add or edit screens') : t('Add a screen')}</Link>
         {rows.length > 0 && <Link href="/earnings" className={quiet}><Wallet size={15} /> {t('Bookings and money')}</Link>}
@@ -431,29 +442,28 @@ export function OwnerHome() {
         <Stat name={t('Screens')} value={rows.length} />
         <Stat name={t('Open for booking')} value={bookable} tone={bookable ? 'good' : undefined} />
         <Stat name={t('Bookings')} value={active} hint={t('Running now or coming up')} />
-        <Stat name={t('Ready to pay out')} value={money.data ? aed(money.data.totals.availableAed, money.data.currency) : '…'} />
+        <Stat name={t('Ready to pay out')} value={money.data ? aed(money.data.totals.availableAed, money.data.currency) : '…'} hint={money.data && money.data.totals.onTheWayAed > 0 ? tf('{amount} on the way', { amount: aed(money.data.totals.onTheWayAed, money.data.currency) }) : undefined} />
       </div>}
     </>}
   </Page>;
 }
 
-/** Waiting ads, and approved ads that haven't started and aren't paid, can be cancelled here. */
+/** Waiting ads, and approved ads whose bill isn't paid, can be cancelled here on any date. */
 function CancelAd({ ad, onDone }: { ad: Ad; onDone: () => unknown }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const s = ad.submission;
-  const started = Date.parse(s.data.validFrom) <= Date.now();
   const paid = ad.invoice?.status === 'paid';
   if (s.status === 'cancelled' || s.status === 'refused') return null;
-  if (s.status === 'approved' && (started || paid)) return <p className="text-[14px] text-muted-foreground"data-testid="cancel-not-here">{paid ? t('It is paid, so only our team can cancel and refund it.') : t('Its first day has come, so only our team can cancel it.')} <Link href="/help" className="font-semibold text-primary">{t('Ask from Help')}</Link>.</p>;
+  if (s.status === 'approved' && paid) return <p className="text-[14px] text-muted-foreground" data-testid="cancel-not-here">{t('It is paid. To cancel it, ask for a refund and our team checks it.')} <Link href={`/billing#invoice-${ad.invoice!.id}`} className="font-semibold text-primary">{t('Open the bill')}</Link></p>;
   const cancel = async () => {
     setBusy(true); setProblem('');
     try { await cancelAd(s.id); setAsking(false); await onDone(); } catch (error) { setProblem(error instanceof Error ? error.message : t('Could not cancel')); } finally { setBusy(false); }
   };
   return <section className={card} data-testid="cancel-ad">
     {!asking ? <button className={quiet} onClick={() => setAsking(true)} data-testid="button-cancel-ad">{t('Cancel this ad')}</button> : <>
-      <p className="text-[13px]"><b>{tf('Cancel "{title}"?', { title: s.data.title })}</b> {s.status === 'approved' ? t('The invoice is cancelled. You pay nothing.') : t('The screens are released. You pay nothing.')} {t("This can't be undone.")}</p>
+      <p className="text-[13px]"><b>{tf('Cancel "{title}"?', { title: s.data.title })}</b> {s.status === 'approved' ? t('The bill is cancelled. You pay nothing.') : t('The screens are released. You pay nothing.')} {t("This can't be undone.")}</p>
       <div className="mt-3 flex flex-wrap gap-2"><button className={`${primary} bg-destructive`} disabled={busy} onClick={cancel} data-testid="button-confirm-cancel">{busy ? t('Cancelling…') : t('Yes, cancel it')}</button><button className={quiet} disabled={busy} onClick={() => setAsking(false)}>{t('Keep it')}</button></div>
     </>}
     <Problem text={problem} />

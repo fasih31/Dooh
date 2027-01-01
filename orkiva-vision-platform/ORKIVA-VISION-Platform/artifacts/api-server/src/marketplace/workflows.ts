@@ -832,7 +832,7 @@ async function endSignoff(submission: StoredRecord<Submission>, how: "declined" 
   await cancelBooking(submission.data.bookingId);
   const ended: StoredRecord<Submission> = {
     ...submission, status: "cancelled", updatedAt: at,
-    data: { ...submission.data, signoff: { ...signoff, state: how, endedAt: at, ...(note ? { endedNote: note } : {}) }, cancelled: { by: by ? "workflow" : "system", name: how === "expired" ? "Sign-off ran out of time" : "Not signed off", at } },
+    data: { ...submission.data, signoff: { ...signoff, state: how, endedAt: at, ...(note ? { endedNote: note } : {}) }, cancelled: { by: by ? "workflow" : "system", name: how === "expired" ? "Sign-off ran out of time" : "Not signed off", at, who: how === "expired" ? "system" : by?.data.side === "team" ? "team" : "brand" } },
   };
   await records.put(ended);
   try {

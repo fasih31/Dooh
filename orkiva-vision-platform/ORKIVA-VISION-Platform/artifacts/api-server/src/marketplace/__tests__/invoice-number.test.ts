@@ -11,9 +11,9 @@ test("a bill is named by its e-invoice number, and an old one by a short form of
 
 test("the approval and receipt emails show the invoice number, not the internal id", () => {
   const approved = emails.adApproved("a@x.example", "Brunch", { number: "AE-2026-000012", totalAed: 1050, currency: "AED" });
-  assert.match(approved.text, /Invoice: AE-2026-000012/);
+  assert.match(approved.text, /Bill: AE-2026-000012/);
   const receipt = emails.paymentReceipt("a@x.example", "SA-2026-000004", 2300, "REF-1", "Bank transfer", "SAR");
-  assert.equal(receipt.subject, "Payment received for invoice SA-2026-000004");
-  assert.match(receipt.text, /Invoice: SA-2026-000004/);
+  assert.equal(receipt.subject, "Payment received for bill SA-2026-000004");
+  assert.match(receipt.text, /Bill: SA-2026-000004/);
   assert.doesNotMatch(receipt.text, /inv-/);
 });

@@ -121,7 +121,7 @@ test("the whole path: approve, play, pull, and catch plays after the pull", asyn
 
   const after = await recordPlays(device, [{ tid: approval.tid, creativeSha256: creative.sha256, startedAt: new Date().toISOString(), durationMs: 10_000 }]);
   assert.equal(after.violations, 1);
-  assert.match(after.recorded[0]!.reason ?? "", /pulled/);
+  assert.match(after.recorded[0]!.reason ?? "", /taken off the screens/);
   // A play from before the pull still counts as played.
   const late = await recordPlays(device, [{ tid: approval.tid, creativeSha256: creative.sha256, startedAt: before, durationMs: 10_000 }]);
   assert.equal(late.violations, 0);

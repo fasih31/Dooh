@@ -1376,7 +1376,7 @@ export function AreaReportsPage() {
 
 // ------------------------------------------------------------------ brands: results
 
-const stateText = { running: 'Running', scheduled: 'Starts soon', finished: 'Finished', pulled: 'Taken off the screens' } as const;
+const stateText = { running: 'Running', scheduled: 'Starts soon', finished: 'Finished', pulled: 'Taken off the screens', cancelled: 'Cancelled' } as const;
 
 export function ResultsPage() {
   const [days, setDays] = useState(7);

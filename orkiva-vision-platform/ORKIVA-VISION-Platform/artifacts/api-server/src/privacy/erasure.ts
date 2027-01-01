@@ -5,6 +5,7 @@ import { queueEmail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { revokeAllSessionsFor } from "../auth/session";
 import { approveMemoryDeletion, eraseMemoryAccount, memoryDeletionRequests } from "../auth/accounts";
+import { removePayoutAccountsBy } from "../marketplace/payout-account";
 import { erasureDays, erasureDueAt } from "./erasure-schedule";
 
 /**
@@ -14,6 +15,8 @@ import { erasureDays, erasureDueAt } from "./erasure-schedule";
  * (erasure-schedule.ts). Running it:
  *  - deletes what only serves the person: sessions, one-time links, preferences, memberships,
  *    queued emails to them, and their messages from the website's contact form;
+ *  - deletes the sealed bank account for payouts that the person entered, since it may name them and
+ *    can't be searched; their company enters it again before its next payout;
  *  - keeps the identity row, under a pseudonym (erased-…@erased.invalid, "Deleted user"), with no
  *    password, authenticator key or sign-in method, so ads, bookings, invoices and approvals that
  *    point to it keep working without naming the person;
@@ -107,6 +110,7 @@ async function erasePostgres(accountId: string, reason: "approved" | "due"): Pro
     await run("email_outbox", "delete from email_outbox where lower(to_email)=$1", [email]);
     await run("contact_requests", "delete from contact_requests where lower(email)=$1", [email]);
     if (name.length >= 3) await run("contact_requests_handled_by", "update contact_requests set handled_by=$2 where handled_by=$1", [name, pseudonym.name]);
+    await run("payout_accounts", "delete from orkiva_records where kind='setting' and id like 'payout-account:%' and data->'updatedBy'->>'id'=$1", [accountId]);
     await run("crm_notes", "update crm_notes set author_name=$2 where author_id=$1", [accountId, pseudonym.name]);
     for (const [table, column] of JSON_COLUMNS) changed[`${table}.${column}`] = await scrubJson(client, table, column, { id: accountId, email, name }, pseudonym);
     await run("identities", `update identities set email=$2, display_name=$3, password_hash=null, oidc_subject=null, status='deleted',
@@ -126,6 +130,7 @@ async function erasePostgres(accountId: string, reason: "approved" | "due"): Pro
 async function eraseMemory(accountId: string, reason: "approved" | "due"): Promise<ErasureOutcome | null> {
   const before = memoryDeletionRequests().find((a) => a.id === accountId && !a.deletionCompletedAt);
   if (!before || !eraseMemoryAccount(accountId, pseudonymFor(accountId))) return null;
+  await removePayoutAccountsBy(accountId);
   await queueEmail(emails.deletionCompleted(before.email));
   return { accountId, completedAt: new Date().toISOString(), reason, changed: { identities: 1 } };
 }

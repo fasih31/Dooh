@@ -57,7 +57,10 @@ export type Submission = {
   submittedBy: { id: string; name: string; organization: string };
   bookingId?: string; invoiceId?: string; country?: Country; price?: { subtotalAed: number; serviceFeeAed?: number; vatAed: number; totalAed: number; days: number; currency?: string; vatRate?: number };
   decision?: { by: string; name: string; at: string; note: string; tid?: string };
-  cancelled?: { by: string; name: string; at: string };
+  /** Who ended the ad: the brand, the ORKIVA team, the reviewer, or the system (unpaid: its last day passed with the bill unpaid). */
+  cancelled?: { by: string; name: string; at: string; who?: 'brand' | 'team' | 'reviewer' | 'system'; unpaid?: boolean; expired?: boolean };
+  /** The reviewer took the approved ad off the screens, and what happened to its bill. */
+  pulled?: { at: string; name: string; reason: string; reviewer?: 'orkiva'; bill: 'none' | 'cancelled' | 'refund_requested' | 'nothing_left'; refundRequestId?: string };
   /** The brand's website. Each screen gets its own short link and QR code that forwards there once approved. */
   landingUrl?: string; qrOnScreen?: boolean; links?: Array<{ screenId: string; code: string }>;
   /** The same ad resized for screens of another shape. The reviewer approves every version. */
@@ -198,7 +201,7 @@ export type RevenueRow = {
 export const governmentReport = (days: number) => request<GovernmentReport>(`/api/market/reports?days=${days}`);
 
 export type AdResult = {
-  tid: string; title: string; state: 'running' | 'scheduled' | 'finished' | 'pulled'; validFrom: string; validTo: string;
+  tid: string; title: string; state: 'running' | 'scheduled' | 'finished' | 'pulled' | 'cancelled'; validFrom: string; validTo: string;
   /** Approved, but its bill is still to pay, so it doesn't play yet. */
   awaitingPayment?: boolean;
   screensBooked: number; screensPlayed: number; plays: number; hours: number; lastPlayedAt: string | null; pullReason: string | null;
@@ -370,7 +373,9 @@ export type Forecast = {
   notes: string[];
 };
 export const forecast = (input: { screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string } }) => post<Forecast>('/api/market/forecast', input);
-export type Booking = { submissionId: string | null; title: string; brandName: string; from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; invoiceId?: string; country?: Country; currency?: string };
+export type Booking = { submissionId: string | null; title: string; brandName: string; from: string; to: string; days: number; dayShare: number; lines: BookingLine[]; subtotalAed: number; invoiceId?: string; country?: Country; currency?: string;
+  /** The reviewer took the ad off the screens: when, why, and the day it had been booked to. */
+  pulled?: { at: string; reason: string; bookedTo: string } };
 /** A booking that has ended: its last day has passed. One waiting for approval hasn't run yet, so it never counts as ended. */
 export const bookingEnded = (b: { status: string; data: { to: string } }, now = Date.now()) => b.status !== 'held' && Date.parse(b.data.to) < now;
 /** Bookings running now or still to come: waiting for approval or booked, not released and not ended. The one count every bookings figure uses. */
@@ -394,6 +399,8 @@ export type Invoice = {
 export type EInvoiceStamp = {
   number: string; uuid: string; icv: number; previousHash: string; hash: string;
   profile: 'zatca' | 'pint-ae' | 'basic'; type: 'simplified' | 'standard'; qr?: string; sampleSeller: boolean;
+  /** False on a plain bill, made while ORKIVA's tax details aren't set up. */
+  taxDocument?: false;
   clearance: { status: 'not_sent' | 'sent' | 'accepted' | 'rejected'; at?: string; reference?: string };
 };
 export type InvoiceRow = Stored<Invoice> & { overdue: boolean };
@@ -404,7 +411,9 @@ export const invoiceNumber = (row: { id: string; data: { einvoice?: { number?: s
 
 // ------------------------------------------------------------------ budget pacing
 
-export type PausedScreen = { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string };
+export type PausedScreen = { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string;
+  /** Already given back, or part of the refund request opened when the reviewer took the ad off. */
+  refunded?: boolean; refundRequestId?: string };
 export type ScreenPace = {
   screenId: string; name: string; area: string; plays: number; expectedViews: number; deliveredViews: number;
   index: number | null; status: 'waiting' | 'strong' | 'on_pace' | 'behind' | 'weak' | 'paused' | 'printed'; paused?: PausedScreen;
@@ -419,7 +428,7 @@ export const pacingFor = (submissionId: string) => request<Pacing>(`/api/market/
 export const setAutoPause = (submissionId: string, autoPause: boolean) => put<{ autoPause: boolean }>(`/api/market/submissions/${encodeURIComponent(submissionId)}/pacing`, { autoPause });
 export const pauseScreen = (submissionId: string, screenId: string, reason?: string) =>
   post<PausedScreen & { screenId: string; currency: string }>(`/api/market/submissions/${encodeURIComponent(submissionId)}/screens/${encodeURIComponent(screenId)}/pause`, { reason });
-export const listInvoices = () => request<{ invoices: InvoiceRow[]; paymentReady?: boolean }>('/api/market/invoices');
+export const listInvoices = () => request<{ invoices: InvoiceRow[]; paymentReady?: boolean; /** ORKIVA's bank details per country with an unpaid bill; null when none are set yet. */ bankDetails?: Record<string, string[] | null> }>('/api/market/invoices');
 export const payInvoice = (id: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/pay`, {});
 export const markInvoicePaid = (id: string, reference: string) => post<InvoiceRow>(`/api/market/invoices/${encodeURIComponent(id)}/mark-paid`, { reference });
 
@@ -427,7 +436,7 @@ export const markInvoicePaid = (id: string, reference: string) => post<InvoiceRo
 
 export type TaxAddress = { building?: string; street: string; district?: string; city: string; postalCode: string };
 export type TaxDetails = { legalName: string; registrations: Partial<Record<Country, { vatNumber: string; address: TaxAddress }>>; updatedBy?: { name: string; at: string } };
-export type TaxDetailsView = { details: TaxDetails; countries: Array<{ country: Country; name: string; vatNumber: string; address: string }> };
+export type TaxDetailsView = { details: TaxDetails; countries: Array<{ country: Country; name: string; vatNumber: string; address: string; /** False until ORKIVA's own VAT number is set there. */ taxInvoices?: boolean }> };
 export const getTaxDetails = () => request<TaxDetailsView>('/api/market/tax-details');
 export const saveTaxDetails = (details: Pick<TaxDetails, 'legalName' | 'registrations'>) => put<TaxDetailsView>('/api/market/tax-details', details);
 
@@ -445,13 +454,21 @@ export type Payout = {
   ownerOrganizationId: string; ownerName: string; amountAed: number; currency?: string; requestedBy: string; requestedAt: string;
   decision?: { by: string; at: string; note: string; provider?: string; reference?: string; live?: boolean };
 };
-export type EarningsTotals = { grossAed: number; feeAed: number; earnedAed: number; paidOutAed: number; availableAed: number };
+/** availableAed is ready to ask for; onTheWayAed gets ready as the booked days run; paidAheadAed comes off the next bookings. */
+export type EarningsTotals = { grossAed: number; feeAed: number; earnedAed: number; paidOutAed: number; availableAed: number; onTheWayAed: number; paidAheadAed: number };
+/** The owner's bank account for payouts, with the IBAN masked. ready is false while ORKIVA can't store accounts safely. */
+export type PayoutAccountView = { ready: boolean; account: { accountName: string; bankName: string; iban: string; updatedBy: string; updatedAt: string } | null };
+export const getPayoutAccount = () => request<PayoutAccountView>('/api/market/payout-account');
+export const savePayoutAccount = (input: { accountName: string; bankName: string; iban: string }) => put<PayoutAccountView>('/api/market/payout-account', input);
+/** Finance only, in full, and logged on the server each time. */
+export type FullPayoutAccount = { accountName: string; bankName: string; iban: string; updatedBy: string; updatedAt: string; changedSinceAsked: boolean };
+export const payoutAccountFor = (payoutId: string) => request<FullPayoutAccount>(`/api/market/payouts/${encodeURIComponent(payoutId)}/account`);
 export type Earnings = {
   currency?: string;
   totals: EarningsTotals;
   byCurrency?: Record<string, EarningsTotals>;
   feePercent: number;
-  earnings: Array<{ invoiceId: string; title: string; brandName: string; screenName: string; screenNameAr?: string | null; from: string; to: string; paidAt: string; currency?: string; grossAed: number; feeAed: number; netAed: number }>;
+  earnings: Array<{ invoiceId: string; title: string; brandName: string; screenName: string; screenNameAr?: string | null; from: string; to: string; paidAt: string; currency?: string; grossAed: number; feeAed: number; netAed: number; readyAed: number; onTheWayAed: number }>;
   payouts: Array<Stored<Payout>>;
 };
 export const ownerEarnings = () => request<Earnings>('/api/market/earnings');
@@ -472,10 +489,10 @@ export type AdminOverview = {
     screens: number; online: number; listed: number; paused: number; unlisted: number; bookingsHeld: number; bookingsConfirmed: number; adsWaiting: number;
     invoicesDue: number; dueAed: number; invoicesOverdue: number; paidAed: number; feesAed: number; ownerFeesAed: number; brandFeesAed: number;
     payoutsRequested: number; payoutsRequestedAed: number; payoutsPaidAed: number; openTickets: number; feePercent: number; ownerPercent: number; brandPercent: number;
-    governmentShareAed?: number; orkivaNetAed?: number; governmentPercent?: Record<string, number>;
+    governmentShareAed?: number; orkivaNetAed?: number; refundedAed?: number; governmentPercent?: Record<string, number>;
   };
-  otherCurrencies?: Record<string, { paid: number; due: number; fees: number; government?: number }>;
-  payouts: Array<Stored<Payout>>;
+  otherCurrencies?: Record<string, { paid: number; due: number; fees: number; government?: number; net?: number; refunded?: number }>;
+  payouts: Array<Stored<Payout> & { accountNow?: { tail: string; savedAt: string } | null; accountChanged?: boolean }>;
   invoices: InvoiceRow[];
   organizations: Array<{ id: string; name: string; kind: 'owner' | 'brand'; screens: number; bookings: number; spentAed: number }>;
 };
@@ -683,8 +700,8 @@ export const freeDays = (input: { from: string; to: string; screens?: string[] }
 export const availability = (screens: string[], month?: string) => post<{ month: string; today: string; country: Country; days: FreeDay[] }>('/api/market/availability', { screens, month });
 
 // Refund requests: the brand asks, the ORKIVA team decides, and a credit note pays it back.
-export type RefundReason = 'cancel' | 'not_shown' | 'other';
-export const refundReasonWords: Record<RefundReason, string> = { cancel: 'Cancel the ad', not_shown: "The ad didn't play as booked", other: 'Something else' };
+export type RefundReason = 'cancel' | 'not_shown' | 'other' | 'pulled';
+export const refundReasonWords: Record<RefundReason, string> = { cancel: 'Cancel the ad', not_shown: "The ad didn't play as booked", other: 'Something else', pulled: 'Taken off by the reviewer' };
 export type RefundRequest = {
   invoiceId: string; invoiceNumber: string | null; submissionId: string | null; title: string; brandName: string; currency: string; from: string; to: string;
   reason: RefundReason; note: string; suggestedAed: number | null; beforeStart: boolean; requestedBy: string; requestedAt: string;

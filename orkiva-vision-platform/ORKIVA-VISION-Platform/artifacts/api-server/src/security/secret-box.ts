@@ -1,14 +1,14 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
 /**
- * Small secrets kept encrypted in the database (today: the key behind a
- * person's authenticator app). AES-256-GCM, a fresh 12-byte nonce for every
+ * Small secrets kept encrypted in the database (the key behind a
+ * person's authenticator app, and a screen owner's bank account for payouts). AES-256-GCM, a fresh 12-byte nonce for every
  * value, and the owner's id as associated data, so a value copied onto
  * another account doesn't open.
  *
  * The key is ORKIVA_TOTP_KEY: 32 random bytes, base64 (openssl rand -base64 32).
  * On the live site (NODE_ENV=production) there is no fallback: without the key
- * nobody can turn on an authenticator app. Outside production a key is derived
+ * nobody can turn on an authenticator app or save a bank account. Outside production a key is derived
  * from the session secret, so local runs and tests work without setup.
  */
 const VERSION = "v1";

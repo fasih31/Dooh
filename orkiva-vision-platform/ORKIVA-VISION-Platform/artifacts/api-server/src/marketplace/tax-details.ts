@@ -1,7 +1,7 @@
 import type { SessionClaims } from "../auth/session";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { COUNTRIES, COUNTRY_ADJECTIVE, COUNTRY_IN_TEXT, type Country } from "./countries";
-import { validVatNumber, type BuyerAddress } from "./einvoice";
+import { issuesTaxInvoices, validVatNumber, type BuyerAddress } from "./einvoice";
 import { countrySettings } from "./country-registry";
 import { recordStore, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
@@ -50,6 +50,8 @@ function brandsOnly(session: SessionClaims) {
 const formats = () => vatCountries().map((country) => ({
   country,
   name: COUNTRIES[country]!.name,
+  /** False until ORKIVA's own VAT number is set there: its bills aren't tax invoices yet. */
+  taxInvoices: issuesTaxInvoices(country),
   vatNumber: country === "SA" ? "15 digits, starting and ending with 3" : country === "AE" ? "15 digits (your TRN)" : countrySettings(country)?.taxIdHintEn || "As on your VAT certificate",
   address: country === "SA" ? "Building number (4 digits), street, district, city and postal code (5 digits)" : "Street, city and postal code or PO box",
 }));

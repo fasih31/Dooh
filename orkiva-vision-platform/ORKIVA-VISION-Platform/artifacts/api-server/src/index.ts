@@ -8,6 +8,7 @@ import { stopOcr } from "./ocr/document-text";
 import { bootstrapAdministrator } from "./auth/accounts";
 import { purgeOldSecurityEvents, securityRecordDays } from "./security/events";
 import { runPacingSweep } from "./marketplace/pacing";
+import { runAdEndSweep } from "./marketplace/ad-ends";
 import { runPermitReminders } from "./marketplace/permit-reminders";
 import { runWorkflowSweep } from "./marketplace/workflows";
 import { runErasureSweep } from "./privacy/erasure";
@@ -60,6 +61,13 @@ const sweepWorkflows = () => runWorkflowSweep()
   .catch((error) => logger.error({ err: error, event: "workflows.sweep_failed" }, "Workflow sweep failed"));
 void sweepWorkflows();
 timers.push(setInterval(() => void sweepWorkflows(), 3_600_000).unref());
+
+// Ads that ended: every hour, bills never paid by the ad's last day are cancelled and their screens released.
+const endAds = () => runAdEndSweep()
+  .then((done) => { if (done.unpaid || done.pulled) logger.info({ event: "ads.end_sweep", ...done }, "Ended ads settled"); })
+  .catch((error) => logger.error({ err: error, event: "ads.end_sweep_failed" }, "Ended ads could not be settled"));
+void endAds();
+timers.push(setInterval(() => void endAds(), 3_600_000).unref());
 
 // Deletion requests: every hour, approved requests and requests that fell due are carried out.
 const erase = () => runErasureSweep()

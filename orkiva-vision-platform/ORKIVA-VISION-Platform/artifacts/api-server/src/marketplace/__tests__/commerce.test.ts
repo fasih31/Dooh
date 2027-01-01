@@ -10,6 +10,8 @@ import { cancelSubmission, decideSubmission, listSubmissions, submitAd, bookable
 import { listRegulators, recordRegulator, setRegulatorCountries } from "../regulators";
 import { partnerInventory } from "../partners";
 import { governanceStore } from "../../governance/store";
+import { localDate } from "../availability";
+import { daysPass, givePayoutAccount } from "./support/money";
 import { einvoiceXml, readZatcaQr } from "../einvoice";
 import {
   adminOverview, decidePayout, listBookings, listInvoices, listListings, marketMap, markInvoicePaid, ownerEarnings, payInvoice, placeFor, quoteFor,
@@ -96,7 +98,7 @@ test("an approved ad reaches the screen only after its invoice is paid", async (
   assert.equal((await manifestFor(device)).items.length, 0, "approved but unpaid: the screen doesn't get it");
   assert.deepEqual((await manifestFor(device)).waiting, { unpaid: 1, paused: 0 }, "the player can say what it waits for");
   const [invoice] = await listInvoices(brand);
-  assert.equal(invoice!.data.dueOn <= approved.data.validFrom.slice(0, 10), true, "due by the start date");
+  assert.equal(invoice!.data.dueOn <= localDate(Date.parse(approved.data.validFrom), "AE"), true, "due by the start date, in the screen's country");
   await payInvoice(brand, invoice!.id);
   const after = await manifestFor(device);
   assert.equal(after.items.length, 1, "paid: the screen plays it");
@@ -128,9 +130,19 @@ test("approval issues an invoice, the brand pays it, and the owner earns it less
   const mine = await ownerEarnings(owner);
   assert.equal(mine.totals.grossAed, 2000);
   assert.equal(mine.totals.feeAed, 300);
-  assert.equal(mine.totals.availableAed, 1700);
+  assert.equal(mine.totals.earnedAed, 1700);
+  assert.deepEqual([mine.totals.availableAed, mine.totals.onTheWayAed], [0, 1700], "paid by the brand, but nothing has run yet");
+  await assert.rejects(requestPayout(owner, {}), /nothing ready to pay out/);
+  await daysPass(3);
+  const halfway = (await ownerEarnings(owner)).totals;
+  assert.deepEqual([halfway.availableAed, halfway.onTheWayAed], [850, 850], "one of the two booked days has run");
+  await assert.rejects(requestPayout(owner, { amountAed: 1000 }), /up to/, "only the day that ran");
+  await daysPass(2);
+  assert.equal((await ownerEarnings(owner)).totals.availableAed, 1700);
   assert.equal((await ownerEarnings(otherOwner)).totals.availableAed, 850);
 
+  await assert.rejects(requestPayout(owner, {}), (e: unknown) => e instanceof GovernanceError && e.code === "PAYOUT_ACCOUNT_REQUIRED");
+  await givePayoutAccount(owner);
   await assert.rejects(requestPayout(owner, { amountAed: 5000 }), /up to/);
   const payout = await requestPayout(owner, {});
   assert.equal(payout.data.amountAed, 1700);
@@ -159,6 +171,8 @@ test("the team can record a bank transfer, and a rejected payout returns to the 
   await assert.rejects(markInvoicePaid(brand, invoice!.id, { reference: "TT-1234" }), GovernanceError);
   await assert.rejects(markInvoicePaid(team, invoice!.id, { reference: "x" }), /reference/);
   assert.equal((await markInvoicePaid(team, invoice!.id, { reference: "TT-1234" })).status, "paid");
+  await daysPass(3);
+  await givePayoutAccount(owner);
   const payout = await requestPayout(owner, {});
   await decidePayout(team, payout.id, { decision: "reject", note: "Bank details missing" });
   assert.equal((await ownerEarnings(owner)).totals.availableAed, 85);
@@ -191,6 +205,8 @@ test("with no payment provider set up, paying and sending payouts say so and cha
     await assert.rejects(payInvoice(brand, invoice!.id), (error: unknown) => error instanceof GovernanceError && error.status === 503 && /switched on/.test(error.message));
     assert.equal((await listInvoices(brand))[0]!.status, "due");
     await markInvoicePaid(team, invoice!.id, { reference: "FT-55501" });
+    await daysPass(3);
+    await givePayoutAccount(owner);
     const payout = await requestPayout(owner, {});
     await assert.rejects(decidePayout(team, payout.id, { decision: "send" }), (error: unknown) => error instanceof GovernanceError && error.status === 503);
     assert.equal((await ownerEarnings(owner)).payouts[0]!.status, "requested");
@@ -527,6 +543,8 @@ test("screens in Saudi Arabia and Qatar are priced in their own currency and VAT
   await payInvoice(brand, invoice!.id);
 
   // Earnings and payouts stay in riyals; the AED admin totals don't count them.
+  await daysPass(5);
+  await givePayoutAccount(owner);
   const earned = await ownerEarnings(owner);
   assert.equal(earned.currency, "SAR");
   assert.equal(earned.byCurrency["SAR"]!.availableAed, 1700);
