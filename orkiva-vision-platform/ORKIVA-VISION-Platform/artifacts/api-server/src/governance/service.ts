@@ -491,10 +491,17 @@ export async function pausedOnScreen(approval: ApprovalRecord, screenId: string)
   return Boolean(invoice?.data.paused?.[screenId]);
 }
 
+/** A screen's approved ads that haven't ended: the ones it may play, and how many wait for payment or are paused. */
+async function sortForScreen(approvals: ApprovalRecord[], now: Date, screenId: string): Promise<{ active: ApprovalRecord[]; unpaid: number; paused: number }> {
+  const live = approvals.filter((a) => a.status === "active" && Date.parse(a.claims.validTo) > now.getTime());
+  const paid = await playable(live, now);
+  const paused = await Promise.all(paid.map((approval) => pausedOnScreen(approval, screenId)));
+  const active = paid.filter((_, index) => !paused[index]);
+  return { active, unpaid: live.length - paid.length, paused: paid.length - active.length };
+}
+
 async function playableOn(approvals: ApprovalRecord[], now: Date, screenId: string): Promise<ApprovalRecord[]> {
-  const live = await playable(approvals, now);
-  const paused = await Promise.all(live.map((approval) => pausedOnScreen(approval, screenId)));
-  return live.filter((_, index) => !paused[index]);
+  return (await sortForScreen(approvals, now, screenId)).active;
 }
 
 async function playable(approvals: ApprovalRecord[], now: Date): Promise<ApprovalRecord[]> {
@@ -517,7 +524,7 @@ async function qrForScreen(approval: ApprovalRecord, screenId: string): Promise<
 export async function manifestFor(screen: ScreenRecord) {
   const now = new Date();
   const approvals = await governanceStore().listApprovalsForScreen(screen.id);
-  const active = await playableOn(approvals, now, screen.id);
+  const { active, unpaid, paused } = await sortForScreen(approvals, now, screen.id);
   const key = signingKey();
   const valid = permitStatus(screen, now) === "valid";
   // Live signals are read only when an ad on this screen depends on them.
@@ -539,6 +546,8 @@ export async function manifestFor(screen: ScreenRecord) {
     serverTime: now.toISOString(),
     signingKey: { alg: "Ed25519", kid: key.kid, x: key.publicRaw },
     items,
+    // Why an approved ad isn't in the list: counts only, since anyone near the screen can read its status.
+    waiting: { unpaid, paused },
     ...(signals ? { live: liveValues(signals) } : {}),
     pulled: approvals.filter((a) => a.status === "pulled").map((a) => a.tid),
   };

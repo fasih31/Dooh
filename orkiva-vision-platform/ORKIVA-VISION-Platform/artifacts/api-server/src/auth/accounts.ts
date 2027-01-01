@@ -12,7 +12,7 @@ import { open, seal, secretBoxReady, SecretBoxUnavailable } from "../security/se
 import { erasureDueAt } from "../privacy/erasure-schedule";
 import { newRecoveryCodes, newTotpSecret, normalizeRecoveryCode, otpauthUri, base32Encode, recoveryCodeHash, verifyTotp } from "./totp";
 import {
-  createSession, perspectiveFor, persistSession, rememberIdentity, revokeAllSessionsFor,
+  createSession, isSampleIdentity, perspectiveFor, persistSession, rememberIdentity, revokeAllSessionsFor,
   type DemoIdentity, type PerspectiveAssignment, type PortalId, type SessionClaims,
 } from "./session";
 
@@ -971,9 +971,11 @@ async function confirmIdentity(session: Pick<SessionClaims, "sub" | "authTime">,
 
 /**
  * The same check before another sensitive action, such as a screen's new player key: the password again,
- * or for an account without one a sign-in in the last 10 minutes.
+ * or for an account without one a sign-in in the last 10 minutes. The self-serve demo's sample people
+ * have no account or password of their own (visitors pick them with one tap), so nothing is asked there.
  */
 export async function confirmSensitiveAction(session: Pick<SessionClaims, "sub" | "authTime">, password: unknown): Promise<void> {
+  if (isSampleIdentity(session.sub)) return;
   await confirmIdentity(session, password);
 }
 

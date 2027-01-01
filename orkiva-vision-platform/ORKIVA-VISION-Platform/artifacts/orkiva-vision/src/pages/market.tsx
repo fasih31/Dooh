@@ -8,7 +8,7 @@ import {
   type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HourPrice, type Pricing, type Quote, type Forecast,
   type CampaignPlan, type Country, type ListingRow, type PlanResult, type Stored, type Submission, type Written,
 } from '@/lib/market-client';
-import { drawVersion, loadImage, shapeGroups, shapeWord, type FitMode, type MadeVersion, type ShapeGroup } from '@/lib/ad-resize';
+import { drawVersion, loadImage, shapeGroups, shapeWord, targetOf, type FitMode, type MadeVersion, type ShapeGroup } from '@/lib/ad-resize';
 import { getPermitsToCheck, openPermitFile, reviewPermit, type PermitToCheck } from '@/lib/governance-client';
 import { useReviewRights } from '@/lib/approval-authority';
 import { ScreenScene } from '@/components/motion';
@@ -18,6 +18,8 @@ import { ApprovalMeter } from '@/components/approval-meter';
 import { WhatChanged } from '@/components/what-changed';
 import { AiLearned } from '@/components/ai-learned';
 import { GetHelpLink } from '@/components/get-help';
+import { isSandboxBuild } from '@/lib/demo-link';
+import { drawSampleAd, SAMPLE_AD } from '@/lib/sample-ad';
 import { canGetPlayerKey, PlayerKeyButton } from '@/components/player-key';
 import { useWorkspace } from '@/lib/workspace-context';
 import { NoResults, ScreenFilters, useScreenFilters } from '@/components/screen-filters';
@@ -483,6 +485,19 @@ export function SendAdPage() {
     reader.readAsDataURL(input);
   };
 
+  /** The demo's made-up ad, at the first picked screen's shape. */
+  const useSample = () => {
+    setError('');
+    const first = (screens.data ?? []).find((s) => picked.includes(s.id));
+    try {
+      const dataUrl = drawSampleAd(first ? targetOf(first.details) : null);
+      setFile({ name: SAMPLE_AD.name, dataUrl }); setMedia(null);
+      if (!title) setTitle(SAMPLE_AD.title);
+      if (!copy) setCopy(SAMPLE_AD.copy);
+      void measureMedia(dataUrl, 'image/png').then(setMedia);
+    } catch (problem) { setError(problem instanceof Error ? t(problem.message) : t('Something went wrong')); }
+  };
+
   const submit = async () => {
     setError('');
     if ((!file && !fixing) || !title.trim() || !picked.length) { setError(t('Add the file, a name and at least one screen.')); return; }
@@ -717,8 +732,6 @@ export function SendAdPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div><span id={`${uid}-from`} className={label}>{t('From')}</span><input aria-labelledby={`${uid}-from`} type="datetime-local" className={field} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
           <div><span id={`${uid}-to`} className={label}>{t('To')}</span><input aria-labelledby={`${uid}-to`} type="datetime-local" className={field} value={to} onChange={(e) => setTo(e.target.value)} /></div>
-          {!anyPrinted && <><div><span id={`${uid}-daily-start`} className={label}>{t("Daily start (optional, screen's local time)")}</span><input aria-labelledby={`${uid}-daily-start`} type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
-          <div><span id={`${uid}-daily-end`} className={label}>{t('Daily end')}</span><input aria-labelledby={`${uid}-daily-end`} type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div></>}
         </div>
         <FreeDaysCalendar screens={picked} start={from} />
         <ApprovalMeter country={bookingCountry} from={from} onUseStart={(iso) => {
@@ -728,7 +741,11 @@ export function SendAdPage() {
         }} />
         {anyPrinted && <p className="text-[14px] text-muted-foreground" data-testid="printed-dates-note">{tf('You picked a printed billboard. It shows your poster all day, for at least {days} days, and the owner needs {lead} days to print and put it up.', { days: Math.max(...pickedPrinted.map((s) => s.details.minDays ?? 7)), lead: Math.max(...pickedPrinted.map((s) => s.details.leadDays ?? 3)) })}</p>}
         {!anyPrinted && <details className="rounded-lg border border-border p-3 text-[14px]" data-testid="moment-options">
-          <summary className="cursor-pointer font-semibold">{t('Play at the right moment (optional)')}</summary>
+          <summary className="cursor-pointer font-semibold">{t('Only at certain hours or moments (optional)')}{hours.start && hours.end ? <span className="ms-2 font-normal text-muted-foreground">{tf('{start} to {end} daily', { start: hours.start, end: hours.end })}</span> : null}</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div><span id={`${uid}-daily-start`} className={label}>{t("Daily start (screen's local time)")}</span><input aria-labelledby={`${uid}-daily-start`} type="time" className={field} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></div>
+            <div><span id={`${uid}-daily-end`} className={label}>{t('Daily end')}</span><input aria-labelledby={`${uid}-daily-end`} type="time" className={field} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></div>
+          </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-[180px_1fr]">
             <div><span id={`${uid}-moment-action`} className={label}>{t('The ad')}</span><select aria-labelledby={`${uid}-moment-action`} className={field} value={momentAction} onChange={(e) => setMomentAction(e.target.value as typeof momentAction)} data-testid="select-moment-action">
               <option value="always">{t('Plays all the time')}</option>
@@ -752,19 +769,34 @@ export function SendAdPage() {
     </section>}
     {step === 2 && <section className={`${card} ${flatOnPhone} ox-fade space-y-4`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Add your ad')}</div>
-        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 text-center text-[14px] text-muted-foreground hover:border-primary/40">
-          <Upload size={18} />
-          {file ? <span className="font-semibold text-foreground">{file.name}</span> : draftFile && !fixing ? <span data-testid="draft-file-again">{tf('Add the file again: {name}. Files aren\'t kept while you book.', { name: draftFile })}</span> : fixing ? <span data-testid="fix-keeps-file">{t("Keeping the refused ad's file. Add a new file to replace it.")}</span> : <span>{anyPrinted ? t('PNG, JPEG or WebP picture, up to 8 MB. Printed billboards need a picture.') : t('PNG, JPEG or WebP picture, or MP4 or WebM video, up to 8 MB')}</span>}
+        {/* The picked file shows as itself, so it's clear the right one was added. */}
+        {file && <div className="flex flex-col gap-3 rounded-xl border border-border p-3 sm:flex-row sm:items-center" data-testid="ad-file-preview">
+          {file.dataUrl.startsWith('data:video/')
+            ? <video src={file.dataUrl} muted playsInline controls className="h-44 w-full rounded-lg bg-black object-contain sm:w-64" />
+            : <img src={file.dataUrl} alt={t('Your ad')} className="h-44 w-full rounded-lg bg-black object-contain sm:w-64" />}
+          <div className="min-w-0 flex-1 text-[14px]">
+            <div className="break-words font-semibold"><bdi>{file.name}</bdi></div>
+            {media && <div className="text-muted-foreground"><bdi>{`${media.width}×${media.height}`}</bdi>{media.seconds ? `, ${tf('{n} sec', { n: media.seconds })}` : ''}</div>}
+          </div>
+        </div>}
+        <label className={`flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-foreground/30 text-center text-[14px] text-muted-foreground focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/30 hover:border-primary/60 hover:bg-muted/50 ${file ? 'p-3' : 'p-6'}`}>
+          <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-foreground"><Upload size={18} aria-hidden="true" />{file ? t('Choose a different file') : anyPrinted ? t('Choose a picture') : t('Choose a picture or video')}</span>
+          {file ? null : draftFile && !fixing ? <span data-testid="draft-file-again">{tf('Add the file again: {name}. Files aren\'t kept while you book.', { name: draftFile })}</span> : fixing ? <span data-testid="fix-keeps-file">{t("Keeping the refused ad's file. Add a new file to replace it.")}</span> : <span>{anyPrinted ? t('PNG, JPEG or WebP picture, up to 8 MB. Printed billboards need a picture.') : t('PNG, JPEG or WebP picture, or MP4 or WebM video, up to 8 MB')}</span>}
           <input type="file" accept={anyPrinted ? 'image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp,video/mp4,video/webm'} className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
         </label>
-        {anyDigital && !anyPrinted && <div className="space-y-1 text-[13px] text-muted-foreground" data-testid="video-requirements">
+        {isSandboxBuild && !file && <button type="button" className={quiet} onClick={useSample} data-testid="button-sample-ad">{t('No file ready? Use a sample ad')}</button>}
+        <p className="text-[14px] text-muted-foreground">{t('We check it first. UAE and Saudi ads need Arabic text.')}</p>
+        {anyDigital && !anyPrinted && <details className="text-[13px] text-muted-foreground" data-testid="video-requirements">
+          <summary className="flex min-h-[44px] cursor-pointer items-center text-[14px] font-semibold text-foreground">{t('What videos can I use?')}</summary>
+          <div className="space-y-1">
           <p>{shortestSlot === null
             ? t("Videos: H.264, VP8, VP9 or AV1, up to 60 frames a second, and no longer than each screen's slot. Screens play them without sound.")
             : slotsDiffer
             ? tf("Videos: H.264, VP8, VP9 or AV1, up to 60 frames a second, and no longer than each screen's slot, {n} seconds on the shortest. Screens play them without sound.", { n: shortestSlot })
             : tf('Videos: H.264, VP8, VP9 or AV1, up to 60 frames a second, and {n} seconds or shorter, the slot on these screens. Screens play them without sound.', { n: shortestSlot })}</p>
           <p>{t('A 15 second 1080p H.264 video at about 4 Mbps is under 8 MB.')}</p>
-        </div>}
+          </div>
+        </details>}
         <Problem text={error} />
         {groups.length > 0 && <FitToScreens groups={groups} made={made} fits={fits} onChange={(key, mode) => setFits({ ...fits, [key]: mode })} problem={resizeProblem} />}
         {media?.kind === 'video' && anyDigital && <p className="text-[13px] text-muted-foreground" data-testid="resize-video-note">{t('Videos are sent as they are. Automatic resizing works on pictures.')}</p>}
@@ -776,7 +808,6 @@ export function SendAdPage() {
           <p className="mt-1 text-[13px] text-muted-foreground">{t('Each screen gets its own QR code and short link to this page, so you can see which screens bring visits.')}{anyPrinted ? ` ${t('Owners print it on your poster.')}` : ''}</p>
           {landingUrl.trim() && anyDigital && <label className="mt-2 flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5 shrink-0" checked={qrOnScreen} onChange={(e) => setQrOnScreen(e.target.checked)} data-testid="check-qr-on-screen" /> {t('Show the QR code in the corner of digital screens')}</label>}
         </div>
-      <p className="text-[14px] text-muted-foreground">{t('We check it first. UAE and Saudi ads need Arabic text.')}</p>
     </section>}
     {step === 3 && <section className={`${card} ${flatOnPhone} ox-fade space-y-3`}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Check and send')}</div>
@@ -914,6 +945,9 @@ function ForecastPanel({ outlook }: { outlook: Forecast }) {
         <div className="text-[22px] font-semibold tracking-[-.02em]" data-testid="forecast-expected">{views(v.expected)}</div></div>
       <div className="text-end text-[14px] text-muted-foreground max-sm:w-full max-sm:text-start" data-testid="forecast-range">{tf('Likely {low} to {high}', { low: views(v.low), high: views(v.high) })}{(outlook.cpmAllInAed ?? outlook.cpmAed) !== null ? <><br />{tf('{amount} per 1000 views, all in', { amount: aed((outlook.cpmAllInAed ?? outlook.cpmAed)!, outlook.currency) })}</> : null}</div>
     </div>
+    <details className="group text-[14px]" data-testid="forecast-details">
+    <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold">{t('See how this is worked out')}</summary>
+    <div className="space-y-3 pt-1">
     <p className="text-[13px] text-muted-foreground" data-testid="forecast-estimate-note">{t('Estimates, not measured. ORKIVA does not count the people who see a screen: these figures come from the type of venue and its usual busy hours, or from the owner.')}</p>
     {v.ifNoMoreBook > v.expected && <p className="text-[13px] text-emerald-600 dark:text-emerald-400" data-testid="forecast-upside">{tf('Up to {n} if no other brand books the free slots.', { n: views(v.ifNoMoreBook) })}</p>}
     {daily.length > 1 && <div>
@@ -936,6 +970,8 @@ function ForecastPanel({ outlook }: { outlook: Forecast }) {
       <span className="w-full text-[13px] text-muted-foreground">{tf("Your share of the screens' power, at {rate} kg CO₂e per kWh", { rate: outlook.carbon.gridKgPerKwh })}{outlook.carbon.gridSource === 'default' ? `${listSep()}${t('the approximate grid average')}` : ''}.</span>
     </div>}
     {outlook.notes.length > 0 && <ul className="space-y-1 text-[13px] text-muted-foreground">{outlook.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
+    </div>
+    </details>
   </div>;
 }
 

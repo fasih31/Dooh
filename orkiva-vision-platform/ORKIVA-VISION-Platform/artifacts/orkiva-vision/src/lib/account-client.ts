@@ -102,7 +102,7 @@ async function read<T>(path: string): Promise<T> {
   if (!response.ok) throw new Error(data.error ?? 'This could not be loaded.');
   return data;
 }
-export const getPrivacy = () => read<{ settings: PrivacySettings | null; sessionMinutes: { idle: number; longest: number } }>('/api/auth/privacy');
+export const getPrivacy = () => read<{ settings: PrivacySettings | null; /** One of the demo's sample people, who has no password. */ sample?: boolean; sessionMinutes: { idle: number; longest: number } }>('/api/auth/privacy');
 export const setSignInCodes = (enabled: boolean, password: string) =>
   call<{ settings: PrivacySettings }>('/api/auth/privacy/signin-code', { enabled, password }, true);
 export const acceptCurrentTerms = () => call<{ settings: PrivacySettings }>('/api/auth/privacy/accept-terms', {}, true);

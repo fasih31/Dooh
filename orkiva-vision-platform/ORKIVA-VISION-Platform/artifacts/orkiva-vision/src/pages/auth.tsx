@@ -4,7 +4,7 @@ import { track } from "@/lib/analytics";
 import { LanguageSwitch } from "@/components/language-switch";
 import "@/site-rtl.css";
 import "@/site-fit.css";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,7 +25,7 @@ import { Link, useLocation } from "wouter";
 import { useWorkspace, type PortalId } from "@/lib/workspace-context";
 import { apiUrl } from "@/lib/api-url";
 import { PasswordSignup, ResendConfirmation } from "@/pages/account-pages";
-import { DemoRolePicker } from "@/components/demo-role-picker";
+import { demoAccountFor, DemoRolePicker } from "@/components/demo-role-picker";
 
 type DemoAccount = {
   email: string;
@@ -361,6 +361,17 @@ export function AuthPage({
       setDemoBusy("");
     }
   };
+  // The role was already chosen on the demo page: open it, instead of asking a second time. The choice is
+  // taken out of the address first, so Back or a later visit to this page shows the roles again.
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    const wanted = demoAccountFor(authEntry.demoPortal);
+    if (!isReferenceSandbox || autoOpened.current || status !== "anonymous" || !wanted || !referencePassword || !accounts.some((account) => account.email === wanted)) return;
+    autoOpened.current = true;
+    window.history.replaceState({}, document.title, window.location.pathname);
+    void pickDemoAccount(wanted);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accounts, referencePassword, status]);
   const submitRegistration = async (event: FormEvent) => {
     event.preventDefault();
     setPending(true);

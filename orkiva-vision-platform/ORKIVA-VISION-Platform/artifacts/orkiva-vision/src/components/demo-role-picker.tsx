@@ -18,6 +18,13 @@ const MAIN_ROLES: Array<{ email: string; title: string; detail: string; icon: ty
   { email: "super-admin@orkiva.demo", title: "ORKIVA team", detail: "Admin, payouts, company checks and support.", icon: ShieldCheck },
 ];
 
+/** The sample account behind each role on the website's demo page, so that choosing there is enough. */
+const ROLE_ACCOUNTS: Record<string, string> = {
+  advertiser: "brand@northstar.demo", agency: "agency-admin@atlas.demo", publisher: "owner@marinamedia.demo",
+  compliance: "regulator@authority.demo", admin: "super-admin@orkiva.demo",
+};
+export const demoAccountFor = (role: string): string => (Object.prototype.hasOwnProperty.call(ROLE_ACCOUNTS, role) ? ROLE_ACCOUNTS[role]! : "");
+
 export function DemoRolePicker({ accounts, busyEmail, onPick }: { accounts: DemoPickAccount[]; busyEmail: string; onPick: (email: string) => void }) {
   const [more, setMore] = useState(false);
   const byEmail = new Map(accounts.map((account) => [account.email, account]));

@@ -94,11 +94,13 @@ test("an approved ad reaches the screen only after its invoice is paid", async (
   const approved = await decideSubmission(regulator, sent.id, { decision: "approve" });
   const device = (await governanceStore().getScreen(a.id))!;
   assert.equal((await manifestFor(device)).items.length, 0, "approved but unpaid: the screen doesn't get it");
+  assert.deepEqual((await manifestFor(device)).waiting, { unpaid: 1, paused: 0 }, "the player can say what it waits for");
   const [invoice] = await listInvoices(brand);
   assert.equal(invoice!.data.dueOn <= approved.data.validFrom.slice(0, 10), true, "due by the start date");
   await payInvoice(brand, invoice!.id);
   const after = await manifestFor(device);
   assert.equal(after.items.length, 1, "paid: the screen plays it");
+  assert.deepEqual(after.waiting, { unpaid: 0, paused: 0 });
   assert.equal(after.items[0]!.title, "Pay first");
 });
 

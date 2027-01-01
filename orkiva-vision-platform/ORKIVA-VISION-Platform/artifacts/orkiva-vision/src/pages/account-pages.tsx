@@ -7,6 +7,8 @@ import {
   acceptInvite, confirmSignUp, forgotPassword, landingFor, resendConfirmation, resetPassword, signUp, takeTokenFromUrl,
   type AccountFailure, type AccountType,
 } from "@/lib/account-client";
+import { apiUrl } from "@/lib/api-url";
+import { demoAvailable } from "@/lib/demo-link";
 import { useWorkspace } from "@/lib/workspace-context";
 import { primeHumanCheck } from "@/lib/human-check";
 import { track } from "@/lib/analytics";
@@ -71,6 +73,16 @@ export function PasswordSignup() {
   const [sentTo, setSentTo] = useState("");
   const [resent, setResent] = useState("");
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
+  // A new account opens from a link we email. Without email switched on here that link never arrives,
+  // so the page says so instead of taking someone's details and leaving them waiting.
+  const [emailOff, setEmailOff] = useState(false);
+  useEffect(() => {
+    let on = true;
+    fetch(apiUrl("/api/auth/options")).then((r) => (r.ok ? r.json() : null))
+      .then((options: { email?: { configured?: boolean } } | null) => { if (on) setEmailOff(options?.email?.configured === false); })
+      .catch(() => undefined);
+    return () => { on = false; };
+  }, []);
   // The human check runs in the background while the form is filled in.
   useEffect(() => { primeHumanCheck("signup"); }, []);
 
@@ -102,6 +114,17 @@ export function PasswordSignup() {
       </div>
       {resent && <Note>{t(resent)}</Note>}
       <Problem text={t(problem)} />
+    </section>
+  );
+
+  if (emailOff) return (
+    <section className="mx-auto w-full max-w-[520px]" data-testid="signup-closed">
+      <h1 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">{t("New accounts open soon")}</h1>
+      <p className="mt-3 text-[16px] leading-6 text-foreground/80">{t("A new account is confirmed by email, and our emails aren't switched on yet. Send us a message and we'll set yours up, or try everything now with sample data.")}</p>
+      <div className="mt-5 flex flex-wrap gap-2">
+        {demoAvailable && <Link href={lh("/demo")} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-foreground px-5 text-[14px] font-semibold text-background hover:opacity-90" data-testid="signup-closed-demo">{t("Try the demo")} <ArrowRight size={15} className="rtl-flip" /></Link>}
+        <Link href={lh("/contact")} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border px-5 text-[14px] font-semibold hover:bg-muted" data-testid="signup-closed-contact">{t("Contact us")}</Link>
+      </div>
     </section>
   );
 

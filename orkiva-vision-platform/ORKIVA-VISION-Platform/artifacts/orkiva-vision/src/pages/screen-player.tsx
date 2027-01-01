@@ -2,8 +2,9 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { deviceFetch, deviceJson, type ApprovalClaims, type Manifest } from '@/lib/governance-client';
 import { fillLiveLine, type LiveValues } from '@/lib/live-line';
 import { canVerifyHere, importSigningKey, msUntilPlayEnds, playBlockedReason, sha256HexOf, verifyAlertToken, verifyToken, type ScreenAlert } from '@/lib/approval-verify';
+import { takePlayerKey } from '@/lib/player-handoff';
 import { appLang, setAppLang, t, tf } from '@/lib/site-lang';
-import { fmtTime } from '@/lib/dates';
+import { fmtDateTime, fmtTime } from '@/lib/dates';
 
 /** English or Arabic for the player's own words. The page loads again so every text, and the reading direction, change together. */
 function PlayerLanguage({ className = '' }: { className?: string }) {
@@ -73,10 +74,13 @@ export function ScreenPlayer() {
   const [pairInput, setPairInput] = useState('');
   const [pairError, setPairError] = useState('');
 
-  const pair = async () => {
-    const key = pairInput.trim();
+  const [pairing, setPairing] = useState(false);
+
+  const pair = async (handed?: string) => {
+    const key = (handed ?? pairInput).trim();
     setPairError('');
     if (!/^scr-[a-f0-9]{10}\.[A-Za-z0-9_-]{20,}$/.test(key)) return setPairError(t('That does not look like a player key. It starts with scr- and was shown when the screen was added.'));
+    setPairing(true);
     try {
       const manifest = await deviceJson<Manifest>(key, '/api/player/manifest');
       localStorage.setItem(KEY_STORE, key);
@@ -84,8 +88,20 @@ export function ScreenPlayer() {
       setDeviceKey(key);
     } catch (problem) {
       setPairError(problem instanceof Error ? t(problem.message) : t('The screen could not be paired'));
-    }
+    } finally { setPairing(false); }
   };
+
+  // "Play on this device" hands the key over from the page before, so nobody has to copy and paste it.
+  // It replaces the key of a screen this device played earlier.
+  useEffect(() => {
+    const handed = takePlayerKey();
+    if (!handed) return;
+    setDeviceKey(null);
+    setPairInput(handed);
+    void pair(handed);
+    // Once, when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!deviceKey) {
     return <div className="flex min-h-[100dvh] items-center justify-center bg-black p-5 text-white sm:p-6">
@@ -98,11 +114,11 @@ export function ScreenPlayer() {
         <p id={`${uid}-pair-hint`} className="text-[15px] leading-6 text-white/75">{t('Enter the player key you got when the screen was added. The screen keeps it and plays only ads the regulator has approved for it.')}</p>
         <input aria-labelledby={`${uid}-pair`} aria-describedby={`${uid}-pair-hint`} value={pairInput} onChange={(event) => setPairInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void pair(); }} placeholder={appLang() === 'ar' ? t('Player key') : 'scr-…'} dir="ltr" autoComplete="off" spellCheck={false} data-testid="input-device-key" className="min-h-[48px] w-full rounded-lg border border-white/50 bg-white/5 px-3 py-2.5 font-mono text-[16px] outline-none placeholder:font-sans placeholder:text-white/60 focus:border-white focus-visible:ring-2 focus-visible:ring-white" />
         {pairError && <p role="alert" className="text-[15px] text-red-300">{pairError}</p>}
-        <button onClick={() => void pair()} data-testid="button-pair" className="min-h-[48px] w-full rounded-lg bg-white px-4 py-2.5 text-[16px] font-bold text-black sm:w-auto">{t('Pair screen')}</button>
+        <button onClick={() => void pair()} disabled={pairing} data-testid="button-pair" className="min-h-[48px] w-full rounded-lg bg-white px-4 py-2.5 text-[16px] font-bold text-black disabled:opacity-60 sm:w-auto">{pairing ? t('Pairing…') : t('Pair screen')}</button>
       </div>
     </div>;
   }
-  return <PairedPlayer deviceKey={deviceKey} onUnpair={() => { localStorage.removeItem(KEY_STORE); localStorage.removeItem(PIN_STORE); setDeviceKey(null); }} />;
+  return <PairedPlayer key={deviceKey} deviceKey={deviceKey} onUnpair={() => { localStorage.removeItem(KEY_STORE); localStorage.removeItem(PIN_STORE); setDeviceKey(null); }} />;
 }
 
 function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: () => void }) {
@@ -119,6 +135,8 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   const [alerts, setAlerts] = useState<ScreenAlert[]>([]);
   const [clock, setClock] = useState(() => Date.now());
   const [liveValues, setLiveValues] = useState<LiveValues | undefined>(undefined);
+
+  const [waiting, setWaiting] = useState<NonNullable<Manifest['waiting']>>({ unpaid: 0, paused: 0 });
 
   const screenIdRef = useRef(screenId);
   screenIdRef.current = screenId;
@@ -227,6 +245,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       else setProblem('');
       for (const tid of manifest.pulled) pulledRef.current.add(tid);
       setLiveValues(manifest.live);
+      setWaiting(manifest.waiting ?? { unpaid: 0, paused: 0 });
       const liveAids = new Set((manifest.alerts ?? []).map((alert) => alert.aid));
       setAlerts((now) => now.filter((alert) => liveAids.has(alert.aid)));
       for (const alert of manifest.alerts ?? []) await acceptAlert(alert.token, manifest.screen.id);
@@ -359,7 +378,8 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       : current ? (current.item.mime.startsWith('video/')
         ? <video key={`${current.item.tid}-${current.run}`} src={current.item.url} autoPlay muted playsInline onEnded={() => playNext()} className="h-full w-full object-contain" data-testid="player-video" />
         : <img key={`${current.item.tid}-${current.run}`} src={current.item.url} alt={current.item.title} className="h-full w-full object-contain" data-testid="player-image" />)
-      : <SafeScreen title={screenName || t('Screen ready')} detail={t('No approved ads to play right now.')} />}
+      : <SafeScreen title={screenName || t('Screen ready')} detail={t('No approved ads to play right now.')}
+        reasons={showStatus && lastSync ? idleReasons(playlist, waiting, screenId, clock) : []} />}
 
     {current && !problem && !alert && current.item.claims.liveLine && (() => {
       const line = fillLiveLine(current.item.claims.liveLine.template, liveValues, clock);
@@ -383,6 +403,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       <span>{pending === 1 ? t('1 play waiting to send') : tf('{n} plays waiting to send', { n: pending })}</span>
       {lastSync && <span>{tf('synced {time}', { time: fmtTime(lastSync) })}</span>}
       <span className="ms-auto text-white/50">{t('press s to hide')}</span>
+      {signedInHere() && <button onClick={() => window.history.back()} className="min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white" data-testid="player-back">{t('Back to my screens')}</button>}
       <button onClick={onUnpair} className="min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white">{t('Unpair')}</button>
     </div>}
   </div>;
@@ -403,10 +424,27 @@ function AlertOverlay({ alert }: { alert: ScreenAlert }) {
   </div>;
 }
 
-function SafeScreen({ title, detail }: { title: string; detail: string }) {
+/** Someone signed in opened the player in this tab to try it, rather than a screen on a wall. */
+const signedInHere = () => { try { return Boolean(window.sessionStorage.getItem('orkiva-session-token')) && window.history.length > 1; } catch { return false; } };
+
+/** Why nothing plays now, so whoever set the screen up knows whether to wait or to act. Hidden with the status line. */
+function idleReasons(playlist: Playable[], waiting: { unpaid: number; paused: number }, screenId: string, now: number): string[] {
+  const reasons: string[] = [];
+  const starts = playlist.map((item) => Date.parse(item.claims.validFrom)).filter((time) => time > now);
+  const offHours = playlist.find((item) => Date.parse(item.claims.validFrom) <= now && item.claims.dailyHours && playBlockedReason(item.claims, screenId, new Date(now)));
+  if (offHours?.claims.dailyHours) reasons.push(tf('The next ad plays between {start} and {end} each day.', { start: offHours.claims.dailyHours.start, end: offHours.claims.dailyHours.end }));
+  if (starts.length) reasons.push(tf('The next ad starts on {time}.', { time: fmtDateTime(Math.min(...starts), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) }));
+  if (waiting.unpaid) reasons.push(waiting.unpaid === 1 ? t('1 approved ad starts once the brand has paid for it.') : tf('{n} approved ads start once the brands have paid for them.', { n: waiting.unpaid }));
+  if (waiting.paused) reasons.push(waiting.paused === 1 ? t('1 ad is paused by the brand.') : tf('{n} ads are paused by the brands.', { n: waiting.paused }));
+  if (!reasons.length && !playlist.length) reasons.push(t('No ad is booked here yet. Once one is approved and paid for, it starts by itself.'));
+  return reasons;
+}
+
+function SafeScreen({ title, detail, reasons = [] }: { title: string; detail: string; reasons?: string[] }) {
   return <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-8 text-center" data-testid="player-safe-screen">
     <div className="font-mono text-[13px] uppercase tracking-[.25em] text-white/50" dir="ltr">ORKIVA VISION</div>
     <div className="text-2xl font-extrabold">{title}</div>
     <div className="max-w-xl text-[15px] leading-6 text-white/70">{detail}</div>
+    {reasons.length > 0 && <ul className="max-w-xl space-y-1 text-[15px] leading-6 text-white/90" data-testid="player-waiting">{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
   </div>;
 }

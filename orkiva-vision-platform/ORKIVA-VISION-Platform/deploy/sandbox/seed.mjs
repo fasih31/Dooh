@@ -3,7 +3,7 @@
 // here is made up: screens, companies and ads are sample data, and no money moves.
 // Runs beside the API from start.sh; a failure only leaves a message in the log.
 import { randomUUID } from 'node:crypto';
-import zlib from 'node:zlib';
+import { existsSync, readFileSync } from 'node:fs';
 
 const API = `http://127.0.0.1:${process.env.API_PORT || 5000}`;
 const PASSWORD = process.env.ORKIVA_DEMO_PASSWORD;
@@ -25,16 +25,11 @@ async function call(token, method, path, body) {
 }
 const signIn = async (email) => (await call(null, 'POST', '/api/auth/login', { email, password: PASSWORD })).json?.token;
 
-// A plain colour picture at the screen's own size, so the ad check accepts it.
-function crc32(buf) { let crc = ~0; for (const b of buf) { let c = (crc ^ b) & 0xff; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crc = (crc >>> 8) ^ c; } return ~crc >>> 0; }
-function chunk(type, data) { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, crc]); }
-function picture(width, height, [r, g, b]) {
-  const row = Buffer.alloc(1 + width * 3);
-  for (let x = 0; x < width; x++) { const f = x / width; row[1 + x * 3] = Math.min(255, r + f * 60); row[2 + x * 3] = g; row[3 + x * 3] = Math.max(0, b - f * 40); }
-  const header = Buffer.alloc(13); header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = 2;
-  const raw = Buffer.concat(Array.from({ length: height }, () => row));
-  return 'data:image/png;base64,' + Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]).toString('base64');
-}
+// The sample ads: made-up pictures at the screens' own sizes, beside this file (ads/ here, demo-ads/ in the container).
+const adPicture = (name) => {
+  const folder = ['./demo-ads/', './ads/'].map((path) => new URL(path, import.meta.url)).find((url) => existsSync(url));
+  return 'data:image/jpeg;base64,' + readFileSync(new URL(name, folder)).toString('base64');
+};
 
 const SCREENS = [
   ['Marina Walk', 'Dubai Marina', 'Mall', ['ممشى المرسى', 'مرسى دبي', 'مرسى مول، شارع الشيخ زايد'], { country: 'AE', latitude: 25.077, longitude: 55.139, dailyAed: 400, dailyViews: 22000, building: 'Marina Mall', street: 'Sheikh Zayed Road', widthM: 6, heightM: 3, resolution: '1920x1080', openFrom: '08:00', openTo: '23:00', nearby: ['mall'] }],
@@ -66,7 +61,7 @@ async function seed() {
     const made = await call(owner, 'POST', '/api/governance/screens', { name, area, venue, nameAr, areaAr, venueAr, country: listing.country, permitRef: `P-${1000 + Object.keys(ids).length * 137}`, permitExpiresOn: '2027-12-31' });
     const id = made.json?.screen?.id;
     if (!id) continue;
-    ids[name] = { id, resolution: listing.resolution };
+    ids[name] = { id };
     await call(owner, 'PUT', `/api/market/listings/${id}`, { slots: 4, spotSeconds: 15, ...listing });
     // One Saudi permit stays waiting, so the Saudi reviewer has a permit to check.
     if (name === 'Red Sea Waterfront LED') continue;
@@ -81,18 +76,25 @@ async function seed() {
     if (row.status === 'waiting') await call(admin, 'POST', `/api/market/company-checks/${row.organizationId}/decision`, { decision: 'verify', note: 'Demo sample' });
 
   const day = 86400000;
-  const send = async (token, title, copy, screen, from, to, colour) => {
+  const send = async (token, title, copy, screen, from, to, file) => {
     const target = ids[screen];
     if (!target) return null;
-    const [width, height] = target.resolution.split('x').map(Number);
-    const made = await call(token, 'POST', '/api/market/submissions', { title, copy, dataUrl: picture(width, height, colour), screens: [target.id], validFrom: new Date(Date.now() + from * day).toISOString(), validTo: new Date(Date.now() + to * day).toISOString() });
+    const made = await call(token, 'POST', '/api/market/submissions', { title, copy, dataUrl: adPicture(file), screens: [target.id], validFrom: new Date(Date.now() + from * day).toISOString(), validTo: new Date(Date.now() + to * day).toISOString() });
     return made.json?.id ?? null;
   };
-  const approved = await send(brand, 'Winter sale', 'Winter sale at Northstar. Up to 40% off', 'Marina Walk', 1, 8, [30, 120, 160]);
+  // One ad that is approved, paid for and playing now, so the screen player has something to show at once.
+  const playing = await send(brand, 'Gulf coast weekends', 'Gulf coast weekends. From Friday to Sunday. عطلات على شاطئ الخليج. من الجمعة إلى الأحد', 'Marina Walk', 2 / 1440, 21, 'gulf-weekends.jpg');
+  if (playing) {
+    await call(uae, 'POST', `/api/market/submissions/${playing}/decision`, { decision: 'approve', note: 'Meets the rules' });
+    const bill = ((await call(brand, 'GET', '/api/market/invoices')).json?.invoices ?? []).find((row) => JSON.stringify(row).includes(playing));
+    if (bill) await call(brand, 'POST', `/api/market/invoices/${bill.id}/pay`);
+  }
+  // And one that is approved and waits for the brand to pay its bill.
+  const approved = await send(brand, 'Winter sale', 'Winter sale. Up to 40% off. تخفيضات الشتاء. خصم يصل إلى 40%', 'Marina Walk', 1, 8, 'winter-sale.jpg');
   if (approved) await call(uae, 'POST', `/api/market/submissions/${approved}/decision`, { decision: 'approve', note: 'Meets the rules' });
-  await send(brand, 'New year collection', 'The new collection is in store now', 'Downtown Fashion Avenue', 5, 12, [160, 90, 30]);
-  await send(smb, 'Morning coffee', 'Fresh coffee near the station, every morning', 'Union Metro Concourse', 3, 10, [90, 60, 40]);
-  await send(smb, 'Harbor Coffee in Riyadh', 'Now open in Riyadh Park', 'Riyadh Park Atrium', 4, 11, [40, 140, 90]);
+  await send(brand, 'New year collection', 'New year collection. In store now. مجموعة العام الجديد. في المتجر الآن', 'Downtown Fashion Avenue', 5, 12, 'new-collection.jpg');
+  await send(smb, 'Morning coffee', 'Morning coffee. Fresh, near the station. قهوة الصباح. طازجة وقرب المحطة', 'Union Metro Concourse', 3, 10, 'morning-coffee.jpg');
+  await send(smb, 'Harbor Coffee in Riyadh', 'Now open in Riyadh Park. Come in for a coffee. افتتحنا في الرياض بارك. تفضلوا لتناول القهوة', 'Riyadh Park Atrium', 4, 11, 'riyadh-opening.jpg');
   console.log('demo seed: screens', Object.keys(ids).length);
 }
 

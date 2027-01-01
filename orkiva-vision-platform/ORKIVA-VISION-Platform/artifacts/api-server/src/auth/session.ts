@@ -153,6 +153,9 @@ function perspectivesForIdentity(identity: DemoIdentity): PerspectiveAssignment[
   }];
 }
 
+/** One of the self-serve demo's sample people. Always false outside the reference build, where the list is empty. */
+export const isSampleIdentity = (sub: string): boolean => demoIdentities.some((candidate) => candidate.sub === sub);
+
 function identityBySub(sub: string): DemoIdentity | undefined {
   return demoIdentities.find((candidate) => candidate.sub === sub) ?? registeredIdentities.get(sub);
 }

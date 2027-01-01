@@ -23,6 +23,7 @@ import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-name
 import { EmailSettings } from '@/components/email-admin';
 import { AccountsPanel, DeletionRequestsPanel } from '@/components/account-access';
 import { GetHelpLink } from '@/components/get-help';
+import { PlayElsewhereNote, PlayHereButton } from '@/components/play-here';
 import { canGetPlayerKey, PlayerKeyButton } from '@/components/player-key';
 import { DealRequestsPanel, PricingPageEditor, dealPrefillFor, type DealPrefill } from '@/pages/pricing-admin';
 
@@ -529,11 +530,12 @@ function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
 
   if (added) return <div className={`${card} border-emerald-500/40`} data-testid="screen-added">
     <b className="text-[14px]">{tf('{name} is added. Set its price below to list it.', { name: added.name })}</b>
-    <p className="mt-2 text-[14px] text-muted-foreground">{t("Player key. Paste it on the screen's player page. Shown once.")}</p>
-    <code className="mt-2 block break-all rounded-lg bg-muted px-3 py-2 text-[14px]">{added.deviceKey}</code>
+    <p className="mt-2 text-[14px] text-muted-foreground">{t("This is the screen's player key. It is shown once, so copy it before you leave this page.")}</p>
+    <code dir="ltr" className="mt-2 block break-all rounded-lg bg-muted px-3 py-2 text-[14px]">{added.deviceKey}</code>
+    <div className="mt-2"><PlayElsewhereNote /></div>
     <div className="mt-3 flex flex-wrap gap-2">
+      <PlayHereButton deviceKey={added.deviceKey} testId="screen-added-play-here" />
       <button className={quiet} onClick={() => { void navigator.clipboard?.writeText(added.deviceKey).then(() => setCopied(true)); }}>{copied ? t('Copied') : t('Copy key')}</button>
-      <Link href="/screen-player" className={quiet}>{t('Open the player page')}</Link>
       <button className={quiet} onClick={() => { setAdded(null); setCopied(false); setShown(true); }}>{t('Add another screen')}</button>
     </div>
   </div>;

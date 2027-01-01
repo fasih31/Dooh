@@ -38,6 +38,7 @@ COPY deploy/test-site/nginx.conf.template /app/nginx.conf.template
 COPY deploy/test-site/start-api.sh /app/start-api.sh
 COPY deploy/sandbox/start.sh /app/start.sh
 COPY deploy/sandbox/seed.mjs /app/demo-seed.mjs
+COPY deploy/sandbox/ads/ /app/demo-ads/
 ENV NODE_ENV=production PORT=10000 API_PORT=5000 \
     ORKIVA_ENVIRONMENT=demo ORKIVA_REFERENCE_BUILD=true ORKIVA_AI_DISABLED=true ORKIVA_TRUST_PROXY=2
 EXPOSE 10000

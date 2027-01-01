@@ -9,7 +9,7 @@ import {
   listAccounts, startTotpSetup, confirmTotpSetup, disableTotp, renewRecoveryCodes,
 } from "../auth/accounts";
 import { spaceOf } from "../marketplace/spaces";
-import { effectiveRoleOf, requireSession, revokeOtherSessionsFor } from "../auth/session";
+import { effectiveRoleOf, isSampleIdentity, requireSession, revokeOtherSessionsFor } from "../auth/session";
 import { listSecurityEvents } from "../security/events";
 import { emailHealth } from "../email/mailer";
 import { logger } from "../lib/logger";
@@ -238,7 +238,8 @@ router.get("/auth/privacy", async (req, res) => {
   if (!session) return;
   try {
     const settings = await privacySettings(session.sub);
-    return res.json({ settings, sessionMinutes: { idle: 45, longest: 120 } });
+    // sample: one of the self-serve demo's people, who has no password to ask for again.
+    return res.json({ settings, ...(isSampleIdentity(session.sub) ? { sample: true } : {}), sessionMinutes: { idle: 45, longest: 120 } });
   } catch (error) { return fail(res, error); }
 });
 
