@@ -163,7 +163,7 @@ test("Ask ORKIVA routes in English and Arabic, and prefills a brief", async () =
   assert.ok(looksLikeBrief("50 screens in Dubai Marina for two weeks, AED 40,000"));
   const answer = await askOrkiva(brand, "50 screens in Dubai Marina for two weeks, AED 40,000");
   assert.equal(answer.actions[0]!.id, "plan");
-  assert.match(answer.actions[0]!.path, /^\/planner\?brief=50%20screens/);
+  assert.match(answer.actions[0]!.path, /^\/send-ad\?ask=50%20screens/);
   const gov = await askOrkiva(regulator, "show me violations by area");
   assert.equal(gov.actions[0]!.path, "/area-reports");
 });

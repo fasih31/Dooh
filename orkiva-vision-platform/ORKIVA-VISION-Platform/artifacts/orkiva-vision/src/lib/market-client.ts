@@ -274,7 +274,8 @@ export type AiLearning =
 /** What ORKIVA's own AI learned from the last 90 days of bookings and plays. Owners see their screens; the team and regulators a summary. */
 export const aiLearning = (screenId?: string) => request<AiLearning>(`/api/ai/learning${screenId ? `?screenId=${encodeURIComponent(screenId)}` : ''}`);
 
-export type AskAnswer = { space: Space; answer: string; actions: Array<{ id: string; label: string; path: string }>; ai: AiTrace };
+/** found: false when the server had no answer, only a page that may fit. translate: an English help article with an Arabic version on the website. */
+export type AskAnswer = { space: Space; answer: string; found: boolean; translate: boolean; actions: Array<{ id: string; label: string; path: string }>; ai: AiTrace };
 export const askOrkiva = (question: string) => post<AskAnswer>('/api/market/ask', { question });
 
 export type HelpArticle = { id: string; question: string; answer: string };
