@@ -95,3 +95,6 @@ body:has([data-sticky-actions]) .sc-root.is-app { bottom: 96px; }
 @media (max-width: 767px) {
   body:has([data-sticky-actions]) .sc-root.is-app { bottom: calc(150px + env(safe-area-inset-bottom)); }
 }
+
+/* Keyboard focus on the dark panel: a lighter violet, 7:1 on its background. */
+.pg-site.is-dark .sc-panel :is(button, a):focus-visible, .dark .sc-root.is-app .sc-panel :is(button, a):focus-visible { outline-color: #a99bff; }
