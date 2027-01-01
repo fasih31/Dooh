@@ -231,7 +231,7 @@ async function advanceNow(session: SessionClaims, id: string, input: Record<stri
   }
   const pulled = (await pulledAds([job.data.submissionId])).has(job.data.submissionId);
   if (pulled && step !== "down")
-    throw new GovernanceError(409, "AD_PULLED", "The regulator pulled this ad, so don't print it or put it up.");
+    throw new GovernanceError(409, "AD_PULLED", "The approval for this ad was withdrawn, so don't print it or put it up.");
   const now = new Date();
   if (step === "down" && !pulled && now.getTime() < Date.parse(job.data.to) - DAY)
     throw new GovernanceError(409, "TOO_EARLY", `The booking runs until ${job.data.to.slice(0, 10)}. Take the poster down on its last day or after.`);

@@ -165,7 +165,7 @@ test("ORKIVA switches government review off: the team reviews every country, the
 
   // The words people read follow the switch.
   assert.match(emails.adApproved("a@b.c", "Ad").text, /approved by ORKIVA Verification/);
-  assert.match(lockedStepMessage(), /ORKIVA verification/);
+  assert.match(lockedStepMessage(), /ORKIVA Verification/);
 
   await setApprovalAuthority(superAdmin, { mode: "government" });
   assert.equal(await regulatorDisabled(uae), false);
