@@ -10,6 +10,10 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 - The screen player says why nothing is playing: the next ad's start, an ad that waits for payment, a paused ad, or nothing booked.
 - Book screens is shorter. Daily hours and moments share one optional section, the view estimate shows its working only when asked, and the ad step has a clear button and shows the picture you picked. The demo also offers a sample ad.
 - Choosing a role on the website's demo page opens the demo in that role, without asking again.
+- A booking starts when approval is likely, so no paid day is lost to the review, and a later start is one tap away before sending.
+- Bills shows what to pay first, with the Pay button right under the amount.
+- A reviewer sees that the last decision went through while the next ad comes up.
+- The demo shows who you are on every page and lets you change role, with the next step after sending, approving and paying. Its sample screens are connected and playing.
 - The sign-up page says so when email isn't switched on, instead of promising a confirmation link.
 
 ## 25 December 2026

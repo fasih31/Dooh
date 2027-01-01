@@ -290,8 +290,13 @@ export function AuthPage({
     setError(messages[code] ?? "Organization SSO could not be completed.");
     window.history.replaceState({}, document.title, window.location.pathname);
   }, []);
+  // The demo's role chosen on the website, until it has been opened once.
+  const wantedDemo = isReferenceSandbox ? demoAccountFor(authEntry.demoPortal) : "";
+  const autoOpened = useRef(false);
   useEffect(() => {
     if (status === "authenticated" && session) {
+      // Someone still in the demo as one person chose another: wait for that one to open.
+      if (wantedDemo && !autoOpened.current && session.email !== wantedDemo) return;
       if (authEntry.startTour)
         window.sessionStorage.setItem("orkiva-force-product-guide", "1");
       navigate(
@@ -363,13 +368,12 @@ export function AuthPage({
   };
   // The role was already chosen on the demo page: open it, instead of asking a second time. The choice is
   // taken out of the address first, so Back or a later visit to this page shows the roles again.
-  const autoOpened = useRef(false);
   useEffect(() => {
-    const wanted = demoAccountFor(authEntry.demoPortal);
-    if (!isReferenceSandbox || autoOpened.current || status !== "anonymous" || !wanted || !referencePassword || !accounts.some((account) => account.email === wanted)) return;
+    if (!wantedDemo || autoOpened.current || status === "loading" || session?.email === wantedDemo) return;
+    if (!referencePassword || !accounts.some((account) => account.email === wantedDemo)) return;
     autoOpened.current = true;
     window.history.replaceState({}, document.title, window.location.pathname);
-    void pickDemoAccount(wanted);
+    void pickDemoAccount(wantedDemo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts, referencePassword, status]);
   const submitRegistration = async (event: FormEvent) => {

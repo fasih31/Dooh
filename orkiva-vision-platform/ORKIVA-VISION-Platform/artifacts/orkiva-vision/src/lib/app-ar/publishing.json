@@ -22,5 +22,15 @@
   "{n} approved ads start once the brands have paid for them.": "إعلانات معتمدة تنتظر الدفع قبل عرضها: {n}.",
   "1 ad is paused by the brand.": "إعلان واحد أوقفته العلامة مؤقتًا.",
   "{n} ads are paused by the brands.": "إعلانات أوقفتها العلامات مؤقتًا: {n}.",
-  "No ad is booked here yet. Once one is approved and paid for, it starts by itself.": "لا يوجد إعلان محجوز هنا بعد. بمجرد اعتماد إعلان ودفع ثمنه، يبدأ عرضه تلقائيًا."
+  "No ad is booked here yet. Once one is approved and paid for, it starts by itself.": "لا يوجد إعلان محجوز هنا بعد. بمجرد اعتماد إعلان ودفع ثمنه، يبدأ عرضه تلقائيًا.",
+  "Demo. You are the": "عرض تجريبي. أنت الآن",
+  "Sample data. Nothing real is sent or charged.": "بيانات تجريبية. لا يُرسل ولا يُدفع شيء حقيقي.",
+  "Open the screen owner": "افتح مالك الشاشة",
+  "Paid. Next in this demo: open the screen owner, go to Screen health and get a player key to see the ad play.": "تم الدفع. الخطوة التالية في العرض التجريبي: افتح مالك الشاشة، ثم انتقل إلى «حالة الشاشات» واحصل على مفتاح المشغّل لترى الإعلان يُعرض.",
+  "Next in this demo: approve the ad as the government reviewer.": "الخطوة التالية في العرض التجريبي: اعتمد الإعلان بصفتك المراجع الحكومي.",
+  "Open the reviewer": "افتح المراجع",
+  "In this demo you approve it yourself: send it, then open the government reviewer.": "في هذا العرض التجريبي تعتمد الإعلان بنفسك: أرسله، ثم افتح المراجع الحكومي.",
+  "Next in this demo: pay the bill as the advertiser, so the ad can play.": "الخطوة التالية في العرض التجريبي: ادفع الفاتورة بصفتك المعلن ليُعرض الإعلان.",
+  "Open the advertiser": "افتح المعلن",
+  "Opening your page…": "جارٍ فتح صفحتك…"
 }

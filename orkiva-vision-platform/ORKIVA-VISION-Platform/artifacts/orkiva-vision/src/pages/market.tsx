@@ -14,10 +14,11 @@ import { useReviewRights } from '@/lib/approval-authority';
 import { ScreenScene } from '@/components/motion';
 import { placeLine, placeList, placeMatches, placeName } from '@/lib/place-names';
 import { FreeDaysCalendar, SwapSuggestions } from '@/pages/market-extras';
-import { ApprovalMeter } from '@/components/approval-meter';
+import { ApprovalMeter, useApprovalTimes } from '@/components/approval-meter';
 import { WhatChanged } from '@/components/what-changed';
 import { AiLearned } from '@/components/ai-learned';
 import { GetHelpLink } from '@/components/get-help';
+import { DemoNextStep } from '@/components/demo-role-bar';
 import { isSandboxBuild } from '@/lib/demo-link';
 import { drawSampleAd, SAMPLE_AD } from '@/lib/sample-ad';
 import { canGetPlayerKey, PlayerKeyButton } from '@/components/player-key';
@@ -282,8 +283,13 @@ export function SendAdPage() {
   const [filters, setFilters] = useScreenFilters({ carry: true });
   const country = filters.country;
   const setCountry = (code: string) => setFilters((now) => ({ ...now, country: code, city: '', area: '', min: null, max: null }));
-  const [from, setFrom] = useState(() => localInput(new Date(Date.now() + 3_600_000)));
-  const [to, setTo] = useState(() => localInput(new Date(Date.now() + 14 * 86_400_000)));
+  // In the demo a visitor approves and pays the ad themselves within minutes, so it may start at once.
+  const [firstDates] = useState(() => {
+    const start = Date.now() + (isSandboxBuild ? 5 * 60_000 : 3_600_000);
+    return { from: localInput(new Date(start)), to: localInput(new Date(start + 14 * 86_400_000)) };
+  });
+  const [from, setFrom] = useState(firstDates.from);
+  const [to, setTo] = useState(firstDates.to);
   const [hours, setHours] = useState({ start: '', end: '' });
   const [momentAction, setMomentAction] = useState<'always' | 'show' | 'pause' | 'boost'>('always');
   const [momentText, setMomentText] = useState('');
@@ -425,6 +431,15 @@ export function SendAdPage() {
     setFrom(localInput(new Date(Math.max(start.getTime(), Date.now() + 3_600_000))));
     setTo(localInput(new Date(`${filters.to}T23:59`)));
   }, [filters.from, filters.to]);
+  // Until the person sets dates, the booking starts once approval is likely: an ad approved after its start
+  // loses days that were paid for.
+  const approvalTimes = useApprovalTimes(isSandboxBuild ? undefined : fixedCountry);
+  useEffect(() => {
+    if (!approvalTimes || from !== firstDates.from || to !== firstDates.to) return;
+    const start = Date.parse(approvalTimes.suggestedStart);
+    if (!Number.isFinite(start) || start <= new Date(from).getTime()) return;
+    setFrom(localInput(new Date(start))); setTo(localInput(new Date(start + 14 * 86_400_000)));
+  }, [approvalTimes]); // eslint-disable-line react-hooks/exhaustive-deps
   const screenCountry = new Map((screens.data ?? []).map((s) => [s.id, s.country ?? 'AE']));
   // One country per booking: the first pick fixes it, and a screen in another country can't be added.
   const toggle = (id: string) => {
@@ -591,6 +606,7 @@ export function SendAdPage() {
         <li><b>3.</b> {t('It plays once paid. Refused means nothing to pay.')}</li>
         {sent.data.links?.length ? <li><b>4.</b> {t("Each screen has its own QR code. Scans show under Results once it's approved.")}</li> : null}
       </ol>
+      <DemoNextStep role="compliance" text={t('Next in this demo: approve the ad as the government reviewer.')} action={t('Open the reviewer')} />
       <div className="flex flex-wrap gap-2 pt-1">
         <Link href="/campaigns" className={`${primary} max-sm:flex-1`} data-testid="button-see-ads">{t('See your ads')}</Link>
         <button type="button" className={`${quiet} max-sm:flex-1`} onClick={() => { setSent(null); setSentTotal(null); setStep(0); }} data-testid="button-book-more">{t('Book more screens')}</button>
@@ -599,6 +615,14 @@ export function SendAdPage() {
     </section>
   </Page>;
   const bookingCountry = picked.length ? screenCountry.get(picked[0]!) : undefined;
+  // How long approval takes, with a later start one tap away, both where the dates are set and just before sending.
+  const meter = isSandboxBuild
+    ? <p className="rounded-lg border border-border p-3 text-[14px] text-muted-foreground" data-testid="demo-approval-note">{t('In this demo you approve it yourself: send it, then open the government reviewer.')}</p>
+    : <ApprovalMeter country={bookingCountry} from={from} onUseStart={(iso) => {
+      const length = new Date(to).getTime() - new Date(from).getTime();
+      setFrom(localInput(new Date(iso)));
+      if (Number.isFinite(length) && length > 0 && new Date(to).getTime() <= Date.parse(iso)) setTo(localInput(new Date(Date.parse(iso) + length)));
+    }} />;
   return <Page testId="send-ad" title={fixing ? t('Fix and send again') : t('Book screens')}>
     {draft && (draft.value.picked.length > 0 || draft.value.title.trim()) && <div className="ox-fade flex flex-col gap-3 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-[14px] sm:flex-row sm:items-center sm:justify-between" role="region" aria-label={t('Continue where you left off')} data-testid="booking-draft">
       <p className="min-w-0"><b className="block font-semibold">{t('Continue where you left off?')}</b>
@@ -734,11 +758,7 @@ export function SendAdPage() {
           <div><span id={`${uid}-to`} className={label}>{t('To')}</span><input aria-labelledby={`${uid}-to`} type="datetime-local" className={field} value={to} onChange={(e) => setTo(e.target.value)} /></div>
         </div>
         <FreeDaysCalendar screens={picked} start={from} />
-        <ApprovalMeter country={bookingCountry} from={from} onUseStart={(iso) => {
-          const length = new Date(to).getTime() - new Date(from).getTime();
-          setFrom(localInput(new Date(iso)));
-          if (Number.isFinite(length) && length > 0 && new Date(to).getTime() <= Date.parse(iso)) setTo(localInput(new Date(Date.parse(iso) + length)));
-        }} />
+        {meter}
         {anyPrinted && <p className="text-[14px] text-muted-foreground" data-testid="printed-dates-note">{tf('You picked a printed billboard. It shows your poster all day, for at least {days} days, and the owner needs {lead} days to print and put it up.', { days: Math.max(...pickedPrinted.map((s) => s.details.minDays ?? 7)), lead: Math.max(...pickedPrinted.map((s) => s.details.leadDays ?? 3)) })}</p>}
         {!anyPrinted && <details className="rounded-lg border border-border p-3 text-[14px]" data-testid="moment-options">
           <summary className="cursor-pointer font-semibold">{t('Only at certain hours or moments (optional)')}{hours.start && hours.end ? <span className="ms-2 font-normal text-muted-foreground">{tf('{start} to {end} daily', { start: hours.start, end: hours.end })}</span> : null}</summary>
@@ -820,7 +840,7 @@ export function SendAdPage() {
       </div>
       {fixing && <div data-testid="fix-note"><span id={`${uid}-fix-note`} className={label}>{t('What you changed (optional, the reviewer sees it)')}</span><input aria-labelledby={`${uid}-fix-note`} className={field} value={fixNote} onChange={(e) => setFixNote(e.target.value)} maxLength={300} placeholder={t('e.g. Added the offer terms in Arabic')} data-testid="input-fix-note" /></div>}
       <Problem text={priceProblem} />
-      <ApprovalMeter country={bookingCountry} from={from} />
+      {meter}
       <AdCheckPanel check={adCheck} checking={checking} onRemove={(ids) => { setPicked(picked.filter((id) => !ids.includes(id))); setAdCheck(null); }} />
         {price && <div className="rounded-lg border border-border p-3 text-[14px] sm:p-4" data-testid="send-ad-quote">
           <div className="flex justify-between gap-3"><span className="text-muted-foreground">{tf('{days} of play on {screens}', { days: daysCounted(price.days), screens: screensCounted(price.lines.length) })}{price.dayShare < 1 ? `${listSep()}${tf('{pct}% of each day', { pct: Math.round(price.dayShare * 100) })}` : ''}</span><span className="whitespace-nowrap">{aed(price.subtotalAed, price.currency)}</span></div>
@@ -1031,6 +1051,7 @@ export function ApprovalsQueuePage() {
   const [needFor, setNeedFor] = useState<'refuse' | 'changes'>('refuse');
   // After a decision: what was done, and the next ad comes into view so the reviewer doesn't go back to the list.
   const [done, setDone] = useState('');
+  const [lastApproved, setLastApproved] = useState(false);
   // Refusing sends the ad back to the brand, so it asks once more before it goes.
   const [confirmRefuse, setConfirmRefuse] = useState('');
   // Ten at a time: each ad is a full card, so a long queue would run for many screens on a phone.
@@ -1045,6 +1066,7 @@ export function ApprovalsQueuePage() {
     const next = rows[rows.findIndex((row) => row.id === id) + 1]?.id;
     try {
       await decide(id, decision, notes[id] ?? '');
+      setLastApproved(decision === 'approve');
       const left = rows.length - 1;
       setDone(`${decision === 'approve' ? t('Approved.') : decision === 'changes' ? t('Changes asked. The brand gets your note.') : t('Refused.')} ${left === 0 ? t('Nothing else is waiting.') : counted(left, { one: '1 ad left.', two: '2 ads left.', few: '{n} ads left, 3 to 10', many: '{n} ads left.' })}`);
       await queue.refresh();
@@ -1065,9 +1087,13 @@ export function ApprovalsQueuePage() {
       <button className={tab !== 'waiting' ? primary : quiet} onClick={() => { setTab('approved,refused,changes'); setDone(''); }}>{t('Decided')}</button>
       {queue.data && queue.data.length > 0 && <span className="self-center text-[14px] text-muted-foreground" data-testid="queue-count">{tab === 'waiting' ? (queue.data.length === 1 ? t('1 ad waiting') : tf('{n} ads waiting', { n: queue.data.length })) : (queue.data.length === 1 ? t('1 decision') : tf('{n} decisions', { n: queue.data.length }))}</span>}
     </div>
-    {done && <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-[14px] font-medium text-emerald-800 dark:text-emerald-300" role="status" data-testid="queue-done">{done}</p>}
+    {/* Stays in view while the next ad comes up, so the reviewer sees that the last decision went through. */}
+    {done && <div className="sticky top-[calc(60px+env(safe-area-inset-top))] z-20 space-y-2 rounded-xl border border-border bg-background p-2 shadow-sm">
+      {done && <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-[14px] font-medium text-emerald-800 dark:text-emerald-300" role="status" data-testid="queue-done">{done}</p>}
+      {done && lastApproved && <DemoNextStep role="advertiser" text={t('Next in this demo: pay the bill as the advertiser, so the ad can play.')} action={t('Open the advertiser')} />}
+    </div>}
     <Problem text={queue.error} onRetry={queue.refresh} />
-    {!queue.data ? (queue.error ? null : <Loading />) : queue.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{tab === 'waiting' ? t('Nothing is waiting. New ads appear here as brands send them.') : t('No decisions yet.')}</p></div> : queue.data.slice(0, limit).map((s) => <section key={s.id} className={`${card} grid gap-4 md:grid-cols-[260px_1fr]`} data-testid={`submission-${s.id}`}>
+    {!queue.data ? (queue.error ? null : <Loading />) : queue.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{tab === 'waiting' ? t('Nothing is waiting. New ads appear here as brands send them.') : t('No decisions yet.')}</p></div> : queue.data.slice(0, limit).map((s) => <section key={s.id} className={`${card} ${isSandboxBuild ? 'scroll-mt-64 sm:scroll-mt-48' : 'scroll-mt-32'} grid gap-4 md:grid-cols-[260px_1fr]`} data-testid={`submission-${s.id}`}>
       <Preview creativeId={s.data.creativeId} mime={s.data.mime} />
       <div className="space-y-2.5 text-[14px]">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]" data-no-translate>{s.data.title}</h2><span className="text-muted-foreground">{tf('sent by {org}', { org: s.data.submittedBy.organization })} · {when(s.createdAt)}</span></div>
@@ -1511,7 +1537,7 @@ export function ScreenHealthPage() {
         <div className="mt-0.5 text-muted-foreground">{s.format === 'printed' ? <>{placeName(s.area, s.areaAr)} · {t('printed billboard')} · <Link href="/print-jobs" className="font-semibold text-primary">{t('print jobs')}</Link></> : `${placeName(s.area, s.areaAr)} · ${s.lastSeenAt ? tf('{n} plays this week · seen {date}', { n: s.playsThisWeek, date: when(s.lastSeenAt) }) : t('never connected yet')}`}</div>
         {s.reasons.map((r) => <div key={r.code} className="mt-1.5 flex gap-2 text-muted-foreground"><AlertTriangle size={13} className={`mt-0.5 shrink-0 ${r.level === 'problem' ? 'text-destructive' : 'text-amber-500'}`} /><span>{r.text} <span className="text-foreground">{r.fix}</span></span></div>)}
         {/* A screen that never connected or went offline may have lost its key: a new one is a tap away. */}
-        {keys && s.format !== 'printed' && s.reasons.some((r) => r.code === 'never_connected' || r.code === 'offline') && <div className="mt-2"><PlayerKeyButton screenId={s.id} screenName={placeName(s.name, s.nameAr)} /></div>}
+        {keys && s.format !== 'printed' && (isSandboxBuild || s.reasons.some((r) => r.code === 'never_connected' || r.code === 'offline')) && <div className="mt-2"><PlayerKeyButton screenId={s.id} screenName={placeName(s.name, s.nameAr)} /></div>}
       </div>)}</div></section>
     </>}
   </Page>;

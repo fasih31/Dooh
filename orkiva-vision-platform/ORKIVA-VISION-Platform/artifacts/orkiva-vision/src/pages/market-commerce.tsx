@@ -23,6 +23,7 @@ import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-name
 import { EmailSettings } from '@/components/email-admin';
 import { AccountsPanel, DeletionRequestsPanel } from '@/components/account-access';
 import { GetHelpLink } from '@/components/get-help';
+import { DemoNextStep } from '@/components/demo-role-bar';
 import { PlayElsewhereNote, PlayHereButton } from '@/components/play-here';
 import { canGetPlayerKey, PlayerKeyButton } from '@/components/player-key';
 import { DealRequestsPanel, PricingPageEditor, dealPrefillFor, type DealPrefill } from '@/pages/pricing-admin';
@@ -338,7 +339,7 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
     {current && <div className="mt-3 flex flex-wrap items-center justify-between gap-2" data-testid={`listing-summary-${row.screenId}`}>
       <p className="text-[14px] text-muted-foreground">
         {current.audience?.cpmAed != null ? tf('{price} per 1000 views', { price: aed(current.audience.cpmAed, money) }) : tf('{price} a day', { price: aed(current.dailyAed, money) })}
-        {' · '}{current.paused ? <span className="font-semibold text-amber-600">{t('Not taking new bookings')}</span> : <span className="text-emerald-600">{t('Open for booking')}</span>}
+        {' · '}{current.paused ? <span className="font-semibold text-amber-600">{t('Not taking new bookings')}</span> : row.permitStatus === 'valid' ? <span className="text-emerald-600">{t('Open for booking')}</span> : <span className="font-semibold text-amber-600">{t('Bookable once the permit is checked.')}</span>}
       </p>
       <button type="button" className={quiet} aria-expanded={open} onClick={() => setOpen(!open)} data-testid={`listing-toggle-${row.screenId}`}>{open ? t('Close') : t('Edit screen')}</button>
     </div>}
@@ -724,6 +725,7 @@ export function BillingPage() {
   const bookings = useLoad(() => listBookings().then((r) => r.bookings));
   const refunds = useRefunds();
   const [paying, setPaying] = useState('');
+  const [justPaid, setJustPaid] = useState(false);
   const [problem, setProblem] = useState('');
 
   const pay = async (id: string) => {
@@ -734,7 +736,7 @@ export function BillingPage() {
     track('begin_checkout', money);
     try {
       const paid = await payInvoice(id);
-      if (paid.status === 'paid') track('purchase', money);
+      if (paid.status === 'paid') { track('purchase', money); setJustPaid(true); }
       await invoices.refresh();
     } catch (error) { setProblem(errorText(error)); } finally { setPaying(''); }
   };
@@ -751,8 +753,9 @@ export function BillingPage() {
   return <Page testId="billing" title={t('Bills')} intro={t('Pay each invoice before the ad starts.')}>
     <Problem text={invoices.error || bookings.error || problem} />
     {problem && <GetHelpLink topic="payment" label="Payment didn't go through? Get help" />}
-    <CompanyCheckCard />
-    <TaxDetailsForm />
+    {/* A bill to pay comes first; the company's own papers wait under the bills. */}
+    {loaded && !invoices.data?.length && <><CompanyCheckCard /><TaxDetailsForm /></>}
+    {justPaid && <DemoNextStep role="publisher" text={t('Paid. Next in this demo: open the screen owner, go to Screen health and get a player key to see the ad play.')} action={t('Open the screen owner')} />}
     {!invoices.data ? (invoices.error ? null : <Loading />) : <>
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
         <Stat name={t('To pay')} value={moneyTotal(due.map((i) => ({ amount: i.data.totalAed, currency: i.data.currency })), billCurrency)} tone={due.some((i) => i.overdue) ? 'bad' : undefined} />
@@ -773,6 +776,8 @@ export function BillingPage() {
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end text-muted-foreground">{t(vatLabel(row.data.vatRate))}{row.data.country && row.data.country !== 'AE' ? ` (${t(countryName(row.data.country))})` : ''}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end"><span>{aed(row.data.vatAed, row.data.currency)}</span></td></tr>
             <tr className="border-t border-border"><td colSpan={2} className="py-1.5 text-end font-semibold">{t('Total')}</td><td className="whitespace-nowrap py-1.5 ps-3 text-end text-[14px] font-semibold"><span>{aed(row.data.totalAed, row.data.currency)}</span></td></tr>
           </tbody></table>
+          {row.status === 'due' && !payOnline && <p className="mt-3 text-[14px] text-muted-foreground">{t('Pay this bill by bank transfer. The ORKIVA team marks it paid when the money arrives.')}</p>}
+          {row.status === 'due' && payOnline && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? t('Paying…') : tf('Pay {amount} now', { amount: aed(row.data.totalAed, row.data.currency) })}</button>}
           <EInvoiceBox id={row.id} stamp={row.data.einvoice} />
           {row.data.buyerVatNumber && <p className="mt-2 text-[14px] text-muted-foreground" data-testid={`invoice-buyer-${row.id}`}>{tf('Billed to {name} · VAT number {vat}', { name: row.data.buyerLegalName ?? row.data.brandName, vat: row.data.buyerVatNumber })}</p>}
           {(credits.data ?? []).filter((note) => note.data.invoiceId === row.id).map((note) => <div key={note.id} className="mt-3 rounded-xl bg-emerald-500/5 p-3 text-[14px]" data-testid={`credit-note-${note.id}`}>
@@ -782,11 +787,10 @@ export function BillingPage() {
           </div>)}
           {row.status === 'paid' && row.data.payment && <p className="mt-2 text-[14px] text-muted-foreground">{tf('Paid {when} · reference {ref}', { when: when(row.data.payment.at), ref: row.data.payment.reference })}{row.data.payment.live ? '' : t(' (test ledger, no real money moved)')}</p>}
           {row.status === 'paid' && <RefundBox row={row} requests={refunds.data ?? []} onChanged={() => { void refunds.refresh(); void credits.refresh(); void invoices.refresh(); }} />}
-          {row.status === 'due' && !payOnline && <p className="mt-3 text-[14px] text-muted-foreground">{t('Pay this bill by bank transfer. The ORKIVA team marks it paid when the money arrives.')}</p>}
-          {row.status === 'due' && payOnline && <button className={`${primary} mt-3`} disabled={paying === row.id} onClick={() => pay(row.id)}>{paying === row.id ? t('Paying…') : tf('Pay {amount} now', { amount: aed(row.data.totalAed, row.data.currency) })}</button>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><GetHelpLink topic="payment" refId={row.id} label="A problem with this bill or payment?" /><InvoiceReference id={row.id} /></div>
         </div>)}
       </div>
+      {invoices.data.length > 0 && <><CompanyCheckCard /><TaxDetailsForm /></>}
       <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Your bookings')}</h2>
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>{t('No bookings yet.')} <Link href="/market-map" className="font-semibold text-primary">{t('Pick screens on the map')}</Link>.</div> :
         <BookingGroups list={bookings.data} render={(rows) => <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th><th className="p-3 text-end">{t('Screen time, before fee and VAT')}</th></tr></thead><tbody>

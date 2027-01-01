@@ -1,3 +1,4 @@
+import { DemoRoleBar } from "@/components/demo-role-bar";
 import { TermsUpdateBanner } from "@/components/privacy-security";
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { appLang, loadAppArabic, setAppLang, t, tf } from "@/lib/site-lang";
@@ -462,6 +463,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
         </header>
         <main className="grid-shell min-h-[calc(100dvh-56px)] px-5 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-10 md:py-10 md:pb-12">
           <TermsUpdateBanner />
+          <DemoRoleBar />
           {/* Keyed by language, so the page redraws in the new language when it's switched. */}
           {/* Pages listed in components/admin-sections.ts get their area's own menu beside them. */}
           <Fragment key={language}><BidiFix on={language === "ar"}><SectionFrame space={space} portal={portal}>{reviewSwitchedOff ? <ReviewSwitchedOff onSignOut={signOut} /> : children}</SectionFrame></BidiFix></Fragment>

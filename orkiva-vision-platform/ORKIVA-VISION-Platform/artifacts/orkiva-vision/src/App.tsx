@@ -2272,7 +2272,7 @@ function ProtectedArea({
         <div className="text-center">
           <Loader2 className="mx-auto animate-spin text-muted-foreground" size={24} />
           <div className="mt-3 text-[13px] text-muted-foreground">
-            {t("Verifying workspace authority")}
+            {t("Opening your page…")}
           </div>
         </div>
       </div>
