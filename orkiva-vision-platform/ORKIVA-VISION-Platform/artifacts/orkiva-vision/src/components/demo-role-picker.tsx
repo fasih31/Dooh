@@ -38,7 +38,7 @@ export function DemoRolePicker({ accounts, busyEmail, onPick }: { accounts: Demo
   );
   return (
     <section data-testid="demo-role-picker" aria-labelledby="demo-role-title">
-      <h2 id="demo-role-title" className="text-[30px] font-semibold leading-[1.1] tracking-[-.02em]">{t("Try the demo")}</h2>
+      <h1 id="demo-role-title" className="text-[30px] font-semibold leading-[1.1] tracking-[-.02em]">{t("Try the demo")}</h1>
       <p className="mt-3 text-[16px] leading-6 text-foreground/80">{t("Pick a role to open it. No password needed. Everything here is sample data.")}</p>
       <ul className="mt-6 grid gap-2.5 sm:grid-cols-2">
         {main.map(({ email, title, detail, icon: Icon }) => (
