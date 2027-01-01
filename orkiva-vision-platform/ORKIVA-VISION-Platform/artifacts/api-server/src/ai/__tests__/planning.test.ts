@@ -104,3 +104,25 @@ test("the audience keeps people and drops money, dates and durations", () => {
   const brief = parseBriefWithRules("Launch our iced coffee in Dubai Marina for two weeks, targeting young professionals, AED 60,000", ["Dubai Marina"]);
   assert.equal(brief.audience, "young professionals");
 });
+
+test("reads Arabic numbers, budgets and lengths", () => {
+  for (const [text, amount] of [["ميزانية ٢٠٬٠٠٠ درهم", 20000], ["الميزانية ٢٠ ألف ريال", 20000], ["خمسة آلاف درهم", 5000], ["٥ آلاف ريال", 5000], ["عشرين ألف درهم", 20000], ["ألف درهم", 1000], ["ألفين ريال", 2000], ["بميزانية 15000 ريال لمدة أسبوعين", 15000], ["مليون درهم", 1000000], ["لمدة ٧ أيام", null]] as const) assert.equal(parseBudgetAed(text), amount, text);
+  for (const [text, days] of [["لمدة أسبوع", 7], ["أسبوعين", 14], ["لأسبوعين", 14], ["شهر", 30], ["شهرين", 60], ["يومين", 2], ["٧ أيام", 7], ["لمدة 3 أسابيع", 21], ["ثلاثة أسابيع", 21], ["١٠ أيام", 10], ["for two weeks", 14], ["a 10-day run", 10], ["three months", 90], ["في الأسبوع القادم", null]] as const) assert.equal(parseFlightDays(text), days, text);
+});
+
+test("next week starts on Monday, in English and Arabic", () => {
+  // 12 December 2026 is a Saturday, 14 December a Monday.
+  const saturday = new Date("2026-12-12T09:00:00Z");
+  const monday = new Date("2026-12-14T09:00:00Z");
+  const sunday = new Date("2026-12-13T09:00:00Z");
+  for (const text of ["starting next week", "الأسبوع القادم", "الأسبوع المقبل"]) {
+    assert.equal(parseStartDate(text, saturday), "2026-12-14", text);
+    assert.equal(parseStartDate(text, sunday), "2026-12-14", text);
+    assert.equal(parseStartDate(text, monday), "2026-12-21", text);
+  }
+  assert.equal(parseStartDate("من يوم الأحد", saturday), "2026-12-13");
+  assert.equal(parseStartDate("يبدأ ١٥ يناير", saturday), "2027-01-15");
+  assert.equal(parseStartDate("غداً", saturday), "2026-12-13");
+  assert.equal(parseStartDate("next month", saturday), "2027-01-01");
+  assert.equal(parseStartDate("100 مشاهدة في اليوم", saturday), null);
+});

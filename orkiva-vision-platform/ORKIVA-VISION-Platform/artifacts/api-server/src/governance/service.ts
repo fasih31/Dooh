@@ -540,14 +540,16 @@ export async function manifestFor(screen: ScreenRecord) {
   // Live signals are read only when an ad on this screen depends on them.
   // They are read for the screen's own place and time zone, from its listing.
   const signals = await signalsIfNeeded(valid && active.some((a) => a.claims.moment || a.claims.liveLine), async () =>
-    signalPlaceOf((await recordStore().get<{ country?: unknown; latitude?: number | null; longitude?: number | null; area?: string }>("listing", screen.id))?.data));
+    signalPlaceOf({ country: screen.country, ...(await recordStore().get<{ country?: unknown; latitude?: number | null; longitude?: number | null; area?: string }>("listing", screen.id))?.data }));
   const qrs = valid ? await Promise.all(active.map((a) => qrForScreen(a, screen.id))) : [];
+  let moment = 0;
   const items = valid
     ? active.flatMap((a, index) => {
         const qr = qrs[index];
         const file = fileFor(a.claims, screen.id);
         const item = { tid: a.tid, token: a.token, title: a.claims.title, mediaPath: `/api/player/media/${file.creativeId}`, sha256: file.sha256, ...(qr ? { qr } : {}) };
         const weight = momentWeight(a.claims.moment as Parameters<typeof momentWeight>[0], signals);
+        if (!weight) moment += 1;
         return Array.from({ length: weight }, () => item);
       })
     : [];
@@ -557,7 +559,7 @@ export async function manifestFor(screen: ScreenRecord) {
     signingKey: { alg: "Ed25519", kid: key.kid, x: key.publicRaw },
     items,
     // Why an approved ad isn't in the list: counts only, since anyone near the screen can read its status.
-    waiting: { unpaid, paused },
+    waiting: { unpaid, paused, ...(moment ? { moment } : {}) },
     ...(signals ? { live: liveValues(signals) } : {}),
     pulled: approvals.filter((a) => a.status === "pulled").map((a) => a.tid),
   };

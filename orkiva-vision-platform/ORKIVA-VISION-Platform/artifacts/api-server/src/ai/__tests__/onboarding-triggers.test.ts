@@ -74,7 +74,7 @@ test("validation rejects unknown signals and wrong types", () => {
 test("rule descriptions read as plain sentences", () => {
   const parsed = parseRuleWithPatterns("Show the iced coffee ad when it is above 38 degrees between 12pm and 4pm");
   assert.ok(parsed.rule);
-  assert.equal(describeRule(parsed.rule), 'Show the "iced coffee" ad when it\'s above 38°C and it\'s between 12:00 and 16:00 (UAE time).');
+  assert.equal(describeRule(parsed.rule), 'Show the "iced coffee" ad when it\'s above 38°C and it\'s between 12:00 and 16:00 (the screen\'s local time).');
 });
 
 test("a screen owner's notes fill the passport without AI", async () => {
@@ -98,4 +98,57 @@ test("a rule that says only 'the ad' names no ad", () => {
   assert.ok(checked.ok && checked.rule.creativeName === null);
   const described = describeRule(parseRuleWithPatterns("Show the ad when it is raining").rule!);
   assert.ok(!/"the"/.test(described), described);
+});
+
+const read = (text: string) => parseRuleWithPatterns(text).rule?.conditions;
+const at = (time: string) => ({ local_time: time, observedAt: "", sources: {} });
+const hours = (from: string, to: string) => [{ signal: "local_time", op: ">=", value: from }, { signal: "local_time", op: "<", value: to }];
+
+test("hours that run past midnight play on both sides of it", () => {
+  const rule = parseRuleWithPatterns("between 22:00 and 04:00").rule!;
+  for (const [time, plays] of [["21:59", false], ["22:00", true], ["23:30", true], ["00:00", true], ["03:59", true], ["04:00", false], ["12:00", false]] as const) assert.equal(evaluateRule(rule, at(time)).fires, plays, time);
+  // Other conditions still have to hold.
+  const hot = parseRuleWithPatterns("above 35 degrees between 22:00 and 04:00").rule!;
+  assert.equal(evaluateRule(hot, { ...at("23:00"), temperature_c: 30 }).fires, false);
+  assert.equal(evaluateRule(hot, { ...at("02:00"), temperature_c: 37 }).fires, true);
+  const day = parseRuleWithPatterns("between 10:00 and 12:00").rule!;
+  assert.equal(evaluateRule(day, at("13:00")).fires, false);
+});
+
+test("everyday ways to say a temperature, hours and days", () => {
+  for (const text of ["hotter than 38 degrees", "above 38°C", "over 38 degrees", "فوق 38 درجة", "أعلى من ٣٨ درجة", "الحرارة أكثر من 38"]) assert.deepEqual(read(text), [{ signal: "temperature_c", op: ">", value: 38 }], text);
+  assert.deepEqual(read("38 degrees or more"), [{ signal: "temperature_c", op: ">=", value: 38 }]);
+  assert.deepEqual(read("colder than 18 degrees"), [{ signal: "temperature_c", op: "<", value: 18 }]);
+  for (const text of ["in the evening", "evenings", "في المساء"]) assert.deepEqual(read(text), hours("17:00", "22:00"), text);
+  for (const text of ["between 6 and 10 pm", "from 6pm to 10pm", "6pm-10pm", "18:00 to 22:00", "بين 6 و10 مساءً", "من ٦ مساءً إلى ١٠ مساءً", "من الساعة 6 مساءً حتى 10 مساءً", "بين ٦ و ١٠ مساءً"]) assert.deepEqual(read(text), hours("18:00", "22:00"), text);
+  assert.deepEqual(read("between 9 and 5 pm"), hours("09:00", "17:00"));
+  assert.deepEqual(read("من 9 صباحا إلى 5 مساء"), hours("09:00", "17:00"));
+  assert.deepEqual(read("from 10pm to 2am"), hours("22:00", "02:00"));
+  assert.deepEqual(read("between 20 and 24 degrees"), undefined);
+  assert.deepEqual(read("on Fridays"), [{ signal: "weekday", op: "==", value: "fri" }]);
+  assert.deepEqual(read("on Friday and Saturday"), [{ signal: "weekday", op: "includes", value: "fri,sat" }]);
+  assert.deepEqual(read("يوم الجمعة"), [{ signal: "weekday", op: "==", value: "fri" }]);
+  for (const text of ["on weekends", "at the weekend", "في نهاية الأسبوع"]) assert.deepEqual(read(text), [{ signal: "is_weekend", op: "==", value: true }], text);
+  assert.deepEqual(read("on weekdays"), [{ signal: "is_weekend", op: "==", value: false }]);
+});
+
+test("iftar, prayer and humidity keep their meaning", () => {
+  const before = [{ signal: "is_ramadan", op: "==", value: true }, { signal: "minutes_to_iftar", op: "<=", value: 60 }, { signal: "minutes_to_iftar", op: ">=", value: 0 }];
+  for (const text of ["in the hour before iftar", "قبل الإفطار", "60 minutes before iftar"]) assert.deepEqual(read(text), before, text);
+  assert.deepEqual(read("بعد الإفطار"), [{ signal: "after_iftar", op: "==", value: true }]);
+  assert.deepEqual(read("after sunset"), [{ signal: "after_sunset", op: "==", value: true }]);
+  assert.deepEqual(read("when it is humid"), [{ signal: "humidity_percent", op: ">", value: 70 }]);
+  assert.deepEqual(read("humidity above 80%"), [{ signal: "humidity_percent", op: ">", value: 80 }]);
+  assert.deepEqual(read("during prayer times"), [{ signal: "prayer_window", op: "==", value: true }]);
+  assert.deepEqual(read("except during prayer times"), [{ signal: "prayer_window", op: "==", value: false }]);
+  assert.deepEqual(read("أوقات الصلاة"), [{ signal: "prayer_window", op: "==", value: true }]);
+});
+
+test("a rule read back from its own description means the same", () => {
+  for (const text of ["in the hour before iftar", "when it is humid", "on weekends", "on weekdays", "after iftar", "after sunset", "between 22:00 and 04:00", "above 38 degrees", "38 degrees or more", "on Friday and Saturday", "during prayer times", "except during prayer times", "when it rains", "when traffic is heavy", "after 6pm", "before 9am", "in the evening", "hotter than 38 degrees in the evening on weekends"]) {
+    const rule = parseRuleWithPatterns(text).rule!;
+    const again = parseRuleWithPatterns(describeRule(rule)).rule;
+    const sorted = (list: typeof rule.conditions | undefined) => [...(list ?? [])].map((c) => JSON.stringify(c)).sort();
+    assert.deepEqual(sorted(again?.conditions), sorted(rule.conditions), `${text} -> ${describeRule(rule)}`);
+  }
 });

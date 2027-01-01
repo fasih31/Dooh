@@ -9,7 +9,7 @@ import { emails } from "../email/templates";
 import { recordStore, withLock, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
 import { COUNTRIES, countryOr, type Country } from "./countries";
-import { TOPICS, type AdCheck, type AdCheckFinding } from "./brand-safety";
+import { TOPICS, topicsIn, type AdCheck, type AdCheckFinding } from "./brand-safety";
 import { checkSettings } from "./company-checks";
 import { notifyAdReceived, notifyAdWaiting, notifyDecision } from "./notify";
 import { cancelBooking, releaseBooking } from "./commerce";
@@ -329,7 +329,7 @@ async function updateRun(id: string | undefined, change: (run: StoredRecord<Work
 
 // ------------------------------------------------------------------ facts about an event
 
-const topicsOf = (text: string) => TOPICS.filter((topic) => new RegExp(topic.pattern.source, topic.pattern.flags.replace("g", "")).test(text)).map((topic) => topic.id);
+const topicsOf = (text: string) => [...topicsIn(text).keys()];
 
 async function approvedWithUs(brandOrganizationId: string, ownerOrganizationId?: string) {
   const bookings = await recordStore().list<Booking>("booking", { organizationId: brandOrganizationId, statuses: ["confirmed"], limit: "all" });

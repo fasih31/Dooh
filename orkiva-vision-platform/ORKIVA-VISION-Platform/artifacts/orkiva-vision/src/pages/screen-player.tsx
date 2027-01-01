@@ -428,7 +428,7 @@ function AlertOverlay({ alert }: { alert: ScreenAlert }) {
 const signedInHere = () => { try { return Boolean(window.sessionStorage.getItem('orkiva-session-token')) && window.history.length > 1; } catch { return false; } };
 
 /** Why nothing plays now, so whoever set the screen up knows whether to wait or to act. Hidden with the status line. */
-function idleReasons(playlist: Playable[], waiting: { unpaid: number; paused: number }, screenId: string, now: number): string[] {
+function idleReasons(playlist: Playable[], waiting: { unpaid: number; paused: number; moment?: number }, screenId: string, now: number): string[] {
   const reasons: string[] = [];
   const starts = playlist.map((item) => Date.parse(item.claims.validFrom)).filter((time) => time > now);
   const offHours = playlist.find((item) => Date.parse(item.claims.validFrom) <= now && item.claims.dailyHours && playBlockedReason(item.claims, screenId, new Date(now)));
@@ -436,6 +436,7 @@ function idleReasons(playlist: Playable[], waiting: { unpaid: number; paused: nu
   if (starts.length) reasons.push(tf('The next ad starts on {time}.', { time: fmtDateTime(Math.min(...starts), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) }));
   if (waiting.unpaid) reasons.push(waiting.unpaid === 1 ? t('1 approved ad starts once the brand has paid for it.') : tf('{n} approved ads start once the brands have paid for them.', { n: waiting.unpaid }));
   if (waiting.paused) reasons.push(waiting.paused === 1 ? t('1 ad is paused by the brand.') : tf('{n} ads are paused by the brands.', { n: waiting.paused }));
+  if (waiting.moment) reasons.push(waiting.moment === 1 ? t('1 ad is waiting for its moment.') : tf('{n} ads are waiting for their moments.', { n: waiting.moment }));
   if (!reasons.length && !playlist.length) reasons.push(t('No ad is booked here yet. Once one is approved and paid for, it starts by itself.'));
   return reasons;
 }

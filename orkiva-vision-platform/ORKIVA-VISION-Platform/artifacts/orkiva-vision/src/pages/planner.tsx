@@ -64,7 +64,7 @@ export function Planner() {
       <div className="mt-3 flex flex-wrap gap-2">{EXAMPLES.map((example, index) => <button key={index} onClick={() => setBrief(example)} className="rounded-full border border-border px-3 py-1 text-[13px] text-muted-foreground hover:bg-secondary" dir="auto">{example.slice(0, 48)}…</button>)}</div>
       <div className="mt-5 flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full max-w-[240px]"><label htmlFor={`${uid}-budget`} className="mb-1.5 block text-[12px] text-muted-foreground">{t('Budget in AED, if not in the brief')}</label><input id={`${uid}-budget`} value={budget} onChange={(event) => setBudget(event.target.value)} inputMode="numeric" placeholder={t('e.g. 30,000')} data-testid="input-planner-budget" className="field" /></div>
-        <button onClick={() => void generate()} disabled={busy || brief.trim().length < 10} data-testid="button-generate-strategy" className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <WandSparkles size={14} />}{busy ? t('Reading the brief') : t('Build three plans')}</button>
+        <button onClick={() => void generate()} disabled={busy || brief.trim().length < 2} data-testid="button-generate-strategy" className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[13px] font-semibold text-primary-foreground disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <WandSparkles size={14} />}{busy ? t('Reading the brief') : t('Build three plans')}</button>
       </div>
       <ErrorNote message={error} />
     </section>
@@ -83,7 +83,7 @@ export function Planner() {
       </div>
       {result.brief.unresolved.length > 0 && <p className="mt-3 flex gap-2 text-[13px] text-amber-700 dark:text-amber-300"><CircleAlert size={13} className="mt-0.5 shrink-0" />{tf('Not covered by the plans: {items}.', { items: result.brief.unresolved.join('; ') })}</p>}
       {result.inventorySource === 'reference' && <p className="mt-2 text-[13px] text-muted-foreground">{t('These plans use the demo screen list, not live publisher supply.')}</p>}
-      {result.needs === 'budget' && <p className="mt-3 text-[12px] font-semibold">{result.message}</p>}
+      {result.needs && <p className="mt-3 text-[12px] font-semibold">{result.message}</p>}
       {result.plans.length === 0 && !result.needs && <p className="mt-3 text-[12px]">{t('No bookable screens match this brief yet. Try fewer limits or other areas.')}</p>}
     </section>}
 

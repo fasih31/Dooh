@@ -11,13 +11,15 @@ import { loadInventory } from "../ai/inventory-source";
 import { matchAreas, parseBriefWithRules, parseBudgetAed, parseFlightDays, parseStartDate } from "../ai/brief-parser";
 import { buildPlans, PLANNING_ASSUMPTIONS, PERMIT_LEAD_DAYS } from "../ai/optimizer";
 import { checkLegibility, countWords, LEGIBILITY_RULES } from "../ai/legibility";
-import { CONTENT_RULE_PACK_VERSION, CONTENT_RULES, mergeFindings, permitPack, runContentRules, verdictFor, type ContentFinding, type Severity } from "../ai/content-rules";
+import { bannedWords, CONTENT_RULE_PACK_VERSION, permitPack, placeName, runContentRules, verdictFor } from "../ai/content-rules";
 import { packageUnsoldSlots, passportCompleteness, suggestFloorPrice } from "../ai/pricing";
 import { describeRule, evaluateRule, parseRuleWithPatterns, SIGNALS, validateRule, type SignalName, type TriggerRuleDraft } from "../ai/triggers-engine";
 import { clearManualSignal, currentSignals, setManualSignal } from "../ai/signals";
 import { readPassportNotes } from "../ai/passport-notes";
 import { BRIEF_SCHEMA, mergeBrief, type ModelBrief } from "../ai/brief-merge";
 import { runContentCheck } from "../ai/content-check";
+import { templateLines } from "../ai/ad-copy";
+import { isCountry } from "../marketplace/countries";
 import { aiBudgetLeft } from "../ai/budget";
 import { GovernanceError } from "../governance/service";
 import { learningFor } from "../marketplace/learning";
@@ -127,12 +129,14 @@ router.post("/ai/brief-plan", async (req, res, next) => {
   const session = requireRoles(req, res, BUYER_ROLES);
   if (!session) return;
   const briefText = text(req.body?.brief, 2000).trim();
-  if (briefText.length < 10) return res.status(400).json({ error: "Describe the campaign in a sentence or two", code: "AI_BRIEF_INVALID" });
+  if (!/\p{L}{2}/u.test(briefText)) return res.status(400).json({ error: "Describe the campaign in a sentence or two", code: "AI_BRIEF_INVALID" });
   const fallbackBudget = Number(req.body?.budgetAed);
   const clean = await screened(res, session, "brief_plan", { brief: briefText });
   if (!clean) return;
   try {
-    const inventory = await loadInventory();
+    const all = await loadInventory();
+    // This planner works in AED, so it plans on the UAE's screens; the booking page plans in every country.
+    const inventory = { ...all, screens: all.screens.filter((screen) => (screen.country ?? "AE") === "AE") };
     const locations = [...new Set(inventory.screens.map((screen) => screen.location))];
     const brief = clean["brief"] ?? briefText;
     const rules = parseBriefWithRules(brief, locations, Number.isFinite(fallbackBudget) && fallbackBudget >= 500 && fallbackBudget <= 10_000_000 ? fallbackBudget : undefined);
@@ -149,6 +153,8 @@ router.post("/ai/brief-plan", async (req, res, next) => {
       trace = answer.trace;
       structured = mergeBrief({ budgetAed: parseBudgetAed(brief), flightDays: parseFlightDays(brief), startDate: parseStartDate(brief) }, rules, answer.value, locations);
     }
+    const banned = bannedWords(brief);
+    if (banned) return res.json({ needs: "product", message: `Ads for ${banned.nouns[0]} can't run on public screens in ${placeName(undefined)}, so there is no plan to make.`, brief: structured, plans: [], ai: trace, inventorySource: inventory.source });
     if (!structured.budgetAed) {
       return res.json({ needs: "budget", message: "Add a budget in AED to build plans.", brief: structured, plans: [], ai: trace, inventorySource: inventory.source });
     }
@@ -199,15 +205,6 @@ const VARIANTS_SCHEMA = {
   },
 };
 
-function templateVariants(product: string, offer: string, languages: Array<"en" | "ar">): ModelVariant[] {
-  const base: ModelVariant[] = [
-    { language: "en", headline: offer ? `${product}. ${offer}` : `Meet ${product}`, supportingText: "", callToAction: "Visit today", venueFit: "Any venue", rationale: "Short product-first line from a template; edit it to sound like your brand." },
-    { language: "en", headline: `${product}, close by`, supportingText: offer, callToAction: "Find us nearby", venueFit: "Retail and community screens", rationale: "Template that points people to a nearby store." },
-  ];
-  if (languages.includes("ar")) base.push({ language: "ar", headline: "", supportingText: "", callToAction: "", venueFit: "Any venue", rationale: "Add the Arabic headline. The built-in engine does not machine-translate, so a person checks the wording." });
-  return base;
-}
-
 router.post("/ai/creative/variants", async (req, res, next) => {
   const session = requireRoles(req, res, CREATIVE_ROLES);
   if (!session) return;
@@ -215,28 +212,37 @@ router.post("/ai/creative/variants", async (req, res, next) => {
   if (product.length < 2) return res.status(400).json({ error: "Name the product or brand", code: "AI_CREATIVE_INVALID" });
   const clean = await screened(res, session, "creative_variants", { product, offer: text(req.body?.offer, 200), tone: text(req.body?.tone, 80), audience: text(req.body?.audience, 160) });
   if (!clean) return;
-  const languages: Array<"en" | "ar"> = Array.isArray(req.body?.languages) && req.body.languages.includes("ar") ? ["en", "ar"] : ["en"];
+  // Only the languages asked for: Arabic alone gives Arabic lines alone.
+  const asked: unknown[] = Array.isArray(req.body?.languages) ? req.body.languages : [];
+  const languages = (["en", "ar"] as const).filter((language) => asked.includes(language));
+  if (!languages.length) languages.push("en");
+  const banned = bannedWords([clean["product"] ?? product, clean["offer"] ?? ""].join(" \n "));
+  if (banned) return res.status(422).json({ error: `Ads for ${banned.nouns[0]} can't run on public screens in ${placeName(undefined)}, so there are no lines to write.`, code: "AD_BANNED" });
   const count = Math.max(2, Math.min(6, Number(req.body?.count) || 4));
   try {
-    let variants = templateVariants(clean["product"] ?? product, clean["offer"] ?? "", languages);
+    const templates = templateLines(clean["product"] ?? product, clean["offer"] ?? "", languages, count);
+    let variants: ModelVariant[] = templates.lines;
+    let templateNote = templates.note;
     let trace = rulesTrace("creative_variants", aiConfigured() ? "AI budget for this period is used up; templates used." : "ORKIVA's built-in writer, run on the platform.", 40);
     if (aiConfigured() && aiBudgetLeft(session)) {
       const answer = await askForJson<{ variants: ModelVariant[] }>({
         feature: "creative_variants",
         system: `You write copy for digital out-of-home screens in the UAE. People see a screen for a few seconds, so each headline has at most ${LEGIBILITY_RULES.maxWordsMoving} words. Write Arabic natively, not as a word-for-word translation. Follow UAE advertising norms: no alcohol, gambling or pork, modest imagery, no unsupported superlatives such as "best" or "number one", and no political or religious themes. Never invent prices, discounts or dates that the request does not give. ${SAFETY_NOTE}`,
-        prompt: `Write ${count} variants${languages.includes("ar") ? ", about half in Arabic" : " in English"}.\n<copy>\nProduct or brand: ${clean["product"] ?? product}\nOffer: ${clean["offer"] || "none given"}\nTone: ${clean["tone"] || "brand default"}\nAudience: ${clean["audience"] || "not stated"}\n</copy>`,
+        prompt: `Write ${count} variants${languages.length === 2 ? ", about half in Arabic" : languages[0] === "ar" ? ", all in Arabic" : " in English"}.\n<copy>\nProduct or brand: ${clean["product"] ?? product}\nOffer: ${clean["offer"] || "none given"}\nTone: ${clean["tone"] || "brand default"}\nAudience: ${clean["audience"] || "not stated"}\n</copy>`,
         schema: VARIANTS_SCHEMA,
         effort: "medium",
         guard: guardFor(session, [clean["product"] ?? product, clean["offer"] ?? "", clean["tone"] ?? "", clean["audience"] ?? ""], { inputChecked: true }),
       });
       trace = answer.trace;
-      if (answer.value?.variants?.length) variants = answer.value.variants.slice(0, count);
+      // A line with no words, or in a language nobody asked for, is left out.
+      const written = (answer.value?.variants ?? []).filter((variant) => variant.headline.trim() && languages.includes(variant.language as "en" | "ar")).slice(0, count);
+      if (written.length) { variants = written; templateNote = null; }
     }
     const checked = variants.map((variant) => {
       const findings = variant.headline ? runContentRules({ headline: variant.headline, body: `${variant.supportingText} ${variant.callToAction}` }).filter((finding) => finding.ruleId !== "arabic-missing") : [];
       return { id: randomUUID(), ...variant, headline: variant.headline.slice(0, 120), words: countWords(variant.headline), contentFlags: findings.map(({ ruleId, title, severity, fix }) => ({ ruleId, title, severity, fix })) };
     });
-    return res.json({ variants: checked, ai: trace, note: "Drafts for your team to edit. Nothing is published from here." });
+    return res.json({ variants: checked, ai: trace, note: ["Drafts for your team to edit. Nothing is published from here.", templateNote].filter(Boolean).join(" ") });
   } catch (error) { return next(error); }
 });
 
@@ -260,9 +266,12 @@ router.post("/ai/creative/legibility", async (req, res, next) => {
       headlineSizePercent,
       textColour,
       backgroundColour,
+      ...(screen.heightM ? { physicalHeightM: screen.heightM } : {}),
       screen: { id: screen.id, name: screen.name, category: screen.category, resolution: screen.resolution, orientation: screen.orientation },
     }));
-    return res.json({ results, rules: LEGIBILITY_RULES, ai: rulesTrace("creative_legibility", "Measured by ORKIVA's legibility rules; no model used.", 80) });
+    // No screens is an answer of its own, not an empty list that looks like a pass.
+    const message = results.length ? null : screenIds.length ? "None of those screens are open for booking now, so there is nothing to check against." : "No screens are listed yet, so there is nothing to check against. Try again once a screen is open for booking.";
+    return res.json({ results, message, rules: LEGIBILITY_RULES, ai: rulesTrace("creative_legibility", "Measured by ORKIVA's legibility rules; no model used.", 80) });
   } catch (error) { return next(error); }
 });
 
@@ -286,20 +295,24 @@ router.post("/ai/content-check", async (req, res, next) => {
   const flightStart = isoDate(req.body?.flightStart);
   const flightEnd = isoDate(req.body?.flightEnd);
   try {
-    const input = { headline: clean["headline"] ?? headline, body: clean["body"], imageDescription: clean["imageDescription"], advertiserCategory: clean["advertiserCategory"], flightStart, flightEnd };
+    const country = isCountry(req.body?.country) ? req.body.country : "AE";
+    const input = { country, headline: clean["headline"] ?? headline, body: clean["body"], imageDescription: clean["imageDescription"], advertiserCategory: clean["advertiserCategory"], flightStart, flightEnd };
     const useModel = guarded.ok && aiConfigured() && aiBudgetLeft(session);
     const skipReason = !guarded.ok ? "The safety check kept this ad copy away from the model; rule pack only." : aiConfigured() ? "AI budget for this period is used up; rule pack only." : "ORKIVA's built-in checks, run on the platform.";
     const checked = await runContentCheck(input, { photo, useModel, skipReason, guard: guardFor(session, [input.headline, input.body ?? "", input.imageDescription ?? "", input.advertiserCategory ?? ""], { inputChecked: true }) });
     const { findings, imageText, trace } = checked;
     const verdict = verdictFor(findings);
+    const banned = bannedWords([input.headline, input.body, input.imageDescription, imageText].filter(Boolean).join(" \n "), country);
     const screenCount = Math.max(1, Math.min(500, Number(req.body?.screenCount) || 1));
     return res.json({
       ...verdict,
+      ...(banned ? { summary: banned.message, banned: true } : {}),
+      country,
       findings,
       imageText,
       permitPack: permitPack(findings, { advertiser: clean["advertiser"], screenCount, flightStart, flightEnd }),
       rulePack: CONTENT_RULE_PACK_VERSION,
-      disclaimer: "A pre-check, not a permit decision. The publisher and the relevant authority make the final call.",
+      disclaimer: "A basic automatic check of the words, not a permit decision. The reviewer checks the picture, and the screen owner and the relevant authority make the final call.",
       ...(guarded.ok ? {} : { guardrail: { blocked: true, reason: guarded.reason, message: guarded.message } }),
       ai: trace,
     });
@@ -387,7 +400,7 @@ router.post("/ai/screen-passport", async (req, res, next) => {
     if (extracted.environment && passport["category"] && !/indoor|outdoor/i.test(String(passport["category"]))) passport["category"] = `${passport["category"]} / ${extracted.environment}`;
     const inventory = inventoryForAreas;
     const floor = passport["category"] && passport["location"] && passport["footfall"]
-      ? suggestFloorPrice({ category: String(passport["category"]), location: String(passport["location"]), footfall: Number(passport["footfall"]), uptime: numbers["uptime"], resolution: String(passport["resolution"] ?? ""), orientation: String(passport["orientation"] ?? "") }, inventory.screens)
+      ? suggestFloorPrice({ category: String(passport["category"]), location: String(passport["location"]), footfall: Number(passport["footfall"]), uptime: numbers["uptime"], resolution: String(passport["resolution"] ?? ""), orientation: String(passport["orientation"] ?? "") }, inventory.screens.filter((screen) => (screen.country ?? "AE") === "AE"))
       : null;
     return res.json({
       passport,
@@ -451,7 +464,7 @@ router.post("/ai/triggers/parse", async (req, res, next) => {
       const signalList = Object.entries(SIGNALS).map(([name, definition]) => `${name} (${definition.kind}): ${definition.label}`).join("\n");
       const answer = await askForJson<{ understood: boolean } & Record<string, unknown>>({
         feature: "trigger_parse",
-        system: `You turn a sentence about when an ad should play on UAE digital screens into a rule. Use only these signals:\n${signalList}\nTimes are 24-hour HH:MM in Gulf Standard Time. weekday values are three-letter lower case (mon, tue ...) and several can be joined with commas. match_result values look like win:team. Text values are lower case. If part of the sentence cannot be expressed with these signals, put it in unmatched; if none of it can, set understood to false. ${SAFETY_NOTE}`,
+        system: `You turn a sentence about when an ad should play on UAE digital screens into a rule. Use only these signals:\n${signalList}\nTimes are 24-hour HH:MM at the screen. weekday values are three-letter lower case (mon, tue ...) and several can be joined with commas. match_result values look like win:team. Text values are lower case. If part of the sentence cannot be expressed with these signals, put it in unmatched; if none of it can, set understood to false. ${SAFETY_NOTE}`,
         prompt: `<copy>\n${sentence}\n</copy>`,
         schema: RULE_SCHEMA,
         guard: guardFor(session, [sentence], { inputChecked: true }),

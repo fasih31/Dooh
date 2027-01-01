@@ -1,19 +1,39 @@
+import { weekendDaysOf } from "../marketplace/countries";
 import { APPROXIMATE_RAMADAN } from "./content-rules";
+import { PRAYER_NAMES, prayerTimesFor } from "./prayer-times";
 import type { SignalName, SignalSnapshot } from "./triggers-engine";
 
 /**
- * The current readings that Gulf moment rules are checked against.
+ * The current readings that Gulf moment rules are checked against, for the
+ * place the screen is in.
  *
- * - Time, weekday and the (approximate) Ramadan window come from the clock.
+ * - Time, weekday, the country's weekend and the (approximate) Ramadan window
+ *   come from the clock.
+ * - Sunset, iftar and the five prayer times are calculated from the position
+ *   of the sun at the screen (prayer-times.ts), so they always have a reading.
  * - Weather comes from Open-Meteo when ORKIVA_LIVE_SIGNALS=true (no key needed).
- * - Iftar, prayer windows, match results, traffic and events come from feeds a
- *   publisher or operator connects, or are set by hand by an operator. A signal
- *   with no reading never fires a rule.
+ * - Match results, traffic and events have no source of their own. An operator
+ *   can set a reading by hand for up to a day; a signal with no reading never
+ *   fires a rule, and an ad that depends on one can't be booked (see
+ *   signalSource below and governance/moments.ts).
  */
 
+/** How long a prayer time lasts for an ad, in minutes from the call to prayer. */
+export const PRAYER_MINUTES = 30;
+
+/** Whether a signal has a source that is always there in this set-up. */
+export function signalSource(signal: SignalName): "clock" | "sun" | "weather" | null {
+  switch (signal) {
+    case "local_time": case "weekday": case "is_weekend": case "is_ramadan": return "clock";
+    case "after_sunset": case "after_iftar": case "minutes_to_iftar": case "prayer_window": return "sun";
+    case "temperature_c": case "humidity_percent": case "rain": return process.env["ORKIVA_LIVE_SIGNALS"] === "true" ? "weather" : null;
+    default: return null;
+  }
+}
+
 /** Where a screen is: its time zone and the point its weather is read for. */
-export type SignalPlace = { latitude: number; longitude: number; timeZone: string; label: string };
-export const DUBAI: SignalPlace = { latitude: 25.2048, longitude: 55.2708, timeZone: "Asia/Dubai", label: "Dubai" };
+export type SignalPlace = { latitude: number; longitude: number; timeZone: string; label: string; country?: string };
+export const DUBAI: SignalPlace = { latitude: 25.2048, longitude: 55.2708, timeZone: "Asia/Dubai", label: "Dubai", country: "AE" };
 const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 type ManualReading = { value: number | string | boolean; setBy: string; setAt: string; expiresAt: string };
@@ -27,6 +47,25 @@ function localClock(now: Date, timeZone: string): { time: string; weekday: strin
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
   return { time: `${get("hour")}:${get("minute")}`, weekday: get("weekday").slice(0, 3).toLowerCase(), date: `${get("year")}-${get("month")}-${get("day")}` };
+}
+
+const isRamadan = (date: string) => APPROXIMATE_RAMADAN.some((window) => date >= window.start && date <= window.end);
+
+/** Sunset, iftar and prayer times at the place now, worked out from the sun. Empty where the sun gives no times. */
+function sunSignals(now: Date, place: SignalPlace, date: string): Pick<SignalSnapshot, "after_sunset" | "after_iftar" | "minutes_to_iftar" | "prayer_window"> {
+  const ramadan = isRamadan(date);
+  const times = prayerTimesFor(date, place, ramadan);
+  if (!times) return {};
+  const at = now.getTime();
+  const yesterday = new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const sinceCall = PRAYER_NAMES.map((name) => at - times[name].getTime());
+  return {
+    after_sunset: at >= times.maghrib.getTime() || at < times.sunrise.getTime(),
+    // The evening runs on until Fajr, so after midnight it belongs to the day before.
+    after_iftar: (ramadan && at >= times.maghrib.getTime()) || (isRamadan(yesterday) && at < times.fajr.getTime()),
+    ...(ramadan && at <= times.maghrib.getTime() ? { minutes_to_iftar: Math.ceil((times.maghrib.getTime() - at) / 60_000) } : {}),
+    prayer_window: sinceCall.some((ms) => ms >= 0 && ms < PRAYER_MINUTES * 60_000),
+  };
 }
 
 async function liveWeather(place: SignalPlace): Promise<Weather | null> {
@@ -66,17 +105,23 @@ export function clearManualSignal(signal: SignalName) {
 export async function currentSignals(now = new Date(), place: SignalPlace = DUBAI): Promise<SignalSnapshot> {
   const clock = localClock(now, place.timeZone);
   const clockSource = place.timeZone === DUBAI.timeZone ? "Server clock, Gulf Standard Time" : `Server clock, ${place.timeZone}`;
+  const sun = sunSignals(now, place, clock.date);
+  const sunSource = `Calculated from the sun's position in ${place.label}`;
   const sources: Record<string, string> = {
     local_time: clockSource,
     weekday: clockSource,
+    is_weekend: clockSource,
     is_ramadan: "Approximate Ramadan dates, to confirm each year",
+    ...Object.fromEntries(Object.keys(sun).map((name) => [name, sunSource])),
   };
   const snapshot: SignalSnapshot = {
     observedAt: now.toISOString(),
     sources,
     local_time: clock.time,
     weekday: clock.weekday,
-    is_ramadan: APPROXIMATE_RAMADAN.some((window) => clock.date >= window.start && clock.date <= window.end),
+    is_weekend: weekendDaysOf(place.country ?? "AE").includes(WEEKDAYS.indexOf(clock.weekday)),
+    is_ramadan: isRamadan(clock.date),
+    ...sun,
   };
   const weather = await liveWeather(place);
   if (weather) {

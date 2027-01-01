@@ -49,7 +49,7 @@ export async function reviewerToday(session: SessionClaims, now = new Date()) {
     orkivaCountries: office.filter((code) => !decides.has(code)),
     adsWaiting: waiting.filter((row) => decides.has(countryOr(row.data.country))).length,
     permitsWaiting: screens.filter((screen) => decides.has(screen.country) && (permitStatus(screen, now) === "unchecked" || renewalWaiting(screen, now))).length,
-    screensWithAlerts: watched.filter((screen) => healthReasons(screen, approvals, totals, now, printed.has(screen.id)).length > 0).length,
+    screensWithAlerts: watched.filter((screen) => healthReasons(screen, approvals, totals, now, printed.has(screen.id)).some((reason) => reason.level !== "info")).length,
     playsWithoutApproval: lastDay
       .filter((total) => total.outcome === "violation" && watchedIds.has(total.screenId))
       .reduce((sum, total) => sum + total.plays, 0),

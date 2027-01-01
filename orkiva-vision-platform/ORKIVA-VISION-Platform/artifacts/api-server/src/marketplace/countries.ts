@@ -88,6 +88,6 @@ export function signalPlaceOf(listing: { country?: unknown; latitude?: number | 
   const base = PLACES[country] ?? PLACES.AE ?? { timeZone: "Asia/Dubai", label: "Dubai", latitude: 25.2048, longitude: 55.2708 };
   const pinned = typeof listing?.latitude === "number" && typeof listing?.longitude === "number" && Number.isFinite(listing.latitude) && Number.isFinite(listing.longitude);
   return pinned
-    ? { timeZone: base.timeZone, label: listing?.area || base.label, latitude: listing!.latitude as number, longitude: listing!.longitude as number }
-    : { ...base };
+    ? { timeZone: base.timeZone, label: listing?.area || base.label, latitude: listing!.latitude as number, longitude: listing!.longitude as number, country }
+    : { ...base, country };
 }

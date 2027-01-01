@@ -12,6 +12,8 @@ export type InventoryScreen = {
   name: string;
   venue: string;
   location: string;
+  /** Two-letter country; the UAE when not given. */
+  country?: string;
   /** Arabic for the name, venue and area, shown on Arabic pages. */
   nameAr?: string | null;
   venueAr?: string | null;
@@ -27,6 +29,8 @@ export type InventoryScreen = {
   cpm: number;
   orientation: string;
   resolution: string;
+  /** Visible height in metres, when the owner gave it. */
+  heightM?: number | null;
   verified: boolean;
   capabilities: string[];
   latitude?: number | null;

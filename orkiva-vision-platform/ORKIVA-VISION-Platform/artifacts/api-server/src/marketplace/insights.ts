@@ -20,7 +20,10 @@ import { commissionSettings } from "./commission";
 import { creditedOf } from "./credit-notes";
 import { PROFILES, weekendDays } from "./footfall";
 import { gramsPerThousand, gridFactor, powerOf } from "./carbon";
-import { COUNTRIES, countryOr, type Country } from "./countries";
+import { COUNTRIES, countryOr, signalPlaceOf, type Country } from "./countries";
+import { currentSignals } from "../ai/signals";
+import type { SignalSnapshot } from "../ai/triggers-engine";
+import { momentWeight, type MomentRule } from "../governance/moments";
 import { regulatorCountries } from "./regulators";
 import { pulledByReviewer } from "./ad-ends";
 import type { Submission } from "./submissions";
@@ -203,6 +206,27 @@ export async function governmentReport(session: SessionClaims, input: Record<str
   return { period: range, countries, totals: totalsRow, areas, fees, revenue, ...written };
 }
 
+// ------------------------------------------------------------------ ads waiting for their moment
+
+/**
+ * Says whether an ad is off a screen's list right now because of its moment
+ * ("only after iftar", "paused during prayer times"), so a screen that plays
+ * nothing for that reason isn't reported as broken. Readings are taken once for
+ * each place.
+ */
+function momentWatch(listings: Map<string, Listing>, screens: Map<string, ScreenRecord>) {
+  const readings = new Map<string, Promise<SignalSnapshot | null>>();
+  return async (ad: ApprovalRecord, screenId: string): Promise<boolean> => {
+    const rule = ad.claims.moment as MomentRule | undefined;
+    if (!rule) return false;
+    const place = signalPlaceOf({ country: screens.get(screenId)?.country, ...listings.get(screenId) });
+    const key = `${place.timeZone} ${place.latitude} ${place.longitude}`;
+    let reading = readings.get(key);
+    if (!reading) { reading = currentSignals(new Date(), place).catch(() => null); readings.set(key, reading); }
+    return momentWeight(rule, await reading) === 0;
+  };
+}
+
 // ------------------------------------------------------------------ brand results
 
 export async function brandResults(session: SessionClaims, input: Record<string, unknown>) {
@@ -244,6 +268,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
     }
     return { kWh: Math.round(kWh * 100) / 100, kgCo2e: Math.round(kgCo2e * 100) / 100, gramsPerThousandViews: gramsPerThousand(kgCo2e, views) };
   };
+  const offMoment = momentWatch(listings, screenName);
   const byAd = await Promise.all(ads.map(async (ad) => {
     const own = totals.filter((total) => total.tid === ad.tid);
     const played = own.filter((total) => total.outcome === "played");
@@ -255,10 +280,13 @@ export async function brandResults(session: SessionClaims, input: Record<string,
     const ended = ad.status === "pulled" ? (submission?.status === "cancelled" && !submission.data.pulled ? "cancelled" : "pulled") : null;
     const state = ended ?? (Date.parse(ad.claims.validTo) <= now ? "finished" : Date.parse(ad.claims.validFrom) > now ? "scheduled" : "running");
     const awaitingPayment = !ended && state !== "finished" && Boolean(ad.claims.permitRef && unpaid.has(ad.claims.permitRef));
+    // Running, but not in any screen's list now because its moment isn't on.
+    const waitingForMoment = state === "running" && !awaitingPayment && Boolean(ad.claims.moment)
+      && (await Promise.all(ad.claims.screens.map((id) => offMoment(ad, id)))).every(Boolean);
     const ownJobs = jobs.filter((job) => job.data.submissionId === ad.claims.permitRef && job.status !== "cancelled");
     const posters = ownJobs.length ? { boards: ownJobs.length, up: ownJobs.filter((job) => job.status === "up").length, daysOnDisplay: ownJobs.reduce((sum, job) => sum + job.daysOnDisplay, 0) } : null;
     return {
-      tid: ad.tid, title: ad.claims.title, state, awaitingPayment, validFrom: ad.claims.validFrom, validTo: ad.claims.validTo,
+      tid: ad.tid, title: ad.claims.title, state, awaitingPayment, ...(waitingForMoment ? { waitingForMoment, moment: (ad.claims.moment as MomentRule).description } : {}), validFrom: ad.claims.validFrom, validTo: ad.claims.validTo,
       screensBooked: ad.claims.screens.length, screensPlayed: perScreen.length,
       plays: played.reduce((sum, total) => sum + total.plays, 0),
       views: perScreen.reduce((sum, row) => sum + row.views, 0),
@@ -273,8 +301,10 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const views = byAd.reduce((sum, ad) => sum + ad.views, 0);
   const tips: string[] = [];
   const isRunning = (ad: { state: string; awaitingPayment: boolean }) => ad.state === "running" && !ad.awaitingPayment;
-  const silent = byAd.filter((ad) => isRunning(ad) && ad.plays === 0 && (!ad.posters || ad.posters.boards < ad.screensBooked));
+  const silent = byAd.filter((ad) => isRunning(ad) && !ad.waitingForMoment && ad.plays === 0 && (!ad.posters || ad.posters.boards < ad.screensBooked));
   if (silent.length) tips.push(`${silent.length} running ${plural(silent.length, "ad has", "ads have")} no plays yet. The screens may be offline; we can check with the owners.`);
+  const waiting = byAd.filter((ad) => ad.waitingForMoment && ad.plays === 0).length;
+  if (waiting) tips.push(waiting === 1 ? "1 running ad is waiting for its moment, so it has no plays yet." : `${waiting} running ads are waiting for their moments, so they have no plays yet.`);
   const pulled = byAd.filter((ad) => ad.state === "pulled");
   if (pulled.length) tips.push(`${pulled.length} ${plural(pulled.length, "ad was", "ads were")} taken off the screens by ${reviewerName()}. ${plural(pulled.length, "The reason is listed under the ad.", "Their reasons are listed under each ad.")}`);
   const best = byAd.find((ad) => ad.topScreens.length);
@@ -307,7 +337,8 @@ function shareOf(own: PlayTotal[], everyone: PlayTotal[], screens: string[]): nu
 
 // ------------------------------------------------------------------ screen health
 
-export type HealthReason = { code: string; level: "problem" | "attention"; text: string; fix: string };
+/** "info" says what is going on and needs nothing done. */
+export type HealthReason = { code: string; level: "problem" | "attention" | "info"; text: string; fix: string };
 
 function permitReasons(screen: ScreenRecord, now: Date): HealthReason[] {
   const reasons: HealthReason[] = [];
@@ -320,7 +351,7 @@ function permitReasons(screen: ScreenRecord, now: Date): HealthReason[] {
   return reasons;
 }
 
-export function healthReasons(screen: ScreenRecord, approvals: ApprovalRecord[], totals: PlayTotal[], now = new Date(), printed = false): HealthReason[] {
+export function healthReasons(screen: ScreenRecord, approvals: ApprovalRecord[], totals: PlayTotal[], now = new Date(), printed = false, waitingTids: ReadonlySet<string> = new Set()): HealthReason[] {
   const reasons: HealthReason[] = [];
   const seen = screen.lastSeenAt ? Date.parse(screen.lastSeenAt) : null;
   // A printed billboard has no player: only its permit matters here. Its posters are tracked as print jobs.
@@ -335,7 +366,10 @@ export function healthReasons(screen: ScreenRecord, approvals: ApprovalRecord[],
   const active = approvals.filter((a) => a.status === "active" && a.claims.screens.includes(screen.id) && Date.parse(a.claims.validFrom) <= now.getTime() && Date.parse(a.claims.validTo) > now.getTime());
   const own = totals.filter((total) => total.screenId === screen.id);
   const playedRecently = own.some((total) => total.outcome === "played" && now.getTime() - Date.parse(total.lastPlayedAt) < DAY_MS);
-  if (active.length && !playedRecently && seen !== null) reasons.push({ code: "no_plays", level: "attention", text: `${active.length} approved ${plural(active.length, "ad", "ads")} but no plays in the last 24 hours.`, fix: "Check the player is open full screen and not paused." });
+  const waiting = active.filter((a) => waitingTids.has(a.tid)).length;
+  const due = active.length - waiting;
+  if (waiting && !playedRecently) reasons.push({ code: "waiting_moment", level: "info", text: waiting === 1 ? "1 ad is waiting for its moment." : `${waiting} ads are waiting for their moments.`, fix: "Nothing to do. It plays by itself when its moment comes." });
+  if (due && !playedRecently && seen !== null) reasons.push({ code: "no_plays", level: "attention", text: `${due} approved ${plural(due, "ad", "ads")} but no plays in the last 24 hours.`, fix: "Check the player is open full screen and not paused." });
   const violations = own.filter((total) => total.outcome === "violation").reduce((sum, total) => sum + total.plays, 0);
   if (violations) reasons.push({ code: "violations", level: "problem", text: `${violations} ${plural(violations, "play", "plays")} this week had no valid approval.`, fix: "Only play ads through the ORKIVA player; the regulator sees these." });
   return reasons;
@@ -350,13 +384,18 @@ export async function screenHealth(session: SessionClaims) {
   // A screen owner sees its own screens; a government office its own countries' screens, never another country's.
   const office = space === "government" ? await regulatorCountries(session.organizationId) : null;
   const screens = space === "owners" ? all.filter((screen) => screen.ownerOrganizationId === session.organizationId) : office ? all.filter((screen) => office.includes(screen.country)) : all;
-  const printed = new Set((await recordStore().list<Listing>("listing", { limit: "all" })).filter((row) => isPrinted(row.data.details)).map((row) => row.id));
-  const rows = screens.map((screen) => {
-    const reasons = healthReasons(screen, approvals, totals, now, printed.has(screen.id));
-    const state = reasons.some((r) => r.level === "problem") ? "problem" : reasons.length ? "attention" : "good";
+  const listings = new Map((await recordStore().list<Listing>("listing", { limit: "all" })).map((row) => [row.id, row.data]));
+  const printed = new Set([...listings].filter(([, listing]) => isPrinted(listing.details)).map(([id]) => id));
+  const offMoment = momentWatch(listings, new Map(all.map((screen) => [screen.id, screen])));
+  const withMoment = approvals.filter((ad) => ad.status === "active" && ad.claims.moment && Date.parse(ad.claims.validFrom) <= now.getTime() && Date.parse(ad.claims.validTo) > now.getTime());
+  const rows = (await Promise.all(screens.map(async (screen) => {
+    const waitingTids = new Set<string>();
+    for (const ad of withMoment) if (ad.claims.screens.includes(screen.id) && await offMoment(ad, screen.id)) waitingTids.add(ad.tid);
+    const reasons = healthReasons(screen, approvals, totals, now, printed.has(screen.id), waitingTids);
+    const state = reasons.some((r) => r.level === "problem") ? "problem" : reasons.some((r) => r.level === "attention") ? "attention" : "good";
     const played = totals.filter((total) => total.screenId === screen.id && total.outcome === "played");
     return { id: screen.id, name: screen.name, area: screen.area, ...(({ nameAr, areaAr }) => ({ nameAr, areaAr }))(arabicOf(screen)), owner: screen.ownerOrganizationName, format: printed.has(screen.id) ? "printed" : "digital", state, reasons, lastSeenAt: screen.lastSeenAt, playsThisWeek: played.reduce((sum, total) => sum + total.plays, 0) };
-  }).sort((a, b) => ["problem", "attention", "good"].indexOf(a.state) - ["problem", "attention", "good"].indexOf(b.state) || a.name.localeCompare(b.name));
+  }))).sort((a, b) => ["problem", "attention", "good"].indexOf(a.state) - ["problem", "attention", "good"].indexOf(b.state) || a.name.localeCompare(b.name));
   const counts = { good: rows.filter((r) => r.state === "good").length, attention: rows.filter((r) => r.state === "attention").length, problem: rows.filter((r) => r.state === "problem").length };
   const fallback = {
     summary: !rows.length ? "No screens yet. Add a screen to see its health here."
@@ -364,7 +403,7 @@ export async function screenHealth(session: SessionClaims) {
         : counts.problem + counts.attention
           ? `${counts.good} of ${rows.length} screens ${plural(counts.good, "is", "are")} fine. ${counts.problem} ${plural(counts.problem, "needs", "need")} fixing now and ${counts.attention} ${plural(counts.attention, "needs", "need")} a look.`
           : `All ${rows.length} screens are fine.`,
-    tips: rows.filter((r) => r.state !== "good").slice(0, 3).map((r) => `${r.name}: ${r.reasons[0]!.fix}`),
+    tips: rows.filter((r) => r.state !== "good").slice(0, 3).map((r) => `${r.name}: ${(r.reasons.find((reason) => reason.level !== "info") ?? r.reasons[0]!).fix}`),
   };
   const written = await summarise(session, "screen_health", "You explain to a screen owner in the UAE, in plain words, which of their digital screens need attention and the first thing to do for each.", { counts, screens: rows.filter((r) => r.state !== "good").slice(0, 20).map((r) => ({ name: r.name, area: r.area, reasons: r.reasons.map((reason) => reason.text) })) }, fallback);
   return { counts, screens: rows, ...written };
@@ -445,7 +484,9 @@ export async function hourlyPricing(session: SessionClaims, input: Record<string
     }
   }
   const listed = await marketComparables(screens, country);
-  const inventory = country === "AE" ? (await loadInventory()).screens : [];
+  // Without a database the demo's reference set is compared with too; the listed screens are already in "listed".
+  const reference = country === "AE" ? await loadInventory() : null;
+  const inventory = reference?.source === "reference" ? reference.screens : [];
   const floor = suggestFloorPrice(draft, [...listed, ...inventory], demand);
   floor.adjustments = floor.adjustments.map((line) => line.replace(/\bAED\b/g, currency));
   const kind = family(draft.category);

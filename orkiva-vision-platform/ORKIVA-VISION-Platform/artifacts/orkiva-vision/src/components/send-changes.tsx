@@ -18,13 +18,15 @@ export function SendChanges({ ad, onDone }: { ad: Stored<Submission>; onDone: ()
   const [copy, setCopy] = useState(ad.data.copy);
   const [landingUrl, setLandingUrl] = useState(ad.data.landingUrl ?? '');
   const [liveText, setLiveText] = useState(ad.data.liveLine?.template ?? '');
+  const [adPermit, setAdPermit] = useState(ad.data.adPermit ?? '');
+  const wantsPermit = Boolean(ad.data.adPermit) || ad.data.check.findings.some((finding) => finding.permit);
   const [note, setNote] = useState('');
   const [file, setFile] = useState<{ name: string; dataUrl: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [sent, setSent] = useState(false);
   const changed = Boolean(file) || title.trim() !== ad.data.title || copy.trim() !== ad.data.copy.trim()
-    || (ad.data.landingUrl ?? '') !== landingUrl.trim() || (ad.data.liveLine?.template ?? '') !== liveText.trim();
+    || (ad.data.landingUrl ?? '') !== landingUrl.trim() || (ad.data.liveLine?.template ?? '') !== liveText.trim() || (ad.data.adPermit ?? '') !== adPermit.trim();
 
   const choose = (input: File | undefined) => {
     setProblem('');
@@ -45,6 +47,7 @@ export function SendChanges({ ad, onDone }: { ad: Stored<Submission>; onDone: ()
         ...(file ? { dataUrl: file.dataUrl } : {}),
         ...((ad.data.landingUrl ?? '') !== landingUrl.trim() ? { landingUrl: landingUrl.trim() } : {}),
         ...(ad.data.liveLine && ad.data.liveLine.template !== liveText.trim() ? { liveLine: { template: liveText.trim(), position: ad.data.liveLine.position } } : {}),
+        ...((ad.data.adPermit ?? '') !== adPermit.trim() ? { adPermit: adPermit.trim() } : {}),
         ...(note.trim() ? { fixNote: note.trim() } : {}),
       });
       setSent(true);
@@ -73,6 +76,7 @@ export function SendChanges({ ad, onDone }: { ad: Stored<Submission>; onDone: ()
       {ad.data.landingUrl ? <div><span id={`${uid}-url`} className={label}>{t('Your website')}</span><input aria-labelledby={`${uid}-url`} className={field} inputMode="url" value={landingUrl} onChange={(e) => setLandingUrl(e.target.value)} maxLength={500} data-testid="changes-url" /></div> : null}
       <div className="sm:col-span-2"><span id={`${uid}-words`} className={label}>{t('Words on the ad')}</span><textarea aria-labelledby={`${uid}-words`} className={field} rows={2} value={copy} onChange={(e) => setCopy(e.target.value)} maxLength={600} dir="auto" data-testid="changes-words" /></div>
       {ad.data.liveLine ? <div className="sm:col-span-2"><span id={`${uid}-live`} className={label}>{t('Live text over the ad')}</span><input aria-labelledby={`${uid}-live`} className={field} value={liveText} onChange={(e) => setLiveText(e.target.value)} maxLength={90} data-testid="changes-live" /></div> : null}
+      {wantsPermit ? <div className="sm:col-span-2"><span id={`${uid}-permit`} className={label}>{t('Ad permit number (optional)')}</span><input aria-labelledby={`${uid}-permit`} className={field} value={adPermit} onChange={(e) => setAdPermit(e.target.value)} maxLength={60} dir="ltr" autoComplete="off" data-testid="changes-permit" /></div> : null}
       <div className="sm:col-span-2"><span id={`${uid}-note`} className={label}>{t('What you changed (optional, for the reviewer)')}</span><input aria-labelledby={`${uid}-note`} className={field} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} data-testid="changes-brand-note" /></div>
     </div>
     <Problem text={problem} />

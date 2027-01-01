@@ -6,7 +6,7 @@ import {
   aed, aiLabel, myCompanyCheck, listListings, countryName, vatLabel, percentText, views, bookableScreens, describeScreen, isPrinted, brandResults, creativeBlobUrl, decide, endAlert, governmentReport, hourlyPricing,
   audiencePackages, checkAd, uploadAdVersion, planCampaign, COUNTRIES, NEARBY, listAlerts, listSubmissions, marketMap, freeDays, quote, forecast, screenHealth, sendAd, sendAlert, when,
   type AdCheck, type FitFinding, type AlertRecord, type BookableScreen, type BrandResults, type GovernmentReport, type Health, type HourPrice, type Pricing, type Quote, type Forecast,
-  type CampaignPlan, type Country, type ListingRow, type PlanResult, type Stored, type Submission, type Written,
+  type CampaignPlan, type Country, type ListingRow, type PlanResult, type Stored, type SavedMoment, type Submission, type TargetAge, type Written,
 } from '@/lib/market-client';
 import { drawVersion, loadImage, shapeGroups, shapeWord, targetOf, type FitMode, type MadeVersion, type ShapeGroup } from '@/lib/ad-resize';
 import { getPermitsToCheck, openPermitFile, reviewPermit, type PermitToCheck } from '@/lib/governance-client';
@@ -33,6 +33,7 @@ import { isReviewOff, ReviewOffNotice } from '@/components/review-off';
 import { fmtDate, fmtDateTime } from '@/lib/dates';
 import { csvText } from '@/lib/csv';
 import { clearDraft, loadDraft, saveDraft } from '@/lib/drafts';
+import { momentPhrase, momentSentence } from '@/lib/moment-words';
 
 /**
  * The simple marketplace's own pages. Each one does one job in plain words,
@@ -135,6 +136,8 @@ function planSummary(plan: CampaignPlan, budget: boolean): string {
 }
 
 const PLANNER_EXAMPLE = 'I have a new mobile game for teens aged 12 to 17 in Saudi Arabia. Budget 20,000 SAR for 2 weeks, starting next Sunday.';
+/** Planned for anyone under 18, in part or in whole. */
+const aimedAtMinors = (age: TargetAge | undefined) => Boolean(age && ((age.min !== null && age.min < 18) || (age.max !== null && age.max < 18)));
 const ageWords = (min: number | null, max: number | null) => min === null && max === null ? t('Anyone') : max === null ? tf('{min} and over', { min: min ?? 0 }) : `${min ?? 0}–${max}`;
 
 /** A brand says what it's advertising, to whom, where and for how much; the AI finds the screens across the country that fit. */
@@ -148,7 +151,7 @@ function AiPlanner({ onUse, onPlanned }: { onUse: (plan: CampaignPlan, result: P
 
   const run = async () => {
     setError(''); setUsed('');
-    if (brief.trim().length < 10) { setError(t("What, who for, and your budget.")); return; }
+    if (brief.trim().length < 2) { setError(t("What, who for, and your budget.")); return; }
     setBusy(true);
     try { const next = await planCampaign({ brief: brief.trim(), country: country || undefined }); setResult(next); onPlanned?.(next); }
     catch (problem) { setResult(null); setError(problem instanceof Error ? problem.message : t('The planner could not run')); }
@@ -157,7 +160,7 @@ function AiPlanner({ onUse, onPlanned }: { onUse: (plan: CampaignPlan, result: P
 
   // Arriving from the home page's prompt box: plan straight away.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (brief.trim().length >= 10) void run(); }, []);
+  useEffect(() => { if (brief.trim().length >= 2) void run(); }, []);
 
   const ask = result?.ask;
   const currency = ask ? COUNTRIES.find((c) => c.code === ask.country)?.currency ?? 'AED' : 'AED';
@@ -253,6 +256,7 @@ function hoursFit(open: { start: string; end: string } | null, wanted: { start: 
 type BookingDraft = {
   picked: string[]; from: string; to: string; hours: { start: string; end: string }; title: string; copy: string; landingUrl: string; qrOnScreen: boolean;
   momentAction: 'always' | 'show' | 'pause' | 'boost'; momentText: string; liveText: string; livePosition: 'top' | 'bottom'; step: number; fileName: string;
+  adPermit?: string; targetAge?: TargetAge | null;
 };
 
 export function SendAdPage() {
@@ -293,6 +297,11 @@ export function SendAdPage() {
   const [hours, setHours] = useState({ start: '', end: '' });
   const [momentAction, setMomentAction] = useState<'always' | 'show' | 'pause' | 'boost'>('always');
   const [momentText, setMomentText] = useState('');
+  // A refused ad's moment as it was saved: sent back as it is unless its words are changed here.
+  const [savedMoment, setSavedMoment] = useState<{ text: string; conditions: SavedMoment['conditions'] } | null>(null);
+  const [adPermit, setAdPermit] = useState('');
+  // The ages an AI plan was made for, so the reviewer knows who the ad is aimed at.
+  const [targetAge, setTargetAge] = useState<TargetAge | null>(null);
   const [liveText, setLiveText] = useState('');
   const [livePosition, setLivePosition] = useState<'top' | 'bottom'>('bottom');
   const [landingUrl, setLandingUrl] = useState('');
@@ -320,7 +329,9 @@ export function SendAdPage() {
       setPicked(found.data.screens); setTitle(found.data.title); setCopy(found.data.copy);
       if (Date.parse(found.data.validFrom) > Date.now()) { setFrom(localInput(new Date(found.data.validFrom))); setTo(localInput(new Date(found.data.validTo))); }
       if (found.data.dailyHours) setHours(found.data.dailyHours);
-      if (found.data.moment) { setMomentAction(found.data.moment.action); setMomentText(found.data.moment.description); }
+      if (found.data.moment) { setMomentAction(found.data.moment.action); const text = momentPhrase(found.data.moment.description); setMomentText(text); setSavedMoment({ text, conditions: found.data.moment.conditions }); }
+      if (found.data.adPermit) setAdPermit(found.data.adPermit);
+      if (found.data.targetAge) setTargetAge(found.data.targetAge);
       if (found.data.liveLine) { setLiveText(found.data.liveLine.template); setLivePosition(found.data.liveLine.position); }
       if (found.data.landingUrl) { setLandingUrl(found.data.landingUrl); setQrOnScreen(found.data.qrOnScreen !== false); }
       setStep(2);
@@ -342,6 +353,7 @@ export function SendAdPage() {
     if (Date.parse(saved.from) > Date.now() && saved.to > saved.from) { setFrom(saved.from); setTo(saved.to); }
     setHours(saved.hours); setTitle(saved.title); setCopy(saved.copy); setLandingUrl(saved.landingUrl); setQrOnScreen(saved.qrOnScreen);
     setMomentAction(saved.momentAction); setMomentText(saved.momentText); setLiveText(saved.liveText); setLivePosition(saved.livePosition);
+    setAdPermit(saved.adPermit ?? ''); setTargetAge(saved.targetAge ?? null);
     setDraftFile(saved.fileName);
     setDraft(null);
     // With screens already picked, the next thing to do is the dates (the Screens step stays one tap away).
@@ -352,10 +364,10 @@ export function SendAdPage() {
     if (fixing || fixesId || sent || draft) return;
     if (!picked.length && !title.trim() && !copy.trim()) return;
     const timer = window.setTimeout(() => saveDraft<BookingDraft>('booking', owner, {
-      picked, from, to, hours, title, copy, landingUrl, qrOnScreen, momentAction, momentText, liveText, livePosition, step, fileName: file?.name ?? draftFile,
+      picked, from, to, hours, title, copy, landingUrl, qrOnScreen, momentAction, momentText, liveText, livePosition, step, fileName: file?.name ?? draftFile, adPermit, targetAge,
     }), 400);
     return () => window.clearTimeout(timer);
-  }, [picked, from, to, hours, title, copy, landingUrl, qrOnScreen, momentAction, momentText, liveText, livePosition, step, file, owner, fixing, sent, draft]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [picked, from, to, hours, title, copy, landingUrl, qrOnScreen, momentAction, momentText, liveText, livePosition, step, file, owner, fixing, sent, draft, adPermit, targetAge]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Printed billboards show one poster all day: no daily hours, moments or live text, and no video.
   const anyPrinted = (screens.data ?? []).some((s) => picked.includes(s.id) && isPrinted(s.details));
@@ -472,6 +484,7 @@ export function SendAdPage() {
     setPicked(plan.screens.map((s) => s.id));
     setFrom(localInput(new Date(plan.quote.from))); setTo(localInput(new Date(plan.quote.to)));
     setHours(result.ask.hours ?? { start: '', end: '' });
+    setTargetAge(result.ask.ageMin === null && result.ask.ageMax === null ? null : { min: result.ask.ageMin, max: result.ask.ageMax });
     if (!title && result.ask.product) setTitle(result.ask.product.slice(0, 120));
   };
 
@@ -528,7 +541,8 @@ export function SendAdPage() {
         ...(fixing ? { fixes: fixing.id, fixNote: fixNote.trim() || undefined } : {}),
         validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(),
         dailyHours,
-        moment: !anyPrinted && momentAction !== 'always' && momentText.trim() ? { action: momentAction, text: momentText.trim() } : undefined,
+        moment: !anyPrinted && momentAction !== 'always' && momentText.trim() ? { action: momentAction, text: momentText.trim(), ...(savedMoment?.conditions?.length && savedMoment.text === momentText ? { conditions: savedMoment.conditions } : {}) } : undefined,
+        adPermit: adPermit.trim() || (fixing ? '' : undefined), targetAge: targetAge ?? undefined,
         liveLine: !anyPrinted && liveText.trim() ? { template: liveText.trim(), position: livePosition } : undefined,
         landingUrl: landingUrl.trim() || undefined, qrOnScreen: anyDigital ? qrOnScreen : undefined,
         versions: versions.length ? versions : undefined,
@@ -536,7 +550,7 @@ export function SendAdPage() {
       setSent(result);
       clearDraft('booking', owner); setDraftFile('');
       setSentTotal(price ? { amount: price.totalAed, currency: price.currency } : null);
-      setFile(null); setPicked([]); setCopy(''); setLandingUrl(''); setMade([]); setFits({}); setFixing(null); setFixNote('');
+      setFile(null); setPicked([]); setCopy(''); setLandingUrl(''); setMade([]); setFits({}); setFixing(null); setFixNote(''); setSavedMoment(null); setMomentAction('always'); setMomentText(''); setAdPermit(''); setTargetAge(null);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t('The ad could not be sent'));
     } finally {
@@ -730,7 +744,7 @@ export function SendAdPage() {
           {shown.length > 0 && (shownCountries.size === 1
             ? <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary" onClick={() => addScreens(shown.map((s) => s.id))} data-testid="button-pick-all">{tf('Pick all {n} shown', { n: shown.length })}</button>
             : <span className="text-[14px] text-muted-foreground" data-testid="pick-all-note">{t('Choose a country to pick all shown.')}</span>)}
-          {picked.length > 0 && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] text-muted-foreground hover:text-foreground" onClick={() => { setPicked([]); setPendingCountry(null); }} data-testid="button-clear-picks">{t('Clear picks')}</button>}
+          {picked.length > 0 && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] text-muted-foreground hover:text-foreground" onClick={() => { setPicked([]); setPendingCountry(null); setTargetAge(null); }} data-testid="button-clear-picks">{t('Clear picks')}</button>}
         </div>
       </section>
       {(() => {
@@ -773,13 +787,13 @@ export function SendAdPage() {
               <option value="pause">{t('Pauses when…')}</option>
               <option value="boost">{t('Plays twice as often when…')}</option>
             </select></div>
-            <div><span id={`${uid}-moment-text`} className={label}>{t('Moment, in plain words')}</span><input aria-labelledby={`${uid}-moment-text`} className={field} value={momentText} onChange={(e) => setMomentText(e.target.value)} disabled={momentAction === 'always'} maxLength={300} placeholder={t("e.g. it's above 35°C, after iftar, between 6pm and 10pm")} data-testid="input-moment" /></div>
+            <div><span id={`${uid}-moment-text`} className={label}>{t('Moment, in plain words')}</span><input aria-labelledby={`${uid}-moment-text`} className={field} value={momentText} onChange={(e) => setMomentText(e.target.value)} disabled={momentAction === 'always'} maxLength={300} placeholder={t('e.g. in the evening, on weekends, after iftar, between 6pm and 10pm')} data-testid="input-moment" /></div>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_140px]">
-            <div><span id={`${uid}-live-text`} className={label}>{t('Live text over the ad')}</span><input aria-labelledby={`${uid}-live-text`} className={field} value={liveText} onChange={(e) => setLiveText(e.target.value)} maxLength={90} placeholder={t('e.g. {temperature} in Dubai. Cool off inside.')} data-testid="input-live-line" /></div>
+            <div><span id={`${uid}-live-text`} className={label}>{t('Live text over the ad')}</span><input aria-labelledby={`${uid}-live-text`} className={field} value={liveText} onChange={(e) => setLiveText(e.target.value)} maxLength={90} placeholder={t('e.g. Sale ends in {countdown:2027-12-31T23:59}')} data-testid="input-live-line" /></div>
             <div><span id={`${uid}-live-where`} className={label}>{t('Where')}</span><select aria-labelledby={`${uid}-live-where`} className={field} value={livePosition} onChange={(e) => setLivePosition(e.target.value as 'top' | 'bottom')}><option value="bottom">{t('Bottom')}</option><option value="top">{t('Top')}</option></select></div>
           </div>
-          <p className="mt-2 text-muted-foreground">{t('Live values:')} {'{temperature}'}, {'{time}'}, {'{iftar}'} ({t('time to iftar')}), {'{score}'}, {'{countdown:2026-12-31T23:59}'}, {'{days_to:2026-12-31}'}. {t('The regulator approves the wording and the moment with the ad; the screen fills in only the values.')}</p>
+          <p className="mt-2 text-muted-foreground">{t('Iftar and prayer times are worked out for the screen\'s city. A prayer time lasts 30 minutes.')} {t('Live values:')} {'{time}'}, {'{iftar}'} ({t('time to iftar')}), {'{countdown:2027-12-31T23:59}'}, {'{days_to:2027-12-31}'}. {t('The regulator approves the wording and the moment with the ad; the screen fills in only the values.')}</p>
         </details>}
       <Problem text={priceProblem} />
       <SwapSuggestions screens={picked} from={from} to={to} dailyHours={dailyHours} problem={priceProblem}
@@ -805,7 +819,7 @@ export function SendAdPage() {
           <input type="file" accept={anyPrinted ? 'image/png,image/jpeg,image/webp' : 'image/png,image/jpeg,image/webp,video/mp4,video/webm'} className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="input-ad-file" />
         </label>
         {isSandboxBuild && !file && <button type="button" className={quiet} onClick={useSample} data-testid="button-sample-ad">{t('No file ready? Use a sample ad')}</button>}
-        <p className="text-[14px] text-muted-foreground">{t('We check it first. UAE and Saudi ads need Arabic text.')}</p>
+        <p className="text-[14px] text-muted-foreground">{t('We check the words first. Ads here usually need Arabic text too.')}</p>
         {anyDigital && !anyPrinted && <details className="text-[13px] text-muted-foreground" data-testid="video-requirements">
           <summary className="flex min-h-[44px] cursor-pointer items-center text-[14px] font-semibold text-foreground">{t('What videos can I use?')}</summary>
           <div className="space-y-1">
@@ -835,6 +849,7 @@ export function SendAdPage() {
         <div><span className="text-muted-foreground">{t('Ad:')} </span><b><bdi>{title}</bdi></b>{file ? <> (<bdi>{file.name}</bdi>)</> : fixing ? ` (${t('same file as before')})` : ''}</div>
         <div><span className="text-muted-foreground">{t('Dates:')} </span>{tf('from {from} to {to}', { from: fmtDay(from), to: fmtDay(to) })}{hours.start && hours.end ? `${listSep()}${tf('{start} to {end} daily', { start: hours.start, end: hours.end })}` : ''}</div>
         <div className="sm:col-span-2"><span className="text-muted-foreground">{t('Screens:')} </span>{placeList(pickedScreens.map((s) => `${placeName(s.name, s.nameAr)} (${placeName(s.area, s.areaAr)}${isPrinted(s.details) ? `${listSep()}${t('printed')}` : ''})`))}</div>
+        {targetAge && <div data-testid="send-ad-ages"><span className="text-muted-foreground">{t('Ages:')} </span>{ageWords(targetAge.min, targetAge.max)}</div>}
         {landingUrl.trim() && <div className="sm:col-span-2"><span className="text-muted-foreground">{t('QR codes to:')} </span>{landingUrl.trim()}</div>}
         {made.length > 0 && <div className="sm:col-span-2" data-testid="send-ad-versions"><span className="text-muted-foreground">{t('Resized:')} </span>{made.map((v) => (v.screens.length === 1 ? tf('{size} version for 1 screen', { size: `${v.width}×${v.height}` }) : tf('{size} version for {n} screens', { size: `${v.width}×${v.height}`, n: v.screens.length }))).join(', ')}. {t('The reviewer approves each one.')}</div>}
       </div>
@@ -842,6 +857,11 @@ export function SendAdPage() {
       <Problem text={priceProblem} />
       {meter}
       <AdCheckPanel check={adCheck} checking={checking} onRemove={(ids) => { setPicked(picked.filter((id) => !ids.includes(id))); setAdCheck(null); }} />
+      {(adCheck?.permitNeeded || adPermit) && !adCheck?.banned && <div className="rounded-lg border border-border p-3 text-[14px]" data-testid="ad-permit">
+        <span id={`${uid}-ad-permit`} className={label}>{t('Ad permit number (optional)')}</span>
+        <input aria-labelledby={`${uid}-ad-permit`} className={field} value={adPermit} onChange={(e) => setAdPermit(e.target.value)} maxLength={60} dir="ltr" autoComplete="off" data-testid="input-ad-permit" />
+        <p className="mt-1 text-[13px] text-muted-foreground">{t('Ads like this usually need a permit. Add its number, or the reviewer may ask for it.')}</p>
+      </div>}
         {price && <div className="rounded-lg border border-border p-3 text-[14px] sm:p-4" data-testid="send-ad-quote">
           <div className="flex justify-between gap-3"><span className="text-muted-foreground">{tf('{days} of play on {screens}', { days: daysCounted(price.days), screens: screensCounted(price.lines.length) })}{price.dayShare < 1 ? `${listSep()}${tf('{pct}% of each day', { pct: Math.round(price.dayShare * 100) })}` : ''}</span><span className="whitespace-nowrap">{aed(price.subtotalAed, price.currency)}</span></div>
           {price.lines.some((l) => l.printAed) && <div className="flex justify-between gap-3 text-muted-foreground"><span>{t('Includes printing and putting up')}</span><span className="whitespace-nowrap">{aed(price.lines.reduce((sum, l) => sum + (l.printAed ?? 0), 0), price.currency)}</span></div>}
@@ -857,7 +877,7 @@ export function SendAdPage() {
       <Problem text={error} />
       <div className="flex items-center gap-2 pt-1">
         <button type="button" className={quiet} onClick={() => goTo(2)} data-testid="button-review-back">{t('Back')}</button>
-        <button className={`${primary} min-w-0 flex-1 py-3 text-[15px]`} disabled={busy || !price || blocked.length > 0 || !picked.length} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} {t('Send for approval')}</button>
+        <button className={`${primary} min-w-0 flex-1 py-3 text-[15px]`} disabled={busy || !price || blocked.length > 0 || Boolean(adCheck?.banned) || !picked.length} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} {t('Send for approval')}</button>
       </div>
     </section>}
     {/* The bar follows the reader only once there is something to go on with, so at first it covers nothing. */}
@@ -997,6 +1017,11 @@ function ForecastPanel({ outlook }: { outlook: Forecast }) {
 
 function AdCheckPanel({ check, checking, onRemove }: { check: AdCheck | null; checking: boolean; onRemove: (ids: string[]) => void }) {
   if (!check) return checking ? <div className="flex items-center gap-2 rounded-lg border border-border p-3 text-[14px] text-muted-foreground" data-testid="ad-check-loading"><Loader2 size={14} className="animate-spin" /> {t('Checking your ad against each screen…')}</div> : null;
+  // Something that can't run on any screen here: removing screens wouldn't help, so only the message and the way out show.
+  if (check.banned) return <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-[14px]" role="alert" data-testid="ad-check-banned">
+    <div className="flex items-start gap-2"><XCircle size={16} className="mt-0.5 shrink-0 text-destructive" aria-hidden /><p className="min-w-0 font-semibold">{check.banned.message}</p></div>
+    <GetHelpLink topic="approval" label="Think this is a mistake? Ask support" />
+  </div>;
   const blocked = check.blockedScreens;
   const others = check.findings.filter((finding) => finding.level !== 'blocked');
   const tone = blocked.length ? 'border-destructive/30 bg-destructive/5' : others.some((f) => f.level === 'fix') ? 'border-amber-500/30 bg-amber-500/5' : 'border-emerald-500/30 bg-emerald-500/5';
@@ -1078,7 +1103,7 @@ export function ApprovalsQueuePage() {
       });
     } catch (problem) { queue.setError(problem instanceof Error ? problem.message : t('That did not work')); } finally { setBusy(''); }
   };
-  return <Page testId="approvals-queue" title={mode === 'orkiva' ? t('Ads to verify') : t('Ads to approve')} intro={isReviewOff(queue.error) ? undefined : canAct ? t('Already checked against the rules. Approve or refuse with a reason.') : t('Already checked against the rules.')}>
+  return <Page testId="approvals-queue" title={mode === 'orkiva' ? t('Ads to verify') : t('Ads to approve')} intro={isReviewOff(queue.error) ? undefined : canAct ? t('The words were checked automatically. Look at each picture yourself, then approve or refuse with a reason.') : t('The words were checked automatically. The reviewer looks at each picture.')}>
     <ReviewerNotice testId="approvals-reviewer-notice" what="ads" />
     {isReviewOff(queue.error) ? <ReviewOffNotice /> : <>
     <PermitsToCheck />
@@ -1100,11 +1125,15 @@ export function ApprovalsQueuePage() {
         {s.data.fixOf && <WhatChanged fix={s.data.fixOf} after={{ creativeId: s.data.creativeId, mime: s.data.mime }} preview={(id, mime) => <Preview creativeId={id} mime={mime} />} />}
         <div className="text-muted-foreground">{t(countryName(s.data.country))} · {s.data.screens.length === 1 ? t('1 screen') : tf('{n} screens', { n: s.data.screens.length })} · {tf('from {from} to {to}', { from: when(s.data.validFrom), to: when(s.data.validTo) })}{s.data.dailyHours ? ` · ${tf('{start} to {end} daily', { start: s.data.dailyHours.start, end: s.data.dailyHours.end })}` : ''}</div>
         {s.data.copy && <div>{t('Words on the ad')}: “<span data-no-translate dir="auto">{s.data.copy}</span>”</div>}
-        {s.data.moment && <div data-testid={`moment-${s.id}`}><b>{t('Moment:')}</b> {s.data.moment.description}</div>}
+        {s.data.moment && <div data-testid={`moment-${s.id}`}><b>{t('Moment:')}</b> {momentSentence(s.data.moment.description)}</div>}
+        {aimedAtMinors(s.data.targetAge) && <div className="font-semibold text-amber-700 dark:text-amber-400" data-testid={`minors-${s.id}`}>{t('Aimed at under-18s')} <span className="font-normal">({tf('ages {ages}', { ages: ageWords(s.data.targetAge!.min, s.data.targetAge!.max) })})</span></div>}
+        {(s.data.adPermit || s.data.check.findings.some((f) => f.permit)) && <div data-testid={`ad-permit-${s.id}`}><b>{t('Ad permit:')}</b> {s.data.adPermit ? <bdi>{s.data.adPermit}</bdi> : <span className="text-amber-700 dark:text-amber-400">{t('No ad permit given')}</span>}</div>}
         {s.data.liveLine && <div data-testid={`live-line-${s.id}`}><b>{tf('Live text ({position}):', { position: t(s.data.liveLine.position) })}</b> “{s.data.liveLine.template}”</div>}
         {s.data.landingUrl && <div data-testid={`landing-${s.id}`}><b>{t('Website behind the QR codes')}:</b> <span className="break-all">{s.data.landingUrl}</span>{s.data.qrOnScreen ? ` · ${t('shown in the corner of digital screens')}` : ''}<div className="text-[13px] text-muted-foreground">{t('Approving the ad also approves this page. The codes stop working if the ad is cancelled or pulled.')}</div></div>}
         <div className={`font-semibold ${verdictTone[s.data.check.verdict]}`}>{tf('Content check: {verdict}', { verdict: t(verdictText[s.data.check.verdict]) })}</div>
         <p className="text-muted-foreground">{s.data.check.summary}</p>
+        {/* Nothing but a model reads a picture, and never a video: say so, so nobody takes the word check for more than it is. */}
+        {(s.data.check.ai.mode === 'rules' || !s.data.mime.startsWith('image/')) && <p className="font-semibold" data-testid={`picture-not-read-${s.id}`}>{s.data.mime.startsWith('video/') ? t('Video not read automatically: watch it yourself.') : t('Picture not read automatically: look at it yourself.')}</p>}
         {s.data.check.findings.length > 0 && <ul className="space-y-1">{s.data.check.findings.slice(0, 5).map((f) => <li key={f.ruleId + f.detail} className="flex gap-2"><AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-500" /><span><b>{f.title}.</b> {f.detail}</span></li>)}</ul>}
         {/* Sections of the card are divided by a line, not boxed again inside the card. */}
         {(s.data.versions ?? []).length > 0 && <div className="border-t border-border pt-3" data-testid={`versions-${s.id}`}>
@@ -1396,9 +1425,9 @@ export function ResultsPage() {
       </div>}
       {results.data.ads.length === 0 ? <div className={card} data-testid="results-empty"><p className="text-[15px] font-semibold">{t('No approved ads yet.')}</p><p className="mt-1 text-[14px] text-muted-foreground">{t('Once an ad is approved and starts playing, its plays and estimated views show here.')}</p><Link href="/send-ad" className={`${primary} mt-3`}><Send size={14} /> {t('Book screens')}</Link></div>
         : results.data.ads.map((ad) => <section key={ad.tid} className={card}>
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[14px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.awaitingPayment ? 'text-amber-600' : ad.state === 'running' ? 'text-emerald-600' : 'text-muted-foreground'}`}>{ad.awaitingPayment ? t('Starts once paid') : t(stateText[ad.state])}</span></div>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[14px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.awaitingPayment ? 'text-amber-600' : ad.state === 'running' ? 'text-emerald-600' : 'text-muted-foreground'}`}>{ad.awaitingPayment ? t('Starts once paid') : ad.waitingForMoment ? t('Waiting for its moment') : t(stateText[ad.state])}</span></div>
           {/* Before the first play, one plain line instead of a row of zeros. */}
-          <div className="mt-1 text-[14px] text-muted-foreground">{!ad.plays && !ad.lastPlayedAt ? (ad.awaitingPayment ? <>{t('Nothing has played yet. Plays start once the bill is paid.')} <Link href="/billing" className="font-semibold text-primary">{t('Open bills')}</Link></> : t('Nothing has played yet.')) : [
+          <div className="mt-1 text-[14px] text-muted-foreground">{!ad.plays && !ad.lastPlayedAt ? (ad.awaitingPayment ? <>{t('Nothing has played yet. Plays start once the bill is paid.')} <Link href="/billing" className="font-semibold text-primary">{t('Open bills')}</Link></> : ad.waitingForMoment ? t('Nothing has played yet. It plays by itself when its moment comes.') : t('Nothing has played yet.')) : [
             ad.plays === 1 ? t('1 play') : tf('{n} plays', { n: ad.plays.toLocaleString() }),
             tf('about {views} views', { views: views(ad.views) }),
             ad.hours === 1 ? t('1 hour') : tf('{n} hours', { n: ad.hours }),
@@ -1535,7 +1564,7 @@ export function ScreenHealthPage() {
         {/* Name and state on one line, the details under it: side by side the name was squeezed on a phone. */}
         <div className="flex items-start justify-between gap-3"><b className="min-w-0 break-words">{placeName(s.name, s.nameAr)}</b><span className={`shrink-0 font-semibold ${tone[s.state]}`}>{t(word[s.state])}</span></div>
         <div className="mt-0.5 text-muted-foreground">{s.format === 'printed' ? <>{placeName(s.area, s.areaAr)} · {t('printed billboard')} · <Link href="/print-jobs" className="font-semibold text-primary">{t('print jobs')}</Link></> : `${placeName(s.area, s.areaAr)} · ${s.lastSeenAt ? tf('{n} plays this week · seen {date}', { n: s.playsThisWeek, date: when(s.lastSeenAt) }) : t('never connected yet')}`}</div>
-        {s.reasons.map((r) => <div key={r.code} className="mt-1.5 flex gap-2 text-muted-foreground"><AlertTriangle size={13} className={`mt-0.5 shrink-0 ${r.level === 'problem' ? 'text-destructive' : 'text-amber-500'}`} /><span>{r.text} <span className="text-foreground">{r.fix}</span></span></div>)}
+        {s.reasons.map((r) => <div key={r.code} className="mt-1.5 flex gap-2 text-muted-foreground">{r.level === 'info' ? <Info size={13} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden /> : <AlertTriangle size={13} className={`mt-0.5 shrink-0 ${r.level === 'problem' ? 'text-destructive' : 'text-amber-500'}`} />}<span>{r.text} <span className="text-foreground">{r.fix}</span></span></div>)}
         {/* A screen that never connected or went offline may have lost its key: a new one is a tap away. */}
         {keys && s.format !== 'printed' && (isSandboxBuild || s.reasons.some((r) => r.code === 'never_connected' || r.code === 'offline')) && <div className="mt-2"><PlayerKeyButton screenId={s.id} screenName={placeName(s.name, s.nameAr)} /></div>}
       </div>)}</div></section>
