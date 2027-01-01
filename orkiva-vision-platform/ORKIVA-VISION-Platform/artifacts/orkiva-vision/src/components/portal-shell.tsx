@@ -1,7 +1,7 @@
 import { DemoRoleBar } from "@/components/demo-role-bar";
 import { TermsUpdateBanner } from "@/components/privacy-security";
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { appLang, loadAppArabic, setAppLang, t, tf } from "@/lib/site-lang";
+import { appLang, loadAppArabic, pathIn, setAppLang, t, tf } from "@/lib/site-lang";
 import { startBidiFix } from "@/lib/bidi-fix";
 import {
   Activity,
@@ -241,8 +241,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
     window.dispatchEvent(new Event("orkiva-open-chat"));
   };
   const signOut = () => {
-    void logout();
-    window.location.replace("/sign-in");
+    void logout().then((leaving) => { if (!leaving) window.location.replace(pathIn(language, "/sign-in")); });
   };
   // While ORKIVA Verification reviews ads, a government office has nothing to act on: one clear notice, not empty pages.
   const reviewSwitchedOff = space === "government" && mode === "orkiva";

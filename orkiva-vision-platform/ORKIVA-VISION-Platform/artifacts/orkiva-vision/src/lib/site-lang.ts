@@ -40,6 +40,13 @@ export function loadAppArabic(): Promise<void> {
   return appLoaded;
 }
 
+/** Someone who signs in or signs up on an Arabic page gets the app in Arabic too. They can still switch it there. */
+export async function carrySiteLanguageIntoApp(): Promise<void> {
+  if (siteLang() !== "ar") return;
+  await loadAppArabic().catch(() => undefined);
+  setAppLang("ar");
+}
+
 /** Pages that exist in both languages. Everything else (the signed-in app, files) has one address. */
 const LOCALIZED = [
   /^\/$/, /^\/product$/, /^\/solutions\/(advertisers|agencies|publishers)$/, /^\/security$/,

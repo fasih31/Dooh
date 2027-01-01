@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { takeHumanCheck, type HumanCheckProof } from '@/lib/human-check';
 import { clearAllDrafts } from '@/lib/drafts';
+import { keepDevicePreferences } from '@/lib/device-preferences';
+import { carrySiteLanguageIntoApp } from '@/lib/site-lang';
 
 export const WORKSPACE_ROLES = [
   'Organization Owner',
@@ -94,7 +96,8 @@ type WorkspaceContextValue = {
   /** The second step of a sign-in: an emailed or authenticator app code, or (kind 'recovery') a recovery code. */
   loginWithCode: (challenge: string, code: string, kind?: 'code' | 'recovery') => Promise<SessionIdentity>;
   register: (input: { name: string; email: string; company: string; accountType: 'advertiser' | 'agency' | 'publisher' }) => Promise<SessionIdentity>;
-  logout: () => Promise<void>;
+  /** Ends the session. True when the page is already on its way to UAE PASS to sign out there too. */
+  logout: () => Promise<boolean>;
   /** Start using a session the server just issued, for example after confirming an email. */
   adoptSession: (data: { token: string; session: SessionIdentity }) => SessionIdentity;
   switchPerspective: (perspectiveId: string) => Promise<SessionIdentity>;
@@ -183,6 +186,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       error.method = data.method === 'app' ? 'app' : 'email';
       throw error;
     }
+    await carrySiteLanguageIntoApp();
     const nextSession = data.session as SessionIdentity;
     storeSessionToken(String(data.token));
     queryClient.clear();
@@ -197,6 +201,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(kind === 'recovery' ? { challenge, recoveryCode: code } : { challenge, code }),
     }));
+    await carrySiteLanguageIntoApp();
     const nextSession = data.session as SessionIdentity;
     storeSessionToken(String(data.token));
     queryClient.clear();
@@ -211,6 +216,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(input),
     }));
+    await carrySiteLanguageIntoApp();
     const nextSession = data.session as SessionIdentity;
     storeSessionToken(String(data.token));
     queryClient.clear();
@@ -236,9 +242,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setStatus('anonymous');
     const viaUaePass = typeof window !== 'undefined' && window.sessionStorage.getItem('orkiva-signed-in-via') === 'uaepass';
     if (viaUaePass) window.sessionStorage.removeItem('orkiva-signed-in-via');
+    // The server has the browser clear everything stored for ORKIVA. The language, colours and motion picked on
+    // this device say nothing about the account, so they are put back: an Arabic reader stays in Arabic.
+    const restorePreferences = keepDevicePreferences();
     if (token) await fetch(apiUrl('/api/auth/logout'), { method: 'POST', headers: { authorization: `Bearer ${token}` } }).catch(() => undefined);
+    restorePreferences();
     // UAE PASS asks every service to end its session too when a person signs out.
     if (viaUaePass) window.location.assign(apiUrl('/api/auth/uaepass/logout'));
+    return viaUaePass;
   }, [queryClient]);
 
   const switchPerspective = useCallback(async (perspectiveId: string) => {

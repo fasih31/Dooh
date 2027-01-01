@@ -28,7 +28,7 @@
 .hm-ok { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 99px; background: #dcfce7; color: var(--hm-green); flex: none; }
 
 /* ---------- hero ---------- */
-.hm-hero, .gv-hero { position: relative; overflow: hidden; padding: 64px 0 112px; background: var(--hm-night); color: #fff; isolation: isolate; }
+.hm-hero, .gv-hero { position: relative; overflow: hidden; padding: 64px 0 120px; background: var(--hm-night); color: #fff; isolation: isolate; }
 .hm-hero-bg, .gv-hero-bg, .hm-gov-bg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: center 45%; transform: scale(1.08); animation: hm-pan 26s ease-in-out infinite alternate; }
 .hm-hero-shade, .gv-hero-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(7 9 18 / .95) 0%, rgb(7 9 18 / .82) 38%, rgb(7 9 18 / .45) 72%, rgb(7 9 18 / .6) 100%), linear-gradient(0deg, rgb(7 9 18 / .9) 0%, transparent 38%); }
 .hm-hero-scan { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
@@ -380,8 +380,9 @@
 /* ---------- phone ---------- */
 @media (max-width: 640px) {
   .hm-section { padding: 48px 0; }
-  .hm-hero { padding: 36px 0 84px; }
-  .gv-hero { padding: 36px 0 48px; }
+  /* Room under the text for the Pause motion button. */
+  .hm-hero { padding: 36px 0 120px; }
+  .gv-hero { padding: 36px 0 72px; }
   .hm-hero-line { font-size: 16px; }
   .hm-head { align-items: flex-start; flex-direction: column; gap: 8px; margin-bottom: 18px; }
   .hm-stats { margin-top: -48px; gap: 0; padding: 4px; }
@@ -404,7 +405,7 @@
   .hm-gov-points b { min-width: 76px; font-size: 28px; }
   .gv-gets { grid-template-columns: 1fr; }
   .gv-gets b { font-size: 34px; }
-  .pg-site .sx-hero.is-photo { padding: 56px 0 48px; }
+  .pg-site .sx-hero.is-photo { padding: 56px 0 72px; }
   .hm-side-chip.is-earn { grid-template-columns: auto 80px; }
 }
 

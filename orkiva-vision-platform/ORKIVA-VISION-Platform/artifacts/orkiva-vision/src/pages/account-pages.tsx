@@ -1,4 +1,4 @@
-import { lh, t, tf } from "@/lib/site-lang";
+import { carrySiteLanguageIntoApp, lh, t, tf } from "@/lib/site-lang";
 import { useAppArabic } from "@/lib/use-app-arabic";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Eye, EyeOff, KeyRound, Layers3, LockKeyhole, Mail, MonitorUp, Target } from "lucide-react";
@@ -244,6 +244,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
       const issued = kind === "verify" ? await confirmSignUp(token, value) : kind === "reset" ? await resetPassword(token, value) : await acceptInvite(token, value, agreed);
       // A staff account confirms with the emailed code on the sign-in page before it gets a session.
       if ("challenge" in issued) { window.location.assign(`${lh("/sign-in")}#orkiva_challenge=${encodeURIComponent(issued.challenge)}${issued.method === "app" ? "&method=app" : ""}`); return; }
+      await carrySiteLanguageIntoApp();
       const session = adoptSession(issued);
       navigate(kind === "verify" ? landingFor(session) : session.homePath);
     } catch (error) {
