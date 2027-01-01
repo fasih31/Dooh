@@ -371,6 +371,7 @@
 .pg-site .pg-footer-links strong { font-family: inherit; text-transform: none; letter-spacing: 0; }
 .pg-site .pg-footer-links a { font-weight: 400; }
 .pg-site .pg-footer-base, .pg-site .pg-footer-base span { font-family: inherit; text-transform: none; letter-spacing: 0; font-size: 13px; }
+.pg-site .pg-footer-base a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .pg-site .sx-split > div { align-self: stretch !important; width: auto !important; }
 
 

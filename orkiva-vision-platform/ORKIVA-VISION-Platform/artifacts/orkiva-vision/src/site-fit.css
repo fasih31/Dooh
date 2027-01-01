@@ -85,6 +85,7 @@ html[dir="rtl"] .pg-site .hm-place-go { right: auto; left: 14px; }
   .pg-site .ox-signin-note a { min-height: 44px; }
   .pg-site .pg-lang, .pg-auth-page .pg-lang { min-height: 44px; }
   .pg-site .pg-footer-base button { min-height: 44px; }
+  .pg-site .pg-footer-base a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
 /* ---------- account pages (sign in, create account, password) ---------- */

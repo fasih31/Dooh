@@ -146,7 +146,8 @@ function renderBody(page) {
   }
   const nav = (ar ? mainLinksAr : mainLinks).filter(([, href]) => href !== page.enPath).map(([label, href]) => `<a href="${link(href)}">${escapeHtml(label)}</a>`).join(" · ");
   const other = ar ? `<a href="${page.enPath}" hreflang="en" lang="en">English</a>` : `<a href="${arPath(page.enPath)}" hreflang="ar" lang="ar">العربية</a>`;
-  return `<main id="prerendered">${parts.join("")}<nav aria-label="${ar ? "الموقع" : "Site"}">${nav} · ${other}</nav></main>`;
+  const group = `<p><a href="https://orkiva.io/">${ar ? "جزء من مجموعة ORKIVA" : "Part of ORKIVA Group"}</a></p>`;
+  return `<main id="prerendered">${parts.join("")}<nav aria-label="${ar ? "الموقع" : "Site"}">${nav} · ${other}</nav>${group}</main>`;
 }
 
 function renderRouteHtml(template, page) {
@@ -207,6 +208,7 @@ function renderRouteHtml(template, page) {
         name: "ORKIVA VISION",
         url: base,
         logo: `${base}/pwa-512.png`,
+        parentOrganization: { "@type": "Organization", name: "ORKIVA Group", url: "https://orkiva.io/" },
       },
       {
         "@type": "WebSite",
@@ -214,14 +216,17 @@ function renderRouteHtml(template, page) {
         name: "ORKIVA VISION",
         url: base,
         publisher: { "@id": `${base}/#organization` },
+        inLanguage: ["en", "ar"],
       },
       {
-        "@type": "SoftwareApplication",
-        name: "ORKIVA VISION",
-        applicationCategory: "BusinessApplication",
-        operatingSystem: "Web, PWA",
+        "@type": "WebPage",
+        "@id": `${canonical}#webpage`,
         url: canonical,
+        name: page.metaTitle,
         description: page.metaDescription,
+        inLanguage: page.lang,
+        isPartOf: { "@id": `${base}/#website` },
+        about: { "@id": `${base}/#organization` },
       },
       ...(page.enPath === "/support"
         ? [{
@@ -248,7 +253,7 @@ function renderRouteHtml(template, page) {
   html = html.replace('<div id="root"></div>', `<div id="root">${renderBody(page)}</div>`);
   return html.replace(
     "</head>",
-    `    <style>#prerendered{max-width:760px;margin:0 auto;padding:48px 20px;font:16px/1.6 system-ui,sans-serif;color:#1a1a1a}#prerendered a{color:#6b5cf0}</style>\n    <script id="orkiva-public-schema" type="application/ld+json">${JSON.stringify(schema).replaceAll("<", "\\u003c")}</script>\n  </head>`,
+    `    <style>#prerendered{max-width:760px;margin:0 auto;padding:48px 20px;font:16px/1.6 system-ui,sans-serif;color:#1a1a1a}#prerendered a{color:#6b5cf0}</style>\n    <script id="orkiva-public-schema" type="application/ld+json" data-path="${escapeHtml(page.path)}">${JSON.stringify(schema).replaceAll("<", "\\u003c")}</script>\n  </head>`,
   );
 }
 

@@ -319,12 +319,16 @@ function usePublicSeo(page: PublicExperiencePage, custom?: { title: string; desc
     let schema = document.getElementById(
       "orkiva-public-schema",
     ) as HTMLScriptElement | null;
+    // The page written at build time carries a fuller schema for its own address (questions,
+    // breadcrumbs), so it stays while that page is open; other pages get the short one below.
+    if (schema?.dataset.path === seo.path) return;
     if (!schema) {
       schema = document.createElement("script");
       schema.id = "orkiva-public-schema";
       schema.type = "application/ld+json";
       document.head.appendChild(schema);
     }
+    schema.removeAttribute("data-path");
     schema.text = JSON.stringify({
       "@context": "https://schema.org",
       "@graph": [
@@ -334,14 +338,16 @@ function usePublicSeo(page: PublicExperiencePage, custom?: { title: string; desc
           name: "ORKIVA VISION",
           url: window.location.origin,
           logo: `${window.location.origin}/pwa-512.png`,
+          parentOrganization: { "@type": "Organization", name: "ORKIVA Group", url: "https://orkiva.io/" },
         },
         {
-          "@type": "SoftwareApplication",
-          name: "ORKIVA VISION",
-          applicationCategory: "BusinessApplication",
-          operatingSystem: "Web, PWA",
+          "@type": "WebPage",
+          "@id": `${window.location.origin}${seo.path}#webpage`,
           url: `${window.location.origin}${seo.path}`,
+          name: seo.metaTitle,
           description: seo.metaDescription,
+          inLanguage: lang,
+          about: { "@id": `${window.location.origin}/#organization` },
         },
       ],
     });
@@ -704,6 +710,7 @@ function SiteFooter({ light }: { light: boolean }) {
           </button>
         )}
         <span>{t("Dubai, United Arab Emirates")}</span>
+        <a href="https://orkiva.io/">{t("Part of ORKIVA Group")}</a>
       </div>
     </footer>
   );
