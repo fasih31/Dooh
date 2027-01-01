@@ -14,6 +14,5 @@
   "Pacing compares the air time each screen has reported playing with the air time booked so far. Nobody counts viewers.": "تقارن المتابعة وقت العرض الذي أبلغت عنه كل شاشة بوقت العرض المحجوز حتى الآن. لا أحد يحسب المشاهدين.",
   "Pause screens that play under half their booked air time, automatically. We check every 6 hours, never before day 2, and always keep one screen playing.": "أوقف تلقائيًا الشاشات التي تعرض أقل من نصف وقت العرض المحجوز لها. نتحقق كل 6 ساعات، ولا نبدأ قبل اليوم الثاني، ونُبقي دائمًا شاشة واحدة تعرض الإعلان.",
   "Estimated people reached": "الأشخاص الذين يُقدَّر الوصول إليهم",
-  "Average per 1,000 estimated views": "المتوسط لكل 1000 مشاهدة تقديرية",
-  "ORKIVA rules, on-platform": "قواعد ORKIVA، داخل المنصة"
+  "Average per 1,000 estimated views": "المتوسط لكل 1000 مشاهدة تقديرية"
 }

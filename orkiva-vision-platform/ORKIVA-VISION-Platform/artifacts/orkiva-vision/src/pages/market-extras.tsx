@@ -5,6 +5,7 @@ import {
   type BulkResult, type BulkUpload as BulkFile, type FreeDay, type RefundCheck, type Swaps, type InvoiceRow, type RefundEstimate, type RefundReason, type RefundRequest, type ScreenCalendar, type Stored,
 } from '@/lib/market-client';
 import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
+import { ConfirmStep } from '@/components/confirm-step';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate } from '@/lib/dates';
 import { placeName } from '@/lib/place-names';
@@ -424,7 +425,8 @@ function RefundDecision({ request, onDone }: { request: Stored<RefundRequest>; o
     <PlayCheck requestId={request.id} open={request.data.reason !== 'cancel' && request.data.reason !== 'pulled'} onUse={(value) => setAmount(String(value))} />
     <Problem text={problem} />
     <div className="mt-2 flex flex-wrap gap-2">
-      <button type="button" className={primary} disabled={Boolean(busy) || !(Number(amount) > 0)} onClick={() => decide('approve')} data-testid={`refund-approve-${request.id}`}>{busy === 'approve' ? t('Approving…') : tf('Approve {amount}', { amount: Number(amount) > 0 ? aed(Number(amount), money) : '' })}</button>
+      <ConfirmStep tone="main" label={tf('Approve {amount}', { amount: Number(amount) > 0 ? aed(Number(amount), money) : '' })} busy={Boolean(busy)} disabled={!(Number(amount) > 0)} testId={`refund-approve-${request.id}`}
+        question={tf("Give {amount} back to {name}? A credit note is issued, and it can't be undone here.", { amount: aed(Number(amount) || 0, money), name: request.data.brandName })} yes={t('Yes, approve it')} onYes={() => decide('approve')} />
       <button type="button" className={quiet} disabled={Boolean(busy) || note.trim().length < 5} onClick={() => decide('refuse')} data-testid={`refund-refuse-${request.id}`}>{busy === 'refuse' ? t('Refusing…') : t('Refuse')}</button>
     </div>
   </li>;

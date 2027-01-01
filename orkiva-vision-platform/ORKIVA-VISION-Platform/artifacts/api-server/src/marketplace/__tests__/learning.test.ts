@@ -153,7 +153,7 @@ test("owners get plain lessons and a price hint from demand, as a suggestion onl
     "The people counter shows 15% more people than the figure used before.",
   ]);
   assert.ok(lessons.every((line) => !/[–—]| - /.test(line)), "no dashes in what people read");
-  assert.deepEqual(ownerLessons(record({})), ["No bookings in the last 90 days yet, so the AI uses the usual estimate for this screen."]);
+  assert.deepEqual(ownerLessons(record({})), ["No bookings in the last 90 days yet, so the usual estimate is used for this screen."]);
 
   assert.deepEqual(priceHint(busy, 400, "AED"), { kind: "raise", low: 440, high: 500, currency: "AED", text: "You could ask more: AED 440 to 500 a day." });
   const quiet = record({ bookings: 1, brands: 1, bookedShare: 0.07, days: 70, confidence: "low" });

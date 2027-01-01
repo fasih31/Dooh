@@ -12,7 +12,6 @@ import {
   ListCampaignsResponse,
   ListRecommendationsResponse,
   ListAssetsResponse,
-  ListActivityResponse,
 } from "@workspace/api-zod";
 import {
   requireRoles,
@@ -293,40 +292,6 @@ function scopedRecommendations(
     ...recommendation,
     status: statuses?.get(recommendation.id) ?? recommendation.status,
   }));
-}
-
-function scopedActivity(
-  session: SessionClaims,
-  campaignScope: CampaignRecord[],
-) {
-  if (campaignScope.length === 0) return [];
-  const primary = campaignScope[0]!;
-  return [
-    {
-      id: `act-evidence-${session.organizationId}`,
-      type: "evidence",
-      title: "Playback evidence reconciled",
-      detail: `${primary.assets} ${plural(primary.assets, "screen", "screens")} · ${primary.name}`,
-      time: "8 min ago",
-      status: "success",
-    },
-    {
-      id: `act-ai-${session.organizationId}`,
-      type: "ai",
-      title: "Optimization recommendation ready",
-      detail: "Inventory and daypart signals are ready for review",
-      time: "18 min ago",
-      status: "ai",
-    },
-    {
-      id: `act-booking-${session.organizationId}`,
-      type: "booking",
-      title: "Campaign workspace synchronized",
-      detail: `${campaignScope.length} ${plural(campaignScope.length, "visible campaign", "visible campaigns")} in your organization scope`,
-      time: "41 min ago",
-      status: "success",
-    },
-  ];
 }
 
 const assets = [
@@ -617,11 +582,11 @@ router.get("/grid/overview", async (req, res, next) => {
       liveScreens: campaignScope
         .filter((campaign) => campaign.status === "Live")
         .reduce((sum, campaign) => sum + campaign.assets, 0),
-      spendChange: campaignScope.length ? 12.4 : 0,
-      reachChange: campaignScope.length ? 18.7 : 0,
+      spendChange: 0,
+      reachChange: 0,
       campaigns: publicCampaigns,
       recommendations: scopedRecommendations(session, campaignScope),
-      activity: scopedActivity(session, campaignScope),
+      activity: [],
     }),
   );
 });
@@ -899,15 +864,6 @@ router.get("/grid/sites/live", async (req, res, next) => {
     })),
   });
 });
-router.get("/grid/activity", async (req, res, next) => {
-  const session = requireSession(req, res);
-  if (!session) return;
-  try {
-    const scoped = databaseConfigured() ? (await listStoredCampaigns(session)) as CampaignRecord[] : visibleCampaigns(session);
-    return res.json(ListActivityResponse.parse(scopedActivity(session, scoped)));
-  } catch (error) { return next(error); }
-});
-
 /**
  * The reference screens with their map and availability fields, for the AI
  * planner when no database is configured. Demo data only.

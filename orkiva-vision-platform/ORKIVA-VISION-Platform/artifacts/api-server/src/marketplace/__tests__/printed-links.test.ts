@@ -156,8 +156,8 @@ test("when the regulator pulls a printed ad, nothing more goes up and a poster t
   await payInvoice(brand, (await listInvoices(brand)).find((row) => row.data.submissionId === next.id)!.id);
   await pullApproval(regulator, (await decisionTid(next.id))!, "Breaks the content rules");
   const [early] = await listInstalls(owner, next.id);
-  await assert.rejects(advanceInstall(owner, early!.id, { step: "printed" }), /pulled this ad/);
-  await assert.rejects(advanceInstall(owner, early!.id, { step: "up", photo: pngOf(`pulled-early-${next.id}`) }), /pulled this ad/);
+  await assert.rejects(advanceInstall(owner, early!.id, { step: "printed" }), /approval for this ad was withdrawn/);
+  await assert.rejects(advanceInstall(owner, early!.id, { step: "up", photo: pngOf(`pulled-early-${next.id}`) }), /approval for this ad was withdrawn/);
 });
 
 test("a website must be a public https address", () => {

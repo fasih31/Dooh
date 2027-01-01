@@ -7,24 +7,24 @@ import {
 } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, danger, useLoad } from '@/pages/market';
 import { siteLang, t, tf } from '@/lib/site-lang';
-import { useApprovalAuthority } from '@/lib/approval-authority';
+import { reviewerWords, useApprovalAuthority, type ApprovalMode } from '@/lib/approval-authority';
 
 /**
  * Workflows: "when this happens, check this, then do this", one page per
  * side. Managers build them; anyone a step names signs it off here. The
- * locked steps (the regulator's review, payment before an ad plays, permits,
+ * locked steps (the reviewer's check, payment before an ad plays, permits,
  * the ad check, company checks) are shown as rows nobody can change.
  */
 
 // English words, translated with t() where they are shown.
 const TRIGGER_LABEL: Record<TriggerId, string> = {
-  ad_sent: 'An ad is sent', ad_for_my_screens: 'An ad on our screens goes to the regulator', ad_approved: 'The regulator approves an ad',
-  ad_refused: 'The regulator refuses an ad', booking_paid: 'A booking is paid', booking_ending: 'A booking is about to end',
+  ad_sent: 'An ad is sent', ad_for_my_screens: 'An ad on our screens goes to the government reviewer', ad_approved: 'The government reviewer approves an ad',
+  ad_refused: 'The government reviewer refuses an ad', booking_paid: 'A booking is paid', booking_ending: 'A booking is about to end',
   plays_behind: 'Plays fall behind', company_check_sent: 'A company sends its papers to check',
 };
 const TRIGGER_CLAUSE: Record<TriggerId, string> = {
-  ad_sent: 'an ad is sent', ad_for_my_screens: 'an ad on our screens goes to the regulator', ad_approved: 'the regulator approves an ad',
-  ad_refused: 'the regulator refuses an ad', booking_paid: 'a booking is paid', booking_ending: 'a booking is about to end',
+  ad_sent: 'an ad is sent', ad_for_my_screens: 'an ad on our screens goes to the government reviewer', ad_approved: 'the government reviewer approves an ad',
+  ad_refused: 'the government reviewer refuses an ad', booking_paid: 'a booking is paid', booking_ending: 'a booking is about to end',
   plays_behind: 'plays fall behind', company_check_sent: 'a company sends its papers to check',
 };
 const CONDITION_LABEL: Record<ConditionKind, string> = {
@@ -34,7 +34,7 @@ const CONDITION_LABEL: Record<ConditionKind, string> = {
 };
 const ACTION_LABEL: Record<ActionKind, string> = { require_approval: 'Ask for a sign-off', auto_approve: 'Accept it on our side', notify: 'Tell people' };
 const LOCKED_TEXT: Record<LockedRuleId, [string, string]> = {
-  regulator_review: ['The regulator reviews every ad', 'No workflow can approve an ad for the regulator.'],
+  regulator_review: ['The government reviewer reviews every ad', 'No workflow can approve an ad for the government reviewer.'],
   payment_before_run: ['Payment comes before an ad plays', 'An approved ad plays only once its bill is paid.'],
   valid_permits: ['Screens need a valid permit', 'Ads can only be booked on screens with a valid permit.'],
   ad_check: ['Every ad gets the ORKIVA ad check', 'The check runs on every ad. A workflow can only read its result.'],
@@ -43,8 +43,8 @@ const LOCKED_TEXT: Record<LockedRuleId, [string, string]> = {
   own_company_only: ['Workflows only reach your own company', 'Steps and alerts can name only people in your company.'],
 };
 // While ORKIVA does the reviewing itself, the locked review step says so.
-const lockedText = (id: LockedRuleId, mode: string): [string, string] =>
-  id === 'regulator_review' && mode === 'orkiva' ? ['ORKIVA verification checks every ad', 'No workflow can approve an ad for ORKIVA Verification.'] : LOCKED_TEXT[id];
+const lockedText = (id: LockedRuleId, mode: ApprovalMode): [string, string] =>
+  LOCKED_TEXT[id].map((text) => reviewerWords(text, mode)) as [string, string];
 const OUTCOME_LABEL: Record<RunOutcome, string> = {
   skipped: 'Conditions not met', done: 'Done', waiting: 'Waiting for sign-off', approved: 'Signed off', declined: 'Declined',
   expired: 'Ran out of time', cancelled: 'Cancelled', error: 'Something failed',
@@ -108,7 +108,7 @@ function actionText(action: WorkflowAction, people: People) {
 }
 
 function sentence(workflow: Pick<Workflow, 'trigger' | 'conditions' | 'actions'>, view: WorkflowsView) {
-  const whenText = t(TRIGGER_CLAUSE[workflow.trigger]);
+  const whenText = t(reviewerWords(TRIGGER_CLAUSE[workflow.trigger]));
   const then = workflow.actions.map((a) => actionText(a, view.people)).filter(Boolean).join(and());
   if (!workflow.conditions.length) return tf('When {when}, then {then}.', { when: whenText, then: then || '…' });
   return tf('When {when}, if {if}, then {then}.', { when: whenText, if: workflow.conditions.map((c) => conditionText(c, view)).join(and()), then: then || '…' });
@@ -190,24 +190,27 @@ function DeleteButton({ name, onDelete }: { name: string; onDelete: () => Promis
 // ------------------------------------------------------------------ sign-offs
 
 function Signoffs({ data, error, onDone }: { data: { mine: SignoffItem[]; others: SignoffItem[] } | null; error: string; onDone: () => Promise<unknown> }) {
+  // The row leaves the list once it is decided, so what happened is said here, above the list.
+  const [done, setDone] = useState('');
   if (error) return <Problem text={error} />;
-  if (!data || (data.mine.length === 0 && data.others.length === 0)) return null;
+  if (!data || (!done && data.mine.length === 0 && data.others.length === 0)) return null;
   return <section className={`${card} space-y-4`} data-testid="signoffs">
     <h2 className="text-[17px] font-semibold tracking-[-.02em]">{t('Waiting for your sign-off')}</h2>
+    {done && <p role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2 text-[14px]" data-testid="signoff-done">{done}</p>}
     {data.mine.length === 0 && <p className="text-[14px] text-muted-foreground">{t('Nothing is waiting for you.')}</p>}
     <div className="divide-y divide-border">
-      {data.mine.map((item) => <SignoffRow key={item.id} item={item} onDone={onDone} />)}
+      {data.mine.map((item) => <SignoffRow key={item.id} item={item} onDone={onDone} onSaid={setDone} />)}
     </div>
     {data.others.length > 0 && <details className="text-[14px]">
       <summary className="cursor-pointer font-medium text-muted-foreground">{tf('{n} waiting for someone else', { n: data.others.length })}</summary>
-      <div className="mt-2 divide-y divide-border">{data.others.map((item) => <SignoffRow key={item.id} item={item} onDone={onDone} />)}</div>
+      <div className="mt-2 divide-y divide-border">{data.others.map((item) => <SignoffRow key={item.id} item={item} onDone={onDone} onSaid={setDone} />)}</div>
     </details>}
   </section>;
 }
 
 const REASON_TEXT = { sent_it: 'You sent this ad, so someone else signs it off.', signed_before: 'You signed the step before, so the next step needs someone else.', not_named: 'This step is for someone else in your company.' } as const;
 
-function SignoffRow({ item, onDone }: { item: SignoffItem; onDone: () => Promise<unknown> }) {
+function SignoffRow({ item, onDone, onSaid }: { item: SignoffItem; onDone: () => Promise<unknown>; onSaid: (text: string) => void }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -215,7 +218,15 @@ function SignoffRow({ item, onDone }: { item: SignoffItem; onDone: () => Promise
     setProblem('');
     if (decision === 'decline' && note.trim().length < 5) { setProblem(t('Say why you decline, so the sender knows what to change')); return; }
     setBusy(true);
-    try { await decideSignoff(item.id, decision, note.trim()); await onDone(); }
+    try {
+      await decideSignoff(item.id, decision, note.trim());
+      onSaid(decision === 'decline'
+        ? tf('You declined "{title}". The sender was told why, and the screens are free again.', { title: item.title })
+        : item.step < item.stepCount
+          ? tf('You signed off "{title}". It now waits for the next step.', { title: item.title })
+          : tf('You signed off "{title}". It now moves on to the next check.', { title: item.title }));
+      await onDone();
+    }
     catch (error) { setProblem(error instanceof Error ? error.message : t('Could not save')); }
     finally { setBusy(false); }
   };
@@ -252,7 +263,7 @@ function Templates({ view, onAdded }: { view: WorkflowsView; onAdded: (wf: Workf
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {view.templates.map((template) => <div key={template.id} className="flex flex-col gap-2 rounded-lg border border-border p-4">
         <b className="text-[14px]">{t(template.name)}</b>
-        <p className="flex-1 text-[13px] text-muted-foreground">{t(template.description)}</p>
+        <p className="flex-1 text-[13px] text-muted-foreground">{t(reviewerWords(template.description))}</p>
         <button type="button" className={`${quiet} self-start`} disabled={full || busy === template.id} data-testid={`button-template-${template.id}`}
           onClick={() => { setProblem(''); setBusy(template.id); void createWorkflow({ template: template.id }).then(onAdded).catch((e) => setProblem(e instanceof Error ? e.message : t('Could not save'))).finally(() => setBusy('')); }}>
           <Plus size={14} /> {t('Add')}
@@ -336,7 +347,7 @@ function ConditionEditor({ condition, onChange, view }: { condition: WorkflowCon
 }
 
 function ActionEditor({ action, onChange, view }: { action: WorkflowAction; onChange: (a: WorkflowAction) => void; view: WorkflowsView }) {
-  if (action.kind === 'auto_approve') return <p className="text-[13px] text-muted-foreground">{t('Lets the ad past your own screen rules. Rules near schools and kids areas still apply, and the regulator still reviews it.')}</p>;
+  if (action.kind === 'auto_approve') return <p className="text-[13px] text-muted-foreground">{t(reviewerWords('Lets the ad past your own screen rules. Rules near schools and kids areas still apply, and the government reviewer still reviews it.'))}</p>;
   if (action.kind === 'require_approval') return <div className="space-y-2">
     {action.steps.map((step, index) => <div key={index} className="flex flex-wrap items-center gap-2 text-[14px]">
       <span className="w-16 shrink-0 text-muted-foreground">{tf('Step {n}', { n: index + 1 })}</span>
@@ -397,7 +408,7 @@ function Builder({ view, workflow, onClose, onSaved }: { view: WorkflowsView; wo
     <div className={block}>
       <b className="text-[14px]">{t('When')}</b>
       <select className={field} value={draft.trigger} onChange={(e) => setTrigger(e.target.value as TriggerId)} aria-label={t('When')} data-testid="select-trigger">
-        {triggers.map((x) => <option key={x.id} value={x.id}>{t(TRIGGER_LABEL[x.id])}</option>)}
+        {triggers.map((x) => <option key={x.id} value={x.id}>{t(reviewerWords(TRIGGER_LABEL[x.id]))}</option>)}
       </select>
     </div>
     <div className={block}>
@@ -431,8 +442,8 @@ function Builder({ view, workflow, onClose, onSaved }: { view: WorkflowsView; wo
       <div className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground"><WorkflowIcon size={14} aria-hidden /> {t('In plain words')}</div>
       <p className="mt-1">{sentence(draft, view)}</p>
       {draft.actions.some((a) => a.kind === 'require_approval') && <p className="mt-1 text-[13px] text-muted-foreground">{view.space === 'team'
-        ? t('The ad waits for your team before the regulator sees it. Payment still comes before it plays.')
-        : t("The ad waits for your team's sign-off before the regulator or screen owners see it.")}</p>}
+        ? t(reviewerWords('The ad waits for your team before the government reviewer sees it. Payment still comes before it plays.'))
+        : t(reviewerWords("The ad waits for your team's sign-off before the government reviewer or screen owners see it."))}</p>}
     </div>
     <label className="flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5" checked={draft.enabled === true} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} /> {t('Switch it on')}</label>
     <Problem text={problem} />
@@ -468,7 +479,7 @@ function RunLog({ runs, notices, error }: { runs: WorkflowRun[] | null; notices:
     {notices.length > 0 && <section className={`${card} space-y-3`} data-testid="workflow-notices">
       <h2 className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><Bell size={16} aria-hidden /> {t('Alerts for you')}</h2>
       <ul className="divide-y divide-border">{notices.slice(0, 10).map((run) => <li key={run.id} className="py-2 text-[14px]">
-        <b>{run.item.title}</b>{run.item.brand ? ` · ${run.item.brand}` : ''} · {t(TRIGGER_LABEL[run.trigger])}
+        <b>{run.item.title}</b>{run.item.brand ? ` · ${run.item.brand}` : ''} · {t(reviewerWords(TRIGGER_LABEL[run.trigger]))}
         <span className="block text-[13px] text-muted-foreground">{t(run.workflowName)} · {when(run.at)}</span>
       </li>)}</ul>
     </section>}
@@ -480,7 +491,7 @@ function RunLog({ runs, notices, error }: { runs: WorkflowRun[] | null; notices:
         <ul className="divide-y divide-border">{shown.map((run) => <li key={run.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-3 text-[14px]">
           <div className="min-w-0 flex-1 basis-[220px]">
             <b>{run.item.title}</b>{run.item.brand ? <span className="text-muted-foreground"> · {run.item.brand}</span> : null}
-            <span className="block text-[13px] text-muted-foreground">{t(run.workflowName)} · {t(TRIGGER_LABEL[run.trigger])} · {when(run.at)}</span>
+            <span className="block text-[13px] text-muted-foreground">{t(run.workflowName)} · {t(reviewerWords(TRIGGER_LABEL[run.trigger]))} · {when(run.at)}</span>
             {run.conditions.length > 0 && <span className="block text-[13px] text-muted-foreground">{tf('{matched} of {total} conditions met', { matched: run.conditions.filter((c) => c.matched).length, total: run.conditions.length })}</span>}
             {run.actions.length > 0 && <span className="block text-[13px]">{runActionsText(run)}</span>}
             {run.signedOff?.map((s) => <span key={s.at} className="block text-[13px]">{s.decision === 'approve' ? tf('Signed off by {name}', { name: s.name }) : tf('Declined by {name}', { name: s.name })}, {when(s.at)}{s.note ? `: ${s.note}` : ''}</span>)}

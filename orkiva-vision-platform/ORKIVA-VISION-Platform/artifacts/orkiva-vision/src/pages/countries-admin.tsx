@@ -399,7 +399,7 @@ function ApprovalsSection({ view, onSaved }: SectionProps) {
     <h2 className={h2}>{t('Approvals and permits')}</h2>
     <fieldset>
       <legend className="text-[15px] font-semibold">{t('Who reviews ads here')}</legend>
-      <p className="mt-1 text-[14px] leading-5 text-muted-foreground">{t('Government reviewers of a country reviewed by ORKIVA Verification are refused, as with the platform switch in Admin settings.')}</p>
+      <p className="mt-1 text-[14px] leading-5 text-muted-foreground">{t('Government reviewers of a country reviewed by ORKIVA Verification are refused, as with the platform switch under Who reviews.')}</p>
       <div className="mt-2 space-y-1">{(Object.keys(MODE_WORDS) as Array<keyof typeof MODE_WORDS>).map((m) => <label key={m} className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px]">
         <input type="radio" name="approval-mode" className="h-5 w-5 accent-[hsl(var(--primary))]" checked={mode === m} onChange={() => setMode(m)} data-testid={`mode-${m}`} />{t(MODE_WORDS[m])}
       </label>)}</div>

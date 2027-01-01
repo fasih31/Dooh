@@ -14,7 +14,7 @@ import { cachedApprovalMode, type ApprovalMode } from "./approval-authority";
  * case in the engine; the stored shape stays the same.
  *
  * Locked rules are not in the catalogue at all: no action can skip payment
- * before an ad plays, permits, the regulator's review, company checks or the
+ * before an ad plays, permits, the government reviewer's check, company checks or the
  * ad check. The engine also refuses to run anything it did not build itself.
  */
 
@@ -133,15 +133,15 @@ export function catalogueFor(space: WorkflowSpace) {
 export const LOCKED_RULES = ["regulator_review", "payment_before_run", "valid_permits", "ad_check", "company_checks_brands", "company_checks_owners", "own_company_only"] as const;
 export type LockedRule = (typeof LOCKED_RULES)[number];
 
-/** The locked review step's name: the regulator's review, or ORKIVA verification while government review is switched off. */
+/** The locked review step's name: the government reviewer's check, or ORKIVA Verification while government review is switched off. */
 export function lockedRuleNames(mode: ApprovalMode = cachedApprovalMode()): Partial<Record<LockedRule, string>> {
-  return { regulator_review: mode === "orkiva" ? "ORKIVA verification" : "The regulator's review" };
+  return { regulator_review: mode === "orkiva" ? "ORKIVA Verification" : "The government reviewer's check" };
 }
 
 export function lockedStepMessage(mode: ApprovalMode = cachedApprovalMode()): string {
   return mode === "orkiva"
-    ? "Payment before the ad runs, permits, ORKIVA verification, company checks and the ad check are locked. A workflow can't skip them."
-    : "Payment before the ad runs, permits, the regulator's review, company checks and the ad check are locked. A workflow can't skip them.";
+    ? "Payment before the ad runs, permits, ORKIVA Verification, company checks and the ad check are locked. A workflow can't skip them."
+    : "Payment before the ad runs, permits, the government reviewer's check, company checks and the ad check are locked. A workflow can't skip them.";
 }
 
 /** Words that would mean skipping a locked step. A workflow that asks for one is refused, never quietly changed. */
@@ -394,27 +394,27 @@ const EVERYONE: Recipient = { kind: "everyone" };
 
 /** Three to five per side, in plain words. Added switched off, so nothing changes until a person checks it and switches it on. */
 export const TEMPLATES: Template[] = [
-  { id: "brand-manager-over-20k", space: "brands", name: "A manager signs off on ads over AED 20,000", description: "Ads over the amount wait for a manager in your company before they go to the regulator.",
+  { id: "brand-manager-over-20k", space: "brands", name: "A manager signs off on ads over AED 20,000", description: "Ads over the amount wait for a manager in your company before they go to the government reviewer.",
     trigger: "ad_sent", conditions: [{ kind: "amount_over", amount: 20_000, currency: "AED" }], actions: [{ kind: "require_approval", steps: [MANAGERS] }] },
   { id: "brand-two-steps-over-100k", space: "brands", name: "Two sign-offs for campaigns over AED 100,000", description: "Two different managers sign off, one after the other, before a big campaign is sent on.",
     trigger: "ad_sent", conditions: [{ kind: "amount_over", amount: 100_000, currency: "AED" }], actions: [{ kind: "require_approval", steps: [MANAGERS, MANAGERS] }] },
-  { id: "brand-refused-alert", space: "brands", name: "Tell the team when an ad is refused", description: "Everyone in your company hears when the regulator refuses an ad, with an email.",
+  { id: "brand-refused-alert", space: "brands", name: "Tell the team when an ad is refused", description: "Everyone in your company hears when the government reviewer refuses an ad, with an email.",
     trigger: "ad_refused", conditions: [], actions: [{ kind: "notify", to: [EVERYONE], email: true }] },
   { id: "brand-ending-alert", space: "brands", name: "Remind managers 3 days before a booking ends", description: "A note to managers so they can book again in time.",
     trigger: "booking_ending", conditions: [{ kind: "ends_within", days: 3 }], actions: [{ kind: "notify", to: [MANAGERS], email: true }] },
   { id: "brand-behind-alert", space: "brands", name: "Tell managers when plays fall behind", description: "A note when a running ad gets fewer views than booked.",
     trigger: "plays_behind", conditions: [], actions: [{ kind: "notify", to: [MANAGERS], email: true }] },
 
-  { id: "owner-trusted-auto", space: "owners", name: "Accept trusted brands on our side", description: "Brands with 3 approved ads on your screens get past your own screen rules once the ad check is clear. The regulator still reviews every ad.",
+  { id: "owner-trusted-auto", space: "owners", name: "Accept trusted brands on our side", description: "Brands with 3 approved ads on your screens get past your own screen rules once the ad check is clear. The government reviewer still reviews every ad.",
     trigger: "ad_for_my_screens", conditions: [{ kind: "brand_trusted", approved: 3 }, { kind: "ai_clear" }], actions: [{ kind: "auto_approve" }, { kind: "notify", to: [MANAGERS], email: false }] },
   { id: "owner-big-booking", space: "owners", name: "Big bookings go to a manager", description: "A manager hears about bookings over AED 25,000 on your screens.",
     trigger: "ad_for_my_screens", conditions: [{ kind: "amount_over", amount: 25_000, currency: "AED" }], actions: [{ kind: "notify", to: [MANAGERS], email: true }] },
   { id: "owner-paid-alert", space: "owners", name: "Tell us when a booking is paid", description: "Everyone in your company hears when a booking on your screens is paid.",
     trigger: "booking_paid", conditions: [], actions: [{ kind: "notify", to: [EVERYONE], email: true }] },
-  { id: "owner-refused-alert", space: "owners", name: "Tell managers when an ad is refused", description: "A note when the regulator refuses an ad booked on your screens.",
+  { id: "owner-refused-alert", space: "owners", name: "Tell managers when an ad is refused", description: "A note when the government reviewer refuses an ad booked on your screens.",
     trigger: "ad_refused", conditions: [], actions: [{ kind: "notify", to: [MANAGERS], email: false }] },
 
-  { id: "team-second-approver", space: "team", name: "Second approver for bookings over AED 50,000", description: "A second person on the ORKIVA team signs off before a big booking goes to the regulator. Saudi and Qatari bookings compare at the same value.",
+  { id: "team-second-approver", space: "team", name: "Second approver for bookings over AED 50,000", description: "A second person on the ORKIVA team signs off before a big booking goes to the government reviewer. Saudi and Qatari bookings compare at the same value.",
     trigger: "ad_sent", conditions: [{ kind: "amount_over", amount: 50_000, currency: "AED" }], actions: [{ kind: "require_approval", steps: [MANAGERS] }] },
   { id: "team-new-brands", space: "team", name: "Look at first ads from new brands", description: "A note to the team when a brand with no approved ads sends one.",
     trigger: "ad_sent", conditions: [{ kind: "brand_new", approved: 1 }], actions: [{ kind: "notify", to: [MANAGERS], email: false }] },

@@ -13,12 +13,20 @@ export type AiTrace = { feature: string; mode: 'claude' | 'rules'; model: string
 
 /** Mirrors the server: the regulator, then ORKIVA staff, then screen owners; everyone else is a brand. */
 const OWNER_ROLES = new Set(['Publisher / Media Owner', 'Venue Owner / Partner', 'Publisher Operations User', 'Publisher Administrator', 'Publisher Operations', 'Publisher Finance User']);
-export function spaceOf(session: { role: string; organizationId: string }): Space {
+type Who = { role: string; organizationId: string; perspectives?: Array<{ role: string; organizationId: string }> };
+export function spaceOf(session: Who): Space {
   if (session.role === 'Regulator') return 'government';
   if (session.organizationId.startsWith('org-orkiva')) return 'team';
   if (OWNER_ROLES.has(session.role)) return 'owners';
+  // A company owner's administration role says nothing about the company's type, so their other role there decides.
+  if (session.role === 'Organization Owner' && session.perspectives?.some((p) => p.organizationId === session.organizationId && OWNER_ROLES.has(p.role))) return 'owners';
   return 'brands';
 }
+
+/** The owner of the company the person is signed in to, whichever of their roles there is in use. */
+export const isCompanyOwner = (session: Who) => session.role === 'Organization Owner' || Boolean(session.perspectives?.some((p) => p.organizationId === session.organizationId && p.role === 'Organization Owner'));
+/** Runs a brand, agency or screen owner company: its owner or an administrator there. Mirrors the server's managesCompany. */
+export const managesCompany = (session: Who & { profile?: string }) => ['brands', 'owners'].includes(spaceOf(session)) && (isCompanyOwner(session) || session.profile === 'Owner' || session.profile === 'Administrator');
 
 function friendlyError(status: number, message?: string): string {
   if (status === 401) return 'Your session has ended. Sign in again to carry on.';
@@ -185,12 +193,12 @@ export async function creativeBlobUrl(id: string): Promise<string> {
 }
 
 export type AlertClaims = {
-  aid: string; kind: 'alert'; severity: 'emergency' | 'warning' | 'information'; headline: string; message: string; messageAr?: string;
+  aid: string; kind: 'alert'; severity: 'emergency' | 'warning' | 'information'; headline: string; message: string; headlineAr?: string; messageAr?: string;
   areas: string[]; screens: string[]; validFrom: string; validTo: string; issuedBy: { name: string; organization: string }; issuedAt: string;
 };
 export type AlertRecord = { token: string; claims: AlertClaims; endedBy?: { name: string; at: string }; reachedNow?: number };
 export const listAlerts = () => request<{ alerts: Array<Stored<AlertRecord>> }>('/api/market/alerts');
-export const sendAlert = (input: { headline: string; message: string; messageAr?: string; severity: string; minutes: number; areas: string[] }) => post<Stored<AlertRecord>>('/api/market/alerts', input);
+export const sendAlert = (input: { headline: string; message: string; headlineAr: string; messageAr: string; severity: string; minutes: number; areas: string[]; everyScreen: boolean }) => post<Stored<AlertRecord>>('/api/market/alerts', input);
 export const endAlert = (id: string) => post<Stored<AlertRecord>>(`/api/market/alerts/${encodeURIComponent(id)}/end`, {});
 
 export type Written = { summary: string; tips: string[]; ai: AiTrace };
@@ -314,7 +322,7 @@ export const contactRequestToTicket = (id: string) => post<Stored<Ticket>>(`/api
 export const replyTicket = (id: string, message: string, close = false) => post<Stored<Ticket>>(`/api/market/tickets/${encodeURIComponent(id)}/reply`, { message, close });
 
 export const when = (iso: string | null) => (iso ? fmtDateTime(iso, { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }, 'en-GB') : '—');
-export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Outside AI, rules checked' : 'ORKIVA AI, on-platform');
+export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Outside AI, rules checked' : 'Automatic suggestion');
 
 // ------------------------------------------------------------------ listings, bookings, money
 
@@ -349,7 +357,7 @@ export const addScreenMedia = (screenId: string, input: { kind: 'photo' | 'video
 export const removeScreenMedia = (screenId: string, url: string) =>
   remove<ScreenMediaResult>(`/api/market/listings/${encodeURIComponent(screenId)}/media/${encodeURIComponent(url.split('/').pop() ?? '')}`);
 export type DetailsInput = { building?: string; street?: string; widthM?: number | null; heightM?: number | null; resolution?: string; orientation?: 'landscape' | 'portrait' | null; openFrom?: string; openTo?: string; spotSeconds?: number; nearby?: NearbyTag[]; format?: 'digital' | 'printed'; printAed?: number; minDays?: number; leadDays?: number; lit?: boolean; powerW?: number | null };
-export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'country' | 'paused' | 'pausedNote'>> & DetailsInput & { dailyViews?: number | null; cpmAed?: number | null }) =>
+export const saveListing = (screenId: string, input: Partial<Pick<Listing, 'dailyAed' | 'slots' | 'latitude' | 'longitude' | 'country' | 'paused' | 'pausedNote'>> & DetailsInput & { nameAr?: string; areaAr?: string; venueAr?: string; dailyViews?: number | null; cpmAed?: number | null }) =>
   put<Stored<Listing>>(`/api/market/listings/${encodeURIComponent(screenId)}`, input);
 
 export type BookingLine = { screenId: string; screenName: string; area: string; screenNameAr?: string | null; areaAr?: string | null; ownerOrganizationId: string; ownerName: string; dailyAed: number; days: number; amountAed: number; ownerFeeRate?: number; views?: number; audienceSource?: AudienceSource; format?: 'digital' | 'printed'; printAed?: number; leadDays?: number };

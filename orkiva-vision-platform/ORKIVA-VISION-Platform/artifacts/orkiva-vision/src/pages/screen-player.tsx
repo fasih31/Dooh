@@ -111,7 +111,7 @@ export function ScreenPlayer() {
           <PlayerLanguage />
         </div>
         <h1 id={`${uid}-pair`} className="text-[26px] font-extrabold leading-tight">{t('Pair this screen')}</h1>
-        <p id={`${uid}-pair-hint`} className="text-[15px] leading-6 text-white/75">{t('Enter the player key you got when the screen was added. The screen keeps it and plays only ads the regulator has approved for it.')}</p>
+        <p id={`${uid}-pair-hint`} className="text-[15px] leading-6 text-white/75">{t('Enter the player key you got when the screen was added. The screen keeps it and plays only ads approved for it.')}</p>
         <input aria-labelledby={`${uid}-pair`} aria-describedby={`${uid}-pair-hint`} value={pairInput} onChange={(event) => setPairInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void pair(); }} placeholder={appLang() === 'ar' ? t('Player key') : 'scr-…'} dir="ltr" autoComplete="off" spellCheck={false} data-testid="input-device-key" className="min-h-[48px] w-full rounded-lg border border-white/50 bg-white/5 px-3 py-2.5 font-mono text-[16px] outline-none placeholder:font-sans placeholder:text-white/60 focus:border-white focus-visible:ring-2 focus-visible:ring-white" />
         {pairError && <p role="alert" className="text-[15px] text-red-300">{pairError}</p>}
         <button onClick={() => void pair()} disabled={pairing} data-testid="button-pair" className="min-h-[48px] w-full rounded-lg bg-white px-4 py-2.5 text-[16px] font-bold text-black disabled:opacity-60 sm:w-auto">{pairing ? t('Pairing…') : t('Pair screen')}</button>
@@ -132,6 +132,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [showStatus, setShowStatus] = useState(true);
+  const [unpairing, setUnpairing] = useState(false);
   const [alerts, setAlerts] = useState<ScreenAlert[]>([]);
   const [clock, setClock] = useState(() => Date.now());
   const [liveValues, setLiveValues] = useState<LiveValues | undefined>(undefined);
@@ -209,7 +210,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     playlistRef.current = playlistRef.current.filter((item) => item.tid !== tid);
     setPlaylist(playlistRef.current);
     if (currentRef.current?.item.tid === tid) {
-      setNotice(t('An ad was withdrawn by the regulator and has stopped.'));
+      setNotice(t("An ad's approval was withdrawn, so it has stopped."));
       playNext();
     }
   }, [playNext]);
@@ -235,7 +236,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       setScreenId(manifest.screen.id);
       const pin = readJson<Pin | null>(PIN_STORE, null);
       if (!pin || pin.kid !== manifest.signingKey.kid || pin.x !== manifest.signingKey.x) {
-        setProblem(t("The regulator's signing key has changed since this screen was paired. Nothing will play until the screen is paired again."));
+        setProblem(t("The signing key for approvals has changed since this screen was paired. Nothing will play until the screen is paired again."));
         playlistRef.current = [];
         setPlaylist([]);
         return;
@@ -373,7 +374,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   const pending = readJson<PlayReport[]>(QUEUE_STORE, []).length;
 
   return <div className="relative h-[100dvh] w-screen overflow-hidden bg-black text-white" data-testid="screen-player">
-    {verifier === 'unsupported' ? <SafeScreen title={t('This device cannot check approvals')} detail={t("Its browser cannot verify the regulator's signatures, so it will not play any ads. Use a current version of Chrome, Edge, Firefox or Safari.")} />
+    {verifier === 'unsupported' ? <SafeScreen title={t('This device cannot check approvals')} detail={t("Its browser cannot check the signatures on approvals, so it will not play any ads. Use a current version of Chrome, Edge, Firefox or Safari.")} />
       : problem ? <SafeScreen title={t('Nothing is playing')} detail={problem} />
       : current ? (current.item.mime.startsWith('video/')
         ? <video key={`${current.item.tid}-${current.run}`} src={current.item.url} autoPlay muted playsInline onEnded={() => playNext()} className="h-full w-full object-contain" data-testid="player-video" />
@@ -397,14 +398,19 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     {showStatus && <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-black/70 px-3 py-2 text-[13px] text-white/80" data-testid="player-status">
       <span>{screenName || screenId}</span>
       <span>{verifier === 'ok' ? t('approvals verified on this screen') : verifier === 'checking' ? t('checking…') : t('cannot verify')}</span>
-      <span className={live ? 'text-emerald-300' : 'text-amber-300'}>{live ? t('live link to regulator') : t('checking every 30 seconds')}</span>
+      <span className={live ? 'text-emerald-300' : 'text-amber-300'}>{live ? t('live link') : t('checking every 30 seconds')}</span>
       <span>{playlist.length === 1 ? t('1 approved ad') : tf('{n} approved ads', { n: playlist.length })}</span>
       {current && <span>{tf('now: {title}', { title: current.item.title })}</span>}
       <span>{pending === 1 ? t('1 play waiting to send') : tf('{n} plays waiting to send', { n: pending })}</span>
       {lastSync && <span>{tf('synced {time}', { time: fmtTime(lastSync) })}</span>}
       <span className="ms-auto text-white/50">{t('press s to hide')}</span>
       {signedInHere() && <button onClick={() => window.history.back()} className="min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white" data-testid="player-back">{t('Back to my screens')}</button>}
-      <button onClick={onUnpair} className="min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white">{t('Unpair')}</button>
+      {!unpairing ? <button onClick={() => setUnpairing(true)} className="min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white" data-testid="player-unpair">{t('Unpair')}</button>
+        : <div role="alertdialog" aria-labelledby="unpair-question" className="flex basis-full flex-wrap items-center gap-2 border-t border-white/20 pt-3 text-[14px] text-white" data-testid="player-unpair-confirm">
+          <span id="unpair-question" className="basis-full">{t('Unpair this screen? Ads stop here at once, and you need the player key to start again.')}</span>
+          <button onClick={onUnpair} className="min-h-[44px] rounded bg-red-700 px-3 font-semibold text-white" data-testid="player-unpair-yes">{t('Yes, unpair')}</button>
+          <button autoFocus onClick={() => setUnpairing(false)} className="min-h-[44px] rounded border border-white/40 px-3 text-white">{t('Keep it playing')}</button>
+        </div>}
     </div>}
   </div>;
 }
@@ -418,6 +424,7 @@ function AlertOverlay({ alert }: { alert: ScreenAlert }) {
   return <div className={`absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 p-10 text-center ${ALERT_STYLE[alert.severity]}`} data-testid="player-alert" role="alert">
     <div className="font-mono text-sm uppercase tracking-[.3em] text-white/80"><span dir="ltr">{ALERT_WORD[alert.severity]}</span> · <span dir="rtl">{ALERT_WORD_AR[alert.severity]}</span></div>
     <div className="max-w-5xl text-[clamp(36px,6vw,88px)] font-extrabold leading-tight">{alert.headline}</div>
+    {alert.headlineAr && <div dir="rtl" className="max-w-5xl text-[clamp(36px,6vw,88px)] font-extrabold leading-tight">{alert.headlineAr}</div>}
     <div className="max-w-4xl text-[clamp(20px,2.6vw,40px)] leading-snug">{alert.message}</div>
     {alert.messageAr && <div dir="rtl" className="max-w-4xl text-[clamp(20px,2.6vw,40px)] leading-snug">{alert.messageAr}</div>}
     <div className="font-mono text-xs text-white/70">{alert.issuedBy.organization}</div>

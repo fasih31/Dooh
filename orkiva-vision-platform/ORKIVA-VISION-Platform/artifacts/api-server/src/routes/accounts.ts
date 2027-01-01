@@ -8,13 +8,13 @@ import {
   teamOf, setAccountSuspended, setSignInPolicy, signInPolicy, type CodeChallenge,
   listAccounts, startTotpSetup, confirmTotpSetup, disableTotp, renewRecoveryCodes,
 } from "../auth/accounts";
-import { spaceOf } from "../marketplace/spaces";
+import { isCompanyOwner, spaceOf } from "../marketplace/spaces";
 import { effectiveRoleOf, isSampleIdentity, requireSession, revokeOtherSessionsFor } from "../auth/session";
 import { listSecurityEvents } from "../security/events";
 import { emailCanSend, smtpConfigured } from "../email/mailer";
 import { logger } from "../lib/logger";
-import { GovernanceError } from "../governance/service";
-import { readCountries, recordRegulator } from "../marketplace/regulators";
+import { GovernanceError, logAction } from "../governance/service";
+import { officeFor, readCountries, recordRegulator } from "../marketplace/regulators";
 import { requireHumanCheck } from "../security/human-check";
 import { approveDeletionRequest, ErasureError, listDeletionRequests } from "../privacy/erasure";
 
@@ -146,10 +146,15 @@ router.post("/auth/invitations", async (req, res) => {
   if (overLimit(`invite:${session.sub}`, 30, HOUR)) return limited(res, 60);
   try {
     // A government reviewer reviews ads for the countries picked; the UAE when none is.
-    const countries = req.body?.kind === "regulator" ? readCountries(req.body?.countries) : null;
-    const invited = await inviteMember(session, req.body ?? {});
-    if (countries && invited.organizationId) await recordRegulator(invited.organizationId, invited.organizationName ?? "", countries, session.name);
-    return res.status(201).json({ email: invited.email, kind: invited.kind, ...(countries ? { countries } : {}) });
+    // Another reviewer for an office already here joins it, and the office keeps its countries.
+    const regulator = req.body?.kind === "regulator";
+    const office = regulator ? await officeFor(req.body?.organizationId, req.body?.organizationName) : null;
+    const countries = regulator && !office ? readCountries(req.body?.countries) : null;
+    const invited = await inviteMember(session, req.body ?? {}, office ?? undefined);
+    if (countries) await recordRegulator(invited.organizationId, invited.organizationName, countries, session.name);
+    await logAction(session, invited.link ? "invitation.link_made" : "invitation.sent", invited.organizationId, { kind: invited.kind });
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(201).json({ email: invited.email, kind: invited.kind, emailSent: !invited.link, ...(invited.link ? { link: invited.link } : {}), ...(countries ? { countries } : {}) });
   } catch (error) { return fail(res, error); }
 });
 
@@ -376,7 +381,7 @@ router.get("/security/events", async (req, res) => {
   const session = requireSession(req, res);
   if (!session) return;
   const admin = effectiveRoleOf(session.role) === "Super Admin" || session.role === "Super Admin";
-  const owner = session.role === "Organization Owner";
+  const owner = isCompanyOwner(session);
   if (!admin && !owner) return res.status(403).json({ error: "Only an administrator or the company owner can see the security record.", code: "ROLE_FORBIDDEN" });
   try {
     const limit = Number.parseInt(String(req.query["limit"] ?? "100"), 10);

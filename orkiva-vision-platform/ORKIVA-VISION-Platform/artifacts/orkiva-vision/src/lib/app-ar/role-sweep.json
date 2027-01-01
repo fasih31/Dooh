@@ -36,7 +36,6 @@
   "Open the player page on the screen and enter its player key.": "افتح صفحة المشغّل على الشاشة وأدخل مفتاح المشغّل الخاص بها.",
   "Open Add a screen and fill in the name, area and size. Then on Your screens add the permit number, its valid-until date and a PDF or photo of the permit; the AI reads it and you press Send for checking so the reviewing authority can check it. You get a player key; open the player page on the screen and enter the key. The screen then plays only approved ads.": "افتح «أضف شاشة» واملأ الاسم والمنطقة والمقاس. ثم في «شاشاتك» أضف رقم التصريح وتاريخ سريانه وملف PDF أو صورة للتصريح؛ يقرأه الذكاء الاصطناعي، ثم تضغط «أرسل للتحقق» لتتحقق منه الجهة المراجِعة. ستحصل على مفتاح المشغّل؛ افتح صفحة المشغّل على الشاشة وأدخل المفتاح. بعدها لا تعرض الشاشة إلا الإعلانات المعتمدة.",
   "That does not look like a player key. It starts with scr- and was shown when the screen was added.": "هذا لا يبدو مفتاح مشغّل. يبدأ المفتاح بـ scr- وقد ظهر عند إضافة الشاشة.",
-  "Enter the player key you got when the screen was added. The screen keeps it and plays only ads the regulator has approved for it.": "أدخل مفتاح المشغّل الذي حصلت عليه عند إضافة الشاشة. تحفظ الشاشة المفتاح ولا تعرض إلا الإعلانات التي وافقت عليها الجهة المنظمة لها.",
   "This player key is no longer accepted. Get a new key on Screen health and pair the screen again.": "لم يعد مفتاح المشغّل هذا مقبولاً. احصل على مفتاح جديد من «حالة الشاشات» واربط الشاشة من جديد.",
   "Player key for {name}": "مفتاح المشغّل لـ {name}",
   "New player key issued": "صدر مفتاح مشغّل جديد",

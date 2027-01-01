@@ -34,6 +34,7 @@ import { fmtDate, fmtDateTime } from '@/lib/dates';
 import { csvText } from '@/lib/csv';
 import { clearDraft, loadDraft, saveDraft } from '@/lib/drafts';
 import { momentPhrase, momentSentence } from '@/lib/moment-words';
+import { clearHandedAd, waitingAd } from '@/lib/ad-handoff';
 
 /**
  * The simple marketplace's own pages. Each one does one job in plain words,
@@ -260,12 +261,22 @@ type BookingDraft = {
 };
 
 export function SendAdPage() {
+  // Who reviews now, so no sentence names a government that isn't reviewing.
+  const { mode } = useReviewRights();
   const uid = useId();
   const screens = useLoad(() => bookableScreens().then((r) => r.screens));
   const packages = useLoad(() => audiencePackages());
   const [title, setTitle] = useState('');
   const [copy, setCopy] = useState('');
   const [file, setFile] = useState<{ name: string; dataUrl: string } | null>(null);
+  // An ad just made in the Ad maker ("Use in a booking"): its picture, name and words start this booking.
+  const [fromMaker] = useState(() => waitingAd());
+  useEffect(() => {
+    if (!fromMaker) return;
+    clearHandedAd();
+    setFile({ name: fromMaker.name, dataUrl: fromMaker.dataUrl }); setTitle(fromMaker.title); setCopy(fromMaker.copy);
+    void measureMedia(fromMaker.dataUrl, fromMaker.dataUrl.slice(5, fromMaker.dataUrl.indexOf(';'))).then(setMedia);
+  }, [fromMaker]);
   const [media, setMedia] = useState<{ kind: 'image' | 'video'; width: number; height: number; seconds?: number } | null>(null);
   const [adCheck, setAdCheck] = useState<AdCheck | null>(null);
   const [checking, setChecking] = useState(false);
@@ -343,9 +354,9 @@ export function SendAdPage() {
   // so a reload, a trip to Bills for the company check or a new sign-in doesn't lose them. Files aren't kept.
   const owner = useWorkspace().session?.sub;
   // A screen picked on a link starts a new booking, so the old draft isn't offered then.
-  const [draft, setDraft] = useState(() => (fixesId || carried ? null : loadDraft<BookingDraft>('booking', owner)));
+  const [draft, setDraft] = useState(() => (fixesId || carried || fromMaker ? null : loadDraft<BookingDraft>('booking', owner)));
   const [draftFile, setDraftFile] = useState('');
-  useEffect(() => { if (!draft && !fixesId && !carried && owner) setDraft(loadDraft<BookingDraft>('booking', owner)); }, [owner]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!draft && !fixesId && !carried && !fromMaker && owner) setDraft(loadDraft<BookingDraft>('booking', owner)); }, [owner]); // eslint-disable-line react-hooks/exhaustive-deps
   const resume = (saved: BookingDraft) => {
     const open = new Set((screens.data ?? []).map((s) => s.id));
     const keep = saved.picked.filter((id) => !screens.data || open.has(id));
@@ -608,19 +619,19 @@ export function SendAdPage() {
           {(sent.data.check.fit ?? []).some((f) => f.level === 'fix') && <p className="mt-1 text-amber-700 dark:text-amber-400" data-testid="sent-fit">{sent.data.check.fit!.filter((f) => f.level === 'fix').map((f) => f.title).join('. ')}. {t('The reviewer sees these too.')}</p>}
       </div>
       {sent.status === 'signoff' && <p className="rounded-lg bg-amber-500/10 p-3 text-[13px] text-amber-700 dark:text-amber-300" data-testid="sent-signoff">
-        <b>{t("Waiting for your team's sign-off")}.</b> {tf('Your workflows ask for a sign-off first. The screens are held until {date}, and the regulator sees the ad once it is signed off.', { date: when(sent.data.signoff?.expiresAt ?? sent.data.validFrom) })} <Link href="/workflows" className="font-semibold underline">{t('Open Workflows')}</Link>
+        <b>{t("Waiting for your team's sign-off")}.</b> {tf('Your workflows ask for a sign-off first. The screens are held until {date}, and the reviewer sees the ad once it is signed off.', { date: when(sent.data.signoff?.expiresAt ?? sent.data.validFrom) })} <Link href="/workflows" className="font-semibold underline">{t('Open Workflows')}</Link>
       </p>}
       {sentTotal && <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-y border-border py-3 text-[14px]" data-testid="sent-total">
         <span className="text-muted-foreground">{t('To pay once approved, with fee and VAT')}</span>
         <b className="whitespace-nowrap text-[18px]">{aed(sentTotal.amount, sentTotal.currency)}</b>
       </div>}
       <ol className="space-y-2 text-[14px]">
-        <li><b>1.</b> {t('Government review, usually within a day.')}</li>
+        <li><b>1.</b> {mode === 'orkiva' ? t('ORKIVA Verification reviews it, usually within a day.') : t('The government reviewer checks it, usually within a day.')}</li>
         <li><b>2.</b> {t('Once approved, the bill shows under Bills. Pay it before the start.')} <Link href="/billing" className="font-semibold text-primary underline-offset-2 hover:underline" data-testid="link-sent-bills">{t('Open Bills')}</Link></li>
         <li><b>3.</b> {t('It plays once paid. Refused means nothing to pay.')}</li>
         {sent.data.links?.length ? <li><b>4.</b> {t("Each screen has its own QR code. Scans show under Results once it's approved.")}</li> : null}
       </ol>
-      <DemoNextStep role="compliance" text={t('Next in this demo: approve the ad as the government reviewer.')} action={t('Open the reviewer')} />
+      <DemoNextStep role="compliance" text={mode === 'orkiva' ? t('Next in this demo: approve the ad as ORKIVA Verification.') : t('Next in this demo: approve the ad as the government reviewer.')} action={t('Open the reviewer')} />
       <div className="flex flex-wrap gap-2 pt-1">
         <Link href="/campaigns" className={`${primary} max-sm:flex-1`} data-testid="button-see-ads">{t('See your ads')}</Link>
         <button type="button" className={`${quiet} max-sm:flex-1`} onClick={() => { setSent(null); setSentTotal(null); setStep(0); }} data-testid="button-book-more">{t('Book more screens')}</button>
@@ -631,7 +642,7 @@ export function SendAdPage() {
   const bookingCountry = picked.length ? screenCountry.get(picked[0]!) : undefined;
   // How long approval takes, with a later start one tap away, both where the dates are set and just before sending.
   const meter = isSandboxBuild
-    ? <p className="rounded-lg border border-border p-3 text-[14px] text-muted-foreground" data-testid="demo-approval-note">{t('In this demo you approve it yourself: send it, then open the government reviewer.')}</p>
+    ? <p className="rounded-lg border border-border p-3 text-[14px] text-muted-foreground" data-testid="demo-approval-note">{t('In this demo you approve it yourself: send it, then open the reviewer.')}</p>
     : <ApprovalMeter country={bookingCountry} from={from} onUseStart={(iso) => {
       const length = new Date(to).getTime() - new Date(from).getTime();
       setFrom(localInput(new Date(iso)));
@@ -646,10 +657,11 @@ export function SendAdPage() {
         <button type="button" className={`${quiet} flex-1 sm:flex-none`} onClick={startOver} data-testid="button-draft-start-over">{t('Start over')}</button>
       </div>
     </div>}
+    {fromMaker && file?.dataUrl === fromMaker.dataUrl && step < 2 && <p role="status" className="rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-[14px]" data-testid="ad-from-maker"><b className="font-semibold">{t('Your ad is ready.')}</b> {t('Pick the screens and dates. Your picture and words are already filled in.')}</p>}
     <CompanyCheckNotice />
     <GetHelpLink topic={fixing ? 'approval' : 'booking'} refId={fixing?.id} label="Stuck booking? Get help" />
     {fixing && <div className="ox-fade space-y-1 rounded-2xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-[14px]" data-testid="fixing-banner">
-      <div><b className="font-semibold">{tf('Fixing “{title}”.', { title: fixing.data.title })}</b> {t('The regulator said:')}</div>
+      <div><b className="font-semibold">{tf('Fixing “{title}”.', { title: fixing.data.title })}</b> {t('The reviewer said:')}</div>
       <div className="font-medium" dir="auto">“{fixing.data.decision?.note}”</div>
       <div className="text-muted-foreground">{t('Change what they asked for. Everything else is filled in from the refused ad, and the reviewer sees exactly what you changed.')}</div>
     </div>}
@@ -793,7 +805,7 @@ export function SendAdPage() {
             <div><span id={`${uid}-live-text`} className={label}>{t('Live text over the ad')}</span><input aria-labelledby={`${uid}-live-text`} className={field} value={liveText} onChange={(e) => setLiveText(e.target.value)} maxLength={90} placeholder={t('e.g. Sale ends in {countdown:2027-12-31T23:59}')} data-testid="input-live-line" /></div>
             <div><span id={`${uid}-live-where`} className={label}>{t('Where')}</span><select aria-labelledby={`${uid}-live-where`} className={field} value={livePosition} onChange={(e) => setLivePosition(e.target.value as 'top' | 'bottom')}><option value="bottom">{t('Bottom')}</option><option value="top">{t('Top')}</option></select></div>
           </div>
-          <p className="mt-2 text-muted-foreground">{t('Iftar and prayer times are worked out for the screen\'s city. A prayer time lasts 30 minutes.')} {t('Live values:')} {'{time}'}, {'{iftar}'} ({t('time to iftar')}), {'{countdown:2027-12-31T23:59}'}, {'{days_to:2027-12-31}'}. {t('The regulator approves the wording and the moment with the ad; the screen fills in only the values.')}</p>
+          <p className="mt-2 text-muted-foreground">{t('Iftar and prayer times are worked out for the screen\'s city. A prayer time lasts 30 minutes.')} {t('Live values:')} {'{time}'}, {'{iftar}'} ({t('time to iftar')}), {'{countdown:2027-12-31T23:59}'}, {'{days_to:2027-12-31}'}. {t('The reviewer approves the wording and the moment with the ad; the screen fills in only the values.')}</p>
         </details>}
       <Problem text={priceProblem} />
       <SwapSuggestions screens={picked} from={from} to={to} dailyHours={dailyHours} problem={priceProblem}
@@ -1042,18 +1054,30 @@ function AdCheckPanel({ check, checking, onRemove }: { check: AdCheck | null; ch
 
 // ------------------------------------------------------------------ government: approvals queue
 
-function Preview({ creativeId, mime, small }: { creativeId: string; mime: string; small?: boolean }) {
+type FileState = 'ready' | 'failed';
+/**
+ * The ad's own file, as the screen will play it. It reports whether it can really be seen, because nobody may
+ * approve an ad they haven't been shown, and offers another try when it didn't load.
+ */
+function Preview({ creativeId, mime, small, onState }: { creativeId: string; mime: string; small?: boolean; onState?: (id: string, state: FileState | null) => void }) {
   const [url, setUrl] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
-    let made = '';
-    creativeBlobUrl(creativeId).then((next) => { made = next; setUrl(next); }).catch(() => setUrl(''));
-    return () => { if (made) URL.revokeObjectURL(made); };
-  }, [creativeId]);
+    let made = ''; let live = true;
+    setUrl(''); setFailed(false); onState?.(creativeId, null);
+    creativeBlobUrl(creativeId).then((next) => { made = next; if (live) setUrl(next); else URL.revokeObjectURL(next); }).catch(() => { if (live) { setFailed(true); onState?.(creativeId, 'failed'); } });
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
+  }, [creativeId, tries]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ready = () => onState?.(creativeId, 'ready');
+  const broken = () => { setFailed(true); onState?.(creativeId, 'failed'); };
+  if (failed) return <div role="alert" className={`flex ${small ? 'min-h-24' : 'min-h-40'} flex-col items-center justify-center gap-2 rounded-lg bg-destructive/10 p-3 text-center text-[13px] text-destructive`} data-testid={`file-failed-${creativeId}`}>
+    {t("The file didn't load.")}
+    <button type="button" className="min-h-[44px] rounded-lg border border-destructive/40 px-3 text-[14px] font-semibold" onClick={() => setTries(tries + 1)}>{t('Try again')}</button>
+  </div>;
   if (!url) return <div className={`flex ${small ? 'h-24' : 'h-40'} items-center justify-center rounded-lg bg-muted text-[13px] text-muted-foreground`}>{t('Loading the file…')}</div>;
-  if (small) return <img src={url} alt="" className="h-24 w-full rounded-md bg-black object-contain" />;
-  return mime.startsWith('video/')
-    ? <video src={url} controls muted className="max-h-56 w-full rounded-lg bg-black object-contain" />
-    : <img src={url} alt="" className="max-h-56 w-full rounded-lg bg-black object-contain" />;
+  if (mime.startsWith('video/')) return <video src={url} controls muted onLoadedData={ready} onError={broken} className={small ? 'h-24 w-full rounded-md bg-black object-contain' : 'max-h-56 w-full rounded-lg bg-black object-contain'} />;
+  return <img src={url} alt="" onLoad={ready} onError={broken} className={small ? 'h-24 w-full rounded-md bg-black object-contain' : 'max-h-56 w-full rounded-lg bg-black object-contain'} />;
 }
 
 /** Says who reviews, and whether this page is read-only for the person looking. */
@@ -1072,6 +1096,10 @@ export function ApprovalsQueuePage() {
   const queue = useLoad(() => listSubmissions(tab).then((r) => r.submissions), [tab]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
+  // Which files are really on the reviewer's screen: Approve stays off until every one of an ad's files is.
+  const [files, setFiles] = useState<Record<string, FileState | null>>({});
+  const onFile = useCallback((id: string, state: FileState | null) => setFiles((now) => (now[id] === state ? now : { ...now, [id]: state })), []);
+  const filesOf = (s: Stored<Submission>) => [s.data.creativeId, ...(s.data.versions ?? []).map((v) => v.creativeId)];
   // A refusal or a request for changes needs a note for the brand: asked for beside the field, before anything is sent.
   const [needNote, setNeedNote] = useState('');
   const [needFor, setNeedFor] = useState<'refuse' | 'changes'>('refuse');
@@ -1120,7 +1148,7 @@ export function ApprovalsQueuePage() {
     </div>}
     <Problem text={queue.error} onRetry={queue.refresh} />
     {!queue.data ? (queue.error ? null : <Loading />) : queue.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{tab === 'waiting' ? t('Nothing is waiting. New ads appear here as brands send them.') : t('No decisions yet.')}</p></div> : queue.data.slice(0, limit).map((s) => <section key={s.id} className={`${card} ${isSandboxBuild ? 'scroll-mt-64 sm:scroll-mt-48' : 'scroll-mt-32'} grid gap-4 md:grid-cols-[260px_1fr]`} data-testid={`submission-${s.id}`}>
-      <Preview creativeId={s.data.creativeId} mime={s.data.mime} />
+      <Preview creativeId={s.data.creativeId} mime={s.data.mime} onState={onFile} />
       <div className="space-y-2.5 text-[14px]">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]" data-no-translate>{s.data.title}</h2><span className="text-muted-foreground">{tf('sent by {org}', { org: s.data.submittedBy.organization })} · {when(s.createdAt)}</span></div>
         {s.data.fixOf && <WhatChanged fix={s.data.fixOf} after={{ creativeId: s.data.creativeId, mime: s.data.mime }} preview={(id, mime) => <Preview creativeId={id} mime={mime} />} />}
@@ -1141,7 +1169,7 @@ export function ApprovalsQueuePage() {
           <div className="font-semibold">{tf('Resized versions ({n})', { n: s.data.versions!.length })}</div>
           <p className="text-[13px] text-muted-foreground">{t('The same ad, reshaped for some screens. Approving approves each version, and each screen plays only its own.')}</p>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">{s.data.versions!.map((v) => <div key={v.creativeId} className="space-y-1 text-[12px]">
-            <Preview creativeId={v.creativeId} mime={v.mime} small />
+            <Preview creativeId={v.creativeId} mime={v.mime} small onState={onFile} />
             <div>{v.width}×{v.height}, {v.fit === 'crop' ? t('cropped') : t('fitted')} · {v.screens.length === 1 ? t('1 screen') : tf('{n} screens', { n: v.screens.length })}</div>
           </div>)}</div>
         </div>}
@@ -1162,9 +1190,10 @@ export function ApprovalsQueuePage() {
             <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')} data-testid={`refuse-yes-${s.id}`}><XCircle size={14} aria-hidden /> {t('Refuse the ad')}</button>
             <button className={quiet} onClick={() => setConfirmRefuse('')}>{t('Cancel')}</button>
           </div> : <>
-          <button className={`${primary} basis-full sm:basis-auto`} disabled={busy === s.id} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} aria-hidden /> {t('Approve')}</button>
+          <button className={`${primary} basis-full sm:basis-auto`} disabled={busy === s.id || filesOf(s).some((id) => files[id] !== 'ready')} aria-describedby={`approve-why-${s.id}`} onClick={() => void act(s.id, 'approve')} data-testid={`approve-${s.id}`}><CheckCircle2 size={14} aria-hidden /> {t('Approve')}</button>
           {(s.data.changeRounds ?? []).length < 3 && <button className={`${quiet} flex-1 sm:flex-none`} disabled={busy === s.id} onClick={() => void act(s.id, 'changes')} data-testid={`changes-${s.id}`}><PencilLine size={14} aria-hidden /> {t('Ask for changes')}</button>}
           <button className={`${button} flex-1 border border-destructive/50 bg-card text-destructive hover:bg-destructive/10 sm:flex-none`} disabled={busy === s.id} onClick={() => void act(s.id, 'refuse')} data-testid={`refuse-${s.id}`}><XCircle size={14} aria-hidden /> {t('Refuse')}</button>
+          {filesOf(s).some((id) => files[id] !== 'ready') && <p id={`approve-why-${s.id}`} className="basis-full text-[14px] font-medium text-amber-700 dark:text-amber-400" data-testid={`approve-why-${s.id}`}>{filesOf(s).some((id) => files[id] === 'failed') ? t("You can approve once the ad's file shows. Press Try again on the file.") : t("You can approve once the ad's file shows.")}</p>}
           <p className="basis-full text-[13px] text-muted-foreground">{t('Asking for changes keeps the booking and dates, and the fixed ad comes back here.')}</p>
           </>}
         </div> : s.status === 'changes' ? <div className="font-semibold" data-testid={`changes-asked-${s.id}`}>{tf('Changes asked by {name} on {date}', { name: s.data.changesAsked?.name ?? '', date: when(s.data.changesAsked?.at ?? null) })}: <bdi className="font-normal">{s.data.changesAsked?.note}</bdi> <span className="font-normal text-muted-foreground">{t('Waiting for the brand to send the changed ad.')}</span></div>
@@ -1180,14 +1209,16 @@ export function ApprovalsQueuePage() {
 const checkTone = (ok: boolean | null) => (ok === true ? 'text-emerald-600' : ok === false ? 'text-destructive' : 'text-amber-600');
 
 /** The permit document, shown inside the portal. It's fetched with the reviewer's own session and never leaves the page. */
-function PermitViewer({ screenId, name, onClose }: { screenId: string; name: string; onClose: () => void }) {
+function PermitViewer({ screenId, name, onClose, onSeen }: { screenId: string; name: string; onClose: () => void; /** The document is really on the page. */ onSeen: () => void }) {
   const [file, setFile] = useState<{ url: string; mime: string } | null>(null);
   const [error, setError] = useState('');
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let url = '';
+    setError(''); setFile(null);
     openPermitFile(screenId).then((f) => { url = f.url; setFile(f); }, (problem) => setError(problem instanceof Error ? problem.message : t('The file could not be opened')));
     return () => { if (url) URL.revokeObjectURL(url); };
-  }, [screenId]);
+  }, [screenId, tries]);
   return <div className="mt-3 overflow-hidden rounded-lg border border-border" data-testid={`permit-viewer-${screenId}`}>
     <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2 text-[13px]">
       <span className="truncate font-medium">{name}</span>
@@ -1196,10 +1227,10 @@ function PermitViewer({ screenId, name, onClose }: { screenId: string; name: str
         <button type="button" className="text-muted-foreground hover:text-foreground" onClick={onClose}>{t('Close')}</button>
       </span>
     </div>
-    {error ? <p className="p-3 text-[14px] text-destructive">{error}</p>
+    {error ? <div className="p-3"><Problem text={t(error)} onRetry={() => setTries(tries + 1)} /></div>
       : !file ? <div className="grid h-40 place-items-center text-muted-foreground"><Loader2 className="animate-spin" size={18} /></div>
-      : file.mime === 'application/pdf' ? <iframe title={tf('Permit document {name}', { name })} src={file.url} className="h-[420px] w-full bg-white" />
-      : <img src={file.url} alt={tf('Permit document {name}', { name })} className="max-h-[420px] w-full bg-white object-contain" />}
+      : file.mime === 'application/pdf' ? <iframe title={tf('Permit document {name}', { name })} src={file.url} onLoad={onSeen} className="h-[420px] w-full bg-white" />
+      : <img src={file.url} alt={tf('Permit document {name}', { name })} onLoad={onSeen} onError={() => setError('The file could not be opened')} className="max-h-[420px] w-full bg-white object-contain" />}
   </div>;
 }
 
@@ -1224,6 +1255,8 @@ function PermitsToCheck() {
   const [open, setOpen] = useState('');
   const [needNote, setNeedNote] = useState('');
   const [confirmRefuse, setConfirmRefuse] = useState('');
+  // Documents that were really shown here. A permit with a document can be accepted only after it was.
+  const [seen, setSeen] = useState<Record<string, true>>({});
   // Reached from "Permits waiting" on Live view (#permits): bring the list into view once it has loaded.
   const hasPermits = Boolean(permits.data?.length);
   useEffect(() => {
@@ -1254,7 +1287,7 @@ function PermitsToCheck() {
             : <span className="text-amber-600">{t('No document attached')}</span>}
           <PermitFlags checks={p.checks} />
         </div>
-        {open === p.id && p.file && <PermitViewer screenId={p.id} name={p.file.name} onClose={() => setOpen('')} />}
+        {open === p.id && p.file && <PermitViewer screenId={p.id} name={p.file.name} onClose={() => setOpen('')} onSeen={() => setSeen((now) => ({ ...now, [p.id]: true }))} />}
         <ul className="mt-3 grid gap-1.5 sm:grid-cols-2" data-testid={`permit-checks-${p.id}`}>
           {p.checks.map((c) => <li key={c.id} className="flex gap-2">
             {c.ok === true ? <CheckCircle2 size={15} className={`mt-0.5 shrink-0 ${checkTone(c.ok)}`} /> : c.ok === false ? <XCircle size={15} className={`mt-0.5 shrink-0 ${checkTone(c.ok)}`} /> : <AlertTriangle size={15} className={`mt-0.5 shrink-0 ${checkTone(c.ok)}`} />}
@@ -1269,8 +1302,9 @@ function PermitsToCheck() {
             <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === p.id} onClick={() => void act(p.id, 'refuse')} data-testid={`permit-refuse-yes-${p.id}`}><XCircle size={14} aria-hidden /> {t('Refuse the permit')}</button>
             <button className={quiet} onClick={() => setConfirmRefuse('')}>{t('Cancel')}</button>
           </div> : <>
-          <button className={primary} disabled={busy === p.id} onClick={() => void act(p.id, 'accept')} data-testid={`permit-accept-${p.id}`}><CheckCircle2 size={14} aria-hidden /> {t('Accept')}</button>
+          <button className={primary} disabled={busy === p.id || Boolean(p.file && !seen[p.id])} onClick={() => void act(p.id, 'accept')} data-testid={`permit-accept-${p.id}`}><CheckCircle2 size={14} aria-hidden /> {t('Accept')}</button>
           <button className={`${button} border border-destructive/50 bg-card text-destructive hover:bg-destructive/10`} disabled={busy === p.id} onClick={() => void act(p.id, 'refuse')} data-testid={`permit-refuse-${p.id}`}><XCircle size={14} aria-hidden /> {t('Refuse')}</button>
+          {p.file && !seen[p.id] && <p className="basis-full text-[14px] font-medium text-amber-700 dark:text-amber-400" data-testid={`permit-why-${p.id}`}>{t('Open the permit document first. Then you can accept it.')}</p>}
           </>}
         </div>
       </div>)}
@@ -1280,57 +1314,94 @@ function PermitsToCheck() {
 
 // ------------------------------------------------------------------ government: emergency messages
 
+const emptyAlert = { headline: '', message: '', headlineAr: '', messageAr: '', severity: 'emergency', minutes: 60 };
+const forHowLong = (minutes: number) => (minutes < 60 ? tf('{n} minutes', { n: minutes }) : minutes === 1440 ? t('24 hours') : minutes === 60 ? t('1 hour') : tf('{n} hours', { n: minutes / 60 }));
+
 export function EmergencyPage() {
   const uid = useId();
   const { canAct } = useReviewRights();
   const alerts = useLoad(() => listAlerts().then((r) => r.alerts));
-  // Every registered screen's area, permit or not: an emergency message reaches all screens.
-  const areas = useLoad(() => marketMap().then((r) => [...new Set(r.screens.map((s) => s.area))].sort()));
-  const [form, setForm] = useState({ headline: '', message: '', messageAr: '', severity: 'emergency', minutes: 60 });
+  // Digital screens by area, permit or not: an emergency message reaches them all. A printed billboard can't show one.
+  const places = useLoad(() => marketMap().then((r) => r.screens.filter((s) => s.details?.format !== 'printed')));
+  const areas = useMemo(() => [...new Set((places.data ?? []).map((s) => s.area))].sort(), [places.data]);
+  const [form, setForm] = useState(emptyAlert);
+  // Where it shows is always picked: every screen, or some areas. Nothing is picked to begin with.
+  const [where, setWhere] = useState<'' | 'every' | 'areas'>('');
   const [picked, setPicked] = useState<string[]>([]);
   const [confirm, setConfirm] = useState(false);
+  const [ending, setEnding] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+  const count = (places.data ?? []).filter((s) => where === 'every' || picked.includes(s.area)).length;
+  const missing = [
+    form.headline.trim() && form.message.trim() ? '' : t('the English headline and message'),
+    form.headlineAr.trim() && form.messageAr.trim() ? '' : t('the Arabic headline and message'),
+    where === 'every' || (where === 'areas' && picked.length) ? '' : t('where it shows'),
+  ].filter(Boolean);
   const send = async () => {
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setDone('');
     try {
-      await sendAlert({ ...form, messageAr: form.messageAr || undefined, areas: picked });
-      setForm({ headline: '', message: '', messageAr: '', severity: 'emergency', minutes: 60 }); setPicked([]); setConfirm(false);
+      const sent = await sendAlert({ ...form, everyScreen: where === 'every', areas: where === 'areas' ? picked : [] });
+      const n = sent.data.claims.screens.length;
+      const now = sent.data.reachedNow ?? 0;
+      setDone(`${tf('Sent. It shows on {screens} until {time}.', { screens: screensCounted(n), time: when(sent.data.claims.validTo) })}${now < n ? ` ${tf('Connected right now: {n}. A screen that is offline shows it as soon as it reconnects.', { n: now })}` : ''}`);
+      setForm(emptyAlert); setPicked([]); setWhere(''); setConfirm(false);
       await alerts.refresh();
     } catch (problem) { setError(problem instanceof Error ? problem.message : t('The message could not be sent')); } finally { setBusy(false); }
   };
-  const stop = async (id: string) => { try { await endAlert(id); await alerts.refresh(); } catch (problem) { alerts.setError(problem instanceof Error ? problem.message : t('Could not end it')); } };
+  const stop = async (id: string) => {
+    setBusy(true); setDone('');
+    try { await endAlert(id); setEnding(''); setDone(t('Ended. Screens that are connected go back to their ads now.')); await alerts.refresh(); }
+    catch (problem) { alerts.setError(problem instanceof Error ? problem.message : t('Could not end it')); } finally { setBusy(false); }
+  };
   const live = (alerts.data ?? []).filter((a) => a.status === 'live');
 
   // While ORKIVA Verification reviews this office's countries the server refuses the list; say why instead of a form that can't send.
   if (isReviewOff(alerts.error)) return <Page testId="emergency" title={t('Emergency messages')}><ReviewOffNotice /></Page>;
   return <Page testId="emergency" title={t('Emergency messages')} intro={t('Show a signed message on every screen, or chosen areas, in seconds.')}>
     <ReviewerNotice testId="emergency-reviewer-notice" what="messages" />
-    {canAct && <section className={`${card} space-y-3 border-destructive/30`}>
-      <div className="grid gap-3 sm:grid-cols-[1fr_180px_160px]">
-        <div><span id={`${uid}-headline`} className={label}>{t('Headline (up to 80 characters)')}</span><input aria-labelledby={`${uid}-headline`} className={field} value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} maxLength={80} placeholder={t('Storm warning')} data-testid="input-alert-headline" /></div>
-        <div><span id={`${uid}-type`} className={label}>{t('Type')}</span><select aria-labelledby={`${uid}-type`} className={field} value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })}><option value="emergency">{t('Emergency (red)')}</option><option value="warning">{t('Warning (amber)')}</option><option value="information">{t('Information (blue)')}</option></select></div>
-        <div><span id={`${uid}-show-for`} className={label}>{t('Show for')}</span><select aria-labelledby={`${uid}-show-for`} className={field} value={form.minutes} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })}>{[15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{m < 60 ? tf('{n} minutes', { n: m }) : m === 1440 ? t('24 hours') : m === 60 ? t('1 hour') : tf('{n} hours', { n: m / 60 })}</option>)}</select></div>
-      </div>
+    {done && <p role="status" className="rounded-lg bg-emerald-500/10 px-4 py-3 text-[14px] font-medium text-emerald-800 dark:text-emerald-300" data-testid="alert-done">{done}</p>}
+    {canAct && !confirm && <section className={`${card} space-y-4 border-destructive/30`}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div><span id={`${uid}-message`} className={label}>{t('Message in English (up to 280)')}</span><textarea aria-labelledby={`${uid}-message`} className={field} rows={3} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} maxLength={280} data-testid="input-alert-message" /></div>
-        <div><span id={`${uid}-message-ar`} className={label}>{t('Message in Arabic (optional)')}</span><textarea aria-labelledby={`${uid}-message-ar`} dir="rtl" className={field} rows={3} value={form.messageAr} onChange={(e) => setForm({ ...form, messageAr: e.target.value })} maxLength={280} /></div>
-      </div>
-      <div>
-        <span className={label}>{t('Areas (none picked means every screen)')}</span>
-        <div className="flex flex-wrap gap-2">{(areas.data ?? []).map((a) => <button key={a} type="button" onClick={() => setPicked(picked.includes(a) ? picked.filter((x) => x !== a) : [...picked, a])} className={`min-h-[44px] rounded-full border px-3.5 py-2 text-[14px] font-medium sm:min-h-0 sm:py-1.5 sm:text-[13px] ${picked.includes(a) ? 'border-destructive bg-destructive/10 text-destructive' : 'border-border text-muted-foreground'}`}>{placeName(a)}</button>)}</div>
-      </div>
-      <Problem text={error} />
-      {!confirm
-        ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={!form.headline.trim() || !form.message.trim()} onClick={() => setConfirm(true)} data-testid="button-alert-review"><Siren size={14} aria-hidden /> {t('Review and send')}</button>
-          {(!form.headline.trim() || !form.message.trim()) && <span className="text-[13px] text-muted-foreground">{t('Write a headline and the English message first.')}</span>}
+        <div><label htmlFor={`${uid}-type`} className={label}>{t('Type')}</label><select id={`${uid}-type`} className={field} value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })}><option value="emergency">{t('Emergency (red)')}</option><option value="warning">{t('Warning (amber)')}</option><option value="information">{t('Information (blue)')}</option></select></div>
+        <div><label htmlFor={`${uid}-show-for`} className={label}>{t('Show for')}</label><select id={`${uid}-show-for`} className={field} value={form.minutes} onChange={(e) => setForm({ ...form, minutes: Number(e.target.value) })}>{[15, 30, 60, 120, 240, 480, 1440].map((m) => <option key={m} value={m}>{forHowLong(m)}</option>)}</select></div>
+        <div className="space-y-3">
+          <div><label htmlFor={`${uid}-headline`} className={label}>{t('Headline in English (up to 80 characters)')}</label><input id={`${uid}-headline`} className={field} dir="ltr" lang="en" value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} maxLength={80} data-testid="input-alert-headline" /></div>
+          <div><label htmlFor={`${uid}-message`} className={label}>{t('Message in English (up to 280)')}</label><textarea id={`${uid}-message`} className={field} dir="ltr" lang="en" rows={3} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} maxLength={280} data-testid="input-alert-message" /></div>
         </div>
-        : <div className="flex flex-wrap items-center gap-3 rounded-lg bg-destructive/10 p-3 text-[14px]">
-          <span className="flex-1">{tf('This shows “{headline}” on {where} for {duration}.', { headline: form.headline, where: picked.length ? tf('screens in {areas}', { areas: placeList(picked.map((area) => placeName(area))) }) : t('every screen'), duration: form.minutes === 60 ? t('1 hour') : form.minutes >= 60 ? tf('{n} hours', { n: form.minutes / 60 }) : tf('{n} minutes', { n: form.minutes }) })}</span>
-          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy} onClick={() => void send()} data-testid="button-alert-send">{busy ? <Loader2 size={14} className="animate-spin" /> : <Siren size={14} />} {t('Send now')}</button>
-          <button className={quiet} onClick={() => setConfirm(false)}>{t('Cancel')}</button>
+        <div className="space-y-3">
+          <div><label htmlFor={`${uid}-headline-ar`} className={label}>{t('Headline in Arabic (up to 80 characters)')}</label><input id={`${uid}-headline-ar`} className={field} dir="rtl" lang="ar" value={form.headlineAr} onChange={(e) => setForm({ ...form, headlineAr: e.target.value })} maxLength={80} data-testid="input-alert-headline-ar" /></div>
+          <div><label htmlFor={`${uid}-message-ar`} className={label}>{t('Message in Arabic (up to 280)')}</label><textarea id={`${uid}-message-ar`} className={field} dir="rtl" lang="ar" rows={3} value={form.messageAr} onChange={(e) => setForm({ ...form, messageAr: e.target.value })} maxLength={280} data-testid="input-alert-message-ar" /></div>
+        </div>
+      </div>
+      <fieldset>
+        <legend className={label}>{t('Where it shows')}</legend>
+        <div className="grid gap-2 sm:grid-cols-2">{([['every', 'Every screen'], ['areas', 'Only some areas']] as const).map(([id, name]) => <label key={id} className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-3 text-[14px] font-medium ${where === id ? 'border-destructive bg-destructive/10' : 'border-border'}`}>
+          <input type="radio" name={`${uid}-where`} className="h-4 w-4" checked={where === id} onChange={() => setWhere(id)} data-testid={`alert-where-${id}`} /> {t(name)}</label>)}</div>
+        {where === 'areas' && <div className="mt-3">
+          {places.error ? <Problem text={`${t('The areas could not be loaded, so you can\'t pick one.')} ${t(places.error)}`} onRetry={places.refresh} /> : !places.data ? <Loading />
+            : areas.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('No digital screens are registered yet.')}</p>
+              : <div className="flex flex-wrap gap-2">{areas.map((a) => <button key={a} type="button" aria-pressed={picked.includes(a)} onClick={() => setPicked(picked.includes(a) ? picked.filter((x) => x !== a) : [...picked, a])} className={`min-h-[44px] rounded-full border px-3.5 py-2 text-[14px] font-medium ${picked.includes(a) ? 'border-destructive bg-destructive/10 text-destructive' : 'border-border text-muted-foreground'}`}>{placeName(a)}</button>)}</div>}
         </div>}
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button className={`${button} bg-destructive text-destructive-foreground`} disabled={missing.length > 0} onClick={() => { setError(''); setDone(''); setConfirm(true); }} data-testid="button-alert-review"><Siren size={14} aria-hidden /> {t('Review and send')}</button>
+        {missing.length > 0 && <span className="text-[14px] text-muted-foreground">{tf('Still needed: {items}.', { items: missing.join(listSep()) })}</span>}
+      </div>
+    </section>}
+    {canAct && confirm && <section className={`${card} space-y-4 border-destructive/50`} role="alertdialog" aria-label={t('Send this message?')} data-testid="alert-confirm">
+      <h2 className="text-[17px] font-semibold tracking-[-.02em]">{t('Send this message?')}</h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div dir="ltr" lang="en" className="rounded-lg bg-muted p-3 text-[14px]"><b className="block text-[16px]">{form.headline}</b>{form.message}</div>
+        <div dir="rtl" lang="ar" className="rounded-lg bg-muted p-3 text-[14px]"><b className="block text-[16px]">{form.headlineAr}</b>{form.messageAr}</div>
+      </div>
+      <p className="text-[14px]">{tf('It covers the ads on {where} for {duration}.', { where: where === 'every' ? t('every screen') : tf('screens in {areas}', { areas: placeList(picked.map((area) => placeName(area))) }), duration: forHowLong(form.minutes) })}{places.data ? ` ${tf('Screens: {n}.', { n: count })}` : ''}</p>
+      <Problem text={error} />
+      <div className="flex flex-wrap gap-2">
+        <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy} onClick={() => void send()} data-testid="button-alert-send">{busy ? <Loader2 size={14} className="animate-spin" /> : <Siren size={14} />} {t('Send now')}</button>
+        <button className={quiet} disabled={busy} onClick={() => setConfirm(false)}>{t('Go back')}</button>
+      </div>
     </section>}
     <section className={card}>
       <div className="text-[17px] font-semibold tracking-[-.02em]">{live.length ? tf('On screens now: {n}', { n: live.length }) : t('On screens now')}</div>
@@ -1338,9 +1409,14 @@ export function EmergencyPage() {
       <Problem text={alerts.error} onRetry={alerts.refresh} />
       {!alerts.data ? (alerts.error ? null : <Loading />) : <div className="mt-3 divide-y divide-border">{alerts.data.slice(0, 30).map((a: Stored<AlertRecord>) => <div key={a.id} className="flex flex-wrap items-center gap-3 py-2.5 text-[14px]">
         <span className={`h-2 w-2 rounded-full ${a.status === 'live' ? 'animate-pulse bg-destructive' : 'bg-muted-foreground/40'}`} />
-        <span className="min-w-0 flex-1"><b>{a.data.claims.headline}</b> · {tf('{n} screens', { n: a.data.claims.screens.length })} · {a.data.claims.areas.length ? placeList(a.data.claims.areas.map((area) => placeName(area))) : t('all areas')}</span>
+        <span className="min-w-0 flex-1"><b>{siteLang() === 'ar' && a.data.claims.headlineAr ? a.data.claims.headlineAr : a.data.claims.headline}</b> · {screensCounted(a.data.claims.screens.length)} · {a.data.claims.areas.length ? placeList(a.data.claims.areas.map((area) => placeName(area))) : t('all areas')}</span>
         <span className="text-muted-foreground">{a.status === 'live' ? tf('until {date}', { date: when(a.data.claims.validTo) }) : tf('ended {date}', { date: when(a.data.endedBy?.at ?? a.data.claims.validTo) })}</span>
-        {a.status === 'live' && canAct && <button className={quiet} onClick={() => void stop(a.id)}>{t('End now')}</button>}
+        {a.status === 'live' && canAct && ending !== a.id && <button className={danger} onClick={() => setEnding(a.id)} data-testid={`alert-end-${a.id}`}>{t('End now')}</button>}
+        {ending === a.id && <div className="flex basis-full flex-wrap items-center gap-2 rounded-lg bg-destructive/10 p-3" role="alertdialog" aria-label={t('End this message?')} data-testid={`alert-end-confirm-${a.id}`}>
+          <span className="basis-full">{t('End this message now? It comes off every screen it is on, and the ads carry on.')}</span>
+          <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy} onClick={() => void stop(a.id)} data-testid={`alert-end-yes-${a.id}`}>{t('Yes, end it')}</button>
+          <button className={quiet} disabled={busy} onClick={() => setEnding('')}>{t('Keep it on')}</button>
+        </div>}
       </div>)}</div>}
     </section>
   </Page>;
@@ -1445,7 +1521,7 @@ export function ResultsPage() {
   </Page>;
 }
 
-// ------------------------------------------------------------------ owners: AI pricing
+// ------------------------------------------------------------------ owners: suggested prices
 
 function HourBars({ title, hours, currency }: { title: string; hours: HourPrice[]; currency: string }) {
   const max = Math.max(...hours.map((h) => h.cpm), 1);
@@ -1496,7 +1572,7 @@ export function PricingAiPage() {
     const picked = hours.filter((h) => h.band === band);
     return picked.length ? `${result?.currency ?? 'AED'} ${Math.min(...picked.map((h) => h.cpm))}–${Math.max(...picked.map((h) => h.cpm))}` : '—';
   };
-  return <Page testId="pricing-ai" title={t('AI pricing')} intro={t('Get a fair price for every hour. You set the final price.')}>
+  return <Page testId="pricing-ai" title={t('Suggested prices')} intro={t('Get a fair price for every hour. You set the final price.')}>
     <section className={`${card} grid gap-3 sm:grid-cols-2 sm:items-end xl:grid-cols-[1fr_1fr_140px_140px_auto]`}>
       {screens.length > 0 && <div className="sm:col-span-full"><label className={label} htmlFor="pricing-screen">{t('Screen')}</label><select id="pricing-screen" className={field} value={screenId} onChange={(e) => { setScreenId(e.target.value); setResult(null); const row = screens.find((s) => s.screenId === e.target.value); if (row) fill(row); }} data-testid="select-pricing-screen">
         <option value="">{t('A new screen, not listed yet')}</option>
@@ -1515,6 +1591,10 @@ export function PricingAiPage() {
         <Stat name={t('Busy hours (weekdays)')} value={<span className="text-[18px]">{bands(result.weekday, 'peak')}</span>} />
         <Stat name={t('Quiet hours (weekdays)')} value={<span className="text-[18px]">{bands(result.weekday, 'quiet')}</span>} />
       </div>
+      {screenId && result.floor.suggestedCpm > 0 ? <section className={`${card} flex flex-wrap items-center justify-between gap-3`} data-testid="pricing-use">
+        <p className="min-w-0 flex-1 basis-[240px] text-[14px]">{tf('Use {price} per 1,000 views for this screen? You see it in the form first, and it changes only when you save.', { price: `${result.currency ?? 'AED'} ${result.floor.suggestedCpm}` })}</p>
+        <Link href={`/listings?screen=${encodeURIComponent(screenId)}&views-price=${result.floor.suggestedCpm}`} className={primary} data-testid="button-use-price">{t('Use on this screen')}</Link>
+      </section> : !screenId && <p className="text-[14px] text-muted-foreground">{t('Add the screen in My screens first, then come back to use this price.')} <Link href="/listings" className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline">{t('My screens')}</Link></p>}
       <section className={`${card} space-y-5`}>
         <HourBars title={t('Monday to Friday')} hours={result.weekday} currency={result.currency ?? 'AED'} />
         <HourBars title={t('Saturday and Sunday')} hours={result.weekend} currency={result.currency ?? 'AED'} />

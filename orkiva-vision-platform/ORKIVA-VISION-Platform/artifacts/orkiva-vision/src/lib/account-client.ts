@@ -41,6 +41,13 @@ async function send<T>(path: string, body: unknown, withSession = false): Promis
   return data as T;
 }
 
+/** What sign-in offers here, and whether ORKIVA can send email now. */
+export async function authOptions(): Promise<{ email?: { configured?: boolean } }> {
+  const response = await fetch(apiUrl('/api/auth/options'));
+  if (!response.ok) throw new Error('That could not be completed.');
+  return await response.json() as { email?: { configured?: boolean } };
+}
+
 export const signUp = (input: { name: string; email: string; company: string; accountType: AccountType; password: string; acceptTerms: boolean; marketingEmails: boolean }) =>
   call<{ ok: true; message: string }>('/api/auth/signup', input, false, 'signup');
 export const resendConfirmation = (email: string) => call<{ ok: true; message: string }>('/api/auth/signup/resend', { email }, false, 'resend');
@@ -48,8 +55,8 @@ export const confirmSignUp = (token: string, password: string) => call<Issued>('
 export const forgotPassword = (email: string) => call<{ ok: true; message: string }>('/api/auth/password/forgot', { email }, false, 'forgot');
 export const resetPassword = (token: string, password: string) => call<Issued | CodeStep>('/api/auth/password/reset', { token, password });
 export const acceptInvite = (token: string, password: string, acceptTerms: boolean) => call<Issued | CodeStep>('/api/auth/invitations/accept', { token, password, acceptTerms });
-export const invitePerson = (input: { email: string; name: string; kind: 'regulator' | 'team' | 'colleague'; organizationName?: string; countries?: string[] }) =>
-  call<{ email: string; kind: string }>('/api/auth/invitations', input, true);
+export const invitePerson = (input: { email: string; name: string; kind: 'regulator' | 'team' | 'colleague'; organizationName?: string; /** An office already here. */ organizationId?: string; countries?: string[] }) =>
+  call<{ email: string; kind: string; /** False when email isn't set up: link is then the one-time link to pass on. */ emailSent?: boolean; link?: string }>('/api/auth/invitations', input, true);
 
 /** Where to land after an account is created: owners add screens, brands pick screens. */
 export type TeamMember = { name: string; email: string; role: 'Owner' | 'Member'; status: 'active' | 'invited' };

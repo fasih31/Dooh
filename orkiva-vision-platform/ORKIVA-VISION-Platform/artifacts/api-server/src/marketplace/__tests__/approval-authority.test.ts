@@ -93,17 +93,19 @@ test("a Saudi reviewer sees, approves and pulls only Saudi screens", async () =>
   assert.deepEqual((await permitsToCheck(saudi)).permits.map((p) => p.name), ["Second Riyadh"]);
 });
 
+const arabic = { headlineAr: "تنبيه", messageAr: "ابقوا في الداخل" };
+
 test("emergency messages reach, list and end only in the office's own countries", async () => {
   const dubai = await screenIn("AE", "Dubai Marina");
   const riyadh = await screenIn("SA", "Riyadh Olaya");
-  const sent = await issueAlert(saudi, { headline: "Sandstorm", message: "Stay indoors", minutes: 30 });
+  const sent = await issueAlert(saudi, { headline: "Sandstorm", message: "Stay indoors", ...arabic, minutes: 30, everyScreen: true });
   assert.deepEqual(sent.data.claims.screens, [riyadh.id], "no UAE screen gets a Saudi message");
-  await assert.rejects(issueAlert(saudi, { headline: "Test", message: "Test", minutes: 30, areas: [dubai.area] }), code("ALERT_NO_SCREENS"));
+  await assert.rejects(issueAlert(saudi, { headline: "Test", message: "Test", ...arabic, minutes: 30, areas: [dubai.area] }), code("ALERT_NO_SCREENS"));
   assert.equal((await listAlertsFor(uae)).length, 0, "the UAE office doesn't see the Saudi message");
   assert.equal((await listAlertsFor(saudi)).length, 1);
   assert.equal((await listAlertsFor(teamAdmin)).length, 1, "the ORKIVA team sees every message");
   await assert.rejects(endAlert(uae, sent.id), code("ALERT_NOT_FOUND"));
-  await assert.rejects(issueAlert(teamAdmin, { headline: "Test", message: "Test", minutes: 30 }), code("ROLE_FORBIDDEN"), "the team doesn't send them while the government reviews");
+  await assert.rejects(issueAlert(teamAdmin, { headline: "Test", message: "Test", ...arabic, minutes: 30, everyScreen: true }), code("ROLE_FORBIDDEN"), "the team doesn't send them while the government reviews");
   assert.equal((await endAlert(saudi, sent.id)).status, "ended");
 });
 
@@ -149,7 +151,7 @@ test("ORKIVA switches government review off: the team reviews every country, the
   assert.deepEqual((await permitsToCheck(teamAdmin)).permits.map((p) => p.id), [riyadh.screen.id]);
   assert.equal((await reviewPermit(teamAdmin, riyadh.screen.id, { decision: "accept" })).permitStatus, "valid");
   await assert.rejects(reviewPermit(uae, dubai.id, { decision: "accept" }), code("ROLE_FORBIDDEN"));
-  const alert = await issueAlert(teamAdmin, { headline: "Test", message: "Test message", minutes: 15 });
+  const alert = await issueAlert(teamAdmin, { headline: "Test", message: "Test message", ...arabic, minutes: 15, everyScreen: true });
   assert.equal(alert.data.claims.screens.length, 2, "ORKIVA Verification reaches every country");
 
   // No government share on invoices issued while ORKIVA reviews; earlier ones keep theirs.
@@ -163,7 +165,7 @@ test("ORKIVA switches government review off: the team reviews every country, the
 
   // The words people read follow the switch.
   assert.match(emails.adApproved("a@b.c", "Ad").text, /approved by ORKIVA Verification/);
-  assert.match(lockedStepMessage(), /ORKIVA verification/);
+  assert.match(lockedStepMessage(), /ORKIVA Verification/);
 
   await setApprovalAuthority(superAdmin, { mode: "government" });
   assert.equal(await regulatorDisabled(uae), false);

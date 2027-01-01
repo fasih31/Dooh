@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Lightbulb, Sparkles } from 'lucide-react';
+import { Lightbulb, TrendingUp } from 'lucide-react';
 import { aiLearning, aed, type AiLearning, type Confidence, type LearnedScreen } from '@/lib/market-client';
 import { card, Loading, Problem, Stat, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
 import { placeName } from '@/lib/place-names';
 
 /**
- * "What the AI learned": what ORKIVA's own AI took from the last 90 days of
- * bookings and plays. Owners see their own screens; the ORKIVA team and
+ * "What past bookings show": figures counted from the last 90 days of
+ * bookings and plays. No outside AI model writes any of it. Owners see their own screens; the ORKIVA team and
  * regulators see a summary; brands see counts and rates only. The server
  * decides what each person may see. Every figure says how much data it rests on.
  */
@@ -81,7 +81,7 @@ export function AiLearned({ screenId, testId = 'ai-learned' }: { screenId?: stri
   const data = learning.data;
   return <section className={`${card} space-y-4`} data-testid={testId} aria-labelledby={`${testId}-title`}>
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h2 id={`${testId}-title`} className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><Sparkles size={16} className="text-accent" aria-hidden="true" /> {t('What the AI learned')}</h2>
+      <h2 id={`${testId}-title`} className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><TrendingUp size={16} className="text-accent" aria-hidden="true" /> {t('What past bookings show')}</h2>
       {data && <span className="text-[12px] text-muted-foreground">{tf('From the last {n} days of bookings and plays', { n: data.windowDays })}</span>}
     </div>
     <Problem text={learning.error} onRetry={learning.refresh} />
@@ -98,11 +98,11 @@ export function AiLearned({ screenId, testId = 'ai-learned' }: { screenId?: stri
       </>}
       {data.space !== 'brands' && data.screens && <Screens screens={data.screens} />}
       <details className="rounded-lg bg-muted/40 p-3 text-[14px] leading-5 sm:text-[13px]">
-        <summary className="cursor-pointer py-3 font-medium sm:py-0">{t('How the AI uses this')}</summary>
+        <summary className="cursor-pointer py-3 font-medium sm:py-0">{t('How this is used')}</summary>
         <ul className="mt-2 space-y-1 text-muted-foreground">{data.howUsed.map((line) => <li key={line} className="flex gap-1.5"><span aria-hidden="true">•</span><span>{line}</span></li>)}</ul>
-        <p className="mt-2 text-muted-foreground">{t('Each booking counts once and each week of plays counts once. Under 3 in total is little data, and then the AI leans on the usual estimate.')}</p>
+        <p className="mt-2 text-muted-foreground">{t('Each booking counts once and each week of plays counts once. Under 3 in total is little data, and then the usual estimate is used.')}</p>
       </details>
-      <p className="text-[12px] text-muted-foreground">{data.note} {t('ORKIVA AI, on-platform')}</p>
+      <p className="text-[12px] text-muted-foreground">{data.note} {t('Automatic suggestion')}</p>
     </>}
   </section>;
 }

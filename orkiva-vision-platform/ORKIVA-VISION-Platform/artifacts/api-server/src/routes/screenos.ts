@@ -13,13 +13,10 @@ import { databaseConfigured, getPool } from "@workspace/db";
 import { inspectAiInput } from "../security/ai-policy";
 import {
   approvePlan,
-  getPreferences,
   listPlans,
   saveGeneratedPlan,
   savePlanDraft,
-  savePreferences,
   type PlannerBrief,
-  type WorkspacePreferences,
 } from "../persistence/experience-repository";
 import {
   authorizePayment,
@@ -417,8 +414,8 @@ const creatives = [
     name: "Harbor Coffee morning offer",
     locale: "English + Arabic",
     format: "Landscape / 10 sec",
-    aiPrecheck: "Passed",
-    aiScore: 94,
+    aiPrecheck: "Not run",
+    aiScore: 0,
     advertiserApproval: "Approved",
     publisherApproval: "Pending",
     compliance: "Food offer disclaimer present",
@@ -430,8 +427,8 @@ const creatives = [
     name: "Marina launch bilingual master",
     locale: "Arabic + English",
     format: "Landscape / 10 sec",
-    aiPrecheck: "Passed",
-    aiScore: 96,
+    aiPrecheck: "Not run",
+    aiScore: 0,
     advertiserApproval: "Approved",
     publisherApproval: "Pending",
     compliance: "No blocking flags",
@@ -443,8 +440,8 @@ const creatives = [
     name: "Seven-day pass rotation",
     locale: "English",
     format: "Portrait / 8 sec",
-    aiPrecheck: "Passed",
-    aiScore: 91,
+    aiPrecheck: "Not run",
+    aiScore: 0,
     advertiserApproval: "Approved",
     publisherApproval: "Approved",
     compliance: "Disclaimer verified",
@@ -2119,8 +2116,7 @@ const screenosState = (
 /**
  * The older workspace kept its own deals, checkout, bookings, payouts and screen
  * list. On the live site the marketplace does all of that, so these old actions
- * only run in the reference build. Reading, AI plans, ad drafts, preferences,
- * onboarding and support still work.
+ * only run in the reference build.
  */
 const RETIRED_OUTSIDE_REFERENCE = [
   /^\/screenos\/deals\//, /^\/screenos\/orders\//, /^\/screenos\/bookings\//, /^\/screenos\/settlements\//,
@@ -2149,75 +2145,6 @@ router.get("/screenos", async (req, res) => {
       portal: session.portal,
     },
   });
-});
-
-const defaultPreferences = (
-  organizationName: string,
-): WorkspacePreferences => ({
-  workspaceName: organizationName,
-  primaryMarket: "United Arab Emirates",
-  requireVerifiedEvidence: true,
-  confidence: "balanced",
-  notifications: {
-    campaignHealth: true,
-    evidenceBundles: true,
-    weeklyDigest: false,
-  },
-});
-
-router.get("/screenos/preferences", async (req, res) => {
-  const session = requireSession(req, res);
-  if (!session) return;
-  if (!databaseConfigured())
-    return res.json({
-      preferences: defaultPreferences(session.organizationName),
-      persistence: "reference-memory",
-    });
-  const preferences = await getPreferences(session);
-  return res.json({
-    preferences: preferences ?? defaultPreferences(session.organizationName),
-    persistence: "postgresql",
-  });
-});
-
-router.put("/screenos/preferences", async (req, res) => {
-  const session = requireSession(req, res);
-  if (!session) return;
-  if (!databaseConfigured())
-    return res.status(503).json({
-      error: "Saving workspace preferences requires PostgreSQL",
-      code: "DATABASE_REQUIRED",
-    });
-  const workspaceName = boundedText(req.body?.workspaceName, 2, 160);
-  const primaryMarket = boundedText(req.body?.primaryMarket, 2, 120);
-  const confidence = req.body?.confidence;
-  const notifications = req.body?.notifications;
-  if (
-    !workspaceName ||
-    !primaryMarket ||
-    !["conservative", "balanced", "exploratory"].includes(confidence) ||
-    typeof req.body?.requireVerifiedEvidence !== "boolean" ||
-    !notifications ||
-    typeof notifications.campaignHealth !== "boolean" ||
-    typeof notifications.evidenceBundles !== "boolean" ||
-    typeof notifications.weeklyDigest !== "boolean"
-  )
-    return res.status(400).json({
-      error: "Fill in the workspace name, the main market and every preference.",
-      code: "PREFERENCES_INVALID",
-    });
-  const preferences: WorkspacePreferences = {
-    workspaceName,
-    primaryMarket,
-    requireVerifiedEvidence: req.body.requireVerifiedEvidence,
-    confidence,
-    notifications: {
-      campaignHealth: notifications.campaignHealth,
-      evidenceBundles: notifications.evidenceBundles,
-      weeklyDigest: notifications.weeklyDigest,
-    },
-  };
-  return res.json(await savePreferences(session, preferences));
 });
 
 router.get("/screenos/ai/plans", async (req, res) => {
@@ -2537,33 +2464,6 @@ router.post("/screenos/policies/:id/toggle", async (req, res) => {
   });
   await persistState();
   return res.json(policy);
-});
-
-router.post("/screenos/creatives/:id/precheck", async (req, res) => {
-  const actor = authorize(req, res, [
-    "Campaign Manager",
-    "Creative / Designer",
-    "ORKIVA Admin",
-  ]);
-  if (!actor) return;
-  const id = requireId(req.params.id);
-  if (!requireResourceAccess(req, res, id)) return;
-  const creative = creatives.find((item) => item.id === id);
-  if (!creative) return res.status(404).json({ error: "Creative not found" });
-  creative.aiPrecheck = "Passed";
-  creative.aiScore = Math.max(creative.aiScore, 94);
-  creative.compliance = "No blocking flags";
-  appendAudit(req, {
-    id: `audit-${Date.now()}`,
-    time: "Just now",
-    actor,
-    action: `Ran AI pre-check for ${creative.name}`,
-    result: "Human and publisher approval still required",
-    authority: "Analyze only",
-    reversible: true,
-  });
-  await persistState();
-  return res.json(creative);
 });
 
 router.post("/screenos/creatives", async (req, res) => {

@@ -9,13 +9,14 @@ import { t, tf } from '@/lib/site-lang';
 import { fmtDateTime } from '@/lib/dates';
 import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
 import { countryNameOf } from '@/lib/countries';
+import { reviewerWords } from '@/lib/approval-authority';
 import { isReviewOff, ReviewOffNotice } from '@/components/review-off';
 
 /**
  * Screen governance console. The regulator approves ads for screens, signs
  * each approval, can pull an ad off every screen at once, and sees what each
- * screen actually played. Screen owners register their screens here and see
- * their own. ORKIVA staff can watch but cannot approve or pull.
+ * screen actually played. Screen owners see what played on their own
+ * screens ("Play record"). ORKIVA staff can watch but cannot approve or pull.
  */
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
@@ -58,17 +59,17 @@ export function RegulatorConsole() {
   </div>;
   if (!overview) return <div className="mx-auto max-w-[1180px] p-6 text-[14px] text-muted-foreground" role={error ? 'alert' : 'status'}>{error || t('Loading…')}</div>;
   const { viewer } = overview;
-  const canRegister = viewer.canApprove || viewer.role.includes('Publisher') || viewer.role.includes('Media Owner') || viewer.role.includes('Venue');
-  // Screen owners reach this page from "Permits and player" in their menu, so the heading says the same.
-  const ownerView = !viewer.canApprove && !viewer.seesAllScreens && canRegister;
+  // Owners and brands come here from "Play record" in their menu. Owners add screens under My screens, where price and permit are.
+  const ownerView = !viewer.canApprove && !viewer.seesAllScreens;
 
   return <div className="mx-auto max-w-[1040px] space-y-10" data-testid="regulator-console">
     <header>
-      <h1 className="pt-2 text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.1] tracking-[-.02em]">{viewer.canApprove ? t('Live view') : ownerView ? t('Permits and player') : t('All screens')}</h1>
+      <h1 className="pt-2 text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.1] tracking-[-.02em]">{viewer.canApprove ? t('Live view') : ownerView ? t('Play record') : t('All screens')}</h1>
       <p className="mt-3 max-w-xl text-[17px] leading-7 text-muted-foreground">
         {viewer.canApprove
           ? t('Every approval is signed. Every play is on record.')
-          : t('Every screen, approval and play. Only the regulator approves.')}
+          : ownerView ? t('What played on your screens, when, and the approval behind each play.')
+            : t(reviewerWords('Every screen, approval and play. Only the government reviewer approves.'))}
       </p>
       <div className="mt-4 flex flex-wrap gap-2 text-[12px]">
         <span className="rounded-full border border-border px-2.5 py-1">{viewer.organizationName ? tf('Signed in for {office}', { office: viewer.organizationName }) : tf('Signed in as {role}', { role: t(viewer.role) })}</span>
@@ -83,9 +84,9 @@ export function RegulatorConsole() {
     {/* What is live and on record comes first; the two forms wait behind a button so the oversight stays in view. */}
     <ApprovalsPanel approvals={overview.approvals} screenNames={screenNames} canPull={viewer.canApprove} onDone={refresh} />
     <LedgerPanel entries={ledger} titles={titles} screenNames={screenNames} canVerify={viewer.seesAllScreens} />
-    {(canRegister || viewer.canApprove) && <ToolsFold>
-      {canRegister && <Fold label={t('Register a screen')} testId="fold-register"><RegisterScreen asRegulator={viewer.canApprove} onDone={refresh} /></Fold>}
-      {viewer.canApprove && <Fold label={t('Approve a file directly')} testId="fold-approve"><ApprovePanel screens={overview.screens} onDone={refresh} /></Fold>}
+    {viewer.canApprove && <ToolsFold>
+      <Fold label={t('Register a screen')} testId="fold-register"><RegisterScreen onDone={refresh} /></Fold>
+      <Fold label={t('Approve a file directly')} testId="fold-approve"><ApprovePanel screens={overview.screens} onDone={refresh} /></Fold>
     </ToolsFold>}
   </div>;
 }
@@ -210,7 +211,7 @@ function ScreensPanel({ screens, titles, showOwner }: { screens: ScreenView[]; t
   </section>;
 }
 
-function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone: () => Promise<void> }) {
+function RegisterScreen({ onDone }: { onDone: () => Promise<void> }) {
   const [form, setForm] = useState({ name: '', area: '', venue: 'Outdoor', permitRef: '', permitExpiresOn: '', ownerOrganizationName: '', nameAr: '', areaAr: '', venueAr: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -220,7 +221,7 @@ function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone:
   const submit = async () => {
     setBusy(true); setError('');
     try {
-      const result = await registerScreen({ ...form, permitRef: form.permitRef || undefined, permitExpiresOn: form.permitExpiresOn || undefined, ownerOrganizationName: asRegulator ? form.ownerOrganizationName || undefined : undefined,
+      const result = await registerScreen({ ...form, permitRef: form.permitRef || undefined, permitExpiresOn: form.permitExpiresOn || undefined, ownerOrganizationName: form.ownerOrganizationName || undefined,
         nameAr: form.nameAr.trim() || undefined, areaAr: form.areaAr.trim() || undefined, venueAr: form.venueAr.trim() || undefined });
       setIssued({ name: result.screen.name, key: result.deviceKey });
       setForm({ name: '', area: '', venue: 'Outdoor', permitRef: '', permitExpiresOn: '', ownerOrganizationName: '', nameAr: '', areaAr: '', venueAr: '' });
@@ -240,7 +241,7 @@ function RegisterScreen({ asRegulator, onDone }: { asRegulator: boolean; onDone:
       <input aria-label={t('Arabic address or venue (optional)')} className="field" dir="rtl" lang="ar" maxLength={120} placeholder={t('Arabic address or venue (optional)')} value={form.venueAr} onChange={set('venueAr')} data-testid="input-screen-venue-ar" />
       <input aria-label={t('Permit number')} className="field" placeholder={t('Permit number')} value={form.permitRef} onChange={set('permitRef')} data-testid="input-permit-ref" />
       <label className="text-[13px] text-muted-foreground sm:col-span-1">{t('Permit expires')}<input type="date" aria-label={t('Permit expires')} className="field mt-1" value={form.permitExpiresOn} onChange={set('permitExpiresOn')} data-testid="input-permit-expiry" /></label>
-      {asRegulator && <input aria-label={t('Owner company (if not you)')} className="field" placeholder={t('Owner company (if not you)')} value={form.ownerOrganizationName} onChange={set('ownerOrganizationName')} />}
+      <input aria-label={t('Owner company (if not you)')} className="field" placeholder={t('Owner company (if not you)')} value={form.ownerOrganizationName} onChange={set('ownerOrganizationName')} />
     </div>
     {error && <p className="mt-2 text-[13px] text-destructive">{error}</p>}
     <div className="mt-3 flex justify-end"><button onClick={() => void submit()} disabled={busy || !form.name || !form.area} className={`${button} bg-primary text-primary-foreground`} data-testid="button-register-screen">{busy && <Loader2 size={13} className="animate-spin" />}{t('Register')}</button></div>

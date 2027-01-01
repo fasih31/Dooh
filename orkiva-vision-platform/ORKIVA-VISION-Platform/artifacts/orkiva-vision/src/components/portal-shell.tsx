@@ -44,7 +44,7 @@ import { AskOrkiva } from "@/components/ask-orkiva";
 import { SiteChat } from "@/components/site-chat";
 import { navigationFor, spaceNames } from "@/components/space-nav";
 import { SectionFrame } from "@/components/section-shell";
-import { spaceOf } from "@/lib/market-client";
+import { managesCompany, spaceOf } from "@/lib/market-client";
 import { BrandMark } from "@/components/brand-mark";
 import { useApprovalAuthority } from "@/lib/approval-authority";
 
@@ -65,26 +65,6 @@ type NavItem = {
     | "Account";
 };
 
-const portalNames: Record<PortalId, string> = {
-  advertiser: "Advertiser workspace",
-  agency: "Agency portfolio",
-  publisher: "Publisher OS",
-  creative: "Creative workspace",
-  approver: "Approvals center",
-  finance: "Finance workspace",
-  operations: "Network operations",
-  compliance: "Compliance control",
-  "ai-admin": "AI control",
-  "workspace-admin": "Organization administration",
-  admin: "Platform administration",
-};
-
-const workspaceManagerRoles = new Set([
-  "Advertiser — Enterprise",
-  "Agency Administrator",
-  "Publisher Administrator",
-]);
-
 function Logo({ href }: { href: string }) {
   return (
     <Link href={href} className="flex min-h-10 items-center">
@@ -104,8 +84,25 @@ const ROLE_NAMES: Record<string, [string, string]> = {
   "Publisher Administrator": ["Screen owner admin", "مسؤول الشاشات"],
   "Publisher / Media Owner": ["Screen owner", "مالك شاشات"],
   "Publisher Operations User": ["Screen operations", "تشغيل الشاشات"],
+  "Publisher Finance User": ["Finance", "المالية"],
+  "Venue Owner / Partner": ["Screen owner", "مالك شاشات"],
+  "Organization Owner": ["Company owner", "مالك الشركة"],
+  "Campaign Manager": ["Ad manager", "مدير الإعلانات"],
+  "Creative / Designer": ["Designer", "مصمم"],
+  "Client Approver": ["Approver", "مسؤول الموافقة"],
+  "Finance / Billing User": ["Finance", "المالية"],
+  "Compliance Reviewer": ["Content reviewer", "مراجع المحتوى"],
+  "Regulator": ["Government reviewer", "المراجع الحكومي"],
+  "Super Admin": ["ORKIVA administrator", "مسؤول ORKIVA"],
+  "ORKIVA Platform Administrator": ["ORKIVA administrator", "مسؤول ORKIVA"],
+  "Internal ORKIVA Admin": ["ORKIVA administrator", "مسؤول ORKIVA"],
+  "ORKIVA Finance Admin": ["ORKIVA finance", "مالية ORKIVA"],
+  "ORKIVA Compliance Admin": ["ORKIVA review team", "فريق المراجعة في ORKIVA"],
+  "ORKIVA AI Administrator": ["ORKIVA AI rules", "ضوابط الذكاء الاصطناعي في ORKIVA"],
+  "Operations / NOC User": ["ORKIVA screen operations", "تشغيل الشاشات في ORKIVA"],
+  "Support Agent": ["ORKIVA support", "دعم ORKIVA"],
 };
-function roleName(role: string, rtl: boolean) {
+export function roleName(role: string, rtl: boolean) {
   const known = ROLE_NAMES[role];
   if (known) return rtl ? known[1] : known[0];
   return t(role).replace(/\s+[—–-]\s+/g, ", ");
@@ -161,7 +158,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const { mode } = useApprovalAuthority();
   const nav = useMemo<NavItem[]>(() => {
     if (!portal || !session) return [];
-    return navigationFor(space, portal, session.role, session.homePath, mode).map((item) => ({
+    return navigationFor(space, portal, session.role, session.homePath, mode, managesCompany(session)).map((item) => ({
       href: item.href,
       label: language === "ar" ? item.labelAr : item.label,
       short: language === "ar" ? item.shortAr : item.short,
@@ -170,6 +167,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
       more: item.more,
     }));
   }, [portal, session, space, language, mode]);
+  // The company's own administration is not another role: its owner already has those pages (Team, Activity) in
+  // the company's menu. So it is offered only to someone who is in it now, as the way back.
+  const perspectives = useMemo(() => (session?.perspectives ?? []).filter((item) => item.portal !== "workspace-admin" || item.id === session?.activePerspectiveId
+    || !session?.perspectives.some((other) => other.portal !== "workspace-admin" && other.organizationId === item.organizationId)), [session]);
   const rtl = language === "ar";
   const closeAsk = useCallback(() => setAskOpen(false), []);
   const isPlatformOwner = portal === "admin";
@@ -290,7 +291,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
               {spaceLabel}
             </div>
           </div>
-          {session.perspectives.length > 1 && (
+          {perspectives.length > 1 && (
             <button
               type="button"
               onClick={() => { setMobileOpen(false); setPerspectiveOpen(true); }}
@@ -603,7 +604,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
               </button>
             </div>
             <div className="mt-5 space-y-2">
-              {session.perspectives.map((item) => {
+              {perspectives.map((item) => {
                 const active = item.id === session.activePerspectiveId;
                 return (
                   <button

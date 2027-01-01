@@ -76,11 +76,19 @@ export type GovernanceAction = {
   id: string;
   actorId: string;
   actorName: string;
+  /** The company or office the person acted for. Missing on entries from before 2 January 2027. */
+  actorOrganizationId?: string | null;
   action: string;
   subject: string;
   detail: Record<string, unknown>;
   at: string;
 };
+
+/** Only entries about one of these subjects, or by one of these people or this organization. */
+export type ActionFilter = { subjects?: string[]; actorIds?: string[]; actorOrganizationId?: string };
+
+/** The organization is kept inside the entry's detail, so the append-only table needs no new column. */
+const ACTOR_ORG = "_actorOrg";
 
 export interface GovernanceStore {
   mode: "postgresql" | "memory";
@@ -114,7 +122,7 @@ export interface GovernanceStore {
   appendLedger(drafts: LedgerFields[]): Promise<LedgerEntry[]>;
   listLedger(filter: { screenId?: string; tid?: string; afterSeq?: number; limit: number; order: "asc" | "desc" }): Promise<LedgerEntry[]>;
   recordAction(action: GovernanceAction): Promise<void>;
-  listActions(limit: number): Promise<GovernanceAction[]>;
+  listActions(limit: number, filter?: ActionFilter): Promise<GovernanceAction[]>;
   /** How many times an action was recorded since a time, for one subject or by one person (for limits). */
   countActions(filter: { action: string; since: string; subject?: string; actorId?: string }): Promise<number>;
   /** Plays added up by screen, approval and outcome, for results and reports. */
@@ -237,8 +245,10 @@ export function createMemoryStore(): GovernanceStore {
     async recordAction(action) {
       actions.push(action);
     },
-    async listActions(limit) {
-      return [...actions].reverse().slice(0, limit);
+    async listActions(limit, filter) {
+      const matches = (a: GovernanceAction) => !filter || Boolean(filter.subjects?.includes(a.subject) || filter.actorIds?.includes(a.actorId)
+        || (filter.actorOrganizationId && a.actorOrganizationId === filter.actorOrganizationId));
+      return [...actions].reverse().filter(matches).slice(0, limit);
     },
     async countActions({ action, since, subject, actorId }) {
       return actions.filter((a) => a.action === action && a.at >= since && (!subject || a.subject === subject) && (!actorId || a.actorId === actorId)).length;
@@ -471,15 +481,22 @@ export function createPostgresStore(): GovernanceStore {
     async recordAction(a) {
       await pool().query(
         `insert into governance_actions(id,actor_id,actor_name,action,subject,detail,at) values($1,$2,$3,$4,$5,$6::jsonb,$7)`,
-        [a.id, a.actorId, a.actorName, a.action, a.subject, JSON.stringify(a.detail), a.at],
+        [a.id, a.actorId, a.actorName, a.action, a.subject, JSON.stringify(a.actorOrganizationId ? { ...a.detail, [ACTOR_ORG]: a.actorOrganizationId } : a.detail), a.at],
       );
     },
-    async listActions(limit) {
-      const result = await pool().query(`select * from governance_actions order by at desc limit $1`, [limit]);
-      return result.rows.map((row) => ({
-        id: String(row.id), actorId: String(row.actor_id), actorName: String(row.actor_name), action: String(row.action),
-        subject: String(row.subject), detail: row.detail as Record<string, unknown>, at: iso(row.at) ?? "",
-      }));
+    async listActions(limit, filter) {
+      const result = filter
+        ? await pool().query(
+            `select * from governance_actions where subject = any($2::text[]) or actor_id = any($3::text[]) or ($4::text is not null and detail->>'${ACTOR_ORG}' = $4) order by at desc limit $1`,
+            [limit, filter.subjects ?? [], filter.actorIds ?? [], filter.actorOrganizationId ?? null])
+        : await pool().query(`select * from governance_actions order by at desc limit $1`, [limit]);
+      return result.rows.map((row) => {
+        const { [ACTOR_ORG]: actorOrganizationId, ...detail } = (row.detail ?? {}) as Record<string, unknown>;
+        return {
+          id: String(row.id), actorId: String(row.actor_id), actorName: String(row.actor_name), actorOrganizationId: typeof actorOrganizationId === "string" ? actorOrganizationId : null,
+          action: String(row.action), subject: String(row.subject), detail, at: iso(row.at) ?? "",
+        };
+      });
     },
     async countActions({ action, since, subject, actorId }) {
       const result = await pool().query(

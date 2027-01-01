@@ -4,6 +4,7 @@ import { Download, FileCheck2, KeyRound, LockKeyhole, LogOut, Mail, Trash2 } fro
 import { AuthenticatorAppRow } from "@/components/authenticator-app";
 import { Link } from "wouter";
 import { acceptCurrentTerms, changePassword, downloadMyData, getPrivacy, setMarketingEmails, getSecurityEvents, requestDeletion, setSignInCodes, signOutOtherDevices } from "@/lib/account-client";
+import { isCompanyOwner } from "@/lib/market-client";
 import { useWorkspace } from "@/lib/workspace-context";
 import { t, tf } from "@/lib/site-lang";
 import { fmtDate, fmtDateTime } from "@/lib/dates";
@@ -14,7 +15,7 @@ import { fmtDate, fmtDateTime } from "@/lib/dates";
  * rights the UAE data protection law (PDPL) gives people, and the account
  * protections that go with them.
  */
-function Row({ icon, title, text, children }: { icon: ReactNode; title: string; text: string; children?: ReactNode }) {
+function Row({ icon, title, text, said, failed, children }: { icon: ReactNode; title: string; text: string; /** What just happened here, shown beside the button that was pressed. */ said?: string | null; failed?: Error | null; children?: ReactNode }) {
   return (
     <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex gap-3">
@@ -22,6 +23,8 @@ function Row({ icon, title, text, children }: { icon: ReactNode; title: string; 
         <div>
           <div className="text-[14px] font-medium">{title}</div>
           <p className="mt-1 max-w-[46ch] text-[13px] leading-5 text-muted-foreground">{text}</p>
+          {said && <p role="status" className="mt-2 max-w-[46ch] text-[13px] font-medium leading-5 text-emerald-700 dark:text-emerald-400">{said}</p>}
+          {failed && <p role="alert" className="mt-2 max-w-[46ch] text-[13px] leading-5 text-destructive">{failed.message}</p>}
         </div>
       </div>
       {children && <div className="shrink-0 sm:ps-4">{children}</div>}
@@ -44,38 +47,38 @@ export function PrivacySecurity() {
   const [newPassword, setNewPassword] = useState("");
   const [repeatPassword, setRepeatPassword] = useState("");
   const [mismatch, setMismatch] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<{ at: string; text: string } | null>(null);
+  const said = (at: string) => (note?.at === at ? note.text : null);
 
   const codes = useMutation({
     mutationFn: () => setSignInCodes(!settings?.signinCode, password),
     onSuccess: (data) => {
       queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: data.settings });
       setAsking(null); setPassword("");
-      setNote(data.settings.signinCode ? t("Sign-in codes are on. We've emailed you to confirm.") : t("Sign-in codes are off."));
+      setNote({ at: "codes", text: data.settings.signinCode ? t("Sign-in codes are on. We've emailed you to confirm.") : t("Sign-in codes are off.") });
     },
   });
   const others = useMutation({
     mutationFn: signOutOtherDevices,
-    onSuccess: (data) => setNote(data.signedOut ? (data.signedOut === 1 ? t("Signed out 1 other device.") : tf("Signed out {n} other devices.", { n: data.signedOut })) : t("No other devices were signed in.")),
+    onSuccess: (data) => setNote({ at: "others", text: data.signedOut ? (data.signedOut === 1 ? t("Signed out 1 other device.") : tf("Signed out {n} other devices.", { n: data.signedOut })) : t("No other devices were signed in.") }),
   });
   const marketing = useMutation({
     mutationFn: () => setMarketingEmails(!settings?.marketingEmails),
     onSuccess: (data) => {
       queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: data.settings });
-      setNote(data.settings.marketingEmails ? t("You'll get news and offers by email.") : t("No more news and offers by email. Account emails still come."));
+      setNote({ at: "marketing", text: data.settings.marketingEmails ? t("You'll get news and offers by email.") : t("No more news and offers by email. Account emails still come.") });
     },
   });
   const passwordChange = useMutation({
     mutationFn: () => changePassword(password, newPassword),
     onSuccess: (data) => {
       setAsking(null); setPassword(""); setNewPassword(""); setRepeatPassword("");
-      setNote(data.signedOut === 1 ? t("Password changed. 1 other device was signed out.") : data.signedOut ? tf("Password changed. {n} other devices were signed out.", { n: data.signedOut }) : t("Password changed. We've emailed you to confirm."));
+      setNote({ at: "password", text: data.signedOut === 1 ? t("Password changed. 1 other device was signed out.") : data.signedOut ? tf("Password changed. {n} other devices were signed out.", { n: data.signedOut }) : t("Password changed. We've emailed you to confirm.") });
     },
   });
-  const download = useMutation({ mutationFn: downloadMyData, onSuccess: () => setNote(t("Your data file is downloading.")) });
+  const download = useMutation({ mutationFn: downloadMyData, onSuccess: () => setNote({ at: "data", text: t("Your data file is downloading.") }) });
   const removal = useMutation({ mutationFn: () => requestDeletion(password), onSuccess: () => { void logout(); } });
 
-  const error = (codes.error ?? passwordChange.error ?? marketing.error ?? others.error ?? download.error ?? removal.error) as Error | null;
   const minutes = privacy.data?.sessionMinutes;
 
   return (
@@ -86,7 +89,7 @@ export function PrivacySecurity() {
       </p>
       <div className="mt-5 divide-y divide-border">
         <AuthenticatorAppRow settings={settings} onSettings={(next) => queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: next })} />
-        <Row icon={<LockKeyhole size={17} strokeWidth={1.6} />} title={t("Password")}
+        <Row icon={<LockKeyhole size={17} strokeWidth={1.6} />} title={t("Password")} said={said("password")} failed={passwordChange.error}
           text={settings?.hasPassword === false
             ? t("You sign in with Microsoft or UAE PASS, so there's no password here to change.")
             : t("Change it any time. Your other devices are signed out, and we email you to confirm.")}>
@@ -115,7 +118,7 @@ export function PrivacySecurity() {
             </div>
           </form>
         )}
-        <Row icon={<KeyRound size={17} strokeWidth={1.6} />} title={t("Sign-in codes")}
+        <Row icon={<KeyRound size={17} strokeWidth={1.6} />} title={t("Sign-in codes")} said={said("codes")} failed={codes.error}
           text={settings?.authenticatorApp?.enabled
             ? t("Your authenticator app confirms each sign-in, so we don't email you codes.")
             : settings?.signinCodeRequiredByRole
@@ -138,7 +141,7 @@ export function PrivacySecurity() {
             <button type="button" className={cancelButton} onClick={() => setAsking(null)}>{t("Cancel")}</button>
           </form>
         )}
-        <Row icon={<Mail size={17} strokeWidth={1.6} />} title={t("News and offers by email")}
+        <Row icon={<Mail size={17} strokeWidth={1.6} />} title={t("News and offers by email")} said={said("marketing")} failed={marketing.error}
           text={settings?.marketingEmails
             ? t("On. You said yes to these. Emails about your account, bookings and bills always come.")
             : t("Off. We only email you about your account, bookings and bills.")}>
@@ -154,17 +157,17 @@ export function PrivacySecurity() {
             : t("You haven't agreed to the current version yet.")}>
           <Link href="/legal/terms" className={button}>{t("Read")}</Link>
         </Row>
-        <Row icon={<LogOut size={17} strokeWidth={1.6} />} title={t("Other devices")} text={t("Sign out everywhere else, for example a shared or lost computer. This device stays signed in.")}>
+        <Row icon={<LogOut size={17} strokeWidth={1.6} />} title={t("Other devices")} said={said("others")} failed={others.error} text={t("Sign out everywhere else, for example a shared or lost computer. This device stays signed in.")}>
           <button type="button" data-testid="button-sign-out-others" className={button} disabled={others.isPending} onClick={() => { setNote(null); others.mutate(); }}>
             {others.isPending ? t("Signing out…") : t("Sign out others")}
           </button>
         </Row>
-        <Row icon={<Download size={17} strokeWidth={1.6} />} title={t("Your data")} text={t("Download what we keep about your account: your details, your roles and your sign-in history.")}>
+        <Row icon={<Download size={17} strokeWidth={1.6} />} title={t("Your data")} said={said("data")} failed={download.error} text={t("Download what we keep about your account: your details, your roles and your sign-in history.")}>
           <button type="button" data-testid="button-download-my-data" className={button} disabled={download.isPending} onClick={() => { setNote(null); download.mutate(); }}>
             {download.isPending ? t("Preparing…") : t("Download")}
           </button>
         </Row>
-        <Row icon={<Trash2 size={17} strokeWidth={1.6} />} title={t("Delete your account")}
+        <Row icon={<Trash2 size={17} strokeWidth={1.6} />} title={t("Delete your account")} failed={removal.error}
           text={settings?.deletionRequestedAt
             ? settings.deletionDueAt
               ? tf("You've asked us to delete your account. It will be done by {date}, and we'll email you.", { date: fmtDate(settings.deletionDueAt) })
@@ -187,8 +190,6 @@ export function PrivacySecurity() {
           </form>
         )}
       </div>
-      {note && <p role="status" className="mt-4 text-[13px] text-muted-foreground">{note}</p>}
-      {error && <p role="alert" className="mt-4 text-[13px] text-destructive">{error.message}</p>}
       {privacy.isError && <p className="mt-4 text-[13px] text-muted-foreground">{t("These choices aren't available for this account.")}</p>}
     </section>
   );
@@ -208,6 +209,7 @@ const EVENT_WORDS: Record<string, string> = {
   "auth.reset.completed": "Password reset",
   "auth.invite.completed": "Invitation accepted",
   "auth.invite.sent": "Invitation sent",
+  "auth.invite.link_made": "Invitation link made",
   "security.signin_code.changed": "Sign-in codes changed",
   "security.sessions.revoked_others": "Other devices signed out",
   "security.password.changed": "Password changed",
@@ -228,7 +230,7 @@ const EVENT_WORDS: Record<string, string> = {
 /** The sign-in and security record, for ORKIVA administrators and company owners. */
 export function SecurityRecord() {
   const { session } = useWorkspace();
-  const allowed = session?.role === "Super Admin" || session?.role === "Organization Owner";
+  const allowed = Boolean(session && (session.role === "Super Admin" || isCompanyOwner(session)));
   const record = useQuery({ queryKey: ["security-events"], queryFn: getSecurityEvents, enabled: allowed, retry: false });
   if (!allowed) return null;
   const events = record.data?.events ?? [];
@@ -243,7 +245,7 @@ export function SecurityRecord() {
         <ul className="mt-4 divide-y divide-border">
           {events.map((event) => (
             <li key={event.id} className="flex items-center justify-between gap-4 py-2.5 text-[13px]">
-              <span>{t(EVENT_WORDS[event.event]) ?? event.event.replace(/^[a-z]+\./, "").replace(/[._]/g, " ")}</span>
+              <span>{t(EVENT_WORDS[event.event] ?? "A change was saved")}</span>
               <time className="shrink-0 text-muted-foreground" dateTime={event.at}>{fmtDateTime(event.at, { dateStyle: "medium", timeStyle: "short" }, "en-GB")}</time>
             </li>
           ))}

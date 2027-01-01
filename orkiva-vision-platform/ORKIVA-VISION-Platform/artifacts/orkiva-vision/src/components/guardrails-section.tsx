@@ -347,7 +347,7 @@ export function BlockedRequests({ testId = 'guardrails-blocked' }: { testId?: st
     <p className="text-[13px] leading-5 text-muted-foreground">{t('What kind of thing was found, never what was written.')}</p>
     {error ? <Problem text={error} onRetry={load} /> : !entries ? <Loading /> : !entries.length ? <p className="text-[14px] text-muted-foreground">{t('Nothing blocked yet.')}</p> :
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] text-start text-[13px]">
+        <table className="stack-table w-full min-w-[520px] text-start text-[14px]">
           <thead><tr className="border-b border-border text-muted-foreground">
             <th scope="col" className="py-2 pe-3 text-start font-medium">{t('Time')}</th>
             <th scope="col" className="py-2 pe-3 text-start font-medium">{t('Feature')}</th>
@@ -355,10 +355,10 @@ export function BlockedRequests({ testId = 'guardrails-blocked' }: { testId?: st
             <th scope="col" className="py-2 text-start font-medium">{t('Action')}</th>
           </tr></thead>
           <tbody className="divide-y divide-border">{entries.map((entry) => <tr key={entry.id} data-testid={`guardrails-blocked-${entry.id}`}>
-            <td className="whitespace-nowrap py-2 pe-3 tabular-nums">{formatDateTime(lang, entry.at, { dateStyle: 'medium', timeStyle: 'short' })}</td>
-            <td className="py-2 pe-3">{entry.feature ? t(FEATURE_LABEL[entry.feature] ?? 'AI feature') : t('AI feature')}{entry.direction === 'output' ? ` · ${t("AI's answer")}` : ''}</td>
-            <td className="py-2 pe-3">{kindOfEntry(entry)}</td>
-            <td className="py-2"><span className={`inline-flex rounded-full border px-2 py-0.5 text-[12px] font-medium ${entry.action === 'block' ? 'border-destructive/30 bg-destructive/10 text-destructive' : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>{entry.action === 'block' ? t('Blocked') : t('Recorded')}</span></td>
+            <td className="py-2 pe-3 font-medium tabular-nums md:whitespace-nowrap md:font-normal">{formatDateTime(lang, entry.at, { dateStyle: 'medium', timeStyle: 'short' })}</td>
+            <td data-label={t('Feature')} className="py-2 pe-3">{entry.feature ? t(FEATURE_LABEL[entry.feature] ?? 'AI feature') : t('AI feature')}{entry.direction === 'output' ? ` · ${t("AI's answer")}` : ''}</td>
+            <td data-label={t('What kind of thing')} className="py-2 pe-3">{kindOfEntry(entry)}</td>
+            <td data-label={t('Action')} className="py-2"><span className={`inline-flex rounded-full border px-2 py-0.5 text-[12px] font-medium ${entry.action === 'block' ? 'border-destructive/30 bg-destructive/10 text-destructive' : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>{entry.action === 'block' ? t('Blocked') : t('Recorded')}</span></td>
           </tr>)}</tbody>
         </table>
       </div>}
@@ -398,6 +398,7 @@ export function GuardrailSwitches({ testId = 'guardrail-switches' }: { testId?: 
   const [view, setView] = useState<LayerView | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  const [saved, setSaved] = useState('');
   const load = useCallback(async () => {
     try { setView(await getGuardrails('me')); setError(''); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Could not load')); }
   }, []);
@@ -405,8 +406,8 @@ export function GuardrailSwitches({ testId = 'guardrail-switches' }: { testId?: 
   const lang = siteLang();
   const flip = async (id: string, on: boolean) => {
     if (!view) return;
-    setBusy(id); setError('');
-    try { setView(await saveMySwitches({ ...(view.switches ?? {}), [id]: on })); }
+    setBusy(id); setError(''); setSaved('');
+    try { setView(await saveMySwitches({ ...(view.switches ?? {}), [id]: on })); setSaved(id); }
     catch (problem) { setError(problem instanceof Error ? problem.message : t('Could not save')); }
     finally { setBusy(''); }
   };
@@ -420,7 +421,7 @@ export function GuardrailSwitches({ testId = 'guardrail-switches' }: { testId?: 
         const label = lang === 'ar' ? item.label.ar : item.label.en;
         return <div key={item.id} className="flex items-center justify-between gap-4 py-3">
           <span className="text-[14px]">{label}</span>
-          <Toggle on={on} disabled={busy !== ''} label={label} onChange={(next) => void flip(item.id, next)} testId={`guardrail-switch-${item.id}`} />
+          <span className="flex shrink-0 items-center gap-3">{saved === item.id && <span role="status" className="text-[13px] font-medium text-emerald-700 dark:text-emerald-300">{t('Saved')}</span>}<Toggle on={on} disabled={busy !== ''} label={label} onChange={(next) => void flip(item.id, next)} testId={`guardrail-switch-${item.id}`} /></span>
         </div>;
       })}
     </div>}

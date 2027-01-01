@@ -57,6 +57,8 @@ export function smtpConfigured(): boolean {
 export function emailCanSend(): boolean {
   return Boolean(overrideTransport) || smtpConfigured() || process.env["NODE_ENV"] !== "production";
 }
+/** Whether an email sent now can really go out (a test's own transport counts). */
+export const emailReady = (): boolean => Boolean(overrideTransport) || smtpConfigured();
 
 let warnedPort = "";
 /** SMTP_PORT as a whole number from 1 to 65535; anything else falls back to 465 with a warning. */

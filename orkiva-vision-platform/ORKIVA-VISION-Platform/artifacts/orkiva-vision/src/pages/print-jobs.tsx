@@ -107,7 +107,7 @@ function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; o
     </div>}
     {owner && job.status === 'awaiting_payment' && <p className="mt-3 text-[14px] text-muted-foreground">{t("The brand hasn't paid yet. The artwork opens here once they do, and we'll email you.")}</p>}
     {owner && job.data.link && paid && <p className="mt-2 text-[13px] text-muted-foreground">{t('Print the QR code on the poster where people can scan it. Scans are counted for this board only.')}</p>}
-    {job.pulled && job.status !== 'down' && job.status !== 'cancelled' && <p className="mt-3 text-[14px] font-medium text-red-600">{job.status === 'up' ? t('The regulator pulled this ad. Take the poster down now and add a photo.') : t("The regulator pulled this ad. Don't print it or put it up.")}</p>}
+    {job.pulled && job.status !== 'down' && job.status !== 'cancelled' && <p className="mt-3 text-[14px] font-medium text-red-600">{job.status === 'up' ? t('The approval for this ad was withdrawn. Take the poster down now and add a photo.') : t("The approval for this ad was withdrawn. Don't print it or put it up.")}</p>}
     <JobPhotos job={job} />
     {owner && next && <div className="mt-4 space-y-2 border-t border-border pt-4">
       {next !== 'printed' && <label className="flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5" checked={shareWhere} onChange={(e) => setShareWhere(e.target.checked)} /><MapPin size={14} aria-hidden /> {t("Add where I'm standing, so the brand sees it was taken at the board")}</label>}

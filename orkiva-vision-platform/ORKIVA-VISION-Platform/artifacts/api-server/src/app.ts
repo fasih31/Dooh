@@ -150,22 +150,11 @@ app.use("/api", (_req, _res, next) => { void refreshCountriesIfStale().finally((
 // While ORKIVA does the reviewing itself, government reviewer sign-ins can't use the API.
 app.use("/api", (req, res, next) => (req.path.startsWith("/auth/") || req.path.startsWith("/public/") ? next() : refuseDisabledReviewer(req, res, next)));
 
-// The older ScreenOS API belongs to the reference (demo) build. The live web app still reads a few of its
-// routes (the dashboard state on the portal home pages and notifications, workspace preferences on
-// Settings, and the creative studio's variants and pre-checks), so only those stay open; every other
-// /api/screenos route answers 404 outside ORKIVA_REFERENCE_BUILD=true.
+// The older ScreenOS API belongs to the reference (demo) build and its checks. No page of the web app uses it any
+// more, so every /api/screenos address answers 404 outside ORKIVA_REFERENCE_BUILD=true.
 const screenosReference = process.env["ORKIVA_REFERENCE_BUILD"] === "true";
-const SCREENOS_LIVE_ROUTES: ReadonlyArray<{ method: string; path: RegExp }> = [
-  { method: "GET", path: /^\/?$/ },
-  { method: "GET", path: /^\/preferences\/?$/ },
-  { method: "PUT", path: /^\/preferences\/?$/ },
-  { method: "POST", path: /^\/creatives\/?$/ },
-  { method: "POST", path: /^\/creatives\/[^/]+\/precheck\/?$/ },
-];
 app.use("/api/screenos", (req, res, next) => {
-  if (screenosReference) return next();
-  const method = req.method === "HEAD" ? "GET" : req.method;
-  if (method === "OPTIONS" || SCREENOS_LIVE_ROUTES.some((route) => route.method === method && route.path.test(req.path))) return next();
+  if (screenosReference || req.method === "OPTIONS") return next();
   return res.status(404).json({ error: "Not found", code: "NOT_FOUND" });
 });
 

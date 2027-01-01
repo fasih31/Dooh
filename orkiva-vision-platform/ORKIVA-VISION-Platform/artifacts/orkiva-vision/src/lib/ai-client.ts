@@ -2,7 +2,7 @@ import { getWorkspaceRequestHeaders } from './workspace-context';
 import { rememberPlacesIn } from './place-names';
 import { apiUrl } from './api-url';
 
-/** Client for the ORKIVA AI features (brief-to-plan, creative studio, content check, screen passport, Gulf moments). */
+/** Client for the ORKIVA AI features (brief-to-plan, the Ad maker's words and readability, content check). */
 
 export type AiTrace = { feature: string; mode: 'claude' | 'rules'; model: string | null; confidence: number; reason: string; generatedAt: string };
 
@@ -30,20 +30,6 @@ export type ContentCheckResponse = {
 };
 
 export type ImagePayload = { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; data: string };
-export type FloorPrice = { suggestedCpm: number; rangeLow: number; rangeHigh: number; comparables: Array<{ id: string; name: string; location: string; cpm: number; footfall: number }>; adjustments: string[]; basis: string };
-export type SlotPackage = { id: string; label: string; hours: string; days: string; discountPercent: number; cpm: number; note: string };
-export type PassportResponse = {
-  passport: Record<string, unknown>; fieldSources: Record<string, 'owner' | 'notes' | 'ai' | 'missing'>; completeness: { percent: number; missing: string[] };
-  observations: string[]; questionsForOwner: string[]; floorPrice: FloorPrice | null; packages: SlotPackage[]; nextSteps: string; inventorySource: string; ai: AiTrace;
-};
-
-export type Condition = { signal: string; op: string; value: number | string | boolean };
-export type MomentRule = { name: string; text: string; action: 'show' | 'boost' | 'pause'; creativeName: string | null; conditions: Condition[]; cooldownMinutes: number };
-export type ConditionResult = { condition: Condition; actual: unknown; met: boolean; reason: string };
-export type SignalSnapshot = Record<string, unknown> & { observedAt: string; sources: Record<string, string> };
-export type SavedMoment = MomentRule & { id: string; createdAt: string; status: string; description: string };
-export type ParseMomentResponse = { rule: MomentRule | null; description?: string; unmatched: string[]; preview?: { fires: boolean; results: ConditionResult[] }; signals?: { snapshot: SignalSnapshot }; message?: string; ai: AiTrace };
-
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { 'content-type': 'application/json', ...getWorkspaceRequestHeaders(), ...(init?.headers as Record<string, string> | undefined) };
   if (init?.method && !['GET', 'HEAD', 'OPTIONS'].includes(init.method.toUpperCase()) && !headers['idempotency-key']) headers['idempotency-key'] = crypto.randomUUID();
@@ -62,15 +48,6 @@ export const planFromBrief = (brief: string, budgetAed?: number) => post<BriefPl
 export const draftCreativeVariants = (input: { product: string; offer?: string; tone?: string; audience?: string; languages: Array<'en' | 'ar'>; count?: number }) => post<{ variants: CreativeVariant[]; ai: AiTrace; note: string }>('/api/ai/creative/variants', input);
 export const checkLegibility = (input: { headline: string; supportingText?: string; headlineSizePercent: number; textColour: string; backgroundColour: string; screenIds?: string[] }) => post<{ results: LegibilityResult[]; message: string | null; ai: AiTrace }>('/api/ai/creative/legibility', input);
 export const checkContent = (input: { headline: string; body?: string; imageDescription?: string; advertiserCategory?: string; advertiser?: string; flightStart?: string; flightEnd?: string; screenCount?: number; image?: ImagePayload }) => post<ContentCheckResponse>('/api/ai/content-check', input);
-export const draftScreenPassport = (input: Record<string, unknown> & { photos?: ImagePayload[]; notes?: string }) => post<PassportResponse>('/api/ai/screen-passport', input);
-export const parseMoment = (text: string) => post<ParseMomentResponse>('/api/ai/triggers/parse', { text });
-export const evaluateMoment = (rule: MomentRule) => post<{ fires: boolean; results: ConditionResult[]; description: string; signals: SignalSnapshot }>('/api/ai/triggers/evaluate', { rule });
-export const listMoments = () => request<{ rules: SavedMoment[] }>('/api/ai/triggers');
-export const saveMoment = (rule: MomentRule) => post<SavedMoment>('/api/ai/triggers', { rule });
-// The API requires a JSON body on every change, so the delete sends an empty object.
-export const deleteMoment = (id: string) => request<void>(`/api/ai/triggers/${encodeURIComponent(id)}`, { method: 'DELETE', body: '{}' });
-export const getSignals = () => request<{ snapshot: SignalSnapshot; definitions: Record<string, { kind: string; label: string }> }>('/api/ai/signals');
-
 /** Reads a chosen image file, scales it so its longer side is at most 1600 px, and returns it as JPEG base64. */
 export async function fileToImagePayload(file: File, maxSide = 1600): Promise<ImagePayload> {
   const bitmap = await createImageBitmap(file);

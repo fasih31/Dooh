@@ -156,6 +156,8 @@ export function HelpPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState('');
+  const [sending, setSending] = useState(false);
+  const sendingNow = useRef(false);
   const [ticket, setTicket] = useState({ subject: prefill.subject, message: '', category: prefill.category ?? ('' as TicketCategory | '') });
   const [context, setContext] = useState<TicketContext | undefined>(prefill.context);
   const ticketBox = useRef<HTMLElement | null>(null);
@@ -173,7 +175,10 @@ export function HelpPage() {
   };
   const open = async (event: FormEvent) => {
     event.preventDefault();
-    setError(''); setSent('');
+    // One press, one ticket: a second press while the first is on its way does nothing.
+    if (sendingNow.current) return;
+    sendingNow.current = true;
+    setSending(true); setError(''); setSent('');
     try {
       const made = await openTicket(ticket.subject, ticket.message, { ...(ticket.category ? { category: ticket.category } : {}), ...(context ? { context } : {}) });
       setTicket({ subject: '', message: '', category: '' });
@@ -181,6 +186,7 @@ export function HelpPage() {
       setSent(made.id);
       await tickets.refresh();
     } catch (problem) { setError(errorText(problem, 'The ticket could not be sent')); }
+    finally { sendingNow.current = false; setSending(false); }
   };
   const mine = tickets.data ?? [];
   const active = mine.filter((row) => statusOf(row) !== 'closed');
@@ -222,7 +228,7 @@ export function HelpPage() {
           {context && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2"><ContextLine context={context} /><button type="button" className="text-[12px] font-semibold text-primary" onClick={() => setContext(undefined)}>{t('Remove')}</button></div>}
           <input aria-label={t('Subject')} className={field} value={ticket.subject} onChange={(e) => setTicket({ ...ticket, subject: e.target.value })} placeholder={t('Subject')} maxLength={120} data-testid="input-ticket-subject" />
           <textarea aria-label={t('What do you need?')} className={field} rows={4} value={ticket.message} onChange={(e) => setTicket({ ...ticket, message: e.target.value })} placeholder={t('What do you need?')} maxLength={2000} data-testid="input-ticket-message" />
-          <button className={primary} disabled={!ticket.subject.trim() || ticket.message.trim().length < 5} data-testid="button-send-ticket">{t('Send ticket')}</button>
+          <button className={primary} disabled={sending || !ticket.subject.trim() || ticket.message.trim().length < 5} data-testid="button-send-ticket">{sending ? t('Sending…') : t('Send ticket')}</button>
         </form>
         <Problem text={error} />
         {sent && <p role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2 text-[13px]">{tf('Sent. Your ticket number is {id}.', { id: sent })}</p>}

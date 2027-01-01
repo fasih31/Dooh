@@ -9,6 +9,7 @@ import { recordStore, type StoredRecord } from "./records";
 import { spaceOf } from "./spaces";
 import { canReview, isRegulatorSession } from "./approval-authority";
 import { reviewCountriesFor, regulatorCountries } from "./regulators";
+import type { Listing } from "./commerce";
 import { COUNTRIES, type Country } from "./countries";
 
 /**
@@ -29,7 +30,8 @@ export type AlertClaims = {
   severity: "emergency" | "warning" | "information";
   headline: string;
   message: string;
-  /** The same message in Arabic, if given. */
+  /** The same in Arabic. Every message sent since 2 January 2027 has both; older ones may have neither. */
+  headlineAr?: string;
   messageAr?: string;
   areas: string[];
   screens: string[];
@@ -65,19 +67,25 @@ export async function issueAlert(session: SessionClaims, input: Record<string, u
   const countries = new Set(await reviewCountriesFor(session));
   const headline = clean(input.headline, 80);
   const message = clean(input.message, 280);
-  const messageAr = clean(input.messageAr, 280) || undefined;
-  if (!headline || !message) throw new GovernanceError(422, "ALERT_FIELDS_REQUIRED", "Write a headline and a message");
+  const headlineAr = clean(input.headlineAr, 80);
+  const messageAr = clean(input.messageAr, 280);
+  if (!headline || !message || !headlineAr || !messageAr) throw new GovernanceError(422, "ALERT_FIELDS_REQUIRED", "Write the headline and the message in English and in Arabic");
+  if (!/[\u0600-\u06FF]/.test(headlineAr) || !/[\u0600-\u06FF]/.test(messageAr)) throw new GovernanceError(422, "ALERT_ARABIC", "Write the Arabic headline and message in Arabic letters");
   const severity = (["emergency", "warning", "information"] as const).find((value) => value === input.severity) ?? "emergency";
   const minutes = Math.round(Number(input.minutes));
   if (!Number.isFinite(minutes) || minutes < 1 || minutes > MAX_MINUTES) throw new GovernanceError(422, "ALERT_DURATION", "Choose between 1 minute and 24 hours");
   const wantedAreas = Array.isArray(input.areas) ? [...new Set(input.areas.map((area) => clean(area, 80)).filter(Boolean))] : [];
+  // Every screen is a choice of its own, never what happens when the areas are forgotten or failed to load.
+  if (!wantedAreas.length && input.everyScreen !== true) throw new GovernanceError(422, "ALERT_WHERE", "Choose every screen, or pick at least one area");
+  // A printed billboard can't show a message, so it is never counted among the screens that do.
+  const printed = new Set((await recordStore().list<Listing>("listing", { limit: "all" })).filter((row) => row.data.details?.format === "printed").map((row) => row.id));
   // Only screens in the countries this reviewer covers: a Saudi office never reaches a UAE screen.
-  const screens = (await governanceStore().listScreens()).filter((screen) => countries.has(screen.country) && (!wantedAreas.length || wantedAreas.includes(screen.area)));
-  if (!screens.length) throw new GovernanceError(422, "ALERT_NO_SCREENS", "No registered screens are in those areas");
+  const screens = (await governanceStore().listScreens()).filter((screen) => countries.has(screen.country) && !printed.has(screen.id) && (!wantedAreas.length || wantedAreas.includes(screen.area)));
+  if (!screens.length) throw new GovernanceError(422, "ALERT_NO_SCREENS", "No digital screens are in those areas");
   const key = signingKey();
   const now = new Date();
   const claims: AlertClaims = {
-    aid: `alr-${randomBytes(6).toString("hex")}`, kid: key.kid, kind: "alert", severity, headline, message, messageAr,
+    aid: `alr-${randomBytes(6).toString("hex")}`, kid: key.kid, kind: "alert", severity, headline, message, headlineAr, messageAr,
     areas: wantedAreas, screens: screens.map((screen) => screen.id),
     validFrom: now.toISOString(), validTo: new Date(now.getTime() + minutes * 60_000).toISOString(),
     issuedBy: { name: session.name, organization: session.organizationName }, issuedAt: now.toISOString(),

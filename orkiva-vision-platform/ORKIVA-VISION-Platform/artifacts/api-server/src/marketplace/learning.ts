@@ -233,7 +233,7 @@ export function trackRecord(screen: LearningScreen, bookings: LearningBooking[],
 export function ownerLessons(record: TrackRecord): string[] {
   const lessons: string[] = [];
   if (record.confidence === "none") {
-    lessons.push("No bookings in the last 90 days yet, so the AI uses the usual estimate for this screen.");
+    lessons.push("No bookings in the last 90 days yet, so the usual estimate is used for this screen.");
   }
   if (record.deliveryRate !== null) {
     const n = record.playedBookings;
@@ -257,7 +257,7 @@ export function ownerLessons(record: TrackRecord): string[] {
   if (record.deliveryRate !== null && record.deliveryRate < 0.8 && atLeast(record.deliveryConfidence, "medium")) {
     lessons.push("Some booked plays did not happen. Keep the player on and online during open hours.");
   }
-  if (record.confidence === "low") lessons.push("This is based on little data so far, so the AI still leans on the usual estimate.");
+  if (record.confidence === "low") lessons.push("This is based on little data so far, so the usual estimate still counts most.");
   return lessons;
 }
 
@@ -322,8 +322,8 @@ export function platformSummary(records: TrackRecord[]) {
 
   const lessons: string[] = [];
   if (!records.length) lessons.push("No screens yet, so there is nothing to learn from.");
-  else if (!enough) lessons.push("No screen has enough data yet, so the AI uses the usual estimates everywhere.");
-  else lessons.push(enough === 1 ? `1 of ${records.length} screens has enough data for the AI to use its past results.` : `${enough} of ${records.length} screens have enough data for the AI to use their past results.`);
+  else if (!enough) lessons.push("No screen has enough data yet, so the usual estimates are used everywhere.");
+  else lessons.push(enough === 1 ? `1 of ${records.length} screens has enough data to use its past results.` : `${enough} of ${records.length} screens have enough data to use their past results.`);
   if (averageDelivery !== null) lessons.push(`Screens with bookings played ${percent(Math.min(1, averageDelivery))}% of their booked plays on average.`);
   if (ratio !== null) {
     const where = counted.length === 1 ? "across 1 screen" : `across ${counted.length} screens`;
@@ -481,7 +481,7 @@ export async function learningFor(session: SessionClaims, query: Record<string, 
     if (space !== "owners" && space !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "One screen's detail is for its owner and the ORKIVA team");
   }
   const data = await learned(now);
-  const base = { space, windowDays: WINDOW_DAYS, updatedAt: new Date(data.at).toISOString(), howUsed: HOW_USED, note: "The AI suggests and explains. People decide prices, bookings and approvals." };
+  const base = { space, windowDays: WINDOW_DAYS, updatedAt: new Date(data.at).toISOString(), howUsed: HOW_USED, note: "These are suggestions. People decide prices, bookings and approvals." };
 
   if (space === "owners" || (space === "team" && screenId)) {
     const entries = [...data.screens.values()].filter(({ screen }) => (space === "team" || screen.ownerOrganizationId === session.organizationId) && (!screenId || screen.id === screenId));
@@ -489,10 +489,10 @@ export async function learningFor(session: SessionClaims, query: Record<string, 
     const screens = entries.map((entry) => ownerView(data.records.get(entry.screen.id)!, entry))
       .sort((a, b) => RANK[b.confidence] - RANK[a.confidence] || a.name.localeCompare(b.name));
     const withData = screens.filter((row) => row.confidence !== "none").length;
-    const summary = !screens.length ? "No screens yet. Add a screen and the AI starts learning from its bookings."
-      : !withData ? "None of your screens has bookings in the last 90 days yet, so the AI uses the usual estimates."
-        : withData === screens.length ? (screens.length === 1 ? "The AI has learned from your screen's bookings in the last 90 days." : `The AI has learned from bookings on all ${screens.length} of your screens in the last 90 days.`)
-          : `The AI has learned from bookings on ${withData} of your ${screens.length} screens in the last 90 days.`;
+    const summary = !screens.length ? "No screens yet. Add a screen and its bookings start to count here."
+      : !withData ? "None of your screens has bookings in the last 90 days yet, so the usual estimates are used."
+        : withData === screens.length ? (screens.length === 1 ? "These figures come from your screen's bookings in the last 90 days." : `These figures come from bookings on all ${screens.length} of your screens in the last 90 days.`)
+          : `These figures come from bookings on ${withData} of your ${screens.length} screens in the last 90 days.`;
     return { ...base, summary, screens };
   }
 
@@ -520,5 +520,5 @@ export async function learningFor(session: SessionClaims, query: Record<string, 
     const { lessons, shared: _shared, ...platform } = platformSummary(entries.map(({ screen }) => data.records.get(screen.id)!));
     return { ...base, summary: lessons[0]!, platform, lessons };
   }
-  throw new GovernanceError(403, "ROLE_FORBIDDEN", "What the AI learned is for signed-in people");
+  throw new GovernanceError(403, "ROLE_FORBIDDEN", "Sign in to see what past bookings show");
 }
