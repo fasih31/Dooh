@@ -19,6 +19,19 @@ function HumanCheckNote() {
   return <p className="mt-3 flex items-center justify-center gap-1.5 text-[14px] leading-[1.45] text-muted-foreground"><ShieldCheck size={13} aria-hidden /> {t("Protected by ORKIVA's own security check. No outside service.")}</p>;
 }
 
+/** True once the server says that it can't send email here, so a page doesn't promise a link that never comes. */
+function useEmailOff(): boolean {
+  const [emailOff, setEmailOff] = useState(false);
+  useEffect(() => {
+    let on = true;
+    fetch(apiUrl("/api/auth/options")).then((r) => (r.ok ? r.json() : null))
+      .then((options: { email?: { configured?: boolean } } | null) => { if (on) setEmailOff(options?.email?.configured === false); })
+      .catch(() => undefined);
+    return () => { on = false; };
+  }, []);
+  return emailOff;
+}
+
 const problemOf = (error: unknown) => (error instanceof Error ? error.message : "That could not be completed.");
 
 function PasswordField({ value, onChange, label = "Password", autoComplete = "new-password", hint }: { value: string; onChange: (value: string) => void; label?: string; autoComplete?: string; hint?: string }) {
@@ -75,14 +88,7 @@ export function PasswordSignup() {
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
   // A new account opens from a link we email. Without email switched on here that link never arrives,
   // so the page says so instead of taking someone's details and leaving them waiting.
-  const [emailOff, setEmailOff] = useState(false);
-  useEffect(() => {
-    let on = true;
-    fetch(apiUrl("/api/auth/options")).then((r) => (r.ok ? r.json() : null))
-      .then((options: { email?: { configured?: boolean } } | null) => { if (on) setEmailOff(options?.email?.configured === false); })
-      .catch(() => undefined);
-    return () => { on = false; };
-  }, []);
+  const emailOff = useEmailOff();
   // The human check runs in the background while the form is filled in.
   useEffect(() => { primeHumanCheck("signup"); }, []);
 
@@ -224,6 +230,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
   const [sent, setSent] = useState("");
   const [agreed, setAgreed] = useState(false);
   const copy = COPY[kind];
+  const emailOff = useEmailOff();
   const Icon = copy.icon;
 
   useEffect(() => { document.documentElement.classList.remove("dark"); }, []);
@@ -274,6 +281,11 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
                 <Link href={lh("/auth/forgot-password")} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[13px] font-semibold">{t("Reset my password")}</Link>
               </div>
             </>
+          ) : kind === "forgot" && emailOff ? (
+            <div data-testid="forgot-email-off">
+              <p className="mt-3 text-[15px] leading-6 text-foreground/80">{t("We can't send a reset link yet, because our emails aren't switched on. Send us a message from your work address, with your name and company, and we'll help you get back in.")}</p>
+              <Link href={lh("/contact")} className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-foreground px-5 text-[14px] font-semibold text-background hover:opacity-90">{t("Contact us")} <ArrowRight size={15} className="rtl-flip" /></Link>
+            </div>
           ) : sent ? (
             <div className="mt-5">
               <CheckCircle2 size={20} className="text-emerald-600" />

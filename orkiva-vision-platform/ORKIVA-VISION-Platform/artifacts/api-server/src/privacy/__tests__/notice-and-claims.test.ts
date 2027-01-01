@@ -40,6 +40,7 @@ test("the company block takes only well-formed settings, each one optional", () 
   assert.deepEqual(company, { licence: { en: "Trade licence 123456", ar: "رخصة تجارية 123456" }, vatNumber: "100123456700003", phone: "+971 4 000 0000", supportEmail: "help@example.com" });
   assert.equal(legalDetails({ COMPANY_PHONE: "call us" }).company.phone, null);
   assert.equal(supportEmail({ SUPPORT_EMAIL: "help" }), null);
+  assert.equal(legalDetails({ CONTROLLER_LEGAL_NAME: "<company-legal-name>" }).controller.legalName, null, "a template line that was never filled in is not shown");
 });
 
 test("the Privacy Notice shows the configured values or a link to ask, never a setting's name or a fixed location", () => {

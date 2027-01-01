@@ -2,12 +2,13 @@
  * Google Analytics, only where the server turns it on.
  *
  * The container writes /analytics-config.js at start (deploy/test-site/45-analytics.sh). On the
- * production website it sets window.__orkivaAnalytics, the Consent Mode defaults (everything denied)
- * and loads Google's tag. Everywhere else the file is empty, so every function here does nothing and
+ * production website it sets window.__orkivaAnalytics and the Consent Mode defaults (everything denied).
+ * Google's tag is loaded, and events are sent, only after the visitor presses Accept. Declining removes
+ * Google's cookies. Everywhere else the file is empty, so every function here does nothing and
  * no banner shows. Never send names, emails, phone numbers, company names or account ids.
  */
 
-type AnalyticsConfig = { id: string; gtm?: string };
+type AnalyticsConfig = { id: string; gtm?: string; load?: () => void };
 type Params = Record<string, unknown>;
 export type ConsentChoice = "granted" | "denied";
 
@@ -71,7 +72,7 @@ export function isSecretPage(path: string, hash: string): boolean {
  */
 export function syncPageContext(): boolean {
   const settings = config();
-  if (!settings || !window.gtag) return false;
+  if (!settings || !window.gtag || !accepted()) return false;
   const secret = isSecretPage(window.location.pathname, window.location.hash);
   (window as unknown as Record<string, unknown>)[`ga-disable-${settings.id}`] = secret;
   if (secret) return false;
@@ -88,10 +89,14 @@ export function syncPageContext(): boolean {
   return true;
 }
 
-/** Sends one event with the cleaned page address. Does nothing when analytics is off or on a secret page. */
+// The choice made on this page, for private mode where nothing can be stored.
+let choiceHere: ConsentChoice | null = null;
+const accepted = () => (choiceHere ?? storedConsent()) === "granted";
+
+/** Sends one event with the cleaned page address. Does nothing without a yes, when analytics is off, or on a secret page. */
 export function track(event: string, params: Params = {}): void {
   const settings = config();
-  if (!settings || !window.gtag || !syncPageContext()) return;
+  if (!settings || !window.gtag || !accepted() || !syncPageContext()) return;
   const clean = Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
   const withPage = { page_location: sanitizeUrl(window.location.href), ...clean };
   try {
@@ -119,14 +124,38 @@ export function storedConsent(): ConsentChoice | null {
   }
 }
 
-/** Saves the visitor's choice and tells Google's tag. Advertising storage always stays denied. */
+/** Removes the cookies Google Analytics set on this website (_ga and _ga_<stream>), on this host and its parent domains. */
+function clearAnalyticsCookies(): void {
+  const names = document.cookie.split(";").map((part) => part.split("=")[0]!.trim()).filter((name) => /^_(ga|gid|gat|gac|gcl)(_|$)/.test(name));
+  const host = window.location.hostname.split(".");
+  const domains = ["", ...host.map((_, i) => host.slice(i).join(".")).filter((domain) => domain.includes("."))];
+  for (const name of names)
+    for (const domain of domains)
+      document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=/${domain ? `; domain=${domain}` : ""}`;
+}
+
+/**
+ * Saves the visitor's choice. Accept loads Google's tag and counts this page; Decline stops it and removes
+ * its cookies. Advertising storage always stays denied.
+ */
 export function setConsent(choice: ConsentChoice): void {
+  const before = accepted();
+  choiceHere = choice;
   try {
     window.localStorage.setItem(CONSENT_STORAGE_NAME, choice);
   } catch {
     /* private mode: the choice lasts for this page only */
   }
-  window.gtag?.("consent", "update", { analytics_storage: choice });
+  const settings = config();
+  if (choice === "granted") {
+    settings?.load?.();
+    window.gtag?.("consent", "update", { analytics_storage: "granted" });
+    if (!before) trackPageView();
+    return;
+  }
+  window.gtag?.("consent", "update", { analytics_storage: "denied" });
+  if (settings) (window as unknown as Record<string, unknown>)[`ga-disable-${settings.id}`] = true;
+  clearAnalyticsCookies();
 }
 
 /** Opens the consent banner again (the footer's "Cookie settings" link). */

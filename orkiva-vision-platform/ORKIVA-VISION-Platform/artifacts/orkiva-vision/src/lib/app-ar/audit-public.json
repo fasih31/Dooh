@@ -30,5 +30,9 @@
   "That request was not found": "لم يُعثر على هذا الطلب",
   "Pick new, contacted, quoted, won or lost": "اختر: جديد أو تم التواصل أو أُرسل عرض السعر أو تم الاتفاق أو لم يتم",
   "Only the ORKIVA team edits the pricing page": "لا يعدّل صفحة الأسعار إلا فريق ORKIVA",
-  "Add the page title": "أضف عنوان الصفحة"
+  "Add the page title": "أضف عنوان الصفحة",
+  "We can't send a reset link yet, because our emails aren't switched on. Send us a message from your work address, with your name and company, and we'll help you get back in.": "لا يمكننا إرسال رابط إعادة التعيين بعد لأن بريدنا الإلكتروني غير مفعّل. أرسل إلينا رسالة من بريد عملك مع ذكر اسمك وشركتك، وسنساعدك على استعادة الدخول.",
+  "This account needs a sign-in code by email, and our emails aren't switched on yet.": "يحتاج هذا الحساب إلى رمز دخول بالبريد الإلكتروني، وبريدنا غير مفعّل بعد.",
+  "and we'll help you sign in. If you already have a code, enter it below.": "وسنساعدك على الدخول. وإذا كان لديك رمز بالفعل، فأدخله أدناه.",
+  "What applies:": "ما ينطبق:"
 }

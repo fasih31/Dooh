@@ -105,13 +105,19 @@ Templates: `.env.production.example` (the fullest list, with a note on each), `d
 | Sign-on | `ENTRA_*`, `ORKIVA_SUPER_ADMIN_GROUP_ID`, `ORKIVA_REQUIRE_SSO`, `UAEPASS_*` |
 | Payments | `PAYMENT_PROVIDER_NAME`, `PAYMENT_PROVIDER_URL`, `PAYMENT_PROVIDER_API_KEY`, `PAYMENT_PROVIDER_WEBHOOK_SECRET` |
 | E-invoices | `ORKIVA_SELLER_NAME`, `ORKIVA_SELLER_NAME_AR`, `ORKIVA_VAT_NUMBER_SA`, `ORKIVA_VAT_NUMBER_AE`, `ORKIVA_SELLER_STREET_<country>`, `ORKIVA_SELLER_CITY_<country>`, `ORKIVA_SELLER_POSTAL_CODE_<country>`, `EINVOICE_PROVIDER_NAME`, `EINVOICE_PROVIDER_URL`, `EINVOICE_PROVIDER_API_KEY` |
-| Privacy notice and deletion | `CONTROLLER_LEGAL_NAME`, `CONTROLLER_ADDRESS`, `PRIVACY_CONTACT_EMAIL`, `DATA_HOSTING_LOCATION` (each name and place also with `_AR`), `ORKIVA_ERASURE_AFTER_DAYS` |
+| Company details, privacy notice and deletion | `CONTROLLER_LEGAL_NAME`, `CONTROLLER_ADDRESS`, `COMPANY_LICENCE`, `DATA_HOSTING_LOCATION` (these four also with `_AR`), `COMPANY_VAT_NUMBER`, `COMPANY_PHONE`, `SUPPORT_EMAIL`, `PRIVACY_CONTACT_EMAIL`, `ORKIVA_ERASURE_AFTER_DAYS` |
 | AI and documents | `ORKIVA_AI_DISABLED`, `ORKIVA_AI_PROVIDER`, `ORKIVA_AI_MODEL`, `ORKIVA_OCR`, `ORKIVA_OCR_TIMEOUT_MS`, `ORKIVA_LIVE_SIGNALS`, `ORKIVA_WEATHER_URL` |
 | Revenue share | `ORKIVA_GOVERNMENT_SHARE_PERCENT` (also `_AE`, `_SA`, `_QA`) |
 | Website build | `PUBLIC_SITE_URL`, `VITE_API_ORIGIN` (empty when nginx forwards `/api`), `VITE_SITE_COUNTRY`, `VITE_DEMO_URL`, `VITE_MAP_STYLE_URL`, `VITE_EXTRA_CONNECT_ORIGINS`, `BASE_PATH` |
 | Website container (Render) | `API_UPSTREAM`, `API_HOST`, `SITE_PUBLIC`, `SITE_INDEXABLE`, `SITE_USER`, `SITE_PASSWORD`, `GA_MEASUREMENT_ID`, `GTM_CONTAINER_ID`, `ORKIVA_EDGE_SECRET` |
 
-Email notes: `SMTP_PORT` must be a whole number from 1 to 65535 (anything else falls back to 465). Port 465 uses TLS from the start; 587 and 2525 upgrade with STARTTLS. Render's free plan blocks outgoing mail on ports 25, 465 and 587, so use the mail provider's port 2525 there (Brevo, Mailgun, SendGrid and Postmark offer it). Email to reserved test addresses (`example.com`, `example.net`, `example.org`, and anything ending `.example`, `.test`, `.invalid`, `.localhost`, `.demo` or `.local`) is kept in the outbox marked "Test address, not sent" and never sent. The ORKIVA team sees the outbox and can send itself a test email from the Email card on the admin page (`GET /api/admin/email`, `POST /api/admin/email/test`).
+Email notes: `SMTP_PORT` must be a whole number from 1 to 65535 (anything else falls back to 465). Port 465 uses TLS from the start; 587 and 2525 upgrade with STARTTLS. Render's free plan blocks outgoing mail on ports 25, 465 and 587, so use the mail provider's port 2525 there (Brevo, Mailgun, SendGrid and Postmark offer it). Email to reserved test addresses (`example.com`, `example.net`, `example.org`, and anything ending `.example`, `.test`, `.invalid`, `.localhost`, `.demo` or `.local`) is kept in the outbox marked "Test address, not sent" and never sent. Unsent sign-in codes and account links are blanked after an hour, other unsent email is deleted after 7 days, and sent email 7 days after it went out (`purgeOutbox` in `src/email/mailer.ts`). While email is off, `GET /api/auth/options` answers `email.configured: false` and the sign-up, sign-in and forgot-password pages say so. The ORKIVA team sees the outbox and can send itself a test email from the Email card on the admin page (`GET /api/admin/email`, `POST /api/admin/email/test`).
+
+Google Analytics notes: the tag is loaded, and events are sent, only after a visitor presses Accept. Decline removes the `_ga` cookies. `deploy/test-site/45-analytics.sh` writes the loader and `src/lib/analytics.ts` calls it.
+
+Retention: contact form messages are deleted after 12 months, and finished support requests made from them 12 months after their last change (`src/privacy/retention.ts`, daily).
+
+Smart features: the public pages say that planning, checks and prices use fixed rules and that no outside AI service is switched on. If an outside AI provider is ever switched on (`ORKIVA_AI_PROVIDER`), change that wording on `/product/ai`, `/legal/ai-usage`, the Terms, the Privacy Notice and the government pages first.
 
 ## 7. Build and run locally
 

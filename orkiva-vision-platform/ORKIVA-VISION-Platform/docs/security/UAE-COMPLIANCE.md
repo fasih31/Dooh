@@ -1,6 +1,6 @@
 # ORKIVA VISION and UAE cyber security and data protection rules
 
-Last reviewed: December 2026. This is an engineering map, not legal advice. A UAE lawyer and a
+Last reviewed: January 2027. This is an engineering map, not legal advice. A UAE lawyer and a
 security assessor should review it before launch.
 
 ## Which rules apply
@@ -38,9 +38,9 @@ Chambers Data Protection and Privacy 2026 (UAE chapter).
 | PDPL right of access and portability | PDPL access and portability | Download my data as JSON (Settings) | `GET /api/auth/my-data` |
 | PDPL right to erasure | PDPL erasure | Delete my account: signs out everywhere and emails the person and ORKIVA admins. A Super Admin can carry it out at once; otherwise it runs by itself after 25 days (`ORKIVA_ERASURE_AFTER_DAYS`), within the 30-day promise | `POST /api/auth/privacy/delete`, `src/privacy` |
 | Consent and terms | PDPL lawful processing and consent | Sign-up and invitations need a ticked, never pre-ticked box for the Terms and Privacy Notice; the version and time are recorded and logged. Email offers are a separate, optional box, off by default, that can be turned off any time in Settings. People are asked again when the terms change. | `identities.terms_version`, `identities.marketing_emails` (migration `0010`), `POST /api/auth/privacy/accept-terms`, `POST /api/auth/privacy/marketing` |
-| Cookies and tracking | PDPL transparency | No tracking or advertising cookies; sign-in is kept in the browser tab; a cookie notice explains the rest | `/legal/cookies` |
+| Cookies and tracking | PDPL transparency | No advertising cookies; Google Analytics loads only after Accept, and Decline removes its cookies; sign-in is kept in the browser tab; a cookie notice explains the rest | `/legal/cookies` |
 | Supply chain | IA operations security | `pnpm audit` shows no known vulnerable packages (December 2026); new package versions must be a day old before install | `pnpm-workspace.yaml` |
-| Transparency | PDPL transparency | Plain Privacy Notice and a security disclosure page | `/legal/privacy`, `/legal/security-disclosure` |
+| Transparency | PDPL transparency | Plain Privacy Notice, a security disclosure page, a complaints page and one list of every policy; the company that runs the service is named from settings | `/legal/privacy`, `/legal/security-disclosure`, `/legal/complaints`, `/legal`, `src/privacy/legal-details.ts` |
 | Vulnerability reports | IA incident management, CSC incident framework | `/.well-known/security.txt` and a disclosure policy with a 3-working-day reply promise | `public/.well-known/security.txt` |
 
 ## What needs a business or legal step
@@ -55,7 +55,7 @@ Chambers Data Protection and Privacy 2026 (UAE chapter).
    customer-managed keys where sovereign data is held), and keep secrets in a key vault.
 4. **Name a Data Protection Officer** if processing is high-risk, and keep a record of processing.
 5. **Run a data protection impact assessment (DPIA)** for the AI planner and audience targeting,
-   especially briefs aimed at teenagers.
+   especially briefs about young people.
 6. **Write the incident response plan**: who decides, how to contain, and how to tell the UAE
    Data Office and affected people. Practise it once a year.
 7. **Sign data processing agreements** with the hosting, email, payment and AI providers, and
@@ -64,7 +64,13 @@ Chambers Data Protection and Privacy 2026 (UAE chapter).
    and secret scanning already run on every pull request (`.github/workflows/checks.yml`).
 9. **Have a lawyer finish** the Terms, Privacy Notice, cookie notice and advertiser and owner terms
    (the website pages are plain-language drafts), and confirm whether a free-zone (DIFC or ADGM)
-   entity changes which law applies.
+   entity changes which law applies. Three parts added in January 2027 need the same review:
+   - the **complaints** steps (`/legal/complaints` and Terms section 15): a reply within 3 working
+     days, then a review by a senior member of the team. Agree who does the review;
+   - the line on **language versions** (Terms section 16, `/legal` and the Privacy Notice): Arabic
+     applies where the law of the screen's country requires it, English otherwise;
+   - the **refund** wording (Terms section 5 and the Refund policy): everything back before the
+     start, the days not played after it.
 10. **Send the security record to a monitored log service** (SIEM) with alerts for repeated
     lock-outs and admin changes.
 11. **Agree the security contact** that `security.txt` and the disclosure page point to, and

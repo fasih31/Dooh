@@ -1,6 +1,6 @@
 # ORKIVA VISION documents
 
-Current (December 2026):
+Current (January 2027):
 
 - [Changelog](../CHANGELOG.md): what changed, by date.
 - [Technical document](TECHNICAL.md): architecture, set-up, configuration, deployment and tests.

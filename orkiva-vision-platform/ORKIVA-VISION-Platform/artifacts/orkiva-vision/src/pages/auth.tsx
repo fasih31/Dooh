@@ -24,6 +24,7 @@ import {
 import { Link, useLocation } from "wouter";
 import { useWorkspace, type PortalId } from "@/lib/workspace-context";
 import { apiUrl } from "@/lib/api-url";
+import { returnPathFor, safeReturnPath } from "@/lib/return-path";
 import { PasswordSignup, ResendConfirmation } from "@/pages/account-pages";
 import { demoAccountFor, DemoRolePicker } from "@/components/demo-role-picker";
 
@@ -59,42 +60,25 @@ function readAuthEntry() {
   if (typeof window === "undefined")
     return { demoPortal: "", returnTo: "", startTour: false };
   const params = new URLSearchParams(window.location.search);
-  const requestedReturn = params.get("returnTo") ?? "";
-  const permittedReturns = new Set([
-    "/marketplace",
-    "/send-ad",
-    "/app/advertiser",
-    "/app/agency",
-    "/app/publisher",
-    "/app/creative",
-    "/app/approvals",
-    "/app/finance",
-    "/app/operations",
-    "/app/compliance",
-    "/app/ai-control",
-    "/app/admin",
-  ]);
+  // Microsoft and UAE PASS come back without the page asked for, so it waits in this tab until then.
+  let returnTo = safeReturnPath(params.get("returnTo"));
+  try {
+    if (returnTo) window.sessionStorage.setItem(RETURN_KEY, returnTo);
+    else if (window.location.hash.startsWith("#orkiva_challenge=")) returnTo = safeReturnPath(window.sessionStorage.getItem(RETURN_KEY));
+    else window.sessionStorage.removeItem(RETURN_KEY);
+  } catch { /* private mode */ }
   return {
     demoPortal: params.get("demo") ?? "",
-    returnTo: permittedReturns.has(requestedReturn) ? requestedReturn : "",
+    returnTo,
     startTour: params.get("tour") === "1",
   };
 }
 
-function authorizedReturnPath(
-  session: { homePath: string; portal: PortalId },
-  requestedReturn: string,
-) {
-  if (requestedReturn === session.homePath) return requestedReturn;
-  if (
-    requestedReturn === "/marketplace" &&
-    ["advertiser", "agency", "admin"].includes(session.portal)
-  )
-    return requestedReturn;
-  // Brands who picked a screen while browsing go straight to booking it.
-  if (requestedReturn === "/send-ad" && ["advertiser", "agency"].includes(session.portal))
-    return requestedReturn;
-  return session.homePath;
+const RETURN_KEY = "orkiva-return-to";
+/** The page to open now, which is then forgotten. */
+function takeReturnPath(homePath: string, requested: string): string {
+  try { window.sessionStorage.removeItem(RETURN_KEY); } catch { /* private mode */ }
+  return returnPathFor(homePath, requested);
 }
 
 const portalLabels: Record<PortalId, string> = {
@@ -146,7 +130,7 @@ function UaePassButton() {
         {artwork ? (
           <img src={`/uaepass/sign-in-with-uaepass-${siteLang()}.svg`} alt={t("Sign in with UAE PASS")} className="h-8" onError={() => setArtwork(false)} />
         ) : (
-          "Sign in with UAE PASS"
+          t("Sign in with UAE PASS")
         )}
       </a>
     </div>
@@ -252,10 +236,15 @@ export function AuthPage({
     }
   };
   const [uaePassOn, setUaePassOn] = useState(false);
+  // Where email isn't switched on, a code can't arrive, so the code step says so instead of "we emailed".
+  const [emailOff, setEmailOff] = useState(false);
   useEffect(() => {
     fetch(apiUrl("/api/auth/options"))
       .then((response) => (response.ok ? response.json() : null))
-      .then((options: { uaePass?: boolean } | null) => setUaePassOn(Boolean(options?.uaePass)))
+      .then((options: { uaePass?: boolean; email?: { configured?: boolean } } | null) => {
+        setUaePassOn(Boolean(options?.uaePass));
+        setEmailOff(options?.email?.configured === false);
+      })
       .catch(() => undefined);
   }, []);
   useEffect(() => {
@@ -302,7 +291,7 @@ export function AuthPage({
       navigate(
         mode === "create-account"
           ? "/onboarding"
-          : authorizedReturnPath(session, authEntry.returnTo),
+          : takeReturnPath(session.homePath, authEntry.returnTo),
       );
     }
   }, [status, session, mode, navigate, authEntry]);
@@ -327,7 +316,7 @@ export function AuthPage({
       track("login", { method: via === "uaepass" ? "uae_pass" : challenge ? (codeMethod === "app" ? (useRecovery ? "recovery_code" : "authenticator_app") : "email_code") : "password" });
       if (authEntry.startTour)
         window.sessionStorage.setItem("orkiva-force-product-guide", "1");
-      navigate(authorizedReturnPath(next, authEntry.returnTo));
+      navigate(takeReturnPath(next.homePath, authEntry.returnTo));
     } catch (reason) {
       const failure = reason as { code?: string; challenge?: string; method?: "app" | "email" };
       if (failure?.code === "CODE_REQUIRED" && failure.challenge) {
@@ -359,7 +348,7 @@ export function AuthPage({
     try {
       const next = await login(accountEmail, referencePassword);
       track("login", { method: "demo" });
-      navigate(authorizedReturnPath(next, authEntry.returnTo));
+      navigate(takeReturnPath(next.homePath, authEntry.returnTo));
     } catch (reason) {
       setDemoError(reason instanceof Error ? reason.message : "Sign in failed");
     } finally {
@@ -431,7 +420,7 @@ export function AuthPage({
               <ArrowLeft size={14} /> {t("Back to website")}
             </Link>
             <LanguageSwitch />
-            <span className="hidden text-[12px] text-foreground/80 sm:block">
+            <span className="hidden text-[14px] text-foreground/80 sm:block">
               {mode === "sign-in" ? (
                 <>
                   {t("New to Orkiva Vision?")}{t(" ")}
@@ -493,8 +482,14 @@ export function AuthPage({
                           useRecovery
                             ? t("Enter one of the recovery codes you saved when you turned on your authenticator app. Each code works once.")
                             : t("Enter the code from your authenticator app.")
+                        ) : emailOff ? (
+                          <span data-testid="sign-in-email-off">
+                            {t("This account needs a sign-in code by email, and our emails aren't switched on yet.")}{" "}
+                            <Link href={lh("/contact")} className="font-semibold text-foreground underline">{t("Contact us")}</Link>{" "}
+                            {t("and we'll help you sign in. If you already have a code, enter it below.")}
+                          </span>
                         ) : email ? (
-                          <>{t("We emailed a 6-digit code to")} <b>{t(email)}</b>{t(". It expires in 10 minutes.")}</>
+                          <>{t("We emailed a 6-digit code to")} <b dir="ltr">{email}</b>{t(". It expires in 10 minutes.")}</>
                         ) : (
                           t("We emailed a 6-digit code to the address on your ORKIVA account. It expires in 10 minutes.")
                         )}
@@ -555,7 +550,7 @@ export function AuthPage({
                         >
                           {useRecovery ? t("Use the code from my app") : t("Use a recovery code")}
                         </button>
-                      ) : (
+                      ) : emailOff ? null : (
                         <button
                           type="button"
                           data-testid="button-resend-sign-in-code"

@@ -80,12 +80,12 @@
             "Pick a plan and press the button to book it. Nothing is booked until you send it in the next steps."
           ],
           "tips": [
-            "The AI suggests; it never books or pays for you.",
+            "ORKIVA suggests; it never books or pays for you.",
             "Prices show in the screens' currency: AED for the UAE, SAR for Saudi Arabia."
           ],
           "faqs": [
             {
-              "q": "Does the AI book or pay for me?",
+              "q": "Does the planner book or pay for me?",
               "a": "No. It suggests screens and plans with its reasons. Nothing is booked until you send it yourself."
             }
           ]
@@ -410,7 +410,7 @@
               "a": "Start each ad's name with the client's name, for example \"Acme Cola: Ramadan\", so it's easy to find in Your ads, Bills and Results."
             },
             {
-              "q": "Can AI turn a client brief into a plan?",
+              "q": "Can ORKIVA turn a client brief into a plan?",
               "a": "Yes. Type the brief in one line on Home and ORKIVA suggests screens with its reasons. Nothing is booked until you send it."
             }
           ]
@@ -495,7 +495,7 @@
       "path": "/guides/screen-owners",
       "audience": "Screen owners and building owners",
       "title": "Guide for screen owners",
-      "summary": "List your screens with their permits, set prices with AI help, accept bookings and get paid.",
+      "summary": "List your screens with their permits, set prices with suggestions, accept bookings and get paid.",
       "sections": [
         {
           "id": "start",
@@ -1638,7 +1638,7 @@
     },
     {
       "id": "ai-plan",
-      "q": "Can AI plan my campaign?",
+      "q": "Can ORKIVA plan my campaign?",
       "a": "Yes. Describe your product, audience, budget and dates in one line on your Home page. ORKIVA suggests the screens where that audience is, such as in malls, offices or family areas. You choose; nothing is booked on its own.",
       "link": "/guides/brands#plan",
       "words": [
@@ -1860,8 +1860,8 @@
     },
     {
       "id": "ai-safe",
-      "q": "Does the AI act on its own?",
-      "a": "No. The AI suggests plans, checks ads against the rules, reads permits and suggests prices. A person always books, pays, approves or changes anything.",
+      "q": "Do the suggestions act on their own?",
+      "a": "No. ORKIVA suggests plans, checks ads against the rules, reads permits and suggests prices, with fixed rules and the platform's own data. A person always books, pays, approves or changes anything.",
       "link": "/security",
       "words": [
         "ai",

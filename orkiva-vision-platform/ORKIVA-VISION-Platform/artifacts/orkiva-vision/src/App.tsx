@@ -2221,7 +2221,12 @@ function Moved({ to, children }: { to: MovedTarget; children: ReactNode }) {
   const target = keepOlderPages || status !== "authenticated" || !session
     ? null
     : typeof to === "string" ? to : to[spaceOf(session)] ?? session.homePath ?? "/";
-  useEffect(() => { if (target) navigate(target, { replace: true }); }, [target, navigate]);
+  useEffect(() => {
+    if (!target) return;
+    // Words typed for the planner (?ask=) go along to the page that plans today.
+    const ask = target === "/send-ad" ? new URLSearchParams(window.location.search).get("ask") : null;
+    navigate(ask ? `${target}?ask=${encodeURIComponent(ask)}` : target, { replace: true });
+  }, [target, navigate]);
   if (keepOlderPages || status !== "authenticated") return <>{children}</>;
   return null;
 }
@@ -2262,8 +2267,8 @@ function ProtectedArea({
   const [location, navigate] = useLocation();
   const { status, portal, session } = useWorkspace();
   useEffect(() => {
-    // Sign-in in the language the person picked, and back to this page afterwards where sign-in allows it.
-    if (status === "anonymous") navigate(`${appLang() === "ar" ? "/ar" : ""}/sign-in?returnTo=${encodeURIComponent(location)}`);
+    // Sign-in in the language the person picked, and back to this page afterwards, with its query and hash.
+    if (status === "anonymous") navigate(`${appLang() === "ar" ? "/ar" : ""}/sign-in?returnTo=${encodeURIComponent(`${location}${window.location.search}${window.location.hash}`)}`);
   }, [status, navigate, location]);
   if (status === "loading")
     return (

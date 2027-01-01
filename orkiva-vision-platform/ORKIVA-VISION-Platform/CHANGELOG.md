@@ -16,6 +16,19 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 - The demo shows who you are on every page and lets you change role, with the next step after sending, approving and paying. Its sample screens are connected and playing.
 - The sign-up page says so when email isn't switched on, instead of promising a confirmation link.
 
+**Website, policies and privacy**
+- The company that runs ORKIVA VISION can be named in the footer, the Terms, the Contact page and the Privacy Notice. A detail that isn't set is never shown as a gap to fill.
+- The government pages say what an authority could do with the platform, that ORKIVA VISION is private and not endorsed by any government body, and that ORKIVA's own team reviews ads until an authority takes part.
+- Public pages say what works today: pay by bank transfer, or by card where it's available; fees shown on the bill; planning, checks and prices by fixed rules, with no outside AI service.
+- **All policies** lists every policy in one place. There are new pages on how to complain and on accessibility, and refunds are explained the same way everywhere.
+- Old addresses of pages for products that don't exist now lead to the right page.
+- Forgot password and the sign-in code step say so when email isn't switched on.
+- After signing in, you go to the page you came for, such as a bill or the review queue from an email.
+- Google Analytics loads only after Accept. Declining removes its cookies.
+- Moving pictures on the website can be paused.
+- Emails that never go out are removed after 7 days, codes and links after an hour. Contact messages are kept for 12 months. **Download your data** includes your support requests.
+- Sample screens and sample reviewer offices have clearly made-up names.
+
 ## 25 December 2026
 
 - Sample screens are marked Sample on the home page, the marketplace, Book screens and the map, in English and Arabic. They are counted as sample screens, not as open for booking, and no longer say their permit was checked.

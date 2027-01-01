@@ -28,7 +28,8 @@ export type LegalDetails = {
 
 function setting(name: string, env: NodeJS.ProcessEnv): string | null {
   const value = env[name]?.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
-  return value ? value.slice(0, 300) : null;
+  // A line copied from the settings template and not filled in ("<company-legal-name>") counts as empty.
+  return value && !/^<.*>$/.test(value) ? value.slice(0, 300) : null;
 }
 
 function localized(name: string, env: NodeJS.ProcessEnv): Localized | null {

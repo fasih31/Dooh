@@ -23,19 +23,19 @@ const ADS = [
 
 // Each demo screen: the kind of place and the ads its pictures show.
 export const DEMO = [
-  ['Al Noor School Road', 'road', 'day', [1, 3, 4]],
-  ['Riyadh Park Atrium', 'mall', 'warm', [2, 0, 6]],
-  ['Fun City Play Zone', 'play', 'warm', [1, 4, 2]],
-  ['Boulevard Gaming Arena', 'arena', 'night', [1, 3, 6]],
-  ['KAFD Tower Lobby', 'lobby', 'cool', [3, 6, 0]],
-  ['Marina Walk', 'water', 'dusk', [0, 5, 2]],
-  ['Downtown Fashion Avenue', 'mall', 'cool', [6, 2, 5]],
-  ['Yas Mall Grand Atrium', 'mall', 'warm', [2, 1, 4]],
-  ['Corniche Road Tower', 'road', 'dusk', [3, 2, 5]],
-  ['DXB Terminal 3 Arrivals', 'airport', 'day', [3, 6, 0]],
-  ['Sahara Centre Food Court', 'food', 'warm', [5, 4, 0]],
-  ['Union Metro Concourse', 'metro', 'cool', [3, 1, 2]],
-  ['Red Sea Waterfront LED', 'water', 'day', [4, 0, 3]],
+  ['Date Palm Road', 'road', 'day', [1, 3, 4]],
+  ['Sand Rose Mall Atrium', 'mall', 'warm', [2, 0, 6]],
+  ['Little Falcons Play Zone', 'play', 'warm', [1, 4, 2]],
+  ['Starlight Games Hall', 'arena', 'night', [1, 3, 6]],
+  ['Silver Tower Lobby', 'lobby', 'cool', [3, 6, 0]],
+  ['Pearl Harbour Mall Walk', 'water', 'dusk', [0, 5, 2]],
+  ['Golden Dune Mall Avenue', 'mall', 'cool', [6, 2, 5]],
+  ['Oasis Island Mall Atrium', 'mall', 'warm', [2, 1, 4]],
+  ['Seabreeze Road Screen', 'road', 'dusk', [3, 2, 5]],
+  ['Sample Airport Arrivals Hall', 'airport', 'day', [3, 6, 0]],
+  ['Blue Lantern Mall Food Court', 'food', 'warm', [5, 4, 0]],
+  ['Sample Metro Concourse', 'metro', 'cool', [3, 1, 2]],
+  ['Coral Waterfront Screen', 'water', 'day', [4, 0, 3]],
 ];
 export const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 

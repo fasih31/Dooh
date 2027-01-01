@@ -78,14 +78,14 @@ async function addMedia() {
 async function addLearningHistory() {
   const day = 86400000;
   const today = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
-  // [screen, brand, from (days ago), to (days ago)]. Marina Walk is booked most days, KAFD hardly at all.
+  // [screen, brand, from (days ago), to (days ago)]. Pearl Harbour Mall Walk is booked most days, Silver Tower Lobby hardly at all.
   const history = [
-    ['Marina Walk', 'Oasis Juice Bar', 89, 75], ['Marina Walk', 'Falcon Fitness Club', 75, 61], ['Marina Walk', 'Oasis Juice Bar', 61, 47],
-    ['Marina Walk', 'Pearl Opticians', 47, 33], ['Marina Walk', 'Falcon Fitness Club', 33, 19], ['Marina Walk', 'Oasis Juice Bar', 19, 4],
-    ['Union Metro Concourse', 'Dune Motors', 80, 66], ['Union Metro Concourse', 'Oasis Juice Bar', 58, 44], ['Union Metro Concourse', 'Dune Motors', 40, 26], ['Union Metro Concourse', 'Cedar Books', 20, 10],
-    ['Riyadh Park Atrium', 'Najd Dates Co', 88, 74], ['Riyadh Park Atrium', 'Saffron Kitchen', 72, 58], ['Riyadh Park Atrium', 'Najd Dates Co', 56, 42], ['Riyadh Park Atrium', 'Najd Dates Co', 30, 16],
-    ['KAFD Tower Lobby', 'Cedar Books', 70, 65],
-    ['Downtown Fashion Avenue', 'Pearl Opticians', 60, 53], ['Downtown Fashion Avenue', 'Falcon Fitness Club', 35, 28],
+    ['Pearl Harbour Mall Walk', 'Oasis Juice Bar', 89, 75], ['Pearl Harbour Mall Walk', 'Falcon Fitness Club', 75, 61], ['Pearl Harbour Mall Walk', 'Oasis Juice Bar', 61, 47],
+    ['Pearl Harbour Mall Walk', 'Pearl Opticians', 47, 33], ['Pearl Harbour Mall Walk', 'Falcon Fitness Club', 33, 19], ['Pearl Harbour Mall Walk', 'Oasis Juice Bar', 19, 4],
+    ['Sample Metro Concourse', 'Dune Motors', 80, 66], ['Sample Metro Concourse', 'Oasis Juice Bar', 58, 44], ['Sample Metro Concourse', 'Dune Motors', 40, 26], ['Sample Metro Concourse', 'Cedar Books', 20, 10],
+    ['Sand Rose Mall Atrium', 'Najd Dates Co', 88, 74], ['Sand Rose Mall Atrium', 'Saffron Kitchen', 72, 58], ['Sand Rose Mall Atrium', 'Najd Dates Co', 56, 42], ['Sand Rose Mall Atrium', 'Najd Dates Co', 30, 16],
+    ['Silver Tower Lobby', 'Cedar Books', 70, 65],
+    ['Golden Dune Mall Avenue', 'Pearl Opticians', 60, 53], ['Golden Dune Mall Avenue', 'Falcon Fitness Club', 35, 28],
   ];
   const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const { rows } = await db.query(
@@ -117,19 +117,19 @@ async function addLearningHistory() {
 // Arabic for each demo screen: [name, area, address or venue]. Filled on every start, only where empty,
 // so an owner's own Arabic is never overwritten and older test sites get it too.
 const ARABIC = {
-  'Al Noor School Road': ['طريق مدارس النور', 'الملقا، الرياض', 'طريق الملك فهد قرب المدارس'],
-  'Riyadh Park Atrium': ['ردهة الرياض بارك', 'العقيق، الرياض', 'الرياض بارك مول، الطريق الدائري الشمالي'],
-  'Fun City Play Zone': ['منطقة ألعاب فن سيتي', 'الروضة، جدة', 'رد سي مول، طريق الملك عبدالعزيز'],
-  'Boulevard Gaming Arena': ['صالة ألعاب البوليفارد', 'حطين، الرياض', 'بوليفارد الرياض، طريق الأمير تركي'],
-  'KAFD Tower Lobby': ['ردهة برج المركز المالي', 'مركز الملك عبدالله المالي، الرياض', 'برج 2، طريق الملك فهد'],
-  'Marina Walk': ['ممشى المرسى', 'مرسى دبي', 'مرسى مول، شارع الشيخ زايد'],
-  'Downtown Fashion Avenue': ['جادة الأزياء وسط المدينة', 'وسط مدينة دبي', 'دبي مول، شارع المركز المالي'],
-  'Yas Mall Grand Atrium': ['الردهة الكبرى في ياس مول', 'جزيرة ياس، أبوظبي', 'ياس مول، شارع ياس الترفيهي'],
-  'Corniche Road Tower': ['برج شارع الكورنيش', 'كورنيش أبوظبي', 'شارع الكورنيش'],
-  'DXB Terminal 3 Arrivals': ['صالة الوصول في المبنى 3 بمطار دبي', 'مطار دبي', 'المبنى 3 في مطار دبي الدولي، طريق المطار'],
-  'Sahara Centre Food Court': ['ساحة المطاعم في صحارى سنتر', 'النهدة، الشارقة', 'صحارى سنتر، شارع النهدة'],
-  'Union Metro Concourse': ['ردهة محطة مترو الاتحاد', 'ديرة، دبي', 'محطة مترو الاتحاد، شارع الرقة'],
-  'Red Sea Waterfront LED': ['شاشة واجهة البحر الأحمر', 'كورنيش جدة', 'شارع الكورنيش'],
+  'Date Palm Road': ['طريق النخيل', 'الملقا، الرياض', 'طريق النخيل'],
+  'Sand Rose Mall Atrium': ['ردهة مول وردة الرمال', 'العقيق، الرياض', 'مول وردة الرمال، شارع الواحة'],
+  'Little Falcons Play Zone': ['منطقة ألعاب الصقور الصغار', 'الروضة، جدة', 'مول المرجان، شارع المرجان'],
+  'Starlight Games Hall': ['قاعة ألعاب ضوء النجوم', 'حطين، الرياض', 'مركز ضوء النجوم، شارع النجوم'],
+  'Silver Tower Lobby': ['ردهة البرج الفضي', 'العليا، الرياض', 'البرج الفضي، شارع الفضة'],
+  'Pearl Harbour Mall Walk': ['ممشى مول مرفأ اللؤلؤ', 'مرسى دبي', 'مول مرفأ اللؤلؤ، شارع اللؤلؤ'],
+  'Golden Dune Mall Avenue': ['ممشى مول الكثيب الذهبي', 'وسط مدينة دبي', 'مول الكثيب الذهبي، شارع الكثيب'],
+  'Oasis Island Mall Atrium': ['ردهة مول جزيرة الواحة', 'جزيرة ياس، أبوظبي', 'مول جزيرة الواحة، شارع الجزيرة'],
+  'Seabreeze Road Screen': ['شاشة طريق نسيم البحر', 'كورنيش أبوظبي', 'طريق نسيم البحر'],
+  'Sample Airport Arrivals Hall': ['صالة وصول في مطار نموذجي', 'القرهود، دبي', 'المطار النموذجي، طريق الطيران'],
+  'Blue Lantern Mall Food Court': ['ساحة مطاعم مول الفانوس الأزرق', 'النهدة، الشارقة', 'مول الفانوس الأزرق، شارع الفانوس'],
+  'Sample Metro Concourse': ['ردهة محطة مترو نموذجية', 'ديرة، دبي', 'محطة المترو النموذجية، شارع المحطة'],
+  'Coral Waterfront Screen': ['شاشة واجهة المرجان البحرية', 'كورنيش جدة', 'واجهة المرجان البحرية'],
 };
 async function fillArabic() {
   try {
@@ -142,6 +142,57 @@ async function fillArabic() {
     }
     if (filled) console.log('seed: Arabic names filled for', filled, 'demo screens');
   } catch (error) { console.log('seed: Arabic names skipped:', error.message); }
+}
+// Every sample screen, company and office is clearly made up. Databases seeded before January 2027 have sample
+// screens named after real places and sample reviewer offices named after real authorities: this renames them on
+// the next start. It touches only screens of the sample owner (Gulf Screens) and the two sample offices, found by
+// their .example addresses. Bookings, bills and decisions already made keep the names they were made with.
+const OLD_SCREENS = {
+  'Al Noor School Road': ['Date Palm Road', 'Riyadh Al Malqa', '', 'Date Palm Road'],
+  'Riyadh Park Atrium': ['Sand Rose Mall Atrium', 'Riyadh Al Aqiq', 'Sand Rose Mall', 'Oasis Street'],
+  'Fun City Play Zone': ['Little Falcons Play Zone', 'Jeddah Al Rawdah', 'Coral Mall', 'Coral Street'],
+  'Boulevard Gaming Arena': ['Starlight Games Hall', 'Riyadh Hittin', 'Starlight Centre', 'Starlight Street'],
+  'KAFD Tower Lobby': ['Silver Tower Lobby', 'Riyadh Al Olaya', 'Silver Tower', 'Silver Street'],
+  'Marina Walk': ['Pearl Harbour Mall Walk', 'Dubai Marina', 'Pearl Harbour Mall', 'Pearl Street'],
+  'Downtown Fashion Avenue': ['Golden Dune Mall Avenue', 'Downtown Dubai', 'Golden Dune Mall', 'Dune Street'],
+  'Yas Mall Grand Atrium': ['Oasis Island Mall Atrium', 'Abu Dhabi Yas Island', 'Oasis Island Mall', 'Island Street'],
+  'Corniche Road Tower': ['Seabreeze Road Screen', 'Abu Dhabi Corniche', '', 'Seabreeze Road'],
+  'DXB Terminal 3 Arrivals': ['Sample Airport Arrivals Hall', 'Dubai Al Garhoud', 'Sample Airport', 'Aviation Road'],
+  'Sahara Centre Food Court': ['Blue Lantern Mall Food Court', 'Sharjah Al Nahda', 'Blue Lantern Mall', 'Lantern Street'],
+  'Union Metro Concourse': ['Sample Metro Concourse', 'Dubai Deira', 'Sample Metro Station', 'Station Street'],
+  'Red Sea Waterfront LED': ['Coral Waterfront Screen', 'Jeddah Corniche', '', 'Coral Waterfront'],
+};
+const OLD_OFFICES = [
+  ['officer@dubaimunicipality.example', 'officer@authority-uae.example', 'Sample authority (UAE)'],
+  ['reviewer@gcam.example', 'reviewer@authority-ksa.example', 'Sample authority (KSA)'],
+];
+async function renameOldSamples() {
+  await db.query('begin');
+  try {
+    const owner = "(select m.organization_id from memberships m join identities i on i.id = m.identity_id where i.email = 'ops@gulfscreens.example')";
+    let screens = 0;
+    for (const [old, [name, area, building, street]] of Object.entries(OLD_SCREENS)) {
+      const [nameAr, areaAr, venueAr] = ARABIC[name];
+      const { rows } = await db.query(
+        `update governance_screens set name = $2, area = $3, name_ar = $4, area_ar = $5, venue_ar = $6 where name = $1 and owner_organization_id in ${owner} returning id`,
+        [old, name, area, nameAr, areaAr, venueAr]);
+      for (const { id } of rows)
+        await db.query("update orkiva_records set data = data || jsonb_build_object('building', $2::text, 'street', $3::text) where kind = 'listing' and id = $1", [id, building, street]);
+      screens += rows.length;
+    }
+    let offices = 0;
+    for (const [oldEmail, email, name] of OLD_OFFICES) {
+      const { rows } = await db.query('select i.id, m.organization_id as org from identities i join memberships m on m.identity_id = i.id where i.email = $1', [oldEmail]);
+      for (const { id, org } of rows) {
+        await db.query('update organizations set name = $2 where id = $1', [org, name]);
+        await db.query("update orkiva_records set data = jsonb_set(data, array['offices', $1::text, 'name'], to_jsonb($2::text)) where kind = 'setting' and id = 'regulator-countries' and data->'offices' ? $1::text", [org, name]);
+        await db.query('update identities set email = $2 where id = $1 and not exists (select 1 from identities where email = $2)', [id, email]);
+        offices++;
+      }
+    }
+    await db.query('commit');
+    if (screens || offices) console.log('seed: renamed', screens, 'sample screens and', offices, 'sample offices to made-up names');
+  } catch (error) { await db.query('rollback'); console.log('seed: old sample names kept:', error.message); }
 }
 // Workflows: one or two ready-made ones for each demo company, and a couple of past runs so the run log
 // is not empty. Runs on every start; a template a company already has is never added twice, and the runs
@@ -185,31 +236,31 @@ async function addWorkflows() {
 }
 const workflows = () => addWorkflows().catch((error) => console.log('seed: workflows skipped:', error.message));
 const history = () => addLearningHistory().catch((error) => console.log('seed: past bookings skipped:', error.message));
-if (done.rowCount) { console.log('seed: already seeded'); await fillArabic(); await history(); await addMedia(); await workflows(); await db.end(); process.exit(0); }
+if (done.rowCount) { console.log('seed: already seeded'); await renameOldSamples(); await fillArabic(); await history(); await addMedia(); await workflows(); await db.end(); process.exit(0); }
 
 await call(null, 'POST', '/api/auth/invitations/accept', { token: await link('admin@example.com', 'accept-invite'), password: PW, acceptTerms: true });
 const admin = await staff('admin@example.com');
-await call(admin, 'POST', '/api/auth/invitations', { email: 'officer@dubaimunicipality.example', name: 'Mariam Al Suwaidi', kind: 'regulator', organizationName: 'Dubai Municipality' });
-await call(null, 'POST', '/api/auth/invitations/accept', { token: await link('officer@dubaimunicipality.example', 'accept-invite'), password: PW, acceptTerms: true });
-const uae = await staff('officer@dubaimunicipality.example');
-await call(admin, 'POST', '/api/auth/invitations', { kind: 'regulator', email: 'reviewer@gcam.example', name: 'Khalid Al Harbi', organizationName: 'GCAM', countries: ['SA'] });
-await call(null, 'POST', '/api/auth/invitations/accept', { token: await link('reviewer@gcam.example', 'accept-invite'), password: PW, acceptTerms: true });
-const ksa = await staff('reviewer@gcam.example');
+await call(admin, 'POST', '/api/auth/invitations', { email: 'officer@authority-uae.example', name: 'Mariam Al Suwaidi', kind: 'regulator', organizationName: 'Sample authority (UAE)' });
+await call(null, 'POST', '/api/auth/invitations/accept', { token: await link('officer@authority-uae.example', 'accept-invite'), password: PW, acceptTerms: true });
+const uae = await staff('officer@authority-uae.example');
+await call(admin, 'POST', '/api/auth/invitations', { kind: 'regulator', email: 'reviewer@authority-ksa.example', name: 'Khalid Al Harbi', organizationName: 'Sample authority (KSA)', countries: ['SA'] });
+await call(null, 'POST', '/api/auth/invitations/accept', { token: await link('reviewer@authority-ksa.example', 'accept-invite'), password: PW, acceptTerms: true });
+const ksa = await staff('reviewer@authority-ksa.example');
 const owner = await signup('ops@gulfscreens.example', 'publisher', 'Gulf Screens', 'Omar Haddad');
 const screens = [
-  ['Al Noor School Road', 'Riyadh Al Malqa', 'Roadside', { country: 'SA', latitude: 24.80, longitude: 46.62, dailyAed: 900, dailyViews: 18000, street: 'King Fahd Road', building: '', widthM: 8, heightM: 4, resolution: '1920x960', openFrom: '06:00', openTo: '23:00', nearby: ['road'] }],
-  ['Riyadh Park Atrium', 'Riyadh Al Aqiq', 'Mall', { country: 'SA', latitude: 24.756, longitude: 46.630, dailyAed: 1200, dailyViews: 35000, building: 'Riyadh Park Mall', street: 'Northern Ring Road', widthM: 5, heightM: 3, resolution: '1920x1080', openFrom: '10:00', openTo: '23:59', nearby: ['mall', 'cinema'] }],
-  ['Fun City Play Zone', 'Jeddah Al Rawdah', 'Kids play area', { country: 'SA', latitude: 21.62, longitude: 39.15, dailyAed: 700, dailyViews: 12000, building: 'Red Sea Mall', street: 'King Abdulaziz Road', widthM: 3, heightM: 2, resolution: '1920x1080', openFrom: '10:00', openTo: '23:00', nearby: ['kids', 'mall'] }],
-  ['Boulevard Gaming Arena', 'Riyadh Hittin', 'Gaming arena', { country: 'SA', latitude: 24.77, longitude: 46.60, dailyAed: 800, dailyViews: 15000, building: 'Riyadh Boulevard', street: 'Prince Turki Road', widthM: 4, heightM: 2.5, resolution: '1920x1080', openFrom: '14:00', openTo: '23:59', nearby: ['cinema'] }],
-  ['KAFD Tower Lobby', 'Riyadh KAFD', 'Office tower', { country: 'SA', latitude: 24.76, longitude: 46.64, dailyAed: 1500, dailyViews: 9000, building: 'KAFD Tower 2', street: 'King Fahd Road', widthM: 3, heightM: 5, resolution: '1080x1920', openFrom: '07:00', openTo: '20:00', nearby: ['office'] }],
-  ['Marina Walk', 'Dubai Marina', 'Mall', { country: 'AE', dailyAed: 400, dailyViews: 22000, building: 'Marina Mall', street: 'Sheikh Zayed Road', widthM: 6, heightM: 3, resolution: '1920x1080', openFrom: '08:00', openTo: '23:00' }],
-  ['Downtown Fashion Avenue', 'Downtown Dubai', 'Mall', { country: 'AE', dailyAed: 2500, dailyViews: 60000, building: 'The Dubai Mall', street: 'Financial Centre Road', widthM: 10, heightM: 4, resolution: '3840x1536', openFrom: '10:00', openTo: '23:59' }],
-  ['Yas Mall Grand Atrium', 'Abu Dhabi Yas Island', 'Mall', { country: 'AE', latitude: 24.489, longitude: 54.608, dailyAed: 1100, dailyViews: 30000, building: 'Yas Mall', street: 'Yas Leisure Drive', widthM: 7, heightM: 4, resolution: '1920x1080', openFrom: '10:00', openTo: '23:59', nearby: ['mall', 'kids', 'cinema'] }],
-  ['Corniche Road Tower', 'Abu Dhabi Corniche', 'Roadside', { country: 'AE', latitude: 24.476, longitude: 54.336, dailyAed: 1300, dailyViews: 45000, street: 'Corniche Road', widthM: 12, heightM: 5, resolution: '2880x1200', openFrom: '06:00', openTo: '23:59', nearby: ['road'] }],
-  ['DXB Terminal 3 Arrivals', 'Dubai Airport', 'Airport', { country: 'AE', latitude: 25.248, longitude: 55.364, dailyAed: 2200, dailyViews: 55000, building: 'Dubai International Terminal 3', street: 'Airport Road', widthM: 8, heightM: 3, resolution: '3840x1440', openFrom: '00:00', openTo: '23:59', nearby: ['airport'] }],
-  ['Sahara Centre Food Court', 'Sharjah Al Nahda', 'Mall', { country: 'AE', latitude: 25.298, longitude: 55.374, dailyAed: 500, dailyViews: 16000, building: 'Sahara Centre', street: 'Al Nahda Road', widthM: 4, heightM: 2.5, resolution: '1920x1080', openFrom: '10:00', openTo: '23:00', nearby: ['mall', 'kids'] }],
-  ['Union Metro Concourse', 'Dubai Deira', 'Metro', { country: 'AE', latitude: 25.266, longitude: 55.314, dailyAed: 650, dailyViews: 40000, building: 'Union Metro Station', street: 'Al Rigga Road', widthM: 3, heightM: 2, resolution: '1080x1920', openFrom: '05:00', openTo: '23:59', nearby: ['metro'] }],
-  ['Red Sea Waterfront LED', 'Jeddah Corniche', 'Roadside', { country: 'SA', latitude: 21.54, longitude: 39.15, dailyAed: 950, dailyViews: 26000, street: 'Corniche Road', widthM: 10, heightM: 4, resolution: '2560x1024', openFrom: '06:00', openTo: '23:59', nearby: ['road'] }],
+  ['Date Palm Road', 'Riyadh Al Malqa', 'Roadside', { country: 'SA', latitude: 24.80, longitude: 46.62, dailyAed: 900, dailyViews: 18000, street: 'Date Palm Road', building: '', widthM: 8, heightM: 4, resolution: '1920x960', openFrom: '06:00', openTo: '23:00', nearby: ['road'] }],
+  ['Sand Rose Mall Atrium', 'Riyadh Al Aqiq', 'Mall', { country: 'SA', latitude: 24.756, longitude: 46.630, dailyAed: 1200, dailyViews: 35000, building: 'Sand Rose Mall', street: 'Oasis Street', widthM: 5, heightM: 3, resolution: '1920x1080', openFrom: '10:00', openTo: '23:59', nearby: ['mall', 'cinema'] }],
+  ['Little Falcons Play Zone', 'Jeddah Al Rawdah', 'Kids play area', { country: 'SA', latitude: 21.62, longitude: 39.15, dailyAed: 700, dailyViews: 12000, building: 'Coral Mall', street: 'Coral Street', widthM: 3, heightM: 2, resolution: '1920x1080', openFrom: '10:00', openTo: '23:00', nearby: ['kids', 'mall'] }],
+  ['Starlight Games Hall', 'Riyadh Hittin', 'Gaming arena', { country: 'SA', latitude: 24.77, longitude: 46.60, dailyAed: 800, dailyViews: 15000, building: 'Starlight Centre', street: 'Starlight Street', widthM: 4, heightM: 2.5, resolution: '1920x1080', openFrom: '14:00', openTo: '23:59', nearby: ['cinema'] }],
+  ['Silver Tower Lobby', 'Riyadh Al Olaya', 'Office tower', { country: 'SA', latitude: 24.695, longitude: 46.682, dailyAed: 1500, dailyViews: 9000, building: 'Silver Tower', street: 'Silver Street', widthM: 3, heightM: 5, resolution: '1080x1920', openFrom: '07:00', openTo: '20:00', nearby: ['office'] }],
+  ['Pearl Harbour Mall Walk', 'Dubai Marina', 'Mall', { country: 'AE', dailyAed: 400, dailyViews: 22000, building: 'Pearl Harbour Mall', street: 'Pearl Street', widthM: 6, heightM: 3, resolution: '1920x1080', openFrom: '08:00', openTo: '23:00' }],
+  ['Golden Dune Mall Avenue', 'Downtown Dubai', 'Mall', { country: 'AE', dailyAed: 2500, dailyViews: 60000, building: 'Golden Dune Mall', street: 'Dune Street', widthM: 10, heightM: 4, resolution: '3840x1536', openFrom: '10:00', openTo: '23:59' }],
+  ['Oasis Island Mall Atrium', 'Abu Dhabi Yas Island', 'Mall', { country: 'AE', latitude: 24.489, longitude: 54.608, dailyAed: 1100, dailyViews: 30000, building: 'Oasis Island Mall', street: 'Island Street', widthM: 7, heightM: 4, resolution: '1920x1080', openFrom: '10:00', openTo: '23:59', nearby: ['mall', 'kids', 'cinema'] }],
+  ['Seabreeze Road Screen', 'Abu Dhabi Corniche', 'Roadside', { country: 'AE', latitude: 24.476, longitude: 54.336, dailyAed: 1300, dailyViews: 45000, street: 'Seabreeze Road', widthM: 12, heightM: 5, resolution: '2880x1200', openFrom: '06:00', openTo: '23:59', nearby: ['road'] }],
+  ['Sample Airport Arrivals Hall', 'Dubai Al Garhoud', 'Airport', { country: 'AE', latitude: 25.248, longitude: 55.364, dailyAed: 2200, dailyViews: 55000, building: 'Sample Airport', street: 'Aviation Road', widthM: 8, heightM: 3, resolution: '3840x1440', openFrom: '00:00', openTo: '23:59', nearby: ['airport'] }],
+  ['Blue Lantern Mall Food Court', 'Sharjah Al Nahda', 'Mall', { country: 'AE', latitude: 25.298, longitude: 55.374, dailyAed: 500, dailyViews: 16000, building: 'Blue Lantern Mall', street: 'Lantern Street', widthM: 4, heightM: 2.5, resolution: '1920x1080', openFrom: '10:00', openTo: '23:00', nearby: ['mall', 'kids'] }],
+  ['Sample Metro Concourse', 'Dubai Deira', 'Metro', { country: 'AE', latitude: 25.266, longitude: 55.314, dailyAed: 650, dailyViews: 40000, building: 'Sample Metro Station', street: 'Station Street', widthM: 3, heightM: 2, resolution: '1080x1920', openFrom: '05:00', openTo: '23:59', nearby: ['metro'] }],
+  ['Coral Waterfront Screen', 'Jeddah Corniche', 'Roadside', { country: 'SA', latitude: 21.54, longitude: 39.15, dailyAed: 950, dailyViews: 26000, street: 'Coral Waterfront', widthM: 10, heightM: 4, resolution: '2560x1024', openFrom: '06:00', openTo: '23:59', nearby: ['road'] }],
 ];
 const ids = {};
 for (const [name, area, venue, l] of screens) {
@@ -225,16 +276,29 @@ const sara = await signup('sara@pixelquest.example', 'advertiser', 'Pixel Quest 
 // Brands send a trade licence before their first ad, and the ORKIVA team checks it. A placeholder file stands in.
 const licence = Buffer.from('%PDF-1.4\n% ORKIVA test site placeholder trade licence. Not a real document.\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n').toString('base64');
 for (const [token, legalName, number] of [[old, 'Desert Cafe LLC', 'DCL204511'], [sara, 'Pixel Quest Games FZ LLC', 'PQG880214']]) {
-  await call(token, 'PUT', '/api/market/company-check', { country: 'AE', legalName, number, authority: 'Dubai Department of Economy and Tourism', expiresOn: '2027-12-31', file: { name: 'trade-licence.pdf', mimeType: 'application/pdf', dataBase64: licence } });
+  await call(token, 'PUT', '/api/market/company-check', { country: 'AE', legalName, number, authority: 'Sample licensing office', expiresOn: '2027-12-31', file: { name: 'trade-licence.pdf', mimeType: 'application/pdf', dataBase64: licence } });
 }
 for (const row of (await call(admin, 'GET', '/api/market/company-checks')).j?.checks ?? []) {
   if (row.status === 'waiting') await call(admin, 'POST', `/api/market/company-checks/${row.organizationId}/decision`, { decision: 'verify', note: 'Test site placeholder' });
 }
-const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+// A plain violet picture at the screen's own size: a smaller one is refused as too blurred.
+const { crc32, deflateSync } = await import('node:zlib');
+function picture(width, height) {
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const size = Buffer.alloc(4); size.writeUInt32BE(data.length);
+    const sum = Buffer.alloc(4); sum.writeUInt32BE(crc32(body) >>> 0);
+    return Buffer.concat([size, body, sum]);
+  };
+  const head = Buffer.alloc(13); head.writeUInt32BE(width, 0); head.writeUInt32BE(height, 4); head.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, Buffer.from([98, 71, 245]))]);
+  const rows = deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
+  return 'data:image/png;base64,' + Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', rows), chunk('IEND', Buffer.alloc(0))]).toString('base64');
+}
 const day = 86400000;
-const sub = await call(old, 'POST', '/api/market/submissions', { title: 'Iced coffee summer', copy: 'Cool off with Desert Cafe', dataUrl: png, screens: [ids['Marina Walk']], validFrom: new Date(Date.now() + day).toISOString(), validTo: new Date(Date.now() + 8 * day).toISOString() });
+const sub = await call(old, 'POST', '/api/market/submissions', { title: 'Iced coffee summer', copy: 'Cool off with Desert Cafe. استمتع بقهوة باردة من ديزرت كافيه', dataUrl: picture(1920, 1080), screens: [ids['Pearl Harbour Mall Walk']], validFrom: new Date(Date.now() + day).toISOString(), validTo: new Date(Date.now() + 8 * day).toISOString() });
 await call(uae, 'POST', `/api/market/submissions/${sub.j.id}/decision`, { decision: 'approve', note: 'Meets the rules' });
-const sub2 = await call(old, 'POST', '/api/market/submissions', { title: 'Weekend brunch promotion', copy: 'Brunch at Desert Cafe, every Friday and Saturday', dataUrl: png, screens: [ids['Downtown Fashion Avenue']], validFrom: new Date(Date.now() + 10 * day).toISOString(), validTo: new Date(Date.now() + 13 * day).toISOString() });
+const sub2 = await call(old, 'POST', '/api/market/submissions', { title: 'Weekend brunch promotion', copy: 'Brunch at Desert Cafe, every Friday and Saturday. فطور متأخر في ديزرت كافيه كل جمعة وسبت', dataUrl: picture(3840, 1536), screens: [ids['Golden Dune Mall Avenue']], validFrom: new Date(Date.now() + 10 * day).toISOString(), validTo: new Date(Date.now() + 13 * day).toISOString() });
 console.log('brunch', sub2.s, sub2.j?.id);
 console.log('seeded', Object.keys(ids).length);
 await fillArabic();
