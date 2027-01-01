@@ -402,7 +402,7 @@ async function marketComparables(screens: ScreenRecord[], country: Country): Pro
 }
 
 export async function hourlyPricing(session: SessionClaims, input: Record<string, unknown>) {
-  if (spaceOf(session) !== "owners" && spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "AI pricing is for screen owners");
+  if (spaceOf(session) !== "owners" && spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Suggested prices are for screen owners");
   const draft: ScreenDraft = {
     category: String(input.category ?? "Retail / Indoor").slice(0, 80),
     location: String(input.location ?? "").slice(0, 80),

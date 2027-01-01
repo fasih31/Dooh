@@ -433,9 +433,6 @@ const RULE_SCHEMA = {
   },
 };
 
-type StoredRule = TriggerRuleDraft & { id: string; organizationId: string; createdBy: string; createdAt: string; status: "awaiting_publisher_approval" | "paused"; description: string };
-const savedRules = new Map<string, StoredRule[]>();
-
 router.post("/ai/triggers/parse", async (req, res, next) => {
   const session = requireRoles(req, res, CREATIVE_ROLES);
   if (!session) return;
@@ -484,36 +481,6 @@ router.post("/ai/triggers/evaluate", async (req, res, next) => {
     const signals = await currentSignals();
     return res.json({ ...evaluateRule(validated.rule, signals), description: describeRule(validated.rule), signals });
   } catch (error) { return next(error); }
-});
-
-router.get("/ai/triggers", (req, res) => {
-  const session = requireRoles(req, res, [...CREATIVE_ROLES, ...PUBLISHER_ROLES]);
-  if (!session) return;
-  return res.json({ rules: savedRules.get(session.organizationId) ?? [], persistence: "memory" });
-});
-
-router.post("/ai/triggers", (req, res) => {
-  const session = requireRoles(req, res, BUYER_ROLES);
-  if (!session) return;
-  const validated = validateRule(req.body?.rule);
-  if (!validated.ok) return res.status(400).json({ error: validated.errors.join(" "), code: "AI_TRIGGER_INVALID" });
-  const rules = savedRules.get(session.organizationId) ?? [];
-  if (rules.length >= 50) return res.status(409).json({ error: "This workspace already has 50 moment rules", code: "AI_TRIGGER_LIMIT" });
-  const stored: StoredRule = { ...validated.rule, id: `moment-${randomUUID()}`, organizationId: session.organizationId, createdBy: session.sub, createdAt: new Date().toISOString(), status: "awaiting_publisher_approval", description: describeRule(validated.rule) };
-  rules.push(stored);
-  savedRules.set(session.organizationId, rules);
-  logger.info({ event: "ai.trigger.saved", organizationId: session.organizationId, ruleId: stored.id }, "Moment rule saved");
-  return res.status(201).json(stored);
-});
-
-router.delete("/ai/triggers/:id", (req, res) => {
-  const session = requireRoles(req, res, BUYER_ROLES);
-  if (!session) return;
-  const rules = savedRules.get(session.organizationId) ?? [];
-  const remaining = rules.filter((rule) => rule.id !== req.params["id"]);
-  if (remaining.length === rules.length) return res.status(404).json({ error: "Rule not found", code: "AI_TRIGGER_NOT_FOUND" });
-  savedRules.set(session.organizationId, remaining);
-  return res.status(204).end();
 });
 
 router.get("/ai/signals", async (req, res, next) => {

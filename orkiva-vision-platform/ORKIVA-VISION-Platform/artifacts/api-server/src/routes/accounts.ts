@@ -8,7 +8,7 @@ import {
   teamOf, setAccountSuspended, setSignInPolicy, signInPolicy, type CodeChallenge,
   listAccounts, startTotpSetup, confirmTotpSetup, disableTotp, renewRecoveryCodes,
 } from "../auth/accounts";
-import { spaceOf } from "../marketplace/spaces";
+import { isCompanyOwner, spaceOf } from "../marketplace/spaces";
 import { effectiveRoleOf, isSampleIdentity, requireSession, revokeOtherSessionsFor } from "../auth/session";
 import { listSecurityEvents } from "../security/events";
 import { emailHealth } from "../email/mailer";
@@ -371,7 +371,7 @@ router.get("/security/events", async (req, res) => {
   const session = requireSession(req, res);
   if (!session) return;
   const admin = effectiveRoleOf(session.role) === "Super Admin" || session.role === "Super Admin";
-  const owner = session.role === "Organization Owner";
+  const owner = isCompanyOwner(session);
   if (!admin && !owner) return res.status(403).json({ error: "Only an administrator or the company owner can see the security record.", code: "ROLE_FORBIDDEN" });
   try {
     const limit = Number.parseInt(String(req.query["limit"] ?? "100"), 10);

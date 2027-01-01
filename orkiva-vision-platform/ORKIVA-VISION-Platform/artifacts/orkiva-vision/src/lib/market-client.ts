@@ -13,12 +13,20 @@ export type AiTrace = { feature: string; mode: 'claude' | 'rules'; model: string
 
 /** Mirrors the server: the regulator, then ORKIVA staff, then screen owners; everyone else is a brand. */
 const OWNER_ROLES = new Set(['Publisher / Media Owner', 'Venue Owner / Partner', 'Publisher Operations User', 'Publisher Administrator', 'Publisher Operations', 'Publisher Finance User']);
-export function spaceOf(session: { role: string; organizationId: string }): Space {
+type Who = { role: string; organizationId: string; perspectives?: Array<{ role: string; organizationId: string }> };
+export function spaceOf(session: Who): Space {
   if (session.role === 'Regulator') return 'government';
   if (session.organizationId.startsWith('org-orkiva')) return 'team';
   if (OWNER_ROLES.has(session.role)) return 'owners';
+  // A company owner's administration role says nothing about the company's type, so their other role there decides.
+  if (session.role === 'Organization Owner' && session.perspectives?.some((p) => p.organizationId === session.organizationId && OWNER_ROLES.has(p.role))) return 'owners';
   return 'brands';
 }
+
+/** The owner of the company the person is signed in to, whichever of their roles there is in use. */
+export const isCompanyOwner = (session: Who) => session.role === 'Organization Owner' || Boolean(session.perspectives?.some((p) => p.organizationId === session.organizationId && p.role === 'Organization Owner'));
+/** Runs a brand, agency or screen owner company: its owner or an administrator there. Mirrors the server's managesCompany. */
+export const managesCompany = (session: Who & { profile?: string }) => ['brands', 'owners'].includes(spaceOf(session)) && (isCompanyOwner(session) || session.profile === 'Owner' || session.profile === 'Administrator');
 
 function friendlyError(status: number, message?: string): string {
   if (status === 401) return 'Your session has ended. Sign in again to carry on.';
@@ -298,7 +306,7 @@ export const contactRequestToTicket = (id: string) => post<Stored<Ticket>>(`/api
 export const replyTicket = (id: string, message: string, close = false) => post<Stored<Ticket>>(`/api/market/tickets/${encodeURIComponent(id)}/reply`, { message, close });
 
 export const when = (iso: string | null) => (iso ? fmtDateTime(iso, { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }, 'en-GB') : '—');
-export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Outside AI, rules checked' : 'ORKIVA AI, on-platform');
+export const aiLabel = (ai: AiTrace) => (ai.mode === 'claude' ? 'Outside AI, rules checked' : 'Automatic suggestion');
 
 // ------------------------------------------------------------------ listings, bookings, money
 

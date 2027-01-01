@@ -65,6 +65,9 @@ export const getOverview = () => request<Overview>('/api/governance/overview');
 /** The reviewer's four counts for today, for its own countries. orkivaCountries: the office's countries ORKIVA Verification reviews. */
 export type ReviewerToday = { countries: string[]; orkivaCountries: string[]; adsWaiting: number; permitsWaiting: number; screensWithAlerts: number; playsWithoutApproval: number; since: string };
 export const getToday = () => request<ReviewerToday>('/api/governance/today');
+/** One line of the audit record, as the server lets this person read it. */
+export type ActivityEntry = { id: string; at: string; action: string; who: string; about: string | null };
+export const getActivity = () => request<{ scope: 'team' | 'country' | 'company'; actions: ActivityEntry[] }>('/api/governance/actions');
 export const getLedger = (screenId?: string) => request<{ entries: LedgerEntry[] }>(`/api/governance/ledger${screenId ? `?screenId=${encodeURIComponent(screenId)}` : ''}`);
 export const verifyLedger = () => post<ChainCheck>('/api/governance/ledger/verify', {});
 export const listCreatives = () => request<{ creatives: CreativeSummary[] }>('/api/governance/creatives');

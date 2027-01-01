@@ -63,7 +63,7 @@ export function uaeToday(now = new Date()): string {
 }
 
 export async function logAction(session: SessionClaims, action: string, subject: string, detail: Record<string, unknown>) {
-  await governanceStore().recordAction({ id: randomUUID(), actorId: session.sub, actorName: `${session.name} (${session.organizationName})`, action, subject, detail, at: new Date().toISOString() });
+  await governanceStore().recordAction({ id: randomUUID(), actorId: session.sub, actorName: `${session.name} (${session.organizationName})`, actorOrganizationId: session.organizationId || null, action, subject, detail, at: new Date().toISOString() });
 }
 
 // ------------------------------------------------------------------ screens

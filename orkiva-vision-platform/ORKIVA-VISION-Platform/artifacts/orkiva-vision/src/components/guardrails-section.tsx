@@ -398,6 +398,7 @@ export function GuardrailSwitches({ testId = 'guardrail-switches' }: { testId?: 
   const [view, setView] = useState<LayerView | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  const [saved, setSaved] = useState('');
   const load = useCallback(async () => {
     try { setView(await getGuardrails('me')); setError(''); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Could not load')); }
   }, []);
@@ -405,8 +406,8 @@ export function GuardrailSwitches({ testId = 'guardrail-switches' }: { testId?: 
   const lang = siteLang();
   const flip = async (id: string, on: boolean) => {
     if (!view) return;
-    setBusy(id); setError('');
-    try { setView(await saveMySwitches({ ...(view.switches ?? {}), [id]: on })); }
+    setBusy(id); setError(''); setSaved('');
+    try { setView(await saveMySwitches({ ...(view.switches ?? {}), [id]: on })); setSaved(id); }
     catch (problem) { setError(problem instanceof Error ? problem.message : t('Could not save')); }
     finally { setBusy(''); }
   };
@@ -420,7 +421,7 @@ export function GuardrailSwitches({ testId = 'guardrail-switches' }: { testId?: 
         const label = lang === 'ar' ? item.label.ar : item.label.en;
         return <div key={item.id} className="flex items-center justify-between gap-4 py-3">
           <span className="text-[14px]">{label}</span>
-          <Toggle on={on} disabled={busy !== ''} label={label} onChange={(next) => void flip(item.id, next)} testId={`guardrail-switch-${item.id}`} />
+          <span className="flex shrink-0 items-center gap-3">{saved === item.id && <span role="status" className="text-[13px] font-medium text-emerald-700 dark:text-emerald-300">{t('Saved')}</span>}<Toggle on={on} disabled={busy !== ''} label={label} onChange={(next) => void flip(item.id, next)} testId={`guardrail-switch-${item.id}`} /></span>
         </div>;
       })}
     </div>}

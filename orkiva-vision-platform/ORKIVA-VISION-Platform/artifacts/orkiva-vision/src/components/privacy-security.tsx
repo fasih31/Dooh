@@ -4,6 +4,7 @@ import { Download, FileCheck2, KeyRound, LockKeyhole, LogOut, Mail, Trash2 } fro
 import { AuthenticatorAppRow } from "@/components/authenticator-app";
 import { Link } from "wouter";
 import { acceptCurrentTerms, changePassword, downloadMyData, getPrivacy, setMarketingEmails, getSecurityEvents, requestDeletion, setSignInCodes, signOutOtherDevices } from "@/lib/account-client";
+import { isCompanyOwner } from "@/lib/market-client";
 import { useWorkspace } from "@/lib/workspace-context";
 import { t, tf } from "@/lib/site-lang";
 import { fmtDate, fmtDateTime } from "@/lib/dates";
@@ -228,7 +229,7 @@ const EVENT_WORDS: Record<string, string> = {
 /** The sign-in and security record, for ORKIVA administrators and company owners. */
 export function SecurityRecord() {
   const { session } = useWorkspace();
-  const allowed = session?.role === "Super Admin" || session?.role === "Organization Owner";
+  const allowed = Boolean(session && (session.role === "Super Admin" || isCompanyOwner(session)));
   const record = useQuery({ queryKey: ["security-events"], queryFn: getSecurityEvents, enabled: allowed, retry: false });
   if (!allowed) return null;
   const events = record.data?.events ?? [];
@@ -243,7 +244,7 @@ export function SecurityRecord() {
         <ul className="mt-4 divide-y divide-border">
           {events.map((event) => (
             <li key={event.id} className="flex items-center justify-between gap-4 py-2.5 text-[13px]">
-              <span>{t(EVENT_WORDS[event.event]) ?? event.event.replace(/^[a-z]+\./, "").replace(/[._]/g, " ")}</span>
+              <span>{t(EVENT_WORDS[event.event] ?? "A change was saved")}</span>
               <time className="shrink-0 text-muted-foreground" dateTime={event.at}>{fmtDateTime(event.at, { dateStyle: "medium", timeStyle: "short" }, "en-GB")}</time>
             </li>
           ))}

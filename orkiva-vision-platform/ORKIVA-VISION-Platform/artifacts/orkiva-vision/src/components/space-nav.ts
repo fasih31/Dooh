@@ -1,6 +1,6 @@
 import {
-  Activity, BarChart3, Bot, Building2, CircleDollarSign, ClipboardCheck, Compass, Gauge, Headphones, HeartPulse, Home, Inbox,
-  Map, Monitor, Palette, Printer, Radio, Send, Settings2, ShieldCheck, Siren, Tags, Target, TrendingUp, Users, Wallet, Workflow, Zap,
+  Activity, BarChart3, Bot, Building2, CircleDollarSign, ClipboardCheck, Compass, Gauge, Headphones, HeartPulse, History, Home,
+  Map, Monitor, Palette, Printer, Radio, Send, Settings2, Siren, Tags, Target, TrendingUp, Users, Wallet, Workflow,
 } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
 import type { Space } from '@/lib/market-client';
@@ -24,6 +24,8 @@ export type SpaceNavItem = {
   allowed?: PortalId[];
   /** Roles needed on top of the portal, when the page has a role guard. */
   roles?: string[];
+  /** Only for people who run their company: its owner and administrators. The page's server route checks the same. */
+  managers?: boolean;
   /** Shown under "More" so the main menu keeps only the few things the role does every day. */
   more?: boolean;
 };
@@ -51,7 +53,8 @@ const verificationNavigation: SpaceNavItem[] = [
 ];
 
 const HOME = '__home__';
-const buyers: PortalId[] = ['advertiser', 'agency', 'admin'];
+/** The company's own record of what happened. */
+const ACTIVITY: SpaceNavItem = { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity, managers: true, more: true };
 
 export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
   brands: [
@@ -61,9 +64,9 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/results', label: 'Results', labelAr: 'النتائج', icon: TrendingUp },
     { href: '/billing', label: 'Bills', labelAr: 'الفواتير', icon: CircleDollarSign },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
-    { href: '/studio', label: 'Ad studio', labelAr: 'استوديو الإعلانات', icon: Palette, allowed: ['advertiser', 'agency', 'publisher', 'creative', 'approver', 'compliance', 'admin'], more: true },
-    { href: '/moments', label: 'Moments', labelAr: 'اللحظات', icon: Zap, allowed: ['advertiser', 'agency', 'publisher', 'ai-admin', 'admin'], more: true },
+    { href: '/studio', label: 'Ad maker', labelAr: 'صانع الإعلانات', icon: Palette, more: true },
     { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['advertiser', 'agency', 'workspace-admin'], more: true },
+    ACTIVITY,
     { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true },
   ],
   owners: [
@@ -74,10 +77,11 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     // The brands that booked your screens: dashboard, list and a page per customer.
     { href: '/customers', label: 'Customers', labelAr: 'العملاء', icon: Users },
     { href: '/print-jobs', label: 'Print jobs', labelAr: 'أعمال الطباعة', shortAr: 'الطباعة', icon: Printer, more: true },
-    { href: '/pricing-ai', label: 'AI pricing', labelAr: 'التسعير الذكي', icon: Tags, more: true },
+    { href: '/pricing-ai', label: 'Suggested prices', labelAr: 'أسعار مقترحة', icon: Tags, more: true },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
-    { href: '/app/regulator', label: 'Permits and player', labelAr: 'التصاريح والمشغل', icon: ShieldCheck, allowed: ['compliance', 'publisher', 'operations', 'admin'], more: true },
+    { href: '/app/regulator', label: 'Play record', labelAr: 'سجل العرض', icon: History, allowed: ['compliance', 'publisher', 'operations', 'admin'], more: true },
     { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['publisher', 'workspace-admin'], more: true },
+    ACTIVITY,
     { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true },
   ],
   government: [
@@ -85,6 +89,7 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/approvals-queue', label: 'Ads to approve', labelAr: 'إعلانات بانتظار الموافقة', short: 'Approve', shortAr: 'للموافقة', icon: ClipboardCheck },
     { href: '/emergency', label: 'Emergency messages', labelAr: 'رسائل الطوارئ', short: 'Alerts', shortAr: 'الطوارئ', icon: Siren },
     { href: '/area-reports', label: 'Reports', labelAr: 'التقارير', icon: BarChart3 },
+    { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity, more: true },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
   ],
   team: [
@@ -98,7 +103,7 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/admin/customers', label: 'Customers', labelAr: 'العملاء', short: 'Clients', icon: Building2 },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
     { href: '/listings', label: 'Listings', labelAr: 'القوائم', icon: Compass, more: true },
-    { href: '/app/ai-control', label: 'AI settings', labelAr: 'إعدادات الذكاء', icon: Bot, allowed: ['ai-admin', 'admin'], more: true },
+    { href: '/admin/ai-guardrails', label: 'AI guardrails', labelAr: 'ضوابط الذكاء الاصطناعي', icon: Bot, more: true },
     { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity, more: true },
     { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true },
   ],
@@ -109,12 +114,12 @@ export const sharedNavigation: SpaceNavItem[] = [
   { href: '/settings', label: 'Settings', labelAr: 'الإعدادات', icon: Settings2, more: true },
 ];
 
-export function navigationFor(space: Space, portal: PortalId, role: string, homePath: string, mode: ApprovalMode = currentApprovalMode()): SpaceNavItem[] {
+export function navigationFor(space: Space, portal: PortalId, role: string, homePath: string, mode: ApprovalMode = currentApprovalMode(), manager = false): SpaceNavItem[] {
   const extra = space === 'team' && mode === 'orkiva' ? verificationNavigation : [];
   // While ORKIVA Verification is on, a government office has no queue, live view or emergency messages to open.
   const own = space === 'government' && mode === 'orkiva' ? [] : spaceNavigation[space];
   return [...own.slice(0, 1), ...extra, ...own.slice(1), ...sharedNavigation]
-    .filter((item) => (!item.allowed || item.allowed.includes(portal)) && (!item.roles || item.roles.includes(role)))
+    .filter((item) => (!item.allowed || item.allowed.includes(portal)) && (!item.roles || item.roles.includes(role)) && (!item.managers || manager))
     .map((item) => (item.href === HOME ? { ...item, href: homePath } : item))
     .filter((item, index, items) => items.findIndex((other) => other.href === item.href) === index);
 }

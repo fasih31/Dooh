@@ -15,7 +15,6 @@ import {
   listScreensFor,
   pullApprovalAsReviewer,
   registerScreen,
-  reviewScope,
   reviewPermit,
   updatePermit,
   uploadCreative,
@@ -23,9 +22,8 @@ import {
 } from "../governance/service";
 import { permitFileFor, permitsToCheck, readPermitDetails } from "../governance/permits";
 import { replacePlayerKey } from "../governance/player-key";
+import { activityFor } from "../governance/activity";
 import { canReview, refuseDisabledReviewer } from "../marketplace/approval-authority";
-import { recordStore } from "../marketplace/records";
-import { countryOr } from "../marketplace/countries";
 import { reviewerToday } from "../marketplace/reviewer-today";
 
 /** Regulator console and screen-owner registration: /api/governance/... */
@@ -236,39 +234,14 @@ router.post("/governance/ledger/verify", async (req, res) => {
   }
 });
 
+/**
+ * What happened, from the audit record. Who sees what is decided in governance/activity.ts: the ORKIVA
+ * team sees everything, a government office its own countries, a company's managers their own company.
+ */
 router.get("/governance/actions", async (req, res) => {
   const session = requireSession(req, res);
   if (!session) return;
-  const regulator = isRegulator(session.role);
-  if (!canSeeAllScreens(session) && !regulator) return res.status(403).json({ error: "Only the regulator and ORKIVA staff can see this", code: "ROLE_FORBIDDEN" });
-  try {
-    if (!regulator) return res.json({ actions: await governanceStore().listActions(200) });
-    return res.json({ actions: await actionsForOffice(session) });
-  } catch (error) {
-    return fail(res, error);
-  }
+  try { res.json(await activityFor(session)); } catch (error) { fail(res, error); }
 });
-
-/**
- * The audit record a government office may read: actions on screens in its countries, on approvals
- * for those screens, on ads and emergency messages for its countries, and its own people's actions.
- */
-async function actionsForOffice(session: SessionClaims) {
-  const store = governanceStore();
-  const scope = await reviewScope(session);
-  const countries = scope === "all" ? null : new Set(scope);
-  const screens = (await visibleScreenIds(session)) ?? new Set<string>();
-  const subjects = new Set<string>(screens);
-  for (const approval of await store.listApprovals())
-    if (approval.claims.screens.some((id) => screens.has(id))) subjects.add(approval.tid);
-  for (const row of await recordStore().list<{ country?: unknown }>("submission", { limit: "all" }))
-    if (!countries || countries.has(countryOr(row.data.country))) subjects.add(row.id);
-  for (const row of await recordStore().list<{ claims?: { screens?: string[] } }>("alert", { limit: 500 }))
-    if ((row.data.claims?.screens ?? []).some((id) => screens.has(id))) subjects.add(row.id);
-  const ownSuffix = `(${session.organizationName})`;
-  return (await store.listActions(2_000))
-    .filter((action) => subjects.has(action.subject) || action.actorName.endsWith(ownSuffix))
-    .slice(0, 200);
-}
 
 export default router;
