@@ -9,7 +9,7 @@ import { spaceOf } from "../spaces";
 import { setListing } from "../commerce";
 import { decideSubmission, listSubmissions, submitAd } from "../submissions";
 import { alertsForScreen, endAlert, issueAlert, verifyAlert } from "../alerts";
-import { brandResults, governmentReport, healthReasons, hourlyPrices, screenHealth } from "../insights";
+import { brandResults, governmentReport, healthReasons, hourlyPrices, hourlyPricing, screenHealth } from "../insights";
 import { askOrkiva, askSupport, listTickets, looksLikeBrief, matchActions, openTicket, replyTicket, searchHelp } from "../assistant";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
@@ -57,6 +57,8 @@ test("a brand sends an ad, the regulator approves it, and it plays only then", a
   assert.equal(sent.status, "waiting");
   assert.equal(sent.data.check.ai.mode, "rules");
   assert.equal((await listSubmissions(brand)).length, 1);
+  const [forReviewer] = await listSubmissions(regulator);
+  assert.deepEqual((forReviewer!.data as { places?: Array<{ name: string; area: string; venue: string }> }).places?.map((p) => [p.name, p.area, p.venue]), [[s.name, "Dubai Marina", "Mall"]], "the reviewer sees where it would show");
   assert.equal((await listSubmissions(otherBrand)).length, 0, "another brand can't see it");
   await assert.rejects(listSubmissions(owner), GovernanceError);
   await assert.rejects(decideSubmission(brand, sent.id, { decision: "approve" }), GovernanceError);
@@ -203,4 +205,41 @@ test("two regulators deciding the same ad at once give one decision", async () =
   ]);
   assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
   assert.equal((await governanceStore().listApprovals()).length, 1 - results.findIndex((r) => r.status === "fulfilled"));
+});
+
+test("a screen is priced in its own country, wherever most of the owner's screens are", async () => {
+  await screen("Dubai Marina");
+  await screen("Downtown Dubai");
+  const made = [];
+  for (const area of ["Jeddah Corniche", "Riyadh Olaya"]) {
+    const one = await registerScreen(owner, { name: `Screen ${area}`, area, venue: "Mall", country: "SA", permitRef: "SA-1", permitExpiresOn: inDays(200).slice(0, 10) }, false);
+    await setListing(owner, one.screen.id, { dailyAed: 900, slots: 6, country: "SA", latitude: 21.54, longitude: 39.15 });
+    made.push(one.screen);
+  }
+  const ask = { category: "Mall", location: "Jeddah Corniche", footfall: 20_000 };
+  const jeddah = await hourlyPricing(owner, { ...ask, screenId: made[0]!.id });
+  assert.equal(jeddah.currency, "SAR");
+  assert.deepEqual(jeddah.weekendDays, [5, 6], "the Saudi weekend is Friday and Saturday");
+  assert.match(jeddah.explanation, /Friday and Saturday/);
+  assert.ok(!jeddah.floor.adjustments.join(" ").includes("AED"));
+  assert.ok(jeddah.floor.suggestedCpm > 0);
+  // A screen that isn't listed yet follows the country the owner picks.
+  assert.equal((await hourlyPricing(owner, { ...ask, country: "SA" })).currency, "SAR");
+  assert.equal((await hourlyPricing(owner, { ...ask, location: "Dubai Marina", country: "AE" })).currency, "AED");
+});
+
+test("with too few similar screens to compare with, the suggestion starts from the owner's own price", async () => {
+  const one = async (name: string, venue: string, dailyAed: number) => {
+    const made = await registerScreen(owner, { name, area: "Jeddah Corniche", venue, country: "SA", permitRef: "SA-1", permitExpiresOn: inDays(200).slice(0, 10) }, false);
+    await setListing(owner, made.screen.id, { dailyAed, slots: 4, country: "SA", latitude: 21.54, longitude: 39.15, dailyViews: 20_000 });
+    return made.screen;
+  };
+  const road = await one("Road screen", "Roadside", 1000);
+  await one("Office lobby", "Office tower", 5000);
+  const ask = { category: "Outdoor / Roadside", location: "Jeddah Corniche", footfall: 20_000 };
+  const priced = await hourlyPricing(owner, { ...ask, screenId: road.id });
+  assert.equal(priced.floor.basis, "own price");
+  assert.equal(priced.floor.suggestedCpm, 200, "SAR 1,000 a day for a quarter of 20,000 views");
+  const fresh = await hourlyPricing(owner, { ...ask, country: "SA" });
+  assert.deepEqual([fresh.floor.basis, fresh.floor.suggestedCpm], ["none", 0]);
 });

@@ -124,7 +124,7 @@ async function cancelOrRefund({ session, say }: Asked): Promise<DataAnswer> {
   const due = invoices.filter((row) => row.status === "due").length, paid = invoices.filter((row) => row.status === "paid").length;
   const mine = say(due || paid ? `You have ${due} unpaid and ${paid} paid ${due + paid === 1 ? "booking" : "bookings"}.` : "You have no bookings with a bill right now.", due || paid ? `لديك حجوزات غير مدفوعة: ${due}، ومدفوعة: ${paid}.` : "لا توجد لديك حجوزات بفاتورة حالياً.");
   return plain(`${mine}${list([
-    say("Not paid yet: press Cancel the ad in Bills. It costs nothing.", "لم تُدفع بعد: اضغط إلغاء الإعلان في الفواتير. لا يكلفك ذلك شيئاً."),
+    say("Not paid yet: open the ad in Your ads and press Cancel this ad. It costs nothing.", "لم تُدفع بعد: افتح الإعلان في إعلاناتك واضغط «ألغِ هذا الإعلان». لا يكلفك ذلك شيئاً."),
     say("Paid and not started: ask for a refund in Bills and get everything back.", "مدفوعة ولم تبدأ: اطلب الاسترداد من الفواتير وتستعيد المبلغ كاملاً."),
     say("Already playing: you get back the whole days that are left.", "تُعرض الآن: تستعيد قيمة الأيام الكاملة المتبقية."),
   ])}\n${say("The ORKIVA team checks each refund and sends the money back the way you paid.", "يراجع فريق ORKIVA كل طلب استرداد ويعيد المبلغ بالطريقة التي دفعت بها.")}`, "billing");

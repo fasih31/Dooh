@@ -39,7 +39,7 @@ export type FloorPriceSuggestion = {
   rangeHigh: number;
   comparables: Array<{ id: string; name: string; location: string; cpm: number; footfall: number }>;
   adjustments: string[];
-  basis: "same area and type" | "same type" | "whole network" | "none";
+  basis: "same area and type" | "same type" | "whole network" | "own price" | "none";
 };
 
 /**

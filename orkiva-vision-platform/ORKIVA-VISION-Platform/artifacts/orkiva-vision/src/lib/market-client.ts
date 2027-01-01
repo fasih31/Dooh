@@ -61,6 +61,8 @@ export type SavedMoment = { action: 'show' | 'pause' | 'boost'; description: str
 export type TargetAge = { min: number | null; max: number | null };
 export type Submission = {
   title: string; creativeId: string; mime: string; sha256: string; screens: string[]; validFrom: string; validTo: string;
+  /** Where it would show, for reviewers and the team: the first ten screens. */
+  places?: Array<{ id: string; name: string; area: string; venue: string } & PlaceArabic>;
   dailyHours?: { start: string; end: string }; copy: string;
   moment?: SavedMoment;
   /** The ad permit's number, when the brand gave one. */
@@ -243,13 +245,13 @@ export const screenHealth = () => request<Health>('/api/market/health');
 
 export type HourPrice = { hour: number; busy: number; cpm: number; band: 'peak' | 'normal' | 'quiet' };
 export type Pricing = {
-  country?: string; currency?: string;
+  country?: string; currency?: string; weekendDays?: number[];
   venueType: string; floor: { suggestedCpm: number; rangeLow: number; rangeHigh: number; adjustments: string[]; basis: string; comparables: Array<{ id: string; name: string; location: string; cpm: number; footfall: number }> };
   weekday: HourPrice[]; weekend: HourPrice[]; adjustPercent: { peak: number; normal: number; quiet: number }; explanation: string; note: string; ai: AiTrace;
   /** With a screenId: what the screen's bookings say about its daily price. A suggestion only. */
   priceHint?: PriceHint | null;
 };
-export const hourlyPricing = (input: { category: string; location: string; footfall: number; resolution?: string; screenId?: string }) => post<Pricing>('/api/market/pricing', input);
+export const hourlyPricing = (input: { category: string; location: string; footfall: number; resolution?: string; screenId?: string; country?: string }) => post<Pricing>('/api/market/pricing', input);
 
 // ------------------------------------------------------------------ what the AI learned from bookings and plays
 

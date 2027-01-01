@@ -490,7 +490,7 @@ export async function learningFor(session: SessionClaims, query: Record<string, 
       .sort((a, b) => RANK[b.confidence] - RANK[a.confidence] || a.name.localeCompare(b.name));
     const withData = screens.filter((row) => row.confidence !== "none").length;
     const summary = !screens.length ? "No screens yet. Add a screen and its bookings start to count here."
-      : !withData ? "None of your screens has bookings in the last 90 days yet, so the usual estimates are used."
+      : !withData ? "None of your screens has a finished booking day in the last 90 days yet, so the usual estimates are used."
         : withData === screens.length ? (screens.length === 1 ? "These figures come from your screen's bookings in the last 90 days." : `These figures come from bookings on all ${screens.length} of your screens in the last 90 days.`)
           : `These figures come from bookings on ${withData} of your ${screens.length} screens in the last 90 days.`;
     return { ...base, summary, screens };

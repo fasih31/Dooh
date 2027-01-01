@@ -5,8 +5,6 @@
   "{min} and over": "{min} فأكثر",
   "What, who for, and your budget.": "ماذا تعلن، ولمن، وما ميزانيتك.",
   "The planner could not run": "تعذّر تشغيل المخطِّط",
-  "Ask the AI planner": "اسأل مخطِّط الذكاء الاصطناعي",
-  "Say what it is, who it's for and your budget. AI picks the screens.": "اذكر ما تعلن عنه، ولمن، وميزانيتك. يختار الذكاء الاصطناعي الشاشات.",
   "What you're advertising": "ما الذي تعلن عنه",
   "Country": "الدولة",
   "Country: work it out from my words": "الدولة: استنتجها من كلامي",
@@ -34,7 +32,6 @@
   "Add the file, a name and at least one screen.": "أضف الملف واسمًا وشاشة واحدة على الأقل.",
   "The ad could not be sent": "تعذّر إرسال الإعلان",
   "The picture could not be resized": "تعذّر تغيير مقاس الصورة",
-  "Pick at least one screen, or use an AI plan.": "اختر شاشة واحدة على الأقل، أو استخدم خطة الذكاء الاصطناعي.",
   "Set the dates.": "حدّد التواريخ.",
   "Printed billboards need a picture, not a video.": "اللوحات المطبوعة تحتاج صورة، لا فيديو.",
   "Add the ad file and a name.": "أضف ملف الإعلان واسمًا.",
@@ -350,5 +347,12 @@
   "I have a new mobile game for teens aged 12 to 17 in Saudi Arabia. Budget 20,000 SAR for 2 weeks, starting next Sunday.": "لدي لعبة جديدة على الجوال للمراهقين من 12 إلى 17 عامًا في السعودية. الميزانية 20,000 SAR لمدة أسبوعين، تبدأ الأحد القادم.",
   "Still open": "مفتوحة",
   "About {n} people a day (estimate)": "نحو {n} شخص يوميًا (تقدير)",
-  "1 screen in {country} looked at": "تمت دراسة شاشة واحدة في {country}"
+  "1 screen in {country} looked at": "تمت دراسة شاشة واحدة في {country}",
+  "Plan it for me": "خطّط لي",
+  "Say what it is, who it's for and your budget. We suggest the screens.": "اذكر ما تعلن عنه، ولمن، وميزانيتك. ونقترح عليك الشاشات.",
+  "Pick at least one screen, or use a plan.": "اختر شاشة واحدة على الأقل، أو استخدم خطة.",
+  "Sunday to Thursday": "من الأحد إلى الخميس",
+  "Friday and Saturday": "الجمعة والسبت",
+  "1 play this week · seen {date}": "مرة عرض واحدة هذا الأسبوع · آخر ظهور {date}",
+  "Where it shows:": "أين يُعرض:"
 }

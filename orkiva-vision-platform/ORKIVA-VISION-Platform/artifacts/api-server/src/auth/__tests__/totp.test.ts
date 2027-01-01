@@ -106,17 +106,26 @@ test("the app's key is sealed with AES-256-GCM, tied to its account, and needs O
   assert.notEqual(seal(Buffer.from("secret-bytes"), "totp:usr-1"), sealed, "a fresh nonce each time");
   assert.equal(open(sealed, "totp:usr-1").toString(), "secret-bytes");
   assert.throws(() => open(sealed, "totp:usr-2"), "copied to another account, it doesn't open");
-  const realEnv = process.env["NODE_ENV"];
+  const realEnv = process.env["NODE_ENV"], realDemo = process.env["ORKIVA_REFERENCE_BUILD"];
   try {
     process.env["NODE_ENV"] = "production";
     delete process.env["ORKIVA_TOTP_KEY"];
+    delete process.env["ORKIVA_REFERENCE_BUILD"];
     assert.equal(secretBoxReady(), false, "no derived key on the live site");
+    process.env["ORKIVA_REFERENCE_BUILD"] = "false";
+    assert.equal(secretBoxReady(), false, "switched off is not the demo");
+    process.env["ORKIVA_REFERENCE_BUILD"] = "true";
+    assert.equal(secretBoxReady(), true, "the demo keeps nothing, so it works without setup");
+    delete process.env["ORKIVA_REFERENCE_BUILD"];
     process.env["ORKIVA_TOTP_KEY"] = Buffer.alloc(16, 7).toString("base64");
     assert.equal(secretBoxReady(), false, "a key that isn't 32 bytes is refused");
     process.env["ORKIVA_TOTP_KEY"] = Buffer.alloc(32, 7).toString("base64");
     assert.equal(secretBoxReady(), true);
     assert.equal(open(seal(Buffer.from("x"), "o"), "o").toString(), "x");
-  } finally { process.env["NODE_ENV"] = realEnv; delete process.env["ORKIVA_TOTP_KEY"]; }
+  } finally {
+    process.env["NODE_ENV"] = realEnv; delete process.env["ORKIVA_TOTP_KEY"];
+    if (realDemo === undefined) delete process.env["ORKIVA_REFERENCE_BUILD"]; else process.env["ORKIVA_REFERENCE_BUILD"] = realDemo;
+  }
 });
 
 test("turning the app on needs the password and a current code, and gives ten recovery codes once", async () => {

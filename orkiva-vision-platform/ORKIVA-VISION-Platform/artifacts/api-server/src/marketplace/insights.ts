@@ -467,27 +467,43 @@ export async function hourlyPricing(session: SessionClaims, input: Record<string
   const screens = await governanceStore().listScreens();
   const own = screens.filter((screen) => screen.ownerOrganizationId === session.organizationId);
   const mostOwn = own.length ? [...own.reduce((m, sc) => m.set(sc.country, (m.get(sc.country) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1])[0]![0] : "AE";
-  const country: Country = typeof input.country === "string" && input.country in COUNTRIES ? input.country as Country : countryOr(mostOwn);
-  const currency = COUNTRIES[country].currency;
+  let country: Country = typeof input.country === "string" && input.country in COUNTRIES ? input.country as Country : countryOr(mostOwn);
   // Pricing one of the owner's own screens: how often it was booked lately nudges the floor, and a price hint comes back.
   let demand: DemandSignal | undefined;
   let hint: PriceHint | null = null;
+  let ownCpm = 0;
   if (input.screenId !== undefined && input.screenId !== null && input.screenId !== "") {
     if (typeof input.screenId !== "string" || !/^[\w-]{1,40}$/.test(input.screenId)) throw new GovernanceError(422, "SCREEN_INVALID", "That screen id is not valid. Pick a screen from the list.");
     const screen = screens.find((row) => row.id === input.screenId);
     if (!screen || (spaceOf(session) === "owners" && screen.ownerOrganizationId !== session.organizationId)) throw new GovernanceError(404, "SCREEN_NOT_FOUND", "That screen is not one of yours");
+    const listing = (await recordStore().get<Listing>("listing", screen.id))?.data;
+    // A screen is priced in its own country: that country's money, weekend and comparable screens.
+    country = countryOr(listing?.country ?? screen.country);
+    if (listing) {
+      const reach = await reachFor(screen, listing.audience, detailsOf(listing).openHours, new Date());
+      ownCpm = listing.audience?.cpmAed ?? cpmOf(listing.dailyAed, reach.dailyViews / Math.max(1, listing.slots)) ?? 0;
+    }
     const record = (await trackRecords()).get(screen.id);
     if (record && record.bookedShare !== null) {
       demand = { bookedShare: record.bookedShare, confidence: record.confidence, days: record.days, bookings: record.bookings };
-      const listing = (await recordStore().get<Listing>("listing", screen.id))?.data;
-      hint = priceHint(record, listing?.dailyAed ?? null, COUNTRIES[countryOr(listing?.country ?? screen.country)].currency);
+      hint = priceHint(record, listing?.dailyAed ?? null, COUNTRIES[country].currency);
     }
   }
+  const currency = COUNTRIES[country].currency;
   const listed = await marketComparables(screens, country);
   // Without a database the demo's reference set is compared with too; the listed screens are already in "listed".
   const reference = country === "AE" ? await loadInventory() : null;
   const inventory = reference?.source === "reference" ? reference.screens : [];
-  const floor = suggestFloorPrice(draft, [...listed, ...inventory], demand);
+  const compared = [...listed, ...inventory];
+  let floor = suggestFloorPrice(draft, compared, demand);
+  // One or two screens of other kinds say nothing about this one: an office lobby can cost five times a roadside
+  // screen. Then the suggestion starts from the owner's own price, or is left to the owner.
+  if (floor.basis === "none" || (floor.basis === "whole network" && compared.length < 3)) {
+    const own = Number.isFinite(ownCpm) && ownCpm > 0 ? Math.round(ownCpm * 100) / 100 : 0;
+    floor = { suggestedCpm: own, rangeLow: own, rangeHigh: own, comparables: [], basis: own ? "own price" : "none", adjustments: [own
+      ? "There are too few similar screens in this country to compare with yet, so this starts from your own price now."
+      : "There are too few similar screens in this country to compare with yet, so set the price by hand."] };
+  }
   floor.adjustments = floor.adjustments.map((line) => line.replace(/\bAED\b/g, currency));
   const kind = family(draft.category);
   const profile = PROFILES[kind] ?? PROFILES["indoor"]!;
@@ -514,7 +530,7 @@ export async function hourlyPricing(session: SessionClaims, input: Record<string
   const applied = { peak: clamp(adjust.peak), normal: clamp(adjust.normal), quiet: clamp(adjust.quiet) };
   return {
     venueType: kind,
-    country, currency,
+    country, currency, weekendDays: weekendDays(country),
     floor,
     weekday: hourlyPrices(floor.suggestedCpm, profile.weekday, applied),
     weekend: hourlyPrices(floor.suggestedCpm, profile.weekend, applied),

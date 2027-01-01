@@ -418,7 +418,8 @@ export async function listSubmissions(session: SessionClaims, statuses?: Submiss
     limit: 300,
   });
   if (space === "brands") return rows.map(({ data: { ownerWaivers: _waivers, ...data }, ...row }) => ({ ...row, data: { ...withShownSummary(data), signoff: signoffForBrand(data.signoff) } }));
-  if (space !== "government") return rows.map((row) => ({ ...row, data: { ...withShownSummary(row.data), signoff: signoffForTeam(row.data.signoff) } }));
+  const placesFor = await reviewPlaces();
+  if (space !== "government") return rows.map((row) => ({ ...row, data: { ...withShownSummary(row.data), signoff: signoffForTeam(row.data.signoff), places: placesFor(row.data.screens) } }));
   // Each government office sees the ads for the countries it reviews, once the brand's sign-off and the team's check are done.
   // While ORKIVA Verification reviews, a government office has no queue.
   if (!(await canReview(session))) throw new GovernanceError(403, "ROLE_DISABLED", "Government review is switched off. ORKIVA Verification reviews ads for now.");
@@ -426,7 +427,17 @@ export async function listSubmissions(session: SessionClaims, statuses?: Submiss
   const countries = await reviewCountriesFor(session);
   return rows
     .filter((row) => row.status !== "signoff" && countries.includes(countryOr(row.data.country)))
-    .map(({ data: { signoff: _signoff, ownerWaivers: _waivers, ...data }, ...row }) => ({ ...row, data: withShownSummary(data) }));
+    .map(({ data: { signoff: _signoff, ownerWaivers: _waivers, ...data }, ...row }) => ({ ...row, data: { ...withShownSummary(data), places: placesFor(data.screens) } }));
+}
+
+/** Where an ad would show, for the people who review it: the first screens by name, area and kind of place. */
+const PLACES_SHOWN = 10;
+async function reviewPlaces() {
+  const screens = new Map((await governanceStore().listScreens()).map((screen) => [screen.id, screen]));
+  return (ids: string[]) => ids.slice(0, PLACES_SHOWN).flatMap((id) => {
+    const screen = screens.get(id);
+    return screen ? [{ id, name: screen.name, area: screen.area, venue: screen.venue, ...arabicOf(screen) }] : [];
+  });
 }
 
 /** The content check's summary in today's wording (older ads keep the old words on record). */

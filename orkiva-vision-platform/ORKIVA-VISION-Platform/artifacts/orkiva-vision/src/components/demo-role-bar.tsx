@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { demoSignInHref, isSandboxBuild } from '@/lib/demo-link';
 import { useWorkspace } from '@/lib/workspace-context';
-import { t } from '@/lib/site-lang';
+import { appLang, pathIn, t } from '@/lib/site-lang';
 
 /**
  * The self-serve demo only: one ad passes through four people (the brand, the reviewer, the brand again to
@@ -25,7 +25,7 @@ export function useDemoRole() {
     const role = ROLES.find((item) => item.id === id);
     if (!role || busy) return;
     setBusy(true);
-    void logout().finally(() => window.location.assign(demoSignInHref(role.id, role.home)));
+    void logout().finally(() => window.location.assign(pathIn(appLang(), demoSignInHref(role.id, role.home))));
   };
   return { open, busy };
 }

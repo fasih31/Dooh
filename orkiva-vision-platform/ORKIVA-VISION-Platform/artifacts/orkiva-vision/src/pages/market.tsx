@@ -166,12 +166,12 @@ function AiPlanner({ onUse, onPlanned }: { onUse: (plan: CampaignPlan, result: P
   const ask = result?.ask;
   const currency = ask ? COUNTRIES.find((c) => c.code === ask.country)?.currency ?? 'AED' : 'AED';
   return <section className={`${card} ${flatOnPhone} space-y-3`} data-testid="ai-planner">
-    <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><Sparkles size={15} className="text-accent" /> {t('Ask the AI planner')}</div>
-    <p className="text-[14px] text-muted-foreground">{t("Say what it is, who it's for and your budget. AI picks the screens.")}</p>
+    <div className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><Sparkles size={15} className="text-accent" /> {t('Plan it for me')}</div>
+    <p className="text-[14px] text-muted-foreground">{t("Say what it is, who it's for and your budget. We suggest the screens.")}</p>
     <textarea className={field} rows={3} maxLength={2000} value={brief} onChange={(e) => setBrief(e.target.value)} placeholder={t(PLANNER_EXAMPLE)} data-testid="input-plan-brief" aria-label={t("What you're advertising")} />
     <div className="flex flex-wrap items-center gap-2">
       <select className={`${field} sm:w-auto`} value={country} onChange={(e) => setCountry(e.target.value as '' | Country)} aria-label={t('Country')} data-testid="select-plan-country">
-        <option value="">{t('Country: AI picks')}</option>
+        <option value="">{t('Country: we pick')}</option>
         {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}
       </select>
       <button type="button" className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[14px] font-semibold text-primary-foreground disabled:opacity-60" onClick={() => void run()} disabled={busy} data-testid="button-plan">
@@ -186,7 +186,7 @@ function AiPlanner({ onUse, onPlanned }: { onUse: (plan: CampaignPlan, result: P
         <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
           {ask.product && <div><span className="text-muted-foreground">{t('Advertising:')} </span>{ask.product}</div>}
           <div><span className="text-muted-foreground">{t('Ages:')} </span><span data-testid="plan-ages">{ageWords(ask.ageMin, ask.ageMax)}</span></div>
-          <div><span className="text-muted-foreground">{t('Where:')} </span><span data-testid="plan-country">{t(countryName(ask.country))}</span>{ask.cities.length ? `, ${ask.cities.join(', ')}` : `, ${t('the whole country')}`}</div>
+          <div><span className="text-muted-foreground">{t('Where:')} </span><span data-testid="plan-country">{t(countryName(ask.country))}</span>{ask.cities.length ? `, ${ask.cities.map((city) => t(city)).join(siteLang() === 'ar' ? '، ' : ', ')}` : `, ${t('the whole country')}`}</div>
           <div><span className="text-muted-foreground">{t('Budget:')} </span><span data-testid="plan-budget">{ask.budget !== null ? tf('{amount} all in', { amount: aed(ask.budget, currency) }) : t('Not given')}</span></div>
           <div><span className="text-muted-foreground">{t('Dates:')} </span>{ask.days === 1 ? tf('1 day from {date}', { date: fmtDate(ask.startOn, { dateStyle: 'medium' }, 'en-GB') }) : tf('{n} days from {date}', { n: ask.days, date: fmtDate(ask.startOn, { dateStyle: 'medium' }, 'en-GB') })}</div>
           <div><span className="text-muted-foreground">{t('Hours:')} </span>{ask.hours ? tf('{start} to {end} daily', { start: ask.hours.start, end: ask.hours.end }) : t('All day')}</div>
@@ -606,7 +606,7 @@ export function SendAdPage() {
   const steps = ['Who and where', 'When', 'Your ad', 'Check and send'] as const;
   const stepsShort = ['Screens', 'When', 'Ad', 'Send'] as const;
   const canNext = step === 0 ? picked.length > 0 : step === 1 ? Boolean(from && to) && !priceProblem : step === 2 ? Boolean((file || fixing) && title.trim()) && !(anyPrinted && file?.dataUrl.startsWith('data:video/')) : true;
-  const why = step === 0 ? t('Pick at least one screen, or use an AI plan.') : step === 1 ? (priceProblem || t('Set the dates.')) : anyPrinted && file?.dataUrl.startsWith('data:video/') ? t('Printed billboards need a picture, not a video.') : t('Add the ad file and a name.');
+  const why = step === 0 ? t('Pick at least one screen, or use a plan.') : step === 1 ? (priceProblem || t('Set the dates.')) : anyPrinted && file?.dataUrl.startsWith('data:video/') ? t('Printed billboards need a picture, not a video.') : t('Add the ad file and a name.');
   const pickedScreens = (screens.data ?? []).filter((s) => picked.includes(s.id));
   // A new step starts at its top: after a long pick list, Next would otherwise land part way down the next step.
   const goTo = (next: number) => { setStep(next); window.requestAnimationFrame(() => window.scrollTo({ top: 0 })); };
@@ -739,7 +739,7 @@ export function SendAdPage() {
                   <span className="sfc-place">{placeList([placeName(s.area, s.areaAr), t(s.venue)])}</span>
                   <span className="sfc-facts">
                     <span className="[text-wrap:pretty]">{keepTogether(tf('About {n} people a day (estimate)', { n: views(s.dailyViews) }))}</span>
-                    {s.details?.widthM && s.details?.heightM ? <span><bdi>{`${s.details.widthM} m x ${s.details.heightM} m`}</bdi></span> : null}
+                    {s.details?.widthM && s.details?.heightM ? <span>{tf('{w} × {h} m', { w: `\u2066${s.details.widthM}`, h: `${s.details.heightM}\u2069` })}</span> : null}
                     {typeof free === 'number' && <b>{free ? tf('{free} of {total} slots free', { free, total: String(s.slots) }) : t('Full today')}</b>}
                   </span>
                   <span className="sfc-foot">
@@ -1153,6 +1153,7 @@ export function ApprovalsQueuePage() {
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]" data-no-translate>{s.data.title}</h2><span className="text-muted-foreground">{tf('sent by {org}', { org: s.data.submittedBy.organization })} · {when(s.createdAt)}</span></div>
         {s.data.fixOf && <WhatChanged fix={s.data.fixOf} after={{ creativeId: s.data.creativeId, mime: s.data.mime }} preview={(id, mime) => <Preview creativeId={id} mime={mime} />} />}
         <div className="text-muted-foreground">{t(countryName(s.data.country))} · {s.data.screens.length === 1 ? t('1 screen') : tf('{n} screens', { n: s.data.screens.length })} · {tf('from {from} to {to}', { from: when(s.data.validFrom), to: when(s.data.validTo) })}{s.data.dailyHours ? ` · ${tf('{start} to {end} daily', { start: s.data.dailyHours.start, end: s.data.dailyHours.end })}` : ''}</div>
+        {(s.data.places?.length ?? 0) > 0 && <div data-testid={`places-${s.id}`}><span className="text-muted-foreground">{t('Where it shows:')} </span>{s.data.places!.map((p) => placeLine([p.name, p.nameAr], [p.area, p.areaAr], [p.venue, p.venueAr])).join(' | ')}{s.data.screens.length > s.data.places!.length ? ` ${tf('and {n} more', { n: s.data.screens.length - s.data.places!.length })}` : ''}</div>}
         {s.data.copy && <div>{t('Words on the ad')}: “<span data-no-translate dir="auto">{s.data.copy}</span>”</div>}
         {s.data.moment && <div data-testid={`moment-${s.id}`}><b>{t('Moment:')}</b> {momentSentence(s.data.moment.description)}</div>}
         {aimedAtMinors(s.data.targetAge) && <div className="font-semibold text-amber-700 dark:text-amber-400" data-testid={`minors-${s.id}`}>{t('Aimed at under-18s')} <span className="font-normal">({tf('ages {ages}', { ages: ageWords(s.data.targetAge!.min, s.data.targetAge!.max) })})</span></div>}
@@ -1530,7 +1531,7 @@ function HourBars({ title, hours, currency }: { title: string; hours: HourPrice[
     <div className="mb-2 text-[14px] font-semibold">{title}</div>
     <div className="flex h-32 items-end gap-[3px]">{hours.map((h) => <div key={h.hour} className="group relative flex-1">
       <div className={`${tone[h.band]} rounded-t`} style={{ height: `${Math.max(6, (h.cpm / max) * 120)}px` }} />
-      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-2 py-1 text-[12px] text-background group-hover:block">{String(h.hour).padStart(2, '0')}:00 · {currency} {h.cpm}</div>
+      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-2 py-1 text-[12px] text-background group-hover:block">{String(h.hour).padStart(2, '0')}:00 · {currency} {h.cpm.toFixed(2)}</div>
     </div>)}</div>
     <div className="mt-1 flex justify-between text-[12px] text-muted-foreground"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
   </div>;
@@ -1561,23 +1562,27 @@ export function PricingAiPage() {
     }).catch(() => {});
     return () => { live = false; };
   }, []);
+  // A screen that isn't listed yet has no country of its own, so the owner says it.
+  const [country, setCountry] = useState<Country>('AE');
   const [result, setResult] = useState<Pricing | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const run = async () => {
     setBusy(true); setError('');
-    try { setResult(await hourlyPricing({ ...form, ...(screenId ? { screenId } : {}) })); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Pricing failed')); } finally { setBusy(false); }
+    try { setResult(await hourlyPricing({ ...form, ...(screenId ? { screenId } : { country }) })); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Pricing failed')); } finally { setBusy(false); }
   };
   const bands = (hours: HourPrice[], band: HourPrice['band']) => {
     const picked = hours.filter((h) => h.band === band);
-    return picked.length ? `${result?.currency ?? 'AED'} ${Math.min(...picked.map((h) => h.cpm))}–${Math.max(...picked.map((h) => h.cpm))}` : '—';
+    return picked.length ? `${result?.currency ?? 'AED'} ${Math.min(...picked.map((h) => h.cpm)).toFixed(2)}–${Math.max(...picked.map((h) => h.cpm)).toFixed(2)}` : '—';
   };
+  const fridayOff = result?.weekendDays?.includes(5) ?? false;
   return <Page testId="pricing-ai" title={t('Suggested prices')} intro={t('Get a fair price for every hour. You set the final price.')}>
     <section className={`${card} grid gap-3 sm:grid-cols-2 sm:items-end xl:grid-cols-[1fr_1fr_140px_140px_auto]`}>
       {screens.length > 0 && <div className="sm:col-span-full"><label className={label} htmlFor="pricing-screen">{t('Screen')}</label><select id="pricing-screen" className={field} value={screenId} onChange={(e) => { setScreenId(e.target.value); setResult(null); const row = screens.find((s) => s.screenId === e.target.value); if (row) fill(row); }} data-testid="select-pricing-screen">
         <option value="">{t('A new screen, not listed yet')}</option>
         {screens.map((s) => <option key={s.screenId} value={s.screenId}>{placeLine([s.name, s.nameAr], [s.area, s.areaAr])}</option>)}
       </select></div>}
+      {!screenId && <div className="sm:col-span-full"><label className={label} htmlFor="pricing-country">{t('Country')}</label><select id="pricing-country" className={field} value={country} onChange={(e) => { setCountry(e.target.value as Country); setResult(null); }} data-testid="select-pricing-country">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}</select></div>}
       <div><span id={`${uid}-place-type`} className={label}>{t('Type of place')}</span><select aria-labelledby={`${uid}-place-type`} className={field} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{['Retail / Indoor', 'Mall', 'Transit / Metro', 'Airport', 'Office / Business', 'Fitness / Gym', 'Luxury / Premium', 'Outdoor / Roadside'].map((c) => <option key={c} value={c}>{t(c)}</option>)}</select></div>
       <div><span id={`${uid}-area`} className={label}>{t('Area')}</span><input aria-labelledby={`${uid}-area`} className={field} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} maxLength={80} /></div>
       <div><span id={`${uid}-people`} className={label}>{t('People per day')}</span><input aria-labelledby={`${uid}-people`} type="number" min={0} className={field} value={form.footfall} onChange={(e) => setForm({ ...form, footfall: Number(e.target.value) })} /></div>
@@ -1587,19 +1592,19 @@ export function PricingAiPage() {
     <Problem text={error} />
     {result && <>
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
-        <Stat name={t('Floor price per 1,000 views')} value={result.floor.suggestedCpm ? `${result.currency ?? 'AED'} ${result.floor.suggestedCpm}` : t('Set by hand')} />
-        <Stat name={t('Busy hours (weekdays)')} value={<span className="text-[18px]">{bands(result.weekday, 'peak')}</span>} />
-        <Stat name={t('Quiet hours (weekdays)')} value={<span className="text-[18px]">{bands(result.weekday, 'quiet')}</span>} />
+        <Stat name={t('Floor price per 1,000 views')} value={result.floor.suggestedCpm ? `${result.currency ?? 'AED'} ${result.floor.suggestedCpm.toFixed(2)}` : t('Set by hand')} />
+        {result.floor.suggestedCpm > 0 && <Stat name={t('Busy hours (weekdays)')} value={<span className="text-[18px]">{bands(result.weekday, 'peak')}</span>} />}
+        {result.floor.suggestedCpm > 0 && <Stat name={t('Quiet hours (weekdays)')} value={<span className="text-[18px]">{bands(result.weekday, 'quiet')}</span>} />}
       </div>
-      {screenId && result.floor.suggestedCpm > 0 ? <section className={`${card} flex flex-wrap items-center justify-between gap-3`} data-testid="pricing-use">
-        <p className="min-w-0 flex-1 basis-[240px] text-[14px]">{tf('Use {price} per 1,000 views for this screen? You see it in the form first, and it changes only when you save.', { price: `${result.currency ?? 'AED'} ${result.floor.suggestedCpm}` })}</p>
+      {screenId && result.floor.suggestedCpm > 0 ? result.floor.basis !== 'own price' && <section className={`${card} flex flex-wrap items-center justify-between gap-3`} data-testid="pricing-use">
+        <p className="min-w-0 flex-1 basis-[240px] text-[14px]">{tf('Use {price} per 1,000 views for this screen? You see it in the form first, and it changes only when you save.', { price: `${result.currency ?? 'AED'} ${result.floor.suggestedCpm.toFixed(2)}` })}</p>
         <Link href={`/listings?screen=${encodeURIComponent(screenId)}&views-price=${result.floor.suggestedCpm}`} className={primary} data-testid="button-use-price">{t('Use on this screen')}</Link>
       </section> : !screenId && <p className="text-[14px] text-muted-foreground">{t('Add the screen in My screens first, then come back to use this price.')} <Link href="/listings" className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline">{t('My screens')}</Link></p>}
-      <section className={`${card} space-y-5`}>
-        <HourBars title={t('Monday to Friday')} hours={result.weekday} currency={result.currency ?? 'AED'} />
-        <HourBars title={t('Saturday and Sunday')} hours={result.weekend} currency={result.currency ?? 'AED'} />
+      {result.floor.suggestedCpm > 0 && <section className={`${card} space-y-5`}>
+        <HourBars title={fridayOff ? t('Sunday to Thursday') : t('Monday to Friday')} hours={result.weekday} currency={result.currency ?? 'AED'} />
+        <HourBars title={fridayOff ? t('Friday and Saturday') : t('Saturday and Sunday')} hours={result.weekend} currency={result.currency ?? 'AED'} />
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground"><span><i className="me-1 inline-block h-2 w-3 rounded bg-primary" />{t('Busy')}</span><span><i className="me-1 inline-block h-2 w-3 rounded bg-primary/55" />{t('Normal')}</span><span><i className="me-1 inline-block h-2 w-3 rounded bg-primary/25" />{t('Quiet')}</span></div>
-      </section>
+      </section>}
       {result.priceHint && <section className={`${card} flex items-start gap-3`} data-testid="pricing-hint">
         <Sparkles size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
         <div className="min-w-0 space-y-1">
@@ -1609,7 +1614,7 @@ export function PricingAiPage() {
         </div>
       </section>}
       <section className={card}>
-        <p className="text-[13px] leading-6">{result.explanation}</p>
+        {result.floor.suggestedCpm > 0 && <p className="text-[13px] leading-6">{result.explanation}</p>}
         <ul className="mt-3 space-y-1 text-[14px] text-muted-foreground">{result.floor.adjustments.map((a) => <li key={a}>• {a}</li>)}</ul>
         <div className="mt-3 text-[13px] text-muted-foreground">{result.note} {t(aiLabel(result.ai))}</div>
       </section>
@@ -1644,7 +1649,7 @@ export function ScreenHealthPage() {
       <section className={card}><div className="divide-y divide-border">{health.data.screens.map((s) => <div key={s.id} className="py-3 text-[14px]">
         {/* Name and state on one line, the details under it: side by side the name was squeezed on a phone. */}
         <div className="flex items-start justify-between gap-3"><b className="min-w-0 break-words">{placeName(s.name, s.nameAr)}</b><span className={`shrink-0 font-semibold ${tone[s.state]}`}>{t(word[s.state])}</span></div>
-        <div className="mt-0.5 text-muted-foreground">{s.format === 'printed' ? <>{placeName(s.area, s.areaAr)} · {t('printed billboard')} · <Link href="/print-jobs" className="font-semibold text-primary">{t('print jobs')}</Link></> : `${placeName(s.area, s.areaAr)} · ${s.lastSeenAt ? tf('{n} plays this week · seen {date}', { n: s.playsThisWeek, date: when(s.lastSeenAt) }) : t('never connected yet')}`}</div>
+        <div className="mt-0.5 text-muted-foreground">{s.format === 'printed' ? <>{placeName(s.area, s.areaAr)} · {t('printed billboard')} · <Link href="/print-jobs" className="font-semibold text-primary">{t('print jobs')}</Link></> : `${placeName(s.area, s.areaAr)} · ${s.lastSeenAt ? (s.playsThisWeek === 1 ? tf('1 play this week · seen {date}', { date: when(s.lastSeenAt) }) : tf('{n} plays this week · seen {date}', { n: s.playsThisWeek, date: when(s.lastSeenAt) })) : t('never connected yet')}`}</div>
         {s.reasons.map((r) => <div key={r.code} className="mt-1.5 flex gap-2 text-muted-foreground">{r.level === 'info' ? <Info size={13} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden /> : <AlertTriangle size={13} className={`mt-0.5 shrink-0 ${r.level === 'problem' ? 'text-destructive' : 'text-amber-500'}`} />}<span>{r.text} <span className="text-foreground">{r.fix}</span></span></div>)}
         {/* A screen that never connected or went offline may have lost its key: a new one is a tap away. */}
         {keys && s.format !== 'printed' && (isSandboxBuild || s.reasons.some((r) => r.code === 'never_connected' || r.code === 'offline')) && <div className="mt-2"><PlayerKeyButton screenId={s.id} screenName={placeName(s.name, s.nameAr)} /></div>}

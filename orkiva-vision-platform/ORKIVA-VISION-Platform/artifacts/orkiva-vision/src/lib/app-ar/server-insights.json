@@ -219,5 +219,7 @@
   "Choose between 1 minute and 24 hours": "اختر مدة بين دقيقة واحدة و24 ساعة",
   "No registered screens are in those areas": "لا توجد شاشات مسجلة في تلك المناطق",
   "Only the regulator can end emergency messages": "لا ينهي رسائل الطوارئ إلا الجهة التنظيمية",
-  "That message was not found": "لم يُعثر على هذه الرسالة"
+  "That message was not found": "لم يُعثر على هذه الرسالة",
+  "There are too few similar screens in this country to compare with yet, so this starts from your own price now.": "لا توجد بعد شاشات مشابهة كافية في هذه الدولة للمقارنة بها، لذلك ينطلق هذا من سعرك الحالي.",
+  "There are too few similar screens in this country to compare with yet, so set the price by hand.": "لا توجد بعد شاشات مشابهة كافية في هذه الدولة للمقارنة بها، لذلك حدّد السعر بنفسك."
 }

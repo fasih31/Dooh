@@ -56,7 +56,8 @@ function ScreenRow({ screen }: { screen: LearnedScreen }) {
 
 function Screens({ screens }: { screens: LearnedScreen[] }) {
   const [all, setAll] = useState(false);
-  if (!screens.length) return null;
+  // With nothing counted yet the line above says it once, instead of a row of zeros for every screen.
+  if (!screens.some((screen) => screen.confidence !== 'none')) return null;
   const shown = all ? screens : screens.slice(0, 5);
   return <div>
     <ul className="divide-y divide-border">{shown.map((screen) => <ScreenRow key={screen.id} screen={screen} />)}</ul>

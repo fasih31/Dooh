@@ -8,8 +8,9 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
  *
  * The key is ORKIVA_TOTP_KEY: 32 random bytes, base64 (openssl rand -base64 32).
  * On the live site (NODE_ENV=production) there is no fallback: without the key
- * nobody can turn on an authenticator app or save a bank account. Outside production a key is derived
- * from the session secret, so local runs and tests work without setup.
+ * nobody can turn on an authenticator app or save a bank account. Outside production, and in the demo
+ * (ORKIVA_REFERENCE_BUILD=true: sample data in memory, gone at the next restart), a key is derived
+ * from the session secret, so they work without setup.
  */
 const VERSION = "v1";
 
@@ -27,11 +28,11 @@ function configuredKey(): Buffer | null {
 function key(): Buffer | null {
   const configured = configuredKey();
   if (configured) return configured;
-  if (process.env["NODE_ENV"] === "production") return null;
+  if (process.env["NODE_ENV"] === "production" && process.env["ORKIVA_REFERENCE_BUILD"] !== "true") return null;
   return createHash("sha256").update(`orkiva-dev-totp-key|${process.env["ORKIVA_SESSION_SECRET"] ?? "local"}`).digest();
 }
 
-/** True when secrets can be sealed and opened: the key is set, or this isn't production. */
+/** True when secrets can be sealed and opened: the key is set, or this isn't the live site. */
 export function secretBoxReady(): boolean {
   return key() !== null;
 }

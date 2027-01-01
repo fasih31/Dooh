@@ -24,11 +24,12 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 - Ads are checked against one list of banned products and words for each country, in English and Arabic, before they can be sent. Booking asks for the ad permit number where one is needed.
 - Iftar and prayer times are worked out for each city. A moment with no live data behind it is refused instead of never playing.
 - The planner reads Arabic, keeps to the city you name, and writes natural ad text.
-- A reviewer opens the ad file before approving. Emergency messages need Arabic, and show exactly where they will appear before they go out.
+- A reviewer opens the ad file before approving, and sees the name, area and kind of place of each screen it would show on. Emergency messages need Arabic, and show exactly where they will appear before they go out.
 
 **Money**
 - When a reviewer takes an ad off the screens, its bill is cancelled or a refund is opened for the days left, and both sides are told.
-- An unpaid ad can be cancelled from Bills. A booking can't start in the past.
+- An unpaid ad can be cancelled from Your ads. A booking can't start in the past.
+- Suggested prices use the screen's own country: riyals and a Friday and Saturday weekend for a Saudi screen, even when the owner's other screens are in the UAE. With too few similar screens to compare, they start from the owner's own price and say so.
 - Owners earn day by day as an ad runs, save their bank account once, and see what is ready and what is on the way. Totals are after refunds.
 - A document without a real VAT number is called a bill, never a tax invoice.
 
@@ -47,7 +48,8 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 - Google Analytics loads only after Accept. Declining removes its cookies.
 - Moving pictures on the website can be paused.
 - Emails that never go out are removed after 7 days, codes and links after an hour. Contact messages are kept for 12 months. **Download your data** includes your support requests.
-- Sample screens and sample reviewer offices have clearly made-up names.
+- Sample screens and sample reviewer offices have clearly made-up names and addresses.
+- The website's top menu stays on one line on a laptop, and becomes a menu button on smaller windows.
 
 ## 25 December 2026
 

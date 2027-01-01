@@ -61,7 +61,9 @@ async function addMedia() {
       // Replace only an earlier demo set (named "<screen> 1", "<screen> 2"); never an owner's own photos.
       const media = (await call(owner, 'GET', `/api/market/listings/${row.screenId}/media`)).j?.media;
       const photos = media?.photos ?? [];
-      const earlierSet = photos.length > 0 && photos.every((p) => p.name === `${row.name} 1` || p.name === `${row.name} 2`);
+      // So is a set still named after the real place the screen was called before.
+      const before = Object.keys(OLD_SCREENS).find((old) => OLD_SCREENS[old][0] === row.name);
+      const earlierSet = photos.length > 0 && (photos.every((p) => p.name === `${row.name} 1` || p.name === `${row.name} 2`) || (!!before && photos.every((p) => p.name.startsWith(`${before} `))));
       if (!earlierSet) continue;
       for (const item of [...photos, ...(media?.video ? [media.video] : [])]) await call(owner, 'DELETE', `/api/market/listings/${row.screenId}/media/${item.id}`);
     }
@@ -170,15 +172,21 @@ async function renameOldSamples() {
   await db.query('begin');
   try {
     const owner = "(select m.organization_id from memberships m join identities i on i.id = m.identity_id where i.email = 'ops@gulfscreens.example')";
-    let screens = 0;
+    let screens = 0, addresses = 0;
     for (const [old, [name, area, building, street]] of Object.entries(OLD_SCREENS)) {
       const [nameAr, areaAr, venueAr] = ARABIC[name];
       const { rows } = await db.query(
         `update governance_screens set name = $2, area = $3, name_ar = $4, area_ar = $5, venue_ar = $6 where name = $1 and owner_organization_id in ${owner} returning id`,
         [old, name, area, nameAr, areaAr, venueAr]);
-      for (const { id } of rows)
-        await db.query("update orkiva_records set data = data || jsonb_build_object('building', $2::text, 'street', $3::text) where kind = 'listing' and id = $1", [id, building, street]);
       screens += rows.length;
+      // The address shown under the name. Checked on every start: a first version of this step renamed the screen
+      // and left the real building and street in the listing's details.
+      const { rowCount } = await db.query(
+        `update orkiva_records set data = jsonb_set(data - 'building' - 'street', '{details}', coalesce(data->'details', '{}'::jsonb) || jsonb_build_object('building', $2::text, 'street', $3::text))
+          where kind = 'listing' and id in (select id from governance_screens where name = $1 and owner_organization_id in ${owner})
+            and (data->'details'->>'building' is distinct from $2::text or data->'details'->>'street' is distinct from $3::text or data ? 'building')`,
+        [name, building, street]);
+      addresses += rowCount ?? 0;
     }
     let offices = 0;
     for (const [oldEmail, email, name] of OLD_OFFICES) {
@@ -191,7 +199,7 @@ async function renameOldSamples() {
       }
     }
     await db.query('commit');
-    if (screens || offices) console.log('seed: renamed', screens, 'sample screens and', offices, 'sample offices to made-up names');
+    if (screens || offices || addresses) console.log('seed: renamed', screens, 'sample screens and', offices, 'sample offices to made-up names; addresses corrected:', addresses);
   } catch (error) { await db.query('rollback'); console.log('seed: old sample names kept:', error.message); }
 }
 // Workflows: one or two ready-made ones for each demo company, and a couple of past runs so the run log

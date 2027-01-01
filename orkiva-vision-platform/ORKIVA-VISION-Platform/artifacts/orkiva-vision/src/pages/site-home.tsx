@@ -326,7 +326,7 @@ function Network({ sites }: { sites: HomeSite[] }) {
     <section className="hm-section hm-network" aria-labelledby="network-heading">
       <div className="sx-wrap hm-network-grid">
         <div className="hm-network-map ox-reveal">
-          <NetworkMap pins={shownPins} view={SITE_COUNTRY ?? "all"} label={`Map of ${sites.length || "the"} screens across ${SITE_COUNTRY ? siteCountryName : "the UAE and Saudi Arabia"}`} />
+          <NetworkMap pins={shownPins} view={SITE_COUNTRY ?? "all"} label={t("Map of the screens")} />
         </div>
         <div className="hm-network-side">
           <span className="sx-eyebrow">{t(samplesOnly ? "Sample screens" : "The network")}</span>
