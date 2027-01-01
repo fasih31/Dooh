@@ -48,6 +48,9 @@ export function smtpConfigured(): boolean {
   return Boolean(process.env["SMTP_HOST"]?.trim() && process.env["EMAIL_FROM"]?.trim());
 }
 
+/** Whether an email sent now can really go out (a test's own transport counts). */
+export const emailReady = (): boolean => Boolean(overrideTransport) || smtpConfigured();
+
 let warnedPort = "";
 /** SMTP_PORT as a whole number from 1 to 65535; anything else falls back to 465 with a warning. */
 export function smtpPort(): number {

@@ -179,12 +179,12 @@ export async function creativeBlobUrl(id: string): Promise<string> {
 }
 
 export type AlertClaims = {
-  aid: string; kind: 'alert'; severity: 'emergency' | 'warning' | 'information'; headline: string; message: string; messageAr?: string;
+  aid: string; kind: 'alert'; severity: 'emergency' | 'warning' | 'information'; headline: string; message: string; headlineAr?: string; messageAr?: string;
   areas: string[]; screens: string[]; validFrom: string; validTo: string; issuedBy: { name: string; organization: string }; issuedAt: string;
 };
 export type AlertRecord = { token: string; claims: AlertClaims; endedBy?: { name: string; at: string }; reachedNow?: number };
 export const listAlerts = () => request<{ alerts: Array<Stored<AlertRecord>> }>('/api/market/alerts');
-export const sendAlert = (input: { headline: string; message: string; messageAr?: string; severity: string; minutes: number; areas: string[] }) => post<Stored<AlertRecord>>('/api/market/alerts', input);
+export const sendAlert = (input: { headline: string; message: string; headlineAr: string; messageAr: string; severity: string; minutes: number; areas: string[]; everyScreen: boolean }) => post<Stored<AlertRecord>>('/api/market/alerts', input);
 export const endAlert = (id: string) => post<Stored<AlertRecord>>(`/api/market/alerts/${encodeURIComponent(id)}/end`, {});
 
 export type Written = { summary: string; tips: string[]; ai: AiTrace };

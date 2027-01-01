@@ -13,8 +13,8 @@ import { effectiveRoleOf, isSampleIdentity, requireSession, revokeOtherSessionsF
 import { listSecurityEvents } from "../security/events";
 import { emailHealth } from "../email/mailer";
 import { logger } from "../lib/logger";
-import { GovernanceError } from "../governance/service";
-import { readCountries, recordRegulator } from "../marketplace/regulators";
+import { GovernanceError, logAction } from "../governance/service";
+import { officeFor, readCountries, recordRegulator } from "../marketplace/regulators";
 import { requireHumanCheck } from "../security/human-check";
 import { approveDeletionRequest, ErasureError, listDeletionRequests } from "../privacy/erasure";
 
@@ -141,10 +141,15 @@ router.post("/auth/invitations", async (req, res) => {
   if (overLimit(`invite:${session.sub}`, 30, HOUR)) return limited(res, 60);
   try {
     // A government reviewer reviews ads for the countries picked; the UAE when none is.
-    const countries = req.body?.kind === "regulator" ? readCountries(req.body?.countries) : null;
-    const invited = await inviteMember(session, req.body ?? {});
-    if (countries && invited.organizationId) await recordRegulator(invited.organizationId, invited.organizationName ?? "", countries, session.name);
-    return res.status(201).json({ email: invited.email, kind: invited.kind, ...(countries ? { countries } : {}) });
+    // Another reviewer for an office already here joins it, and the office keeps its countries.
+    const regulator = req.body?.kind === "regulator";
+    const office = regulator ? await officeFor(req.body?.organizationId, req.body?.organizationName) : null;
+    const countries = regulator && !office ? readCountries(req.body?.countries) : null;
+    const invited = await inviteMember(session, req.body ?? {}, office ?? undefined);
+    if (countries) await recordRegulator(invited.organizationId, invited.organizationName, countries, session.name);
+    await logAction(session, invited.link ? "invitation.link_made" : "invitation.sent", invited.organizationId, { kind: invited.kind });
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(201).json({ email: invited.email, kind: invited.kind, emailSent: !invited.link, ...(invited.link ? { link: invited.link } : {}), ...(countries ? { countries } : {}) });
   } catch (error) { return fail(res, error); }
 });
 

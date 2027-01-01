@@ -2,8 +2,8 @@ import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 
 import { regulatorDisabled, ROLE_DISABLED_MESSAGE } from "../marketplace/approval-authority";
 import { databaseConfigured, getPool } from "@workspace/db";
 import { logger } from "../lib/logger";
-import { isEmailAddress, queueEmail } from "../email/mailer";
-import { emails } from "../email/templates";
+import { emailReady, isEmailAddress, queueEmail } from "../email/mailer";
+import { emails, siteUrl } from "../email/templates";
 import { hashPassword, passwordProblem, verifyPassword } from "./passwords";
 import { listSecurityEvents } from "../security/events";
 import { recordStore } from "../marketplace/records";
@@ -47,7 +47,7 @@ export type Account = {
 export const TERMS_VERSION = "2026-12";
 type PrivacyPatch = { signinCodeRequired?: boolean; termsVersion?: string; deletionRequested?: boolean; marketingEmails?: boolean };
 type Purpose = "signup" | "reset" | "invite" | "signin";
-type SignupPayload = { name: string; company: string; accountType: AccountType; passwordHash: string; codeHash?: string; marketingEmails?: boolean; method?: SignInMethod };
+type SignupPayload = { name: string; company: string; accountType: AccountType; passwordHash: string; codeHash?: string; marketingEmails?: boolean; method?: SignInMethod; /** The invitation link was copied by hand, so nothing shows that the address is theirs. */ copied?: boolean };
 /** How the second step of a sign-in is confirmed: a code from an authenticator app, or one we email. */
 export type SignInMethod = "app" | "email";
 /**
@@ -1131,7 +1131,7 @@ export async function finishPasswordLink(input: Record<string, unknown>, purpose
     throw new AccountError(422, "TERMS_REQUIRED", "Tick the box to agree to the terms and the privacy notice.");
   if (!(await store().useToken(hash))) throw new AccountError(410, "LINK_EXPIRED", "This link was already used. Ask for a new one.");
   const hadPassword = Boolean(account.passwordHash);
-  await store().update(account.id, { passwordHash: await hashPassword(password), status: "active", verified: true });
+  await store().update(account.id, { passwordHash: await hashPassword(password), status: "active", verified: row.payload?.copied !== true });
   await store().dropTokens(account.email, purpose);
   if (purpose === "invite") {
     await store().updatePrivacy(account.id, { termsVersion: TERMS_VERSION });
@@ -1205,14 +1205,17 @@ export async function teamOf(session: SessionClaims): Promise<TeamMember[]> {
 }
 
 export type InviteKind = "regulator" | "team" | "colleague";
+/** link: only when email isn't set up, the one-time link for the inviter to pass on themselves. */
+export type Invited = { email: string; kind: InviteKind; organizationId: string; organizationName: string; link?: string };
 
-export async function inviteMember(invitedBy: SessionClaims, input: Record<string, unknown>): Promise<{ email: string; kind: InviteKind; organizationId?: string; organizationName?: string }> {
+/** office: an existing government office the reviewer joins (the route looked it up), instead of a new one. */
+export async function inviteMember(invitedBy: SessionClaims, input: Record<string, unknown>, office?: { organizationId: string; name: string }): Promise<Invited> {
   const email = normalizeEmail(input.email);
   const name = text(input.name, 80);
   const kind: InviteKind | null = input.kind === "team" ? "team" : input.kind === "regulator" ? "regulator" : input.kind === "colleague" ? "colleague" : null;
   if (kind === "colleague") return inviteColleague(invitedBy, email, name);
   if (invitedBy.role !== "Super Admin") throw new AccountError(403, "ROLE_FORBIDDEN", "Only an ORKIVA administrator can invite reviewers or ORKIVA staff.");
-  const organizationName = kind === "team" ? "ORKIVA" : text(input.organizationName, 120);
+  const organizationName = kind === "team" ? "ORKIVA" : office?.name ?? text(input.organizationName, 120);
   if (!isEmailAddress(email)) throw new AccountError(422, "EMAIL_INVALID", "Enter a valid email address.");
   if (name.length < 2) throw new AccountError(422, "NAME_REQUIRED", "Enter the person's full name.");
   if (!kind) throw new AccountError(422, "KIND_INVALID", "Choose a government reviewer or an ORKIVA team member.");
@@ -1221,12 +1224,12 @@ export async function inviteMember(invitedBy: SessionClaims, input: Record<strin
   const finance = kind === "team" && input.teamRole === "finance";
   const membership: Membership = kind === "team"
     ? { organizationId: "org-orkiva", organizationName: "ORKIVA", portal: finance ? "finance" : "operations", role: finance ? "ORKIVA Finance Admin" : "Support Agent", profile: finance ? "Administrator" : "Operator" }
-    : { organizationId: `org-gov-${randomUUID()}`, organizationName, portal: "compliance", role: "Regulator", profile: "Reviewer" };
+    : { organizationId: office?.organizationId ?? `org-gov-${randomUUID()}`, organizationName, portal: "compliance", role: "Regulator", profile: "Reviewer" };
   const account: Account = { id: `usr-${randomUUID()}`, email, name, passwordHash: null, status: "invited", emailVerifiedAt: null, memberships: [membership] };
   await store().create(account, kind === "team" ? "platform" : "authority");
-  await sendInvite(account, invitedBy.name);
-  logger.info({ event: "auth.invite.sent", actorId: invitedBy.sub, kind }, "Invitation sent");
-  return { email, kind, organizationId: membership.organizationId, organizationName: membership.organizationName };
+  const link = await sendInvite(account, invitedBy.name);
+  logInvite(invitedBy, kind, account.id, Boolean(link));
+  return { email, kind, organizationId: membership.organizationId, organizationName: membership.organizationName, ...(link ? { link } : {}) };
 }
 
 /**
@@ -1234,7 +1237,7 @@ export async function inviteMember(invitedBy: SessionClaims, input: Record<strin
  * company. The colleague gets the same kind of access as the company itself, never an
  * owner, reviewer or ORKIVA role.
  */
-async function inviteColleague(invitedBy: SessionClaims, email: string, name: string): Promise<{ email: string; kind: InviteKind }> {
+async function inviteColleague(invitedBy: SessionClaims, email: string, name: string): Promise<Invited> {
   if (!isEmailAddress(email)) throw new AccountError(422, "EMAIL_INVALID", "Enter a valid email address.");
   if (name.length < 2) throw new AccountError(422, "NAME_REQUIRED", "Enter the person's full name.");
   const inviter = await store().findById(invitedBy.sub);
@@ -1250,18 +1253,26 @@ async function inviteColleague(invitedBy: SessionClaims, email: string, name: st
     memberships: [{ organizationId: main.organizationId, organizationName: main.organizationName, portal: main.portal, role: main.role, profile: "Operator" }],
   };
   await store().create(account, main.portal === "publisher" ? "publisher" : main.portal);
-  await sendInvite(account, invitedBy.name);
-  logger.info({ event: "auth.invite.sent", actorId: invitedBy.sub, kind: "colleague" }, "Invitation sent");
-  return { email, kind: "colleague" };
+  const link = await sendInvite(account, invitedBy.name);
+  logInvite(invitedBy, "colleague", account.id, Boolean(link));
+  return { email, kind: "colleague", organizationId: main.organizationId, organizationName: main.organizationName, ...(link ? { link } : {}) };
 }
 
-async function sendInvite(account: Account, invitedBy: string) {
+function logInvite(invitedBy: SessionClaims, kind: InviteKind, target: string, copied: boolean) {
+  logger.info({ event: copied ? "auth.invite.link_made" : "auth.invite.sent", actorId: invitedBy.sub, organizationId: invitedBy.organizationId, kind, target }, copied ? "Invitation link made to copy: email isn't set up" : "Invitation sent");
+}
+
+/** Emails the invitation. When email isn't set up it can't go, so the one-time link is handed back for the inviter to pass on. */
+async function sendInvite(account: Account, invitedBy: string, mayCopy = true): Promise<string | null> {
+  const copied = mayCopy && !emailReady();
   const token = newToken();
   await store().dropTokens(account.email, "invite");
-  await store().addToken({ tokenHash: tokenHash(token), purpose: "invite", email: account.email, identityId: account.id, payload: null, failedAttempts: 0, expiresAt: Date.now() + LIFETIME.invite, usedAt: null, createdAt: Date.now() });
+  await store().addToken({ tokenHash: tokenHash(token), purpose: "invite", email: account.email, identityId: account.id, payload: !copied ? null : { name: account.name, company: "", accountType: "advertiser", passwordHash: "", copied: true }, failedAttempts: 0, expiresAt: Date.now() + LIFETIME.invite, usedAt: null, createdAt: Date.now() });
   const membership = account.memberships[0]!;
   const label = membership.role === "Regulator" ? "a government reviewer" : membership.role === "Super Admin" ? "an ORKIVA administrator" : "a member of the team";
+  if (copied) return `${siteUrl()}/auth/accept-invite#token=${token}`;
   await queueEmail(emails.invite(account.email, account.name, label, membership.organizationName, invitedBy, token));
+  return null;
 }
 
 /**
@@ -1278,7 +1289,8 @@ export async function bootstrapAdministrator(): Promise<void> {
     memberships: [{ organizationId: "org-orkiva", organizationName: "ORKIVA", portal: "admin", role: "Super Admin", profile: "Administrator" }],
   };
   await store().create(account, "platform");
-  await sendInvite(account, "ORKIVA VISION");
+  // Nobody is there to hand a link to, so this one always waits in the outbox until email works.
+  await sendInvite(account, "ORKIVA VISION", false);
   logger.info({ event: "auth.bootstrap.invited" }, "Invitation sent to the first ORKIVA administrator");
 }
 

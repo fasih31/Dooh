@@ -418,6 +418,7 @@ function AlertOverlay({ alert }: { alert: ScreenAlert }) {
   return <div className={`absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 p-10 text-center ${ALERT_STYLE[alert.severity]}`} data-testid="player-alert" role="alert">
     <div className="font-mono text-sm uppercase tracking-[.3em] text-white/80"><span dir="ltr">{ALERT_WORD[alert.severity]}</span> · <span dir="rtl">{ALERT_WORD_AR[alert.severity]}</span></div>
     <div className="max-w-5xl text-[clamp(36px,6vw,88px)] font-extrabold leading-tight">{alert.headline}</div>
+    {alert.headlineAr && <div dir="rtl" className="max-w-5xl text-[clamp(36px,6vw,88px)] font-extrabold leading-tight">{alert.headlineAr}</div>}
     <div className="max-w-4xl text-[clamp(20px,2.6vw,40px)] leading-snug">{alert.message}</div>
     {alert.messageAr && <div dir="rtl" className="max-w-4xl text-[clamp(20px,2.6vw,40px)] leading-snug">{alert.messageAr}</div>}
     <div className="font-mono text-xs text-white/70">{alert.issuedBy.organization}</div>

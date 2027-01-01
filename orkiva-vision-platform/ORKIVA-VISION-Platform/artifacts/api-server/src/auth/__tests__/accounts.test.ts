@@ -13,7 +13,7 @@ import { setRecordStoreForTests } from "../../marketplace/records";
 import { setListing, markInvoicePaid } from "../../marketplace/commerce";
 import { decideSubmission, submitAd } from "../../marketplace/submissions";
 import { canConfirmFinancial, spaceOf } from "../../marketplace/spaces";
-import { recordRegulator } from "../../marketplace/regulators";
+import { officeFor, recordRegulator } from "../../marketplace/regulators";
 import { accountForProfile, finishUaePass, profileFrom, startUaePass, UAEPASS_MESSAGES } from "../uaepass";
 import { finishOidc, mfaRequired, oidcConfigured, startOidc } from "../oidc";
 import {
@@ -651,4 +651,39 @@ test("team invitations are least privilege; finance is explicit and limited to O
  assert.equal(canConfirmFinancial(finance.session), true);
  assert.equal(canConfirmFinancial({...finance.session, organizationId: "org-orkiva-fake"}), false);
  assert.equal(canConfirmFinancial({...finance.session, role: "Regulator"}), false);
+});
+
+test("with email off an invitation hands back a one-time link, logs it, and doesn't call the address confirmed", async () => {
+  const owner = (await signUp("owner@noemail.example", "publisher", "Quiet Screens")).session;
+  useTestTransport(null);
+  const kept = { host: process.env["SMTP_HOST"], from: process.env["EMAIL_FROM"] };
+  delete process.env["SMTP_HOST"]; delete process.env["EMAIL_FROM"];
+  try {
+    const before = memoryOutboxForTests().length;
+    const invited = await inviteMember(owner, { email: "ops@noemail.example", name: "Omar Ops", kind: "colleague" });
+    assert.match(invited.link ?? "", /^https:\/\/digital\.orkiva\.io\/auth\/accept-invite#token=[A-Za-z0-9_-]{20,}$/);
+    assert.equal(memoryOutboxForTests().length, before, "nothing pretends to be an email on its way");
+    const token = invited.link!.split("#token=")[1]!;
+    const joined = await finishPasswordLink({ token, password: GOOD, acceptTerms: true }, "invite");
+    assert.ok("session" in joined);
+    assert.equal(joined.session.organizationId, owner.organizationId);
+    assert.equal((await exportAccountData(joined.session.sub)).account.emailVerifiedAt, null);
+    await assert.rejects(finishPasswordLink({ token, password: GOOD, acceptTerms: true }, "invite"), (error: AccountError) => error.code === "LINK_EXPIRED", "the link works once");
+  } finally {
+    if (kept.host) process.env["SMTP_HOST"] = kept.host;
+    if (kept.from) process.env["EMAIL_FROM"] = kept.from;
+    useTestTransport(async () => undefined);
+  }
+  assert.equal((await inviteMember(owner, { email: "two@noemail.example", name: "Two Ops", kind: "colleague" })).link, undefined, "with email on, no link is handed back");
+});
+
+test("another reviewer joins the office that is already here, and a second office of the same name is refused", async () => {
+  await recordRegulator("org-gov-dm", "Dubai Municipality", ["AE"], "Admin");
+  assert.deepEqual(await officeFor("org-gov-dm", ""), { organizationId: "org-gov-dm", name: "Dubai Municipality" });
+  await assert.rejects(officeFor("org-gov-nope", ""), (error: { code?: string }) => error.code === "OFFICE_NOT_FOUND");
+  await assert.rejects(officeFor("", " dubai  MUNICIPALITY "), (error: { code?: string }) => error.code === "OFFICE_EXISTS");
+  assert.equal(await officeFor("", "Sharjah Municipality"), null);
+  const admin = { sub: "usr-boss", name: "Boss", role: "Super Admin", organizationId: "org-orkiva" } as SessionClaims;
+  const invited = await inviteMember(admin, { email: "second@dm.example", name: "Second Reviewer", kind: "regulator" }, { organizationId: "org-gov-dm", name: "Dubai Municipality" });
+  assert.equal(invited.organizationId, "org-gov-dm");
 });

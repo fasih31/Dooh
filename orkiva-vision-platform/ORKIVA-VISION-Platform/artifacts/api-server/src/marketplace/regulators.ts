@@ -96,6 +96,23 @@ export async function recordRegulator(organizationId: string, name: string, coun
   });
 }
 
+/**
+ * The office a new reviewer joins: the one picked from the list, or none for a new office. A new office may not
+ * take the name of one already here, or the same office's people would be split between two.
+ */
+export async function officeFor(organizationId: unknown, name: unknown): Promise<{ organizationId: string; name: string } | null> {
+  const { offices } = await load();
+  const id = clean(organizationId, 80);
+  if (id) {
+    if (!offices[id]) throw new GovernanceError(404, "OFFICE_NOT_FOUND", "That government office was not found");
+    return { organizationId: id, name: offices[id].name };
+  }
+  const same = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+  const wanted = same(clean(name, 120));
+  if (wanted && Object.values(offices).some((office) => same(office.name) === wanted)) throw new GovernanceError(409, "OFFICE_EXISTS", "This government office is already here. Pick it from the list.");
+  return null;
+}
+
 export async function listRegulators(session: SessionClaims) {
   if (spaceOf(session) !== "team") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only the ORKIVA team sees which office reviews which country");
   const { offices } = await load();

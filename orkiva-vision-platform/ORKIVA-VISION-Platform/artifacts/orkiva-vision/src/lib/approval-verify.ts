@@ -91,7 +91,7 @@ export function msUntilPlayEnds(claims: ApprovalClaims, at = new Date()): number
 }
 
 export type ScreenAlert = {
-  aid: string; kind: 'alert'; severity: 'emergency' | 'warning' | 'information'; headline: string; message: string; messageAr?: string;
+  aid: string; kind: 'alert'; severity: 'emergency' | 'warning' | 'information'; headline: string; message: string; headlineAr?: string; messageAr?: string;
   screens: string[]; validFrom: string; validTo: string; issuedBy: { name: string; organization: string };
 };
 
