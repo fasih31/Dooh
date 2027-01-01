@@ -94,7 +94,7 @@ More: https://vision.orkiva.io/guides/screen-owners#permit
 
 ## How should I price my screen?
 
-Open AI pricing for a suggested price per hour based on similar screens and busy times. You set the final price per day and the number of ad slots.
+Open Suggested prices for a suggested price per hour based on similar screens and busy times. You set the final price per day and the number of ad slots.
 
 More: https://vision.orkiva.io/guides/screen-owners#price
 
@@ -106,7 +106,7 @@ More: https://vision.orkiva.io/guides/screen-owners#payout
 
 ## How do I connect my screen?
 
-Copy the screen's device key from Permits and player, open the ORKIVA player link in a browser on the screen and enter the key. The screen then plays only approved, paid ads.
+Get the screen's player key from My screens, open the ORKIVA player link in a browser on the screen and enter the key. The screen then plays only approved, paid ads.
 
 More: https://vision.orkiva.io/guides/screen-owners#player
 

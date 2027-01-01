@@ -86,6 +86,14 @@ test("a company sees its own people and what others did to its things, never ano
   await assert.rejects(activityFor(worker), refused);
 });
 
+test("a sign-off that was never asked for isn't shown as one that happened", async () => {
+  await ad("sub-ae", "AE", "Summer sale");
+  await logAction(brand, "workflow.signoff.started", "sub-ae", { gates: 0 });
+  assert.equal((await activityFor(brand)).actions.some((a) => a.action === "workflow.signoff.started"), false);
+  await logAction(brand, "workflow.signoff.started", "sub-ae", { gates: 1, waits: true });
+  assert.equal((await activityFor(brand)).actions.filter((a) => a.action === "workflow.signoff.started").length, 1);
+});
+
 test("an entry keeps its organization without showing it in the detail", async () => {
   await logAction(brand, "submission.sent", "sub-1", { screens: 2 });
   const [entry] = await governanceStore().listActions(1);

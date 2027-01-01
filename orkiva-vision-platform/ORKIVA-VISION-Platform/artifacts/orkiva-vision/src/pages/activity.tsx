@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { SecurityRecord } from '@/components/privacy-security';
 import { getActivity, type ActivityEntry } from '@/lib/governance-client';
-import { fmtDateTime } from '@/lib/dates';
-import { spaceOf } from '@/lib/market-client';
+import { spaceOf, when } from '@/lib/market-client';
 import { t } from '@/lib/site-lang';
 import { useWorkspace } from '@/lib/workspace-context';
 import { card, Loading, Page, Problem, quiet, useLoad } from '@/pages/market';
@@ -93,7 +92,7 @@ const WORDS: Record<string, string> = {
   'workflow.enabled': 'Workflow turned on',
   'workflow.disabled': 'Workflow turned off',
   'workflow.deleted': 'Workflow deleted',
-  'workflow.signoff.started': 'Ad sent for sign-off inside the company',
+  'workflow.signoff.started': 'Ad waits for a sign-off before review',
   'workflow.signoff.approved': 'Ad signed off inside the company',
   'workflow.signoff.refused': 'Ad turned down inside the company',
   'workflow.signoff.expired': 'Sign-off ran out of time',
@@ -148,7 +147,7 @@ export function ActivityPage() {
               <div className="text-[14px] font-medium">{wordsFor(entry.action)}{entry.about && <span className="font-normal text-foreground/80 [overflow-wrap:anywhere]">: <bdi>{t(entry.about)}</bdi></span>}</div>
               <div className="text-[13px] text-muted-foreground"><bdi>{entry.who}</bdi></div>
             </div>
-            <time dateTime={entry.at} className="shrink-0 text-[13px] text-muted-foreground">{fmtDateTime(entry.at, { dateStyle: 'medium', timeStyle: 'short' }, 'en-GB')}</time>
+            <time dateTime={entry.at} className="shrink-0 text-[13px] text-muted-foreground">{when(entry.at)}</time>
           </li>)}
         </ul>}
       {all.length >= 200 && <p className="mt-3 text-[13px] text-muted-foreground">{t('Showing the latest 200.')}</p>}

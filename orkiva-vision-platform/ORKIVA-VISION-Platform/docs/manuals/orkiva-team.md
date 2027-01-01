@@ -33,14 +33,14 @@ Questions:
 ## 2. The admin page
 
 1. Open Admin for screens, bookings, money and people at a glance, per country and currency.
-2. Under Admin settings, invite government reviewers and choose the country each one reviews ads for.
-3. Admin settings also sets who reviews ads: government reviewers, or ORKIVA Verification until a government signs on. Only a Super Admin can switch it, and each switch is logged.
+2. Under People, invite government reviewers and choose the country each one reviews ads for.
+3. Who reviews sets who checks ads: government reviewers, or ORKIVA Verification until a government signs on. Only a Super Admin can switch it, and each switch is logged.
 
-Go to: [Admin](https://vision.orkiva.io/admin-overview), [Admin settings](https://vision.orkiva.io/admin/settings)
+Go to: [Admin](https://vision.orkiva.io/admin-overview), [People](https://vision.orkiva.io/admin/people), [Who reviews](https://vision.orkiva.io/admin/settings)
 
 Questions:
 
-- **How do I add a government reviewer?** Invite them from Admin settings and choose the country they review ads for.
+- **How do I add a government reviewer?** Invite them from People, under Admin, and choose the country they review ads for.
 - **Can I see each country on its own?** Yes. The Admin page shows screens, bookings, money and people per country and currency.
 
 <a id="rates"></a>

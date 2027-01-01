@@ -61,6 +61,9 @@ async function companyFilter(session: SessionClaims): Promise<ActionFilter> {
   return { subjects: [...subjects], actorIds: await peopleIds(organizationId), actorOrganizationId: organizationId };
 }
 
+/** Earlier versions logged a sign-off for every ad sent, also when none was asked for. Those entries stay in the audit record but aren't shown as something that happened. */
+const neverHappened = (a: GovernanceAction) => a.action === "workflow.signoff.started" && a.detail["gates"] === 0 && a.detail["waits"] !== true;
+
 const nameOf = (actorName: string) => actorName.replace(/\s*\([^()]*\)\s*$/, "") || actorName;
 const organizationOf = (actorName: string) => /\(([^()]*)\)\s*$/.exec(actorName)?.[1]?.trim() || "ORKIVA";
 
@@ -92,6 +95,7 @@ export async function activityFor(session: SessionClaims): Promise<{ scope: Acti
       .filter((a) => own(a) || (mine.has(a.subject) && SHOWN_TO_COMPANY.test(a.action) && !HIDDEN_FROM_COMPANY.has(a.action)))
       .slice(0, LIMIT);
   }
+  actions = actions.filter((a) => !neverHappened(a));
   const names = await namesFor(actions);
   return {
     scope,

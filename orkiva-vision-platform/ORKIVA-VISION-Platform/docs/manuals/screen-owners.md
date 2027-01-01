@@ -78,16 +78,16 @@ Questions:
 <a id="price"></a>
 ## 4. Set the price
 
-1. Open AI pricing for a suggested price for every hour, weekdays and weekends, based on similar screens and busy times.
+1. Open Suggested prices for a suggested price for every hour, weekdays and weekends, based on similar screens and busy times.
 2. On the screen, set the price per day (or per 1000 views) and how many ads it rotates at once, which are its slots.
 3. Prices are in the screen's currency: AED in the UAE, SAR in Saudi Arabia. You always set the final price.
 
-Go to: [AI pricing](https://vision.orkiva.io/pricing-ai), [My screens](https://vision.orkiva.io/listings)
+Go to: [Suggested prices](https://vision.orkiva.io/pricing-ai), [My screens](https://vision.orkiva.io/listings)
 
 Questions:
 
 - **Can I block days on a screen?** Yes. In My screens open Calendar and closed days, pick the first and last day and press Close these days. Days already booked can't be closed.
-- **How should I price my screen?** Open AI pricing for a suggested price per hour based on similar screens and busy times. You set the final price per day and the number of ad slots.
+- **How should I price my screen?** Open Suggested prices for a suggested price per hour based on similar screens and busy times. You set the final price per day and the number of ad slots.
 
 <a id="printed"></a>
 ## 5. List a printed billboard
@@ -120,7 +120,7 @@ Go to: [Player page](https://vision.orkiva.io/screen-player), [Screen health](ht
 Questions:
 
 - **I lost my screen's player key. What now?** The key is shown only once, so get a new one. In My screens, open Player key on the screen and press Get a new player key, then paste it on the screen's player page. The old key stops working at once. Only your company's owner or administrators can do this.
-- **How do I connect my screen?** Copy the screen's device key from Permits and player, open the ORKIVA player link in a browser on the screen and enter the key. The screen then plays only approved, paid ads.
+- **How do I connect my screen?** Get the screen's player key from My screens, open the ORKIVA player link in a browser on the screen and enter the key. The screen then plays only approved, paid ads.
 
 <a id="bookings"></a>
 ## 7. Bookings and earnings

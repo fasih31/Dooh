@@ -64,7 +64,6 @@ Questions:
 
 - **Can I see screens before I sign up?** Yes. Open Screens on the website to browse every screen you can book, with its area, size, people a day and free slots.
 - **What does Permit checked mean?** The screen's permit from the local authority was sent and checked. Only screens with a checked permit can be booked.
-- **What does Sample mean?** The screen is made up, to show how booking works. It isn't a real screen.
 
 <a id="plan"></a>
 ## 3. Plan with AI
@@ -124,9 +123,9 @@ What to add in the Your ad step of Book screens.
 Good to know:
 
 - The reviewer approves each resized version, and each screen plays only the version made for it.
-- Ad studio, under More, is where your team can make and check new versions of an ad with AI help. Making a version never sends it: you still book it in Book screens.
+- No picture yet? Ad maker, under More, makes a simple one: pick a size, a colour or your own picture, and type the words. Then press Use in a booking.
 
-Go to: [Book screens](https://vision.orkiva.io/send-ad), [Ad studio](https://vision.orkiva.io/studio)
+Go to: [Book screens](https://vision.orkiva.io/send-ad), [Ad maker](https://vision.orkiva.io/studio)
 
 Questions:
 

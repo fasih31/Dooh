@@ -623,7 +623,8 @@ export async function startSignoff(session: SessionClaims, draft: Draft, lines: 
   // A sign-off that couldn't be set up keeps the ad waiting too: it fails closed.
   draft.status = draft.data.signoff.gates.length || draft.data.signoff.problem ? "signoff" : "waiting";
   if (draft.status === "waiting") { draft.data.signoff = undefined; draft.data.reviewFrom = nowIso(); }
-  await logAction(session, "workflow.signoff.started", draft.id, { gates: steps.length });
+  // On record only when the ad really waits for a sign-off.
+  if (draft.status === "signoff") await logAction(session, "workflow.signoff.started", draft.id, { gates: steps.length, waits: true });
 }
 
 async function saveRunSafely(organizationId: string, run: WorkflowRun) {

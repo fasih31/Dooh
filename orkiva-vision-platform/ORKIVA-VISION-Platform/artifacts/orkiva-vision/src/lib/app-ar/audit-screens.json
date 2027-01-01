@@ -144,7 +144,6 @@
   "Workflow turned on": "شُغّل سير عمل",
   "Workflow turned off": "أُوقف سير عمل",
   "Workflow deleted": "حُذف سير عمل",
-  "Ad sent for sign-off inside the company": "أُرسل إعلان للاعتماد داخل الشركة",
   "Ad signed off inside the company": "اعتُمد إعلان داخل الشركة",
   "Ad turned down inside the company": "رُفض إعلان داخل الشركة",
   "Sign-off ran out of time": "انتهت مهلة الاعتماد",
@@ -347,5 +346,6 @@
   "A note when ORKIVA Verification refuses an ad booked on your screens.": "تنبيه عندما يرفض فريق التحقق من ORKIVA إعلانًا محجوزًا على شاشاتك.",
   "A second person on the ORKIVA team signs off before a big booking goes to the government reviewer. Saudi and Qatari bookings compare at the same value.": "يعتمد شخص ثانٍ من فريق ORKIVA الحجز الكبير قبل وصوله إلى المراجع الحكومي. وتُقارن الحجوزات السعودية والقطرية بالقيمة نفسها.",
   "A second person on the ORKIVA team signs off before a big booking goes to ORKIVA Verification. Saudi and Qatari bookings compare at the same value.": "يعتمد شخص ثانٍ من فريق ORKIVA الحجز الكبير قبل وصوله إلى فريق التحقق من ORKIVA. وتُقارن الحجوزات السعودية والقطرية بالقيمة نفسها.",
-  "The approval for this ad was withdrawn, so don't print it or put it up.": "سُحبت الموافقة على هذا الإعلان، لذا لا تطبعه ولا تركّبه."
+  "The approval for this ad was withdrawn, so don't print it or put it up.": "سُحبت الموافقة على هذا الإعلان، لذا لا تطبعه ولا تركّبه.",
+  "Ad waits for a sign-off before review": "الإعلان بانتظار الاعتماد قبل المراجعة"
 }
