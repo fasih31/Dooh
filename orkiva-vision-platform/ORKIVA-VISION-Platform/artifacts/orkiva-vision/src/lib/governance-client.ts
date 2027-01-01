@@ -110,7 +110,7 @@ export type Manifest = {
   screen: { id: string; name: string; area: string; permitStatus: string }; serverTime: string;
   signingKey: { alg: 'Ed25519'; kid: string; x: string }; items: ManifestItem[]; pulled: string[];
   /** Approved ads that can't play yet: not paid for, or paused by the brand. Counts only. */
-  waiting?: { unpaid: number; paused: number };
+  waiting?: { unpaid: number; paused: number; moment?: number };
   /** Live emergency messages for this screen, each signed like an approval. */
   alerts?: Array<{ aid: string; token: string }>;
   /** Live values for approved live text, sent only when an ad here uses them. */

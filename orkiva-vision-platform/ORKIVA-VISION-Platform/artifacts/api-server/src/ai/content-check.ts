@@ -1,5 +1,5 @@
 import { askForJson, rulesTrace, type AiGuard, type ImageInput } from "./gateway";
-import { CONTENT_RULES, mergeFindings, runContentRules, type ContentCheckInput, type ContentFinding, type Severity } from "./content-rules";
+import { CONTENT_RULES, mergeFindings, placeName, runContentRules, type ContentCheckInput, type ContentFinding, type Severity } from "./content-rules";
 import type { AiTrace } from "./types";
 
 /**
@@ -46,10 +46,10 @@ export async function runContentCheck(input: ContentCheckInput, options: { photo
   let imageText: string | null = null;
   let trace = rulesTrace("content_check", options.skipReason ?? "ORKIVA's built-in checks, run on the platform.", 60);
   if (options.useModel) {
-    const ruleList = CONTENT_RULES.map((rule) => `${rule.id}: ${rule.title}. ${rule.detail}`).join("\n");
+    const ruleList = CONTENT_RULES.map((rule) => `${rule.id}: ${rule.title}`).join("\n");
     const answer = await askForJson<{ findings: ModelFinding[]; imageText: string }>({
       feature: "content_check",
-      system: `You pre-check ads for UAE digital out-of-home screens against common content norms, before a person sends them for approval. You never give a final ruling; you point out what a reviewer is likely to question. Use these rule ids where they fit, or "other":\n${ruleList}\nIf an image is attached, write any words it shows in imageText and judge the imagery too. Only report real issues, each with the exact words or the image detail in quote. ${SAFETY_NOTE}`,
+      system: `You pre-check ads for digital out-of-home screens in ${placeName(input.country)} against common content norms, before a person sends them for approval. You never give a final ruling; you point out what a reviewer is likely to question. Use these rule ids where they fit, or "other":\n${ruleList}\nIf an image is attached, write any words it shows in imageText and judge the imagery too. Only report real issues, each with the exact words or the image detail in quote. ${SAFETY_NOTE}`,
       prompt: `<copy>\nHeadline: ${input.headline}\nBody: ${input.body || "none"}\nImage description: ${input.imageDescription || "none"}\nAdvertiser category: ${input.advertiserCategory || "not stated"}\nFlight: ${input.flightStart ?? "not set"} to ${input.flightEnd ?? "not set"}\n</copy>`,
       schema: FINDINGS_SCHEMA,
       images: options.photo ?? [],
@@ -67,6 +67,7 @@ export async function runContentCheck(input: ContentCheckInput, options: { photo
         fix: finding.fix.slice(0, 300),
         matched: finding.quote ? [finding.quote.slice(0, 120)] : [],
         source: "claude",
+        ...(CONTENT_RULES.find((rule) => rule.id === finding.ruleId)?.permit ? { permit: true as const } : {}),
       }));
     }
   }

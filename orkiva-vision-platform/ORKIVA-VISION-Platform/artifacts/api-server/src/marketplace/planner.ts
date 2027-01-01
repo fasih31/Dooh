@@ -5,6 +5,8 @@ import { askForJson, aiConfigured, guardFor, rulesTrace } from "../ai/gateway";
 import { guardContextOf, guardInput } from "../ai/guard";
 import { aiBudgetLeft } from "../ai/budget";
 import { parseBudgetAed, parseFlightDays, parseStartDate } from "../ai/brief-parser";
+import { plainText } from "../ai/plain-text";
+import { bannedWords } from "../ai/content-rules";
 import type { AiTrace } from "../ai/types";
 import { inspectAiInput } from "../security/ai-policy";
 import { COUNTRIES, COUNTRY_IN_TEXT, countryOr, isCountry, utcOffsetMinutesOf, type Country } from "./countries";
@@ -12,7 +14,8 @@ import { billFor, hoursFit, quoteBooking, type Quote } from "./commerce";
 import { NEARBY_IDS, isNearbyTag, nearbyLabel, placesOf, type NearbyTag } from "./places";
 import { spaceOf } from "./spaces";
 import { bookableScreens } from "./submissions";
-import { checkAd } from "./brand-safety";
+import { checkAd, topicsIn, type TopicId } from "./brand-safety";
+import { cityOfScreen, placesIn } from "./city-match";
 import { plannerLine, plannerPoints, trackRecordsSafe } from "./learning";
 
 /**
@@ -41,6 +44,9 @@ export type PlannerAsk = {
   startOn: string;
   hours: DailyHours | null;
   cities: string[];
+  /** The same cities as the country setup knows them, and the areas the brief names, for matching screens. */
+  cityIds?: string[];
+  areas?: string[];
   /** Why this can't be shown to the audience asked for, when it can't. */
   blocked: string | null;
   /** Notes on how the brief was read, for the brand to check. */
@@ -74,15 +80,9 @@ const countryName = (country: Country) => (country === "AE" ? `the ${COUNTRIES[c
 const convert = (amount: number, from: string, to: string) => Math.round((amount / PER_USD[from]!) * PER_USD[to]! * 100) / 100;
 
 const COUNTRY_WORDS: Array<[Country, RegExp]> = [
-  ["SA", /saudi|\bksa\b|riyadh|jeddah|jiddah|dammam|khobar|mecca|makkah|medina|madinah|السعودية|الرياض|جدة/i],
-  ["QA", /qatar|doha|lusail|al wakrah|قطر|الدوحة/i],
-  ["AE", /\buae\b|emirates|dubai|abu dhabi|sharjah|ajman|ras al khaimah|fujairah|al ain|الإمارات|دبي|أبوظبي/i],
-];
-
-const CITY_WORDS: Array<[Country, RegExp, string]> = [
-  ["AE", /\bdubai\b|دبي/i, "Dubai"], ["AE", /abu dhabi|أبوظبي/i, "Abu Dhabi"], ["AE", /sharjah|الشارقة/i, "Sharjah"], ["AE", /\bal ain\b/i, "Al Ain"], ["AE", /ajman/i, "Ajman"], ["AE", /ras al khaimah|\brak\b/i, "Ras Al Khaimah"],
-  ["SA", /riyadh|الرياض/i, "Riyadh"], ["SA", /jeddah|jiddah|جدة/i, "Jeddah"], ["SA", /dammam|khobar|dhahran/i, "Dammam"], ["SA", /mecca|makkah/i, "Makkah"], ["SA", /medina|madinah/i, "Madinah"],
-  ["QA", /doha|الدوحة/i, "Doha"], ["QA", /lusail/i, "Lusail"],
+  ["SA", /saudi|\bksa\b|السعوديه|المملكه/],
+  ["QA", /qatar|(?<![\p{L}])(?:[وفبل]?)قطر(?![\p{L}])/u],
+  ["AE", /\buae\b|emirates(?! hills| palace| nbd| airlines?)|الامارات/],
 ];
 
 /** Kinds of place each age group spends time at, most useful first. */
@@ -109,41 +109,44 @@ const INTEREST_PLACES: Array<[RegExp, string, NearbyTag[]]> = [
   [/movie|film|cinema|concert|show|سينما/i, "entertainment", ["cinema", "mall", "dining"]],
 ];
 
-/** Products that can't be advertised to under-18s, and in some cases at all. */
-const NOT_FOR_MINORS: Array<[RegExp, string]> = [
-  [/alcohol|beer|wine|vodka|whisk(e)?y|liquor|خمر/i, "alcohol"],
-  [/tobacco|cigar|vape|vaping|e-?cig|nicotine|shisha|hookah|تبغ|سجائر/i, "tobacco and vaping"],
-  [/gambl|betting|\bbet\b|casino|lottery|poker|قمار/i, "gambling"],
-  [/energy drink/i, "energy drinks"],
-  [/dating|hook-?up/i, "dating apps"],
-  [/weight[- ]loss|diet pill|slimming/i, "weight-loss products"],
+/** Products that can't be advertised to under-18s, as the planner names them. Some can't run on public screens at all. */
+const NOT_FOR_MINORS: Array<[TopicId, string]> = [
+  ["alcohol", "alcohol"], ["tobacco", "tobacco and vaping"], ["gambling", "gambling"], ["energy-drinks", "energy drinks"], ["dating", "dating apps"], ["weight-loss", "weight-loss products"],
 ];
 
+/** A list of words tested on plain text: its own Arabic letters are made plain the same way. */
+const plainPatterns = new WeakMap<RegExp, RegExp>();
+function says(words: RegExp, text: string): boolean {
+  let plain = plainPatterns.get(words);
+  if (!plain) { plain = new RegExp(words.source.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي"), words.flags); plainPatterns.set(words, plain); }
+  return plain.test(text);
+}
+
 function readAges(text: string): { ageMin: number | null; ageMax: number | null } {
-  const range = text.match(/(\d{1,2})\s*(?:-|–|to|and|until|till|إلى)\s*(\d{1,2})\s*(?:years?|yrs?|y\.?o\.?|year olds?|سنة)?/i);
-  if (range && /age|aged|old|year|yrs|teen|kid|child|boy|girl|between|from|سن|عمر/i.test(text)) {
+  const range = text.match(/(\d{1,2})\s*(?:-|to|and|until|till|الي|و|حتي)\s*(\d{1,2})(?!\s*(?:%|days?|weeks?|ايام|اسابيع|الف|k\b|,\d))\s*(?:years?|yrs?|y\.?o\.?|year olds?|سنه|عاما?)?/u);
+  if (range && /age|aged|old|year|yrs|teen|kid|child|boy|girl|between|from|سن|عمر|عام/.test(text)) {
     const a = Number(range[1]), b = Number(range[2]);
     if (a <= b && b <= 99) return { ageMin: a, ageMax: b };
   }
-  const plus = text.match(/(\d{1,2})\s*\+|over\s*(\d{1,2})|above\s*(\d{1,2})/i);
-  if (plus) return { ageMin: Number(plus[1] ?? plus[2] ?? plus[3]), ageMax: null };
-  if (/teen|teenager|adolescent|مراهق/i.test(text)) return { ageMin: 13, ageMax: 17 };
-  if (/toddler|preschool/i.test(text)) return { ageMin: 2, ageMax: 5 };
-  if (/\bkids?\b|children|أطفال/i.test(text)) return { ageMin: 4, ageMax: 11 };
-  if (/students?|gen ?z|young adults?|طلاب/i.test(text)) return { ageMin: 18, ageMax: 24 };
-  if (/professionals?|executives?|office workers?|موظفين/i.test(text)) return { ageMin: 25, ageMax: 54 };
-  if (/retired|seniors?|elderly/i.test(text)) return { ageMin: 60, ageMax: null };
+  const plus = text.match(/(?<!\d)(\d{1,2})\s*\+|(?:over|above|فوق|اكبر من|اكثر من)\s*(\d{1,2})(?!\d|,\d|\s*(?:k\b|thousand|الف|%|days?|weeks?))/u);
+  if (plus) return { ageMin: Number(plus[1] ?? plus[2]), ageMax: null };
+  if (/teen|teenager|adolescent|مراهق/.test(text)) return { ageMin: 13, ageMax: 17 };
+  if (/toddler|preschool/.test(text)) return { ageMin: 2, ageMax: 5 };
+  if (/\bkids?\b|children|اطفال/.test(text)) return { ageMin: 4, ageMax: 11 };
+  if (/students?|gen ?z|young adults?|طلاب|شباب/.test(text)) return { ageMin: 18, ageMax: 24 };
+  if (/professionals?|executives?|office workers?|موظفين/.test(text)) return { ageMin: 25, ageMax: 54 };
+  if (/retired|seniors?|elderly|كبار السن|متقاعد/.test(text)) return { ageMin: 60, ageMax: null };
   return { ageMin: null, ageMax: null };
 }
 
 function readBudget(text: string, country: Country): { amount: number | null; note: string | null } {
   const currency = COUNTRIES[country].currency;
   let stated = "";
-  if (/\bsar\b|saudi riyals?|ريال سعودي/i.test(text)) stated = "SAR";
-  else if (/\bqar\b|qatari riyals?|ريال قطري/i.test(text)) stated = "QAR";
-  else if (/\baed\b|dirhams?|\bdhs?\b|درهم/i.test(text)) stated = "AED";
-  else if (/riyals?|ريال/i.test(text)) stated = country === "QA" ? "QAR" : "SAR";
-  const asAed = text.replace(/\b(sar|qar)\b|(saudi |qatari )?riyals?|ريال( سعودي| قطري)?/gi, "aed");
+  if (/\bsar\b|saudi riyals?|ريال سعودي|ر\.س/.test(text)) stated = "SAR";
+  else if (/\bqar\b|qatari riyals?|ريال قطري|ر\.ق/.test(text)) stated = "QAR";
+  else if (/\baed\b|dirhams?|\bdhs?\b|درهم|دراهم/.test(text)) stated = "AED";
+  else if (/riyals?|ريال/.test(text)) stated = country === "QA" ? "QAR" : "SAR";
+  const asAed = text.replace(/\b(sar|qar)\b|(saudi |qatari )?riyals?|ريالا?( سعودي| قطري)?/g, "aed");
   const amount = parseBudgetAed(asAed);
   if (amount === null) return { amount: null, note: null };
   const from = stated || currency;
@@ -157,14 +160,14 @@ function placesFor(ageMin: number | null, ageMax: number | null, interests: stri
   const add = (list: NearbyTag[], weight: number) => list.forEach((tag, i) => scored.set(tag, (scored.get(tag) ?? 0) + weight * (1 - i * 0.12)));
   // Places the brand names itself count most.
   for (const tag of NEARBY_IDS) {
-    const named = { school: /school|مدرس/i, university: /universit|college|campus/i, kids: /kids? (area|zone)|play ?area|family entertainment|fun ?city/i, mall: /\bmalls?\b|مول/i, cinema: /cinema|arcade/i, gym: /\bgyms?\b|sports? clubs?/i, metro: /metro|bus stop|stations?/i, airport: /airports?/i, office: /offices?|business district/i, hotel: /hotels?|tourist/i, beach: /beach|park/i, hospital: /hospital|clinic/i, dining: /restaurants?|caf[eé]s?|food courts?/i, homes: /residential|communit(y|ies)|homes/i, road: /roads?|highways?|routes?/i }[tag];
-    if (named.test(text)) add([tag], 3);
+    const named = { school: /school|مدرس|مدارس/i, university: /universit|college|campus/i, kids: /kids? (area|zone)|play ?area|family entertainment|fun ?city/i, mall: /\bmalls?\b|مول/i, cinema: /cinema|arcade/i, gym: /\bgyms?\b|sports? clubs?/i, metro: /metro|bus stop|stations?/i, airport: /airports?/i, office: /offices?|business district/i, hotel: /hotels?|tourist/i, beach: /beach|park/i, hospital: /hospital|clinic/i, dining: /restaurants?|caf[eé]s?|food courts?/i, homes: /residential|communit(y|ies)|homes/i, road: /roads?|highways?|routes?/i }[tag];
+    if (says(named, text)) add([tag], 3);
   }
   if (ageMin !== null || ageMax !== null) {
     const low = ageMin ?? 18, high = ageMax ?? Math.max(low, 64);
     for (const group of AGE_PLACES) if (low <= group.to && high >= group.from) add(group.places, 1.5);
   }
-  for (const [words, name, list] of INTEREST_PLACES) if (interests.includes(name) || words.test(text)) add(list, 1);
+  for (const [words, name, list] of INTEREST_PLACES) if (interests.includes(name) || says(words, text)) add(list, 1);
   const ranked = [...scored.entries()].sort((a, b) => b[1] - a[1]).map(([tag]) => tag);
   return (ranked.length ? ranked : ["mall", "road", "metro", "office"] as NearbyTag[]).slice(0, 6);
 }
@@ -177,37 +180,59 @@ function hoursFor(ageMin: number | null, ageMax: number | null, places: NearbyTa
   return null;
 }
 
-/** Reads a brief with ORKIVA's own rules. Used as is with no AI key, and to check the model's reading. */
-/** A short name for what's advertised, e.g. "A new game" from "I have a new game for teens…". */
+/** Where the product's name ends: the words after it say who, where, when or how much. */
+const AFTER_PRODUCT = /\s+(?:for|aimed|targeting|targeted|to|in|at|on|near|around|from|with|across|that|which|budget|starting|next|this|over|during|aed|sar|qar)(?![\p{L}])|\s+\d|\s+(?:في|على|من|إلى|الى|لمدة|خلال|قرب|بميزانية|ميزانية|الميزانية|يبدأ|تبدأ|ابتداء|موجه|موجهة|يستهدف|تستهدف)(?![\p{L}])|\s+لل|[,.;!?،؛\n]/u;
+/** What people write before the product: "I want to advertise", "We are launching", "أريد الإعلان عن". */
+const BEFORE_PRODUCT = /^\s*(?:(?:hi|hello|hey|please|مرحبا|السلام عليكم)[\s,،.!]*)*(?:(?:i|we)\s+(?:want|would like|need|plan)\s+to\s+(?:advertise|promote|launch|sell|run\s+an?\s+(?:ad|campaign)\s+for|show)|(?:i|we)(?:'d| would) like to (?:advertise|promote|launch)|(?:i|we)(?:'ve| have)(?: got)?|(?:i'?m|we'?re|i am|we are)\s+(?:launching|promoting|selling|opening|advertising)|(?:an?\s+)?(?:ad|advert|campaign|ads)\s+for|(?:advertis(?:e|ing)|promot(?:e|ing)|launch(?:ing)?|sell(?:ing)?|open(?:ing)?)(?=\s+(?!(?:for|in|at|on|to|next|this|with|campaign|party|event|sale)\b))|(?:أريد|اريد|نريد|أرغب في|نرغب في|نود)\s+(?:أن\s+)?(?:الإعلان|الاعلان|إعلان|اعلان|الترويج|نعلن|أعلن|اعلن)\s*(?:عن|ل)?|(?:لدي|لدينا|عندي|عندنا|نبيع|أبيع|نطلق|أطلق|سنفتتح|نفتتح)|(?:حملة|إعلان|اعلان|دعاية)(?:\s+(?:إعلانية|اعلانية))?\s+(?:عن|لـ?)|(?:إطلاق|اطلاق|افتتاح))\s+/iu;
+
+/** A short name for what's advertised, e.g. "A new game" from "I have a new game for teens…", "Gym launch" from "Gym launch in Dubai Marina". */
 function productOf(text: string): string {
-  const said = /(?:i have|we have|i've got|we've got|launching|launch|promote|promoting|advertis(?:e|ing)|selling|sell|opening|open)\s+((?:a|an|our|my|the)\s+)?(.{2,80}?)(?=\s+(?:for|aimed|targeting|targeted|to|in|at|with|across|that|which|budget)\b|[,.;!?]|$)/i.exec(text);
-  const name = said ? `${said[1] ?? ""}${said[2]}`.trim() : text.split(/[,.;!?\n]/)[0]!.trim();
+  const opened = text.trim().replace(/^(حملة|إعلان|اعلان|دعاية)\s+ل(?=\p{L}{3})/u, "$1 ل ");
+  const rest = opened.replace(BEFORE_PRODUCT, "");
+  let name = rest.split(AFTER_PRODUCT)[0]!.trim();
+  // A brief that opens with who or where ("In Dubai, a new café for families"): look a little further for the product.
+  if (name.length < 2) {
+    const said = /(?<![\p{L}])(?:launching|launch|promoting|promote|advertising|advertise|selling|sell|opening|open|for)\s+(?!(?:in|at|on|to|for)\b)(.{2,80})/iu.exec(rest);
+    name = (said?.[1] ?? rest).split(AFTER_PRODUCT)[0]!.trim() || rest.split(/[,.;!?،\n]/)[0]!.trim();
+  }
   const short = name.slice(0, 80);
   return short.charAt(0).toUpperCase() + short.slice(1);
 }
 
-export function readBriefWithRules(text: string, countryHint: Country | null, today = new Date()): PlannerAsk {
+/** Reads a brief with ORKIVA's own rules. Used as is with no AI key, and to check the model's reading. */
+export function readBriefWithRules(raw: string, countryHint: Country | null, today = new Date()): PlannerAsk {
   const notes: string[] = [];
-  const named = COUNTRY_WORDS.find(([, words]) => words.test(text))?.[0] ?? null;
+  const text = plainText(raw);
+  const anywhere = placesIn(raw);
+  const named = COUNTRY_WORDS.find(([, words]) => words.test(text))?.[0] ?? anywhere.cities[0]?.country ?? null;
   const country = countryHint ?? named ?? "AE";
   if (countryHint && named && named !== countryHint) notes.push(`The brief mentions ${countryName(named)}, but you picked ${countryName(countryHint)}, so the plan is for ${countryName(countryHint)}.`);
+  const where = placesIn(raw, country);
   const { ageMin, ageMax } = readAges(text);
-  const interests = INTEREST_PLACES.filter(([words]) => words.test(text)).map(([, name]) => name);
+  const interests = INTEREST_PLACES.filter(([words]) => says(words, text)).map(([, name]) => name);
   const budget = readBudget(text, country);
   if (budget.note) notes.push(budget.note);
   const places = placesFor(ageMin, ageMax, interests, text);
   const minor = ageMin !== null && ageMin < 18;
-  const restricted = NOT_FOR_MINORS.find(([words]) => words.test(text));
+  const topics = topicsIn(raw);
+  const restricted = NOT_FOR_MINORS.find(([topic]) => topics.has(topic));
+  const banned = bannedWords(raw, country);
+  const days = parseFlightDays(text);
   const startOn = parseStartDate(text, today) ?? new Date(today.getTime() + 2 * 86_400_000).toISOString().slice(0, 10);
+  // A word or two is enough to start from: say what was assumed, so the brand can add to it.
+  if (text.split(/\s+/).filter(Boolean).length <= 2 && budget.amount === null && days === null) notes.push(`Your brief is short, so this plan is for everyone in ${countryName(country)} for 14 days. Add who it's for, the city and your budget for a closer plan.`);
   return {
-    product: productOf(text),
+    product: productOf(raw),
     ageMin, ageMax, interests, places, country,
     budget: budget.amount,
-    days: parseFlightDays(text) ?? 14,
+    days: days ?? 14,
     startOn,
     hours: hoursFor(ageMin, ageMax, places),
-    cities: CITY_WORDS.filter(([where, words]) => where === country && words.test(text)).map(([, , name]) => name),
-    blocked: restricted && (minor || /teen|kids?|children|school|مراهق|أطفال/i.test(text)) ? `Ads for ${restricted[1]} can't be aimed at under-18s, so ORKIVA won't plan screens for this audience.` : null,
+    cities: where.cities.map((city) => city.name),
+    cityIds: where.cities.map((city) => city.id),
+    areas: where.areas,
+    blocked: restricted && (minor || /teen|kids?\b|children|school|مراهق|اطفال/.test(text)) ? `Ads for ${restricted[1]} can't be aimed at under-18s, so ORKIVA won't plan screens for this audience.`
+      : banned ? `Ads for ${banned.nouns[0]} can't run on public screens in ${countryName(country)}, so there is no plan to make.` : null,
     notes,
   };
 }
@@ -253,8 +278,7 @@ export function mergeAsk(rules: PlannerAsk, model: ModelAsk | null, _text: strin
   if (modelPlaces.length) ask.places = [...new Set([...modelPlaces, ...rules.places])].slice(0, 6);
   // Model output cannot establish budget, country/currency, campaign duration or start date.
   // These remain rule-derived or explicitly changed by the user.
-  const knownCities = CITY_WORDS.filter(([c]) => c === ask.country).map(([, , name]) => name);
-  ask.cities = rules.cities.filter((c) => knownCities.includes(c));
+  // Nor can it name a city: those are read from the brief and the country setup.
   ask.hours = hoursFor(ask.ageMin, ask.ageMax, ask.places);
   if (!ask.blocked && typeof model.notForMinors === "string" && model.notForMinors && ask.ageMin !== null && ask.ageMin < 18) ask.blocked = `Ads for ${clean(model.notForMinors, 40)} can't be aimed at under-18s, so ORKIVA won't plan screens for this audience.`;
   return ask;
@@ -303,9 +327,13 @@ function scoreScreen(screen: Bookable, ask: PlannerAsk, maxViews: number) {
   const matched = ask.places.filter((tag) => here.has(tag));
   const fit = ask.places.reduce((sum, tag, i) => sum + (here.has(tag) ? 1 - i * 0.12 : 0), 0) / Math.max(1, ask.places.slice(0, 3).reduce((sum, _tag, i) => sum + (1 - i * 0.12), 0));
   const views = screen.dailyViews ?? 0;
-  const city = ask.cities.length === 0 || ask.cities.some((name) => `${screen.area} ${screen.name} ${screen.details.building} ${screen.details.street}`.toLowerCase().includes(name.toLowerCase()));
-  const score = Math.min(1, fit) * 0.65 + (maxViews ? views / maxViews : 0) * 0.25 + (city ? 0.1 : 0);
-  return { matched, score: round2(score * 100), city };
+  const cities = ask.cityIds ?? [];
+  const city = !cities.length || cities.includes(cityOfScreen(screen) ?? "");
+  // The very area the brief names counts for more than the rest of its city.
+  const named = (ask.areas ?? []).map(plainText);
+  const area = !named.length || named.some((name) => plainText(screen.area).includes(name));
+  const score = Math.min(1, fit) * 0.65 + (maxViews ? views / maxViews : 0) * 0.25 + (city ? (area ? 0.1 : 0.03) : 0);
+  return { matched, score: round2(score * 100), city, area };
 }
 
 function describe(screen: Bookable, matched: NearbyTag[]): string {
@@ -346,7 +374,7 @@ async function fill(order: Array<PlannedScreen & { subtotal: number }>, limit: n
 export async function planCampaign(session: SessionClaims, input: Record<string, unknown>) {
   if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "The planner is for brands and agencies");
   const text = clean(input.brief, 2_000);
-  if (text.length < 10) throw new GovernanceError(422, "BRIEF_INVALID", "Describe what you're advertising, who it's for and your budget in a sentence or two");
+  if (!/\p{L}{2}/u.test(text)) throw new GovernanceError(422, "BRIEF_INVALID", "Describe what you're advertising, who it's for and your budget in a sentence or two");
   const guarded = await guardInput(guardContextOf(session), "market_plan", { brief: text });
   if (!guarded.ok) throw new GovernanceError(422, guarded.code, guarded.message);
   const checked = inspectAiInput({ brief: text });
@@ -390,19 +418,25 @@ export async function planCampaign(session: SessionClaims, input: Record<string,
   // Past results move a screen by at most 10 of its 100 points, and not at all without data.
   const track = await trackRecordsSafe();
   const scored = pool.map((screen) => {
-    const { matched, score: fitScore, city } = scoreScreen(screen, ask, maxViews);
+    const { matched, score: fitScore, city, area } = scoreScreen(screen, ask, maxViews);
     const record = track.get(screen.id);
     const points = plannerPoints(record);
     const line = plannerLine(record);
     const score = round2(Math.max(0, Math.min(100, fitScore + points)));
     return {
       planned: { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, nameAr: screen.nameAr ?? null, areaAr: screen.areaAr ?? null, venueAr: screen.venueAr ?? null, owner: screen.owner, places: matched.map(nearbyLabel), why: describe(screen, matched), dailyViews: screen.dailyViews ?? null, dailyPrice: screen.dailyAed, currency: screen.currency, score, ...(line ? { learned: line } : {}) } as PlannedScreen,
-      matched: matched.length, city, views: screen.dailyViews ?? 0,
+      matched: matched.length, city, area, views: screen.dailyViews ?? 0,
     };
   });
-  const fits = scored.filter((row) => row.matched > 0 && row.city);
-  const candidates = (fits.length ? fits : scored).sort((a, b) => b.planned.score - a.planned.score).slice(0, 40);
-  if (!fits.length) ask.notes.push("No open screen is next to the places this audience goes to, so these are the busiest screens instead.");
+  // Screens in the cities the brief names come first, and are the only ones used while there are any.
+  const inCity = scored.filter((row) => row.city);
+  const near = inCity.length ? inCity : scored;
+  if (ask.cities.length && !inCity.length) ask.notes.push(`No screens in ${ask.cities.join(", ")} are open for booking yet. The screens below are in other cities in ${countryName(ask.country)}.`);
+  const fits = near.filter((row) => row.matched > 0);
+  // Every screen in the area the brief names is looked at, then the best of the rest.
+  const inArea = ask.areas?.length ? near.filter((row) => row.area && row.city) : [];
+  const candidates = [...new Set([...(fits.length ? fits : near), ...inArea])].sort((a, b) => Number(inArea.includes(b)) - Number(inArea.includes(a)) || b.planned.score - a.planned.score).slice(0, 40);
+  if (!fits.length && !inArea.length) ask.notes.push("No open screen is next to the places this audience goes to, so these are the busiest screens instead.");
 
   const brand = session.organizationId;
   const plans: Plan[] = [];

@@ -10,7 +10,7 @@
 export type WordPart = { text: string; kind: "same" | "added" | "removed" };
 
 export type AdChange = {
-  what: "file" | "name" | "words" | "screens" | "dates" | "hours" | "website" | "moment" | "live";
+  what: "file" | "name" | "words" | "screens" | "dates" | "hours" | "website" | "moment" | "live" | "permit";
   label: string;
   before?: string;
   after?: string;
@@ -34,6 +34,8 @@ export type AdSnapshot = {
   landingUrl?: string;
   moment?: string;
   liveLine?: string;
+  /** The ad permit's number. */
+  adPermit?: string;
 };
 
 export type FixOf = {
@@ -114,6 +116,7 @@ export function adChanges(before: AdSnapshot, after: AdSnapshot, timeZone = "Asi
   if (before.title.trim() !== after.title.trim()) changes.push({ what: "name", label: "Name", before: before.title, after: after.title });
   if (before.liveLine !== after.liveLine) changes.push({ what: "live", label: "Live text over the ad", before: before.liveLine ?? "None", after: after.liveLine ?? "None" });
   if (before.moment !== after.moment) changes.push({ what: "moment", label: "When it plays", before: before.moment ?? "All the time", after: after.moment ?? "All the time" });
+  if ((before.adPermit ?? "") !== (after.adPermit ?? "")) changes.push({ what: "permit", label: "Ad permit number", before: before.adPermit ?? "None", after: after.adPermit ?? "None" });
   if (before.landingUrl !== after.landingUrl) changes.push({ what: "website", label: "Website behind the QR codes", before: before.landingUrl ?? "None", after: after.landingUrl ?? "None" });
   const beforeIds = new Set(before.screens.map((s) => s.id));
   const afterIds = new Set(after.screens.map((s) => s.id));

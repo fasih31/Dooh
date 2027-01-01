@@ -1,5 +1,6 @@
 import { describeRule, evaluateRule, parseRuleWithPatterns, validateRule, type Condition, type SignalSnapshot } from "../ai/triggers-engine";
-import { currentSignals, type SignalPlace } from "../ai/signals";
+import { overlapsRamadan } from "../ai/content-rules";
+import { currentSignals, signalSource, type SignalPlace } from "../ai/signals";
 import { GovernanceError } from "./service";
 
 /**
@@ -30,7 +31,7 @@ export function readMoment(input: unknown): MomentRule | undefined {
   let candidate: unknown = raw;
   if (typeof raw.text === "string" && !Array.isArray(raw.conditions)) {
     const parsed = parseRuleWithPatterns(raw.text.slice(0, 300));
-    if (!parsed.rule) throw new GovernanceError(422, "MOMENT_NOT_UNDERSTOOD", "ORKIVA couldn't read that moment. Try something like \"when it's above 35°C\", \"after iftar\" or \"between 18:00 and 22:00\".");
+    if (!parsed.rule) throw new GovernanceError(422, "MOMENT_NOT_UNDERSTOOD", "ORKIVA couldn't read that moment. Try something like \"between 18:00 and 22:00\", \"in the evening\", \"on weekends\" or \"after iftar\".");
     candidate = { ...parsed.rule, action, text: raw.text };
   } else candidate = { ...raw, action };
   const checked = validateRule(candidate);
@@ -57,6 +58,31 @@ export function readLiveLine(input: unknown): LiveLine | undefined {
   if (template.replace(TOKEN, "").includes("{") || template.replace(TOKEN, "").includes("}")) throw new GovernanceError(422, "LIVE_LINE_INVALID", "Write live values like {temperature}, with nothing else in braces");
   if (!tokens) throw new GovernanceError(422, "LIVE_LINE_NO_VALUE", "Live text needs at least one live value, like {temperature} or {countdown:2026-12-31T23:59}. Put fixed words in the ad itself.");
   return { template, position: raw.position === "top" ? "top" : "bottom" };
+}
+
+const WEATHER_WORDS: Record<string, string> = { temperature_c: "the temperature", humidity_percent: "the humidity", rain: "rain" };
+
+/**
+ * Refuses, before anything is booked or charged, a moment this set-up has no
+ * readings for, or one that can't happen on the booked dates: the ad would be
+ * paid for and never play. Dates are yyyy-mm-dd at the screens.
+ */
+export function refuseMomentWithoutData(moment: MomentRule | undefined, liveLine: LiveLine | undefined, from: string, to: string): void {
+  for (const condition of moment?.conditions ?? []) {
+    if (signalSource(condition.signal)) continue;
+    const weather = WEATHER_WORDS[condition.signal];
+    if (weather) throw new GovernanceError(422, "MOMENT_NO_DATA", `Ads can't follow ${weather} yet: this service has no live weather source. Pick hours instead, like "between 12:00 and 17:00".`);
+    if (condition.signal === "match_result") throw new GovernanceError(422, "MOMENT_NO_DATA", "Ads can't follow match results yet: this service has no live results source. Pick the day and hours of the match instead.");
+    if (condition.signal === "traffic_level") throw new GovernanceError(422, "MOMENT_NO_DATA", "Ads can't follow traffic yet: this service has no live traffic source. Pick busy hours instead, like \"between 07:00 and 09:00\".");
+    throw new GovernanceError(422, "MOMENT_NO_DATA", "Ads can't follow events by name yet: this service has no live events source. Book the event's own dates instead.");
+  }
+  const ramadan = overlapsRamadan(from, to);
+  if (moment?.action === "show" && !ramadan && moment.conditions.some((condition) => condition.signal === "minutes_to_iftar" || ((condition.signal === "after_iftar" || condition.signal === "is_ramadan") && (condition.op === "!=" ? condition.value === false : condition.value === true))))
+    throw new GovernanceError(422, "MOMENT_NOT_IN_DATES", "Your dates don't include Ramadan, so an ad that plays only in Ramadan or around iftar would never play. Change the dates, or pick another moment.");
+  const tokens = new Set([...(liveLine?.template ?? "").matchAll(TOKEN)].map((match) => match[1]));
+  if (tokens.has("temperature") && !signalSource("temperature_c")) throw new GovernanceError(422, "LIVE_VALUE_NO_DATA", "The live text can't show {temperature} yet: this service has no live weather source. Take it out or use another live value.");
+  if (tokens.has("score") && !signalSource("match_result")) throw new GovernanceError(422, "LIVE_VALUE_NO_DATA", "The live text can't show {score} yet: this service has no live results source. Take it out or use another live value.");
+  if (tokens.has("iftar") && !ramadan) throw new GovernanceError(422, "MOMENT_NOT_IN_DATES", "Your dates don't include Ramadan, so {iftar} would never show. Change the dates, or use another live value.");
 }
 
 /** The live values a screen fills in: kept short and plain, so they can't carry anything else. */

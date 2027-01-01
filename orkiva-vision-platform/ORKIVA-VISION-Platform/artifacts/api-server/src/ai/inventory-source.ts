@@ -1,50 +1,41 @@
 import { databaseConfigured } from "@workspace/db";
-import { listInventorySites, listLiveSites } from "../persistence/grid-repository";
 import { referenceInventory } from "../routes/grid";
+import { cpmOf } from "../marketplace/audience";
 import type { InventoryScreen } from "./types";
 
-export type InventorySource = { screens: InventoryScreen[]; source: "database" | "reference" };
-
-function toNumber(value: unknown, fallback = 0): number {
-  const parsed = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
+/** "marketplace": the screens brands can book now. "reference": the demo's sample set, used only with no database. */
+export type InventorySource = { screens: InventoryScreen[]; source: "marketplace" | "reference" };
 
 /**
- * Verified, published screens with the fields the planner needs. With a
- * database this is the publisher supply; without one it is the demo reference
- * set, and the response says so.
+ * The screens the AI features work on: every listed marketplace screen that is
+ * open for booking, the same ones the booking page offers. Prices are in each
+ * screen's own currency, so a caller that compares prices keeps to one country.
  */
 export async function loadInventory(): Promise<InventorySource> {
-  if (!databaseConfigured()) {
-    return { screens: referenceInventory() as InventoryScreen[], source: "reference" };
-  }
-  const [sites, live] = await Promise.all([listInventorySites(), listLiveSites()]);
-  const windows = new Map<string, Record<string, unknown>>();
-  for (const row of live as Array<Record<string, unknown>>) windows.set(String(row["id"]), row);
-  const screens = (sites as Array<Record<string, unknown>>).map((row): InventoryScreen => {
-    const window = windows.get(String(row["id"]));
-    return {
-      id: String(row["id"]),
-      name: String(row["name"] ?? ""),
-      venue: String(row["venue"] ?? ""),
-      location: String(row["location"] ?? ""),
-      category: String(row["category"] ?? ""),
-      imageUrl: (row["imageUrl"] as string | null) ?? null,
-      status: String(row["status"] ?? ""),
-      score: toNumber(row["score"]),
-      uptime: toNumber(row["uptime"], 100),
-      footfall: toNumber(row["footfall"]),
-      cpm: toNumber(row["cpm"]),
-      orientation: String(row["orientation"] ?? ""),
-      resolution: String(row["resolution"] ?? ""),
-      verified: Boolean(row["verified"]),
-      capabilities: Array.isArray(row["capabilities"]) ? (row["capabilities"] as string[]) : [],
-      latitude: window ? toNumber(window["latitude"]) : null,
-      longitude: window ? toNumber(window["longitude"]) : null,
-      availableSlots: window ? toNumber(window["availableSlots"]) : 0,
-      nextWindow: window ? String(window["nextWindow"] ?? "") : null,
-    };
-  });
-  return { screens, source: "database" };
+  if (!databaseConfigured()) return { screens: referenceInventory() as InventoryScreen[], source: "reference" };
+  // Loaded here, not at the top: submissions.ts uses the AI checks itself.
+  const { bookableScreens } = await import("../marketplace/submissions");
+  return { screens: (await bookableScreens()).map(asInventory), source: "marketplace" };
+}
+
+type Bookable = Awaited<ReturnType<typeof import("../marketplace/submissions").bookableScreens>>[number];
+
+/** One listed screen in the shape the planner, the price guide and the readability check use. */
+export function asInventory(screen: Bookable): InventoryScreen {
+  const { details } = screen;
+  const resolution = details.resolution || (details.orientation === "portrait" ? "1080x1920" : details.orientation === "landscape" ? "1920x1080" : "");
+  const views = screen.dailyViews ?? 0;
+  // The owner's price for one slot a day, over the views that slot gets.
+  const cpm = cpmOf(screen.dailyAed, views / Math.max(1, screen.slots)) ?? 0;
+  return {
+    id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, country: screen.country,
+    nameAr: screen.nameAr, venueAr: screen.venueAr, locationAr: screen.areaAr,
+    category: screen.venue || "Indoor", imageUrl: null, status: "live",
+    // No quality score or uptime is measured for a listing, so every screen gets the same plain values and no plan boasts of them.
+    score: 75, uptime: 99,
+    footfall: views, cpm,
+    orientation: details.orientation ? details.orientation[0]!.toUpperCase() + details.orientation.slice(1) : "",
+    resolution, heightM: details.heightM ?? null,
+    verified: true, capabilities: [], latitude: screen.latitude, longitude: screen.longitude, availableSlots: screen.slots, nextWindow: null,
+  };
 }

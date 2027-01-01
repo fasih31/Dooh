@@ -14,8 +14,8 @@ export type StructuredBrief = {
 export type PlanLine = { screenId: string; screenName: string; location: string; screenNameAr?: string | null; locationAr?: string | null; category: string; allocationPercent: number; spendAed: number; cpm: number; impressions: number; playsPerDay: number; permitLeadDays: number; reasons: string[] };
 export type PlanOption = { id: string; label: string; strategy: 'reach' | 'fit' | 'efficiency'; totalSpendAed: number; impressions: number; reachLow: number; reachHigh: number; averageCpm: number; permitLeadDays: number; earliestStart: string | null; lines: PlanLine[]; why: string[]; risks: string[] };
 export type BriefPlanResponse = {
-  requestId?: string; needs?: 'budget'; message?: string; brief: StructuredBrief; plans: PlanOption[];
-  screensConsidered?: number; screensExcluded?: number; inventorySource: 'database' | 'reference'; approval?: string; ai: AiTrace;
+  requestId?: string; needs?: 'budget' | 'product'; message?: string; brief: StructuredBrief; plans: PlanOption[];
+  screensConsidered?: number; screensExcluded?: number; inventorySource: 'marketplace' | 'reference'; approval?: string; ai: AiTrace;
 };
 
 export type CreativeVariant = { id: string; language: 'en' | 'ar'; headline: string; supportingText: string; callToAction: string; venueFit: string; rationale: string; words: number; contentFlags: Array<{ ruleId: string; title: string; severity: Severity; fix: string }> };
@@ -60,7 +60,7 @@ const post = <T>(url: string, body: unknown) => request<T>(url, { method: 'POST'
 export const getAiStatus = () => request<{ aiConfigured: boolean; model: string | null; inventorySource: string; screens: number; contentRulePack: string }>('/api/ai/status');
 export const planFromBrief = (brief: string, budgetAed?: number) => post<BriefPlanResponse>('/api/ai/brief-plan', { brief, budgetAed });
 export const draftCreativeVariants = (input: { product: string; offer?: string; tone?: string; audience?: string; languages: Array<'en' | 'ar'>; count?: number }) => post<{ variants: CreativeVariant[]; ai: AiTrace; note: string }>('/api/ai/creative/variants', input);
-export const checkLegibility = (input: { headline: string; supportingText?: string; headlineSizePercent: number; textColour: string; backgroundColour: string; screenIds?: string[] }) => post<{ results: LegibilityResult[]; ai: AiTrace }>('/api/ai/creative/legibility', input);
+export const checkLegibility = (input: { headline: string; supportingText?: string; headlineSizePercent: number; textColour: string; backgroundColour: string; screenIds?: string[] }) => post<{ results: LegibilityResult[]; message: string | null; ai: AiTrace }>('/api/ai/creative/legibility', input);
 export const checkContent = (input: { headline: string; body?: string; imageDescription?: string; advertiserCategory?: string; advertiser?: string; flightStart?: string; flightEnd?: string; screenCount?: number; image?: ImagePayload }) => post<ContentCheckResponse>('/api/ai/content-check', input);
 export const draftScreenPassport = (input: Record<string, unknown> & { photos?: ImagePayload[]; notes?: string }) => post<PassportResponse>('/api/ai/screen-passport', input);
 export const parseMoment = (text: string) => post<ParseMomentResponse>('/api/ai/triggers/parse', { text });

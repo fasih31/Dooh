@@ -1,4 +1,7 @@
 import type { SessionClaims } from "../auth/session";
+import * as WORDS from "../ai/ad-words";
+import { anyWords, type WordList } from "../ai/ad-words";
+import { bannedWords, needsAdPermit, runContentRules, type BannedWords } from "../ai/content-rules";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { governanceStore } from "../governance/store";
 import { detailsOf, isPrinted, type Listing, type ScreenDetails } from "./commerce";
@@ -25,20 +28,26 @@ import { codecName, PLAYABLE_CODECS, probeVideo, type VideoCodec } from "./media
 
 export type TopicId = "alcohol" | "gambling" | "tobacco" | "pork" | "revealing" | "dating" | "politics-religion" | "energy-drinks" | "fast-food" | "weight-loss" | "crypto" | "weapons";
 
-export const TOPICS: Array<{ id: TopicId; label: string; kids: boolean; pattern: RegExp }> = [
-  { id: "alcohol", label: "Alcohol", kids: true, pattern: /\b(alcohol\w*|beers?|wines?|vodka|whisk(?:e)?y|gin|rum|tequila|champagne|cocktails?|happy hour|brewery|liquor)\b|كحول|خمر|بيرة|نبيذ/i },
-  { id: "gambling", label: "Gambling, betting or lotteries", kids: true, pattern: /\b(casino|betting|bet now|wager|gambl\w*|jackpot|sportsbook|poker|slot machines?|lottery|raffle draw)\b|قمار|رهان|مراهنة|يانصيب/i },
-  { id: "tobacco", label: "Tobacco, vaping or shisha", kids: true, pattern: /\b(tobacco|cigarettes?|cigars?|vap(?:e|es|ing)|e-?cig\w*|shisha|hookah|nicotine)\b|تبغ|سجائر|شيشة|تدخين/i },
-  { id: "pork", label: "Pork products", kids: false, pattern: /\b(pork|bacon|ham|prosciutto|pepperoni|salami)\b|خنزير/i },
-  { id: "revealing", label: "Swimwear, lingerie or revealing images", kids: true, pattern: /\b(lingerie|bikinis?|swimwear|underwear|nud\w*|sexy|seductive|topless)\b/i },
-  { id: "dating", label: "Dating apps", kids: true, pattern: /\b(dating( app)?|hook ?up|find (a )?date|singles near)\b|تعارف/i },
-  { id: "politics-religion", label: "Political or religious messages", kids: false, pattern: /\b(election|vote for|political party|campaign rally|protest|religio\w*|church|temple|sectarian)\b|انتخاب|حزب/i },
-  { id: "energy-drinks", label: "Energy drinks", kids: true, pattern: /\b(energy drinks?|red ?bull|monster energy|caffeine boost|xxl energy|power horse)\b|مشروب طاقة|مشروبات الطاقة/i },
-  { id: "fast-food", label: "Fast food, sweets and sugary drinks", kids: true, pattern: /\b(burgers?|fries|fried chicken|nuggets|pizza|donuts?|doughnuts?|milkshakes?|soda|soft drinks?|cola|candy|sweets|chocolate bars?|fast food)\b|برجر|بيتزا|وجبات سريعة|حلويات/i },
-  { id: "weight-loss", label: "Weight loss and cosmetic surgery", kids: true, pattern: /\b(weight loss|lose \d+ ?kg|slimming|diet pills?|fat burn\w*|liposuction|botox|dermal fillers?|cosmetic surgery|nose job)\b|تخسيس|إنقاص الوزن|تجميل/i },
-  { id: "crypto", label: "Crypto and trading", kids: true, pattern: /\b(crypto\w*|bitcoin|token sale|nft|forex|trading signals|guaranteed returns?)\b|عملات رقمية/i },
-  { id: "weapons", label: "Weapons, including toy guns", kids: false, pattern: /\b(guns?|rifles?|firearms?|ammo|ammunition|knives|weapons?|airsoft|paintball)\b|أسلحة|سلاح/i },
+export const TOPICS: Array<{ id: TopicId; label: string; kids: boolean; words: WordList }> = [
+  { id: "alcohol", label: "Alcohol", kids: true, words: WORDS.ALCOHOL },
+  { id: "gambling", label: "Gambling, betting or lotteries", kids: true, words: WORDS.GAMBLING },
+  { id: "tobacco", label: "Tobacco, vaping or shisha", kids: true, words: WORDS.TOBACCO },
+  { id: "pork", label: "Pork products", kids: false, words: WORDS.PORK },
+  { id: "revealing", label: "Swimwear, lingerie or revealing images", kids: true, words: WORDS.REVEALING },
+  { id: "dating", label: "Dating apps", kids: true, words: WORDS.DATING },
+  { id: "politics-religion", label: "Political or religious messages", kids: false, words: WORDS.POLITICS_RELIGION },
+  { id: "energy-drinks", label: "Energy drinks", kids: true, words: WORDS.ENERGY_DRINKS },
+  { id: "fast-food", label: "Fast food, sweets and sugary drinks", kids: true, words: WORDS.FAST_FOOD },
+  { id: "weight-loss", label: "Weight loss and cosmetic surgery", kids: true, words: WORDS.WEIGHT_LOSS },
+  { id: "crypto", label: "Crypto and trading", kids: true, words: WORDS.CRYPTO },
+  { id: "weapons", label: "Weapons, including toy guns", kids: false, words: WORDS.WEAPONS },
 ];
+/** The topics a text touches, with the words that say so. The words are shared with the country check (ai/ad-words.ts). */
+export function topicsIn(text: string): Map<TopicId, string[]> {
+  const found = new Map<TopicId, string[]>();
+  for (const topic of TOPICS) { const hit = anyWords(topic.words, text).slice(0, 5); if (hit.length) found.set(topic.id, hit); }
+  return found;
+}
 const TOPIC_IDS = new Set<string>(TOPICS.map((topic) => topic.id));
 const KIDS_TOPICS = TOPICS.filter((topic) => topic.kids).map((topic) => topic.id);
 /** Places near a screen that mean children walk past it. */
@@ -172,6 +181,10 @@ export type AdCheck = {
   media: MediaFacts | null;
   /** One line a person can read. */
   summary: string;
+  /** The words are for something that can't run on public screens in this country, so the ad can't be sent at all. */
+  banned?: BannedWords;
+  /** The words are about something that usually needs an ad permit, so its number is asked for. */
+  permitNeeded?: boolean;
 };
 
 type ScreenInfo = { id: string; name: string; nameAr: string | null; owner: string; ownerId: string; venue: string; details: ScreenDetails; country: Country };
@@ -196,7 +209,6 @@ const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function wordPattern(word: string): RegExp {
   return /[؀-ۿ]/.test(word) ? new RegExp(escape(word), "i") : new RegExp(`(^|[^\\p{L}\\p{N}])${escape(word)}(?=$|[^\\p{L}\\p{N}])`, "iu");
 }
-const matchesOf = (pattern: RegExp, text: string) => [...new Set([...text.matchAll(new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`))].map((m) => m[0].trim()).filter(Boolean))].slice(0, 5);
 
 /** The size an ad should be for a screen: its resolution, or a common size for its orientation. */
 export function targetOf(details: ScreenDetails): { width: number; height: number } | null {
@@ -209,6 +221,9 @@ const parseResolution = (value: string) => {
   const match = /(\d{2,5})\s*[x×*]\s*(\d{2,5})/i.exec(value);
   return match ? { width: Number(match[1]), height: Number(match[2]) } : null;
 };
+/** Which way round something is. A 1080x1080 picture is square, not portrait. */
+const shapeName = (ratio: number): "square" | "landscape" | "portrait" => (Math.abs(Math.log(ratio)) < 0.05 ? "square" : ratio > 1 ? "landscape" : "portrait");
+const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 const ROADSIDE = /\b(road|roadside|highway|freeway|street|bridge|motorway)\b|طريق|شارع/i;
 
 function addTo(list: AdCheckFinding[], finding: Omit<AdCheckFinding, "screens">, screen: { id: string; name: string; nameAr?: string | null }) {
@@ -312,8 +327,7 @@ export async function checkAd(input: { screens: string[]; text: string; media?: 
   const blocked: AdCheck["blockedScreens"] = [];
   const fileBlocked = new Set<string>();
   const findings: AdCheckFinding[] = [];
-  const topicHits = new Map<TopicId, string[]>();
-  for (const topic of TOPICS) { const hit = matchesOf(topic.pattern, text); if (hit.length) topicHits.set(topic.id, hit); }
+  const topicHits = topicsIn(text);
 
   for (const screen of screens) {
     const rules = rulesByOwner.get(screen.ownerId) ?? defaultRules();
@@ -344,7 +358,8 @@ export async function checkAd(input: { screens: string[]; text: string; media?: 
     if (media?.width && media.height && shape) {
       const adShape = media.width / media.height;
       const off = Math.abs(Math.log(adShape / shape));
-      if ((adShape > 1) !== (shape > 1) && off > 0.2) addTo(findings, { id: "shape-turned", level: "fix", from: "screen", title: `${shape > 1 ? "Landscape" : "Portrait"} screens, ${adShape > 1 ? "landscape" : "portrait"} ad`, detail: `Your ad is ${media.width}×${media.height}. On these screens it shows small with wide empty bands. Make a ${shape > 1 ? "landscape" : "portrait"} version.` }, screen);
+      const screenShape = shapeName(shape);
+      if (shapeName(adShape) !== screenShape && off > 0.2) addTo(findings, { id: "shape-turned", level: "fix", from: "screen", title: `${capital(screenShape)} screens, ${shapeName(adShape)} ad`, detail: `Your ad is ${media.width}×${media.height}. On these screens it shows small with wide empty bands. Make a ${screenShape} version.` }, screen);
       else if (off > 0.15) addTo(findings, { id: "shape-off", level: "tip", from: "screen", title: "Different shape from the screen", detail: `Your ad is ${media.width}×${media.height}${target ? `; these screens are ${target.width}×${target.height}` : ""}. It shows with empty bands at the sides or top.` }, screen);
       // Stretched more than twice its size to fill the screen, it looks blurred: below the minimum, so it can't be sent.
       if (target && !isPrinted(screen.details) && Math.min(target.width / media.width, target.height / media.height) > MAX_STRETCH) {
@@ -367,8 +382,8 @@ export async function checkAd(input: { screens: string[]; text: string; media?: 
     const adWords = text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
     if (ROADSIDE.test(screen.venue) && adWords > 7)
       addTo(findings, { id: "roadside-words", level: "tip", from: "screen", title: "Many words for a roadside screen", detail: `Drivers read about seven words in a glance; your ad has about ${adWords}. Keep the brand and one message.` }, screen);
-    if ((screen.country === "AE" || screen.country === "SA") && /[A-Za-z]{3,}/.test(text) && !hasArabic(text))
-      addTo(findings, { id: "arabic", level: "fix", from: "country", title: "No Arabic words", detail: "Approvers in the UAE and Saudi Arabia usually ask for the message in Arabic too. Add an Arabic line, or tell us the Arabic text on the picture." }, screen);
+    if (["AE", "SA", "QA"].includes(screen.country) && /[A-Za-z]{3,}/.test(text) && !hasArabic(text))
+      addTo(findings, { id: "arabic", level: "fix", from: "country", title: "No Arabic words", detail: "Approvers in the UAE, Saudi Arabia and Qatar usually ask for the message in Arabic too. Add an Arabic line, or tell us the Arabic text on the picture." }, screen);
   }
 
   // Broken Arabic is checked once for the ad and applies to every picked screen.
@@ -386,7 +401,16 @@ export async function checkAd(input: { screens: string[]; text: string; media?: 
     : blocked.length
     ? `${blocked.length === screens.length ? (screens.length === 1 ? "This screen doesn't" : `None of the ${screens.length} screens`) : `${blocked.length} of ${screens.length} screens ${blocked.length === 1 ? "doesn't" : "don't"}`} accept this ad. Remove ${blocked.length === 1 ? "it" : "them"} to send.`
     : fixes ? `Fits the screens, with ${fixes} ${fixes === 1 ? "thing" : "things"} to fix before approval.` : "Fits every screen you picked.";
-  return { blockedScreens: blocked, findings, media: input.media ?? null, summary };
+  // Something that can't run on any public screen here stops the whole ad: removing screens doesn't help.
+  const country = screens[0]?.country;
+  const banned = bannedWords(text, country);
+  const permitNeeded = needsAdPermit(runContentRules({ headline: text, country }));
+  return { blockedScreens: blocked, findings, media: input.media ?? null, summary: banned?.message ?? summary, ...(banned ? { banned } : {}), ...(permitNeeded ? { permitNeeded } : {}) };
+}
+
+/** Refuses an ad whose words are for something that can't run on public screens here. No owner's workflow lifts this. */
+export function refuseBanned(check: Pick<AdCheck, "banned">): void {
+  if (check.banned) throw new GovernanceError(422, "AD_BANNED", check.banned.message);
 }
 
 /** Sizes the browser measured itself, so the file isn't sent twice. */

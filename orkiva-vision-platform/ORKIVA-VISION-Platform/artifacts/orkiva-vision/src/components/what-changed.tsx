@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { History } from 'lucide-react';
 import type { AdChange, FixOf } from '@/lib/market-client';
+import { momentSentence } from '@/lib/moment-words';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate } from '@/lib/dates';
 
@@ -10,7 +11,7 @@ import { fmtDate } from '@/lib/dates';
  */
 
 const changeLabels: Record<AdChange['what'], string> = {
-  file: 'File', words: 'Words on the ad', name: 'Name', screens: 'Screens', dates: 'Dates', hours: 'Daily hours', website: 'Website behind the QR codes', moment: 'When it plays', live: 'Live text over the ad',
+  file: 'File', words: 'Words on the ad', name: 'Name', screens: 'Screens', dates: 'Dates', hours: 'Daily hours', website: 'Website behind the QR codes', moment: 'When it plays', live: 'Live text over the ad', permit: 'Ad permit number',
 };
 
 function Change({ change }: { change: AdChange }) {
@@ -30,10 +31,11 @@ function Change({ change }: { change: AdChange }) {
     </div>;
   }
   if (change.what === 'file') return <div>{change.label === 'New file' ? t('A new file was sent.') : t(change.label)}</div>;
+  const shown = (value: string | undefined) => (change.what === 'moment' ? momentSentence(t(value ?? '')) : t(value ?? ''));
   return <div className="flex flex-wrap items-center gap-x-2" dir="auto">
-    <del className="text-muted-foreground">{t(change.before ?? '')}</del>
+    <del className="text-muted-foreground">{shown(change.before)}</del>
     <span aria-hidden className="text-muted-foreground rtl:rotate-180">→</span>
-    <span className="font-medium">{t(change.after ?? '')}</span>
+    <span className="font-medium">{shown(change.after)}</span>
   </div>;
 }
 

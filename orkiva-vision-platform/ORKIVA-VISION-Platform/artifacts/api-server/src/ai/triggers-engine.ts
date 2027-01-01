@@ -1,3 +1,5 @@
+import { plainText } from "./plain-text";
+
 /**
  * Gulf moment triggers: rules that switch an ad on, up or off when something
  * happens in the city (heat, prayer times, iftar, a match result, traffic, an
@@ -10,9 +12,11 @@ export const SIGNALS = {
   temperature_c: { kind: "number", label: "Temperature (°C)" },
   humidity_percent: { kind: "number", label: "Humidity (%)" },
   rain: { kind: "boolean", label: "Raining" },
-  local_time: { kind: "time", label: "Local time (Gulf Standard Time)" },
+  local_time: { kind: "time", label: "Local time at the screen" },
   weekday: { kind: "text", label: "Day of the week" },
+  is_weekend: { kind: "boolean", label: "Weekend (the country's own weekend days)" },
   is_ramadan: { kind: "boolean", label: "Ramadan" },
+  after_sunset: { kind: "boolean", label: "After sunset" },
   after_iftar: { kind: "boolean", label: "After iftar (sunset) during Ramadan" },
   minutes_to_iftar: { kind: "number", label: "Minutes until iftar" },
   prayer_window: { kind: "boolean", label: "Within a prayer time window" },
@@ -30,7 +34,9 @@ const READING_NAMES: Record<SignalName, string> = {
   rain: "rain",
   local_time: "the local time",
   weekday: "the day of the week",
+  is_weekend: "the weekend",
   is_ramadan: "Ramadan",
+  after_sunset: "sunset",
   after_iftar: "iftar",
   minutes_to_iftar: "the minutes until iftar",
   prayer_window: "prayer times",
@@ -135,55 +141,160 @@ function toTime(hour: string, minute: string | undefined, meridiem: string | und
   return `${String(hours).padStart(2, "0")}:${minute ?? "00"}`;
 }
 
-/** Plain-words parser used when no model key is set, and for the common phrasings. */
+/** Arabic and spoken times of day as am and pm, and noon and midnight as clock times. Runs on plain text. */
+function clockWords(text: string): string {
+  const night = (hour: string) => (Number(hour) % 12 < 5 || hour === "12" ? "am" : "pm");
+  return text
+    .replace(/\b([ap])\.m\.?/g, "$1m")
+    .replace(/(\d)\s*o'?clock/g, "$1")
+    .replace(/(?<![\p{L}\d])(?:midnight|منتصف الليل)(?![\p{L}])/gu, "00:00")
+    .replace(/(?<![\p{L}\d])(?:noon|midday)(?![\p{L}])/gu, "12:00")
+    .replace(/(\d{1,2})(:\d{2})?\s*(?:at night|ليلا|بالليل)(?![\p{L}])/gu, (_whole, hour: string, minutes = "") => `${hour}${minutes} ${night(hour)}`)
+    .replace(/(\d)\s*(?:in the morning|صباحا|الصبح|فجرا|ص)(?![\p{L}])/gu, "$1 am")
+    .replace(/(\d)\s*(?:in the (?:evening|afternoon)|مساء|المساء|عصرا|ظهرا|م)(?![\p{L}])/gu, "$1 pm")
+    .replace(/الساعه\s+(?=\d)/gu, "");
+}
+
+const TIME = "(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?(?![\\p{L}\\d:%°])(?!\\s*(?:°|%|degrees?|deg\\b|درج|minutes?|mins?|دقي|days?|ايام|يوم))";
+/** "between 6 and 10 pm", "from 6pm to 10pm", "18:00-22:00", "بين 6 و10 مساءً", "من 6 مساءً إلى 10 مساءً". */
+const RANGE = new RegExp(`(?:(?<![\\p{L}])(?:between|from|بين|من)\\s+)?(?<![\\d:])${TIME}\\s*(and|to|till|until|-|و|الي|حتي)\\s*${TIME}`, "gu");
+const twelve = (hour: string) => Number(hour) % 12;
+
+function readRange(text: string): { from: string; to: string } | null {
+  for (const match of text.matchAll(RANGE)) {
+    const [whole, h1, m1, mer1, join, h2, m2, mer2] = match as unknown as [string, string, string | undefined, string | undefined, string, string, string | undefined, string | undefined];
+    const named = /^(?:between|from|بين|من)/u.test(whole);
+    // Two numbers alone are a range of hours only when something says they're times.
+    if (!(m1 || m2 || mer1 || mer2 || (named && (/^(?:between|بين)/u.test(whole) ? /^(?:and|و)$/u.test(join) : true)))) continue;
+    if (Number(h1) > 24 || Number(h2) > 24) continue;
+    let first = mer1;
+    let second = mer2;
+    const other = (half: string) => (half === "am" ? "pm" : "am");
+    // "9 to 5 pm" starts in the morning; "6 and 10 pm" are both in the evening; "10 pm to 4" ends the next morning.
+    if (!first && second && Number(h1) <= 12 && !m1) first = twelve(h1) < twelve(h2) ? second : other(second);
+    if (first && !second && Number(h2) <= 12 && !m2) second = twelve(h2) > twelve(h1) ? first : other(first);
+    return { from: toTime(h1, m1, first), to: toTime(h2, m2, second) };
+  }
+  return null;
+}
+
+/** Everyday names for a part of the day, used when no clock time is given. */
+const DAY_PARTS: Array<[RegExp, string, string]> = [
+  [/\b(?:at|in|around|during|over) lunch ?(?:time)?\b|\blunch ?time\b|(?:وقت|في) الغداء/u, "12:00", "15:00"],
+  [/\b(?:in|during) the mornings?\b|\b(?:every|each) morning\b|\bmornings\b|في الصباح|صباحا|كل صباح/u, "06:00", "12:00"],
+  [/\b(?:in|during) the afternoons?\b|\b(?:every|each) afternoon\b|\bafternoons\b|بعد الظهر|في العصر|عصرا/u, "12:00", "17:00"],
+  [/\b(?:in|during) the evenings?\b|\b(?:every|each) evening\b|\bevenings\b|\btonight\b|\bit'?s evening\b|في المساء|(?<![\p{L}])مساء|كل مساء/u, "17:00", "22:00"],
+  [/\b(?:at|during the|every|each|late at) nights?\b|\bovernight\b|في الليل|بالليل|ليلا/u, "20:00", "05:00"],
+];
+
+const DAY_WORDS: Array<[string, string]> = [
+  ["mon", "mondays?|الاثنين|الاتنين"], ["tue", "tuesdays?|الثلاثاء"], ["wed", "wednesdays?|الاربعاء"], ["thu", "thursdays?|الخميس"],
+  ["fri", "fridays?|الجمعه"], ["sat", "saturdays?|السبت"], ["sun", "sundays?|الاحد"],
+];
+const ANY_DAY = DAY_WORDS.map(([, words]) => words).join("|");
+const DAY_LIST = new RegExp(`(?:\\b(?:on|every|each|it'?s|is)|(?:يوم|ايام|كل))\\s+((?:${ANY_DAY})(?:\\s*(?:,|and|or|&|و|او)\\s*(?:يوم\\s+)?(?:${ANY_DAY}))*)(?![\\p{L}])`, "u");
+
+/** "not during prayer times", "except in Ramadan": the words before turn the condition round. */
+const turnedRound = (text: string, word: string) => new RegExp(`(?:\\bexcept|\\bnot|\\boutside|\\bavoid|\\bunless|\\bno|n't|غير|ما عدا|باستثناء|خارج|الا)\\s+(?:(?:during|at|in|on|when|if|it'?s|the|اوقات|وقت|في|خلال)\\s+)*(?:${word})`, "u").test(text);
+
+/** Plain-words parser used when no model key is set, and for the common phrasings in English and Arabic. */
 export function parseRuleWithPatterns(text: string): { rule: TriggerRuleDraft | null; unmatched: string[] } {
   const conditions: Condition[] = [];
-  const lower = text.toLowerCase();
+  const whole = clockWords(plainText(text));
+  let lower = whole;
   const unmatched: string[] = [];
+  /** Reads a phrase once and takes it out, so its number isn't read again as a temperature. */
+  const take = (pattern: RegExp): RegExpMatchArray | null => {
+    const found = lower.match(pattern);
+    if (found) lower = lower.replace(found[0], " ");
+    return found;
+  };
 
-  const hot = lower.match(/(?:above|over|more than|higher than|exceeds?|>)\s*(-?\d{1,2})\s*(?:°|degrees?|deg)?\s*c?\b/);
-  const cold = lower.match(/(?:below|under|less than|lower than|<)\s*(-?\d{1,2})\s*(?:°|degrees?|deg)\s*c?\b/);
-  if (hot) conditions.push({ signal: "temperature_c", op: ">", value: Number(hot[1]) });
-  if (cold) conditions.push({ signal: "temperature_c", op: "<", value: Number(cold[1]) });
+  // Humidity first: "humidity above 70%" is not a temperature.
+  const HUMID = "humidity|humid|الرطوبه|رطوبه|رطب";
+  const humidity = take(new RegExp(`(?:${HUMID})[^\\d]{0,30}?(\\d{1,3})\\s*%?`, "u")) ?? take(new RegExp(`(?:above|over|below|under|فوق|تحت)?\\s*(\\d{1,3})\\s*% (?:${HUMID})`, "u"));
+  if (humidity) conditions.push({ signal: "humidity_percent", op: /below|under|less|lower|at most|تحت|اقل/.test(humidity[0]) ? "<" : /at least/.test(humidity[0]) ? ">=" : ">", value: Number(humidity[1]) });
+  else if (new RegExp(HUMID, "u").test(lower)) conditions.push({ signal: "humidity_percent", op: ">", value: 70 });
 
-  const between = lower.match(/between\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s+and\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
-  if (between) {
-    const endMeridiem = between[6] ?? between[3];
-    conditions.push({ signal: "local_time", op: ">=", value: toTime(between[1], between[2], between[3] ?? endMeridiem) });
-    conditions.push({ signal: "local_time", op: "<", value: toTime(between[4], between[5], endMeridiem) });
-  } else {
-    const after = lower.match(/after\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|after\s+(\d{1,2}):(\d{2})/);
-    if (after) conditions.push({ signal: "local_time", op: ">=", value: after[1] ? toTime(after[1], after[2], after[3]) : toTime(after[4], after[5], undefined) });
-    const before = lower.match(/before\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|before\s+(\d{1,2}):(\d{2})/);
-    if (before) conditions.push({ signal: "local_time", op: "<", value: before[1] ? toTime(before[1], before[2], before[3]) : toTime(before[4], before[5], undefined) });
-  }
-
-  if (/before iftar|until iftar|hour before iftar/.test(lower)) {
+  // Iftar with a number of minutes or hours before it.
+  const IFTAR = "(?:الافطار|افطار|iftar)";
+  const minutes = take(new RegExp(`${IFTAR} is within (\\d{1,3}) minutes?`, "u")) ?? take(new RegExp(`(\\d{1,3})\\s*(?:minutes?|mins?|دقيقه|دقايق)\\s*(?:before|to|until|قبل)\\s*${IFTAR}`, "u")) ?? take(new RegExp(`قبل ${IFTAR}\\s*ب\\s*(\\d{1,3})\\s*(?:دقيقه|دقايق)`, "u"));
+  const hoursBefore = minutes ? null : take(new RegExp(`(\\d|two|three)\\s*hours?\\s*before\\s*${IFTAR}`, "u"));
+  const beforeIftar = minutes ? Number(minutes[1]) : hoursBefore ? ({ two: 2, three: 3 }[hoursBefore[1]!] ?? Number(hoursBefore[1])) * 60
+    : new RegExp(`(?:before|until) ${IFTAR}|قبل ${IFTAR}`, "u").test(lower) ? 60 : null;
+  if (beforeIftar !== null) {
     conditions.push({ signal: "is_ramadan", op: "==", value: true });
-    conditions.push({ signal: "minutes_to_iftar", op: "<=", value: 60 });
+    conditions.push({ signal: "minutes_to_iftar", op: "<=", value: beforeIftar });
     conditions.push({ signal: "minutes_to_iftar", op: ">=", value: 0 });
-  } else if (/iftar|after sunset|maghrib|إفطار|افطار/.test(lower)) {
+  } else if (new RegExp(IFTAR, "u").test(lower)) {
     conditions.push({ signal: "after_iftar", op: "==", value: true });
-  } else if (/ramadan|رمضان/.test(lower)) {
-    conditions.push({ signal: "is_ramadan", op: "==", value: true });
+  } else {
+    if (/after (?:sunset|maghrib)|بعد (?:الغروب|المغرب|غروب الشمس)/u.test(lower)) conditions.push({ signal: "after_sunset", op: "==", value: true });
+    else if (/before sunset|قبل (?:الغروب|المغرب|غروب الشمس)/u.test(lower)) conditions.push({ signal: "after_sunset", op: "==", value: false });
+    if (/ramadan|رمضان/.test(lower)) conditions.push({ signal: "is_ramadan", op: "==", value: !turnedRound(lower, "ramadan|رمضان") });
   }
-  if (/prayer|adhan|azan|صلاة|أذان/.test(lower)) conditions.push({ signal: "prayer_window", op: "==", value: true });
-  if (/\brain(s|ing|y)?\b|مطر/.test(lower)) conditions.push({ signal: "rain", op: "==", value: true });
-  if (/\bhumid\b|humidity/.test(lower)) conditions.push({ signal: "humidity_percent", op: ">", value: 70 });
-  if (/traffic|jam|congestion|زحمة/.test(lower)) conditions.push({ signal: "traffic_level", op: ">=", value: /severe|gridlock/.test(lower) ? 4 : 3 });
-  const weekend = /\bweekends?\b/.test(lower);
-  if (weekend) conditions.push({ signal: "weekday", op: "includes", value: "sat,sun" });
-  const day = lower.match(/\bon (mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?)\b/);
-  if (day && !weekend) conditions.push({ signal: "weekday", op: "==", value: day[1].slice(0, 3) });
-  const match = text.match(/when\s+(.+?)\s+(wins?|loses?|draws?)\b/i);
-  if (match) {
-    const outcome = /win/i.test(match[2]) ? "win" : /lose/i.test(match[2]) ? "loss" : "draw";
-    conditions.push({ signal: "match_result", op: "==", value: `${outcome}:${match[1].replace(/^the\s+/i, "").trim().toLowerCase()}` });
-  }
-  const event = text.match(/during\s+(gitex|dubai shopping festival|dsf|dubai summer surprises|expo|formula 1|f1|new year'?s eve|eid(?: al[- ]\w+)?|national day)/i);
-  if (event) conditions.push({ signal: "event_active", op: "==", value: event[1].toLowerCase() });
+  const PRAYER = "(?:the )?(?:prayers?|adhan|azan|athan|salah|الصلاه|الصلوات|صلاه|الاذان|اذان)";
+  if (new RegExp(PRAYER, "u").test(lower)) conditions.push({ signal: "prayer_window", op: "==", value: !turnedRound(lower, PRAYER) });
 
-  const action: TriggerAction = /\b(pause|stop|hide|don'?t show|do not show)\b/i.test(text) ? "pause" : /\b(boost|more often|increase|double)\b/i.test(text) ? "boost" : "show";
+  if (/traffic|\bjams?\b|congestion|زحمه|ازدحام|الزحام/.test(lower)) {
+    const level = take(/level (\d)/);
+    conditions.push({ signal: "traffic_level", op: ">=", value: level ? Number(level[1]) : /severe|gridlock/.test(lower) ? 4 : 3 });
+  }
+
+  // Clock times, before temperatures: what is left is not a time.
+  const range = readRange(lower);
+  let timed = false;
+  if (range) {
+    conditions.push({ signal: "local_time", op: ">=", value: range.from }, { signal: "local_time", op: "<", value: range.to });
+    lower = lower.replace(RANGE, " ");
+    timed = true;
+  } else {
+    const at = (words: string) => lower.match(new RegExp(`(?:${words})\\s+(?:(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)(?![\\p{L}])|(\\d{1,2}):(\\d{2}))`, "u"));
+    const clock = (m: RegExpMatchArray) => (m[1] ? toTime(m[1], m[2], m[3]) : toTime(m[4]!, m[5], undefined));
+    const after = at("after|from|since|بعد|من");
+    if (after) conditions.push({ signal: "local_time", op: ">=", value: clock(after) });
+    const before = at("before|until|till|قبل|حتي");
+    if (before) conditions.push({ signal: "local_time", op: "<", value: clock(before) });
+    timed = Boolean(after || before);
+  }
+
+  const DEGREES = "(?:°\\s*c?|degrees?(?: celsius)?|deg|celsius|درجه(?: مييويه)?|درجات|مييويه)";
+  const orMore = lower.match(new RegExp(`(-?\\d{1,2})\\s*${DEGREES}?\\s*(?:c\\b)?\\s*(?:or (?:more|above|hotter|higher|over)|and (?:above|over)|او اكثر|او اعلي|فما فوق|وما فوق)`, "u"));
+  const hot = orMore ? null : lower.match(new RegExp(`(above|over|more than|higher than|hotter than|warmer than|exceeds?|reaches|hits|at least|>=|>|فوق|اعلي من|اكثر من|احر من|تتجاوز|يتجاوز|تزيد عن|تتعدي)\\s*(-?\\d{1,2})(?![\\d:])\\s*(?:${DEGREES}|c\\b)?`, "u"));
+  const cold = lower.match(new RegExp(`(below|under|less than|lower than|colder than|cooler than|at most|<=|<|تحت|اقل من|ادني من|ابرد من)\\s*(-?\\d{1,2})\\s*(?:${DEGREES}|c\\b)`, "u"));
+  if (orMore) conditions.unshift({ signal: "temperature_c", op: ">=", value: Number(orMore[1]) });
+  else if (hot) conditions.unshift({ signal: "temperature_c", op: /^(?:at least|reaches|hits|>=)$/.test(hot[1]!) ? ">=" : ">", value: Number(hot[2]) });
+  else if (/\b(?:it'?s|it is|it gets|weather is|is) (?:very |too )?hot\b|\bhot (?:days?|weather)\b|الجو حار|الطقس حار|الحر الشديد/u.test(lower)) conditions.unshift({ signal: "temperature_c", op: ">", value: 35 });
+  if (cold) conditions.push({ signal: "temperature_c", op: /^(?:at most|<=)$/.test(cold[1]!) ? "<=" : "<", value: Number(cold[2]) });
+  else if (/\b(?:it'?s|it is|it gets|weather is) (?:very |too )?cold\b|\bcold (?:days?|weather)\b|الجو بارد|الطقس بارد/u.test(lower)) conditions.push({ signal: "temperature_c", op: "<", value: 20 });
+  if (!timed) {
+    const part = DAY_PARTS.find(([words]) => words.test(lower));
+    if (part) conditions.push({ signal: "local_time", op: ">=", value: part[1] }, { signal: "local_time", op: "<", value: part[2] });
+  }
+
+  const RAIN = "rain(?:s|ing|y)?|المطر|مطر|امطار|تمطر|ممطر";
+  if (new RegExp(`(?<![\\p{L}])(?:${RAIN})(?![\\p{L}])`, "u").test(lower)) conditions.push({ signal: "rain", op: "==", value: !turnedRound(lower, RAIN) && !/لا تمطر/.test(lower) });
+
+  const WEEKEND = "weekends?|نهايه الاسبوع|عطله الاسبوع|عطله نهايه الاسبوع|الويكند";
+  const weekend = new RegExp(`(?<![\\p{L}])(?:${WEEKEND})(?![\\p{L}])`, "u").test(lower);
+  const day = lower.match(DAY_LIST);
+  if (weekend) conditions.push({ signal: "is_weekend", op: "==", value: !turnedRound(lower, WEEKEND) });
+  else if (/\bweekdays?\b|\bworking days?\b|ايام العمل|ايام الدوام/u.test(lower)) conditions.push({ signal: "is_weekend", op: "==", value: false });
+  else if (day) {
+    const days = DAY_WORDS.filter(([, words]) => new RegExp(words, "u").test(day[1]!)).map(([code]) => code);
+    conditions.push({ signal: "weekday", op: days.length > 1 ? "includes" : "==", value: days.join(",") });
+  }
+
+  const match = text.match(/when\s+(.+?)\s+(wins?|loses?|draws?)\b/i) ?? text.match(/^\s*(.+?)\s+(wins|loses|draws)\s*$/i);
+  if (match) {
+    const outcome = /win/i.test(match[2]!) ? "win" : /lose/i.test(match[2]!) ? "loss" : "draw";
+    conditions.push({ signal: "match_result", op: "==", value: `${outcome}:${match[1]!.replace(/^the\s+/i, "").trim().toLowerCase()}` });
+  }
+  const event = text.match(/(?:during\s+)?(gitex|dubai shopping festival|dsf|dubai summer surprises|\bexpo\b|formula 1|\bf1\b|new year'?s eve|\beid(?: al[- ]\w+)?|national day)/i);
+  if (event && (/during\s/i.test(event[0]) || /\bis on\b/i.test(text))) conditions.push({ signal: "event_active", op: "==", value: event[1]!.toLowerCase() });
+
+  const action: TriggerAction = /\b(pause|stop|hide|don'?t show|do not show)\b/i.test(whole) || /(?<![\p{L}])(?:اوقف|ايقاف|اوقفوا|لا تعرض|توقف)(?![\p{L}])/u.test(whole) ? "pause"
+    : /\b(boost|more often|increase|double|twice)\b/i.test(whole) || /(?<![\p{L}])(?:ضاعف|زد|بتكرار)(?![\p{L}])|اكثر(?! من|\s*\d)(?<!او اكثر)/u.test(whole) ? "boost" : "show";
   const creative = text.match(/(?:show|play|run|boost|pause|stop)\s+(.+?)\s+(?:ad|creative|video|spot)\b/i);
   if (!conditions.length) {
     unmatched.push(text);
@@ -191,6 +302,17 @@ export function parseRuleWithPatterns(text: string): { rule: TriggerRuleDraft | 
   }
   const validated = validateRule({ name: ruleName(text), text, action, creativeName: creative ? creative[1] : null, conditions, cooldownMinutes: 30 });
   return validated.ok ? { rule: validated.rule, unmatched } : { rule: null, unmatched: [text, ...validated.errors] };
+}
+
+/** A rule's hours when they run past midnight: "between 22:00 and 04:00" is from 22:00 on, or until 04:00. */
+function overnight(conditions: Condition[]): { from: Condition; until: Condition } | null {
+  const times = conditions.filter((condition) => condition.signal === "local_time" && typeof condition.value === "string");
+  const from = times.find((condition) => condition.op === ">=" || condition.op === ">");
+  const until = times.find((condition) => condition.op === "<" || condition.op === "<=");
+  if (times.length !== 2 || !from || !until) return null;
+  const start = timeToMinutes(String(from.value));
+  const end = timeToMinutes(String(until.value));
+  return start !== null && end !== null && start > end ? { from, until } : null;
 }
 
 function compare(actual: number, op: Operator, expected: number): boolean {
@@ -228,6 +350,12 @@ export function evaluateRule(rule: TriggerRuleDraft, signals: SignalSnapshot): {
     }
     return { condition, actual, met, reason: met ? "Met" : "Not met" };
   });
+  // Hours past midnight hold before midnight or after it, never both at once.
+  const night = overnight(rule.conditions);
+  if (night) {
+    const pair = results.filter((result) => result.condition === night.from || result.condition === night.until);
+    if (pair.some((result) => result.met)) for (const result of pair) { result.met = true; result.reason = "Met"; }
+  }
   return { fires: results.length > 0 && results.every((result) => result.met), results };
 }
 
@@ -241,6 +369,8 @@ function describeCondition(condition: Condition): string {
     case "humidity_percent": return op === "!=" ? `humidity isn't ${value}%` : `humidity is ${words[op]}${value}%`;
     case "rain": return yes === (op !== "!=") ? "it's raining" : "it isn't raining";
     case "is_ramadan": return yes === (op !== "!=") ? "it's Ramadan" : "it isn't Ramadan";
+    case "is_weekend": return yes === (op !== "!=") ? "it's the weekend" : "it isn't the weekend";
+    case "after_sunset": return yes === (op !== "!=") ? "it's after sunset" : "it's before sunset";
     case "after_iftar": return yes === (op !== "!=") ? "it's after iftar" : "it's before iftar";
     case "prayer_window": return yes === (op !== "!=") ? "it's prayer time" : "it isn't prayer time";
     case "minutes_to_iftar": {
@@ -295,5 +425,5 @@ export function describeRule(rule: TriggerRuleDraft): string {
   const ad = named ? `the "${named}" ad` : "the ad";
   const what = rule.action === "pause" ? `Pause ${ad}` : rule.action === "boost" ? `Play ${ad} more often` : `Show ${ad}`;
   // Only clock times need the time zone.
-  return `${what} when ${parts.join(" and ")}${times.length ? " (UAE time)" : ""}.`;
+  return `${what} when ${parts.join(" and ")}${times.length ? " (the screen's local time)" : ""}.`;
 }

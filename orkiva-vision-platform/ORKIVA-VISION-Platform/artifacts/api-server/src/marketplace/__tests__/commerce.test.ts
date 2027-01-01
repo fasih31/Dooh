@@ -604,7 +604,7 @@ test("the AI planner reads a brief and picks screens across the country where th
   assert.equal(tight.plans.length, 0);
   assert.match(tight.message ?? "", /costs more than/);
   await assert.rejects(planCampaign(owner, { brief: "Game for teens 12-17 in Saudi Arabia" }), (e: unknown) => e instanceof GovernanceError && e.code === "ROLE_FORBIDDEN");
-  await assert.rejects(planCampaign(brand, { brief: "game" }), (e: unknown) => e instanceof GovernanceError && e.code === "BRIEF_INVALID");
+  await assert.rejects(planCampaign(brand, { brief: "12 ?" }), (e: unknown) => e instanceof GovernanceError && e.code === "BRIEF_INVALID");
 });
 
 test("each country's government gets its own share of the platform fees, and invoices keep the share they were booked at", async () => {

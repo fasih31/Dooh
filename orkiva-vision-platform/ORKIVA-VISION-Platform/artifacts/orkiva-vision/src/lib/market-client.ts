@@ -47,11 +47,18 @@ const remove = <T>(url: string) => request<T>(url, { method: 'DELETE', body: '{}
 
 export type Stored<T> = { kind: string; id: string; organizationId: string; status: string; data: T; createdAt: string; updatedAt: string };
 
-export type Finding = { ruleId: string; title: string; severity: string; detail: string; fix: string; matched: string[]; source: 'rules' | 'claude' };
+export type Finding = { ruleId: string; title: string; severity: string; detail: string; fix: string; matched: string[]; source: 'rules' | 'claude'; /** Ads like this usually need an ad permit. */ permit?: true };
+/** When an ad plays, as saved with it: the conditions go back unchanged when a refused ad is fixed. */
+export type SavedMoment = { action: 'show' | 'pause' | 'boost'; description: string; conditions?: Array<{ signal: string; op: string; value: number | string | boolean }> };
+export type TargetAge = { min: number | null; max: number | null };
 export type Submission = {
   title: string; creativeId: string; mime: string; sha256: string; screens: string[]; validFrom: string; validTo: string;
   dailyHours?: { start: string; end: string }; copy: string;
-  moment?: { action: 'show' | 'pause' | 'boost'; description: string };
+  moment?: SavedMoment;
+  /** The ad permit's number, when the brand gave one. */
+  adPermit?: string;
+  /** The ages the AI plan was made for, when the ad was booked from a plan. */
+  targetAge?: TargetAge;
   liveLine?: { template: string; position: 'top' | 'bottom' };
   check: { verdict: 'clear' | 'needs_changes' | 'likely_refused'; summary: string; findings: Finding[]; imageText: string | null; ai: AiTrace; fit?: FitFinding[]; media?: MediaFacts | null };
   submittedBy: { id: string; name: string; organization: string };
@@ -75,7 +82,7 @@ export type Submission = {
   signoff?: Signoff;
 };
 export type WordPart = { text: string; kind: 'same' | 'added' | 'removed' };
-export type AdChange = { what: 'file' | 'name' | 'words' | 'screens' | 'dates' | 'hours' | 'website' | 'moment' | 'live'; label: string; before?: string; after?: string; parts?: WordPart[]; added?: string[]; removed?: string[] };
+export type AdChange = { what: 'file' | 'name' | 'words' | 'screens' | 'dates' | 'hours' | 'website' | 'moment' | 'live' | 'permit'; label: string; before?: string; after?: string; parts?: WordPart[]; added?: string[]; removed?: string[] };
 export type FixOf = { id: string; title: string; note: string; refusedBy: string; refusedAt: string; before: { creativeId: string; mime: string }; changes: AdChange[]; sameFile: boolean; brandNote?: string; asked?: boolean };
 export type ApprovalTimes = {
   country: Country; countryName: string; decided: number; days: number; typicalHours: number | null; mostHours: number | null; approvedPercent: number | null;
@@ -141,7 +148,11 @@ export function describeScreen(d: ScreenDetails | undefined): string {
 
 export type MediaFacts = { kind: 'image' | 'video' | 'unknown'; width: number | null; height: number | null; seconds: number | null; bytes: number };
 export type FitFinding = { id: string; level: 'blocked' | 'fix' | 'tip'; from: 'owner' | 'screen' | 'country'; title: string; detail: string; screens: Array<{ id: string; name: string; nameAr?: string | null }>; matched?: string[] };
-export type AdCheck = { blockedScreens: Array<{ id: string; name: string; owner: string; reasons: string[] }>; findings: FitFinding[]; media: MediaFacts | null; summary: string };
+export type AdCheck = { blockedScreens: Array<{ id: string; name: string; owner: string; reasons: string[] }>; findings: FitFinding[]; media: MediaFacts | null; summary: string;
+  /** The words are for something that can't run on public screens here, so the ad can't be sent. */
+  banned?: { nouns: string[]; matched: string[]; message: string };
+  /** Ads like this usually need an ad permit: its number is asked for. */
+  permitNeeded?: boolean };
 export const checkAd = (input: { screens: string[]; title: string; copy: string; media: { kind: 'image' | 'video'; width: number; height: number; seconds?: number } | null; versions?: Array<{ width: number; height: number; screens: string[] }> }) => post<AdCheck>('/api/market/ad-check', input);
 export type TopicId = 'alcohol' | 'gambling' | 'tobacco' | 'pork' | 'revealing' | 'dating' | 'politics-religion' | 'energy-drinks' | 'fast-food' | 'weight-loss' | 'crypto' | 'weapons';
 export type BrandRules = { topics: TopicId[]; words: string[]; protectKids: boolean; updatedBy?: { name: string; at: string } };
@@ -152,7 +163,7 @@ export const bookableScreens = () => request<{ screens: BookableScreen[] }>('/ap
 export const listSubmissions = (status?: string) => request<{ submissions: Array<Stored<Submission>> }>(`/api/market/submissions${status ? `?status=${status}` : ''}`);
 export type AudiencePackage = { id: string; name: string; description: string; hours: { start: string; end: string } | null; screens: string[]; areas: string[]; dailyViews: number; dailyAed: number };
 export const audiencePackages = () => request<{ packages: AudiencePackage[] }>('/api/market/packages').then((r) => r.packages);
-export const sendAd = (input: { title: string; copy: string; dataUrl?: string; fixes?: string; fixNote?: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string }; liveLine?: { template: string; position: 'top' | 'bottom' }; landingUrl?: string; qrOnScreen?: boolean; versions?: Array<{ creativeId: string; screens: string[]; fit: 'fill' | 'crop' }> }) =>
+export const sendAd = (input: { title: string; copy: string; dataUrl?: string; fixes?: string; fixNote?: string; screens: string[]; validFrom: string; validTo: string; dailyHours?: { start: string; end: string }; moment?: { action: 'show' | 'pause' | 'boost'; text: string; conditions?: SavedMoment['conditions'] }; adPermit?: string; targetAge?: TargetAge; liveLine?: { template: string; position: 'top' | 'bottom' }; landingUrl?: string; qrOnScreen?: boolean; versions?: Array<{ creativeId: string; screens: string[]; fit: 'fill' | 'crop' }> }) =>
   post<Stored<Submission>>('/api/market/submissions', input);
 /** Uploads one resized version of a picture ad, before the ad is sent. */
 export const uploadAdVersion = (input: { title: string; dataUrl: string }) => post<{ id: string; sha256: string; width: number | null; height: number | null }>('/api/market/ad-versions', input);
@@ -160,7 +171,7 @@ export const repeatAd = (id: string, input: { validFrom: string; validTo: string
   post<{ submission: Stored<Submission>; leftOut: Array<{ id: string; name: string }> }>(`/api/market/submissions/${encodeURIComponent(id)}/repeat`, input);
 export const cancelAd = (id: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/cancel`, {});
 /** The brand sends a changed ad back to the same review: same screens and dates, new file, name, words, website or live text. */
-export const sendChanges = (id: string, input: { title?: string; copy?: string; dataUrl?: string; landingUrl?: string; liveLine?: { template: string; position: 'top' | 'bottom' }; fixNote?: string }) =>
+export const sendChanges = (id: string, input: { title?: string; copy?: string; dataUrl?: string; landingUrl?: string; liveLine?: { template: string; position: 'top' | 'bottom' }; adPermit?: string; fixNote?: string }) =>
   post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/changes`, input);
 export const decide = (id: string, decision: 'approve' | 'refuse' | 'changes', note: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/decision`, { decision, note });
 export const creativeFileUrl = (id: string) => `/api/market/creatives/${encodeURIComponent(id)}/file`;
@@ -201,6 +212,8 @@ export type AdResult = {
   tid: string; title: string; state: 'running' | 'scheduled' | 'finished' | 'pulled'; validFrom: string; validTo: string;
   /** Approved, but its bill is still to pay, so it doesn't play yet. */
   awaitingPayment?: boolean;
+  /** Running, but off every screen's list right now because its moment isn't on. */
+  waitingForMoment?: boolean;
   screensBooked: number; screensPlayed: number; plays: number; hours: number; lastPlayedAt: string | null; pullReason: string | null;
   views: number;
   /** The ad's share of all play time on its screens in the period, 0 to 1. Null before anything played. */

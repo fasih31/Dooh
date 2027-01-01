@@ -13,7 +13,7 @@ import type { AiTrace } from "../ai/types";
 import { governanceStore } from "../governance/store";
 import { clean, GovernanceError, issueApproval, logAction, oldPermitRuns, permitStatus, pullApproval, refuseAdFileSize, uploadCreative } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
-import { readLiveLine, readMoment, type LiveLine, type MomentRule } from "../governance/moments";
+import { readLiveLine, readMoment, refuseMomentWithoutData, type LiveLine, type MomentRule } from "../governance/moments";
 import { notifyAdWaiting, notifyCancelled, notifyDecision, notifyReviewExpired } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { spaceOf } from "./spaces";
@@ -24,7 +24,7 @@ import { recordRegulator, reviewCountriesFor } from "./regulators";
 import { approvalMode, canReview, isRegulatorSession } from "./approval-authority";
 import { cancelInstalls, createInstalls } from "./installs";
 import { createLinks, readLandingUrl, type ShortLink } from "./links";
-import { checkAd, bytesOfDataUrl, mediaFacts, refuseFileProblems, slotSecondsOf, targetOf, type AdCheckFinding, type MediaFacts } from "./brand-safety";
+import { checkAd, bytesOfDataUrl, mediaFacts, refuseBanned, refuseFileProblems, slotSecondsOf, targetOf, type AdCheckFinding, type MediaFacts } from "./brand-safety";
 import { arabicOf, matchesPlace } from "./place-names";
 import { applyWaivers, closeSignoff, enteredReview, fireDecision, ownerWaivers, setBookingSignoff, signoffForBrand, signoffForTeam, startSignoff, willWaitForSignoff, type Signoff } from "./workflows";
 import { audienceView, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Booking, type Listing, type Quote } from "./commerce";
@@ -94,7 +94,13 @@ export type Submission = {
   reviewFrom?: string;
   /** Each digital screen's slot length in seconds when the ad was booked. The approval carries it so the screen stops the ad on time. */
   slotSeconds?: Record<string, number>;
+  /** The ad permit's number, when the brand gave one (health, finance, property, promotions and charity ads usually need one). */
+  adPermit?: string;
+  /** The ages the AI plan was made for, when the brand booked from a plan. The reviewer sees when it is under 18. */
+  targetAge?: TargetAge;
 };
+
+export type TargetAge = { min: number | null; max: number | null };
 
 export type AdVersion = { creativeId: string; sha256: string; mime: string; width: number; height: number; screens: string[]; fit: "fill" | "crop" };
 
@@ -106,6 +112,24 @@ export type SubmissionStatus = "signoff" | "waiting" | "changes" | "approved" | 
 export const MAX_CHANGE_ROUNDS = 3;
 
 const MAX_DAYS = 366;
+
+/** The ad permit number as a brand typed it. Empty: none given. */
+function readAdPermit(value: unknown): string | undefined {
+  const number = clean(value, 60).replace(/\s+/g, " ").trim();
+  if (!number) return undefined;
+  if (number.length < 3 || !/^[\p{L}\p{N}][\p{L}\p{N} ./_#()-]*$/u.test(number)) throw new GovernanceError(422, "AD_PERMIT_INVALID", "Write the ad permit's number as it is on the permit, with letters and digits");
+  return number;
+}
+
+function readTargetAge(value: unknown): TargetAge | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const age = (n: unknown) => (Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 120 ? (n as number) : null);
+  const { min, max } = value as Record<string, unknown>;
+  const target = { min: age(min), max: age(max) };
+  return target.min === null && target.max === null ? undefined : target;
+}
+/** Planned for anyone under 18, in part or in whole. */
+export const aimedAtMinors = (age: TargetAge | undefined): boolean => Boolean(age && ((age.min !== null && age.min < 18) || (age.max !== null && age.max < 18)));
 
 /**
  * Screens a brand may pick: listed by their owner, open for bookings, with a valid permit.
@@ -173,6 +197,11 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
     if (!old || old.organizationId !== session.organizationId) throw new GovernanceError(410, "FIX_FILE_GONE", "The refused ad's file is no longer stored. Add the file again.");
     dataUrl = `data:${old.mime};base64,${old.bytes.toString("base64")}`;
   }
+  const adPermit = input.adPermit === undefined && fixing ? fixing.data.adPermit : readAdPermit(input.adPermit);
+  const targetAge = input.targetAge === undefined && fixing ? fixing.data.targetAge : readTargetAge(input.targetAge);
+  // A fixed ad that keeps its moment keeps its words too, so the reviewer isn't told it changed.
+  const oldMoment = fixing?.data.moment;
+  if (moment && oldMoment && moment.action === oldMoment.action && JSON.stringify(moment.conditions) === JSON.stringify(oldMoment.conditions)) moment.description = oldMoment.description;
   // Price it and check every screen has room before anything is uploaded.
   const quote: Quote = await quoteBooking(screens, validFrom, validTo, dailyHours, session.organizationId);
   const printed = quote.lines.filter((line) => line.format === "printed");
@@ -181,6 +210,11 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
     if (typeof dataUrl === "string" && /^data:video\//.test(dataUrl)) throw new GovernanceError(422, "PRINTED_NEEDS_PICTURE", `${names} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so send a picture, not a video`);
     if (moment || liveLine) throw new GovernanceError(422, "PRINTED_NO_MOMENTS", `${names} ${printed.length === 1 ? "is a printed billboard" : "are printed billboards"}, so moments and live text can't be used. Book printed boards in a separate ad.`);
   }
+
+  // A moment with nothing to read it from would be paid for and never play.
+  const timeZone = PLACES[countryOr(quote.country)]?.timeZone ?? "Asia/Dubai";
+  const localDay = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+  refuseMomentWithoutData(moment, liveLine, localDay(validFrom), localDay(validTo));
 
   const versions = await readAdVersions(session, input.versions, screens, quote);
   // The screen owners' own rules, checked before anything is uploaded.
@@ -192,6 +226,8 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   for (const version of versions) for (const id of version.screens) screenMedia.set(id, { kind: "image", width: version.width, height: version.height, seconds: null, bytes: 0 });
   const adWords = [title, copy, liveLine?.template ?? ""].filter(Boolean).join(" \n ");
   const ownerCheckRaw = await checkAd({ screens, text: adWords, media, screenMedia });
+  // Alcohol, tobacco, gambling and the like can't run on any public screen here, whatever an owner accepts.
+  refuseBanned(ownerCheckRaw);
   // An owner's own workflow may accept a trusted brand past the owner's own rules, but only once the ad check is clear.
   const adFacts = { title, copy, validFrom: validFrom.toISOString(), validTo: validTo.toISOString(), country: quote.country, moment: moment ?? undefined, liveLine: liveLine ?? undefined };
   // A file the screens can't play (too long for the slot, an unplayable encoding, unreadable, too small) is refused
@@ -202,14 +238,14 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const fixOf = fixing ? await fixDetails(fixing, {
     title, copy, sha256: file ? createHash("sha256").update(file.bytes).digest("hex") : "", creativeId: "", mime: file?.mime ?? "",
     screens: await screenNames(screens), validFrom: validFrom.toISOString(), validTo: validTo.toISOString(), dailyHours,
-    landingUrl: landingUrl ?? undefined, moment: moment?.description, liveLine: liveLine?.template,
+    landingUrl: landingUrl ?? undefined, moment: moment?.description, liveLine: liveLine?.template, adPermit,
   }, clean(input.fixNote, 300)) : undefined;
 
   const creative = await uploadCreative(session, { title, dataUrl });
   const photo = /^image\/(png|jpeg|webp)$/.test(creative.mime) && typeof dataUrl === "string"
     ? [{ mediaType: creative.mime as "image/png" | "image/jpeg" | "image/webp", data: dataUrl.replace(/^data:[^,]+,/, "") }]
     : [];
-  const contentInput = { headline: copy || title, body: [copy && copy !== title ? title : "", liveLine?.template ?? ""].filter(Boolean).join(" ") || undefined, flightStart: validFrom.toISOString().slice(0, 10), flightEnd: validTo.toISOString().slice(0, 10) };
+  const contentInput = { headline: copy || title, body: [copy && copy !== title ? title : "", liveLine?.template ?? ""].filter(Boolean).join(" ") || undefined, flightStart: validFrom.toISOString().slice(0, 10), flightEnd: validTo.toISOString().slice(0, 10), country: quote.country, forMinors: aimedAtMinors(targetAge) };
   // The ORKIVA guardrails decide whether the ad's words may go to a model at all. A block
   // doesn't stop the submission: the rule pack and the regulator still check the ad.
   const guarded = await guardInput(guardContextOf(session), "content_check", { headline: contentInput.headline, body: contentInput.body ?? "" });
@@ -226,6 +262,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const verdict = verdictFor(checked.findings);
   // Words read from the picture itself count too.
   const fitRaw = checked.imageText ? await checkAd({ screens, text: `${adWords} \n ${checked.imageText}`, media, screenMedia }) : ownerCheckRaw;
+  refuseBanned(fitRaw);
   const checkedFacts = { ...adFacts, check: { verdict: verdict.verdict, imageText: checked.imageText } };
   const waivers = await ownerWaivers(session.organizationId, checkedFacts, quote.lines, quote.currency, fitRaw);
   const fitCheck = applyWaivers(fitRaw, waivers);
@@ -255,6 +292,8 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
       ...(fixOf ? { fixOf } : {}),
       ...(waivers.length ? { ownerWaivers: waivers } : {}),
       ...(Object.keys(slotSeconds).length ? { slotSeconds } : {}),
+      ...(adPermit ? { adPermit } : {}),
+      ...(targetAge ? { targetAge } : {}),
       submittedBy: { id: session.sub, name: session.name, organization: session.organizationName },
     },
   };
@@ -299,7 +338,7 @@ async function fixDetails(refused: StoredRecord<Submission>, after: AdSnapshot, 
   const old = refused.data;
   const before: AdSnapshot = {
     title: old.title, copy: old.copy, sha256: old.sha256, creativeId: old.creativeId, mime: old.mime, screens: await screenNames(old.screens),
-    validFrom: old.validFrom, validTo: old.validTo, dailyHours: old.dailyHours, landingUrl: old.landingUrl, moment: old.moment?.description, liveLine: old.liveLine?.template,
+    validFrom: old.validFrom, validTo: old.validTo, dailyHours: old.dailyHours, landingUrl: old.landingUrl, moment: old.moment?.description, liveLine: old.liveLine?.template, adPermit: old.adPermit,
   };
   const changes = adChanges(before, after, PLACES[countryOr(old.country)].timeZone);
   if (!changes.length) throw new GovernanceError(422, "FIX_NOTHING_CHANGED", "Nothing is different from the refused ad. Change what the regulator asked for, then send it.");
@@ -429,6 +468,8 @@ export async function repeatAd(session: SessionClaims, id: string, input: Record
     liveLine: found.data.liveLine,
     landingUrl: found.data.landingUrl,
     qrOnScreen: found.data.qrOnScreen,
+    adPermit: found.data.adPermit,
+    targetAge: found.data.targetAge,
     ...(versions.length ? { versions } : {}),
   }, { repeatOf: { id: found.id, title: found.data.title } });
   const names = new Map((await governanceStore().listScreens()).map((screen) => [screen.id, screen]));
@@ -597,6 +638,7 @@ async function sendChangesNow(session: SessionClaims, id: string, input: Record<
   const landingUrl = input.landingUrl === undefined ? old.landingUrl ?? null : readLandingUrl(input.landingUrl);
   if (old.landingUrl && !landingUrl) throw new GovernanceError(422, "LINK_REQUIRED", "This ad's QR codes are already made. Give the website, changed if needed.");
   const liveLine = input.liveLine === undefined ? old.liveLine ?? null : readLiveLine(input.liveLine);
+  const adPermit = input.adPermit === undefined ? old.adPermit : readAdPermit(input.adPermit);
   const booking = old.bookingId ? await records.get<Booking>("booking", old.bookingId) : null;
   const lines = booking?.data.lines ?? [];
   const printed = lines.filter((line) => line.format === "printed");
@@ -622,23 +664,24 @@ async function sendChangesNow(session: SessionClaims, id: string, input: Record<
   const adWords = [title, copy, liveLine?.template ?? ""].filter(Boolean).join(" \n ");
   const currency = old.price?.currency ?? "AED";
   const ownerCheckRaw = await checkAd({ screens: old.screens, text: adWords, media, screenMedia });
+  refuseBanned(ownerCheckRaw);
   refuseFileProblems(ownerCheckRaw);
   const adFacts = { title, copy, validFrom: old.validFrom, validTo: old.validTo, country: countryOr(old.country), moment: old.moment, liveLine: liveLine ?? undefined };
   refuseBlocked(applyWaivers(ownerCheckRaw, await ownerWaivers(session.organizationId, { ...adFacts, check: { verdict: "clear", imageText: null } }, lines, currency, ownerCheckRaw)).blockedScreens);
   const after: AdSnapshot = {
     title, copy, sha256, creativeId: "", mime: file.mime, screens: await screenNames(old.screens), validFrom: old.validFrom, validTo: old.validTo, dailyHours: old.dailyHours,
-    landingUrl: landingUrl ?? undefined, moment: old.moment?.description, liveLine: liveLine?.template,
+    landingUrl: landingUrl ?? undefined, moment: old.moment?.description, liveLine: liveLine?.template, adPermit,
   };
   const before: AdSnapshot = {
     title: old.title, copy: old.copy, sha256: old.sha256, creativeId: old.creativeId, mime: old.mime, screens: after.screens, validFrom: old.validFrom, validTo: old.validTo,
-    dailyHours: old.dailyHours, landingUrl: old.landingUrl, moment: old.moment?.description, liveLine: old.liveLine?.template,
+    dailyHours: old.dailyHours, landingUrl: old.landingUrl, moment: old.moment?.description, liveLine: old.liveLine?.template, adPermit: old.adPermit,
   };
   const changes = adChanges(before, after, PLACES[countryOr(old.country)].timeZone);
   if (!changes.length) throw new GovernanceError(422, "FIX_NOTHING_CHANGED", "Nothing is different yet. Change what the reviewer asked for, then send it.");
 
   const creative = sameFile ? { id: old.creativeId, title, mime: old.mime, sha256: old.sha256 } : await uploadCreative(session, { title, dataUrl });
   const photo = !sameFile && /^image\/(png|jpeg|webp)$/.test(creative.mime) ? [{ mediaType: creative.mime as "image/png" | "image/jpeg" | "image/webp", data: dataUrl.replace(/^data:[^,]+,/, "") }] : [];
-  const contentInput = { headline: copy || title, body: [copy && copy !== title ? title : "", liveLine?.template ?? ""].filter(Boolean).join(" ") || undefined, flightStart: old.validFrom.slice(0, 10), flightEnd: old.validTo.slice(0, 10) };
+  const contentInput = { headline: copy || title, body: [copy && copy !== title ? title : "", liveLine?.template ?? ""].filter(Boolean).join(" ") || undefined, flightStart: old.validFrom.slice(0, 10), flightEnd: old.validTo.slice(0, 10), country: countryOr(old.country), forMinors: aimedAtMinors(old.targetAge) };
   const guarded = await guardInput(guardContextOf(session), "content_check", { headline: contentInput.headline, body: contentInput.body ?? "" });
   const useModel = guarded.ok && aiConfigured() && aiBudgetLeft(session) && (photo.length === 0 || photo[0]!.data.length < 5 * 1024 * 1024 * 1.37);
   const checked = await runContentCheck(contentInput, {
@@ -649,6 +692,7 @@ async function sendChangesNow(session: SessionClaims, id: string, input: Record<
   });
   const verdict = verdictFor(checked.findings);
   const fitRaw = checked.imageText ? await checkAd({ screens: old.screens, text: `${adWords} \n ${checked.imageText}`, media, screenMedia }) : ownerCheckRaw;
+  refuseBanned(fitRaw);
   const waivers = await ownerWaivers(session.organizationId, { ...adFacts, check: { verdict: verdict.verdict, imageText: checked.imageText } }, lines, currency, fitRaw);
   const fitCheck = applyWaivers(fitRaw, waivers);
   refuseBlocked(fitCheck.blockedScreens);
@@ -665,13 +709,14 @@ async function sendChangesNow(session: SessionClaims, id: string, input: Record<
       }
     } else links = await createLinks(found.id, session.organizationId, old.screens, landingUrl);
   }
-  const { changesAsked: _asked, versions: _versions, ownerWaivers: _waived, liveLine: _live, landingUrl: _landing, qrOnScreen: _qr, ...kept } = old;
+  const { changesAsked: _asked, versions: _versions, ownerWaivers: _waived, liveLine: _live, landingUrl: _landing, qrOnScreen: _qr, adPermit: _permit, ...kept } = old;
   const updated: StoredRecord<Submission> = {
     ...found, status: "waiting", updatedAt: at,
     data: {
       ...kept,
       title: creative.title, creativeId: creative.id, mime: creative.mime, sha256: creative.sha256, copy,
       ...(liveLine ? { liveLine } : {}),
+      ...(adPermit ? { adPermit } : {}),
       ...(landingUrl ? { landingUrl, qrOnScreen: old.qrOnScreen ?? (printed.length < lines.length), links } : {}),
       ...(versions.length ? { versions } : {}),
       ...(waivers.length ? { ownerWaivers: waivers } : {}),

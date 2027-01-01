@@ -73,9 +73,11 @@ function ScreenCheck({ headline, setHeadline, supporting, setSupporting }: { hea
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [results, setResults] = useState<LegibilityResult[]>([]);
+  // Said out loud when there is no screen to check against, so an empty answer isn't taken for a pass.
+  const [nothing, setNothing] = useState('');
   const run = async () => {
     setBusy(true); setError('');
-    try { setResults((await checkLegibility({ headline, supportingText: supporting, headlineSizePercent: size, textColour, backgroundColour })).results); }
+    try { const answer = await checkLegibility({ headline, supportingText: supporting, headlineSizePercent: size, textColour, backgroundColour }); setResults(answer.results); setNothing(answer.results.length ? '' : answer.message ?? t('No screens are listed yet, so there is nothing to check against.')); }
     catch (problem) { setError(problem instanceof Error ? problem.message : t('The check could not run')); }
     finally { setBusy(false); }
   };
@@ -101,6 +103,7 @@ function ScreenCheck({ headline, setHeadline, supporting, setSupporting }: { hea
         <p className="mt-2 text-[13px] text-muted-foreground">{t('The dashed line marks a 5% safe margin that some screens crop.')}</p>
       </div>
     </div>
+    {nothing && <p className="mt-5 rounded-lg border border-border p-3 text-[14px] text-muted-foreground" role="status" data-testid="legibility-none">{nothing}</p>}
     {results.length > 0 && <div className="mt-5 space-y-2">{results.map((result) => <div key={result.screenId} className="rounded-lg border border-border p-3">
       <div className="flex items-center justify-between"><div className="text-[12px] font-semibold">{placeName(result.screenName)}</div><div className={cn(' text-[12px] font-semibold', result.score >= 80 ? 'text-emerald-600' : result.score >= 60 ? 'text-amber-600' : 'text-destructive')}>{result.score}/100</div></div>
       <div className="mt-2 grid gap-1 md:grid-cols-2">{result.checks.map((check) => <div key={check.id} className="flex gap-1.5 text-[13px]">{check.status === 'pass' ? <CheckCircle2 size={12} className="mt-0.5 shrink-0 text-emerald-600" /> : check.status === 'warn' ? <CircleAlert size={12} className="mt-0.5 shrink-0 text-amber-600" /> : <XCircle size={12} className="mt-0.5 shrink-0 text-destructive" />}<span><b>{check.label}:</b> {check.detail}</span></div>)}</div>
