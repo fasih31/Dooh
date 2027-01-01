@@ -2,7 +2,9 @@
 .sc-root { position: fixed; inset-inline-end: 20px; bottom: 20px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; font-size: 14px; }
 .sc-launcher { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #5a3ff0, #0b7d71); color: #fff; font-weight: 700; box-shadow: 0 16px 36px -14px rgb(106 77 255 / 0.65); cursor: pointer; transition: transform .15s ease; }
 .sc-launcher:hover { transform: translateY(-2px); }
-.sc-launcher:focus-visible, .sc-panel button:focus-visible, .sc-panel a:focus-visible { outline: 3px solid rgb(106 77 255 / 0.45); outline-offset: 2px; }
+.sc-launcher:focus-visible, .sc-panel button:focus-visible, .sc-panel a:focus-visible { outline: 3px solid #5a3ff0; outline-offset: 2px; }
+/* The button sits over photos and dark sections, so its ring has a white line around it too. */
+.sc-launcher:focus-visible { box-shadow: 0 0 0 7px #fff; }
 .sc-panel { display: flex; flex-direction: column; width: min(380px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 120px)); overflow: hidden; border: 1px solid #e5e5ea; border-radius: 20px; background: #fff; color: #18181b; box-shadow: 0 30px 70px -24px rgb(15 15 30 / 0.4); animation: sc-in .18s ease-out; }
 @keyframes sc-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .sc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #ececf1; }
@@ -27,7 +29,7 @@
 .sc-handoff { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid #ececf1; border-radius: 14px; }
 .sc-handoff p { margin: 0; color: #52525b; font-size: 13px; }
 .sc-handoff input, .sc-handoff textarea, .sc-form input { width: 100%; border: 1px solid #e4e4e7; border-radius: 10px; background: #fff; color: inherit; padding: 9px 11px; font: inherit; }
-.sc-handoff input:focus, .sc-handoff textarea:focus, .sc-form input:focus { outline: none; border-color: var(--pg-violet, #6a4dff); box-shadow: 0 0 0 3px rgb(106 77 255 / 0.14); }
+.sc-handoff input:focus, .sc-handoff textarea:focus, .sc-form input:focus { outline: none; border-color: var(--pg-violet, #6a4dff); box-shadow: 0 0 0 1px var(--pg-violet, #6a4dff); }
 .sc-row { display: flex; justify-content: flex-end; gap: 8px; }
 .sc-quiet { border: 1px solid #e4e4e7; border-radius: 999px; background: none; color: inherit; padding: 7px 14px; cursor: pointer; }
 .sc-send { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 40px; border: 0; border-radius: 999px; background: #18181b; color: #fff; padding: 8px 14px; font-weight: 600; cursor: pointer; }
@@ -93,3 +95,6 @@ body:has([data-sticky-actions]) .sc-root.is-app { bottom: 96px; }
 @media (max-width: 767px) {
   body:has([data-sticky-actions]) .sc-root.is-app { bottom: calc(150px + env(safe-area-inset-bottom)); }
 }
+
+/* Keyboard focus on the dark panel: a lighter violet, 7:1 on its background. */
+.pg-site.is-dark .sc-panel :is(button, a):focus-visible, .dark .sc-root.is-app .sc-panel :is(button, a):focus-visible { outline-color: #a99bff; }

@@ -17,7 +17,7 @@ import { PayoutAccountCard, PayoutBankDetails, usePayoutAccount } from '@/compon
 import { CompanyCheckCard, CompanyChecksPanel } from '@/pages/company-check';
 import { crmDashboard } from '@/lib/crm-client';
 import { BulkUpload, RefundBox, RefundRequestsPanel, ScreenCalendarPanel, useRefunds } from '@/pages/market-extras';
-import { siteLang, t, tf } from '@/lib/site-lang';
+import { lh, siteLang, t, tf } from '@/lib/site-lang';
 import { track } from '@/lib/analytics';
 import { fmtDate } from '@/lib/dates';
 import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
@@ -568,6 +568,7 @@ function AddScreen({ onAdded, open }: { onAdded: () => void; open: boolean }) {
       <div className="mt-3"><ArabicNameFields value={arabic} onChange={setArabic} area={form.area} testId="add-screen-ar" /></div>
     </details>
     <p className="mt-2 text-[13px] text-muted-foreground">{tf('The permit goes to the screen regulator for {country}, who checks it in their own portal.', { country: t(countryName(form.country)) })}</p>
+    <p className="text-[14px] text-muted-foreground" data-testid="add-screen-policies">{t('What applies:')} <a href={lh('/legal/publisher-terms')} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4">{t('Publisher Terms')}</a></p>
     <Problem text={problem} />
     <div className="mt-3 flex flex-wrap gap-2">
       <button className={primary} disabled={busy}>{busy ? t('Adding…') : t('Add screen')}</button>

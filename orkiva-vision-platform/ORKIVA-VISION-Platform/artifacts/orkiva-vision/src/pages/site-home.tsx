@@ -26,12 +26,12 @@ import { Link, useLocation } from "wouter";
 import { apiUrl } from "@/lib/api-url";
 import { CITIES, cityOf } from "@/lib/cities";
 import { inSiteCountry, SITE_COUNTRY, siteCountryName, siteCurrency } from "@/lib/site-country";
-import { CountUp, ScreenScene, useTypedPlaceholder } from "@/components/motion";
+import { CountUp, MotionToggle, ScreenScene, useTypedPlaceholder } from "@/components/motion";
 import { countedScreens, countText, countWord } from "@/lib/site-count";
 import { ControlRoom, HeroCards, NetworkMap, ProductShowcase } from "./site-showcase";
 
 /**
- * The home page, built like a marketplace: a photo hero with the AI ask box,
+ * The home page, built like a marketplace: a photo hero with the "describe your ad" box,
  * places and screens to browse, the network on a map, the product in four
  * steps, the two sides, and the government's part. Few words, many pictures.
  */
@@ -96,15 +96,15 @@ function Words({ text }: { text: string }) {
 }
 
 const IDEAS = SITE_COUNTRY === "SA"
-  ? ["A new game for teens in Riyadh", "My café near KAFD, mornings", "A sale in Jeddah next week"]
+  ? ["A new family restaurant in Riyadh", "My café near offices, mornings", "A sale in Jeddah next week"]
   : SITE_COUNTRY === "AE"
-    ? ["A sale in Dubai malls next week", "My café, near offices, mornings", "A new game for teens in Abu Dhabi"]
-    : ["A new game for teens in Riyadh", "My café, near offices, mornings", "A sale in Dubai malls next week"];
+    ? ["A sale in Dubai malls next week", "My café, near offices, mornings", "A new gym in Abu Dhabi"]
+    : ["A new family restaurant in Riyadh", "My café, near offices, mornings", "A sale in Dubai malls next week"];
 const IDEAS_LONG = SITE_COUNTRY === "SA"
-  ? ["A new mobile game for teens 12 to 17 in Riyadh, 20,000 SAR", "My café near KAFD, office workers, weekday mornings", "Weekend sale on the Jeddah waterfront, families, 30,000 SAR"]
+  ? ["A new family restaurant in Riyadh, weekends, 20,000 SAR", "My café near offices in Riyadh, weekday mornings", "Weekend sale on the Jeddah waterfront, families, 30,000 SAR"]
   : SITE_COUNTRY === "AE"
-    ? ["Winter sale in Dubai malls next week, families, 15,000 AED", "My café in Business Bay, office workers, weekday mornings", "A new mobile game for teens in Abu Dhabi, 12,000 AED"]
-    : ["A new mobile game for teens 12 to 17 in Riyadh, 20,000 SAR", "My café in Business Bay, office workers, weekday mornings", "Winter sale in Dubai malls next week, families, 15,000 AED"];
+    ? ["Winter sale in Dubai malls next week, families, 15,000 AED", "My café in Business Bay, office workers, weekday mornings", "A new gym in Abu Dhabi for office workers, 12,000 AED"]
+    : ["A new family restaurant in Riyadh, weekends, 20,000 SAR", "My café in Business Bay, office workers, weekday mornings", "Winter sale in Dubai malls next week, families, 15,000 AED"];
 
 /* ---------- hero ---------- */
 
@@ -132,7 +132,7 @@ function Hero({ sites }: { sites: HomeSite[] }) {
             {sites.length ? countText(counted.length, samplesOnly ? "sampleScreen" : "screenOpenForBooking") : t(`Screens across ${siteCountryName}`)}
           </span>
           <h1 id="home-heading"><Words text={t("Your ad on city screens.")} /></h1>
-          <p className="hm-hero-line ox-rise" style={{ "--d": "380ms" } as CSSProperties}>{t(`Digital billboard advertising in ${siteCountryName}. Tell us what you sell, where, and your budget, and AI suggests screens in malls, on roads, in metros and at airports.`)}</p>
+          <p className="hm-hero-line ox-rise" style={{ "--d": "380ms" } as CSSProperties}>{t(`Digital billboard advertising in ${siteCountryName}. Tell us what you sell, where, and your budget, and we suggest screens in malls, on roads, in metros and at airports.`)}</p>
           <form className="hm-ask ox-rise" style={{ "--d": "520ms" } as CSSProperties} onSubmit={(e) => { e.preventDefault(); go(text); }}>
             <Sparkles size={18} className="hm-ask-icon" aria-hidden />
             <textarea
@@ -158,6 +158,7 @@ function Hero({ sites }: { sites: HomeSite[] }) {
         </div>
         <HeroCards />
       </div>
+      <MotionToggle className="is-hero" />
     </section>
   );
 }
@@ -173,13 +174,13 @@ function Stats({ sites }: { sites: HomeSite[] }) {
     ? [
         [Building2, <CountUp value={counted.length} testId="home-stat-screens" />, countWord(counted.length, samplesOnly ? "sampleScreen" : "screenOpenNow"), "violet"],
         [Building2, "1 day", "shortest booking", "teal"],
-        cities > 1 ? [MapPin, <CountUp value={cities} testId="home-stat-cities" />, countWord(cities, "city"), "amber"] : [MapPin, "24/7", "emergency messages", "amber"],
+        cities > 1 ? [MapPin, <CountUp value={cities} testId="home-stat-cities" />, countWord(cities, "city"), "amber"] : [MapPin, "1 tap", "emergency message to connected screens", "amber"],
         [Wallet, `${siteCurrency} 0`, "to pay if refused", "pink"],
       ]
     : [
         [Sparkles, "2 min", "to plan and price", "violet"],
         [Building2, "1 day", "shortest booking", "teal"],
-        SITE_COUNTRY ? [MapPin, "24/7", "emergency messages", "amber"] : [MapPin, "3", "countries", "amber"],
+        SITE_COUNTRY ? [MapPin, "1 tap", "emergency message to connected screens", "amber"] : [MapPin, "3", "countries", "amber"],
         [Wallet, `${siteCurrency} 0`, "to pay if refused", "pink"],
       ];
   return (
@@ -252,7 +253,7 @@ function ScreenCard({ site }: { site: HomeSite }) {
     <Link href={lh(`/marketplace?q=${encodeURIComponent(site.name)}`)} className="hm-card" data-testid={`home-screen-${site.id}`}>
       <span className="hm-card-media">
         <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} label={placeList([placeName(site.name, site.nameAr), placeName(site.venue, site.venueAr)])} />
-        <span className={`hm-tag ${full && !site.sample ? "is-muted" : ""}`}>{site.sample ? t("Sample") : full ? "Fully booked" : <><i className="hm-live" aria-hidden /> {t("Free to book")}</>}</span>
+        <span className={`hm-tag ${full && !site.sample ? "is-muted" : ""}`}>{site.sample ? t("Sample") : full ? t("Fully booked") : <><i className="hm-live" aria-hidden /> {t("Free to book")}</>}</span>
         {city && <span className="hm-tag is-right">{t(city)}</span>}
       </span>
       <span className="hm-card-body">
@@ -407,7 +408,7 @@ function Sides() {
             <div className="hm-side-body">
               <h3>{t("For brands and agencies")}</h3>
               <ul>
-                <li><Sparkles size={15} /> {t("AI picks screens for your audience")}</li>
+                <li><Sparkles size={15} /> {t("Describe your ad and we suggest screens")}</li>
                 <li><Wallet size={15} /> {t("Pay only after approval")}</li>
                 <li><BarChart3 size={15} /> {t("Results for every screen")}</li>
               </ul>
@@ -451,15 +452,16 @@ function Government({ sites }: { sites: HomeSite[] }) {
       <div className="sx-wrap hm-gov-grid">
         <div>
           <span className="hm-pill"><Landmark size={14} /> {t("For governments")}</span>
-          <h2 id="gov-heading">{t("Check every permit. Approve every ad.")}</h2>
+          <h2 id="gov-heading">{t("Permits checked. Every ad approved.")}</h2>
           <ul className="hm-gov-points">
-            <li><b>{t("1 tap")}</b><span>{t("to pull an ad or send an emergency message")}</span></li>
+            <li><b>{t("1 tap")}</b><span>{t("to pull an ad or message connected screens")}</span></li>
             <li><b>100%</b><span>{t("of ads approved before they play")}</span></li>
-            <li><b>0</b><span>{t("middlemen between brand and owner")}</span></li>
+            <li><b>1</b><span>{t("platform, with its fees shown on the bill")}</span></li>
           </ul>
+          <p className="hm-gov-note">{t("Until an authority takes part, ORKIVA's own team reviews ads.")}</p>
           <div className="hm-hero-actions">
-            {SITE_COUNTRY !== "SA" && <Link className="pg-button sx-btn hm-btn-light" href={lh("/government/uae")} data-testid="home-government-uae">{t("For the UAE government")} <ArrowRight size={15} /></Link>}
-            {SITE_COUNTRY !== "AE" && <Link className={SITE_COUNTRY === "SA" ? "pg-button sx-btn hm-btn-light" : "hm-btn-glass"} href={lh("/government/saudi")} data-testid="home-government-saudi">{t("For Saudi Arabia")}{SITE_COUNTRY === "SA" && <> <ArrowRight size={15} /></>}</Link>}
+            {SITE_COUNTRY !== "SA" && <Link className="pg-button sx-btn hm-btn-light" href={lh("/government/uae")} data-testid="home-government-uae">{t("For UAE authorities")} <ArrowRight size={15} /></Link>}
+            {SITE_COUNTRY !== "AE" && <Link className={SITE_COUNTRY === "SA" ? "pg-button sx-btn hm-btn-light" : "hm-btn-glass"} href={lh("/government/saudi")} data-testid="home-government-saudi">{t("For Saudi authorities")}{SITE_COUNTRY === "SA" && <> <ArrowRight size={15} /></>}</Link>}
           </div>
         </div>
         <ControlRoom country={SITE_COUNTRY ?? "AE"} pins={pins} compact />

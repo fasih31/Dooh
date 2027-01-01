@@ -19,7 +19,7 @@ const files = {
   admin: read("artifacts/orkiva-vision/src/pages/workspace-admin.tsx"),
   planner: read("artifacts/orkiva-vision/src/pages/planner.tsx"),
   authUi: read("artifacts/orkiva-vision/src/pages/auth.tsx"),
-  authStateUi: read("artifacts/orkiva-vision/src/pages/auth-state.tsx"),
+  appRoutes: read("artifacts/orkiva-vision/src/App.tsx"),
   accountPages: read("artifacts/orkiva-vision/src/pages/account-pages.tsx"),
   humanCheck: read("artifacts/api-server/src/security/human-check.ts"),
   botGuard: read("artifacts/api-server/src/security/bot-guard.ts"),
@@ -245,12 +245,11 @@ check(
 );
 check(
   "Production account states use the identity provider",
-  files.authStateUi.includes("if (!referenceAuth)") &&
-    files.authStateUi.includes("VITE_REFERENCE_AUTH") &&
-    files.authStateUi.includes("/auth/forgot-password") &&
+  files.appRoutes.includes('<Route path="/auth/forgot-password"') &&
+    /path="\/auth\/:state">\{\(\) => <Redirect to=\{lh\("\/sign-in"\)\}/.test(files.appRoutes) &&
     files.accountPages.includes("forgotPassword") &&
     files.accountPages.includes("resetPassword"),
-  "production recovery and MFA screens no longer report cosmetic local success",
+  "recovery uses the real account pages, and any other /auth address goes to sign-in",
 );
 check(
   "Payment and settlement fail closed",

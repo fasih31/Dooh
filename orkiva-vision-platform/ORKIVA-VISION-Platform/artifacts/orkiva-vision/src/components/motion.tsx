@@ -1,6 +1,8 @@
 import { lh, t, tf } from "@/lib/site-lang";
 import { placeLine, placeName } from "@/lib/place-names";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { Pause, Play } from "lucide-react";
+import { motionPaused, useMotionPaused } from "@/lib/motion-pref";
 import "./motion.css";
 
 /**
@@ -11,8 +13,21 @@ import "./motion.css";
  * - Only transform and opacity animate, so the page stays smooth on phones.
  */
 
+/** True where the device asks for less motion, or the visitor paused it with the button on the page. */
 export const prefersReducedMotion = () =>
-  typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  typeof window !== "undefined" && (motionPaused() || !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+
+/** Stops and starts everything that moves on the website (WCAG 2.2.2). Not shown where the device already asks for less motion. */
+export function MotionToggle({ className = "" }: { className?: string }) {
+  const [paused, toggle] = useMotionPaused();
+  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
+  const Icon = paused ? Play : Pause;
+  return (
+    <button type="button" className={`ox-motion-toggle ${className}`} onClick={toggle} data-testid="button-motion">
+      <Icon size={14} aria-hidden /> {t(paused ? "Play motion" : "Pause motion")}
+    </button>
+  );
+}
 
 /* ---------- reveal on scroll ---------- */
 
@@ -141,6 +156,7 @@ export function CountUp({ value, format = (n) => Math.round(n).toLocaleString("e
 
 export function useTypedPlaceholder(lines: string[], active: boolean, fallback: string) {
   const [text, setText] = useState(fallback);
+  const [paused] = useMotionPaused();
   useEffect(() => {
     if (!active || prefersReducedMotion() || !lines.length) { setText(fallback); return; }
     let line = 0, chars = 0, deleting = false, timer = 0;
@@ -160,7 +176,7 @@ export function useTypedPlaceholder(lines: string[], active: boolean, fallback: 
     };
     timer = window.setTimeout(step, 900);
     return () => window.clearTimeout(timer);
-  }, [lines, active, fallback]);
+  }, [lines, active, fallback, paused]);
   return text;
 }
 

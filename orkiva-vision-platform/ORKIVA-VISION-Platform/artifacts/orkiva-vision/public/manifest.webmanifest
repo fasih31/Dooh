@@ -21,7 +21,7 @@
   ],
   "shortcuts": [
     { "name": "Live sites", "short_name": "Sites", "url": "/marketplace?view=map", "icons": [{ "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "AI campaign planner", "short_name": "Plan", "url": "/planner", "icons": [{ "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Campaign planner", "short_name": "Plan", "url": "/planner", "icons": [{ "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "Evidence and activity", "short_name": "Evidence", "url": "/activity", "icons": [{ "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

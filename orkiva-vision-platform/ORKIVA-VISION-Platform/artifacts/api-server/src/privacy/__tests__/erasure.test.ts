@@ -6,8 +6,9 @@ import {
   finishSignup, privacySettings, requestAccountDeletion, resetAccountsForTests, signInWithPassword, startSignup, accountById,
 } from "../../auth/accounts";
 import { verifySessionToken } from "../../auth/session";
-import { clearMemoryOutboxForTests, memoryOutboxForTests, useTestTransport } from "../../email/mailer";
+import { clearMemoryOutboxForTests, memoryOutboxForTests, purgeOutbox, useTestTransport } from "../../email/mailer";
 import { recordStore, setRecordStoreForTests } from "../../marketplace/records";
+import { purgeOldContactMessages } from "../retention";
 import { listSecurityEvents, resetSecurityEventsForTests } from "../../security/events";
 import { logger } from "../../lib/logger";
 import { approveDeletionRequest, ERASED_NAME, ErasureError, listDeletionRequests, pseudonymFor, runErasureSweep } from "../erasure";
@@ -100,6 +101,34 @@ test("a Super Admin can run a request at once, but only an open one and not thei
   await assert.rejects(approveDeletionRequest({ sub: "usr-admin" }, signed.session.sub), (error: ErasureError) => error.code === "NO_OPEN_REQUEST");
 });
 
+test("with email off, nothing is queued to the address of someone just erased", async () => {
+  const signed = await signUp("silent@coffee.ae");
+  await requestAccountDeletion(signed.session.sub, GOOD);
+  clearMemoryOutboxForTests();
+  const realEnv = process.env["NODE_ENV"];
+  useTestTransport(null);
+  process.env["NODE_ENV"] = "production";
+  try {
+    await approveDeletionRequest({ sub: "usr-admin" }, signed.session.sub);
+    assert.deepEqual(memoryOutboxForTests().filter((m) => m.to === "silent@coffee.ae"), []);
+  } finally { process.env["NODE_ENV"] = realEnv; useTestTransport(async () => undefined); }
+});
+
+test("support requests made from a contact message go 12 months after they are done; other tickets stay", async () => {
+  const now = Date.parse("2027-01-02T00:00:00Z");
+  const ticket = (id: string, status: string, updatedAt: string, guest = true) => ({
+    kind: "support" as const, id, organizationId: guest ? "orkiva-guests" : "org-acme", status, createdAt: updatedAt, updatedAt,
+    data: { subject: "Hello", createdBy: { id: "usr-1", name: "Nora" }, messages: [], ...(guest ? { guest: { name: "Nora", email: "nora@coffee.ae", organization: "Coffee", contactRequestId: "c1" } } : {}) },
+  });
+  const store = recordStore();
+  await store.put(ticket("old", "closed", "2025-12-01T00:00:00Z"));
+  await store.put(ticket("old-open", "open", "2025-12-01T00:00:00Z"));
+  await store.put(ticket("recent", "closed", "2026-02-01T00:00:00Z"));
+  await store.put(ticket("account", "closed", "2025-01-01T00:00:00Z", false));
+  assert.deepEqual(await purgeOldContactMessages(now), { messages: 0, requests: 1 });
+  assert.deepEqual((await store.list("support")).map((row) => row.id).sort(), ["account", "old-open", "recent"]);
+});
+
 // With a database: point ORKIVA_TEST_DATABASE_URL at an empty, throwaway PostgreSQL database.
 // The test wipes its public schema and applies every migration.
 const testDatabase = process.env["ORKIVA_TEST_DATABASE_URL"]?.trim();
@@ -184,6 +213,23 @@ test("with a database, erasure removes the person's data from every table and ke
       for (let i = 0; i < 20 && !(await count("select count(*) n from security_events where actor_id=$1 and event='privacy.deletion.completed'")); i += 1) await new Promise((r) => setTimeout(r, 50));
       assert.equal(await count("select count(*) n from security_events where actor_id=$1 and event='privacy.deletion.completed'"), 1, "the completion is written to the security record");
     }
+
+    await pool.query(`insert into contact_requests(id,name,email,organization,message,created_at) values(gen_random_uuid(),'Old Sender','old@coffee.ae','Coffee','An old message here.',now() - interval '13 months'),(gen_random_uuid(),'New Sender','new@coffee.ae','Coffee','A newer message here.',now() - interval '11 months')`);
+    assert.equal((await purgeOldContactMessages()).messages, 1, "contact messages go after 12 months");
+    assert.equal(await count("select count(*) n from contact_requests where email=$1", ["new@coffee.ae"]), 1);
+
+    await pool.query(`insert into email_outbox(id,to_email,subject,body_text,body_html,status,created_at) values
+      (gen_random_uuid(),'code@coffee.ae','Your ORKIVA sign-in code: 482913','x 482913','x','queued',now() - interval '2 hours'),
+      (gen_random_uuid(),'link@coffee.ae','Reset','https://digital.orkiva.io/auth/reset-password#token=abc','x','failed',now() - interval '2 hours'),
+      (gen_random_uuid(),'bill@coffee.ae','Bill','Your bill','x','queued',now() - interval '2 hours'),
+      (gen_random_uuid(),'week@coffee.ae','Bill','Your bill','x','queued',now() - interval '8 days')`);
+    assert.ok((await purgeOutbox()) >= 1);
+    const outbox = (await pool.query("select to_email, subject, body_text, status from email_outbox where to_email like '%coffee.ae' order by to_email")).rows;
+    assert.deepEqual(outbox, [
+      { to_email: "bill@coffee.ae", subject: "Bill", body_text: "Your bill", status: "queued" },
+      { to_email: "code@coffee.ae", subject: "Sign-in email", body_text: "", status: "failed" },
+      { to_email: "link@coffee.ae", subject: "Sign-in email", body_text: "", status: "failed" },
+    ]);
 
     const finished = await listDeletionRequests();
     assert.deepEqual(finished.map((r) => [r.accountId, r.status]), [[keep, "waiting"], [id, "completed"]]);

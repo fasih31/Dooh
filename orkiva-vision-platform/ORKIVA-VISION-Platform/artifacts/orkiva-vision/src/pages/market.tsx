@@ -28,7 +28,7 @@ import { CompactSkeleton, DetailDialog } from '@/components/screen-results';
 import { BrandScreenSheet, isOfflineScreen, OfflineFootNote } from '@/pages/screen-details';
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from '@/lib/screen-filters';
 import { useBusyOnDates } from '@/lib/screen-filter-dates';
-import { siteLang, t, tf } from '@/lib/site-lang';
+import { lh, siteLang, t, tf } from '@/lib/site-lang';
 import { isReviewOff, ReviewOffNotice } from '@/components/review-off';
 import { fmtDate, fmtDateTime } from '@/lib/dates';
 import { csvText } from '@/lib/csv';
@@ -875,6 +875,7 @@ export function SendAdPage() {
           <p className="mt-2 text-muted-foreground">{t('Slots held during review. Pay after approval, nothing if refused.')}</p>
         </div>}
       <Problem text={error} />
+      <p className="text-[14px] text-muted-foreground" data-testid="send-ad-policies">{t('What applies:')} <a href={lh('/legal/content-policy')} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4">{t('Advertising Content Policy')}</a> · <a href={lh('/legal/advertiser-terms')} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4">{t('Advertiser Terms')}</a></p>
       <div className="flex items-center gap-2 pt-1">
         <button type="button" className={quiet} onClick={() => goTo(2)} data-testid="button-review-back">{t('Back')}</button>
         <button className={`${primary} min-w-0 flex-1 py-3 text-[15px]`} disabled={busy || !price || blocked.length > 0 || Boolean(adCheck?.banned) || !picked.length} onClick={() => void submit()} data-testid="button-send-ad">{busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} {t('Send for approval')}</button>

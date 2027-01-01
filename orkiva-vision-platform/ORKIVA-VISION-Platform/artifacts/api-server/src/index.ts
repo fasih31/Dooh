@@ -13,6 +13,7 @@ import { runPermitReminders } from "./marketplace/permit-reminders";
 import { runWorkflowSweep } from "./marketplace/workflows";
 import { runErasureSweep } from "./privacy/erasure";
 import { missingLegalSettings } from "./privacy/legal-details";
+import { purgeOldContactMessages } from "./privacy/retention";
 import { loadCountries } from "./marketplace/country-settings";
 
 const rawPort = process.env["PORT"] ?? "5000";
@@ -30,9 +31,9 @@ await initializeScreenOSPersistence();
 await bootstrapAdministrator().catch((error) => logger.error({ err: error, event: "auth.bootstrap.failed" }, "Could not invite the first administrator"));
 startEmailWorker();
 
-// The Privacy Notice shows a "To be completed" marker for each of these until it is set.
+// The website shows "Ask us for this detail", or leaves the line out, for each of these until it is set.
 const legalUnset = missingLegalSettings();
-if (legalUnset.length) logger.warn({ event: "legal.notice_incomplete", settings: legalUnset }, "Privacy Notice details are not set yet");
+if (legalUnset.length) logger.warn({ event: "legal.notice_incomplete", settings: legalUnset }, "Company details for the website are not set yet");
 
 // The security record is kept for a set time (one year unless ORKIVA_SECURITY_LOG_DAYS says otherwise), then removed.
 const purgeSecurityRecord = () => purgeOldSecurityEvents()
@@ -41,6 +42,12 @@ const purgeSecurityRecord = () => purgeOldSecurityEvents()
 void purgeSecurityRecord();
 const timers: NodeJS.Timeout[] = [];
 timers.push(setInterval(() => void purgeSecurityRecord(), 24 * 3_600_000).unref());
+
+// Messages from the contact form are kept for 12 months, as the Privacy Notice says.
+const purgeContacts = () => purgeOldContactMessages()
+  .catch((error) => logger.error({ err: error, event: "privacy.contact.purge_failed" }, "Old contact messages could not be removed"));
+void purgeContacts();
+timers.push(setInterval(() => void purgeContacts(), 24 * 3_600_000).unref());
 
 // Budget pacing: every 6 hours, pause weak screens on ads whose brand turned automatic pausing on.
 const pace = () => runPacingSweep()

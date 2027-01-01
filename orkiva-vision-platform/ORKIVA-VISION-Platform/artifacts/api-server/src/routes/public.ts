@@ -5,7 +5,7 @@ import { issueChallenge, readPurpose, requireHumanCheck } from "../security/huma
 import { isEmailAddress, queueEmail } from "../email/mailer";
 import { emails, type ContactAlertRequest } from "../email/templates";
 import { logger } from "../lib/logger";
-import { legalDetails } from "../privacy/legal-details";
+import { legalDetails, supportEmail } from "../privacy/legal-details";
 
 const router: IRouter = Router();
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -18,7 +18,7 @@ router.get("/public/human-check", (req, res) => {
   return res.json(issueChallenge(purpose));
 });
 
-/** Who runs the service and where its data is kept, for the Privacy Notice. Empty settings come back as null. */
+/** Who runs the service and where its data is kept, for the footer, Terms, Contact and Privacy Notice. Empty settings come back as null. */
 router.get("/public/legal-details", (_req, res) => {
   res.setHeader("Cache-Control", "public, max-age=300");
   return res.json(legalDetails());
@@ -45,7 +45,9 @@ function contactAllowed(address: string): boolean {
 router.post("/public/contact", requireHumanCheck("contact"), async (req, res, next) => {
   if (!contactAllowed(req.ip ?? req.socket.remoteAddress ?? "unknown")) {
     res.setHeader("Retry-After", "3600");
-    return res.status(429).json({ error: "Too many messages from here. Try again in an hour, or email us.", code: "RATE_LIMITED" });
+    // An address is only named when one is set.
+    const email = supportEmail();
+    return res.status(429).json({ error: email ? `Too many messages from here. Try again in an hour, or email us at ${email}.` : "Too many messages from here. Try again in an hour.", code: "RATE_LIMITED" });
   }
   if (!databaseConfigured()) return res.status(503).json({ error: "Contact intake is temporarily unavailable", code: "CONTACT_UNAVAILABLE" });
   if (clean(req.body?.website, 200)) return res.status(202).json({ accepted: true });

@@ -23,7 +23,7 @@ import { listSecurityEvents } from "../../security/events";
 import { logger } from "../../lib/logger";
 /** The security record is fed from the log, so it is only checked when info-level logging is on. */
 const recorded = () => logger.isLevelEnabled("info");
-import { drainOutbox, purgeSentEmails } from "../../email/mailer";
+import { drainOutbox, purgeOutbox } from "../../email/mailer";
 import { createSign, generateKeyPairSync } from "node:crypto";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
@@ -340,6 +340,48 @@ test("sign-up needs a yes to the terms, and email offers stay off unless chosen"
   await acceptCurrentTerms(issued.session.sub);
   const exported = await exportAccountData(issued.session.sub);
   assert.equal(exported.account.marketingEmails, false);
+  assert.deepEqual(exported.supportRequests, []);
+});
+
+test("the data download holds the person's own support requests, without team names", async () => {
+  const { openTicket } = await import("../../marketplace/assistant");
+  const { recordStore } = await import("../../marketplace/records");
+  const mona = await signUp("mona.tickets@example.com", "advertiser", "Desert Juice");
+  const other = await signUp("other.tickets@example.com", "advertiser", "Other Juice");
+  const ticket = await openTicket(mona.session, { subject: "My bill", message: "The total looks wrong." });
+  await openTicket(other.session, { subject: "Not hers", message: "Someone else's question." });
+  const at = new Date().toISOString();
+  await recordStore().put({ ...ticket, data: { ...ticket.data, messages: [...ticket.data.messages, { from: "team", name: "Team Person", at, text: "We are checking." }] } });
+  const { supportRequests } = await exportAccountData(mona.session.sub);
+  assert.deepEqual(supportRequests.map((row) => row.subject), ["My bill"]);
+  assert.deepEqual(supportRequests[0]!.messages.map((m) => [m.from, m.text]), [[mona.session.name, "The total looks wrong."], ["ORKIVA team", "We are checking."]]);
+  assert.doesNotMatch(JSON.stringify(supportRequests), /Team Person|Not hers/);
+});
+
+test("with email off, sign-in codes can't be turned on, and the first administrator is invited again once it works", async () => {
+  const person = await signUp("lockout@example.com", "advertiser", "Lock Coffee");
+  const realEnv = process.env["NODE_ENV"];
+  useTestTransport(null);
+  process.env["NODE_ENV"] = "production";
+  try {
+    await assert.rejects(setSignInCode(person.session.sub, true, GOOD), (error: AccountError) => error.code === "EMAIL_OFF");
+    process.env["ORKIVA_ADMIN_EMAIL"] = "first.admin@orkiva.io";
+    await bootstrapAdministrator();
+    const invites = () => memoryOutboxForTests().filter((m) => m.to === "first.admin@orkiva.io").length;
+    assert.equal(invites(), 1);
+    clearMemoryOutboxForTests();
+    await bootstrapAdministrator();
+    assert.equal(invites(), 0, "email is still off");
+    process.env["SMTP_HOST"] = "smtp.mail-provider.example"; process.env["EMAIL_FROM"] = "no-reply@orkiva.io";
+    useTestTransport(async () => undefined);
+    await bootstrapAdministrator();
+    assert.equal(invites(), 1);
+    await bootstrapAdministrator();
+    assert.equal(invites(), 1, "once is enough");
+  } finally {
+    process.env["NODE_ENV"] = realEnv; delete process.env["SMTP_HOST"]; delete process.env["EMAIL_FROM"];
+    useTestTransport(async () => undefined);
+  }
 });
 
 test("an invitation can't be accepted without a yes to the terms", async () => {
@@ -614,10 +656,45 @@ test("the outbox forgets sent emails after a week", async () => {
   assert.ok(sent.length >= 1);
   (sent[0] as { sentAt?: string }).sentAt = new Date(Date.now() - 8 * 86_400_000).toISOString();
   const before = memoryOutboxForTests().length;
-  assert.equal(await purgeSentEmails(), 1);
+  assert.equal(await purgeOutbox(), 1);
   assert.equal(memoryOutboxForTests().length, before - 1);
 });
 
+
+test("with email off, forgot password says nothing was sent, the same for every address, and makes no link", async () => {
+  process.env["ORKIVA_HUMAN_CHECK_BITS"] = "10";
+  const express = (await import("express")).default;
+  const { default: accountsRouter } = await import("../../routes/accounts");
+  const { issueChallenge } = await import("../../security/human-check");
+  const { solve } = await import("../../../../orkiva-vision/src/lib/human-check-solver");
+  await signUp("has.account@example.com", "advertiser", "Known Coffee");
+  const app = express().use(express.json()).use(accountsRouter);
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const ask = async (email: string) => {
+    const challenge = issueChallenge("forgot");
+    const response = await fetch(`${base}/auth/password/forgot`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, humanCheck: { token: challenge.token, nonce: solve(challenge.salt, challenge.bits) } }) });
+    return { status: response.status, body: await response.json() };
+  };
+  const realEnv = process.env["NODE_ENV"];
+  try {
+    clearMemoryOutboxForTests();
+    useTestTransport(null);
+    process.env["NODE_ENV"] = "production";
+    const known = await ask("has.account@example.com");
+    const unknown = await ask("nobody.here@example.com");
+    assert.equal(known.status, 202);
+    assert.deepEqual(known, unknown, "the answer never tells whether an account exists");
+    assert.match(known.body.message, /no email was sent/);
+    assert.equal(memoryOutboxForTests().length, 0);
+    assert.deepEqual((await (await fetch(`${base}/auth/options`)).json()).email, { configured: false });
+    useTestTransport(async () => undefined);
+    const on = await ask("has.account@example.com");
+    assert.match(on.body.message, /Check your inbox/);
+    assert.equal(memoryOutboxForTests().filter((m) => m.to === "has.account@example.com").length, 1);
+  } finally { process.env["NODE_ENV"] = realEnv; useTestTransport(async () => undefined); server.close(); }
+});
 
 test("same role in two organizations uses distinct perspective IDs and switches to the selected tenant", () => {
   const a = perspectiveFor({portal:"advertiser", role:"Campaign Manager", organizationId:"synthetic-a", organizationName:"A"});

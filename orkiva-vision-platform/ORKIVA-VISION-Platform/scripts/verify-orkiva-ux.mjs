@@ -7,7 +7,6 @@ const app = read('artifacts/orkiva-vision/src/App.tsx');
 const shell = read('artifacts/orkiva-vision/src/components/portal-shell.tsx');
 const homes = read('artifacts/orkiva-vision/src/pages/portal-home.tsx');
 const publicDetails = read('artifacts/orkiva-vision/src/pages/public-detail.tsx');
-const authStates = read('artifacts/orkiva-vision/src/pages/auth-state.tsx');
 const workspace = read('artifacts/orkiva-vision/src/lib/workspace-context.tsx');
 const tokens = read('artifacts/orkiva-vision/src/index.css');
 const screenos = read('artifacts/api-server/src/routes/screenos.ts');
@@ -25,13 +24,13 @@ function check(name, condition, detail) {
   checks.push({ name, passed: Boolean(condition), detail });
 }
 
-const publicTemplateCount = (publicDetails.match(/^  ["']\//gm) ?? []).length;
-const corePublicCount = 11;
-const authTemplateCount = (authStates.match(/code: ["']A-/g) ?? []).length;
+// Every address in the policy list must be a page that exists, here or in App.tsx.
+const policyLinks = [...publicDetails.matchAll(/^    \["[^"]+", "(\/[^"]+)", "/gm)].map((m) => m[1]);
+const pageExists = (path) => publicDetails.includes(`  "${path}": {`) || app.includes('path={`${prefix}' + path + '`}');
 const portalKeys = ['advertiser', 'agency', 'publisher', 'creative', 'approver', 'finance', 'operations', 'compliance', 'ai-admin', 'workspace-admin', 'admin'];
 
-check('Public website catalogue', publicTemplateCount + corePublicCount === 60, `${publicTemplateCount + corePublicCount}/60 surfaces mapped`);
-check('Authentication catalogue', authTemplateCount + 3 === 33, `${authTemplateCount + 3}/33 states mapped`);
+check('Policies in one list', policyLinks.length >= 18 && policyLinks.every(pageExists), `${policyLinks.filter(pageExists).length}/${policyLinks.length} listed policies have a page`);
+check('No pages for products that do not exist', !/Autopilot|Asset Passport|ORKIVA Edge|Known incidents/.test(publicDetails) && !app.includes('auth-state'), 'old addresses lead to real pages');
 check('Distinct portal homes', portalKeys.every((key) => homes.includes(`${key}: {`) || homes.includes(`'${key}': {`) || homes.includes(`"${key}": {`)), '11 isolated portal configurations present');
 check('Human-role demo access', (sessions.match(/sub: "usr-/g) ?? []).length === 24, '24/24 human roles have reference identities');
 check('Role-specific navigation', portalKeys.every((key) => shell.includes(`${key}: [`) || shell.includes(`"${key}": [`)), '11 role navigation maps present');

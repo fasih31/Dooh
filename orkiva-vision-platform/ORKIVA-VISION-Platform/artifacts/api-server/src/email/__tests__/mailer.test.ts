@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import {
-  EMAIL_HINTS, TEST_ADDRESS_NOTE, cleanEmailError, clearMemoryOutboxForTests, drainOutbox, emailErrorHint, emailHealth, isReservedTestAddress,
-  memoryOutboxForTests, pushQueuedForTests, queueEmail, resetTransportForTests, sendTestEmail, smtpPort, useTestTransport, type OutgoingEmail,
+  EMAIL_HINTS, EXPIRED_NOTE, TEST_ADDRESS_NOTE, cleanEmailError, clearMemoryOutboxForTests, drainOutbox, emailCanSend, emailErrorHint, emailHealth, isReservedTestAddress,
+  memoryOutboxForTests, purgeOutbox, pushQueuedForTests, queueEmail, resetTransportForTests, sendTestEmail, smtpPort, useTestTransport, type OutgoingEmail,
 } from "../mailer";
 import { emails } from "../templates";
 import { createSession, rememberIdentity, resolveRequestSession, type DemoIdentity } from "../../auth/session";
@@ -264,4 +264,51 @@ test("the team's email for a contact message names its topic in the subject and 
   assert.equal(emails.contactAlert("team@orkiva.example", { ...base, source: "premium-public", role: "Privacy request" }).subject, "Privacy request: Media Office");
   assert.equal(emails.contactAlert("team@orkiva.example", { ...base, source: "premium-public", role: "Brand" }).subject, "Contact request: Media Office");
   assert.doesNotMatch(emails.contactAlert("team@orkiva.example", { ...base, organization: "<b>Acme</b>" }).html, /<b>Acme/);
+});
+
+const HOUR = 3_600_000;
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+test("an unsent code or link is blanked after an hour, and any unsent email is gone after a week", async () => {
+  useTestTransport(null);
+  const realEnv = process.env["NODE_ENV"];
+  process.env["NODE_ENV"] = "production";
+  try {
+    assert.equal(emailCanSend(), false, "live without a mailbox, nothing can be sent");
+    pushQueuedForTests(emails.signInCode("staff@orkiva.io", "482913"), ago(2 * HOUR));
+    pushQueuedForTests(emails.reset("owner@coffee.ae", "secret-token-value-1"), ago(2 * HOUR));
+    pushQueuedForTests(emails.invite("new@coffee.ae", "Nora", "a member of the team", "Coffee", "Omar", "secret-token-value-2"), ago(2 * HOUR));
+    pushQueuedForTests(emails.signInCode("fresh@orkiva.io", "771204"), ago(HOUR / 2));
+    pushQueuedForTests(mail("bill@coffee.ae"), ago(6 * 24 * HOUR));
+    pushQueuedForTests(mail("old@coffee.ae"), ago(8 * 24 * HOUR));
+    await drainOutbox();
+    assert.equal(delivered.length, 0);
+    assert.equal(await purgeOutbox(), 1, "the week-old email is deleted");
+    const kept = memoryOutboxForTests();
+    assert.equal(kept.length, 5);
+    for (const to of ["staff@orkiva.io", "owner@coffee.ae", "new@coffee.ae"]) {
+      const email = kept.find((row) => row.to === to)!;
+      assert.deepEqual([email.status, email.text, email.html, email.lastError], ["failed", "", "", EXPIRED_NOTE], to);
+      assert.doesNotMatch(JSON.stringify(email), /482913|secret-token/, "the code or link is gone");
+    }
+    assert.match(kept.find((row) => row.to === "fresh@orkiva.io")!.text, /771204/, "a code from this hour stays");
+    assert.equal(kept.find((row) => row.to === "bill@coffee.ae")!.text, "Hello");
+    assert.equal(await purgeOutbox(Date.now() + 8 * 24 * HOUR), 5, "then everything unsent goes");
+    assert.equal(memoryOutboxForTests().length, 0);
+  } finally { process.env["NODE_ENV"] = realEnv; }
+});
+
+test("once email is switched on, a code that waited too long is not sent late", async () => {
+  pushQueuedForTests(emails.signInCode("staff@orkiva.io", "482913"), ago(2 * HOUR));
+  pushQueuedForTests(mail("bill@coffee.ae"), ago(2 * HOUR));
+  await drainOutbox();
+  assert.deepEqual(delivered.map((email) => email.to), ["bill@coffee.ae"]);
+});
+
+test("an email given up on keeps no text", async () => {
+  useTestTransport(async () => { throw new Error("550 mailbox unavailable"); });
+  pushQueuedForTests(mail("gone@coffee.ae"));
+  const email = memoryOutboxForTests()[0] as { nextAttemptAt: number; status: string; text: string; html: string };
+  for (let i = 0; i < 5; i += 1) { email.nextAttemptAt = 0; await drainOutbox(); }
+  assert.deepEqual([email.status, email.text, email.html], ["failed", "", ""]);
 });

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { databaseConfigured, getPool } from "@workspace/db";
 import { logger } from "../lib/logger";
-import { queueEmail } from "../email/mailer";
+import { emailCanSend, queueEmail } from "../email/mailer";
 import { emails } from "../email/templates";
 import { revokeAllSessionsFor } from "../auth/session";
 import { approveMemoryDeletion, eraseMemoryAccount, memoryDeletionRequests } from "../auth/accounts";
@@ -26,7 +26,7 @@ import { erasureDays, erasureDueAt } from "./erasure-schedule";
  *    trail, evidence, install photos, link scans) as they are: they are kept for their stated time
  *    and refer to people by account number, apart from the regulator action log, which keeps the
  *    reviewer's name as part of the approval record;
- *  - writes privacy.deletion.completed to the security record and emails the person once.
+ *  - writes privacy.deletion.completed to the security record and, where email is on, emails the person once.
  */
 
 export const ERASED_NAME = "Deleted user";
@@ -119,7 +119,8 @@ async function erasePostgres(accountId: string, reason: "approved" | "due"): Pro
         deletion_completed_at=now(), updated_at=now() where id=$1`, [accountId, pseudonym.email, pseudonym.name]);
     await client.query("commit");
     // The person hears once, at the address they used. That email leaves the outbox a week after it is sent.
-    await queueEmail(emails.deletionCompleted(email));
+    // With email off nothing is queued: it would only keep the address of someone just erased.
+    if (emailCanSend()) await queueEmail(emails.deletionCompleted(email));
     return { accountId, completedAt: new Date().toISOString(), reason, changed };
   } catch (error) {
     await client.query("rollback").catch(() => undefined);
@@ -131,7 +132,7 @@ async function eraseMemory(accountId: string, reason: "approved" | "due"): Promi
   const before = memoryDeletionRequests().find((a) => a.id === accountId && !a.deletionCompletedAt);
   if (!before || !eraseMemoryAccount(accountId, pseudonymFor(accountId))) return null;
   await removePayoutAccountsBy(accountId);
-  await queueEmail(emails.deletionCompleted(before.email));
+  if (emailCanSend()) await queueEmail(emails.deletionCompleted(before.email));
   return { accountId, completedAt: new Date().toISOString(), reason, changed: { identities: 1 } };
 }
 

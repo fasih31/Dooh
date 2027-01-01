@@ -20,8 +20,9 @@ import { finishOidc, startOidc } from "../auth/oidc";
 import { finishUaePass, startUaePass, uaePassConfigured, uaePassLogoutUrl } from "../auth/uaepass";
 import { databaseConfigured } from "@workspace/db";
 import { provisionReferenceIdentity } from "../persistence/auth-repository";
-import { AccountError, finishCodeSignIn, resendSignInCode, signInWithPassword } from "../auth/accounts";
+import { AccountError, CODE_EMAIL_OFF, finishCodeSignIn, resendSignInCode, signInWithPassword } from "../auth/accounts";
 import { humanCheckProblem } from "../security/human-check";
+import { emailCanSend } from "../email/mailer";
 
 const router: IRouter = Router();
 type LoginFailure = { count: number; windowStartedAt: number };
@@ -160,7 +161,7 @@ router.post("/auth/login", async (req, res, next) => {
           code: "CODE_REQUIRED", challenge: result.challenge, method: result.method,
           message: result.method === "app"
             ? "Enter the code from your authenticator app to finish signing in."
-            : "We emailed you a 6-digit code. Enter it to finish signing in.",
+            : emailCanSend() ? "We emailed you a 6-digit code. Enter it to finish signing in." : CODE_EMAIL_OFF,
         });
       } else if (result.code !== "INVALID_CREDENTIALS") {
         const message = {
@@ -246,7 +247,7 @@ router.post("/auth/login/code/resend", async (req, res, next) => {
   }
   try {
     await resendSignInCode({ challenge });
-    return res.status(202).json({ ok: true, message: "We emailed you a new 6-digit code. The earlier code no longer works." });
+    return res.status(202).json({ ok: true, message: emailCanSend() ? "We emailed you a new 6-digit code. The earlier code no longer works." : CODE_EMAIL_OFF });
   } catch (error) {
     if (error instanceof AccountError) return res.status(error.status).json({ error: error.message, code: error.code });
     return next(error);

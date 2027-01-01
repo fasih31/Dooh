@@ -70,7 +70,7 @@ import type {
   GridOverview,
 } from "@workspace/api-client-react";
 import { Link, Redirect, Route, Switch, useLocation, useParams } from "wouter";
-import { appLang, basePath, dirOf, isArabicPath, isLocalized, t, tf } from "@/lib/site-lang";
+import { appLang, basePath, dirOf, isArabicPath, isLocalized, lh, t, tf } from "@/lib/site-lang";
 import { syncPageContext, track, trackPageView } from "@/lib/analytics";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Toaster } from "@/components/ui/toaster";
@@ -89,8 +89,7 @@ import { PublicFrame, PublicSite, type HelpPage } from "@/pages/premium-public";
 import { GuidePage, GuidesIndexPage, SupportPage } from "@/pages/site-help";
 import { guidesFor } from "@/lib/support-answer";
 import { AuthPage } from "@/pages/auth";
-import { PublicCatalogueRoute } from "@/pages/public-detail";
-import { AuthStatePage } from "@/pages/auth-state";
+import { isCataloguePath, PublicCatalogueRoute } from "@/pages/public-detail";
 import { AccountLinkPage } from "@/pages/account-pages";
 import { getCampaignJourney, runCampaignJourneyAction, type CampaignJourneyAction } from "@/lib/campaign-journey";
 import { getWorkspacePreferences, updateWorkspacePreferences, type WorkspacePreferences } from "@/lib/screenos-client";
@@ -2222,7 +2221,12 @@ function Moved({ to, children }: { to: MovedTarget; children: ReactNode }) {
   const target = keepOlderPages || status !== "authenticated" || !session
     ? null
     : typeof to === "string" ? to : to[spaceOf(session)] ?? session.homePath ?? "/";
-  useEffect(() => { if (target) navigate(target, { replace: true }); }, [target, navigate]);
+  useEffect(() => {
+    if (!target) return;
+    // Words typed for the planner (?ask=) go along to the page that plans today.
+    const ask = target === "/send-ad" ? new URLSearchParams(window.location.search).get("ask") : null;
+    navigate(ask ? `${target}?ask=${encodeURIComponent(ask)}` : target, { replace: true });
+  }, [target, navigate]);
   if (keepOlderPages || status !== "authenticated") return <>{children}</>;
   return null;
 }
@@ -2263,8 +2267,8 @@ function ProtectedArea({
   const [location, navigate] = useLocation();
   const { status, portal, session } = useWorkspace();
   useEffect(() => {
-    // Sign-in in the language the person picked, and back to this page afterwards where sign-in allows it.
-    if (status === "anonymous") navigate(`${appLang() === "ar" ? "/ar" : ""}/sign-in?returnTo=${encodeURIComponent(location)}`);
+    // Sign-in in the language the person picked, and back to this page afterwards, with its query and hash.
+    if (status === "anonymous") navigate(`${appLang() === "ar" ? "/ar" : ""}/sign-in?returnTo=${encodeURIComponent(`${location}${window.location.search}${window.location.hash}`)}`);
   }, [status, navigate, location]);
   if (status === "loading")
     return (
@@ -2382,7 +2386,7 @@ function Router() {
       "/guides",
     ]);
     const isPublic =
-      publicPaths.has(path) || path.startsWith("/guides/");
+      publicPaths.has(path) || path.startsWith("/guides/") || isCataloguePath(path);
     let robots = document.head.querySelector<HTMLMetaElement>(
       'meta[name="robots"]',
     );
@@ -2512,7 +2516,8 @@ function Router() {
         <Route path="/auth/forgot-password" component={() => <AccountLinkPage kind="forgot" />} />
         <Route path="/auth/reset-password" component={() => <AccountLinkPage kind="reset" />} />
         <Route path="/auth/accept-invite" component={() => <AccountLinkPage kind="invite" />} />
-        <Route path="/auth/:state" component={AuthStatePage} />
+        {/* No other account page exists: old addresses go to the sign-in page. */}
+        <Route path="/auth/:state">{() => <Redirect to={lh("/sign-in")} replace />}</Route>
 
         <Route
           path="/app/advertiser"

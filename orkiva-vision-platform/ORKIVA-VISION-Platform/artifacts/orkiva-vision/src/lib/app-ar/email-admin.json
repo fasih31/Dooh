@@ -1,6 +1,6 @@
 {
   "Email is off: add the settings on your server": "البريد الإلكتروني متوقف: أضف الإعدادات على الخادم",
-  "Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and EMAIL_FROM. Until then, emails wait and go out once email is on.": "اضبط SMTP_HOST وSMTP_PORT وSMTP_USER وSMTP_PASS وEMAIL_FROM. حتى ذلك الحين تنتظر الرسائل وتُرسل بمجرد تشغيل البريد.",
+  "Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and EMAIL_FROM. Until then, no email goes out. Codes and links are dropped after 1 hour, other emails after 7 days.": "اضبط SMTP_HOST و SMTP_PORT و SMTP_USER و SMTP_PASS و EMAIL_FROM. حتى ذلك الحين لا يُرسل أي بريد. تُحذف الرموز والروابط بعد ساعة، وبقية الرسائل بعد 7 أيام.",
   "Email is on": "البريد الإلكتروني يعمل",
   "Mail server": "خادم البريد",
   "Port": "المنفذ",

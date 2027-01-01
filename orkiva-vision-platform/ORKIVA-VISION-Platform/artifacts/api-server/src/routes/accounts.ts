@@ -3,7 +3,7 @@ import { uaePassConfigured } from "../auth/uaepass";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { createHash } from "node:crypto";
 import {
-  AccountError, finishPasswordLink, finishSignup, inviteMember, normalizeEmail,
+  AccountError, CODE_EMAIL_OFF, finishPasswordLink, finishSignup, inviteMember, normalizeEmail,
   acceptCurrentTerms, exportAccountData, privacySettings, setMarketingEmails, requestAccountDeletion, changePassword, resendSignup, setSignInCode, startPasswordReset, startSignup,
   teamOf, setAccountSuspended, setSignInPolicy, signInPolicy, type CodeChallenge,
   listAccounts, startTotpSetup, confirmTotpSetup, disableTotp, renewRecoveryCodes,
@@ -11,7 +11,7 @@ import {
 import { spaceOf } from "../marketplace/spaces";
 import { effectiveRoleOf, isSampleIdentity, requireSession, revokeOtherSessionsFor } from "../auth/session";
 import { listSecurityEvents } from "../security/events";
-import { emailHealth } from "../email/mailer";
+import { emailCanSend, smtpConfigured } from "../email/mailer";
 import { logger } from "../lib/logger";
 import { GovernanceError } from "../governance/service";
 import { readCountries, recordRegulator } from "../marketplace/regulators";
@@ -58,7 +58,9 @@ function sendIssued(res: Response, result: { token: string } | CodeChallenge) {
       code: "CODE_REQUIRED", challenge: result.challenge, method: result.method,
       message: result.method === "app"
         ? "Your password is saved. Enter the code from your authenticator app to finish signing in."
-        : "Your password is saved. We emailed you a 6-digit code. Enter it to finish signing in.",
+        : emailCanSend()
+          ? "Your password is saved. We emailed you a 6-digit code. Enter it to finish signing in."
+          : `Your password is saved. ${CODE_EMAIL_OFF}`,
     });
   return res.json(result);
 }
@@ -67,15 +69,17 @@ const isSuperAdmin = (session: { role: string }) => session.role === "Super Admi
 
 const signupEnabled = () => process.env["ORKIVA_SIGNUP_ENABLED"] !== "false";
 const CHECK_INBOX = "Check your inbox. If the address can be used, we've sent an email with the next step.";
+/** The same answer for every address, while email is off: nothing was sent, and it says so. */
+const NO_EMAIL_YET = "Our emails aren't switched on yet, so no email was sent. Contact us and we'll help you.";
+const nextStep = () => (emailCanSend() ? CHECK_INBOX : NO_EMAIL_YET);
 
-router.get("/auth/options", async (_req, res) => {
-  const email = await emailHealth();
+router.get("/auth/options", (_req, res) => {
   res.json({
     signup: signupEnabled(),
     passwordSignIn: true,
     microsoft: oidcConfigured(),
     uaePass: uaePassConfigured(),
-    email: { configured: email.configured },
+    email: { configured: smtpConfigured() },
   });
 });
 
@@ -85,7 +89,7 @@ router.post("/auth/signup", requireHumanCheck("signup"), async (req, res) => {
   if (overLimit(`signup:ip:${ipOf(req)}`, 10, HOUR) || overLimit(`signup:email:${hashed(email)}`, 4, HOUR)) return limited(res, 60);
   try {
     await startSignup(req.body ?? {});
-    return res.status(202).json({ ok: true, message: CHECK_INBOX });
+    return res.status(202).json({ ok: true, message: nextStep() });
   } catch (error) { return fail(res, error); }
 });
 
@@ -94,7 +98,7 @@ router.post("/auth/signup/resend", requireHumanCheck("resend"), async (req, res)
   if (overLimit(`resend:ip:${ipOf(req)}`, 10, HOUR) || overLimit(`resend:email:${hashed(email)}`, 3, HOUR)) return limited(res, 60);
   try {
     await resendSignup(email);
-    return res.status(202).json({ ok: true, message: CHECK_INBOX });
+    return res.status(202).json({ ok: true, message: nextStep() });
   } catch (error) { return fail(res, error); }
 });
 
@@ -109,8 +113,9 @@ router.post("/auth/password/forgot", requireHumanCheck("forgot"), async (req, re
   const email = normalizeEmail(req.body?.email);
   if (overLimit(`forgot:ip:${ipOf(req)}`, 10, HOUR) || overLimit(`forgot:email:${hashed(email)}`, 3, HOUR)) return limited(res, 60);
   try {
-    await startPasswordReset(email);
-    return res.status(202).json({ ok: true, message: CHECK_INBOX });
+    // With email off the link could never arrive, so none is made and no address is kept.
+    if (emailCanSend()) await startPasswordReset(email);
+    return res.status(202).json({ ok: true, message: nextStep() });
   } catch (error) { return fail(res, error); }
 });
 

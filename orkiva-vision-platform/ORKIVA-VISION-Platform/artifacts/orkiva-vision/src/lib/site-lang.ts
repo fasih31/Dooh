@@ -44,6 +44,7 @@ export function loadAppArabic(): Promise<void> {
 const LOCALIZED = [
   /^\/$/, /^\/product$/, /^\/solutions\/(advertisers|agencies|publishers)$/, /^\/security$/,
   /^\/government\/(uae|saudi)$/, /^\/government$/, /^\/support$/, /^\/guides(\/[a-z-]+)?$/, /^\/legal\/[a-z-]+$/,
+  /^\/legal$/, /^\/accessibility$/, /^\/product\/ai$/, /^\/integrations$/, /^\/developers$/, /^\/partners$/, /^\/methodology\/[a-z-]+$/,
   /^\/trust-center$/, /^\/pricing$/, /^\/contact$/, /^\/marketplace$/, /^\/demo$/, /^\/sign-in$/, /^\/create-account$/,
 ];
 

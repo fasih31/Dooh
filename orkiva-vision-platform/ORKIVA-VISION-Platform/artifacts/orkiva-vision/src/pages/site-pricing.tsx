@@ -172,10 +172,10 @@ function CustomDeal() {
           <p>{t("Big budget, many screens or a government project? Tell us and we'll reply with a quote.")}</p>
         </header>
         <form className="sx-form" onSubmit={submit} data-testid="custom-deal-form">
-          <label><span>{t("Name")}</span><input required name="name" minLength={2} maxLength={120} placeholder={t("Your name")} /></label>
-          <label><span>{t("Work email")}</span><input required name="email" type="email" maxLength={254} placeholder={t("you@company.com")} /></label>
-          <label><span>{t("Company")}</span><input required name="company" minLength={2} maxLength={180} placeholder={t("Company name")} /></label>
-          <label><span>{t("Phone (optional)")}</span><input name="phone" type="tel" maxLength={30} dir="ltr" /></label>
+          <label><span>{t("Name")}</span><input required name="name" autoComplete="name" minLength={2} maxLength={120} placeholder={t("Your name")} /></label>
+          <label><span>{t("Work email")}</span><input required name="email" type="email" autoComplete="email" maxLength={254} placeholder={t("you@company.com")} /></label>
+          <label><span>{t("Company")}</span><input required name="company" autoComplete="organization" minLength={2} maxLength={180} placeholder={t("Company name")} /></label>
+          <label><span>{t("Phone (optional)")}</span><input name="phone" type="tel" autoComplete="tel" maxLength={30} dir="ltr" /></label>
           <label>
             <span>{t("I am a")}</span>
             <select name="role" defaultValue="brand">

@@ -2,11 +2,12 @@ import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 
 import { regulatorDisabled, ROLE_DISABLED_MESSAGE } from "../marketplace/approval-authority";
 import { databaseConfigured, getPool } from "@workspace/db";
 import { logger } from "../lib/logger";
-import { isEmailAddress, queueEmail } from "../email/mailer";
+import { emailCanSend, isEmailAddress, queueEmail, smtpConfigured, wasEmailedLately } from "../email/mailer";
 import { emails } from "../email/templates";
 import { hashPassword, passwordProblem, verifyPassword } from "./passwords";
 import { listSecurityEvents } from "../security/events";
 import { recordStore } from "../marketplace/records";
+import type { Ticket } from "../marketplace/assistant";
 import { provisionOidcSuperAdmin } from "../persistence/auth-repository";
 import { open, seal, secretBoxReady, SecretBoxUnavailable } from "../security/secret-box";
 import { erasureDueAt } from "../privacy/erasure-schedule";
@@ -27,6 +28,9 @@ export class AccountError extends Error {
   constructor(public readonly status: number, public readonly code: string, message: string) { super(message); }
 }
 
+/** Said where the second step needs an emailed code and email is off: no code is on its way. */
+export const CODE_EMAIL_OFF = "Signing in needs a code by email, and our emails aren't switched on yet. Contact us and we'll help you sign in.";
+
 export type AccountType = "advertiser" | "agency" | "publisher";
 export type Membership = { organizationId: string; organizationName: string; portal: PortalId; role: string; profile?: PerspectiveAssignment["profile"] };
 export type Account = {
@@ -44,7 +48,7 @@ export type Account = {
 };
 
 /** The version of the Terms and Privacy Notice a new account agrees to. Change it when either page changes. */
-export const TERMS_VERSION = "2026-12";
+export const TERMS_VERSION = "2027-01";
 type PrivacyPatch = { signinCodeRequired?: boolean; termsVersion?: string; deletionRequested?: boolean; marketingEmails?: boolean };
 type Purpose = "signup" | "reset" | "invite" | "signin";
 type SignupPayload = { name: string; company: string; accountType: AccountType; passwordHash: string; codeHash?: string; marketingEmails?: boolean; method?: SignInMethod };
@@ -946,6 +950,9 @@ export async function setSignInCode(sub: string, enabled: boolean, password: unk
     throw new AccountError(409, "CODE_REQUIRED_BY_ROLE", "Your role always confirms sign-ins with a code, so it can't be turned off.");
   if (!enabled && (await signInPolicy()).everyone)
     throw new AccountError(409, "CODE_REQUIRED_BY_POLICY", "ORKIVA asks every account to confirm sign-ins with a code, so it can't be turned off.");
+  // Without working email the code never arrives, and turning codes on would lock the person out.
+  if (enabled && !account.totpEnabled && !emailCanSend())
+    throw new AccountError(409, "EMAIL_OFF", "Sign-in codes come by email, and our emails aren't switched on yet. Use an authenticator app instead.");
   await store().updatePrivacy(sub, { signinCodeRequired: enabled });
   await queueEmail(emails.securityChanged(account.email, enabled
     ? "Sign-in codes are now on. Each time you sign in, we'll email you a code to finish."
@@ -1056,6 +1063,7 @@ export async function exportAccountData(sub: string) {
   const account = await store().findById(sub);
   if (!account) throw new AccountError(404, "ACCOUNT_NOT_FOUND", "This account can't be found. Sign in again.");
   const events = await listSecurityEvents({ actorId: sub, limit: 500 });
+  const tickets = (await recordStore().list<Ticket>("support", { limit: "all" })).filter((row) => row.data.createdBy?.id === sub && !row.data.guest);
   return {
     exportedAt: new Date().toISOString(),
     about: "Your ORKIVA VISION account data. Campaigns, screens and invoices belong to your organization and can be downloaded from those pages.",
@@ -1067,6 +1075,12 @@ export async function exportAccountData(sub: string) {
       marketingEmails: Boolean(account.marketingEmails), marketingEmailsAt: account.marketingEmailsAt ?? null,
     },
     memberships: account.memberships.map((m) => ({ organization: m.organizationName, portal: m.portal, role: m.role })),
+    // The person's own support requests. Names of the ORKIVA team are left out.
+    supportRequests: tickets.map((row) => ({
+      id: row.id, openedAt: row.createdAt, status: row.status, subject: row.data.subject, category: row.data.category ?? null,
+      messages: row.data.messages.map((m) => ({ at: m.at, from: m.from === "team" ? "ORKIVA team" : m.name, text: m.text })),
+      ...(row.data.chat?.length ? { helpChat: row.data.chat } : {}),
+    })),
     securityRecord: events.map((e) => ({ at: e.at, event: e.event, detail: e.detail })),
   };
 }
@@ -1272,7 +1286,16 @@ export async function bootstrapAdministrator(): Promise<void> {
   const email = normalizeEmail(process.env["ORKIVA_ADMIN_EMAIL"]);
   if (!email) return;
   if (!isEmailAddress(email)) { logger.warn({ event: "auth.bootstrap.invalid" }, "ORKIVA_ADMIN_EMAIL is not a valid email address"); return; }
-  if (await store().findByEmail(email)) return;
+  const existing = await store().findByEmail(email);
+  if (existing) {
+    // An invitation made while email was off is dropped from the outbox after an hour, so once email is on
+    // (that takes a restart) the administrator who never got one is invited again.
+    if (existing.status === "invited" && !existing.passwordHash && smtpConfigured() && !(await wasEmailedLately(email))) {
+      await sendInvite(existing, "ORKIVA VISION");
+      logger.info({ event: "auth.bootstrap.invited_again" }, "Invitation sent again to the first ORKIVA administrator");
+    }
+    return;
+  }
   const account: Account = {
     id: `usr-${randomUUID()}`, email, name: text(process.env["ORKIVA_ADMIN_NAME"], 80) || "ORKIVA administrator", passwordHash: null, status: "invited", emailVerifiedAt: null,
     memberships: [{ organizationId: "org-orkiva", organizationName: "ORKIVA", portal: "admin", role: "Super Admin", profile: "Administrator" }],

@@ -20,7 +20,7 @@ function StatusLine({ data }: { data: EmailStatus }) {
       <TriangleAlert size={16} className="mt-1 shrink-0" aria-hidden="true" />
       <div className="min-w-0">
         <b className="block">{t('Email is off: add the settings on your server')}</b>
-        <span>{t('Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and EMAIL_FROM. Until then, emails wait and go out once email is on.')}</span>
+        <span>{t('Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and EMAIL_FROM. Until then, no email goes out. Codes and links are dropped after 1 hour, other emails after 7 days.')}</span>
       </div>
     </div>;
   }
