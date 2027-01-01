@@ -43,9 +43,19 @@ export function isReservedTestAddress(to: string): boolean {
 
 /** The note kept on an email to a test address: it was never handed to the mail server. */
 export const TEST_ADDRESS_NOTE = "Test address, not sent";
+/** The note on an email whose code or link ran out before it could be sent. Its text is gone. */
+export const EXPIRED_NOTE = "Not sent in time, so its text was removed";
 
 export function smtpConfigured(): boolean {
   return Boolean(process.env["SMTP_HOST"]?.trim() && process.env["EMAIL_FROM"]?.trim());
+}
+
+/**
+ * Whether an email queued now can reach anyone. Live without a mailbox it can't, so pages and answers
+ * must not say "we emailed you". Away from production, emails are written to the log instead.
+ */
+export function emailCanSend(): boolean {
+  return Boolean(overrideTransport) || smtpConfigured() || process.env["NODE_ENV"] !== "production";
 }
 
 let warnedPort = "";
@@ -113,6 +123,16 @@ async function deliver(email: OutgoingEmail): Promise<void> {
   });
 }
 
+/** Whether an email to this address went out in the last week (sent emails are listed that long) or is still waiting. */
+export async function wasEmailedLately(to: string): Promise<boolean> {
+  const address = to.trim().toLowerCase();
+  if (databaseConfigured()) {
+    const result = await getPool().query("select 1 from email_outbox where lower(to_email)=$1 and (status='sent' or (status='queued' and created_at > now() - interval '1 hour')) limit 1", [address]);
+    return (result.rowCount ?? 0) > 0;
+  }
+  return memoryOutbox.some((email) => email.to.toLowerCase() === address && (email.status === "sent" || (email.status === "queued" && Date.now() - Date.parse(email.createdAt) < 60 * 60_000)));
+}
+
 /** Put an email in the outbox. Never throws for a bad address: it logs and skips. */
 export async function queueEmail(email: OutgoingEmail): Promise<void> {
   const to = email.to.trim();
@@ -155,6 +175,7 @@ function backoffMs(attempts: number) {
 
 async function drainMemory(): Promise<void> {
   const now = Date.now();
+  expireMemory(now);
   for (const email of memoryOutbox) {
     if (email.status !== "queued") continue;
     // Queued before test addresses were held back: never send it, and leave its tries as they are.
@@ -172,7 +193,7 @@ async function drainMemory(): Promise<void> {
     } catch (error) {
       email.lastError = error instanceof Error ? cleanEmailError(error.message) : "Unknown error";
       email.nextAttemptAt = Date.now() + backoffMs(email.attempts);
-      if (email.attempts >= MAX_ATTEMPTS) email.status = "failed";
+      if (email.attempts >= MAX_ATTEMPTS) Object.assign(email, { status: "failed", text: "", html: "" });
     }
   }
 }
@@ -181,6 +202,8 @@ async function drainMemory(): Promise<void> {
 const RESERVED_SQL = String.raw`lower(rtrim(split_part(to_email,'@',2),'.')) ~ '(^|\.)(example\.(com|net|org)|example|test|invalid|localhost|demo|local)$'`;
 
 async function drainDatabase(): Promise<void> {
+  // A code or link that waited too long is never sent late.
+  await expireDatabase();
   // Email queued for test addresses before they were held back is marked as not sent, untouched otherwise,
   // so a backlog on a test site doesn't go out as bounces once a mail server is added.
   await getPool().query(`update email_outbox set status='failed', last_error=$1 where status='queued' and ${RESERVED_SQL}`, [TEST_ADDRESS_NOTE]);
@@ -204,6 +227,7 @@ async function drainDatabase(): Promise<void> {
       const message = error instanceof Error ? cleanEmailError(error.message) : "Unknown error";
       await getPool().query(
         `update email_outbox set last_error=$2, status=case when attempts>=$3 then 'failed' else 'queued' end,
+         body_text=case when attempts>=$3 then '' else body_text end, body_html=case when attempts>=$3 then '' else body_html end,
          next_attempt_at=now()+($4::int * interval '1 millisecond') where id=$1::uuid`,
         [row.id, message, MAX_ATTEMPTS, backoffMs(row.attempts)],
       );
@@ -212,37 +236,76 @@ async function drainDatabase(): Promise<void> {
   }
 }
 
-/** How long a sent email's row (recipient, subject, time) is kept before it is deleted. */
-const SENT_KEEP_MS = 7 * 24 * 60 * 60_000;
-const PURGE_EVERY_MS = 60 * 60_000;
+/** How long an email's row (recipient, subject, time) is kept: a week after it was sent, or after it was queued when it never was. */
+const KEEP_MS = 7 * 24 * 60 * 60_000;
+/** How long an unsent sign-in code or one-time link is kept. */
+const SECRET_KEEP_MS = 60 * 60_000;
+const PURGE_EVERY_MS = 10 * 60_000;
 let lastPurgeAt = 0;
 
-/** Deletes sent emails older than a week. Runs from the worker loop at most once an hour. */
-export async function purgeSentEmails(now = Date.now()): Promise<number> {
+/** Emails that carry a sign-in code or a one-time account link (email/templates.ts). */
+const SECRET_LINK = "/auth/(verify-email|reset-password|accept-invite)#token=";
+const SECRET_SUBJECT = "sign-in code: ";
+const carriesSecret = (email: OutgoingEmail) => new RegExp(SECRET_LINK).test(email.text) || email.subject.includes(SECRET_SUBJECT);
+
+/** Blanks unsent codes and links older than an hour, so they can't be read from the outbox or sent late. */
+async function expireDatabase(): Promise<number> {
+  const result = await getPool().query(
+    `update email_outbox set status='failed', subject='Sign-in email', body_text='', body_html='', last_error=$1
+     where status in ('queued','failed') and created_at < now() - ($2::int * interval '1 millisecond')
+       and (body_text ~ $3 or strpos(subject, $4) > 0)`,
+    [EXPIRED_NOTE, SECRET_KEEP_MS, SECRET_LINK, SECRET_SUBJECT],
+  );
+  return result.rowCount ?? 0;
+}
+
+function expireMemory(now: number): number {
+  let expired = 0;
+  for (const email of memoryOutbox) {
+    if (email.status === "sent" || now - Date.parse(email.createdAt) <= SECRET_KEEP_MS || !carriesSecret(email)) continue;
+    Object.assign(email, { status: "failed", subject: "Sign-in email", text: "", html: "", lastError: EXPIRED_NOTE });
+    expired += 1;
+  }
+  return expired;
+}
+
+/**
+ * Keeps personal data out of the outbox once it has no use: unsent codes and links are blanked after an
+ * hour, sent emails are deleted a week after they went out, and emails that never went out (email is
+ * off, or every try failed) a week after they were queued. Runs from the worker loop every ten minutes,
+ * whether or not email is set up.
+ */
+export async function purgeOutbox(now = Date.now()): Promise<number> {
   lastPurgeAt = now;
   if (databaseConfigured()) {
-    const result = await getPool().query("delete from email_outbox where status='sent' and sent_at < now() - ($1::int * interval '1 millisecond')", [SENT_KEEP_MS]);
+    await expireDatabase();
+    const result = await getPool().query(
+      `delete from email_outbox where (status='sent' and sent_at < now() - ($1::int * interval '1 millisecond'))
+         or (status<>'sent' and created_at < now() - ($1::int * interval '1 millisecond'))`, [KEEP_MS]);
     const removed = result.rowCount ?? 0;
-    if (removed) logger.info({ event: "email.outbox_purged", count: removed }, "Old sent emails removed from the outbox");
+    if (removed) logger.info({ event: "email.outbox_purged", count: removed }, "Old emails removed from the outbox");
     return removed;
   }
+  expireMemory(now);
   const before = memoryOutbox.length;
   for (let i = memoryOutbox.length - 1; i >= 0; i -= 1) {
     const email = memoryOutbox[i]!;
-    if (email.status === "sent" && email.sentAt && now - Date.parse(email.sentAt) > SENT_KEEP_MS) memoryOutbox.splice(i, 1);
+    const since = email.status === "sent" && email.sentAt ? email.sentAt : email.createdAt;
+    if (now - Date.parse(since) > KEEP_MS) memoryOutbox.splice(i, 1);
   }
   return before - memoryOutbox.length;
 }
 
 function purgeIfDue(): void {
   if (Date.now() - lastPurgeAt < PURGE_EVERY_MS) return;
-  void purgeSentEmails().catch((error) => logger.error({ event: "email.purge_failed", err: error }, "Old sent emails could not be removed"));
+  void purgeOutbox().catch((error) => logger.error({ event: "email.purge_failed", err: error }, "Old emails could not be removed"));
 }
 
 /** Send whatever is due now. Safe to call often: only one drain runs at a time. */
 export function drainOutbox(): Promise<void> {
-  // Live, with no mailbox set up yet: leave emails queued (no failed tries) so they go out once SMTP is added.
-  if (!overrideTransport && !smtpConfigured() && process.env["NODE_ENV"] === "production") return Promise.resolve();
+  // Live, with no mailbox set up yet: leave emails queued (no failed tries), so what is still useful goes
+  // out once SMTP is added. purgeOutbox clears what waits too long.
+  if (!emailCanSend()) return Promise.resolve();
   draining ??= (databaseConfigured() ? drainDatabase() : drainMemory())
     .catch((error) => logger.error({ event: "email.drain_failed", err: error }, "The email outbox could not be processed"))
     .finally(() => { draining = null; });
@@ -258,7 +321,7 @@ export function startEmailWorker(intervalMs = 15_000): void {
   if (!smtpConfigured()) {
     const live = process.env["NODE_ENV"] === "production";
     logger[live ? "warn" : "info"]({ event: "email.smtp_missing" }, live
-      ? "SMTP_HOST and EMAIL_FROM are not set: sign-up, password reset and notification emails stay queued until they are"
+      ? "SMTP_HOST and EMAIL_FROM are not set: no email is sent. Codes and links are dropped after an hour, other emails after a week"
       : "No SMTP configured: emails are written to the log instead of being sent");
   }
   worker = setInterval(() => { void drainOutbox(); purgeIfDue(); }, intervalMs);
@@ -309,9 +372,9 @@ export async function emailHealth(): Promise<EmailHealth> {
     testAddresses = row?.test ?? 0;
     lastSentAt = row?.last_sent ? new Date(row.last_sent).toISOString() : null;
     const problem = await getPool().query<{ last_error: string }>(
-      `select last_error from email_outbox where status in ('queued','failed') and last_error is not null and last_error <> $1
+      `select last_error from email_outbox where status in ('queued','failed') and last_error is not null and last_error not in ($1, $2)
        order by next_attempt_at desc limit 1`,
-      [TEST_ADDRESS_NOTE],
+      [TEST_ADDRESS_NOTE, EXPIRED_NOTE],
     ).catch(() => null);
     lastError = problem?.rows[0]?.last_error ?? null;
   } else {
@@ -320,7 +383,7 @@ export async function emailHealth(): Promise<EmailHealth> {
     failed = memoryOutbox.filter((e) => e.status === "failed" && e.lastError !== TEST_ADDRESS_NOTE).length;
     testAddresses = memoryOutbox.filter((e) => e.status === "failed" && e.lastError === TEST_ADDRESS_NOTE).length;
     lastSentAt = memoryOutbox.reduce<string | null>((latest, e) => (e.sentAt && (!latest || e.sentAt > latest) ? e.sentAt : latest), null);
-    lastError = [...memoryOutbox].reverse().find((e) => (e.status === "queued" || e.status === "failed") && e.lastError && e.lastError !== TEST_ADDRESS_NOTE)?.lastError ?? null;
+    lastError = [...memoryOutbox].reverse().find((e) => (e.status === "queued" || e.status === "failed") && e.lastError && e.lastError !== TEST_ADDRESS_NOTE && e.lastError !== EXPIRED_NOTE)?.lastError ?? null;
   }
   return {
     configured: smtpConfigured(),
@@ -407,9 +470,9 @@ export function clearMemoryOutboxForTests(): void {
   memoryOutbox.length = 0;
 }
 
-/** Puts an email in the memory outbox as it was before test addresses were held back. */
-export function pushQueuedForTests(email: OutgoingEmail): void {
-  memoryOutbox.push({ ...email, id: randomUUID(), status: "queued", attempts: 0, nextAttemptAt: Date.now(), createdAt: new Date().toISOString() });
+/** Puts an email in the memory outbox as it was before test addresses were held back, or as it was queued some time ago. */
+export function pushQueuedForTests(email: OutgoingEmail, createdAt = new Date().toISOString()): void {
+  memoryOutbox.push({ ...email, id: randomUUID(), status: "queued", attempts: 0, nextAttemptAt: Date.now(), createdAt });
 }
 
 /** Forget the cached mail transport, so a test can change the SMTP settings. */
