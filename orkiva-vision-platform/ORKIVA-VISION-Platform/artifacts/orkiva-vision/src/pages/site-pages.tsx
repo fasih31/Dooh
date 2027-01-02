@@ -638,9 +638,9 @@ function PrivacyPage() {
       <DocPart id="rights" title={t("Your rights")}>
         <p>{t("Under these laws you can:")}</p>
         <ul>
-          <li>{t("See and download your data: Settings, then Privacy and security, then Download.")}</li>
+          <li>{t("See and download your data: Settings, then Your data.")}</li>
           <li>{t("Correct it: change it in Settings, or ask your company's owner.")}</li>
-          <li>{t("Delete it: Settings, then Privacy and security, then Delete account.")}</li>
+          <li>{t("Delete it: Settings, then Delete your account.")}</li>
           <li>{t("Object to a decision made only by a computer. Nothing on ORKIVA is booked or charged by a suggestion alone.")}</li>
           <li>{t("Complain to the data protection authority in your country, such as the UAE Data Office or SDAIA in Saudi Arabia, if you're not happy with our answer.")}</li>
         </ul>

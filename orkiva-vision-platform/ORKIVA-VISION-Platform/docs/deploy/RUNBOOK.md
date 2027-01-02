@@ -63,7 +63,7 @@ brought back, and when something looks like an attack.
 
 ## Authenticator app sign-in
 
-People can confirm sign-ins with an authenticator app (Settings, Privacy and security) instead of
+People can confirm sign-ins with an authenticator app (Settings, Signing in) instead of
 an emailed code. Each app key is stored encrypted with `ORKIVA_TOTP_KEY`. The same key seals the bank
 accounts screen owners give for payouts: without it owners can't add one or ask for a payout.
 

@@ -19,6 +19,21 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 - **Pause motion** no longer sits under the Ask button on laptop screens.
 - English names and amounts on the Arabic pages line up with the Arabic around them, and table columns no longer touch. A date beside an English company name reads in the right order.
 
+**A new look, built around what each person came to do**
+- Every page opens on the thing people came for. Choices fold into one line that says what is chosen, with **Change** beside it, and open in a sheet.
+- Lists are rows with a picture first, and the whole row opens. Each kind of place, and each kind of thing such as an ad or a bill, has its own picture and colour. Each screen has one main button, in the thumb's reach on a phone.
+- Brands: the home page starts with what needs them. Booking goes screens, dates, ad, check, and shows the total once dates are picked. Each ad says where it stands in words, and Results starts with the number of plays and shows them by day.
+- Screen owners: what is ready to pay out comes first. Adding a screen takes three short steps. Screens that need something come before the rest.
+- Reviewers: the ad itself comes first, with Approve in reach. Emergency messages start with what is happening, and show how the message will look.
+- Everyone: Settings is a short list that says how each thing is set. Bills open beside the list and print on their own page.
+- The website has fewer, clearer parts, and the home page loads about a third of what it did. Text is larger, pages can be used with a keyboard from start to end, and the app warns before a session ends.
+
+**Payments and bookings**
+- A payment the payment company hasn't confirmed is shown as being checked, can't be paid twice, and is settled by the finance team with a reason.
+- An unpaid ad gives its screens back a few days after its bill was due. A bill paid or approved late covers only the days that are left.
+- A booking can't run past a screen's permit. When a permit ends during a paid ad, a refund opens for the days left on that screen.
+- Refunds are worked out again at the moment they are decided.
+
 **Phones, tablets and laptops**
 - Tablets use the phone layout, so menus no longer squeeze the pages. Labels, buttons and filters no longer overlap, and tables turn into cards until there is room for every column.
 - The ad you are making stays in view above the words on a phone. Small boxes, calendar days and menu buttons are easier to tap.
