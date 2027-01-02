@@ -5,8 +5,8 @@ import { arabicDates } from "@/lib/date-text";
  * In the Arabic app, some text arrives from the server in English (summaries, check
  * results, error messages). This looks at the text on the page as it appears:
  * - English text that has an Arabic version is shown in Arabic;
- * - English text with no Arabic version (names, notes people wrote) is marked as
- *   "auto" direction, so its full stops and numbers sit on the right side;
+ * - English text with no Arabic version (names, notes people wrote) keeps its own
+ *   direction, so its full stops and numbers sit on the right side;
  * - English dates and times in any text ("20 Dec 2026, 06:00", "6:30 PM") are shown
  *   in Arabic ("20 ديسمبر 2026، 06:00", "6:30 م"); see arabicDates in lib/date-text.
  * Text with any Arabic in it is left alone. Form fields are never touched.
@@ -16,6 +16,17 @@ const LATIN = /[A-Za-z]/;
 /** A currency code and its amount, not already kept apart by a left-to-right isolate. */
 const MONEY = /(?<!\u2066)\b(?:AED|SAR|QAR|USD)[\s\u00a0]?-?\d[\d,]*(?:\.\d+)?/g;
 const SKIP = new Set(["SCRIPT", "STYLE", "INPUT", "TEXTAREA", "SELECT", "OPTION", "SVG", "CODE", "PRE", "KBD"]);
+/**
+ * Lets English text read left to right. On a whole box (a table cell, a paragraph, an amount) changing "dir" would
+ * also move its padding and its side of the column, so there only the text inside changes (see index.css) and the
+ * box stays lined up with the Arabic around it.
+ */
+function ownDirection(el: HTMLElement) {
+  const style = window.getComputedStyle(el);
+  if (style.display.startsWith("inline")) { el.setAttribute("dir", "auto"); return; }
+  el.setAttribute("data-own-direction", style.textAlign === "start" || style.textAlign === "" ? "start" : "");
+}
+
 /** Text this module wrote, so a change it made is not looked at again. */
 const written = new WeakMap<Text, string>();
 
@@ -38,13 +49,13 @@ function look(node: Text) {
     }
   }
   // Looked at before the dates change, so English text keeps its own direction.
-  const english = !el.hasAttribute("dir") && !ARABIC.test(el.textContent ?? "");
+  const english = !el.hasAttribute("dir") && !el.hasAttribute("data-own-direction") && !ARABIC.test(el.textContent ?? "");
   let dated = arabicDates(text);
   // An amount inside an Arabic sentence ("AED 180 من المالكين") is kept as one left-to-right unit,
   // so the currency stays before the number instead of flipping to "180 AED".
   if (ARABIC.test(dated)) dated = dated.replace(MONEY, (amount) => `\u2066${amount}\u2069`);
   if (dated !== text) write(dated);
-  if (english) el.setAttribute("dir", "auto");
+  if (english) ownDirection(el);
 }
 
 function scan(root: Node) {

@@ -888,3 +888,7 @@ html .pg-auth-page .auth-role-door:hover { transform: none; }
   table.stack-table.stack-until-lg td:not([data-label])::before, table.stack-table.stack-until-lg td[data-label=""]::before { content: none; }
   table.stack-table.stack-until-lg td:not([data-label]), table.stack-table.stack-until-lg td[data-label=""] { justify-content: flex-start; text-align: start !important; }
 }
+
+/* English text on an Arabic page (lib/bidi-fix): it reads left to right, and its box stays where the Arabic ones are. */
+html[dir="rtl"] [data-own-direction] { unicode-bidi: plaintext; }
+html[dir="rtl"] [data-own-direction="start"] { text-align: right; }
