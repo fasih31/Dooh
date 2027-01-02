@@ -44,7 +44,7 @@ const CATEGORY_NAMES: Record<TicketCategory, string> = {
   booking: 'Booking screens',
   approval: 'Ad approval',
   payment: 'Bills and payment',
-  screens: 'My screens and player',
+  screens: 'Your screens and player',
   payout: 'Earnings and payouts',
   account: 'Account and sign-in',
   other: 'Something else',

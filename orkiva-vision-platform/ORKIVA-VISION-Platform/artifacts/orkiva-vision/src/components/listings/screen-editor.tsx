@@ -15,7 +15,7 @@ import { PermitFileLink, PermitForm, permitNeedsWork, ymd, type PermitDraft } fr
 import { playerState } from '@/components/listings/status';
 
 /**
- * One screen, opened from My screens: its price, details, photos, closed days and player. The price and the
+ * One screen, opened from Your screens: its price, details, photos, closed days and player. The price and the
  * details are saved together with one Save; photos, closed days and the player key take effect at once.
  */
 

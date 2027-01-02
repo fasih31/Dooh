@@ -14,7 +14,7 @@ import { errorText } from '@/components/listings/parts';
 import { ScreenEditor, type EditorTab, type SuggestedPrice } from '@/components/listings/screen-editor';
 import { screenStatus } from '@/components/listings/status';
 
-/** My screens: one row per screen, with its price and the one thing to know. Everything else opens beside the list. */
+/** Your screens: one row per screen, with its price and the one thing to know. Everything else opens beside the list. */
 
 const tones = { good: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400', wait: 'bg-amber-500/10 text-amber-600 dark:text-amber-400', bad: 'bg-destructive/10 text-destructive', plain: 'bg-muted text-muted-foreground' };
 

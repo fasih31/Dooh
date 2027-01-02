@@ -67,7 +67,7 @@ export function RegulatorConsole() {
 
   if (!overview) return <Page testId="regulator-console" title={t('Live view')}>{isReviewOff(error) ? <ReviewOffNotice /> : error ? <Problem text={t(error)} onRetry={refresh} /> : <Loading />}</Page>;
   const { viewer } = overview;
-  // Owners and brands come here from "Play record" in their menu. Owners add screens under My screens, where price and permit are.
+  // Owners and brands come here from "Play record" in their menu. Owners add screens under Your screens, where price and permit are.
   const ownerView = !viewer.canApprove && !viewer.seesAllScreens;
   const record = <LedgerPanel entries={ledger} titles={titles} screenNames={screenNames} canVerify={viewer.seesAllScreens} signed={tf('Stamp {kid}', { kid: overview.signingKey.kid })} open={recordOpen ?? ownerView} onToggle={setRecordOpen} />;
 

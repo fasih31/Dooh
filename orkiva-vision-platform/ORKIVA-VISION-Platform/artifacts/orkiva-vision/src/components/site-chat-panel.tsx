@@ -30,7 +30,7 @@ type Handoff = "closed" | "open" | "sending" | "sent";
 
 const suggestions = ["How much does it cost?", "How do I book screens?", "How do I list my screen?", "Who approves ads?"];
 const topics: Array<[string, string]> = [
-  ["booking", "Booking screens"], ["approval", "Ad approval"], ["payment", "Bills and payment"], ["screens", "My screens and player"],
+  ["booking", "Booking screens"], ["approval", "Ad approval"], ["payment", "Bills and payment"], ["screens", "Your screens and player"],
   ["payout", "Earnings and payouts"], ["account", "Account and sign-in"], ["other", "Something else"],
 ];
 function loadTurns(store: string): Turn[] {
