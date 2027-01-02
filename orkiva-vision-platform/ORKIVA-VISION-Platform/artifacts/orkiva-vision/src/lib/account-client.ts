@@ -135,7 +135,9 @@ export const renewRecoveryCodes = (input: { password: string; code: string }) =>
 export type AccountStatus = 'active' | 'invited' | 'suspended';
 export type AccountRow = {
   id: string; name: string; email: string; status: AccountStatus; emailVerified: boolean; authenticatorApp: boolean;
-  organizations: Array<{ id: string; name: string; portal: string; role: string }>;
+  organizations: Array<{ id: string; name: string; portal: string; role: string; suspended?: boolean }>;
+  /** The person's whole company is suspended, so nobody in it can sign in. Missing on an older server. */
+  organizationSuspended?: boolean;
 };
 /** Every account, 50 a page, for a Super Admin. Search by name, email or company. */
 export const listAccounts = (query: { q?: string; status?: AccountStatus | ''; page?: number }) => {
@@ -149,6 +151,13 @@ export const listAccounts = (query: { q?: string; status?: AccountStatus | ''; p
 /** Suspends an account (it is signed out everywhere at once) or lifts the suspension. Super Admin only. */
 export const setAccountSuspended = (accountId: string, suspended: boolean) =>
   call<{ account: { id: string; email: string; status: AccountStatus } }>(suspended ? '/api/admin/accounts/suspend' : '/api/admin/accounts/reactivate', { accountId }, true);
+/**
+ * Suspends a whole company (everyone in it is signed out at once) or lifts it. Super Admin only.
+ * Answers false where the server doesn't have this yet, so the page can leave the action out.
+ */
+export const setOrganizationSuspended = (organizationId: string, suspended: boolean, reason: string) =>
+  call<unknown>('/api/admin/organizations/suspend', { organizationId, suspended, reason }, true)
+    .then(() => true, (error: AccountFailure) => { if (error.status === 404 && (!error.code || error.code === 'NOT_FOUND')) return false; throw error; });
 /** Deletion requests, for a Super Admin: account numbers and dates only. */
 export type DeletionRequestRow = { accountId: string; requestedAt: string; dueAt: string; approvedAt: string | null; completedAt: string | null; status: 'waiting' | 'approved' | 'completed' };
 export const listDeletionRequests = () => read<{ requests: DeletionRequestRow[] }>('/api/admin/deletion-requests');

@@ -425,6 +425,8 @@ export type EInvoiceStamp = {
   profile: 'zatca' | 'pint-ae' | 'basic'; type: 'simplified' | 'standard'; qr?: string; sampleSeller: boolean;
   /** False on a plain bill, made while ORKIVA's tax details aren't set up. */
   taxDocument?: false;
+  /** The seller as it was when the bill was issued. The VAT number and address are empty on a plain bill. */
+  seller?: { name: string; nameAr: string; vatNumber: string; street: string; city: string; postalCode: string };
   clearance: { status: 'not_sent' | 'sent' | 'accepted' | 'rejected'; at?: string; reference?: string };
 };
 export type InvoiceRow = Stored<Invoice> & { overdue: boolean };
@@ -728,13 +730,18 @@ export type RefundReason = 'cancel' | 'not_shown' | 'other' | 'pulled';
 export const refundReasonWords: Record<RefundReason, string> = { cancel: 'Cancel the ad', not_shown: "The ad didn't play as booked", other: 'Something else', pulled: 'Taken off by the reviewer' };
 export type RefundRequest = {
   invoiceId: string; invoiceNumber: string | null; submissionId: string | null; title: string; brandName: string; currency: string; from: string; to: string;
+  /** What the whole unused days are worth today, when the server works it out again; suggestedAed is from the day it was asked. */
+  amountNowAed?: number | null;
   reason: RefundReason; note: string; suggestedAed: number | null; beforeStart: boolean; requestedBy: string; requestedAt: string;
   decision?: { by: string; at: string; approved: boolean; amountAed?: number; note: string; creditNoteId?: string; creditNoteNumber?: string };
 };
 export type RefundEstimate = { invoiceId: string; currency: string; remaining: number; beforeStart: boolean; finished: boolean; suggestedAed: number; lines: Array<{ screenId: string; screenName: string; unusedDays: number; unusedAed: number; refundAed: number }> };
 export const refundEstimate = (invoiceId: string) => request<RefundEstimate>(`/api/market/invoices/${encodeURIComponent(invoiceId)}/refund-estimate`);
 export const requestRefund = (invoiceId: string, input: { reason: RefundReason; note?: string }) => post<Stored<RefundRequest>>(`/api/market/invoices/${encodeURIComponent(invoiceId)}/refund-request`, input);
-export const listRefunds = () => request<{ requests: Array<Stored<RefundRequest>> }>('/api/market/refund-requests').then((r) => r.requests);
+/** The fresh figure sits on the request or in its data, or is missing on an older server. */
+export type RefundRow = Stored<RefundRequest> & { amountNowAed?: number | null };
+export const refundNow = (row: RefundRow): number | null => row.amountNowAed ?? row.data.amountNowAed ?? null;
+export const listRefunds = () => request<{ requests: RefundRow[] }>('/api/market/refund-requests').then((r) => r.requests);
 /** The refund checker: what the play records say about a refund request. ORKIVA team only. */
 export type RefundScreenCheck = {
   screenId: string; screenName: string; screenNameAr?: string | null; printed: boolean; daysChecked: number; daysPlayed: number; plays: number; usualPlays: number | null;
@@ -745,7 +752,7 @@ export type RefundCheck = {
   totalAed: number; creditedAed: number; remainingAed: number; suggestedAed: number; summary: string; screens: RefundScreenCheck[];
 };
 export const refundCheck = (id: string) => request<RefundCheck>(`/api/market/refund-requests/${encodeURIComponent(id)}/check`);
-export const decideRefund = (id: string, input: { decision: 'approve' | 'refuse'; amountAed?: number; note?: string }) => post<Stored<RefundRequest>>(`/api/market/refund-requests/${encodeURIComponent(id)}/decision`, input);
+export const decideRefund = (id: string, input: { decision: 'approve' | 'refuse'; amountAed?: number; note?: string; /** More than the unused days are worth; the note then says why. */ override?: boolean }) => post<Stored<RefundRequest>>(`/api/market/refund-requests/${encodeURIComponent(id)}/decision`, input);
 
 // ------------------------------------------------------------------ workflows
 
