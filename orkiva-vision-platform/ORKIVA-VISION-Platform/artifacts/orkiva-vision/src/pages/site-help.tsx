@@ -3,7 +3,7 @@ import { lh, siteLang, t, tf } from "@/lib/site-lang";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { ArrowRight, BookOpen, Building2, Headphones, Landmark, LifeBuoy, Mail, Megaphone, MessageCircle, Monitor, Play, Search, ShieldCheck, ThumbsDown, ThumbsUp, Users, Wrench } from "lucide-react";
-import { answerQuestion, faqsFor, guidesFor, guidesUpdatedFor, isOwnPage, searchHelp, sectionQuestions, videoOf, type Guide, type GuideVideo, type SupportAnswer } from "@/lib/support-answer";
+import { answerQuestion, faqsFor, guidesFor, guidesUpdatedFor, isOwnPage, searchHelp, sectionQuestions, videoOf, type Guide, type GuideVideo, type SupportAnswer } from "@/lib/help-answer";
 import { track } from "@/lib/analytics";
 
 /* Public Guides and Support pages. Everything here comes from lib/guides.json. */
@@ -213,8 +213,10 @@ function SectionExtras({ guide, section }: { guide: Guide; section: Guide["secti
   );
 }
 
-export function GuidePage({ guide }: { guide: Guide }) {
-  useHashScroll(guide.id);
+export function GuidePage({ id }: { id: string }) {
+  useHashScroll(id);
+  const guide = guidesFor(siteLang()).find((item) => item.id === id);
+  if (!guide) return null;
   return (
     <section className="sx-section">
       <div className="sx-wrap sx-guide-layout">

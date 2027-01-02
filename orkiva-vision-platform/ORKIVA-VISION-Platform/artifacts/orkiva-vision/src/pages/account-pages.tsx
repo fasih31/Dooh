@@ -13,7 +13,7 @@ import { useSignupOpen } from "@/lib/signup-open";
 import { useWorkspace } from "@/lib/workspace-context";
 import { primeHumanCheck } from "@/lib/human-check";
 import { track } from "@/lib/analytics";
-import "@/site-fit.css";
+import "@/auth.css";
 
 /** Says that the form is protected by ORKIVA's own human check, which runs by itself. */
 function HumanCheckNote() {

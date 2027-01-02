@@ -38,7 +38,6 @@ import { SITE_COUNTRY } from "@/lib/site-country";
 
 /** The government page a country site points to first. */
 const GOV_PAGE = SITE_COUNTRY === "SA" ? "/government/saudi" : "/government/uae";
-import { SiteClosing, SitePageContent } from "@/pages/site-pages";
 
 export type PublicPage =
   | "home"
@@ -417,15 +416,6 @@ function SiteHeader({
         </nav>
       )}
     </header>
-  );
-}
-
-export function PublicSite({ page = "home" }: { page?: PublicPage }) {
-  return (
-    <PublicFrame page={page}>
-      <SitePageContent page={page} />
-      {!["contact", "privacy", "disclosure", "terms", "cookies"].includes(page) && <SiteClosing government={page.startsWith("government")} />}
-    </PublicFrame>
   );
 }
 

@@ -1,3 +1,6 @@
+// First, so the website's styles load before the screen list's own and never override them.
+import { PublicFrame } from "@/pages/premium-public";
+import "@/site-home.css";
 import { JoinLink } from "@/components/join-link";
 import { lh, t, tf } from "@/lib/site-lang";
 import { heroPhoto } from "@/lib/photo";
@@ -9,6 +12,7 @@ import { ScreenSheet, SheetSection, type SheetChip, type SheetFact } from "@/com
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from "@/lib/screen-filters";
 import { publicFreeDays, useBusyOnDates } from "@/lib/screen-filter-dates";
 import { useQuery } from "@tanstack/react-query";
+import { Queries } from "@/lib/query-client";
 import {
   ArrowRight,
   CalendarClock,
@@ -24,8 +28,7 @@ import {
 import { Link, useLocation } from "wouter";
 import { ScreenScene } from "@/components/motion";
 import { ScreenMediaView } from "@/components/screen-media";
-import { PublicFrame } from "@/pages/premium-public";
-import { SiteClosing } from "@/pages/site-pages";
+import { SiteClosing } from "@/pages/site-closing";
 import { apiUrl } from "@/lib/api-url";
 import { track } from "@/lib/analytics";
 import { inSiteCountry } from "@/lib/site-country";
@@ -161,6 +164,10 @@ function PublicDetails({ site, freeOnDates }: { site: PublicMarketplaceSite; fre
 }
 
 export function PublicMarketplace() {
+  return <Queries><Marketplace /></Queries>;
+}
+
+function Marketplace() {
   const marketplace = useQuery({
     queryKey: ["public-marketplace"],
     queryFn: getPublicMarketplace,

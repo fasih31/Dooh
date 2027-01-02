@@ -2,8 +2,7 @@ import { lh, siteLang, t, tf } from "@/lib/site-lang";
 import { useAppArabic } from "@/lib/use-app-arabic";
 import { track } from "@/lib/analytics";
 import { LanguageSwitch } from "@/components/language-switch";
-import "@/site-rtl.css";
-import "@/site-fit.css";
+import "@/auth.css";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ArrowLeft,

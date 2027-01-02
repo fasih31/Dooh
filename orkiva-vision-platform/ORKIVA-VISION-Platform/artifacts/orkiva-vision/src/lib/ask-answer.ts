@@ -34,7 +34,8 @@ export async function answerFor(text: string): Promise<Shown> {
     if (reply.translate && arabic) await loadAppArabic().catch(() => undefined);
     return { ...reply, answer: (reply.translate && arabic && arabicFor(reply.answer)) || reply.answer, steps: [], arabic };
   }
-  const { answerQuestion } = await import('@/lib/support-answer');
+  const { answerQuestion, loadHelp } = await import('@/lib/help-answer');
+  await loadHelp(arabic ? 'ar' : 'en');
   const guide = answerQuestion(text, arabic ? 'ar' : 'en');
   if (!guide.found) return { ...reply, steps: [], arabic };
   return { ...reply, answer: guide.text, steps: guide.steps ?? [], guide: guide.link, arabic };

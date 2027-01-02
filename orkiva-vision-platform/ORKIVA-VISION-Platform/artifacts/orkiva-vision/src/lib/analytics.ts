@@ -66,16 +66,37 @@ export function isSecretPage(path: string, hash: string): boolean {
 }
 
 /**
+ * The website's own pages, the only ones Google's tag may be on. Sign-in, account and signed-in pages are left out,
+ * and so is any address not named here. Keep in step with the copy in deploy/test-site/45-analytics.sh.
+ */
+const MEASURED = /^(\/ar)?\/?$|^(\/ar)?\/(product|solutions|government|security|legal|trust-center|pricing|contact|marketplace|demo|support|guides|accessibility|integrations|developers|partners|methodology)(\/|$)/;
+export const isMeasuredPage = (path: string) => MEASURED.test(path);
+
+/** Google's tag is in this page already, put there by this file or by analytics-config.js. */
+const tagHere = () => Boolean(config() && document.querySelector('script[src^="https://www.googletagmanager.com/"]'));
+
+/**
+ * True when Google's tag loaded on a page of the website and the person has now moved on to sign-in or the app. A
+ * script can't be taken out again once it runs, so the router then loads the new page afresh, without it.
+ */
+export const leftMeasuredPages = (path: string) => !isMeasuredPage(path) && tagHere();
+
+/** Someone signed in is never measured, on any page. */
+const signedIn = () => { try { return Boolean(window.sessionStorage.getItem("orkiva-session-token")); } catch { return false; } };
+
+/**
  * Points every later hit, automatic or ours, at the cleaned address, and switches Google's tag off
- * entirely on pages with a secret in the address. Called on every route change and before every event.
+ * entirely outside the website's own pages and where the address holds a secret. Called on every route change and before every event.
  * Returns false where nothing may be sent.
  */
 export function syncPageContext(): boolean {
   const settings = config();
   if (!settings || !window.gtag || !accepted()) return false;
-  const secret = isSecretPage(window.location.pathname, window.location.hash);
+  const secret = !isMeasuredPage(window.location.pathname) || signedIn() || isSecretPage(window.location.pathname, window.location.hash);
   (window as unknown as Record<string, unknown>)[`ga-disable-${settings.id}`] = secret;
   if (secret) return false;
+  // Someone who said yes on an earlier visit and came in through sign-in: the tag loads on their first public page.
+  settings.load?.();
   const context = {
     page_location: sanitizeUrl(window.location.href),
     page_referrer: document.referrer ? sanitizeUrl(document.referrer, false) : "",
@@ -148,7 +169,7 @@ export function setConsent(choice: ConsentChoice): void {
   }
   const settings = config();
   if (choice === "granted") {
-    settings?.load?.();
+    if (isMeasuredPage(window.location.pathname) && !signedIn()) settings?.load?.();
     window.gtag?.("consent", "update", { analytics_storage: "granted" });
     if (!before) trackPageView();
     return;

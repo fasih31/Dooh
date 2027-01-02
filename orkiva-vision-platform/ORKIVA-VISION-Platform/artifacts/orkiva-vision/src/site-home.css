@@ -455,24 +455,6 @@
 .pg-site.is-dark .sx-step-n { background: #7c6ff5; color: #fff; }
 .pg-site .sx-section.is-tint .sx-features li, .pg-site .sx-section.is-tint .sx-steps li { background: var(--hm-card); }
 
-/* marketplace filters: search and cities on one row, place types on the row below.
-   Each pill is only as wide as its chips, and a row that is too long scrolls sideways with no visible scrollbar. */
-.pm-marketplace .pm-filterbar { grid-template-columns: minmax(240px, 1fr) minmax(0, auto); align-items: center; }
-.pm-categories.is-cities { grid-column: 2; order: 0; margin-bottom: 0; }
-.pm-filterbar > .pm-categories:not(.is-cities) { grid-column: 1 / -1; justify-self: start; max-width: 100%; }
-.pm-categories { scrollbar-width: none; -ms-overflow-style: none; scroll-snap-type: x proximity; }
-.pm-categories::-webkit-scrollbar { display: none; }
-.pm-categories button { scroll-snap-align: start; }
-@media (max-width: 720px) {
-  .pm-marketplace .pm-filterbar { grid-template-columns: 1fr; }
-  .pm-categories.is-cities { grid-column: 1; }
-  .pm-filterbar > .pm-categories { justify-self: stretch; -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
-}
-
-/* empty and loading notes: icon centred above the words */
-.pm-empty, .pm-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.pm-marketplace .pm-filterbar:not(:has(.is-cities)) .pm-search { grid-column: 1 / -1; }
-
 /* Who reviews today, and that the platform is private (government pages and the home page's part for authorities). */
 .pg-site .gv-hero .gv-hero-note { margin-top: 12px; color: #c9cbd8; font-size: 15px; line-height: 1.5; }
 .pg-site .hm-gov-note { margin: 16px 0 0; color: #c9cbd8; font-size: 15px; line-height: 1.5; }

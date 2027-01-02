@@ -373,84 +373,6 @@
     color: hsl(var(--muted-foreground));
     pointer-events: none;
   }
-
-  /* .no-default-hover-elevate/no-default-active-elevate is an escape hatch so consumers of
-   * buttons/badges can remove the automatic brightness adjustment on interactions
-   * and program their own. */
-  .no-default-hover-elevate {
-  }
-
-  .no-default-active-elevate {
-  }
-
-  /**
-   * Toggleable backgrounds go behind the content. Hoverable/active goes on top.
-   * This way they can stack/compound. Both will overlap the parent's borders!
-   * So borders will be automatically adjusted both on toggle, and hover/active,
-   * and they will be compounded.
-   */
-  .toggle-elevate::before,
-  .toggle-elevate-2::before {
-    content: "";
-    pointer-events: none;
-    position: absolute;
-    inset: 0px;
-    /*border-radius: inherit;   match rounded corners */
-    border-radius: inherit;
-    z-index: -1;
-    /* sits behind content but above backdrop */
-  }
-
-  .toggle-elevate.toggle-elevated::before {
-    background-color: var(--elevate-2);
-  }
-
-  /* If there's a 1px border, adjust the inset so that it covers that parent's border */
-  .border.toggle-elevate::before {
-    inset: -1px;
-  }
-
-  /* Does not work on elements with overflow:hidden! */
-  .hover-elevate:not(.no-default-hover-elevate),
-  .active-elevate:not(.no-default-active-elevate),
-  .hover-elevate-2:not(.no-default-hover-elevate),
-  .active-elevate-2:not(.no-default-active-elevate) {
-    position: relative;
-    z-index: 0;
-  }
-
-  .hover-elevate:not(.no-default-hover-elevate)::after,
-  .active-elevate:not(.no-default-active-elevate)::after,
-  .hover-elevate-2:not(.no-default-hover-elevate)::after,
-  .active-elevate-2:not(.no-default-active-elevate)::after {
-    content: "";
-    pointer-events: none;
-    position: absolute;
-    inset: 0px;
-    /*border-radius: inherit;   match rounded corners */
-    border-radius: inherit;
-    z-index: 999;
-    /* sits in front of content */
-  }
-
-  .hover-elevate:hover:not(.no-default-hover-elevate)::after,
-  .active-elevate:active:not(.no-default-active-elevate)::after {
-    background-color: var(--elevate-1);
-  }
-
-  .hover-elevate-2:hover:not(.no-default-hover-elevate)::after,
-  .active-elevate-2:active:not(.no-default-active-elevate)::after {
-    background-color: var(--elevate-2);
-  }
-
-  /* If there's a 1px border, adjust the inset so that it covers that parent's border */
-  .border.hover-elevate:not(.no-hover-interaction-elevate)::after,
-  .border.active-elevate:not(.no-active-interaction-elevate)::after,
-  .border.hover-elevate-2:not(.no-hover-interaction-elevate)::after,
-  .border.active-elevate-2:not(.no-active-interaction-elevate)::after,
-  .border.hover-elevate:not(.no-hover-interaction-elevate)::after {
-    inset: -1px;
-  }
 }
 
 @layer base {
@@ -491,53 +413,6 @@
   /* The portal canvas stays plain: no grid pattern behind the work. */
   .grid-shell {
     background-image: none;
-  }
-  .noise::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 50;
-    opacity: 0.025;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.8'/%3E%3C/svg%3E");
-  }
-  .scanline {
-    background: repeating-linear-gradient(
-      180deg,
-      transparent 0,
-      transparent 7px,
-      hsl(var(--accent) / 0.04) 8px
-    );
-  }
-  .animate-rise {
-    animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  .animate-pulse-soft {
-    animation: pulse-soft 2.5s ease-in-out infinite;
-  }
-  .animate-spin-slow {
-    animation: spin 6s linear infinite;
-  }
-  .delay-1 {
-    animation-delay: 80ms;
-  }
-  .delay-2 {
-    animation-delay: 140ms;
-  }
-  .delay-3 {
-    animation-delay: 200ms;
-  }
-  .delay-4 {
-    animation-delay: 260ms;
-  }
-  .public-nav {
-    font-size: 12px;
-    font-weight: 700;
-    color: rgb(255 255 255 / 0.68);
-    transition: color 0.2s ease;
-  }
-  .public-nav:hover {
-    color: white;
   }
   .auth-label {
     margin-bottom: 0.4rem;
@@ -599,31 +474,6 @@
 
 [dir="rtl"] .rtl-flip {
   transform: scaleX(-1);
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@keyframes pulse-soft {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .orkiva-map-marker {
@@ -737,29 +587,6 @@
     font-size: 17px !important;
     line-height: 1.35 !important;
   }
-  .orkiva-portal [data-testid="mobile-command-center"] > section:first-child {
-    border-radius: 20px;
-    padding: 16px;
-  }
-  .orkiva-portal [data-testid="mobile-command-center"] > section:first-child h1 {
-    margin-top: 16px !important;
-    font-size: 1.6rem !important;
-    line-height: 1.08 !important;
-    letter-spacing: -0.035em !important;
-  }
-  .orkiva-portal [data-testid="mobile-command-center"] > section:first-child p {
-    font-size: .82rem !important;
-    line-height: 1.45 !important;
-  }
-  .orkiva-portal [data-testid="mobile-command-center"] h2 {
-    font-size: 1.08rem !important;
-  }
-  .orkiva-portal [data-testid="mobile-command-center"] .grid.grid-cols-2 > a {
-    padding: 12px;
-  }
-  .orkiva-portal [data-testid="mobile-command-center"] .grid.grid-cols-2 > a .text-\[12px\] {
-    font-size: .88rem !important;
-  }
 }
 
 /* Mobile PWA is a compact task surface, never a desktop hero scaled down. */
@@ -806,19 +633,14 @@
 .mobile-pwa-install { border: 1px solid rgb(66 226 208 / .3); background: rgb(66 226 208 / .08); color: #42e2d0; cursor: pointer; }
 .mobile-pwa-note { display: flex; gap: 9px; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgb(255 255 255 / .08); color: rgb(220 225 238 / .52); font-size: .76rem; line-height: 1.45; }
 .mobile-pwa-note svg { flex: 0 0 auto; color: #42e2d0; }
-@media (max-width: 720px) {
-  .orkiva-portal [data-testid="mobile-command-center"] > section:first-child h1 { font-size: 1.4rem !important; line-height: 1.08 !important; }
-  .orkiva-portal [data-testid="mobile-command-center"] .text-\[17px\] { font-size: 1rem !important; }
-}
 @media (max-width: 420px) {
   .mobile-pwa-card { padding: 20px; border-radius: 20px; }
   .mobile-pwa-card h1 { font-size: 2.05rem; }
-  .orkiva-portal [data-testid="mobile-command-center"] > section:first-child h1 { font-size: 1.3rem !important; }
 }
 
 /* Sign-in, sign-up and account pages: a simple centred form on white */
 html .pg-auth-page { background: hsl(var(--background)) !important; color: hsl(var(--foreground)); font-family: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif; }
-html .pg-auth-page .auth-signin-panel, html .pg-auth-page .auth-perspective-panel { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html .pg-auth-page .auth-signin-panel { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 html .pg-auth-page .auth-role-visual { background: hsl(var(--muted)); color: hsl(var(--foreground)) !important; }
 html .pg-auth-page .auth-role-door:hover { transform: none; }
 /* Phones: form fields at 16px so Android and iOS don't zoom in when one is tapped, and at least 44px tall to tap. */
@@ -895,6 +717,16 @@ html[dir="rtl"] [data-own-direction="start"] { text-align: right; }
 
 /* A field the browser asks for stops below the page's top bar, never under it. */
 .orkiva-portal :is(input, select, textarea) { scroll-margin-top: 96px; scroll-margin-bottom: 96px; }
+
+/* Inside the app, pressing a button feels physical. */
+.orkiva-portal button:not(:disabled):active, .orkiva-portal a[class*="rounded-lg"]:active { transform: scale(.98); }
+
+/* Nothing may make a page wider than the screen. */
+html, body, #root { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
+.orkiva-portal .grid-shell > * { min-width: 0; }
+/* A short fade for something that appears in a page (the admin menu's sheet, the next step of a booking). */
+.ox-fade { animation: ox-fade .5s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes ox-fade { from { opacity: 0; transform: translateY(.45em); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
 
 /* Phones with a notch or rounded corners: nothing sits under the clock, or beside the camera when the phone is on its side. */
 .safe-top { box-sizing: content-box; padding-top: env(safe-area-inset-top); }

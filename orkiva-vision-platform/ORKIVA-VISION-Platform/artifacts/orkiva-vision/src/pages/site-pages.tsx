@@ -40,11 +40,12 @@ import { apiUrl } from "@/lib/api-url";
 import { track } from "@/lib/analytics";
 import { demoAvailable } from "@/lib/demo-link";
 import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
-import { AmbientBackground, MotionToggle } from "@/components/motion";
+import { MotionToggle } from "@/components/motion";
 import { AskForCompany, CompanyBlock, LegalValue, NotGovernment, useLegalDetails } from "@/components/legal-details";
-import { HomePage } from "./site-home";
 import { ControlRoom } from "./site-showcase";
-import { PricingPage } from "./site-pricing";
+
+// The demo page takes it from here.
+export { SiteClosing } from "./site-closing";
 
 /**
  * The public website, one design system:
@@ -54,14 +55,12 @@ import { PricingPage } from "./site-pricing";
  */
 
 export type SitePage =
-  | "home"
   | "product"
   | "advertisers"
   | "agencies"
   | "publishers"
   | "security"
   | "trust"
-  | "pricing"
   | "contact"
   | "privacy"
   | "disclosure"
@@ -945,8 +944,6 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
 
 export function SitePageContent({ page }: { page: SitePage }) {
   switch (page) {
-    case "home":
-      return <HomePage />;
     case "product":
       return <ProductPage />;
     case "advertisers":
@@ -959,8 +956,6 @@ export function SitePageContent({ page }: { page: SitePage }) {
       return <SecurityPage />;
     case "trust":
       return <TrustPage />;
-    case "pricing":
-      return <PricingPage />;
     case "contact":
       return <ContactPage />;
     case "privacy":
@@ -976,45 +971,4 @@ export function SitePageContent({ page }: { page: SitePage }) {
     case "government-saudi":
       return <GovernmentPage country="SA" />;
   }
-}
-
-export function SiteClosing({ government = false }: { government?: boolean }) {
-  if (government) return (
-    <section className="sx-section is-tight">
-      <div className="sx-wrap">
-        <div className="sx-closing ox-ambient-host">
-          <AmbientBackground variant="band" />
-          <div>
-            <h2>{t("See it with your own screens.")}</h2>
-            <p>{t("We can set up a pilot with your city's licensed screens and real reports.")}</p>
-          </div>
-          <div className="sx-actions">
-            <Link className="pg-button-light sx-btn" href={lh("/contact?topic=government")}>
-              {t("Book a briefing")} <ArrowRight size={16} />
-            </Link>
-            <Link className="sx-link is-light" href={lh(demoAvailable ? "/demo" : "/contact?topic=demo")}>{t(demoAvailable ? "Try the demo" : "Book a demo")}</Link>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-  return (
-    <section className="sx-section is-tight">
-      <div className="sx-wrap">
-        <div className="sx-closing ox-ambient-host">
-          <AmbientBackground variant="band" />
-          <div>
-            <h2>{t("Ready when you are.")}</h2>
-            <p>{t("Your first booking takes about two minutes.")}</p>
-          </div>
-          <div className="sx-actions">
-            <JoinLink className="pg-button-light sx-btn" to="/create-account">
-              {t("Start advertising")} <ArrowRight size={16} />
-            </JoinLink>
-            <Link className="sx-link is-light" href={lh("/contact")}>{t("Talk to us")}</Link>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
 }

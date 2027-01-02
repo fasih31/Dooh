@@ -1,9 +1,8 @@
-import { setAuthTokenGetter } from '@workspace/api-client-react';
 import { apiUrl } from './api-url';
-import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { takeHumanCheck, type HumanCheckProof } from '@/lib/human-check';
+import type { HumanCheckProof } from '@/lib/human-check';
 import { clearAllDrafts } from '@/lib/drafts';
+import { queryClient } from '@/lib/session-cache';
 import { keepDevicePreferences } from '@/lib/device-preferences';
 import { carrySiteLanguageIntoApp } from '@/lib/site-lang';
 
@@ -82,8 +81,6 @@ function storeSessionToken(token: string | null) {
   else window.sessionStorage.removeItem(TOKEN_KEY);
 }
 
-setAuthTokenGetter(getStoredSessionToken);
-
 type WorkspaceContextValue = {
   /** 'unreachable': there is a saved session, but the server never answered. The person stays signed in and can try again. */
   status: 'loading' | 'anonymous' | 'authenticated' | 'unreachable';
@@ -99,6 +96,11 @@ type WorkspaceContextValue = {
   register: (input: { name: string; email: string; company: string; accountType: 'advertiser' | 'agency' | 'publisher' }) => Promise<SessionIdentity>;
   /** Ends the session. True when the page is already on its way to UAE PASS to sign out there too. */
   logout: () => Promise<boolean>;
+  /**
+   * Leaves a session that is about to end, or has ended, and goes to sign-in and back to this page. Unlike signing
+   * out, it keeps the drafts in this browser: each belongs to one account, so only the same person gets them back.
+   */
+  signInAgain: () => void;
   /** Start using a session the server just issued, for example after confirming an email. */
   adoptSession: (data: { token: string; session: SessionIdentity }) => SessionIdentity;
   switchPerspective: (perspectiveId: string) => Promise<SessionIdentity>;
@@ -131,9 +133,8 @@ async function readJson(response: Response) {
 }
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const queryClient = useQueryClient();
   const [session, setSession] = useState<SessionIdentity | null>(null);
-  const [status, setStatus] = useState<WorkspaceContextValue['status']>('loading');
+  const [status, setStatus] = useState<WorkspaceContextValue['status']>(() => (getStoredSessionToken() ? 'loading' : 'anonymous'));
 
   const refreshSession = useCallback(async () => {
     const token = getStoredSessionToken();
@@ -168,7 +169,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         return;
       }
     }
-  }, [queryClient]);
+  }, []);
 
   useEffect(() => { void refreshSession(); }, [refreshSession]);
 
@@ -183,7 +184,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     let response: Response;
     try { response = await attempt(); } catch { throw new Error("We couldn't reach ORKIVA. Check your connection and try again."); }
     // After a few wrong passwords the API also asks for the human check.
-    if (response.status === 428) response = await attempt(await takeHumanCheck('login'));
+    if (response.status === 428) response = await attempt(await (await import('@/lib/human-check')).takeHumanCheck('login'));
     const data = await readJson(response);
     if (data.code === 'CODE_REQUIRED') {
       const error = new Error(typeof data.message === 'string' ? data.message : 'We emailed you a sign-in code') as Error & { code?: string; challenge?: string; method?: 'app' | 'email' };
@@ -199,7 +200,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setSession(nextSession);
     setStatus('authenticated');
     return nextSession;
-  }, [queryClient]);
+  }, []);
 
   const loginWithCode = useCallback(async (challenge: string, code: string, kind: 'code' | 'recovery' = 'code') => {
     const data = await readJson(await fetch(apiUrl('/api/auth/login/code'), {
@@ -214,7 +215,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setSession(nextSession);
     setStatus('authenticated');
     return nextSession;
-  }, [queryClient]);
+  }, []);
 
   const register = useCallback(async (input: { name: string; email: string; company: string; accountType: 'advertiser' | 'agency' | 'publisher' }) => {
     const data = await readJson(await fetch(apiUrl('/api/auth/register'), {
@@ -229,7 +230,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setSession(nextSession);
     setStatus('authenticated');
     return nextSession;
-  }, [queryClient]);
+  }, []);
 
   const adoptSession = useCallback((data: { token: string; session: SessionIdentity }) => {
     storeSessionToken(String(data.token));
@@ -237,7 +238,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setSession(data.session);
     setStatus('authenticated');
     return data.session;
-  }, [queryClient]);
+  }, []);
 
   const logout = useCallback(async () => {
     const token = getStoredSessionToken();
@@ -256,7 +257,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     // UAE PASS asks every service to end its session too when a person signs out.
     if (viaUaePass) window.location.assign(apiUrl('/api/auth/uaepass/logout'));
     return viaUaePass;
-  }, [queryClient]);
+  }, []);
+
+  const signInAgain = useCallback(() => {
+    storeSessionToken(null);
+    queryClient.clear();
+    setSession(null);
+    setStatus('anonymous');
+  }, []);
 
   const switchPerspective = useCallback(async (perspectiveId: string) => {
     const token = getStoredSessionToken();
@@ -272,7 +280,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setSession(nextSession);
     setStatus('authenticated');
     return nextSession;
-  }, [queryClient]);
+  }, []);
 
   const value = useMemo<WorkspaceContextValue>(() => ({
     status,
@@ -289,11 +297,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     login,
     register,
     logout,
+    signInAgain,
     adoptSession,
     loginWithCode,
     switchPerspective,
     refreshSession,
-  }), [status, session, login, loginWithCode, register, logout, adoptSession, switchPerspective, refreshSession]);
+  }), [status, session, login, loginWithCode, register, logout, signInAgain, adoptSession, switchPerspective, refreshSession]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }

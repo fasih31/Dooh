@@ -17,8 +17,9 @@
 #
 # Before Google's tag loads, the config sets page_location and page_referrer to the cleaned address (record
 # ids replaced with :id, query string and hash dropped, campaign tags kept) so automatic hits never carry the
-# full address; the app does the same on every route change (src/lib/analytics.ts, keep both in step). Pages
-# with a secret in the address (/auth/... account links, #token= and #orkiva_token= sign-in links) send nothing.
+# full address; the app does the same on every route change (src/lib/analytics.ts, keep both in step).
+# The tag loads only on the website's own pages (PUBLIC below), never on sign-in, account or signed-in pages, and
+# never for someone signed in. Moving from a public page to one of those loads the page afresh, without the tag.
 set -eu
 CONF=/etc/nginx/conf.d/default.conf
 OUT=/usr/share/nginx/html/analytics-config.js
@@ -83,13 +84,18 @@ cat <<'EOF'
     var rest = kept.toString();
     return url.origin + path + (rest ? "?" + rest : "");
   }
-  // Account links and sign-in tokens: Google's tag stays switched off on these pages.
-  var secret = /^(\/ar)?\/auth\//.test(location.pathname) || /(^#|&)(orkiva_token|token)=/.test(location.hash);
-  window["ga-disable-" + id] = secret;
+  // The website's own pages, the only ones the tag may be on. Same list as MEASURED in src/lib/analytics.ts.
+  var PUBLIC = /^(\/ar)?\/?$|^(\/ar)?\/(product|solutions|government|security|legal|trust-center|pricing|contact|marketplace|demo|support|guides|accessibility|integrations|developers|partners|methodology)(\/|$)/;
+  function allowed() {
+    var signedIn = false;
+    try { signedIn = Boolean(window.sessionStorage.getItem("orkiva-session-token")); } catch (e) { /* private mode */ }
+    return PUBLIC.test(location.pathname) && !signedIn && !/(^#|&)(orkiva_token|token)=/.test(location.hash);
+  }
+  window["ga-disable-" + id] = !allowed();
   var loaded = false;
   // Called once, after Accept (src/lib/analytics.ts) or below for someone who accepted before.
   function load() {
-    if (loaded) return;
+    if (loaded || !allowed()) return;
     loaded = true;
     gtag("consent", "update", { analytics_storage: "granted" });
     var page = { page_location: clean(location.href, true), page_referrer: document.referrer ? clean(document.referrer, false) : "" };
