@@ -17,7 +17,7 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 - The sign-up page says so when email isn't switched on, instead of promising a confirmation link.
 - Arabic stays on when you sign out, sign in again or change role in the demo, and signing in or up on an Arabic page opens the app in Arabic.
 - **Pause motion** no longer sits under the Ask button on laptop screens.
-- English names and amounts on the Arabic pages line up with the Arabic around them, and table columns no longer touch.
+- English names and amounts on the Arabic pages line up with the Arabic around them, and table columns no longer touch. A date beside an English company name reads in the right order.
 
 **Ask ORKIVA**
 - The question box now answers, in English and Arabic, from your own account: which of your ads are playing and what each one waits for, why an ad was refused, what you owe, what you earned, which screens are offline, what a week in an area costs with fees and VAT, and what waits for a reviewer.
