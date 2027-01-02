@@ -1,6 +1,7 @@
 import { JoinLink } from "@/components/join-link";
 import { lh, siteLang, t } from "@/lib/site-lang";
 import { heroPhoto } from "@/lib/photo";
+import { demoAvailable } from "@/lib/demo-link";
 import { placeList, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
@@ -155,7 +156,7 @@ function Hero({ sites }: { sites: HomeSite[] }) {
           </div>
           <div className="hm-hero-actions ox-rise" style={{ "--d": "740ms" } as CSSProperties}>
             <JoinLink className="pg-button sx-btn hm-btn-light" to="/create-account" testId="home-start-advertising">{t("Start advertising")} <ArrowRight size={16} /></JoinLink>
-            <JoinLink className="hm-btn-glass" to="/create-account?as=publisher" closed="contact" testId="home-list-screens">{t("List your screens")}</JoinLink>
+            <JoinLink className="hm-btn-glass" to="/create-account?as=publisher" closed={demoAvailable ? "contact" : "hide"} testId="home-list-screens">{t("List your screens")}</JoinLink>
           </div>
         </div>
         <HeroCards />
