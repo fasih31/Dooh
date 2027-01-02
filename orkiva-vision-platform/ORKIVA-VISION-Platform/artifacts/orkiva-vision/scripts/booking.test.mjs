@@ -50,3 +50,13 @@ test("a plan link holds only screens and days, and reads back the same", () => {
   assert.deepEqual(screensInLink("?screens=scr-1,scr-1,<b>,,a b"), ["scr-1"]);
   assert.equal(screensInLink(`?screens=${Array.from({ length: 400 }, (_, i) => `s${i}`).join(",")}`).length, LINK_SCREENS);
 });
+
+test("the screen player opens as a page of its own, never inside the app, which has no such page", async () => {
+  const { readFile, readdir } = await import("node:fs/promises");
+  const root = new URL("../src/", import.meta.url);
+  const files = (await readdir(root, { recursive: true })).filter((name) => /\.tsx?$/.test(name));
+  for (const name of files) {
+    const text = await readFile(new URL(name, root), "utf8");
+    assert.doesNotMatch(text, /navigate\(\s*['"`]\/screen-player|<Link[^>]*href=\{?['"`]\/screen-player/, name);
+  }
+});

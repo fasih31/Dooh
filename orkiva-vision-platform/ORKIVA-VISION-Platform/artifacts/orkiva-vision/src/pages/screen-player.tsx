@@ -407,7 +407,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: (r
     try { if (!window.sessionStorage.getItem('orkiva-session-token')) return; } catch { return; }
     const timer = window.setTimeout(() => {
       try { window.sessionStorage.removeItem('orkiva-session-token'); } catch { return; }
-      window.location.replace(window.location.pathname);
+      window.location.reload();
     }, SIGNED_IN_STAYS_MS);
     return () => window.clearTimeout(timer);
   }, []);

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useWorkspace } from "@/lib/workspace-context";
 import { JoinLink } from "@/components/join-link";
 import { basePath, lh, t, tf } from "@/lib/site-lang";
@@ -508,10 +509,17 @@ export function isCataloguePath(path: string): boolean {
   return path === "/legal" || Object.prototype.hasOwnProperty.call(publicSurfaces, path);
 }
 
+/** The screen player is a page of its own (main.tsx). A link to it from a guide or an answer opens it with a fresh start. */
+function OpenPlayer() {
+  useEffect(() => { window.location.reload(); }, []);
+  return null;
+}
+
 export function PublicCatalogueRoute() {
   const [location] = useLocation();
   // /ar/legal/refunds is the Arabic version of /legal/refunds.
   const path = basePath(location.split("?")[0].replace(/\/$/, "") || "/");
+  if (path === "/screen-player") return <OpenPlayer />;
   const moved = Object.prototype.hasOwnProperty.call(MOVED, path) ? MOVED[path] : undefined;
   if (moved) return <Redirect to={lh(moved)} replace />;
   if (path === "/legal") return <PoliciesPage />;
