@@ -95,6 +95,11 @@ export function AccountsPanel({ round = 0 }: { /** Goes up when someone is invit
       : <Rows testId="accounts-list" label={t('People')}>{data.accounts.map((row) => <Row key={row.id} testId={`account-${row.id}`} opens="dialog" onClick={() => { setProblem(''); setMessage(''); setAsking(null); setOpenId(row.id); }} lead={<Tile kind={THINGS.person} />}
         title={<>{row.name}{row.id === session?.sub && <span className="font-normal text-muted-foreground"> ({t('You')})</span>}</>} line={companiesOf(row).map((o) => `${o.name} · ${roleName(o.role, arabic)}`).join(arabic ? '، ' : ', ') || row.organizations[0]?.name}
         end={row.status === 'active' && !companyOff(row) ? undefined : stateOf(row)} />)}</Rows>}
+    {data && data.pages > 1 && <nav className="flex items-center justify-between gap-2 text-[15px]" aria-label={t('Pages')}>
+      <button type="button" className={quiet} disabled={query.page <= 1} onClick={() => setQuery((current) => ({ ...current, page: current.page - 1 }))}>{t('Previous')}</button>
+      <span className="text-muted-foreground">{tf('Page {page} of {pages}', { page: data.page, pages: data.pages })}</span>
+      <button type="button" className={quiet} disabled={query.page >= data.pages} onClick={() => setQuery((current) => ({ ...current, page: current.page + 1 }))}>{t('Next')}</button>
+    </nav>}
     {opened && <Sheet title={opened.name} onClose={() => { setOpenId(null); setAsking(null); }} testId="account-sheet">
       <Details>
         <Detail name={t('Email')}><bdi dir="ltr">{opened.email}</bdi></Detail>
@@ -107,11 +112,6 @@ export function AccountsPanel({ round = 0 }: { /** Goes up when someone is invit
       {opened.id !== session?.sub && (asking?.row.id === opened.id ? <Decide key={`${asking.company?.id ?? 'person'}-${asking.suspend}`} asking={asking} busy={busy} onYes={decide} onNo={() => setAsking(null)} />
         : <div className="space-y-2">{actionsFor(opened).map((action) => <button key={action.id} type="button" className={`${action.danger ? danger : quiet} w-full`} onClick={action.onPick} data-testid={action.testId}>{action.text}</button>)}</div>)}
     </Sheet>}
-    {data && data.pages > 1 && <nav className="flex items-center justify-between gap-2 text-[15px]" aria-label={t('Pages')}>
-      <button type="button" className={quiet} disabled={query.page <= 1} onClick={() => setQuery((current) => ({ ...current, page: current.page - 1 }))}>{t('Previous')}</button>
-      <span className="text-muted-foreground">{tf('Page {page} of {pages}', { page: data.page, pages: data.pages })}</span>
-      <button type="button" className={quiet} disabled={query.page >= data.pages} onClick={() => setQuery((current) => ({ ...current, page: current.page + 1 }))}>{t('Next')}</button>
-    </nav>}
   </section>;
 }
 

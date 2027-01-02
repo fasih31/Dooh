@@ -303,17 +303,19 @@ export function ApprovalsQueuePage() {
       }
       // A colleague decided it first: say so and take it off the list, instead of leaving buttons that can't work.
       if (problemCode(problem) === 'ALREADY_DECIDED') {
+        setPicked(next);
         await queue.refresh();
         setSaid({ tone: 'warn', text: t((problem as Error).message) });
-        setPicked(next); if (next) goTo(next);
+        if (next) goTo(next);
         return '';
       }
       return t(problem instanceof Error ? problem.message : 'That did not work');
     }
     const left = rows.length - 1;
     setSaid({ tone: 'good', approved: decision === 'approve', text: `${decision === 'approve' ? t('Approved.') : decision === 'changes' ? t('Changes asked. The brand gets your note.') : t('Refused.')} ${left === 0 ? t('Nothing else is waiting.') : counted(left, { one: '1 ad left.', two: '2 ads left.', few: '{n} ads left, 3 to 10', many: '{n} ads left.' })}` });
-    await queue.refresh();
+    // Picked before the list comes back without this ad, so no other ad flashes by in between.
     setPicked(next);
+    await queue.refresh();
     if (next) goTo(next);
     return '';
   };

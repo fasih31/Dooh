@@ -141,7 +141,7 @@ export function ActivityPage() {
       {shown.length > limit ? <button type="button" className={`${quiet} w-full sm:w-auto`} onClick={() => setLimit(limit + 50)} data-testid="button-activity-more">{t('Show more')}</button>
         : all.length >= 200 && <p className="text-[14px] text-muted-foreground">{t('Showing the latest 200.')}</p>}
     </div>
-    {choosing && <Sheet title={t('What to show')} onClose={() => setChoosing(false)}><ChoiceGrid name={t('Show')} options={kinds.map(([id, name]) => ({ id, text: t(name), kind: KINDS[id] }))} chosen={group} onPick={(id) => { setGroup(id); setLimit(20); setChoosing(false); }} testId="activity-kind" /></Sheet>}
     <SecurityRecord />
+    {choosing && <Sheet title={t('What to show')} onClose={() => setChoosing(false)}><ChoiceGrid name={t('Show')} options={kinds.map(([id, name]) => ({ id, text: t(name), kind: KINDS[id] }))} chosen={group} onPick={(id) => { setGroup(id); setLimit(20); setChoosing(false); }} testId="activity-kind" /></Sheet>}
   </Page>;
 }
