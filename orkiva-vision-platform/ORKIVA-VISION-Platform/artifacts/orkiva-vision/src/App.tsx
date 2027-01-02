@@ -224,7 +224,8 @@ function publicParts(path: string): Array<() => Promise<void>> {
   if (path === "/demo") return [PublicDemo.preload];
   if (path === "/pricing") return site(any(PricingPage), any(SiteClosing));
   if (path === "/support") return site(any(SupportPage));
-  if (/^\/guides(\/|$)/.test(path)) return site(any(GuidePage));
+  if (path === "/guides") return site(any(GuidesIndexPage));
+  if (path.startsWith("/guides/")) return site(any(GuidePage));
   if (/^\/(sign-in|create-account)$/.test(path)) return [AuthPage.preload];
   if (path.startsWith("/auth/")) return [AccountLinkPage.preload];
   if (SITE_PATHS.has(path)) return site(any(SitePageContent), any(SiteClosing));
