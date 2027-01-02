@@ -2,6 +2,10 @@ import { lh, siteLang, t, tf } from "@/lib/site-lang";
 import { useAppArabic } from "@/lib/use-app-arabic";
 import { track } from "@/lib/analytics";
 import { LanguageSwitch } from "@/components/language-switch";
+import { SkipLink } from "@/components/skip-link";
+import { JoinLink } from "@/components/join-link";
+import { FieldError, MARKED, useFormErrors } from "@/components/form-errors";
+import { useJoinOpen } from "@/lib/signup-open";
 import "@/auth.css";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
@@ -153,6 +157,8 @@ export function AuthPage({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState("");
+  const form = useFormErrors();
+  const { open: joinOpen } = useJoinOpen();
   const [challenge, setChallenge] = useState("");
   const [signInCode, setSignInCode] = useState("");
   const [codeNote, setCodeNote] = useState("");
@@ -302,8 +308,9 @@ export function AuthPage({
     () => accounts.find((account) => account.email === email),
     [accounts, email],
   );
-  const submitLogin = async (event: FormEvent) => {
+  const submitLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!form.check(event.currentTarget)) { setError(""); setErrorCode(""); return; }
     setPending(true);
     setError("");
     setErrorCode("");
@@ -334,8 +341,12 @@ export function AuthPage({
         setCodeNote("");
         window.sessionStorage.removeItem("orkiva-signed-in-via");
       }
-      setError(reason instanceof Error ? reason.message : "Sign in failed");
+      const message = reason instanceof Error ? reason.message : "Sign in failed";
       setErrorCode(failure?.code ?? "");
+      // Said at the field it is about. A wrong email or password could be either, so both are marked and one message names both.
+      if (failure?.code === "CODE_WRONG" || failure?.code === "CODE_REUSED" || failure?.code === "RECOVERY_CODE_WRONG") { form.show({ code: t(message) }); return; }
+      setError(message);
+      if (failure?.code === "INVALID_CREDENTIALS") form.show({ email: MARKED, password: MARKED });
     } finally {
       setPending(false);
     }
@@ -367,8 +378,9 @@ export function AuthPage({
     void pickDemoAccount(wantedDemo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts, referencePassword, status]);
-  const submitRegistration = async (event: FormEvent) => {
+  const submitRegistration = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!form.check(event.currentTarget)) { setError(""); return; }
     setPending(true);
     setError("");
     try {
@@ -408,7 +420,8 @@ export function AuthPage({
     <div className="pg-auth-page min-h-[100dvh] bg-background text-foreground">
       <div className="grid min-h-[100dvh]">
 
-        <main className="flex min-h-screen flex-col">
+        <SkipLink />
+        <main id="app-main" tabIndex={-1} className="flex min-h-screen flex-col outline-none">
           <div className="safe-top safe-sides flex h-[72px] items-center justify-between border-b border-border">
             <Link href={lh("/")} className="flex min-h-11 shrink-0 items-center whitespace-nowrap">
               <AuthMark />
@@ -423,7 +436,8 @@ export function AuthPage({
             </Link>
             <LanguageSwitch />
             <span className="hidden text-[14px] text-foreground/80 sm:block">
-              {mode === "sign-in" ? (
+              {/* While accounts are closed there is nothing to create: the way on is under the form. */}
+              {mode === "sign-in" ? joinOpen && (
                 <>
                   {t("New to Orkiva Vision?")}{t(" ")}
                   <Link
@@ -459,6 +473,8 @@ export function AuthPage({
                   </div>
                 ) : null}
                 <form
+                  noValidate
+                  onInput={form.onInput}
                   onSubmit={submitLogin}
                   className={`auth-signin-panel self-start ${isReferenceSandbox ? "order-last border-t border-border pt-8 lg:border-t-0 lg:pt-0" : ""}`}
                 >
@@ -501,6 +517,7 @@ export function AuthPage({
                         {codeMethod === "app" && useRecovery ? (
                           <input
                             key="recovery"
+                            {...form.field("code")}
                             data-testid="input-recovery-code"
                             autoComplete="off"
                             autoCapitalize="none"
@@ -515,6 +532,8 @@ export function AuthPage({
                         ) : (
                           <input
                             key="code"
+                            {...form.field("code")}
+                            data-problem="Enter the 6 digits of the code."
                             data-testid="input-sign-in-code"
                             inputMode="numeric"
                             autoComplete="one-time-code"
@@ -527,6 +546,7 @@ export function AuthPage({
                             className="auth-field"
                           />
                         )}
+                        <FieldError form={form} name="code" />
                       </label>
                       {error && (
                         <div role="alert" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[14px] leading-5 text-destructive">
@@ -577,6 +597,7 @@ export function AuthPage({
                         <span className="auth-label">{t("Email")}</span>
                         <input
                           data-testid="input-sign-in-email"
+                          {...form.field("email", error ? "sign-in-error" : undefined)}
                           type="email"
                           autoComplete="email"
                           required
@@ -584,12 +605,14 @@ export function AuthPage({
                           onChange={(event) => setEmail(event.target.value)}
                           className="auth-field"
                         />
+                        <FieldError form={form} name="email" />
                       </label>
                       <label className="mt-4 block">
                         <span className="auth-label">{t("Password")}</span>
                         <span className="relative block">
                           <input
                             data-testid="input-sign-in-password"
+                            {...form.field("password", error ? "sign-in-error" : undefined)}
                             type={showPassword ? "text" : "password"}
                             autoComplete="current-password"
                             required
@@ -614,6 +637,7 @@ export function AuthPage({
                             )}
                           </button>
                         </span>
+                        <FieldError form={form} name="password" />
                       </label>
                       {selected && (
                         <div className="mt-4 rounded-xl border border-foreground/25 bg-muted p-3">
@@ -634,8 +658,9 @@ export function AuthPage({
                       )}
                       {error && (
                         <div
+                          id="sign-in-error"
                           role="alert"
-                          className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5 text-destructive"
+                          className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[14px] leading-5 text-destructive"
                         >
                           {t(error)}
                         </div>
@@ -671,9 +696,9 @@ export function AuthPage({
                       {!isReferenceSandbox && (
                         <p className="mt-8 border-t border-border pt-6 text-[15px] text-foreground/80">
                           {t("New here?")}{t(" ")}
-                          <Link href={lh("/create-account")} className="font-semibold text-accent">
+                          <JoinLink to="/create-account" className="inline-flex min-h-11 items-center font-semibold text-accent">
                             {t("Create a free account")}
-                          </Link>
+                          </JoinLink>
                         </p>
                       )}
                   </>
@@ -682,6 +707,8 @@ export function AuthPage({
               </div>
             ) : isReferenceSandbox ? (
               <form
+                noValidate
+                onInput={form.onInput}
                 onSubmit={submitRegistration}
                 className="mx-auto w-full max-w-[560px]"
               >
@@ -720,6 +747,8 @@ export function AuthPage({
                     <span className="auth-label">{t("Full name")}</span>
                     <input
                       required
+                      {...form.field("name")}
+                      autoComplete="name"
                       minLength={2}
                       value={registration.name}
                       onChange={(event) =>
@@ -731,12 +760,15 @@ export function AuthPage({
                       className="auth-field"
                       placeholder={t("Your name")}
                     />
+                    <FieldError form={form} name="name" />
                   </label>
                   <label>
                     <span className="auth-label">{t("Work email")}</span>
                     <input
                       required
+                      {...form.field("email")}
                       type="email"
+                      autoComplete="email"
                       value={registration.email}
                       onChange={(event) =>
                         setRegistration((current) => ({
@@ -747,12 +779,15 @@ export function AuthPage({
                       className="auth-field"
                       placeholder={t("you@company.com")}
                     />
+                    <FieldError form={form} name="email" />
                   </label>
                 </div>
                 <label className="mt-4 block">
                   <span className="auth-label">{t("Organization name")}</span>
                   <input
                     required
+                    {...form.field("company")}
+                    autoComplete="organization"
                     minLength={2}
                     value={registration.company}
                     onChange={(event) =>
@@ -764,6 +799,7 @@ export function AuthPage({
                     className="auth-field"
                     placeholder={t("Company or network")}
                   />
+                  <FieldError form={form} name="company" />
                 </label>
                 <div className="mt-5 rounded-xl border border-border bg-muted/50 p-4 text-[12px] leading-5 text-muted-foreground">
                   <LockKeyhole size={15} className="mb-2 text-accent" />

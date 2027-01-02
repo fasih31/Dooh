@@ -561,9 +561,8 @@ function SiteFooter({ light }: { light: boolean }) {
             <div key={title}>
               <strong>{t(title)}</strong>
               {links.map(([label, href]) => (
-                <Link key={href} href={lh(href)}>
-                  {t(label)}
-                </Link>
+                // "Create account" goes while accounts are closed: the demo and the contact page are listed already.
+                <JoinLink key={href} to={href!} closed="hide">{t(label)}</JoinLink>
               ))}
             </div>
           ))}

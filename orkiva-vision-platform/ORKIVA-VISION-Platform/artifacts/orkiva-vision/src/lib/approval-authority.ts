@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiUrl } from './api-url';
 import { getWorkspaceRequestHeaders, useWorkspace } from './workspace-context';
-import { spaceOf } from './market-client';
+import { spaceOf } from './space';
 
 /**
  * Who reviews ads, permits and emergency messages: the government's reviewers,

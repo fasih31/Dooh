@@ -721,6 +721,9 @@ html[dir="rtl"] [data-own-direction="start"] { text-align: right; }
 /* Inside the app, pressing a button feels physical. */
 .orkiva-portal button:not(:disabled):active, .orkiva-portal a[class*="rounded-lg"]:active { transform: scale(.98); }
 
+/* A button whose words aren't settled yet keeps its place, unseen, for a moment (components/join-link.tsx). */
+.is-waiting { visibility: hidden; }
+
 /* Nothing may make a page wider than the screen. */
 html, body, #root { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
 .orkiva-portal .grid-shell > * { min-width: 0; }

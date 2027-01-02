@@ -3,12 +3,13 @@ import {
   Map, Monitor, Palette, Printer, Radio, Send, Settings2, Siren, Tags, Target, TrendingUp, Users, Wallet, Workflow,
 } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
-import type { Space } from '@/lib/market-client';
+import type { Space } from '@/lib/space';
 import { currentApprovalMode, type ApprovalMode } from '@/lib/approval-authority';
 
 /**
  * One short menu per space. The nine old portals still decide what a person
  * may open; these menus only show the pages each space needs, in plain words.
+ * A label is the page's own title, word for word, so people know they arrived.
  */
 
 export type SpaceNavItem = {
@@ -18,6 +19,8 @@ export type SpaceNavItem = {
   /** A shorter name for the phone tab bar, where room is tight. */
   short?: string;
   shortAr?: string;
+  /** Kept when a page is renamed, so the checks that look for its menu link still find it. */
+  testId?: string;
   icon: typeof Gauge;
   exact?: boolean;
   /** Portals whose route guard lets them open this page. Leave out when every signed-in person can. */
@@ -40,7 +43,7 @@ export function reviewerSpaceName(mode: ApprovalMode = currentApprovalMode()) {
 
 export const spaceNames: Record<Space, { en: string; ar: string; short: string }> = {
   brands: { en: 'Advertisers and agencies', ar: 'المعلنون والوكالات', short: 'Advertise' },
-  owners: { en: 'Screen owners', ar: 'أصحاب الشاشات', short: 'My screens' },
+  owners: { en: 'Screen owners', ar: 'أصحاب الشاشات', short: 'Your screens' },
   // Only government offices are in this space, so it keeps its name in both modes.
   government: GOVERNMENT_NAME,
   team: { en: 'ORKIVA team', ar: 'فريق ORKIVA', short: 'ORKIVA team' },
@@ -65,22 +68,22 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/billing', label: 'Bills', labelAr: 'الفواتير', icon: CircleDollarSign },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
     { href: '/studio', label: 'Ad maker', labelAr: 'صانع الإعلانات', icon: Palette, more: true },
-    { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['advertiser', 'agency', 'workspace-admin'], more: true },
+    { href: '/team', label: 'Your team', labelAr: 'فريقك', short: 'Team', shortAr: 'الفريق', testId: 'team', icon: Users, allowed: ['advertiser', 'agency', 'workspace-admin'], more: true },
     ACTIVITY,
     { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true },
   ],
   owners: [
     { href: HOME, label: 'Home', labelAr: 'الرئيسية', icon: Home, exact: true },
-    { href: '/listings', label: 'My screens', labelAr: 'شاشاتي', short: 'Screens', shortAr: 'شاشاتي', icon: Monitor, allowed: ['publisher', 'admin'] },
-    { href: '/earnings', label: 'Bookings and money', labelAr: 'الحجوزات والأرباح', short: 'Money', shortAr: 'الأرباح', icon: Wallet },
+    { href: '/listings', label: 'Your screens', labelAr: 'شاشاتك', short: 'Screens', shortAr: 'شاشاتك', testId: 'my-screens', icon: Monitor, allowed: ['publisher', 'admin'] },
+    { href: '/earnings', label: 'Bookings and earnings', labelAr: 'الحجوزات والأرباح', testId: 'bookings-and-money', short: 'Earnings', shortAr: 'الأرباح', icon: Wallet },
     { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', short: 'Health', shortAr: 'الحالة', icon: HeartPulse },
     // The brands that booked your screens: dashboard, list and a page per customer.
-    { href: '/customers', label: 'Customers', labelAr: 'العملاء', icon: Users },
+    { href: '/customers', label: 'Your customers', labelAr: 'عملاؤك', short: 'Customers', shortAr: 'العملاء', testId: 'customers', icon: Users },
     { href: '/print-jobs', label: 'Print jobs', labelAr: 'أعمال الطباعة', shortAr: 'الطباعة', icon: Printer, more: true },
     { href: '/pricing-ai', label: 'Suggested prices', labelAr: 'أسعار مقترحة', icon: Tags, more: true },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
     { href: '/app/regulator', label: 'Play record', labelAr: 'سجل العرض', icon: History, allowed: ['compliance', 'publisher', 'operations', 'admin'], more: true },
-    { href: '/team', label: 'Team', labelAr: 'الفريق', icon: Users, allowed: ['publisher', 'workspace-admin'], more: true },
+    { href: '/team', label: 'Your team', labelAr: 'فريقك', short: 'Team', shortAr: 'الفريق', testId: 'team', icon: Users, allowed: ['publisher', 'workspace-admin'], more: true },
     ACTIVITY,
     { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true },
   ],
@@ -93,14 +96,14 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
   ],
   team: [
-    { href: '/admin-overview', label: 'Admin', labelAr: 'الإدارة', icon: Gauge, exact: true },
+    { href: '/admin-overview', label: 'Admin dashboard', labelAr: 'لوحة الإدارة', short: 'Admin', shortAr: 'الإدارة', testId: 'admin', icon: Gauge, exact: true },
     { href: '/app/regulator', label: 'All screens', labelAr: 'كل الشاشات', short: 'Screens', shortAr: 'الشاشات', icon: Monitor, allowed: ['compliance', 'publisher', 'operations', 'admin'] },
     { href: '/screen-health', label: 'Screen health', labelAr: 'حالة الشاشات', shortAr: 'الحالة', icon: HeartPulse, more: true },
     { href: '/print-jobs', label: 'Print jobs', labelAr: 'أعمال الطباعة', shortAr: 'الطباعة', icon: Printer, more: true },
     { href: '/area-reports', label: 'Reports', labelAr: 'التقارير', icon: BarChart3 },
     { href: '/support-inbox', label: 'Support inbox', labelAr: 'صندوق الدعم', short: 'Support', shortAr: 'الدعم', icon: Headphones },
     // Every onboarded company. Its pages carry the admin menu (components/admin-sections.ts).
-    { href: '/admin/customers', label: 'Customers', labelAr: 'العملاء', short: 'Clients', icon: Building2 },
+    { href: '/admin/customers', label: 'Customer dashboard', labelAr: 'لوحة العملاء', short: 'Customers', shortAr: 'العملاء', testId: 'customers', icon: Building2 },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
     { href: '/listings', label: 'Listings', labelAr: 'القوائم', icon: Compass, more: true },
     { href: '/admin/ai-guardrails', label: 'AI guardrails', labelAr: 'ضوابط الذكاء الاصطناعي', icon: Bot, more: true },

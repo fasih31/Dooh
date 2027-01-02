@@ -1,13 +1,14 @@
 import { carrySiteLanguageIntoApp, lh, t, tf } from "@/lib/site-lang";
 import { useAppArabic } from "@/lib/use-app-arabic";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Eye, EyeOff, KeyRound, Layers3, LockKeyhole, Mail, MonitorUp, Target, Loader2 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   acceptInvite, confirmSignUp, forgotPassword, landingFor, resendConfirmation, resetPassword, signUp, takeTokenFromUrl,
   type AccountFailure, type AccountType,
 } from "@/lib/account-client";
-import { apiUrl } from "@/lib/api-url";
+import { FieldError, useFormErrors, type FormErrors } from "@/components/form-errors";
+import { SkipLink } from "@/components/skip-link";
 import { demoAvailable } from "@/lib/demo-link";
 import { useSignupOpen } from "@/lib/signup-open";
 import { useWorkspace } from "@/lib/workspace-context";
@@ -22,8 +23,9 @@ function HumanCheckNote() {
 
 const problemOf = (error: unknown) => (error instanceof Error ? error.message : "That could not be completed.");
 
-function PasswordField({ value, onChange, label = "Password", autoComplete = "new-password", hint }: { value: string; onChange: (value: string) => void; label?: string; autoComplete?: string; hint?: string }) {
+function PasswordField({ form, value, onChange, label = "Password", autoComplete = "new-password", hint }: { form: FormErrors; value: string; onChange: (value: string) => void; label?: string; autoComplete?: string; hint?: string }) {
   const [show, setShow] = useState(false);
+  const uid = useId();
   return (
     <label className="mt-4 block">
       <span className="auth-label">{t(label)}</span>
@@ -31,6 +33,7 @@ function PasswordField({ value, onChange, label = "Password", autoComplete = "ne
         <input
           type={show ? "text" : "password"}
           required
+          {...form.field("password", hint ? `${uid}-hint` : undefined)}
           minLength={autoComplete === "new-password" ? 10 : 1}
           autoComplete={autoComplete}
           value={value}
@@ -41,19 +44,26 @@ function PasswordField({ value, onChange, label = "Password", autoComplete = "ne
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </span>
-      {hint && <span className="mt-1.5 block text-[14px] text-muted-foreground">{t(hint)}</span>}
+      <FieldError form={form} name="password" />
+      {hint && <span id={`${uid}-hint`} className="mt-1.5 block text-[14px] text-muted-foreground">{t(hint)}</span>}
     </label>
   );
 }
 
 function Problem({ text }: { text: string }) {
   if (!text) return null;
-  return <div role="alert" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5 text-destructive">{t(text)}</div>;
+  return <div role="alert" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[14px] leading-5 text-destructive">{t(text)}</div>;
 }
 
 function Note({ children }: { children: ReactNode }) {
-  return <div role="status" className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-[13px] leading-5 text-emerald-700">{children}</div>;
+  return <div role="status" className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-[14px] leading-5 text-emerald-700 dark:text-emerald-300">{children}</div>;
 }
+
+/** The field a message from the server is about, so it is said there. Anything else shows above the button. */
+const FIELD_OF: Record<string, string> = {
+  EMAIL_INVALID: "email", ACCOUNT_EXISTS: "email", NAME_REQUIRED: "name", COMPANY_REQUIRED: "company",
+  PASSWORD_WEAK: "password", PASSWORD_SAME: "password", PASSWORD_MISMATCH: "password", TERMS_REQUIRED: "terms",
+};
 
 const ACCOUNT_TYPES: Array<{ type: AccountType; label: string; detail: string; icon: typeof Target }> = [
   { type: "advertiser", label: "Brand", detail: "Run your ads.", icon: Target },
@@ -73,6 +83,7 @@ export function PasswordSignup() {
   const [problem, setProblem] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [resent, setResent] = useState("");
+  const fields = useFormErrors();
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
   // A new account opens from a link we email. Without email switched on here that link never arrives,
   // so the page says so instead of taking someone's details and leaving them waiting.
@@ -81,14 +92,19 @@ export function PasswordSignup() {
   // The human check runs in the background while the form is filled in.
   useEffect(() => { primeHumanCheck("signup"); }, []);
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setPending(true); setProblem("");
+    setProblem("");
+    if (!fields.check(event.currentTarget)) return;
+    setPending(true);
     try {
       await signUp(form);
       track("sign_up", { method: "email" });
       setSentTo(form.email.trim());
-    } catch (error) { setProblem(problemOf(error)); } finally { setPending(false); }
+    } catch (error) {
+      const field = FIELD_OF[(error as AccountFailure).code ?? ""];
+      if (field) fields.show({ [field]: t(problemOf(error)) }); else setProblem(problemOf(error));
+    } finally { setPending(false); }
   };
   const resend = async () => {
     setResent(""); setProblem("");
@@ -126,7 +142,7 @@ export function PasswordSignup() {
   );
 
   return (
-    <form onSubmit={submit} className="mx-auto w-full max-w-[560px]" data-testid="signup-form">
+    <form noValidate onInput={fields.onInput} onSubmit={submit} className="mx-auto w-full max-w-[560px]" data-testid="signup-form">
       <h1 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">{t("Create your account")}</h1>
       <p className="mt-3 text-[16px] leading-6 text-foreground/80">{t("Free to join. Pick what fits you.")}</p>
       <div className="mt-6 grid grid-cols-1 gap-2 min-[480px]:grid-cols-3" role="radiogroup" aria-label={t("Account type")}>
@@ -146,16 +162,17 @@ export function PasswordSignup() {
         ))}
       </div>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <label><span className="auth-label">{t("Full name")}</span><input required minLength={2} autoComplete="name" value={form.name} onChange={(e) => set({ name: e.target.value })} className="auth-field" placeholder={t("Your name")} /></label>
-        <label><span className="auth-label">{t("Email")}</span><input required type="email" autoComplete="email" value={form.email} onChange={(e) => set({ email: e.target.value })} className="auth-field" placeholder={t("you@company.com")} /></label>
+        <label><span className="auth-label">{t("Full name")}</span><input required {...fields.field("name")} minLength={2} autoComplete="name" value={form.name} onChange={(e) => set({ name: e.target.value })} className="auth-field" placeholder={t("Your name")} /><FieldError form={fields} name="name" /></label>
+        <label><span className="auth-label">{t("Email")}</span><input required {...fields.field("email")} type="email" autoComplete="email" value={form.email} onChange={(e) => set({ email: e.target.value })} className="auth-field" placeholder={t("you@company.com")} /><FieldError form={fields} name="email" /></label>
       </div>
       <label className="mt-4 block">
         <span className="auth-label">{t(form.accountType === "publisher" ? "Company or screen network" : "Company or brand")}</span>
-        <input required minLength={2} autoComplete="organization" value={form.company} onChange={(e) => set({ company: e.target.value })} className="auth-field" placeholder={t(form.accountType === "publisher" ? "e.g. Marina Screens" : "e.g. Harbor Coffee")} />
+        <input required {...fields.field("company")} minLength={2} autoComplete="organization" value={form.company} onChange={(e) => set({ company: e.target.value })} className="auth-field" placeholder={t(form.accountType === "publisher" ? "e.g. Marina Screens" : "e.g. Harbor Coffee")} />
+        <FieldError form={fields} name="company" />
       </label>
-      <PasswordField value={form.password} onChange={(password) => set({ password })} hint={t("At least 10 characters.")} />
+      <PasswordField form={fields} value={form.password} onChange={(password) => set({ password })} hint={t("At least 10 characters.")} />
       <ConsentBox
-        checked={form.acceptTerms} onChange={(acceptTerms) => set({ acceptTerms })} required testId="checkbox-accept-terms"
+        form={fields} checked={form.acceptTerms} onChange={(acceptTerms) => set({ acceptTerms })} required testId="checkbox-accept-terms"
       >
         {t("I agree to the")} <Link href={lh("/legal/terms")} className="font-semibold text-foreground underline">{t("terms")}</Link> {t("and have read the")} <Link href={lh("/legal/privacy")} className="font-semibold text-foreground underline">{t("privacy notice")}</Link>.
       </ConsentBox>
@@ -172,14 +189,14 @@ export function PasswordSignup() {
 }
 
 /** A tick box for a yes the person gives themselves. Never ticked in advance. */
-function ConsentBox({ checked, onChange, required, testId, children }: { checked: boolean; onChange: (value: boolean) => void; required?: boolean; testId: string; children: ReactNode }) {
+function ConsentBox({ form, checked, onChange, required, testId, children }: { /** Given for a box that has to be ticked. */ form?: FormErrors; checked: boolean; onChange: (value: boolean) => void; required?: boolean; testId: string; children: ReactNode }) {
   return (
     <label className="mt-4 flex cursor-pointer items-start gap-3 text-[14px] leading-5 text-foreground/80">
       <input
-        type="checkbox" required={required} checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={testId}
+        type="checkbox" {...form?.field("terms")} required={required} checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid={testId}
         className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-foreground"
       />
-      <span>{children}</span>
+      <span className="min-w-0">{children}{form && <FieldError form={form} name="terms" />}</span>
     </label>
   );
 }
@@ -224,13 +241,16 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
   const signup = useSignupOpen();
   const emailOff = signup.open === false;
   const Icon = copy.icon;
+  const fields = useFormErrors();
 
   useEffect(() => { document.documentElement.classList.remove("dark"); }, []);
   useEffect(() => { if (kind === "forgot") primeHumanCheck("forgot"); }, [kind]);
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setPending(true); setProblem("");
+    setProblem("");
+    if (!fields.check(event.currentTarget)) return;
+    setPending(true);
     try {
       if (kind === "forgot") { setSent((await forgotPassword(value)).message); return; }
       const issued = kind === "verify" ? await confirmSignUp(token, value) : kind === "reset" ? await resetPassword(token, value) : await acceptInvite(token, value, agreed);
@@ -242,13 +262,15 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
     } catch (error) {
       const code = (error as AccountFailure).code;
       if (code === "LINK_EXPIRED") setExpired(true);
-      setProblem(problemOf(error));
+      const field = FIELD_OF[code ?? ""];
+      if (field) fields.show({ [field]: t(problemOf(error)) }); else setProblem(problemOf(error));
     } finally { setPending(false); }
   };
 
   const missingToken = kind !== "forgot" && !token;
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-background text-foreground" data-testid={`account-${kind}`}>
+    <div className="pg-auth-page flex min-h-[100dvh] flex-col bg-background text-foreground" data-testid={`account-${kind}`}>
+      <SkipLink />
       {/* The same top bar as the sign-in page, so these pages read as part of ORKIVA, with the way home. */}
       <div className="safe-top safe-sides flex h-[72px] shrink-0 items-center justify-between border-b border-border">
         <Link href={lh("/")} className="flex min-h-11 items-center gap-2.5" aria-label={t("Orkiva Vision home")}>
@@ -260,8 +282,8 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
         </Link>
         {/* No language link here: these pages have one address, and a reload would lose the link from the email. */}
       </div>
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden px-5 py-10">
-            <div className="relative w-full max-w-[480px]">
+      <main id="app-main" tabIndex={-1} className="flex flex-1 items-center justify-center px-5 py-10 outline-none">
+        <div className="w-full max-w-[480px]">
         <Link href={lh("/sign-in")} className="mb-6 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={14} className="rtl-flip" /> {t("Back to sign in")}</Link>
         <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-foreground"><Icon size={20} /></span>
@@ -286,20 +308,20 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
               <Link href={lh("/sign-in")} className="mt-5 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-accent">{t("Back to sign in")} <ArrowRight size={13} className="rtl-flip" /></Link>
             </div>
           ) : (
-            <form onSubmit={submit}>
+            <form noValidate onInput={fields.onInput} onSubmit={submit}>
               <p className="mt-3 text-[14px] leading-6 text-foreground/80">{t(copy.intro)}</p>
               {kind === "forgot" ? (
-                <label className="mt-5 block"><span className="auth-label">{t("Email")}</span><input required type="email" autoComplete="email" value={value} onChange={(e) => setValue(e.target.value)} className="auth-field" /></label>
+                <label className="mt-5 block"><span className="auth-label">{t("Email")}</span><input required {...fields.field("email")} type="email" autoComplete="email" value={value} onChange={(e) => setValue(e.target.value)} className="auth-field" /><FieldError form={fields} name="email" /></label>
               ) : (
                 <PasswordField
-                  value={value} onChange={setValue}
+                  form={fields} value={value} onChange={setValue}
                   label={t(kind === "verify" ? "Your password" : "New password")}
                   autoComplete={kind === "verify" ? "current-password" : "new-password"}
                   hint={t(kind === "verify" ? undefined : "At least 10 characters.")}
                 />
               )}
               {kind === "invite" && (
-                <ConsentBox checked={agreed} onChange={setAgreed} required testId="checkbox-accept-terms">
+                <ConsentBox form={fields} checked={agreed} onChange={setAgreed} required testId="checkbox-accept-terms">
                   {t("I agree to the")} <Link href={lh("/legal/terms")} className="font-semibold text-foreground underline">{t("terms")}</Link> {t("and have read the")} <Link href={lh("/legal/privacy")} className="font-semibold text-foreground underline">{t("privacy notice")}</Link>.
                 </ConsentBox>
               )}
@@ -319,8 +341,8 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
           )}
           <p className="mt-6 border-t border-border pt-4 text-[14px] leading-[1.45] text-muted-foreground">{t("We never ask for your password by email or phone.")}</p>
         </div>
-      </div>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

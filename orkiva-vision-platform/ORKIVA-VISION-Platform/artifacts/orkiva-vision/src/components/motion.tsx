@@ -17,14 +17,15 @@ import "./motion.css";
 export const prefersReducedMotion = () =>
   typeof window !== "undefined" && (motionPaused() || !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
-/** Stops and starts everything that moves on the website (WCAG 2.2.2). Not shown where the device already asks for less motion. */
+/** A small button that stops and starts everything that moves on the website (WCAG 2.2.2). Not shown where the device already asks for less motion. */
 export function MotionToggle({ className = "" }: { className?: string }) {
   const [paused, toggle] = useMotionPaused();
   if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
   const Icon = paused ? Play : Pause;
+  const name = t(paused ? "Play motion" : "Pause motion");
   return (
-    <button type="button" className={`ox-motion-toggle ${className}`} onClick={toggle} data-testid="button-motion">
-      <Icon size={14} aria-hidden /> {t(paused ? "Play motion" : "Pause motion")}
+    <button type="button" className={`ox-motion-toggle ${className}`} onClick={toggle} aria-label={name} title={name} data-testid="button-motion">
+      <Icon size={16} aria-hidden />
     </button>
   );
 }
@@ -97,59 +98,6 @@ export function useScrollReveal(rootRef: RefObject<HTMLElement | null>, key?: un
       mo.disconnect();
     };
   }, [rootRef, key]);
-}
-
-/* ---------- numbers that count up ---------- */
-
-/**
- * A number that counts up once when it scrolls into view. It only ever shows
- * whole numbers between where it started and the real value, never below zero,
- * and it lands exactly on the real value. With reduced motion, or when the
- * value changes after it has counted, it shows the real value straight away.
- * Screen readers always get the real value.
- */
-export function CountUp({ value, format = (n) => Math.round(n).toLocaleString("en-GB"), ms = 1400, testId }: { value: number; format?: (n: number) => string; ms?: number; testId?: string }) {
-  const ref = useRef<HTMLSpanElement | null>(null);
-  const done = useRef(false);
-  const target = Math.max(0, Number.isFinite(value) ? value : 0);
-  const [shown, setShown] = useState(() => (prefersReducedMotion() ? target : 0));
-  useEffect(() => {
-    if (done.current || prefersReducedMotion() || typeof IntersectionObserver === "undefined" || typeof requestAnimationFrame === "undefined") {
-      done.current = true;
-      setShown(target);
-      return;
-    }
-    const node = ref.current;
-    if (!node) return;
-    let frame = 0;
-    let start = -1;
-    let started = false;
-    const tick = (now: number) => {
-      // The first frame sets the clock, so the time since start is never negative.
-      if (start < 0) start = now;
-      const p = Math.min(1, Math.max(0, (now - start) / ms));
-      const next = p >= 1 ? target : Math.min(target, Math.max(0, Math.floor(target * (1 - Math.pow(1 - p, 3)))));
-      setShown(next);
-      if (p < 1) frame = requestAnimationFrame(tick);
-      else done.current = true;
-    };
-    const io = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return;
-      io.disconnect();
-      started = true;
-      frame = requestAnimationFrame(tick);
-    }, { threshold: 0.4 });
-    io.observe(node);
-    // Stopped part way (the value changed or the page moved on): show the real value, don't count again.
-    return () => { io.disconnect(); cancelAnimationFrame(frame); if (started) { done.current = true; setShown(target); } };
-  }, [target, ms]);
-  const text = t(format(shown));
-  return (
-    <span ref={ref} className="tabular-nums" data-testid={testId} data-value={target}>
-      <span aria-hidden="true">{text}</span>
-      <span className="sr-only">{t(format(target))}</span>
-    </span>
-  );
 }
 
 /* ---------- a placeholder that types example asks ---------- */

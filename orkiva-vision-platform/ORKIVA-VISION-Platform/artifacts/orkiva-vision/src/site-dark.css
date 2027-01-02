@@ -40,6 +40,8 @@
 .pg-site.is-dark .sx-checks svg { color: var(--sx-ink); background: rgb(255 255 255 / .06); }
 .pg-site.is-dark .sx-form input, .pg-site.is-dark .sx-form select, .pg-site.is-dark .sx-form textarea { background: #0e1014; border-color: var(--sx-field); color: var(--sx-ink); }
 .pg-site.is-dark .sx-note { background: rgb(52 211 153 / .1); color: #6ee7b7; }
+.pg-site.is-dark .sx-form label > .sx-field-error { color: #ff9aa9; }
+.pg-site.is-dark .sx-form [aria-invalid="true"] { border-color: #ff9aa9; }
 .pg-site.is-dark .sx-note.is-bad { background: rgb(240 86 110 / .12); color: #ff9aa9; }
 .pg-site.is-dark .sx-closing { background: var(--sx-tint); border-color: var(--sx-line); }
 .pg-site.is-dark .sx-doc-part a { color: var(--sx-accent); }

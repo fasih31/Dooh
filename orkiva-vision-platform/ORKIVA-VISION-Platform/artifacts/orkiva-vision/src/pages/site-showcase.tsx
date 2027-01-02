@@ -20,6 +20,7 @@ import { ScreenScene, prefersReducedMotion } from "@/components/motion";
 import "@/site-home.css";
 import { SITE_COUNTRY } from "@/lib/site-country";
 import { useMotionPaused } from "@/lib/motion-pref";
+import { onTabKeys } from "@/lib/tab-keys";
 
 /**
  * Drawn previews of the product for the public website: a map of the
@@ -256,13 +257,16 @@ export function ProductShowcase() {
   const url = `\u2066${host}${path}\u2069`;
   return (
     <div className="hm-showcase" data-testid="home-showcase">
-      <div className="hm-tabs" role="tablist" aria-label={t("How a booking works")}>
+      <div className="hm-tabs" role="tablist" aria-label={t("How a booking works")} onKeyDown={onTabKeys}>
         {STEPS.map(([name, Icon], i) => (
           <button
             key={name}
             type="button"
             role="tab"
+            id={`showcase-tab-${i}`}
             aria-selected={i === step}
+            aria-controls="showcase-panel"
+            tabIndex={i === step ? 0 : -1}
             className={i === step ? "is-active" : ""}
             onClick={() => { setStep(i); setHeld(true); }}
           >
@@ -273,7 +277,7 @@ export function ProductShowcase() {
         ))}
       </div>
       <Frame title={`${url} · ${t("Example")}`} className="hm-showcase-frame">
-        <div key={step} className="hm-swap" role="tabpanel" aria-label={t(STEPS[step]![0])}>
+        <div key={step} id="showcase-panel" className="hm-swap" role="tabpanel" aria-labelledby={`showcase-tab-${step}`}>
           <Panel />
         </div>
       </Frame>

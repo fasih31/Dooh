@@ -22,6 +22,8 @@ const SKIP = new Set(["SCRIPT", "STYLE", "INPUT", "TEXTAREA", "SELECT", "OPTION"
  * box stays lined up with the Arabic around it.
  */
 function ownDirection(el: HTMLElement) {
+  // A screen reader then reads it with its English voice, not the page's Arabic one.
+  if (!el.lang) el.lang = "en";
   const style = window.getComputedStyle(el);
   if (style.display.startsWith("inline")) { el.setAttribute("dir", "auto"); return; }
   el.setAttribute("data-own-direction", style.textAlign === "start" || style.textAlign === "" ? "start" : "");

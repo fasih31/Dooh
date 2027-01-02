@@ -302,7 +302,8 @@ function ProtectedArea({ page, params }: { page: AppPage; params: PageParams }) 
   return (
     <Suspense fallback={<Opening text={t("Opening your page…")} />}>
       <PortalShell>
-        <ErrorBoundary key={location} FallbackComponent={PageFailed}>
+        {/* A page starts afresh at a new address, and when the person changes role or company. */}
+        <ErrorBoundary key={`${location} ${session.sub} ${session.activePerspectiveId}`} FallbackComponent={PageFailed}>
           <Suspense fallback={<PageLoading />}>
             <RoleGate allowed={page.allowed} spaces={page.spaces} instead={page.instead}>{page.show(params)}</RoleGate>
           </Suspense>
