@@ -38,5 +38,18 @@
   "No approved ads yet": "لا إعلانات موافقًا عليها بعد",
   "to {date}": "حتى {date}",
   "Signed by": "وقّعها",
-  "All plays": "كل مرات العرض"
+  "All plays": "كل مرات العرض",
+  "Fire": "حريق",
+  "People must leave": "على الناس المغادرة",
+  "Storm warning": "تحذير من عاصفة",
+  "Flooded roads": "طرق غمرتها المياه",
+  "Road closed": "طريق مغلق",
+  "What is happening?": "ماذا يحدث؟",
+  "What is happening": "ما يحدث",
+  "The words": "النص",
+  "Change them to fit what is happening.": "عدّل الكلمات لتناسب ما يحدث.",
+  "Find an area": "ابحث عن منطقة",
+  "Areas found: {n}": "المناطق التي وُجدت: {n}",
+  "Chosen: {areas}": "اخترت: {areas}",
+  "Earlier messages": "الرسائل السابقة"
 }
