@@ -494,6 +494,8 @@ export function BrandHome() {
     ...list.filter((ad) => ad.submission.status === 'refused' && !ad.submission.data.fixedBy).map((ad) => <Row key={`fix-${ad.submission.id}`} testId="home-todo" href={adPage(ad)} lead={thumb(ad)} title={tf('Fix "{title}"', { title: ad.submission.data.title })} line={t('Refused. See why, fix it and send it again.')} />),
   ].filter(Boolean) as ReactNode[];
   const ready = Boolean(ads && check.data);
+  // The bell counts them too, also when there is nothing here to show.
+  useTellNeedsYou(ready ? todo.length : null);
   const book = <MainAction><Link href="/send-ad" className={mainButton} data-testid="button-home-book"><Monitor size={18} aria-hidden /> {t('Book screens')}</Link></MainAction>;
   const title = first ? tf('Welcome, {name}', { name: first }) : t('Welcome');
   // The first time: one question to start from, and the button for those who would rather pick for themselves.
