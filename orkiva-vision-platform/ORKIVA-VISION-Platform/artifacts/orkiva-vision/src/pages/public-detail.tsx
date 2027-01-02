@@ -1,3 +1,4 @@
+import { useWorkspace } from "@/lib/workspace-context";
 import { JoinLink } from "@/components/join-link";
 import { basePath, lh, t, tf } from "@/lib/site-lang";
 import {
@@ -612,6 +613,8 @@ function CalmFrame({ children, seo, page }: { children: React.ReactNode; seo: { 
 }
 
 function PublicNotFound() {
+  // Someone signed in goes back to their own home page, not out to the website.
+  const { session } = useWorkspace();
   return (
     <CalmFrame seo={{ title: "Page not found", description: "The link may be old or mistyped." }}>
       <div className="mx-auto max-w-[560px] px-5 py-16 text-center sm:py-28">
@@ -623,7 +626,7 @@ function PublicNotFound() {
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link
-            href={lh("/")}
+            href={session?.homePath ?? lh("/")}
             className={mainButton}
           >
             {t("Go to home")}

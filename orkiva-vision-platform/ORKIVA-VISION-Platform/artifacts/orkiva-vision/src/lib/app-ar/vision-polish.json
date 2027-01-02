@@ -31,5 +31,8 @@
   "Type below and your ad shows here": "اكتب في الأسفل ليظهر إعلانك هنا",
   "You're signed out after {idle} minutes without use, and after {longest} at most.": "يتم تسجيل خروجك بعد {idle} دقيقة دون استخدام، وبعد {longest} كحد أقصى.",
   "Suggested plans": "الخطط المقترحة",
-  "On the screen's own browser, open this address:": "في متصفح الشاشة نفسها، افتح هذا العنوان:"
+  "On the screen's own browser, open this address:": "في متصفح الشاشة نفسها، افتح هذا العنوان:",
+  "This player key no longer works. Get a new one on Your screens, then enter it here.": "لم يعد مفتاح المشغّل هذا يعمل. احصل على مفتاح جديد من شاشاتك، ثم أدخله هنا.",
+  "Enter the new key": "أدخل المفتاح الجديد",
+  "Connected": "متصل"
 }

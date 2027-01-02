@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { deviceFetch, deviceJson, type ApprovalClaims, type Manifest } from '@/lib/governance-client';
 import { fillLiveLine, type LiveValues } from '@/lib/live-line';
 import { canVerifyHere, importSigningKey, nextPin, withAnyKey, type Pin, msUntilPlayEnds, playBlockedReason, sha256HexOf, verifyAlertToken, verifyToken, type ScreenAlert } from '@/lib/approval-verify';
@@ -61,6 +61,8 @@ function QrCorner({ qr }: { qr: NonNullable<Playable['qr']> }) {
     <span className="max-w-[18vmin] truncate font-mono text-[clamp(9px,1.4vmin,16px)] font-semibold">{qr.link}</span>
   </div>;
 }
+/** How long the state line stays once nobody touches the screen. */
+const STATUS_STAYS_MS = 15_000;
 type PlayReport = { tid: string; creativeSha256: string; startedAt: string; durationMs: number };
 
 const readJson = <T,>(key: string, fallback: T): T => {
@@ -131,6 +133,10 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [showStatus, setShowStatus] = useState(true);
+  // Each touch, mouse move or key starts the wait again.
+  const [touched, setTouched] = useState(0);
+  // The key was replaced or removed: only a new one helps.
+  const [keyRefused, setKeyRefused] = useState(false);
   const [unpairing, setUnpairing] = useState(false);
   const [alerts, setAlerts] = useState<ScreenAlert[]>([]);
   const [clock, setClock] = useState(() => Date.now());
@@ -232,6 +238,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       const manifest = await deviceJson<Manifest>(deviceKey, '/api/player/manifest');
       setScreenName(`${manifest.screen.name} · ${manifest.screen.area}`);
       setScreenId(manifest.screen.id);
+      setKeyRefused(false);
       // A new key is accepted only when the one this screen was paired with has signed it.
       const pin = await nextPin(readJson<Pin | null>(PIN_STORE, null), manifest);
       if (!pin) {
@@ -280,7 +287,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       if (!currentRef.current) playNext();
     } catch (error) {
       const status = (error as { status?: number }).status;
-      if (status === 401) setProblem(t('This player key is no longer accepted. Get a new key on Screen health and pair the screen again.'));
+      if (status === 401) { setKeyRefused(true); setProblem(t('This player key no longer works. Get a new one on Your screens, then enter it here.')); }
       // Otherwise keep playing what was already verified; dates and hours are still checked before every play.
     }
   }, [deviceKey, playNext, acceptAlert]);
@@ -354,6 +361,32 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     };
   }, [deviceKey, verifier, sync, flush, finishCurrent]);
 
+  // The line with the screen's state is for whoever is setting the screen up, never for the street: it leaves by itself,
+  // and comes back when someone touches the screen, moves the mouse or presses a key.
+  useEffect(() => {
+    let last = 0;
+    const wake = () => {
+      const now = Date.now();
+      if (now - last < 1_000) return;
+      last = now;
+      setShowStatus(true);
+      setTouched((n) => n + 1);
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key !== 's') wake(); };
+    // A browser also reports a mouse that lies still when the picture under it changes: only a real move counts.
+    let at = '';
+    const onMove = (event: PointerEvent) => { const now = `${event.screenX},${event.screenY}`; if (at && at !== now) wake(); at = now; };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', onKey); };
+  }, []);
+  useEffect(() => {
+    if (!showStatus || unpairing) return;
+    const timer = window.setTimeout(() => setShowStatus(false), STATUS_STAYS_MS);
+    return () => window.clearTimeout(timer);
+  }, [showStatus, touched, unpairing]);
+
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(''), 8_000);
@@ -376,9 +409,9 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
 
   const pending = readJson<PlayReport[]>(QUEUE_STORE, []).length;
 
-  return <div className="relative h-[100dvh] w-screen overflow-hidden bg-black text-white" data-testid="screen-player">
+  return <div className={`relative h-[100dvh] w-screen overflow-hidden bg-black text-white ${showStatus ? '' : 'cursor-none'}`} data-testid="screen-player">
     {verifier === 'unsupported' ? <SafeScreen title={t('This device cannot check approvals')} detail={t("Its browser cannot check the signatures on approvals, so it will not play any ads. Use a current version of Chrome, Edge, Firefox or Safari.")} />
-      : problem ? <SafeScreen title={t('Nothing is playing')} detail={problem} />
+      : problem ? <SafeScreen title={t('Nothing is playing')} detail={problem} action={keyRefused ? <button type="button" onClick={onUnpair} className="mt-3 min-h-[50px] rounded-lg bg-white px-6 text-[16px] font-bold text-black" data-testid="player-new-key">{t('Enter the new key')}</button> : undefined} />
       : current ? (current.item.mime.startsWith('video/')
         ? <video key={`${current.item.tid}-${current.run}`} src={current.item.url} autoPlay muted playsInline onEnded={() => playNext()} className="h-full w-full object-contain" data-testid="player-video" />
         : <img key={`${current.item.tid}-${current.run}`} src={current.item.url} alt={current.item.title} className="h-full w-full object-contain" data-testid="player-image" />)
@@ -399,16 +432,15 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     {notice && <div className="absolute inset-x-4 top-6 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-lg bg-red-600/90 px-4 py-2 text-center text-[15px] font-bold" data-testid="player-notice">{notice}</div>}
 
     {showStatus && <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-black/70 px-3 py-2 text-[13px] text-white/80" data-testid="player-status">
-      <span>{screenName || screenId}</span>
-      <span>{verifier === 'ok' ? t('approvals verified on this screen') : verifier === 'checking' ? t('checking…') : t('cannot verify')}</span>
-      <span className={live ? 'text-emerald-300' : 'text-amber-300'}>{live ? t('live link') : t('checking every 30 seconds')}</span>
-      <span>{playlist.length === 1 ? t('1 approved ad') : tf('{n} approved ads', { n: playlist.length })}</span>
+      <span className="font-semibold text-white">{screenName || screenId}</span>
+      {!keyRefused && <span className={live ? 'text-emerald-300' : 'text-amber-300'}>{live ? t('Connected') : t('checking every 30 seconds')}</span>}
+      {!problem && <span>{playlist.length === 1 ? t('1 approved ad') : tf('{n} approved ads', { n: playlist.length })}</span>}
       {current && <span>{tf('now: {title}', { title: current.item.title })}</span>}
-      <span>{pending === 1 ? t('1 play waiting to send') : tf('{n} plays waiting to send', { n: pending })}</span>
+      {pending > 0 && <span>{pending === 1 ? t('1 play waiting to send') : tf('{n} plays waiting to send', { n: pending })}</span>}
       {lastSync && <span>{tf('synced {time}', { time: fmtTime(lastSync) })}</span>}
-      <span className="ms-auto text-white/50">{t('press s to hide')}</span>
+      <button onClick={() => setShowStatus(false)} className="ms-auto min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white" data-testid="player-hide">{t('Hide')}</button>
       {signedInHere() && <button onClick={() => window.history.back()} className="min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white" data-testid="player-back">{t('Back to my screens')}</button>}
-      {!unpairing ? <button onClick={() => setUnpairing(true)} className="min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white" data-testid="player-unpair">{t('Unpair')}</button>
+      {keyRefused ? null : !unpairing ? <button onClick={() => setUnpairing(true)} className="min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white" data-testid="player-unpair">{t('Unpair')}</button>
         : <div role="alertdialog" aria-labelledby="unpair-question" className="flex basis-full flex-wrap items-center gap-2 border-t border-white/20 pt-3 text-[14px] text-white" data-testid="player-unpair-confirm">
           <span id="unpair-question" className="basis-full">{t('Unpair this screen? Ads stop here at once, and you need the player key to start again.')}</span>
           <button onClick={onUnpair} className="min-h-[44px] rounded bg-red-700 px-3 font-semibold text-white" data-testid="player-unpair-yes">{t('Yes, unpair')}</button>
@@ -474,11 +506,12 @@ function idleReasons(playlist: Playable[], waiting: { unpaid: number; paused: nu
   return reasons;
 }
 
-function SafeScreen({ title, detail, reasons = [] }: { title: string; detail: string; reasons?: string[] }) {
+function SafeScreen({ title, detail, reasons = [], action }: { title: string; detail: string; reasons?: string[]; action?: ReactNode }) {
   return <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-8 text-center" data-testid="player-safe-screen">
     <div className="font-mono text-[13px] uppercase tracking-[.25em] text-white/50" dir="ltr">ORKIVA VISION</div>
     <div className="text-2xl font-extrabold">{title}</div>
     <div className="max-w-xl text-[15px] leading-6 text-white/70">{detail}</div>
     {reasons.length > 0 && <ul className="max-w-xl space-y-1 text-[15px] leading-6 text-white/90" data-testid="player-waiting">{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
+    {action}
   </div>;
 }

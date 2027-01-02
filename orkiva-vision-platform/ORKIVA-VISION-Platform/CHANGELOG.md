@@ -33,6 +33,8 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 - A suggested plan comes into view as soon as it is ready. Estimates are round numbers.
 - Results opens the bill when an ad is waiting to be paid for. Dates are shorter, and each screen to fix gives one reason.
 - A button that can't be pressed yet stays in its place and no longer covers the form on a phone. In dark mode the chosen tab is easier to see.
+- On a real screen, the line with the screen's state leaves by itself after 15 seconds, so nothing covers the ads. Touch the screen or move the mouse to bring it back. A screen whose key was replaced shows one button to enter the new one.
+- A signed-in person who opens an old link goes back to their own home page.
 - The ad maker says where your ad will show before you type. The page for screen owners closes with words for owners.
 
 **Payments and bookings**
