@@ -39,6 +39,9 @@ async function fill(store: GovernanceStore, records: RecordStore) {
   await store.appendLedger([1, 2, 3].flatMap((n) => [0, 1].map((hour) => ({
     screenId: screen(n, "").id, tid: `apr-${n}`, creativeSha256: "a".repeat(64), playedAt: new Date(Date.UTC(2027, 0, 5, hour)).toISOString(), durationMs: 10_000, outcome: "played" as const, reason: null, recordedAt: at(6),
   }))));
+  await store.appendLedger((["played", "violation", "violation", "violation"] as const).map((outcome, n) => ({
+    screenId: screen(4, "").id, tid: null, creativeSha256: "b".repeat(64), playedAt: new Date(Date.UTC(2027, 0, 5, n)).toISOString(), durationMs: 10_000, outcome, reason: outcome === "violation" ? `reason ${n % 2}` : null, recordedAt: at(6),
+  })));
   const booking = (id: string, org: string, owner: string, to: string, day: number) => records.put({ kind: "booking", id, organizationId: org, status: "confirmed", createdAt: at(day), updatedAt: at(day), data: { to, lines: [{ ownerOrganizationId: owner, screenId: "s" }] } });
   await booking("bk-1", "org-x", "org-a", at(10), 1);
   await booking("bk-2", "org-x", "org-b", at(20), 2);
@@ -54,6 +57,8 @@ async function answers(store: GovernanceStore, records: RecordStore) {
     none: [(await store.getScreens([])).size, (await records.getMany("booking", [])).size, (await store.listApprovalsForCreatives([])).length],
     approvals: (await store.listApprovalsForCreatives(["cre-1"])).map((row) => row.tid),
     totals: (await store.playTotals({ from: at(5), to: at(6), screenIds: [screen(1, "").id, screen(2, "").id] })).map((row) => [row.screenId, row.plays]).sort(),
+    counted: await store.countLedger({ screenId: screen(4, "").id, playedFrom: at(5), playedTo: at(6) }).then((count) => ({ ...count, reasons: count.reasons.sort() })),
+    countedNone: await store.countLedger({ screenId: screen(4, "").id, playedFrom: at(7), playedTo: at(8) }),
     many: [...(await records.getMany("booking", ["bk-3", "bk-1", "bk-none"])).keys()].sort(),
     owner: await ids({ lineOwner: "org-a", limit: 1 }),
     ends: await ids({ endsAfter: at(15) }),
@@ -68,6 +73,8 @@ test("PostgreSQL and memory give the same answers", { skip }, async () => {
   await fill(memory, recordStore());
   const expected = await answers(memory, recordStore());
   assert.deepEqual([expected.owner, expected.many, expected.removed], [["bk-3"], ["bk-1", "bk-3"], [1, ["i-2", "i-3"]]], "and they are the right ones");
+
+  assert.deepEqual([expected.counted, expected.countedNone], [{ played: 1, violation: 3, reasons: ["reason 0", "reason 1"] }, { played: 0, violation: 0, reasons: [] }]);
 
   process.env["DATABASE_URL"] = testDatabase!;
   process.env["DB_SSL"] = "false";
