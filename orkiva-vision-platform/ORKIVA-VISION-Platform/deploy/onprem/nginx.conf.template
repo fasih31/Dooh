@@ -7,6 +7,14 @@ server {
   server_tokens off;
   client_max_body_size 30m;
 
+  # Text files and API answers travel compressed, except sign-in and account answers (/api/auth/).
+  gzip on;
+  gzip_vary on;
+  gzip_proxied any;
+  gzip_comp_level 6;
+  gzip_min_length 1024;
+  gzip_types text/css text/plain application/javascript text/javascript application/json application/manifest+json image/svg+xml application/geo+json;
+
   add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: ${MAP_ORIGINS}; media-src 'self' blob:; connect-src 'self' ${MAP_ORIGINS}; frame-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests" always;
   add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
   add_header Referrer-Policy "strict-origin-when-cross-origin" always;
@@ -20,6 +28,18 @@ server {
   location /api/ {
     proxy_pass http://api:5000;
     proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 120s;
+  }
+
+  # Same as above, for sign-in and account answers, which are sent as they are.
+  location /api/auth/ {
+    gzip off;
+    proxy_pass http://api:5000;
+    proxy_http_version 1.1;
+    proxy_set_header Accept-Encoding "";
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
@@ -42,13 +62,34 @@ server {
     try_files $uri =404;
   }
 
+  # The website's photos and map shapes: kept by the browser for 30 days. A changed photo gets a new name.
+  location ~ "^/maps/.+\.geojson$" {
+    types { }
+    default_type application/geo+json;
+    expires 30d;
+    try_files $uri =404;
+  }
+
+  location ~ ^/(images|maps)/ {
+    expires 30d;
+    try_files $uri =404;
+  }
+
+  location = /manifest.webmanifest {
+    types { }
+    default_type application/manifest+json;
+    expires 1h;
+    try_files $uri =404;
+  }
+
   location = /sw.js {
     expires -1;
     try_files $uri =404;
   }
 
+  # An address with no file of its own gets the app's plain page, without the home page's text and photo.
   location / {
     expires -1;
-    try_files $uri $uri/index.html /index.html;
+    try_files $uri $uri/index.html /page.html;
   }
 }

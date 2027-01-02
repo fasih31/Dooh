@@ -2,6 +2,7 @@ import path from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import fs from 'fs';
+import { createHash } from 'crypto';
 import { defineConfig, type Plugin } from 'vite';
 
 const rawPort = process.env.PORT ?? '5173';
@@ -58,6 +59,30 @@ function securityHeadersForThisBuild(): Plugin {
   };
 }
 
+/** Gives the service worker's cache the name of this build, so a new version never mixes with files of the one before. */
+function serviceWorkerStamp(): Plugin {
+  let outDir = '';
+  let stamp = '';
+  return {
+    name: 'orkiva-sw-stamp',
+    apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    writeBundle(_options, bundle) {
+      // The names hold a hash of each file's content, so the same code always gives the same stamp.
+      stamp = createHash('sha256').update(Object.keys(bundle).sort().join('\n')).digest('hex').slice(0, 12);
+    },
+    closeBundle() {
+      const file = path.join(outDir, 'sw.js');
+      if (!stamp || !fs.existsSync(file)) return;
+      const text = fs.readFileSync(file, 'utf8');
+      if (!text.includes('orkiva-grid-shell-dev')) throw new Error('public/sw.js no longer has the cache name this build stamps');
+      fs.writeFileSync(file, text.replace('orkiva-grid-shell-dev', `orkiva-grid-shell-${stamp}`));
+    },
+  };
+}
+
 /**
  * Each icon is its own tiny file, and dozens of tiny downloads are slower than one. The ones the website shows are
  * one download, and the rest come together with the signed-in app.
@@ -91,6 +116,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     securityHeadersForThisBuild(),
+    serviceWorkerStamp(),
   ],
   resolve: {
     alias: {
@@ -102,6 +128,8 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,
+    // Read and then removed by scripts/generate-orkiva-seo.mjs, which names each page's files in its first HTML.
+    manifest: true,
     rollupOptions: {
       output: {
         manualChunks(id) {

@@ -1,7 +1,7 @@
 import { JoinLink, useStartBooking } from "@/components/join-link";
 import { useJoinOpen } from "@/lib/signup-open";
 import { lh, siteLang, t } from "@/lib/site-lang";
-import { heroPhoto } from "@/lib/photo";
+import { Photo } from "@/components/photo";
 import { demoAvailable } from "@/lib/demo-link";
 import { placeList, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
@@ -137,7 +137,7 @@ function Hero({ sites, known }: { sites: HomeSite[]; known: boolean }) {
   const go = (words: string) => { if (words.trim()) booking.start({ words }); };
   return (
     <section className="hm-hero" aria-labelledby="home-heading">
-      <img className="hm-hero-bg" src={IMG.city} alt="" fetchPriority="high" />
+      <Photo className="hm-hero-bg" src={IMG.city} alt="" fetchPriority="high" />
       <div className="hm-hero-shade" aria-hidden />
       <div className="hm-hero-scan" aria-hidden />
       <div className="sx-wrap hm-hero-grid">
@@ -420,7 +420,7 @@ function Sides() {
         <div className="hm-sides">
           <article className="hm-side">
             <figure>
-              <img src={IMG.brand} alt={t("People walking past a large advertising screen at night")} loading="lazy" decoding="async" />
+              <Photo src={IMG.brand} sizes="(max-width: 900px) 100vw, 50vw" alt={t("People walking past a large advertising screen at night")} loading="lazy" decoding="async" />
               <div className="hm-side-chip" aria-hidden>
                 <span className="hm-ok"><Check size={14} /></span>
                 <span><b>{t("Booked")}</b><small>{t("3 screens · 7 days")}</small></span>
@@ -441,7 +441,7 @@ function Sides() {
           </article>
           <article className="hm-side">
             <figure>
-              <img src={IMG.owner} alt={t("Technicians setting up a digital screen at sunset")} loading="lazy" decoding="async" />
+              <Photo src={IMG.owner} sizes="(max-width: 900px) 100vw, 50vw" alt={t("Technicians setting up a digital screen at sunset")} loading="lazy" decoding="async" />
               <div className="hm-side-chip is-earn" aria-hidden>
                 <span className="hm-earn-head"><span className="hm-earn-tag">{t("Example")}</span><small>{t("Earned this month")}</small><b>{t(`${siteCurrency} 42,300`)}</b><em><TrendingUp size={12} /> 18%</em></span>
                 <span className="hm-earn-bars">{[40, 55, 48, 70, 62, 84, 92].map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}</span>
@@ -471,7 +471,7 @@ function Government({ sites }: { sites: HomeSite[] }) {
     .map((s, i) => ({ lat: s.latitude!, lng: s.longitude!, state: i % 9 === 4 ? ("waiting" as const) : ("live" as const) }));
   return (
     <section className="hm-section hm-gov" aria-labelledby="gov-heading">
-      <img className="hm-gov-bg" {...heroPhoto(IMG.home)} alt="" loading="lazy" decoding="async" />
+      <Photo className="hm-gov-bg" src={IMG.home} alt="" loading="lazy" decoding="async" />
       <div className="hm-gov-shade" aria-hidden />
       <div className="sx-wrap hm-gov-grid">
         <div>

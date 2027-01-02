@@ -2,7 +2,7 @@ import { closedTarget, JoinLink } from "@/components/join-link";
 import { FieldError, useFormErrors } from "@/components/form-errors";
 import { useJoinOpen } from "@/lib/signup-open";
 import { lh, t, tf } from "@/lib/site-lang";
-import { heroPhoto } from "@/lib/photo";
+import { Photo } from "@/components/photo";
 import { useAppArabic } from "@/lib/use-app-arabic";
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import {
@@ -108,7 +108,7 @@ function Hero({
   const same = !open && cta[1].startsWith("/create-account") && second && second[1].split("?")[0] === closedTarget()!.href;
   return (
     <section className="sx-hero is-photo">
-      <img className="sx-hero-bg" {...heroPhoto(image)} alt={t(alt)} fetchPriority="high" />
+      <Photo className="sx-hero-bg" src={image} alt={t(alt)} fetchPriority="high" />
       <div className="sx-hero-shade" aria-hidden />
       <div className="hm-hero-scan" aria-hidden />
       <div className="sx-wrap sx-hero-grid">
@@ -214,7 +214,7 @@ function Split({
   return (
     <div className={`sx-split ${flip ? "is-flip" : ""}`}>
       <figure>
-        <img src={image} alt="" decoding="async" />
+        <Photo src={image} sizes="(max-width: 900px) 100vw, 50vw" alt="" loading="lazy" decoding="async" />
       </figure>
       <div>
         <h3>{t(title)}</h3>
@@ -771,7 +771,7 @@ function ContactPage() {
           <p className="sx-lead">{t(isDemo ? "Tell us who you are and what you want to see. We reply by email to arrange a time." : isGovernment ? "Tell us your office and what you would like to see. We reply by email to arrange a time." : isComplaint ? "Tell us what went wrong. We reply within 3 working days." : "Tell us what you need. We reply by email.")}</p>
           <CompanyBlock className="sx-contact-company" />
           <figure className="sx-contact-photo">
-            <img src={IMG.contact} alt={t("A small team planning a campaign")} />
+            <Photo src={IMG.contact} sizes="(max-width: 900px) 100vw, 50vw" alt={t("A small team planning a campaign")} loading="lazy" decoding="async" />
           </figure>
         </div>
         <form className="sx-form" noValidate onInput={fields.onInput} onSubmit={submit}>
@@ -841,7 +841,7 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
   return (
     <>
       <section className="gv-hero" aria-labelledby="gov-page-heading">
-        <img className="gv-hero-bg" src={IMG.city} alt="" fetchPriority="high" />
+        <Photo className="gv-hero-bg" src={IMG.city} alt="" fetchPriority="high" />
         <div className="gv-hero-shade" aria-hidden />
         <div className="sx-wrap gv-hero-grid">
           <div className="gv-hero-copy">

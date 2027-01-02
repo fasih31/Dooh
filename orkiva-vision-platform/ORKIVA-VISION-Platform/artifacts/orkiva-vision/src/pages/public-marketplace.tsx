@@ -3,7 +3,7 @@ import { PublicFrame } from "@/pages/premium-public";
 import "@/site-home.css";
 import { JoinLink, useStartBooking } from "@/components/join-link";
 import { lh, t, tf } from "@/lib/site-lang";
-import { heroPhoto } from "@/lib/photo";
+import { Photo } from "@/components/photo";
 import { placeList, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { NoResults, ScreenFilters, useScreenFilters } from "@/components/screen-filters";
@@ -289,7 +289,7 @@ function Marketplace() {
   return (
     <PublicFrame page="marketplace">
       <section className="hm-hero is-short" aria-labelledby="marketplace-title">
-        <img className="hm-hero-bg" {...heroPhoto("/images/hfd-all-advertiser-v1.jpg")} alt="" fetchPriority="high" />
+        <Photo className="hm-hero-bg" src="/images/hfd-all-advertiser-v1.jpg" alt="" fetchPriority="high" />
         <div className="hm-hero-shade" aria-hidden />
         <div className="hm-hero-scan" aria-hidden />
         <div className="sx-wrap hm-short">

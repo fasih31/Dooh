@@ -6,6 +6,14 @@ server {
   server_tokens off;
   client_max_body_size 30m;
 
+  # Text files and API answers travel compressed, except sign-in and account answers (/api/auth/).
+  gzip on;
+  gzip_vary on;
+  gzip_proxied any;
+  gzip_comp_level 6;
+  gzip_min_length 1024;
+  gzip_types text/css text/plain application/javascript text/javascript application/json application/manifest+json image/svg+xml application/geo+json;
+
   auth_basic "ORKIVA test site";
   auth_basic_user_file /etc/nginx/.site-password;
 
@@ -15,6 +23,9 @@ server {
   add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" always;
   add_header X-Content-Type-Options "nosniff" always;
   add_header X-Frame-Options "DENY" always;
+  add_header Cross-Origin-Opener-Policy "same-origin" always;
+  add_header Cross-Origin-Resource-Policy "same-site" always;
+  add_header X-Permitted-Cross-Domain-Policies "none" always;
   add_header X-Robots-Tag "noindex, nofollow" always;
 
   location = /healthz {
@@ -41,6 +52,23 @@ server {
     proxy_read_timeout 120s;
   }
 
+  # Same as above, for sign-in and account answers, which are sent as they are.
+  location /api/auth/ {
+    gzip off;
+    proxy_pass ${API_UPSTREAM};
+    proxy_ssl_server_name on;
+    proxy_http_version 1.1;
+    proxy_set_header Accept-Encoding "";
+    proxy_set_header Host ${API_HOST};
+    proxy_set_header X-Orkiva-Edge "${ORKIVA_EDGE_SECRET}";
+    proxy_set_header Authorization "";
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_connect_timeout 75s;
+    proxy_send_timeout 120s;
+    proxy_read_timeout 120s;
+  }
+
   location ~ "^/go/[2-9a-km-zA-HJ-NP-Z]{7}$" {
     proxy_pass ${API_UPSTREAM};
     proxy_ssl_server_name on;
@@ -57,13 +85,34 @@ server {
     try_files $uri =404;
   }
 
+  # The website's photos and map shapes: kept by the browser for 30 days. A changed photo gets a new name.
+  location ~ "^/maps/.+\.geojson$" {
+    types { }
+    default_type application/geo+json;
+    expires 30d;
+    try_files $uri =404;
+  }
+
+  location ~ ^/(images|maps)/ {
+    expires 30d;
+    try_files $uri =404;
+  }
+
+  location = /manifest.webmanifest {
+    types { }
+    default_type application/manifest+json;
+    expires 1h;
+    try_files $uri =404;
+  }
+
   location = /sw.js {
     expires -1;
     try_files $uri =404;
   }
 
+  # An address with no file of its own gets the app's plain page, without the home page's text and photo.
   location / {
     expires -1;
-    try_files $uri $uri/index.html /index.html;
+    try_files $uri $uri/index.html /page.html;
   }
 }
