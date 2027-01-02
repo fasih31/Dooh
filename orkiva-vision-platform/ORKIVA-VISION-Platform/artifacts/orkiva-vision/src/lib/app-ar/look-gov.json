@@ -101,5 +101,9 @@
   "No messages match": "لا رسائل مطابقة",
   "No messages here": "لا رسائل هنا",
   "Switched on": "مُشغَّل",
-  "Switched off": "متوقف"
+  "Switched off": "متوقف",
+  "No workflows yet": "لا مسارات عمل بعد",
+  "Managers in your company can add them.": "يمكن للمديرين في شركتك إضافتها.",
+  "Step": "الخطوة",
+  "Workflow": "مسار العمل"
 }
