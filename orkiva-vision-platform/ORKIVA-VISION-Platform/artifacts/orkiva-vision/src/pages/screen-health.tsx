@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { screenHealth, spaceOf, when, type Health, type HealthRow } from '@/lib/market-client';
 import { AdviceLine } from '@/components/advice-line';
 import { Loading, Page, Problem, quiet, Section, useLoad } from '@/components/app-ui';
-import { Empty, NumberTile, Row, Rows, SearchBox, Tile } from '@/components/rows';
+import { Empty, Row, Rows, SearchBox, Tile } from '@/components/rows';
 import { GetHelpLink } from '@/components/get-help';
+import { ConnectSteps } from '@/components/connect-steps';
 import { canGetPlayerKey, PlayerKeyButton } from '@/components/player-key';
 import { SidePanel } from '@/components/side-panel';
 import { counted, listSep } from '@/lib/counted';
@@ -25,20 +26,6 @@ const playsCounted = (n: number) => counted(n, { one: '1 play this week', two: '
 const lastSeen = (s: HealthRow) => `${placeName(s.area, s.areaAr)}${s.format === 'printed' ? ` · ${t('printed billboard')}` : s.lastSeenAt ? ` · ${tf('seen {date}', { date: when(s.lastSeenAt) })}` : ''}`;
 const SEARCH_FROM = 20;
 const FIRST_FINE = 10;
-
-/** The steps to connect one screen, opened from its row. */
-function ConnectSteps({ screen, keys }: { screen: HealthRow; keys: boolean }) {
-  const wasOn = screen.reasons.some((r) => r.code === 'offline');
-  const steps: ReactNode[] = [
-    ...(wasOn ? [t('Check that the screen has power and internet, then reload the player.')] : []),
-    <>{t('On the screen itself, open this page in the browser:')} <Link href="/screen-player" className="inline-flex min-h-[44px] items-center font-medium text-accent hover:underline sm:min-h-0">{t('Player page')}</Link></>,
-    t("Enter this screen's player key there."),
-  ];
-  return <div className="space-y-4" data-testid="connect-help">
-    <ol className="space-y-3">{steps.map((text, i) => <li key={i} className="flex items-center gap-3 text-[16px] leading-6"><NumberTile n={i + 1} /><span className="min-w-0 flex-1">{text}</span></li>)}</ol>
-    {keys && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-4 text-[15px]"><span className="text-muted-foreground">{t('Lost the key?')}</span><PlayerKeyButton screenId={screen.id} screenName={placeName(screen.name, screen.nameAr)} /></div>}
-  </div>;
-}
 
 /** A screen that needs someone: what is wrong, and where a press leads to put it right. */
 function ProblemRow({ screen: s, canFix, onOpen }: { screen: HealthRow; canFix: boolean; onOpen: () => void }) {
@@ -94,7 +81,7 @@ export function ScreenHealthPage() {
         {fine.length > FIRST_FINE && !wanted && <button type="button" className={quiet} aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('Show fewer') : tf('Show all {n} screens', { n: fine.length })}</button>}</Section>}
     </>}
     {opened && <SidePanel title={placeName(opened.name, opened.nameAr)} subtitle={lastSeen(opened)} onClose={() => setOpenId('')} testId="health-screen"><div className="space-y-5">
-      {needsConnecting(opened) ? <><p className="text-[16px] font-medium">{opened.reasons.filter((r) => CONNECTS.has(r.code)).map((r) => r.text).join(' ')}</p><ConnectSteps screen={opened} keys={keys} />{opened.reasons.filter((r) => !CONNECTS.has(r.code)).map((r) => <p key={r.code} className="border-t border-border pt-4 text-[15px] leading-6">{r.text} <span className="text-muted-foreground">{r.fix}</span></p>)}</>
+      {needsConnecting(opened) ? <><p className="text-[16px] font-medium">{opened.reasons.filter((r) => CONNECTS.has(r.code)).map((r) => r.text).join(' ')}</p><ConnectSteps screenId={opened.id} screenName={placeName(opened.name, opened.nameAr)} wasOn={opened.reasons.some((r) => r.code === 'offline')} keys={keys} />{opened.reasons.filter((r) => !CONNECTS.has(r.code)).map((r) => <p key={r.code} className="border-t border-border pt-4 text-[15px] leading-6">{r.text} <span className="text-muted-foreground">{r.fix}</span></p>)}</>
         : <>{opened.format !== 'printed' && <p className={`text-[16px] font-medium ${tone.good}`}>{t('Player connected')}</p>}{keys && <div className="space-y-3"><p className="text-[15px] leading-6 text-muted-foreground">{t("Lost the screen's player key? Get a new one. The old key stops working at once.")}</p><PlayerKeyButton screenId={opened.id} screenName={placeName(opened.name, opened.nameAr)} /></div>}</>}
     </div></SidePanel>}
   </Page>;

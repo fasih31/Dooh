@@ -66,11 +66,14 @@ export function Row({ lead, title, line, end, href, onClick, below, testId, curr
 }
 
 /** The one main button on a screen: tall, and the full width of a phone. */
-export const mainButton = 'inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 text-[16px] font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-[200px]';
+export const mainButton = 'inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 text-[16px] font-semibold text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:!bg-muted disabled:!text-muted-foreground disabled:hover:opacity-100 sm:w-auto sm:min-w-[200px]';
 
-/** Keeps the page's main button in the thumb's reach on a phone while the page scrolls. On a computer it stays where it is. */
+/**
+ * Keeps the page's main button in the thumb's reach on a phone while the page scrolls. On a computer it stays where it is.
+ * While it can't be pressed yet it stays in its place too, so nothing covers the fields that still need filling in.
+ */
 export function MainAction({ children }: { children: ReactNode }) {
-  return <div data-main-action className="max-sm:sticky max-sm:bottom-[calc(76px+env(safe-area-inset-bottom))] max-sm:z-20 max-sm:rounded-xl max-sm:shadow-[0_6px_24px_rgb(0_0_0/.18)]">{children}</div>;
+  return <div data-main-action className="max-sm:[&:not(:has(>:disabled))]:sticky max-sm:bottom-[calc(76px+env(safe-area-inset-bottom))] max-sm:z-20 max-sm:rounded-xl max-sm:[&:not(:has(>:disabled))]:shadow-[0_6px_24px_rgb(0_0_0/.18)]">{children}</div>;
 }
 
 /** Looks through everything in a list. `found` says how many it found, once something is typed. */

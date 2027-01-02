@@ -10,6 +10,7 @@ import { isCompanyOwner } from "@/lib/market-client";
 import { THINGS, type Kind } from "@/lib/kinds";
 import { useWorkspace } from "@/lib/workspace-context";
 import { t, tf } from "@/lib/site-lang";
+import { counted } from "@/lib/counted";
 import { fmtDate, fmtDateTime } from "@/lib/dates";
 
 /**
@@ -99,7 +100,7 @@ export function PrivacySecurity() {
   const notHere = <p className={text}>{t("This choice isn't available for this account.")}</p>;
 
   return <div id="privacy" data-testid="privacy-security" className="scroll-mt-20 space-y-6 sm:space-y-8">
-    <Section title={t("Signing in")} hint={minutes ? tf("You're signed out after {idle} minutes without use, and after {hours} hours at most.", { idle: minutes.idle, hours: minutes.longest / 60 }) : undefined}>
+    <Section title={t("Signing in")} hint={minutes ? tf("You're signed out after {idle} minutes without use, and after {longest} at most.", { idle: minutes.idle, longest: counted(minutes.longest / 60, { one: "1 hour", two: "2 hours", few: "{n} hours, 3 to 10", many: "{n} hours" }) }) : undefined}>
       <Rows label={t("Signing in")}>
         {row("password", noPassword ? t("You sign in with Microsoft or UAE PASS") : t("Change your password"))}
         {app && row("app", app.enabled ? t("Switched on") : app.available ? t("Switched off") : t("Not available yet"))}

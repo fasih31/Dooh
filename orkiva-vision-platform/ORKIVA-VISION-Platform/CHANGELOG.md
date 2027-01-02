@@ -28,6 +28,13 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 - Everyone: Settings is a short list that says how each thing is set. Bills open beside the list and print on their own page.
 - The website has fewer, clearer parts, and the home page loads about a third of what it did. Text is larger, pages can be used with a keyboard from start to end, and the app warns before a session ends.
 
+**Small fixes after looking at every page**
+- A screen that isn't connected shows the steps to connect it right there, with the address to open on the screen.
+- A suggested plan comes into view as soon as it is ready. Estimates are round numbers.
+- Results opens the bill when an ad is waiting to be paid for. Dates are shorter, and each screen to fix gives one reason.
+- A button that can't be pressed yet stays in its place and no longer covers the form on a phone. In dark mode the chosen tab is easier to see.
+- The ad maker says where your ad will show before you type. The page for screen owners closes with words for owners.
+
 **Payments and bookings**
 - A payment the payment company hasn't confirmed is shown as being checked, can't be paid twice, and is settled by the finance team with a reason.
 - An unpaid ad gives its screens back a few days after its bill was due. A bill paid or approved late covers only the days that are left.

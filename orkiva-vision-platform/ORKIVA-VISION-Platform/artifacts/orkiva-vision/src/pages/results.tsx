@@ -121,7 +121,7 @@ export function ResultsPage() {
           <p className="mt-3 text-[16px] leading-6">{[totals.plays ? tf('about {views} views (estimated)', { views: views(totals.views) }) : '', totals.plays ? tf('{time} on screen', { time: hoursText(totals.hours) }) : '', tf('{n} of {total} ads playing', { n: totals.running, total: totals.ads })].filter(Boolean).join(' · ')}</p>
           <p className="mt-1 text-[14px] text-muted-foreground">{t('The screens count the plays. Views are an estimate.')}</p>
         </section>
-        {advice && <p className="rounded-xl bg-muted/60 p-4 text-[16px] leading-6" data-testid="results-advice">{advice}</p>}
+        {advice && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-xl bg-muted/60 p-4 text-[16px] leading-6"><p className="min-w-0" data-testid="results-advice">{advice}</p>{ads.some((ad) => ad.awaitingPayment) && <Link href="/billing" className={quiet} data-testid="link-results-bills">{t('Open bills')}</Link>}</div>}
         {ads.length === 1 ? <section className="space-y-3" data-testid={`result-${ads[0]!.tid}`}><h2 className={`${h2Class} [overflow-wrap:anywhere]`}>{ads[0]!.title}</h2><AdResultBody ad={ads[0]!} period={results.data.period} known={known.get(ads[0]!.tid)} /></section>
           : <section className="space-y-3"><h2 className={h2Class}>{t('Each ad')}</h2>
             <Rows>{ads.map((ad) => { const file = known.get(ad.tid); const state = stateOf(ad); return <Row key={ad.tid} testId={`result-${ad.tid}`} opens="dialog" onClick={() => setOpen(ad.tid)} lead={file ? <AdThumb creativeId={file.creativeId} mime={file.mime} /> : <Tile kind={THINGS.ad} />} title={ad.title}

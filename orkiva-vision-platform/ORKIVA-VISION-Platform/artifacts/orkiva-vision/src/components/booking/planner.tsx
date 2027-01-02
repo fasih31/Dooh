@@ -1,4 +1,4 @@
-import { useEffect, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { Check, ChevronDown, Loader2, Sparkles } from 'lucide-react';
 import { card, field, h2Class, Problem, quiet } from '@/components/app-ui';
 import { mainButton } from '@/components/rows';
@@ -17,6 +17,9 @@ function planSummary(plan: CampaignPlan, budget: boolean): string {
   return plan.summary;
 }
 
+/** An estimate reads as one: 82,966 becomes 83,000. */
+const roundViews = (n: number) => (n < 100 ? n : Number(n.toPrecision(2)));
+
 const PLANNER_EXAMPLE = 'I have a new mobile game for teens aged 12 to 17 in Saudi Arabia. Budget 20,000 SAR for 2 weeks, starting next Sunday.';
 
 /** What the planner holds. The booking keeps it, so a look at the dates and back doesn't plan again. */
@@ -31,10 +34,21 @@ export function AiPlanner({ state, onState, onUse, onPlanned }: { state: Planner
   const { brief, country, busy, error, result, used } = state;
   const set = (patch: Partial<PlannerState>) => onState((now) => ({ ...now, ...patch }));
 
+  // A pressed plan comes into view by itself: on a phone it lands below the keyboard and the form, where it was easy to miss.
+  const found = useRef<HTMLDivElement>(null);
+  const show = useRef(false);
+  useEffect(() => {
+    if (!result || !show.current) return;
+    show.current = false;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    found.current?.focus({ preventScroll: true });
+    found.current?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+  }, [result]);
+
   const run = async () => {
     if (brief.trim().length < 2) { set({ error: t('What, who for, and your budget.'), used: '' }); return; }
     set({ error: '', used: '', busy: true, asked: true });
-    try { const next = await planCampaign({ brief: brief.trim(), country: country || undefined }); set({ result: next, busy: false }); onPlanned?.(next); }
+    try { const next = await planCampaign({ brief: brief.trim(), country: country || undefined }); show.current = true; set({ result: next, busy: false }); onPlanned?.(next); }
     catch (problem) { set({ result: null, busy: false, error: problem instanceof Error ? problem.message : t('The planner could not run') }); }
   };
 
@@ -59,11 +73,11 @@ export function AiPlanner({ state, onState, onUse, onPlanned }: { state: Planner
         <button type="button" className={result ? `${quiet} max-sm:w-full` : mainButton} onClick={() => void run()} disabled={busy} data-testid="button-plan">
           {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Sparkles size={16} aria-hidden />} {busy ? t('Planning…') : t('Plan it')}
         </button>
-        {!brief && <button type="button" className="inline-flex min-h-[44px] items-center text-[15px] text-muted-foreground hover:text-foreground" onClick={() => set({ brief: t(PLANNER_EXAMPLE) })}>{t('Try the example')}</button>}
+        {!brief && <button type="button" className="inline-flex min-h-[44px] items-center text-[15px] font-medium text-accent hover:underline" onClick={() => set({ brief: t(PLANNER_EXAMPLE) })}>{t('Try the example')}</button>}
       </div>
       <Problem id="plan-problem" text={error} />
     </section>
-    {result && ask && <div className="space-y-4" data-testid="plan-result">
+    {result && ask && <div ref={found} tabIndex={-1} role="region" aria-label={t('Suggested plans')} className="scroll-mt-20 space-y-4 outline-none" data-testid="plan-result">
       {/* One line says what was understood, so the plans come first; a mistake is one tap away from being seen. */}
       <details className="group rounded-xl bg-muted/60 px-4 text-[15px]" data-testid="plan-understood">
         <summary className="flex min-h-[64px] cursor-pointer list-none items-center justify-between gap-3 py-3 [&::-webkit-details-marker]:hidden">
@@ -108,7 +122,7 @@ export function AiPlanner({ state, onState, onUse, onPlanned }: { state: Planner
             </div>
           </div>
           <p className="mt-2 text-muted-foreground" data-testid={`plan-${plan.id}-views`}>
-            {tf('About {n} views', { n: views(q.views) })}{perThousand !== null ? <> · <span className="whitespace-nowrap">{tf('{amount} per 1000 views, all in', { amount: aed(perThousand, q.currency) })}</span></> : null}
+            {tf('About {n} views', { n: views(roundViews(q.views)) })}{perThousand !== null ? <> · <span className="whitespace-nowrap">{tf('{amount} per 1,000 views', { amount: aed(perThousand, q.currency) })}</span></> : null}
           </p>
           {/* The first plan is the suggestion, so only its button is the page's main one. */}
           <button type="button" className={`${index === 0 ? mainButton : `${quiet} max-sm:w-full`} mt-4`} onClick={() => { set({ used: plan.id }); onUse(plan, result); }} aria-pressed={inUse} data-testid={`button-use-${plan.id}`}>

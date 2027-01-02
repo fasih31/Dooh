@@ -54,7 +54,7 @@ export function Section({ title, hint, action, children, testId }: { title: stri
 export function Segmented<T extends string | number>({ name, value, options, onChange, testId, wide }: { name: string; value: T; options: ReadonlyArray<readonly [T, string]>; onChange: (value: T) => void; testId?: string; wide?: boolean }) {
   return <div role="group" aria-label={name} data-testid={testId} className={`inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-muted p-1 ${wide ? 'w-full sm:w-auto' : ''}`}>
     {options.map(([option, text]) => <button key={String(option)} type="button" aria-pressed={option === value} onClick={() => onChange(option)} data-testid={testId ? `${testId}-${option}` : undefined}
-      className={`inline-flex min-h-[44px] items-center justify-center rounded-md px-4 text-[15px] font-medium transition-colors sm:min-h-[36px] pointer-coarse:min-h-[44px] ${wide ? 'flex-1 sm:flex-none' : ''} ${option === value ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/.12)]' : 'text-muted-foreground hover:text-foreground'}`}>{text}</button>)}
+      className={`inline-flex min-h-[44px] items-center justify-center rounded-md px-4 text-[15px] font-medium transition-colors sm:min-h-[36px] pointer-coarse:min-h-[44px] ${wide ? 'flex-1 sm:flex-none' : ''} ${option === value ? 'bg-card text-foreground shadow-[0_1px_2px_rgb(0_0_0/.12)] dark:bg-white/15' : 'text-muted-foreground hover:text-foreground'}`}>{text}</button>)}
   </div>;
 }
 

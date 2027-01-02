@@ -279,8 +279,8 @@
   .hm-kpis b { font-size: 17px; }
   .hm-chart { height: 120px; }
   .hm-cr-grid { grid-template-columns: 1fr; }
-  .hm-cr-stats { grid-template-columns: 1fr 1fr; }
-  .hm-cr-stats > div:last-child { grid-column: 1 / -1; }
+  .hm-cr-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .hm-cr-stats > div { padding: 9px 9px; }
   .gv-gets { grid-template-columns: 1fr; }
   .gv-gets b { font-size: 34px; }
   .pg-site .sx-hero.is-photo { padding: 56px 0 72px; }

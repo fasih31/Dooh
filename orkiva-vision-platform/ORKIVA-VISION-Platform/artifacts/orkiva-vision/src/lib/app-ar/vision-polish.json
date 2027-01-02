@@ -27,5 +27,9 @@
   "Customer needing attention": "عميل بحاجة إلى متابعة",
   "On display {days}": "معروض {days}",
   "Make {name} smaller": "تصغير {name}",
-  "Show {name} larger": "تكبير {name}"
+  "Show {name} larger": "تكبير {name}",
+  "Type below and your ad shows here": "اكتب في الأسفل ليظهر إعلانك هنا",
+  "You're signed out after {idle} minutes without use, and after {longest} at most.": "يتم تسجيل خروجك بعد {idle} دقيقة دون استخدام، وبعد {longest} كحد أقصى.",
+  "Suggested plans": "الخطط المقترحة",
+  "On the screen's own browser, open this address:": "في متصفح الشاشة نفسها، افتح هذا العنوان:"
 }

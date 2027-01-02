@@ -29,6 +29,8 @@ export function SiteClosing({ government = false }: { government?: boolean }) {
       </div>
     </section>
   );
+  // Screen owners are paid, they don't pay, so their page closes with their own words.
+  const owners = basePath(window.location.pathname) === "/solutions/publishers";
   return (
     <section className="sx-section is-tight">
       <div className="sx-wrap">
@@ -36,11 +38,11 @@ export function SiteClosing({ government = false }: { government?: boolean }) {
           <AmbientBackground variant="band" />
           <div>
             <h2>{t("Ready when you are.")}</h2>
-            <p>{t("Look around first. You pay only after your ad is approved.")}</p>
+            <p>{t(owners ? "Look around first. You're paid after each booking." : "Look around first. You pay only after your ad is approved.")}</p>
           </div>
           <div className="sx-actions">
             <JoinLink className="pg-button-light sx-btn" to="/create-account" closed={closedJoin()}>
-              {t("Start advertising")} <ArrowRight size={16} />
+              {t(owners ? "List a screen" : "Start advertising")} <ArrowRight size={16} />
             </JoinLink>
             <Link className="sx-link is-light" href={lh("/contact")}>{t("Talk to us")}</Link>
           </div>

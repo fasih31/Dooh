@@ -6,6 +6,7 @@ import { field, label, Problem, Segmented } from '@/components/app-ui';
 import { Fold } from '@/components/fold';
 import { mainButton } from '@/components/rows';
 import { PinField, type Pin } from '@/components/pin-field';
+import { ConnectSteps } from '@/components/connect-steps';
 import { canGetPlayerKey, PlayerKeyButton } from '@/components/player-key';
 import { PanelTab, PanelTabs, SidePanel, usePanelClose } from '@/components/side-panel';
 import { ScreenCalendarPanel } from '@/pages/market-extras';
@@ -252,11 +253,9 @@ export function ScreenEditor({ row, others, tab: first = 'price', suggested, onS
     <PanelTab id={uid} tab="photos" value={tab}>{seen.includes('photos') && <ScreenPhotos row={row} onSaved={onSaved} />}</PanelTab>
     <PanelTab id={uid} tab="calendar" value={tab}>{seen.includes('calendar') && <ScreenCalendarPanel screenId={row.screenId} canClose={session?.portal === 'publisher'} />}</PanelTab>
     {hasPlayer && <PanelTab id={uid} tab="player" value={tab}>
-      {player && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[15px]">
-        <p className={player === 'online' ? 'font-medium text-emerald-600 dark:text-emerald-400' : 'font-medium text-destructive'}>{player === 'online' ? t('Player connected') : player === 'offline' ? t('Player offline') : t('Player not connected yet')}</p>
-        <LeaveLink href="/screen-health">{t('Open Screen health')}</LeaveLink>
-      </div>}
-      {mayGetKey && <div className={`space-y-3 ${player ? 'border-t border-border pt-4' : ''}`} data-testid={`player-key-box-${row.screenId}`}>
+      {player && <p className={`text-[16px] font-medium ${player === 'online' ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}`}>{player === 'online' ? t('Player connected') : player === 'offline' ? t('Player offline') : t('Player not connected yet')}</p>}
+      {/* Not connected: the way to connect it is right here, not on another page. */}
+      {player && player !== 'online' ? <ConnectSteps screenId={row.screenId} screenName={placeName(row.name, row.nameAr)} wasOn={player === 'offline'} keys={mayGetKey} /> : mayGetKey && <div className={`space-y-3 ${player ? 'border-t border-border pt-4' : ''}`} data-testid={`player-key-box-${row.screenId}`}>
         <p className="text-[15px] leading-6 text-muted-foreground">{t("Lost the screen's player key? Get a new one. The old key stops working at once.")}</p>
         <PlayerKeyButton screenId={row.screenId} screenName={placeName(row.name, row.nameAr)} />
       </div>}

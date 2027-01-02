@@ -76,8 +76,10 @@ export function AdMakerPage() {
     {helper && <button type="button" className="!mt-3 inline-flex min-h-[44px] items-center gap-1.5 text-[15px] font-medium text-muted-foreground hover:text-foreground" onClick={() => open('make')} data-testid="button-ad-maker-make"><ArrowLeft size={18} className="rtl:rotate-180" aria-hidden /> {t('Back to your ad')}</button>}
     {tab === 'make' && <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-8">
       {/* The ad itself comes first, and on a phone stays in view above the words while they are typed. */}
-      <div className="flex justify-center rounded-xl border border-border bg-muted p-3 max-lg:sticky max-lg:top-[calc(60px+env(safe-area-inset-top))] max-lg:z-10 lg:col-start-2 lg:row-start-1 lg:p-6">
+      <div className="relative flex justify-center rounded-xl border border-border bg-muted p-3 max-lg:sticky max-lg:top-[calc(60px+env(safe-area-inset-top))] max-lg:z-10 lg:col-start-2 lg:row-start-1 lg:p-6">
         <canvas ref={canvas} role="img" aria-label={words.length ? tf('Your ad: {words}', { words: words.join(', ') }) : t('Your ad, with no words yet')} className="max-h-[26dvh] max-w-full rounded-md lg:max-h-[420px]" style={{ aspectRatio: `${size.width} / ${size.height}` }} data-testid="ad-preview" />
+        {/* Before anything is typed the preview says what it is, so it isn't just an empty colour. */}
+        {!words.length && !picture && <span className="pointer-events-none absolute inset-0 grid place-items-center px-8 text-center text-[17px] font-medium text-white/80" aria-hidden>{t('Type below and your ad shows here')}</span>}
       </div>
       <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-span-2 lg:row-start-1">
         <label className="block"><span className={label}>{t('Arabic words')}</span><input className={field} dir="rtl" lang="ar" maxLength={80} value={arabic} onChange={(event) => setArabic(event.target.value)} placeholder="تخفيضات الشتاء" data-testid="input-ad-arabic" /></label>
