@@ -49,7 +49,7 @@ export function ApprovalMeter({ country, from, onUseStart }: { country: string |
   const start = from ? fromDubai(from).getTime() : NaN;
   const tooSoon = Number.isFinite(start) && start < Date.parse(times.suggestedStart);
   const measured = times.typicalHours !== null && times.mostHours !== null;
-  return <div className={`space-y-2 rounded-lg p-3 text-[14px] ${tooSoon ? 'bg-amber-500/10' : 'bg-muted/50'}`} data-testid="approval-meter">
+  return <div className={`space-y-2 rounded-lg p-3 text-[15px] ${tooSoon ? 'bg-amber-500/10' : 'bg-muted/50'}`} data-testid="approval-meter">
     <p className="flex items-start gap-2"><Clock3 size={15} className={`mt-[3px] shrink-0 ${times.slowerThanUsual || tooSoon ? 'text-amber-600' : 'text-muted-foreground'}`} aria-hidden />
       <span className="min-w-0" data-testid="approval-meter-times"><span className="font-medium">{tf('Approval time in {country}', { country: t(times.countryName) })}</span><span className="block text-muted-foreground">{measured
         ? `${tf('Most ads are decided within {most}.', { most: withinText(times.mostHours!) })} ${tf('Based on {n} decisions in the last {days} days.', { n: times.decided, days: times.days })}`
@@ -69,7 +69,7 @@ export function ApprovalEta({ country, sentAt }: { country: string | undefined; 
   const waited = (Date.now() - Date.parse(sentAt)) / 3_600_000;
   const usual = times.mostHours;
   const late = usual !== null && waited > usual * 1.25 && waited > 2;
-  return <p className={`text-[13px] ${late ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`} data-testid="approval-eta">
+  return <p className={`text-[14px] ${late ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}`} data-testid="approval-eta">
     {usual !== null
       ? (late ? tf('Waiting {waited}, longer than usual. Most ads in {country} are decided within {most}.', { waited: hoursText(waited), country: t(times.countryName), most: withinText(usual) })
         : tf('Waiting {waited}. Most ads in {country} are decided within {most}.', { waited: hoursText(waited), country: t(times.countryName), most: withinText(usual) }))

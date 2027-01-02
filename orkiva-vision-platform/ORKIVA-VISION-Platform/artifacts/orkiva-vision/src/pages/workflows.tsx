@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Check, Lock, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Bell, Check, Lock, Pencil, Plus, Trash2, Workflow as WorkflowIcon, X } from 'lucide-react';
 import {
   aed, COUNTRIES, createWorkflow, decideSignoff, deleteWorkflow, mySignoffs, setWorkflowOn, updateWorkflow, when, workflowRuns, workflowsView,
   type ActionKind, type ConditionKind, type Country, type Recipient, type SignoffItem, type TriggerId, type Workflow, type WorkflowAction,
@@ -7,8 +7,11 @@ import {
 } from '@/lib/market-client';
 import { card, field, h2Class, label, Loading, Page, primary, Problem, quiet, Section, useLoad } from '@/components/app-ui';
 import { ConfirmStep } from '@/components/confirm-step';
+import { Detail, Details } from '@/components/detail-lines';
 import { Fold } from '@/components/fold';
+import { Empty, mainButton, Row, Rows, Sheet, Tile } from '@/components/rows';
 import { screensCounted } from '@/lib/counted';
+import { THINGS, type Kind } from '@/lib/kinds';
 import { siteLang, t, tf } from '@/lib/site-lang';
 import { reviewerWords, useApprovalAuthority, type ApprovalMode } from '@/lib/approval-authority';
 
@@ -17,6 +20,7 @@ import { reviewerWords, useApprovalAuthority, type ApprovalMode } from '@/lib/ap
  * side. Managers build them; anyone a step names signs it off here. The
  * locked steps (the reviewer's check, payment before an ad plays, permits,
  * the ad check, company checks) are shown as rows nobody can change.
+ * The page opens on what waits for a signature, then the workflows as rows; each opens in a sheet.
  */
 
 // English words, translated with t() where they are shown.
@@ -55,6 +59,9 @@ const OUTCOME_LABEL: Record<RunOutcome, string> = {
 const OUTCOME_TONE: Record<RunOutcome, 'good' | 'bad' | 'wait' | 'plain'> = {
   skipped: 'plain', done: 'good', waiting: 'wait', approved: 'good', declined: 'bad', expired: 'bad', cancelled: 'plain', error: 'bad',
 };
+
+const WORKFLOW: Kind = { icon: WorkflowIcon, color: '#3730a3' };
+const ALERT: Kind = { icon: Bell, color: '#a14a07' };
 
 function Pill({ tone, children }: { tone: 'good' | 'bad' | 'wait' | 'plain'; children: ReactNode }) {
   const color = tone === 'good' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : tone === 'bad' ? 'bg-destructive/10 text-destructive' : tone === 'wait' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-muted text-muted-foreground';
@@ -125,6 +132,7 @@ export function WorkflowsPage() {
   const runs = useLoad(workflowRuns);
   const signoffs = useLoad(mySignoffs);
   const [editing, setEditing] = useState<Workflow | 'new' | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
   const refresh = () => Promise.all([view.refresh(), runs.refresh(), signoffs.refresh()]);
   const data = view.data;
@@ -137,8 +145,9 @@ export function WorkflowsPage() {
   const full = Boolean(data && data.workflows.length >= data.catalogue.limits.workflows);
   const none = data?.workflows.length === 0;
   const added = async (wf: Workflow) => { await refresh(); setEditing(wf); };
-  return <Page testId="workflows" title={t('Workflows')} intro={t('When this happens, check this, then do this.')}
-    actions={data?.canEdit && !editing ? <button type="button" className={none ? quiet : primary} onClick={() => setEditing('new')} disabled={full} data-testid="button-new-workflow"><Plus size={14} aria-hidden /> {t('New workflow')}</button> : undefined}>
+  const opened = openId ? data?.workflows.find((wf) => wf.id === openId) : undefined;
+  return <Page testId="workflows" title={t('Workflows')} intro={none || !data ? t('When this happens, check this, then do this.') : undefined}
+    actions={data?.canEdit && !editing ? <button type="button" className={none ? quiet : primary} onClick={() => setEditing('new')} disabled={full} data-testid="button-new-workflow"><Plus size={16} aria-hidden /> {t('New workflow')}</button> : undefined}>
     <Problem text={view.error} onRetry={view.refresh} />
     {!data ? (view.error ? null : <Loading />) : editing
       ? <Builder view={data} workflow={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); await refresh(); }} />
@@ -147,35 +156,35 @@ export function WorkflowsPage() {
         <Problem text={problem} />
         {/* A company with none yet starts from the ready-made ones; there is no empty list above them. */}
         {none && data.canEdit && <Section title={t('Start from a ready-made workflow')} hint={t('It starts switched off, so you can check it first.')} testId="no-workflows"><Templates view={data} onAdded={added} /></Section>}
-        {none && !data.canEdit && <div className={card} data-testid="no-workflows"><p className="text-[14px] text-muted-foreground">{t('Your company has no workflows yet.')}</p></div>}
+        {none && !data.canEdit && <Empty testId="no-workflows" kind={WORKFLOW} title={t('No workflows yet')} line={t('Managers in your company can add them.')} />}
         {!none && <Section title={t('Your workflows')} testId="workflow-list"
           hint={!data.canEdit ? t('Only managers in your company can create or change workflows.') : full ? tf('You have the most workflows a company can have ({n}). Delete one to add another.', { n: data.catalogue.limits.workflows }) : undefined}>
-          <ul className={`${card} divide-y divide-border !py-1`}>{data.workflows.map((wf) => <li key={wf.id} className="flex items-start gap-3 py-3" data-testid={`row-workflow-${wf.id}`}>
-            <Switch on={wf.enabled} disabled={!data.canEdit} name={tf('Switch {name} on or off', { name: t(wf.name) })} onChange={(on) => void act(() => setWorkflowOn(wf.id, on))} />
-            {/* Words and buttons share one column beside the switch, so on a phone the buttons sit under the words, not under the switch. */}
-            <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-2">
-              <div className="min-w-0 flex-1 basis-[200px]">
-                <h3 className="inline text-[14px] font-semibold">{t(wf.name)}</h3>{!wf.enabled && <span className="ms-2 inline-block whitespace-nowrap align-middle"><Pill tone="plain">{t('Off')}</Pill></span>}
-                <p className="mt-0.5 text-[14px] text-muted-foreground">{sentence(wf, data)}</p>
-              </div>
-              {data.canEdit && <div className="flex flex-wrap gap-2">
-                <button type="button" className={quiet} onClick={() => setEditing(wf)} aria-label={tf('Edit {name}', { name: t(wf.name) })}><Pencil size={14} aria-hidden /></button>
-                <ConfirmStep label={<><Trash2 size={14} aria-hidden /><span className="sr-only">{tf('Delete {name}', { name: t(wf.name) })}</span></>} question={tf('Delete "{name}"? It stops running at once.', { name: t(wf.name) })} yes={t('Delete')} tone="danger" onYes={() => act(() => deleteWorkflow(wf.id))} testId={`delete-workflow-${wf.id}`} />
-              </div>}
-            </div>
-          </li>)}</ul>
+          <Rows label={t('Your workflows')}>{data.workflows.map((wf) => <Row key={wf.id} testId={`row-workflow-${wf.id}`} opens="dialog" onClick={() => { setProblem(''); setOpenId(wf.id); }} lead={<Tile kind={WORKFLOW} />} title={t(wf.name)} line={sentence(wf, data)}
+            end={<Pill tone={wf.enabled ? 'good' : 'plain'}>{wf.enabled ? t('Running') : t('Off')}</Pill>} />)}</Rows>
         </Section>}
         {/* What most visits don't need: more ready-made ones, and the rules nobody can change. */}
-        {(data.locked.length > 0 || (!none && data.canEdit)) && <div className={`${card} divide-y divide-border !py-1`}>
-          {!none && data.canEdit && <Fold title={t('Ready-made workflows')}><Templates view={data} onAdded={added} /></Fold>}
+        {!none && data.canEdit && !full && <Fold title={t('Ready-made workflows')}><Templates view={data} onAdded={added} /></Fold>}
+        {data.locked.length > 0 && <div className={`${card} !py-1`}>
           {data.locked.length > 0 && <Fold testId="workflow-locked" title={<span className="flex items-center gap-2"><Lock size={14} className="shrink-0 text-muted-foreground" aria-hidden /> {tf('Always on ({n})', { n: data.locked.length })}</span>}>
-            <ul className="divide-y divide-border">{data.locked.map((rule) => <li key={rule.id} className="py-3 text-[14px]" data-testid={`locked-${rule.id}`}>
+            <ul className="divide-y divide-border">{data.locked.map((rule) => <li key={rule.id} className="py-3 text-[16px]" data-testid={`locked-${rule.id}`}>
               <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{t(lockedText(rule.id, mode)[0])}</span>{!rule.on && <Pill tone="wait">{t('Switched off by the ORKIVA team')}</Pill>}</div>
-              <p className="mt-0.5 text-muted-foreground">{t(lockedText(rule.id, mode)[1])}</p>
+              <p className="mt-0.5 text-[14px] text-muted-foreground">{t(lockedText(rule.id, mode)[1])}</p>
             </li>)}</ul>
           </Fold>}
         </div>}
         <RunLog runs={runs.data?.runs ?? null} notices={runs.data?.notices ?? []} error={runs.error} onRetry={runs.refresh} />
+        {opened && <Sheet title={t(opened.name)} onClose={() => setOpenId(null)} testId="workflow-sheet">
+          <p className="text-[16px] leading-7">{sentence(opened, data)}</p>
+          {data.canEdit ? <>
+            <div className="flex min-h-[56px] items-center justify-between gap-4 border-y border-border py-2"><span className="text-[16px] font-medium">{opened.enabled ? t('Running') : t('Off')}</span>
+              <Switch on={opened.enabled} name={tf('Switch {name} on or off', { name: t(opened.name) })} onChange={(on) => void act(() => setWorkflowOn(opened.id, on))} /></div>
+            <Problem text={problem} />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={quiet} onClick={() => { setOpenId(null); setEditing(opened); window.scrollTo({ top: 0 }); }} aria-label={tf('Edit {name}', { name: t(opened.name) })}><Pencil size={16} aria-hidden /> {t('Edit')}</button>
+              <ConfirmStep label={<><Trash2 size={16} aria-hidden /> {t('Delete')}</>} question={tf('Delete "{name}"? It stops running at once.', { name: t(opened.name) })} yes={t('Delete')} tone="danger" onYes={() => act(() => deleteWorkflow(opened.id))} testId={`delete-workflow-${opened.id}`} />
+            </div>
+          </> : <p className="text-[15px] text-muted-foreground">{opened.enabled ? t('Running') : t('Off')}</p>}
+        </Sheet>}
       </>}
   </Page>;
 }
@@ -185,24 +194,25 @@ export function WorkflowsPage() {
 function Signoffs({ data, error, onDone }: { data: { mine: SignoffItem[]; others: SignoffItem[] } | null; error: string; onDone: () => Promise<unknown> }) {
   // The row leaves the list once it is decided, so what happened is said here, above the list.
   const [done, setDone] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
   if (error) return <Problem text={error} />;
   if (!data || (!done && data.mine.length === 0 && data.others.length === 0)) return null;
-  return <section className={`${card} space-y-3`} data-testid="signoffs">
-    <h2 className={h2Class}>{t('Waiting for your sign-off')}</h2>
-    {done && <p role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2 text-[14px]" data-testid="signoff-done">{done}</p>}
-    {data.mine.length === 0 && <p className="text-[14px] text-muted-foreground">{t('Nothing is waiting for you.')}</p>}
-    <div className="divide-y divide-border">
-      {data.mine.map((item) => <SignoffRow key={item.id} item={item} onDone={onDone} onSaid={setDone} />)}
-    </div>
-    {data.others.length > 0 && <Fold className="border-t border-border" title={tf('{n} waiting for someone else', { n: data.others.length })}>
-      <div className="divide-y divide-border">{data.others.map((item) => <SignoffRow key={item.id} item={item} onDone={onDone} onSaid={setDone} />)}</div>
-    </Fold>}
-  </section>;
+  const all = [...data.mine, ...data.others];
+  const opened = openId ? all.find((item) => item.id === openId) : undefined;
+  const row = (item: SignoffItem) => <Row key={item.id} testId={`signoff-${item.id}`} opens="dialog" onClick={() => { setDone(''); setOpenId(item.id); }} lead={<Tile kind={THINGS.ad} />} title={item.title}
+    line={[item.side === 'team' ? item.brandName : '', tf('sent by {name}', { name: item.submittedBy }), screensCounted(item.screens)].filter(Boolean).join(' · ')} end={<span className="text-[15px] font-semibold tabular-nums">{aed(item.amount, item.currency)}</span>} />;
+  return <Section title={t('Waiting for your sign-off')} testId="signoffs">
+    {done && <p role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2.5 text-[15px] font-medium text-emerald-800 dark:text-emerald-300" data-testid="signoff-done">{done}</p>}
+    {data.mine.length === 0 ? <p className="text-[16px] text-muted-foreground">{t('Nothing is waiting for you.')}</p> : <Rows label={t('Waiting for your sign-off')}>{data.mine.map(row)}</Rows>}
+    {data.others.length > 0 && <Fold title={tf('{n} waiting for someone else', { n: data.others.length })}><Rows>{data.others.map(row)}</Rows></Fold>}
+    {opened && <SignoffSheet key={opened.id} item={opened} onDone={onDone} onSaid={setDone} onClose={() => setOpenId(null)} />}
+  </Section>;
 }
 
 const REASON_TEXT = { sent_it: 'You sent this ad, so someone else signs it off.', signed_before: 'You signed the step before, so the next step needs someone else.', not_named: 'This step is for someone else in your company.' } as const;
 
-function SignoffRow({ item, onDone, onSaid }: { item: SignoffItem; onDone: () => Promise<unknown>; onSaid: (text: string) => void }) {
+/** One ad waiting for a signature: what it costs and until when, then the decision in reach at the bottom. */
+function SignoffSheet({ item, onDone, onSaid, onClose }: { item: SignoffItem; onDone: () => Promise<unknown>; onSaid: (text: string) => void; onClose: () => void }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -222,25 +232,29 @@ function SignoffRow({ item, onDone, onSaid }: { item: SignoffItem; onDone: () =>
     catch (error) { setProblem(error instanceof Error ? error.message : t('Could not save')); }
     finally { setBusy(false); }
   };
-  return <div className="space-y-2 py-3" data-testid={`signoff-${item.id}`}>
-    <div className="flex flex-wrap items-center gap-2"><b className="text-[14px]">{item.title}</b>{item.side === 'team' && <Pill tone="plain">{item.brandName}</Pill>}<Pill tone="wait">{tf('Step {step} of {count}', { step: item.step, count: item.stepCount })}</Pill></div>
-    <p className="text-[14px] text-muted-foreground">
-      {aed(item.amount, item.currency)} · {screensCounted(item.screens)} · {tf('sent by {name}', { name: item.submittedBy })} · {t(item.workflowName)}
-    </p>
-    <p className="text-[13px] text-muted-foreground">{tf('Screens held until {date}. With no sign-off by then the ad is cancelled and the screens released.', { date: when(item.expiresAt) })}</p>
-    {item.decisions.map((d) => <p key={`${d.step}-${d.at}`} className="text-[13px]"><Check size={13} className="me-1 inline text-emerald-600" aria-hidden />{tf('Step {step} signed off by {name}', { step: d.step, name: d.name })}, {when(d.at)}</p>)}
-    {item.problem === 'no_one' && <p className="text-[13px] text-amber-600 dark:text-amber-400">{t('Nobody in your company can sign this step. Add a colleague or change the workflow.')}</p>}
-    {item.problem === 'check_failed' && <p className="text-[13px] text-amber-600 dark:text-amber-400">{t("The workflow's conditions couldn't be checked, so the ad waits for a sign-off to be safe.")}</p>}
-    {item.canSign ? <div className="space-y-2">
-      <label className="block"><span className={label}>{t('Note for the sender (needed to decline)')}</span>
-        <textarea className={field} rows={2} maxLength={400} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={primary} disabled={busy} onClick={() => void decide('approve')} data-testid={`button-approve-${item.id}`}><Check size={14} /> {t('Approve')}</button>
-        <button type="button" className={quiet} disabled={busy} onClick={() => void decide('decline')} data-testid={`button-decline-${item.id}`}><X size={14} /> {t('Decline')}</button>
-      </div>
-      <Problem text={problem} />
-    </div> : item.reason && <p className="text-[13px] text-muted-foreground">{t(REASON_TEXT[item.reason])}</p>}
-  </div>;
+  const warn = 'rounded-lg bg-amber-500/10 px-3 py-2.5 text-[15px] leading-6 text-amber-800 dark:text-amber-300';
+  return <Sheet title={item.title} onClose={onClose} testId="signoff-sheet" footer={item.canSign && <div className="space-y-2">
+    <Problem text={problem} />
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={`${mainButton} !w-auto flex-1`} disabled={busy} onClick={() => void decide('approve')} data-testid={`button-approve-${item.id}`}><Check size={18} aria-hidden /> {t('Approve')}</button>
+      <button type="button" className={`${quiet} !min-h-[50px] px-6`} disabled={busy} onClick={() => void decide('decline')} data-testid={`button-decline-${item.id}`}>{t('Decline')}</button>
+    </div>
+  </div>}>
+    <Details>
+      {item.side === 'team' && <Detail name={t('Brand')}>{item.brandName}</Detail>}
+      <Detail name={t('Amount')}><b className="font-semibold">{aed(item.amount, item.currency)}</b></Detail>
+      <Detail name={t('Screens')}>{screensCounted(item.screens)}</Detail>
+      <Detail name={t('Sent by')}>{item.submittedBy}</Detail>
+      <Detail name={t('Step')}>{tf('Step {step} of {count}', { step: item.step, count: item.stepCount })}<span className="block text-[15px] text-muted-foreground">{t(item.workflowName)}</span>
+        {item.decisions.map((d) => <span key={`${d.step}-${d.at}`} className="block text-[15px]"><Check size={14} className="me-1 inline text-emerald-600" aria-hidden />{tf('Step {step} signed off by {name}', { step: d.step, name: d.name })}, {when(d.at)}</span>)}</Detail>
+    </Details>
+    <p className="text-[15px] leading-6 text-muted-foreground">{tf('Screens held until {date}. With no sign-off by then the ad is cancelled and the screens released.', { date: when(item.expiresAt) })}</p>
+    {item.problem === 'no_one' && <p className={warn}>{t('Nobody in your company can sign this step. Add a colleague or change the workflow.')}</p>}
+    {item.problem === 'check_failed' && <p className={warn}>{t("The workflow's conditions couldn't be checked, so the ad waits for a sign-off to be safe.")}</p>}
+    {item.canSign ? <label className="block"><span className={label}>{t('Note for the sender (needed to decline)')}</span>
+      <textarea className={field} rows={2} maxLength={400} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+      : item.reason && <p className="text-[16px]">{t(REASON_TEXT[item.reason])}</p>}
+  </Sheet>;
 }
 
 // ------------------------------------------------------------------ templates
@@ -251,13 +265,9 @@ function Templates({ view, onAdded }: { view: WorkflowsView; onAdded: (wf: Workf
   const full = view.workflows.length >= view.catalogue.limits.workflows;
   return <div className="space-y-3" data-testid="workflow-templates">
     <Problem text={problem} />
-    <ul className={`divide-y divide-border ${view.workflows.length === 0 ? `${card} !py-1` : ''}`}>{view.templates.map((template) => <li key={template.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 text-[14px]">
-      <div className="min-w-0 flex-1 basis-[240px]"><h3 className="font-semibold">{t(template.name)}</h3><p className="text-muted-foreground">{t(reviewerWords(template.description))}</p></div>
-      <button type="button" className={quiet} disabled={full || Boolean(busy)} aria-label={tf('Add the workflow {name}', { name: t(template.name) })} data-testid={`button-template-${template.id}`}
-        onClick={() => { setProblem(''); setBusy(template.id); void createWorkflow({ template: template.id }).then(onAdded).catch((e) => setProblem(e instanceof Error ? e.message : t('Could not save'))).finally(() => setBusy('')); }}>
-        <Plus size={14} aria-hidden /> {t('Add')}
-      </button>
-    </li>)}</ul>
+    <Rows label={t('Ready-made workflows')}>{view.templates.map((template) => <Row key={template.id} testId={`button-template-${template.id}`} lead={<Tile kind={WORKFLOW} />} title={t(template.name)} line={t(reviewerWords(template.description))}
+      onClick={full ? undefined : () => { if (busy) return; setProblem(''); setBusy(template.id); void createWorkflow({ template: template.id }).then(onAdded).catch((e) => setProblem(e instanceof Error ? e.message : t('Could not save'))).finally(() => setBusy('')); }}
+      end={!full && <span className="text-[15px] font-semibold text-accent">{busy === template.id ? t('Adding…') : t('Add')}</span>} />)}</Rows>
   </div>;
 }
 
@@ -301,7 +311,7 @@ function RecipientPicker({ value, onChange, view, withEveryone, name }: { value:
 }
 
 function Checks<T extends string>({ options, value, onChange }: { options: Array<{ id: T; label: string }>; value: T[]; onChange: (next: T[]) => void }) {
-  return <div className="flex flex-wrap gap-x-4 gap-y-2">{options.map((o) => <label key={o.id} className="flex min-h-[44px] items-center gap-2 text-[14px] lg:min-h-0">
+  return <div className="flex flex-wrap gap-x-4 gap-y-2">{options.map((o) => <label key={o.id} className="flex min-h-[44px] items-center gap-2 text-[16px] lg:min-h-0">
     <input type="checkbox" className="h-5 w-5 lg:h-4 lg:w-4" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((v) => v !== o.id))} />{o.label}
   </label>)}</div>;
 }
@@ -325,33 +335,33 @@ function ConditionEditor({ condition, onChange, view }: { condition: WorkflowCon
           {view.catalogue.currencies.map((c) => <option key={c} value={c}>{c}</option>)}
         </select></div>;
     case 'country_is': return <Checks options={COUNTRIES.map((c) => ({ id: c.code as Country, label: t(c.name) }))} value={condition.countries as Country[]} onChange={(countries) => onChange({ ...condition, countries })} />;
-    case 'screen_is': return view.ownScreens.length ? <Checks options={view.ownScreens.map((s) => ({ id: s.id, label: s.name }))} value={condition.screens} onChange={(screens) => onChange({ ...condition, screens })} /> : <p className="text-[13px] text-muted-foreground">{t('You have no screens yet.')}</p>;
+    case 'screen_is': return view.ownScreens.length ? <Checks options={view.ownScreens.map((s) => ({ id: s.id, label: s.name }))} value={condition.screens} onChange={(screens) => onChange({ ...condition, screens })} /> : <p className="text-[14px] text-muted-foreground">{t('You have no screens yet.')}</p>;
     case 'area_is': return <AreasInput areas={condition.areas} onChange={(areas) => onChange({ ...condition, areas })} />;
-    case 'brand_trusted': case 'brand_new': return <div className="flex flex-wrap items-center gap-2 text-[14px]">{number(condition.approved, (approved) => onChange({ ...condition, approved }), t('Approved ads'), 100)} {t('approved ads')}</div>;
+    case 'brand_trusted': case 'brand_new': return <div className="flex flex-wrap items-center gap-2 text-[16px]">{number(condition.approved, (approved) => onChange({ ...condition, approved }), t('Approved ads'), 100)} {t('approved ads')}</div>;
     case 'topic_is': return <Checks options={view.topics.map((x) => ({ id: x.id, label: t(x.label) }))} value={condition.topics} onChange={(topics) => onChange({ ...condition, topics })} />;
-    case 'starts_within': case 'ends_within': return <div className="flex flex-wrap items-center gap-2 text-[14px]">{number(condition.days, (days) => onChange({ ...condition, days }), t('Days'), 60)} {t('days')}</div>;
+    case 'starts_within': case 'ends_within': return <div className="flex flex-wrap items-center gap-2 text-[16px]">{number(condition.days, (days) => onChange({ ...condition, days }), t('Days'), 60)} {t('days')}</div>;
     default: return null;
   }
 }
 
 function ActionEditor({ action, onChange, view }: { action: WorkflowAction; onChange: (a: WorkflowAction) => void; view: WorkflowsView }) {
-  if (action.kind === 'auto_approve') return <p className="text-[13px] text-muted-foreground">{t(reviewerWords('Lets the ad past your own screen rules. Rules near schools and kids areas still apply, and the government reviewer still reviews it.'))}</p>;
+  if (action.kind === 'auto_approve') return <p className="text-[14px] text-muted-foreground">{t(reviewerWords('Lets the ad past your own screen rules. Rules near schools and kids areas still apply, and the government reviewer still reviews it.'))}</p>;
   if (action.kind === 'require_approval') return <div className="space-y-2">
-    {action.steps.map((step, index) => <div key={index} className="flex flex-wrap items-center gap-2 text-[14px]">
+    {action.steps.map((step, index) => <div key={index} className="flex flex-wrap items-center gap-2 text-[16px]">
       <span className="w-16 shrink-0 text-muted-foreground">{tf('Step {n}', { n: index + 1 })}</span>
       <RecipientPicker value={step} view={view} withEveryone={false} name={tf('Step {n}', { n: index + 1 })} onChange={(r) => onChange({ ...action, steps: action.steps.map((s, i) => (i === index ? r : s)) })} />
-      {action.steps.length > 1 && <button type="button" className={quiet} aria-label={t('Remove this step')} onClick={() => onChange({ ...action, steps: action.steps.filter((_, i) => i !== index) })}><X size={14} /></button>}
+      {action.steps.length > 1 && <button type="button" className={quiet} aria-label={t('Remove this step')} onClick={() => onChange({ ...action, steps: action.steps.filter((_, i) => i !== index) })}><X size={16} /></button>}
     </div>)}
     {action.steps.length < view.catalogue.limits.steps && <button type="button" className={quiet} onClick={() => onChange({ ...action, steps: [...action.steps, { kind: 'managers' }] })}><Plus size={14} /> {t('Add a second step')}</button>}
-    <p className="text-[13px] text-muted-foreground">{tf('Steps go in order, to different people. The screens are held for up to {hours} hours while it waits.', { hours: view.catalogue.signoffHours })}</p>
+    <p className="text-[14px] text-muted-foreground">{tf('Steps go in order, to different people. The screens are held for up to {hours} hours while it waits.', { hours: view.catalogue.signoffHours })}</p>
   </div>;
   return <div className="space-y-2">
     {action.to.map((to, index) => <div key={index} className="flex flex-wrap items-center gap-2">
       <RecipientPicker value={to} view={view} withEveryone name={t('Who to tell')} onChange={(r) => onChange({ ...action, to: action.to.map((x, i) => (i === index ? r : x)) })} />
-      {action.to.length > 1 && <button type="button" className={quiet} aria-label={t('Remove')} onClick={() => onChange({ ...action, to: action.to.filter((_, i) => i !== index) })}><X size={14} /></button>}
+      {action.to.length > 1 && <button type="button" className={quiet} aria-label={t('Remove')} onClick={() => onChange({ ...action, to: action.to.filter((_, i) => i !== index) })}><X size={16} /></button>}
     </div>)}
     {action.to.length < view.catalogue.limits.recipients && <button type="button" className={quiet} onClick={() => onChange({ ...action, to: [...action.to, { kind: 'everyone' }] })}><Plus size={14} /> {t('Add someone')}</button>}
-    <label className="flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5" checked={action.email} onChange={(e) => onChange({ ...action, email: e.target.checked })} /> {t('Send an email too')}</label>
+    <label className="flex min-h-[44px] items-center gap-2 text-[16px]"><input type="checkbox" className="h-5 w-5" checked={action.email} onChange={(e) => onChange({ ...action, email: e.target.checked })} /> {t('Send an email too')}</label>
   </div>;
 }
 
@@ -393,17 +403,17 @@ function Builder({ view, workflow, onClose, onSaved }: { view: WorkflowsView; wo
       <input id="workflow-name" className={field} maxLength={view.catalogue.limits.nameLength} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder={t('For example: Managers sign off on big bookings')} data-testid="input-workflow-name" />
     </div>
     <div className={block}>
-      <h3 className="text-[14px] font-semibold">{t('When')}</h3>
+      <h3 className="text-[16px] font-semibold">{t('When')}</h3>
       <select className={field} value={draft.trigger} onChange={(e) => setTrigger(e.target.value as TriggerId)} aria-label={t('When')} data-testid="select-trigger">
         {triggers.map((x) => <option key={x.id} value={x.id}>{t(reviewerWords(TRIGGER_LABEL[x.id]))}</option>)}
       </select>
     </div>
     <div className={block}>
-      <h3 className="text-[14px] font-semibold">{t('If')}</h3>
-      {draft.conditions.length === 0 && <p className="text-[13px] text-muted-foreground">{t('No conditions: it runs every time.')}</p>}
+      <h3 className="text-[16px] font-semibold">{t('If')}</h3>
+      {draft.conditions.length === 0 && <p className="text-[14px] text-muted-foreground">{t('No conditions: it runs every time.')}</p>}
       {draft.conditions.map((condition, index) => <div key={condition.kind} className="space-y-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
-        <div className="flex items-center justify-between gap-2"><span className="text-[14px] font-medium">{t(CONDITION_LABEL[condition.kind])}</span>
-          <button type="button" className={quiet} aria-label={t('Remove this condition')} onClick={() => setDraft({ ...draft, conditions: draft.conditions.filter((_, i) => i !== index) })}><X size={14} /></button></div>
+        <div className="flex items-center justify-between gap-2"><span className="text-[16px] font-medium">{t(CONDITION_LABEL[condition.kind])}</span>
+          <button type="button" className={quiet} aria-label={t('Remove this condition')} onClick={() => setDraft({ ...draft, conditions: draft.conditions.filter((_, i) => i !== index) })}><X size={16} /></button></div>
         <ConditionEditor condition={condition} view={view} onChange={(next) => setDraft({ ...draft, conditions: draft.conditions.map((c, i) => (i === index ? next : c)) })} />
       </div>)}
       {freeConditions.length > 0 && draft.conditions.length < view.catalogue.limits.conditions && <select className={`${field} sm:w-auto`} value="" aria-label={t('Add a condition')} data-testid="select-add-condition"
@@ -413,10 +423,10 @@ function Builder({ view, workflow, onClose, onSaved }: { view: WorkflowsView; wo
       </select>}
     </div>
     <div className={block}>
-      <h3 className="text-[14px] font-semibold">{t('Then')}</h3>
+      <h3 className="text-[16px] font-semibold">{t('Then')}</h3>
       {draft.actions.map((action, index) => <div key={action.kind} className="space-y-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
-        <div className="flex items-center justify-between gap-2"><span className="text-[14px] font-medium">{t(ACTION_LABEL[action.kind])}</span>
-          {draft.actions.length > 1 && <button type="button" className={quiet} aria-label={t('Remove this step')} onClick={() => setDraft({ ...draft, actions: draft.actions.filter((_, i) => i !== index) })}><X size={14} /></button>}</div>
+        <div className="flex items-center justify-between gap-2"><span className="text-[16px] font-medium">{t(ACTION_LABEL[action.kind])}</span>
+          {draft.actions.length > 1 && <button type="button" className={quiet} aria-label={t('Remove this step')} onClick={() => setDraft({ ...draft, actions: draft.actions.filter((_, i) => i !== index) })}><X size={16} /></button>}</div>
         <ActionEditor action={action} view={view} onChange={(next) => setDraft({ ...draft, actions: draft.actions.map((a, i) => (i === index ? next : a)) })} />
       </div>)}
       {freeActions.length > 0 && draft.actions.length < view.catalogue.limits.actions && <select className={`${field} sm:w-auto`} value="" aria-label={t('Add a step')}
@@ -425,17 +435,17 @@ function Builder({ view, workflow, onClose, onSaved }: { view: WorkflowsView; wo
         {freeActions.map((k) => <option key={k} value={k}>{t(ACTION_LABEL[k])}</option>)}
       </select>}
     </div>
-    <div className="rounded-lg bg-muted/50 p-4 text-[14px]" aria-live="polite" data-testid="workflow-preview">
+    <div className="rounded-lg bg-muted/50 p-4 text-[16px]" aria-live="polite" data-testid="workflow-preview">
       <p>{sentence(draft, view)}</p>
-      {draft.actions.some((a) => a.kind === 'require_approval') && <p className="mt-1 text-[13px] text-muted-foreground">{view.space === 'team'
+      {draft.actions.some((a) => a.kind === 'require_approval') && <p className="mt-1 text-[14px] text-muted-foreground">{view.space === 'team'
         ? t(reviewerWords('The ad waits for your team before the government reviewer sees it. Payment still comes before it plays.'))
         : t(reviewerWords("The ad waits for your team's sign-off before the government reviewer or screen owners see it."))}</p>}
     </div>
-    <label className="flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5" checked={draft.enabled === true} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} /> {t('Switch it on')}</label>
+    <label className="flex min-h-[44px] items-center gap-2 text-[16px]"><input type="checkbox" className="h-5 w-5" checked={draft.enabled === true} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} /> {t('Switch it on')}</label>
     <Problem text={problem} />
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={primary} disabled={busy} onClick={() => void save()} data-testid="button-save-workflow"><Check size={14} /> {busy ? t('Saving…') : t('Save')}</button>
-      <button type="button" className={quiet} onClick={onClose}>{t('Cancel')}</button>
+      <button type="button" className={mainButton} disabled={busy} onClick={() => void save()} data-testid="button-save-workflow">{busy ? t('Saving…') : t('Save')}</button>
+      <button type="button" className={`${quiet} w-full sm:w-auto`} onClick={onClose}>{t('Cancel')}</button>
     </div>
   </section>;
 }
@@ -461,28 +471,27 @@ function runActionsText(run: WorkflowRun) {
 /** What ran, newest first. Nothing has run yet, nothing shows. */
 function RunLog({ runs, notices, error, onRetry }: { runs: WorkflowRun[] | null; notices: WorkflowRun[]; error: string; onRetry: () => unknown }) {
   const [all, setAll] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
   const shown = (runs ?? []).slice(0, all ? 500 : 10);
+  const opened = openId ? [...(runs ?? []), ...notices].find((run) => run.id === openId) : undefined;
+  const toneWord = { good: 'text-emerald-700 dark:text-emerald-400', bad: 'text-destructive', wait: 'text-amber-700 dark:text-amber-400', plain: 'text-muted-foreground' } as const;
   return <>
     {notices.length > 0 && <Section title={t('Alerts for you')} testId="workflow-notices">
-      <ul className={`${card} divide-y divide-border !py-1`}>{notices.slice(0, 10).map((run) => <li key={run.id} className="py-3 text-[14px]">
-        <b className="font-semibold">{run.item.title}</b>{run.item.brand ? ` · ${run.item.brand}` : ''} · {t(reviewerWords(TRIGGER_LABEL[run.trigger]))}
-        <span className="block text-[13px] text-muted-foreground">{t(run.workflowName)} · {when(run.at)}</span>
-      </li>)}</ul>
+      <Rows label={t('Alerts for you')}>{notices.slice(0, 10).map((run) => <Row key={run.id} lead={<Tile kind={ALERT} />} title={run.item.title} line={[run.item.brand, t(reviewerWords(TRIGGER_LABEL[run.trigger])), when(run.at)].filter(Boolean).join(' · ')} />)}</Rows>
     </Section>}
     <Problem text={error} onRetry={onRetry} />
     {runs && runs.length > 0 && <Section title={t('Run log')} testId="workflow-runs">
-        <ul className={`${card} divide-y divide-border !py-1`}>{shown.map((run) => <li key={run.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-3 text-[14px]">
-          <div className="min-w-0 flex-1 basis-[220px]">
-            <b>{run.item.title}</b>{run.item.brand ? <span className="text-muted-foreground"> · {run.item.brand}</span> : null}
-            <span className="block text-[13px] text-muted-foreground">{t(run.workflowName)} · {t(reviewerWords(TRIGGER_LABEL[run.trigger]))} · {when(run.at)}</span>
-            {run.conditions.length > 0 && <span className="block text-[13px] text-muted-foreground">{tf('{matched} of {total} conditions met', { matched: run.conditions.filter((c) => c.matched).length, total: run.conditions.length })}</span>}
-            {run.actions.length > 0 && <span className="block text-[13px]">{runActionsText(run)}</span>}
-            {run.signedOff?.map((s) => <span key={s.at} className="block text-[13px]">{s.decision === 'approve' ? tf('Signed off by {name}', { name: s.name }) : tf('Declined by {name}', { name: s.name })}, {when(s.at)}{s.note ? `: ${s.note}` : ''}</span>)}
-            {run.error && <span className="block text-[13px] text-destructive">{t(REASON_WORDS[run.error] ?? 'Something failed')}</span>}
-          </div>
-          <Pill tone={OUTCOME_TONE[run.outcome]}>{t(OUTCOME_LABEL[run.outcome])}</Pill>
-        </li>)}</ul>
-        {runs.length > shown.length && <button type="button" className={quiet} onClick={() => setAll(true)}>{tf('Show all {n}', { n: runs.length })}</button>}
+      <Rows label={t('Run log')}>{shown.map((run) => <Row key={run.id} opens="dialog" onClick={() => setOpenId(run.id)} lead={<Tile kind={WORKFLOW} />} title={run.item.title} line={`${t(run.workflowName)} · ${when(run.at)}`} end={<span className={`font-medium ${toneWord[OUTCOME_TONE[run.outcome]]}`}>{t(OUTCOME_LABEL[run.outcome])}</span>} />)}</Rows>
+      {runs.length > shown.length && <button type="button" className={`${quiet} w-full sm:w-auto`} onClick={() => setAll(true)}>{tf('Show all {n}', { n: runs.length })}</button>}
     </Section>}
+    {opened && <Sheet title={opened.item.title} onClose={() => setOpenId(null)} testId="run-sheet"><Details>
+      <Detail name={t('Result')}><Pill tone={OUTCOME_TONE[opened.outcome]}>{t(OUTCOME_LABEL[opened.outcome])}</Pill>{opened.error && <span className="mt-1 block text-destructive">{t(REASON_WORDS[opened.error] ?? 'Something failed')}</span>}</Detail>
+      {opened.item.brand && <Detail name={t('Brand')}>{opened.item.brand}</Detail>}
+      <Detail name={t('Workflow')}>{t(opened.workflowName)}</Detail>
+      <Detail name={t('When')}>{t(reviewerWords(TRIGGER_LABEL[opened.trigger]))}<span className="block text-[15px] text-muted-foreground">{when(opened.at)}</span></Detail>
+      {opened.conditions.length > 0 && <Detail name={t('If')}>{tf('{matched} of {total} conditions met', { matched: opened.conditions.filter((c) => c.matched).length, total: opened.conditions.length })}</Detail>}
+      {(opened.actions.length > 0 || (opened.signedOff?.length ?? 0) > 0) && <Detail name={t('Then')}>{opened.actions.length > 0 && <span className="block">{runActionsText(opened)}</span>}
+        {opened.signedOff?.map((s) => <span key={s.at} className="block">{s.decision === 'approve' ? tf('Signed off by {name}', { name: s.name }) : tf('Declined by {name}', { name: s.name })}, {when(s.at)}{s.note ? `: ${s.note}` : ''}</span>)}</Detail>}
+    </Details></Sheet>}
   </>;
 }
