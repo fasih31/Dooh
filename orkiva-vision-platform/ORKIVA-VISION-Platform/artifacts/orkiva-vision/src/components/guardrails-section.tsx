@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Bot, Loader2, Lock, ShieldCheck } from 'lucide-react';
-import { card, field as baseField, h2Class, Loading, primary, Problem, quiet, Section } from '@/components/app-ui';
+import { Ban, Bot, EyeOff, Gauge, Keyboard, Loader2, Lock, MessageSquareWarning, ShieldCheck, TextSearch } from 'lucide-react';
+import { field as baseField, h2Class, Loading, Problem, quiet, Section } from '@/components/app-ui';
 import { Fold } from '@/components/fold';
-import { Row, Rows, Sheet, Tile } from '@/components/rows';
+import { Empty, MainAction, mainButton, Row, Rows, Sheet, Tile } from '@/components/rows';
+import type { Kind as Picture } from '@/lib/kinds';
 import { siteLang, t, tf } from '@/lib/site-lang';
 import { formatDateTime } from '@/lib/date-text';
 import {
@@ -158,7 +159,7 @@ function lockedAbove(view: LayerView, path: string): boolean {
 const whoSet = (view: LayerView, path: string) => t(WHO[view.parentSources[path] ?? 'orkiva']);
 
 function LockNote({ view, path }: { view: LayerView; path: string }) {
-  return <span className="inline-flex items-center gap-1 text-[13px] text-muted-foreground" data-testid={`guardrail-locked-${path}`}>
+  return <span className="inline-flex items-center gap-1 text-[14px] text-muted-foreground" data-testid={`guardrail-locked-${path}`}>
     <Lock size={12} aria-hidden="true" /> {whoSet(view, path)}
   </span>;
 }
@@ -210,7 +211,7 @@ function LimitRow({ view, draft, def, onChange }: { view: LayerView; draft: Laye
     <div className="min-w-0">
       <div className="text-[16px]">{t(def.label)}</div>
       <div className="text-[14px] text-muted-foreground">{tf('At most {n}.', { n: parent.toLocaleString('en-US') })} {whoSet(view, def.path)}</div>
-      {tooHigh && <div className="text-[13px] text-destructive" role="alert">{tf('Use {n} or less.', { n: parent })}</div>}
+      {tooHigh && <div className="text-[14px] text-destructive" role="alert">{tf('Use {n} or less.', { n: parent })}</div>}
     </div>
     <input type="number" min={0} max={parent} inputMode="numeric" className={`${field} w-[140px]`} aria-label={t(def.label)} data-testid={`guardrail-limit-${def.path}`}
       value={own ?? ''} placeholder={String(parent)}
@@ -222,36 +223,21 @@ function ListRow({ view, draft, path, label, help, onChange }: { view: LayerView
   const above = view.parent[path];
   const own = draft[path] ?? [];
   const [text, setText] = useState(own.join('\n'));
-  useEffect(() => { setText((draft[path] ?? []).join('\n')); }, [draft, path]);
+  const items = (from: string) => [...new Set(from.split('\n').map((line) => line.trim().toLowerCase()).filter((line) => line.length >= 2))];
+  // What is typed counts at once, so closing the sheet never loses it. It is rewritten only when the list changed elsewhere (undo, or saved).
+  useEffect(() => { const kept = (draft[path] ?? []).join('\n'); setText((now) => (items(now).join('\n') === kept ? now : kept)); }, [draft, path]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="py-2.5">
     <label className="block text-[16px] font-medium" htmlFor={`guardrail-list-${path}`}>{t(label)}</label>
     <p className="mt-0.5 text-[14px] leading-5 text-muted-foreground">{t(help)}</p>
-    {above.length > 0 && <p className="mt-1 text-[13px] text-muted-foreground"><Lock size={11} className="me-1 inline" aria-hidden="true" />{t('Already blocked above:')} {above.join(', ')}</p>}
+    {above.length > 0 && <p className="mt-1 text-[14px] text-muted-foreground"><Lock size={12} className="me-1 inline" aria-hidden="true" />{t('Already blocked above:')} {above.join(', ')}</p>}
     <textarea id={`guardrail-list-${path}`} rows={3} className={`${field} mt-2`} value={text} data-testid={`guardrail-list-${path}`}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={() => { const items = [...new Set(text.split('\n').map((line) => line.trim().toLowerCase()).filter((line) => line.length >= 2))]; onChange(write(draft, path, items.length ? items : undefined)); }} />
+      onChange={(event) => { const next = event.target.value; setText(next); const list = items(next); onChange(write(draft, path, list.length ? list : undefined)); }}
+      onBlur={() => setText(items(text).join('\n'))} />
   </div>;
 }
 
-function Group({ title, children }: { title: string; children: ReactNode[] | ReactNode }) {
-  // Every setting of the group may be fixed above: then it has nothing to offer here.
-  if (Array.isArray(children) && !children.some(Boolean)) return null;
-  return <section className="border-t border-border pt-4">
-    <h4 className="text-[16px] font-semibold">{t(title)}</h4>
-    <div className="divide-y divide-border">{children}</div>
-  </section>;
-}
-
-/** The rules nobody here can change, as one closed line with their number. Inside, one line each with who set it. */
-function AlwaysOn({ view, defs }: { view: LayerView; defs: FieldDef[] }) {
-  if (!defs.length) return null;
-  return <Fold className="border-t border-border" testId="guardrails-always-on" title={<span className="flex items-center gap-2"><Lock size={14} className="shrink-0 text-muted-foreground" aria-hidden /> {tf('Always on ({n})', { n: defs.length })}</span>}>
-    <ul className="divide-y divide-border">{defs.map((def) => <li key={def.path} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5 text-[16px]" data-testid={`guardrail-locked-${def.path}`}>
-      <span>{t(def.label)}{kindOf(view, def.path) === 'permit' && <span className="text-muted-foreground"> ({t('off for everyone')})</span>}</span>
-      <span className="text-[14px] text-muted-foreground">{whoSet(view, def.path)}</span>
-    </li>)}</ul>
-  </Fold>;
-}
+/** The parts of the rules, each one row that says how it is set now and opens in a sheet. */
+type Part = { id: string; title: string; kind: Picture; line: string; body: ReactNode };
 
 function LayerEditor({ layer }: { layer: EditableLayer }) {
   const [view, setView] = useState<LayerView | null>(null);
@@ -260,6 +246,7 @@ function LayerEditor({ layer }: { layer: EditableLayer }) {
   const [loosened, setLoosened] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
   const load = useCallback(async () => {
     try { const next = await getGuardrails(layer); setView(next); setDraft(next.values); setError(''); }
     catch (problem) { setError(problem instanceof Error ? problem.message : t('Could not load')); }
@@ -289,33 +276,44 @@ function LayerEditor({ layer }: { layer: EditableLayer }) {
   const personal = view.fields.pii.map((type) => ({ path: `pii.${type}`, label: PII_LABEL[type] ?? type }));
   const open = (def: FieldDef) => !lockedAbove(view, def.path);
   const fixed = [...SWITCHES, ...CHECKS, ...topics, ...personal].filter((def) => !open(def));
-  return <div className="space-y-4" data-testid={`guardrails-${layer}`}>
-    <div>
-      <h3 className="text-[14px] font-semibold">{layer === 'product' ? t('ORKIVA Vision settings') : tf('Settings for {name}', { name: view.organizationName ?? t('your organisation') })}</h3>
-      <p className="mt-0.5 text-[14px] text-muted-foreground">{layer === 'product' ? t('For everyone on ORKIVA Vision. Companies and people can only make them stricter.') : t('For everyone in your company. You can only make them stricter.')}</p>
-      {view.updatedBy && view.updatedAt && <p className="mt-0.5 text-[13px] text-muted-foreground">{tf('Last changed by {name}, {when}', { name: view.updatedBy.name, when: formatDateTime(siteLang(), view.updatedAt, { dateStyle: 'medium', timeStyle: 'short' }) })}</p>}
-    </div>
-    <Group title="AI use">{SWITCHES.filter(open).map((def) => <BooleanRow key={def.path} def={def} {...rowProps} />)}</Group>
-    <Group title="What people type">{CHECKS.filter(open).map((def) => <LevelRow key={def.path} def={def} {...rowProps} />)}</Group>
-    <Group title="Topics">{topics.filter(open).map((def) => <LevelRow key={def.path} def={def} {...rowProps} />)}</Group>
-    <Group title="Personal details removed before the AI sees them">{personal.filter(open).map((def) => <BooleanRow key={def.path} def={def} {...rowProps} />)}</Group>
-    <Group title="Limits">{LIMITS.map((def) => <LimitRow key={def.path} def={def} {...rowProps} />)}</Group>
-    <Group title="Your own blocked topics and words">
+  const openIn = (defs: FieldDef[]) => defs.filter(open);
+  const onOf = (defs: FieldDef[]) => tf('On: {n} of {total}', { n: defs.filter((def) => shown(view, draft, def.path) === true).length, total: defs.length });
+  const blockedOf = (defs: FieldDef[]) => tf('Blocked: {n} of {total}', { n: defs.filter((def) => shown(view, draft, def.path) === 'block').length, total: defs.length });
+  const rows = (items: ReactNode) => <div className="divide-y divide-border">{items}</div>;
+  const parts: Part[] = [
+    ...(openIn(SWITCHES).length ? [{ id: 'use', title: t('AI use'), kind: { icon: Bot, color: '#6941d9' }, line: onOf(openIn(SWITCHES)), body: rows(openIn(SWITCHES).map((def) => <BooleanRow key={def.path} def={def} {...rowProps} />)) }] : []),
+    ...(openIn(CHECKS).length ? [{ id: 'checks', title: t('What people type'), kind: { icon: Keyboard, color: '#1d4ed8' }, line: blockedOf(openIn(CHECKS)), body: rows(openIn(CHECKS).map((def) => <LevelRow key={def.path} def={def} {...rowProps} />)) }] : []),
+    ...(openIn(topics).length ? [{ id: 'topics', title: t('Topics'), kind: { icon: MessageSquareWarning, color: '#a14a07' }, line: blockedOf(openIn(topics)), body: rows(openIn(topics).map((def) => <LevelRow key={def.path} def={def} {...rowProps} />)) }] : []),
+    ...(openIn(personal).length ? [{ id: 'personal', title: t('Personal details'), kind: { icon: EyeOff, color: '#0f766e' }, line: `${t('Removed before the AI sees them')} · ${onOf(openIn(personal))}`, body: rows(openIn(personal).map((def) => <BooleanRow key={def.path} def={def} {...rowProps} />)) }] : []),
+    { id: 'limits', title: t('Limits'), kind: { icon: Gauge, color: '#15803d' }, line: tf('{n} AI requests a day for each person', { n: Number(shown(view, draft, 'perDay')).toLocaleString('en-US') }), body: rows(LIMITS.map((def) => <LimitRow key={def.path} def={def} {...rowProps} />)) },
+    { id: 'words', title: t('Your own blocked words'), kind: { icon: Ban, color: '#b91c1c' }, line: `${tf('Topics: {n}', { n: draft.blockedTopics?.length ?? 0 })} · ${tf('Words: {n}', { n: draft.blockedTerms?.length ?? 0 })}`, body: rows(<>
       <ListRow {...rowProps} path="blockedTopics" label="Blocked topics" help="One per line, such as a competitor's name. A request that mentions one is blocked." />
       <ListRow {...rowProps} path="blockedTerms" label="Blocked words" help="One per line. A request or answer with one of these words is blocked." />
-    </Group>
-    <AlwaysOn view={view} defs={fixed} />
-    {error && <div role="alert" className="rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[14px] text-destructive" data-testid={`guardrails-${layer}-error`}>
+    </>) },
+    // The rules nobody here can change, one line each with who set it.
+    ...(fixed.length ? [{ id: 'fixed', title: t('Always on'), kind: { icon: Lock, color: '#475569' }, line: tf('{n} rules nobody here can change', { n: fixed.length }), body: <ul className="divide-y divide-border" data-testid="guardrails-always-on">{fixed.map((def) => <li key={def.path} className="py-2.5" data-testid={`guardrail-locked-${def.path}`}>
+      <span className="block text-[16px]">{t(def.label)}{kindOf(view, def.path) === 'permit' && <span className="text-muted-foreground"> ({t('off for everyone')})</span>}</span>
+      <span className="block text-[14px] text-muted-foreground">{whoSet(view, def.path)}</span>
+    </li>)}</ul> }] : []),
+  ];
+  const opened = parts.find((part) => part.id === openId);
+  const changed = JSON.stringify(draft) !== JSON.stringify(view.values);
+  return <div className="space-y-4" data-testid={`guardrails-${layer}`}>
+    <p className="text-[15px] leading-6 text-muted-foreground">{layer === 'product' ? t('For everyone on ORKIVA Vision. Companies and people can only make them stricter.') : t('For everyone in your company. You can only make them stricter.')}</p>
+    <Rows label={layer === 'product' ? t('ORKIVA Vision settings') : tf('Settings for {name}', { name: view.organizationName ?? t('your organisation') })}>{parts.map((part) => <Row key={part.id} testId={`guardrail-part-${part.id}`} opens="dialog" onClick={() => setOpenId(part.id)} lead={<Tile kind={part.kind} />} title={part.title} line={part.line} />)}</Rows>
+    {view.updatedBy && view.updatedAt && <p className="text-[14px] text-muted-foreground">{tf('Last changed by {name}, {when}', { name: view.updatedBy.name, when: formatDateTime(siteLang(), view.updatedAt, { dateStyle: 'medium', timeStyle: 'short' }) })}</p>}
+    {error && <div role="alert" className="rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[15px] text-destructive" data-testid={`guardrails-${layer}-error`}>
       <div>{error}</div>
-      {loosened.length > 0 && <ul className="mt-1 list-disc ps-5 text-[13px]">{loosened.map((path) => <li key={path}>{labelOf(path)}</li>)}</ul>}
+      {loosened.length > 0 && <ul className="mt-1 list-disc ps-5 text-[14px]">{loosened.map((path) => <li key={path}>{labelOf(path)}</li>)}</ul>}
     </div>}
-    <div className="flex flex-wrap items-center gap-3">
-      <button type="button" className={primary} disabled={saving || invalid} onClick={() => void save()} data-testid={`guardrails-${layer}-save`}>
-        {saving ? <><Loader2 size={14} className="animate-spin" aria-hidden="true" /> {t('Saving…')}</> : t('Save safety settings')}
-      </button>
-      <button type="button" className={quiet} disabled={saving} onClick={() => { setDraft(view.values); setError(''); setLoosened([]); }}>{t('Undo changes')}</button>
-      {saved && <span className="text-[13px] font-medium text-emerald-700 dark:text-emerald-300" role="status">{t('Saved')}</span>}
-    </div>
+    {saved && <p className="rounded-lg bg-emerald-500/10 px-3 py-2.5 text-[15px] font-medium text-emerald-700 dark:text-emerald-300" role="status">{t('Saved')}</p>}
+    {changed && <>
+      <p className="text-[15px] text-muted-foreground">{invalid ? t('A limit is higher than allowed. Open Limits and lower it.') : t('Your changes are not saved yet.')} <button type="button" className="inline-flex min-h-[44px] items-center px-1 font-semibold text-accent" disabled={saving} onClick={() => { setDraft(view.values); setError(''); setLoosened([]); }}>{t('Undo changes')}</button></p>
+      <MainAction><button type="button" className={mainButton} disabled={saving || invalid} onClick={() => void save()} data-testid={`guardrails-${layer}-save`}>
+        {saving ? <><Loader2 size={18} className="animate-spin" aria-hidden="true" /> {t('Saving…')}</> : t('Save safety settings')}
+      </button></MainAction>
+    </>}
+    {opened && <Sheet title={opened.title} onClose={() => setOpenId(null)} testId={`guardrail-sheet-${opened.id}`} footer={opened.id === 'fixed' ? undefined : <button type="button" className={`${quiet} w-full`} onClick={() => setOpenId(null)}>{t('Done')}</button>}>{opened.body}</Sheet>}
   </div>;
 }
 
@@ -331,6 +329,7 @@ function kindOfEntry(entry: BlockedRequest): string {
 
 export function BlockedRequests({ testId = 'guardrails-blocked' }: { testId?: string }) {
   const [entries, setEntries] = useState<BlockedRequest[] | null>(null);
+  const [shownCount, setShownCount] = useState(20);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
     try { setEntries((await getBlockedRequests()).entries); setError(''); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Could not load')); }
@@ -339,23 +338,11 @@ export function BlockedRequests({ testId = 'guardrails-blocked' }: { testId?: st
   const lang = siteLang();
   return <div className="space-y-3" data-testid={testId}>
     <p className="text-[15px] text-muted-foreground">{t('What kind of thing was found, never what was written.')}</p>
-    {error ? <Problem text={error} onRetry={load} /> : !entries ? <Loading /> : !entries.length ? <p className="text-[15px] text-muted-foreground">{t('Nothing blocked yet.')}</p> :
-      <div className="overflow-x-auto">
-        <table className="stack-table w-full min-w-[520px] text-start text-[15px]">
-          <thead><tr className="border-b border-border text-muted-foreground">
-            <th scope="col" className="py-2 pe-3 text-start font-medium">{t('Time')}</th>
-            <th scope="col" className="py-2 pe-3 text-start font-medium">{t('Feature')}</th>
-            <th scope="col" className="py-2 pe-3 text-start font-medium">{t('What kind of thing')}</th>
-            <th scope="col" className="py-2 text-start font-medium">{t('Action')}</th>
-          </tr></thead>
-          <tbody className="divide-y divide-border">{entries.map((entry) => <tr key={entry.id} data-testid={`guardrails-blocked-${entry.id}`}>
-            <td className="py-2 pe-3 font-medium tabular-nums md:whitespace-nowrap md:font-normal">{formatDateTime(lang, entry.at, { dateStyle: 'medium', timeStyle: 'short' })}</td>
-            <td data-label={t('Feature')} className="py-2 pe-3">{entry.feature ? t(FEATURE_LABEL[entry.feature] ?? 'AI feature') : t('AI feature')}{entry.direction === 'output' ? ` · ${t("AI's answer")}` : ''}</td>
-            <td data-label={t('What kind of thing')} className="py-2 pe-3">{kindOfEntry(entry)}</td>
-            <td data-label={t('Action')} className="py-2"><span className={`inline-flex rounded-full border px-2 py-0.5 text-[13px] font-medium ${entry.action === 'block' ? 'border-destructive/30 bg-destructive/10 text-destructive' : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>{entry.action === 'block' ? t('Blocked') : t('Recorded')}</span></td>
-          </tr>)}</tbody>
-        </table>
-      </div>}
+    {error ? <Problem text={error} onRetry={load} /> : !entries ? <Loading /> : !entries.length ? <Empty kind={{ icon: ShieldCheck, color: '#15803d' }} title={t('Nothing blocked yet.')} /> :
+      <Rows label={t('Blocked requests')}>{entries.slice(0, shownCount).map((entry) => <Row key={entry.id} testId={`guardrails-blocked-${entry.id}`} title={kindOfEntry(entry)}
+        line={`${entry.feature ? t(FEATURE_LABEL[entry.feature] ?? 'AI feature') : t('AI feature')}${entry.direction === 'output' ? ` · ${t("AI's answer")}` : ''} · ${formatDateTime(lang, entry.at, { dateStyle: 'medium', timeStyle: 'short' })}`}
+        end={<span className={`font-medium ${entry.action === 'block' ? 'text-destructive' : 'text-amber-700 dark:text-amber-300'}`}>{entry.action === 'block' ? t('Blocked') : t('Recorded')}</span>} />)}</Rows>}
+    {entries && entries.length > shownCount && <button type="button" className={`${quiet} w-full`} onClick={() => setShownCount(shownCount + 20)}>{t('Show more')}</button>}
   </div>;
 }
 
@@ -367,6 +354,7 @@ export function BlockedRequests({ testId = 'guardrails-blocked' }: { testId?: st
  */
 export function GuardrailsSection({ testId = 'guardrails-section', titled }: { testId?: string; /** The page's own title already says it. */ titled?: boolean }) {
   const [me, setMe] = useState<LayerView | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
     try { setMe(await getGuardrails('me')); setError(''); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Could not load')); }
@@ -376,12 +364,13 @@ export function GuardrailsSection({ testId = 'guardrails-section', titled }: { t
   const mine = Boolean(access?.product || access?.company);
   if (!me && !error) return <Loading />;
   if (!error && !mine) return null;
-  return <section id="safety" className={`${card} scroll-mt-20 space-y-4`} data-testid={testId} aria-labelledby={`${testId}-title`}>
+  return <section id="safety" className="scroll-mt-20 space-y-4" data-testid={testId} aria-labelledby={`${testId}-title`}>
     <h2 id={`${testId}-title`} className={titled ? 'sr-only' : h2Class}>{t('AI rules')}</h2>
     {error ? <Problem text={error} onRetry={load} /> : <>
       {access?.product && <LayerEditor layer="product" />}
       {access?.company && <LayerEditor layer="company" />}
-      {access?.log && <Fold className="border-t border-border" title={t('Blocked requests')}><BlockedRequests /></Fold>}
+      {access?.log && <Rows><Row testId="guardrail-blocked" opens="dialog" onClick={() => setLogOpen(true)} lead={<Tile kind={{ icon: TextSearch, color: '#3730a3' }} />} title={t('Blocked requests')} line={t('What the AI turned away')} /></Rows>}
+      {logOpen && <Sheet title={t('Blocked requests')} onClose={() => setLogOpen(false)}><BlockedRequests /></Sheet>}
     </>}
   </section>;
 }

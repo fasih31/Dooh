@@ -126,5 +126,17 @@
   "Email is off": "البريد متوقف",
   "Add the settings on your server": "أضف الإعدادات على خادمك",
   "Try fewer letters, or another status.": "جرّب حروفًا أقل أو حالة أخرى.",
-  "Sign-in": "تسجيل الدخول"
+  "Sign-in": "تسجيل الدخول",
+  "On: {n} of {total}": "مُفعّل: {n} من {total}",
+  "Blocked: {n} of {total}": "محظور: {n} من {total}",
+  "Personal details": "البيانات الشخصية",
+  "Removed before the AI sees them": "تُحذف قبل أن يراها الذكاء الاصطناعي",
+  "{n} AI requests a day for each person": "{n} من طلبات الذكاء الاصطناعي يوميًا لكل شخص",
+  "Your own blocked words": "كلماتك المحظورة",
+  "Topics: {n}": "الموضوعات: {n}",
+  "Words: {n}": "الكلمات: {n}",
+  "{n} rules nobody here can change": "عدد القواعد التي لا يستطيع أحد هنا تغييرها: {n}",
+  "A limit is higher than allowed. Open Limits and lower it.": "أحد الحدود أعلى من المسموح. افتح الحدود وخفّضه.",
+  "Your changes are not saved yet.": "لم تُحفظ تغييراتك بعد.",
+  "What the AI turned away": "ما رفضه الذكاء الاصطناعي"
 }
