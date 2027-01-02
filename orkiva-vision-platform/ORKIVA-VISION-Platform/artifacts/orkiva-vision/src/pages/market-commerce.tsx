@@ -5,7 +5,7 @@ import {
   myCompanyCheck, requestPayout, when, listPartners, createPartner, revokePartner, type InvoiceRow, invoiceNumber, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, type TaxAddress, type TaxDetailsView,
 } from '@/lib/market-client';
 import { button, card, danger, field, label, Loading, Page, primary, Problem, quiet, Section, Segmented, Stat, useLoad } from '@/components/app-ui';
-import { Empty, mainButton, Row, Rows, SearchBox, Sheet, Tile } from '@/components/rows';
+import { Empty, mainButton, Row, Rows, SearchBox, Tile } from '@/components/rows';
 import { THINGS, type Kind } from '@/lib/kinds';
 import { counted } from '@/lib/counted';
 import { authOptions, invitePerson, listTeam, removeTeamMember, type TeamMember } from '@/lib/account-client';
@@ -381,6 +381,14 @@ function InviteLink({ link, onCopied }: { link: { url: string; name: string }; o
   </div>;
 }
 
+/** Removing someone closes their panel; the list then says what happened. */
+function RemovePerson({ person, busy, onRemove, onGone }: { person: TeamMember; busy: boolean; onRemove: () => Promise<boolean>; onGone: () => void }) {
+  const close = usePanelClose();
+  return <div className="flex flex-wrap"><ConfirmStep tone="danger" label={t('Remove')} busy={busy} testId={`team-remove-${person.id}`}
+    question={tf("Remove {name}? They are signed out at once and can't come back unless you invite them again. Their work stays.", { name: person.name })} yes={t('Yes, remove')}
+    onYes={async () => { if (await onRemove()) { close(); onGone(); } }} /></div>;
+}
+
 export function TeamPage() {
   const { session } = useWorkspace();
   const team = useLoad(() => listTeam());
@@ -411,7 +419,7 @@ export function TeamPage() {
   };
   const remove = async (member: TeamMember) => {
     setRemoving(member.id); setRemoveProblem(''); setRemoved('');
-    try { await removeTeamMember(member.id); setOpenId(''); setRemoved(tf('{name} was removed and signed out.', { name: member.name })); await team.refresh(); } catch (error) { setRemoveProblem(errorText(error)); } finally { setRemoving(''); }
+    try { await removeTeamMember(member.id); setRemoved(tf('{name} was removed and signed out.', { name: member.name })); return true; } catch (error) { setRemoveProblem(errorText(error)); return false; } finally { setRemoving(''); }
   };
   const people: TeamMember[] = team.data ?? [];
   const state = (m: TeamMember) => (m.status === 'active' ? t('Can sign in') : t('Invited, not joined yet'));
@@ -430,12 +438,11 @@ export function TeamPage() {
       </Rows>}
       {!owner && <p className={quietLine}>{t('To add someone, ask the owner of your company\'s account.')}</p>}
     </div>}
-    {opened && <Sheet title={opened.name} onClose={() => setOpenId('')} testId="team-person">
+    {opened && <SidePanel title={opened.name} onClose={() => setOpenId('')} testId="team-person"><div className="space-y-5">
       <dl className="divide-y divide-border text-[16px]">{([[t('Email'), <bdi key="email">{opened.email}</bdi>], [t('Role'), t(opened.role)], [t('State'), state(opened)]] as Array<[string, ReactNode]>).map(([name_, value]) => <div key={name_} className="flex flex-wrap items-baseline justify-between gap-x-4 py-3"><dt className="text-[15px] text-muted-foreground">{name_}</dt><dd className="min-w-0 [overflow-wrap:anywhere]">{value}</dd></div>)}</dl>
       <Problem text={removeProblem} />
-      <div className="flex flex-wrap"><ConfirmStep tone="danger" label={t('Remove')} busy={removing === opened.id} testId={`team-remove-${opened.id}`}
-        question={tf("Remove {name}? They are signed out at once and can't come back unless you invite them again. Their work stays.", { name: opened.name })} yes={t('Yes, remove')} onYes={() => remove(opened)} /></div>
-    </Sheet>}
+      <RemovePerson person={opened} busy={removing === opened.id} onRemove={() => remove(opened)} onGone={() => void team.refresh()} />
+    </div></SidePanel>}
     {inviting && <SidePanel testId="invite-colleague" title={t('Invite a colleague')} onClose={() => { setInviting(false); setLink(null); setMessage(''); setProblem(''); setName(''); setEmail(''); }}
       unsaved={link && !linkCopied ? t('The link is shown only now. Copy it before you close.') : name || email ? t("This invitation isn't sent yet.") : ''}
       footer={<button type="submit" form="invite-colleague-form" className={mainButton} disabled={busy}>{busy ? t('One moment…') : emailOn ? t('Send invitation') : t('Make an invitation link')}</button>}>

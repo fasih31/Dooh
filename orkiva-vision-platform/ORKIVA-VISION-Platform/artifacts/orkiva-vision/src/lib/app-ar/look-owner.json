@@ -45,5 +45,8 @@
   "By 1000 views": "لكل 1000 مشاهدة",
   "free today": "متاحة اليوم",
   "booked today": "محجوزة اليوم",
-  "{free} of {n} slots free today": "الفترات المتاحة اليوم: {free} من {n}"
+  "{free} of {n} slots free today": "الفترات المتاحة اليوم: {free} من {n}",
+  "Find a company": "ابحث عن شركة",
+  "Companies found: {n}": "الشركات التي وُجدت: {n}",
+  "Add a screen to see its health here.": "أضف شاشة لترى حالتها هنا."
 }
