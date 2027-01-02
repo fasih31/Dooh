@@ -68,7 +68,7 @@ export function RegulatorConsole() {
   const [onlyBad, setOnlyBad] = useState(false);
   const [find, setFind] = useState('');
   const [open, setOpen] = useState<{ screen?: string; ad?: string } | null>(null);
-  const mimes = useMimes();
+  const mimes = useMimes(Boolean(overview && (overview.viewer.canApprove || overview.viewer.seesAllScreens)));
   const toRecord = () => {
     setRecordOpen(true); setOnlyBad(true);
     window.requestAnimationFrame(() => document.getElementById('play-record')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
@@ -114,10 +114,10 @@ export function RegulatorConsole() {
   </Page>;
 }
 
-/** What kind of file each ad is, so a row knows whether it has a picture to show. Without the list, rows keep their tile. */
-function useMimes() {
+/** What kind of file each ad is, so a row knows whether it has a picture to show. Without the list, rows keep their tile. Owners may not read the list, so it isn't asked for. */
+function useMimes(may: boolean) {
   const [mimes, setMimes] = useState<Map<string, string>>(() => new Map());
-  useEffect(() => { let live = true; void listCreatives().then((r) => { if (live) setMimes(new Map(r.creatives.map((c) => [c.id, c.mime]))); }, () => undefined); return () => { live = false; }; }, []);
+  useEffect(() => { if (!may) return undefined; let live = true; void listCreatives().then((r) => { if (live) setMimes(new Map(r.creatives.map((c) => [c.id, c.mime]))); }, () => undefined); return () => { live = false; }; }, [may]);
   return mimes;
 }
 
