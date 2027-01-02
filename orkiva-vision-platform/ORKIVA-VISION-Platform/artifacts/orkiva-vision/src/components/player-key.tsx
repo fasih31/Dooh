@@ -68,12 +68,12 @@ export function PlayerKeyButton({ screenId, screenName, testId }: { screenId: st
   return <>
     <button type="button" className={quiet} onClick={start} data-testid={id}><KeyRound size={16} aria-hidden="true" />{t('Get a new player key')}</button>
     <dialog ref={dialog} aria-labelledby={`${uid}-title`} aria-describedby={`${uid}-text`} data-testid={`${id}-dialog`}
-      onCancel={(event) => { event.preventDefault(); close(); }}
+      onCancel={(event) => { event.preventDefault(); event.stopPropagation(); close(); }}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}
       className="m-auto w-[calc(100%-1.5rem)] max-w-lg rounded-xl border border-card-border bg-card p-0 text-foreground shadow-xl backdrop:bg-black/55">
       {open && (issued
         ? <div className="space-y-3 p-5 sm:p-6" data-testid={`${id}-issued`}>
-          <div><h2 id={`${uid}-title`} className="text-[18px] font-semibold leading-snug">{t('New player key')}</h2><ScreenLine name={screenName} /></div>
+          <div><h2 id={`${uid}-title`} className="text-[17px] font-semibold leading-6 tracking-[-.015em]">{t('New player key')}</h2><ScreenLine name={screenName} /></div>
           <p id={`${uid}-text`} className="text-[14px] leading-6 text-muted-foreground">{t('The old key no longer works. This new key is shown once, so copy it now.')}</p>
           <code dir="ltr" className="block select-all break-all rounded-lg bg-muted px-3 py-2 text-start font-mono text-[14px]" data-testid={`${id}-value`}>{issued}</code>
           <PlayElsewhereNote />
@@ -85,13 +85,12 @@ export function PlayerKeyButton({ screenId, screenName, testId }: { screenId: st
           </div>
         </div>
         : <form className="space-y-3 p-5 sm:p-6" onSubmit={(event) => void submit(event)}>
-          <div><h2 id={`${uid}-title`} className="text-[18px] font-semibold leading-snug">{t('Get a new player key?')}</h2><ScreenLine name={screenName} /></div>
+          <div><h2 id={`${uid}-title`} className="text-[17px] font-semibold leading-6 tracking-[-.015em]">{t('Get a new player key?')}</h2><ScreenLine name={screenName} /></div>
           <p id={`${uid}-text`} className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-[14px] leading-6">{t('The old key stops working at once. The screen stops playing ads until you connect it again with the new key.')}</p>
-          <p className="text-[14px] leading-6 text-muted-foreground">{t("Use this if the key is lost, or if someone who shouldn't have it may have it. Your company's administrators get an email about it.")}</p>
+          <p className="text-[14px] leading-6 text-muted-foreground">{t("Your company's administrators get an email about it.")}</p>
           {sample ? null : hasPassword
             ? <label className="block"><span className={label}>{t('Your password')}</span>
-              <input className={field} type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} data-testid={`${id}-password`} />
-              <span className="mt-1 block text-[13px] text-muted-foreground">{t('To keep screens safe, enter your password again.')}</span></label>
+              <input className={field} type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} data-testid={`${id}-password`} /></label>
             : <p className="text-[14px] leading-6 text-muted-foreground">{t('To keep screens safe, this works only within 10 minutes of signing in.')}</p>}
           <Problem text={problem} />
           <div className="flex flex-wrap justify-end gap-2">
@@ -105,5 +104,5 @@ export function PlayerKeyButton({ screenId, screenName, testId }: { screenId: st
 
 /** The screen's name on its own line under the title, so a name in another script never splits the sentence. */
 function ScreenLine({ name }: { name: string }) {
-  return <p className="mt-0.5 break-words text-[15px] font-medium text-muted-foreground"><bdi>{name}</bdi></p>;
+  return <p className="mt-0.5 break-words text-[14px] font-medium text-muted-foreground"><bdi>{name}</bdi></p>;
 }
