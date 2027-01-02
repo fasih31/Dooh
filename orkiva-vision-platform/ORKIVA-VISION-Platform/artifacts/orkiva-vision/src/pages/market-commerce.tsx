@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
+import { ChevronDown } from 'lucide-react';
 import {
   adminOverview, aed, cancelAd, currentBookings, moneyTotal, countryName, COUNTRIES, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, markInvoicePaid, settlePayment, ownerEarnings, payInvoice,
   myCompanyCheck, requestPayout, when, listPartners, createPartner, revokePartner, type InvoiceRow, invoiceNumber, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, type TaxAddress, type TaxDetailsView,
@@ -96,10 +97,13 @@ function TaxDetailsForm() {
       setSaved(Object.keys(next.details.registrations).length ? t('Saved. New invoices will show your VAT number and address.') : t('Saved. Your invoices stay without a VAT number.'));
     } catch (error) { setProblem(errorText(error)); } finally { setSaving(false); }
   };
-  return <details className={card} data-testid="tax-details">
-    <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
-      <span className="text-[16px] font-semibold">{t("Your company's tax details")}</span>
-      <span className="text-[14px] text-muted-foreground">{registered.length ? tf('VAT number for {countries}', { countries: registered.map((c) => t(countryName(c))).join(t(' and ')) }) : t('None yet')}</span>
+  return <details className={`group ${card}`} data-testid="tax-details">
+    <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <span className="text-[16px] font-semibold">{t("Your company's tax details")}</span>
+        <span className="text-[14px] text-muted-foreground">{registered.length ? tf('VAT number for {countries}', { countries: registered.map((c) => t(countryName(c))).join(t(' and ')) }) : t('None yet')}</span>
+      </span>
+      <ChevronDown size={18} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
     </summary>
     <form className="mt-4 space-y-5" onSubmit={(event) => void save(event)}>
       {view.countries.some((info) => info.taxInvoices === false) && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-[15px] text-amber-700 dark:text-amber-400" data-testid="tax-not-ready">{tf("ORKIVA's own tax details aren't set up yet for {countries}, so bills there aren't tax invoices and can't be used to claim VAT back.", { countries: view.countries.filter((info) => info.taxInvoices === false).map((info) => t(info.name)).join(t(' and ')) })}</p>}
@@ -791,7 +795,7 @@ function MoneyPanels({ data, onChanged }: { data: AdminOverview; onChanged: () =
               question={tf("Send {amount} to {name} now? Once it's sent you can't take it back here.", { amount, name })} yes={tf('Yes, send {amount}', { amount })}
               onYes={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id), '', checkedAccounts[p.id]), (result) => { const live = (result as { data?: { decision?: { live?: boolean } } }).data?.decision?.live; return tf(live ? '{amount} was sent to {name}. They were told by email.' : '{amount} to {name} is recorded as sent on the test ledger. No real money moved.', { amount, name }); })} />
           </div>
-          <details className="border-t border-border pt-4" data-testid={`payout-more-${p.id}`}><summary className={moneyFold}>{t('Paid by bank transfer, or reject')}</summary>
+          <details className="group border-t border-border pt-4" data-testid={`payout-more-${p.id}`}><summary className={moneyFold}>{t('Paid by bank transfer, or reject')}<ChevronDown size={18} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden /></summary>
             <div className="space-y-6 pt-3">
               <div className="space-y-3">
                 <label className="block"><span className={label}>{t('Bank transfer reference')}</span><input className={field} value={note(`ref-${p.id}`)} onChange={(e) => setNoteFor(`ref-${p.id}`, e.target.value)} data-testid={`payout-ref-${p.id}`} /></label>
@@ -832,7 +836,7 @@ function MoneyPanels({ data, onChanged }: { data: AdminOverview; onChanged: () =
   </>;
 }
 const FIRST_UNPAID = 8;
-const moneyFold = 'inline-flex min-h-[44px] cursor-pointer items-center text-[15px] font-medium text-muted-foreground hover:text-foreground sm:min-h-[32px]';
+const moneyFold = 'inline-flex min-h-[44px] cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden text-[15px] font-medium text-muted-foreground hover:text-foreground sm:min-h-[32px]';
 
 type PaymentToCheck = { kind: 'invoices' | 'payouts'; id: string; name: string; what: string; amount: string; at: string };
 /** Payments and payouts the payment company never answered about. */

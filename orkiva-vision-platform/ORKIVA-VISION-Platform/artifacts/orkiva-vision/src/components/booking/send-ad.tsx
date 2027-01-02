@@ -441,12 +441,13 @@ export function SendAdPage() {
   const [seenStep, setSeenStep] = useState(0);
   useEffect(() => setSeenStep((now) => Math.max(now, step)), [step]);
   const docked = !sent && (step > 0 || okScreens);
-  // The app's own tab bar steps aside on a phone while the booking's bar is there.
+  // The app's own tab bar steps aside on a phone while the booking's bar is there. The last step has no bar, so it comes back.
+  const barShown = docked && step < 3;
   useEffect(() => {
-    if (!docked) return undefined;
+    if (!barShown) return undefined;
     document.body.dataset.booking = '';
     return () => { delete document.body.dataset.booking; };
-  }, [docked]);
+  }, [barShown]);
 
   if (sent) return <SentPage ad={sent.ad} total={sent.total} onMore={() => { setSent(null); setSeenStep(0); goTo(0, true); }} />;
 
@@ -532,7 +533,7 @@ export function SendAdPage() {
     <div><GetHelpLink topic={fixing ? 'approval' : 'booking'} refId={fixing?.id} label="Stuck booking? Get help" className="inline-flex min-h-[44px] items-center gap-1.5 text-[15px] text-muted-foreground hover:text-foreground" /></div>
 
     {/* Once a screen is picked the bar stays at the bottom: what is picked, what it costs, and the next step by name. Before dates it says the price a day, never a total. */}
-    {step < 3 && docked && <div className="bk-bar is-docked" data-testid="send-ad-footer" data-sticky-actions="">
+    {barShown && <div className="bk-bar is-docked" data-testid="send-ad-footer" data-sticky-actions="">
       {step > 0 && <button type="button" className={`${quiet} max-sm:hidden`} onClick={() => goTo(step - 1)}>{t('Back')}</button>}
       <div className="min-w-0 flex-1 text-[16px] leading-5" data-testid="send-ad-footer-text" aria-live="polite">
         {pickedScreens.length > 0 && <>
