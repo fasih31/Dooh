@@ -1,10 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { AlertTriangle, BadgeCheck, CheckCircle2, FileText, XCircle } from 'lucide-react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { AlertTriangle, CheckCircle2, FileText, XCircle } from 'lucide-react';
 import {
   COUNTRIES, spaceOf, companyCheckFileUrl, countryName, decideCompanyCheck, listCompanyChecks, myCompanyCheck, readCompanyDocument, saveCompanyCheckSettings, sendCompanyCheck,
   type CompanyCheck, type CompanyCheckStatus, type Country, type MyCompanyCheck,
 } from '@/lib/market-client';
-import { card, danger, field, label, Loading, primary, Problem, quiet, useLoad } from '@/components/app-ui';
+import { button, card, danger, field, label, Loading, primary, Problem, quiet, Section, useLoad } from '@/components/app-ui';
 import { counted } from '@/pages/market';
 import { useWorkspace } from '@/lib/workspace-context';
 import { t, tf } from '@/lib/site-lang';
@@ -62,21 +62,24 @@ function MyCompanyCheckCard({ onChanged }: { onChanged?: () => unknown }) {
   const [editing, setEditing] = useState(false);
   if (!loaded.data) return loaded.error ? <Problem text={loaded.error} onRetry={loaded.refresh} /> : null;
   const view = loaded.data;
-  if (view.status === 'verified' && !editing) {
-    return <section className={`${card} flex flex-wrap items-center justify-between gap-3 py-4`} data-testid="company-check">
-      <p className="flex items-center gap-2 text-[14px]"><BadgeCheck size={18} className="text-emerald-600" /> <span><b>{t('Company verified.')}</b> <span className="text-muted-foreground">{tf('{number} until {date}', { number: view.check?.number ?? '', date: view.check?.expiresOn ? dayText(view.check.expiresOn) : '' })}</span></span></p>
-      <button className={quiet} onClick={() => setEditing(true)} data-testid="button-company-renew">{t('Send a renewed document')}</button>
+  const verified = view.status === 'verified';
+  const waiting = view.status === 'waiting' && view.check;
+  if (!editing) {
+    // One calm row until someone has something to send.
+    const row = (text: string, action: string, strong?: boolean, more?: ReactNode) => <section className={`${card} text-[14px]`} data-testid="company-check">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-[220px]"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{t('Company check')}</h3><StatusPill status={view.status} /></div>{text && <p className="mt-1 text-muted-foreground">{text}</p>}</div>
+        <button type="button" className={strong ? primary : quiet} onClick={() => setEditing(true)} data-testid="button-company-renew">{action}</button>
+      </div>{more}
     </section>;
+    if (verified) return row(tf('{number} until {date}', { number: view.check?.number ?? '', date: view.check?.expiresOn ? dayText(view.check.expiresOn) : '' }), t('Send a renewed document'));
+    if (waiting) return row(`${t("You get an email when it's done.")}${view.required ? ` ${view.kind === 'brand' ? t("You can send ads once it's verified.") : t("You can take payouts once it's verified.")}` : ''}`, t('Send it again'), false,
+      <details className="mt-2"><summary className="cursor-pointer text-muted-foreground">{t('What we found')}</summary><Checks check={waiting} /></details>);
+    const bad = view.status === 'refused' || view.status === 'expired';
+    return row(view.status === 'refused' ? `${t("The team couldn't accept it.")} ${view.check?.decision?.note ?? ''}` : view.status === 'expired' ? tf('Your document ended on {date}.', { date: view.check?.expiresOn ? dayText(view.check.expiresOn) : '' })
+      : view.required ? (view.kind === 'brand' ? t('Needed once before you send ads.') : t('Needed once before you take payouts.')) : '', view.status === 'refused' ? t('Send it again') : view.status === 'expired' ? t('Send a renewed document') : t('Verify your company'), view.required || bad);
   }
-  if (view.status === 'waiting' && !editing && view.check) {
-    return <section className={card} data-testid="company-check">
-      <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[15px]">{t('Company check')}</b><StatusPill status="waiting" /></div>
-      <p className="mt-1 text-[14px] text-muted-foreground">{tf("The ORKIVA team is checking {name}'s {document} {number}. You get an email when it's done.", { name: view.check.legalName, document: view.check.country === 'AE' ? t('trade licence') : t('commercial registration'), number: view.check.number })}{view.required ? ` ${view.kind === 'brand' ? t("You can send ads once it's verified.") : t("You can take payouts once it's verified.")}` : ''}</p>
-      <Checks check={view.check} />
-      <button className={`${quiet} mt-3`} onClick={() => setEditing(true)}>{t('Send it again')}</button>
-    </section>;
-  }
-  return <CompanyCheckForm view={view} onDone={async () => { setEditing(false); await loaded.refresh(); await onChanged?.(); }} onCancel={view.status === 'verified' || view.status === 'waiting' ? () => setEditing(false) : undefined} />;
+  return <CompanyCheckForm view={view} onDone={async () => { setEditing(false); await loaded.refresh(); await onChanged?.(); }} onCancel={() => setEditing(false)} />;
 }
 
 function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; onDone: () => Promise<unknown>; onCancel?: () => void }) {
@@ -124,10 +127,9 @@ function CompanyCheckForm({ view, onDone, onCancel }: { view: MyCompanyCheck; on
   };
 
   return <form className={card} onSubmit={send} data-testid="company-check-form">
-    <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-[15px]">{t('Verify your company')}</b><StatusPill status={view.status} /></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-[14px] font-semibold">{t('Verify your company')}</h3><StatusPill status={view.status} /></div>
     {view.status === 'refused' && previous?.decision && <p className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-[14px]"><b>{t("The team couldn't accept it.")}</b> {previous.decision.note}</p>}
     {view.status === 'expired' && <p className="mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-[14px]"><b>{tf('Your document ended on {date}.', { date: previous?.expiresOn ? dayText(previous.expiresOn) : '' })}</b> {t('Send the renewed one.')}</p>}
-    <p className="mt-1 text-[14px] text-muted-foreground">{view.required ? (view.kind === 'brand' ? t('Before you send ads, the ORKIVA team checks your company once.') : t('Before you take payouts, the ORKIVA team checks your company once.')) : t('The ORKIVA team checks your company once.')} {t("Send the details as they're printed on the document, with a copy.")}</p>
     <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 [&>label]:min-w-0">
       <label><span className={label}>{t('Issued in')}</span>
         <select className={field} value={country} onChange={(e) => setCountry(e.target.value as Country)} data-testid="company-country">
@@ -208,40 +210,13 @@ export function CompanyChecksPanel() {
     }
   };
 
-  return <section className={card} data-testid="company-checks">
-    <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 className="text-[17px] font-semibold tracking-[-.02em]">{tf('Waiting for a decision ({n})', { n: waiting.length })}</h2>
-      {checks.length > waiting.length && <button className="min-h-[44px] text-[14px] font-semibold text-primary sm:min-h-0 sm:text-[13px]" onClick={() => setShowAll(!showAll)}>{showAll ? t('Show waiting only') : tf('Show all {n}', { n: checks.length })}</button>}
-    </div>
-    <p className="mt-1 text-[14px] text-muted-foreground">{t('Trade licences and commercial registrations. Open the document, compare it with what they typed, then decide. The company gets an email.')}</p>
-    <div className="mt-3 text-[13px] font-medium text-foreground/75">{t('Who needs a company check')}</div>
-    {canChangeSettings ? <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.brandsBeforeAd} disabled={busy === 'settings'} onChange={(e) => setAskRule({ key: 'brandsBeforeAd', on: e.target.checked })} data-testid="toggle-brands-check" /> {t('Brands need it before their first ad')}</label>
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.ownersBeforePayout} disabled={busy === 'settings'} onChange={(e) => setAskRule({ key: 'ownersBeforePayout', on: e.target.checked })} data-testid="toggle-owners-check" /> {t('Owners need it before their first payout')}</label>
-      {askRule && <div className="w-full rounded-lg border border-border bg-muted/40 p-3" role="alertdialog" aria-label={t('Change this rule?')} data-testid="check-rule-confirm">
-        <p>{askRule.key === 'brandsBeforeAd'
-          ? (askRule.on ? t('Ask every brand for a company check before its first ad?') : t('Let brands send ads with no company check?'))
-          : (askRule.on ? t('Ask every owner for a company check before the first payout?') : t('Let owners be paid with no company check?'))} {t('It applies to every company at once.')}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={primary} disabled={busy === 'settings'} data-testid="button-check-rule-confirm" onClick={() => { const { key, on } = askRule; setAskRule(null); void act('settings', () => saveCompanyCheckSettings({ [key]: on })).then(() => setRuleSaved(true)); }}>{t('Yes, change it')}</button>
-          <button type="button" className={quiet} onClick={() => setAskRule(null)}>{t('Keep it as it is')}</button>
-        </div>
-      </div>}
-      {ruleSaved && !askRule && !problem && <p role="status" className="w-full text-emerald-700 dark:text-emerald-400">{t('Saved.')}</p>}
-    </div> : <div data-testid="check-settings-read-only">
-      <ul className="mt-1 space-y-1.5 text-[14px]">
-        {([['brandsBeforeAd', 'Brands need it before their first ad'], ['ownersBeforePayout', 'Owners need it before their first payout']] as const).map(([key, text]) => <li key={key} className="flex items-start gap-2">
-          {settings[key] ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden /> : <XCircle size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />}
-          <span>{t(text)}: <b>{settings[key] ? t('Yes') : t('No')}</b></span>
-        </li>)}
-      </ul>
-      <p className="mt-1.5 text-[13px] text-muted-foreground">{t('Only a Super Admin can change this.')}</p>
-    </div>}
-    {off && <p className="mt-2 text-[13px] text-amber-600">{t('Checks are switched off on this server, so nothing is held.')}</p>}
-    {done && <p className="mt-3 rounded-lg bg-emerald-500/10 px-3 py-2 text-[14px] font-medium text-emerald-800 dark:text-emerald-300" role="status" data-testid="company-check-done">{done}</p>}
+  return <div className="space-y-6 sm:space-y-8" data-testid="company-checks">
+    <Section title={tf('Waiting for a decision ({n})', { n: waiting.length })}
+      action={checks.length > waiting.length ? <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-primary hover:underline sm:min-h-0" onClick={() => setShowAll(!showAll)}>{showAll ? t('Show waiting only') : tf('Show all {n}', { n: checks.length })}</button> : undefined}>
+    {done && <p className="rounded-lg bg-emerald-500/10 px-4 py-3 text-[14px] font-medium text-emerald-800 dark:text-emerald-300" role="status" data-testid="company-check-done">{done}</p>}
     <Problem text={problem} />
-    {shown.length === 0 ? <p className="mt-3 text-[14px] text-muted-foreground">{t('Nothing waiting.')}</p> : <div className="mt-3 space-y-3">
-      {shown.map(({ organizationId: id, status, check }) => <div key={id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`company-check-${id}`}>
+    {shown.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('Nothing waiting.')}</p> : <ul className="divide-y divide-border rounded-xl border border-card-border bg-card">
+      {shown.map(({ organizationId: id, status, check }) => <li key={id} className="scroll-mt-24 p-4 text-[14px] sm:px-5" data-testid={`company-check-${id}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <b>{check.organizationName}</b>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">{check.kind === 'brand' ? t('Brand') : t('Screen owner')} · {t(countryName(check.country))} <StatusPill status={status} /></span>
@@ -251,23 +226,50 @@ export function CompanyChecksPanel() {
         <Checks check={check} />
         {check.file.size > 0 && <button className={`${quiet} mt-3`} onClick={() => void open(id, check.file.mimeType)} data-testid={`company-open-${id}`}><FileText size={14} /> {preview?.id === id ? t('Hide document') : t('Open document')}</button>}
         {preview?.id === id && (preview.mime === 'application/pdf'
-          ? <iframe title={tf('{name} document', { name: check.organizationName })} src={preview.url} className="mt-3 h-[480px] w-full rounded-lg border border-border bg-white" />
-          : <img src={preview.url} alt={tf('{name} document', { name: check.organizationName })} className="mt-3 max-h-[480px] w-auto max-w-full rounded-lg border border-border" />)}
+          ? <iframe title={tf('{name} document', { name: check.organizationName })} src={preview.url} className="mt-3 h-[480px] w-full rounded-lg bg-white" />
+          : <img src={preview.url} alt={tf('{name} document', { name: check.organizationName })} className="mt-3 max-h-[480px] w-auto max-w-full rounded-lg" />)}
         {preview?.id === id && <a href={preview.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[13px] font-semibold text-primary">{t('Open full size in a new tab')}</a>}
         {status === 'waiting' && <div className="mt-3 flex flex-wrap items-center gap-2">
           <input aria-label={t('Note for the company (needed to refuse)')} className={`${field} basis-full sm:basis-auto sm:min-w-[220px] sm:flex-1`} placeholder={t('Note for the company')} value={notes[id] ?? ''} onChange={(e) => { setNotes({ ...notes, [id]: e.target.value }); if (needNote === id) setNeedNote(''); }} maxLength={500} aria-invalid={needNote === id || undefined} data-testid={`company-note-${id}`} />
           {needNote === id && <p className="basis-full text-[13px] font-semibold text-destructive" role="alert">{t('Say why it is refused, so the company can send the right document')}</p>}
           {confirmRefuse === id ? <div className="flex basis-full flex-wrap items-center gap-2 rounded-lg bg-destructive/10 p-3" role="alertdialog" aria-label={t('Refuse this company check?')}>
             <span className="basis-full text-[14px]">{t('Refuse this company check? The company gets your note by email and can send it again.')}</span>
-            <button className={`${primary} bg-destructive text-destructive-foreground`} disabled={busy === id} onClick={() => { setConfirmRefuse(''); void decided(id, 'refuse'); }} data-testid={`company-refuse-yes-${id}`}><XCircle size={14} aria-hidden /> {t('Refuse the check')}</button>
+            <button className={`${button} bg-destructive text-destructive-foreground`} disabled={busy === id} onClick={() => { setConfirmRefuse(''); void decided(id, 'refuse'); }} data-testid={`company-refuse-yes-${id}`}><XCircle size={14} aria-hidden /> {t('Refuse the check')}</button>
             <button className={quiet} onClick={() => setConfirmRefuse('')}>{t('Cancel')}</button>
           </div> : <>
-          <button className={primary} disabled={busy === id || check.checks.some((c) => c.blocking && !c.passed)} onClick={() => void decided(id, 'verify')} data-testid={`company-verify-${id}`}><CheckCircle2 size={14} aria-hidden /> {t('Verify')}</button>
+          <button className={waiting[0]?.organizationId === id ? primary : quiet} disabled={busy === id || check.checks.some((c) => c.blocking && !c.passed)} onClick={() => void decided(id, 'verify')} data-testid={`company-verify-${id}`}><CheckCircle2 size={14} aria-hidden /> {t('Verify')}</button>
           <button className={danger} disabled={busy === id} onClick={() => { if (!(notes[id] ?? '').trim()) { setNeedNote(id); return; } setNeedNote(''); setConfirmRefuse(id); }} data-testid={`company-refuse-${id}`}><XCircle size={14} aria-hidden /> {t('Refuse')}</button>
           </>}
           {check.checks.some((c) => c.blocking && !c.passed) && <p className="basis-full text-[13px] text-muted-foreground">{t('Verify opens once every check marked with a red cross passes. Ask the company to send a corrected document.')}</p>}
         </div>}
-      </div>)}
+      </li>)}
+    </ul>}
+    </Section>
+    {/* The work comes first; the rule for every company is changed rarely. */}
+    <Section title={t('Who needs a company check')}>
+    {canChangeSettings ? <div className={`${card} flex flex-wrap gap-x-6 gap-y-2 text-[14px]`}>
+      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-[32px]"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.brandsBeforeAd} disabled={busy === 'settings'} onChange={(e) => setAskRule({ key: 'brandsBeforeAd', on: e.target.checked })} data-testid="toggle-brands-check" /> {t('Brands need it before their first ad')}</label>
+      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-[32px]"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.ownersBeforePayout} disabled={busy === 'settings'} onChange={(e) => setAskRule({ key: 'ownersBeforePayout', on: e.target.checked })} data-testid="toggle-owners-check" /> {t('Owners need it before their first payout')}</label>
+      {askRule && <div className="w-full rounded-lg bg-muted/50 p-4" role="alertdialog" aria-label={t('Change this rule?')} data-testid="check-rule-confirm">
+        <p>{askRule.key === 'brandsBeforeAd'
+          ? (askRule.on ? t('Ask every brand for a company check before its first ad?') : t('Let brands send ads with no company check?'))
+          : (askRule.on ? t('Ask every owner for a company check before the first payout?') : t('Let owners be paid with no company check?'))} {t('It applies to every company at once.')}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={primary} disabled={busy === 'settings'} data-testid="button-check-rule-confirm" onClick={() => { const { key, on } = askRule; setAskRule(null); void act('settings', () => saveCompanyCheckSettings({ [key]: on })).then(() => setRuleSaved(true)); }}>{t('Yes, change it')}</button>
+          <button type="button" className={quiet} onClick={() => setAskRule(null)}>{t('Keep it as it is')}</button>
+        </div>
+      </div>}
+      {ruleSaved && !askRule && !problem && <p role="status" className="w-full text-emerald-700 dark:text-emerald-400">{t('Saved.')}</p>}
+    </div> : <div className={card} data-testid="check-settings-read-only">
+      <ul className="space-y-1.5 text-[14px]">
+        {([['brandsBeforeAd', 'Brands need it before their first ad'], ['ownersBeforePayout', 'Owners need it before their first payout']] as const).map(([key, text]) => <li key={key} className="flex items-start gap-2">
+          {settings[key] ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden /> : <XCircle size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />}
+          <span>{t(text)}: <b>{settings[key] ? t('Yes') : t('No')}</b></span>
+        </li>)}
+      </ul>
+      <p className="mt-1.5 text-[13px] text-muted-foreground">{t('Only a Super Admin can change this.')}</p>
     </div>}
-  </section>;
+    {off && <p className="text-[13px] text-amber-600">{t('Checks are switched off on this server, so nothing is held.')}</p>}
+    </Section>
+  </div>;
 }

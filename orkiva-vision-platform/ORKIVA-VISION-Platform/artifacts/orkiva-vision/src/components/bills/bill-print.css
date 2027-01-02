@@ -1,0 +1,24 @@
+/* A bill on paper or as a PDF: the page behind it is left out, and only the bill prints, in black on white. */
+.bill-print { display: none; }
+@page bill { size: A4; margin: 16mm; }
+@media print {
+  html:has(body.has-bill), body.has-bill { background: #fff !important; height: auto !important; overflow: visible !important; }
+  body.has-bill > :not(.bill-print) { display: none !important; }
+  body.has-bill > .bill-print { display: block; page: bill; background: #fff; color: #111; font-size: 10.5pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bill-print header { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 16px; border-bottom: 1.5px solid #111; }
+  .bill-print h1 { margin: 0; font-size: 18pt; font-weight: 650; line-height: 1.25; }
+  .bill-print p { margin: 0; }
+  .bill-print .is-quiet { color: #555; }
+  .bill-print .is-end { text-align: end; }
+  .bill-print .bill-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 16px 0; }
+  .bill-print table { width: 100%; border-collapse: collapse; }
+  .bill-print th { padding: 6px 0; border-bottom: 1px solid #999; color: #555; font-weight: 500; text-align: start; }
+  .bill-print td { padding: 8px 0; border-bottom: 1px solid #ddd; vertical-align: top; text-align: start; }
+  .bill-print tr { break-inside: avoid; }
+  .bill-print th:last-child, .bill-print td:last-child { padding-inline-start: 16px; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bill-print tfoot { display: table-row-group; }
+  .bill-print tfoot td { padding: 5px 0; border: 0; }
+  .bill-print .bill-total td { padding-top: 10px; border-top: 1.5px solid #111; font-size: 13pt; font-weight: 650; }
+  .bill-print .bill-end { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-top: 20px; break-inside: avoid; }
+  .bill-print .bill-end img { width: 32mm; height: 32mm; }
+}

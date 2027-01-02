@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
-import { AlertTriangle, ArrowDownUp, ChevronLeft, ChevronRight, Download, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowDownUp, ChevronLeft, ChevronRight, Download, Search, SlidersHorizontal } from 'lucide-react';
 import {
   addCustomerNote, crmDashboard, customerProfile, downloadCustomersCsv, listCustomers, updateCustomer,
   type ActivityItem, type AttentionReason, type CustomerProfile, type CustomerRow, type CustomerType, type ListFilters,
 } from '@/lib/crm-client';
 import { aed, COUNTRIES, spaceOf, when } from '@/lib/market-client';
-import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/components/app-ui';
+import { card, field, label, Loading, Page, primary, Problem, quiet, Section, Stat, useLoad } from '@/components/app-ui';
 import { useWorkspace } from '@/lib/workspace-context';
 import { fmtDate } from '@/lib/dates';
 import { currencyOfCountry } from '@/lib/countries';
-import { t, tf } from '@/lib/site-lang';
+import { siteLang, t, tf } from '@/lib/site-lang';
 
 /**
  * Customer management, in three pages for each list: a dashboard, the list
@@ -88,6 +88,14 @@ function NoList({ kind }: { kind: 'brand' | 'agency' }) {
   </Page>;
 }
 
+/** Why a customer needs someone: the most pressing reason as the one pill, the rest as plain words after it. */
+const PRESSING: AttentionReason[] = ['unpaid', 'verification_refused', 'verification_expired', 'verification_waiting', 'support_open', 'onboarding_stuck', 'inactive'];
+function Reasons({ reasons }: { reasons: AttentionReason[] }) {
+  const [first, ...rest] = [...reasons].sort((a, b) => PRESSING.indexOf(a) - PRESSING.indexOf(b));
+  if (!first) return null;
+  return <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground"><Pill tone={first === 'unpaid' || first === 'verification_refused' ? 'bad' : 'wait'}>{t(ATTENTION_LABEL[first])}</Pill>{rest.map((reason) => t(ATTENTION_LABEL[reason])).join(' · ')}</span>;
+}
+
 // ------------------------------------------------------------------ dashboard
 
 /** Counts by one thing (type, stage, status, country), each opening the list filtered to it. */
@@ -95,7 +103,7 @@ function Breakdown({ title, counts, words, filter, base, testId, note }: { title
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const top = Math.max(1, ...rows.map(([, n]) => n));
   return <section className={card} data-testid={testId}>
-    <h2 className="text-[15px] font-semibold">{title}</h2>
+    <h3 className="text-[14px] font-semibold">{title}</h3>
     {note && <p className="mt-1 text-[13px] text-muted-foreground">{note}</p>}
     {rows.length === 0 ? <p className="mt-2 text-[14px] text-muted-foreground">{t('Nothing yet.')}</p> : <ul className="mt-3 space-y-2">
       {rows.map(([key, n]) => <li key={key}>
@@ -138,48 +146,35 @@ export function CustomersDashboardPage() {
   const d = data.data;
   const exportAll = async () => { setProblem(''); try { await downloadCustomersCsv({}); } catch (error) { setProblem(errorText(error)); } };
   return <Page testId="customers-dashboard" title={team ? t('Customer dashboard') : t('Your customers')}
-    intro={team ? t('Every company onboarded on ORKIVA: screen owners, brands, agencies and government offices.') : t('The brands and agencies that booked your screens.')}>
+    actions={<><button type="button" className={quiet} onClick={() => void exportAll()} data-testid="button-customers-csv"><Download size={14} aria-hidden /> {t('Download CSV')}</button><Link href={`${base}/list`} className={primary} data-testid="link-customer-list">{team ? t('All companies') : t('All customers')}</Link></>}>
     <Problem text={data.error ? t(data.error) : problem} onRetry={data.error ? data.refresh : undefined} />
     {!d ? (data.error ? null : <Loading />) : <>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4" data-testid="customers-totals">
-        <Stat name={t('Customers')} value={d.totals.customers} />
-        <Stat name={t('New this month')} value={d.totals.newThisMonth} tone={d.totals.newThisMonth ? 'good' : undefined} />
-        <Stat name={t('Need attention')} value={d.totals.needingAttention} tone={d.totals.needingAttention ? 'warn' : undefined} />
-        <Stat name={t('Bookings')} value={d.totals.bookings} hint={t('All time, any state')} />
-        <Stat name={team ? t('Paid by brands') : t('Booked on your screens')} value={money(d.value)} />
+      {/* Who needs someone comes first, then the figures, then what happened lately. */}
+      <Section title={t('Needing attention')} testId="customers-attention" action={d.totals.needingAttention > Math.min(5, d.attention.length) ? <Link href={`${base}/list?attention=any`} className="inline-flex min-h-[44px] items-center text-[14px] font-medium text-primary hover:underline sm:min-h-0">{tf('Show all {n}', { n: d.totals.needingAttention })}</Link> : undefined}>
+        {d.attention.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('Nobody needs attention right now.')}</p> : <ul className="divide-y divide-border rounded-xl border border-card-border bg-card">
+          {d.attention.slice(0, 5).map((row) => <li key={row.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-[14px] sm:px-5">
+            <span className="min-w-0 break-words"><Link href={`${base}/${encodeURIComponent(row.id)}`} className="font-medium text-primary hover:underline">{row.name}</Link><span className="text-[13px] text-muted-foreground"> · {word(TYPE_LABEL, row.type)}</span></span>
+            <Reasons reasons={row.reasons} />
+          </li>)}
+        </ul>}
+      </Section>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3" data-testid="customers-totals">
         <Stat name={t('Bills past due')} value={d.totals.overdue} tone={d.totals.overdue ? 'bad' : undefined} />
         {team && <Stat name={t('Open support requests')} value={d.totals.openTickets} tone={d.totals.openTickets ? 'warn' : undefined} />}
+        <Stat name={t('Customers')} value={d.totals.customers} hint={d.totals.newThisMonth ? tf('{n} new this month', { n: d.totals.newThisMonth }) : undefined} />
+        <Stat name={t('Bookings')} value={d.totals.bookings} hint={t('All time, any state')} />
+        <Stat name={team ? t('Paid by brands') : t('Booked on your screens')} value={money(d.value)} />
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Link href={`${base}/list`} className={primary} data-testid="link-customer-list">{team ? t('All companies') : t('All customers')}</Link>
-        <Link href={`${base}/list?attention=any`} className={quiet}>{t('Only those needing attention')}</Link>
-        <button type="button" className={quiet} onClick={() => void exportAll()} data-testid="button-customers-csv"><Download size={14} aria-hidden /> {t('Download CSV')}</button>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        {team && <Breakdown title={t('By type')} counts={d.byType} words={(k) => word(TYPE_LABEL, k)} filter="type" base={base} testId="customers-by-type" />}
-        <Breakdown title={t('By stage')} counts={d.byStage} words={(k) => word(STAGE_LABEL, k)} filter="stage" base={base} testId="customers-by-stage" />
-        <Breakdown title={t('By status')} counts={d.byStatus} words={(k) => word(STATUS_LABEL, k)} filter="status" base={base} testId="customers-by-status" />
-        <Breakdown title={t('By country')} counts={d.byCountry} words={countryWord} filter="country" base={base} testId="customers-by-country"
-          note={Object.values(d.byCountry).reduce((a, b) => a + b, 0) > d.totals.customers ? t('A company that works in two countries is counted in each.') : undefined} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className={card} data-testid="customers-attention">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold"><AlertTriangle size={15} className="text-amber-500" aria-hidden /> {t('Needing attention')}</h2>
-          {d.attention.length === 0 ? <p className="mt-2 text-[14px] text-muted-foreground">{t('Nobody needs attention right now.')}</p> : <ul className="mt-3 divide-y divide-border">
-            {d.attention.map((row) => <li key={row.id} className="py-2.5">
-              <Link href={`${base}/${encodeURIComponent(row.id)}`} className="font-semibold text-primary hover:underline">{row.name}</Link>
-              <span className="text-[13px] text-muted-foreground"> · {word(TYPE_LABEL, row.type)}</span>
-              <div className="mt-1 flex flex-wrap gap-1.5">{row.reasons.map((reason) => <Pill key={reason} tone={reason === 'unpaid' || reason === 'verification_refused' ? 'bad' : 'wait'}>{t(ATTENTION_LABEL[reason])}</Pill>)}</div>
-            </li>)}
-          </ul>}
-        </section>
-        <section className={card} data-testid="customers-recent">
-          <h2 className="mb-3 text-[15px] font-semibold">{t('Recent activity')}</h2>
-          <ActivityList items={d.recent} base={base} showName first={5} />
-        </section>
-      </div>
+      <Section title={t('Recent activity')} testId="customers-recent"><ActivityList items={d.recent} base={base} showName first={5} /></Section>
+      <Section title={t('Who they are')}>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {team && <Breakdown title={t('By type')} counts={d.byType} words={(k) => word(TYPE_LABEL, k)} filter="type" base={base} testId="customers-by-type" />}
+          <Breakdown title={t('By stage')} counts={d.byStage} words={(k) => word(STAGE_LABEL, k)} filter="stage" base={base} testId="customers-by-stage" />
+          <Breakdown title={t('By status')} counts={d.byStatus} words={(k) => word(STATUS_LABEL, k)} filter="status" base={base} testId="customers-by-status" />
+          <Breakdown title={t('By country')} counts={d.byCountry} words={countryWord} filter="country" base={base} testId="customers-by-country"
+            note={Object.values(d.byCountry).reduce((a, b) => a + b, 0) > d.totals.customers ? t('A company that works in two countries is counted in each.') : undefined} />
+        </div>
+      </Section>
     </>}
   </Page>;
 }
@@ -209,7 +204,7 @@ export function CustomersListPage() {
   const data = useLoad(() => (noList ? Promise.resolve(null) : listCustomers({ ...filters, pageSize: 25 })), [search, noList]);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
-  // On a phone the six filters and the sort wait behind one button, so the list starts on the first screen.
+  // The six filters and the sort wait behind one button, so the list starts on the first screen.
   const [showFilters, setShowFilters] = useState(false);
 
   // Every filter is kept in the address, so a filtered list can be shared or opened again.
@@ -229,8 +224,6 @@ export function CustomersListPage() {
   if (noList) return <NoList kind={session?.portal === 'agency' ? 'agency' : 'brand'} />;
   if (data.error && /no customer list/i.test(data.error)) return <NoList kind={/Agencies/.test(data.error) ? 'agency' : 'brand'} />;
 
-  const notFoundForBrands = data.error && /no customer list/i.test(data.error);
-  if (notFoundForBrands) return <NoList kind={/Agencies/.test(data.error) ? 'agency' : 'brand'} />;
   const list = data.data;
   const facets = list?.facets;
   const select = (key: FilterKey, name: string, options: Array<[string, string]>) => <label className="block min-w-0">
@@ -244,24 +237,24 @@ export function CustomersListPage() {
   const filtersOn = (['type', 'status', 'country', 'stage', 'tag', 'attention'] as const).filter((key) => (filters as Record<string, unknown>)[key]).length;
 
   return <Page testId="customers-list" title={team ? t('All companies') : t('Your customers')}
-    intro={team ? t('Search and filter every onboarded company. Open one to see its people, deals, bookings and notes.') : t('Search and filter the brands that booked your screens. Open one to see its bookings and your notes.')}>
+    actions={<button type="button" className={quiet} disabled={busy} onClick={() => void exportCsv()} data-testid="button-customers-csv"><Download size={14} aria-hidden /> {busy ? t('Preparing…') : t('Download CSV')}</button>}>
     <Problem text={data.error ? t(data.error) : problem} onRetry={data.error ? data.refresh : undefined} />
-    <section className={`${card} space-y-4`} aria-label={t('Filters')}>
+    <section className="space-y-3" aria-label={t('Filters')}>
       <form className="flex gap-2" onSubmit={submitSearch} role="search">
         <label className="sr-only" htmlFor="customer-search">{t('Search by name, ID or tag')}</label>
         <div className="relative min-w-0 flex-1">
           <Search size={15} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <input id="customer-search" className={`${field} ps-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search by name, ID or tag')} data-testid="input-customer-search" />
         </div>
-        <button className={primary}>{t('Search')}</button>
+        <button className={quiet}>{t('Search')}</button>
       </form>
-      <div className="flex flex-wrap items-center gap-2 md:hidden">
+      <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={quiet} aria-expanded={showFilters} aria-controls="customer-filters" onClick={() => setShowFilters(!showFilters)} data-testid="button-show-filters">
           <SlidersHorizontal size={14} aria-hidden /> {filtersOn ? tf('Filters and sort ({n} on)', { n: filtersOn }) : t('Filters and sort')}
         </button>
         {anyFilter && <button type="button" className={quiet} onClick={() => navigate(`${base}/list`, { replace: true })}>{t('Clear filters')}</button>}
       </div>
-      <div id="customer-filters" className={`${showFilters ? 'grid' : 'hidden'} gap-3 sm:grid-cols-2 md:grid lg:grid-cols-3`}>
+      <div id="customer-filters" className={`${showFilters ? 'grid' : 'hidden'} grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3`}>
         {select('type', t('Type'), (facets?.types ?? []).map((k) => [k, word(TYPE_LABEL, k)]))}
         {select('status', t('Status'), (facets?.statuses ?? []).map((k) => [k, word(STATUS_LABEL, k)]))}
         {select('country', t('Country'), [...COUNTRIES.map((c) => [c.code, t(c.name)] as [string, string]), ['unknown', t('Not known')]])}
@@ -269,7 +262,7 @@ export function CustomersListPage() {
         {select('tag', t('Tag'), (facets?.tags ?? []).map((k) => [k, k]))}
         {select('attention', t('Needs attention'), [['any', t('Any reason')], ...Object.entries(ATTENTION_LABEL).filter(([k]) => team || k === 'inactive' || k === 'unpaid').map(([k, v]) => [k, t(v)] as [string, string])])}
       </div>
-      <div className={`${showFilters ? 'flex' : 'hidden'} flex-wrap items-end gap-2 md:flex`}>
+      <div className={`${showFilters ? 'flex' : 'hidden'} flex-wrap items-end gap-2`}>
         <label className="block"><span className={label}>{t('Sort by')}</span>
           <select className={field} value={filters.sort ?? 'name'} onChange={(e) => set({ sort: e.target.value })} data-testid="filter-sort">
             {Object.entries(SORT_LABEL).filter(([k]) => team || k !== 'type').map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
@@ -278,16 +271,12 @@ export function CustomersListPage() {
         <button type="button" className={quiet} onClick={() => set({ dir: filters.dir === 'desc' ? undefined : 'desc' })} data-testid="button-sort-direction">
           <ArrowDownUp size={14} aria-hidden /> {filters.dir === 'desc' ? t('Highest or latest first') : t('Lowest or earliest first')}
         </button>
-        {anyFilter && <button type="button" className={`${quiet} max-md:hidden`} onClick={() => navigate(`${base}/list`, { replace: true })}>{t('Clear filters')}</button>}
-        <button type="button" className={`${quiet} ms-auto`} disabled={busy} onClick={() => void exportCsv()} data-testid="button-customers-csv">
-          <Download size={14} aria-hidden /> {busy ? t('Preparing…') : t('Download CSV')}
-        </button>
       </div>
     </section>
 
     {!list ? (data.error ? null : <Loading />) : <>
       <p className="text-[14px] text-muted-foreground" role="status">{tf('{n} found', { n: list.total })}</p>
-      {list.rows.length === 0 ? <div className={card}>{anyFilter ? t('No customers match these filters.') : team ? t('No companies yet.') : t('No brand has booked your screens yet.')}</div>
+      {list.rows.length === 0 ? <p className="text-[14px] text-muted-foreground">{anyFilter ? t('No customers match these filters.') : team ? t('No companies yet.') : t('No brand has booked your screens yet.')}</p>
         : <div className={`${card} overflow-x-auto p-0 max-md:px-4`}>
           <table className="stack-table stack-until-lg w-full min-w-[760px] text-[14px]" data-testid="customers-table">
             <thead><tr className="text-start text-muted-foreground">
@@ -319,14 +308,14 @@ function CustomerLine({ row, base, team }: { row: CustomerRow; base: string; tea
     <td className="p-3"><span className="block">
       <Link href={`${base}/${encodeURIComponent(row.id)}`} className="inline-flex min-h-[44px] items-center font-semibold text-primary hover:underline md:min-h-0">{row.name}</Link>
       <span className="block text-[13px] text-muted-foreground">{word(TYPE_LABEL, row.type)} · {word(STATUS_LABEL, row.status)}</span>
-      {row.attention.length > 0 && <span className="mt-1 flex flex-wrap gap-1">{row.attention.map((reason) => <Pill key={reason} tone={reason === 'unpaid' ? 'bad' : 'wait'}>{t(ATTENTION_LABEL[reason])}</Pill>)}</span>}
+      {row.attention.length > 0 && <span className="mt-1 block"><Reasons reasons={row.attention} /></span>}
     </span></td>
-    <td data-label={t('Stage')} className="p-3"><Pill tone={stageTone(row.stage)}>{word(STAGE_LABEL, row.stage)}</Pill></td>
+    <td data-label={t('Stage')} className="p-3">{word(STAGE_LABEL, row.stage)}</td>
     <td data-label={t('Country')} className="p-3">{row.countries.length ? row.countries.map(countryWord).join(', ') : t('None yet')}</td>
     <td data-label={t('Bookings')} className="p-3 text-end tabular-nums">{row.bookings}</td>
     <td data-label={valueLabel(team)} className="whitespace-nowrap p-3 text-end tabular-nums">{money(row.value, currencyOfCountry(row.countries[0]))}</td>
     <td data-label={t('Last activity')} className="whitespace-nowrap p-3">{day(row.lastActivityAt)}</td>
-    <td data-label={t('Tags')} data-empty={row.tags.length ? undefined : 'true'} className="p-3">{row.tags.length ? <div className="flex flex-wrap gap-1">{row.tags.map((tag) => <Pill key={tag}>{tag}</Pill>)}</div> : '—'}</td>
+    <td data-label={t('Tags')} data-empty={row.tags.length ? undefined : 'true'} className="p-3 text-muted-foreground">{row.tags.join(siteLang() === 'ar' ? '، ' : ', ')}</td>
   </tr>;
 }
 
@@ -380,6 +369,7 @@ function Overview({ profile, onChanged }: { profile: CustomerProfile; onChanged:
   const c = profile.customer;
   const team = profile.level === 'team';
   return <>
+    {c.attention.length > 0 && <Reasons reasons={c.attention} />}
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <Stat name={t('Current bookings')} value={c.currentBookings ?? c.bookings} hint={t('Running now or coming up')} />
       <Stat name={team && (c.type === 'brand' || c.type === 'agency') ? t('Paid') : team ? t('Screen time sold') : t('Booked on your screens')} value={money(c.value, currencyOfCountry(c.countries[0]))} />
@@ -390,11 +380,10 @@ function Overview({ profile, onChanged }: { profile: CustomerProfile; onChanged:
       {team && <Stat name={t('Open support requests')} value={c.openTickets} tone={c.openTickets ? 'warn' : undefined} />}
       {team && c.check && <Stat name={t('Company check')} value={word(CHECK_LABEL, c.check)} tone={c.check === 'verified' ? 'good' : c.check === 'refused' || c.check === 'expired' ? 'bad' : 'warn'} />}
     </div>
-    {c.attention.length > 0 && <div className="flex flex-wrap items-center gap-1.5"><span className="text-[14px] text-muted-foreground">{t('Needs attention')}:</span>{c.attention.map((reason) => <Pill key={reason} tone={reason === 'unpaid' ? 'bad' : 'wait'}>{t(ATTENTION_LABEL[reason])}</Pill>)}</div>}
     <div className="grid gap-4 lg:grid-cols-2">
       <StageAndTags profile={profile} onChanged={onChanged} />
       {profile.onboarding && <section className={card} data-testid="customer-onboarding">
-        <h2 className="text-[15px] font-semibold">{t('Onboarding')}</h2>
+        <h2 className="text-[14px] font-semibold">{t('Onboarding')}</h2>
         <ul className="mt-3 space-y-2 text-[14px]">{profile.onboarding.map((step) => <li key={step.id} className="flex items-start justify-between gap-3">
           <span className={step.done ? '' : 'text-muted-foreground'}>{step.done ? '✓' : '○'} {t(STEP_LABEL[step.id] ?? step.id)}</span>
           {step.at && <span className="shrink-0 text-[13px] text-muted-foreground">{day(step.at)}</span>}
@@ -424,12 +413,12 @@ function StageAndTags({ profile, onChanged }: { profile: CustomerProfile; onChan
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
   if (!profile.canEdit.profile) return <section className={card} data-testid="customer-stage">
-    <h2 className="text-[15px] font-semibold">{t('Stage and tags')}</h2>
+    <h2 className="text-[14px] font-semibold">{t('Stage and tags')}</h2>
     <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone={stageTone(c.stage)}>{word(STAGE_LABEL, c.stage)}</Pill>{c.tags.map((tag) => <Pill key={tag}>{tag}</Pill>)}</div>
     <p className="mt-3 text-[13px] text-muted-foreground">{t('Only managers in your company can change the stage or tags.')}</p>
   </section>;
   return <form className={`${card} space-y-3`} onSubmit={save} data-testid="customer-stage">
-    <h2 className="text-[15px] font-semibold">{t('Stage and tags')}</h2>
+    <h2 className="text-[14px] font-semibold">{t('Stage and tags')}</h2>
     <label className="block"><span className={label}>{t('Stage')}</span>
       <select className={field} value={stage} onChange={(e) => setStage(e.target.value)} data-testid="select-customer-stage">
         <option value="">{c.stageSet ? t('Worked out from what they did') : tf('Worked out from what they did ({stage})', { stage: word(STAGE_LABEL, c.stage) })}</option>
@@ -446,7 +435,7 @@ function StageAndTags({ profile, onChanged }: { profile: CustomerProfile; onChan
 }
 
 function People({ people }: { people: NonNullable<CustomerProfile['contacts']> }) {
-  if (people.length === 0) return <div className={card}>{t('Nobody from this company has an account yet.')}</div>;
+  if (people.length === 0) return <p className="text-[14px] text-muted-foreground">{t('Nobody from this company has an account yet.')}</p>;
   return <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[520px] text-[14px]" data-testid="customer-people">
     <thead><tr className="text-muted-foreground"><th className="p-3 text-start font-medium">{t('Name')}</th><th className="p-3 text-start font-medium">{t('Email')}</th><th className="p-3 text-start font-medium">{t('Roles')}</th></tr></thead>
     <tbody>{people.map((person) => <tr key={person.email} className="border-t border-border"><td className="p-3 font-semibold">{person.name}</td><td data-label={t('Email')} className="break-all p-3"><span dir="ltr">{person.email}</span></td><td data-label={t('Roles')} className="p-3">{person.roles.map((role) => t(role)).join(', ')}</td></tr>)}</tbody>
@@ -467,7 +456,7 @@ function Deal({ deal }: { deal: NonNullable<CustomerProfile['deals']> }) {
 }
 
 function Bookings({ profile }: { profile: CustomerProfile }) {
-  if (profile.bookings.length === 0) return <div className={card}>{t('No bookings yet.')}</div>;
+  if (profile.bookings.length === 0) return <p className="text-[14px] text-muted-foreground">{t('No bookings yet.')}</p>;
   return <>
     {profile.level === 'company' && <p className="text-[13px] text-muted-foreground">{t('Only the part of each booking on your own screens is shown.')}</p>}
     <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[640px] text-[14px]" data-testid="customer-bookings">
@@ -485,7 +474,7 @@ function Bookings({ profile }: { profile: CustomerProfile }) {
 
 function SupportRequests({ rows }: { rows: NonNullable<CustomerProfile['support']> }) {
   return <>
-    {rows.length === 0 ? <div className={card}>{t('No support requests.')}</div> : <ul className={`${card} divide-y divide-border p-0`} data-testid="customer-support">
+    {rows.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('No support requests.')}</p> : <ul className={`${card} divide-y divide-border p-0`} data-testid="customer-support">
       {rows.map((row) => <li key={row.id} className="flex flex-wrap items-start justify-between gap-2 p-4 text-[14px]">
         <div><b>{row.subject}</b><div className="text-[13px] text-muted-foreground">{tf('Opened {date}', { date: day(row.createdAt) })} · {tf('Updated {date}', { date: day(row.updatedAt) })}</div></div>
         <Pill tone={row.status === 'open' ? 'wait' : 'plain'}>{word(TICKET_LABEL, row.status)}</Pill>
@@ -523,16 +512,16 @@ function Notes({ profile, customerId, base, onChanged }: { profile: CustomerProf
         <Problem text={problem} />
         <button className={primary} disabled={busy || text.trim().length < 2} data-testid="button-add-note">{busy ? t('Saving…') : t('Add note')}</button>
       </form>}
-      <h2 className="text-[15px] font-semibold">{t('Notes')}</h2>
-      {profile.notes.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('No notes yet.')}</p> : <ul className="space-y-3" data-testid="customer-notes">
-        {profile.notes.map((note) => <li key={note.id} className={card}>
+      <h2 className="text-[14px] font-semibold">{t('Notes')}</h2>
+      {profile.notes.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('No notes yet.')}</p> : <ul className="divide-y divide-border rounded-xl border border-card-border bg-card" data-testid="customer-notes">
+        {profile.notes.map((note) => <li key={note.id} className="px-4 py-3 sm:px-5">
           <p className="whitespace-pre-wrap break-words text-[14px]">{note.body}</p>
-          <div className="mt-2 text-[13px] text-muted-foreground">{note.by} · {when(note.at)}</div>
+          <div className="mt-1 text-[13px] text-muted-foreground">{note.by} · {when(note.at)}</div>
         </li>)}
       </ul>}
     </section>
     <section className={card} data-testid="customer-activity">
-      <h2 className="mb-3 text-[15px] font-semibold">{t('Activity')}</h2>
+      <h2 className="mb-3 text-[14px] font-semibold">{t('Activity')}</h2>
       <ActivityList items={profile.activity} base={base} showName={false} />
     </section>
   </div>;
