@@ -203,7 +203,7 @@ function ScreensPanel({ screens, titles, showOwner }: { screens: ScreenView[]; t
       <table className="w-full min-w-[640px] text-start text-[13px] [&_th]:text-start">
         <thead className="text-[13px] text-muted-foreground"><tr><th className="py-1.5 pe-3">{t('Screen')}</th>{showOwner && <th className="pe-3">{t('Owner')}</th>}<th className="pe-3">{t('Permit')}</th><th className="pe-3">{t('Status')}</th><th className="pe-3">{t('Approved ads')}</th><th>{t('Playing now')}</th></tr></thead>
         <tbody>{screens.map((screen) => <tr key={screen.id} className="border-t border-border" data-testid={`screen-row-${screen.id}`}>
-          <td className="py-2 pe-3"><div className="font-semibold">{placeName(screen.name, screen.nameAr)}</div><div className="text-[13px] text-muted-foreground">{placeLine([screen.area, screen.areaAr], [screen.venue, screen.venueAr])} · <span dir="ltr" data-no-translate className="font-mono text-[12px]">{screen.id}</span></div></td>
+          <td className="py-2 pe-3"><div className="font-semibold">{placeName(screen.name, screen.nameAr)}</div><div className="text-[13px] text-muted-foreground">{placeLine([screen.area, screen.areaAr], [screen.venue, screen.venueAr])}</div></td>
           {showOwner && <td className="pe-3">{screen.ownerOrganizationName}</td>}
           <td className="pe-3">{screen.permitStatus === 'valid' ? <span>{screen.permitRef}<br /><span className="text-[13px] text-muted-foreground">{t('to')} {ymd(screen.permitExpiresOn)}</span></span> : <PermitGap status={screen.permitStatus} />}</td>
           <td className="pe-3"><Connection screen={screen} />

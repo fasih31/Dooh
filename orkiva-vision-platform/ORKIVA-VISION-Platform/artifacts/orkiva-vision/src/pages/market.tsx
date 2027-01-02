@@ -1,5 +1,5 @@
 import { dubaiInput, fromDubai } from '@/lib/booking-time';
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Download, Info, Loader2, PencilLine, Play, Plus, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
@@ -1168,7 +1168,7 @@ export function ApprovalsQueuePage() {
         {s.data.fixOf && <WhatChanged fix={s.data.fixOf} after={{ creativeId: s.data.creativeId, mime: s.data.mime }} preview={(id, mime) => <Preview creativeId={id} mime={mime} />} />}
         <div className="text-muted-foreground">{t(countryName(s.data.country))} · {s.data.screens.length === 1 ? t('1 screen') : tf('{n} screens', { n: s.data.screens.length })} · {tf('from {from} to {to}', { from: when(s.data.validFrom), to: when(s.data.validTo) })}{s.data.dailyHours ? ` · ${tf('{start} to {end} daily', { start: s.data.dailyHours.start, end: s.data.dailyHours.end })}` : ''}</div>
         {(s.data.places?.length ?? 0) > 0 && <div data-testid={`places-${s.id}`}><span className="text-muted-foreground">{t('Where it shows:')} </span>{s.data.places!.map((p) => placeLine([p.name, p.nameAr], [p.area, p.areaAr], [p.venue, p.venueAr])).join(' | ')}{s.data.screens.length > s.data.places!.length ? ` ${tf('and {n} more', { n: s.data.screens.length - s.data.places!.length })}` : ''}</div>}
-        {s.data.copy && <div>{t('Words on the ad')}: “<span data-no-translate dir="auto">{s.data.copy}</span>”</div>}
+        {s.data.copy && <div>{t('Words on the ad')}: “{s.data.copy.split(/(?<=[.!?؟])\s+|\n+/).filter(Boolean).map((line, i) => <Fragment key={i}>{i > 0 && ' '}<bdi data-no-translate dir="auto" className="inline-block">{line}</bdi></Fragment>)}”</div>}
         {s.data.moment && <div data-testid={`moment-${s.id}`}><b>{t('Moment:')}</b> {momentSentence(s.data.moment.description)}</div>}
         {aimedAtMinors(s.data.targetAge) && <div className="font-semibold text-amber-700 dark:text-amber-400" data-testid={`minors-${s.id}`}>{t('Aimed at under-18s')} <span className="font-normal">({tf('ages {ages}', { ages: ageWords(s.data.targetAge!.min, s.data.targetAge!.max) })})</span></div>}
         {(s.data.adPermit || s.data.check.findings.some((f) => f.permit)) && <div data-testid={`ad-permit-${s.id}`}><b>{t('Ad permit:')}</b> {s.data.adPermit ? <bdi>{s.data.adPermit}</bdi> : <span className="text-amber-700 dark:text-amber-400">{t('No ad permit given')}</span>}</div>}

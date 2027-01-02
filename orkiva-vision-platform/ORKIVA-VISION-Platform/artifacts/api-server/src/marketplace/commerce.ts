@@ -763,10 +763,10 @@ const brandLine = <L extends BookingLine>({ ownerFeeRate: _fee, ...line }: L) =>
 export async function listBookings(session: SessionClaims) {
   const space = spaceOf(session);
   const all = await withLineArabic(await recordStore().list<Booking>("booking", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 }));
-  if (space === "brands") return all.map((row) => ({ ...row, data: { ...row.data, lines: row.data.lines.map(brandLine) } }));
-  // Approved isn't paid: the owner and the team see which bookings still wait for the brand's money.
+  // Approved isn't paid: everyone sees which bookings still wait for the brand's money.
   const unpaid = new Set((await recordStore().list<Invoice>("invoice", { statuses: ["due"], limit: 500 })).map((row) => row.data.bookingId));
   const rows = all.map((row) => (row.status === "confirmed" && unpaid.has(row.id) ? { ...row, unpaid: true } : row));
+  if (space === "brands") return rows.map((row) => ({ ...row, data: { ...row.data, lines: row.data.lines.map(brandLine) } }));
   if (space === "team") return rows;
   if (space === "owners") {
     // Owners see bookings on their own screens, and only their own lines, once the brand's sign-off is done.

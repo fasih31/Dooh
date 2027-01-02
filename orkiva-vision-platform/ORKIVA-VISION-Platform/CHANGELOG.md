@@ -24,11 +24,12 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 - The ad you are making stays in view above the words on a phone. Small boxes, calendar days and menu buttons are easier to tap.
 - A page that can't load says so and offers **Try again**, instead of loading forever. When the service is waking up, a note says so.
 - Each page has its own name in the browser tab.
+- On Arabic pages, the buttons and notes shown while sign-up is closed are in Arabic, and an ad's English and Arabic sentences no longer mix.
 - Times of bookings are always Dubai time, and say so.
 
 **Features that now do what they say**
 - The Team page lists the people in the account, in the demo too, and a colleague can be invited.
-- Your ads shows a refund that was asked for. A screen owner sees **Approved, waiting for payment** until the brand has paid.
+- Your ads shows a refund that was asked for. Brands and screen owners see **Approved, waiting for payment** until the bill is paid.
 - Pausing a screen, changing a check rule and asking for a refund each confirm what happened.
 - The ad maker writes whole phrases and keeps brand names as typed. The plan maker no longer guesses a product name, and says why part of a budget is left.
 - Pages that invite people to join say when sign-up is closed.

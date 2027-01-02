@@ -1709,5 +1709,13 @@
  "platform, with both fees in plain sight": "منصة، ورسومها معلنة للطرفين",
  "One platform, and both of its fees in plain sight.": "منصة واحدة، ورسومها معلنة للطرفين.",
  "on the brand's bill": "في فاتورة العلامة التجارية",
- "on the owner's statement": "في كشف حساب المالك"
+ "on the owner's statement": "في كشف حساب المالك",
+  "The sample accounts didn't load. Check your connection and try again.": "لم تُحمّل الحسابات التجريبية. تحقق من اتصالك وحاول مرة أخرى.",
+  "Contact us": "تواصل معنا",
+  "Answers from your account and our guides": "إجابات من حسابك وأدلتنا",
+  "Looking it up…": "جارٍ البحث…",
+  "This account needs a sign-in code by email, and our emails aren't switched on yet.": "يحتاج هذا الحساب إلى رمز دخول بالبريد الإلكتروني، وبريدنا غير مفعّل بعد.",
+  "New accounts open soon": "الحسابات الجديدة قريبًا",
+  "A new account is confirmed by email, and our emails aren't switched on yet. Send us a message and we'll set yours up, or try everything now with sample data.": "يُؤكَّد الحساب الجديد عبر البريد الإلكتروني، ورسائلنا البريدية ليست مفعّلة بعد. راسلنا وسنجهّز حسابك، أو جرّب كل شيء الآن ببيانات تجريبية.",
+  "We can't send a reset link yet, because our emails aren't switched on. Send us a message from your work address, with your name and company, and we'll help you get back in.": "لا يمكننا إرسال رابط إعادة التعيين بعد لأن بريدنا الإلكتروني غير مفعّل. أرسل إلينا رسالة من بريد عملك مع ذكر اسمك وشركتك، وسنساعدك على استعادة الدخول."
 }

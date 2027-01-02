@@ -410,7 +410,7 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
   useLayoutEffect(() => {
     const node = bar.current;
     if (!node) return;
-    const check = () => setStacked(node.getBoundingClientRect().width < 780);
+    const check = () => setStacked(node.getBoundingClientRect().width < 1080);
     check();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
     observer?.observe(node);

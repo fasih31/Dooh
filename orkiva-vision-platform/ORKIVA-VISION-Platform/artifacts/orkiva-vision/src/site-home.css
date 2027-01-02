@@ -39,8 +39,8 @@
 .pg-site .gv-hero h1 { font-size: clamp(34px, 4.2vw, 54px); }
 .pg-site .gv-hero h1 em { font-style: normal; background: linear-gradient(100deg, #b7acff, #5eead4); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hm-hero-line, .gv-hero-copy p { margin: 16px 0 0; max-width: 520px; color: #c9cbd8; font-size: 18px; line-height: 1.5; }
-.hm-ask { position: relative; display: flex; align-items: flex-end; gap: 10px; margin-top: 24px; max-width: 560px; padding: 10px 10px 10px 44px; border-radius: 20px; background: #fff; box-shadow: 0 24px 60px -20px rgb(0 0 0 / .6), 0 0 0 6px rgb(255 255 255 / .08); }
-.hm-ask-icon { position: absolute; left: 16px; top: 18px; color: var(--hm-violet); }
+.hm-ask { position: relative; display: flex; align-items: flex-end; gap: 10px; margin-top: 24px; max-width: 560px; padding-block: 10px; padding-inline: 44px 10px; border-radius: 20px; background: #fff; box-shadow: 0 24px 60px -20px rgb(0 0 0 / .6), 0 0 0 6px rgb(255 255 255 / .08); }
+.hm-ask-icon { position: absolute; inset-inline-start: 16px; top: 18px; color: var(--hm-violet); }
 .hm-ask textarea { flex: 1; min-height: 48px; resize: none; border: 0; outline: 0; background: transparent; color: #0b0d1a; font: inherit; font-size: 16px; line-height: 1.45; padding: 4px 0; }
 .hm-ask textarea::placeholder { color: #5c6070; }
 .hm-ask button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 99px; background: var(--hm-violet); color: #fff; cursor: pointer; }

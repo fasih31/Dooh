@@ -4,7 +4,7 @@ import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
 import { registerScreen, reviewPermit } from "../../governance/service";
 import { setRecordStoreForTests } from "../records";
-import { listInvoices, payInvoice, setListing } from "../commerce";
+import { listBookings, listInvoices, payInvoice, setListing } from "../commerce";
 import { decideSubmission, submitAd } from "../submissions";
 import { ACTIONS, askOrkiva, HELP, looksLikeBrief } from "../assistant";
 
@@ -112,6 +112,16 @@ test("everyday questions about money, permits, pausing and changes are answered,
   assert.match(await found(brand, "Can I change my ad after sending it?"), /send it again/);
   assert.match(await found(regulator, "Which permits are expired?"), /Expired: \d/);
   assert.match(await found(team, "Who has not paid?"), /paid/);
+});
+
+test("an approved booking shows as unpaid to the brand and the owner until the bill is paid", async () => {
+  const s = await screen("Walk", "Dubai Marina", 400);
+  const ad = await send(brand, "Winter sale", s.id);
+  await decideSubmission(regulator, ad.id, { decision: "approve" });
+  const unpaid = async (who: SessionClaims) => (await listBookings(who)).map((row) => Boolean((row as { unpaid?: boolean }).unpaid));
+  assert.deepEqual([await unpaid(brand), await unpaid(owner)], [[true], [true]]);
+  await payInvoice(brand, (await listInvoices(brand))[0]!.id);
+  assert.deepEqual([await unpaid(brand), await unpaid(owner)], [[false], [false]]);
 });
 
 test("a reviewer and the team hear what waits, what was refused and what was booked", async () => {
