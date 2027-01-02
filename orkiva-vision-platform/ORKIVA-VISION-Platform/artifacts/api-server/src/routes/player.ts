@@ -91,7 +91,7 @@ router.post("/heartbeat", device, async (req, res) => {
 router.post("/plays", device, async (req, res) => {
   try {
     const result = await recordPlays(screen(req), (req.body as { plays?: unknown } | undefined)?.plays);
-    res.status(201).json({ recorded: result.recorded.length, violations: result.violations, lastSeq: result.recorded.at(-1)?.seq ?? null });
+    res.status(201).json({ recorded: result.recorded.length, violations: result.violations, skipped: result.skipped, lastSeq: result.recorded.at(-1)?.seq ?? null });
   } catch (error) {
     fail(res, error);
   }
@@ -110,9 +110,19 @@ router.post("/audience", device, async (req, res) => {
   }
 });
 
+/**
+ * The most live channels one screen key keeps open. A screen needs one; the rest leave room for connections that
+ * dropped without closing. A new one past this ends the oldest, so a screen that comes back is never locked out.
+ */
+const MAX_STREAMS = 4;
+const streams = new Map<string, Response[]>();
+
 /** Live channel: the regulator's Pull reaches connected screens at once. */
 router.get("/events", device, (req, res) => {
   const current = screen(req);
+  const open = streams.get(current.id) ?? [];
+  while (open.length >= MAX_STREAMS) open.shift()!.end();
+  streams.set(current.id, [...open, res]);
   res.status(200);
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Connection", "keep-alive");
@@ -126,9 +136,12 @@ router.get("/events", device, (req, res) => {
     if (event.type === "key-replaced") res.end();
   });
   const ping = setInterval(() => res.write(`: ping\n\n`), 25_000);
-  req.on("close", () => {
+  // The response closes when either side ends it.
+  res.on("close", () => {
     clearInterval(ping);
     unsubscribe();
+    const left = (streams.get(current.id) ?? []).filter((other) => other !== res);
+    if (left.length) streams.set(current.id, left); else streams.delete(current.id);
   });
 });
 

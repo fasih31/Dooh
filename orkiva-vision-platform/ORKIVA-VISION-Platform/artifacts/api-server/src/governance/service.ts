@@ -3,7 +3,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { organizationSuspended } from "../auth/organizations";
 import { effectiveRoleOf, type SessionClaims } from "../auth/session";
 import { logger } from "../lib/logger";
-import { signingKey } from "./keys";
+import { keyForToken, publishedKeys, signingKey } from "./keys";
 import { notifyScreens } from "./events";
 import { verifyChain, type ChainCheck, type LedgerEntry, type LedgerFields } from "./ledger";
 import { governanceStore, type ApprovalRecord, type CreativeRecord, type PermitFile, type ScreenRecord } from "./store";
@@ -605,6 +605,8 @@ export async function manifestFor(screen: ScreenRecord) {
     screen: { id: screen.id, name: screen.name, area: screen.area, permitStatus: permitStatus(screen, now) },
     serverTime: now.toISOString(),
     signingKey: { alg: "Ed25519", kid: key.kid, x: key.publicRaw },
+    // Only during a planned change of key: every key approvals may be checked with (see keys.ts).
+    ...(publishedKeys() ? { signingKeys: publishedKeys() } : {}),
     items,
     // Why an approved ad isn't in the list: counts only, since anyone near the screen can read its status.
     waiting: { unpaid, paused, ...(moment ? { moment } : {}) },
@@ -645,17 +647,24 @@ export async function recordPlays(screen: ScreenRecord, plays: unknown): Promise
 
 /** Two plays may touch by this much: a screen's clock and its fades aren't exact. */
 const PLAY_OVERLAP_MS = 3_000;
+/**
+ * The most a screen's record takes for one day (UTC). A 5 second spot shown all day long is 17,280 plays, so no real
+ * screen reaches either number; a broken or stolen player key can't fill the record past them. A kind of violation
+ * not yet on record that day is always kept.
+ */
+export const MAX_PLAYS_A_DAY = 20_000;
+export const MAX_VIOLATIONS_A_DAY = 5_000;
 
 async function recordPlaysNow(screen: ScreenRecord, plays: unknown): Promise<{ recorded: LedgerEntry[]; violations: number; skipped: number }> {
   if (!Array.isArray(plays) || !plays.length) throw new GovernanceError(422, "PLAYS_REQUIRED", "Send at least one play");
   if (plays.length > 200) throw new GovernanceError(413, "TOO_MANY_PLAYS", "Send at most 200 plays at a time");
   const store = governanceStore();
-  const key = signingKey();
   const now = Date.now();
   const recordedAt = new Date(now).toISOString();
   const cache = new Map<string, ApprovalRecord | null>();
   const cover = permitCover(screen);
   const drafts: LedgerFields[] = [];
+  let empty = 0;
   for (const raw of plays as PlayInput[]) {
     const started = new Date(typeof raw.startedAt === "string" ? raw.startedAt : "");
     const durationMs = Math.round(Number(raw.durationMs));
@@ -665,6 +674,8 @@ async function recordPlaysNow(screen: ScreenRecord, plays: unknown): Promise<{ r
       throw new GovernanceError(422, "PLAY_INVALID", "Each play needs a start time, a duration and the file's SHA-256");
     if (started.getTime() > now + 120_000 || started.getTime() < now - 7 * 86_400_000)
       throw new GovernanceError(422, "PLAY_TIME", "Play times must be within the last 7 days");
+    // Nothing was on the screen: a file that failed to start. The rest of the batch still counts.
+    if (durationMs === 0) { empty += 1; continue; }
     let reason: string | null = null;
     if (!tid) reason = "played without an approval";
     else {
@@ -672,7 +683,7 @@ async function recordPlaysNow(screen: ScreenRecord, plays: unknown): Promise<{ r
       const approval = cache.get(tid) ?? null;
       if (!approval) reason = "approval not found";
       else {
-        const verified = verifyApproval(approval.token, key.publicKey);
+        const verified = verifyApproval(approval.token, keyForToken(approval.token));
         if (!verified.ok) reason = `approval did not verify: ${verified.reason}`;
         else if (fileFor(verified.claims, screen.id).sha256 !== sha) reason = "the file played is not the approved file";
         else if (approval.pulledAt && Date.parse(approval.pulledAt) <= started.getTime()) reason = "played after it was taken off the screens";
@@ -685,26 +696,54 @@ async function recordPlaysNow(screen: ScreenRecord, plays: unknown): Promise<{ r
     });
   }
   // A screen shows one ad at a time. A play sent again after a lost answer, or one that overlaps a good play already
-  // on record, isn't counted: nobody can add plays to a screen's record by sending them twice. A violation is always
-  // kept, unless it is the very same one again, so a good play can't be used to hide it.
-  const times = drafts.map((draft) => Date.parse(draft.playedAt));
-  const known = (await store.listLedger({
-    screenId: screen.id, limit: 20_000, order: "desc",
-    playedFrom: new Date(Math.min(...times) - 3_600_000).toISOString(), playedTo: new Date(Math.max(...times) + 3_600_000).toISOString(),
-  })).map((entry) => ({ start: Date.parse(entry.playedAt), end: Date.parse(entry.playedAt) + entry.durationMs, outcome: entry.outcome, sha: entry.creativeSha256, tid: entry.tid }));
+  // on record, isn't counted: nobody can add plays to a screen's record by sending them twice. The same violation
+  // (same approval, file and reason) is kept once an hour: that says what happened, and a screen stuck on a wrong
+  // file doesn't bury everything else. A good play can never be used to hide a violation.
+  const sorted = [...drafts].sort((a, b) => a.playedAt.localeCompare(b.playedAt));
+  const known: Array<{ start: number; end: number; outcome: LedgerFields["outcome"] }> = [];
+  const seenViolations = new Set<string>();
+  const violationKey = (entry: LedgerFields) => [entry.playedAt.slice(0, 13), entry.tid ?? "", entry.creativeSha256, entry.reason ?? ""].join("|");
+  // Half a day at a time, so what is on record around every play of the batch is read whole.
+  for (const part of partsOf(sorted, 12 * 3_600_000)) {
+    const hourStart = new Date(Math.floor((Date.parse(part[0]!.playedAt) - 3_600_000) / 3_600_000) * 3_600_000);
+    for (const entry of await store.listLedger({ screenId: screen.id, limit: 40_000, order: "desc", playedFrom: hourStart.toISOString(), playedTo: new Date(Date.parse(part.at(-1)!.playedAt) + 3_600_000).toISOString() })) {
+      if (entry.outcome === "violation") seenViolations.add(violationKey(entry));
+      else known.push({ start: Date.parse(entry.playedAt), end: Date.parse(entry.playedAt) + entry.durationMs, outcome: entry.outcome });
+    }
+  }
+  const days = new Map<string, { played: number; violation: number; reasons: string[] }>();
+  for (const day of new Set(sorted.map((draft) => draft.playedAt.slice(0, 10))))
+    days.set(day, await store.countLedger({ screenId: screen.id, playedFrom: `${day}T00:00:00.000Z`, playedTo: `${day}T23:59:59.999Z` }));
   const fresh: LedgerFields[] = [];
-  for (const draft of [...drafts].sort((a, b) => a.playedAt.localeCompare(b.playedAt))) {
+  for (const draft of sorted) {
     const start = Date.parse(draft.playedAt);
     const end = start + draft.durationMs;
-    const again = known.some((play) => play.outcome === draft.outcome && play.start === start && (draft.outcome === "played" || (play.sha === draft.creativeSha256 && play.tid === draft.tid)));
-    const overlaps = draft.outcome === "played" && known.some((play) => play.outcome === "played" && Math.min(play.end, end) - Math.max(play.start, start) > PLAY_OVERLAP_MS);
-    if (again || overlaps) continue;
-    known.push({ start, end, outcome: draft.outcome, sha: draft.creativeSha256, tid: draft.tid });
+    const count = days.get(draft.playedAt.slice(0, 10))!;
+    if (draft.outcome === "violation") {
+      if (seenViolations.has(violationKey(draft)) || (count.violation >= MAX_VIOLATIONS_A_DAY && count.reasons.includes(draft.reason ?? ""))) continue;
+      seenViolations.add(violationKey(draft));
+      count.reasons.push(draft.reason ?? "");
+    } else {
+      if (count.played >= MAX_PLAYS_A_DAY || known.some((play) => play.start === start || Math.min(play.end, end) - Math.max(play.start, start) > PLAY_OVERLAP_MS)) continue;
+      known.push({ start, end, outcome: draft.outcome });
+    }
+    count[draft.outcome] += 1;
     fresh.push(draft);
   }
   const recorded = fresh.length ? await store.appendLedger(fresh) : [];
   await store.touchScreen(screen.id, recordedAt, null);
-  return { recorded, violations: recorded.filter((entry) => entry.outcome === "violation").length, skipped: drafts.length - recorded.length };
+  return { recorded, violations: recorded.filter((entry) => entry.outcome === "violation").length, skipped: drafts.length + empty - recorded.length };
+}
+
+/** Plays in order, split where they span more than this long. */
+function partsOf(sorted: LedgerFields[], longest: number): LedgerFields[][] {
+  const parts: LedgerFields[][] = [];
+  for (const draft of sorted) {
+    const part = parts.at(-1);
+    if (part && Date.parse(draft.playedAt) - Date.parse(part[0]!.playedAt) <= longest) part.push(draft);
+    else parts.push([draft]);
+  }
+  return parts;
 }
 
 // ------------------------------------------------------------------ the record

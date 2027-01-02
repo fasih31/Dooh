@@ -102,7 +102,7 @@ Templates: `.env.production.example` (the fullest list, with a note on each), `d
 |---|---|
 | Runtime | `NODE_ENV`, `ORKIVA_ENVIRONMENT`, `PORT`, `ORKIVA_TRUST_PROXY`, `ORKIVA_ALLOWED_ORIGINS`, `PUBLIC_SITE_URL`, `PUBLIC_API_URL` |
 | Database | `DATABASE_URL`, `DB_SSL`, `DB_SSL_REJECT_UNAUTHORIZED`, `DB_POOL_MAX`, `ORKIVA_AUTO_MIGRATE`, `ORKIVA_DB_STRICT` |
-| Secrets | `ORKIVA_SESSION_SECRET`, `ORKIVA_APPROVAL_SIGNING_KEY`, `ORKIVA_HUMAN_CHECK_KEY`, `ORKIVA_TOTP_KEY` (authenticator app keys and payout bank accounts) |
+| Secrets | `ORKIVA_SESSION_SECRET`, `ORKIVA_APPROVAL_SIGNING_KEY`, `ORKIVA_APPROVAL_PREVIOUS_KEYS` (public keys only, see "Changing the approval signing key"), `ORKIVA_HUMAN_CHECK_KEY`, `ORKIVA_TOTP_KEY` (authenticator app keys and payout bank accounts) |
 | Protection | `ORKIVA_HUMAN_CHECK`, `ORKIVA_HUMAN_CHECK_BITS`, `ORKIVA_BROWSER_ONLY`, `ORKIVA_SECURITY_LOG_DAYS`, `ORKIVA_EDGE_SECRET`, `ORKIVA_EDGE_SECRET_PREVIOUS` (website-only access, see `src/security/edge-guard.ts`) |
 | Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`, `EMAIL_REPLY_TO` |
 | First admin | `ORKIVA_ADMIN_EMAIL`, `ORKIVA_ADMIN_NAME`, `ORKIVA_SIGNUP_ENABLED` |
@@ -159,6 +159,20 @@ The upload archives still use the earlier `digital.orkiva.io` addresses; change 
 ## 9. Security in short
 
 Full details in `docs/SECURITY-AUDIT.md`. Own human check (no outside CAPTCHA), AI crawlers asked to stay out in `robots.txt` and refused by the API (and by the Hostinger build's `.htaccess`), API answers only to real browsers in production, origin and idempotency checks on changes, rate limits, staff sign-in codes, optional authenticator app, append-only records, limited database account, strict security headers, no source maps published.
+
+### Changing the approval signing key
+
+Every approval is signed with one Ed25519 key. A screen keeps the public part of the first key it saw and stops if it sees another one, so a change is planned:
+
+1. Make the next key: `openssl genpkey -algorithm ed25519 | base64 -w0`.
+2. On a trusted computer, run `OLD_SIGNING_KEY=... NEW_SIGNING_KEY=... node artifacts/api-server/scripts/endorse-signing-key.mjs`. It prints the old key's public part and its endorsement: a signature by the old key over the new one. Nothing it prints is secret.
+3. Set `ORKIVA_APPROVAL_SIGNING_KEY` to the next key and `ORKIVA_APPROVAL_PREVIOUS_KEYS` to the printed line, on every server at the same time, and restart them. If a previous key is already listed, add to the list.
+4. Approvals signed with the old key keep working, and their plays keep counting. New approvals use the next key. The playlist a screen gets then also has `signingKeys`: every key, with the endorsement on the one in use. `signingKey` stays as it was.
+5. Take the old key off the list once the last approval it signed has ended.
+
+The screen player must read `signingKeys` before a change is made on a live site. A player that only reads `signingKey` has to be set up again after the change.
+
+If the old private key may be known to someone else, don't list it. Set only the next key, approve the running ads again and set the screens up again.
 
 ## 10. Content and SEO
 

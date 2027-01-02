@@ -126,6 +126,8 @@ export interface GovernanceStore {
   listApprovalsForScreen(screenId: string): Promise<ApprovalRecord[]>;
   pullApproval(tid: string, by: string, at: string, reason: string): Promise<ApprovalRecord | null>;
   appendLedger(drafts: LedgerFields[]): Promise<LedgerEntry[]>;
+  /** How many plays and violations are on record for one screen in a period, and the reasons of those violations. */
+  countLedger(filter: { screenId: string; playedFrom: string; playedTo: string }): Promise<{ played: number; violation: number; reasons: string[] }>;
   listLedger(filter: { screenId?: string; tid?: string; afterSeq?: number; playedFrom?: string; playedTo?: string; limit: number; order: "asc" | "desc" }): Promise<LedgerEntry[]>;
   recordAction(action: GovernanceAction): Promise<void>;
   listActions(limit: number, filter?: ActionFilter): Promise<GovernanceAction[]>;
@@ -251,6 +253,15 @@ export function createMemoryStore(): GovernanceStore {
       const entries = chainEntries(last, drafts);
       ledger.push(...entries);
       return entries;
+    },
+    async countLedger({ screenId, playedFrom, playedTo }) {
+      const counts = { played: 0, violation: 0 };
+      const reasons = new Set<string>();
+      for (const entry of ledger) if (entry.screenId === screenId && entry.playedAt >= playedFrom && entry.playedAt <= playedTo) {
+        counts[entry.outcome] += 1;
+        if (entry.outcome === "violation") reasons.add(entry.reason ?? "");
+      }
+      return { ...counts, reasons: [...reasons] };
     },
     async listLedger({ screenId, tid, afterSeq, playedFrom, playedTo, limit, order }) {
       const filtered = ledger.filter((entry) =>
@@ -494,6 +505,12 @@ export function createPostgresStore(): GovernanceStore {
       } finally {
         client.release();
       }
+    },
+    async countLedger({ screenId, playedFrom, playedTo }) {
+      const result = await pool().query<{ outcome: "played" | "violation"; reason: string | null; n: number }>(
+        `select outcome, reason, count(*)::int n from governance_ledger where screen_id=$1 and played_at>=$2 and played_at<=$3 group by outcome, reason`, [screenId, playedFrom, playedTo]);
+      const total = (outcome: string) => result.rows.filter((row) => row.outcome === outcome).reduce((sum, row) => sum + row.n, 0);
+      return { played: total("played"), violation: total("violation"), reasons: result.rows.filter((row) => row.outcome === "violation").map((row) => row.reason ?? "") };
     },
     async listLedger({ screenId, tid, afterSeq, playedFrom, playedTo, limit, order }) {
       const where: string[] = [];

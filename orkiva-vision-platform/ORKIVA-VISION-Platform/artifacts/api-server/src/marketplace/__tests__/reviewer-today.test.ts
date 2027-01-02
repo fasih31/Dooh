@@ -50,7 +50,7 @@ async function waitingAd(id: string, country: "AE" | "SA") {
 
 async function unapprovedPlays(screenId: string, count: number) {
   const device = (await governanceStore().getScreen(screenId))!;
-  await recordPlays(device, Array.from({ length: count }, (_, i) => ({ tid: null, creativeSha256: "b".repeat(64), startedAt: new Date(Date.now() - (i + 1) * 60_000).toISOString(), durationMs: 5_000 })));
+  await recordPlays(device, Array.from({ length: count }, (_, i) => ({ tid: null, creativeSha256: String(i).repeat(64), startedAt: new Date(Date.now() - (i + 1) * 60_000).toISOString(), durationMs: 5_000 })));
 }
 
 test("Today counts only the reviewer's own countries: ads, permits, screens with alerts and plays without an approval", async () => {
