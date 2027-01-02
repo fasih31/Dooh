@@ -8,7 +8,7 @@
 
 /* ---------- touch screens: a tapped card must not stay lifted ---------- */
 @media (hover: none) {
-  .pg-site .hm-card:hover, .pg-site .sx-features li:hover, .sx-features li:hover, .pg-site .sx-guide-card:hover, .pg-site .pg-button:hover, .pg-site .pg-button-light:hover, .sc-launcher:hover { transform: none; }
+  .pg-site .hm-card:hover, .pg-site .sx-features li:hover, .sx-features li:hover, .pg-site .pg-button:hover, .pg-site .pg-button-light:hover, .sc-launcher:hover { transform: none; }
   .pg-site .hm-side:hover img, .pg-site .sx-gallery figure:hover img { transform: none; }
 }
 
@@ -62,7 +62,7 @@
   .pg-site .sx-guide-back { min-height: 44px; display: inline-flex; align-items: center; }
   .pg-site .sx-guide-back { display: flex; }
   .pg-site .sx-guide-toc ol a, .pg-site .sx-guide-toc li > a { display: flex; align-items: center; min-height: 44px; }
-  .pg-site .sx-helpful a, .pg-site .sx-guide-foot > a { display: inline-flex; align-items: center; min-height: 44px; }
+  .pg-site .sx-helpful a { display: inline-flex; align-items: center; min-height: 44px; }
   .pg-site .ox-signin-note a { min-height: 44px; }
   .pg-site .pg-lang { min-height: 44px; }
   .pg-site .pg-footer-base button { min-height: 44px; }
@@ -93,7 +93,7 @@
  * section heading 28, document section 20. */
 @media (max-width: 640px) {
   .pg-site .gv-hero h1 { font-size: 36px; }
-  .pg-site .sx-head h2, .pg-site .hm-head h2, .pg-site .sx-help-h2, .pg-site .sx-closing h2 { font-size: 28px; }
+  .pg-site .sx-head h2, .pg-site .hm-head h2, .pg-site .sx-closing h2 { font-size: 28px; }
 }
 
 /* ---------- phone menu: never taller than the screen ---------- */

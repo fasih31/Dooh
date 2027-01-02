@@ -2,20 +2,38 @@ import { JoinLink } from "@/components/join-link";
 import { lh, siteLang, t, tf } from "@/lib/site-lang";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
-import { ArrowRight, BookOpen, Building2, Headphones, Landmark, LifeBuoy, Mail, Megaphone, MessageCircle, Monitor, Play, Search, ShieldCheck, ThumbsDown, ThumbsUp, Users, Wrench } from "lucide-react";
+import { ArrowRight, Headphones, LifeBuoy, Mail, MessageCircle, Play, ShieldCheck, ThumbsDown, ThumbsUp, UserRoundCog, Users } from "lucide-react";
+import { Empty, Row, Rows, SearchBox, Tile } from "@/components/rows";
+import { THINGS, type Kind } from "@/lib/kinds";
 import { answerQuestion, faqsFor, guidesFor, guidesUpdatedFor, isOwnPage, searchHelp, sectionQuestions, videoOf, type Guide, type GuideVideo, type SupportAnswer } from "@/lib/help-answer";
 import { track } from "@/lib/analytics";
 
 /* Public Guides and Support pages. Everything here comes from lib/guides.json. */
 
-const guideIcons: Record<string, typeof BookOpen> = {
-  brands: Megaphone,
-  agencies: Users,
-  "screen-owners": Monitor,
-  government: Landmark,
-  "orkiva-team": Building2,
-  "help-and-account": Wrench,
+/** Each guide's picture and short name, the same wherever guides are listed. */
+const TOPICS: Record<string, { kind: Kind; name: string }> = {
+  brands: { kind: THINGS.ad, name: "Brands" },
+  agencies: { kind: { icon: Users, color: "#1d4ed8" }, name: "Agencies" },
+  "screen-owners": { kind: THINGS.screen, name: "Screen owners" },
+  government: { kind: THINGS.government, name: "Government" },
+  "orkiva-team": { kind: THINGS.company, name: "ORKIVA team" },
+  "help-and-account": { kind: { icon: UserRoundCog, color: "#0f766e" }, name: "Account and bills" },
 };
+const topicOf = (guide: Guide) => TOPICS[guide.id] ?? { kind: THINGS.help, name: guide.title };
+
+/** The guides as picture tiles. Account and bills come first: everyone has those questions. */
+function GuideTiles({ except }: { except?: string }) {
+  const guides = guidesFor(siteLang()).filter((guide) => guide.id !== except);
+  const ordered = [...guides.filter((guide) => guide.id === "help-and-account"), ...guides.filter((guide) => guide.id !== "help-and-account")];
+  return (
+    <div className="hp-places">
+      {ordered.map((guide) => {
+        const { kind, name } = topicOf(guide);
+        return <Link key={guide.id} className="hp-place" href={lh(guide.path)} data-testid={`guide-card-${guide.id}`}><Tile kind={kind} /><span><b>{t(name)}</b></span></Link>;
+      })}
+    </div>
+  );
+}
 
 /** Moves to the section named in the address (#book) once the page is drawn. */
 function useHashScroll(key: string) {
@@ -30,40 +48,6 @@ function useHashScroll(key: string) {
 function OwnLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
   if (!isOwnPage(href)) return null;
   return <Link className={className} href={lh(href)}>{children}</Link>;
-}
-
-/** Searches every guide and common question on this page, in the reader's browser. Nothing typed is sent anywhere. */
-function HelpSearch() {
-  const [query, setQuery] = useState("");
-  const [shown, setShown] = useState("");
-  const hits = shown ? searchHelp(shown, siteLang()) : [];
-  const submit = (event: FormEvent) => { event.preventDefault(); setShown(query.trim().slice(0, 300)); };
-  return (
-    <div className="sx-help-search" data-testid="guides-search">
-      <form className="sx-assist-form" role="search" onSubmit={submit}>
-        <Search size={17} aria-hidden />
-        <label className="sr-only" htmlFor="guides-search">{t("Search the guides")}</label>
-        <input id="guides-search" value={query} onChange={(event) => { setQuery(event.target.value); if (!event.target.value.trim()) setShown(""); }} maxLength={300} placeholder={t("Search the guides and common questions")} autoComplete="off" data-testid="guides-search-input" />
-        <button type="submit" className="pg-button" disabled={!query.trim()}>{t("Search")}</button>
-      </form>
-      {shown && (
-        <div className="sx-help-results" aria-live="polite">
-          {hits.length === 0 ? (
-            <p>{t("Nothing in the guides matches that. Try other words, or")} <Link href={lh("/support")}>{t("ask the support assistant")}</Link>.</p>
-          ) : (
-            <ul>
-              {hits.map((hit) => (
-                <li key={hit.href} data-testid="guides-search-hit">
-                  <OwnLink href={lh(hit.href)}><strong>{t(hit.label)}</strong></OwnLink>
-                  <span>{t(hit.text)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </div>
-  );
 }
 
 /**
@@ -82,8 +66,8 @@ function HelpVideo({ video, title }: { video: GuideVideo; title: string }) {
 
 /** The topics people ask about most, as [guide, section]. Titles come from the guides, in the reader's language. */
 const POPULAR: Array<[string, string]> = [
-  ["help-and-account", "sign-up"], ["brands", "find"], ["brands", "book"], ["help-and-account", "bills"], ["brands", "my-ads"],
-  ["help-and-account", "ad-refused"], ["screen-owners", "add"], ["screen-owners", "player"], ["help-and-account", "reset-password"], ["help-and-account", "get-help"],
+  ["help-and-account", "sign-up"], ["brands", "book"], ["help-and-account", "bills"],
+  ["help-and-account", "ad-refused"], ["screen-owners", "add"], ["help-and-account", "reset-password"],
 ];
 
 function popularTopics(lang: "en" | "ar") {
@@ -96,16 +80,15 @@ function popularTopics(lang: "en" | "ar") {
 }
 
 /** The ways to a person, at the end of the help pages. */
-function StillNeedHelp() {
+function StillNeedHelp({ support = true }: { support?: boolean }) {
   return (
-    <section className="sx-help-contact" data-testid="help-still-need">
+    <section className="hl-part" data-testid="help-still-need">
       <h2>{t("Still need help?")}</h2>
-      <div className="sx-help-contact-grid">
-        <Link href={lh("/support")} className="sx-help-contact-card"><MessageCircle size={18} aria-hidden /><strong>{t("Ask the support assistant")}</strong><span>{t("Answers from these guides, in English or Arabic.")}</span></Link>
-        <Link href="/help" className="sx-help-contact-card"><Headphones size={18} aria-hidden /><strong>{t("Open a ticket")}</strong><span>{t("Signed in? A person from the ORKIVA team replies in Help, and you get an email.")}</span></Link>
-        <Link href={lh("/contact")} className="sx-help-contact-card"><Mail size={18} aria-hidden /><strong>{t("Send us a message")}</strong><span>{t("No account yet? A person replies by email.")}</span></Link>
-      </div>
-      <p>{t("You can also press Ask in the bottom corner of any page and choose Talk to a person.")}</p>
+      <Rows>
+        {support && <Row href={lh("/support")} lead={<Tile kind={{ icon: MessageCircle, color: "#6941d9" }} />} title={t("Ask the support assistant")} line={t("Answers from these guides, in English or Arabic.")} />}
+        <Row href={lh("/contact")} lead={<Tile kind={{ icon: Mail, color: "#1d4ed8" }} />} title={t("Send us a message")} line={t("No account yet? A person replies by email.")} />
+        <Row href="/help" lead={<Tile kind={{ icon: Headphones, color: "#0f766e" }} />} title={t("Open a ticket")} line={t("Signed in? A person from the ORKIVA team replies in Help, and you get an email.")} />
+      </Rows>
     </section>
   );
 }
@@ -137,47 +120,50 @@ function WasThisHelpful({ guideId }: { guideId: string }) {
 }
 
 export function GuidesIndexPage() {
+  // Searches every guide and common question on this page, in the reader's browser. Nothing typed is sent anywhere.
+  const [query, setQuery] = useState("");
+  const typed = query.trim().slice(0, 300);
+  const hits = typed ? searchHelp(typed, siteLang()).filter((hit) => isOwnPage(hit.href)) : [];
   return (
-    <section className="sx-section">
-      <div className="sx-wrap">
-        <header className="sx-head sx-doc-head">
-          <span className="sx-eyebrow">{t("Help center")}</span>
-          <h1>{t("How can we help?")}</h1>
-          <p>{t("Step-by-step guides and answers for each kind of user. Search, or pick yours.")}</p>
-        </header>
-        <HelpSearch />
-        <nav className="sx-help-popular" aria-label={t("Popular topics")} data-testid="help-popular">
-          <span>{t("Popular topics")}</span>
-          <div className="sx-assist-chips">
-            {popularTopics(siteLang()).map((topic) => <OwnLink key={topic.href} href={lh(topic.href)}>{t(topic.label)}</OwnLink>)}
+    <section className="sx-section pr-top">
+      <div className="sx-wrap hl-page">
+        <header className="pr-head"><h1>{t("How can we help?")}</h1></header>
+        <div data-testid="guides-search">
+          <SearchBox label={t("Search the guides")} value={query} onChange={setQuery} testId="guides-search-input"
+            found={tf("Answers found: {n}", { n: hits.length })} />
+        </div>
+        {typed ? (
+          <div className="hl-results">
+            {hits.length > 0 ? (
+              <Rows label={t("Answers")}>
+                {hits.map((hit) => <Row key={hit.href + hit.label} href={lh(hit.href)} testId="guides-search-hit" title={t(hit.label)} line={<span className="hl-clip">{t(hit.text)}</span>} />)}
+              </Rows>
+            ) : (
+              <Empty kind={THINGS.help} title={t("Nothing found")} line={t("Try one or two other words, or ask the support assistant.")}>
+                <Link className="sx-btn-quiet" href={lh("/support")}>{t("Ask the support assistant")}</Link>
+              </Empty>
+            )}
           </div>
-        </nav>
-        <h2 className="sx-help-h2">{t("Guides for every role")}</h2>
-        <div className="sx-guide-grid">
-          {guidesFor(siteLang()).map((guide) => {
-            const Icon = guideIcons[guide.id] ?? BookOpen;
-            return (
-              <Link key={guide.id} className="sx-guide-card" href={lh(guide.path)} data-testid={`guide-card-${guide.id}`}>
-                <span className="sx-guide-icon" aria-hidden><Icon size={20} /></span>
-                <span className="sx-guide-audience">{t(guide.audience)}</span>
-                <strong>{t(guide.title)}</strong>
-                <span className="sx-guide-summary">{t(guide.summary)}</span>
-                <span className="sx-guide-more">{t("Read the guide")} <ArrowRight size={14} /></span>
-              </Link>
-            );
-          })}
-        </div>
-        <h2 className="sx-help-h2">{t("Common questions")}</h2>
-        <div className="sx-qa" data-testid="help-common-questions">
-          {faqsFor(siteLang()).slice(0, 8).map((faq) => (
-            <details key={faq.id}>
-              <summary>{t(faq.q)}</summary>
-              <p>{t(faq.a)} <OwnLink href={lh(faq.link)}>{t("Read more")}</OwnLink></p>
-            </details>
-          ))}
-        </div>
-        <p className="sx-guide-foot"><Link href={lh("/support#questions")}>{t("See all common questions")}</Link></p>
-        <StillNeedHelp />
+        ) : <>
+          <section className="hl-part is-first" aria-label={t("Guides")}><GuideTiles /></section>
+          <section className="hl-part" data-testid="help-popular">
+            <h2>{t("Popular topics")}</h2>
+            <Rows>{popularTopics(siteLang()).map((topic) => <Row key={topic.href} href={lh(topic.href)} title={t(topic.label)} />)}</Rows>
+          </section>
+          <section className="hl-part">
+            <h2>{t("Common questions")}</h2>
+            <div className="sx-qa" data-testid="help-common-questions">
+              {faqsFor(siteLang()).slice(0, 8).map((faq) => (
+                <details key={faq.id}>
+                  <summary>{t(faq.q)}</summary>
+                  <p>{t(faq.a)} <OwnLink href={lh(faq.link)}>{t("Read more")}</OwnLink></p>
+                </details>
+              ))}
+            </div>
+            <Link className="hp-more" href={lh("/support#questions")}>{t("See all common questions")} <ArrowRight size={17} aria-hidden /></Link>
+          </section>
+          <StillNeedHelp />
+        </>}
       </div>
     </section>
   );
@@ -256,18 +242,7 @@ export function GuidePage({ id }: { id: string }) {
           <WasThisHelpful guideId={guide.id} />
           <nav className="sx-help-related" aria-label={t("Other guides")} data-testid="guide-related">
             <h2>{t("Other guides")}</h2>
-            <div className="sx-guide-grid is-compact">
-              {guidesFor(siteLang()).filter((other) => other.id !== guide.id).slice(0, 3).map((other) => {
-                const Icon = guideIcons[other.id] ?? BookOpen;
-                return (
-                  <Link key={other.id} className="sx-guide-card" href={lh(other.path)}>
-                    <span className="sx-guide-icon" aria-hidden><Icon size={18} /></span>
-                    <strong>{t(other.title)}</strong>
-                    <span className="sx-guide-summary">{t(other.summary)}</span>
-                  </Link>
-                );
-              })}
-            </div>
+            <GuideTiles except={guide.id} />
           </nav>
           <div className="sx-guide-next">
             <JoinLink className="pg-button sx-btn" to="/create-account">{t("Get started")} <ArrowRight size={16} /></JoinLink>
@@ -300,22 +275,22 @@ export function SupportPage() {
 
   return (
     <>
-      <section className="sx-section">
-        <div className="sx-wrap">
-          <header className="sx-head sx-doc-head">
-            <span className="sx-eyebrow">{t("Support")}</span>
-            <h1>{t("How can we help?")}</h1>
-            <p>{t("Ask a question. Answers come only from our own guides on this website.")}</p>
+      <section className="sx-section pr-top">
+        <div className="sx-wrap hl-page">
+          <header className="pr-head">
+            <h1>{t("Ask us anything")}</h1>
+            <p>{t("Answers come only from our own guides.")}</p>
           </header>
           <div className="sx-assist" data-testid="support-assistant">
+            <form className="sx-assist-form" onSubmit={submit}>
+              <label className="sr-only" htmlFor="support-question">{t("Your question")}</label>
+              <input id="support-question" value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={300} placeholder={t("Type your question")} autoComplete="off" data-testid="support-question" />
+              <button type="submit" className="pg-button" disabled={!question.trim()} data-testid="support-ask">{t("Ask")}</button>
+            </form>
             <div className="sx-assist-log" aria-live="polite">
               {turns.length === 0 && (
-                <div className="sx-assist-empty">
-                  <MessageCircle size={20} aria-hidden />
-                  <p>{t("Try one of these, or type your own question.")}</p>
-                  <div className="sx-assist-chips">
-                    {suggestions.map((text) => <button key={text} type="button" onClick={() => ask(t(text))}>{t(text)}</button>)}
-                  </div>
+                <div className="sx-assist-chips">
+                  {suggestions.map((text) => <button key={text} type="button" onClick={() => ask(t(text))}>{t(text)}</button>)}
                 </div>
               )}
               {turns.map((turn, index) => (
@@ -337,54 +312,26 @@ export function SupportPage() {
               ))}
               <div ref={endRef} />
             </div>
-            <form className="sx-assist-form" onSubmit={submit}>
-              <Search size={17} aria-hidden />
-              <label className="sr-only" htmlFor="support-question">{t("Your question")}</label>
-              <input id="support-question" value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={300} placeholder={t("Type your question")} autoComplete="off" data-testid="support-question" />
-              <button type="submit" className="pg-button" disabled={!question.trim()} data-testid="support-ask">{t("Ask")}</button>
-            </form>
             <p className="sx-form-fine"><ShieldCheck size={13} aria-hidden /> {t("Your question stays in your browser. It isn't sent or stored.")}</p>
           </div>
         </div>
       </section>
 
-      <section className="sx-section is-tint" id="guides">
-        <div className="sx-wrap">
-          <header className="sx-head">
-            <h2>{t("Guides for every role")}</h2>
-          </header>
-          <div className="sx-guide-grid is-compact">
-            {guidesFor(siteLang()).map((guide) => {
-              const Icon = guideIcons[guide.id] ?? BookOpen;
-              return (
-                <Link key={guide.id} className="sx-guide-card" href={lh(guide.path)}>
-                  <span className="sx-guide-icon" aria-hidden><Icon size={18} /></span>
-                  <strong>{t(guide.title)}</strong>
-                  <span className="sx-guide-summary">{t(guide.summary)}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section className="sx-section" id="questions">
-        <div className="sx-wrap">
-          <header className="sx-head">
+      <section className="sx-section is-flush" id="guides">
+        <div className="sx-wrap hl-page">
+          <div className="hl-part is-first"><h2>{t("Guides")}</h2><GuideTiles /></div>
+          <div className="hl-part" id="questions">
             <h2>{t("Common questions")}</h2>
-          </header>
-          <div className="sx-qa">
-            {faqsFor(siteLang()).map((faq) => (
-              <details key={faq.id} id={`q-${faq.id}`}>
-                <summary>{t(faq.q)}</summary>
-                <p>{t(faq.a)} <OwnLink href={lh(faq.link)}>{t("Read more")}</OwnLink></p>
-              </details>
-            ))}
+            <div className="sx-qa">
+              {faqsFor(siteLang()).map((faq) => (
+                <details key={faq.id} id={`q-${faq.id}`}>
+                  <summary>{t(faq.q)}</summary>
+                  <p>{t(faq.a)} <OwnLink href={lh(faq.link)}>{t("Read more")}</OwnLink></p>
+                </details>
+              ))}
+            </div>
           </div>
-          <div className="sx-guide-next">
-            <LifeBuoy size={18} aria-hidden />
-            <span>{t("Need a person?")} <Link href={lh("/contact")}>{t("Send us a message")}</Link>{t(". Customers can also send a ticket from Help after signing in.")}</span>
-          </div>
+          <StillNeedHelp support={false} />
         </div>
       </section>
     </>

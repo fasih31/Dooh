@@ -364,7 +364,7 @@ function PublishersPage() {
         accent="your screens."
         line={t("List a screen, set a daily price, and get paid after each booking.")}
         cta={["List your screens", "/create-account?as=publisher"]}
-        second={["How payouts work", "/pricing"]}
+        second={["How payouts work", "/pricing?for=owners"]}
         image={IMG.owner}
         alt={t("Technicians checking a large digital screen")}
       />

@@ -9,7 +9,6 @@ import { siteLang, t } from "@/lib/site-lang";
 import { apiUrl } from "@/lib/api-url";
 import { track } from "@/lib/analytics";
 import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
-import { AmbientBackground } from "@/components/motion";
 import { BUILT_IN_PRICING, fillRates, isInternalPath, readPublicPricing, type Bilingual, type PricingRates, type PublicPricing } from "@/lib/pricing-content";
 
 /**
@@ -51,17 +50,27 @@ function usePricing(): { pricing: PublicPricing | null; builtIn: boolean } {
   return { pricing: pricing ?? (builtIn ? BUILT_IN_PRICING : null), builtIn: !pricing && builtIn };
 }
 
+const KIND_KEY = "orkiva-pricing-kind";
+/** Whose price to show first: the one a link asked for (?for=owners), the one looked at last time, or none. */
+function firstKind(): string {
+  const asked = new URLSearchParams(window.location.search).get("for");
+  if (asked) return asked.slice(0, 80);
+  try { return window.localStorage.getItem(KIND_KEY) ?? ""; } catch { return ""; }
+}
+
 export function PricingPage() {
   const { pricing } = usePricing();
   const { open } = useJoinOpen();
+  const [kind, setKind] = useState(firstKind);
+  const pick = (id: string) => { setKind(id); try { window.localStorage.setItem(KIND_KEY, id); } catch { /* private mode: for this visit only */ } };
   const lang = siteLang();
   if (!pricing) return (
     <>
-      <section className="sx-hero is-plain ox-ambient-host" aria-busy="true">
-        <AmbientBackground />
-        <div className="sx-wrap sx-head is-center">
-          <span className="sx-eyebrow">{t("Pricing")}</span>
-          <p className="sx-lead" role="status">{t("Loading prices…")}</p>
+      <section className="sx-section pr-top" aria-busy="true">
+        <div className="sx-wrap pr-head">
+          <h1>{t("Pricing")}</h1>
+          <p role="status">{t("Loading prices…")}</p>
+          <div className="pr-wait" aria-hidden />
         </div>
       </section>
       <CustomDeal />
@@ -81,48 +90,51 @@ export function PricingPage() {
     closedFor.set(card.id, choice);
   }
   const lead = say(pricing.hero.lead);
+  const chosen = pricing.cards.find((card) => card.id === kind) ?? pricing.cards.find((card) => card.featured) ?? pricing.cards[0];
   return (
     <>
-      <section className="sx-hero is-plain ox-ambient-host">
-        <AmbientBackground />
-        <div className="sx-wrap sx-head is-center">
-          <span className="sx-eyebrow">{t("Pricing")}</span>
-          <h1>{say(pricing.hero.title)}{accent && <> <em>{accent}</em></>}</h1>
-          {lead && <p className="sx-lead">{lead}</p>}
-        </div>
-      </section>
-      {pricing.cards.length > 0 && (
-        <section className="sx-section is-tight" id="plans">
-          <div className="sx-wrap sx-plans">
+      <section className="sx-section pr-top" id="plans">
+        <div className="sx-wrap">
+          <header className="pr-head">
+            <h1>{say(pricing.hero.title)}{accent && <> {accent}</>}</h1>
+            {lead && <p>{lead}</p>}
+          </header>
+          {/* A phone shows one kind's price at a time, and remembers which. A computer has room for all of them. */}
+          {pricing.cards.length > 1 && (
+            <div className="pr-kinds" role="group" aria-label={t("I am a")}>
+              {pricing.cards.map((plan) => <button key={plan.id} type="button" aria-pressed={plan.id === chosen?.id} onClick={() => pick(plan.id)} data-testid={`pricing-kind-${plan.id}`}>{say(plan.audience)}</button>)}
+            </div>
+          )}
+          <div className="sx-plans">
             {pricing.cards.map((plan) => {
               const note = say(plan.note);
               const button = say(plan.buttonText);
+              const on = plan.id === chosen?.id;
               return (
-                <article key={plan.id} className={plan.featured ? "is-featured" : ""}>
+                <article key={plan.id} className={on ? "is-featured" : "is-other"} data-testid={`pricing-card-${plan.id}`}>
                   <span className="sx-plan-who">{say(plan.audience)}</span>
-                  <h3>{say(plan.price)}</h3>
+                  <h2>{say(plan.price)}</h2>
                   {note && <p>{note}</p>}
                   <ul className="sx-checks">
                     {plan.points.map((point, index) => (
-                      <li key={index}><Check size={18} /> {say(point)}</li>
+                      <li key={index}><Check size={18} aria-hidden /> <span>{say(point)}</span></li>
                     ))}
                   </ul>
                   {button && isInternalPath(plan.buttonLink) && (
-                    <JoinLink className={plan.featured ? "pg-button sx-btn" : "sx-btn-quiet"} to={plan.buttonLink} closed={closedFor.get(plan.id)}>
-                      {button} <ArrowRight size={15} />
+                    <JoinLink className={on ? "pg-button sx-btn" : "sx-btn-quiet"} to={plan.buttonLink} closed={closedFor.get(plan.id)}>
+                      {button} <ArrowRight size={17} aria-hidden />
                     </JoinLink>
                   )}
                 </article>
               );
             })}
           </div>
-        </section>
-      )}
+        </div>
+      </section>
       {pricing.faq.length > 0 && (
         <section className="sx-section is-tint" id="faq">
           <div className="sx-wrap sx-side">
             <header className="sx-head">
-              <span className="sx-eyebrow">{t("Questions")}</span>
               <h2>{t("Good to know")}</h2>
             </header>
             <div className="sx-qa">
@@ -152,7 +164,9 @@ function CustomDeal() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const fields = useFormErrors();
-  useEffect(() => { primeHumanCheck("contact"); }, []);
+  // The form opens when someone asks for it, or when a link leads straight to it.
+  const [open, setOpen] = useState(() => window.location.hash === "#custom-deal");
+  useEffect(() => { if (open) primeHumanCheck("contact"); }, [open]);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formElement = event.currentTarget;
@@ -182,12 +196,12 @@ function CustomDeal() {
     <section className="sx-section" id="custom-deal">
       <div className="sx-wrap sx-side">
         <header className="sx-head">
-          <span className="sx-eyebrow">{t("Custom deals")}</span>
           <h2>{t("Need a custom deal?")}</h2>
           <p>{t("Big budget, many screens or a government project? Tell us and we'll reply with a quote.")}</p>
         </header>
-        <form className="sx-form" noValidate onInput={fields.onInput} onSubmit={submit} data-testid="custom-deal-form">
-          <label><span>{t("Name")}</span><input required {...fields.field("name")} autoComplete="name" minLength={2} maxLength={120} placeholder={t("Your name")} /><FieldError form={fields} name="name" className="sx-field-error" /></label>
+        {!open ? <div><button type="button" className="sx-btn-quiet" aria-expanded={false} onClick={() => setOpen(true)} data-testid="button-open-custom-deal">{t("Ask for a quote")}</button></div>
+        : <form className="sx-form" noValidate onInput={fields.onInput} onSubmit={submit} data-testid="custom-deal-form">
+          <label><span>{t("Name")}</span><input required autoFocus={!window.location.hash} {...fields.field("name")} autoComplete="name" minLength={2} maxLength={120} placeholder={t("Your name")} /><FieldError form={fields} name="name" className="sx-field-error" /></label>
           <label><span>{t("Work email")}</span><input required {...fields.field("email")} type="email" autoComplete="email" maxLength={254} placeholder={t("you@company.com")} /><FieldError form={fields} name="email" className="sx-field-error" /></label>
           <label><span>{t("Company")}</span><input required {...fields.field("company")} autoComplete="organization" minLength={2} maxLength={180} placeholder={t("Company name")} /><FieldError form={fields} name="company" className="sx-field-error" /></label>
           <label><span>{t("Phone (optional)")}</span><input name="phone" type="tel" autoComplete="tel" maxLength={30} dir="ltr" /></label>
@@ -212,7 +226,7 @@ function CustomDeal() {
           <p className="sx-form-fine is-wide">{t("Protected by ORKIVA's own security check. No outside service.")}</p>
           {sent && <div className="sx-note is-wide" role="status"><CircleCheck size={16} /> {t("Thanks. We'll reply by email with a quote.")}</div>}
           {error && <div className="sx-note is-bad is-wide" role="alert">{t(error)}</div>}
-        </form>
+        </form>}
       </div>
     </section>
   );
