@@ -6,7 +6,7 @@ import { handAd } from '@/lib/ad-handoff';
 import { AD_COLOURS, AD_SIZES, adFile, drawAd, type AdSizeId } from '@/lib/ad-maker';
 import { loadImage } from '@/lib/ad-resize';
 import { t, tf } from '@/lib/site-lang';
-import { card, field, label, Page, primary, Problem, quiet } from '@/components/app-ui';
+import { card, field, label, Page, primary, Problem, quiet, Segmented } from '@/components/app-ui';
 
 /**
  * Ad maker: pick a size, a background and a few words, see the ad, then download it or take it into a
@@ -62,13 +62,10 @@ export function AdMakerPage() {
   };
 
   return <Page testId="ad-maker" title={t('Ad maker')} intro={t('Make a simple ad for a screen, then download it or use it in a booking.')}>
-    <div role="group" aria-label={t('Ad maker')} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-      {TABS.map(([id, name]) => <button key={id} type="button" aria-pressed={tab === id} data-testid={`button-ad-maker-${id}`} onClick={() => setTab(id)}
-        className={`min-h-[44px] rounded-lg px-4 text-[14px] font-medium ${tab === id ? 'bg-primary text-primary-foreground' : 'border border-border bg-card hover:bg-muted'}`}>{t(name)}</button>)}
-    </div>
+    <Segmented<Tab> wide name={t('Ad maker')} value={tab} options={TABS.map(([id, name]) => [id, t(name)] as const)} onChange={setTab} testId="button-ad-maker" />
 
-    {tab === 'make' && <section className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
-      <div className={`${card} space-y-5`}>
+    {tab === 'make' && <section className="grid gap-6 lg:grid-cols-[1fr_1.1fr]">
+      <div className={`${card} space-y-6`}>
         <fieldset>
           <legend className={label}>{t('Size')}</legend>
           <div className="grid gap-2 sm:grid-cols-3">{AD_SIZES.map((item) => <button key={item.id} type="button" aria-pressed={sizeId === item.id} data-testid={`button-ad-size-${item.id}`} onClick={() => setSizeId(item.id)}
