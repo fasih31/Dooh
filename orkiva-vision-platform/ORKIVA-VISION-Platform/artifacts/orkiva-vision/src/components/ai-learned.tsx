@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Lightbulb, TrendingUp } from 'lucide-react';
 import { aiLearning, aed, type AiLearning, type Confidence, type LearnedScreen } from '@/lib/market-client';
-import { card, Loading, Problem, Stat, useLoad } from '@/pages/market';
+import { card, Loading, Problem, Stat, useLoad } from '@/components/app-ui';
 import { t, tf } from '@/lib/site-lang';
 import { placeName } from '@/lib/place-names';
 

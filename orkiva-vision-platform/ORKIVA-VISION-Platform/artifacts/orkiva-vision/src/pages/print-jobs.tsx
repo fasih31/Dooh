@@ -4,7 +4,7 @@ import {
   advanceInstall, artworkUrl, installStepWords, linkResults, linkResultsCsvUrl, listInstalls, proofPhotoUrl, qrSvgUrl, saveBlob, views,
   type InstallRow, type InstallStatus,
 } from '@/lib/market-client';
-import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
+import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/components/app-ui';
 import { useWorkspace } from '@/lib/workspace-context';
 import { spaceOf } from '@/lib/market-client';
 import { t, tf } from '@/lib/site-lang';

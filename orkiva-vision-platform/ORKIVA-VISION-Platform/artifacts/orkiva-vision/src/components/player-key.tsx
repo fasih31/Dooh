@@ -5,7 +5,7 @@ import { getPrivacy } from '@/lib/account-client';
 import type { SessionIdentity } from '@/lib/workspace-context';
 import { PlayElsewhereNote, PlayHereButton } from '@/components/play-here';
 import { t } from '@/lib/site-lang';
-import { field, label, primary, Problem, quiet } from '@/pages/market';
+import { field, label, primary, Problem, quiet } from '@/components/app-ui';
 
 /**
  * "Get a new player key": for an owner who lost a screen's key. The old key stops working at once,

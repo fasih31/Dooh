@@ -6,7 +6,7 @@ import { handAd } from '@/lib/ad-handoff';
 import { AD_COLOURS, AD_SIZES, adFile, drawAd, type AdSizeId } from '@/lib/ad-maker';
 import { loadImage } from '@/lib/ad-resize';
 import { t, tf } from '@/lib/site-lang';
-import { card, field, label, Page, primary, Problem, quiet } from '@/pages/market';
+import { card, field, label, Page, primary, Problem, quiet } from '@/components/app-ui';
 
 /**
  * Ad maker: pick a size, a background and a few words, see the ad, then download it or take it into a

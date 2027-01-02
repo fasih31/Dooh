@@ -3,7 +3,7 @@ import { MapPin, X } from 'lucide-react';
 import { Link } from 'wouter';
 import { aed, audiencePackages, bookableScreens, freeDays, marketMap, NEARBY, views, type MapScreen } from '@/lib/market-client';
 import { BrandScreenSheet, isOfflineScreen, OfflineFootNote } from '@/pages/screen-details';
-import { Loading, Page, Problem, useLoad } from '@/pages/market';
+import { Loading, Page, Problem, useLoad } from '@/components/app-ui';
 import { t, tf } from '@/lib/site-lang';
 import { placeList, placeName } from '@/lib/place-names';
 import { NoResults, ScreenFilters, useScreenFilters } from '@/components/screen-filters';

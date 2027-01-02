@@ -6,7 +6,7 @@ import {
   type ActivityItem, type AttentionReason, type CustomerProfile, type CustomerRow, type CustomerType, type ListFilters,
 } from '@/lib/crm-client';
 import { aed, COUNTRIES, spaceOf, when } from '@/lib/market-client';
-import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
+import { card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/components/app-ui';
 import { useWorkspace } from '@/lib/workspace-context';
 import { fmtDate } from '@/lib/dates';
 import { currencyOfCountry } from '@/lib/countries';

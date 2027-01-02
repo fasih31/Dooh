@@ -156,7 +156,7 @@
     "Inter Variable", "Inter", "Avenir Next", ui-sans-serif, system-ui, "Segoe UI", Arial, sans-serif;
   --app-font-serif: Georgia, serif;
   --app-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  --radius: 0.7rem;
+  --radius: 0.5rem;
   --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0); /*replace with H S L */
   --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0); /*replace with H S L */
   --shadow-sm:
@@ -729,13 +729,13 @@
    greeting and action labels compact enough for one-handed scanning. */
 @media (max-width: 720px) {
   .orkiva-portal main h1 {
-    font-size: clamp(1.75rem, 8vw, 2.25rem) !important;
-    line-height: 1.08 !important;
-    letter-spacing: -.045em !important;
+    font-size: 26px !important;
+    line-height: 1.18 !important;
+    letter-spacing: -.03em !important;
   }
   .orkiva-portal main h2 {
-    font-size: clamp(1.1rem, 5vw, 1.4rem) !important;
-    line-height: 1.18 !important;
+    font-size: 17px !important;
+    line-height: 1.35 !important;
   }
   .orkiva-portal [data-testid="mobile-command-center"] > section:first-child {
     border-radius: 20px;
@@ -912,3 +912,6 @@ html[dir="rtl"] [data-own-direction="start"] { text-align: right; }
 /* Arabic letters join and stand taller: headings get room between lines and no squeezed spacing. */
 html[dir="rtl"] .orkiva-portal :is(h1, h2, h3) { line-height: 1.35 !important; letter-spacing: normal !important; }
 html[dir="rtl"] .orkiva-portal :is([class*="tracking-[-"]) { letter-spacing: normal; }
+
+/* A heading belongs to what follows it: 12px below it, while parts of a page stay 24 to 32px apart. */
+.app-page > :is(h2, .page-head):not(:last-child) { margin-block-end: 12px; }

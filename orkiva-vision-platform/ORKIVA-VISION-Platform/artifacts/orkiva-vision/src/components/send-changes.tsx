@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { PencilLine, Send, Upload } from 'lucide-react';
 import { sendChanges, when, type Stored, type Submission } from '@/lib/market-client';
-import { field, label, primary, Problem } from '@/pages/market';
+import { field, label, primary, Problem } from '@/components/app-ui';
 import { t, tf } from '@/lib/site-lang';
 
 const MAX_FILE = 8 * 1024 * 1024;

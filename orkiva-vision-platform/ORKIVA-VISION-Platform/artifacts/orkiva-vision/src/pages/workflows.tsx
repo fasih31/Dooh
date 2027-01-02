@@ -5,7 +5,7 @@ import {
   type ActionKind, type ConditionKind, type Country, type Recipient, type SignoffItem, type TriggerId, type Workflow, type WorkflowAction,
   type WorkflowCondition, type WorkflowCurrency, type WorkflowInput, type WorkflowRun, type WorkflowsView, type LockedRuleId, type RunOutcome,
 } from '@/lib/market-client';
-import { card, field, label, Loading, Page, primary, Problem, quiet, danger, useLoad } from '@/pages/market';
+import { card, field, label, Loading, Page, primary, Problem, quiet, danger, useLoad } from '@/components/app-ui';
 import { siteLang, t, tf } from '@/lib/site-lang';
 import { reviewerWords, useApprovalAuthority, type ApprovalMode } from '@/lib/approval-authority';
 

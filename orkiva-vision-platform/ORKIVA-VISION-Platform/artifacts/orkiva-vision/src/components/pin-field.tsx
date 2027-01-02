@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { LocateFixed, MapPin, X } from 'lucide-react';
 import { readPin } from '@/lib/map-pin';
-import { field, label, quiet } from '@/pages/market';
+import { field, label, quiet } from '@/components/app-ui';
 import { t } from '@/lib/site-lang';
 
 export type Pin = { latitude: number; longitude: number };

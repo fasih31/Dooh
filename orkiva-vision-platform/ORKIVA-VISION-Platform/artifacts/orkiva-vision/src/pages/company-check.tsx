@@ -4,7 +4,8 @@ import {
   COUNTRIES, spaceOf, companyCheckFileUrl, countryName, decideCompanyCheck, listCompanyChecks, myCompanyCheck, readCompanyDocument, saveCompanyCheckSettings, sendCompanyCheck,
   type CompanyCheck, type CompanyCheckStatus, type Country, type MyCompanyCheck,
 } from '@/lib/market-client';
-import { card, counted, danger, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
+import { card, danger, field, label, Loading, primary, Problem, quiet, useLoad } from '@/components/app-ui';
+import { counted } from '@/pages/market';
 import { useWorkspace } from '@/lib/workspace-context';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate } from '@/lib/dates';

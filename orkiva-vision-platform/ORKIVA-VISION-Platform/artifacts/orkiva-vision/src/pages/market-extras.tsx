@@ -5,7 +5,7 @@ import {
   aed, availability, BULK_TEMPLATE, bulkScreens, closeDays, decideRefund, listRefunds, openDays, refundCheck, refundEstimate, refundReasonWords, requestRefund, saveBlob, screenCalendar, shortInvoiceId, swapsFor,
   type BulkResult, type BulkUpload as BulkFile, type FreeDay, type RefundCheck, type Swaps, type InvoiceRow, type RefundEstimate, type RefundReason, type RefundRequest, type ScreenCalendar, type Stored,
 } from '@/lib/market-client';
-import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
+import { h2Class, card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/components/app-ui';
 import { ConfirmStep } from '@/components/confirm-step';
 import { t, tf } from '@/lib/site-lang';
 import { fmtDate } from '@/lib/dates';
@@ -471,7 +471,7 @@ export function RefundRequestsPanel() {
   const open = (data.data ?? []).filter((row) => row.status === 'open');
   const decided = (data.data ?? []).filter((row) => row.status !== 'open').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5);
   return <section className="space-y-3" data-testid="refund-requests">
-    <h2 className="pt-4 text-[20px] font-semibold tracking-[-.02em]">{t('Refund requests')}{open.length ? ` (${open.length})` : ''}</h2>
+    <h2 className={h2Class}>{t('Refund requests')}{open.length ? ` (${open.length})` : ''}</h2>
     <Problem text={data.error} onRetry={data.refresh} />
     {!data.data ? (data.error ? null : <Loading />) : <div className={card}>
       {open.length === 0 ? <p className="text-[14px] text-muted-foreground">{t('No refund requests waiting.')}</p> : <ul>{open.map((request) => <RefundDecision key={request.id} request={request} onDone={() => void data.refresh()} />)}</ul>}

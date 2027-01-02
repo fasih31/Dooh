@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ExternalLink, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
-import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/pages/market';
+import { card, field, label, Loading, primary, Problem, quiet, useLoad } from '@/components/app-ui';
 import { when } from '@/lib/market-client';
 import { t, tf } from '@/lib/site-lang';
 import { fillRates, isInternalPath, type Bilingual, type PricingCard, type PricingFaq, type PricingPageContent, type PricingRates } from '@/lib/pricing-content';

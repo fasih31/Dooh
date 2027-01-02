@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'wouter';
-import { Check, ChevronDown, X } from 'lucide-react';
+import { Check, ChevronDown, Menu, X } from 'lucide-react';
 import { areaFor, itemActive, type SectionArea, type SectionItem } from '@/components/admin-sections';
 import { siteLang, t } from '@/lib/site-lang';
 import type { Space } from '@/lib/market-client';
@@ -22,7 +22,7 @@ export function SectionFrame({ space, portal, children }: { space: Space; portal
   const [location] = useLocation();
   const area = areaFor(space, portal, location);
   if (!area) return <>{children}</>;
-  return <div className="mx-auto flex max-w-[1320px] flex-col gap-6 2xl:flex-row 2xl:items-start 2xl:gap-10" data-testid={`section-shell-${area.id}`}>
+  return <div className="mx-auto flex max-w-[1320px] flex-col gap-3 2xl:flex-row 2xl:items-start 2xl:gap-10" data-testid={`section-shell-${area.id}`}>
     <SectionMenu area={area} location={location} />
     <div className="min-w-0 flex-1">{children}</div>
   </div>;
@@ -71,7 +71,7 @@ function SectionRow({ name, items, location }: { name: string; items: SectionIte
     if (inView.left >= frame.left && inView.right <= frame.right) return;
     box.scrollLeft += inView.left + inView.width / 2 - (frame.left + frame.width / 2);
   }, [location]);
-  return <nav ref={row} aria-label={name} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] 2xl:hidden" data-testid="section-menu-row">
+  return <nav ref={row} aria-label={name} className="mx-auto mb-3 flex w-full max-w-[1040px] gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] 2xl:hidden" data-testid="section-menu-row">
     {items.map((item) => {
       const active = itemActive(location, item);
       return <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}
@@ -121,23 +121,19 @@ function SectionSheet({ area, location }: { area: SectionArea; location: string 
       opener.current?.focus({ preventScroll: true });
     };
   }, [open]);
-  const Icon = current?.icon;
-  return <div className="2xl:hidden" data-testid="section-menu-compact">
+  return <div className="mx-auto w-full max-w-[1040px] 2xl:hidden" data-testid="section-menu-compact">
+    {/* One quiet line, like a breadcrumb: the area, the page you are on, and the way to every other page in it. */}
     <button ref={opener} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}
-      className="flex min-h-[56px] w-full items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-2 text-start shadow-sm transition hover:bg-muted/60"
+      className="-mx-2 inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-lg px-2 text-start text-[14px] transition hover:bg-muted sm:min-h-[36px] pointer-coarse:min-h-[44px]"
       data-testid="button-section-menu">
-      {/* The page's icon only where there is room for it beside a long name. */}
-      {Icon && <span className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted text-foreground min-[400px]:grid"><Icon size={16} strokeWidth={1.7} aria-hidden /></span>}
-      <span className="min-w-0 flex-1">
-        <span className="block break-words text-[13px] leading-5 text-muted-foreground">{group && !group.top ? `${name} · ${ar ? group.labelAr : group.label}` : name}</span>
-        <span className="block break-words text-[16px] font-semibold leading-6 text-foreground">{current ? (ar ? current.labelAr : current.label) : name}</span>
-      </span>
-      <span className="inline-flex shrink-0 items-center gap-1 text-[14px] font-semibold text-primary">{t('All pages')} <ChevronDown size={16} aria-hidden /></span>
+      <Menu size={15} className="shrink-0 text-muted-foreground" aria-hidden />
+      <span className="min-w-0 truncate text-muted-foreground">{name} <span aria-hidden>/</span> <span className="font-medium text-foreground">{current ? (ar ? current.labelAr : current.label) : name}</span></span>
+      <span className="inline-flex shrink-0 items-center gap-1 text-muted-foreground">· {t('All pages')} <ChevronDown size={14} aria-hidden /></span>
     </button>
     {open && createPortal(
       <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/35 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }} data-testid="section-sheet-backdrop">
         <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} dir={ar ? 'rtl' : 'ltr'}
-          className="ox-fade flex max-h-[85dvh] w-full flex-col rounded-t-2xl border border-border bg-popover text-popover-foreground shadow-xl outline-none sm:max-w-[560px] sm:rounded-2xl"
+          className="ox-fade flex max-h-[85dvh] w-full flex-col rounded-t-2xl border border-border bg-popover text-popover-foreground shadow-xl outline-none sm:max-w-[560px] sm:rounded-xl"
           data-testid="section-sheet">
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
             <h2 id={titleId} className="text-[17px] font-semibold tracking-[-.02em]">{name}</h2>

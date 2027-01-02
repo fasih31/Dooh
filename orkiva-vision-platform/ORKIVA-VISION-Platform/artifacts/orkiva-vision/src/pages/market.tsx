@@ -36,22 +36,15 @@ import { csvText } from '@/lib/csv';
 import { clearDraft, loadDraft, saveDraft } from '@/lib/drafts';
 import { momentPhrase, momentSentence } from '@/lib/moment-words';
 import { clearHandedAd, waitingAd } from '@/lib/ad-handoff';
+import { card, button, primary, quiet, danger, field, label, h2Class, Page, Section, Segmented, Problem, Loading, Stat, useLoad } from '@/components/app-ui';
 
 /**
  * The simple marketplace's own pages. Each one does one job in plain words,
  * with the AI's part marked so people know what it wrote and what it didn't.
  */
 
-export const card = 'rounded-xl border border-card-border bg-card p-5 sm:p-6';
 /** On a phone a step's card gives its room to the text: no frame, no inner padding, so nothing sits three boxes deep. */
 const flatOnPhone = 'max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0';
-export const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:text-[14px] pointer-coarse:min-h-[44px]';
-export const primary = `${button} bg-primary text-primary-foreground hover:opacity-90`;
-export const quiet = `${button} border border-border bg-card text-foreground hover:bg-muted`;
-/** A secondary button that removes, suspends or refuses: red words and border, so it never looks like the next step. */
-export const danger = `${button} border border-destructive/45 bg-card text-destructive hover:bg-destructive/10`;
-export const field = 'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2.5 text-[16px] outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:text-[14px] pointer-coarse:min-h-[44px] pointer-coarse:text-[16px]';
-export const label = 'mb-1.5 block text-[13px] font-medium text-foreground/75';
 /** The words on an ad, English and Arabic each on a line of its own, so neither changes the other's order. */
 function AdWordsShown({ text }: { text: string }) {
   const runs: Array<{ arabic: boolean; text: string }> = [];
@@ -65,35 +58,6 @@ function AdWordsShown({ text }: { text: string }) {
 
 const NEAR_WORDS: Record<string, string> = Object.fromEntries(NEARBY);
 
-export function Page({ title, intro, children, testId, bare }: { title: string; intro?: string; children: ReactNode; testId: string; bare?: boolean }) {
-  return <div className="mx-auto max-w-[1040px] space-y-7 sm:space-y-10" data-testid={testId}>
-    <header className={bare ? 'sr-only' : undefined}>
-      <h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.15] tracking-[-.025em]">{title}</h1>
-      {intro && <p className="mt-2 max-w-lg text-[15px] leading-6 text-muted-foreground">{intro}</p>}
-    </header>
-    {children}
-  </div>;
-}
-
-export function Problem({ text, onRetry }: { text: string; onRetry?: () => unknown }) {
-  return text ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[14px] text-destructive">
-    <span>{text}</span>
-    {onRetry && <RetryButton onRetry={onRetry} />}
-  </div> : null;
-}
-
-function RetryButton({ onRetry }: { onRetry: () => unknown }) {
-  const [busy, setBusy] = useState(false);
-  const live = useRef(true);
-  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  return <button type="button" disabled={busy} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-destructive/30 px-3 py-1.5 font-semibold hover:bg-destructive/10 disabled:opacity-60"
-    onClick={() => { setBusy(true); void Promise.resolve(onRetry()).finally(() => { if (live.current) setBusy(false); }); }}>{busy && <Loader2 size={14} className="animate-spin" aria-hidden />}{busy ? t('Trying…') : t('Try again')}</button>;
-}
-
-export function Loading() {
-  return <div role="status" aria-live="polite" className="flex items-center gap-2 text-[14px] text-muted-foreground"><Loader2 size={14} className="animate-spin" aria-hidden /> {t('Loading…')}</div>;
-}
-
 function Summary({ written }: { written: Written }) {
   return <section className={card}>
     <div className="flex items-center gap-2 text-[13px] font-medium text-accent"><Sparkles size={14} /> {t('Summary')}</div>
@@ -101,28 +65,6 @@ function Summary({ written }: { written: Written }) {
     {written.tips.length > 0 && <ul className="mt-3 space-y-1.5 text-[14px] text-muted-foreground">{written.tips.map((tip) => <li key={tip}>• {tip}</li>)}</ul>}
     <div className="mt-3 text-[12px] text-muted-foreground">{t(aiLabel(written.ai))}</div>
   </section>;
-}
-
-export function Stat({ name, value, tone, hint }: { name: string; value: ReactNode; tone?: 'good' | 'bad' | 'warn'; hint?: string }) {
-  // A long amount (AED 1,234,567.50) is a size smaller on phones, so it never breaks in the middle of the number.
-  const long = typeof value === 'string' && value.length > 11;
-  const color = tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-amber-600' : tone === 'good' ? 'text-emerald-600' : '';
-  return <div className="min-w-0 border-t border-border pt-4"><div className="text-[13px] text-muted-foreground">{name}</div><div className={`mt-1 break-words text-[22px] font-semibold leading-tight tracking-[-.025em] tabular-nums sm:text-[24px] ${long ? 'max-sm:text-[18px]' : ''} ${color}`}>{value}</div>{hint && <div className="mt-1 text-[13px] text-muted-foreground">{hint}</div>}</div>;
-}
-
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], { clear = false }: { /** Another period or list: show a loading line, never the old figures under the new choice. */ clear?: boolean } = {}) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState('');
-  const turn = useRef(0);
-  const refresh = useCallback(async () => {
-    // Only the newest request counts, so a slow older answer never replaces a newer one.
-    const mine = ++turn.current;
-    try { const next = await load(); if (mine === turn.current) { setData(next); setError(''); } }
-    catch (problem) { if (mine === turn.current) setError(problem instanceof Error ? problem.message : t('Could not load')); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  useEffect(() => { if (clear) { setData(null); setError(''); } void refresh(); }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { data, error, refresh, setError };
 }
 
 const verdictText = { clear: 'Looks fine', needs_changes: 'Needs changes', likely_refused: 'Likely to be refused' } as const;
@@ -675,7 +617,7 @@ export function SendAdPage() {
       if (Number.isFinite(length) && length > 0 && fromDubai(to).getTime() <= Date.parse(iso)) setTo(localInput(new Date(Date.parse(iso) + length)));
     }} />;
   return <Page testId="send-ad" title={fixing ? t('Fix and send again') : t('Book screens')}>
-    {draft && (draft.value.picked.length > 0 || draft.value.title.trim()) && <div className="ox-fade flex flex-col gap-3 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-[14px] sm:flex-row sm:items-center sm:justify-between" role="region" aria-label={t('Continue where you left off')} data-testid="booking-draft">
+    {draft && (draft.value.picked.length > 0 || draft.value.title.trim()) && <div className="ox-fade flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-[14px] sm:flex-row sm:items-center sm:justify-between" role="region" aria-label={t('Continue where you left off')} data-testid="booking-draft">
       <p className="min-w-0"><b className="block font-semibold">{t('Continue where you left off?')}</b>
         <span className="text-muted-foreground">{[draft.value.picked.length ? screensCounted(draft.value.picked.length) : '', draft.value.title.trim() ? `“${draft.value.title.trim()}”` : '', tf('saved {when}', { when: when(new Date(draft.savedAt).toISOString()) })].filter(Boolean).join(' · ')}</span></p>
       <div className="flex shrink-0 gap-2">
@@ -683,10 +625,10 @@ export function SendAdPage() {
         <button type="button" className={`${quiet} flex-1 sm:flex-none`} onClick={startOver} data-testid="button-draft-start-over">{t('Start over')}</button>
       </div>
     </div>}
-    {fromMaker && file?.dataUrl === fromMaker.dataUrl && step < 2 && <p role="status" className="rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-[14px]" data-testid="ad-from-maker"><b className="font-semibold">{t('Your ad is ready.')}</b> {t('Pick the screens and dates. Your picture and words are already filled in.')}</p>}
+    {fromMaker && file?.dataUrl === fromMaker.dataUrl && step < 2 && <p role="status" className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-[14px]" data-testid="ad-from-maker"><b className="font-semibold">{t('Your ad is ready.')}</b> {t('Pick the screens and dates. Your picture and words are already filled in.')}</p>}
     <CompanyCheckNotice />
     <GetHelpLink topic={fixing ? 'approval' : 'booking'} refId={fixing?.id} label="Stuck booking? Get help" />
-    {fixing && <div className="ox-fade space-y-1 rounded-2xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-[14px]" data-testid="fixing-banner">
+    {fixing && <div className="ox-fade space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-[14px]" data-testid="fixing-banner">
       <div><b className="font-semibold">{tf('Fixing “{title}”.', { title: fixing.data.title })}</b> {t('The reviewer said:')}</div>
       <div className="font-medium" dir="auto">“{fixing.data.decision?.note}”</div>
       <div className="text-muted-foreground">{t('Change what they asked for. Everything else is filled in from the refused ad, and the reviewer sees exactly what you changed.')}</div>
@@ -702,7 +644,7 @@ export function SendAdPage() {
     {step === 0 && <>
       {carried && picked.includes(carried) && (() => {
         const chosen = (screens.data ?? []).find((s) => s.id === carried);
-        return chosen ? <div className="ox-fade flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-[14px]" data-testid="carried-screen">
+        return chosen ? <div className="ox-fade flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-[14px]" data-testid="carried-screen">
           <span><b className="font-semibold">{placeName(chosen.name, chosen.nameAr)}</b> {t('is picked from the screens you browsed. Add more, or go on to the dates.')}</span>
           <button type="button" className="min-h-[44px] rounded-full bg-foreground px-4 py-1.5 text-[14px] font-semibold text-background" onClick={() => { setStep(1); window.scrollTo({ top: 0 }); }} data-testid="button-carried-next">{t('Choose dates')}</button>
         </div> : null;
@@ -1304,7 +1246,7 @@ function PermitsToCheck() {
     try { await reviewPermit(id, decision, notes[id] ?? ''); setOpen(''); await permits.refresh(); } catch (problem) { permits.setError(problem instanceof Error ? problem.message : t('That did not work')); } finally { setBusy(''); }
   };
   return <section className={`${card} scroll-mt-24`} id="permits" data-testid="permits-to-check">
-    <h2 className="text-[17px] font-semibold tracking-[-.02em]">{tf('Permits to check ({n})', { n: permits.data.length })}</h2>
+    <h2 className={h2Class}>{tf('Permits to check ({n})', { n: permits.data.length })}</h2>
     <p className="mt-1 text-[14px] text-muted-foreground">{t('Open each document here. Automatic checks point things out; you decide, and the owner gets an email.')}</p>
     <div className="mt-3 space-y-3">
       {permits.data.map((p) => <div key={p.id} className="rounded-lg border border-border p-3 text-[14px]" data-testid={`permit-${p.id}`}>
@@ -1423,7 +1365,7 @@ export function EmergencyPage() {
       </div>
     </section>}
     {canAct && confirm && <section className={`${card} space-y-4 border-destructive/50`} role="alertdialog" aria-label={t('Send this message?')} data-testid="alert-confirm">
-      <h2 className="text-[17px] font-semibold tracking-[-.02em]">{t('Send this message?')}</h2>
+      <h2 className={h2Class}>{t('Send this message?')}</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <div dir="ltr" lang="en" className="rounded-lg bg-muted p-3 text-[14px]"><b className="block text-[16px]">{form.headline}</b>{form.message}</div>
         <div dir="rtl" lang="ar" className="rounded-lg bg-muted p-3 text-[14px]"><b className="block text-[16px]">{form.headlineAr}</b>{form.messageAr}</div>
@@ -1490,7 +1432,7 @@ export function AreaReportsPage() {
       </div>
       {(report.data.revenue ?? []).map((r) => <section key={r.country} className={card} data-testid={`government-revenue-${r.country}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[17px] font-semibold tracking-[-.02em]">{tf('Revenue to government, {country}', { country: t(r.countryName) })}</h2>
+          <h2 className={h2Class}>{tf('Revenue to government, {country}', { country: t(r.countryName) })}</h2>
           <span className="text-[13px] text-muted-foreground">{r.bookingsPaid === 1 ? t('1 paid booking in this period') : tf('{n} paid bookings in this period', { n: r.bookingsPaid })}</span>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -1534,7 +1476,7 @@ export function ResultsPage() {
       </div>}
       {results.data.ads.length === 0 ? <div className={card} data-testid="results-empty"><p className="text-[15px] font-semibold">{t('No approved ads yet.')}</p><p className="mt-1 text-[14px] text-muted-foreground">{t('Once an ad is approved and starts playing, its plays and estimated views show here.')}</p><Link href="/send-ad" className={`${primary} mt-3`}><Send size={14} /> {t('Book screens')}</Link></div>
         : results.data.ads.map((ad) => <section key={ad.tid} className={card}>
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{ad.title}</h2><span className={`text-[14px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.awaitingPayment ? 'text-amber-600' : ad.state === 'running' ? 'text-emerald-600' : 'text-muted-foreground'}`}>{ad.awaitingPayment ? t('Starts once paid') : ad.waitingForMoment ? t('Waiting for its moment') : t(stateText[ad.state])}</span></div>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2"><h2 className={h2Class}>{ad.title}</h2><span className={`text-[14px] font-semibold ${ad.state === 'pulled' ? 'text-destructive' : ad.awaitingPayment ? 'text-amber-600' : ad.state === 'running' ? 'text-emerald-600' : 'text-muted-foreground'}`}>{ad.awaitingPayment ? t('Starts once paid') : ad.waitingForMoment ? t('Waiting for its moment') : t(stateText[ad.state])}</span></div>
           {/* Before the first play, one plain line instead of a row of zeros. */}
           <div className="mt-1 text-[14px] text-muted-foreground">{!ad.plays && !ad.lastPlayedAt ? (ad.awaitingPayment ? <>{t('Nothing has played yet. Plays start once the bill is paid.')} <Link href="/billing" className="font-semibold text-primary">{t('Open bills')}</Link></> : ad.waitingForMoment ? t('Nothing has played yet. It plays by itself when its moment comes.') : t('Nothing has played yet.')) : [
             ad.plays === 1 ? t('1 play') : tf('{n} plays', { n: ad.plays.toLocaleString() }),

@@ -5,7 +5,7 @@ import {
   aiLabel, askSupport, contactRequestToTicket, helpArticles, listContactRequests, listTickets, openTicket, replyTicket, supportAgents, updateContactRequest, updateTicket, when,
   type ContactRequest, type HelpArticle, type Stored, type SupportAnswer, type Ticket, type TicketCategory, type TicketContext, type TicketPriority, type TicketStatus,
 } from '@/lib/market-client';
-import { Loading, Page, Problem, card, field, label, primary, quiet, useLoad } from '@/pages/market';
+import { Loading, Page, Problem, card, field, label, primary, quiet, useLoad } from '@/components/app-ui';
 import { siteLang, t, tf } from '@/lib/site-lang';
 import { sharedNavigation, spaceNavigation } from '@/components/space-nav';
 

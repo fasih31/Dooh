@@ -5,7 +5,7 @@ import { getActivity, type ActivityEntry } from '@/lib/governance-client';
 import { spaceOf, when } from '@/lib/market-client';
 import { t } from '@/lib/site-lang';
 import { useWorkspace } from '@/lib/workspace-context';
-import { card, Loading, Page, Problem, quiet, useLoad } from '@/pages/market';
+import { card, Loading, Page, Problem, quiet, useLoad } from '@/components/app-ui';
 
 /**
  * Activity: the real audit record in plain words. The server decides who sees what (the ORKIVA team,

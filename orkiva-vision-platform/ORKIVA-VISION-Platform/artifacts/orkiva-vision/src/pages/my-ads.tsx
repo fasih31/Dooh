@@ -5,7 +5,7 @@ import {
   aed, currentBookings, moneyTotal, brandResults, cancelAd, repeatAd, quote, type Quote, downloadExposure, listBookings, listInvoices, listRefunds, listListings, listSubmissions, myCompanyCheck, ownerEarnings, screenHealth, when, pacingFor, pauseScreen, setAutoPause, type ScreenPace,
   type AdResult, type Booking, type InvoiceRow, type Signoff, type Stored, type Submission,
 } from '@/lib/market-client';
-import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
+import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/components/app-ui';
 import { useWorkspace } from '@/lib/workspace-context';
 import { PosterProgress, ScanResults } from '@/pages/print-jobs';
 import { listInstalls } from '@/lib/market-client';
@@ -172,11 +172,11 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
       {s.data.fixOf && !s.data.fixOf.asked && <p className="mt-1 text-[13px] text-muted-foreground" data-testid="fix-of">{withLink(tf('A fixed version of {link}, which was refused.', LINK), <Link href={`/campaigns/${s.data.fixOf.id}`} className="font-semibold text-primary">{s.data.fixOf.title}</Link>)}</p>}
       {s.status === 'waiting' && <div className="mt-1"><ApprovalEta country={s.data.country ?? 'AE'} sentAt={s.createdAt} /></div>}
       {s.data.repeatOf && <p className="mt-1 text-[13px] text-muted-foreground">{withLink(tf('Booked again from {link}', LINK), <Link href={`/campaigns/${s.data.repeatOf.id}`} className="font-semibold text-primary">{s.data.repeatOf.title}</Link>)}</p>}</header>
-    {unpaid(ad) && ad.invoice && <div className="flex flex-col gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="ad-next-pay">
+    {unpaid(ad) && ad.invoice && <div className="flex flex-col gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="ad-next-pay">
       <p className="text-[14px]"><b>{t('Approved. Pay to start it.')}</b> <span className="text-muted-foreground">{tf('It plays only once paid, so pay by {date}.', { date: day(ad.invoice.data.dueOn) })}</span></p>
       <Link href={`/billing#invoice-${ad.invoice.id}`} className={`${primary} w-full justify-center sm:w-auto`} data-testid="button-pay-ad">{tf('Pay {amount}', { amount: aed(ad.invoice.data.totalAed, ad.invoice.data.currency) })}</Link>
     </div>}
-    {s.data.pulled && <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-[14px]" data-testid="ad-pulled">
+    {s.data.pulled && <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-[14px]" data-testid="ad-pulled">
       <p><b>{t('The reviewer took this ad off the screens.')}</b> <span className="text-muted-foreground">{t('The reviewer said:')} <bdi>{s.data.pulled.reason}</bdi></span></p>
       <p className="mt-1 text-muted-foreground">{s.data.pulled.bill === 'cancelled' ? t('Its bill is cancelled. You pay nothing.')
         : s.data.pulled.bill === 'refund_requested' ? <>{t("You already paid, so we asked the ORKIVA team to refund the days that didn't play.")} <Link href={`/billing#invoice-${ad.invoice?.id ?? ''}`} className="font-semibold text-primary">{t('See the refund in Bills')}</Link></>
@@ -184,7 +184,7 @@ function AdDetail({ id, ads, error, refresh }: { id: string; ads: Ad[] | null; e
             : t("You haven't been charged.")}</p>
     </div>}
     {s.status === 'changes' && <SendChanges key={s.updatedAt} ad={s} onDone={refresh} />}
-    {s.status === 'refused' && !s.data.fixedBy && <div className="flex flex-col gap-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="ad-next-fix">
+    {s.status === 'refused' && !s.data.fixedBy && <div className="flex flex-col gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="ad-next-fix">
       <p className="text-[14px]"><b>{t('Refused. Fix it and send it again.')}</b>{s.data.decision?.note ? <span className="text-muted-foreground"> {t('The reviewer said:')} <bdi>{s.data.decision.note}</bdi></span> : null}</p>
       <Link href={`/send-ad?fixes=${encodeURIComponent(s.id)}`} className={`${primary} w-full justify-center sm:w-auto`} data-testid="button-fix-ad"><Send size={14} /> {t('Fix and send again')}</Link>
     </div>}

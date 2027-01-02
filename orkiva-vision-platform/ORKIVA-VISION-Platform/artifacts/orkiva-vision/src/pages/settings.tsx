@@ -6,7 +6,7 @@ import { spaceNames } from '@/components/space-nav';
 import { spaceOf } from '@/lib/market-client';
 import { siteLang, t } from '@/lib/site-lang';
 import { useWorkspace } from '@/lib/workspace-context';
-import { card, Page } from '@/pages/market';
+import { card, Page } from '@/components/app-ui';
 
 /**
  * Settings: who you are, your privacy and sign-in, and the AI rules you can set. Every switch here saves as

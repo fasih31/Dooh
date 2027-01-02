@@ -3,7 +3,7 @@ import { ShieldCheck } from 'lucide-react';
 import { listAccounts, listDeletionRequests, runDeletionRequest, setAccountSuspended, type AccountRow, type AccountStatus, type DeletionRequestRow } from '@/lib/account-client';
 import { fmtDate } from '@/lib/dates';
 import { useWorkspace } from '@/lib/workspace-context';
-import { card, field, label, Loading, primary, Problem, quiet, danger, useLoad } from '@/pages/market';
+import { card, field, label, Loading, primary, Problem, quiet, danger, useLoad } from '@/components/app-ui';
 import { t, tf } from '@/lib/site-lang';
 
 /**

@@ -2,7 +2,7 @@ import { useLocation } from 'wouter';
 import { Play } from 'lucide-react';
 import { handPlayerKey } from '@/lib/player-handoff';
 import { t, tf } from '@/lib/site-lang';
-import { primary } from '@/pages/market';
+import { primary } from '@/components/app-ui';
 
 /** Play on this device, or the address to open on a screen somewhere else. See lib/player-handoff. */
 export function PlayHereButton({ deviceKey, testId = 'play-here' }: { deviceKey: string; testId?: string }) {

@@ -9,7 +9,8 @@ import {
   adminOverview, aed, cancelAd, currentBookings, moneyTotal, vatLabel, countryName, COUNTRIES, currencyOf, listRegulators, saveRegulatorCountries, type Country, commissionSettings, decidePayout, percentText, removeCommissionDeal, saveCommission, saveCommissionDeal, type AdminOverview, listBookings, listCompanyChecks, listInvoices, listListings, markInvoicePaid, ownerEarnings, payInvoice,
   myCompanyCheck, requestPayout, saveListing, saveScreenNames, addScreenMedia, removeScreenMedia, when, NEARBY, type NearbyTag, listPartners, createPartner, revokePartner, listStudies, updateStudy, type InvoiceRow, invoiceNumber, shortInvoiceId, einvoiceQrUrl, einvoiceXmlUrl, saveBlob, getTaxDetails, saveTaxDetails, listCreditNotes, issueCreditNote, creditNoteQrUrl, creditNoteXmlUrl, type EInvoiceStamp, type TaxAddress, type TaxDetailsView, type ListingRow, audienceWords, views, getBrandRules, saveBrandRules, type BrandRulesView, type TopicId,
 } from '@/lib/market-client';
-import { card, counted, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
+import { h2Class, card, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/components/app-ui';
+import { counted } from '@/pages/market';
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
 import { authOptions, invitePerson, listTeam, removeTeamMember, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
@@ -837,7 +838,7 @@ export function BillingPage() {
         </div>)}
       </div>
       {invoices.data.length > 0 && <><CompanyCheckCard /><TaxDetailsForm /></>}
-      <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Your bookings')}</h2>
+      <h2 className={h2Class}>{t('Your bookings')}</h2>
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>{t('No bookings yet.')} <Link href="/market-map" className="font-semibold text-primary">{t('Pick screens on the map')}</Link>.</div> :
         <BookingGroups list={bookings.data} render={(rows) => <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th><th className="p-3 text-end">{t('Screen time, before fee and VAT')}</th></tr></thead><tbody>
           {rows.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.title}</td><td data-label={t('Dates')} className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td data-label={t('Screens')} className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
@@ -931,12 +932,12 @@ export function EarningsPage() {
         {data.data.payouts.map((p) => <tr key={p.id} className="border-t border-border"><td data-label={t('Asked')} className="p-3">{when(p.data.requestedAt)}</td><td data-label={t('Amount')} className="p-3 font-semibold">{aed(p.data.amountAed, p.data.currency)}</td>
           <td data-label={t('State')} className="p-3">{p.status === 'paid' ? t('Sent') : p.status === 'rejected' ? t('Not sent') : t('Waiting for ORKIVA')}</td><td data-label={t('Note')} className="p-3 text-muted-foreground">{p.data.decision?.note || (p.data.decision?.reference ? tf('Payment reference {ref}', { ref: p.data.decision.reference }) : '')}</td></tr>)}
       </tbody></table></div>}
-      <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Earned from paid invoices')}</h2>
+      <h2 className={h2Class}>{t('Earned from paid invoices')}</h2>
       {data.data.earnings.length === 0 ? <div className={card}>{t('Nothing yet.')}</div> :
         <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Screen')}</th><th className="p-3">{t('Paid')}</th><th className="p-3 text-end">{t('Brand paid')}</th><th className="p-3 text-end">{t('You get')}</th></tr></thead><tbody>
           {data.data.earnings.map((e) => <tr key={`${e.invoiceId}-${e.screenName}`} className="border-t border-border"><td className="p-3">{e.title}<div className="text-muted-foreground">{e.brandName}</div></td><td data-label={t('Screen')} className="p-3">{placeName(e.screenName, e.screenNameAr)}</td><td data-label={t('Paid')} className="p-3">{day(e.paidAt)}</td><td data-label={t('Brand paid')} className="p-3 text-end">{aed(e.grossAed, e.currency)}</td><td data-label={t('You get')} className="p-3 text-end font-semibold"><div>{aed(e.netAed, e.currency)}{e.onTheWayAed > 0 && <div className="font-normal text-muted-foreground">{e.onTheWayAed >= e.netAed ? t('On the way') : tf('{amount} on the way', { amount: aed(e.onTheWayAed, e.currency) })}</div>}</div></td></tr>)}
         </tbody></table></div>}
-      <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Bookings on your screens')}</h2>
+      <h2 className={h2Class}>{t('Bookings on your screens')}</h2>
       {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <div className={card}>{t('No bookings yet.')} <Link href="/listings" className="font-semibold text-primary">{t('Check your prices and slots')}</Link>.</div> :
         <BookingGroups list={bookings.data} render={(rows) => <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[560px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Brand')}</th><th className="p-3">{t('Ad')}</th><th className="p-3">{t('Dates')}</th><th className="p-3">{t('Screens')}</th><th className="p-3">{t('State')}</th></tr></thead><tbody>
           {rows.map((b) => <tr key={b.id} className="border-t border-border"><td className="p-3 font-semibold">{b.data.brandName}</td><td data-label={t('Ad')} className="p-3">{b.data.title}</td><td data-label={t('Dates')} className="p-3">{`${day(b.data.from)} – ${day(b.data.to)}`}</td><td data-label={t('Screens')} className="p-3">{placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}</td>
@@ -1226,7 +1227,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
       </>;
       if (part === 'money') return <>
         {done && <p role="status" className="sticky top-[calc(60px+env(safe-area-inset-top))] z-20 rounded-lg border border-emerald-600/25 bg-emerald-50 px-4 py-3 text-[14px] font-medium text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" data-testid="money-done">{done}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-4"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{t('Payouts to send')}</h2>{waiting.length > 0 && <CopyPayouts rows={waiting} />}</div>
+        <div className="page-head flex flex-wrap items-center justify-between gap-2"><h2 className={h2Class}>{t('Payouts to send')}</h2>{waiting.length > 0 && <CopyPayouts rows={waiting} />}</div>
         {waiting.length === 0 ? <div className={card}>{t('No payouts waiting.')}</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{p.data.ownerName}</b><div className="text-[14px] text-muted-foreground">{tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })}</div></div><b className="text-[16px]">{aed(p.data.amountAed, p.data.currency)}</b></div>
           <PayoutBankDetails payoutId={p.id} changed={p.accountChanged} checked={checkedAccounts[p.id]} onChecked={(checked) => setChecked((all) => ({ ...all, [p.id]: checked }))} />
@@ -1247,7 +1248,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
           </div>
         </div>)}</div>}
 
-        <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Unpaid invoices')}</h2>
+        <h2 className={h2Class}>{t('Unpaid invoices')}</h2>
         {unpaid.length === 0 ? <div className={card}>{t('Every invoice is paid.')}</div> : <div className="space-y-3">{unpaid.map((row) => <div key={row.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><b>{row.data.brandName}</b> · {row.data.title}<div className="text-[14px] text-muted-foreground">{tf('Invoice {number}', { number: invoiceNumber(row) })} · {aed(row.data.totalAed, row.data.currency)}</div></div><InvoiceState row={row} /></div>
           <InvoiceReference id={row.id} />
@@ -1306,7 +1307,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
         </div>
 
         {/* What waits on the team, each opening its own page in the admin menu. */}
-        <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Waiting on the team')}</h2>
+        <h2 className={h2Class}>{t('Waiting on the team')}</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="admin-waiting">
           <AdminShortcut id="payouts" href="/admin/money" name={t('Payouts to send')} value={waiting.length} hint={tot.payoutsRequested ? aed(tot.payoutsRequestedAed) : undefined} tone={waiting.length ? 'warn' : undefined} />
           <AdminShortcut id="invoices" href="/admin/money" name={t('Unpaid invoices')} value={unpaid.length} tone={tot.invoicesOverdue ? 'bad' : unpaid.length ? 'warn' : undefined} />
@@ -1370,7 +1371,7 @@ function CreditNotesPanel() {
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(''); }
   };
   return <section className="space-y-3" data-testid="credit-notes">
-    <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Money back to brands')}</h2>
+    <h2 className={h2Class}>{t('Money back to brands')}</h2>
     <Problem text={invoices.error || notes.error || problem} onRetry={invoices.error || notes.error ? () => { void invoices.refresh(); void notes.refresh(); } : undefined} />
     {done && <p className="text-[14px] text-emerald-700 dark:text-emerald-400" role="status">{done}</p>}
     {waiting.length > 0 && <div className="space-y-3">{waiting.map(({ row, screenId, pause, screen }) => <div key={`${row.id}-${screenId}`} className={card}>

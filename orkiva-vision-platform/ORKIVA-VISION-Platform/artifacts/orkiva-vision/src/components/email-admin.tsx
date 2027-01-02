@@ -3,7 +3,7 @@ import { CheckCircle2, Mail, TriangleAlert } from 'lucide-react';
 import { emailStatus, sendTestEmail, type EmailStatus, type EmailTestAnswer } from '@/lib/account-client';
 import { when } from '@/lib/market-client';
 import { useWorkspace } from '@/lib/workspace-context';
-import { card, Loading, primary, Problem, Stat, useLoad } from '@/pages/market';
+import { card, Loading, primary, Problem, Stat, useLoad } from '@/components/app-ui';
 import { t, tf } from '@/lib/site-lang';
 
 /**

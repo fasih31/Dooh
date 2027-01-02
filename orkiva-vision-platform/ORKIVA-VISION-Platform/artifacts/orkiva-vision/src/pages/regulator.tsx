@@ -2,6 +2,7 @@ import { dubaiInput, fromDubai } from '@/lib/booking-time';
 import { useCallback, useEffect, useId, useMemo, useState, type MouseEvent, type ReactNode, useRef } from 'react';
 import { Link } from 'wouter';
 import { AlertTriangle, CheckCircle2, ChevronRight, ClipboardCheck, FileCheck2, HeartPulse, KeyRound, Loader2, Monitor, ShieldAlert, ShieldCheck, ShieldX, Upload } from 'lucide-react';
+import { h2Class } from '@/components/app-ui';
 import {
   getLedger, getOverview, getToday, issueApproval, listCreatives, pullApproval, registerScreen, uploadCreative, verifyLedger,
   type ApprovalView, type ChainCheck, type CreativeSummary, type LedgerEntry, type Overview, type ReviewerToday, type ScreenView,
@@ -67,7 +68,7 @@ export function RegulatorConsole() {
   // Owners and brands come here from "Play record" in their menu. Owners add screens under My screens, where price and permit are.
   const ownerView = !viewer.canApprove && !viewer.seesAllScreens;
 
-  return <div className="mx-auto max-w-[1040px] space-y-10" data-testid="regulator-console">
+  return <div className="app-page mx-auto w-full max-w-[1040px] space-y-6 sm:space-y-8" data-testid="regulator-console">
     <header>
       <h1 className="pt-2 text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.1] tracking-[-.02em]">{viewer.canApprove ? t('Live view') : ownerView ? t('Play record') : t('All screens')}</h1>
       <p className="mt-3 max-w-xl text-[17px] leading-7 text-muted-foreground">
@@ -154,7 +155,7 @@ function TodayPanel() {
 
 function ToolsFold({ children }: { children: ReactNode }) {
   return <section className="space-y-3" data-testid="regulator-tools">
-    <h2 className="text-[17px] font-semibold tracking-[-.02em]">{t('Other tools')}</h2>
+    <h2 className={h2Class}>{t('Other tools')}</h2>
     {children}
   </section>;
 }

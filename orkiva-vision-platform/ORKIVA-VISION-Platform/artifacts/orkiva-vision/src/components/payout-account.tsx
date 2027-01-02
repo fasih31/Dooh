@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getPrivacy } from '@/lib/account-client';
 import { getPayoutAccount, payoutAccountFor, savePayoutAccount, when, type FullPayoutAccount } from '@/lib/market-client';
-import { card, field, label, primary, Problem, quiet, useLoad } from '@/pages/market';
+import { card, field, label, primary, Problem, quiet, useLoad } from '@/components/app-ui';
 import { t, tf } from '@/lib/site-lang';
 
 const errorText = (problem: unknown) => (problem instanceof Error ? problem.message : t('Something went wrong'));
