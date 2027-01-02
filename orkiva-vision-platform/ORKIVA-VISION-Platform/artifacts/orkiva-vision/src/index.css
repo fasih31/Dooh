@@ -131,7 +131,8 @@
 
   --muted-foreground: 0 0% 40%;
 
-  --accent: 252 70% 62%;
+  /* Contrast: 4.6:1 as words on its own pale tint, 5.3:1 on white. */
+  --accent: 252 70% 60%;
 
   --accent-foreground: 0 0% 100%;
 
@@ -287,7 +288,8 @@
 
   --muted-foreground: 0 0% 62%;
 
-  --accent: 252 80% 72%;
+  /* Contrast: 4.8:1 as words on its own tint, on cards and on grey. */
+  --accent: 252 80% 75%;
 
   --accent-foreground: 0 0% 9%;
 
@@ -567,10 +569,11 @@
   font-size: .875rem !important;
   line-height: 1.5 !important;
 }
-.orkiva-portal :where(input, select, textarea, button) {
-  font-size: .875rem;
+/* In the base layer, so a button's or field's own size class wins over it. */
+@layer base {
+  .orkiva-portal :where(input, select, textarea, button) { font-size: .875rem; }
 }
-.orkiva-portal .grid-shell > * { animation: portal-enter .48s cubic-bezier(.22,1,.36,1) both; }
+.orkiva-portal .grid-shell > * { animation: portal-enter .48s cubic-bezier(.22,1,.36,1) backwards; }
 .orkiva-portal .grid-shell > *:nth-child(2) { animation-delay: .08s; }
 .orkiva-portal .grid-shell > *:nth-child(3) { animation-delay: .16s; }
 @keyframes portal-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
@@ -729,7 +732,8 @@ html[dir="rtl"] [data-own-direction="start"] { text-align: right; }
 html, body, #root { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
 .orkiva-portal .grid-shell > * { min-width: 0; }
 /* A short fade for something that appears in a page (the admin menu's sheet, the next step of a booking). */
-.ox-fade { animation: ox-fade .5s cubic-bezier(.22, 1, .36, 1) both; }
+/* Nothing of it stays on afterwards: a filter left on would hold anything fixed inside to this box, and soften its words. */
+.ox-fade { animation: ox-fade .5s cubic-bezier(.22, 1, .36, 1) backwards; }
 @keyframes ox-fade { from { opacity: 0; transform: translateY(.45em); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
 
 /* Phones with a notch or rounded corners: nothing sits under the clock, or beside the camera when the phone is on its side. */
