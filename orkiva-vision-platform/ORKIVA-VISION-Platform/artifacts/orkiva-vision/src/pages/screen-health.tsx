@@ -7,7 +7,7 @@ import { Empty, NumberTile, Row, Rows, SearchBox, Tile } from '@/components/rows
 import { GetHelpLink } from '@/components/get-help';
 import { canGetPlayerKey, PlayerKeyButton } from '@/components/player-key';
 import { SidePanel } from '@/components/side-panel';
-import { counted } from '@/lib/counted';
+import { counted, listSep } from '@/lib/counted';
 import { placeKind, THINGS } from '@/lib/kinds';
 import { placeName } from '@/lib/place-names';
 import { t, tf } from '@/lib/site-lang';
@@ -44,11 +44,11 @@ function ConnectSteps({ screen, keys }: { screen: HealthRow; keys: boolean }) {
 function ProblemRow({ screen: s, canFix, onOpen }: { screen: HealthRow; canFix: boolean; onOpen: () => void }) {
   const connect = canFix && needsConnecting(s);
   const permit = canFix && !connect && s.reasons.some((r) => PERMITS.has(r.code));
-  return <Row lead={<Tile kind={placeKind(s.name, s.area)} />} title={placeName(s.name, s.nameAr)} testId={`health-${s.id}`}
+  return <Row lead={<Tile kind={placeKind(s.venue, s.name)} />} title={placeName(s.name, s.nameAr)} testId={`health-${s.id}`}
     line={<>
       <span className="block">{lastSeen(s)}</span>
-      {/* How to connect is in the steps, so here it is only what is wrong. */}
-      {s.reasons.map((r) => <span key={r.code} className="mt-1 block text-[15px] text-foreground">{r.text}{!CONNECTS.has(r.code) && !permit && <span className="text-muted-foreground"> {r.fix}</span>}</span>)}
+      {/* How to connect is in the steps, so here it is only what is wrong. Anything else about the screen is in the panel too. */}
+      {(connect ? s.reasons.filter((r) => CONNECTS.has(r.code)) : s.reasons).map((r) => <span key={r.code} className="mt-1 block text-[15px] text-foreground">{r.text}{!CONNECTS.has(r.code) && !permit && <span className="text-muted-foreground"> {r.fix}</span>}</span>)}
       <span className={`mt-1 block font-semibold ${tone[s.state]}`}>{t(word[s.state])}{connect ? ` · ${t('Connect')}` : permit ? ` · ${t('Update the permit')}` : ''}</span>
     </>}
     {...(connect ? { onClick: onOpen, opens: 'dialog' as const } : permit ? { href: `/listings?edit=${encodeURIComponent(s.id)}` } : {})} />;
@@ -73,7 +73,7 @@ export function ScreenHealthPage() {
   const now = bad.filter((s) => s.state === 'problem').length;
   const opened = rows.find((s) => s.id === openId);
   return <Page testId="screen-health" title={t('Screen health')}
-    intro={!health.data || !rows.length ? undefined : !bad.length ? t('Every screen is fine.') : now ? tf('To fix now: {n}. To look at: {m}.', { n: now, m: bad.length - now }) : tf('To look at: {m}.', { m: bad.length })}
+    intro={!health.data || !rows.length ? undefined : !bad.length ? t('Every screen is fine.') : [now ? tf('{n} to fix now', { n: now }) : '', bad.length > now ? tf('{n} to look at', { n: bad.length - now }) : ''].filter(Boolean).join(listSep())}
     actions={<GetHelpLink topic="screens" className="inline-flex min-h-[44px] items-center gap-1.5 text-[15px] text-muted-foreground hover:text-foreground" />}>
     <Problem text={health.error} onRetry={health.refresh} />
     {!health.data ? (health.error ? null : <Loading />) : <>
@@ -88,13 +88,13 @@ export function ScreenHealthPage() {
           const notes = s.reasons.filter((r) => r.level === 'info');
           const line = <>{placeName(s.area, s.areaAr)}{s.format === 'printed' ? ` · ${t('printed billboard')}` : s.playsThisWeek > 0 ? ` · ${playsCounted(s.playsThisWeek)}` : ''}{notes.map((r) => <span key={r.code} className="block">{r.text}</span>)}</>;
           // A printed billboard opens its print jobs; a screen opens its player, where a lost key is replaced.
-          return <Row key={s.id} lead={<Tile kind={placeKind(s.name, s.area)} />} title={placeName(s.name, s.nameAr)} line={line} end={<span className={tone.good}>{t('Fine')}</span>} testId={`health-fine-${s.id}`}
+          return <Row key={s.id} lead={<Tile kind={placeKind(s.venue, s.name)} />} title={placeName(s.name, s.nameAr)} line={line} end={<span className={tone.good}>{t('Fine')}</span>} testId={`health-fine-${s.id}`}
             {...(s.format === 'printed' ? { href: '/print-jobs' } : keys ? { onClick: () => setOpenId(s.id), opens: 'dialog' as const } : {})} />;
         })}</Rows>
         {fine.length > FIRST_FINE && !wanted && <button type="button" className={quiet} aria-expanded={all} onClick={() => setAll(!all)}>{all ? t('Show fewer') : tf('Show all {n} screens', { n: fine.length })}</button>}</Section>}
     </>}
     {opened && <SidePanel title={placeName(opened.name, opened.nameAr)} subtitle={lastSeen(opened)} onClose={() => setOpenId('')} testId="health-screen"><div className="space-y-5">
-      {needsConnecting(opened) ? <><p className="text-[16px] font-medium">{opened.reasons.filter((r) => CONNECTS.has(r.code)).map((r) => r.text).join(' ')}</p><ConnectSteps screen={opened} keys={keys} /></>
+      {needsConnecting(opened) ? <><p className="text-[16px] font-medium">{opened.reasons.filter((r) => CONNECTS.has(r.code)).map((r) => r.text).join(' ')}</p><ConnectSteps screen={opened} keys={keys} />{opened.reasons.filter((r) => !CONNECTS.has(r.code)).map((r) => <p key={r.code} className="border-t border-border pt-4 text-[15px] leading-6">{r.text} <span className="text-muted-foreground">{r.fix}</span></p>)}</>
         : <>{opened.format !== 'printed' && <p className={`text-[16px] font-medium ${tone.good}`}>{t('Player connected')}</p>}{keys && <div className="space-y-3"><p className="text-[15px] leading-6 text-muted-foreground">{t("Lost the screen's player key? Get a new one. The old key stops working at once.")}</p><PlayerKeyButton screenId={opened.id} screenName={placeName(opened.name, opened.nameAr)} /></div>}</>}
     </div></SidePanel>}
   </Page>;

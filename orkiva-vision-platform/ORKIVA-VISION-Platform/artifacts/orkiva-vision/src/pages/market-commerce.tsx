@@ -10,6 +10,7 @@ import { Empty, mainButton, Row, Rows, SearchBox, Tile } from '@/components/rows
 import { Lead } from '@/components/row-lead';
 import { THINGS, type Kind } from '@/lib/kinds';
 import { counted } from '@/lib/counted';
+import { daysText } from '@/lib/range-text';
 import { authOptions, invitePerson, listTeam, removeTeamMember, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
 import { ApprovalAuthoritySetting } from '@/components/approval-authority-setting';
@@ -45,7 +46,7 @@ function BigAmount({ value, testId }: { value: string; testId?: string }) {
 /** A long list gets a search field. */
 const SEARCH_FROM = 20;
 /** A booking's state in words. A confirmed booking whose last day has passed reads as finished, not booked. */
-const bookingState = (b: { status: string; unpaid?: boolean; data: { to: string; pulled?: { reason: string } } }) => (b.data.pulled ? tf('Taken off by the reviewer: {reason}', { reason: b.data.pulled.reason }) : b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' && b.unpaid ? t('Approved, waiting for payment') : b.status === 'confirmed' ? (Date.parse(b.data.to) < Date.now() ? t('Finished') : t('Booked')) : t('Released, not running'));
+const bookingState = (b: { status: string; unpaid?: boolean; data: { from: string; to: string; pulled?: { reason: string } } }) => (b.data.pulled ? tf('Taken off by the reviewer: {reason}', { reason: b.data.pulled.reason }) : b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' && b.unpaid ? t('Approved, waiting for payment') : b.status === 'confirmed' ? (Date.parse(b.data.to) < Date.now() ? t('Finished') : Date.parse(b.data.from) <= Date.now() ? t('Running now') : t('Booked')) : t('Released, not running'));
 /**
  * Current and coming bookings first; finished and released ones after, folded away so the list stays short.
  * "Current" is the same rule as the Bookings figure on the home page (currentBookings), so the two always agree.
@@ -193,7 +194,7 @@ export function BillingPage() {
   const open = ordered.find((row) => row.id === openId);
   const answered = result && !open ? ordered.find((row) => row.id === result.id) : undefined;
   const total = (rows: InvoiceRow[]) => moneyTotal(rows.map((row) => ({ amount: row.data.totalAed, currency: row.data.currency })), rows[0]?.data.currency);
-  const line = (row: InvoiceRow) => tf('{number} · {from} to {to}', { number: billName(row), from: day(row.data.from), to: day(row.data.to) });
+  const line = (row: InvoiceRow) => `${billName(row)} · ${daysText(row.data.from, row.data.to)}`;
 
   return <Page testId="billing" title={t('Bills')} actions={<><Link href="/campaigns" className="inline-flex min-h-[44px] items-center px-1 text-[15px] font-medium text-accent hover:underline sm:min-h-[38px]" data-testid="link-your-ads">{t('Your ads')}</Link><PageHelp topic="payment" /></>}>
     <Problem text={invoices.error} onRetry={invoices.refresh} />
@@ -316,7 +317,7 @@ export function EarningsPage() {
   const bookingPart = <Section key="bookings" title={t('Bookings on your screens')}>
     {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <Empty kind={THINGS.ad} title={t('No bookings yet')} line={t('They show here as soon as a brand books one of your screens.')}><Link href="/listings" className={quiet}>{t('Check your prices and slots')}</Link></Empty>
       : <BookingGroups list={bookings.data} render={(rows) => <Rows>{rows.map((b) => <Row key={b.id} lead={<Lead kind={THINGS.ad} />} title={b.data.title}
-        line={<>{b.data.brandName} · {placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}<span className="mt-0.5 block"><span className="font-medium text-foreground">{bookingState(b)}</span> · {tf('{from} to {to}', { from: day(b.data.from), to: day(b.data.to) })}</span></>} />)}</Rows>} />}
+        line={<>{b.data.brandName} · {placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}<span className="mt-0.5 block"><span className="font-medium text-foreground">{bookingState(b)}</span> · {daysText(b.data.from, b.data.to)}</span></>} />)}</Rows>} />}
   </Section>;
 
   return <Page testId="earnings" title={t('Bookings and earnings')} actions={<PageHelp topic="payout" />}>
@@ -345,8 +346,8 @@ export function EarningsPage() {
           <div className="flex items-baseline justify-between gap-4 pt-3"><dt className="min-w-0">{t('On the way')}{totals.onTheWayAed > 0 && <span className="block text-[14px] text-muted-foreground">{t('Gets ready as each booked day runs')}</span>}</dt><dd className={`shrink-0 ${amountClass}`}>{aed(totals.onTheWayAed, currency)}</dd></div>
         </dl>
         {totals.paidAheadAed > 0 && <p className="rounded-lg bg-amber-500/10 px-4 py-3 text-[15px] text-amber-700 dark:text-amber-400" data-testid="earnings-paid-ahead">{tf('You were paid {amount} ahead for days that were later refunded. It comes off your next bookings.', { amount: aed(totals.paidAheadAed, currency) })}</p>}
-        <details className="border-t border-border pt-3 text-[15px]" data-testid="earnings-how">
-          <summary className="cursor-pointer font-medium text-muted-foreground">{t('How this adds up')}</summary>
+        <details className="group border-t border-border pt-1 text-[15px]" data-testid="earnings-how">
+          <summary className={moneyFold}>{t('How this adds up')}<ChevronDown size={18} className="transition-transform group-open:rotate-180" aria-hidden /></summary>
           <dl className="mt-1 max-w-md">
             {fold(t('Paid by brands'), aed(totals.grossAed, currency))}
             {fold(tf('ORKIVA fee ({n}%)', { n: data.data.feePercent }), totals.feeAed > 0 ? `− ${aed(totals.feeAed, currency)}` : aed(0, currency))}
@@ -663,13 +664,13 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
       return <>
         <Section title={t('Waiting on the team')}>
           <WaitingTiles rows={[
-            { id: 'ads', href: '/approvals-queue', name: t('Ads waiting for approval'), value: tot.adsWaiting, kind: THINGS.ad },
+            { id: 'ads', href: '/approvals-queue', name: tot.adsWaiting === 1 ? t('Ad waiting for approval') : t('Ads waiting for approval'), value: tot.adsWaiting, kind: THINGS.ad },
             ...(tot.paymentsPending || tot.payoutsPending ? [{ id: 'pending', href: '/admin/money', name: t('Payments to check'), value: (tot.paymentsPending ?? 0) + (tot.payoutsPending ?? 0), kind: THINGS.bill, bad: true }] : []),
             { id: 'payouts', href: '/admin/money', name: t('Payouts to send'), value: payouts, kind: THINGS.payout, hint: payouts ? aed(tot.payoutsRequestedAed) : undefined },
-            { id: 'invoices', href: '/admin/money', name: t('Unpaid invoices'), value: unpaid, kind: THINGS.bill, bad: tot.invoicesOverdue > 0, hint: tot.invoicesOverdue ? tf('Overdue: {n}', { n: tot.invoicesOverdue }) : undefined },
+            { id: 'invoices', href: '/admin/money', name: unpaid === 1 ? t('Unpaid invoice') : t('Unpaid invoices'), value: unpaid, kind: THINGS.bill, bad: tot.invoicesOverdue > 0, hint: tot.invoicesOverdue ? tf('Overdue: {n}', { n: tot.invoicesOverdue }) : undefined },
             { id: 'checks', href: '/admin/company-checks', name: t('Company checks waiting'), value: checksWaiting, kind: THINGS.company },
-            { id: 'support', href: '/support-inbox', name: t('Open support requests'), value: tot.openTickets, kind: THINGS.help },
-            { id: 'customers', href: '/admin/customers', name: t('Customers needing attention'), value: crm ? crm.needingAttention : null, kind: THINGS.person },
+            { id: 'support', href: '/support-inbox', name: tot.openTickets === 1 ? t('Open support request') : t('Open support requests'), value: tot.openTickets, kind: THINGS.help },
+            { id: 'customers', href: '/admin/customers', name: crm?.needingAttention === 1 ? t('Customer needing attention') : t('Customers needing attention'), value: crm ? crm.needingAttention : null, kind: THINGS.person },
           ]} />
         </Section>
         <Section title={t('Screens and bookings')}>
@@ -955,8 +956,8 @@ function CreditNotesPanel() {
         below={<div className="flex flex-wrap"><ConfirmStep label={t('Issue credit note')} busy={busy !== ''} testId={`button-credit-paused-${row.id}-${screenId}`}
           question={tf("Issue a credit note of {amount} to {name}? It's a tax document, so it can't be deleted afterwards.", { amount: aed(pause.refundAed, row.data.currency), name: row.data.brandName })} yes={t('Yes, issue it')}
           onYes={() => issue(`${row.id}-${screenId}`, row.id, { screenId })} /></div>} />)}</Rows>}
-      {open.length === 0 ? <p className={quietLine}>{t('No paid invoices with money left to give back.')}</p> : <details className={card} data-testid="credit-other">
-        <summary className="cursor-pointer text-[15px] font-medium">{t('Give back another amount')}</summary>
+      {open.length === 0 ? <p className={quietLine}>{t('No paid invoices with money left to give back.')}</p> : <details className={`group ${card}`} data-testid="credit-other">
+        <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 text-[16px] font-medium [&::-webkit-details-marker]:hidden">{t('Give back another amount')}<ChevronDown size={18} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden /></summary>
         <div className="space-y-3 pt-4">
           <label className="block"><span className={label}>{t('Paid invoice')}</span>
             <select className={field} value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)} data-testid="select-credit-invoice">
@@ -1060,7 +1061,7 @@ function CommissionPanel({ organizations, onSaved, prefill }: { organizations: A
           {current.updatedBy && <span className="text-[13px] text-muted-foreground">{tf('Last changed by {name}, {when}', { name: current.updatedBy.name, when: when(current.updatedBy.at) })}</span>}
         </div>
       </form>}
-      <details className="text-[15px]"><summary className="cursor-pointer font-medium text-muted-foreground">{t('An example at these rates')}</summary>
+      <details className="group text-[15px]"><summary className={moneyFold}>{t('An example at these rates')}<ChevronDown size={18} className="transition-transform group-open:rotate-180" aria-hidden /></summary>
         <p className="mt-1 max-w-2xl leading-6 text-muted-foreground">{tf('Example at these rates: a brand books AED 1,000 of screen time. The brand pays {brandPays} with VAT, the owner earns {ownerEarns}, the UAE regulator gets {regulatorGets}, and ORKIVA keeps {orkivaKeeps} before VAT.', { brandPays: aed(1000 * (1 + current.brandPercent / 100) * 1.05), ownerEarns: aed(1000 * (1 - current.ownerPercent / 100)), regulatorGets: aed(1000 * both / 100 * (gov.AE ?? 0) / 100), orkivaKeeps: aed(1000 * both / 100 * (1 - (gov.AE ?? 0) / 100)) })}</p>
       </details>
     </Section>

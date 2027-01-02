@@ -403,6 +403,10 @@
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
+  /* A page's title takes the focus so a screen reader reads it out. It isn't a control, so no ring is drawn round it. */
+  :is(h1, h2, main)[tabindex="-1"]:focus-visible {
+    outline: none;
+  }
   /* Placeholder words read at 4.5:1 (the browser default is the text colour at half strength). */
   input::placeholder,
   textarea::placeholder {

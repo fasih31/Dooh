@@ -6,6 +6,7 @@ import {
 } from '@/lib/market-client';
 import { card, field, Loading, Page, Problem, quiet, Section, useLoad } from '@/components/app-ui';
 import { Empty, mainButton, Row, Rows, Tile } from '@/components/rows';
+import { daysText } from '@/lib/range-text';
 import { THINGS } from '@/lib/kinds';
 import { useWorkspace } from '@/lib/workspace-context';
 import { spaceOf } from '@/lib/market-client';
@@ -119,7 +120,7 @@ function JobCard({ job, owner, main, onChanged }: { job: InstallRow; owner: bool
   </div>;
   return <Row testId={`job-${job.id}`} lead={<Tile kind={THINGS.print} />} title={job.data.title} below={more ? below : undefined}
     line={<>{placeLine([job.data.screenName, job.data.screenNameAr], [job.data.area, job.data.areaAr])} · {tf('for {name}', { name: owner ? job.data.brandName : job.data.ownerName })}
-      <span className="block">{tf('On display {from} to {to}', { from: day(job.data.from), to: day(job.data.to) })}{job.status === 'to_print' || job.status === 'printed' ? ` · ${tf('put up by {date}', { date: day(job.data.from) })}` : ''}</span>
+      <span className="block">{tf('On display {days}', { days: daysText(job.data.from, job.data.to) })}{job.status === 'to_print' || job.status === 'printed' ? ` · ${tf('put up by {date}', { date: day(job.data.from) })}` : ''}</span>
       {job.daysOnDisplay > 0 && <span className="block">{tf('{n} days on display', { n: job.daysOnDisplay })}</span>}</>}
     end={<><InstallBadge status={job.status} />{job.data.late && <span className="text-[13px] font-medium text-amber-700 dark:text-amber-400">{t('Went up late')}</span>}</>} />;
 }

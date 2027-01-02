@@ -1,3 +1,4 @@
+import { drawsMaps } from '@/lib/draws-maps';
 import { lazy, memo, Suspense, useEffect, useId, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { Check, Plus, X } from 'lucide-react';
 import { primary, Problem, quiet, Segmented } from '@/components/app-ui';
@@ -119,7 +120,7 @@ export function PickStep({ screens, error, onRetry, picked, onToggle, onAdd, onC
       searchPlaceholder={t('Search a city, place or screen')} testIds={{ root: 'send-ad-filters', search: 'input-screen-search' }}
       actions={<>
         <SavedToggle count={savedCount} on={savedOnly} onChange={setSavedOnly} />
-        <Segmented<'list' | 'map'> name={t('Show screens as')} value={mode} options={[['list', t('List')], ['map', t('Map')]] as const} onChange={setMode} testId="pick-view" />
+        {drawsMaps() && <Segmented<'list' | 'map'> name={t('Show screens as')} value={mode} options={[['list', t('List')], ['map', t('Map')]] as const} onChange={setMode} testId="pick-view" />}
       </>} />}
     {pendingCountry !== null && fixedCountry && <div role="alert" className="ox-fade rounded-xl bg-amber-500/10 p-4 text-[15px] leading-6" data-testid="country-change">
       <p><b className="font-semibold">{tf('You picked {screens} in {country}.', { screens: screensCounted(picked.length), country: t(countryName(fixedCountry as Country)) })}</b>{' '}

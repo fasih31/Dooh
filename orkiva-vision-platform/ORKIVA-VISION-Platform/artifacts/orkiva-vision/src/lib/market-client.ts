@@ -231,7 +231,7 @@ export type AdResult = {
 export type BrandResults = Written & { period: { from: string; to: string; days: number }; totals: { ads: number; running: number; plays: number; views: number; hours: number }; ads: AdResult[] };
 export const brandResults = (days: number) => request<BrandResults>(`/api/market/results?days=${days}`);
 
-export type HealthRow = PlaceArabic & { id: string; name: string; area: string; owner: string; format?: 'digital' | 'printed'; state: 'good' | 'attention' | 'problem'; reasons: Array<{ code: string; level: string; text: string; fix: string }>; lastSeenAt: string | null; playsThisWeek: number };
+export type HealthRow = PlaceArabic & { id: string; name: string; area: string; venue?: string; owner: string; format?: 'digital' | 'printed'; state: 'good' | 'attention' | 'problem'; reasons: Array<{ code: string; level: string; text: string; fix: string }>; lastSeenAt: string | null; playsThisWeek: number };
 export type Health = Written & { counts: { good: number; attention: number; problem: number }; screens: HealthRow[] };
 export const screenHealth = () => request<Health>('/api/market/health');
 

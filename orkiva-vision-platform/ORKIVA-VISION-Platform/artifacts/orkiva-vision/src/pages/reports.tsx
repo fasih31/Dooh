@@ -23,7 +23,7 @@ const Faint = () => <><span aria-hidden className="text-muted-foreground/50">–
 type Column = { id: string; name: string; of: (row: AreaRow) => number; shown?: (row: AreaRow) => ReactNode; tone?: string; always?: boolean };
 
 const PERIODS = [7, 30, 90, 365];
-const periodName = (days: number) => (days === 365 ? t('1 year') : tf('{n} days', { n: days }));
+const periodName = (days: number) => (days === 365 ? t('1 year') : counted(days, { one: '1 day', two: '2 days', few: '{n} days, 3 to 10', many: '{n} days' }));
 /** The period looked at last time, kept on this device. */
 const keptPeriod = () => { try { const days = Number(window.localStorage.getItem('orkiva-report-days')); return PERIODS.includes(days) ? days : 30; } catch { return 30; } };
 const AREA = { icon: MapPin, color: '#1d4ed8' };

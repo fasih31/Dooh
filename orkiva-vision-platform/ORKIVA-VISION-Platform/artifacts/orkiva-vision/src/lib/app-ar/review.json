@@ -3,7 +3,7 @@
   "1 hour": "ساعة واحدة",
   "{n} hours": "{n} ساعة",
   "1 day": "يوم واحد",
-  "{n} days": "{n} يوم",
+  "{n} days": "{n} يومًا",
   "Approval time in {country}": "مدة الموافقة في {country}",
   "Half of ads are decided within {typical}, and most within {most}.": "يُبتّ في نصف الإعلانات خلال {typical}، وفي معظمها خلال {most}.",
   "Based on {n} decisions in the last {days} days.": "استنادًا إلى {n} قرارًا خلال آخر {days} يومًا.",

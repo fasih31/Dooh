@@ -1,4 +1,5 @@
 // First, so the website's styles load before the screen list's own and never override them.
+import { drawsMaps } from "@/lib/draws-maps";
 import { PublicFrame } from "@/pages/premium-public";
 import "@/site-home.css";
 import { useStartBooking } from "@/components/join-link";
@@ -317,7 +318,7 @@ function Marketplace() {
 
       <DetailDialog open={Boolean(detail)} onClose={() => setDetailId("")} title={detail ? placeName(detail.name, detail.nameAr) : ""} testId="screen-detail"
         foot={detail ? <div className="ssh-foot">
-          {detail.latitude !== undefined && <button type="button" className="sf-quiet is-icon" onClick={() => { setDetailId(""); setSelectedId(detail.id); if (!split) setMode("map"); }} aria-label={tf("Show {name} on the map", { name: placeName(detail.name, detail.nameAr) })} data-testid="button-detail-map"><Map size={18} aria-hidden /></button>}
+          {detail.latitude !== undefined && drawsMaps() && <button type="button" className="sf-quiet is-icon" onClick={() => { setDetailId(""); setSelectedId(detail.id); if (!split) setMode("map"); }} aria-label={tf("Show {name} on the map", { name: placeName(detail.name, detail.nameAr) })} data-testid="button-detail-map"><Map size={18} aria-hidden /></button>}
           <button type="button" className="sf-primary" onClick={() => book(detail)} disabled={isFull(detail) && !datesChecked} data-testid={`detail-book-${detail.id}`}>
             {isFull(detail) && !datesChecked ? t("Fully booked") : bookWords(detail)}{!(isFull(detail) && !datesChecked) && <ArrowRight size={16} className="pm-arrow" aria-hidden />}
           </button>

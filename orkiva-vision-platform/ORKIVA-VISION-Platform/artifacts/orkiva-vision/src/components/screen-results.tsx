@@ -1,3 +1,4 @@
+import { drawsMaps } from "@/lib/draws-maps";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { List, Map as MapIcon, X } from "lucide-react";
@@ -12,7 +13,8 @@ export function useSplit(min = 1024) {
     window.addEventListener("resize", check);
     return () => window.removeEventListener("resize", check);
   }, [min]);
-  return split;
+  // A browser that can't draw the map gets the list across the whole width instead of an empty box beside it.
+  return split && drawsMaps();
 }
 
 /**
@@ -48,7 +50,8 @@ export function ScreenResults({ list, map, mode, onMode, floatBottom = 20, below
     window.addEventListener("scroll", check, { passive: true });
     return () => window.removeEventListener("scroll", check);
   }, [moved]);
-  const showMap = (split || mode === "map") && !empty;
+  const showMap = (split || mode === "map") && !empty && drawsMaps();
+  const listOnly = !drawsMaps();
   // The filter bar above keeps a slot for the Map / List switch, so on a phone it never floats over the cards' text.
   // Without a filter bar on the page, the switch floats at the bottom as before.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -80,17 +83,17 @@ export function ScreenResults({ list, map, mode, onMode, floatBottom = 20, below
     });
   };
   return (
-    <div ref={root} className={`sfl${split && !empty ? " is-split" : mode === "map" && !empty ? " is-phone-map" : ""}${slot ? " is-docked" : ""}`} style={{ ["--sf-below" as string]: `${below}px` }} data-testid={testId}>
-      {(split || mode === "list" || empty) && <div className="sfl-col">{list}</div>}
+    <div ref={root} className={`sfl${split && !empty ? " is-split" : showMap ? " is-phone-map" : ""}${listOnly ? " is-list-only" : ""}${slot ? " is-docked" : ""}`} style={{ ["--sf-below" as string]: `${below}px` }} data-testid={testId}>
+      {(split || !showMap) && <div className="sfl-col">{list}</div>}
       {showMap && <div className="sfl-map" data-testid={testId ? `${testId}-map` : undefined}>{map}</div>}
-      {!split && !empty && slot && createPortal(
+      {!split && !listOnly && !empty && slot && createPortal(
         <button type="button" className="sfl-toggle" onClick={() => switchTo(mode === "list" ? "map" : "list")}
           data-testid={mode === "list" ? "button-show-map" : "button-show-list"}>
           {mode === "list" ? <><MapIcon size={18} aria-hidden /> {t("Map")}</> : <><List size={18} aria-hidden /> {t("List")}</>}
         </button>,
         slot,
       )}
-      {!split && !empty && !slot && inView && (moved || mode === "map") && host && createPortal(
+      {!split && !listOnly && !empty && !slot && inView && (moved || mode === "map") && host && createPortal(
         <button type="button" className="sfl-float" style={{ bottom: `calc(${floatBottom}px + env(safe-area-inset-bottom))`, ...(centre ? { ["--sf-float-x" as string]: `${centre}px` } : {}) }} onClick={() => switchTo(mode === "list" ? "map" : "list")}
           data-testid={mode === "list" ? "button-show-map" : "button-show-list"}>
           {mode === "list" ? <><MapIcon size={18} aria-hidden /> {t("Map")}</> : <><List size={18} aria-hidden /> {t("List")}</>}

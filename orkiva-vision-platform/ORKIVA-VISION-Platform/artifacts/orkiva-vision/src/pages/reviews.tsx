@@ -1,6 +1,6 @@
 import { useTellNeedsYou } from '@/lib/needs-you';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, Loader2, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, Loader2, Maximize2, Minimize2, XCircle } from 'lucide-react';
 import { aiLabel, countryName, creativeBlobUrl, decide, listSubmissions, problemCode, when, type FitFinding, type Stored, type Submission, type TargetAge } from '@/lib/market-client';
 import { getPermitsToCheck, openPermitFile, reviewPermit, type PermitToCheck } from '@/lib/governance-client';
 import { useReviewRights } from '@/lib/approval-authority';
@@ -14,6 +14,7 @@ import { isReviewOff, ReviewOffNotice } from '@/components/review-off';
 import { ReviewerNotice } from '@/components/reviewer-notice';
 import { changedWhat, WhatChanged } from '@/components/what-changed';
 import { counted, listSep, screensCounted } from '@/lib/counted';
+import { daysText } from '@/lib/range-text';
 import { fmtDate } from '@/lib/dates';
 import { THINGS } from '@/lib/kinds';
 import { isSandboxBuild } from '@/lib/demo-link';
@@ -111,6 +112,7 @@ function Preview({ creativeId, mime, name, small, onState }: { creativeId: strin
   const [url, setUrl] = useState('');
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
+  const [large, setLarge] = useState(false);
   useEffect(() => {
     let made = ''; let live = true;
     setUrl(''); setFailed(false); onState?.(creativeId, null);
@@ -119,7 +121,7 @@ function Preview({ creativeId, mime, name, small, onState }: { creativeId: strin
   }, [creativeId, tries]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = () => onState?.(creativeId, 'ready');
   const broken = () => { setFailed(true); onState?.(creativeId, 'failed'); };
-  const look = small ? 'h-24 w-full rounded-md bg-black object-contain' : 'max-h-[46dvh] min-h-40 w-full rounded-t-[11px] bg-black object-contain md:max-h-[520px] md:rounded-lg';
+  const look = small ? 'h-24 w-full rounded-md bg-black object-contain' : `${large ? '' : 'max-h-[34dvh] md:max-h-[520px]'} min-h-40 w-full rounded-t-[11px] bg-black object-contain md:rounded-lg`;
   const shape = small ? 'rounded-lg' : 'rounded-t-[11px] md:rounded-lg';
   if (failed) return <div role="alert" className={`flex ${small ? 'min-h-24' : 'min-h-56'} ${shape} flex-col items-center justify-center gap-2 bg-destructive/10 p-3 text-center text-[14px] text-destructive`} data-testid={`file-failed-${creativeId}`}>
     {t("The file didn't load.")}
@@ -127,7 +129,10 @@ function Preview({ creativeId, mime, name, small, onState }: { creativeId: strin
   </div>;
   if (!url) return <div className={`flex ${small ? 'h-24' : 'h-52 md:h-72'} ${shape} items-center justify-center bg-muted text-[14px] text-muted-foreground`}>{t('Loading the file…')}</div>;
   if (mime.startsWith('video/')) return <video src={url} controls muted aria-label={name} onLoadedData={ready} onError={broken} className={look} />;
-  return <img src={url} alt={name} onLoad={ready} onError={broken} className={look} />;
+  const picture = <img src={url} alt={name} onLoad={ready} onError={broken} className={look} />;
+  // The picture leaves room for who sent it and when it runs. One press shows it full width, to read the small print.
+  return small ? picture : <button type="button" onClick={() => setLarge(!large)} aria-expanded={large} aria-label={large ? tf('Make {name} smaller', { name }) : tf('Show {name} larger', { name })} className="relative block w-full rounded-t-[11px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:rounded-lg" data-testid={`enlarge-${creativeId}`}>{picture}
+    <span className="absolute bottom-3 end-3 grid h-9 w-9 place-items-center rounded-full bg-black/60 text-white" aria-hidden>{large ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</span></button>;
 }
 
 /** The words on an ad, English and Arabic each on a line of its own, so neither changes the other's order. */
@@ -205,7 +210,7 @@ function AdReview({ ad, place, canAct, shortcuts, onDecide }: { ad: Ad; /** "Ad 
       <dl className="divide-y divide-border border-t border-border">
         <Fact name={t('Screens')} testId={`places-${ad.id}`}>{screensCounted(s.screens.length)}{listSep()}{t(countryName(s.country))}
           {places.length > 0 && <span className={second}>{places.slice(0, 3).map((p) => placeLine([p.name, p.nameAr], [p.area, p.areaAr])).join(' | ')}{s.screens.length > 3 ? ` ${tf('and {n} more', { n: s.screens.length - Math.min(3, places.length) })}` : ''}</span>}</Fact>
-        <Fact name={t('Dates')}>{tf('from {from} to {to}', { from: when(s.validFrom), to: when(s.validTo) })}{s.dailyHours && <span className={second}>{tf('{start} to {end} daily', { start: s.dailyHours.start, end: s.dailyHours.end })}</span>}</Fact>
+        <Fact name={t('Dates')}>{daysText(s.validFrom, s.validTo)}{s.dailyHours && <span className={second}>{tf('{start} to {end} daily', { start: s.dailyHours.start, end: s.dailyHours.end })}</span>}</Fact>
         {s.fixOf && <Fact name={t('Changed')}>{changed.join(listSep())}<span className={second}>{s.fixOf.asked ? t('The reviewer asked:') : t('It was refused because:')} <bdi data-no-translate>“{s.fixOf.note}”</bdi></span></Fact>}
         {/* The page behind the code is approved with the ad, so it always shows here. Without one, the line is in the fold below. */}
         {s.landingUrl && <Fact name={t('Website')} testId={`landing-${ad.id}`}><bdi dir="ltr" className="break-all">{s.landingUrl}</bdi><span className={second}>{s.qrOnScreen ? t('Opens from a code shown on the screen. Approved with the ad.') : t('Approved with the ad.')}</span></Fact>}

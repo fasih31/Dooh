@@ -423,6 +423,8 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
   // what sits inside More filters (and a map area) needs a chip here.
   const chips = useMemo(() => activeChips(state, items, { packages, nearWords, freeNow: features.free === "now" }).filter((chip) => CHIP_KEYS.has(chip.key)), [state, items, packages, nearWords, features.free]);
   const filtered = hasFilters(state);
+  // The country alone is where the person works, not a filter to clear; its own pill or the sheet changes it.
+  const clearHere = hasFilters({ ...state, country: "" });
   const set = (patch: Partial<FilterState>) => onChange({ ...state, ...patch });
   const currency = priceCurrency(items, state);
   const sorts = (features.sorts ?? ["recommended", "price-asc", "price-desc", "people", "free"]).filter((s) =>
@@ -628,6 +630,7 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
       <div className="sf-results">
         <div className="sf-results-top">
           <h2 className="sf-count" aria-live="polite" data-testid="filter-result-count">{resultText(resultCount)}</h2>
+          {clearHere && <button type="button" className="sf-link" onClick={clearAll} data-testid="button-clear-filters">{t("Clear all")}</button>}
           {/* On a phone sorting sits in the sheet with the other choices. */}
           {!narrow && sorts.length > 1 && (
             <label className="sf-sort" htmlFor={`${uid}-sort`}>
@@ -640,7 +643,7 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
           )}
           {actions}
         </div>
-        {(chips.length > 0 || filtered) && (
+        {chips.length > 0 && (
           <ul className="sf-active" aria-label={t("Filters on")}>
             {chips.map((chip) => (
               <li key={chip.key}>
@@ -649,7 +652,6 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
                 </button>
               </li>
             ))}
-            <li><button type="button" className="sf-link" onClick={clearAll} data-testid="button-clear-filters">{t("Clear all")}</button></li>
           </ul>
         )}
         {features.dates === "carry" && state.from && state.to && <p className="sf-note" data-testid="dates-carry-note">{t("Free dates are checked once you sign in. Your dates come with you.")}</p>}

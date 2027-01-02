@@ -1,3 +1,4 @@
+import { drawsMaps } from '@/lib/draws-maps';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { MapPin, X } from 'lucide-react';
 import { Link } from 'wouter';
@@ -186,8 +187,8 @@ export function MarketMapPage() {
         {brand && detail.bookable && isOfflineScreen(detail) && <OfflineFootNote />}
         <div className="ssh-foot">
         {brand && <SaveScreen id={detail.id} name={placeName(detail.name, detail.nameAr)} />}
-        <button type="button" className={brand && detail.bookable ? 'sf-quiet is-icon' : 'sf-quiet'} onClick={() => { setDetailId(''); setSelectedId(detail.id); if (!split) setMode('map'); }}
-          aria-label={t('Show on the map')} data-testid="button-detail-map"><MapPin size={18} aria-hidden />{brand && detail.bookable ? null : <span className="ms-1.5">{t('Show on the map')}</span>}</button>
+        {drawsMaps() && <button type="button" className={brand && detail.bookable ? 'sf-quiet is-icon' : 'sf-quiet'} onClick={() => { setDetailId(''); setSelectedId(detail.id); if (!split) setMode('map'); }}
+          aria-label={t('Show on the map')} data-testid="button-detail-map"><MapPin size={18} aria-hidden />{brand && detail.bookable ? null : <span className="ms-1.5">{t('Show on the map')}</span>}</button>}
         {brand && detail.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(detail.id)}`} className="sf-primary" data-testid={`detail-book-${detail.id}`}>{t('Book this screen')}</Link>}
         {detail.mine && <Link href={`/listings?edit=${encodeURIComponent(detail.id)}`} className={brand ? 'sf-quiet' : 'sf-primary'}>{t('Edit price and slots')}</Link>}
       </div></div> : undefined}>

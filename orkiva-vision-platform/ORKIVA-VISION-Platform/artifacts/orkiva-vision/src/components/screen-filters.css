@@ -330,6 +330,7 @@ html.dark .sfl-toggle, .pg-site.is-dark .sfl-toggle { background: #f2f1ee; color
 .sfl.is-split { grid-template-columns: minmax(0, 1fr) minmax(360px, 44%); gap: 24px; align-items: start; }
 .sfl-list { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; list-style: none; align-content: start; }
 .sfl-list > li { min-width: 0; }
+@media (min-width: 900px) { .sfl.is-list-only .sfl-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sfl-map { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--sf-line); border-radius: 18px; background: var(--sf-soft); }
 .sfl.is-split .sfl-map { position: sticky; }
 .sfl.is-phone-map .sfl-map { border-radius: 16px; }

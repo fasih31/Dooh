@@ -16,5 +16,16 @@
   "{countries}: ORKIVA Verification reviews ads and permits there, so nothing waits for you from there.": "{countries}: يتولى التحقق من ORKIVA مراجعة الإعلانات والتصاريح هناك، لذلك لا ينتظرك شيء منها.",
   "All pages": "كل الصفحات",
   "Close menu": "إغلاق القائمة",
-  "You are here": "أنت هنا"
+  "You are here": "أنت هنا",
+  "{n} to fix now": "{n} للإصلاح الآن",
+  "{n} to look at": "{n} للمراجعة",
+  "{n} waiting for a permit check": "{n} بانتظار التحقق من التصريح",
+  "Running now": "يعمل الآن",
+  "Unpaid invoice": "فاتورة غير مدفوعة",
+  "Ad waiting for approval": "إعلان بانتظار الموافقة",
+  "Open support request": "طلب دعم مفتوح",
+  "Customer needing attention": "عميل بحاجة إلى متابعة",
+  "On display {days}": "معروض {days}",
+  "Make {name} smaller": "تصغير {name}",
+  "Show {name} larger": "تكبير {name}"
 }

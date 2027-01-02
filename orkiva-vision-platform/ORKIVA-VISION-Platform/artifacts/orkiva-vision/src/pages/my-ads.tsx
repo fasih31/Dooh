@@ -217,7 +217,7 @@ function Tracker({ ad }: { ad: Ad }) {
       const broken = here && stopped;
       // The line to the next stage is filled once this one is passed.
       const line = index < stages.length - 1 ? `before:absolute before:bg-border max-sm:before:bottom-0 max-sm:before:start-[11px] max-sm:before:top-6 max-sm:before:w-0.5 sm:before:end-0 sm:before:start-6 sm:before:top-[11px] sm:before:h-0.5 ${index < at ? 'before:!bg-primary' : ''}` : '';
-      return <li key={stage.name} className={`relative flex min-w-0 gap-3 pb-4 text-[16px] last:pb-0 sm:text-[15px] sm:flex-col sm:gap-2 sm:pb-0 sm:pe-3 ${line}`} aria-current={here ? 'step' : undefined}>
+      return <li key={stage.name} className={`relative flex min-w-0 gap-3 pb-4 text-[16px] last:pb-2 sm:text-[15px] sm:flex-col sm:gap-2 sm:pb-0 sm:pe-3 ${line}`} aria-current={here ? 'step' : undefined}>
         <span className={`relative grid h-6 w-6 shrink-0 place-items-center rounded-full ${broken ? 'bg-destructive text-destructive-foreground' : passed ? 'bg-primary text-primary-foreground' : here ? 'border-2 border-primary bg-background' : 'border-2 border-border bg-background'}`} aria-hidden>
           {broken ? <X size={14} /> : passed ? <Check size={14} /> : here ? <span className={`h-2 w-2 rounded-full bg-primary ${index === 3 && played ? 'motion-safe:animate-pulse' : ''}`} /> : null}
         </span>
@@ -533,7 +533,9 @@ export function OwnerHome() {
   const jobsToDo = (jobs.data ?? []).filter((j) => j.status === 'to_print' || j.status === 'printed' || (j.status === 'up' && j.canTakeDown));
   const rows = screens.data ?? [];
   const bookable = rows.filter((r) => r.listing && !r.listing.paused && r.permitStatus === 'valid').length;
-  const waitingWork = rows.filter((r) => !(r.listing && !r.listing.paused && r.permitStatus === 'valid'));
+  // A permit being checked waits for the reviewer, not for the owner, so it is said under Your screens and never asked for here.
+  const beingChecked = rows.filter((r) => r.listing && !r.listing.paused && (r.permitStatus === 'pending' || r.permitStatus === 'unchecked'));
+  const waitingWork = rows.filter((r) => !(r.listing && !r.listing.paused && r.permitStatus === 'valid') && !beingChecked.includes(r));
   // Running now or coming up; ended bookings stay under Finished bookings on the Bookings and earnings page.
   const active = currentBookings(bookings.data ?? []).length;
   const first = session?.name ? session.name.split(' ')[0] : '';
@@ -554,7 +556,7 @@ export function OwnerHome() {
           <Rows>
             <Row href="/earnings" lead={<Tile kind={THINGS.payout} />} title={t('Ready to pay out')} line={money.data && money.data.totals.onTheWayAed > 0 ? tf('{amount} on the way', { amount: aed(money.data.totals.onTheWayAed, money.data.currency) }) : undefined} end={figure(money.data ? aed(money.data.totals.availableAed, money.data.currency) : '…')} />
             <Row href="/earnings" lead={<Tile kind={THINGS.ad} />} title={t('Bookings')} line={t('Running now or coming up')} end={figure(bookings.data ? active : '…')} />
-            <Row href="/listings" lead={<Tile kind={THINGS.screen} />} title={t('Your screens')} line={tf('{n} open for booking', { n: bookable })} end={figure(rows.length)} />
+            <Row href="/listings" lead={<Tile kind={THINGS.screen} />} title={t('Your screens')} line={[tf('{n} open for booking', { n: bookable }), beingChecked.length ? tf('{n} waiting for a permit check', { n: beingChecked.length }) : ''].filter(Boolean).join(' · ')} end={figure(rows.length)} />
           </Rows>
         </section>
         <MainAction><Link href="/listings" className={mainButton} data-testid="button-home-add-screen"><Plus size={18} aria-hidden /> {t('Add a screen')}</Link></MainAction>

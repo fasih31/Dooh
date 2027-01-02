@@ -467,7 +467,7 @@ export function SendAdPage() {
   const first = dayOf(from);
 
   return <Page testId="send-ad" title={fixing ? t('Fix and send again') : t('Book screens')}>
-    {draft && (draft.value.picked.length > 0 || draft.value.title.trim()) && <div className="ox-fade space-y-3 rounded-xl bg-muted/60 p-4 text-[15px] sm:flex sm:items-center sm:justify-between sm:gap-4 sm:space-y-0" role="region" aria-label={t('Continue where you left off')} data-testid="booking-draft">
+    {draft && step === 0 && !picked.length && (draft.value.picked.length > 0 || draft.value.title.trim()) && <div className="ox-fade space-y-3 rounded-xl bg-muted/60 p-4 text-[15px] sm:flex sm:items-center sm:justify-between sm:gap-4 sm:space-y-0" role="region" aria-label={t('Continue where you left off')} data-testid="booking-draft">
       <p className="min-w-0 [overflow-wrap:anywhere]"><b className="block text-[16px] font-semibold">{t('Continue where you left off?')}</b>
         <span className="text-muted-foreground">{[draft.value.picked.length ? screensCounted(draft.value.picked.length) : '', draft.value.title.trim() ? `“${draft.value.title.trim()}”` : '', tf('saved {when}', { when: when(new Date(draft.savedAt).toISOString()) })].filter(Boolean).join(' · ')}</span></p>
       <div className="flex shrink-0 gap-2">

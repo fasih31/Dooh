@@ -6,13 +6,14 @@ import { card, danger, field, h2Class, label, Loading, Page, Problem, quiet, Seg
 import { AdPicture, AdThumb } from '@/components/ad-thumb';
 import { Detail, Details } from '@/components/detail-lines';
 import { Fold } from '@/components/fold';
-import { Empty, Row, Rows, SearchBox, Sheet, Tile } from '@/components/rows';
+import { Empty, mainButton, Row, Rows, SearchBox, Sheet, Tile } from '@/components/rows';
 import {
   getLedger, getOverview, getToday, issueApproval, listCreatives, pullApproval, registerScreen, uploadCreative, verifyLedger,
   type ApprovalView, type ChainCheck, type CreativeSummary, type LedgerEntry, type Overview, type ReviewerToday, type ScreenView,
 } from '@/lib/governance-client';
 import { t, tf } from '@/lib/site-lang';
 import { counted, screensCounted } from '@/lib/counted';
+import { daysText } from '@/lib/range-text';
 import { fmtDateTime } from '@/lib/dates';
 import { placeKind, THINGS } from '@/lib/kinds';
 import { builtInArabic, placeLine, placeList, placeName } from '@/lib/place-names';
@@ -141,14 +142,14 @@ function TodayPanel({ onRecord }: { onRecord: () => void }) {
   const where = today.countries.length ? placeList(today.countries.map((code) => countryNameOf(code))) : '';
   const nothing = !today.adsWaiting && !today.permitsWaiting && !today.screensWithAlerts && !today.playsWithoutApproval;
   return <section aria-label={t('Today')} data-testid="regulator-today">
+    {(where || today.orkivaCountries.length > 0) && <p className="mb-4 text-[15px] leading-5 text-muted-foreground"><span data-testid="today-countries">{where}</span>{today.orkivaCountries.length > 0 && <span className="block" data-testid="today-orkiva-note">{tf('{countries}: ORKIVA Verification reviews ads and permits there, so nothing waits for you from there.', { countries: placeList(today.orkivaCountries.map((code) => countryNameOf(code))) })}</span>}</p>}
     <div className="flex flex-wrap gap-2" data-testid="today-tiles">
-      {today.adsWaiting > 0 && <Link href="/approvals-queue" className={`${pill} border-primary bg-primary text-primary-foreground hover:opacity-90`} data-testid="button-review-next">{counted(today.adsWaiting, { one: 'Review 1 ad', two: 'Review 2 ads', few: 'Review {n} ads, 3 to 10', many: 'Review {n} ads' })}</Link>}
+      {today.adsWaiting > 0 && <Link href="/approvals-queue" className={mainButton} data-testid="button-review-next">{counted(today.adsWaiting, { one: 'Review 1 ad', two: 'Review 2 ads', few: 'Review {n} ads, 3 to 10', many: 'Review {n} ads' })}</Link>}
       {today.permitsWaiting > 0 && <Link href="/approvals-queue#permits" className={calm} data-testid="today-permits">{counted(today.permitsWaiting, { one: 'Check 1 permit', two: 'Check 2 permits', few: 'Check {n} permits, 3 to 10', many: 'Check {n} permits' })}</Link>}
       {today.screensWithAlerts > 0 && <Link href="/screen-health" className={alarm} data-testid="today-alerts"><AlertTriangle size={16} aria-hidden />{tf('Screens with alerts: {n}', { n: today.screensWithAlerts })}</Link>}
       {today.playsWithoutApproval > 0 && <button type="button" onClick={onRecord} className={alarm} data-testid="today-plays"><AlertTriangle size={16} aria-hidden />{tf('Plays without an approval: {n}', { n: today.playsWithoutApproval })}</button>}
       {nothing && <p className="flex items-center gap-2 text-[16px]" data-testid="today-nothing"><CheckCircle2 size={18} className="shrink-0 text-emerald-600" aria-hidden />{t('Nothing waits for you.')}</p>}
     </div>
-    {(where || today.orkivaCountries.length > 0) && <p className="mt-2 text-[14px] leading-5 text-muted-foreground"><span data-testid="today-countries">{where}</span>{today.orkivaCountries.length > 0 && <span className="block" data-testid="today-orkiva-note">{tf('{countries}: ORKIVA Verification reviews ads and permits there, so nothing waits for you from there.', { countries: placeList(today.orkivaCountries.map((code) => countryNameOf(code))) })}</span>}</p>}
   </section>;
 }
 
@@ -405,7 +406,7 @@ function ApprovalSheet({ approval, screenNames, canPull, onDone, onClose }: { ap
     <Details>
       <Detail name={t('Status')}><ApprovalState approval={approval} />{approval.status === 'pulled' && <span className="mt-1 block text-[15px] text-destructive">{tf('Taken off {when}: {reason}', { when: when(approval.pulledAt), reason: approval.pullReason ?? '' })}</span>}</Detail>
       <Detail name={t('Screens')}>{c.screens.map((id) => screenNames.get(id) ?? id).join(', ')}</Detail>
-      <Detail name={t('Dates')}>{tf('from {from} to {to}', { from: when(c.validFrom), to: when(c.validTo) })}{c.dailyHours && <span className="block text-[15px] text-muted-foreground">{tf('{start} to {end} daily', { start: c.dailyHours.start, end: c.dailyHours.end })}</span>}</Detail>
+      <Detail name={t('Dates')}>{daysText(c.validFrom, c.validTo)}{c.dailyHours && <span className="block text-[15px] text-muted-foreground">{tf('{start} to {end} daily', { start: c.dailyHours.start, end: c.dailyHours.end })}</span>}</Detail>
       <Detail name={t('Signed by')}>{c.issuedBy.name}<span className="block text-[15px] text-muted-foreground">{c.issuedBy.organization}</span></Detail>
       {/* The reference and file fingerprint stay reachable for anyone checking a signature. */}
       <Detail name={t('Reference')}><span dir="ltr" data-no-translate className="text-[14px]" title={tf('file {hash}…', { hash: c.creativeSha256.slice(0, 16) })}>{approval.tid}</span></Detail>

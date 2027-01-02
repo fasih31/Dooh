@@ -396,7 +396,7 @@ export async function screenHealth(session: SessionClaims) {
     const reasons = healthReasons(screen, approvals, totals, now, printed.has(screen.id), waitingTids);
     const state = reasons.some((r) => r.level === "problem") ? "problem" : reasons.some((r) => r.level === "attention") ? "attention" : "good";
     const played = totals.filter((total) => total.screenId === screen.id && total.outcome === "played");
-    return { id: screen.id, name: screen.name, area: screen.area, ...(({ nameAr, areaAr }) => ({ nameAr, areaAr }))(arabicOf(screen)), owner: screen.ownerOrganizationName, format: printed.has(screen.id) ? "printed" : "digital", state, reasons, lastSeenAt: screen.lastSeenAt, playsThisWeek: played.reduce((sum, total) => sum + total.plays, 0) };
+    return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, ...(({ nameAr, areaAr }) => ({ nameAr, areaAr }))(arabicOf(screen)), owner: screen.ownerOrganizationName, format: printed.has(screen.id) ? "printed" : "digital", state, reasons, lastSeenAt: screen.lastSeenAt, playsThisWeek: played.reduce((sum, total) => sum + total.plays, 0) };
   }))).sort((a, b) => ["problem", "attention", "good"].indexOf(a.state) - ["problem", "attention", "good"].indexOf(b.state) || a.name.localeCompare(b.name));
   const counts = { good: rows.filter((r) => r.state === "good").length, attention: rows.filter((r) => r.state === "attention").length, problem: rows.filter((r) => r.state === "problem").length };
   const fallback = {

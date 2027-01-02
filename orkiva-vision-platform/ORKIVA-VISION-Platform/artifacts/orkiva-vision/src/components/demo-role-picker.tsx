@@ -49,7 +49,7 @@ export function DemoRolePicker({ accounts, busyEmail, failed, onRetry, onPick }:
     <section data-testid="demo-role-picker" aria-labelledby="demo-role-title">
       <h1 id="demo-role-title" className="text-[30px] font-semibold leading-[1.1] tracking-[-.02em]">{t("Who do you want to be?")}</h1>
       <p className="mt-2 text-[16px] leading-6 text-foreground/80">{t("One tap opens it. Everything here is sample data.")}</p>
-      <ul className="mt-5 grid gap-2 sm:grid-cols-2">
+      <ul className="mt-5 grid gap-2">
         {main.map(({ email, title, detail, kind }) => (
           <li key={email} className="min-w-0">
             <button

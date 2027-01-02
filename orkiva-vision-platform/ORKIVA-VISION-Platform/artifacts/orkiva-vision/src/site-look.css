@@ -85,7 +85,7 @@
 .pg-site .pm-marketplace { padding-top: 32px; }
 .pm-head { margin-bottom: 8px; }
 .pg-site .pm-head h1 { margin: 0; color: var(--sx-ink); font-size: clamp(28px, 3.2vw, 36px); font-weight: 600; line-height: 1.15; letter-spacing: -0.03em; }
-.pg-site .pm-head p { max-width: 680px; margin: 6px 0 0; color: var(--sx-body); font-size: 15px; line-height: 1.5; }
+.pg-site .pm-head p { max-width: 680px; margin: 6px 0 0; color: var(--sx-body); font-size: 15px; line-height: 1.5; text-wrap: pretty; }
 .pg-site .ox-signin-note.is-top { color: var(--sx-body); font-size: 15px; }
 .pg-site .pm-error div { font-size: 15px; }
 .pg-site .pm-error button { min-height: 44px; padding: 0 18px; border-radius: 12px; font-size: 15px; font-weight: 600; }

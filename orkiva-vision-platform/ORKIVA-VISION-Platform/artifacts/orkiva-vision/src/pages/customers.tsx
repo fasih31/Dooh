@@ -8,6 +8,7 @@ import {
 import { aed, COUNTRIES, spaceOf, when } from '@/lib/market-client';
 import { card, field, label, Loading, Page, primary, Problem, quiet, Section, Stat, useLoad } from '@/components/app-ui';
 import { Empty, mainButton, Row, Rows, Sheet } from '@/components/rows';
+import { daysText } from '@/lib/range-text';
 import { Lead } from '@/components/row-lead';
 import { placeKind, THINGS } from '@/lib/kinds';
 import { useWorkspace } from '@/lib/workspace-context';
@@ -445,7 +446,7 @@ function Bookings({ profile }: { profile: CustomerProfile }) {
   return <>
     {profile.level === 'company' && <p className="text-[13px] text-muted-foreground">{t('Only the part of each booking on your own screens is shown.')}</p>}
     <Rows testId="customer-bookings">{profile.bookings.map((b) => <Row key={b.id} lead={<Lead kind={THINGS.ad} />} title={b.title}
-      line={<><span className="block">{tf('{from} to {to}', { from: day(b.from), to: day(b.to) })} · {tf('Screens: {n}', { n: b.screens })}</span><span className="block">{tf('Made {date}', { date: day(b.createdAt) })}</span>
+      line={<><span className="block">{daysText(b.from, b.to)} · {tf('Screens: {n}', { n: b.screens })}</span><span className="block">{tf('Made {date}', { date: day(b.createdAt) })}</span>
         <span className="mt-1 flex flex-wrap gap-1"><Pill tone={b.status === 'confirmed' ? 'good' : b.status === 'held' ? 'wait' : 'plain'}>{word(BOOKING_LABEL, b.status)}</Pill>{b.payment && <Pill tone={b.payment === 'paid' ? 'good' : b.payment === 'overdue' ? 'bad' : 'wait'}>{word(PAYMENT_LABEL, b.payment)}</Pill>}</span></>}
       end={<b className="text-[15px] font-semibold tabular-nums">{aed(b.amount, b.currency)}</b>} />)}</Rows>
   </>;
