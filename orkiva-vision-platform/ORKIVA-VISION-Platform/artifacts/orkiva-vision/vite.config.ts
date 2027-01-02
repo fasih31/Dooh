@@ -89,7 +89,7 @@ function serviceWorkerStamp(): Plugin {
  */
 function websiteIcons(): Set<string> {
   const src = path.resolve(import.meta.dirname, 'src');
-  const onWebsite = /^(pages\/(site-|public-|premium-public|auth|account-pages)|components\/(site-|join-link|motion|legal-details|language-switch|demo-role-picker))/;
+  const onWebsite = /^(pages\/(site-|public-|premium-public|auth|account-pages)|components\/(site-|join-link|motion|legal-details|language-switch|demo-role-picker|rows))/;
   const names = new Set<string>();
   for (const dir of ['pages', 'components'])
     for (const file of fs.readdirSync(path.join(src, dir))) {

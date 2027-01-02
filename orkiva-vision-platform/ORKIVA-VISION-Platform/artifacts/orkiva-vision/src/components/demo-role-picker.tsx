@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Building2, ChevronRight, Landmark, Loader2, Megaphone, MonitorPlay, Users } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
+import { PEOPLE } from "@/components/site-kinds";
 import { Tile } from "@/components/rows";
 import type { Kind } from "@/lib/kinds";
 import { t } from "@/lib/site-lang";
@@ -12,12 +13,12 @@ export type DemoPickAccount = { email: string; name: string; role: string; organ
 
 /** The roles most visitors want, in plain words, each opened by one sample account. */
 const MAIN_ROLES: Array<{ email: string; title: string; detail: string; kind: Kind }> = [
-  { email: "brand@northstar.demo", title: "Advertiser", detail: "Book screens, send an ad and see results.", kind: { icon: Megaphone, color: "#6941d9" } },
-  { email: "agency-admin@atlas.demo", title: "Agency", detail: "Book screens for your clients.", kind: { icon: Users, color: "#1d4ed8" } },
-  { email: "owner@marinamedia.demo", title: "Screen owner", detail: "List screens, see bookings and earnings.", kind: { icon: MonitorPlay, color: "#475569" } },
-  { email: "regulator@authority.demo", title: "Government reviewer, UAE", detail: "Approve or refuse ads, pull an ad, send emergency messages.", kind: { icon: Landmark, color: "#3730a3" } },
-  { email: "reviewer-sa@authority.demo", title: "Government reviewer, Saudi Arabia", detail: "Check permits and approve ads for Saudi screens.", kind: { icon: Landmark, color: "#3730a3" } },
-  { email: "super-admin@orkiva.demo", title: "ORKIVA team", detail: "Admin, payouts, company checks and support.", kind: { icon: Building2, color: "#0f766e" } },
+  { email: "brand@northstar.demo", title: "Advertiser", detail: "Book screens, send an ad and see results.", kind: PEOPLE.brand },
+  { email: "agency-admin@atlas.demo", title: "Agency", detail: "Book screens for your clients.", kind: PEOPLE.agency },
+  { email: "owner@marinamedia.demo", title: "Screen owner", detail: "List screens, see bookings and earnings.", kind: PEOPLE.owner },
+  { email: "regulator@authority.demo", title: "Government reviewer, UAE", detail: "Approve or refuse ads, pull an ad, send emergency messages.", kind: PEOPLE.government },
+  { email: "reviewer-sa@authority.demo", title: "Government reviewer, Saudi Arabia", detail: "Check permits and approve ads for Saudi screens.", kind: PEOPLE.government },
+  { email: "super-admin@orkiva.demo", title: "ORKIVA team", detail: "Admin, payouts, company checks and support.", kind: PEOPLE.team },
 ];
 
 /** The sample account behind each role on the website's demo page, so that choosing there is enough. */
@@ -63,7 +64,7 @@ export function DemoRolePicker({ accounts, busyEmail, failed, onRetry, onPick }:
                 <span className="block text-[16px] font-semibold leading-[1.35]">{t(title)}</span>
                 <span className="mt-0.5 block text-[14px] leading-5 text-muted-foreground">{t(detail)}</span>
               </span>
-              <ChevronRight size={18} className="shrink-0 text-muted-foreground rtl:-scale-x-100" aria-hidden />
+              <ChevronRight size={18} className="shrink-0 text-muted-foreground" aria-hidden />
             </button>
           </li>
         ))}
@@ -78,7 +79,7 @@ export function DemoRolePicker({ accounts, busyEmail, failed, onRetry, onPick }:
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-1 text-[15px] font-semibold text-accent"
           >
             {more ? t("Hide the other sample accounts") : t("More sample accounts")}
-            <ChevronRight size={14} className={`transition ${more ? "rotate-90" : "rtl:rotate-180"}`} aria-hidden />
+            <ChevronDown size={18} className={`transition-transform ${more ? "rotate-180" : ""}`} aria-hidden />
           </button>
           {more && (
             <ul className="mt-2 grid gap-2 sm:grid-cols-2" data-testid="demo-more-list">
@@ -94,7 +95,7 @@ export function DemoRolePicker({ accounts, busyEmail, failed, onRetry, onPick }:
                       <span className="block text-[16px] font-semibold leading-[1.35]" data-no-translate>{account.name}</span>
                       <span className="block text-[14px] leading-5 text-muted-foreground">{t(account.role)} · {t(account.organizationName)}</span>
                     </span>
-                    {busyEmail === account.email ? <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden /> : <ChevronRight size={15} className="shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />}
+                    {busyEmail === account.email ? <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden /> : <ChevronRight size={15} className="shrink-0 text-muted-foreground" aria-hidden />}
                   </button>
                 </li>
               ))}

@@ -2,9 +2,10 @@ import { JoinLink } from "@/components/join-link";
 import { lh, siteLang, t, tf } from "@/lib/site-lang";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Headphones, LifeBuoy, Mail, MessageCircle, Play, ShieldCheck, ThumbsDown, ThumbsUp, UserRoundCog, Users } from "lucide-react";
+import { ArrowRight, LifeBuoy, Mail, MessageCircle, Play, ShieldCheck, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Empty, Row, Rows, SearchBox, Tile } from "@/components/rows";
-import { THINGS, type Kind } from "@/lib/kinds";
+import { PEOPLE } from "@/components/site-kinds";
+import type { Kind } from "@/lib/kinds";
 import { answerQuestion, faqsFor, guidesFor, guidesUpdatedFor, isOwnPage, searchHelp, sectionQuestions, videoOf, type Guide, type GuideVideo, type SupportAnswer } from "@/lib/help-answer";
 import { track } from "@/lib/analytics";
 
@@ -12,14 +13,14 @@ import { track } from "@/lib/analytics";
 
 /** Each guide's picture and short name, the same wherever guides are listed. */
 const TOPICS: Record<string, { kind: Kind; name: string }> = {
-  brands: { kind: THINGS.ad, name: "Brands" },
-  agencies: { kind: { icon: Users, color: "#1d4ed8" }, name: "Agencies" },
-  "screen-owners": { kind: THINGS.screen, name: "Screen owners" },
-  government: { kind: THINGS.government, name: "Government" },
-  "orkiva-team": { kind: THINGS.company, name: "ORKIVA team" },
-  "help-and-account": { kind: { icon: UserRoundCog, color: "#0f766e" }, name: "Account and bills" },
+  brands: { kind: PEOPLE.brand, name: "Brands" },
+  agencies: { kind: PEOPLE.agency, name: "Agencies" },
+  "screen-owners": { kind: PEOPLE.owner, name: "Screen owners" },
+  government: { kind: PEOPLE.government, name: "Government" },
+  "orkiva-team": { kind: PEOPLE.team, name: "ORKIVA team" },
+  "help-and-account": { kind: PEOPLE.account, name: "Account and bills" },
 };
-const topicOf = (guide: Guide) => TOPICS[guide.id] ?? { kind: THINGS.help, name: guide.title };
+const topicOf = (guide: Guide) => TOPICS[guide.id] ?? { kind: PEOPLE.help, name: guide.title };
 
 /** The guides as picture tiles. Account and bills come first: everyone has those questions. */
 function GuideTiles({ except }: { except?: string }) {
@@ -87,7 +88,7 @@ function StillNeedHelp({ support = true }: { support?: boolean }) {
       <Rows>
         {support && <Row href={lh("/support")} lead={<Tile kind={{ icon: MessageCircle, color: "#6941d9" }} />} title={t("Ask the support assistant")} line={t("Answers from these guides, in English or Arabic.")} />}
         <Row href={lh("/contact")} lead={<Tile kind={{ icon: Mail, color: "#1d4ed8" }} />} title={t("Send us a message")} line={t("No account yet? A person replies by email.")} />
-        <Row href="/help" lead={<Tile kind={{ icon: Headphones, color: "#0f766e" }} />} title={t("Open a ticket")} line={t("Signed in? A person from the ORKIVA team replies in Help, and you get an email.")} />
+        <Row href="/help" lead={<Tile kind={PEOPLE.help} />} title={t("Open a ticket")} line={t("Signed in? A person from the ORKIVA team replies in Help, and you get an email.")} />
       </Rows>
     </section>
   );
@@ -139,7 +140,7 @@ export function GuidesIndexPage() {
                 {hits.map((hit) => <Row key={hit.href + hit.label} href={lh(hit.href)} testId="guides-search-hit" title={t(hit.label)} line={<span className="hl-clip">{t(hit.text)}</span>} />)}
               </Rows>
             ) : (
-              <Empty kind={THINGS.help} title={t("Nothing found")} line={t("Try one or two other words, or ask the support assistant.")}>
+              <Empty kind={PEOPLE.help} title={t("Nothing found")} line={t("Try one or two other words, or ask the support assistant.")}>
                 <Link className="sx-btn-quiet" href={lh("/support")}>{t("Ask the support assistant")}</Link>
               </Empty>
             )}

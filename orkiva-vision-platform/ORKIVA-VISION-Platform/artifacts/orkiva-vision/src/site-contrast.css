@@ -33,6 +33,6 @@ html .pg-site .sx-hero.is-photo .sx-lead { color: #e6e7ee; }
 /* Home showcase details. */
 html .pg-site .hm-stamp { background: #15803d; }
 /* Arabic: the words sit on the right, so the photo shade is darkest on the right. */
-html[dir="rtl"] .pg-site .hm-hero:not(.is-short) .hm-hero-shade, html[dir="rtl"] .pg-site .gv-hero-shade { background: linear-gradient(270deg, rgb(7 9 18 / .95) 0%, rgb(7 9 18 / .82) 38%, rgb(7 9 18 / .45) 72%, rgb(7 9 18 / .6) 100%), linear-gradient(0deg, rgb(7 9 18 / .9) 0%, transparent 38%); }
+html[dir="rtl"] .pg-site .hm-hero .hm-hero-shade, html[dir="rtl"] .pg-site .gv-hero-shade { background: linear-gradient(270deg, rgb(7 9 18 / .95) 0%, rgb(7 9 18 / .82) 38%, rgb(7 9 18 / .45) 72%, rgb(7 9 18 / .6) 100%), linear-gradient(0deg, rgb(7 9 18 / .9) 0%, transparent 38%); }
 @media (min-width: 768px) { html[dir="rtl"] .pg-site .sx-hero.is-photo .sx-hero-shade { background: linear-gradient(270deg, rgb(7 9 18 / .92), rgb(7 9 18 / .72) 50%, rgb(7 9 18 / .35)), linear-gradient(0deg, rgb(7 9 18 / .7), transparent 50%); } }
 /* The home ask box: a violet ring around it while you type. */

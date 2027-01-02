@@ -1,8 +1,9 @@
 import { carrySiteLanguageIntoApp, lh, t, tf } from "@/lib/site-lang";
 import { useAppArabic } from "@/lib/use-app-arabic";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Eye, EyeOff, KeyRound, LockKeyhole, Mail, Megaphone, MonitorPlay, Users, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Eye, EyeOff, KeyRound, LockKeyhole, Mail, Loader2 } from "lucide-react";
 import { Tile } from "@/components/rows";
+import { PEOPLE } from "@/components/site-kinds";
 import type { Kind } from "@/lib/kinds";
 import { Link, useLocation } from "wouter";
 import {
@@ -69,9 +70,9 @@ const FIELD_OF: Record<string, string> = {
 
 /** The same pictures and colours as the demo's roles and the help topics. */
 const ACCOUNT_TYPES: Array<{ type: AccountType; label: string; detail: string; kind: Kind }> = [
-  { type: "advertiser", label: "Brand", detail: "Run your ads.", kind: { icon: Megaphone, color: "#6941d9" } },
-  { type: "agency", label: "Agency", detail: "Book for clients.", kind: { icon: Users, color: "#1d4ed8" } },
-  { type: "publisher", label: "Screen owner", detail: "List screens, earn.", kind: { icon: MonitorPlay, color: "#475569" } },
+  { type: "advertiser", label: "Brand", detail: "Run your ads.", kind: PEOPLE.brand },
+  { type: "agency", label: "Agency", detail: "Book for clients.", kind: PEOPLE.agency },
+  { type: "publisher", label: "Screen owner", detail: "List screens, earn.", kind: PEOPLE.owner },
 ];
 
 /** Create an account with email and password. Nothing is created until the email is confirmed. */

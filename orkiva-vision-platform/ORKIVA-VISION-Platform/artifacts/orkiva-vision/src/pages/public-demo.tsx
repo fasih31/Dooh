@@ -1,17 +1,18 @@
 import { lh, t } from "@/lib/site-lang";
-import { ChevronRight, Users } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Link } from "wouter";
 import { PublicFrame } from "@/pages/premium-public";
 import { Tile } from "@/components/rows";
-import { THINGS, type Kind } from "@/lib/kinds";
+import { PEOPLE } from "@/components/site-kinds";
+import type { Kind } from "@/lib/kinds";
 import { demoAvailable, demoIsExternal, demoSignInHref } from "@/lib/demo-link";
 
 const demoRoles: Array<{ id: string; label: string; title: string; homePath: string; kind: Kind }> = [
-  { id: "advertiser", label: "Brand", title: "Book screens, send an ad and see results.", homePath: "/app/advertiser", kind: THINGS.ad },
-  { id: "publisher", label: "Screen owner", title: "List screens, see bookings and earnings.", homePath: "/app/publisher", kind: THINGS.screen },
-  { id: "compliance", label: "Government reviewer", title: "Approve or refuse ads, pull an ad, send emergency messages.", homePath: "/app/regulator", kind: THINGS.government },
-  { id: "agency", label: "Agency", title: "Book screens for your clients.", homePath: "/app/agency", kind: { icon: Users, color: "#1d4ed8" } },
-  { id: "admin", label: "ORKIVA team", title: "Admin, payouts, company checks and support.", homePath: "/app/admin", kind: { ...THINGS.company, color: "#0f766e" } },
+  { id: "advertiser", label: "Brand", title: "Book screens, send an ad and see results.", homePath: "/app/advertiser", kind: PEOPLE.brand },
+  { id: "publisher", label: "Screen owner", title: "List screens, see bookings and earnings.", homePath: "/app/publisher", kind: PEOPLE.owner },
+  { id: "compliance", label: "Government reviewer", title: "Approve or refuse ads, pull an ad, send emergency messages.", homePath: "/app/regulator", kind: PEOPLE.government },
+  { id: "agency", label: "Agency", title: "Book screens for your clients.", homePath: "/app/agency", kind: PEOPLE.agency },
+  { id: "admin", label: "ORKIVA team", title: "Admin, payouts, company checks and support.", homePath: "/app/admin", kind: PEOPLE.team },
 ];
 
 export function PublicDemo() {

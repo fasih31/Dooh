@@ -107,7 +107,6 @@ function Hero({
     <section className="sx-hero is-photo">
       <Photo className="sx-hero-bg" src={image} alt={t(alt)} fetchPriority="high" />
       <div className="sx-hero-shade" aria-hidden />
-      <div className="hm-hero-scan" aria-hidden />
       <div className="sx-wrap sx-hero-grid">
         <div className="sx-hero-copy">
           <span className="sx-eyebrow">{t(eyebrow)}</span>
