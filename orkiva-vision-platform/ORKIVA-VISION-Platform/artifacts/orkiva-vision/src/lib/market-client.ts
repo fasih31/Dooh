@@ -44,10 +44,13 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     throw new Error("Couldn't reach ORKIVA. Check your connection and try again.");
   }
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(friendlyError(response.status, body?.error));
+  // The server's code goes with its words, so a page can act on one answer without reading the sentence.
+  if (!response.ok) throw Object.assign(new Error(friendlyError(response.status, body?.error)), { code: typeof body?.code === 'string' ? body.code as string : undefined });
   rememberPlacesIn(body);
   return body as T;
 }
+/** The server's code for a problem, such as VERSION_CHANGED, when it gave one. */
+export const problemCode = (problem: unknown) => (problem as { code?: string } | null)?.code;
 const post = <T>(url: string, body: unknown) => request<T>(url, { method: 'POST', body: JSON.stringify(body) });
 const put = <T>(url: string, body: unknown) => request<T>(url, { method: 'PUT', body: JSON.stringify(body) });
 // The server takes changes only as JSON, so a delete carries an empty JSON body too.
@@ -186,7 +189,9 @@ export const cancelAd = (id: string) => post<Stored<Submission>>(`/api/market/su
 /** The brand sends a changed ad back to the same review: same screens and dates, new file, name, words, website or live text. */
 export const sendChanges = (id: string, input: { title?: string; copy?: string; dataUrl?: string; landingUrl?: string; liveLine?: { template: string; position: 'top' | 'bottom' }; adPermit?: string; fixNote?: string }) =>
   post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/changes`, input);
-export const decide = (id: string, decision: 'approve' | 'refuse' | 'changes', note: string) => post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/decision`, { decision, note });
+/** `seen` is the version the reviewer looked at, so a decision never lands on an ad that changed in the meantime. */
+export const decide = (id: string, decision: 'approve' | 'refuse' | 'changes', note: string, seen?: { sha256: string; updatedAt: string }) =>
+  post<Stored<Submission>>(`/api/market/submissions/${encodeURIComponent(id)}/decision`, { decision, note, ...(seen ? { seen } : {}) });
 export const creativeFileUrl = (id: string) => `/api/market/creatives/${encodeURIComponent(id)}/file`;
 export async function creativeBlobUrl(id: string): Promise<string> {
   const response = await fetch(apiUrl(creativeFileUrl(id)), { headers: getWorkspaceRequestHeaders() });

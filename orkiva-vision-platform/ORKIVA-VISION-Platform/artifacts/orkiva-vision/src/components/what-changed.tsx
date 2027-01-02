@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { History } from 'lucide-react';
 import type { AdChange, FixOf } from '@/lib/market-client';
 import { momentSentence } from '@/lib/moment-words';
 import { t, tf } from '@/lib/site-lang';
@@ -39,25 +38,23 @@ function Change({ change }: { change: AdChange }) {
   </div>;
 }
 
-export function WhatChanged({ fix, after, preview }: { fix: FixOf; after: { creativeId: string; mime: string }; preview: (creativeId: string, mime: string) => ReactNode }) {
-  return <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-3" data-testid="what-changed">
-    <div className="flex items-center gap-2 font-semibold"><History size={15} className="text-primary" aria-hidden /> {fix.asked ? t('Sent back with the changes asked for') : tf('Sent again after a refusal: "{title}"', { title: fix.title })}</div>
-    <div className="rounded-md border border-border bg-background p-2.5 text-[14px]">
-      <div className="text-[13px] text-muted-foreground">{(() => { const said = { name: fix.refusedBy || t('the reviewer'), date: fmtDate(fix.refusedAt, { day: 'numeric', month: 'short', year: 'numeric' }) }; return fix.asked ? tf('Changes asked by {name} on {date}', said) : tf('Refused by {name} on {date}', said); })()}</div>
-      <div className="mt-0.5" dir="auto">“{fix.note}”</div>
-    </div>
-    {fix.brandNote && <div className="text-[14px]"><span className="text-muted-foreground">{t('What the brand says they changed:')} </span><span dir="auto">“{fix.brandNote}”</span></div>}
-    <ul className="space-y-2 text-[14px]" data-testid="what-changed-list">
-      {fix.changes.map((change) => <li key={change.what} className="grid gap-1 sm:grid-cols-[150px_1fr]">
-        <span className="text-[13px] font-semibold text-muted-foreground">{t(changeLabels[change.what])}</span>
+/** What changed, as short names for one line: "Words on the ad, Dates". */
+export const changedWhat = (fix: FixOf) => fix.changes.map((change) => t(changeLabels[change.what]));
+
+/** Every change with what it was before. The new picture is already on the page, so only the old one is shown here. */
+export function WhatChanged({ fix, preview }: { fix: FixOf; preview: (creativeId: string, mime: string) => ReactNode }) {
+  const said = { name: fix.refusedBy || t('the reviewer'), date: fmtDate(fix.refusedAt, { day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB') };
+  return <div className="space-y-3 rounded-lg bg-muted/50 p-3 text-[14px]" data-testid="what-changed">
+    <p className="text-[13px] text-muted-foreground">{fix.asked ? tf('Changes asked by {name} on {date}', said) : tf('Refused by {name} on {date}', said)}</p>
+    {fix.brandNote && <p><span className="text-muted-foreground">{t('What the brand says they changed:')}</span> <bdi data-no-translate>“{fix.brandNote}”</bdi></p>}
+    <ul className="space-y-2" data-testid="what-changed-list">
+      {fix.changes.map((change) => <li key={change.what}>
+        <div className="text-[13px] text-muted-foreground">{t(changeLabels[change.what])}</div>
         <Change change={change} />
       </li>)}
     </ul>
     {fix.sameFile
-      ? <p className="text-[13px] font-medium text-amber-700 dark:text-amber-400" data-testid="what-changed-same-file">{fix.asked ? t('The picture or video is the same file as before.') : t('The picture or video is the same file as the refused ad.')}</p>
-      : <div className="grid grid-cols-2 gap-2" data-testid="what-changed-files">
-        <div className="space-y-1 text-[12px]"><div className="font-semibold text-muted-foreground">{fix.asked ? t('Before') : t('Refused version')}</div>{preview(fix.before.creativeId, fix.before.mime)}</div>
-        <div className="space-y-1 text-[12px]"><div className="font-semibold text-muted-foreground">{t('New version')}</div>{preview(after.creativeId, after.mime)}</div>
-      </div>}
+      ? <p className="font-medium text-amber-700 dark:text-amber-400" data-testid="what-changed-same-file">{fix.asked ? t('The picture or video is the same file as before.') : t('The picture or video is the same file as the refused ad.')}</p>
+      : <div data-testid="what-changed-files"><div className="mb-1 text-[13px] text-muted-foreground">{fix.asked ? t('Before') : t('Refused version')}</div>{preview(fix.before.creativeId, fix.before.mime)}</div>}
   </div>;
 }

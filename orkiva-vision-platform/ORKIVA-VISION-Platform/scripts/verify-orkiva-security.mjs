@@ -375,7 +375,7 @@ check(
 );
 check(
   "Spreadsheet exports can't run formulas",
-  files.csv.includes("[=+\\-@\\t\\r]") && read("artifacts/orkiva-vision/src/pages/market.tsx").includes("csvText(rows)"),
+  files.csv.includes("[=+\\-@\\t\\r]") && read("artifacts/orkiva-vision/src/pages/reports.tsx").includes("csvText(rows)"),
   "text starting with = + - @ in a downloaded CSV is written as text",
 );
 const failed = checks.filter((item) => !item.passed);
