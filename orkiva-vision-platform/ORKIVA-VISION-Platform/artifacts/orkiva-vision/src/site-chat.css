@@ -99,3 +99,15 @@ body:has([data-sticky-actions]) .sc-root.is-app { bottom: 96px; }
 
 /* Keyboard focus on the dark panel: a lighter violet, 7:1 on its background. */
 .pg-site.is-dark .sc-panel :is(button, a):focus-visible, .dark .sc-root.is-app .sc-panel :is(button, a):focus-visible { outline-color: #a99bff; }
+
+/* Notch and rounded corners. */
+.sc-root { margin-inline-end: max(env(safe-area-inset-right), env(safe-area-inset-left)); }
+.sc-root:not(.is-app) { margin-bottom: env(safe-area-inset-bottom); }
+/* A phone on its side is about 360px tall: the open chat takes nearly all of it, and the button steps aside. */
+@media (max-height: 500px) {
+  .sc-root.is-app, body:has([data-sticky-actions]) .sc-root.is-app { bottom: 8px; z-index: 50; }
+  .sc-root:has(.sc-panel) { bottom: 8px; }
+  .sc-root:has(.sc-panel) .sc-launcher { display: none; }
+  .sc-root .sc-panel, .sc-root.is-app .sc-panel, body:has([data-sticky-actions]) .sc-root.is-app .sc-panel { max-height: calc(100dvh - 16px); }
+  .sc-head { padding: 8px 12px; }
+}

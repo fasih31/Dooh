@@ -1,5 +1,6 @@
 import { JoinLink } from "@/components/join-link";
 import { lh, siteLang, t } from "@/lib/site-lang";
+import { heroPhoto } from "@/lib/photo";
 import { placeList, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
@@ -448,7 +449,7 @@ function Government({ sites }: { sites: HomeSite[] }) {
     .map((s, i) => ({ lat: s.latitude!, lng: s.longitude!, state: i % 9 === 4 ? ("waiting" as const) : ("live" as const) }));
   return (
     <section className="hm-section hm-gov" aria-labelledby="gov-heading">
-      <img className="hm-gov-bg" src={IMG.home} alt="" loading="lazy" decoding="async" />
+      <img className="hm-gov-bg" {...heroPhoto(IMG.home)} alt="" loading="lazy" decoding="async" />
       <div className="hm-gov-shade" aria-hidden />
       <div className="sx-wrap hm-gov-grid">
         <div>

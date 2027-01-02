@@ -131,7 +131,7 @@ html[dir="rtl"] .pg-site .hm-place-go { right: auto; left: 14px; }
 
 /* ---------- phone menu: never taller than the screen ---------- */
 @media (max-width: 820px) {
-  .pg-site .pg-mobile-nav { max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; }
+  .pg-site .pg-mobile-nav { max-height: calc(100dvh - 64px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; }
   .pg-site .pg-mobile-actions a, .pg-site .pg-mobile-theme, .pg-site .pg-mobile-install { min-height: 44px; }
 }
 

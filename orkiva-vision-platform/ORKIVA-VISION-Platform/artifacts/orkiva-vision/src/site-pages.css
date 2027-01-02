@@ -553,3 +553,13 @@
 .pg-site .pg-footer-company dd { color: var(--sx-ink); }
 .pg-site .pg-footer-company a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .pg-site .pg-footer-note { max-width: 1080px; margin: 24px auto 0; color: var(--sx-body); font-size: 14px; line-height: 1.5; }
+
+/* Phones with a notch: the header's own colour runs up behind the clock, and its words start below it. */
+.pg-site .pg-nav { padding-top: env(safe-area-inset-top); min-height: calc(64px + env(safe-area-inset-top)); padding-left: max(clamp(17px, 4vw, 56px), env(safe-area-inset-left)); padding-right: max(clamp(17px, 4vw, 56px), env(safe-area-inset-right)); }
+.pg-site .pg-mobile-nav { inset: 100% 0 auto; max-height: calc(100dvh - 64px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .pg-site .sx-wrap, .pg-site .pm-marketplace { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+  /* A phone on its side is short, so the header scrolls away and leaves the room to the page. */
+  .pg-site .pg-nav:not(:has(.pg-mobile-nav)) { position: relative; }
+}
+[dir="rtl"] .pg-site .sx-guide-tips, [dir="rtl"].pg-site .sx-guide-tips, .pg-site[dir="rtl"] .sx-guide-tips { padding: 14px 34px 14px 16px; }

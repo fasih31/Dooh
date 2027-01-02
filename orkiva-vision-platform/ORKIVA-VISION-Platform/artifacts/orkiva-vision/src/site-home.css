@@ -206,7 +206,7 @@
 .hm-invoice-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
 .hm-paid { padding: 3px 10px; border-radius: 99px; background: #dcfce7; color: #15803d; font-size: 12px; font-weight: 700; }
 .hm-line { display: flex; justify-content: space-between; gap: 12px; color: #4a5163; font-size: 13px; }
-.hm-line b { color: #0b0d1a; }
+.hm-line b { color: #0b0d1a; white-space: nowrap; }
 .hm-line.is-total { padding-top: 10px; border-top: 1px dashed #dcdbe6; font-size: 15px; }
 .hm-invoice > small, .hm-schedule small { color: var(--hm-quiet); font-size: 12px; }
 .hm-schedule { display: grid; gap: 10px; padding: 16px; border-radius: 14px; background: #f6f5fa; }

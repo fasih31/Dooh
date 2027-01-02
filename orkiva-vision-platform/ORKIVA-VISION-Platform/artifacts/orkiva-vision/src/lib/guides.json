@@ -349,6 +349,10 @@
             {
               "q": "Can my colleagues see our ads and bills?",
               "a": "Yes. Everyone in your company's account sees its ads, bills and support requests."
+            },
+            {
+              "q": "How do I remove someone who left?",
+              "a": "The account owner presses Remove beside their name in Team. They are signed out at once, and their work stays."
             }
           ]
         }
@@ -722,6 +726,10 @@
             {
               "q": "Do I need to send anything before my first payout?",
               "a": "Yes, where the check is on: your trade licence or commercial registration, in Bookings and money. The ORKIVA team checks it once."
+            },
+            {
+              "q": "Who can change our bank account?",
+              "a": "Only your company's owner or administrators, in Bookings and money, and they enter their password again. ORKIVA may call you to check a changed account before it sends money."
             }
           ]
         },

@@ -45,12 +45,12 @@ import { clearHandedAd, waitingAd } from '@/lib/ad-handoff';
 export const card = 'rounded-xl border border-card-border bg-card p-5 sm:p-6';
 /** On a phone a step's card gives its room to the text: no frame, no inner padding, so nothing sits three boxes deep. */
 const flatOnPhone = 'max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0';
-export const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:text-[14px]';
+export const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[38px] sm:text-[14px] pointer-coarse:min-h-[44px]';
 export const primary = `${button} bg-primary text-primary-foreground hover:opacity-90`;
 export const quiet = `${button} border border-border bg-card text-foreground hover:bg-muted`;
 /** A secondary button that removes, suspends or refuses: red words and border, so it never looks like the next step. */
 export const danger = `${button} border border-destructive/45 bg-card text-destructive hover:bg-destructive/10`;
-export const field = 'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2.5 text-[16px] outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:text-[14px]';
+export const field = 'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2.5 text-[16px] outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring sm:text-[14px] pointer-coarse:min-h-[44px] pointer-coarse:text-[16px]';
 export const label = 'mb-1.5 block text-[13px] font-medium text-foreground/75';
 /** The words on an ad, English and Arabic each on a line of its own, so neither changes the other's order. */
 function AdWordsShown({ text }: { text: string }) {
@@ -104,8 +104,10 @@ function Summary({ written }: { written: Written }) {
 }
 
 export function Stat({ name, value, tone, hint }: { name: string; value: ReactNode; tone?: 'good' | 'bad' | 'warn'; hint?: string }) {
+  // A long amount (AED 1,234,567.50) is a size smaller on phones, so it never breaks in the middle of the number.
+  const long = typeof value === 'string' && value.length > 11;
   const color = tone === 'bad' ? 'text-destructive' : tone === 'warn' ? 'text-amber-600' : tone === 'good' ? 'text-emerald-600' : '';
-  return <div className="min-w-0 border-t border-border pt-4"><div className="text-[13px] text-muted-foreground">{name}</div><div className={`mt-1 break-words text-[22px] font-semibold leading-tight tracking-[-.025em] tabular-nums sm:text-[24px] ${color}`}>{value}</div>{hint && <div className="mt-1 text-[13px] text-muted-foreground">{hint}</div>}</div>;
+  return <div className="min-w-0 border-t border-border pt-4"><div className="text-[13px] text-muted-foreground">{name}</div><div className={`mt-1 break-words text-[22px] font-semibold leading-tight tracking-[-.025em] tabular-nums sm:text-[24px] ${long ? 'max-sm:text-[18px]' : ''} ${color}`}>{value}</div>{hint && <div className="mt-1 text-[13px] text-muted-foreground">{hint}</div>}</div>;
 }
 
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], { clear = false }: { /** Another period or list: show a loading line, never the old figures under the new choice. */ clear?: boolean } = {}) {
@@ -923,7 +925,7 @@ export function SendAdPage() {
     {step < 3 && (() => {
       const docked = step > 0 || picked.length > 0;
       const count = picked.length === 1 ? t('1 screen picked') : tf('{n} screens picked', { n: picked.length });
-      return <div className={`${docked ? 'sticky bottom-[calc(76px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-12px_rgba(0,0,0,.25)] lg:bottom-4' : ''} z-20 flex items-center gap-3 rounded-xl border border-border bg-background/95 p-3 backdrop-blur`}
+      return <div className={`${docked ? 'sticky bottom-[calc(76px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-12px_rgba(0,0,0,.25)] lg:bottom-4 [@media(max-height:500px)]:static' : ''} z-20 flex items-center gap-3 rounded-xl border border-border bg-background/95 p-3 backdrop-blur`}
         data-testid="send-ad-footer" data-sticky-actions={docked ? '' : undefined}>
         {step > 0 && <button type="button" className={quiet} onClick={() => goTo(step - 1)}>{t('Back')}</button>}
         <span className="min-w-0 flex-1 text-[14px] leading-5" data-testid="send-ad-footer-text" aria-live="polite">

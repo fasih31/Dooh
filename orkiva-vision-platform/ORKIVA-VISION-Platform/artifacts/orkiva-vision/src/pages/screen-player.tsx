@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { deviceFetch, deviceJson, type ApprovalClaims, type Manifest } from '@/lib/governance-client';
 import { fillLiveLine, type LiveValues } from '@/lib/live-line';
 import { canVerifyHere, importSigningKey, msUntilPlayEnds, playBlockedReason, sha256HexOf, verifyAlertToken, verifyToken, type ScreenAlert } from '@/lib/approval-verify';
@@ -419,15 +419,38 @@ const ALERT_STYLE = { emergency: 'bg-red-700', warning: 'bg-amber-600', informat
 const ALERT_WORD = { emergency: 'Emergency', warning: 'Warning', information: 'Notice' } as const;
 const ALERT_WORD_AR = { emergency: 'تنبيه طارئ', warning: 'تحذير', information: 'إشعار' } as const;
 
-/** Covers the ads while a signed emergency message is live. */
+/** Covers the ads while a signed emergency message is live. Its words are as large as the screen allows, and always all there. */
 function AlertOverlay({ alert }: { alert: ScreenAlert }) {
-  return <div className={`absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 p-10 text-center ${ALERT_STYLE[alert.severity]}`} data-testid="player-alert" role="alert">
-    <div className="font-mono text-sm uppercase tracking-[.3em] text-white/80"><span dir="ltr">{ALERT_WORD[alert.severity]}</span> · <span dir="rtl">{ALERT_WORD_AR[alert.severity]}</span></div>
-    <div className="max-w-5xl text-[clamp(36px,6vw,88px)] font-extrabold leading-tight">{alert.headline}</div>
-    {alert.headlineAr && <div dir="rtl" className="max-w-5xl text-[clamp(36px,6vw,88px)] font-extrabold leading-tight">{alert.headlineAr}</div>}
-    <div className="max-w-4xl text-[clamp(20px,2.6vw,40px)] leading-snug">{alert.message}</div>
-    {alert.messageAr && <div dir="rtl" className="max-w-4xl text-[clamp(20px,2.6vw,40px)] leading-snug">{alert.messageAr}</div>}
-    <div className="font-mono text-xs text-white/70">{alert.issuedBy.organization}</div>
+  const frame = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const box = frame.current;
+      const text = words.current;
+      if (!box || !text) return;
+      const room = getComputedStyle(box);
+      const high = box.clientHeight - parseFloat(room.paddingTop) - parseFloat(room.paddingBottom);
+      let size = 1;
+      text.style.setProperty('--fit', '1');
+      while (size > 0.2 && (text.offsetHeight > high || text.scrollWidth > text.clientWidth + 1)) { size -= 0.04; text.style.setProperty('--fit', size.toFixed(2)); }
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    if (frame.current) watch.observe(frame.current);
+    void document.fonts?.ready.then(fit);
+    return () => watch.disconnect();
+  }, [alert]);
+  const big = 'font-extrabold leading-[1.15] text-[calc(var(--fit)*clamp(36px,min(7vw,13vh),260px))]';
+  const small = 'leading-snug text-[calc(var(--fit)*clamp(20px,min(3.2vw,6vh),120px))]';
+  return <div ref={frame} className={`absolute inset-0 z-20 flex items-center justify-center overflow-hidden p-[max(16px,3vmin)] text-center ${ALERT_STYLE[alert.severity]}`} data-testid="player-alert" role="alert">
+    <div ref={words} className="flex w-full max-w-[92vw] flex-col items-center gap-[calc(var(--fit)*min(24px,2.5vh))] [overflow-wrap:anywhere]" data-testid="player-alert-words">
+      <div className="font-mono text-[max(13px,1.6vmin)] uppercase tracking-[.3em] text-white/80"><span dir="ltr">{ALERT_WORD[alert.severity]}</span> · <span dir="rtl">{ALERT_WORD_AR[alert.severity]}</span></div>
+      <div className={big}>{alert.headline}</div>
+      {alert.headlineAr && <div dir="rtl" className={big}>{alert.headlineAr}</div>}
+      <div className={small}>{alert.message}</div>
+      {alert.messageAr && <div dir="rtl" className={small}>{alert.messageAr}</div>}
+      <div className="font-mono text-[max(13px,1.4vmin)] text-white/80">{alert.issuedBy.organization}</div>
+    </div>
   </div>;
 }
 

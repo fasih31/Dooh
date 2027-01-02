@@ -261,6 +261,7 @@ Questions:
 
 - **Who can invite people?** Only the account owner can invite colleagues, from Team under More.
 - **Can my colleagues see our ads and bills?** Yes. Everyone in your company's account sees its ads, bills and support requests.
+- **How do I remove someone who left?** The account owner presses Remove beside their name in Team. They are signed out at once, and their work stays.
 
 ## Need help?
 

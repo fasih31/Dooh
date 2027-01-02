@@ -822,7 +822,7 @@ html .pg-auth-page .auth-signin-panel, html .pg-auth-page .auth-perspective-pane
 html .pg-auth-page .auth-role-visual { background: hsl(var(--muted)); color: hsl(var(--foreground)) !important; }
 html .pg-auth-page .auth-role-door:hover { transform: none; }
 /* Phones: form fields at 16px so Android and iOS don't zoom in when one is tapped, and at least 44px tall to tap. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea { font-size: 16px !important; }
   .field { min-height: 44px; }
 }
@@ -854,7 +854,7 @@ html .pg-auth-page .auth-role-door:hover { transform: none; }
 /* Phones, inside the signed-in app: buttons, menus and tabs at least 44px tall, so each is easy to tap.
    In the base layer, so a page's own bigger size still wins; map pins and ticks keep their size. */
 @layer base {
-  @media (max-width: 767px) {
+  @media (max-width: 767px), (pointer: coarse) {
     .orkiva-portal :is(main, [role="dialog"]) :where(button, select, [role="tab"], [role="button"], a.inline-flex, a.flex, a.grid, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"])):not([role="checkbox"], [role="switch"], [role="radio"], .maplibregl-marker, .maplibregl-marker *, .maplibregl-ctrl *, [data-tap="small"], p button.inline) {
       min-height: 44px;
     }
@@ -866,7 +866,7 @@ html .pg-auth-page .auth-role-door:hover { transform: none; }
   }
 }
 /* Phones, inside the signed-in app: the map's zoom buttons and its credits button as big as any other button. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   .orkiva-portal .maplibregl-ctrl-group button { width: 44px; height: 44px; }
   .orkiva-portal .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button { width: 44px; height: 44px; background-position: center; background-repeat: no-repeat; }
   .orkiva-portal .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 44px; }
@@ -895,3 +895,20 @@ html[dir="rtl"] [data-own-direction="start"] { text-align: right; }
 
 /* A field the browser asks for stops below the page's top bar, never under it. */
 .orkiva-portal :is(input, select, textarea) { scroll-margin-top: 96px; scroll-margin-bottom: 96px; }
+
+/* Phones with a notch or rounded corners: nothing sits under the clock, or beside the camera when the phone is on its side. */
+.safe-top { box-sizing: content-box; padding-top: env(safe-area-inset-top); }
+.safe-sides { --side: 20px; padding-left: max(var(--side), env(safe-area-inset-left)); padding-right: max(var(--side), env(safe-area-inset-right)); }
+@media (min-width: 640px) { .safe-sides { --side: 32px; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .orkiva-portal :is(header.sticky, main.grid-shell, nav.fixed) { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  /* On its side a phone is about 360px tall. The side menu scrolls as one, so every page in it can be reached. */
+  .orkiva-portal > aside.fixed { overflow-y: auto; overscroll-behavior: contain; padding-left: max(12px, env(safe-area-inset-left)); }
+  .orkiva-portal > aside.fixed > * { flex-shrink: 0; }
+  .orkiva-portal > aside.fixed > nav { flex: none; overflow: visible; }
+  .orkiva-portal nav.fixed { height: calc(52px + env(safe-area-inset-bottom)); }
+  .orkiva-portal nav.fixed > * { flex-direction: row; gap: 8px; }
+}
+/* Arabic letters join and stand taller: headings get room between lines and no squeezed spacing. */
+html[dir="rtl"] .orkiva-portal :is(h1, h2, h3) { line-height: 1.35 !important; letter-spacing: normal !important; }
+html[dir="rtl"] .orkiva-portal :is([class*="tracking-[-"]) { letter-spacing: normal; }

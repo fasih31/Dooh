@@ -250,7 +250,7 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background text-foreground" data-testid={`account-${kind}`}>
       {/* The same top bar as the sign-in page, so these pages read as part of ORKIVA, with the way home. */}
-      <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-border px-5 sm:px-8">
+      <div className="safe-top safe-sides flex h-[72px] shrink-0 items-center justify-between border-b border-border">
         <Link href={lh("/")} className="flex min-h-11 items-center gap-2.5" aria-label={t("Orkiva Vision home")}>
           <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-foreground text-background" aria-hidden>
             <span className="absolute h-4 w-4 rounded-full border border-current" />

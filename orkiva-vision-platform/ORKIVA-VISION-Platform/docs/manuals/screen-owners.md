@@ -162,6 +162,7 @@ Go to: [Bookings and money](https://vision.orkiva.io/earnings)
 Questions:
 
 - **Do I need to send anything before my first payout?** Yes, where the check is on: your trade licence or commercial registration, in Bookings and money. The ORKIVA team checks it once.
+- **Who can change our bank account?** Only your company's owner or administrators, in Bookings and money, and they enter their password again. ORKIVA may call you to check a changed account before it sends money.
 - **When do screen owners get paid?** Once brands have paid, your earnings after the ORKIVA commission show in Bookings and money. Press Ask for payout and the ORKIVA team sends it to your bank.
 
 <a id="brand-safety"></a>

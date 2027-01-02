@@ -229,7 +229,7 @@ html.dark .sfl-toggle, .pg-site.is-dark .sfl-toggle { background: #f2f1ee; color
 .drp { display: grid; gap: 10px; min-width: 0; }
 .drp-presets { display: flex; flex-wrap: wrap; gap: 8px; }
 .drp-status { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--sf-ink); }
-.drp-months { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px 28px; }
+.drp-months { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 8px 28px; }
 .drp-month { min-width: 0; }
 .drp-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 4px; }
 .drp-spacer { width: 44px; flex: none; }
@@ -401,3 +401,15 @@ label.sfc:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sf-ring)
 .sf-panel.is-detail .pm-card .ox-card-body > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Room under the last card, so the floating Map button never sits on it at the end of the list. */
 @media (max-width: 1023px) { .sfl:not(.is-split) > .sfl-col { padding-bottom: 64px; } }
+
+/* A phone on its side (about 360px tall): the filters scroll with the list, and the map fits what is left. */
+@media (max-height: 500px) {
+  .sf-bar { position: static !important; }
+  .sfl.is-phone-map .sfl-map { height: calc(100dvh - 72px); min-height: 220px; }
+  .sfl.is-split .sfl-map { top: 64px; height: calc(100dvh - 140px); min-height: 220px; }
+}
+/* The smallest phones: a whole week fits across, with the days a little smaller. */
+@media (max-width: 359px) {
+  .drp-months { grid-template-columns: minmax(0, 1fr); }
+  .drp-day { width: min(100%, 44px); font-size: 14px; }
+}

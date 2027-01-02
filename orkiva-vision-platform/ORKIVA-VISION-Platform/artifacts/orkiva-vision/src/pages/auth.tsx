@@ -410,7 +410,7 @@ export function AuthPage({
       <div className="grid min-h-[100dvh]">
 
         <main className="flex min-h-screen flex-col">
-          <div className="flex h-[72px] items-center justify-between border-b border-border px-5 sm:px-8">
+          <div className="safe-top safe-sides flex h-[72px] items-center justify-between border-b border-border">
             <Link href={lh("/")} className="flex min-h-11 shrink-0 items-center whitespace-nowrap">
               <AuthMark />
             </Link>

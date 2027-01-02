@@ -1,5 +1,6 @@
 import { JoinLink } from "@/components/join-link";
 import { lh, t, tf } from "@/lib/site-lang";
+import { heroPhoto } from "@/lib/photo";
 import { useAppArabic } from "@/lib/use-app-arabic";
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import {
@@ -103,7 +104,7 @@ function Hero({
 }) {
   return (
     <section className="sx-hero is-photo">
-      <img className="sx-hero-bg" src={image} alt={t(alt)} fetchPriority="high" />
+      <img className="sx-hero-bg" {...heroPhoto(image)} alt={t(alt)} fetchPriority="high" />
       <div className="sx-hero-shade" aria-hidden />
       <div className="hm-hero-scan" aria-hidden />
       <div className="sx-wrap sx-hero-grid">

@@ -34,6 +34,19 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 - The ad maker writes whole phrases and keeps brand names as typed. The plan maker no longer guesses a product name, and says why part of a budget is left.
 - Pages that invite people to join say when sign-up is closed.
 
+**Security**
+- Changing the bank account for payouts now takes the company's owner or an administrator, and their password again. ORKIVA finance confirms that it checked a changed account with the owner before the money goes out.
+- A company's owner can remove a colleague from the Team page. The person is signed out at once.
+- A screen stays in the country that checked its permit, and an ad is approved only by reviewers of every country it runs in.
+- Every play is counted once. Live readings such as weather, and the public pricing page, are changed only by the ORKIVA team.
+- Stricter limits on sign-in tries, uploads and files, and every session ends two hours after sign-in.
+- Public screen pages show the area, not the street address or the owner's name.
+
+**Phones on their side, and large screens**
+- On a phone held sideways, the filters and buttons no longer fill the screen, and the menu scrolls to its last item. Nothing sits under the camera or the clock.
+- Emergency messages fill the screen they play on and always show every word.
+- Photos at the top of the website are sharper on large screens. Long amounts stay on one line on phones.
+
 **Ask ORKIVA**
 - The question box now answers, in English and Arabic, from your own account: which of your ads are playing and what each one waits for, why an ad was refused, what you owe, what you earned, which screens are offline, what a week in an area costs with fees and VAT, and what waits for a reviewer.
 - When it has no figures for a question it uses the help articles and guides, and it says so when it doesn't know. Every answer comes with a button to the right page.
