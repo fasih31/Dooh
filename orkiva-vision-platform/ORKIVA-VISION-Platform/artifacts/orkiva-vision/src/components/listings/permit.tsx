@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FileText } from 'lucide-react';
 import { countryName, type ListingRow } from '@/lib/market-client';
 import { openPermitFile, readPermit, readPermitUpload, type PermitUpload } from '@/lib/governance-client';
 import { useReviewRights } from '@/lib/approval-authority';
@@ -31,7 +32,7 @@ export function PermitFilePicker({ value, onChange, onProblem, onRead, testId }:
   return <label className="block">
     <span className={label}>{t('Permit document (PDF or photo)')}</span>
     <span className={`${field} flex cursor-pointer items-center gap-2 text-muted-foreground focus-within:ring-2 focus-within:ring-primary/30`}>
-      <span aria-hidden className="grid h-6 w-6 place-items-center rounded-md bg-primary/10 text-[11px] font-semibold text-primary">PDF</span>
+      <FileText size={18} className="shrink-0" aria-hidden />
       <span className="truncate">{value ? value.name : t('Choose a file')}</span>
       <input type="file" className="sr-only" accept="application/pdf,image/png,image/jpeg,image/webp" data-testid={testId}
         onChange={(e) => void picked(e.target.files?.[0])} />
@@ -49,7 +50,7 @@ export function PermitFileLink({ screenId, name }: { screenId: string; name: str
     setProblem('');
     try { const { url } = await openPermitFile(screenId); window.open(url, '_blank', 'noopener'); } catch (error) { setProblem(errorText(error)); }
   };
-  return <span><button type="button" className="-my-3 inline-block py-3 text-primary underline underline-offset-2" onClick={() => void open()}>{name}</button>{problem && <span className="ms-2 text-destructive">{problem}</span>}</span>;
+  return <span><button type="button" className="-my-3 inline-block py-3 text-accent underline underline-offset-2" onClick={() => void open()}>{name}</button>{problem && <span className="ms-2 text-destructive">{problem}</span>}</span>;
 }
 
 /** Days until a permit's last day, counted in UAE dates. */
@@ -82,10 +83,10 @@ export function PermitForm({ row, onDraft }: {
   }, [permitRef, permitExpiresOn, file]); // eslint-disable-line react-hooks/exhaustive-deps
   const ref = row.permitRef ?? '';
   const told = row.permitReviewNote ? tf(' Their note: “{note}”', { note: row.permitReviewNote }) : '';
-  const waiting = 'rounded-lg bg-amber-500/10 px-4 py-3 text-[14px]';
+  const waiting = 'rounded-lg bg-amber-500/10 px-4 py-3 text-[15px]';
   if (row.renewalWaiting) return <p className={waiting} data-testid={`permit-renewal-${row.screenId}`}>{tf("New permit {ref}, valid until {until}, is waiting to be checked. Brands can still book this screen up to {accepted} meanwhile, and you'll get an email.", { ref, until: ymd(row.permitExpiresOn), accepted: ymd(row.acceptedUntil) })}</p>;
   if (row.permitStatus === 'unchecked') return <p className={waiting}>{row.permitFile ? withNode(tf('Permit {ref} is waiting to be checked, with {slot} attached.', { ref, slot: '{slot}' }), <PermitFileLink screenId={row.screenId} name={row.permitFile.name} />) : tf('Permit {ref} is waiting to be checked.', { ref })} {t("Brands can book this screen once it's accepted, and you'll get an email.")}</p>;
-  return <div className="space-y-3 text-[14px]">
+  return <div className="space-y-3 text-[15px]">
     {row.permitStatus === 'refused' && <p><b>{tf("The reviewer didn't accept permit {ref}.", { ref })}</b>{told} {t('Send the right permit below.')}</p>}
     {row.permitStatus === 'expired' && <p><b>{tf('Permit {ref} ended on {date}.', { ref, date: ymd(row.permitExpiresOn) })}</b> {t('Send the renewed permit below.')}</p>}
     {row.renewalRefused && <p data-testid={`permit-renewal-refused-${row.screenId}`}><b>{tf("The reviewer didn't accept the new permit {ref}.", { ref })}</b>{told} {tf('Brands can still book this screen up to {date}, when the current permit ends.', { date: ymd(row.acceptedUntil) })} {t('Send the right permit below.')}</p>}

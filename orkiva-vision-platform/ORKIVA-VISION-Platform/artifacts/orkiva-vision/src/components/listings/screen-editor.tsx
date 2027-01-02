@@ -2,7 +2,9 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { audienceWords, countryName, currencyOf, NEARBY, saveListing, views, type Country, type ListingRow, type NearbyTag } from '@/lib/market-client';
 import { updatePermit } from '@/lib/governance-client';
-import { field, label, primary, Problem } from '@/components/app-ui';
+import { field, label, Problem, Segmented } from '@/components/app-ui';
+import { Fold } from '@/components/fold';
+import { mainButton } from '@/components/rows';
 import { PinField, type Pin } from '@/components/pin-field';
 import { canGetPlayerKey, PlayerKeyButton } from '@/components/player-key';
 import { PanelTab, PanelTabs, SidePanel, usePanelClose } from '@/components/side-panel';
@@ -25,7 +27,7 @@ export type SuggestedPrice = { by: 'day' | 'views'; price: string };
 
 /** A titled group of fields in the panel. */
 function Group({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
-  return <section className="space-y-3" data-testid={testId}><h3 className="text-[14px] font-semibold">{title}</h3>{children}</section>;
+  return <section className="space-y-3" data-testid={testId}><h3 className="text-[17px] font-semibold tracking-[-.015em]">{title}</h3>{children}</section>;
 }
 const pair = 'grid grid-cols-1 gap-3 sm:grid-cols-2 [&>label]:min-w-0';
 
@@ -158,8 +160,8 @@ export function ScreenEditor({ row, others, tab: first = 'price', suggested, onS
     top={<PanelTabs id={uid} name={t('Parts of this screen')} value={tab} options={tabs} onChange={show} />}
     footer={tab === 'price' || tab === 'details' || changed ? <div className="space-y-3">
       <Problem text={problem} />
-      {message && <p role="status" className="text-[14px] text-emerald-600 dark:text-emerald-400" data-testid="screen-saved">{message}</p>}
-      <button type="button" className={`${primary} max-sm:w-full`} disabled={busy || (!hasPrice && !permitChanged)} onClick={() => void save()} data-testid={`listing-save-${row.screenId}`}>{busy ? t('Saving…') : current ? t('Save') : t('List this screen')}</button>
+      {message && <p role="status" className="text-[15px] text-emerald-600 dark:text-emerald-400" data-testid="screen-saved">{message}</p>}
+      <button type="button" className={mainButton} disabled={busy || (!hasPrice && !permitChanged)} onClick={() => void save()} data-testid={`listing-save-${row.screenId}`}>{busy ? t('Saving…') : current ? t('Save') : t('List this screen')}</button>
     </div> : undefined}>
     <PanelTab id={uid} tab="price" value={tab}>
       {copyChoices.length > 0 && <div data-testid={`copy-from-${row.screenId}`}>
@@ -170,13 +172,13 @@ export function ScreenEditor({ row, others, tab: first = 'price', suggested, onS
           </select></label>
         {copiedFrom && <p className="mt-1.5 text-[13px] text-muted-foreground" role="status">{t('Copied the price, size, hours and kind of board. Check them, add the address and map pin, then save.')}</p>}
       </div>}
-      {suggested && <p className="rounded-lg bg-primary/5 px-4 py-3 text-[14px]" data-testid={`suggested-price-${row.screenId}`}>{t('The suggested price is filled in below. Press Save to use it.')}</p>}
-      <div className={pair}>
-        <label><span className={label}>{t('Price by')}</span><select className={field} value={priceBy} onChange={(e) => setPriceBy(e.target.value as 'day' | 'views')} data-testid={`select-price-by-${row.screenId}`}><option value="day">{t('Day')}</option><option value="views">{t('1000 views')}</option></select></label>
+      {suggested && <p className="rounded-lg bg-primary/5 px-4 py-3 text-[15px]" data-testid={`suggested-price-${row.screenId}`}>{t('The suggested price is filled in below. Press Save to use it.')}</p>}
+      <div className="space-y-3">
+        <Segmented<'day' | 'views'> name={t('Price by')} wide value={priceBy} options={[['day', t('By the day')], ['views', t('By 1000 views')]]} onChange={setPriceBy} testId={`select-price-by-${row.screenId}`} />
         {priceBy === 'day'
-          ? <label><span className={label}>{tf('Price per day ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={dailyAed} onChange={(e) => setDaily(e.target.value)} data-testid={`input-daily-${row.screenId}`} /></label>
-          : <label><span className={label}>{tf('Price per 1000 views ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={cpm} onChange={(e) => setCpm(e.target.value)} data-testid={`input-cpm-${row.screenId}`} /></label>}
-        <p className="text-[13px] text-muted-foreground sm:col-span-2">{country === 'AE' ? null : <>{country === 'SA' ? tf('Priced in {currency}, 15% VAT.', { currency: money }) : tf('Priced in {currency}, no VAT.', { currency: money })} </>}<SuggestLink href={current ? `/pricing-ai?screen=${encodeURIComponent(row.screenId)}` : '/pricing-ai'} /></p>
+          ? <label className="block"><span className={label}>{tf('Price per day ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={dailyAed} onChange={(e) => setDaily(e.target.value)} data-testid={`input-daily-${row.screenId}`} /></label>
+          : <label className="block"><span className={label}>{tf('Price per 1000 views ({currency})', { currency: money })}</span><input className={field} inputMode="decimal" value={cpm} onChange={(e) => setCpm(e.target.value)} data-testid={`input-cpm-${row.screenId}`} /></label>}
+        <p className="text-[14px] text-muted-foreground">{country === 'AE' ? null : <>{country === 'SA' ? tf('Priced in {currency}, 15% VAT.', { currency: money }) : tf('Priced in {currency}, no VAT.', { currency: money })} </>}<SuggestLink href={current ? `/pricing-ai?screen=${encodeURIComponent(row.screenId)}` : '/pricing-ai'} /></p>
       </div>
       {printed && <Group title={t('Printed billboard')} testId={`printed-${row.screenId}`}>
         <div className={pair}>
@@ -187,7 +189,7 @@ export function ScreenEditor({ row, others, tab: first = 'price', suggested, onS
         <p className="text-[13px] text-muted-foreground">{t('One brand at a time, all day. The charge is added once per booking. Brands must pay before the print date.')}</p>
       </Group>}
       <div className="border-t border-border pt-4">
-        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px] font-medium"><input type="checkbox" className="h-5 w-5 shrink-0" checked={paused} onChange={(e) => setPaused(e.target.checked)} data-testid={`listing-paused-${row.screenId}`} /> {t('Stop taking new bookings')}</label>
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[15px] font-medium"><input type="checkbox" className="h-5 w-5 shrink-0" checked={paused} onChange={(e) => setPaused(e.target.checked)} data-testid={`listing-paused-${row.screenId}`} /> {t('Stop taking new bookings')}</label>
         {paused && <input aria-label={t('Why, for example: maintenance until 20 Dec')} className={`${field} mt-2`} placeholder={t('Why, for example: maintenance until 20 Dec')} value={pausedNote} onChange={(e) => setNote(e.target.value)} />}
       </div>
     </PanelTab>
@@ -196,10 +198,10 @@ export function ScreenEditor({ row, others, tab: first = 'price', suggested, onS
       <Group title={t('Permit')}>
         {permitNeedsWork(row)
           ? <PermitForm key={permitRound} row={row} onDraft={(draft, different) => { setPermit(draft); setPermitChanged(different); }} />
-          : <p className="text-[14px] text-muted-foreground">{tf('Permit {ref}, valid until {date}.', { ref: row.permitRef ?? '', date: ymd(row.permitExpiresOn) })}{row.permitFile && <> <PermitFileLink screenId={row.screenId} name={row.permitFile.name} /></>}</p>}
+          : <p className="text-[15px] text-muted-foreground">{tf('Permit {ref}, valid until {date}.', { ref: row.permitRef ?? '', date: ymd(row.permitExpiresOn) })}{row.permitFile && <> <PermitFileLink screenId={row.screenId} name={row.permitFile.name} /></>}</p>}
       </Group>
       <Group title={t('Where it is')}>
-        <p className="text-[14px]"><span className="text-muted-foreground">{t('Country')}</span> <b className="font-medium" data-testid={`listing-country-${row.screenId}`}>{t(countryName(country))}</b></p>
+        <p className="text-[15px]"><span className="text-muted-foreground">{t('Country')}</span> <b className="font-medium" data-testid={`listing-country-${row.screenId}`}>{t(countryName(country))}</b></p>
         <PinField value={pin} onChange={setPin} needed={country !== 'AE'} testId={`pin-${row.screenId}`} />
         <div className={pair}>
           <label><span className={label}>{t('Building or mall')}</span><input className={field} maxLength={120} placeholder={t('e.g. Marina Mall')} value={details.building} onChange={(e) => setDetail({ building: e.target.value })} /></label>
@@ -207,7 +209,7 @@ export function ScreenEditor({ row, others, tab: first = 'price', suggested, onS
         </div>
         <fieldset data-testid={`nearby-${row.screenId}`}>
           <legend className={label}>{t("What's nearby")}</legend>
-          <div className="flex flex-wrap gap-2">{NEARBY.map(([id, words]) => <label key={id} className={`flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[14px] focus-within:ring-2 focus-within:ring-primary/30 sm:min-h-[36px] sm:py-1 ${nearby.includes(id) ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border'}`}>
+          <div className="flex flex-wrap gap-2">{NEARBY.map(([id, words]) => <label key={id} className={`flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-[15px] focus-within:ring-2 focus-within:ring-primary/30 sm:min-h-[36px] sm:py-1 ${nearby.includes(id) ? 'border-accent bg-accent/10 font-medium text-foreground' : 'border-border'}`}>
             <input type="checkbox" className="sr-only" checked={nearby.includes(id)} onChange={() => setNearby((now) => now.includes(id) ? now.filter((x) => x !== id) : [...now, id])} data-testid={`nearby-${row.screenId}-${id}`} />{t(words)}</label>)}</div>
         </fieldset>
       </Group>
@@ -216,7 +218,7 @@ export function ScreenEditor({ row, others, tab: first = 'price', suggested, onS
           <legend className={label}>{t('What kind of board')}</legend>
           <div className="flex flex-wrap gap-2">
             {([['digital', 'Digital screen', 'Plays ads in turn, with a player'], ['printed', 'Printed billboard', 'One poster at a time, put up by you']] as const).map(([value, title, hint]) =>
-              <label key={value} className={`flex min-w-[200px] flex-1 cursor-pointer items-start gap-2 rounded-lg border p-3 text-[14px] focus-within:ring-2 focus-within:ring-primary/30 ${format === value ? 'border-primary bg-primary/5' : 'border-border'}`}>
+              <label key={value} className={`flex min-w-[200px] flex-1 cursor-pointer items-start gap-2 rounded-lg border p-3 text-[15px] focus-within:ring-2 focus-within:ring-primary/30 ${format === value ? 'border-accent bg-accent/10' : 'border-border'}`}>
                 <input type="radio" name={`format-${row.screenId}`} className="mt-1" checked={format === value} onChange={() => setFormat(value)} data-testid={`format-${row.screenId}-${value}`} />
                 <span><b className="block font-medium">{t(title)}</b><span className="text-[13px] text-muted-foreground">{t(hint)}</span></span>
               </label>)}
@@ -235,25 +237,27 @@ export function ScreenEditor({ row, others, tab: first = 'price', suggested, onS
             <label><span className={label}>{t('Ads at once (slots)')}</span><input className={field} inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} /></label>
           </>}
           {(!printed || print.lit) && <label><span className={label}>{t('Average power (watts)')}</span><input className={field} inputMode="numeric" placeholder={t('From the meter or spec sheet')} value={details.powerW} onChange={(e) => setDetail({ powerW: e.target.value })} data-testid={`input-power-${row.screenId}`} /></label>}
-          {printed && <label className="flex min-h-[44px] cursor-pointer items-center gap-3 self-end text-[14px]"><input type="checkbox" className="h-5 w-5" checked={print.lit} onChange={(e) => setPrint({ ...print, lit: e.target.checked })} /> {t('Lit at night')}</label>}
+          {printed && <label className="flex min-h-[44px] cursor-pointer items-center gap-3 self-end text-[15px]"><input type="checkbox" className="h-5 w-5" checked={print.lit} onChange={(e) => setPrint({ ...print, lit: e.target.checked })} /> {t('Lit at night')}</label>}
         </div>
       </Group>
-      <Group title={t('Who passes it')}>
-        <label className="block"><span className={label}>{t('People passing a day (estimate)')}</span><input className={field} inputMode="numeric" placeholder={`${views(row.reach.dailyViews)} (${t(audienceWords[row.reach.source])})`} value={dailyViews} onChange={(e) => setViews(e.target.value)} aria-describedby={`${uid}-views`} data-testid={`input-views-${row.screenId}`} /></label>
-        <p id={`${uid}-views`} className="text-[13px] text-muted-foreground">{row.reach.source === 'counter' ? tf("From your own people counter: {views} a day over {days} days.", { views: views(row.reach.dailyViews), days: row.reach.countedDays ?? '' }) : t('Leave it empty to use our estimate from the type of venue.')}</p>
-      </Group>
-      <Group title={t('In Arabic')}><ArabicNameFields value={arabic} onChange={setArabic} area={row.area} testId={`arabic-${row.screenId}`} /></Group>
+      <div className="divide-y divide-border border-y border-border">
+        <Fold title={t('Who passes it')} testId={`passes-${row.screenId}`}>
+          <label className="block"><span className={label}>{t('People passing a day (estimate)')}</span><input className={field} inputMode="numeric" placeholder={`${views(row.reach.dailyViews)} (${t(audienceWords[row.reach.source])})`} value={dailyViews} onChange={(e) => setViews(e.target.value)} aria-describedby={`${uid}-views`} data-testid={`input-views-${row.screenId}`} /></label>
+          <p id={`${uid}-views`} className="mt-1.5 text-[14px] text-muted-foreground">{row.reach.source === 'counter' ? tf("From your own people counter: {views} a day over {days} days.", { views: views(row.reach.dailyViews), days: row.reach.countedDays ?? '' }) : t('Leave it empty to use our estimate from the type of venue.')}</p>
+        </Fold>
+        <Fold title={t('In Arabic')} testId={`arabic-fold-${row.screenId}`}><ArabicNameFields value={arabic} onChange={setArabic} area={row.area} testId={`arabic-${row.screenId}`} /></Fold>
+      </div>
     </PanelTab>
 
     <PanelTab id={uid} tab="photos" value={tab}>{seen.includes('photos') && <ScreenPhotos row={row} onSaved={onSaved} />}</PanelTab>
     <PanelTab id={uid} tab="calendar" value={tab}>{seen.includes('calendar') && <ScreenCalendarPanel screenId={row.screenId} canClose={session?.portal === 'publisher'} />}</PanelTab>
     {hasPlayer && <PanelTab id={uid} tab="player" value={tab}>
-      {player && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[14px]">
+      {player && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[15px]">
         <p className={player === 'online' ? 'font-medium text-emerald-600 dark:text-emerald-400' : 'font-medium text-destructive'}>{player === 'online' ? t('Player connected') : player === 'offline' ? t('Player offline') : t('Player not connected yet')}</p>
         <LeaveLink href="/screen-health">{t('Open Screen health')}</LeaveLink>
       </div>}
       {mayGetKey && <div className={`space-y-3 ${player ? 'border-t border-border pt-4' : ''}`} data-testid={`player-key-box-${row.screenId}`}>
-        <p className="text-[14px] leading-6 text-muted-foreground">{t("Lost the screen's player key? Get a new one. The old key stops working at once.")}</p>
+        <p className="text-[15px] leading-6 text-muted-foreground">{t("Lost the screen's player key? Get a new one. The old key stops working at once.")}</p>
         <PlayerKeyButton screenId={row.screenId} screenName={placeName(row.name, row.nameAr)} />
       </div>}
     </PanelTab>}
@@ -264,7 +268,7 @@ export function ScreenEditor({ row, others, tab: first = 'price', suggested, onS
 function LeaveLink({ href, children }: { href: string; children: ReactNode }) {
   const close = usePanelClose();
   const [, navigate] = useLocation();
-  return <Link href={href} className="inline-flex min-h-[44px] items-center font-medium text-primary underline-offset-4 hover:underline sm:min-h-0"
+  return <Link href={href} className="inline-flex min-h-[44px] items-center font-medium text-accent underline-offset-4 hover:underline sm:min-h-0"
     onClick={(event) => { if (event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); close(() => navigate(href)); }}>{children}</Link>;
 }
 const SuggestLink = ({ href }: { href: string }) => <LeaveLink href={href}>{t('Suggest a price')}</LeaveLink>;

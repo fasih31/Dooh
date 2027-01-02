@@ -74,10 +74,10 @@ export function PlayerKeyButton({ screenId, screenName, testId }: { screenId: st
       {open && (issued
         ? <div className="space-y-3 p-5 sm:p-6" data-testid={`${id}-issued`}>
           <div><h2 id={`${uid}-title`} className="text-[17px] font-semibold leading-6 tracking-[-.015em]">{t('New player key')}</h2><ScreenLine name={screenName} /></div>
-          <p id={`${uid}-text`} className="text-[14px] leading-6 text-muted-foreground">{t('The old key no longer works. This new key is shown once, so copy it now.')}</p>
-          <code dir="ltr" className="block select-all break-all rounded-lg bg-muted px-3 py-2 text-start font-mono text-[14px]" data-testid={`${id}-value`}>{issued}</code>
+          <p id={`${uid}-text`} className="text-[15px] leading-6 text-muted-foreground">{t('The old key no longer works. This new key is shown once, so copy it now.')}</p>
+          <code dir="ltr" className="block select-all break-all rounded-lg bg-muted px-3 py-2 text-start font-mono text-[15px]" data-testid={`${id}-value`}>{issued}</code>
           <PlayElsewhereNote />
-          <p className="text-[14px] leading-6 text-muted-foreground">{t('If the screen still uses the old key, choose Unpair on it first, then paste the new key.')}</p>
+          <p className="text-[15px] leading-6 text-muted-foreground">{t('If the screen still uses the old key, choose Unpair on it first, then paste the new key.')}</p>
           <div className="flex flex-wrap gap-2">
             <PlayHereButton deviceKey={issued} testId={`${id}-play-here`} />
             <button ref={copyButton} type="button" className={quiet} onClick={copy} data-testid={`${id}-copy`}>{copied ? t('Copied') : t('Copy key')}</button>
@@ -86,12 +86,12 @@ export function PlayerKeyButton({ screenId, screenName, testId }: { screenId: st
         </div>
         : <form className="space-y-3 p-5 sm:p-6" onSubmit={(event) => void submit(event)}>
           <div><h2 id={`${uid}-title`} className="text-[17px] font-semibold leading-6 tracking-[-.015em]">{t('Get a new player key?')}</h2><ScreenLine name={screenName} /></div>
-          <p id={`${uid}-text`} className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-[14px] leading-6">{t('The old key stops working at once. The screen stops playing ads until you connect it again with the new key.')}</p>
-          <p className="text-[14px] leading-6 text-muted-foreground">{t("Your company's administrators get an email about it.")}</p>
+          <p id={`${uid}-text`} className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-[15px] leading-6">{t('The old key stops working at once. The screen stops playing ads until you connect it again with the new key.')}</p>
+          <p className="text-[15px] leading-6 text-muted-foreground">{t("Your company's administrators get an email about it.")}</p>
           {sample ? null : hasPassword
             ? <label className="block"><span className={label}>{t('Your password')}</span>
               <input className={field} type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} data-testid={`${id}-password`} /></label>
-            : <p className="text-[14px] leading-6 text-muted-foreground">{t('To keep screens safe, this works only within 10 minutes of signing in.')}</p>}
+            : <p className="text-[15px] leading-6 text-muted-foreground">{t('To keep screens safe, this works only within 10 minutes of signing in.')}</p>}
           <Problem text={problem} />
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className={quiet} onClick={close} disabled={busy} data-testid={`${id}-cancel`}>{t('Cancel')}</button>
@@ -104,5 +104,5 @@ export function PlayerKeyButton({ screenId, screenName, testId }: { screenId: st
 
 /** The screen's name on its own line under the title, so a name in another script never splits the sentence. */
 function ScreenLine({ name }: { name: string }) {
-  return <p className="mt-0.5 break-words text-[14px] font-medium text-muted-foreground"><bdi>{name}</bdi></p>;
+  return <p className="mt-0.5 break-words text-[15px] font-medium text-muted-foreground"><bdi>{name}</bdi></p>;
 }

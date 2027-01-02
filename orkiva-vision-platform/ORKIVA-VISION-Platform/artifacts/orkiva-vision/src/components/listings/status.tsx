@@ -24,3 +24,13 @@ export function screenStatus(row: ListingRow): ScreenStatus {
   if (row.listing.paused) return { text: t('Paused'), tone: 'plain', tab: 'price' };
   return { text: t('Open for booking'), tone: 'good' };
 }
+/** Whether the screen waits for its owner: everything with a place to put it right, but not a permit someone is checking now. */
+export const needsOwner = (row: ListingRow) => { const status = screenStatus(row); return Boolean(status.tab) && status.tone !== 'plain' && row.permitStatus !== 'unchecked'; };
+/** The slots still free today on a screen that is open for booking: "3 of 5 slots free today". */
+export function slotsFree(row: ListingRow): string {
+  const listing = row.listing;
+  if (!listing || screenStatus(row).tone !== 'good') return '';
+  const free = Math.max(0, listing.slots - row.bookedNow);
+  if (listing.slots <= 1) return free ? t('free today') : t('booked today');
+  return tf('{free} of {n} slots free today', { free, n: listing.slots });
+}

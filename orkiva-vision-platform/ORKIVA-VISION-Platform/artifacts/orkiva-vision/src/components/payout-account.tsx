@@ -48,11 +48,11 @@ export function PayoutAccountCard({ account, urgent }: { account: ReturnType<typ
   </label>;
   const stop = () => { setEditing(false); setProblem(''); setForm({ accountName: '', bankName: '', iban: '' }); setPassword(''); };
   const edit = () => { setEditing(true); setSaved(false); };
-  if (!view.ready) return <p className="text-[14px] text-muted-foreground" data-testid="payout-account-not-ready">{t("Payouts can't be set up yet. ORKIVA has to finish setting up how bank accounts are kept safe.")}</p>;
-  return <div className={`${card} text-[14px]`} data-testid="payout-account">
+  if (!view.ready) return <p className="text-[15px] text-muted-foreground" data-testid="payout-account-not-ready">{t("Payouts can't be set up yet. ORKIVA has to finish setting up how bank accounts are kept safe.")}</p>;
+  return <div className={`${card} text-[15px]`} data-testid="payout-account">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
-        <h3 className="font-semibold">{t('Bank account')}</h3>
+        <h3 className="text-[16px] font-semibold">{t('Bank account')}</h3>
         {view.account
           ? <p className="break-words text-muted-foreground" title={tf('Saved by {name}, {when}', { name: view.account.updatedBy, when: when(view.account.updatedAt) })}>{view.account.accountName} · {view.account.bankName} · <bdi dir="ltr" data-testid="payout-iban-masked">{view.account.iban}</bdi></p>
           : <p className="text-muted-foreground">{t('ORKIVA sends your payouts here.')}</p>}
@@ -75,7 +75,7 @@ export function PayoutAccountCard({ account, urgent }: { account: ReturnType<typ
           <input className={field} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} data-testid="input-payout-password" />
           <span className="mt-1 block text-[13px] text-muted-foreground">{t('This is where your money goes, so enter your password again.')}</span>
         </label>}
-        {signIn === 'other' && <p className="text-[14px] text-muted-foreground">{t('This is where your money goes, so it can be changed only within 10 minutes of signing in.')}</p>}
+        {signIn === 'other' && <p className="text-[15px] text-muted-foreground">{t('This is where your money goes, so it can be changed only within 10 minutes of signing in.')}</p>}
         <Problem text={problem} />
         <div className="flex flex-wrap gap-2">
           <button className={primary} disabled={busy || !form.accountName.trim() || !form.bankName.trim() || form.iban.trim().length < 10 || (signIn === 'password' && !password)} data-testid="button-save-payout-account">{busy ? t('Saving…') : t('Save account')}</button>
@@ -94,7 +94,7 @@ export function PayoutBankDetails({ payoutId, changed, checked, onChecked }: { p
     setBusy(true); setProblem('');
     try { setFull(await payoutAccountFor(payoutId)); } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
-  return <div className="text-[14px]" data-testid={`payout-bank-${payoutId}`}>
+  return <div className="text-[15px]" data-testid={`payout-bank-${payoutId}`}>
     {(changed || full?.changedSinceAsked) && <div className="mb-2 rounded-lg bg-amber-500/10 px-3 py-2 text-amber-700 dark:text-amber-400" data-testid={`payout-bank-changed-${payoutId}`}>
       <p>{t('The bank account was changed lately. Call the owner on a number you already have, and check the account with them before you send the money.')}</p>
       {onChecked && <label className="flex min-h-[44px] cursor-pointer items-center gap-2 font-medium text-foreground"><input type="checkbox" className="h-5 w-5 shrink-0" checked={checked === true} onChange={(e) => onChecked(e.target.checked)} data-testid={`payout-checked-${payoutId}`} />{t('I checked the account with the owner by phone')}</label>}

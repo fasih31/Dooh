@@ -29,5 +29,21 @@
   "Nothing left to do on this invoice.": "لا شيء مطلوب في هذه الفاتورة.",
   "The payment company didn't say whether this went through. Look it up there by the reference below, then say what you found. Nothing can be paid or sent twice until you do.": "لم تخبرنا شركة الدفع إن كانت هذه الدفعة قد تمت. ابحث عنها لديهم بالمرجع أدناه، ثم اذكر ما وجدته. لا يمكن الدفع أو الإرسال مرتين حتى تفعل ذلك.",
   "Nothing waiting here:": "لا شيء بانتظارك هنا:",
-  "Nothing is waiting on the team.": "لا شيء بانتظار الفريق."
+  "Nothing is waiting on the team.": "لا شيء بانتظار الفريق.",
+  "Step {n} of {all}": "الخطوة {n} من {all}",
+  "Where is it?": "أين تقع؟",
+  "Name and price": "الاسم والسعر",
+  "What kind of place? (optional)": "ما نوع المكان؟ (اختياري)",
+  "Another place": "مكان آخر",
+  "Name it in Arabic too": "أضف الاسم بالعربية أيضًا",
+  "Add the first one: where it stands, its price and its permit.": "أضف الأولى: مكانها وسعرها وتصريحها.",
+  "Find a screen": "ابحث عن شاشة",
+  "Screens found: {n}": "الشاشات التي وُجدت: {n}",
+  "No screen matches. Try its name, its area or a shorter word.": "لا توجد شاشة مطابقة. جرّب اسمها أو منطقتها أو كلمة أقصر.",
+  "Other screens": "الشاشات الأخرى",
+  "By the day": "باليوم",
+  "By 1000 views": "لكل 1000 مشاهدة",
+  "free today": "متاحة اليوم",
+  "booked today": "محجوزة اليوم",
+  "{free} of {n} slots free today": "الفترات المتاحة اليوم: {free} من {n}"
 }
