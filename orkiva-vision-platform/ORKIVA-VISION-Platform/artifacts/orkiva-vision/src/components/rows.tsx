@@ -48,14 +48,15 @@ export function Row({ lead, title, line, end, href, onClick, below, testId, curr
 }) {
   const inside = <>
     {lead}
-    <span className="min-w-0 flex-1">
+    <span className={`min-w-0 flex-1 ${end ? 'max-[359px]:basis-[120px]' : ''}`}>
       <span className="block text-[16px] font-semibold leading-[1.35] tracking-[-.01em] [overflow-wrap:anywhere]">{title}</span>
       {line && <span className="mt-0.5 block text-[14px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{line}</span>}
     </span>
-    {end && <span className="flex max-w-[46%] shrink-0 flex-col items-end gap-1 text-end text-[14px]">{end}</span>}
+    {/* On the smallest phones the figure goes under the name, so neither is squeezed. */}
+    {end && <span className="flex max-w-[46%] shrink-0 flex-col items-end gap-1 text-end text-[14px] max-[359px]:order-last max-[359px]:max-w-full max-[359px]:basis-full max-[359px]:items-start max-[359px]:text-start">{end}</span>}
     {(href || onClick) && <ChevronRight size={18} aria-hidden className="shrink-0 text-muted-foreground rtl:-scale-x-100" />}
   </>;
-  const look = `${rowBox} ${current ? 'bg-muted' : ''}`;
+  const look = `${rowBox} ${end ? 'max-[359px]:flex-wrap max-[359px]:gap-y-1' : ''} ${current ? 'bg-muted' : ''}`;
   return <li id={id} className="scroll-mt-24" data-testid={href || onClick ? undefined : testId}>
     {href ? <Link href={href} className={`${look} ${rowOpens}`} aria-current={current ? 'true' : undefined} data-testid={testId}>{inside}</Link>
       : onClick ? <button type="button" onClick={onClick} className={`${look} ${rowOpens}`} aria-haspopup={opens} aria-current={current ? 'true' : undefined} data-testid={testId}>{inside}</button>
@@ -111,7 +112,7 @@ export function Sheet({ title, onClose, children, footer, testId }: { title: str
         <h2 id={`${uid}-title`} className="min-w-0 break-words text-[20px] font-semibold leading-7 tracking-[-.02em]">{title}</h2>
         <button type="button" onClick={onClose} className="-me-2 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t('Close')}><X size={20} aria-hidden /></button>
       </div>
-      <div className={`min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pt-3 sm:px-6 ${footer ? 'pb-4' : 'pb-[max(20px,env(safe-area-inset-bottom))]'}`}>{children}</div>
+      <div className={`relative min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pt-3 sm:px-6 ${footer ? 'pb-4' : 'pb-[max(20px,env(safe-area-inset-bottom))]'}`}>{children}</div>
       {footer && <div className="shrink-0 border-t border-border px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-6">{footer}</div>}
     </div>
   </div>, host);
