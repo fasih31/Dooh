@@ -162,8 +162,6 @@
 @media (max-width: 760px) { .pg-site .pg-footer-links { grid-template-columns: repeat(2, 1fr); } }
 
 /* Marketplace heading, in line with the rest of the site */
-.pg-site .pm-section-heading { font-size: 16px !important; line-height: 1.5 !important; letter-spacing: 0 !important; align-items: end; }
-.pg-site .pm-section-heading h2 { margin-top: 12px; font-size: clamp(32px, 3.8vw, 48px) !important; font-weight: 780; line-height: 1.05; letter-spacing: -0.035em; }
 .sx-gallery img { position: absolute; inset: 0; }
 
 /* ===================================================================
@@ -321,13 +319,11 @@
 
 /* Marketplace: same calm surfaces */
 .pg-site .pm-marketplace { max-width: 1080px; margin: 0 auto; padding: 64px 24px 24px; }
-.pg-site .pm-section-heading h2 { color: var(--sx-ink); font-size: clamp(26px, 2.6vw, 32px) !important; font-weight: 600; letter-spacing: -0.03em; }
 .pg-site .pm-error { border-color: #f3c5c5; background: #fff5f5; color: #a33; }
 .pg-site .pm-error button { border-radius: 99px; background: var(--sx-ink); color: #fff; font-weight: 500; }
 .pg-site .pm-card { border: 1px solid var(--sx-line); border-radius: 16px; background: #fff; }
 .pg-site .pm-card:hover { transform: none; border-color: #cfcbc6; box-shadow: 0 8px 28px -18px rgb(0 0 0 / 0.25); }
 @media (max-width: 640px) { .pg-site .pm-marketplace { padding: 40px 20px 16px; } }
-@media (max-width: 640px) { .pg-site .pm-section-heading { flex-direction: column; align-items: flex-start !important; gap: 16px; } }
 
 /* legal pages: one readable column */
 .sx-doc-head { max-width: 720px; }

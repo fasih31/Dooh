@@ -1,11 +1,10 @@
 // First, so the website's styles load before the screen list's own and never override them.
 import { PublicFrame } from "@/pages/premium-public";
 import "@/site-home.css";
-import { JoinLink, useStartBooking } from "@/components/join-link";
+import { useStartBooking } from "@/components/join-link";
 import { lh, t, tf } from "@/lib/site-lang";
-import { Photo } from "@/components/photo";
 import { placeList, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { NoResults, ScreenFilters, useScreenFilters } from "@/components/screen-filters";
 import { CompactCard, CompactSkeleton, DetailDialog, ScreenResults, useSplit } from "@/components/screen-results";
 import { ScreenSheet, SheetSection, type SheetChip, type SheetFact } from "@/components/screen-sheet";
@@ -183,10 +182,18 @@ function Marketplace() {
   const [mode, setMode] = useState<"list" | "map">("list");
   const [selectedId, setSelectedId] = useState("");
   const [hoverId, setHoverId] = useState("");
-  const [detailId, setDetailId] = useState("");
+  // A link to one screen (?screen=, from the home page) opens its details at once. The address then goes back to the list's own.
+  const [detailId, setDetailId] = useState(() => new URLSearchParams(window.location.search).get("screen")?.slice(0, 80) ?? "");
+  useEffect(() => {
+    const here = new URL(window.location.href);
+    if (!here.searchParams.has("screen")) return;
+    here.searchParams.delete("screen");
+    window.history.replaceState(window.history.state, "", `${here.pathname}${here.search}${here.hash}`);
+  }, []);
+  const openDetails = (id: string) => { setSelectedId(id); setDetailId(id); };
   const split = useSplit();
   const sites = useMemo(() => marketplace.data?.sites ?? [], [marketplace.data]);
-  const { counted, samplesOnly, hasSamples } = useMemo(() => countedScreens(sites), [sites]);
+  const { samplesOnly, hasSamples } = useMemo(() => countedScreens(sites), [sites]);
   const items = useMemo(() => sites.map((site, i) => siteItem(site, i)), [sites]);
   // Picked dates are checked with the public free-days count: only screens with a free slot on every one of those days stay.
   const dates = useBusyOnDates(publicFreeDays, "public", useMemo(() => sites.map((site) => site.id), [sites]), filters.from, filters.to, true);
@@ -216,8 +223,8 @@ function Marketplace() {
   // The screen goes along: into booking after they sign up, or into the message while accounts are closed.
   const booking = useStartBooking();
   const book = (site: PublicMarketplaceSite) => booking.start({ screen: { id: site.id, name: placeName(site.name, site.nameAr) } });
-  const bookWords = (site: PublicMarketplaceSite, whole = false) => t(
-    booking.leadsTo === "demo" ? "Try in the demo" : booking.leadsTo === "contact" ? "Ask to book" : whole ? (site.sample ? "Try booking" : "Book this screen") : site.sample ? "Try it" : "Book");
+  const bookWords = (site: PublicMarketplaceSite) => t(
+    booking.leadsTo === "demo" ? "Try in the demo" : booking.leadsTo === "contact" ? "Ask to book" : site.sample ? "Try booking" : "Book this screen");
 
   const list = (
     <div ref={listRef} className="pm-results-list">
@@ -243,7 +250,7 @@ function Marketplace() {
             return (
               <li key={site.id}>
                 <CompactCard testId={`public-site-${site.id}`} screenId={site.id} name={name} active={site.id === selectedId || site.id === hoverId}
-                  onHover={(on) => setHoverId(on ? site.id : "")} onSelect={split ? () => setSelectedId(site.id) : undefined} onDetails={() => setDetailId(site.id)} detailsLabel={tf("See details of {name}", { name })}
+                  onHover={(on) => setHoverId(on ? site.id : "")} onSelect={() => openDetails(site.id)} onDetails={() => openDetails(site.id)} detailsLabel={tf("See details of {name}", { name })}
                   media={site.photos?.[0] ? <img src={apiUrl(site.photos[0])} alt="" loading="lazy" decoding="async" /> : <ScreenScene id={site.id} venue={site.venue} resolution={site.resolution} orientation={site.orientation} playing={false} />}
                   flag={site.sample ? t("Sample") : full ? t("Fully booked") : undefined}
                   place={placeList([placeName(site.location, site.locationAr), t(site.category)].filter(Boolean))}
@@ -253,10 +260,7 @@ function Marketplace() {
                   ].filter(Boolean)}
                   price={datesChecked ? <small className="sfc-slots" data-testid={`free-on-dates-${site.id}`}><CalendarClock size={13} aria-hidden className="inline" /> <b>{t("Free on your dates")}</b></small>
                     : site.format === "printed" ? <small><CalendarClock size={13} aria-hidden className="inline" /> {tf("At least {days}", { days: countText(site.minDays ?? 7, "day") })}</small>
-                    : slots ? <small className="sfc-slots"><CalendarClock size={13} aria-hidden className="inline" /> <b>{tf("{free} of {total} ad slots free", { free: slots.free, total: slots.total })}</b></small> : undefined}
-                  actions={<>
-                    <button type="button" className="sfc-book" onClick={() => book(site)} disabled={full} data-testid={`book-${site.id}`}>{full ? t("Fully booked") : bookWords(site)}{!full && <ArrowRight size={14} aria-hidden className="pm-arrow" />}</button>
-                  </>} />
+                    : slots ? <small className="sfc-slots"><CalendarClock size={13} aria-hidden className="inline" /> <b>{tf("{free} of {total} ad slots free", { free: slots.free, total: slots.total })}</b></small> : undefined} />
               </li>
             );
           })}
@@ -279,7 +283,7 @@ function Marketplace() {
             place={whereIs(selected)} facts={[t(selected.nextWindow)]}
             actions={<>
               <button type="button" className="sfc-pin" onClick={() => setSelectedId("")} aria-label={t("Close")} data-testid="button-close-map-screen"><X size={17} aria-hidden /></button>
-              <button type="button" className="sfc-book" onClick={() => book(selected)} disabled={isFull(selected)}>{isFull(selected) ? t("Fully booked") : bookWords(selected)}</button>
+              <button type="button" className="sfc-book" onClick={() => setDetailId(selected.id)}>{t("See details")}</button>
             </>} />
         </div>
       )}
@@ -288,32 +292,15 @@ function Marketplace() {
 
   return (
     <PublicFrame page="marketplace">
-      <section className="hm-hero is-short" aria-labelledby="marketplace-title">
-        <Photo className="hm-hero-bg" src="/images/hfd-all-advertiser-v1.jpg" alt="" fetchPriority="high" />
-        <div className="hm-hero-shade" aria-hidden />
-        <div className="hm-hero-scan" aria-hidden />
-        <div className="sx-wrap hm-short">
-          <span className="hm-pill"><i className="hm-live" aria-hidden /> {sites.length ? countText(counted.length, samplesOnly ? "sampleScreen" : "screenOpenForBooking") : t("Screens you can book")}</span>
-          <h1 id="marketplace-title"><span className="ox-words"><span className="sr-only">{t("Find a screen. Book it in minutes.")}</span>{t("Find a screen. Book it in minutes.").split(" ").map((w, i) => <span key={i} aria-hidden style={{ "--w": i } as CSSProperties}>{w}{"\u00a0"}</span>)}</span></h1>
-          <p className="hm-hero-line ox-rise" style={{ "--d": "420ms" } as CSSProperties}>
+      <section id="inventory" className="pm-marketplace" aria-labelledby="marketplace-title">
+        <header className="pm-head">
+          <h1 id="marketplace-title">{t("Screens")}</h1>
+          <p>
             {t(samplesOnly ? "These are sample screens that show how booking works. A real screen needs a checked permit first."
               : hasSamples ? "Screens marked Sample only show how booking works. Every other screen has a checked permit."
               : "A screen needs a checked permit before it can be booked.")}
           </p>
-          <div className="hm-hero-actions ox-rise" style={{ "--d": "560ms" } as CSSProperties}>
-            <a className="pg-button sx-btn hm-btn-light" href="#inventory">{t("See the screens")}</a>
-            <JoinLink className="hm-btn-glass" to="/create-account">{t("Create a free account")}</JoinLink>
-          </div>
-        </div>
-      </section>
-
-      <section id="inventory" className="pm-marketplace" aria-labelledby="inventory-title">
-        <div className="pm-section-heading">
-          <div>
-            <span className="sx-eyebrow">{t("All screens")}</span>
-            <h2 id="inventory-title">{t("Browse the screens.")}</h2>
-          </div>
-        </div>
+        </header>
 
         <ScreenFilters items={items} state={filters} onChange={setFilters} resultCount={visibleSites.length} features={{ free: "now", dates: "check", sorts: ["recommended", "people", "free"] }} datesNote={dates.note}
           freeDays={{ load: publicFreeDays, scope: "public", screens: calendarIds }}
@@ -332,7 +319,7 @@ function Marketplace() {
         foot={detail ? <div className="ssh-foot">
           {detail.latitude !== undefined && <button type="button" className="sf-quiet is-icon" onClick={() => { setDetailId(""); setSelectedId(detail.id); if (!split) setMode("map"); }} aria-label={tf("Show {name} on the map", { name: placeName(detail.name, detail.nameAr) })} data-testid="button-detail-map"><Map size={18} aria-hidden /></button>}
           <button type="button" className="sf-primary" onClick={() => book(detail)} disabled={isFull(detail) && !datesChecked} data-testid={`detail-book-${detail.id}`}>
-            {isFull(detail) && !datesChecked ? t("Fully booked") : bookWords(detail, true)}{!(isFull(detail) && !datesChecked) && <ArrowRight size={16} className="pm-arrow" aria-hidden />}
+            {isFull(detail) && !datesChecked ? t("Fully booked") : bookWords(detail)}{!(isFull(detail) && !datesChecked) && <ArrowRight size={16} className="pm-arrow" aria-hidden />}
           </button>
         </div> : undefined}>
         {detail && <PublicDetails site={detail} freeOnDates={datesChecked} joinOpen={!booking.closed} />}

@@ -58,30 +58,6 @@
   padding: 104px 42px;
 }
 
-.pm-section-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 30px;
-}
-
-.pm-section-heading h2 {
-  max-width: 760px;
-  margin-top: 14px;
-  color: var(--pg-strong);
-  font-size: clamp(34px, 5vw, 62px);
-  line-height: 0.98;
-  letter-spacing: -0.055em;
-}
-
-.pm-section-heading p {
-  max-width: 700px;
-  margin-top: 20px;
-  color: rgba(var(--pg-on), 0.48);
-  font-size: 15px;
-  line-height: 1.75;
-}
-
 .pm-error {
   display: flex;
   align-items: center;
@@ -136,11 +112,6 @@
 
   .pm-marketplace {
     padding: 74px 18px;
-  }
-
-  .pm-section-heading {
-    align-items: flex-start;
-    flex-direction: column;
   }
 }
 
@@ -469,7 +440,6 @@
 
 /* Canonical typography scale - applied after page-specific compositions */
 .pg-site{--type-display:clamp(2.9rem,6.2vw,5.8rem);--type-section:clamp(2rem,3.6vw,3.45rem);--type-card:1.05rem;--type-body:1rem;--type-meta:.8125rem;--type-nav:.875rem}
-.pg-site .pm-section-heading{font-size:var(--type-section)!important;line-height:1.02!important;letter-spacing:-.05em!important}
 .pg-site .pg-nav-links a,.pg-site .pg-nav-signin,.pg-site .pg-button,.pg-site .pg-button-ghost{font-size:var(--type-nav)!important}
 .pg-site .pm-card h3{font-size:var(--type-card)!important;line-height:1.15!important}
 .pg-site .pm-card p,.pg-site .pm-card span{font-size:var(--type-meta)!important;line-height:1.45!important}

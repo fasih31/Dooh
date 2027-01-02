@@ -93,7 +93,7 @@
  * section heading 28, document section 20. */
 @media (max-width: 640px) {
   .pg-site .gv-hero h1 { font-size: 36px; }
-  .pg-site .sx-head h2, .pg-site .hm-head h2, .pg-site .pm-section-heading h2, .pg-site .sx-help-h2, .pg-site .sx-closing h2 { font-size: 28px; }
+  .pg-site .sx-head h2, .pg-site .hm-head h2, .pg-site .sx-help-h2, .pg-site .sx-closing h2 { font-size: 28px; }
 }
 
 /* ---------- phone menu: never taller than the screen ---------- */
