@@ -1,6 +1,6 @@
 # ORKIVA VISION: Guide for the ORKIVA team
 
-For: The ORKIVA team. Last updated 25 December 2026.
+For: The ORKIVA team. Last updated 2 January 2027.
 
 Run the platform: people and companies, who reviews ads, commission rates, bills, payouts and support.
 
@@ -26,68 +26,70 @@ Go to: [Sign in](https://vision.orkiva.io/sign-in)
 
 Questions:
 
-- **How do new team members get access?** An administrator invites them. They open the invitation within 7 days and set a password.
+- **How do new team members get access?** A Super Admin invites them from People. They open the invitation within 7 days and set a password.
 - **Why do I get a code every time?** ORKIVA team sign-ins are always confirmed with a code sent by email, which works for 10 minutes.
 
 <a id="admin"></a>
 ## 2. The admin page
 
-1. Open Admin for screens, bookings, money and people at a glance, per country and currency.
-2. Under People, invite government reviewers and choose the country each one reviews ads for.
-3. Who reviews sets who checks ads: government reviewers, or ORKIVA Verification until a government signs on. Only a Super Admin can switch it, and each switch is logged.
+1. Open Admin dashboard. Waiting on the team lists what needs someone, and each line opens the page behind it. Screens, bookings and money are below.
+2. The menu beside it opens the other admin pages, in four groups: Money, Companies, Content and Settings.
+3. Under People, press Invite. Choose Government reviewer, the office and the countries it reviews ads for. Only a Super Admin can invite people.
+4. Who reviews sets who checks ads: government reviewers, or ORKIVA Verification until a government signs on. Only a Super Admin can switch it, and each switch is logged.
 
-Go to: [Admin](https://vision.orkiva.io/admin-overview), [People](https://vision.orkiva.io/admin/people), [Who reviews](https://vision.orkiva.io/admin/settings)
+Go to: [Admin dashboard](https://vision.orkiva.io/admin-overview), [People](https://vision.orkiva.io/admin/people), [Who reviews](https://vision.orkiva.io/admin/settings)
 
 Questions:
 
-- **How do I add a government reviewer?** Invite them from People, under Admin, and choose the country they review ads for.
-- **Can I see each country on its own?** Yes. The Admin page shows screens, bookings, money and people per country and currency.
+- **How do I add a government reviewer?** Open People in the admin menu and press Invite. Choose Government reviewer, the office and the countries it reviews ads for. Only a Super Admin can do this.
+- **Can I see each country on its own?** Money shows per currency: when there is more than one, pick it above Money on the Admin dashboard. Countries, in the admin menu, has each country's own settings.
 
 <a id="rates"></a>
 ## 3. Commission rates
 
-1. Set the brand fee (added to brands' bills) and the owner commission (taken from owners' earnings).
-2. You can agree a different rate with one company.
+1. Open Commission in the admin menu. Set the brand fee (added to brands' bills) and the owner commission (taken from owners' earnings), and press Save rates. Only a Super Admin or a finance admin can change them.
+2. To agree a different rate with one company, use Companies with their own rate on the same page and press Set rate.
 3. Each booking keeps the rates it was made with, so a change never alters an existing bill.
 
-Go to: [Admin](https://vision.orkiva.io/admin-overview)
+Go to: [Commission](https://vision.orkiva.io/admin/commission)
 
 Questions:
 
 - **Does changing a rate change existing bills?** No. Each booking keeps the rates it was made with.
-- **Can one company have its own rate?** Yes. You can agree a different rate with one company.
+- **Can one company have its own rate?** Yes. On the Commission page, under Companies with their own rate, pick the company, enter the rate and press Set rate.
 
 <a id="money"></a>
 ## 4. Bills and payouts
 
-1. When a brand pays by bank transfer, find the bill and press Mark paid by bank transfer with the transfer reference.
-2. Owners' payout requests appear on the admin page. Send the money, then mark it paid with the reference, or refuse it with a note.
-3. Paid bills and refunds after an ad started are handled here on the brand's request through Help.
-4. Every refund on a paid bill needs a credit note. Under Money back to brands, a screen a brand paused shows with its unused days and the amount with VAT: press Issue credit note. For any other refund, pick the paid bill, type the amount with VAT and the reason, which goes on the credit note. The total of credit notes can't go above the bill. The brand is emailed; then send the money back the way they paid.
-5. A credit note takes the next number in the country's e-invoice chain (for example AE-CN-2026-000001) and carries the same buyer details as the bill. A credit for a paused screen matches the days already taken off the owner's earnings. Any other credit comes out of ORKIVA's side and doesn't change what owners earn.
+1. Open Payouts and invoices in the admin menu. When a brand pays by bank transfer, find the bill under Unpaid invoices, open Mark paid or cancel, type the transfer reference and press Mark paid by bank transfer.
+2. Owners' requests are under Payouts to send. Send the money, then open Paid by bank transfer, or reject. Mark it paid with the reference, or reject it with a note.
+3. Payments to check shows when the payment company didn't say whether a payment went through. Look it up there, then press It went through or No money moved.
+4. Brands ask for money back from their paid bills, and each request shows under Refund requests. Check what the play records say, then approve an amount or refuse with a note. Approving issues the credit note and emails the brand; then send the money back the way they paid.
+5. Under Money back to brands, a screen a brand paused shows with its unused days: press Issue credit note. For any other amount, open Give back another amount, pick the paid invoice, and type the amount with VAT and the reason. Credit notes can't add up to more than the bill.
+6. A credit note takes the next number in the country's e-invoice chain (for example AE-CN-2026-000001) and carries the same buyer details as the bill. For unused days, the owner's earnings go down by the same days. Any other credit comes out of ORKIVA's side and doesn't change what owners earn.
 
-Go to: [Admin](https://vision.orkiva.io/admin-overview)
+Go to: [Payouts and invoices](https://vision.orkiva.io/admin/money)
 
 Questions:
 
-- **How do I record a bank transfer?** Find the bill and press Mark paid by bank transfer with the transfer reference.
-- **Can I refuse a payout request?** Yes. Refuse it with a note the owner will read.
+- **How do I record a bank transfer?** Open Payouts and invoices and find the bill under Unpaid invoices. Open Mark paid or cancel, type the transfer reference and press Mark paid by bank transfer.
+- **Can I refuse a payout request?** Yes. Under Payouts to send, open Paid by bank transfer, or reject. Write a note the owner will read and press Reject.
 
 <a id="company-checks"></a>
 ## 5. Company checks
 
 Brands send a trade licence or commercial registration before their first ad, and owners before their first payout, where these checks are on.
 
-1. On the Admin page, find Company checks. It counts the ones waiting, and Show all lists the rest.
-2. Open the document and compare it with the name, number, issuer and date the company typed. Automatic checks point out anything that doesn't match.
+1. Open Company checks in the admin menu. Waiting for a decision lists the ones waiting, and Show all lists the rest.
+2. Press Open document and compare it with the name, number, issuer and date the company typed. Automatic checks point out anything that doesn't match.
 3. Press Verify, or write a note and press Refuse. A note is needed to refuse. The company gets an email either way.
-4. Use the two switches to choose whether brands need it before their first ad and owners before their first payout.
+4. Under Who needs a company check, choose whether brands need it before their first ad and owners before their first payout. Only a Super Admin can change this.
 
-Go to: [Admin](https://vision.orkiva.io/admin-overview)
+Go to: [Company checks](https://vision.orkiva.io/admin/company-checks)
 
 Questions:
 
-- **Can I turn company checks off?** Yes. The two switches decide whether brands need it before their first ad and owners before their first payout.
+- **Can I turn company checks off?** Yes. Under Who needs a company check, a Super Admin chooses whether brands need it before their first ad and owners before their first payout.
 - **Why is Verify greyed out?** An automatic check that must pass didn't. Refuse it with a note saying what to fix.
 
 <a id="support"></a>
@@ -101,7 +103,7 @@ Questions:
 Good to know:
 
 - New tickets, customer replies and reopened tickets are emailed to the ORKIVA support address and to whoever has the ticket.
-- Website messages, the second tab, lists what people sent from the Contact and Book a demo forms. They have no account: reply by email from your own mailbox, then mark the message handled, or track it in the inbox as a ticket.
+- Website messages, the second tab, lists what people sent from the Contact and Book a demo forms. They have no account: reply by email from your own mailbox, then press Mark handled, or press Track it in the support inbox to follow it as a ticket.
 - A ticket sent from the help chat carries the chat with the assistant, under Chat before this ticket, so you can see what was already tried.
 
 Go to: [Support inbox](https://vision.orkiva.io/support-inbox)
@@ -114,15 +116,15 @@ Questions:
 <a id="screens"></a>
 ## 7. Screens and health
 
-1. All screens and Screen health show every screen, its permit state and when it was last seen.
-2. Activity lists every action taken on the platform, for audits.
+1. All screens shows every screen, its permit and what it is playing. Screen health, under More, lists the screens that need attention first, with what is wrong.
+2. Activity, under More, lists the actions taken on the platform, for audits.
 
 Go to: [Screen health](https://vision.orkiva.io/screen-health), [Activity](https://vision.orkiva.io/activity)
 
 Questions:
 
-- **Where do I see screens that are offline?** Screen health and All screens show when each screen was last seen and its permit state.
-- **Where is the audit trail?** Activity lists every action taken on the platform.
+- **Where do I see screens that are offline?** Screen health lists them first, under Needs you, with when each was last seen. All screens shows it too.
+- **Where is the audit trail?** Activity, under More, lists the actions taken on the platform.
 
 ## Need help?
 

@@ -1,13 +1,13 @@
 {
   "about": "The ORKIVA VISION user guides and support answers. The public Guides and Support pages, the on-site support assistant and the Markdown manuals in docs/manuals are all made from this one file, so edit it here. The assistant answers only from this file: it never calls an outside service.",
-  "updated": "25 December 2026",
+  "updated": "2 January 2027",
   "guides": [
     {
       "id": "brands",
       "path": "/guides/brands",
       "audience": "Brands and advertisers",
       "title": "Guide for brands",
-      "summary": "Book digital screens in the UAE and Saudi Arabia, get your ad approved, pay, and see what played.",
+      "summary": "Book digital screens in the UAE, Saudi Arabia and Qatar, get your ad approved, pay, and see what played.",
       "sections": [
         {
           "id": "start",
@@ -15,7 +15,7 @@
           "intro": "Joining is free. You pay only for bookings.",
           "steps": [
             "Press Get started on the website and choose Brand.",
-            "Enter your name, work email, company and a password of at least 10 characters, then tick the box to agree to the terms.",
+            "Enter your full name, work email, company and a password of at least 10 characters, then tick the box to agree to the terms.",
             "Open the email from ORKIVA and press the button in it within 24 hours, then enter your password to confirm your address. You can ask for a new link on the sign-in page.",
             "You're signed in and start on the Screen map, or on Book screens if you picked a screen on the website first. Home shows what needs you today."
           ],
@@ -41,10 +41,10 @@
           "title": "Find screens",
           "intro": "You can look at every screen before you have an account.",
           "steps": [
-            "On the website, open Screens. Search by area, building or venue, and filter by city and place.",
-            "Each screen shows whether it's free to book, whether its permit is checked, an estimate of how many people pass it a day, its size and its free slots.",
+            "On the website, open Screens. Search a city, place or screen, and filter by city, dates and more.",
+            "Each screen shows an estimate of how many people pass it a day, its size and its free slots. Open one to see more, such as whether its permit is checked.",
             "Press Book this screen. Once you sign in or create your account, Book screens opens with that screen already picked.",
-            "Signed in, open Screen map under More. It shows every screen you can book, with its price per day and free slots. Pick one and press Send an ad here."
+            "Signed in, open Screen map under More. It shows every screen you can book, with its price a day. Open a screen and press Book this screen."
           ],
           "tips": [
             "Screens marked Fully booked can't take more ads on the dates shown. Try other dates or nearby screens."
@@ -75,13 +75,13 @@
           "title": "Plan a campaign in one line",
           "intro": "Describe your campaign in one line and ORKIVA suggests where your audience is.",
           "steps": [
-            "On Home, type who you want to reach, where, your budget and your dates. For example: \"A new family restaurant in Riyadh, SAR 20,000 for 2 weeks from next Sunday.\"",
-            "ORKIVA reads the audience, places and budget, and shows the screens that fit, such as screens in malls, offices or family areas, with the reasons.",
-            "Pick a plan and press the button to book it. Nothing is booked until you send it in the next steps."
+            "On Home, type what you're advertising, who for, your budget and your dates. For example: \"A new family restaurant in Riyadh, SAR 20,000 for 2 weeks from next Sunday.\" In Book screens, the same box is under Plan it for me.",
+            "ORKIVA shows what it understood and the plans that fit, each with its screens, price and estimated views.",
+            "Press Use this plan on the one you want. It fills in the screens and dates, and you carry on from there. Nothing is booked until you send it."
           ],
           "tips": [
             "ORKIVA suggests; it never books or pays for you.",
-            "Prices show in the screens' currency: AED for the UAE, SAR for Saudi Arabia."
+            "Prices show in the screens' currency: AED for the UAE, SAR for Saudi Arabia and QAR for Qatar."
           ],
           "faqs": [
             {
@@ -93,19 +93,20 @@
         {
           "id": "book",
           "title": "Book screens",
-          "intro": "Book screens opens in four steps: Who and where, When, Your ad, and Check and send.",
+          "intro": "Book screens has four steps: Screens, Dates, Ad and Review.",
           "steps": [
-            "Who and where: pick screens yourself by country and area, or tap an audience to add its screens. Each screen shows its price per day and free slots.",
-            "When: choose the start and end dates. You can also set daily hours in the screen's local time, and an optional moment, such as playing only when it is hot or during a match.",
-            "Your ad: upload an image or video up to 8 MB and type the words that are on it. Ads in the UAE and Saudi Arabia need Arabic text.",
-            "Check and send: ORKIVA checks your ad against the content rules and against each screen: the owner's own rules, the screen's shape, the length of each ad slot and how many words people can read. A screen whose owner doesn't accept your ad is shown with the reason; remove it to send. Anything to fix is listed with the screens it applies to. You see the total with the ORKIVA service fee and VAT before you send.",
-            "Press Send. Your slots are held while the reviewing authority decides."
+            "Screens: pick screens from the list or the map. Filter by city, dates, price and more; under More filters you can also choose an audience. Each screen shows its price a day. Then press Next.",
+            "Dates: pick the first and the last day in the calendar. It marks the days when a screen you picked is taken, and starts at the first day that leaves time for approval. For set hours or moments, such as evenings or after iftar, open Exact times, daily hours and moments.",
+            "Ad: add your picture or video, give the ad a name and type the words that are on it.",
+            "Review: see your ad, its dates, its screens and the total with the ORKIVA service fee and VAT. Press Edit beside anything you want to change. ORKIVA checks the ad against the content rules and against each screen. If a screen can't take your ad, the reason shows: press Remove this screen to go on.",
+            "Press Send for approval. Your screens are held while the reviewing authority decides."
           ],
           "tips": [
-            "A screen that is full for your dates can't be booked twice.",
+            "If a screen is full or closed on your dates, ORKIVA shows other dates and similar screens that are free. Press one to use it.",
             "Book one country at a time, because each country has its own currency, VAT and ad review.",
-            "Estimated views: as soon as you pick dates, ORKIVA shows an estimate of the views, a likely range, the views for each day (weekends are darker), the busiest hours on your screens, and your share of each screen's time. Your ad takes one turn in each screen's rotation, so a screen that takes turns between 4 ads gives you a quarter of its time. If no other brand books the free turns, you get more, and the forecast says up to how much. These are estimates, not measurements: nobody counts the people who see a screen. They come from the type of venue and its usual busy hours, or from a figure the owner gave, which gives a narrower range.",
-            "Estimated footprint: the forecast also shows the energy and CO₂ for your share of the screens' time, and the grams of CO₂ for every 1000 views. It uses the owner's measured power where they gave it, otherwise the screen's size, and the country's approximate grid average. It is an estimate for your reports, not a certified figure."
+            "Estimated views: once you pick dates, ORKIVA shows an estimate of the views and a likely range. Open See how this is worked out for the views each day, the busiest hours and your share of each screen's time. Your ad takes one turn in each screen's rotation, so a screen that takes turns between 4 ads gives you a quarter of its time. These are estimates, not measurements: nobody counts the people who see a screen. They come from the type of venue and its usual busy hours, or from a figure the owner gave.",
+            "Estimated footprint, in the same place, shows the energy and CO₂ for your share of the screens' time. It uses the owner's measured power where they gave it, otherwise the screen's size, and the country's approximate grid average. It is an estimate for your reports, not a certified figure.",
+            "You can stop and come back: Book screens offers to continue where you left off. Files aren't kept, so add your ad's file again."
           ],
           "links": [
             {
@@ -117,16 +118,16 @@
         {
           "id": "ad-file",
           "title": "Your ad file",
-          "intro": "What to add in the Your ad step of Book screens.",
+          "intro": "What to add in the Ad step of Book screens.",
           "steps": [
-            "Add a picture (PNG, JPEG or WebP) or a video (MP4 or WebM), up to 8 MB. Printed billboards need a picture.",
-            "If some screens you picked are a different shape, ORKIVA makes a version of your picture for each shape, in your browser. For each shape choose Fit, which keeps your whole ad on a soft background, Crop, which fills the screen and trims the edges, or Off, which sends it as it is. Videos are sent as they are.",
-            "Give the ad a name and type the words that are on it, which helps the content check. Ads in the UAE and Saudi Arabia need Arabic text.",
-            "Add your website if you want a QR code and short link for each screen. It's optional."
+            "Press Choose a picture or video and add a picture (PNG, JPEG or WebP) or a video (MP4 or WebM), up to 8 MB. A video can't be longer than each screen's slot, and plays without sound. Printed billboards need a picture.",
+            "If some screens you picked are a different shape, ORKIVA makes a version of your picture for each shape, in your browser. Under Fit to each screen choose Fit, which keeps your whole ad on a soft background, Crop, which fills the screen and trims the edges, or Off, which sends it as it is. Videos are sent as they are.",
+            "Give the ad a name and type the words that are on it, which helps the content check. Reviewers in the UAE, Saudi Arabia and Qatar usually ask for Arabic text too.",
+            "Fill in Your website if you want a QR code and short link for each screen. It's optional."
           ],
           "tips": [
             "The reviewer approves each resized version, and each screen plays only the version made for it.",
-            "No picture yet? Ad maker, under More, makes a simple one: pick a size, a colour or your own picture, and type the words. Then press Use in a booking."
+            "No picture yet? Press Make one in the Ad maker. Pick a size, a colour or your own picture, and type the words. Then press Use in a booking."
           ],
           "links": [
             {
@@ -153,11 +154,11 @@
           "id": "printed",
           "title": "Book printed billboards",
           "steps": [
-            "Printed billboards carry a yellow Printed billboard tag when you pick screens.",
-            "They show one poster all day. Each has a shortest booking and a few days to print and put up, shown on the card.",
+            "Printed billboards carry a Printed billboard tag when you pick screens. To see only these, open More filters and use Digital or printed.",
+            "They show one poster all day. Each has a shortest booking and a few days to print and put up, and the Dates step leaves time for both.",
             "Send a picture, not a video. Daily hours, moments and live text are for digital screens only.",
             "The price adds the owner's one-off print and put-up charge. Pay the bill by its due date so the owner has time to print.",
-            "Under Your ads you'll see when the poster is up, with the owner's photo and how far from the board it was taken."
+            "Open the ad in Your ads to see when the poster is up, with the owner's photo and how far from the board it was taken."
           ],
           "links": [
             {
@@ -168,11 +169,11 @@
           "faqs": [
             {
               "q": "How long must I book a printed billboard for?",
-              "a": "Each printed billboard has a shortest booking set by its owner, shown on its card, plus a few days to print and put the poster up."
+              "a": "Each printed billboard has a shortest booking set by its owner. It shows in the screen's details and in the Dates step. The first day you can pick also leaves time to print and put the poster up."
             },
             {
               "q": "How do I know my poster is up?",
-              "a": "Under Your ads you see when it's up, with the owner's photo and how far from the board it was taken."
+              "a": "Open the ad in Your ads. It shows when the poster went up, with the owner's photo and how far from the board it was taken."
             }
           ]
         },
@@ -180,9 +181,9 @@
           "id": "approval",
           "title": "Approval",
           "steps": [
-            "Your ad appears in Your ads as Waiting.",
+            "Your ad appears in Your ads as Waiting for approval.",
             "The reviewing authority approves it, asks for changes or refuses it with a reason. You get an email each time.",
-            "If changes are asked for, your screens and dates stay held: open the ad in Your ads, change it and send it back. If it is refused, the slots are released and you pay nothing. Fix what the note says and book again."
+            "If changes are asked for, your screens and dates stay held: open the ad in Your ads, change it and press Send the changes. If it is refused, the screens are released and you pay nothing. Press Fix and send again and change what the note says."
           ],
           "tips": [
             "The reviewing authority is the office that reviews ads for the screens' country: a government office where one takes part, otherwise ORKIVA's own verification team."
@@ -204,10 +205,10 @@
           "id": "my-ads",
           "title": "Follow your ads",
           "steps": [
-            "Open Your ads. Each ad shows where it stands: the content check, your team's sign-off if your company uses one, slots held, the reviewing authority's decision, the bill and plays.",
-            "Open an ad to see what the content check found, its screens, its bill and its plays so far.",
-            "While it runs, Budget pacing shows what you've spent, and the air time each screen has played against the air time booked so far. You can pause a screen for the rest of the run, or let ORKIVA pause screens that play under half their booked air time. It checks every 6 hours, never before day 2, and always keeps one screen playing.",
-            "To run an approved or finished ad again, press Book again and choose new dates. It goes to the reviewing authority like any ad."
+            "Open Your ads. Each ad shows where it stands. If it waits on you, it has a button such as Pay now, Change it or Fix and send again.",
+            "Open an ad to follow it from Ad sent to Finished. Open Details on that page for the content check, the approval, the booking and the invoice.",
+            "Once the ad has run for a day, Budget pacing shows what you've spent, and the air time each screen has played against the air time booked so far. Press Pause beside a screen to stop it for the rest of the run, or tick the box to let ORKIVA pause screens that play under half their booked air time. It checks every 6 hours, never before day 2, and always keeps one screen playing.",
+            "To run an approved or finished ad again, open it, press Book again and choose new dates. You see the price, then press Send for review. It goes to the reviewing authority like any ad."
           ],
           "tips": [
             "You get an email when your ad is approved or refused, so you don't need to keep checking."
@@ -234,11 +235,12 @@
           "title": "Pay before your ad starts",
           "intro": "Your ad plays only after its bill is paid.",
           "steps": [
-            "When your ad is approved, a bill appears in Bills. It shows the screen time, the ORKIVA service fee and VAT: 5% in the UAE and 15% in Saudi Arabia.",
-            "Press Pay before the due date, which is the start date or 7 days after approval, whichever comes first.",
-            "If you pay by bank transfer, the ORKIVA team marks the bill paid when the money arrives. Put the bill number in the transfer reference.",
-            "If your company is registered for VAT, open Your company's tax details at the top of Bills. Add your registered company name, your VAT number and your registered address for each country you're registered in. Bills issued after you save are full tax invoices with your VAT number, so you can claim the VAT back. In Saudi Arabia that makes it a standard tax invoice, which needs your national address: building number, street, district, city and 5-digit postal code. A bill that was already issued doesn't change.",
-            "When the ORKIVA team gives money back, for a screen you paused or for another reason, you get an email and a credit note appears under the bill. It shows the amount with VAT and the reason, and you can download it as an e-invoice file like the bill."
+            "When your ad is approved, a bill appears in Bills, under To pay. Press See the bill for the price of each screen, the ORKIVA service fee and VAT: 5% in the UAE, 15% in Saudi Arabia and none in Qatar.",
+            "Press Pay by the due date: the day before your ad starts or 7 days after approval, whichever comes first. If a bill stays unpaid, its ad is cancelled and the screens are released.",
+            "To pay by bank transfer, open the bill and write its number as the transfer reference. The ORKIVA team marks the bill paid when the money arrives. Where online payment isn't available, the button says How to pay.",
+            "To keep a copy, open the bill and press Print or save as PDF.",
+            "If your company is registered for VAT, open Your company's tax details at the bottom of Bills. Add your registered company name, and your VAT number and address for each country you're registered in, then press Save tax details. Bills issued after you save show them. In Saudi Arabia that makes it a standard tax invoice, which needs your national address: building number, street, district, city and 5-digit postal code. A bill that was already issued doesn't change.",
+            "When money is given back, for a screen you paused or for another reason, you get an email and a credit note shows when you open the bill. It has the amount and the reason."
           ],
           "links": [
             {
@@ -257,9 +259,9 @@
           "id": "cancel",
           "title": "Cancel a booking",
           "steps": [
-            "Open Your ads, open the ad and press Cancel this ad.",
-            "Before approval, or after approval but before you pay and before it starts, cancelling is free and the slots are released.",
-            "If you have already paid, press Ask for a refund on the bill. Before the start you get everything back; after it, the days not played."
+            "Open Your ads, open the ad and press Cancel this ad, then Yes, cancel it.",
+            "Until you pay, cancelling is free and the screens are released.",
+            "If you have already paid, open the bill in Bills and press Ask for a refund. Choose Cancel the ad and press Send request. Before the start you get everything back; after it, the whole days left. The ORKIVA team checks each request."
           ],
           "links": [
             {
@@ -270,7 +272,7 @@
           "faqs": [
             {
               "q": "I already paid. Can I still cancel?",
-              "a": "Press Ask for a refund on the paid bill. Before the start you get everything back; after it, the days not played. Money given back comes with a credit note."
+              "a": "Open the paid bill in Bills and press Ask for a refund. Before the start you get everything back; after it, the whole days left. Money given back comes with a credit note."
             }
           ]
         },
@@ -278,10 +280,10 @@
           "id": "results",
           "title": "See results",
           "steps": [
-            "Open Results to see each ad's plays, air time and best screens.",
-            "Plays are counted by the screens themselves and kept in a tamper-evident record, so the numbers are proof, not estimates.",
-            "Each ad also shows its share of the play time on its screens, and an estimated energy and CO₂ footprint for the time it actually played.",
-            "For proof of play by screen and hour, open the ad in Your ads and press Download exposure log (CSV). It holds where and when the ad played, with no personal data."
+            "Open Results to see each ad's plays, air time and estimated views. At the top, choose the last 7, 30 or 90 days.",
+            "Plays are counted by the screens themselves and kept in a tamper-evident record, so those numbers are proof. Views are estimates.",
+            "Press Show plays by day for a chart. Open Details for the best screens, the ad's share of the play time on its screens, and an estimated footprint.",
+            "For proof of play by screen and hour, open the ad in Your ads, open Details and press Download as CSV beside Play log. It holds where and when the ad played, with no personal data."
           ],
           "links": [
             {
@@ -296,7 +298,7 @@
           "faqs": [
             {
               "q": "Can I prove where my ad played?",
-              "a": "Yes. Plays are reported by the screens and kept in a tamper-evident record. Download the exposure log from the ad for each screen and hour."
+              "a": "Yes. Plays are reported by the screens and kept in a tamper-evident record. Open the ad in Your ads, open Details and press Download as CSV for each screen and hour."
             }
           ]
         },
@@ -304,10 +306,10 @@
           "id": "qr",
           "title": "Track visits with QR codes",
           "steps": [
-            "In Your ad, add your website. Each screen gets its own QR code and short link to it.",
-            "Choose whether digital screens show the QR code in a corner. Owners of printed billboards print it on your poster.",
+            "In the Ad step of Book screens, fill in Your website. Each screen gets its own QR code and short link to it.",
+            "Tick Show the QR code in the corner of digital screens if you want it there. Owners of printed billboards print it on your poster.",
             "The links work only once the reviewing authority approves the ad, and stop if the ad is cancelled or pulled.",
-            "Open the ad in Your ads to see scans per screen, download each QR code, or get the scans as a CSV.",
+            "Open the ad in Your ads to see scans per screen. Press QR code beside a screen to download its code, or Scans as CSV for a file.",
             "Visits carry utm_source=orkiva and your ad's id as utm_campaign, so your own analytics can count them."
           ],
           "links": [
@@ -323,7 +325,7 @@
             },
             {
               "q": "Can I see scans per screen?",
-              "a": "Yes. Open the ad in Your ads to see scans for each screen, download each QR code, or get the scans as a CSV."
+              "a": "Yes. Open the ad in Your ads to see scans for each screen. Press QR code to download a screen's code, or Scans as CSV for a file."
             }
           ]
         },
@@ -331,20 +333,20 @@
           "id": "team",
           "title": "Add or invite your team",
           "steps": [
-            "Open Team under More.",
-            "Enter a colleague's name and email and press Invite. They get an email to set their password.",
+            "Open Your team under More.",
+            "Under Invite a colleague, enter their full name and work email and press Send invitation. They get an email with a link to set their password. It works for 7 days.",
             "Only the account owner can invite people."
           ],
           "links": [
             {
-              "label": "Team",
+              "label": "Your team",
               "href": "/team"
             }
           ],
           "faqs": [
             {
               "q": "Who can invite people?",
-              "a": "Only the account owner can invite colleagues, from Team under More."
+              "a": "Only the account owner can invite colleagues, from Your team under More."
             },
             {
               "q": "Can my colleagues see our ads and bills?",
@@ -352,7 +354,7 @@
             },
             {
               "q": "How do I remove someone who left?",
-              "a": "The account owner presses Remove beside their name in Team. They are signed out at once, and their work stays."
+              "a": "The account owner presses Remove beside their name in Your team, then Yes, remove. They are signed out at once, and their work stays."
             }
           ]
         }
@@ -371,7 +373,7 @@
           "steps": [
             "Press Get started and choose Agency.",
             "Confirm your email from the link ORKIVA sends you, then sign in.",
-            "Invite your planners from Team. Only the account owner can invite."
+            "Invite your planners from Your team, under More. Only the account owner can invite."
           ],
           "links": [
             {
@@ -386,7 +388,7 @@
             },
             {
               "q": "How do I add my planners?",
-              "a": "Open Team under More and invite them by name and email. Only the account owner can invite."
+              "a": "Open Your team under More and invite them by name and email. Only the account owner can invite."
             }
           ]
         },
@@ -395,12 +397,12 @@
           "title": "Book for a client",
           "intro": "Agencies book exactly like brands. Name each booking after the client so it is easy to find.",
           "steps": [
-            "Open Book screens and give the ad a name that starts with the client, for example \"Acme Cola: Ramadan\".",
-            "Pick screens or an audience, the dates and hours, and upload the client's ad.",
-            "Check the total with the ORKIVA service fee and VAT, then send it for approval."
+            "Open Book screens, pick the screens, then the dates.",
+            "In the Ad step, add the client's file and give the ad a name that starts with the client, for example \"Acme Cola: Ramadan\".",
+            "In Review, check the total with the ORKIVA service fee and VAT, then press Send for approval."
           ],
           "tips": [
-            "Type a client's brief on Home to turn it into a plan in one line."
+            "Type a client's brief on Home, or under Plan it for me in Book screens, to turn it into a plan."
           ],
           "links": [
             {
@@ -448,8 +450,8 @@
           "id": "reports",
           "title": "Report to clients",
           "steps": [
-            "Open Results for plays, air time and best screens per ad.",
-            "The numbers come from the screens' own play records, kept so that any change shows, so you can share them with clients as proof."
+            "Open Results for each ad's plays, air time and estimated views. Open Details on an ad for its best screens.",
+            "Plays and air time come from the screens' own play records, kept so that any change shows, so you can share them with clients as proof. Views are estimates."
           ],
           "links": [
             {
@@ -460,7 +462,7 @@
           "faqs": [
             {
               "q": "Can I share results with my client?",
-              "a": "Yes. Results come from the screens' own play records, kept so that any change shows. You can also download each ad's exposure log as a CSV."
+              "a": "Yes. Plays come from the screens' own play records, kept so that any change shows. You can also download each ad's play log as a CSV: open the ad in Your ads, then Details."
             },
             {
               "q": "Can I track visits to the client's website?",
@@ -472,8 +474,8 @@
           "id": "cancel",
           "title": "Cancelling",
           "steps": [
-            "Cancel from Your ads before the bill is paid and before the start date, at no cost.",
-            "After payment, press Ask for a refund on the bill. Before the start you get everything back; after it, the days not played."
+            "Until the bill is paid, open the ad in Your ads and press Cancel this ad. It costs nothing.",
+            "After payment, open the bill in Bills and press Ask for a refund. Before the start you get everything back; after it, the whole days left."
           ],
           "links": [
             {
@@ -484,7 +486,7 @@
           "faqs": [
             {
               "q": "Is cancelling free?",
-              "a": "Yes, before the bill is paid and before the start date. After you pay, ask for a refund from Bills."
+              "a": "Yes, until the bill is paid. After you pay, ask for a refund from Bills."
             },
             {
               "q": "What happens to a refused booking?",
@@ -507,7 +509,7 @@
           "steps": [
             "Press Get started and choose Screen owner.",
             "Confirm your email from the link ORKIVA sends you, then sign in.",
-            "Your Home page shows what needs you: screens without a price, permits to send and payouts ready."
+            "Home shows what needs you, such as screens without a price, permits to fix, screens offline and posters to put up. It also shows what is ready to pay out."
           ],
           "links": [
             {
@@ -518,7 +520,7 @@
           "faqs": [
             {
               "q": "Does it cost anything to list my screens?",
-              "a": "Creating an account is free. ORKIVA takes its owner commission from what brands pay for your screens, and the rate shows on Bookings and money."
+              "a": "Creating an account is free. ORKIVA takes its owner commission from what brands pay for your screens. The rate shows in Bookings and earnings, under How this adds up."
             },
             {
               "q": "What do I need before brands can book my screen?",
@@ -530,25 +532,25 @@
           "id": "add",
           "title": "Add a screen",
           "steps": [
-            "Open My screens and press Add a screen.",
-            "Enter the screen name, the country, the area, the building or mall, and the street. Put a pin on the map or type the latitude and longitude.",
-            "Add the size in metres, the resolution, the shape, the hours it is on, and, if you have your own figure, how many people pass it a day.",
-            "Save. The screen is listed but can't be booked until it has a price and a checked permit."
+            "Open Your screens and press Add a screen.",
+            "Enter the screen's name, area and country and its price per day, and put a pin on the map.",
+            "Attach the permit document if you have it. ORKIVA fills in the number and expiry date for you to check. You can also add the permit later. Then press Add screen.",
+            "Copy the player key: it is shown only once. Then press Add photos and details (or Set its price, if you left the price empty) to open the screen. On the Details tab, add its size, hours, address and how many people pass a day. Add pictures on the Photos tab."
           ],
           "tips": [
-            "Average power is optional: give the screen's average power in watts from its meter or spec sheet, and brands get a more accurate energy and CO₂ estimate.",
-            "Many screens? In My screens press Add many screens from a file, fill in the template (up to 200 rows) or use your own spreadsheet, and check what ORKIVA read before adding them."
+            "Average power is optional. On the Details tab, give the screen's average power in watts from its meter or spec sheet, and brands get a more accurate energy and CO₂ estimate.",
+            "Many screens? In Your screens press Add many from a file. Fill in the template (up to 200 rows) or use your own spreadsheet, press Check file, and check what ORKIVA read before adding them."
           ],
           "links": [
             {
-              "label": "My screens",
+              "label": "Your screens",
               "href": "/listings"
             }
           ],
           "faqs": [
             {
               "q": "Can I add many screens at once?",
-              "a": "Yes. In My screens press Add many screens from a file. Use the template or your own spreadsheet (.xlsx or .csv), up to 200 screens, and check what ORKIVA read before adding them."
+              "a": "Yes. In Your screens press Add many from a file. Use the template or your own spreadsheet (.xlsx or .csv), up to 200 screens, and check what ORKIVA read before adding them."
             }
           ]
         },
@@ -557,10 +559,11 @@
           "title": "Send your screen permit",
           "intro": "Every screen needs a permit from the local authority before brands can book it.",
           "steps": [
-            "On the screen, enter the permit number and the date it is valid until.",
-            "Attach the permit document as a PDF or a clear photo. ORKIVA reads the number and date from it and fills them in for you to check.",
-            "Press Send for checking. The reviewing authority looks at the document and accepts or refuses it. You get an email either way.",
-            "If it is refused, the reviewer's note says why. Send the right permit and it is checked again."
+            "In Your screens, press Edit on the screen and open the Details tab. The permit is at the top.",
+            "Attach the permit document as a PDF or a clear photo. ORKIVA reads the number and the last day from it and fills them in for you to check.",
+            "Press Save. The reviewing authority looks at the document and accepts or refuses it. You get an email either way.",
+            "If it is refused, the reviewer's note says why. Add the right permit in the same place and it is checked again.",
+            "To renew, add the new permit in the same place before the old one ends. We email you 30 days and 7 days before. Brands can keep booking up to the old permit's last day while the new one is checked."
           ],
           "tips": [
             "When a permit expires, no new ads can be approved on that screen until you send the renewed one.",
@@ -568,7 +571,7 @@
           ],
           "links": [
             {
-              "label": "My screens",
+              "label": "Your screens",
               "href": "/listings"
             }
           ],
@@ -583,9 +586,10 @@
           "id": "price",
           "title": "Set the price",
           "steps": [
-            "Open Suggested prices for a suggested price for every hour, weekdays and weekends, based on similar screens and busy times.",
-            "On the screen, set the price per day (or per 1000 views) and how many ads it rotates at once, which are its slots.",
-            "Prices are in the screen's currency: AED in the UAE, SAR in Saudi Arabia. You always set the final price."
+            "In Your screens, press the price beside a screen to change it. To price by 1000 views instead of by day, press Edit and use the Price tab.",
+            "Not sure what to ask? Open Suggested prices under More and choose the screen. The price comes from similar screens, and Price by hour shows each hour on weekdays and weekends. Press Use this price, then Save.",
+            "On the screen's Details tab, set how many ads it takes at once, which are its slots.",
+            "Prices are in the screen's currency: AED in the UAE, SAR in Saudi Arabia and QAR in Qatar. You always set the final price."
           ],
           "links": [
             {
@@ -593,14 +597,14 @@
               "href": "/pricing-ai"
             },
             {
-              "label": "My screens",
+              "label": "Your screens",
               "href": "/listings"
             }
           ],
           "faqs": [
             {
               "q": "Can I block days on a screen?",
-              "a": "Yes. In My screens open Calendar and closed days, pick the first and last day and press Close these days. Days already booked can't be closed."
+              "a": "Yes. In Your screens, press Edit on the screen and open the Calendar tab. Pick the first and last day and press Close these days. Days already booked can't be closed."
             }
           ]
         },
@@ -608,13 +612,13 @@
           "id": "printed",
           "title": "List a printed billboard",
           "steps": [
-            "In My screens, choose Printed billboard under What kind of board.",
-            "Set the daily price, the print and put-up charge, the shortest booking and the days you need to print and put up.",
+            "In Your screens, press Edit on the screen and open the Details tab. Under What kind of board, choose Printed billboard.",
+            "On the Price tab, set the daily price, the print and put-up charge, the shortest booking and the days you need to print and put up. Then press Save.",
             "A printed billboard takes one brand at a time. Like any screen, it needs a permit the reviewing authority has checked."
           ],
           "links": [
             {
-              "label": "My screens",
+              "label": "Your screens",
               "href": "/listings"
             }
           ],
@@ -633,13 +637,13 @@
           "id": "player",
           "title": "Connect the screen",
           "steps": [
-            "When you add a screen, its player key is shown once. Press Copy key and keep it somewhere safe. If you add many screens from a file, download the file of their keys.",
-            "On the screen's computer or media player, open the player page in a browser, paste the key and press Pair screen. The screen remembers it.",
+            "When you add a screen, its player key is shown once. Press Copy key and keep it somewhere safe. If you add many screens from a file, press Download keys.",
+            "On the screen's computer or media player, open the player page in a browser, paste the key and press Pair screen. The screen remembers it. If you're already on the screen's own device, press Play on this device instead.",
             "The screen now plays only ads that are approved and paid. If the internet drops, it keeps a list of what it played and sends it when it's back. Screen health shows when it was last seen."
           ],
           "tips": [
             "If a screen shows offline, check its power and internet, then reload the player page.",
-            "Anyone with the key can report plays as that screen, so keep it on the device only. Lost it? Your company's owner or administrators can replace it: in My screens, open Player key on the screen and press Get a new player key. The old key stops working at once."
+            "Anyone with the key can report plays as that screen, so keep it on the device only. Lost it? Your company's owner or administrators can replace it: in Your screens, press Edit on the screen, open the Player tab and press Get a new player key. The old key stops working at once."
           ],
           "links": [
             {
@@ -654,7 +658,7 @@
           "faqs": [
             {
               "q": "I lost my screen's player key. What now?",
-              "a": "The key is shown only once, so get a new one. In My screens, open Player key on the screen and press Get a new player key, then paste it on the screen's player page. The old key stops working at once. Only your company's owner or administrators can do this."
+              "a": "The key is shown only once, so get a new one. In Your screens, press Edit on the screen, open the Player tab and press Get a new player key, then paste it on the screen's player page. The old key stops working at once. Only your company's owner or administrators can do this."
             }
           ]
         },
@@ -662,23 +666,23 @@
           "id": "bookings",
           "title": "Bookings and earnings",
           "steps": [
-            "Open Bookings and money to see each booking on your screens, what the brand paid, and what you earn after the ORKIVA commission.",
-            "Tick Stop taking new bookings on a screen to pause it, for example for maintenance; bookings already made still play."
+            "Open Bookings and earnings. Bookings on your screens lists each booking with the brand, the screens and the dates. Earned from paid invoices shows what you earn from each one after the ORKIVA commission.",
+            "To pause a screen, for example for maintenance, press Edit on it in Your screens. On the Price tab, tick Stop taking new bookings and press Save. Bookings already made still play."
           ],
           "links": [
             {
-              "label": "Bookings and money",
+              "label": "Bookings and earnings",
               "href": "/earnings"
             }
           ],
           "faqs": [
             {
               "q": "Can I pause a screen for maintenance?",
-              "a": "Yes. Tick Stop taking new bookings on the screen. Bookings already made still play."
+              "a": "Yes. In Your screens, press Edit on the screen. On the Price tab, tick Stop taking new bookings and press Save. Bookings already made still play. To close only some days, use the Calendar tab."
             },
             {
               "q": "Can I see who booked my screen?",
-              "a": "Yes. Bookings and money lists each booking on your screens, what the brand paid and what you earn after the ORKIVA commission."
+              "a": "Yes. Bookings and earnings lists each booking on your screens with the brand and the dates, and what you earn after the ORKIVA commission."
             }
           ]
         },
@@ -686,9 +690,9 @@
           "id": "print-jobs",
           "title": "Print jobs",
           "steps": [
-            "When a booking is approved and paid, it appears in Print jobs with the artwork to download and, if the brand gave a website, a QR code to add.",
-            "Mark it printed, then add a photo when the poster is up. Let your phone share where you are so the brand sees it was taken at the board.",
-            "Each photo can be used once. Add the take-down photo from the day before the booking ends.",
+            "When a booking is approved and paid, it appears in Print jobs, under More. Press Artwork to print to download the artwork. If the brand gave a website, press QR code to add.",
+            "Press Mark as printed, then Poster is up: add a photo. Let your phone share where you are, so the brand sees it was taken at the board.",
+            "Each photo can be used once. From the day before the booking ends, press Poster is down: add a photo.",
             "Jobs waiting for payment show the artwork only once the brand pays. We email you when one is ready to print."
           ],
           "links": [
@@ -712,24 +716,25 @@
           "id": "payout",
           "title": "Get paid",
           "steps": [
-            "When brands have paid, the money shows as ready in Bookings and money.",
-            "Press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it was sent and the reference.",
+            "When a brand pays, your share shows in Bookings and earnings as On the way. It moves to Ready to pay out as each booked day runs.",
+            "Add your bank account once, under Payouts on the same page. You enter your password again to save it.",
+            "Press Ask for payout. Leave the amount empty to ask for everything that is ready. The ORKIVA team sends it to your bank, and the page shows when it was sent and the reference.",
             "You are paid in the currency your screens earned."
           ],
           "links": [
             {
-              "label": "Bookings and money",
+              "label": "Bookings and earnings",
               "href": "/earnings"
             }
           ],
           "faqs": [
             {
               "q": "Do I need to send anything before my first payout?",
-              "a": "Yes, where the check is on: your trade licence or commercial registration, in Bookings and money. The ORKIVA team checks it once."
+              "a": "Yes, where the check is on: your trade licence or commercial registration, in Bookings and earnings under Payouts. The ORKIVA team checks it once."
             },
             {
               "q": "Who can change our bank account?",
-              "a": "Only your company's owner or administrators, in Bookings and money, and they enter their password again. ORKIVA may call you to check a changed account before it sends money."
+              "a": "Only your company's owner or administrators, in Bookings and earnings, and they enter their password again. ORKIVA may call you to check a changed account before it sends money."
             }
           ]
         },
@@ -737,15 +742,15 @@
           "id": "brand-safety",
           "title": "What your screens won't show",
           "steps": [
-            "Open My screens and then What your screens won't show.",
+            "Open Your screens. Under your list of screens, open What your screens won't show.",
             "Tick the topics you don't show, such as alcohol, fast food or gambling.",
             "List any brands or words you don't accept, one per line, such as a tenant's competitors. Only whole words count.",
-            "Keep \"kids areas protected\" on to keep products that can't be advertised to children off screens marked near a school or kids area.",
+            "Keep the last box ticked to keep products that can't be advertised to children off screens near schools and kids areas.",
             "Press Save rules. Every ad is checked against them on ORKIVA's own servers. A brand sees which of your screens won't take their ad before sending, and can't send it to them."
           ],
           "links": [
             {
-              "label": "My screens",
+              "label": "Your screens",
               "href": "/listings"
             }
           ],
@@ -803,9 +808,9 @@
           "id": "permits",
           "title": "Check permits",
           "steps": [
-            "Open Ads to approve. Permits to check are listed at the top.",
-            "Open the permit document, which the owner attached, and compare the number and expiry date. ORKIVA has already run automatic checks on it.",
-            "Accept it, or refuse it with a note. The owner is told and can send a corrected permit."
+            "Open Ads to approve. Permits to check is at the top, when there are any. Press one to open it.",
+            "Compare the document with the number and the expiry date. Open Automatic check to see what ORKIVA already checked.",
+            "Press Accept, or press Refuse and write why. You can accept once the document shows. The owner is told and can send a corrected permit."
           ],
           "links": [
             {
@@ -828,9 +833,10 @@
           "id": "ads",
           "title": "Approve or refuse ads",
           "steps": [
-            "Open Ads to approve. Each ad has already been checked against the content rules, and the result is shown. How it fits the screens lists anything about its shape, length, words or missing Arabic. If the brand resized the ad for some screens, every version is shown under Resized versions; approving the ad approves each version.",
-            "Look at the ad, its screens and its dates.",
-            "Press Approve, Ask for changes or Refuse. Asking for changes or refusing needs a note, which the brand will read. Asking for changes keeps the booking and its dates, and the changed ad comes back to you. Every decision is signed and kept in a tamper-evident record."
+            "Open Ads to approve. The first ad waiting is already open. If the brand resized it for some screens, every version shows under the picture; approving the ad approves each version.",
+            "Look at the ad, its screens and its dates. Open Automatic check for what the content check found and how the ad fits the screens.",
+            "Press Approve, Ask for changes or Refuse. Asking for changes or refusing needs a note, which the brand will read. Asking for changes keeps the booking and its dates, and the changed ad comes back to you.",
+            "The next ad then opens by itself. Press Decided to see earlier decisions. Every decision is signed and kept in a tamper-evident record."
           ],
           "links": [
             {
@@ -845,7 +851,7 @@
             },
             {
               "q": "Can a decision be changed later?",
-              "a": "Every decision is signed and kept in a tamper-evident record. To stop an approved ad, pull it from Live view."
+              "a": "Every decision is signed and kept in a tamper-evident record. To stop an approved ad, press Take off screens beside it in Live view."
             }
           ]
         },
@@ -853,7 +859,7 @@
           "id": "websites",
           "title": "Websites behind QR codes",
           "steps": [
-            "If a brand adds a website, it shows on the ad under Website behind the QR codes.",
+            "If a brand adds a website, it shows on the ad beside Website.",
             "Approving the ad approves that page too. The short links only forward while the ad stays approved."
           ],
           "links": [
@@ -865,21 +871,21 @@
           "faqs": [
             {
               "q": "Do I approve the website behind a QR code?",
-              "a": "Yes. Approving the ad approves the page shown under Website behind the QR codes."
+              "a": "Yes. Approving the ad approves the page shown beside Website."
             },
             {
-              "q": "What if the ad is pulled?",
+              "q": "What if the ad is taken off screens?",
               "a": "Its short links stop forwarding. They only work while the ad stays approved."
             }
           ]
         },
         {
           "id": "live",
-          "title": "Live view and pulling an ad",
+          "title": "Live view and taking an ad off screens",
           "steps": [
-            "Open Live view to see every screen in your country and what it is playing.",
-            "To take an ad down, find it and press Pull. Connected screens stop it within seconds; others when they reconnect.",
-            "The pull is written to the same tamper-evident record. Use the record check to confirm nothing was changed."
+            "Open Live view. Today counts what waits for you, and Screens shows every screen in your country and what it is playing.",
+            "To take an ad down, find it under Approvals and press Take off screens. Write the reason and press Take off every screen. Connected screens stop it within seconds; others when they reconnect. The brand is told.",
+            "It is written to the same tamper-evident record. Open Play record and press Check the whole record to confirm nothing was changed."
           ],
           "links": [
             {
@@ -889,12 +895,12 @@
           ],
           "faqs": [
             {
-              "q": "How fast does a pulled ad stop?",
+              "q": "How fast does an ad stop when I take it off?",
               "a": "Connected screens stop it within seconds; others when they reconnect."
             },
             {
               "q": "Can the play record be changed?",
-              "a": "No. Each play is chained to the one before it, so any change breaks the chain and the record check shows where."
+              "a": "No. Each play is chained to the one before it, so any change breaks the chain. Check the whole record shows where."
             }
           ]
         },
@@ -903,8 +909,8 @@
           "title": "Emergency messages",
           "steps": [
             "Open Emergency messages.",
-            "Write a short headline and message, in Arabic too if you like, choose the areas (or all screens) and how long it shows.",
-            "Confirm. It appears over the ads on connected screens in those areas within seconds, and on others when they reconnect, signed so screens know it came from you. Press End now to stop it early."
+            "Choose the type, how long it shows and where: every screen or only some areas. Write a short headline and message in English and in Arabic. The preview shows how it looks on a screen.",
+            "Press Review and send, then Send now. It appears over the ads on connected screens in those areas within seconds, and on others when they reconnect, signed so screens know it came from you. Press End now to stop it early."
           ],
           "links": [
             {
@@ -915,11 +921,11 @@
           "faqs": [
             {
               "q": "Can I write the message in Arabic?",
-              "a": "Yes. Add the Arabic message as well as the English one if you like."
+              "a": "Yes. Every message needs both English and Arabic."
             },
             {
               "q": "How do I stop an emergency message early?",
-              "a": "Press End now on the message."
+              "a": "Press End now on the message, then Yes, end it."
             }
           ]
         },
@@ -928,7 +934,7 @@
           "title": "Reports",
           "steps": [
             "Open Reports for screens, permits, approvals and plays by area.",
-            "Pick the last 7, 30 or 90 days or the last year, then press Download CSV for a spreadsheet with one row per area."
+            "Pick the last 7, 30 or 90 days or 1 year at the top. Under By area, press Download CSV for a spreadsheet with one row per area."
           ],
           "links": [
             {
@@ -972,7 +978,7 @@
           "faqs": [
             {
               "q": "How do new team members get access?",
-              "a": "An administrator invites them. They open the invitation within 7 days and set a password."
+              "a": "A Super Admin invites them from People. They open the invitation within 7 days and set a password."
             },
             {
               "q": "Why do I get a code every time?",
@@ -984,13 +990,14 @@
           "id": "admin",
           "title": "The admin page",
           "steps": [
-            "Open Admin for screens, bookings, money and people at a glance, per country and currency.",
-            "Under People, invite government reviewers and choose the country each one reviews ads for.",
+            "Open Admin dashboard. Waiting on the team lists what needs someone, and each line opens the page behind it. Screens, bookings and money are below.",
+            "The menu beside it opens the other admin pages, in four groups: Money, Companies, Content and Settings.",
+            "Under People, press Invite. Choose Government reviewer, the office and the countries it reviews ads for. Only a Super Admin can invite people.",
             "Who reviews sets who checks ads: government reviewers, or ORKIVA Verification until a government signs on. Only a Super Admin can switch it, and each switch is logged."
           ],
           "links": [
             {
-              "label": "Admin",
+              "label": "Admin dashboard",
               "href": "/admin-overview"
             },
             {
@@ -1005,11 +1012,11 @@
           "faqs": [
             {
               "q": "How do I add a government reviewer?",
-              "a": "Invite them from People, under Admin, and choose the country they review ads for."
+              "a": "Open People in the admin menu and press Invite. Choose Government reviewer, the office and the countries it reviews ads for. Only a Super Admin can do this."
             },
             {
               "q": "Can I see each country on its own?",
-              "a": "Yes. The Admin page shows screens, bookings, money and people per country and currency."
+              "a": "Money shows per currency: when there is more than one, pick it above Money on the Admin dashboard. Countries, in the admin menu, has each country's own settings."
             }
           ]
         },
@@ -1017,14 +1024,14 @@
           "id": "rates",
           "title": "Commission rates",
           "steps": [
-            "Set the brand fee (added to brands' bills) and the owner commission (taken from owners' earnings).",
-            "You can agree a different rate with one company.",
+            "Open Commission in the admin menu. Set the brand fee (added to brands' bills) and the owner commission (taken from owners' earnings), and press Save rates. Only a Super Admin or a finance admin can change them.",
+            "To agree a different rate with one company, use Companies with their own rate on the same page and press Set rate.",
             "Each booking keeps the rates it was made with, so a change never alters an existing bill."
           ],
           "links": [
             {
-              "label": "Admin",
-              "href": "/admin-overview"
+              "label": "Commission",
+              "href": "/admin/commission"
             }
           ],
           "faqs": [
@@ -1034,7 +1041,7 @@
             },
             {
               "q": "Can one company have its own rate?",
-              "a": "Yes. You can agree a different rate with one company."
+              "a": "Yes. On the Commission page, under Companies with their own rate, pick the company, enter the rate and press Set rate."
             }
           ]
         },
@@ -1042,26 +1049,27 @@
           "id": "money",
           "title": "Bills and payouts",
           "steps": [
-            "When a brand pays by bank transfer, find the bill and press Mark paid by bank transfer with the transfer reference.",
-            "Owners' payout requests appear on the admin page. Send the money, then mark it paid with the reference, or refuse it with a note.",
-            "Paid bills and refunds after an ad started are handled here on the brand's request through Help.",
-            "Every refund on a paid bill needs a credit note. Under Money back to brands, a screen a brand paused shows with its unused days and the amount with VAT: press Issue credit note. For any other refund, pick the paid bill, type the amount with VAT and the reason, which goes on the credit note. The total of credit notes can't go above the bill. The brand is emailed; then send the money back the way they paid.",
-            "A credit note takes the next number in the country's e-invoice chain (for example AE-CN-2026-000001) and carries the same buyer details as the bill. A credit for a paused screen matches the days already taken off the owner's earnings. Any other credit comes out of ORKIVA's side and doesn't change what owners earn."
+            "Open Payouts and invoices in the admin menu. When a brand pays by bank transfer, find the bill under Unpaid invoices, open Mark paid or cancel, type the transfer reference and press Mark paid by bank transfer.",
+            "Owners' requests are under Payouts to send. Send the money, then open Paid by bank transfer, or reject. Mark it paid with the reference, or reject it with a note.",
+            "Payments to check shows when the payment company didn't say whether a payment went through. Look it up there, then press It went through or No money moved.",
+            "Brands ask for money back from their paid bills, and each request shows under Refund requests. Check what the play records say, then approve an amount or refuse with a note. Approving issues the credit note and emails the brand; then send the money back the way they paid.",
+            "Under Money back to brands, a screen a brand paused shows with its unused days: press Issue credit note. For any other amount, open Give back another amount, pick the paid invoice, and type the amount with VAT and the reason. Credit notes can't add up to more than the bill.",
+            "A credit note takes the next number in the country's e-invoice chain (for example AE-CN-2026-000001) and carries the same buyer details as the bill. For unused days, the owner's earnings go down by the same days. Any other credit comes out of ORKIVA's side and doesn't change what owners earn."
           ],
           "links": [
             {
-              "label": "Admin",
-              "href": "/admin-overview"
+              "label": "Payouts and invoices",
+              "href": "/admin/money"
             }
           ],
           "faqs": [
             {
               "q": "How do I record a bank transfer?",
-              "a": "Find the bill and press Mark paid by bank transfer with the transfer reference."
+              "a": "Open Payouts and invoices and find the bill under Unpaid invoices. Open Mark paid or cancel, type the transfer reference and press Mark paid by bank transfer."
             },
             {
               "q": "Can I refuse a payout request?",
-              "a": "Yes. Refuse it with a note the owner will read."
+              "a": "Yes. Under Payouts to send, open Paid by bank transfer, or reject. Write a note the owner will read and press Reject."
             }
           ]
         },
@@ -1070,21 +1078,21 @@
           "title": "Company checks",
           "intro": "Brands send a trade licence or commercial registration before their first ad, and owners before their first payout, where these checks are on.",
           "steps": [
-            "On the Admin page, find Company checks. It counts the ones waiting, and Show all lists the rest.",
-            "Open the document and compare it with the name, number, issuer and date the company typed. Automatic checks point out anything that doesn't match.",
+            "Open Company checks in the admin menu. Waiting for a decision lists the ones waiting, and Show all lists the rest.",
+            "Press Open document and compare it with the name, number, issuer and date the company typed. Automatic checks point out anything that doesn't match.",
             "Press Verify, or write a note and press Refuse. A note is needed to refuse. The company gets an email either way.",
-            "Use the two switches to choose whether brands need it before their first ad and owners before their first payout."
+            "Under Who needs a company check, choose whether brands need it before their first ad and owners before their first payout. Only a Super Admin can change this."
           ],
           "links": [
             {
-              "label": "Admin",
-              "href": "/admin-overview"
+              "label": "Company checks",
+              "href": "/admin/company-checks"
             }
           ],
           "faqs": [
             {
               "q": "Can I turn company checks off?",
-              "a": "Yes. The two switches decide whether brands need it before their first ad and owners before their first payout."
+              "a": "Yes. Under Who needs a company check, a Super Admin chooses whether brands need it before their first ad and owners before their first payout."
             },
             {
               "q": "Why is Verify greyed out?",
@@ -1103,7 +1111,7 @@
           ],
           "tips": [
             "New tickets, customer replies and reopened tickets are emailed to the ORKIVA support address and to whoever has the ticket.",
-            "Website messages, the second tab, lists what people sent from the Contact and Book a demo forms. They have no account: reply by email from your own mailbox, then mark the message handled, or track it in the inbox as a ticket.",
+            "Website messages, the second tab, lists what people sent from the Contact and Book a demo forms. They have no account: reply by email from your own mailbox, then press Mark handled, or press Track it in the support inbox to follow it as a ticket.",
             "A ticket sent from the help chat carries the chat with the assistant, under Chat before this ticket, so you can see what was already tried."
           ],
           "links": [
@@ -1127,8 +1135,8 @@
           "id": "screens",
           "title": "Screens and health",
           "steps": [
-            "All screens and Screen health show every screen, its permit state and when it was last seen.",
-            "Activity lists every action taken on the platform, for audits."
+            "All screens shows every screen, its permit and what it is playing. Screen health, under More, lists the screens that need attention first, with what is wrong.",
+            "Activity, under More, lists the actions taken on the platform, for audits."
           ],
           "links": [
             {
@@ -1143,11 +1151,11 @@
           "faqs": [
             {
               "q": "Where do I see screens that are offline?",
-              "a": "Screen health and All screens show when each screen was last seen and its permit state."
+              "a": "Screen health lists them first, under Needs you, with when each was last seen. All screens shows it too."
             },
             {
               "q": "Where is the audit trail?",
-              "a": "Activity lists every action taken on the platform."
+              "a": "Activity, under More, lists the actions taken on the platform."
             }
           ]
         }
@@ -1168,7 +1176,7 @@
             "Press Get started on the website and choose Brand, Agency or Screen owner.",
             "Enter your full name, your email, your company or screen network, and a password of at least 10 characters. Tick the box to agree to the terms and privacy notice. News and offers by email are optional.",
             "We email you a link. Open it within 24 hours and enter the password you chose to confirm your email.",
-            "You're signed in. Brands and agencies start on the Screen map, or on Book screens if they picked a screen first. Screen owners start on My screens."
+            "You're signed in. Brands and agencies start on the Screen map, or on Book screens if they picked a screen first. Screen owners start on Your screens."
           ],
           "tips": [
             "No email? Check spam, or press Send the link again.",
@@ -1207,7 +1215,7 @@
             "To switch language, press العربية at the top of the page, and English to switch back."
           ],
           "tips": [
-            "Prefer an app to email? In the same place, set up Authenticator app and use its code each time you sign in. Save the recovery codes it gives you, in case you lose your phone.",
+            "Prefer an app to email? In the same place, press Set up under Authenticator app and use its code each time you sign in. Save the recovery codes it gives you, in case you lose your phone.",
             "ORKIVA staff always confirm each sign-in with a code, by email or from an authenticator app.",
             "If a page says your session has ended, sign in again to carry on."
           ],
@@ -1273,6 +1281,7 @@
             "If the link has expired, ask for a new one the same way."
           ],
           "tips": [
+            "Know your password and only want to change it? Open Settings, then Privacy and security, and press Change password.",
             "We never ask for your password by email or phone."
           ],
           "links": [
@@ -1297,11 +1306,12 @@
           "title": "Bills, payments and invoices",
           "intro": "For brands and agencies. Everything here is under Bills.",
           "steps": [
-            "A bill appears in Bills when the reviewing authority approves your ad. It shows the screen time, the ORKIVA service fee and VAT for the screens' country.",
-            "Pay it before the due date: the start date or 7 days after approval, whichever comes first. The ad plays only once its bill is paid.",
-            "To pay by bank transfer, put the bill number in the transfer reference. The ORKIVA team marks the bill paid when the money arrives.",
-            "To show your VAT number on invoices, press Your company's tax details in Bills and add it for each country where you're registered. Invoices issued after you save show it.",
-            "For money back on a paid bill, press Ask for a refund on it. If the ORKIVA team approves it, you get a credit note, shown under the bill, and an email."
+            "A bill appears in Bills, under To pay, when the reviewing authority approves your ad. Press See the bill for the price of each screen, the ORKIVA service fee and VAT for the screens' country.",
+            "Press Pay by the due date: the day before your ad starts or 7 days after approval, whichever comes first. The ad plays only once its bill is paid. If a bill stays unpaid, its ad is cancelled and the screens are released.",
+            "To pay by bank transfer, open the bill and write its number as the transfer reference. The ORKIVA team marks the bill paid when the money arrives.",
+            "To keep a copy of a bill, open it and press Print or save as PDF.",
+            "To show your VAT number on invoices, open Your company's tax details at the bottom of Bills and add it for each country where you're registered. Invoices issued after you save show it.",
+            "For money back on a paid bill, open it and press Ask for a refund. If the ORKIVA team approves it, you get an email and a credit note, shown on the bill."
           ],
           "tips": [
             "If the reviewing authority refuses your ad, its screens are released and there's nothing to pay.",
@@ -1325,10 +1335,10 @@
           "title": "Verify your company",
           "intro": "Before a brand sends its first ad, or an owner takes its first payout, the ORKIVA team checks the company once.",
           "steps": [
-            "Brands find Verify your company in Bills; screen owners find it in Bookings and money.",
-            "Pick the country it was issued in, then type the registered company name, the number, who issued it and the date it's valid until, as printed on the document.",
-            "Add a copy as a PDF or a photo, up to 8 MB. ORKIVA reads the document on its own servers and suggests what it found. Check it before you send.",
-            "Press Send for checking. The ORKIVA team checks it and emails you. If it isn't accepted, the note says why: fix it and send it again."
+            "Brands find Verify your company in Bills, under Your company; Book screens also offers it before your first ad. Screen owners find it in Bookings and earnings, under Payouts.",
+            "Choose the country it was issued in and add a copy as a PDF or a photo, up to 8 MB. ORKIVA reads it on its own servers and fills in what it can.",
+            "Check the registered company name, the number, who issued it and the date it's valid until, and fill in anything missing.",
+            "Press Send for checking. The ORKIVA team checks it and emails you. If it isn't accepted, the note says why: press Send it again."
           ],
           "tips": [
             "It's a trade licence in the UAE and Qatar, and a commercial registration in Saudi Arabia.",
@@ -1340,7 +1350,7 @@
               "href": "/billing"
             },
             {
-              "label": "Bookings and money",
+              "label": "Bookings and earnings",
               "href": "/earnings"
             }
           ],
@@ -1351,7 +1361,7 @@
             },
             {
               "q": "My check wasn't accepted. What now?",
-              "a": "The note on the card says why. Fix that part and press Send for checking again."
+              "a": "The note on the card says why. Press Send it again, fix that part and press Send for checking."
             }
           ]
         },
@@ -1360,9 +1370,9 @@
           "title": "A payment didn't go through",
           "steps": [
             "If Bills says the payment was declined, nothing was charged. Check with your bank, then press Pay again.",
-            "If it says online payment isn't switched on yet, pay by bank transfer with the bill number as the reference. The ORKIVA team marks it paid when the money arrives.",
-            "If it says the bill is already paid, reload Bills: it shows when it was paid and its reference.",
-            "Still stuck? Under the bill, press A problem with this bill or payment? Your ticket then names the bill for you."
+            "If it says online payment isn't switched on yet, or the button says How to pay, open the bill and pay by bank transfer with the bill number as the reference. The ORKIVA team marks it paid when the money arrives.",
+            "If the bill is under Payments being checked, please don't pay again. The ORKIVA team is checking whether it went through, and the page shows the answer.",
+            "Still stuck? Open the bill and press Get help at the end. Your ticket then names the bill for you."
           ],
           "links": [
             {
@@ -1382,17 +1392,17 @@
           "title": "Payouts for screen owners",
           "intro": "For screen owners.",
           "steps": [
-            "Before your first payout, send your trade licence or commercial registration in Bookings and money. The ORKIVA team checks it once and emails you when it's done.",
-            "When brands have paid, what you earn after the ORKIVA commission shows as ready in Bookings and money.",
-            "Press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it went and its reference.",
+            "Before your first payout, send your trade licence or commercial registration in Bookings and earnings. The ORKIVA team checks it once and emails you when it's done.",
+            "When a brand pays, what you earn after the ORKIVA commission shows as On the way. It moves to Ready to pay out as each booked day runs.",
+            "Add your bank account, then press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it went and its reference.",
             "Screens in more than one country are paid out in each currency on its own."
           ],
           "tips": [
-            "Questions about a payout? Press the Get help link at the top of Bookings and money."
+            "Questions about a payout? Press Get help at the top of Bookings and earnings."
           ],
           "links": [
             {
-              "label": "Bookings and money",
+              "label": "Bookings and earnings",
               "href": "/earnings"
             }
           ],
@@ -1403,7 +1413,7 @@
             },
             {
               "q": "Where do I see a payout was sent?",
-              "a": "Bookings and money shows when it went and its reference."
+              "a": "Bookings and earnings shows when it went and its reference."
             }
           ]
         },
@@ -1414,7 +1424,7 @@
             "Open Your ads and open the ad. The reviewer's note says what to change.",
             "Press Fix and send again. Everything is filled in from the refused ad, so change only what the note asks for. The reviewer sees exactly what you changed.",
             "A refused ad costs nothing, and its screens are released.",
-            "Not sure what the note means? Press the Get help link at the bottom of the ad's page."
+            "Not sure what the note means? Press A question about this ad? Get help, at the bottom of the ad's page."
           ],
           "tips": [
             "ORKIVA's content check shows the most common reasons for refusal before you send."
@@ -1437,11 +1447,11 @@
           "title": "A screen isn't playing",
           "intro": "For screen owners.",
           "steps": [
-            "Open Screen health. It shows when each screen was last seen and what may be wrong.",
+            "Open Screen health. Screens with a problem are at the top, under Needs you, with when each was last seen and what is wrong.",
             "Check the screen has power and internet, then reload the player page on it.",
-            "If the player page asks you to pair the screen again, paste its player key. The key was shown once, when you added the screen; if you no longer have it, press Get a new player key on Screen health or in My screens. The old key stops working at once.",
-            "If the screen's permit has expired, no new ads can be approved for it until you renew the permit.",
-            "Still not playing? Press the Get help link on Screen health."
+            "If the player page asks you to pair the screen again, paste its player key. If you no longer have it, press Connect on the screen in Screen health, then Get a new player key. The old key stops working at once.",
+            "If the screen's permit has expired, no new ads can be approved for it. Press Update the permit and add the new one.",
+            "Still not playing? Press Get help at the top of Screen health."
           ],
           "links": [
             {
@@ -1465,9 +1475,9 @@
           "title": "Your privacy and security",
           "steps": [
             "Each company sees only its own ads, bills and screens, and every action is recorded.",
-            "Open Settings, then Privacy and security, to turn on sign-in codes, sign out other devices, or stop news and offers by email.",
+            "Open Settings, then Privacy and security, to change your password, turn on sign-in codes, sign out other devices, or stop news and offers by email.",
             "Press Download under Your data to get what we keep about your account: your details, your roles and your sign-in history.",
-            "To delete your account, press Delete account and confirm with your password. We remove your account and personal data within 30 days and email you. Invoices are kept as long as the law asks."
+            "To delete your account, press Delete account, enter your password and press Delete and sign out. We remove your account and personal data within 30 days and email you. Invoices are kept as long as the law asks."
           ],
           "tips": [
             "Read more on the Security page and in the Privacy notice."
@@ -1499,7 +1509,7 @@
             "A person from the ORKIVA team replies in Help, and you get an email when they do. You also get an email when they start on it or mark it resolved.",
             "Reply in the same request to add more. Close it when you have what you need, or reopen it if the problem comes back.",
             "No account yet? Send a message from the Contact page and a person replies by email.",
-            "You can also fill in Send a ticket to the team on the Help page yourself: pick what it's about and write what you need."
+            "You can also write under Write to us on the Help page yourself: pick what it's about, write what you need and press Send."
           ],
           "tips": [
             "Everyone in your company can see your company's requests, so never put a password in one."
@@ -1562,7 +1572,7 @@
     {
       "id": "countries",
       "q": "Which countries and currencies?",
-      "a": "Screens are listed in the UAE and Saudi Arabia. UAE screens are priced in AED with 5% VAT; Saudi screens in SAR with 15% VAT. Book one country at a time, because each country has its own currency, VAT and ad review.",
+      "a": "Screens are listed in the UAE, Saudi Arabia and Qatar. UAE screens are priced in AED with 5% VAT, Saudi screens in SAR with 15% VAT, and screens in Qatar in QAR with no VAT. Book one country at a time, because each country has its own currency, VAT and ad review.",
       "link": "/guides/brands#book",
       "words": [
         "country",
@@ -1634,7 +1644,7 @@
     {
       "id": "book",
       "q": "How do I book screens?",
-      "a": "Open Book screens, pick screens or an audience, choose dates and hours, upload your ad and send it. Your slots are held while the reviewing authority decides.",
+      "a": "Open Book screens. Pick the screens, then the dates, add your ad, check the total and press Send for approval. Your screens are held while the reviewing authority decides.",
       "link": "/guides/brands#book",
       "words": [
         "book",
@@ -1651,7 +1661,7 @@
     {
       "id": "ai-plan",
       "q": "Can ORKIVA plan my campaign?",
-      "a": "Yes. Describe your product, audience, budget and dates in one line on your Home page. ORKIVA suggests the screens where that audience is, such as in malls, offices or family areas. You choose; nothing is booked on its own.",
+      "a": "Yes. Describe your product, audience, budget and dates on your Home page, or under Plan it for me in Book screens. ORKIVA suggests the screens where that audience is, such as in malls, offices or family areas. You choose; nothing is booked on its own.",
       "link": "/guides/brands#plan",
       "words": [
         "ai",
@@ -1698,7 +1708,7 @@
     {
       "id": "arabic",
       "q": "Does my ad need Arabic?",
-      "a": "Yes. Ads on screens in the UAE and Saudi Arabia need Arabic text. ORKIVA's check tells you before you send.",
+      "a": "Usually, yes. Reviewers in the UAE, Saudi Arabia and Qatar usually ask for the message in Arabic too. ORKIVA's check tells you before you send.",
       "link": "/guides/brands#book",
       "words": [
         "arabic",
@@ -1728,7 +1738,7 @@
     {
       "id": "cancel",
       "q": "Can I cancel a booking?",
-      "a": "Yes. Cancel from Your ads (Cancel this ad) at no cost before you pay and before the ad starts. After you pay, ask for a refund from Bills: before the start you get everything back, and after it the days not played.",
+      "a": "Yes. Until you pay, open the ad in Your ads and press Cancel this ad; it costs nothing. After you pay, open the bill in Bills and press Ask for a refund: before the start you get everything back, and after it the whole days left.",
       "link": "/guides/brands#cancel",
       "words": [
         "cancel",
@@ -1741,7 +1751,7 @@
     {
       "id": "results",
       "q": "How do I know my ad played?",
-      "a": "Results shows plays, air time and best screens for each ad. Plays are counted by the screens themselves and kept in a tamper-evident record.",
+      "a": "Results shows plays and air time for each ad, and its best screens under Details. Plays are counted by the screens themselves and kept in a tamper-evident record.",
       "link": "/guides/brands#results",
       "words": [
         "played",
@@ -1757,7 +1767,7 @@
     {
       "id": "list-screen",
       "q": "How do I list my screen?",
-      "a": "Create a screen owner account, add the screen with its location and details, send its permit, and set a price. Brands can book it once the reviewing authority has checked the permit.",
+      "a": "Create a screen owner account. In Your screens, press Add a screen and enter its place, price and permit. Brands can book it once the reviewing authority has checked the permit.",
       "link": "/guides/screen-owners#add",
       "words": [
         "list",
@@ -1792,7 +1802,7 @@
     {
       "id": "owner-price",
       "q": "How should I price my screen?",
-      "a": "Open Suggested prices for a suggested price per hour based on similar screens and busy times. You set the final price per day and the number of ad slots.",
+      "a": "Open Suggested prices and choose the screen for a price based on similar screens and busy times. You set the final price per day and the number of ad slots.",
       "link": "/guides/screen-owners#price",
       "words": [
         "price",
@@ -1808,7 +1818,7 @@
     {
       "id": "payout",
       "q": "When do screen owners get paid?",
-      "a": "Once brands have paid, your earnings after the ORKIVA commission show in Bookings and money. Press Ask for payout and the ORKIVA team sends it to your bank.",
+      "a": "Once a brand has paid, your earnings after the ORKIVA commission show in Bookings and earnings, and get ready to pay out as each booked day runs. Press Ask for payout and the ORKIVA team sends it to your bank.",
       "link": "/guides/screen-owners#payout",
       "words": [
         "paid",
@@ -1824,7 +1834,7 @@
     {
       "id": "player",
       "q": "How do I connect my screen?",
-      "a": "Get the screen's player key from My screens, open the ORKIVA player link in a browser on the screen and enter the key. The screen then plays only approved, paid ads.",
+      "a": "Copy the screen's player key when you add the screen. Open the ORKIVA player page in a browser on the screen, paste the key and press Pair screen. The screen then plays only approved, paid ads.",
       "link": "/guides/screen-owners#player",
       "words": [
         "connect",
@@ -1841,7 +1851,7 @@
     {
       "id": "government",
       "q": "How does ORKIVA work for government?",
-      "a": "Reviewers at the reviewing authority check screen permits, approve or refuse every ad, see every screen live, can pull any ad (connected screens stop within seconds, others when they reconnect) and can send emergency messages. Every action is kept in a tamper-evident record.",
+      "a": "Reviewers at the reviewing authority check screen permits, approve or refuse every ad, see every screen live, can take any ad off screens (connected screens stop within seconds, others when they reconnect) and can send emergency messages. Every action is kept in a tamper-evident record.",
       "link": "/guides/government",
       "words": [
         "government",
@@ -1946,7 +1956,7 @@
     {
       "id": "payment-failed",
       "q": "My payment didn't go through.",
-      "a": "If Bills says the payment was declined, nothing was charged: check with your bank and press Pay again. If online payment isn't switched on yet, pay by bank transfer with the bill number as the reference, and the ORKIVA team marks it paid.",
+      "a": "If Bills says the payment was declined, nothing was charged: check with your bank and press Pay again. If online payment isn't switched on yet, open the bill and pay by bank transfer with the bill number as the reference, and the ORKIVA team marks it paid.",
       "link": "/guides/help-and-account#payment-failed",
       "words": [
         "declined",
@@ -1979,7 +1989,7 @@
     {
       "id": "vat-invoice",
       "q": "How do I get my VAT number on invoices?",
-      "a": "In Bills, press Your company's tax details and add your registered company name, VAT number and address for each country where you're registered. Invoices issued after you save show them; invoices already issued don't change.",
+      "a": "At the bottom of Bills, open Your company's tax details and add your registered company name, VAT number and address for each country where you're registered. Invoices issued after you save show them; invoices already issued don't change.",
       "link": "/guides/help-and-account#bills",
       "words": [
         "vat",

@@ -1,6 +1,6 @@
 # ORKIVA VISION: Account, bills and fixing problems
 
-For: Everyone who uses ORKIVA VISION. Last updated 25 December 2026.
+For: Everyone who uses ORKIVA VISION. Last updated 2 January 2027.
 
 Signing in, bills and payouts, what to do when something goes wrong, your privacy, and how to reach a person.
 
@@ -29,7 +29,7 @@ Brands, agencies and screen owners create their own account, free. Government an
 1. Press Get started on the website and choose Brand, Agency or Screen owner.
 2. Enter your full name, your email, your company or screen network, and a password of at least 10 characters. Tick the box to agree to the terms and privacy notice. News and offers by email are optional.
 3. We email you a link. Open it within 24 hours and enter the password you chose to confirm your email.
-4. You're signed in. Brands and agencies start on the Screen map, or on Book screens if they picked a screen first. Screen owners start on My screens.
+4. You're signed in. Brands and agencies start on the Screen map, or on Book screens if they picked a screen first. Screen owners start on Your screens.
 
 Good to know:
 
@@ -57,7 +57,7 @@ Brands, agencies and screen owners create their own account. Government and ORKI
 
 Good to know:
 
-- Prefer an app to email? In the same place, set up Authenticator app and use its code each time you sign in. Save the recovery codes it gives you, in case you lose your phone.
+- Prefer an app to email? In the same place, press Set up under Authenticator app and use its code each time you sign in. Save the recovery codes it gives you, in case you lose your phone.
 - ORKIVA staff always confirm each sign-in with a code, by email or from an authenticator app.
 - If a page says your session has ended, sign in again to carry on.
 
@@ -99,6 +99,7 @@ Questions:
 
 Good to know:
 
+- Know your password and only want to change it? Open Settings, then Privacy and security, and press Change password.
 - We never ask for your password by email or phone.
 
 Go to: [Reset your password](https://vision.orkiva.io/auth/forgot-password)
@@ -113,11 +114,12 @@ Questions:
 
 For brands and agencies. Everything here is under Bills.
 
-1. A bill appears in Bills when the reviewing authority approves your ad. It shows the screen time, the ORKIVA service fee and VAT for the screens' country.
-2. Pay it before the due date: the start date or 7 days after approval, whichever comes first. The ad plays only once its bill is paid.
-3. To pay by bank transfer, put the bill number in the transfer reference. The ORKIVA team marks the bill paid when the money arrives.
-4. To show your VAT number on invoices, press Your company's tax details in Bills and add it for each country where you're registered. Invoices issued after you save show it.
-5. For money back on a paid bill, press Ask for a refund on it. If the ORKIVA team approves it, you get a credit note, shown under the bill, and an email.
+1. A bill appears in Bills, under To pay, when the reviewing authority approves your ad. Press See the bill for the price of each screen, the ORKIVA service fee and VAT for the screens' country.
+2. Press Pay by the due date: the day before your ad starts or 7 days after approval, whichever comes first. The ad plays only once its bill is paid. If a bill stays unpaid, its ad is cancelled and the screens are released.
+3. To pay by bank transfer, open the bill and write its number as the transfer reference. The ORKIVA team marks the bill paid when the money arrives.
+4. To keep a copy of a bill, open it and press Print or save as PDF.
+5. To show your VAT number on invoices, open Your company's tax details at the bottom of Bills and add it for each country where you're registered. Invoices issued after you save show it.
+6. For money back on a paid bill, open it and press Ask for a refund. If the ORKIVA team approves it, you get an email and a credit note, shown on the bill.
 
 Good to know:
 
@@ -129,65 +131,65 @@ Go to: [Bills](https://vision.orkiva.io/billing)
 Questions:
 
 - **Which currency will I pay in?** The screens' country: AED in the UAE, SAR in Saudi Arabia and QAR in Qatar.
-- **How do I get my VAT number on invoices?** In Bills, press Your company's tax details and add your registered company name, VAT number and address for each country where you're registered. Invoices issued after you save show them; invoices already issued don't change.
+- **How do I get my VAT number on invoices?** At the bottom of Bills, open Your company's tax details and add your registered company name, VAT number and address for each country where you're registered. Invoices issued after you save show them; invoices already issued don't change.
 
 <a id="company-check"></a>
 ## 6. Verify your company
 
 Before a brand sends its first ad, or an owner takes its first payout, the ORKIVA team checks the company once.
 
-1. Brands find Verify your company in Bills; screen owners find it in Bookings and money.
-2. Pick the country it was issued in, then type the registered company name, the number, who issued it and the date it's valid until, as printed on the document.
-3. Add a copy as a PDF or a photo, up to 8 MB. ORKIVA reads the document on its own servers and suggests what it found. Check it before you send.
-4. Press Send for checking. The ORKIVA team checks it and emails you. If it isn't accepted, the note says why: fix it and send it again.
+1. Brands find Verify your company in Bills, under Your company; Book screens also offers it before your first ad. Screen owners find it in Bookings and earnings, under Payouts.
+2. Choose the country it was issued in and add a copy as a PDF or a photo, up to 8 MB. ORKIVA reads it on its own servers and fills in what it can.
+3. Check the registered company name, the number, who issued it and the date it's valid until, and fill in anything missing.
+4. Press Send for checking. The ORKIVA team checks it and emails you. If it isn't accepted, the note says why: press Send it again.
 
 Good to know:
 
 - It's a trade licence in the UAE and Qatar, and a commercial registration in Saudi Arabia.
 - Send the renewed document before the old one expires.
 
-Go to: [Bills](https://vision.orkiva.io/billing), [Bookings and money](https://vision.orkiva.io/earnings)
+Go to: [Bills](https://vision.orkiva.io/billing), [Bookings and earnings](https://vision.orkiva.io/earnings)
 
 Questions:
 
 - **Which document do I send?** A trade licence in the UAE and Qatar, or a commercial registration in Saudi Arabia.
-- **My check wasn't accepted. What now?** The note on the card says why. Fix that part and press Send for checking again.
+- **My check wasn't accepted. What now?** The note on the card says why. Press Send it again, fix that part and press Send for checking.
 
 <a id="payment-failed"></a>
 ## 7. A payment didn't go through
 
 1. If Bills says the payment was declined, nothing was charged. Check with your bank, then press Pay again.
-2. If it says online payment isn't switched on yet, pay by bank transfer with the bill number as the reference. The ORKIVA team marks it paid when the money arrives.
-3. If it says the bill is already paid, reload Bills: it shows when it was paid and its reference.
-4. Still stuck? Under the bill, press A problem with this bill or payment? Your ticket then names the bill for you.
+2. If it says online payment isn't switched on yet, or the button says How to pay, open the bill and pay by bank transfer with the bill number as the reference. The ORKIVA team marks it paid when the money arrives.
+3. If the bill is under Payments being checked, please don't pay again. The ORKIVA team is checking whether it went through, and the page shows the answer.
+4. Still stuck? Open the bill and press Get help at the end. Your ticket then names the bill for you.
 
 Go to: [Bills](https://vision.orkiva.io/billing)
 
 Questions:
 
 - **Was I charged for a declined payment?** No. If Bills says the payment was declined, nothing was charged.
-- **My payment didn't go through.** If Bills says the payment was declined, nothing was charged: check with your bank and press Pay again. If online payment isn't switched on yet, pay by bank transfer with the bill number as the reference, and the ORKIVA team marks it paid.
+- **My payment didn't go through.** If Bills says the payment was declined, nothing was charged: check with your bank and press Pay again. If online payment isn't switched on yet, open the bill and pay by bank transfer with the bill number as the reference, and the ORKIVA team marks it paid.
 
 <a id="payouts"></a>
 ## 8. Payouts for screen owners
 
 For screen owners.
 
-1. Before your first payout, send your trade licence or commercial registration in Bookings and money. The ORKIVA team checks it once and emails you when it's done.
-2. When brands have paid, what you earn after the ORKIVA commission shows as ready in Bookings and money.
-3. Press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it went and its reference.
+1. Before your first payout, send your trade licence or commercial registration in Bookings and earnings. The ORKIVA team checks it once and emails you when it's done.
+2. When a brand pays, what you earn after the ORKIVA commission shows as On the way. It moves to Ready to pay out as each booked day runs.
+3. Add your bank account, then press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it went and its reference.
 4. Screens in more than one country are paid out in each currency on its own.
 
 Good to know:
 
-- Questions about a payout? Press the Get help link at the top of Bookings and money.
+- Questions about a payout? Press Get help at the top of Bookings and earnings.
 
-Go to: [Bookings and money](https://vision.orkiva.io/earnings)
+Go to: [Bookings and earnings](https://vision.orkiva.io/earnings)
 
 Questions:
 
 - **Which currency are payouts in?** The currency your screens earned. Screens in more than one country are paid out in each currency on its own.
-- **Where do I see a payout was sent?** Bookings and money shows when it went and its reference.
+- **Where do I see a payout was sent?** Bookings and earnings shows when it went and its reference.
 
 <a id="ad-refused"></a>
 ## 9. Your ad was refused
@@ -195,7 +197,7 @@ Questions:
 1. Open Your ads and open the ad. The reviewer's note says what to change.
 2. Press Fix and send again. Everything is filled in from the refused ad, so change only what the note asks for. The reviewer sees exactly what you changed.
 3. A refused ad costs nothing, and its screens are released.
-4. Not sure what the note means? Press the Get help link at the bottom of the ad's page.
+4. Not sure what the note means? Press A question about this ad? Get help, at the bottom of the ad's page.
 
 Good to know:
 
@@ -213,11 +215,11 @@ Questions:
 
 For screen owners.
 
-1. Open Screen health. It shows when each screen was last seen and what may be wrong.
+1. Open Screen health. Screens with a problem are at the top, under Needs you, with when each was last seen and what is wrong.
 2. Check the screen has power and internet, then reload the player page on it.
-3. If the player page asks you to pair the screen again, paste its player key. The key was shown once, when you added the screen; if you no longer have it, press Get a new player key on Screen health or in My screens. The old key stops working at once.
-4. If the screen's permit has expired, no new ads can be approved for it until you renew the permit.
-5. Still not playing? Press the Get help link on Screen health.
+3. If the player page asks you to pair the screen again, paste its player key. If you no longer have it, press Connect on the screen in Screen health, then Get a new player key. The old key stops working at once.
+4. If the screen's permit has expired, no new ads can be approved for it. Press Update the permit and add the new one.
+5. Still not playing? Press Get help at the top of Screen health.
 
 Go to: [Screen health](https://vision.orkiva.io/screen-health)
 
@@ -230,9 +232,9 @@ Questions:
 ## 11. Your privacy and security
 
 1. Each company sees only its own ads, bills and screens, and every action is recorded.
-2. Open Settings, then Privacy and security, to turn on sign-in codes, sign out other devices, or stop news and offers by email.
+2. Open Settings, then Privacy and security, to change your password, turn on sign-in codes, sign out other devices, or stop news and offers by email.
 3. Press Download under Your data to get what we keep about your account: your details, your roles and your sign-in history.
-4. To delete your account, press Delete account and confirm with your password. We remove your account and personal data within 30 days and email you. Invoices are kept as long as the law asks.
+4. To delete your account, press Delete account, enter your password and press Delete and sign out. We remove your account and personal data within 30 days and email you. Invoices are kept as long as the law asks.
 
 Good to know:
 
@@ -254,7 +256,7 @@ Questions:
 4. A person from the ORKIVA team replies in Help, and you get an email when they do. You also get an email when they start on it or mark it resolved.
 5. Reply in the same request to add more. Close it when you have what you need, or reopen it if the problem comes back.
 6. No account yet? Send a message from the Contact page and a person replies by email.
-7. You can also fill in Send a ticket to the team on the Help page yourself: pick what it's about and write what you need.
+7. You can also write under Write to us on the Help page yourself: pick what it's about, write what you need and press Send.
 
 Good to know:
 

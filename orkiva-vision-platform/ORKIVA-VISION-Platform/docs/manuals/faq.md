@@ -1,6 +1,6 @@
 # ORKIVA VISION: common questions
 
-Last updated 25 December 2026.
+Last updated 2 January 2027.
 
 ## What is ORKIVA VISION?
 
@@ -16,7 +16,7 @@ More: https://vision.orkiva.io/pricing
 
 ## Which countries and currencies?
 
-Screens are listed in the UAE and Saudi Arabia. UAE screens are priced in AED with 5% VAT; Saudi screens in SAR with 15% VAT. Book one country at a time, because each country has its own currency, VAT and ad review.
+Screens are listed in the UAE, Saudi Arabia and Qatar. UAE screens are priced in AED with 5% VAT, Saudi screens in SAR with 15% VAT, and screens in Qatar in QAR with no VAT. Book one country at a time, because each country has its own currency, VAT and ad review.
 
 More: https://vision.orkiva.io/guides/brands#book
 
@@ -40,13 +40,13 @@ More: https://vision.orkiva.io/auth/forgot-password
 
 ## How do I book screens?
 
-Open Book screens, pick screens or an audience, choose dates and hours, upload your ad and send it. Your slots are held while the reviewing authority decides.
+Open Book screens. Pick the screens, then the dates, add your ad, check the total and press Send for approval. Your screens are held while the reviewing authority decides.
 
 More: https://vision.orkiva.io/guides/brands#book
 
 ## Can ORKIVA plan my campaign?
 
-Yes. Describe your product, audience, budget and dates in one line on your Home page. ORKIVA suggests the screens where that audience is, such as in malls, offices or family areas. You choose; nothing is booked on its own.
+Yes. Describe your product, audience, budget and dates on your Home page, or under Plan it for me in Book screens. ORKIVA suggests the screens where that audience is, such as in malls, offices or family areas. You choose; nothing is booked on its own.
 
 More: https://vision.orkiva.io/guides/brands#plan
 
@@ -58,7 +58,7 @@ More: https://vision.orkiva.io/guides/brands#approval
 
 ## Does my ad need Arabic?
 
-Yes. Ads on screens in the UAE and Saudi Arabia need Arabic text. ORKIVA's check tells you before you send.
+Usually, yes. Reviewers in the UAE, Saudi Arabia and Qatar usually ask for the message in Arabic too. ORKIVA's check tells you before you send.
 
 More: https://vision.orkiva.io/guides/brands#book
 
@@ -70,19 +70,19 @@ More: https://vision.orkiva.io/guides/brands#pay
 
 ## Can I cancel a booking?
 
-Yes. Cancel from Your ads (Cancel this ad) at no cost before you pay and before the ad starts. After you pay, ask for a refund from Bills: before the start you get everything back, and after it the days not played.
+Yes. Until you pay, open the ad in Your ads and press Cancel this ad; it costs nothing. After you pay, open the bill in Bills and press Ask for a refund: before the start you get everything back, and after it the whole days left.
 
 More: https://vision.orkiva.io/guides/brands#cancel
 
 ## How do I know my ad played?
 
-Results shows plays, air time and best screens for each ad. Plays are counted by the screens themselves and kept in a tamper-evident record.
+Results shows plays and air time for each ad, and its best screens under Details. Plays are counted by the screens themselves and kept in a tamper-evident record.
 
 More: https://vision.orkiva.io/guides/brands#results
 
 ## How do I list my screen?
 
-Create a screen owner account, add the screen with its location and details, send its permit, and set a price. Brands can book it once the reviewing authority has checked the permit.
+Create a screen owner account. In Your screens, press Add a screen and enter its place, price and permit. Brands can book it once the reviewing authority has checked the permit.
 
 More: https://vision.orkiva.io/guides/screen-owners#add
 
@@ -94,25 +94,25 @@ More: https://vision.orkiva.io/guides/screen-owners#permit
 
 ## How should I price my screen?
 
-Open Suggested prices for a suggested price per hour based on similar screens and busy times. You set the final price per day and the number of ad slots.
+Open Suggested prices and choose the screen for a price based on similar screens and busy times. You set the final price per day and the number of ad slots.
 
 More: https://vision.orkiva.io/guides/screen-owners#price
 
 ## When do screen owners get paid?
 
-Once brands have paid, your earnings after the ORKIVA commission show in Bookings and money. Press Ask for payout and the ORKIVA team sends it to your bank.
+Once a brand has paid, your earnings after the ORKIVA commission show in Bookings and earnings, and get ready to pay out as each booked day runs. Press Ask for payout and the ORKIVA team sends it to your bank.
 
 More: https://vision.orkiva.io/guides/screen-owners#payout
 
 ## How do I connect my screen?
 
-Get the screen's player key from My screens, open the ORKIVA player link in a browser on the screen and enter the key. The screen then plays only approved, paid ads.
+Copy the screen's player key when you add the screen. Open the ORKIVA player page in a browser on the screen, paste the key and press Pair screen. The screen then plays only approved, paid ads.
 
 More: https://vision.orkiva.io/guides/screen-owners#player
 
 ## How does ORKIVA work for government?
 
-Reviewers at the reviewing authority check screen permits, approve or refuse every ad, see every screen live, can pull any ad (connected screens stop within seconds, others when they reconnect) and can send emergency messages. Every action is kept in a tamper-evident record.
+Reviewers at the reviewing authority check screen permits, approve or refuse every ad, see every screen live, can take any ad off screens (connected screens stop within seconds, others when they reconnect) and can send emergency messages. Every action is kept in a tamper-evident record.
 
 More: https://vision.orkiva.io/guides/government
 
@@ -148,7 +148,7 @@ More: https://vision.orkiva.io/guides/brands
 
 ## My payment didn't go through.
 
-If Bills says the payment was declined, nothing was charged: check with your bank and press Pay again. If online payment isn't switched on yet, pay by bank transfer with the bill number as the reference, and the ORKIVA team marks it paid.
+If Bills says the payment was declined, nothing was charged: check with your bank and press Pay again. If online payment isn't switched on yet, open the bill and pay by bank transfer with the bill number as the reference, and the ORKIVA team marks it paid.
 
 More: https://vision.orkiva.io/guides/help-and-account#payment-failed
 
@@ -160,7 +160,7 @@ More: https://vision.orkiva.io/guides/help-and-account#ad-refused
 
 ## How do I get my VAT number on invoices?
 
-In Bills, press Your company's tax details and add your registered company name, VAT number and address for each country where you're registered. Invoices issued after you save show them; invoices already issued don't change.
+At the bottom of Bills, open Your company's tax details and add your registered company name, VAT number and address for each country where you're registered. Invoices issued after you save show them; invoices already issued don't change.
 
 More: https://vision.orkiva.io/guides/help-and-account#bills
 
