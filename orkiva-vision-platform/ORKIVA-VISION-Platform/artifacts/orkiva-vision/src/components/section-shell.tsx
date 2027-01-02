@@ -4,7 +4,8 @@ import { Link, useLocation } from 'wouter';
 import { Check, ChevronDown, Menu, X } from 'lucide-react';
 import { areaFor, itemActive, type SectionArea, type SectionItem } from '@/components/admin-sections';
 import { siteLang, t } from '@/lib/site-lang';
-import type { Space } from '@/lib/market-client';
+import type { Space } from '@/lib/space';
+import { useDialog } from '@/lib/use-dialog';
 import type { PortalId } from '@/lib/workspace-context';
 
 /**
@@ -91,8 +92,7 @@ function SectionSheet({ area, location }: { area: SectionArea; location: string 
   const ar = siteLang() === 'ar';
   const name = ar ? area.labelAr : area.label;
   const [open, setOpen] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useDialog<HTMLDivElement>(open, () => setOpen(false));
   const titleId = useId();
   const group = area.sections.find((section) => section.items.some((item) => itemActive(location, item)));
   const current = group?.items.find((item) => itemActive(location, item));
@@ -100,30 +100,11 @@ function SectionSheet({ area, location }: { area: SectionArea; location: string 
   useEffect(() => { setOpen(false); }, [location]);
   useEffect(() => {
     if (!open) return;
-    const before = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     panel.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
-    panel.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); setOpen(false); return; }
-      if (event.key !== 'Tab' || !panel.current) return;
-      // Keep the keyboard inside the sheet while it is open.
-      const stops = [...panel.current.querySelectorAll<HTMLElement>('a[href], button')];
-      if (!stops.length) return;
-      const first = stops[0]!; const last = stops[stops.length - 1]!;
-      if (event.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = before;
-      opener.current?.focus({ preventScroll: true });
-    };
-  }, [open]);
+  }, [open, panel]);
   return <div className="mx-auto w-full max-w-[1040px] 2xl:hidden" data-testid="section-menu-compact">
     {/* One quiet line, like a breadcrumb: the area, the page you are on, and the way to every other page in it. */}
-    <button ref={opener} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}
+    <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}
       className="-mx-2 inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-lg px-2 text-start text-[14px] transition hover:bg-muted sm:min-h-[36px] pointer-coarse:min-h-[44px]"
       data-testid="button-section-menu">
       <Menu size={15} className="shrink-0 text-muted-foreground" aria-hidden />

@@ -127,7 +127,7 @@ function JobCard({ job, owner, onChanged }: { job: InstallRow; owner: boolean; o
 export function PrintJobsPage() {
   const { session } = useWorkspace();
   const owner = session ? spaceOf(session) === 'owners' : false;
-  const data = useLoad(() => listInstalls());
+  const data = useLoad(() => listInstalls(), [], { key: 'installs' });
   const jobs = data.data ?? [];
   const open = jobs.filter((j) => ((j.status === 'to_print' || j.status === 'printed') && !j.pulled) || (j.status === 'up' && j.canTakeDown));
   const rest = jobs.filter((j) => !open.includes(j)).sort((a, b) => b.data.from.localeCompare(a.data.from));

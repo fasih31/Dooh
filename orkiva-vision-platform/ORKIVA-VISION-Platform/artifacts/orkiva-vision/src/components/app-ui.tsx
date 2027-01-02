@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
+import { keepAnswer, keptAnswer } from '@/lib/kept-answers';
+import { sessionTurn } from '@/lib/session-cache';
 import { t } from '@/lib/site-lang';
 
 /**
@@ -83,18 +85,25 @@ export function Stat({ name, value, tone, hint }: { name: string; value: ReactNo
   return <div className="min-w-0 border-t border-border pt-4"><div className="text-[13px] text-muted-foreground">{name}</div><div className={`mt-1 break-words text-[22px] font-semibold leading-tight tracking-[-.025em] tabular-nums sm:text-[24px] ${long ? 'max-sm:text-[18px]' : ''} ${color}`}>{value}</div>{hint && <div className="mt-1 text-[13px] text-muted-foreground">{hint}</div>}</div>;
 }
 
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], { clear = false }: { /** Another period or list: show a loading line, never the old figures under the new choice. */ clear?: boolean } = {}) {
-  const [data, setData] = useState<T | null>(null);
+/**
+ * Loads a page's data. With `key`, going back to the page within 30 seconds shows its last answer at once and asks for
+ * a fresh one quietly. Give each list on a page its own key. Leave it out where the answer fills a form the person
+ * edits, or where an old figure for a moment would mislead. Kept in memory only, and emptied when the session changes.
+ */
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], { clear = false, key = '' }: { /** Another period or list: show a loading line, never the old figures under the new choice. */ clear?: boolean; key?: string } = {}) {
+  const name = key && `${window.location.pathname} ${key} ${JSON.stringify(deps)}`;
+  const [data, setData] = useState<T | null>(() => keptAnswer<T>(name));
   const [error, setError] = useState('');
   const turn = useRef(0);
   const refresh = useCallback(async () => {
     // Only the newest request counts, so a slow older answer never replaces a newer one.
     const mine = ++turn.current;
-    try { const next = await load(); if (mine === turn.current) { setData(next); setError(''); } }
+    const asked = sessionTurn();
+    try { const next = await load(); if (mine === turn.current) { keepAnswer(name, next, asked); setData(next); setError(''); } }
     catch (problem) { if (mine === turn.current) setError(problem instanceof Error ? problem.message : t('Could not load')); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  useEffect(() => { if (clear) { setData(null); setError(''); } void refresh(); }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (clear) { setData(keptAnswer<T>(name)); setError(''); } void refresh(); }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps
   return { data, error, refresh, setError };
 }
 

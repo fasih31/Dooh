@@ -1,4 +1,3 @@
-import arabic from "@/lib/site-ar.json";
 import { arabicDates } from "@/lib/date-text";
 
 /**
@@ -9,7 +8,8 @@ import { arabicDates } from "@/lib/date-text";
  */
 export type SiteLang = "en" | "ar";
 
-const dictionary = arabic as Record<string, string>;
+/** The website's Arabic, loaded only on a visit in Arabic (loadSiteArabic), so English readers never download it. */
+let dictionary: Record<string, string> = {};
 /** The signed-in app's Arabic, loaded only when someone picks Arabic there. */
 let appDictionary: Record<string, string> = {};
 const LANG_KEY = "orkiva-language";
@@ -27,16 +27,31 @@ export function setAppLang(lang: SiteLang) {
   try { window.localStorage.setItem(LANG_KEY, lang); } catch { /* private mode */ }
 }
 
+let siteLoaded: Promise<void> | null = null;
+let siteReady = false;
+/** True once the website's Arabic is here. */
+export const siteArabicReady = () => siteReady;
+/** Loads the website's Arabic once. Call before showing any page in Arabic. A failed load is tried again next time. */
+export function loadSiteArabic(): Promise<void> {
+  siteLoaded ??= import("./site-ar.json").then((file) => {
+    dictionary = file.default as Record<string, string>;
+    siteReady = true;
+    patterns = buildPatterns({ ...appDictionary, ...dictionary });
+    shownCache.clear();
+  }).catch((problem: unknown) => { siteLoaded = null; throw problem; });
+  return siteLoaded;
+}
+
 let appLoaded: Promise<void> | null = null;
-/** Loads the app's Arabic once. Call before showing the app in Arabic. */
+/** Loads the app's Arabic once, with the website's. Call before showing the app in Arabic. */
 export function loadAppArabic(): Promise<void> {
   appLoaded ??= (async () => {
     const files = import.meta.glob<{ default: Record<string, string> }>("./app-ar/*.json");
-    const parts = await Promise.all(Object.values(files).map((load) => load()));
+    const [parts] = await Promise.all([Promise.all(Object.values(files).map((load) => load())), loadSiteArabic()]);
     appDictionary = Object.assign({}, ...parts.map((part) => part.default));
     patterns = buildPatterns({ ...appDictionary, ...dictionary });
     shownCache.clear();
-  })();
+  })().catch((problem: unknown) => { appLoaded = null; throw problem; });
   return appLoaded;
 }
 
@@ -175,7 +190,7 @@ const buildPatterns = (entries: Record<string, string>) => Object.entries(entrie
     return { regex: new RegExp(`^${source}$`), names, value, length: fixed.replace(/\s+/g, "").length, words };
   })
   .sort((a, b) => b.length - a.length);
-let patterns = buildPatterns(dictionary);
+let patterns: ReturnType<typeof buildPatterns> = [];
 
 function lookup(key: string, shown = false): string | undefined {
   // Text on the page (shown) takes an owner's own Arabic for a screen, area or venue first;

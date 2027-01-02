@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const candidate = process.env.PUBLIC_SITE_URL ?? "http://localhost:5173";
@@ -257,6 +257,53 @@ function renderRouteHtml(template, page) {
   );
 }
 
+/*
+ * What a page needs, named in its first HTML, so the browser asks for all of it at once instead of finding each part
+ * inside the one before. The list follows publicParts() in src/App.tsx; a file that is no longer there is left out
+ * with a warning, and the page still loads it a little later by itself.
+ */
+const manifestFile = resolve(output, ".vite", "manifest.json");
+const manifest = JSON.parse(await readFile(manifestFile, "utf8").catch(() => "{}"));
+const homePhoto = "/images/orkiva-grid-city-network-v1";
+
+function partsOf(path, lang) {
+  const words = lang === "ar" ? ["src/lib/site-ar.json"] : [];
+  const site = ["src/App.tsx", "src/pages/premium-public.tsx"];
+  const closing = "src/pages/site-closing.tsx";
+  const help = ["src/pages/site-help.tsx", "src/lib/help-answer.ts", lang === "ar" ? "src/lib/guides.ar.json" : "src/lib/guides.json"];
+  if (path === "/sign-in" || path === "/create-account") return ["src/App.tsx", "src/pages/auth.tsx", ...words];
+  if (path === "/") return [...site, "src/pages/site-home.tsx", closing, ...words];
+  if (path === "/pricing") return [...site, "src/pages/site-pricing.tsx", closing, ...words];
+  if (path === "/marketplace") return [...site, "src/pages/public-marketplace.tsx", ...words];
+  if (path === "/demo") return [...site, "src/pages/public-demo.tsx", ...words];
+  if (path === "/support" || path.startsWith("/guides")) return [...site, ...help, ...words];
+  return [...site, "src/pages/site-pages.tsx", closing, ...words];
+}
+
+function withPreloads(html, parts, photo = "") {
+  const scripts = new Set();
+  const styles = new Set();
+  const take = (key) => {
+    const chunk = manifest[key];
+    if (!chunk || scripts.has(chunk.file)) return;
+    scripts.add(chunk.file);
+    for (const file of chunk.css ?? []) styles.add(file);
+    for (const next of chunk.imports ?? []) take(next);
+  };
+  for (const key of parts) {
+    if (!manifest[key]) missingParts.add(key);
+    take(key);
+  }
+  const at = (process.env.BASE_PATH ?? "/").replace(/\/?$/, "/");
+  const links = [
+    ...(photo ? [`<link rel="preload" as="image" type="image/avif" imagesrcset="${photo}-960.avif 960w, ${photo}.avif 1774w" imagesizes="(max-width: 900px) 50vw, 100vw" fetchpriority="high" />`] : []),
+    ...[...styles].filter((file) => !html.includes(file)).map((file) => `<link rel="preload" as="style" crossorigin href="${at}${file}" />`),
+    ...[...scripts].filter((file) => !html.includes(file)).map((file) => `<link rel="modulepreload" crossorigin href="${at}${file}" />`),
+  ];
+  return links.length ? html.replace("</head>", `    ${links.join("\n    ")}\n  </head>`) : html;
+}
+const missingParts = new Set();
+
 await mkdir(output, { recursive: true });
 const sitemapAlternates = (page) =>
   `<xhtml:link rel="alternate" hreflang="en" href="${base}${page.enPath}"/><xhtml:link rel="alternate" hreflang="ar" href="${base}${arPath(page.enPath)}"/>`;
@@ -285,7 +332,7 @@ RewriteRule ^ar/government/?$ /ar/government/uae [R=301,L]
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
-RewriteRule ^ index.html [L]
+RewriteRule ^ page.html [L]
 
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
@@ -298,7 +345,7 @@ RewriteRule ^ index.html [L]
   Header always set Cross-Origin-Resource-Policy "same-site"
   Header always set X-Permitted-Cross-Domain-Policies "none"
   Header always set X-Robots-Tag "noai, noimageai"
-  <FilesMatch "^(sw\\.js|index\\.html)$">
+  <FilesMatch "^(sw\\.js|index\\.html|page\\.html)$">
     Header always set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
 </IfModule>
@@ -310,6 +357,8 @@ RewriteRule ^ index.html [L]
   ExpiresByType text/css "access plus 1 year"
   ExpiresByType image/png "access plus 1 month"
   ExpiresByType image/jpeg "access plus 1 month"
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType image/avif "access plus 1 month"
 </IfModule>
 `;
 const template = await readFile(resolve(output, "index.html"), "utf8");
@@ -319,7 +368,7 @@ const htmlWrites = pageEntries.map(async (page) => {
   await mkdir(targetDirectory, { recursive: true });
   await writeFile(
     resolve(targetDirectory, "index.html"),
-    renderRouteHtml(template, page),
+    withPreloads(renderRouteHtml(template, page), partsOf(page.enPath, page.lang), page.enPath === "/" ? homePhoto : ""),
     "utf8",
   );
 });
@@ -354,10 +403,16 @@ const privateHtml = template
 const privateWrites = protectedRouteEntries.map(async (route) => {
   const directory = resolve(output, route.slice(1));
   await mkdir(directory, { recursive: true });
-  await writeFile(resolve(directory, "index.html"), privateHtml, "utf8");
+  const arabic = route.startsWith("/ar/");
+  const parts = /\/(sign-in|create-account)$/.test(route) ? partsOf(arabic ? route.slice(3) : route, arabic ? "ar" : "en") : ["src/App.tsx"];
+  await writeFile(resolve(directory, "index.html"), route === "/screen-player" ? privateHtml : withPreloads(privateHtml, parts), "utf8");
 });
 
+// The server answers an address that has no file of its own with this page: the app without the home page's text and photo.
+const anyPageHtml = withPreloads(template, ["src/App.tsx"]);
+
 await Promise.all([
+  writeFile(resolve(output, "page.html"), anyPageHtml, "utf8"),
   writeFile(resolve(output, "sitemap.xml"), sitemap, "utf8"),
   writeFile(resolve(output, "robots.txt"), robots, "utf8"),
   writeFile(resolve(output, ".htaccess"), htaccess, "utf8"),
@@ -374,6 +429,8 @@ await Promise.all([
   ...privateWrites,
   ...htmlWrites,
 ]);
+await rm(resolve(output, ".vite"), { recursive: true, force: true });
+if (missingParts.size) console.warn(`No early download for ${[...missingParts].join(", ")}: update partsOf() in this script`);
 console.log(
   `SEO artifacts and ${pageEntries.length} route-specific entry documents generated for ${base}`,
 );

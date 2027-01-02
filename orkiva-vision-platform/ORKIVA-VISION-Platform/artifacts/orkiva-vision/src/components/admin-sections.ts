@@ -1,6 +1,6 @@
 import { Activity, BadgeCheck, Globe2, Building2, ClipboardCheck, Gauge, Headphones, HeartPulse, KeyRound, LayoutDashboard, Percent, ShieldCheck, Tags, Users, Wallet, Workflow } from 'lucide-react';
 import type { PortalId } from '@/lib/workspace-context';
-import type { Space } from '@/lib/market-client';
+import type { Space } from '@/lib/space';
 import { currentApprovalMode } from '@/lib/approval-authority';
 
 /**

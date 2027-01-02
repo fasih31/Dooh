@@ -1,50 +1,39 @@
 import { DemoRoleBar } from "@/components/demo-role-bar";
 import { TermsUpdateBanner } from "@/components/privacy-security";
-import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { appLang, loadAppArabic, pathIn, setAppLang, t, tf } from "@/lib/site-lang";
 import { startBidiFix } from "@/lib/bidi-fix";
 import {
-  Activity,
   ArrowLeftRight,
-  BarChart3,
   Bell,
-  Bot,
   BriefcaseBusiness,
-  Building2,
   Check,
   ChevronRight,
-  CircleDollarSign,
-  ClipboardCheck,
-  Compass,
-  FileCheck2,
-  Gauge,
-  Headphones,
-  Layers3,
   Loader2,
   LogOut,
-  Map,
   Menu,
   MessageCircle,
-  Monitor,
   Moon,
-  Palette,
-  Radar,
   Search,
-  Settings2,
   ShieldCheck,
-  Sparkles,
   Sun,
-  Target,
-  Users,
   X,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useWorkspace, type PortalId } from "@/lib/workspace-context";
-import { AskOrkiva } from "@/components/ask-orkiva";
+import { AskOrkiva, type SearchPage } from "@/components/ask-orkiva";
+import { AppDialog } from "@/components/app-dialog";
+import { SessionEnd } from "@/components/session-end";
 import { SiteChat } from "@/components/site-chat";
-import { navigationFor, spaceNames } from "@/components/space-nav";
+import { navigationFor, spaceNames, type SpaceNavItem } from "@/components/space-nav";
+import { SECTION_AREAS } from "@/components/admin-sections";
 import { SectionFrame } from "@/components/section-shell";
-import { managesCompany, spaceOf } from "@/lib/market-client";
+import { managesCompany, spaceOf } from "@/lib/space";
+import { useDialog } from "@/lib/use-dialog";
+import { useNeedsYouCount } from "@/lib/needs-you";
+import { Queries } from "@/lib/query-client";
+import { SkipLink } from "@/components/skip-link";
+import { quiet } from "@/components/app-ui";
 import { BrandMark } from "@/components/brand-mark";
 import { useApprovalAuthority } from "@/lib/approval-authority";
 
@@ -53,16 +42,9 @@ type NavItem = {
   href: string;
   label: string;
   short?: string;
-  icon: typeof Gauge;
+  testId: string;
+  icon: SpaceNavItem["icon"];
   exact?: boolean;
-  group?:
-    | "Platform"
-    | "Work"
-    | "Operate"
-    | "Insights"
-    | "Govern"
-    | "Manage"
-    | "Account";
 };
 
 function Logo({ href }: { href: string }) {
@@ -116,22 +98,26 @@ function activePath(location: string, item: NavItem) {
 }
 
 function NavLink({ item, active, onPick, small }: { item: NavItem; active: boolean; onPick: () => void; small?: boolean }) {
-  void small;
   return (
     <Link
       href={item.href}
       onClick={onPick}
       aria-current={active ? "page" : undefined}
       className={`flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium transition lg:min-h-[36px] lg:py-1.5 ${active ? "bg-sidebar-accent text-sidebar-foreground": "text-sidebar-foreground/72 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"}`}
-      data-testid={`portal-nav-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+      data-testid={`portal-nav-${item.testId}`}
     >
-      <item.icon size={small ? 15 : 16} strokeWidth={1.6} className="opacity-80" />
+      <item.icon size={small ? 15 : 16} strokeWidth={1.6} className="opacity-80" aria-hidden />
       <span>{item.label}</span>
     </Link>
   );
 }
 
+/** The app's frame: the menu, the top bar, and the page inside. It stays in place from page to page (App.tsx). */
 export function PortalShell({ children }: { children: ReactNode }) {
+  return <Queries><Shell>{children}</Shell></Queries>;
+}
+
+function Shell({ children }: { children: ReactNode }) {
   const [location, navigate] = useLocation();
   const { session, portal, identity, logout, switchPerspective } =
     useWorkspace();
@@ -162,11 +148,33 @@ export function PortalShell({ children }: { children: ReactNode }) {
       href: item.href,
       label: language === "ar" ? item.labelAr : item.label,
       short: language === "ar" ? item.shortAr : item.short,
+      testId: item.testId ?? item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
       icon: item.icon,
       exact: item.exact,
       more: item.more,
     }));
   }, [portal, session, space, language, mode]);
+  // Every page this person can open, for the search box: the menu, and the pages inside an area (the team's admin).
+  const searchPages = useMemo<SearchPage[]>(() => {
+    if (!portal || !session) return [];
+    const ar = language === "ar";
+    const menu = navigationFor(space, portal, session.role, session.homePath, mode, managesCompany(session));
+    const inside = (SECTION_AREAS[space] ?? []).flatMap((area) => area.sections.flatMap((section) => section.items)).filter((item) => !item.allowed || item.allowed.includes(portal));
+    return [...menu, ...inside]
+      .filter((item, index, all) => all.findIndex((other) => other.href === item.href) === index)
+      .map((item) => ({ href: item.href, label: ar ? item.labelAr : item.label, other: ar ? item.label : item.labelAr, icon: item.icon }));
+  }, [portal, session, space, language, mode]);
+  const waiting = useNeedsYouCount();
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const closeMenu = useCallback(() => setMobileOpen(false), []);
+  const menuPanel = useDialog<HTMLElement>(mobileOpen, closeMenu);
+  // A window made wide while the phone menu is open shows the menu at the side instead.
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const change = () => { if (wide.matches) setMobileOpen(false); };
+    wide.addEventListener("change", change);
+    return () => wide.removeEventListener("change", change);
+  }, []);
   // The company's own administration is not another role: its owner already has those pages (Team, Activity) in
   // the company's menu. So it is offered only to someone who is in it now, as the way back.
   const perspectives = useMemo(() => (session?.perspectives ?? []).filter((item) => item.portal !== "workspace-admin" || item.id === session?.activePerspectiveId
@@ -174,9 +182,6 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const rtl = language === "ar";
   const closeAsk = useCallback(() => setAskOpen(false), []);
   const isPlatformOwner = portal === "admin";
-  const isReferenceIdentity =
-    import.meta.env.VITE_REFERENCE_AUTH === "true" ||
-    session?.email.endsWith(".demo");
   const mainNav = nav.filter((item) => !item.more);
   const moreNav = nav.filter((item) => item.more);
   const moreActive = moreNav.some((item) => activePath(location, item));
@@ -194,16 +199,13 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const needsYouPath =
     space === "government" ? "/approvals-queue" : space === "team" ? "/admin-overview" : session?.homePath ?? "/";
 
+  // The frame stays from page to page, so what was open over the last page closes here.
+  useEffect(() => { setMobileOpen(false); setProfileOpen(false); setPerspectiveOpen(false); setAskOpen(false); }, [location]);
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setAskOpen(true);
-      }
-      if (event.key === "Escape") {
-        setMobileOpen(false);
-        setProfileOpen(false);
-        setPerspectiveOpen(false);
       }
     };
     window.addEventListener("keydown", handler);
@@ -238,7 +240,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
       box?.focus({ preventScroll: true });
       return;
     }
-    window.dispatchEvent(new Event("orkiva-open-chat"));
+    window.dispatchEvent(new CustomEvent("orkiva-open-chat", { detail: searchButton.current ?? undefined }));
   };
   const signOut = () => {
     void logout().then((leaving) => { if (!leaving) window.location.replace(pathIn(language, "/sign-in")); });
@@ -268,8 +270,13 @@ export function PortalShell({ children }: { children: ReactNode }) {
   if (!session || !portal) return null;
   return (
     <div className="orkiva-portal min-h-[100dvh] bg-background text-foreground">
+      <SkipLink />
       <aside
-        className={`fixed inset-y-0 z-50 flex w-[236px] max-w-[85vw] flex-col bg-sidebar px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] transition-[transform,visibility] lg:visible lg:translate-x-0 ${mobileOpen ? "visible" : "invisible"} ${rtl ? "right-0 border-l border-sidebar-border": "left-0 border-r border-sidebar-border"} ${mobileOpen ? "translate-x-0": rtl ? "translate-x-full": "-translate-x-full"}`}
+        id="app-menu"
+        ref={menuPanel}
+        tabIndex={-1}
+        {...(mobileOpen ? { role: "dialog", "aria-modal": true, "aria-label": t("Menu") } : {})}
+        className={`fixed inset-y-0 z-50 flex w-[236px] outline-none max-w-[85vw] flex-col bg-sidebar px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] transition-[transform,visibility] lg:visible lg:translate-x-0 ${mobileOpen ? "visible" : "invisible"} ${rtl ? "right-0 border-l border-sidebar-border": "left-0 border-r border-sidebar-border"} ${mobileOpen ? "translate-x-0": rtl ? "translate-x-full": "-translate-x-full"}`}
       >
         <div className="flex items-center justify-between px-2">
           <Logo href={session.homePath} />
@@ -278,7 +285,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             className="grid h-11 w-11 place-items-center rounded-lg text-sidebar-foreground/72 lg:hidden"
             aria-label={t("Close navigation drawer")}
           >
-            <X size={17} />
+            <X size={17} aria-hidden />
           </button>
         </div>
         <div className="mx-2 mt-5 flex items-center justify-between gap-2 px-1 lg:mt-4" data-testid="workspace-label">
@@ -297,7 +304,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
               className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-sidebar-border px-2.5 text-[13px] font-semibold text-sidebar-foreground/70 hover:text-sidebar-foreground"
               data-testid="button-active-perspective"
             >
-              <ArrowLeftRight size={13} /> {rtl ? "تبديل" : "Switch"}
+              <ArrowLeftRight size={13} aria-hidden /> {t("Switch")}<span className="sr-only"> {t("role")}</span>
             </button>
           )}
         </div>
@@ -317,8 +324,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 className="mt-3 flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium text-sidebar-foreground/72 hover:text-sidebar-foreground lg:mt-2 lg:min-h-[36px] lg:py-1.5"
                 data-testid="button-nav-more"
               >
-                <ChevronRight size={15} className={`transition ${showMore ? "rotate-90": rtl ? "rotate-180": ""}`} />
-                <span>{rtl ? "المزيد" : "More"}</span>
+                <ChevronRight size={15} aria-hidden className={`transition ${showMore ? "rotate-90": rtl ? "rotate-180": ""}`} />
+                <span>{t("More")}</span>
               </button>
               {showMore && moreNav.map((item) => (
                 <NavLink key={item.href} item={item} active={activePath(location, item)} onPick={() => setMobileOpen(false)} small />
@@ -331,25 +338,24 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => { setMobileOpen(false); openChat(); }}
-              className="mx-2 mb-2 flex min-h-[44px] w-[calc(100%-1rem)] items-center gap-3 rounded-lg bg-sidebar-accent/70 px-3 text-[14px] font-semibold text-sidebar-foreground lg:hidden"
+              className="mb-2 flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-[14px] font-medium text-sidebar-foreground/72 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground lg:min-h-[36px]"
               data-testid="button-drawer-chat"
             >
-              <MessageCircle size={16} strokeWidth={1.8} />
-              {t("Ask ORKIVA")}
+              <MessageCircle size={16} strokeWidth={1.6} className="opacity-80" aria-hidden />
+              {t("Help chat")}
             </button>
           )}
           <div className="mx-2 mb-1 grid grid-cols-2 gap-2 lg:hidden">
             <button
               onClick={toggleTheme}
               className="min-h-[44px] rounded-lg border border-sidebar-border px-2 py-2 text-[13px] font-semibold text-sidebar-foreground/72"
-              aria-label={t("Toggle theme in navigation")}
             >
-              {dark ? t("Light") : t("Dark")}
+              {dark ? t("Light mode") : t("Dark mode")}
             </button>
             <button
               onClick={toggleLanguage}
               className="min-h-[44px] rounded-lg border border-sidebar-border px-2 py-2 text-[13px] font-semibold text-sidebar-foreground/72"
-              aria-label={t("Toggle interface language")}
+              lang={rtl ? "en" : "ar"}
             >
               {rtl ? "English" : "العربية"}
             </button>
@@ -359,10 +365,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => { setMobileOpen(false); setProfileOpen(true); }}
               className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1 text-start hover:bg-sidebar-accent"
-              aria-label={t("Open profile and access details")}
+              aria-haspopup="dialog"
               data-testid="button-profile-menu"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[12px] font-semibold text-sidebar-foreground lg:h-8 lg:w-8">
+              <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[12px] font-semibold text-sidebar-foreground lg:h-8 lg:w-8">
                 {identity.initials}
               </span>
               <span className="min-w-0 flex-1">
@@ -372,8 +378,9 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 <span className="block break-words text-[13px] leading-5 text-sidebar-foreground/72 lg:text-[12px] lg:leading-4">
                   {roleName(session.role, rtl)}
                 </span>
+                <span className="sr-only">{t("Profile and access")}</span>
               </span>
-              <ChevronRight size={13} className="text-sidebar-foreground/55 rtl:rotate-180 lg:hidden" />
+              <ChevronRight size={13} aria-hidden className="text-sidebar-foreground/55 rtl:rotate-180 lg:hidden" />
             </button>
             <button
               onClick={signOut}
@@ -381,17 +388,13 @@ export function PortalShell({ children }: { children: ReactNode }) {
               aria-label={t("Sign out")}
               data-testid="button-sign-out"
             >
-              <LogOut size={15} />
+              <LogOut size={15} className="rtl:rotate-180" aria-hidden />
             </button>
           </div>
         </div>
       </aside>
       {mobileOpen && (
-        <button
-          aria-label={t("Close navigation")}
-          onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-40 bg-black/25 lg:hidden"
-        />
+        <div data-backdrop onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-black/25 lg:hidden" />
       )}
       <div
         className={`min-h-screen ${rtl ? "lg:pr-[236px]": "lg:pl-[236px]"}`}
@@ -400,22 +403,24 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <button
             onClick={() => setMobileOpen(true)}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted lg:hidden"
-            aria-label={t("Open navigation")}
+            aria-label={t("Menu")}
+            aria-expanded={mobileOpen}
+            aria-controls="app-menu"
           >
-            <Menu size={17} />
+            <Menu size={17} aria-hidden />
           </button>
           <button
+            ref={searchButton}
+            type="button"
             onClick={() => setAskOpen(true)}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
             data-testid="button-ask-orkiva"
             className="me-auto flex w-full max-w-[380px] items-center gap-2 rounded-full border border-border bg-transparent min-h-[44px] min-w-0 px-4 py-2 text-start text-[14px] text-muted-foreground hover:bg-muted/60"
           >
-            <Search size={13} />
-            <span className="flex-1 truncate">
-              {rtl
-                ? "ماذا تريد أن تفعل؟"
-                : "What do you want to do?"}
-            </span>
-            <kbd className="hidden rounded border border-border px-1.5 py-0.5 text-[12px] lg:inline">
+            <Search size={14} aria-hidden />
+            <span className="flex-1 truncate">{t("Search or ask")}</span>
+            <kbd aria-hidden className="hidden rounded border border-border px-1.5 py-0.5 text-[12px] lg:inline">
               {/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K"}
             </kbd>
           </button>
@@ -427,41 +432,31 @@ export function PortalShell({ children }: { children: ReactNode }) {
               window.sessionStorage.setItem("orkiva-show-needs-you", "1");
               if (location === needsYouPath) { event.preventDefault(); window.dispatchEvent(new Event("orkiva-show-needs-you")); }
             }}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
-            aria-label={rtl ? "ما ينتظرك" : "What needs you"}
-            title={rtl ? "ما ينتظرك" : "What needs you"}
+            className="relative grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label={waiting ? tf("What needs you: {n}", { n: waiting }) : t("What needs you")}
+            title={t("What needs you")}
             data-testid="link-needs-you"
           >
-            <Bell size={15} />
+            <Bell size={16} aria-hidden />
+            {Boolean(waiting) && <span aria-hidden className="absolute end-1 top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold leading-none tabular-nums text-primary-foreground" data-testid="needs-you-count">{waiting! > 99 ? "99+" : waiting}</span>}
           </Link>
-          {space !== "team" && (
-            <button
-              type="button"
-              onClick={openChat}
-              className="hidden min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-3 text-[14px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:inline-flex"
-              data-testid="button-header-chat"
-            >
-              <MessageCircle size={15} />
-              <span className="hidden xl:inline">{t("Ask ORKIVA")}</span>
-              <span className="sr-only xl:hidden">{t("Ask ORKIVA")}</span>
-            </button>
-          )}
           <button
             onClick={toggleLanguage}
             className="hidden min-h-[44px] rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:block"
-            aria-label={t("Toggle interface language")}
+            lang={rtl ? "en" : "ar"}
+            data-testid="button-app-language"
           >
-            {rtl ? "EN" : "AR"}
+            {rtl ? "English" : "العربية"}
           </button>
           <button
             onClick={toggleTheme}
             className="hidden h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground sm:grid"
-            aria-label={t("Toggle theme")}
+            aria-label={dark ? t("Switch to light mode") : t("Switch to dark mode")}
           >
-            {dark ? <Sun size={15} /> : <Moon size={15} />}
+            {dark ? <Sun size={15} aria-hidden /> : <Moon size={15} aria-hidden />}
           </button>
         </header>
-        <main className="grid-shell min-h-[calc(100dvh-56px)] px-5 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-10 md:pt-10 lg:pb-12">
+        <main id="app-main" tabIndex={-1} className="grid-shell outline-none min-h-[calc(100dvh-56px)] px-5 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-10 md:pt-10 lg:pb-12">
           <TermsUpdateBanner />
           <DemoRoleBar />
           {/* Keyed by language, so the page redraws in the new language when it's switched. */}
@@ -477,7 +472,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             aria-current={activePath(location, item) ? "page" : undefined}
             className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[12px] font-semibold ${activePath(location, item) ? "text-foreground": "text-muted-foreground"}`}
           >
-            <item.icon size={17} strokeWidth={1.6} />
+            <item.icon size={17} strokeWidth={1.6} aria-hidden />
             <span className="w-full truncate text-center">{item.short ?? item.label}</span>
           </Link>
         ))}
@@ -485,202 +480,77 @@ export function PortalShell({ children }: { children: ReactNode }) {
           type="button"
           onClick={() => setMobileOpen(true)}
           className={`flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[12px] font-semibold ${mobileMoreActive ? "text-foreground": "text-muted-foreground"}`}
-          aria-label={t("Open all role tools")}
+          aria-expanded={mobileOpen}
+          aria-controls="app-menu"
           data-testid="button-mobile-more"
         >
-          <Menu size={18} />
-          <span>{rtl ? "المزيد" : "More"}</span>
+          <Menu size={18} aria-hidden />
+          <span>{t("More")}</span>
         </button>
       </nav>
-      <AskOrkiva open={askOpen} onClose={closeAsk} space={space} rtl={rtl} />
+      <AskOrkiva open={askOpen} onClose={closeAsk} space={space} rtl={rtl} pages={searchPages} onChat={space === "team" ? undefined : openChat} />
       {/* The help chat, with a way to a person. The ORKIVA team answers tickets in its own inbox, so it has none. */}
       {session && space !== "team" && <SiteChat key={language} variant="app" />}
       {profileOpen && (
-        <div
-          className="fixed inset-0 z-[75] flex items-center justify-center bg-black/30 p-3 backdrop-blur-sm sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="profile-title"
-          onClick={(event) => { if (event.target === event.currentTarget) setProfileOpen(false); }}
-        >
-          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-xl overflow-y-auto rounded-2xl border border-border bg-popover p-5 text-popover-foreground shadow-xl md:p-7">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-muted text-base font-semibold text-foreground">
-                  {identity.initials}
-                </span>
-                <div className="min-w-0">
-                  <h2
-                    id="profile-title"
-                    className="break-words text-[20px] font-semibold leading-tight tracking-[-.02em]"
-                  >
-                    {identity.name}
-                  </h2>
-                </div>
-              </div>
-              <button
-                onClick={() => setProfileOpen(false)}
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground hover:text-foreground"
-                aria-label={t("Close profile")}
-              >
-                <X size={17} />
-              </button>
-            </div>
-            <p className="mt-2 text-[14px] text-muted-foreground [overflow-wrap:anywhere]">
-              <span dir="ltr">{session.email}</span>
-            </p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-border bg-muted/40 p-4">
-                <div className="text-[13px] text-muted-foreground">{t("Your role")}</div>
-                <div className="mt-1 text-[15px] font-semibold">{roleName(session.role, rtl)}</div>
-              </div>
-              <div className="rounded-xl border border-border bg-muted/40 p-4">
-                <div className="text-[13px] text-muted-foreground">{t("Company")}</div>
-                <div className="mt-1 break-words text-[15px] font-semibold">{session.organizationName}</div>
-                <div className="mt-0.5 text-[13px] text-muted-foreground">{spaceLabel}</div>
-              </div>
-            </div>
-            {profileLinks.length > 0 && (
-              <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                {profileLinks.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setProfileOpen(false)}
-                    className="flex min-h-[44px] items-center gap-3 rounded-xl border border-border bg-muted/40 px-3 py-2 text-[14px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
-                  >
-                    <item.icon size={16} className="text-accent" />
-                    {item.label}
+        <AppDialog testId="profile-dialog" onClose={() => setProfileOpen(false)} title={identity.name} line={<span dir="ltr" className="[overflow-wrap:anywhere]">{session.email}</span>}>
+          <dl className="mt-4 grid gap-4 rounded-xl bg-muted/50 p-4 text-[14px] sm:grid-cols-2">
+            <div><dt className="text-[13px] text-muted-foreground">{t("Your role")}</dt><dd className="mt-1 font-semibold">{roleName(session.role, rtl)}</dd></div>
+            <div className="min-w-0"><dt className="text-[13px] text-muted-foreground">{t("Company")}</dt><dd className="mt-1 break-words font-semibold">{session.organizationName}</dd><dd className="text-[13px] text-muted-foreground">{spaceLabel}</dd></div>
+          </dl>
+          {profileLinks.length > 0 && (
+            <ul className="mt-4 divide-y divide-border">
+              {profileLinks.map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} onClick={() => setProfileOpen(false)} className="flex min-h-[44px] items-center gap-3 rounded-lg px-2 py-2 text-[14px] font-medium hover:bg-muted">
+                    <item.icon size={16} className="text-muted-foreground" aria-hidden />
+                    <span className="flex-1">{item.label}</span>
+                    <ChevronRight size={14} className="text-muted-foreground rtl:rotate-180" aria-hidden />
                   </Link>
-                ))}
-              </div>
-            )}
-            <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[13px] leading-5 text-muted-foreground">
-                {isPlatformOwner
-                  ? t("Everything you do here is recorded under your own name.")
-                  : t("You see the pages and actions your role allows in this company.")}
-              </p>
-              <button
-                onClick={signOut}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-2.5 text-[14px] font-semibold text-destructive"
-                data-testid="button-profile-sign-out"
-              >
-                <LogOut size={14} className="rtl:rotate-180" />
-                {t("Sign out")}
-              </button>
-            </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+            <p className="min-w-0 flex-1 basis-[220px] text-[13px] leading-5 text-muted-foreground">
+              {isPlatformOwner ? t("Everything you do here is recorded under your own name.") : t("You see the pages and actions your role allows in this company.")}
+            </p>
+            <button type="button" onClick={signOut} className={quiet} data-testid="button-profile-sign-out">
+              <LogOut size={14} className="rtl:rotate-180" aria-hidden />
+              {t("Sign out")}
+            </button>
           </div>
-        </div>
+        </AppDialog>
       )}
       {perspectiveOpen && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/30 p-3 backdrop-blur-sm sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="perspective-title"
-          onClick={(event) => { if (event.target === event.currentTarget) setPerspectiveOpen(false); }}
-        >
-          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-popover p-5 text-popover-foreground shadow-xl md:p-6">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2
-                  id="perspective-title"
-                  className="mt-2 text-[22px] font-semibold tracking-[-.02em]"
+        <AppDialog testId="role-dialog" onClose={() => setPerspectiveOpen(false)} title={t("Switch role")} line={t("Each role has its own menu and pages. The switch is recorded.")}>
+          <div className="mt-4 space-y-2">
+            {perspectives.map((item) => {
+              const active = item.id === session.activePerspectiveId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => void activatePerspective(item.id)}
+                  disabled={Boolean(switchingPerspective)}
+                  aria-current={active || undefined}
+                  data-testid={`button-perspective-${item.id}`}
+                  className={`flex min-h-[56px] w-full items-center gap-3 rounded-xl border p-3 text-start transition ${active ? "border-foreground/30 bg-muted" : "border-border hover:bg-muted/60"}`}
                 >
-                  {t("Switch role")}
-                </h2>
-                <p className="mt-2 text-[14px] leading-5 text-muted-foreground">
-                  {t("Each role has its own menu and pages. The switch is recorded.")}
-                </p>
-              </div>
-              <button
-                onClick={() => setPerspectiveOpen(false)}
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground hover:text-foreground"
-                aria-label={t("Close perspective chooser")}
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="mt-5 space-y-2">
-              {perspectives.map((item) => {
-                const active = item.id === session.activePerspectiveId;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => void activatePerspective(item.id)}
-                    disabled={Boolean(switchingPerspective)}
-                    data-testid={`button-perspective-${item.id}`}
-                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-start transition ${active ? "border-foreground/30 bg-muted": "border-border bg-muted/40 hover:bg-muted"}`}
-                  >
-                    <span
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${active ? "bg-foreground text-background": "bg-muted text-foreground"}`}
-                    >
-                      {switchingPerspective === item.id ? (
-                        <Loader2 size={17} className="animate-spin" />
-                      ) : active ? (
-                        <Check size={17} />
-                      ) : (
-                        <ArrowLeftRight size={16} />
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-semibold">
-                        {t(item.label)}
-                      </span>
-                      <span className="mt-1 block truncate text-[13px] text-muted-foreground">
-                        {roleName(item.role, rtl)}
-                      </span>
-                    </span>
-                    {active && (
-                      <span className="rounded-full bg-muted px-2 py-1 text-[13px] text-muted-foreground">
-                        {t("Active")}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            {perspectiveError && (
-              <div className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[13px] text-destructive">
-                {perspectiveError}
-              </div>
-            )}
-            <div className="mt-5 flex items-start gap-2 border-t border-border pt-4 text-[13px] leading-4 text-muted-foreground">
-              <ShieldCheck
-                size={13}
-                className="mt-0.5 shrink-0 text-muted-foreground"
-              />
-              {t("A company admin gives each person their roles.")}
-            </div>
+                  <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${active ? "bg-foreground text-background" : "bg-muted text-foreground"}`}>
+                    {switchingPerspective === item.id ? <Loader2 size={16} className="animate-spin" /> : active ? <Check size={16} /> : <BriefcaseBusiness size={16} />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-[15px] font-semibold">{roleName(item.role, rtl)}</span>
+                    <span className="mt-0.5 block break-words text-[13px] text-muted-foreground">{item.organizationName}</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </div>
+          {perspectiveError && <div role="alert" className="mt-4 rounded-lg bg-destructive/10 p-3 text-[14px] text-destructive">{perspectiveError}</div>}
+        </AppDialog>
       )}
-    </div>
-  );
-}
-
-export function AccessDenied({ portal }: { portal: PortalId }) {
-  const { session } = useWorkspace();
-  return (
-    <div className="mx-auto flex min-h-[65vh] max-w-xl items-center justify-center">
-      <div className="w-full rounded-2xl border border-border bg-card p-8 text-center shadow-sm">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
-          <ShieldCheck size={22} />
-        </span>
-        <h1 className="mt-2 text-[24px] font-semibold tracking-[-.02em]">
-          {t("This portal is not assigned to you")}
-        </h1>
-        <p className="mt-3 text-[13px] leading-5 text-muted-foreground">
-          {tf("Your signed session grants the {current} perspective. The requested {portal} workspace remains isolated.", { current: session?.portal ?? "", portal })}
-        </p>
-        <Link
-          href={session?.homePath ?? "/sign-in"}
-          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[12px] font-semibold text-primary-foreground"
-        >
-          {t("Return to your workspace")} <ChevronRight size={13} className="rtl:rotate-180" />
-        </Link>
-      </div>
+      <SessionEnd />
     </div>
   );
 }

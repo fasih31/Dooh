@@ -38,7 +38,6 @@ import { SITE_COUNTRY } from "@/lib/site-country";
 
 /** The government page a country site points to first. */
 const GOV_PAGE = SITE_COUNTRY === "SA" ? "/government/saudi" : "/government/uae";
-import { SiteClosing, SitePageContent } from "@/pages/site-pages";
 
 export type PublicPage =
   | "home"
@@ -420,15 +419,6 @@ function SiteHeader({
   );
 }
 
-export function PublicSite({ page = "home" }: { page?: PublicPage }) {
-  return (
-    <PublicFrame page={page}>
-      <SitePageContent page={page} />
-      {!["contact", "privacy", "disclosure", "terms", "cookies"].includes(page) && <SiteClosing government={page.startsWith("government")} />}
-    </PublicFrame>
-  );
-}
-
 export function PublicFrame({
   page,
   light = false,
@@ -571,9 +561,8 @@ function SiteFooter({ light }: { light: boolean }) {
             <div key={title}>
               <strong>{t(title)}</strong>
               {links.map(([label, href]) => (
-                <Link key={href} href={lh(href)}>
-                  {t(label)}
-                </Link>
+                // "Create account" goes while accounts are closed: the demo and the contact page are listed already.
+                <JoinLink key={href} to={href!} closed="hide">{t(label)}</JoinLink>
               ))}
             </div>
           ))}

@@ -1,6 +1,9 @@
-import { JoinLink } from "@/components/join-link";
+// First, so the website's styles load before the screen list's own and never override them.
+import { PublicFrame } from "@/pages/premium-public";
+import "@/site-home.css";
+import { JoinLink, useStartBooking } from "@/components/join-link";
 import { lh, t, tf } from "@/lib/site-lang";
-import { heroPhoto } from "@/lib/photo";
+import { Photo } from "@/components/photo";
 import { placeList, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { NoResults, ScreenFilters, useScreenFilters } from "@/components/screen-filters";
@@ -9,6 +12,7 @@ import { ScreenSheet, SheetSection, type SheetChip, type SheetFact } from "@/com
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from "@/lib/screen-filters";
 import { publicFreeDays, useBusyOnDates } from "@/lib/screen-filter-dates";
 import { useQuery } from "@tanstack/react-query";
+import { Queries } from "@/lib/query-client";
 import {
   ArrowRight,
   CalendarClock,
@@ -21,11 +25,10 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { ScreenScene } from "@/components/motion";
 import { ScreenMediaView } from "@/components/screen-media";
-import { PublicFrame } from "@/pages/premium-public";
-import { SiteClosing } from "@/pages/site-pages";
+import { SiteClosing } from "@/pages/site-closing";
 import { apiUrl } from "@/lib/api-url";
 import { track } from "@/lib/analytics";
 import { inSiteCountry } from "@/lib/site-country";
@@ -113,13 +116,8 @@ function siteItem(site: PublicMarketplaceSite, rank: number): FilterItem {
   };
 }
 
-/** Remember the screen they liked, so booking opens with it picked after they sign up or sign in. */
-function rememberScreen(id: string) {
-  try { localStorage.setItem("orkiva.screen", id); } catch { /* private mode */ }
-}
-
 /** A screen's details for someone not signed in: picture, where, key facts, when it's free. Prices show after sign-in. */
-function PublicDetails({ site, freeOnDates }: { site: PublicMarketplaceSite; freeOnDates: boolean }) {
+function PublicDetails({ site, freeOnDates, joinOpen }: { site: PublicMarketplaceSite; freeOnDates: boolean; joinOpen: boolean }) {
   const slots = slotsOf(site);
   const full = isFull(site) && !freeOnDates;
   const printed = site.format === "printed";
@@ -145,7 +143,7 @@ function PublicDetails({ site, freeOnDates }: { site: PublicMarketplaceSite; fre
       chips={chips} facts={facts} notice={site.sample ? t("This is a sample that shows how booking works. It isn't a real screen.") : undefined}
       price={
         <SheetSection title={t("Price")} tone="price" testId="public-sheet-price">
-          <p className="ssh-note">{t("Prices show once you're signed in.")} {t("Creating an account is free.")}</p>
+          <p className="ssh-note">{t("Prices show once you're signed in.")}{joinOpen && <> {t("Creating an account is free.")}</>}</p>
           <Link className="ssh-link" href={lh("/sign-in?returnTo=/send-ad")}>{t("I have an account")} <ArrowRight size={14} className="pm-arrow" aria-hidden /></Link>
         </SheetSection>}
       sections={[
@@ -161,6 +159,10 @@ function PublicDetails({ site, freeOnDates }: { site: PublicMarketplaceSite; fre
 }
 
 export function PublicMarketplace() {
+  return <Queries><Marketplace /></Queries>;
+}
+
+function Marketplace() {
   const marketplace = useQuery({
     queryKey: ["public-marketplace"],
     queryFn: getPublicMarketplace,
@@ -211,8 +213,11 @@ export function PublicMarketplace() {
     const box = row.getBoundingClientRect();
     if (box.top < stick + 8 || box.bottom > window.innerHeight - 8) window.scrollTo({ top: window.scrollY + box.top - stick - 16, behavior: "smooth" });
   };
-  const [, navigate] = useLocation();
-  const book = (site: PublicMarketplaceSite) => { rememberScreen(site.id); navigate(lh("/create-account")); };
+  // The screen goes along: into booking after they sign up, or into the message while accounts are closed.
+  const booking = useStartBooking();
+  const book = (site: PublicMarketplaceSite) => booking.start({ screen: { id: site.id, name: placeName(site.name, site.nameAr) } });
+  const bookWords = (site: PublicMarketplaceSite, whole = false) => t(
+    booking.leadsTo === "demo" ? "Try in the demo" : booking.leadsTo === "contact" ? "Ask to book" : whole ? (site.sample ? "Try booking" : "Book this screen") : site.sample ? "Try it" : "Book");
 
   const list = (
     <div ref={listRef} className="pm-results-list">
@@ -250,7 +255,7 @@ export function PublicMarketplace() {
                     : site.format === "printed" ? <small><CalendarClock size={13} aria-hidden className="inline" /> {tf("At least {days}", { days: countText(site.minDays ?? 7, "day") })}</small>
                     : slots ? <small className="sfc-slots"><CalendarClock size={13} aria-hidden className="inline" /> <b>{tf("{free} of {total} ad slots free", { free: slots.free, total: slots.total })}</b></small> : undefined}
                   actions={<>
-                                        <button type="button" className="sfc-book" onClick={() => book(site)} disabled={full} data-testid={`book-${site.id}`}>{t(full ? "Fully booked" : site.sample ? "Try it" : "Book")}{!full && <ArrowRight size={14} aria-hidden className="pm-arrow" />}</button>
+                    <button type="button" className="sfc-book" onClick={() => book(site)} disabled={full} data-testid={`book-${site.id}`}>{full ? t("Fully booked") : bookWords(site)}{!full && <ArrowRight size={14} aria-hidden className="pm-arrow" />}</button>
                   </>} />
               </li>
             );
@@ -274,7 +279,7 @@ export function PublicMarketplace() {
             place={whereIs(selected)} facts={[t(selected.nextWindow)]}
             actions={<>
               <button type="button" className="sfc-pin" onClick={() => setSelectedId("")} aria-label={t("Close")} data-testid="button-close-map-screen"><X size={17} aria-hidden /></button>
-              <button type="button" className="sfc-book" onClick={() => book(selected)} disabled={isFull(selected)}>{t(isFull(selected) ? "Fully booked" : selected.sample ? "Try it" : "Book")}</button>
+              <button type="button" className="sfc-book" onClick={() => book(selected)} disabled={isFull(selected)}>{isFull(selected) ? t("Fully booked") : bookWords(selected)}</button>
             </>} />
         </div>
       )}
@@ -284,7 +289,7 @@ export function PublicMarketplace() {
   return (
     <PublicFrame page="marketplace">
       <section className="hm-hero is-short" aria-labelledby="marketplace-title">
-        <img className="hm-hero-bg" {...heroPhoto("/images/hfd-all-advertiser-v1.jpg")} alt="" fetchPriority="high" />
+        <Photo className="hm-hero-bg" src="/images/hfd-all-advertiser-v1.jpg" alt="" fetchPriority="high" />
         <div className="hm-hero-shade" aria-hidden />
         <div className="hm-hero-scan" aria-hidden />
         <div className="sx-wrap hm-short">
@@ -327,10 +332,10 @@ export function PublicMarketplace() {
         foot={detail ? <div className="ssh-foot">
           {detail.latitude !== undefined && <button type="button" className="sf-quiet is-icon" onClick={() => { setDetailId(""); setSelectedId(detail.id); if (!split) setMode("map"); }} aria-label={tf("Show {name} on the map", { name: placeName(detail.name, detail.nameAr) })} data-testid="button-detail-map"><Map size={18} aria-hidden /></button>}
           <button type="button" className="sf-primary" onClick={() => book(detail)} disabled={isFull(detail) && !datesChecked} data-testid={`detail-book-${detail.id}`}>
-            {t(isFull(detail) && !datesChecked ? "Fully booked" : detail.sample ? "Try booking" : "Book this screen")}{!(isFull(detail) && !datesChecked) && <ArrowRight size={16} className="pm-arrow" aria-hidden />}
+            {isFull(detail) && !datesChecked ? t("Fully booked") : bookWords(detail, true)}{!(isFull(detail) && !datesChecked) && <ArrowRight size={16} className="pm-arrow" aria-hidden />}
           </button>
         </div> : undefined}>
-        {detail && <PublicDetails site={detail} freeOnDates={datesChecked} />}
+        {detail && <PublicDetails site={detail} freeOnDates={datesChecked} joinOpen={!booking.closed} />}
       </DetailDialog>
 
       <SiteClosing />

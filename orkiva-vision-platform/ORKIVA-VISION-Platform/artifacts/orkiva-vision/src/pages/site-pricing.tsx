@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { closedTarget, JoinLink } from "@/components/join-link";
+import { FieldError, useFormErrors } from "@/components/form-errors";
+import { useJoinOpen } from "@/lib/signup-open";
 import { useCountries } from "@/lib/countries";
 import { useAppArabic } from "@/lib/use-app-arabic";
 import { ArrowRight, Check, CircleCheck } from "lucide-react";
-import { Link } from "wouter";
-import { lh, siteLang, t } from "@/lib/site-lang";
+import { siteLang, t } from "@/lib/site-lang";
 import { apiUrl } from "@/lib/api-url";
 import { track } from "@/lib/analytics";
 import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
@@ -51,6 +53,7 @@ function usePricing(): { pricing: PublicPricing | null; builtIn: boolean } {
 
 export function PricingPage() {
   const { pricing } = usePricing();
+  const { open } = useJoinOpen();
   const lang = siteLang();
   if (!pricing) return (
     <>
@@ -67,6 +70,16 @@ export function PricingPage() {
   const rates = pricing.rates;
   const say = (text: Bilingual) => shownText(text, rates, lang);
   const accent = say(pricing.hero.accent);
+  // While accounts are closed each card's button leads somewhere else, and no two cards side by side to the same place.
+  const taken = new Set(pricing.cards.map((card) => card.buttonLink).filter((href) => !href.startsWith("/create-account")));
+  const closedFor = new Map<string, "demo" | "contact" | "hide">();
+  for (const card of open ? [] : pricing.cards) {
+    if (!card.buttonLink.startsWith("/create-account")) continue;
+    const wanted = card.buttonLink.includes("as=publisher") ? (["contact", "demo"] as const) : (["demo", "contact"] as const);
+    const choice = wanted.find((way) => !taken.has(closedTarget(way)!.href)) ?? "hide";
+    if (choice !== "hide") taken.add(closedTarget(choice)!.href);
+    closedFor.set(card.id, choice);
+  }
   const lead = say(pricing.hero.lead);
   return (
     <>
@@ -95,9 +108,9 @@ export function PricingPage() {
                     ))}
                   </ul>
                   {button && isInternalPath(plan.buttonLink) && (
-                    <Link className={plan.featured ? "pg-button sx-btn" : "sx-btn-quiet"} href={lh(plan.buttonLink)}>
+                    <JoinLink className={plan.featured ? "pg-button sx-btn" : "sx-btn-quiet"} to={plan.buttonLink} closed={closedFor.get(plan.id)}>
                       {button} <ArrowRight size={15} />
-                    </Link>
+                    </JoinLink>
                   )}
                 </article>
               );
@@ -138,10 +151,12 @@ function CustomDeal() {
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const fields = useFormErrors();
   useEffect(() => { primeHumanCheck("contact"); }, []);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formElement = event.currentTarget;
+    if (!fields.check(formElement)) return;
     setPending(true);
     setError("");
     setSent(false);
@@ -171,10 +186,10 @@ function CustomDeal() {
           <h2>{t("Need a custom deal?")}</h2>
           <p>{t("Big budget, many screens or a government project? Tell us and we'll reply with a quote.")}</p>
         </header>
-        <form className="sx-form" onSubmit={submit} data-testid="custom-deal-form">
-          <label><span>{t("Name")}</span><input required name="name" autoComplete="name" minLength={2} maxLength={120} placeholder={t("Your name")} /></label>
-          <label><span>{t("Work email")}</span><input required name="email" type="email" autoComplete="email" maxLength={254} placeholder={t("you@company.com")} /></label>
-          <label><span>{t("Company")}</span><input required name="company" autoComplete="organization" minLength={2} maxLength={180} placeholder={t("Company name")} /></label>
+        <form className="sx-form" noValidate onInput={fields.onInput} onSubmit={submit} data-testid="custom-deal-form">
+          <label><span>{t("Name")}</span><input required {...fields.field("name")} autoComplete="name" minLength={2} maxLength={120} placeholder={t("Your name")} /><FieldError form={fields} name="name" className="sx-field-error" /></label>
+          <label><span>{t("Work email")}</span><input required {...fields.field("email")} type="email" autoComplete="email" maxLength={254} placeholder={t("you@company.com")} /><FieldError form={fields} name="email" className="sx-field-error" /></label>
+          <label><span>{t("Company")}</span><input required {...fields.field("company")} autoComplete="organization" minLength={2} maxLength={180} placeholder={t("Company name")} /><FieldError form={fields} name="company" className="sx-field-error" /></label>
           <label><span>{t("Phone (optional)")}</span><input name="phone" type="tel" autoComplete="tel" maxLength={30} dir="ltr" /></label>
           <label>
             <span>{t("I am a")}</span>

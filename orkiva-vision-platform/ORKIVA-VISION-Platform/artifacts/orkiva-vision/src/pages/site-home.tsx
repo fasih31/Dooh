@@ -1,6 +1,7 @@
-import { JoinLink } from "@/components/join-link";
+import { JoinLink, useStartBooking } from "@/components/join-link";
+import { useJoinOpen } from "@/lib/signup-open";
 import { lh, siteLang, t } from "@/lib/site-lang";
-import { heroPhoto } from "@/lib/photo";
+import { Photo } from "@/components/photo";
 import { demoAvailable } from "@/lib/demo-link";
 import { placeList, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
@@ -25,11 +26,12 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { apiUrl } from "@/lib/api-url";
 import { CITIES, cityOf } from "@/lib/cities";
 import { inSiteCountry, SITE_COUNTRY, siteCountryName, siteCurrency } from "@/lib/site-country";
-import { CountUp, MotionToggle, ScreenScene, useTypedPlaceholder } from "@/components/motion";
+import { MotionToggle, ScreenScene, useTypedPlaceholder } from "@/components/motion";
+import { onTabKeys } from "@/lib/tab-keys";
 import { countedScreens, countText, countWord } from "@/lib/site-count";
 import { ControlRoom, HeroCards, NetworkMap, ProductShowcase } from "./site-showcase";
 
@@ -69,18 +71,31 @@ export type HomeSite = {
   sample?: boolean;
 };
 
-function usePublicSites() {
-  const [sites, setSites] = useState<HomeSite[]>([]);
+/** The screens on offer, kept while the visitor moves between pages, so coming back to the home page shows them at once. */
+let lastSites: HomeSite[] | null = null;
+/** How long the page keeps the numbers' places empty before it shows its words without them. The server may be waking up. */
+const WAIT_MS = 4_000;
+
+/** `known` is false until the server has answered, so a number's place is held instead of showing words that then change. */
+function usePublicSites(): { sites: HomeSite[]; known: boolean } {
+  const [sites, setSites] = useState<HomeSite[]>(lastSites ?? []);
+  const [known, setKnown] = useState(lastSites !== null);
   useEffect(() => {
     const controller = new AbortController();
+    const timer = window.setTimeout(() => setKnown(true), WAIT_MS);
     fetch(apiUrl("/api/public/marketplace"), { headers: { accept: "application/json" }, signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => { if (Array.isArray(data?.sites)) rememberPlacesIn(data.sites); return data; })
-      .then((data) => setSites(Array.isArray(data?.sites) ? (data.sites as HomeSite[]).filter((s) => inSiteCountry(s.country)) : []))
-      .catch(() => undefined);
-    return () => controller.abort();
+      .then((data) => {
+        if (!Array.isArray(data?.sites)) return;
+        lastSites = (data.sites as HomeSite[]).filter((s) => inSiteCountry(s.country));
+        setSites(lastSites);
+      })
+      .catch(() => undefined)
+      .finally(() => { if (!controller.signal.aborted) setKnown(true); });
+    return () => { controller.abort(); window.clearTimeout(timer); };
   }, []);
-  return sites;
+  return { sites, known };
 }
 
 
@@ -111,26 +126,23 @@ const IDEAS_LONG = SITE_COUNTRY === "SA"
 
 /* ---------- hero ---------- */
 
-function Hero({ sites }: { sites: HomeSite[] }) {
+function Hero({ sites, known }: { sites: HomeSite[]; known: boolean }) {
   const { counted, samplesOnly } = countedScreens(sites);
-  const [, navigate] = useLocation();
+  const booking = useStartBooking();
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
   const ideasLong = useMemo(() => IDEAS_LONG.map((idea) => t(idea)), []);
   const typed = useTypedPlaceholder(ideasLong, !text && !focused, t("What are you advertising, who for, and your budget?"));
-  // Keep their words for after sign-up: the brand home opens with them in the box.
-  const go = (words: string) => {
-    try { if (words.trim()) localStorage.setItem("orkiva.ask", words.trim().slice(0, 2000)); } catch { /* private mode */ }
-    navigate(lh("/create-account"));
-  };
+  // Their words go along: to the booking page after sign-up, or to the demo's while accounts are closed.
+  const go = (words: string) => { if (words.trim()) booking.start({ words }); };
   return (
     <section className="hm-hero" aria-labelledby="home-heading">
-      <img className="hm-hero-bg" src={IMG.city} alt="" fetchPriority="high" />
+      <Photo className="hm-hero-bg" src={IMG.city} alt="" fetchPriority="high" />
       <div className="hm-hero-shade" aria-hidden />
       <div className="hm-hero-scan" aria-hidden />
       <div className="sx-wrap hm-hero-grid">
         <div className="hm-hero-copy">
-          <span className="hm-pill">
+          <span className={`hm-pill ${known ? "" : "is-waiting"}`}>
             <i className="hm-live" aria-hidden />
             {sites.length ? countText(counted.length, samplesOnly ? "sampleScreen" : "screenOpenForBooking") : t(`Screens across ${siteCountryName}`)}
           </span>
@@ -168,16 +180,18 @@ function Hero({ sites }: { sites: HomeSite[] }) {
 
 /* ---------- numbers under the hero ---------- */
 
-function Stats({ sites }: { sites: HomeSite[] }) {
+const Count = ({ value, testId }: { value: number; testId: string }) => <span className="tabular-nums" data-testid={testId} data-value={value}>{value.toLocaleString("en-GB")}</span>;
+
+function Stats({ sites, known }: { sites: HomeSite[]; known: boolean }) {
   // Only places that resolve to a known city count. With screens in one city, the emergency line shows instead.
   // The numbers are the same list the hero pill, the city tabs and the network list count, shown as they are.
   const { counted, samplesOnly } = countedScreens(sites);
   const cities = new Set(counted.map((site) => cityOf(site)).filter(Boolean)).size;
   const cells: Array<[LucideIcon, ReactNode, string, string]> = sites.length
     ? [
-        [Building2, <CountUp value={counted.length} testId="home-stat-screens" />, countWord(counted.length, samplesOnly ? "sampleScreen" : "screenOpenNow"), "violet"],
+        [Building2, <Count value={counted.length} testId="home-stat-screens" />, countWord(counted.length, samplesOnly ? "sampleScreen" : "screenOpenNow"), "violet"],
         [Building2, "1 day", "shortest booking", "teal"],
-        cities > 1 ? [MapPin, <CountUp value={cities} testId="home-stat-cities" />, countWord(cities, "city"), "amber"] : [MapPin, "1 tap", "emergency message to connected screens", "amber"],
+        cities > 1 ? [MapPin, <Count value={cities} testId="home-stat-cities" />, countWord(cities, "city"), "amber"] : [MapPin, "1 tap", "emergency message to connected screens", "amber"],
         [Wallet, `${siteCurrency} 0`, "to pay if refused", "pink"],
       ]
     : [
@@ -190,7 +204,8 @@ function Stats({ sites }: { sites: HomeSite[] }) {
     <div className="sx-wrap">
       <div className="hm-stats" data-testid={sites.length ? "home-stats" : undefined}>
         {cells.map(([Icon, value, label, tone]) => (
-          <div key={label} className={`is-${tone}`}>
+          // The first and third say a number once it is known; until then their place is held.
+          <div key={tone} className={`is-${tone}${known || (tone !== "violet" && tone !== "amber") ? "" : " is-waiting"}`}>
             <span className="hm-stat-icon"><Icon size={18} /></span>
             <span><b>{typeof value === "string" ? t(value) : value}</b><small>{t(label)}</small></span>
           </div>
@@ -272,7 +287,7 @@ function ScreenCard({ site }: { site: HomeSite }) {
   );
 }
 
-function PopularScreens({ sites }: { sites: HomeSite[] }) {
+function PopularScreens({ sites, known }: { sites: HomeSite[]; known: boolean }) {
   const [tab, setTab] = useState("All");
   const shown = useMemo(
     () => sites
@@ -280,6 +295,8 @@ function PopularScreens({ sites }: { sites: HomeSite[] }) {
       .slice(0, 8),
     [sites, tab],
   );
+  // Room for one row while the screens are on their way, so the page below doesn't jump.
+  if (!known) return <section className="hm-section is-tint" aria-busy="true"><div className="sx-wrap" style={{ minHeight: 420 }} /></section>;
   if (!sites.length) return null;
   const { samplesOnly } = countedScreens(sites);
   return (
@@ -292,19 +309,19 @@ function PopularScreens({ sites }: { sites: HomeSite[] }) {
           </div>
           <Link className="hm-more" href={lh("/marketplace")} data-testid="home-see-screens">{t("See every screen")} <ArrowRight size={15} /></Link>
         </div>
-        <div className="hm-tabs-row" role="tablist" aria-label={t("City")}>
+        <div className="hm-tabs-row" role="tablist" aria-label={t("City")} onKeyDown={onTabKeys}>
           {TABS.map((name) => {
             const count = name === "All" ? sites.length : sites.filter((s) => cityOf(s) === name).length;
             // A city with no screens yet gets no tab, so every tab does something.
             if (!count) return null;
             return (
-              <button key={name} type="button" role="tab" aria-selected={tab === name} className={tab === name ? "is-active" : ""} onClick={() => setTab(name)}>
+              <button key={name} type="button" role="tab" id={`home-tab-${name.replace(/\W+/g, "-")}`} aria-selected={tab === name} aria-controls="home-screens" tabIndex={tab === name ? 0 : -1} className={tab === name ? "is-active" : ""} onClick={() => setTab(name)}>
                 {t(name)} <small>{count}</small>
               </button>
             );
           })}
         </div>
-        <div className="hm-cards" key={tab}>
+        <div className="hm-cards" key={tab} id="home-screens" role="tabpanel" aria-labelledby={`home-tab-${tab.replace(/\W+/g, "-")}`}>
           {shown.map((site) => <ScreenCard key={site.id} site={site} />)}
         </div>
       </div>
@@ -390,6 +407,7 @@ function HowItWorks() {
 /* ---------- the two sides ---------- */
 
 function Sides() {
+  const { open } = useJoinOpen();
   return (
     <section className="hm-section" aria-labelledby="sides-heading">
       <div className="sx-wrap">
@@ -402,7 +420,7 @@ function Sides() {
         <div className="hm-sides">
           <article className="hm-side">
             <figure>
-              <img src={IMG.brand} alt={t("People walking past a large advertising screen at night")} loading="lazy" decoding="async" />
+              <Photo src={IMG.brand} sizes="(max-width: 900px) 100vw, 50vw" alt={t("People walking past a large advertising screen at night")} loading="lazy" decoding="async" />
               <div className="hm-side-chip" aria-hidden>
                 <span className="hm-ok"><Check size={14} /></span>
                 <span><b>{t("Booked")}</b><small>{t("3 screens · 7 days")}</small></span>
@@ -415,12 +433,15 @@ function Sides() {
                 <li><Wallet size={15} /> {t("Pay only after approval")}</li>
                 <li><BarChart3 size={15} /> {t("Results for every screen")}</li>
               </ul>
-              <JoinLink className="pg-button sx-btn" to="/create-account">{t("Start advertising")} <ArrowRight size={15} /></JoinLink>
+              {/* The owners' card beside it leads to the contact page while accounts are closed, so this one never does. */}
+              {open || demoAvailable
+                ? <JoinLink className="pg-button sx-btn" to="/create-account">{t("Start advertising")} <ArrowRight size={15} /></JoinLink>
+                : <Link className="pg-button sx-btn" href={lh("/marketplace")}>{t("See the screens")} <ArrowRight size={15} /></Link>}
             </div>
           </article>
           <article className="hm-side">
             <figure>
-              <img src={IMG.owner} alt={t("Technicians setting up a digital screen at sunset")} loading="lazy" decoding="async" />
+              <Photo src={IMG.owner} sizes="(max-width: 900px) 100vw, 50vw" alt={t("Technicians setting up a digital screen at sunset")} loading="lazy" decoding="async" />
               <div className="hm-side-chip is-earn" aria-hidden>
                 <span className="hm-earn-head"><span className="hm-earn-tag">{t("Example")}</span><small>{t("Earned this month")}</small><b>{t(`${siteCurrency} 42,300`)}</b><em><TrendingUp size={12} /> 18%</em></span>
                 <span className="hm-earn-bars">{[40, 55, 48, 70, 62, 84, 92].map((h, i) => <i key={i} style={{ height: `${h}%` }} />)}</span>
@@ -450,7 +471,7 @@ function Government({ sites }: { sites: HomeSite[] }) {
     .map((s, i) => ({ lat: s.latitude!, lng: s.longitude!, state: i % 9 === 4 ? ("waiting" as const) : ("live" as const) }));
   return (
     <section className="hm-section hm-gov" aria-labelledby="gov-heading">
-      <img className="hm-gov-bg" {...heroPhoto(IMG.home)} alt="" loading="lazy" decoding="async" />
+      <Photo className="hm-gov-bg" src={IMG.home} alt="" loading="lazy" decoding="async" />
       <div className="hm-gov-shade" aria-hidden />
       <div className="sx-wrap hm-gov-grid">
         <div>
@@ -504,13 +525,13 @@ function Questions() {
 }
 
 export function HomePage() {
-  const sites = usePublicSites();
+  const { sites, known } = usePublicSites();
   return (
     <div className="hm-home">
-      <Hero sites={sites} />
-      <Stats sites={sites} />
+      <Hero sites={sites} known={known} />
+      <Stats sites={sites} known={known} />
       <Places sites={sites} />
-      <PopularScreens sites={sites} />
+      <PopularScreens sites={sites} known={known} />
       <Network sites={sites} />
       <HowItWorks />
       <Sides />

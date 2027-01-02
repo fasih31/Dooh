@@ -4,12 +4,8 @@
    =================================================================== */
 .pg-site ::placeholder { color: var(--sx-muted); opacity: 1; }
 /* Form fields: an outline you can see (3:1), and a solid ring when focused from the keyboard. */
-.pg-site .sx-form :is(input, select, textarea),
-.pg-site .pg-contact-form :is(input, select, textarea) { border-color: var(--sx-field); }
-.pg-site .sx-form :is(input, select, textarea):focus,
-.pg-site .pg-contact-form :is(input, select, textarea):focus { border-color: var(--sx-accent); box-shadow: 0 0 0 2px var(--sx-accent); outline: none; }
-.pg-site .sx-ask { border-color: var(--sx-field); }
-.pg-site .sx-ask:focus-within { border-color: var(--sx-accent); box-shadow: 0 0 0 2px var(--sx-accent); }
+.pg-site .sx-form :is(input, select, textarea) { border-color: var(--sx-field); }
+.pg-site .sx-form :is(input, select, textarea):focus { border-color: var(--sx-accent); box-shadow: 0 0 0 2px var(--sx-accent); outline: none; }
 /* Footer headings and notes: full strength in the muted colour, not faded. */
 .pg-site .pg-footer-links strong, .pg-site .pg-footer-links small { opacity: 1; color: var(--sx-muted); }
 .pg-site .pg-footer-links a, .pg-site .pg-footer-links span { opacity: 1; }

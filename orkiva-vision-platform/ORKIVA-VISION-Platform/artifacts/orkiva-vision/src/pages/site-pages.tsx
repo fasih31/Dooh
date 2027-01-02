@@ -1,6 +1,8 @@
-import { JoinLink } from "@/components/join-link";
+import { closedTarget, JoinLink } from "@/components/join-link";
+import { FieldError, useFormErrors } from "@/components/form-errors";
+import { useJoinOpen } from "@/lib/signup-open";
 import { lh, t, tf } from "@/lib/site-lang";
-import { heroPhoto } from "@/lib/photo";
+import { Photo } from "@/components/photo";
 import { useAppArabic } from "@/lib/use-app-arabic";
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import {
@@ -40,11 +42,12 @@ import { apiUrl } from "@/lib/api-url";
 import { track } from "@/lib/analytics";
 import { demoAvailable } from "@/lib/demo-link";
 import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
-import { AmbientBackground, MotionToggle } from "@/components/motion";
+import { MotionToggle } from "@/components/motion";
 import { AskForCompany, CompanyBlock, LegalValue, NotGovernment, useLegalDetails } from "@/components/legal-details";
-import { HomePage } from "./site-home";
 import { ControlRoom } from "./site-showcase";
-import { PricingPage } from "./site-pricing";
+
+// The demo page takes it from here.
+export { SiteClosing } from "./site-closing";
 
 /**
  * The public website, one design system:
@@ -54,14 +57,12 @@ import { PricingPage } from "./site-pricing";
  */
 
 export type SitePage =
-  | "home"
   | "product"
   | "advertisers"
   | "agencies"
   | "publishers"
   | "security"
   | "trust"
-  | "pricing"
   | "contact"
   | "privacy"
   | "disclosure"
@@ -102,9 +103,12 @@ function Hero({
   image: string;
   alt: string;
 }) {
+  const { open } = useJoinOpen();
+  // While accounts are closed the main button leads to the demo or the contact page: one button for it, not two.
+  const same = !open && cta[1].startsWith("/create-account") && second && second[1].split("?")[0] === closedTarget()!.href;
   return (
     <section className="sx-hero is-photo">
-      <img className="sx-hero-bg" {...heroPhoto(image)} alt={t(alt)} fetchPriority="high" />
+      <Photo className="sx-hero-bg" src={image} alt={t(alt)} fetchPriority="high" />
       <div className="sx-hero-shade" aria-hidden />
       <div className="hm-hero-scan" aria-hidden />
       <div className="sx-wrap sx-hero-grid">
@@ -118,7 +122,7 @@ function Hero({
             <JoinLink className="pg-button sx-btn" to={cta[1]} testId={cta[2]}>
               {t(cta[0])} <ArrowRight size={16} />
             </JoinLink>
-            {second && (
+            {second && !same && (
               <Link className="sx-link" href={lh(second[1])} data-testid={second[2]}>
                 {t(second[0])} <ArrowRight size={15} />
               </Link>
@@ -210,7 +214,7 @@ function Split({
   return (
     <div className={`sx-split ${flip ? "is-flip" : ""}`}>
       <figure>
-        <img src={image} alt="" decoding="async" />
+        <Photo src={image} sizes="(max-width: 900px) 100vw, 50vw" alt="" loading="lazy" decoding="async" />
       </figure>
       <div>
         <h3>{t(title)}</h3>
@@ -723,11 +727,15 @@ function ContactPage() {
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const fields = useFormErrors();
+  // A message started elsewhere on the website: the words typed on the home page, or the screen someone wants to book.
+  const started = (query.get("message") ?? "").slice(0, 1000);
   // The human check runs in the background while the form is filled in.
   useEffect(() => { primeHumanCheck("contact"); }, []);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formElement = event.currentTarget;
+    if (!fields.check(formElement)) return;
     setPending(true);
     setError("");
     const form = new FormData(formElement);
@@ -763,13 +771,13 @@ function ContactPage() {
           <p className="sx-lead">{t(isDemo ? "Tell us who you are and what you want to see. We reply by email to arrange a time." : isGovernment ? "Tell us your office and what you would like to see. We reply by email to arrange a time." : isComplaint ? "Tell us what went wrong. We reply within 3 working days." : "Tell us what you need. We reply by email.")}</p>
           <CompanyBlock className="sx-contact-company" />
           <figure className="sx-contact-photo">
-            <img src={IMG.contact} alt={t("A small team planning a campaign")} />
+            <Photo src={IMG.contact} sizes="(max-width: 900px) 100vw, 50vw" alt={t("A small team planning a campaign")} loading="lazy" decoding="async" />
           </figure>
         </div>
-        <form className="sx-form" onSubmit={submit}>
-          <label><span>{t("Name")}</span><input required name="name" autoComplete="name" placeholder={t("Your name")} /></label>
-          <label><span>{t("Email")}</span><input required name="email" type="email" autoComplete="email" placeholder={t("you@company.com")} /></label>
-          <label><span>{t("Company")}</span><input required name="organization" autoComplete="organization" placeholder={t("Company name")} /></label>
+        <form className="sx-form" noValidate onInput={fields.onInput} onSubmit={submit}>
+          <label><span>{t("Name")}</span><input required {...fields.field("name")} autoComplete="name" minLength={2} maxLength={120} placeholder={t("Your name")} /><FieldError form={fields} name="name" className="sx-field-error" /></label>
+          <label><span>{t("Email")}</span><input required {...fields.field("email")} type="email" autoComplete="email" maxLength={254} placeholder={t("you@company.com")} /><FieldError form={fields} name="email" className="sx-field-error" /></label>
+          <label><span>{t("Company")}</span><input required {...fields.field("organization")} autoComplete="organization" minLength={2} maxLength={180} placeholder={t("Company name")} /><FieldError form={fields} name="organization" className="sx-field-error" /></label>
           <label>
             <span>{t("I am a")}</span>
             <select name="role" defaultValue={t(demoRole)}>
@@ -783,7 +791,7 @@ function ContactPage() {
               <option>{t("Other")}</option>
             </select>
           </label>
-          <label className="is-wide"><span>{t("Message")}</span><textarea required name="message" placeholder={t("How can we help?")} defaultValue={isDemo ? t("I would like a demo of Orkiva Vision.") : isGovernment ? t("I would like a briefing on Orkiva Vision for our office.") : undefined} /></label>
+          <label className="is-wide"><span>{t("Message")}</span><textarea required {...fields.field("message")} minLength={10} maxLength={4000} placeholder={t("How can we help?")} defaultValue={started ? started : isDemo ? t("I would like a demo of Orkiva Vision.") : isGovernment ? t("I would like a briefing on Orkiva Vision for our office.") : undefined} /><FieldError form={fields} name="message" className="sx-field-error" /></label>
           <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
           <input type="hidden" name="source" value={isDemo ? "book-demo" : isGovernment ? "government-briefing" : "premium-public"} />
           <button className="pg-button sx-btn is-wide" type="submit" disabled={pending}>
@@ -802,7 +810,7 @@ function ContactPage() {
 
 const PITCH = {
   AE: {
-    name: "the UAE", title: "How a UAE authority could check permits and approve ads", people: "UAE", currency: "AED", vat: 5, other: ["/government/saudi", "Saudi Arabia"],
+    name: "the UAE", people: "UAE", currency: "AED", vat: 5, other: ["/government/saudi", "Saudi Arabia"],
     cities: "Dubai, Abu Dhabi, Sharjah and the Northern Emirates",
     security: "Two-step sign-in for every reviewer and ORKIVA staff account, separate access for each organisation, and a security record of sign-ins and account changes",
     data: "Can be installed in a UAE data centre or your government cloud",
@@ -810,7 +818,7 @@ const PITCH = {
     rollout: ["Pilot in one emirate", "About 90 days with one authority, its licensed screens and two or three malls."],
   },
   SA: {
-    name: "Saudi Arabia", title: "How a Saudi authority could check permits and approve ads", people: "Saudi", currency: "SAR", vat: 15, other: ["/government/uae", "the UAE"],
+    name: "Saudi Arabia", people: "Saudi", currency: "SAR", vat: 15, other: ["/government/uae", "the UAE"],
     cities: "Riyadh, Jeddah, Dammam and Al Khobar",
     security: "Two-step sign-in for every reviewer and ORKIVA staff account, separate access for each organisation, and a security record of sign-ins and account changes",
     data: "Can be installed in a Saudi data centre or your government cloud",
@@ -833,12 +841,12 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
   return (
     <>
       <section className="gv-hero" aria-labelledby="gov-page-heading">
-        <img className="gv-hero-bg" src={IMG.city} alt="" fetchPriority="high" />
+        <Photo className="gv-hero-bg" src={IMG.city} alt="" fetchPriority="high" />
         <div className="gv-hero-shade" aria-hidden />
         <div className="sx-wrap gv-hero-grid">
           <div className="gv-hero-copy">
             <span className="hm-pill"><Landmark size={14} /> {t("For authorities in")} {t(p.name)}</span>
-            <h1 id="gov-page-heading">{t(p.title)} <em>{t("with ORKIVA VISION.")}</em></h1>
+            <h1 id="gov-page-heading">{t("Every permit checked.")} <em>{t("Every ad approved.")}</em></h1>
             <p>{t("Owners list their screens, brands book them in one place, and your reviewers could approve every ad before it plays.")}</p>
             <p className="gv-hero-note">{t("Until an authority takes part, ORKIVA's own team reviews ads.")}</p>
             <NotGovernment className="gv-hero-note" />
@@ -945,8 +953,6 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
 
 export function SitePageContent({ page }: { page: SitePage }) {
   switch (page) {
-    case "home":
-      return <HomePage />;
     case "product":
       return <ProductPage />;
     case "advertisers":
@@ -959,8 +965,6 @@ export function SitePageContent({ page }: { page: SitePage }) {
       return <SecurityPage />;
     case "trust":
       return <TrustPage />;
-    case "pricing":
-      return <PricingPage />;
     case "contact":
       return <ContactPage />;
     case "privacy":
@@ -976,45 +980,4 @@ export function SitePageContent({ page }: { page: SitePage }) {
     case "government-saudi":
       return <GovernmentPage country="SA" />;
   }
-}
-
-export function SiteClosing({ government = false }: { government?: boolean }) {
-  if (government) return (
-    <section className="sx-section is-tight">
-      <div className="sx-wrap">
-        <div className="sx-closing ox-ambient-host">
-          <AmbientBackground variant="band" />
-          <div>
-            <h2>{t("See it with your own screens.")}</h2>
-            <p>{t("We can set up a pilot with your city's licensed screens and real reports.")}</p>
-          </div>
-          <div className="sx-actions">
-            <Link className="pg-button-light sx-btn" href={lh("/contact?topic=government")}>
-              {t("Book a briefing")} <ArrowRight size={16} />
-            </Link>
-            <Link className="sx-link is-light" href={lh(demoAvailable ? "/demo" : "/contact?topic=demo")}>{t(demoAvailable ? "Try the demo" : "Book a demo")}</Link>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-  return (
-    <section className="sx-section is-tight">
-      <div className="sx-wrap">
-        <div className="sx-closing ox-ambient-host">
-          <AmbientBackground variant="band" />
-          <div>
-            <h2>{t("Ready when you are.")}</h2>
-            <p>{t("Your first booking takes about two minutes.")}</p>
-          </div>
-          <div className="sx-actions">
-            <JoinLink className="pg-button-light sx-btn" to="/create-account">
-              {t("Start advertising")} <ArrowRight size={16} />
-            </JoinLink>
-            <Link className="sx-link is-light" href={lh("/contact")}>{t("Talk to us")}</Link>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
 }

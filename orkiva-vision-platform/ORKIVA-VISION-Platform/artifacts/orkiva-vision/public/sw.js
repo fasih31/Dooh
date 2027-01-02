@@ -1,22 +1,9 @@
-const CACHE = "orkiva-grid-shell-v9";
-const SHELL = [
-  "/",
-  "/offline.html",
-  "/mobile",
-  "/manifest.webmanifest",
-  "/pwa-192.png",
-  "/pwa-512.png",
-  "/pwa-maskable-512.png",
-  "/pwa-icon.svg",
-  "/pwa-maskable.svg",
-  "/favicon.svg",
-  "/images/orkiva-grid-city-network-v1.jpg",
-  "/images/hfd-all-home-v1.jpg",
-  "/images/hfd-all-advertiser-v1.jpg",
-  "/images/hfd-all-agency-v1.jpg",
-  "/images/hfd-all-publisher-v1.jpg",
-  "/images/hfd-all-contact-v1.jpg",
-];
+// The build puts a stamp of its own files in place of "dev" (vite.config.ts), so each new version starts with an
+// empty cache and the files of the old one are dropped.
+const CACHE = "orkiva-grid-shell-dev";
+// Kept from the start: only what the "You're offline" page and the installed app need. Everything else is kept when
+// it is first used, so a first visit downloads nothing it doesn't show.
+const SHELL = ["/offline.html", "/manifest.webmanifest", "/pwa-192.png"];
 const SHELL_PATHS = new Set(SHELL);
 self.addEventListener("install", (event) =>
   event.waitUntil(
@@ -56,9 +43,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.origin !== self.location.origin) return;
+  // The website's own photos have a version in their name, and so do the files in /assets/.
   if (
     url.search ||
-    (!SHELL_PATHS.has(url.pathname) && !url.pathname.startsWith("/assets/"))
+    (!SHELL_PATHS.has(url.pathname) &&
+      !url.pathname.startsWith("/assets/") &&
+      !url.pathname.startsWith("/images/"))
   )
     return;
   event.respondWith(
@@ -66,10 +56,16 @@ self.addEventListener("fetch", (event) => {
       (cached) =>
         cached ||
         fetch(request).then((response) => {
-          if (response.ok)
-            caches
-              .open(CACHE)
-              .then((cache) => cache.put(request, response.clone()));
+          // Copied before the page starts reading it, and only when it came whole.
+          if (response.status === 200) {
+            const copy = response.clone();
+            event.waitUntil(
+              caches
+                .open(CACHE)
+                .then((cache) => cache.put(request, copy))
+                .catch(() => undefined),
+            );
+          }
           return response;
         }),
     ),

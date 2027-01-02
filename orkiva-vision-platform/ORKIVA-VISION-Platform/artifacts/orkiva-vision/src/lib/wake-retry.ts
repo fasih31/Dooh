@@ -10,6 +10,8 @@ import { apiOrigin } from "@/lib/api-url";
 
 export const SLOW_EVENT = "orkiva:api-slow";
 export const READY_EVENT = "orkiva:api-ready";
+/** The API no longer accepts this session: it ended while the person was working (components/session-end). */
+export const ENDED_EVENT = "orkiva:session-ended";
 
 const RETRY_STATUS = new Set([502, 503, 504]);
 const MAX_WAIT_MS = 90_000;
@@ -51,6 +53,15 @@ function markSlow() {
   }
 }
 
+/** A signed-in request turned away. Checking the saved session when the site opens is the workspace's own job. */
+function noticeEnded(url: string, headers: HeadersInit | undefined, status: number) {
+  if (status !== 401 || url.includes("/api/auth/session")) return;
+  const sent = new Headers(headers).get("authorization") ?? "";
+  const token = window.sessionStorage.getItem("orkiva-session-token");
+  // Only for the session in use now: a screen's own key, or an older session, says nothing about it.
+  if (token && sent === `Bearer ${token}`) window.dispatchEvent(new Event(ENDED_EVENT));
+}
+
 function settle() {
   pending = Math.max(0, pending - 1);
   if (pending === 0 && slowShown) {
@@ -68,11 +79,12 @@ export function installWakeRetry(): void {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
     if (!isOurApi(url)) return original(input, init);
+    const headers = init?.headers ?? (input instanceof Request ? input.headers : undefined);
     // Anything that changes something is sent once, never repeated, but the page still says why it is slow.
     if (method !== "GET" && method !== "HEAD") {
       const timer = window.setTimeout(markSlow, SLOW_AFTER_MS);
       pending += 1;
-      try { return await original(input, init); } finally { window.clearTimeout(timer); settle(); }
+      try { const res = await original(input, init); noticeEnded(url, headers, res.status); return res; } finally { window.clearTimeout(timer); settle(); }
     }
 
     const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
@@ -84,7 +96,7 @@ export function installWakeRetry(): void {
       for (;;) {
         try {
           const res = await original(input instanceof Request ? input.clone() : input, init);
-          if (!RETRY_STATUS.has(res.status) || Date.now() - started > MAX_WAIT_MS) return res;
+          if (!RETRY_STATUS.has(res.status) || Date.now() - started > MAX_WAIT_MS) { noticeEnded(url, headers, res.status); return res; }
         } catch (err) {
           if (signal?.aborted || (err as { name?: string })?.name === "AbortError") throw err;
           if (Date.now() - started > MAX_WAIT_MS) throw err;

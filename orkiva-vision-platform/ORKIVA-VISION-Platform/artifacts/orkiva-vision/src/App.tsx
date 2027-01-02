@@ -1,77 +1,84 @@
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { ChevronRight, Loader2, ShieldCheck } from "lucide-react";
 import { Link, Redirect, Route, Switch, useLocation } from "wouter";
-import { appLang, basePath, dirOf, isArabicPath, isLocalized, lh, t } from "@/lib/site-lang";
-import { syncPageContext, track, trackPageView } from "@/lib/analytics";
+import { appLang, basePath, dirOf, isArabicPath, isLocalized, lh, loadSiteArabic, siteArabicReady, siteLang, t } from "@/lib/site-lang";
+import { leftMeasuredPages, syncPageContext, trackPageView } from "@/lib/analytics";
 import { ErrorBoundary } from "@/components/error-boundary";
-import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { spaceOf } from "@/lib/market-client";
-import {
-  WorkspaceProvider,
-  useWorkspace,
-  type PortalId,
-} from "@/lib/workspace-context";
-import { PortalShell } from "@/components/portal-shell";
-import { GuardrailsSection } from "@/components/guardrails-section";
-import { AiLearned } from "@/components/ai-learned";
-import { PublicFrame, PublicSite, type HelpPage } from "@/pages/premium-public";
-import { GuidePage, GuidesIndexPage, SupportPage } from "@/pages/site-help";
-import { guidesFor } from "@/lib/support-answer";
-import { AuthPage } from "@/pages/auth";
-import { isCataloguePath, PublicCatalogueRoute } from "@/pages/public-detail";
-import { AccountLinkPage } from "@/pages/account-pages";
+import { lazyPage, type LazyPage } from "@/lib/lazy-page";
+import { useFocusOnNewPage } from "@/lib/page-focus";
+import { spaceOf, type Space } from "@/lib/space";
+import { WorkspaceProvider, getStoredSessionToken, useWorkspace, type PortalId } from "@/lib/workspace-context";
+import type { HelpPage, PublicPage } from "@/pages/premium-public";
 
-// Reads are already repeated while the server starts (lib/wake-retry), so a second round of retries would only add minutes.
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-// Pages load when first opened, so the website and sign-in stay light.
-const ApprovalsQueuePage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ApprovalsQueuePage })));
-const AreaReportsPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.AreaReportsPage })));
-const EmergencyPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.EmergencyPage })));
-const HelpPage = lazy(() => import("@/pages/support-desk").then((m) => ({ default: m.HelpPage })));
-const PricingAiPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.PricingAiPage })));
-const ResultsPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ResultsPage })));
-const ScreenHealthPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ScreenHealthPage })));
-const SendAdPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.SendAdPage })));
-const SupportInboxPage = lazy(() => import("@/pages/support-desk").then((m) => ({ default: m.SupportInboxPage })));
-const AdminOverviewPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.AdminOverviewPage })));
-const CountriesPage = lazy(() => import("@/pages/countries-admin").then((m) => ({ default: m.CountriesPage })));
-const AddCountryPage = lazy(() => import("@/pages/countries-admin").then((m) => ({ default: m.AddCountryPage })));
-const CountryPage = lazy(() => import("@/pages/countries-admin").then((m) => ({ default: m.CountryPage })));
-const CustomersDashboardPage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomersDashboardPage })));
-const CustomersListPage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomersListPage })));
-const CustomerProfilePage = lazy(() => import("@/pages/customers").then((m) => ({ default: m.CustomerProfilePage })));
-const BillingPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.BillingPage })));
-const EarningsPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.EarningsPage })));
-const ListingsPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.ListingsPage })));
-const TeamPage = lazy(() => import("@/pages/market-commerce").then((m) => ({ default: m.TeamPage })));
-const PrintJobsPage = lazy(() => import("@/pages/print-jobs").then((m) => ({ default: m.PrintJobsPage })));
-const BrandHome = lazy(() => import("@/pages/my-ads").then((m) => ({ default: m.BrandHome })));
-const MyAdsPage = lazy(() => import("@/pages/my-ads").then((m) => ({ default: m.MyAdsPage })));
-const WorkflowsPage = lazy(() => import("@/pages/workflows").then((m) => ({ default: m.WorkflowsPage })));
-const OwnerHome = lazy(() => import("@/pages/my-ads").then((m) => ({ default: m.OwnerHome })));
-const MarketMapPage = lazy(() => import("@/pages/market-map").then((m) => ({ default: m.MarketMapPage })));
-const RegulatorConsole = lazy(() => import("@/pages/regulator").then((m) => ({ default: m.RegulatorConsole })));
-const ScreenPlayer = lazy(() => import("@/pages/screen-player").then((m) => ({ default: m.ScreenPlayer })));
-const AdMakerPage = lazy(() => import("@/pages/creative-studio").then((m) => ({ default: m.AdMakerPage })));
-const ActivityPage = lazy(() => import("@/pages/activity").then((m) => ({ default: m.ActivityPage })));
-const SettingsPage = lazy(() => import("@/pages/settings").then((m) => ({ default: m.SettingsPage })));
-const PublicMarketplace = lazy(() => import("@/pages/public-marketplace").then((m) => ({ default: m.PublicMarketplace })));
-const PublicDemo = lazy(() => import("@/pages/public-demo").then((m) => ({ default: m.PublicDemo })));
-const allHumanPortals: PortalId[] = [
-  "advertiser",
-  "agency",
-  "publisher",
-  "creative",
-  "approver",
-  "finance",
-  "operations",
-  "compliance",
-  "ai-admin",
-  "workspace-admin",
-  "admin",
-];
+/*
+ * Every page is its own download, started from the address (preloadPage) before the session has answered. The
+ * website and the signed-in app share only this file and the few libraries both need.
+ */
+
+// ------------------------------------------------------------------ the website
+const PublicFrame = lazyPage(() => import("@/pages/premium-public"), (m) => m.PublicFrame);
+const HomePage = lazyPage(() => import("@/pages/site-home"), (m) => m.HomePage);
+const PricingPage = lazyPage(() => import("@/pages/site-pricing"), (m) => m.PricingPage);
+const SitePageContent = lazyPage(() => import("@/pages/site-pages"), (m) => m.SitePageContent);
+const SiteClosing = lazyPage(() => import("@/pages/site-closing"), (m) => m.SiteClosing);
+// The help pages need the guides in the reader's language, which only they and the help chat download.
+const help = () => Promise.all([import("@/pages/site-help"), import("@/lib/help-answer").then((m) => m.loadHelp(siteLang()))]).then(([m]) => m);
+const SupportPage = lazyPage(help, (m) => m.SupportPage);
+const GuidesIndexPage = lazyPage(help, (m) => m.GuidesIndexPage);
+const GuidePage = lazyPage(help, (m) => m.GuidePage);
+const PublicMarketplace = lazyPage(() => import("@/pages/public-marketplace"), (m) => m.PublicMarketplace);
+const PublicDemo = lazyPage(() => import("@/pages/public-demo"), (m) => m.PublicDemo);
+const AuthPage = lazyPage(() => import("@/pages/auth"), (m) => m.AuthPage);
+const AccountLinkPage = lazyPage(() => import("@/pages/account-pages"), (m) => m.AccountLinkPage);
+/** The policies and product pages, and "not found". Only they know which addresses exist, so they say what search engines may keep. */
+const CataloguePage = lazyPage(() => import("@/pages/public-detail"), (m) => function CataloguePage() {
+  const [location] = useLocation();
+  useEffect(() => {
+    const exists = m.isCataloguePath(basePath(location.split("?")[0]!.replace(/\/$/, "") || "/"));
+    setRobots(exists);
+  }, [location]);
+  return <m.PublicCatalogueRoute />;
+});
+
+// ------------------------------------------------------------------ the signed-in app
+const PortalShell = lazyPage(() => import("@/components/portal-shell"), (m) => m.PortalShell);
+const market = () => import("@/pages/market");
+const ApprovalsQueuePage = lazyPage(market, (m) => m.ApprovalsQueuePage);
+const AreaReportsPage = lazyPage(market, (m) => m.AreaReportsPage);
+const EmergencyPage = lazyPage(market, (m) => m.EmergencyPage);
+const PricingAiPage = lazyPage(market, (m) => m.PricingAiPage);
+const ResultsPage = lazyPage(market, (m) => m.ResultsPage);
+const ScreenHealthPage = lazyPage(market, (m) => m.ScreenHealthPage);
+const SendAdPage = lazyPage(market, (m) => m.SendAdPage);
+const supportDesk = () => import("@/pages/support-desk");
+const HelpDeskPage = lazyPage(supportDesk, (m) => m.HelpPage);
+const SupportInboxPage = lazyPage(supportDesk, (m) => m.SupportInboxPage);
+const commerce = () => import("@/pages/market-commerce");
+const AdminOverviewPage = lazyPage(commerce, (m) => m.AdminOverviewPage);
+const BillingPage = lazyPage(commerce, (m) => m.BillingPage);
+const EarningsPage = lazyPage(commerce, (m) => m.EarningsPage);
+const ListingsPage = lazyPage(commerce, (m) => m.ListingsPage);
+const TeamPage = lazyPage(commerce, (m) => m.TeamPage);
+const countriesAdmin = () => import("@/pages/countries-admin");
+const CountriesPage = lazyPage(countriesAdmin, (m) => m.CountriesPage);
+const AddCountryPage = lazyPage(countriesAdmin, (m) => m.AddCountryPage);
+const CountryPage = lazyPage(countriesAdmin, (m) => m.CountryPage);
+const customers = () => import("@/pages/customers");
+const CustomersDashboardPage = lazyPage(customers, (m) => m.CustomersDashboardPage);
+const CustomersListPage = lazyPage(customers, (m) => m.CustomersListPage);
+const CustomerProfilePage = lazyPage(customers, (m) => m.CustomerProfilePage);
+const myAds = () => import("@/pages/my-ads");
+const BrandHome = lazyPage(myAds, (m) => m.BrandHome);
+const MyAdsPage = lazyPage(myAds, (m) => m.MyAdsPage);
+const OwnerHome = lazyPage(myAds, (m) => m.OwnerHome);
+const AiGuardrailsPage = lazyPage(() => import("@/pages/ai-guardrails"), (m) => m.AiGuardrailsPage);
+const PrintJobsPage = lazyPage(() => import("@/pages/print-jobs"), (m) => m.PrintJobsPage);
+const WorkflowsPage = lazyPage(() => import("@/pages/workflows"), (m) => m.WorkflowsPage);
+const MarketMapPage = lazyPage(() => import("@/pages/market-map"), (m) => m.MarketMapPage);
+const RegulatorConsole = lazyPage(() => import("@/pages/regulator"), (m) => m.RegulatorConsole);
+const AdMakerPage = lazyPage(() => import("@/pages/creative-studio"), (m) => m.AdMakerPage);
+const ActivityPage = lazyPage(() => import("@/pages/activity"), (m) => m.ActivityPage);
+const SettingsPage = lazyPage(() => import("@/pages/settings"), (m) => m.SettingsPage);
 
 type Target = string | Partial<Record<Space, string>>;
 /**
@@ -85,7 +92,7 @@ function Moved({ to }: { to: Target }) {
   const ask = target === "/send-ad" ? new URLSearchParams(window.location.search).get("ask") : null;
   return <Redirect to={ask ? `${target}?ask=${encodeURIComponent(ask)}` : target} replace />;
 }
-/** The older addresses and where each leads. */
+/** The older addresses, and ones people guess, and where each leads. */
 const OLD_ADDRESSES: Record<string, Target> = {
   "/app/creative": { brands: "/studio", owners: "/listings", team: "/admin-overview", government: "/app/regulator" },
   "/app/approvals": { brands: "/campaigns", owners: "/earnings", team: "/approvals-queue", government: "/approvals-queue" },
@@ -117,47 +124,170 @@ const OLD_ADDRESSES: Record<string, Target> = {
   "/screenos": {},
   "/campaigns/new": { brands: "/send-ad" },
   "/mobile": {},
+  "/my-ads": { brands: "/campaigns", owners: "/earnings", team: "/admin-overview", government: "/approvals-queue" },
+  "/bills": { brands: "/billing", owners: "/earnings", team: "/admin/money", government: "/area-reports" },
 };
+
+type PageParams = Record<string, string>;
+type AppPage = {
+  path: string;
+  /** The spaces that use this page. Anyone else who opens it is sent to `instead`, or their own home, not to a page that can't load. */
+  spaces?: Space[];
+  instead?: Target;
+  /** Portals that may open it. Leave out when every signed-in person can: the server checks each request anyway. */
+  allowed?: PortalId[];
+  show: (params: PageParams) => ReactNode;
+  preload?: () => Promise<void>;
+};
+
+/** One row of the list below: an address, who it is for, and its page. */
+function at<P extends object>(path: string, spaces: Space[] | undefined, Page: LazyPage<P>, props?: P | ((params: PageParams) => P), more: Partial<AppPage> = {}): AppPage {
+  return { path, spaces, preload: Page.preload, show: (params) => <Page {...((typeof props === "function" ? props(params) : props ?? {}) as P)} />, ...more };
+}
 
 const notBrands: Target = { owners: "/earnings", government: "/approvals-queue", team: "/admin-overview" };
 
-type Space = "brands" | "owners" | "government" | "team";
+/** Every signed-in page. An address with a fixed last part comes before the one with a record's id there. */
+const APP_PAGES: AppPage[] = [
+  at("/app/advertiser", undefined, BrandHome, undefined, { allowed: ["advertiser"] }),
+  at("/app/agency", undefined, BrandHome, undefined, { allowed: ["agency"] }),
+  at("/app/publisher", undefined, OwnerHome, undefined, { allowed: ["publisher"] }),
+  at("/app/regulator", undefined, RegulatorConsole, undefined, { allowed: ["compliance", "publisher", "operations", "admin"] }),
+  at("/send-ad", ["brands"], SendAdPage),
+  at("/campaigns", ["brands"], MyAdsPage, undefined, { instead: notBrands }),
+  at("/campaigns/:id", ["brands"], MyAdsPage, ({ id }) => ({ focus: id }), { instead: notBrands }),
+  at("/results", ["brands"], ResultsPage),
+  at("/billing", ["brands", "team"], BillingPage),
+  at("/studio", undefined, AdMakerPage, undefined, { allowed: ["advertiser", "agency", "publisher", "creative", "approver", "compliance", "admin"] }),
+  at("/listings", ["owners", "team"], ListingsPage),
+  at("/earnings", ["owners"], EarningsPage),
+  at("/pricing-ai", ["owners", "team"], PricingAiPage),
+  at("/print-jobs", ["owners", "team", "government"], PrintJobsPage),
+  at("/screen-health", ["owners", "team", "government"], ScreenHealthPage),
+  at("/approvals-queue", ["government", "team"], ApprovalsQueuePage),
+  at("/emergency", ["government", "team"], EmergencyPage),
+  at("/area-reports", ["government", "team"], AreaReportsPage),
+  at("/market-map", undefined, MarketMapPage),
+  at("/team", undefined, TeamPage, undefined, { allowed: ["advertiser", "agency", "publisher", "workspace-admin"] }),
+  at("/workflows", ["brands", "owners", "team"], WorkflowsPage),
+  at("/activity", undefined, ActivityPage),
+  at("/help", undefined, HelpDeskPage),
+  at("/settings", undefined, SettingsPage),
+  // The admin's parts, each its own page in the admin menu (components/admin-sections.ts).
+  at("/admin-overview", ["team"], AdminOverviewPage),
+  at("/admin/money", ["team"], AdminOverviewPage, { part: "money" }),
+  at("/admin/commission", ["team"], AdminOverviewPage, { part: "commission" }),
+  at("/admin/pricing", ["team"], AdminOverviewPage, { part: "pricing" }),
+  at("/admin/company-checks", ["team"], AdminOverviewPage, { part: "checks" }),
+  at("/admin/settings", ["team"], AdminOverviewPage, { part: "settings" }),
+  at("/admin/people", ["team"], AdminOverviewPage, { part: "people" }),
+  at("/admin/partners", ["team"], AdminOverviewPage, { part: "partners" }),
+  at("/admin/ai-guardrails", ["team"], AiGuardrailsPage),
+  at("/support-inbox", ["team"], SupportInboxPage),
+  // Country and city onboarding (Admin settings, Countries). The server lets only a Super Admin in.
+  at("/admin/countries", ["team"], CountriesPage),
+  at("/admin/countries/new", ["team"], AddCountryPage),
+  at("/admin/countries/:code", ["team"], CountryPage, ({ code }) => ({ code: code! })),
+  // Customer management. The ORKIVA team: every onboarded company. The server picks the list from the session.
+  at("/admin/customers", ["team"], CustomersDashboardPage),
+  at("/admin/customers/list", ["team"], CustomersListPage),
+  at("/admin/customers/:id", ["team"], CustomerProfilePage, ({ id }) => ({ id: id! })),
+  // A screen owner's customers: the brands that booked its screens. Brands and agencies are told they have none.
+  at("/customers", ["owners", "brands"], CustomersDashboardPage),
+  at("/customers/list", ["owners", "brands"], CustomersListPage),
+  at("/customers/:id", ["owners", "brands"], CustomerProfilePage, ({ id }) => ({ id: id! })),
+  ...Object.entries(OLD_ADDRESSES).map(([path, to]): AppPage => ({ path, show: () => <Moved to={to} /> })),
+];
+const ADDRESSES = APP_PAGES.map((page) => ({
+  page, names: [...page.path.matchAll(/:(\w+)/g)].map((m) => m[1]!), pattern: new RegExp(`^${page.path.replace(/:\w+/g, "([^/]+)")}/?$`, "i"),
+}));
+
+/** The signed-in page at an address, or null for the website's own pages. */
+function appPageAt(path: string): { page: AppPage; params: PageParams } | null {
+  for (const { page, names, pattern } of ADDRESSES) {
+    const found = pattern.exec(path);
+    if (found) return { page, params: Object.fromEntries(names.map((name, i) => [name, decode(found[i + 1]!)])) };
+  }
+  return null;
+}
+const decode = (part: string) => { try { return decodeURIComponent(part); } catch { return part; } };
+
+const GUIDES = ["brands", "agencies", "screen-owners", "government", "orkiva-team", "help-and-account"] as const;
+const isGuide = (id: string): id is (typeof GUIDES)[number] => (GUIDES as readonly string[]).includes(id);
+
+/** The downloads a public address needs. */
+function publicParts(path: string): Array<() => Promise<void>> {
+  const site = (...content: Array<LazyPage<never>>) => [PublicFrame.preload, ...content.map((part) => part.preload)];
+  const any = (page: unknown) => page as LazyPage<never>;
+  if (path === "/") return site(any(HomePage), any(SiteClosing));
+  if (path === "/marketplace") return [PublicMarketplace.preload];
+  if (path === "/demo") return [PublicDemo.preload];
+  if (path === "/pricing") return site(any(PricingPage), any(SiteClosing));
+  if (path === "/support") return site(any(SupportPage));
+  if (path === "/guides") return site(any(GuidesIndexPage));
+  if (path.startsWith("/guides/")) return site(any(GuidePage));
+  if (/^\/(sign-in|create-account)$/.test(path)) return [AuthPage.preload];
+  if (path.startsWith("/auth/")) return [AccountLinkPage.preload];
+  if (SITE_PATHS.has(path)) return site(any(SitePageContent), any(SiteClosing));
+  return [CataloguePage.preload];
+}
+/** The website's pages in pages/site-pages.tsx. */
+const SITE_PATHS = new Set([
+  "/product", "/solutions/advertisers", "/solutions/agencies", "/solutions/publishers", "/government/uae", "/government/saudi",
+  "/security", "/legal/privacy", "/legal/security-disclosure", "/legal/terms", "/legal/cookies", "/trust-center", "/contact",
+]);
+const PUBLIC_PATHS = new Set(["/", ...SITE_PATHS, "/pricing", "/marketplace", "/demo", "/support", "/guides"]);
+
 /**
- * A marketplace page that only some spaces use. Anyone else who opens its
- * address is sent to their own home page instead of a page that can't load.
+ * Starts the downloads for an address, before the session has answered. Ready for a public page means it can be
+ * drawn at once, so the page written at build time stays on screen until then. Signed-in pages don't wait.
  */
-function OnlyFor({ spaces, instead = {}, children }: { spaces: Space[]; instead?: Target; children: ReactNode }) {
-  const { session, status } = useWorkspace();
-  if (status !== "authenticated" || !session || spaces.includes(spaceOf(session))) return <>{children}</>;
-  return <Moved to={instead} />;
+export function preloadPage(pathname: string): Promise<unknown> {
+  const quiet = (work: Promise<unknown>) => work.catch(() => undefined);
+  const found = appPageAt(pathname);
+  const signedIn = Boolean(getStoredSessionToken());
+  if (found && signedIn) {
+    void quiet(PortalShell.preload());
+    if (found.page.preload) void quiet(found.page.preload());
+    return Promise.resolve();
+  }
+  // Without a session a signed-in page leads to sign-in.
+  const path = found ? "/sign-in" : basePath(pathname.replace(/\/$/, "") || "/");
+  return quiet(Promise.all(publicParts(path).map((start) => start())));
 }
 
-function ProtectedArea({
-  children,
-  allowed,
-  allowedRoles,
-}: {
-  children: ReactNode;
-  allowed?: PortalId[];
-  allowedRoles?: string[];
-}) {
+/** A calm wait that fills the page, so nothing jumps when the page arrives. */
+function Opening({ text }: { text?: string }) {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background text-foreground" role="status" aria-label={text ? undefined : t("Loading")}>
+      <div className="text-center">
+        <Loader2 className="mx-auto animate-spin text-muted-foreground" size={24} aria-hidden />
+        {text && <div className="mt-3 text-[13px] text-muted-foreground">{text}</div>}
+      </div>
+    </div>
+  );
+}
+
+function PageLoading({ tall }: { tall?: boolean }) {
+  return (
+    <div role="status" aria-label={t("Loading")} className={`flex items-center justify-center ${tall ? "min-h-[100dvh]" : "min-h-[40vh]"}`}>
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-border border-t-foreground" />
+    </div>
+  );
+}
+
+/**
+ * The signed-in area: one frame (the menu and the top bar) that stays while the page inside it changes, and the
+ * rules for who may see which page.
+ */
+function ProtectedArea({ page, params }: { page: AppPage; params: PageParams }) {
   const [location, navigate] = useLocation();
   const { status, portal, session, refreshSession } = useWorkspace();
   useEffect(() => {
     // Sign-in in the language the person picked, and back to this page afterwards where sign-in allows it.
     if (status === "anonymous") navigate(`${appLang() === "ar" ? "/ar" : ""}/sign-in?returnTo=${encodeURIComponent(`${location}${window.location.search}${window.location.hash}`)}`);
   }, [status, navigate, location]);
-  if (status === "loading")
-    return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-background text-foreground">
-        <div className="text-center">
-          <Loader2 className="mx-auto animate-spin text-muted-foreground" size={24} />
-          <div className="mt-3 text-[13px] text-muted-foreground">
-            {t("Opening your page…")}
-          </div>
-        </div>
-      </div>
-    );
+  if (status === "loading") return <Opening text={t("Opening your page…")} />;
   if (status === "unreachable")
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-background p-6 text-foreground" data-testid="server-unreachable">
@@ -169,60 +299,122 @@ function ProtectedArea({
       </div>
     );
   if (status !== "authenticated" || !portal || !session) return null;
-  if (
-    (allowed && !allowed.includes(portal)) ||
-    (allowedRoles && !allowedRoles.includes(session.role))
-  )
-    return (
+  // The menu stays while a page loads, and when a page fails.
+  return (
+    <Suspense fallback={<Opening text={t("Opening your page…")} />}>
       <PortalShell>
-        <div className="mx-auto flex min-h-[65vh] max-w-xl items-center justify-center">
-          <div className="w-full text-center">
-            <ShieldCheck size={22} strokeWidth={1.6} className="mx-auto text-muted-foreground" />
-            <h1 className="mt-4 text-[22px] font-semibold tracking-[-.02em]">
-              {t("This page isn't part of your role")}
-            </h1>
-            <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
-              {t("You're signed in, but your role can't open this page. Ask your workspace owner if you need it.")}
-            </p>
-            <Link
-              href={session.homePath}
-              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground hover:opacity-90"
-            >
-              {t("Go to your home")} <ChevronRight size={14} className="rtl:rotate-180" />
-            </Link>
-          </div>
-        </div>
+        {/* A page starts afresh at a new address, and when the person changes role or company. */}
+        <ErrorBoundary key={`${location} ${session.sub} ${session.activePerspectiveId}`} FallbackComponent={PageFailed}>
+          <Suspense fallback={<PageLoading />}>
+            <RoleGate allowed={page.allowed} spaces={page.spaces} instead={page.instead}>{page.show(params)}</RoleGate>
+          </Suspense>
+        </ErrorBoundary>
       </PortalShell>
-    );
-  // The menu stays while a page loads for the first time.
-  return <PortalShell><Suspense fallback={<PageLoading />}>{children}</Suspense></PortalShell>;
+    </Suspense>
+  );
 }
 
-function MarketplaceExperience({ allowed }: { allowed: PortalId[] }) {
-  const { status } = useWorkspace();
-  if (status === "loading")
-    return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-background text-foreground">
-        <div className="text-center">
-          <Loader2 className="mx-auto animate-spin text-muted-foreground" size={24} />
-          <div className="mt-3 text-[13px] text-muted-foreground">
-            {t("Preparing marketplace")}
-          </div>
-        </div>
-      </div>
-    );
-  if (status === "anonymous" || status === "unreachable") return <PublicMarketplace />;
-  // Signed-in brands browse and book screens in one place.
+/** Shows a page only to the people it is for. The server checks the role on every request as well. */
+function RoleGate({ allowed, spaces, instead = {}, children }: Pick<AppPage, "allowed" | "spaces" | "instead"> & { children: ReactNode }) {
+  const { session, portal } = useWorkspace();
+  if (!session || !portal) return null;
+  if (allowed && !allowed.includes(portal)) return <NotYourRole home={session.homePath} />;
+  if (spaces && !spaces.includes(spaceOf(session))) return <Moved to={instead} />;
+  return <>{children}</>;
+}
+
+function PageFailed({ resetError }: { resetError: () => void }) {
   return (
-    <ProtectedArea allowed={allowed}><Moved to={{ brands: "/send-ad" }} /></ProtectedArea>
+    <div className="mx-auto flex min-h-[50vh] max-w-xl items-center justify-center text-center" role="alert">
+      <div>
+        <h1 className="text-[22px] font-semibold tracking-[-.02em]">{t("This page didn't open")}</h1>
+        <p className="mt-2 text-[15px] leading-6 text-muted-foreground">{t("The rest of ORKIVA still works. Try this page again, or pick another from the menu.")}</p>
+        <button type="button" onClick={resetError} className="mt-6 inline-flex min-h-[44px] items-center rounded-lg bg-primary px-4 text-[14px] font-medium text-primary-foreground hover:opacity-90">{t("Try again")}</button>
+      </div>
+    </div>
   );
+}
+
+function NotYourRole({ home }: { home: string }) {
+  return (
+    <div className="mx-auto flex min-h-[65vh] max-w-xl items-center justify-center">
+      <div className="w-full text-center">
+        <ShieldCheck size={22} strokeWidth={1.6} className="mx-auto text-muted-foreground" aria-hidden />
+        <h1 className="mt-4 text-[22px] font-semibold tracking-[-.02em]">{t("This page isn't part of your role")}</h1>
+        <p className="mt-2 text-[15px] leading-6 text-muted-foreground">{t("You're signed in, but your role can't open this page. Ask your workspace owner if you need it.")}</p>
+        <Link href={home} className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground hover:opacity-90">
+          {t("Go to your home")} <ChevronRight size={14} className="rtl:rotate-180" aria-hidden />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+// Signed-in brands browse and book screens in one place.
+const BOOK_INSTEAD: AppPage = { path: "/marketplace", allowed: ["advertiser", "agency", "admin"], show: () => <Moved to={{ brands: "/send-ad" }} /> };
+
+function MarketplaceExperience() {
+  const { status } = useWorkspace();
+  if (status === "loading") return <Opening text={t("Preparing marketplace")} />;
+  if (status === "anonymous" || status === "unreachable") return <PublicMarketplace />;
+  return <ProtectedArea page={BOOK_INSTEAD} params={{}} />;
+}
+
+/** Pages that end without the closing call to action. */
+const NO_CLOSING = ["contact", "privacy", "disclosure", "terms", "cookies"];
+
+/** One page of the website in its frame. The frame (header, footer, help chat) stays while the page inside it changes. */
+function PublicSite({ page }: { page: PublicPage | HelpPage }) {
+  const guide = page.startsWith("guide-");
+  const helpPage = guide || page === "support" || page === "guides";
+  return (
+    <PublicFrame page={page}>
+      <Suspense fallback={<PageLoading tall />}>
+        {guide ? <GuidePage key={page} id={page.slice(6)} />
+          : page === "guides" ? <GuidesIndexPage />
+          : page === "support" ? <SupportPage />
+          : page === "home" ? <HomePage />
+          : page === "pricing" ? <PricingPage />
+          : <SitePageContent key={page} page={page as Exclude<PublicPage, "home" | "pricing">} />}
+        {!helpPage && !NO_CLOSING.includes(page) && <SiteClosing government={page.startsWith("government")} />}
+      </Suspense>
+    </PublicFrame>
+  );
+}
+
+/** What search engines may do with the page that is open. */
+function setRobots(isPublic: boolean) {
+  let robots = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
+  if (!robots) {
+    robots = document.createElement("meta");
+    robots.name = "robots";
+    document.head.appendChild(robots);
+  }
+  robots.content = isPublic ? "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" : "noindex, nofollow, noarchive";
+  if (!isPublic) document.head.querySelector('link[rel="canonical"]')?.remove();
+}
+
+/** True once the words of this address's language are here. They are loaded before the first page; this is for a later change of language. */
+function useLanguageReady(): boolean {
+  const [, draw] = useState(0);
+  const ready = siteLang() !== "ar" || siteArabicReady();
+  useEffect(() => {
+    if (!ready) void loadSiteArabic().catch(() => undefined).then(() => draw((n) => n + 1));
+  }, [ready]);
+  return ready;
 }
 
 function Router() {
   const [location] = useLocation();
+  const fullPath = location.split("?")[0]!;
+  const found = appPageAt(fullPath);
+  const ready = useLanguageReady();
+  // Google's tag may not be on sign-in or signed-in pages. Once it has loaded in this tab only a fresh page is free of it.
+  const fresh = leftMeasuredPages(fullPath);
+  useEffect(() => { if (fresh) window.location.reload(); }, [fresh]);
+  useFocusOnNewPage(location);
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    const fullPath = location.split("?")[0];
     // Arabic pages (/ar/...) follow the same rules as their English pages.
     const path = basePath(fullPath);
     if (isArabicPath(fullPath) || isLocalized(path)) {
@@ -230,49 +422,16 @@ function Router() {
       document.documentElement.lang = lang;
       document.documentElement.dir = dirOf(lang);
     }
-    const publicPaths = new Set([
-      "/",
-      "/product",
-      "/solutions/advertisers",
-      "/solutions/agencies",
-      "/solutions/publishers",
-      "/government/uae",
-      "/government/saudi",
-      "/security",
-      "/legal/privacy",
-      "/legal/security-disclosure",
-      "/legal/terms",
-      "/legal/cookies",
-      "/trust-center",
-      "/pricing",
-      "/contact",
-      "/marketplace",
-      "/demo",
-      "/support",
-      "/guides",
-    ]);
-    const isPublic =
-      publicPaths.has(path) || path.startsWith("/guides/") || isCataloguePath(path);
-    let robots = document.head.querySelector<HTMLMetaElement>(
-      'meta[name="robots"]',
-    );
-    if (!robots) {
-      robots = document.createElement("meta");
-      robots.name = "robots";
-      document.head.appendChild(robots);
-    }
-    robots.content = isPublic
-      ? "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
-      : "noindex, nofollow, noarchive";
-    if (!isPublic) {
-      document.head.querySelector('link[rel="canonical"]')?.remove();
-    }
-  }, [location]);
+    // The policies, the product pages and "not found" say this for themselves (CataloguePage).
+    if (found || path.startsWith("/auth/") || path === "/sign-in" || path === "/create-account") setRobots(false);
+    else if (PUBLIC_PATHS.has(path) || path.startsWith("/guides/")) setRobots(true);
+  }, [location]); // eslint-disable-line react-hooks/exhaustive-deps
   // Signed-in pages are named after their heading, so tabs, history and screen readers tell them apart.
   useEffect(() => {
-    if (document.head.querySelector('meta[name="robots"]')?.getAttribute("content")?.startsWith("index")) return;
     let last = "";
     const name = () => {
+      // The website's pages name themselves.
+      if (document.head.querySelector('meta[name="robots"]')?.getAttribute("content")?.startsWith("index")) return;
       const heading = document.querySelector("main h1, h1")?.textContent?.trim().slice(0, 80) ?? "";
       const next = heading ? `${heading} | ORKIVA VISION` : "ORKIVA VISION";
       if (next !== last) { last = next; document.title = next; }
@@ -294,450 +453,55 @@ function Router() {
     const timer = window.setTimeout(trackPageView, 300);
     return () => window.clearTimeout(timer);
   }, [location]);
-  const buyerPortals: PortalId[] = ["advertiser", "agency", "admin"];
+  if (fresh || !ready) return <Opening />;
   // The public website, once in English and once in Arabic under /ar.
   const publicRoutes = (prefix: "" | "/ar") => (
     <>
-          <Route path={prefix || "/"} component={() => <PublicSite page="home" />} />
-          <Route
-            path={`${prefix}/product`}
-            component={() => <PublicSite page="product" />}
-          />
-          <Route
-            path={`${prefix}/solutions/advertisers`}
-            component={() => <PublicSite page="advertisers" />}
-          />
-          <Route
-            path={`${prefix}/solutions/agencies`}
-            component={() => <PublicSite page="agencies" />}
-          />
-          <Route
-            path={`${prefix}/solutions/publishers`}
-            component={() => <PublicSite page="publishers" />}
-          />
-          <Route
-            path={`${prefix}/security`}
-            component={() => <PublicSite page="security" />}
-          />
-          <Route path={`${prefix}/government/uae`} component={() => <PublicSite page="government-uae" />} />
-          <Route path={`${prefix}/government/saudi`} component={() => <PublicSite page="government-saudi" />} />
-          <Route path={`${prefix}/government`}>{() => <Redirect to={`${prefix}/government/uae`} />}</Route>
-          <Route path={`${prefix}/support`} component={() => <PublicFrame page="support"><SupportPage /></PublicFrame>} />
-          <Route path={`${prefix}/guides`} component={() => <PublicFrame page="guides"><GuidesIndexPage /></PublicFrame>} />
-          <Route path={`${prefix}/guides/:id`}>{(params: { id: string }) => {
-            const guide = guidesFor(prefix ? "ar" : "en").find((item) => item.id === params.id);
-            return guide ? <PublicFrame page={`guide-${guide.id}` as HelpPage}><GuidePage guide={guide} /></PublicFrame> : <Redirect to={`${prefix}/guides`} />;
-          }}</Route>
-          <Route path={`${prefix}/legal/privacy`} component={() => <PublicSite page="privacy" />} />
-          <Route path={`${prefix}/legal/security-disclosure`} component={() => <PublicSite page="disclosure" />} />
-          <Route path={`${prefix}/legal/terms`} component={() => <PublicSite page="terms" />} />
-          <Route path={`${prefix}/legal/cookies`} component={() => <PublicSite page="cookies" />} />
-          <Route
-            path={`${prefix}/trust-center`}
-            component={() => <PublicSite page="trust" />}
-          />
-          <Route
-            path={`${prefix}/pricing`}
-            component={() => <PublicSite page="pricing" />}
-          />
-          <Route
-            path={`${prefix}/contact`}
-            component={() => <PublicSite page="contact" />}
-          />
-          <Route path={`${prefix}/demo`} component={PublicDemo} />
-          <Route path={`${prefix}/sign-in`} component={() => <AuthPage mode="sign-in" />} />
-          <Route
-            path={`${prefix}/create-account`}
-            component={() => <AuthPage mode="create-account" />}
-          />
-          {/* Addresses people type or say out loud: send them to the real page instead of "not found". */}
-          {["sign-up", "signup", "register", "join"].map((alias) => <Route key={alias} path={`${prefix}/${alias}`}>{() => <Redirect to={`${prefix}/create-account`} />}</Route>)}
-          {["login", "log-in", "signin"].map((alias) => <Route key={alias} path={`${prefix}/${alias}`}>{() => <Redirect to={`${prefix}/sign-in`} />}</Route>)}
-          <Route path={`${prefix}/how-it-works`}>{() => <Redirect to={`${prefix}/product`} />}</Route>
-      {prefix ? (
-        <Route
-          path="/ar/marketplace"
-          component={() => <MarketplaceExperience allowed={buyerPortals} />}
-        />
-      ) : null}
+      <Route path={prefix || "/"}>{() => <PublicSite page="home" />}</Route>
+      <Route path={`${prefix}/product`}>{() => <PublicSite page="product" />}</Route>
+      <Route path={`${prefix}/solutions/advertisers`}>{() => <PublicSite page="advertisers" />}</Route>
+      <Route path={`${prefix}/solutions/agencies`}>{() => <PublicSite page="agencies" />}</Route>
+      <Route path={`${prefix}/solutions/publishers`}>{() => <PublicSite page="publishers" />}</Route>
+      <Route path={`${prefix}/security`}>{() => <PublicSite page="security" />}</Route>
+      <Route path={`${prefix}/government/uae`}>{() => <PublicSite page="government-uae" />}</Route>
+      <Route path={`${prefix}/government/saudi`}>{() => <PublicSite page="government-saudi" />}</Route>
+      <Route path={`${prefix}/government`}>{() => <Redirect to={`${prefix}/government/uae`} />}</Route>
+      <Route path={`${prefix}/support`}>{() => <PublicSite page="support" />}</Route>
+      <Route path={`${prefix}/guides`}>{() => <PublicSite page="guides" />}</Route>
+      <Route path={`${prefix}/guides/:id`}>{({ id }: { id: string }) => (isGuide(id) ? <PublicSite page={`guide-${id}`} /> : <Redirect to={`${prefix}/guides`} />)}</Route>
+      <Route path={`${prefix}/legal/privacy`}>{() => <PublicSite page="privacy" />}</Route>
+      <Route path={`${prefix}/legal/security-disclosure`}>{() => <PublicSite page="disclosure" />}</Route>
+      <Route path={`${prefix}/legal/terms`}>{() => <PublicSite page="terms" />}</Route>
+      <Route path={`${prefix}/legal/cookies`}>{() => <PublicSite page="cookies" />}</Route>
+      <Route path={`${prefix}/trust-center`}>{() => <PublicSite page="trust" />}</Route>
+      <Route path={`${prefix}/pricing`}>{() => <PublicSite page="pricing" />}</Route>
+      <Route path={`${prefix}/contact`}>{() => <PublicSite page="contact" />}</Route>
+      <Route path={`${prefix}/demo`}>{() => <PublicDemo />}</Route>
+      <Route path={`${prefix}/sign-in`}>{() => <AuthPage key="sign-in" mode="sign-in" />}</Route>
+      <Route path={`${prefix}/create-account`}>{() => <AuthPage key="create-account" mode="create-account" />}</Route>
+      {/* Addresses people type or say out loud: send them to the real page instead of "not found". */}
+      {["sign-up", "signup", "register", "join"].map((alias) => <Route key={alias} path={`${prefix}/${alias}`}>{() => <Redirect to={`${prefix}/create-account`} />}</Route>)}
+      {["login", "log-in", "signin"].map((alias) => <Route key={alias} path={`${prefix}/${alias}`}>{() => <Redirect to={`${prefix}/sign-in`} />}</Route>)}
+      <Route path={`${prefix}/how-it-works`}>{() => <Redirect to={`${prefix}/product`} />}</Route>
+      <Route path={`${prefix}/marketplace`}>{() => <MarketplaceExperience />}</Route>
     </>
   );
   return (
     <ErrorBoundary resetKey={location}>
-      <Suspense fallback={<PageLoading />}>
-      <Switch>
-        {publicRoutes("")}
-        {publicRoutes("/ar")}
-        <Route path="/auth/verify-email" component={() => <AccountLinkPage kind="verify" />} />
-        <Route path="/auth/forgot-password" component={() => <AccountLinkPage kind="forgot" />} />
-        <Route path="/auth/reset-password" component={() => <AccountLinkPage kind="reset" />} />
-        <Route path="/auth/accept-invite" component={() => <AccountLinkPage kind="invite" />} />
-        {/* No other account page exists: old addresses go to the sign-in page. */}
-        <Route path="/auth/:state">{() => <Redirect to={lh("/sign-in")} replace />}</Route>
-
-        <Route
-          path="/app/advertiser"
-          component={() => (
-            <ProtectedArea allowed={["advertiser"]}>
-              <BrandHome />
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/app/agency"
-          component={() => (
-            <ProtectedArea allowed={["agency"]}>
-              <BrandHome />
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/app/publisher"
-          component={() => (
-            <ProtectedArea allowed={["publisher"]}>
-              <OwnerHome />
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/app/regulator"
-          component={() => (
-            <ProtectedArea allowed={["compliance", "publisher", "operations", "admin"]}>
-              <RegulatorConsole />
-            </ProtectedArea>
-          )}
-        />
-        <Route path="/screen-player" component={ScreenPlayer} />
-        <Route
-          path="/send-ad"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["brands"]}><SendAdPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/approvals-queue"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["government", "team"]}><ApprovalsQueuePage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/emergency"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["government", "team"]}><EmergencyPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/area-reports"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["government", "team"]}><AreaReportsPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/results"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["brands"]}><ResultsPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/pricing-ai"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["owners", "team"]}><PricingAiPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/print-jobs"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["owners", "team", "government"]}><PrintJobsPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/screen-health"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["owners", "team", "government"]}><ScreenHealthPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/help"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <HelpPage />
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/market-map"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <MarketMapPage />
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/team"
-          component={() => (
-            <ProtectedArea allowed={["advertiser", "agency", "publisher", "workspace-admin"]}>
-              <TeamPage />
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/listings"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["owners", "team"]}><ListingsPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/workflows"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["brands", "owners", "team"]}><WorkflowsPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/billing"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["brands", "team"]}><BillingPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/earnings"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["owners"]}><EarningsPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/admin-overview"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><AdminOverviewPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        {/* The admin's other parts, each its own page in the admin menu (components/admin-sections.ts). */}
-        <Route
-          path="/admin/money"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><AdminOverviewPage part="money" /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/admin/commission"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><AdminOverviewPage part="commission" /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/admin/pricing"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><AdminOverviewPage part="pricing" /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/admin/company-checks"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><AdminOverviewPage part="checks" /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/admin/ai-guardrails"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><div className="mx-auto max-w-[1040px] space-y-10">
-                <header>
-                  <h1 className="text-[clamp(26px,2.6vw,32px)] font-semibold leading-[1.15] tracking-[-.025em]">{t("AI guardrails")}</h1>
-                  <p className="mt-2 max-w-lg text-[15px] leading-6 text-muted-foreground">{t("What the AI may do and say, for everyone on ORKIVA.")}</p>
-                </header>
-                <GuardrailsSection testId="admin-guardrails" />
-                <AiLearned />
-              </div></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/admin/settings"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><AdminOverviewPage part="settings" /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        {(["people", "partners"] as const).map((part) => <Route key={part} path={`/admin/${part}`}>{() => (
-          <ProtectedArea allowed={allHumanPortals}>
-            <OnlyFor spaces={["team"]}><AdminOverviewPage part={part} /></OnlyFor>
-          </ProtectedArea>
-        )}</Route>)}
-        {/* Country and city onboarding (Admin settings, Countries). The server lets only a Super Admin in. */}
-        <Route
-          path="/admin/countries"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><CountriesPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/admin/countries/new"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><AddCountryPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/admin/countries/:code"
-          component={({ params }: { params: { code: string } }) => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><CountryPage code={params.code} /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/support-inbox"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><SupportInboxPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        {/* Customer management. The ORKIVA team: every onboarded company. The server picks the list from the session. */}
-        <Route
-          path="/admin/customers/list"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><CustomersListPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/admin/customers/:id"
-          component={({ params }: { params: { id: string } }) => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><CustomerProfilePage id={params.id} /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/admin/customers"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["team"]}><CustomersDashboardPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        {/* A screen owner's customers: the brands that booked its screens. Brands and agencies are told they have none. */}
-        <Route
-          path="/customers/list"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["owners", "brands"]}><CustomersListPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/customers/:id"
-          component={({ params }: { params: { id: string } }) => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["owners", "brands"]}><CustomerProfilePage id={params.id} /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/customers"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["owners", "brands"]}><CustomersDashboardPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-
-        <Route
-          path="/studio"
-          component={() => (
-            <ProtectedArea
-              allowed={[
-                "advertiser",
-                "agency",
-                "publisher",
-                "creative",
-                "approver",
-                "compliance",
-                "admin",
-              ]}
-            >
-              <AdMakerPage />
-            </ProtectedArea>
-          )}
-        />
-        {Object.entries(OLD_ADDRESSES).map(([path, to]) => <Route key={path} path={path}>{() => <ProtectedArea allowed={allHumanPortals}><Moved to={to} /></ProtectedArea>}</Route>)}
-        <Route
-          path="/campaigns/:id"
-          component={({ params }: { params: { id: string } }) => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["brands"]} instead={notBrands}><MyAdsPage focus={params.id} /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/campaigns"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <OnlyFor spaces={["brands"]} instead={notBrands}><MyAdsPage /></OnlyFor>
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/marketplace"
-          component={() => <MarketplaceExperience allowed={buyerPortals} />}
-        />
-        <Route
-          path="/activity"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <ActivityPage />
-            </ProtectedArea>
-          )}
-        />
-        <Route
-          path="/settings"
-          component={() => (
-            <ProtectedArea allowed={allHumanPortals}>
-              <SettingsPage />
-            </ProtectedArea>
-          )}
-        />
-        <Route component={PublicCatalogueRoute} />
-      </Switch>
+      <Suspense fallback={<Opening />}>
+        {found ? <ProtectedArea page={found.page} params={found.params} /> : (
+          <Switch>
+            {publicRoutes("")}
+            {publicRoutes("/ar")}
+            <Route path="/auth/verify-email">{() => <AccountLinkPage key="verify" kind="verify" />}</Route>
+            <Route path="/auth/forgot-password">{() => <AccountLinkPage key="forgot" kind="forgot" />}</Route>
+            <Route path="/auth/reset-password">{() => <AccountLinkPage key="reset" kind="reset" />}</Route>
+            <Route path="/auth/accept-invite">{() => <AccountLinkPage key="invite" kind="invite" />}</Route>
+            {/* No other account page exists: old addresses go to the sign-in page. */}
+            <Route path="/auth/:state">{() => <Redirect to={lh("/sign-in")} replace />}</Route>
+            <Route>{() => <CataloguePage />}</Route>
+          </Switch>
+        )}
       </Suspense>
     </ErrorBoundary>
   );
@@ -745,23 +509,10 @@ function Router() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <WorkspaceProvider>
-        <TooltipProvider>
-          <Router />
-          <Toaster />
-        </TooltipProvider>
-      </WorkspaceProvider>
-    </QueryClientProvider>
+    <WorkspaceProvider>
+      <Router />
+    </WorkspaceProvider>
   );
 }
 
 export default App;
-
-function PageLoading() {
-  return (
-    <div role="status" aria-label={t("Loading")} className="flex min-h-[40vh] items-center justify-center">
-      <span className="h-5 w-5 animate-spin rounded-full border-2 border-border border-t-foreground" />
-    </div>
-  );
-}
