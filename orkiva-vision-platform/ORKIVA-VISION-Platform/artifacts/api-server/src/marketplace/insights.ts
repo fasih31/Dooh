@@ -233,15 +233,15 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   if (spaceOf(session) !== "brands") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Results are for brands and agencies");
   const range = period(input);
   const store = governanceStore();
-  const [creatives, approvals, screens] = await Promise.all([store.listCreatives(session.organizationId), store.listApprovals(), store.listScreens()]);
-  const mine = new Set(creatives.filter((creative) => creative.organizationId === session.organizationId).map((creative) => creative.id));
-  const ads = approvals.filter((approval) => mine.has(approval.claims.creativeId));
+  // Only this brand's ads and the screens they were booked on are read, however big the marketplace is.
+  const ads = await store.listApprovalsForCreatives((await store.listCreatives(session.organizationId)).map((creative) => creative.id));
+  const bookedOn = [...new Set(ads.flatMap((ad) => ad.claims.screens))];
   const totals = ads.length ? await store.playTotals({ from: range.from, to: range.to, tids: ads.map((ad) => ad.tid) }) : [];
   // Every play on the same screens in the period, so each ad's share of screen time can be shown.
-  const everyone = ads.length ? (await store.playTotals({ from: range.from, to: range.to })).filter((total) => total.outcome === "played") : [];
-  const screenName = new Map(screens.map((screen) => [screen.id, screen]));
-  const listings = new Map((await recordStore().list<Listing>("listing", { limit: "all" })).map((row) => [row.id, row.data]));
-  const counts = await loadCounts();
+  const everyone = ads.length ? (await store.playTotals({ from: range.from, to: range.to, screenIds: bookedOn })).filter((total) => total.outcome === "played") : [];
+  const screenName = await store.getScreens(bookedOn);
+  const listings = new Map([...await recordStore().getMany<Listing>("listing", bookedOn)].map(([id, row]) => [id, row.data]));
+  const counts = await loadCounts(new Date(), bookedOn);
   const jobs = await listInstalls(session);
   // Approved ads whose bill is still to pay don't play yet: they are shown as waiting for payment, not as running.
   const unpaid = new Set((await recordStore().list<Invoice>("invoice", { organizationId: session.organizationId, statuses: ["due"], limit: 500 }))

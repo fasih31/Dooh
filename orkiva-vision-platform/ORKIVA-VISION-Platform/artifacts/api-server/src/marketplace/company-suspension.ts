@@ -7,6 +7,7 @@ import { governanceStore } from "../governance/store";
 import { logger } from "../lib/logger";
 import { afterSave } from "./after-save";
 import type { Partner } from "./partners";
+import { publicListChanged } from "./public-list";
 import { recordStore, withLock } from "./records";
 import { spaceOf } from "./spaces";
 
@@ -42,6 +43,7 @@ export async function setOrganizationSuspended(session: SessionClaims, input: Re
     if (suspended === Boolean(before)) return { organizationId, name, suspended, reason: before?.reason ?? null, at: before?.at ?? null };
     const row: Suspension = suspended ? { organizationId, name, reason, by: session.name, at } : { ...before!, liftedAt: at, liftedBy: session.name };
     await saveSuspension(row, suspended);
+    publicListChanged();
     const people = suspended ? await signOutOrganization(organizationId) : 0;
     logger.info({ event: suspended ? "account.organization_suspended" : "account.organization_reactivated", actorId: session.sub, organizationId, target: organizationId, count: people }, suspended ? "Company suspended and its people signed out" : "Company suspension lifted");
     await afterSave("company suspension log", () => logAction(session, suspended ? "organization.suspended" : "organization.reactivated", organizationId, { name, reason: reason || null, people }));

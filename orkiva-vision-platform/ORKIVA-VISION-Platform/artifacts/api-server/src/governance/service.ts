@@ -12,6 +12,7 @@ import { liveValues, momentWeight, readLiveLine, readMoment, signalsIfNeeded } f
 import { isCountry, signalPlaceOf, utcOffsetMinutesOf, type Country } from "../marketplace/countries";
 import { countrySettings } from "../marketplace/country-registry";
 import { recordStore } from "../marketplace/records";
+import { publicListChanged } from "../marketplace/public-list";
 import { qrRows, shortLinkFor } from "../marketplace/links";
 import { arabicOf, readArabicNames } from "../marketplace/place-names";
 import { canReview, countriesReviewedBy, isRegulatorSession, isTeamReviewer, approvalMode } from "../marketplace/approval-authority";
@@ -86,6 +87,7 @@ export async function updatePermit(session: SessionClaims, screenId: string, inp
   if (permitExpiresOn < uaeToday()) throw new GovernanceError(422, "PERMIT_EXPIRED", "That permit has already expired");
   const file = input.permitFile ? readPermitFile(input.permitFile) : null;
   await store.setPermit(screen.id, permitRef, permitExpiresOn);
+  publicListChanged();
   if (file) await storePermitFile(session, screen.id, file);
   await logAction(session, "screen.permit_updated", screen.id, { permitRef, permitExpiresOn, file: file ? { name: file.fileName, sha256: file.sha256 } : null });
   const updated = (await store.getScreen(screen.id))!;
@@ -108,6 +110,7 @@ export async function reviewPermit(session: SessionClaims, screenId: string, inp
   const note = clean(input.note, 400);
   if (decision === "refused" && note.length < 5) throw new GovernanceError(422, "NOTE_REQUIRED", "Tell the owner what is wrong with the permit");
   await store.reviewPermit(screen.id, { permitReview: decision, permitReviewedAt: new Date().toISOString(), permitReviewedBy: session.sub, permitReviewNote: note || null });
+  publicListChanged();
   await logAction(session, decision === "accepted" ? "screen.permit_accepted" : "screen.permit_refused", screen.id, { permitRef: screen.permitRef, note });
   const updated = (await store.getScreen(screen.id))!;
   await notifyPermitDecision(updated);

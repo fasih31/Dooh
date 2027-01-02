@@ -8,7 +8,7 @@ import { inspectAiInput } from "../security/ai-policy";
 import { governanceStore } from "../governance/store";
 import { GovernanceError } from "../governance/service";
 import { spaceOf } from "../marketplace/spaces";
-import { audiencePackages } from "../marketplace/packages";
+import { audiencePackages, bookingScreens } from "../marketplace/packages";
 import { planCampaign } from "../marketplace/planner";
 import { canCreatePartners, createPartner, listPartners, revokePartner } from "../marketplace/partners";
 import { exposureCsv, exposureLog, listStudies, requestStudy, updateStudy } from "../marketplace/measurement";
@@ -73,6 +73,24 @@ function publicFreeLimit(req: Request, res: Response, next: () => void) {
   next();
 }
 
+/** At most this many of one costly request a minute from one person. */
+const personHits = new Map<string, { count: number; resetAt: number }>();
+function perPerson(what: string, perMinute: number) {
+  return (req: Request, res: Response, next: () => void) => {
+    const now = Date.now();
+    if (personHits.size > 5_000) for (const [key, value] of personHits) if (value.resetAt <= now) personHits.delete(key);
+    const key = `${what}:${getSessionClaims(req)?.sub ?? req.ip ?? "unknown"}`;
+    const current = personHits.get(key);
+    const bucket = !current || current.resetAt <= now ? { count: 1, resetAt: now + 60_000 } : { ...current, count: current.count + 1 };
+    personHits.set(key, bucket);
+    if (bucket.count > perMinute) {
+      res.setHeader("Retry-After", String(Math.ceil((bucket.resetAt - now) / 1000)));
+      return void res.status(429).json({ error: "Too many requests. Try again in a minute.", code: "RATE_LIMITED" });
+    }
+    next();
+  };
+}
+
 function handle(run: (req: Request, res: Response, session: NonNullable<ReturnType<typeof requireSession>>) => Promise<unknown>, status = 200) {
   return async (req: Request, res: Response) => {
     const session = requireSession(req, res);
@@ -126,7 +144,7 @@ const statuses = (value: unknown) => (typeof value === "string" && value ? value
 router.get("/market/me", handle(async (_req, _res, session) => ({ space: spaceOf(session), name: session.name, organizationName: session.organizationName, role: session.role })));
 
 // Send an ad, and the regulator's queue
-router.get("/market/screens", handle(async (req) => ({ screens: await bookableScreens(typeof req.query.q === "string" ? req.query.q : undefined) })));
+router.get("/market/screens", handle(async (req) => bookingScreens(typeof req.query.q === "string" ? req.query.q : undefined)));
 router.get("/market/partners", handle(async (_req, _res, session) => ({ partners: await listPartners(session), canCreate: canCreatePartners(session) })));
 router.post("/market/partners", handle(async (req, _res, session) => createPartner(session, body(req)), 201));
 router.post("/market/partners/:id/revoke", handle(async (req, _res, session) => ({ partner: await revokePartner(session, String(req.params.id)) })));
@@ -368,7 +386,7 @@ router.get("/public/availability", publicFreeLimit, async (req, res) => {
     fail(res, error);
   }
 });
-router.post("/market/swaps", handle(async (req, _res, session) => swapsFor(session, body(req))));
+router.post("/market/swaps", perPerson("swaps", 20), handle(async (req, _res, session) => swapsFor(session, body(req))));
 router.get("/market/invoices/:id/refund-estimate", handle(async (req, _res, session) => refundEstimate(session, String(req.params.id))));
 router.post("/market/invoices/:id/refund-request", handleOnce(async (req, _res, session) => requestRefund(session, String(req.params.id), body(req)), 201));
 router.get("/market/refund-requests", handle(async (_req, _res, session) => ({ requests: await listRefunds(session) })));

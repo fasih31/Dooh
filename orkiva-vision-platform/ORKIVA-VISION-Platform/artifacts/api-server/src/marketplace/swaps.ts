@@ -3,7 +3,7 @@ import { arabicOf } from "./place-names";
 import { governanceStore } from "../governance/store";
 import { clean, GovernanceError } from "../governance/service";
 import type { DailyHours } from "../governance/token";
-import { detailsOf, getListing, placeFor, quoteBooking, type Quote } from "./commerce";
+import { detailsOf, getListing, placeFor, quoteBooking, quoteData, type Quote, type QuoteData } from "./commerce";
 import { currencyOf, type Country } from "./countries";
 import { bookableScreens } from "./submissions";
 import { spaceOf } from "./spaces";
@@ -25,12 +25,15 @@ import { spaceOf } from "./spaces";
 type Bookable = Awaited<ReturnType<typeof bookableScreens>>[number];
 
 /** Reasons a screen can't run on the picked dates that another date or screen can fix. */
-const SWAPPABLE = new Set(["SCREEN_FULL", "SCREEN_CLOSED", "SCREEN_PAUSED", "SCREEN_NOT_LISTED", "PRINTED_LEAD_TIME"]);
+const SWAPPABLE = new Set(["SCREEN_FULL", "SCREEN_CLOSED", "SCREEN_PAUSED", "SCREEN_NOT_LISTED", "PRINTED_LEAD_TIME", "SCREEN_PERMIT", "SCREEN_PERMIT_ENDS", "SCREEN_PERMIT_RENEWING"]);
 const DAY = 86_400_000;
 const MAX_SHIFT_DAYS = 45;
 const MAX_DATE_OPTIONS = 3;
 const MAX_SCREEN_OPTIONS = 3;
 const MAX_DISTANCE_KM = 25;
+/** Screens that get suggestions in one answer, and how many similar screens are priced for each. */
+const MAX_SWAPPED = 10;
+const MAX_PRICED = 15;
 
 export type DateOption = { validFrom: string; validTo: string; shiftDays: number; totalAed: number; currency: string; views: number };
 export type ScreenOption = {
@@ -40,9 +43,9 @@ export type ScreenOption = {
 export type Swap = { screenId: string; screenName: string; screenNameAr?: string | null; problem: string; code: string; options: ScreenOption[] };
 export type SwapResult = { fits: boolean; problem: string | null; dates: DateOption[]; swaps: Swap[] };
 
-async function tryQuote(screens: string[], from: Date, to: Date, hours: DailyHours | undefined, org: string): Promise<{ quote: Quote } | { code: string; message: string }> {
+async function tryQuote(screens: string[], from: Date, to: Date, hours: DailyHours | undefined, org: string, data: QuoteData): Promise<{ quote: Quote } | { code: string; message: string }> {
   try {
-    return { quote: await quoteBooking(screens, from, to, hours, org) };
+    return { quote: await quoteBooking(screens, from, to, hours, org, data) };
   } catch (error) {
     if (error instanceof GovernanceError) return { code: error.code, message: error.message };
     throw error;
@@ -111,7 +114,9 @@ export async function swapsFor(session: SessionClaims, input: Record<string, unk
   const hours = raw?.start && raw.end ? { start: clean(raw.start, 5), end: clean(raw.end, 5) } : undefined;
   const org = session.organizationId;
 
-  const first = await tryQuote(screens, from, to, hours, org);
+  // Screens, prices, bookings and closed days are read once for the whole answer; every try below works on them in memory.
+  const pickedData = await quoteData(screens);
+  const first = await tryQuote(screens, from, to, hours, org, pickedData);
   if ("quote" in first) return { fits: true, problem: null, dates: [], swaps: [] };
 
   // 1. The nearest dates of the same length on which every picked screen is free.
@@ -122,7 +127,7 @@ export async function swapsFor(session: SessionClaims, input: Record<string, unk
     const start = new Date(from.getTime() + shift * DAY);
     if (start.getTime() < today) continue;
     const end = new Date(to.getTime() + shift * DAY);
-    const tried = await tryQuote(screens, start, end, hours, org);
+    const tried = await tryQuote(screens, start, end, hours, org, pickedData);
     if ("quote" in tried) {
       dates.push({ validFrom: start.toISOString(), validTo: end.toISOString(), shiftDays: shift, totalAed: tried.quote.totalAed, currency: tried.quote.currency, views: tried.quote.views });
     } else if (!SWAPPABLE.has(tried.code)) {
@@ -136,24 +141,29 @@ export async function swapsFor(session: SessionClaims, input: Record<string, unk
   const pool = await bookableScreens();
   const byId = new Map(pool.map((row) => [row.id, row]));
   const swaps: Swap[] = [];
-  const store = governanceStore();
+  const similar = new Map<string, Array<{ other: Bookable; like: NonNullable<ReturnType<typeof likeness>>; picked: Bookable }>>();
   for (const id of screens) {
-    const alone = await tryQuote([id], from, to, hours, org);
+    if (swaps.length >= MAX_SWAPPED) break;
+    const alone = await tryQuote([id], from, to, hours, org, pickedData);
     if ("quote" in alone || !SWAPPABLE.has(alone.code)) continue;
-    const screen = await store.getScreen(id);
+    const screen = pickedData.screens.get(id);
     const picked = byId.get(id) ?? (screen ? await describeUnlisted(id) : null);
     const swap: Swap = { screenId: id, screenName: screen?.name ?? id, screenNameAr: screen?.nameAr ?? null, problem: alone.message, code: alone.code, options: [] };
     swaps.push(swap);
     if (!picked) continue;
-    const ranked = pool
+    similar.set(id, pool
       .filter((other) => other.id !== id && !screens.includes(other.id) && other.country === picked.country)
       .map((other) => ({ other, like: likeness(picked, other) }))
       .filter((row): row is { other: Bookable; like: NonNullable<ReturnType<typeof likeness>> } => row.like !== null)
       .sort((a, b) => a.like.score - b.like.score)
-      .slice(0, 25);
-    for (const { other, like } of ranked) {
+      .slice(0, MAX_PRICED)
+      .map((row) => ({ ...row, picked })));
+  }
+  const otherData = await quoteData([...new Set([...similar.values()].flatMap((rows) => rows.map((row) => row.other.id)))]);
+  for (const swap of swaps) {
+    for (const { other, like, picked } of similar.get(swap.screenId) ?? []) {
       if (swap.options.length >= MAX_SCREEN_OPTIONS) break;
-      const free = await tryQuote([other.id], from, to, hours, org);
+      const free = await tryQuote([other.id], from, to, hours, org, otherData);
       if (!("quote" in free)) continue;
       swap.options.push({
         id: other.id, name: other.name, area: other.area, venue: other.venue, dailyAed: other.dailyAed, currency: other.currency,

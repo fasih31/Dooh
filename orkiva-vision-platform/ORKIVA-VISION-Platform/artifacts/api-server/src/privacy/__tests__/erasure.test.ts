@@ -1,3 +1,4 @@
+import { separateStatements } from "../../persistence/database";
 import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -141,7 +142,10 @@ test("with a database, erasure removes the person's data from every table and ke
     const pool = getPool();
     await pool.query("drop schema public cascade; create schema public");
     const migrations = path.resolve(process.cwd(), "../../lib/db/migrations");
-    for (const file of readdirSync(migrations).filter((f) => f.endsWith(".sql")).sort()) await pool.query(readFileSync(path.join(migrations, file), "utf8"));
+    for (const file of readdirSync(migrations).filter((f) => f.endsWith(".sql")).sort()) {
+      const sql = readFileSync(path.join(migrations, file), "utf8");
+      for (const statement of separateStatements(sql) ?? [sql]) await pool.query(statement);
+    }
 
     const id = "usr-leaving";
     const keep = "usr-staying";

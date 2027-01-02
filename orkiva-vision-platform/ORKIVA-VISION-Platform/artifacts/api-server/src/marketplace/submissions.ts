@@ -12,7 +12,7 @@ import { runContentCheck } from "../ai/content-check";
 import { shownSummary, verdictFor, type ContentFinding } from "../ai/content-rules";
 import type { AiTrace } from "../ai/types";
 import { governanceStore, type ScreenRecord } from "../governance/store";
-import { clean, GovernanceError, issueApproval, logAction, permitCover, permitStatus, pullApproval, refuseAdFileSize, refusePastPermit, uploadCreative } from "../governance/service";
+import { clean, GovernanceError, issueApproval, logAction, ONLINE_WINDOW_MS, permitCover, permitStatus, pullApproval, refuseAdFileSize, refusePastPermit, uploadCreative } from "../governance/service";
 import { canonicalJson, sha256Hex, validDailyHours, type DailyHours } from "../governance/token";
 import { readLiveLine, readMoment, refuseMomentWithoutData, type LiveLine, type MomentRule } from "../governance/moments";
 import { notifyAdWaiting, notifyCancelled, notifyDecision, notifyReviewExpired } from "./notify";
@@ -28,7 +28,7 @@ import { createLinks, readLandingUrl, type ShortLink } from "./links";
 import { checkAd, bytesOfDataUrl, mediaFacts, refuseBanned, refuseFileProblems, slotSecondsOf, targetOf, type AdCheckFinding, type MediaFacts } from "./brand-safety";
 import { arabicOf, matchesPlace } from "./place-names";
 import { applyWaivers, closeSignoff, enteredReview, fireDecision, ownerWaivers, setBookingSignoff, signoffForBrand, signoffForTeam, startSignoff, willWaitForSignoff, type Signoff } from "./workflows";
-import { audienceView, bookingStart, cancelBooking, confirmBooking, detailsOf, holdBooking, priceOf, quoteBooking, readSeenPrice, refuseHigherPrice, refuseTooLate, releaseBooking, voidInvoice, type Booking, type Listing, type Quote } from "./commerce";
+import { adsBookedOn, audienceView, bookingStart, cancelBooking, confirmBooking, detailsOf, holdBooking, placeFor, priceOf, quoteBooking, readSeenPrice, refuseHigherPrice, refuseTooLate, releaseBooking, voidInvoice, type Booking, type Listing, type Quote } from "./commerce";
 
 /**
  * A brand sends an ad to the regulator in one step. ORKIVA checks it against
@@ -153,6 +153,7 @@ export async function bookableScreens(query?: unknown) {
   const screens = await governanceStore().listScreens();
   const samples = await sampleOwners(screens);
   const suspended = await suspendedOrganizations();
+  const taken = await adsBookedOn(screens.map((screen) => screen.id), now, new Date(now.getTime() + 86_400_000));
   const rows = await Promise.all(screens
     // A country switched off (Admin settings, Countries) takes no new bookings, so its screens aren't offered.
     .filter((screen) => permitStatus(screen, now) === "valid" && !suspended.has(screen.ownerOrganizationId) && listings.has(screen.id) && !listings.get(screen.id)!.paused && matchesPlace(query, screen)
@@ -160,7 +161,11 @@ export async function bookableScreens(query?: unknown) {
     .map(async (screen) => {
       const listing = listings.get(screen.id)!;
       const reach = await reachFor(screen, listing.audience, detailsOf(listing).openHours, now, counts);
-      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, ...arabicOf(screen), owner: screen.ownerOrganizationName, sample: samples.has(screen.ownerOrganizationId), dailyAed: listing.dailyAed, slots: listing.slots, latitude: listing.latitude, longitude: listing.longitude, country: countryOr(listing.country), currency: currencyOf(listing.country), details: detailsOf(listing), ...audienceView(reach, listing), ...mediaView(media.get(screen.id)) };
+      return { id: screen.id, name: screen.name, area: screen.area, venue: screen.venue, ...arabicOf(screen), owner: screen.ownerOrganizationName, sample: samples.has(screen.ownerOrganizationId), dailyAed: listing.dailyAed, slots: listing.slots,
+        // As on the map: slots free over the next day, where it stands (near its area's centre when it isn't pinned), and whether its player is on.
+        freeSlots: Math.max(0, listing.slots - (taken.get(screen.id) ?? 0)), place: placeFor(screen, listing),
+        online: Boolean(screen.lastSeenAt && now.getTime() - Date.parse(screen.lastSeenAt) < ONLINE_WINDOW_MS),
+        latitude: listing.latitude, longitude: listing.longitude, country: countryOr(listing.country), currency: currencyOf(listing.country), details: detailsOf(listing), ...audienceView(reach, listing), ...mediaView(media.get(screen.id)) };
     }));
   return rows
     .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));

@@ -120,6 +120,8 @@ export interface GovernanceStore {
   getApproval(tid: string): Promise<ApprovalRecord | null>;
   /** Every approval still in force, plus the most recent others (for the regulator's view). */
   listApprovals(): Promise<ApprovalRecord[]>;
+  /** Every approval of one of these files, with no cap, newest first: one brand's own ads. */
+  listApprovalsForCreatives(creativeIds: string[]): Promise<ApprovalRecord[]>;
   /** Every approval that names this screen, with no cap, for what the screen may play. */
   listApprovalsForScreen(screenId: string): Promise<ApprovalRecord[]>;
   pullApproval(tid: string, by: string, at: string, reason: string): Promise<ApprovalRecord | null>;
@@ -130,7 +132,7 @@ export interface GovernanceStore {
   /** How many times an action was recorded since a time, for one subject or by one person (for limits). */
   countActions(filter: { action: string; since: string; subject?: string; actorId?: string }): Promise<number>;
   /** Plays added up by screen, approval and outcome, for results and reports. */
-  playTotals(filter: { from?: string; to?: string; tids?: string[] }): Promise<PlayTotal[]>;
+  playTotals(filter: { from?: string; to?: string; tids?: string[]; screenIds?: string[] }): Promise<PlayTotal[]>;
 }
 
 export type PlayTotal = { screenId: string; tid: string | null; outcome: "played" | "violation"; plays: number; durationMs: number; lastPlayedAt: string };
@@ -227,6 +229,10 @@ export function createMemoryStore(): GovernanceStore {
     async listApprovals() {
       return [...approvals.values()].map((approval) => ({ ...approval })).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
     },
+    async listApprovalsForCreatives(creativeIds) {
+      const wanted = new Set(creativeIds);
+      return [...approvals.values()].filter((approval) => wanted.has(approval.claims.creativeId)).map((approval) => ({ ...approval })).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+    },
     async listApprovalsForScreen(screenId) {
       return [...approvals.values()]
         .filter((approval) => approval.claims.screens.includes(screenId))
@@ -263,8 +269,8 @@ export function createMemoryStore(): GovernanceStore {
     async countActions({ action, since, subject, actorId }) {
       return actions.filter((a) => a.action === action && a.at >= since && (!subject || a.subject === subject) && (!actorId || a.actorId === actorId)).length;
     },
-    async playTotals({ from, to, tids }) {
-      return addUp(ledger.filter((entry) =>
+    async playTotals({ from, to, tids, screenIds }) {
+      return addUp(ledger.filter((entry) => (!screenIds || screenIds.includes(entry.screenId)) &&
         (!from || entry.playedAt >= from) && (!to || entry.playedAt < to) && (!tids || (entry.tid !== null && tids.includes(entry.tid)))));
     },
   };
@@ -444,6 +450,11 @@ export function createPostgresStore(): GovernanceStore {
       );
       return result.rows.map(approvalFromRow).sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
     },
+    async listApprovalsForCreatives(creativeIds) {
+      if (!creativeIds.length) return [];
+      const result = await pool().query(`select * from governance_approvals where claims->>'creativeId' = any($1::text[]) order by issued_at desc`, [creativeIds]);
+      return result.rows.map(approvalFromRow);
+    },
     async listApprovalsForScreen(screenId) {
       const result = await pool().query(
         `select * from governance_approvals where claims->'screens' ? $1 order by issued_at desc`,
@@ -526,12 +537,13 @@ export function createPostgresStore(): GovernanceStore {
       );
       return Number(result.rows[0]?.n ?? 0);
     },
-    async playTotals({ from, to, tids }) {
+    async playTotals({ from, to, tids, screenIds }) {
       const where: string[] = [];
       const params: unknown[] = [];
       if (from) { params.push(from); where.push(`played_at >= $${params.length}`); }
       if (to) { params.push(to); where.push(`played_at < $${params.length}`); }
       if (tids) { params.push(tids); where.push(`tid = any($${params.length})`); }
+      if (screenIds) { params.push(screenIds); where.push(`screen_id = any($${params.length}::text[])`); }
       const result = await pool().query(
         `select screen_id, tid, outcome, count(*)::int plays, coalesce(sum(duration_ms),0)::bigint duration_ms, max(played_at) last_played_at
          from governance_ledger ${where.length ? `where ${where.join(" and ")}` : ""} group by screen_id, tid, outcome`,

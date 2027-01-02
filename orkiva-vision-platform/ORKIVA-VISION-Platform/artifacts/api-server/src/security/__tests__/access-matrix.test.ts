@@ -170,6 +170,13 @@ test("a screen's listing stays in the country that checked its permit", async ()
   assert.match(moved.text, /COUNTRY_FIXED/);
 });
 
+test("one person can ask for swap suggestions twenty times a minute, and nobody else is held up by it", async () => {
+  const ask = (role: "brandA" | "brandB") => send(role, "POST", "/api/market/swaps", { screens: [ids.screenAE], validFrom: inDays(150), validTo: inDays(151) });
+  const answers = await Promise.all(Array.from({ length: 25 }, () => ask("brandA")));
+  assert.deepEqual([answers.filter((answer) => answer.status === 200).length, answers.filter((answer) => answer.status === 429).length], [20, 5]);
+  assert.equal((await ask("brandB")).status, 200);
+});
+
 test("many wrong sign-ins sent at once can't get past the limit", async () => {
   const tries = await Promise.all(Array.from({ length: 40 }, () => send("anon", "POST", "/api/auth/login", { email: "burst@synthetic.example", password: "not the password" })));
   const checked = tries.filter((answer) => answer.status === 401).length;

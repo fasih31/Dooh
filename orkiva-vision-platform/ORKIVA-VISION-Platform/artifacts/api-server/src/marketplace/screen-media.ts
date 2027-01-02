@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { SessionClaims } from "../auth/session";
 import { governanceStore } from "../governance/store";
 import { clean, contentMatchesType, GovernanceError, logAction } from "../governance/service";
+import { publicListChanged } from "./public-list";
 import { recordStore } from "./records";
 import { spaceOf } from "./spaces";
 import { codecName, PLAYABLE_CODECS, probeVideo } from "./media-probe";
@@ -75,6 +76,7 @@ export async function addScreenMedia(session: SessionClaims, screenId: string, i
   const replaced = kind === "video" ? media.video : null;
   const next: ScreenMedia = kind === "photo" ? { ...media, photos: [...media.photos, item] } : { ...media, video: item };
   await store.put({ kind: "screen_media", id: screen.id, organizationId: screen.ownerOrganizationId, status: "active", createdAt: existing?.createdAt ?? at, updatedAt: at, data: next });
+  publicListChanged();
   if (replaced) await dropFile(replaced.id, screen.ownerOrganizationId);
   await logAction(session, "screen.media_added", screen.id, { kind, mediaId: item.id, size: item.size });
   return { media: next, ...mediaView(next) };
@@ -100,6 +102,7 @@ export async function removeScreenMedia(session: SessionClaims, screenId: string
   const next: ScreenMedia = { photos: media.photos.filter((p) => p.id !== id), video: media.video?.id === id ? null : media.video };
   const at = new Date().toISOString();
   await store.put({ ...existing, updatedAt: at, data: next });
+  publicListChanged();
   await dropFile(id, screen.ownerOrganizationId);
   await logAction(session, "screen.media_removed", screen.id, { mediaId: id });
   return { media: next, ...mediaView(next) };

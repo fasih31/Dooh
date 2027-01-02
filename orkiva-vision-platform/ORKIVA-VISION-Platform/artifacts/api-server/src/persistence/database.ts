@@ -37,7 +37,16 @@ const migrations = [
   "0027_data_erasure.sql",
   "0028_country_onboarding.sql",
   "0029_security_record_protected.sql",
+  "0030_faster_reads.sql",
 ] as const;
+
+/** First line of a migration whose statements must each run on their own, like CREATE INDEX CONCURRENTLY. It ends by recording itself. */
+const NO_TRANSACTION = "-- orkiva:no-transaction";
+
+/** The statements of such a migration, or null for an ordinary one, which runs whole. */
+export function separateStatements(migration: string): string[] | null {
+  return migration.startsWith(NO_TRANSACTION) ? migration.split(/^-- next$/mu) : null;
+}
 
 /**
  * The API should reach the database with an account that can only read and
@@ -102,7 +111,10 @@ export async function initializeDatabase(): Promise<void> {
     try {
       // Migrations, and waiting for another server's migrations, may take longer than the normal query limit.
       await client.query("set statement_timeout = 0");
-      await client.query("select pg_advisory_lock($1)", [731946102]);
+      // Asked for again and again rather than waited for: a server that waits inside the query would hold up an index
+      // another server is building CONCURRENTLY, which waits for every open query to end.
+      while (!(await client.query<{ mine: boolean }>("select pg_try_advisory_lock($1) mine", [731946102])).rows[0]?.mine)
+        await new Promise((done) => setTimeout(done, 1_000));
       // Remembers which migrations ran, so each runs once. (Every migration is also safe to run again.)
       await client.query("create table if not exists orkiva_schema_migrations(version text primary key, applied_at timestamptz not null default now())");
       for (const filename of migrations) {
@@ -113,6 +125,11 @@ export async function initializeDatabase(): Promise<void> {
         );
         if (applied.rowCount) continue;
         const migration = await readFile(resolve(apiSourceDir, filename), "utf8");
+        const separate = separateStatements(migration);
+        if (separate) {
+          for (const statement of separate) await client.query(statement);
+          continue;
+        }
         await client.query("begin");
         try {
           await client.query(migration);

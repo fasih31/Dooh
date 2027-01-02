@@ -17,6 +17,7 @@ import { cancelInstalls, installsPaid } from "./installs";
 import { afterSave } from "./after-save";
 import { canConfirmFinancial, spaceOf } from "./spaces";
 import { mediaView, screenMediaMap } from "./screen-media";
+import { keptPublicList, publicListChanged } from "./public-list";
 import { sampleOwners } from "./sample-screens";
 import { companyIsChecked, requireCompanyCheck } from "./company-checks";
 import { activeBlocks, blockOverlapping, dayStart, localDate } from "./availability";
@@ -331,6 +332,7 @@ export async function setListing(session: SessionClaims, screenId: string, input
     },
   };
   await recordStore().put(record);
+  publicListChanged();
   if (Object.keys(arabic).length) await saveArabicNames(session, screen.id, arabic);
   await logAction(session, "listing.saved", screen.id, { dailyAed, slots, paused, cpmAed: audience.cpmAed });
   return record;
@@ -338,6 +340,7 @@ export async function setListing(session: SessionClaims, screenId: string, input
 
 async function saveArabicNames(session: SessionClaims, screenId: string, names: ReturnType<typeof readArabicNames>) {
   await governanceStore().setArabicNames(screenId, names);
+  publicListChanged();
   await logAction(session, "screen.arabic_names_saved", screenId, { ...names });
 }
 
@@ -490,7 +493,8 @@ async function activeBookings(after = new Date(Date.now() - DAY)) {
 export type QuoteData = {
   screens: Map<string, ScreenRecord>;
   listings: Map<string, StoredRecord<Listing>>;
-  active: Array<StoredRecord<Booking>>;
+  /** When each of these screens is booked, as [from, to] in milliseconds. */
+  booked: Map<string, Array<[number, number]>>;
   blocks: Awaited<ReturnType<typeof activeBlocks>>;
   commission: Awaited<ReturnType<typeof commissionSettings>>;
   counts: CountedDays;
@@ -500,7 +504,10 @@ export async function quoteData(screenIds: string[]): Promise<QuoteData> {
   const [screens, listings, active, blocks, commission, counts, suspended] = await Promise.all([
     governanceStore().getScreens(screenIds), recordStore().getMany<Listing>("listing", screenIds), activeBookings(), activeBlocks(), commissionSettings(), loadCounts(now(), screenIds), suspendedOrganizations(),
   ]);
-  return { screens, listings, active, blocks, commission, counts, suspended };
+  const booked = new Map<string, Array<[number, number]>>(screenIds.map((id) => [id, []]));
+  for (const row of active)
+    for (const id of new Set(row.data.lines.map((line) => line.screenId))) booked.get(id)?.push([Date.parse(row.data.from), Date.parse(row.data.to)]);
+  return { screens, listings, booked, blocks, commission, counts, suspended };
 }
 
 /** How many ads are already booked on each screen for those dates. */
@@ -570,7 +577,8 @@ export async function bookingStart(screenIds: string[], wanted: Date, at = now()
 
 /** Prices the booking and checks every screen is listed, open and has a free slot for those dates. */
 export async function quoteBooking(screenIds: string[], from: Date, to: Date, dailyHours?: DailyHours, brandOrganizationId?: string, data?: QuoteData): Promise<Quote> {
-  const { screens, listings, active, blocks, commission, counts, suspended } = data ?? await quoteData(screenIds);
+  const { screens, listings, booked, blocks, commission, counts, suspended } = data ?? await quoteData(screenIds);
+  const taken = (id: string) => (booked.get(id) ?? []).filter(([start, end]) => start < to.getTime() && end > from.getTime()).length;
   // A part day counts as a whole day, but a few seconds over (clock drift between the two dates) doesn't.
   const days = Math.max(1, Math.ceil((to.getTime() - from.getTime() - 60_000) / DAY));
   const dayShare = Math.max(0.25, Math.min(1, hoursOf(dailyHours) / 24));
@@ -603,7 +611,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
           ? `${screen.name} needs ${lead} ${lead === 1 ? "day" : "days"} to print and put up the poster, so start on ${earliest} or later`
           : `${screen.name} can't start in the past, so start on ${earliest} or later`);
       }
-      if (slotsTaken(active, id, from, to) >= 1) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is booked for some of those dates. Pick other dates or another board.`);
+      if (taken(id) >= 1) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is booked for some of those dates. Pick other dates or another board.`);
       const reach = await reachFor(screen, listing.audience, null, now(), counts);
       const printAed = details.printAed ?? 0;
       lines.push({
@@ -618,7 +626,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
     }
     if (!hoursFit(open, dailyHours)) throw new GovernanceError(422, "OUTSIDE_SCREEN_HOURS", `${screen.name} is on from ${open!.start} to ${open!.end} each day. Pick daily hours inside that, or leave them empty.`);
     const reach = await reachFor(screen, listing.audience, open, now(), counts);
-    if (slotsTaken(active, id, from, to) >= listing.slots) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is fully booked for some of those dates. Pick other dates or another screen.`);
+    if (taken(id) >= listing.slots) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is fully booked for some of those dates. Pick other dates or another screen.`);
     lines.push({
       screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
       ...lineArabic(screen),
@@ -1307,9 +1315,13 @@ export async function marketMap(session: SessionClaims) {
 
 /**
  * Screens anyone can see on the public website: listed, not paused, and with a
- * permit the government accepted. Prices stay behind sign-in.
+ * permit the government accepted. Prices stay behind sign-in. The list is kept for
+ * half a minute, since every visitor asks for the same one, and made again at once
+ * when a listing, a permit, a photo or a company changes (see public-list.ts).
  */
-export async function publicMarketScreens() {
+export const publicMarketScreens = () => keptPublicList(buildPublicScreens);
+
+async function buildPublicScreens() {
   const at = now();
   const [screens, listingRows, active] = await Promise.all([governanceStore().listScreens(), recordStore().list<Listing>("listing", { statuses: ["active"], limit: "all" }), activeBookings()]);
   const listings = new Map(listingRows.map((row) => [row.id, row.data]));

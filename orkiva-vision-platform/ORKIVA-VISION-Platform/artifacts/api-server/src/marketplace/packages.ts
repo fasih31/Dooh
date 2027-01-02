@@ -1,3 +1,4 @@
+import { matchesPlace } from "./place-names";
 import { bookableScreens } from "./submissions";
 
 /**
@@ -50,8 +51,22 @@ export function screensInPackage(rule: PackageRule, screens: Bookable[]): Bookab
   });
 }
 
+/**
+ * Everything the booking page shows in one answer: the screens a brand may book, each with the ids of the packages it
+ * belongs to, and the packages themselves. A search narrows the screens, never the packages.
+ */
+export async function bookingScreens(query?: unknown) {
+  const all = await bookableScreens();
+  const packages = packagesOf(all);
+  const packagesFor = (id: string) => packages.filter((pack) => pack.screens.includes(id)).map((pack) => pack.id);
+  return { screens: all.filter((screen) => matchesPlace(query, screen)).map((screen) => ({ ...screen, packages: packagesFor(screen.id) })), packages };
+}
+
 export async function audiencePackages() {
-  const screens = await bookableScreens();
+  return packagesOf(await bookableScreens());
+}
+
+function packagesOf(screens: Bookable[]) {
   return PACKAGES.map((rule) => {
     const matched = screensInPackage(rule, screens);
     return {
