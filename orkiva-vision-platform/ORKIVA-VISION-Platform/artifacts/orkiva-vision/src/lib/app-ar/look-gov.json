@@ -61,5 +61,21 @@
   "Try fewer letters.": "جرّب حروفًا أقل.",
   "Without approval: {n}": "بلا موافقة: {n}",
   "Show all {n} areas": "عرض كل المناطق ({n})",
-  "All figures in one table": "كل الأرقام في جدول واحد"
+  "All figures in one table": "كل الأرقام في جدول واحد",
+  "This choice isn't available for this account.": "هذا الخيار غير متاح لهذا الحساب.",
+  "Signing in": "تسجيل الدخول",
+  "You sign in with Microsoft or UAE PASS": "تسجّل الدخول عبر Microsoft أو UAE PASS",
+  "Change your password": "غيّر كلمة المرور",
+  "Not available yet": "غير متاح بعد",
+  "Your app is used instead": "يُستخدم تطبيقك بدلًا منها",
+  "Sign out everywhere else": "سجّل الخروج من كل الأجهزة الأخرى",
+  "Download what we keep about you": "نزّل ما نحتفظ به عنك",
+  "Some of these choices aren't available for this account.": "بعض هذه الخيارات غير متاح لهذا الحساب.",
+  "Your other devices are signed out, and we email you to confirm.": "تُسجَّل أجهزتك الأخرى خارجًا، ونرسل إليك رسالة للتأكيد.",
+  "Save these codes first, then press I've saved them. They are not shown again.": "احفظ هذه الرموز أولًا ثم اضغط زر تأكيد الحفظ. لن تظهر مرة أخرى.",
+  "Keep my account": "أبقِ حسابي",
+  "Nothing extra switched on": "لا شيء إضافي مُفعّل",
+  "AI rules for everyone": "قواعد الذكاء الاصطناعي للجميع",
+  "In Admin, AI guardrails": "في الإدارة، ضوابط الذكاء الاصطناعي",
+  "For everyone in your company": "لكل من في شركتك"
 }

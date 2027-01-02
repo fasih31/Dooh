@@ -1,10 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, FileCheck2, KeyRound, LockKeyhole, LogOut, Mail, Trash2 } from "lucide-react";
-import { AuthenticatorAppRow } from "@/components/authenticator-app";
+import { Download, FileCheck2, KeyRound, LockKeyhole, LogOut, Mail, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { button as plainButton, field, label, quiet, Section } from "@/components/app-ui";
+import { AuthenticatorAppPart } from "@/components/authenticator-app";
+import { Empty, mainButton, Row, Rows, Sheet, Tile } from "@/components/rows";
 import { Link } from "wouter";
 import { acceptCurrentTerms, changePassword, downloadMyData, getPrivacy, setMarketingEmails, getSecurityEvents, requestDeletion, setSignInCodes, signOutOtherDevices } from "@/lib/account-client";
 import { isCompanyOwner } from "@/lib/market-client";
+import { THINGS, type Kind } from "@/lib/kinds";
 import { useWorkspace } from "@/lib/workspace-context";
 import { t, tf } from "@/lib/site-lang";
 import { fmtDate, fmtDateTime } from "@/lib/dates";
@@ -13,186 +16,178 @@ import { fmtDate, fmtDateTime } from "@/lib/dates";
  * Privacy and security for one person: sign-in codes, signing out other
  * devices, downloading their data and asking for deletion. These are the
  * rights the UAE data protection law (PDPL) gives people, and the account
- * protections that go with them.
+ * protections that go with them. Each is one row that says how it is set now
+ * and opens its own sheet.
  */
-function Row({ icon, title, text, said, failed, children }: { icon: ReactNode; title: string; text: string; /** What just happened here, shown beside the button that was pressed. */ said?: string | null; failed?: Error | null; children?: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex gap-3">
-        <span className="mt-0.5 text-muted-foreground">{icon}</span>
-        <div>
-          <div className="text-[14px] font-medium">{title}</div>
-          <p className="mt-1 max-w-[46ch] text-[13px] leading-5 text-muted-foreground">{text}</p>
-          {said && <p role="status" className="mt-2 max-w-[46ch] text-[13px] font-medium leading-5 text-emerald-700 dark:text-emerald-400">{said}</p>}
-          {failed && <p role="alert" className="mt-2 max-w-[46ch] text-[13px] leading-5 text-destructive">{failed.message}</p>}
-        </div>
-      </div>
-      {children && <div className="shrink-0 sm:ps-4">{children}</div>}
-    </div>
-  );
+type Part = "password" | "app" | "codes" | "others" | "marketing" | "data" | "delete";
+const KINDS: Record<Part | "terms", Kind> = {
+  password: { icon: LockKeyhole, color: "#3730a3" },
+  app: { icon: Smartphone, color: "#0f766e" },
+  codes: { icon: KeyRound, color: "#6941d9" },
+  others: { icon: LogOut, color: "#475569" },
+  marketing: { icon: Mail, color: "#1d4ed8" },
+  data: { icon: Download, color: "#15803d" },
+  terms: { icon: FileCheck2, color: "#475569" },
+  delete: { icon: Trash2, color: "#b91c1c" },
+};
+const wide = `${mainButton} sm:w-full`;
+
+/** What just happened in this sheet, or why it didn't. */
+function Outcome({ said, failed }: { said?: string | null; failed?: Error | null }) {
+  return <>
+    {said && <p role="status" className="text-[16px] font-medium leading-6 text-emerald-700 dark:text-emerald-400">{said}</p>}
+    {failed && <p role="alert" className="text-[15px] leading-6 text-destructive">{failed.message}</p>}
+  </>;
 }
 
-const cancelButton = "min-h-[44px] px-3 text-[14px] text-muted-foreground hover:text-foreground sm:min-h-0 sm:text-[13px]";
-const button = "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2 text-[14px] font-medium transition hover:bg-muted disabled:opacity-50 sm:min-h-0 sm:text-[13px]";
-/** The step forward in a form: filled, so it is the strongest button there. */
-const submitButton = "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-[14px] font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50 sm:min-h-0 sm:text-[13px]";
+function PasswordInput({ name, value, onChange, testId, next, invalid }: { name: string; value: string; onChange: (value: string) => void; testId?: string; /** A new password, so the browser offers to make one. */ next?: boolean; invalid?: boolean }) {
+  const id = useId();
+  return <div><label htmlFor={id} className={label}>{name}</label>
+    <input id={id} type="password" autoComplete={next ? "new-password" : "current-password"} required minLength={next ? 10 : undefined} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={invalid || undefined} className={field} data-testid={testId} /></div>;
+}
 
 export function PrivacySecurity() {
   const { logout } = useWorkspace();
   const queryClient = useQueryClient();
   const privacy = useQuery({ queryKey: ["privacy-settings"], queryFn: getPrivacy, retry: false });
   const settings = privacy.data?.settings ?? null;
-  const [asking, setAsking] = useState<"code" | "delete" | "password" | null>(null);
+  const [open, setOpen] = useState<Part | null>(null);
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [repeatPassword, setRepeatPassword] = useState("");
   const [mismatch, setMismatch] = useState(false);
-  const [note, setNote] = useState<{ at: string; text: string } | null>(null);
-  const said = (at: string) => (note?.at === at ? note.text : null);
+  const [said, setSaid] = useState<string | null>(null);
+  // Recovery codes are shown once: while they are on the page the sheet stays until the person says they saved them.
+  const [codesShowing, setCodesShowing] = useState(false);
+  const [saveFirst, setSaveFirst] = useState(false);
 
+  const keep = (next: NonNullable<typeof settings>) => queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: next });
+  const clear = () => { setPassword(""); setNewPassword(""); setRepeatPassword(""); setMismatch(false); };
   const codes = useMutation({
     mutationFn: () => setSignInCodes(!settings?.signinCode, password),
-    onSuccess: (data) => {
-      queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: data.settings });
-      setAsking(null); setPassword("");
-      setNote({ at: "codes", text: data.settings.signinCode ? t("Sign-in codes are on. We've emailed you to confirm.") : t("Sign-in codes are off.") });
-    },
+    onSuccess: (data) => { keep(data.settings); clear(); setSaid(data.settings.signinCode ? t("Sign-in codes are on. We've emailed you to confirm.") : t("Sign-in codes are off.")); },
   });
   const others = useMutation({
     mutationFn: signOutOtherDevices,
-    onSuccess: (data) => setNote({ at: "others", text: data.signedOut ? (data.signedOut === 1 ? t("Signed out 1 other device.") : tf("Signed out {n} other devices.", { n: data.signedOut })) : t("No other devices were signed in.") }),
+    onSuccess: (data) => setSaid(data.signedOut ? (data.signedOut === 1 ? t("Signed out 1 other device.") : tf("Signed out {n} other devices.", { n: data.signedOut })) : t("No other devices were signed in.")),
   });
   const marketing = useMutation({
     mutationFn: () => setMarketingEmails(!settings?.marketingEmails),
-    onSuccess: (data) => {
-      queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: data.settings });
-      setNote({ at: "marketing", text: data.settings.marketingEmails ? t("You'll get news and offers by email.") : t("No more news and offers by email. Account emails still come.") });
-    },
+    onSuccess: (data) => { keep(data.settings); setSaid(data.settings.marketingEmails ? t("You'll get news and offers by email.") : t("No more news and offers by email. Account emails still come.")); },
   });
   const passwordChange = useMutation({
     mutationFn: () => changePassword(password, newPassword),
-    onSuccess: (data) => {
-      setAsking(null); setPassword(""); setNewPassword(""); setRepeatPassword("");
-      setNote({ at: "password", text: data.signedOut === 1 ? t("Password changed. 1 other device was signed out.") : data.signedOut ? tf("Password changed. {n} other devices were signed out.", { n: data.signedOut }) : t("Password changed. We've emailed you to confirm.") });
-    },
+    onSuccess: (data) => { clear(); setSaid(data.signedOut === 1 ? t("Password changed. 1 other device was signed out.") : data.signedOut ? tf("Password changed. {n} other devices were signed out.", { n: data.signedOut }) : t("Password changed. We've emailed you to confirm.")); },
   });
-  const download = useMutation({ mutationFn: downloadMyData, onSuccess: () => setNote({ at: "data", text: t("Your data file is downloading.") }) });
+  const download = useMutation({ mutationFn: downloadMyData, onSuccess: () => setSaid(t("Your data file is downloading.")) });
   const removal = useMutation({ mutationFn: () => requestDeletion(password), onSuccess: () => { void logout(); } });
 
-  const minutes = privacy.data?.sessionMinutes;
+  const show = (part: Part) => {
+    clear(); setSaid(null); setSaveFirst(false);
+    for (const action of [codes, others, marketing, passwordChange, download, removal]) action.reset();
+    setOpen(part);
+  };
+  const close = () => { if (codesShowing) { setSaveFirst(true); return; } clear(); setOpen(null); };
 
-  return (
-    <section id="privacy" data-testid="privacy-security" className="rounded-xl border border-card-border bg-card p-5 md:p-6">
-      <h2 className="text-[17px] font-semibold tracking-[-.02em]">{t("Privacy and security")}</h2>
-      <p className="mt-1 text-[13px] text-muted-foreground">
-        {minutes ? tf("You're signed out after {idle} minutes without use, and after {hours} hours at most.", { idle: minutes.idle, hours: minutes.longest / 60 }) : t("Your account, your devices and your data.")}
-      </p>
-      <div className="mt-5 divide-y divide-border">
-        <AuthenticatorAppRow settings={settings} onSettings={(next) => queryClient.setQueryData(["privacy-settings"], { ...privacy.data, settings: next })} />
-        <Row icon={<LockKeyhole size={17} strokeWidth={1.6} />} title={t("Password")} said={said("password")} failed={passwordChange.error}
-          text={settings?.hasPassword === false
-            ? t("You sign in with Microsoft or UAE PASS, so there's no password here to change.")
-            : t("Change it any time. Your other devices are signed out, and we email you to confirm.")}>
-          {settings && settings.hasPassword !== false && asking !== "password" && (
-            <button type="button" data-testid="button-change-password" className={button} onClick={() => { setAsking("password"); setPassword(""); setNewPassword(""); setRepeatPassword(""); setMismatch(false); setNote(null); passwordChange.reset(); }}>
-              {t("Change password")}
-            </button>
-          )}
-        </Row>
-        {asking === "password" && (
-          <form className="grid gap-2 pb-4 sm:grid-cols-3" data-testid="change-password-form" onSubmit={(event) => {
-            event.preventDefault();
-            if (newPassword !== repeatPassword) { setMismatch(true); return; }
-            setMismatch(false); passwordChange.mutate();
-          }}>
-            <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
-              placeholder={t("Your current password")} aria-label={t("Your current password")} className="field" data-testid="input-current-password" />
-            <input type="password" autoComplete="new-password" required minLength={10} value={newPassword} onChange={(event) => setNewPassword(event.target.value)}
-              placeholder={t("New password, 10 or more characters")} aria-label={t("New password, 10 or more characters")} className="field" data-testid="input-new-password" />
-            <input type="password" autoComplete="new-password" required value={repeatPassword} onChange={(event) => { setRepeatPassword(event.target.value); setMismatch(false); }}
-              placeholder={t("New password again")} aria-label={t("New password again")} aria-invalid={mismatch || undefined} className="field" data-testid="input-repeat-password" />
-            {mismatch && <p role="alert" className="text-[13px] text-destructive sm:col-span-3">{t("The two new passwords don't match.")}</p>}
-            <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
-              <button type="submit" disabled={passwordChange.isPending || !password || !newPassword || !repeatPassword} className={submitButton} data-testid="button-save-password">{passwordChange.isPending ? t("Saving…") : t("Save new password")}</button>
-              <button type="button" className={cancelButton} onClick={() => setAsking(null)}>{t("Cancel")}</button>
-            </div>
-          </form>
-        )}
-        <Row icon={<KeyRound size={17} strokeWidth={1.6} />} title={t("Sign-in codes")} said={said("codes")} failed={codes.error}
-          text={settings?.authenticatorApp?.enabled
-            ? t("Your authenticator app confirms each sign-in, so we don't email you codes.")
-            : settings?.signinCodeRequiredByRole
+  const minutes = privacy.data?.sessionMinutes;
+  const app = settings?.authenticatorApp;
+  const noPassword = settings?.hasPassword === false;
+  const onOff = (on: boolean) => (on ? t("On") : t("Off"));
+  const names: Record<Part, string> = { password: t("Password"), app: t("Authenticator app"), codes: t("Sign-in codes"), others: t("Other devices"), marketing: t("News and offers by email"), data: t("Your data"), delete: t("Delete your account") };
+  const row = (part: Part, line?: string) => <Row key={part} testId={`setting-${part}`} opens="dialog" onClick={() => show(part)} lead={<Tile kind={KINDS[part]} />} title={names[part]} line={line} />;
+  const text = "text-[16px] leading-6 text-muted-foreground";
+  const notHere = <p className={text}>{t("This choice isn't available for this account.")}</p>;
+
+  return <div id="privacy" data-testid="privacy-security" className="scroll-mt-20 space-y-6 sm:space-y-8">
+    <Section title={t("Signing in")} hint={minutes ? tf("You're signed out after {idle} minutes without use, and after {hours} hours at most.", { idle: minutes.idle, hours: minutes.longest / 60 }) : undefined}>
+      <Rows label={t("Signing in")}>
+        {row("password", noPassword ? t("You sign in with Microsoft or UAE PASS") : t("Change your password"))}
+        {app && row("app", app.enabled ? t("On") : app.available ? t("Off") : t("Not available yet"))}
+        {row("codes", !settings ? undefined : app?.enabled ? t("Your app is used instead") : settings.signinCodeRequiredByRole ? t("Always on") : onOff(settings.signinCode))}
+        {row("others", t("Sign out everywhere else"))}
+      </Rows>
+    </Section>
+    <Section title={t("Privacy")}>
+      <Rows label={t("Privacy")}>
+        {row("marketing", settings ? onOff(settings.marketingEmails) : undefined)}
+        {row("data", t("Download what we keep about you"))}
+        <Row lead={<Tile kind={KINDS.terms} />} title={t("Terms and privacy notice")} href="/legal/terms" line={settings?.termsAcceptedAt
+          ? tf("You agreed on {date}.", { date: fmtDate(settings.termsAcceptedAt, { day: "numeric", month: "long", year: "numeric" }, "en-GB") })
+          : settings ? t("You haven't agreed to the current version yet.") : undefined} />
+        {row("delete", settings?.deletionRequestedAt ? t("Asked for") : undefined)}
+      </Rows>
+    </Section>
+    {privacy.isError && <p className="text-[15px] text-muted-foreground">{t("Some of these choices aren't available for this account.")}</p>}
+
+    {open && <Sheet title={names[open]} onClose={close} testId={`sheet-${open}`}>
+      {open === "password" && (!settings ? notHere : noPassword ? <p className={text}>{t("You sign in with Microsoft or UAE PASS, so there's no password here to change.")}</p>
+        : said ? <Outcome said={said} /> : <form className="space-y-4" data-testid="change-password-form" onSubmit={(event) => {
+          event.preventDefault();
+          if (newPassword !== repeatPassword) { setMismatch(true); return; }
+          setMismatch(false); passwordChange.mutate();
+        }}>
+          <p className={text}>{t("Your other devices are signed out, and we email you to confirm.")}</p>
+          <PasswordInput name={t("Your current password")} value={password} onChange={setPassword} testId="input-current-password" />
+          <PasswordInput name={t("New password, 10 or more characters")} value={newPassword} onChange={setNewPassword} next testId="input-new-password" />
+          <PasswordInput name={t("New password again")} value={repeatPassword} onChange={(value) => { setRepeatPassword(value); setMismatch(false); }} next invalid={mismatch} testId="input-repeat-password" />
+          {mismatch && <p role="alert" className="text-[15px] text-destructive">{t("The two new passwords don't match.")}</p>}
+          <Outcome failed={passwordChange.error} />
+          <button type="submit" disabled={passwordChange.isPending || !password || !newPassword || !repeatPassword} className={wide} data-testid="button-save-password">{passwordChange.isPending ? t("Saving…") : t("Save new password")}</button>
+        </form>)}
+
+      {open === "app" && <>
+        {saveFirst && codesShowing && <p role="alert" className="rounded-lg bg-amber-500/15 px-3 py-2.5 text-[15px] font-medium text-amber-800 dark:text-amber-300">{t("Save these codes first, then press I've saved them. They are not shown again.")}</p>}
+        <AuthenticatorAppPart settings={settings} onSettings={keep} onCodes={setCodesShowing} />
+      </>}
+
+      {open === "codes" && (!settings ? notHere : <div className="space-y-4">
+        <p className={text}>{app?.enabled
+          ? t("Your authenticator app confirms each sign-in, so we don't email you codes.")
+          : settings.signinCodeRequiredByRole
             ? (settings as { signinCodeRequiredByPolicy?: boolean }).signinCodeRequiredByPolicy
               ? t("ORKIVA asks every account to confirm each sign-in with a code we email you.")
               : t("Your role always confirms each sign-in with a code we email you.")
-            : t("Each time you sign in, we email you a code to finish. Someone with only your password can't get in.")}>
-          {settings && !settings.signinCodeRequiredByRole && !settings.authenticatorApp?.enabled && asking !== "code" && (
-            <button type="button" data-testid="button-toggle-signin-code" className={button} onClick={() => { setAsking("code"); setPassword(""); setNote(null); }}>
-              {settings.signinCode ? t("Turn off") : t("Turn on")}
-            </button>
-          )}
-          {settings?.signinCodeRequiredByRole && !settings.authenticatorApp?.enabled && <span className="text-[13px] text-muted-foreground">{t("Always on")}</span>}
-        </Row>
-        {asking === "code" && (
-          <form className="flex flex-col gap-2 pb-4 sm:flex-row sm:items-center" onSubmit={(event) => { event.preventDefault(); codes.mutate(); }}>
-            <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
-              placeholder={t("Your current password")} aria-label={t("Your current password")} className="field sm:max-w-[260px]" data-testid="input-privacy-password" />
-            <button type="submit" disabled={codes.isPending || !password} className={submitButton}>{codes.isPending ? t("Saving…") : t("Confirm")}</button>
-            <button type="button" className={cancelButton} onClick={() => setAsking(null)}>{t("Cancel")}</button>
-          </form>
-        )}
-        <Row icon={<Mail size={17} strokeWidth={1.6} />} title={t("News and offers by email")} said={said("marketing")} failed={marketing.error}
-          text={settings?.marketingEmails
-            ? t("On. You said yes to these. Emails about your account, bookings and bills always come.")
-            : t("Off. We only email you about your account, bookings and bills.")}>
-          {settings && (
-            <button type="button" data-testid="button-toggle-marketing" className={button} disabled={marketing.isPending} onClick={() => { setNote(null); marketing.mutate(); }}>
-              {settings.marketingEmails ? t("Turn off") : t("Turn on")}
-            </button>
-          )}
-        </Row>
-        <Row icon={<FileCheck2 size={17} strokeWidth={1.6} />} title={t("Terms and privacy notice")}
-          text={settings?.termsAcceptedAt
-            ? tf("You agreed on {date}.", { date: fmtDate(settings.termsAcceptedAt, { day: "numeric", month: "long", year: "numeric" }, "en-GB") })
-            : t("You haven't agreed to the current version yet.")}>
-          <Link href="/legal/terms" className={button}>{t("Read")}</Link>
-        </Row>
-        <Row icon={<LogOut size={17} strokeWidth={1.6} />} title={t("Other devices")} said={said("others")} failed={others.error} text={t("Sign out everywhere else, for example a shared or lost computer. This device stays signed in.")}>
-          <button type="button" data-testid="button-sign-out-others" className={button} disabled={others.isPending} onClick={() => { setNote(null); others.mutate(); }}>
-            {others.isPending ? t("Signing out…") : t("Sign out others")}
-          </button>
-        </Row>
-        <Row icon={<Download size={17} strokeWidth={1.6} />} title={t("Your data")} said={said("data")} failed={download.error} text={t("Download what we keep about your account: your details, your roles and your sign-in history.")}>
-          <button type="button" data-testid="button-download-my-data" className={button} disabled={download.isPending} onClick={() => { setNote(null); download.mutate(); }}>
-            {download.isPending ? t("Preparing…") : t("Download")}
-          </button>
-        </Row>
-        <Row icon={<Trash2 size={17} strokeWidth={1.6} />} title={t("Delete your account")} failed={removal.error}
-          text={settings?.deletionRequestedAt
-            ? settings.deletionDueAt
-              ? tf("You've asked us to delete your account. It will be done by {date}, and we'll email you.", { date: fmtDate(settings.deletionDueAt) })
-              : t("You've asked us to delete your account. We'll finish within 30 days and email you.")
-            : t("We remove your account and personal data within 30 days. Invoices are kept as long as the law asks.")}>
-          {!settings?.deletionRequestedAt && asking !== "delete" && (
-            <button type="button" data-testid="button-delete-account" className={`${button} text-destructive`} onClick={() => { setAsking("delete"); setPassword(""); setNote(null); }}>
-              {t("Delete account")}
-            </button>
-          )}
-        </Row>
-        {asking === "delete" && (
-          <form className="flex flex-col gap-2 pb-1 sm:flex-row sm:items-center" onSubmit={(event) => { event.preventDefault(); removal.mutate(); }}>
-            <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)}
-              placeholder={t("Your current password")} aria-label={t("Your current password to confirm deletion")} className="field sm:max-w-[260px]" />
-            <button type="submit" disabled={removal.isPending || !password} className="min-h-[44px] rounded-lg bg-destructive px-3.5 py-2 text-[14px] font-medium text-destructive-foreground disabled:opacity-50 sm:min-h-0 sm:text-[13px]">
-              {removal.isPending ? t("Sending…") : t("Delete and sign out")}
-            </button>
-            <button type="button" className={cancelButton} onClick={() => setAsking(null)}>{t("Cancel")}</button>
-          </form>
-        )}
-      </div>
-      {privacy.isError && <p className="mt-4 text-[13px] text-muted-foreground">{t("These choices aren't available for this account.")}</p>}
-    </section>
-  );
+            : t("Each time you sign in, we email you a code to finish. Someone with only your password can't get in.")}</p>
+        {said ? <Outcome said={said} /> : !settings.signinCodeRequiredByRole && !app?.enabled && <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); codes.mutate(); }}>
+          <PasswordInput name={t("Your current password")} value={password} onChange={setPassword} testId="input-privacy-password" />
+          <Outcome failed={codes.error} />
+          <button type="submit" disabled={codes.isPending || !password} className={wide} data-testid="button-toggle-signin-code">{codes.isPending ? t("Saving…") : settings.signinCode ? t("Turn off") : t("Turn on")}</button>
+        </form>}
+      </div>)}
+
+      {open === "others" && <div className="space-y-4">
+        <p className={text}>{t("Sign out everywhere else, for example a shared or lost computer. This device stays signed in.")}</p>
+        <Outcome said={said} failed={others.error} />
+        {!said && <button type="button" data-testid="button-sign-out-others" className={wide} disabled={others.isPending} onClick={() => others.mutate()}>{others.isPending ? t("Signing out…") : t("Sign out others")}</button>}
+      </div>}
+
+      {open === "marketing" && (!settings ? notHere : <div className="space-y-4">
+        <p className={text}>{settings.marketingEmails ? t("On. You said yes to these. Emails about your account, bookings and bills always come.") : t("Off. We only email you about your account, bookings and bills.")}</p>
+        <Outcome said={said} failed={marketing.error} />
+        <button type="button" data-testid="button-toggle-marketing" className={`${quiet} w-full`} disabled={marketing.isPending} onClick={() => { setSaid(null); marketing.mutate(); }}>{settings.marketingEmails ? t("Turn off") : t("Turn on")}</button>
+      </div>)}
+
+      {open === "data" && <div className="space-y-4">
+        <p className={text}>{t("Download what we keep about your account: your details, your roles and your sign-in history.")}</p>
+        <Outcome said={said} failed={download.error} />
+        <button type="button" data-testid="button-download-my-data" className={wide} disabled={download.isPending} onClick={() => { setSaid(null); download.mutate(); }}>{download.isPending ? t("Preparing…") : t("Download")}</button>
+      </div>}
+
+      {open === "delete" && <div className="space-y-4">
+        <p className={text}>{settings?.deletionRequestedAt
+          ? settings.deletionDueAt
+            ? tf("You've asked us to delete your account. It will be done by {date}, and we'll email you.", { date: fmtDate(settings.deletionDueAt) })
+            : t("You've asked us to delete your account. We'll finish within 30 days and email you.")
+          : t("We remove your account and personal data within 30 days. Invoices are kept as long as the law asks.")}</p>
+        {!settings?.deletionRequestedAt && <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); removal.mutate(); }}>
+          <PasswordInput name={t("Your current password to confirm deletion")} value={password} onChange={setPassword} />
+          <Outcome failed={removal.error} />
+          <button type="submit" disabled={removal.isPending || !password} data-testid="button-delete-account" className={`${plainButton} min-h-[50px] w-full bg-destructive text-[16px] font-semibold text-destructive-foreground hover:opacity-90`}>{removal.isPending ? t("Sending…") : t("Delete and sign out")}</button>
+          <button type="button" className={`${quiet} w-full`} onClick={close}>{t("Keep my account")}</button>
+        </form>}
+      </div>}
+    </Sheet>}
+  </div>;
 }
 
 const EVENT_WORDS: Record<string, string> = {
@@ -227,32 +222,24 @@ const EVENT_WORDS: Record<string, string> = {
   "security.player_key.replaced": "New player key issued",
 };
 
+const SIGN_INS: Kind = { icon: ShieldCheck, color: THINGS.permit.color };
+
 /** The sign-in and security record, for ORKIVA administrators and company owners. */
 export function SecurityRecord() {
   const { session } = useWorkspace();
   const allowed = Boolean(session && (session.role === "Super Admin" || isCompanyOwner(session)));
   const record = useQuery({ queryKey: ["security-events"], queryFn: getSecurityEvents, enabled: allowed, retry: false });
+  const [shown, setShown] = useState(10);
   if (!allowed) return null;
   const events = record.data?.events ?? [];
-  return (
-    <section data-testid="security-record" className="mt-5 rounded-xl border border-card-border bg-card p-5 md:p-6">
-      <h2 className="text-[17px] font-semibold tracking-[-.02em]">{t("Sign-ins and security")}</h2>
-      <p className="mt-1 text-[13px] text-muted-foreground">{t("Kept for one year. Network addresses are stored only as a code.")}</p>
-      {record.isLoading && <p className="mt-4 text-[13px] text-muted-foreground">{t("Loading…")}</p>}
-      {record.isError && <p className="mt-4 text-[13px] text-muted-foreground">{t("The record couldn't be loaded right now.")}</p>}
-      {!record.isLoading && !record.isError && events.length === 0 && <p className="mt-4 text-[13px] text-muted-foreground">{t("Nothing recorded yet.")}</p>}
-      {events.length > 0 && (
-        <ul className="mt-4 divide-y divide-border">
-          {events.map((event) => (
-            <li key={event.id} className="flex items-center justify-between gap-4 py-2.5 text-[13px]">
-              <span>{t(EVENT_WORDS[event.event] ?? "A change was saved")}</span>
-              <time className="shrink-0 text-muted-foreground" dateTime={event.at}>{fmtDateTime(event.at, { timeZone: "Asia/Dubai", dateStyle: "medium", timeStyle: "short" }, "en-GB")}</time>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+  return <Section testId="security-record" title={t("Sign-ins and security")} hint={t("Kept for one year. Network addresses are stored only as a code.")}>
+    {record.isLoading ? <p className="text-[15px] text-muted-foreground">{t("Loading…")}</p>
+      : record.isError ? <p className="text-[15px] text-muted-foreground">{t("The record couldn't be loaded right now.")}</p>
+        : events.length === 0 ? <Empty kind={SIGN_INS} title={t("Nothing recorded yet.")} />
+          : <><Rows label={t("Sign-ins and security")}>{events.slice(0, shown).map((event) => <Row key={event.id} lead={<Tile kind={/failed|denied|limited|suspended/.test(event.event) ? { ...SIGN_INS, color: "#b91c1c" } : SIGN_INS} />} title={t(EVENT_WORDS[event.event] ?? "A change was saved")}
+            line={<time dateTime={event.at}>{fmtDateTime(event.at, { timeZone: "Asia/Dubai", dateStyle: "medium", timeStyle: "short" }, "en-GB")}</time>} />)}</Rows>
+          {events.length > shown && <button type="button" className={`${quiet} w-full sm:w-auto`} onClick={() => setShown(shown + 20)}>{t("Show more")}</button>}</>}
+  </Section>;
 }
 
 /** Shown at the top of the app when the terms changed since this person last agreed. */
@@ -266,13 +253,13 @@ export function TermsUpdateBanner() {
   });
   if (!settings || settings.termsVersion === settings.currentTermsVersion) return null;
   return (
-    <div role="region" aria-label={t("Updated terms")} data-testid="terms-update" className="mb-4 flex flex-col gap-3 rounded-xl border border-border bg-muted/50 px-4 py-3 text-[14px] sm:flex-row sm:items-center sm:justify-between">
+    <div role="region" aria-label={t("Updated terms")} data-testid="terms-update" className="mb-4 flex flex-col gap-3 rounded-xl border border-border bg-muted/50 px-4 py-3 text-[15px] sm:flex-row sm:items-center sm:justify-between">
       <p className="text-foreground/80">
         {settings.termsVersion ? t("We've updated our terms and privacy notice.") : t("Please read and agree to our terms and privacy notice.")}{" "}
         <Link href="/legal/terms" className="font-medium text-foreground underline">{t("Terms")}</Link> ·{" "}
         <Link href="/legal/privacy" className="font-medium text-foreground underline">{t("Privacy notice")}</Link>
       </p>
-      <button type="button" data-testid="button-accept-terms" className={button} disabled={accept.isPending} onClick={() => accept.mutate()}>
+      <button type="button" data-testid="button-accept-terms" className={quiet} disabled={accept.isPending} onClick={() => accept.mutate()}>
         {accept.isPending ? t("Saving…") : t("I agree")}
       </button>
     </div>

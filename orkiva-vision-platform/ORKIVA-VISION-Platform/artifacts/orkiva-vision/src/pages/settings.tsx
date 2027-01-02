@@ -1,43 +1,50 @@
 import { useState } from 'react';
-import { Link } from 'wouter';
-import { card, h2Class, Page } from '@/components/app-ui';
-import { GuardrailsSection, GuardrailSwitches } from '@/components/guardrails-section';
+import { ChevronLeft } from 'lucide-react';
+import { Page } from '@/components/app-ui';
+import { Detail, Details } from '@/components/detail-lines';
+import { AiSettings, GuardrailsSection } from '@/components/guardrails-section';
 import { roleName } from '@/components/portal-shell';
 import { PrivacySecurity } from '@/components/privacy-security';
+import { mainButton, Row, Rows, Sheet, Tile } from '@/components/rows';
+import { THINGS } from '@/lib/kinds';
 import { spaceOf } from '@/lib/market-client';
 import { siteLang, t } from '@/lib/site-lang';
 import { useWorkspace } from '@/lib/workspace-context';
+import { Link } from 'wouter';
 
 /**
- * Settings: your privacy and sign-in, and the AI rules you can set. Every switch here saves as it is pressed and
- * says so beside itself. Who you are is one short card, because only ORKIVA changes it.
+ * Settings: a short list. Each row says how the thing is set now and opens its own part. Who you are comes first,
+ * because people also come here to check which account and company they are in; only ORKIVA changes it.
  */
 export function SettingsPage() {
   const { identity, session } = useWorkspace();
-  // The company's AI rules are on the page only for the people who set them, so the menu names them only then.
-  const [rules, setRules] = useState(false);
+  const [part, setPart] = useState<'list' | 'rules'>('list');
+  const [me, setMe] = useState(false);
   if (!session) return null;
-  const space = spaceOf(session);
-  const sections = [['#profile', 'Your account'], ['#privacy', 'Privacy and security'], ['#ai-safety', 'AI safety for you'], ...(rules ? [['#safety', 'AI rules']] : [])];
-  const link = 'inline-flex min-h-[44px] items-center font-medium text-primary hover:underline';
-  return <Page testId="settings-page" title={t('Settings')}>
-    <div className="grid gap-6 lg:grid-cols-[180px_minmax(0,1fr)]">
-      <nav aria-label={t('Settings sections')} className="hidden lg:block">
-        <ul className="sticky top-20 space-y-1">{sections.map(([href, name]) => <li key={href}><a href={href} className="flex min-h-[38px] items-center rounded-lg px-3 text-[14px] text-muted-foreground transition hover:bg-muted hover:text-foreground">{t(name)}</a></li>)}</ul>
-      </nav>
-      <div className="min-w-0 space-y-6">
-        <section id="profile" className={`${card} scroll-mt-20`} data-testid="profile-access-summary">
-          <h2 className={h2Class}><bdi>{identity.name}</bdi></h2>
-          <p className="mt-1 text-[14px] text-muted-foreground [overflow-wrap:anywhere]">{identity.email && <><bdi dir="ltr">{identity.email}</bdi><br /></>}{roleName(session.role, siteLang() === 'ar')} · <bdi>{session.organizationName}</bdi></p>
-          <p className="mt-1 text-[14px]">{space === 'team' ? <span className="text-muted-foreground">{t('An ORKIVA Super Admin sets names and roles under Admin, People.')}</span>
-            : <Link href="/help" className={link}>{t('Ask us to change your name or role')}</Link>}</p>
-        </section>
-        <PrivacySecurity />
-        <GuardrailSwitches />
-        {/* A company's own rules, for its administrators. The ORKIVA team sets the product's rules in one place: Admin, AI guardrails. */}
-        {space === 'team' ? <Link href="/admin/ai-guardrails" className={`${link} text-[14px]`}>{t('The AI rules for everyone are in AI guardrails')}</Link>
-          : <GuardrailsSection testId="settings-guardrails" onShown={() => setRules(true)} />}
-      </div>
+  const team = spaceOf(session) === 'team';
+  const role = roleName(session.role, siteLang() === 'ar');
+  const go = (next: typeof part) => { setPart(next); window.scrollTo({ top: 0 }); };
+  // A company's own AI rules, for its administrators: a long form, so it takes the page instead of a sheet a tap could close.
+  if (part === 'rules') return <Page testId="settings-page" title={t('AI rules')}>
+    <div className="space-y-4">
+      <button type="button" autoFocus onClick={() => go('list')} className="inline-flex min-h-[44px] items-center gap-1 text-[15px] font-semibold text-accent"><ChevronLeft size={18} aria-hidden className="rtl:-scale-x-100" />{t('Settings')}</button>
+      <GuardrailsSection testId="settings-guardrails" titled />
     </div>
+  </Page>;
+  return <Page testId="settings-page" title={t('Settings')}>
+    <Rows><Row testId="profile-access-summary" opens="dialog" onClick={() => setMe(true)} lead={<Tile kind={THINGS.person} />} title={<bdi>{identity.name}</bdi>} line={<>{role} · <bdi>{session.organizationName}</bdi></>} /></Rows>
+    <PrivacySecurity />
+    {/* The ORKIVA team sets the product's rules in one place: Admin, AI guardrails. */}
+    <AiSettings rulesHref={team ? '/admin/ai-guardrails' : undefined} onRules={() => go('rules')} />
+    {me && <Sheet title={t('Your account')} onClose={() => setMe(false)} testId="sheet-account">
+      <Details>
+        <Detail name={t('Name')}><bdi>{identity.name}</bdi></Detail>
+        {identity.email && <Detail name={t('Email')}><bdi dir="ltr">{identity.email}</bdi></Detail>}
+        <Detail name={t('Role')}>{role}</Detail>
+        <Detail name={t('Company')}><bdi>{session.organizationName}</bdi></Detail>
+      </Details>
+      {team ? <p className="text-[15px] leading-6 text-muted-foreground">{t('An ORKIVA Super Admin sets names and roles under Admin, People.')}</p>
+        : <Link href="/help" className={`${mainButton} sm:w-full`}>{t('Ask us to change your name or role')}</Link>}
+    </Sheet>}
   </Page>;
 }

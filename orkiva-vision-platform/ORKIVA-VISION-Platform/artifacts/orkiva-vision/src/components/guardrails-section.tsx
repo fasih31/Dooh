@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Loader2, Lock } from 'lucide-react';
-import { card, field as baseField, h2Class, Loading, primary, Problem, quiet } from '@/components/app-ui';
+import { Bot, Loader2, Lock, ShieldCheck } from 'lucide-react';
+import { card, field as baseField, h2Class, Loading, primary, Problem, quiet, Section } from '@/components/app-ui';
 import { Fold } from '@/components/fold';
+import { Row, Rows, Sheet, Tile } from '@/components/rows';
 import { siteLang, t, tf } from '@/lib/site-lang';
 import { formatDateTime } from '@/lib/date-text';
 import {
@@ -17,7 +18,7 @@ import {
  *                        organisation's admin edits their organisation's layer.
  *                        Anything fixed above is shown locked, with who set it.
  *                        Admins also see the blocked-requests list (no text).
- *   GuardrailSwitches    the four on/off switches each person sets for themselves.
+ *   AiSettings           the AI rows in Settings: the four on/off switches each person sets for themselves.
  *
  * The server checks every save again and refuses anything looser than the layers above.
  */
@@ -179,8 +180,8 @@ function BooleanRow({ view, draft, def, onChange }: { view: LayerView; draft: La
   };
   return <div className="flex items-start justify-between gap-4 py-3">
     <div className="min-w-0">
-      <div className="text-[14px] font-medium">{t(def.label)}</div>
-      {def.help && <div className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{t(def.help)}</div>}
+      <div className="text-[16px] font-medium">{t(def.label)}</div>
+      {def.help && <div className="mt-0.5 text-[14px] leading-5 text-muted-foreground">{t(def.help)}</div>}
     </div>
     <Toggle on={value} label={t(def.label)} onChange={set} testId={`guardrail-toggle-${def.path}`} />
   </div>;
@@ -191,7 +192,7 @@ function LevelRow({ view, draft, def, onChange }: { view: LayerView; draft: Laye
   const value = shown(view, draft, def.path) as Level;
   return <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
     <div className="min-w-0">
-      <div className="text-[14px]">{t(def.label)}</div>
+      <div className="text-[16px]">{t(def.label)}</div>
       {parent !== 'off' && <LockNote view={view} path={def.path} />}
     </div>
     <select className={`${field} w-auto min-w-[170px]`} value={value} aria-label={t(def.label)} data-testid={`guardrail-level-${def.path}`}
@@ -207,8 +208,8 @@ function LimitRow({ view, draft, def, onChange }: { view: LayerView; draft: Laye
   const tooHigh = own !== undefined && own > parent;
   return <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
     <div className="min-w-0">
-      <div className="text-[14px]">{t(def.label)}</div>
-      <div className="text-[13px] text-muted-foreground">{tf('At most {n}.', { n: parent.toLocaleString('en-US') })} {whoSet(view, def.path)}</div>
+      <div className="text-[16px]">{t(def.label)}</div>
+      <div className="text-[14px] text-muted-foreground">{tf('At most {n}.', { n: parent.toLocaleString('en-US') })} {whoSet(view, def.path)}</div>
       {tooHigh && <div className="text-[13px] text-destructive" role="alert">{tf('Use {n} or less.', { n: parent })}</div>}
     </div>
     <input type="number" min={0} max={parent} inputMode="numeric" className={`${field} w-[140px]`} aria-label={t(def.label)} data-testid={`guardrail-limit-${def.path}`}
@@ -223,8 +224,8 @@ function ListRow({ view, draft, path, label, help, onChange }: { view: LayerView
   const [text, setText] = useState(own.join('\n'));
   useEffect(() => { setText((draft[path] ?? []).join('\n')); }, [draft, path]);
   return <div className="py-2.5">
-    <label className="block text-[14px] font-medium" htmlFor={`guardrail-list-${path}`}>{t(label)}</label>
-    <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{t(help)}</p>
+    <label className="block text-[16px] font-medium" htmlFor={`guardrail-list-${path}`}>{t(label)}</label>
+    <p className="mt-0.5 text-[14px] leading-5 text-muted-foreground">{t(help)}</p>
     {above.length > 0 && <p className="mt-1 text-[13px] text-muted-foreground"><Lock size={11} className="me-1 inline" aria-hidden="true" />{t('Already blocked above:')} {above.join(', ')}</p>}
     <textarea id={`guardrail-list-${path}`} rows={3} className={`${field} mt-2`} value={text} data-testid={`guardrail-list-${path}`}
       onChange={(event) => setText(event.target.value)}
@@ -236,7 +237,7 @@ function Group({ title, children }: { title: string; children: ReactNode[] | Rea
   // Every setting of the group may be fixed above: then it has nothing to offer here.
   if (Array.isArray(children) && !children.some(Boolean)) return null;
   return <section className="border-t border-border pt-4">
-    <h4 className="text-[14px] font-semibold">{t(title)}</h4>
+    <h4 className="text-[16px] font-semibold">{t(title)}</h4>
     <div className="divide-y divide-border">{children}</div>
   </section>;
 }
@@ -245,9 +246,9 @@ function Group({ title, children }: { title: string; children: ReactNode[] | Rea
 function AlwaysOn({ view, defs }: { view: LayerView; defs: FieldDef[] }) {
   if (!defs.length) return null;
   return <Fold className="border-t border-border" testId="guardrails-always-on" title={<span className="flex items-center gap-2"><Lock size={14} className="shrink-0 text-muted-foreground" aria-hidden /> {tf('Always on ({n})', { n: defs.length })}</span>}>
-    <ul className="divide-y divide-border">{defs.map((def) => <li key={def.path} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2 text-[14px]" data-testid={`guardrail-locked-${def.path}`}>
+    <ul className="divide-y divide-border">{defs.map((def) => <li key={def.path} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5 text-[16px]" data-testid={`guardrail-locked-${def.path}`}>
       <span>{t(def.label)}{kindOf(view, def.path) === 'permit' && <span className="text-muted-foreground"> ({t('off for everyone')})</span>}</span>
-      <span className="text-[13px] text-muted-foreground">{whoSet(view, def.path)}</span>
+      <span className="text-[14px] text-muted-foreground">{whoSet(view, def.path)}</span>
     </li>)}</ul>
   </Fold>;
 }
@@ -337,10 +338,10 @@ export function BlockedRequests({ testId = 'guardrails-blocked' }: { testId?: st
   useEffect(() => { void load(); }, [load]);
   const lang = siteLang();
   return <div className="space-y-3" data-testid={testId}>
-    <p className="text-[14px] text-muted-foreground">{t('What kind of thing was found, never what was written.')}</p>
-    {error ? <Problem text={error} onRetry={load} /> : !entries ? <Loading /> : !entries.length ? <p className="text-[14px] text-muted-foreground">{t('Nothing blocked yet.')}</p> :
+    <p className="text-[15px] text-muted-foreground">{t('What kind of thing was found, never what was written.')}</p>
+    {error ? <Problem text={error} onRetry={load} /> : !entries ? <Loading /> : !entries.length ? <p className="text-[15px] text-muted-foreground">{t('Nothing blocked yet.')}</p> :
       <div className="overflow-x-auto">
-        <table className="stack-table w-full min-w-[520px] text-start text-[14px]">
+        <table className="stack-table w-full min-w-[520px] text-start text-[15px]">
           <thead><tr className="border-b border-border text-muted-foreground">
             <th scope="col" className="py-2 pe-3 text-start font-medium">{t('Time')}</th>
             <th scope="col" className="py-2 pe-3 text-start font-medium">{t('Feature')}</th>
@@ -364,7 +365,7 @@ export function BlockedRequests({ testId = 'guardrails-blocked' }: { testId?: st
  * The admin part: shows only what the signed-in person may change, and nothing
  * at all for someone who is neither on the ORKIVA Vision team nor an organisation admin.
  */
-export function GuardrailsSection({ testId = 'guardrails-section', onShown }: { testId?: string; /** The section is on the page for this person, so a page's own menu can name it. */ onShown?: () => void }) {
+export function GuardrailsSection({ testId = 'guardrails-section', titled }: { testId?: string; /** The page's own title already says it. */ titled?: boolean }) {
   const [me, setMe] = useState<LayerView | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
@@ -373,12 +374,10 @@ export function GuardrailsSection({ testId = 'guardrails-section', onShown }: { 
   useEffect(() => { void load(); }, [load]);
   const access = me?.access;
   const mine = Boolean(access?.product || access?.company);
-  useEffect(() => { if (mine) onShown?.(); }, [mine]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Most people set nothing here. In Settings nothing shows until it is known to be theirs; on its own page it says it is loading.
-  if (!me && !error) return onShown ? null : <Loading />;
+  if (!me && !error) return <Loading />;
   if (!error && !mine) return null;
   return <section id="safety" className={`${card} scroll-mt-20 space-y-4`} data-testid={testId} aria-labelledby={`${testId}-title`}>
-    <h2 id={`${testId}-title`} className={h2Class}>{t('AI rules')}</h2>
+    <h2 id={`${testId}-title`} className={titled ? 'sr-only' : h2Class}>{t('AI rules')}</h2>
     {error ? <Problem text={error} onRetry={load} /> : <>
       {access?.product && <LayerEditor layer="product" />}
       {access?.company && <LayerEditor layer="company" />}
@@ -392,8 +391,13 @@ const SWITCH_SETS: Record<string, string[]> = {
   aiOff: ['aiAllowed'], noOutsideAi: ['externalModels'], cleanLanguage: ['categories.profanity', 'categories.harassment'], safeMode: ['categories.sexual', 'categories.drugs', 'categories.gambling'],
 };
 
-/** The switches each person sets for themselves. They only ever make things stricter. */
-export function GuardrailSwitches({ testId = 'guardrail-switches' }: { testId?: string }) {
+/**
+ * The AI part of Settings: the switches each person sets for themselves, which only ever make things stricter, and a
+ * way to the rules for everyone else. `rulesHref` is the ORKIVA team's own page; `onRules` opens a company's rules here,
+ * and that row shows only to the people who set them.
+ */
+export function AiSettings({ testId = 'guardrail-switches', rulesHref, onRules }: { testId?: string; rulesHref?: string; onRules?: () => void }) {
+  const [open, setOpen] = useState(false);
   const [view, setView] = useState<LayerView | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -415,17 +419,26 @@ export function GuardrailSwitches({ testId = 'guardrail-switches' }: { testId?: 
   const settled = (id: string) => Boolean(view && SWITCH_SETS[id]?.every((path) => lockedAbove(view, path)));
   const already = all.filter((item) => settled(item.id));
   const offered = all.filter((item) => !settled(item.id));
-  return <section id="ai-safety" className={`${card} scroll-mt-20`} data-testid={testId} aria-labelledby={`${testId}-title`}>
-    <h2 id={`${testId}-title`} className={h2Class}>{t('AI safety for you')}</h2>
-    {error && <div className="mt-3"><Problem text={error} onRetry={load} /></div>}
-    {!view ? (error ? null : <div className="mt-3"><Loading /></div>) : <>
-      <div className="mt-2 divide-y divide-border">{offered.map((item) => <div key={item.id} className="flex min-h-[44px] items-center justify-between gap-4 py-3">
-        <span className="text-[14px]">{nameOf(item)}</span>
-        <span className="flex shrink-0 items-center gap-3">{saved === item.id && <span role="status" className="text-[13px] font-medium text-emerald-700 dark:text-emerald-300">{t('Saved')}</span>}<Toggle on={view.switches?.[item.id] === true} disabled={busy !== ''} label={nameOf(item)} onChange={(next) => void flip(item.id, next)} testId={`guardrail-switch-${item.id}`} /></span>
-      </div>)}</div>
-      {already.length > 0 && <Fold className="border-t border-border" testId="switches-always-on" title={<span className="flex items-center gap-2"><Lock size={14} className="shrink-0 text-muted-foreground" aria-hidden /> {tf('Always on ({n})', { n: already.length })}</span>}>
-        <ul className="divide-y divide-border">{already.map((item) => <li key={item.id} className="py-2 text-[14px]">{nameOf(item)}</li>)}</ul>
-      </Fold>}
-    </>}
-  </section>;
+  const on = offered.filter((item) => view?.switches?.[item.id] === true).map(nameOf);
+  const setsRules = Boolean(view?.access?.product || view?.access?.company);
+  return <Section title={t('AI')} testId={testId}>
+    {error && !open && <Problem text={error} onRetry={load} />}
+    <Rows label={t('AI')}>
+      <Row testId="setting-ai" opens="dialog" onClick={() => setOpen(true)} lead={<Tile kind={{ icon: Bot, color: '#6941d9' }} />} title={t('AI safety for you')} line={!view ? undefined : on.length ? on.join(lang === 'ar' ? '، ' : ', ') : t('Nothing extra switched on')} />
+      {rulesHref ? <Row href={rulesHref} testId="setting-ai-rules" lead={<Tile kind={{ icon: ShieldCheck, color: '#3730a3' }} />} title={t('AI rules for everyone')} line={t('In Admin, AI guardrails')} />
+        : onRules && setsRules && <Row onClick={onRules} testId="setting-ai-rules" lead={<Tile kind={{ icon: ShieldCheck, color: '#3730a3' }} />} title={t('AI rules')} line={t('For everyone in your company')} />}
+    </Rows>
+    {open && <Sheet title={t('AI safety for you')} onClose={() => setOpen(false)} testId="sheet-ai">
+      {error && <Problem text={error} onRetry={load} />}
+      {!view ? (error ? null : <Loading />) : <div>
+        <div className="divide-y divide-border">{offered.map((item) => <div key={item.id} className="flex min-h-[56px] items-center justify-between gap-4 py-3">
+          <span className="text-[16px]">{nameOf(item)}</span>
+          <span className="flex shrink-0 items-center gap-3">{saved === item.id && <span role="status" className="text-[14px] font-medium text-emerald-700 dark:text-emerald-300">{t('Saved')}</span>}<Toggle on={view.switches?.[item.id] === true} disabled={busy !== ''} label={nameOf(item)} onChange={(next) => void flip(item.id, next)} testId={`guardrail-switch-${item.id}`} /></span>
+        </div>)}</div>
+        {already.length > 0 && <Fold className={offered.length ? 'border-t border-border' : ''} testId="switches-always-on" title={<span className="flex items-center gap-2"><Lock size={14} className="shrink-0 text-muted-foreground" aria-hidden /> {tf('Always on ({n})', { n: already.length })}</span>}>
+          <ul className="divide-y divide-border">{already.map((item) => <li key={item.id} className="py-2.5 text-[16px]">{nameOf(item)}</li>)}</ul>
+        </Fold>}
+      </div>}
+    </Sheet>}
+  </Section>;
 }
