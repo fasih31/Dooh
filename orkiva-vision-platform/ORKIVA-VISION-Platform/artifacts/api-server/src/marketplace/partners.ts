@@ -105,8 +105,10 @@ export async function authenticatePartner(header: string | undefined): Promise<S
   const now = new Date();
   // Note use at most once an hour, so a busy partner doesn't write on every call.
   if (!row.data.lastUsedAt || now.getTime() - Date.parse(row.data.lastUsedAt) > 3_600_000) {
-    row.data.lastUsedAt = now.toISOString();
-    await recordStore().put(row).catch(() => undefined);
+    await withLock(`partner:${row.id}`, async () => {
+      const latest = await recordStore().get<Partner>("partner", row.id);
+      if (latest && !latest.data.revokedAt) await recordStore().put({ ...latest, data: { ...latest.data, lastUsedAt: now.toISOString() } });
+    }).catch(() => undefined);
   }
   return row;
 }

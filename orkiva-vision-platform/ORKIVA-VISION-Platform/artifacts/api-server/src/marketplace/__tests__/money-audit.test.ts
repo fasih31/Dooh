@@ -20,7 +20,7 @@ import { myPayoutAccount, payoutAccountFor, setMyPayoutAccount, validIban } from
 import { recordStore, setRecordStoreForTests } from "../records";
 import { decideRefund, listRefunds, requestRefund } from "../refunds";
 import { bookableScreens, cancelSubmission, decideSubmission, repeatAd, submitAd, type Submission } from "../submissions";
-import { daysPass, givePayoutAccount, TEST_IBAN, TEST_IBAN_SA } from "./support/money";
+import { daysPass, givePayoutAccount, justSignedIn, TEST_IBAN, TEST_IBAN_SA } from "./support/money";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
 process.env["ORKIVA_REFERENCE_BUILD"] = "true";
@@ -31,7 +31,7 @@ const session = (over: Partial<SessionClaims>): SessionClaims => ({
   activePerspectiveId: "p", profile: "Reviewer", perspectives: [], sessionId: "s", authTime: 0, issuedAt: 0, exp: 0, ...over,
 });
 const regulator = session({ name: "Reviewer One" });
-const owner = session({ sub: "usr-publisher", name: "Owner", role: "Publisher Operations User", portal: "publisher", organizationId: "org-marina", organizationName: "Marina Media Network" });
+const owner = session({ sub: "usr-publisher", name: "Owner", profile: "Administrator", role: "Publisher Operations User", portal: "publisher", organizationId: "org-marina", organizationName: "Marina Media Network" });
 const brand = session({ sub: "usr-advertiser", name: "Mara", role: "Campaign Manager", portal: "advertiser", organizationId: "org-northstar", organizationName: "Northstar Retail" });
 const otherBrand = session({ sub: "usr-smb", role: "Campaign Manager", portal: "advertiser", organizationId: "org-harbor", organizationName: "Harbor Coffee" });
 const team = session({ sub: "usr-admin", name: "Admin", role: "ORKIVA Platform Administrator", portal: "admin", organizationId: "org-orkiva", organizationName: "ORKIVA" });
@@ -372,9 +372,9 @@ test("an IBAN is checked by its length and check digits", () => {
 
 test("an owner's payout account is sealed, masked for the owner, full only for finance, and every look and change is logged", async () => {
   await assert.rejects(myPayoutAccount(brand), code("ROLE_FORBIDDEN"));
-  assert.deepEqual(await myPayoutAccount(owner), { ready: true, account: null });
-  await assert.rejects(setMyPayoutAccount(owner, { accountName: "Marina", bankName: "Synthetic Bank", iban: "AE070331234567890123457" }), code("IBAN_INVALID"));
-  const saved = await setMyPayoutAccount(owner, { accountName: "Marina Media LLC", bankName: "Synthetic Bank", iban: "ae07 0331 2345 6789 0123 456" });
+  assert.deepEqual(await myPayoutAccount(owner), { ready: true, account: null, canChange: true });
+  await assert.rejects(setMyPayoutAccount(await justSignedIn(owner), { accountName: "Marina", bankName: "Synthetic Bank", iban: "AE070331234567890123457" }), code("IBAN_INVALID"));
+  const saved = await setMyPayoutAccount(await justSignedIn(owner), { accountName: "Marina Media LLC", bankName: "Synthetic Bank", iban: "ae07 0331 2345 6789 0123 456" });
   assert.equal(saved.account?.iban, "AE •••• 3456");
   const stored = JSON.stringify(await recordStore().get("setting", `payout-account:${owner.organizationId}`));
   for (const secret of [TEST_IBAN, "Marina Media LLC", "Synthetic Bank"]) assert.ok(!stored.includes(secret), `${secret} is not readable in the store`);
@@ -394,12 +394,25 @@ test("an owner's payout account is sealed, masked for the owner, full only for f
   const log = (await governanceStore().listActions(100)).filter((row) => row.action.startsWith("payout-account."));
   assert.deepEqual(log.map((row) => row.action).sort(), ["payout-account.added", "payout-account.changed", "payout-account.viewed", "payout-account.viewed"]);
   assert.ok(!JSON.stringify(log).includes(TEST_IBAN));
-  await decidePayout(finance, payout.id, { decision: "paid-by-transfer", reference: "FT-1234" });
+  // And the money only goes out once they say that they checked the new account with the owner.
+  await assert.rejects(decidePayout(finance, payout.id, { decision: "paid-by-transfer", reference: "FT-1234" }), code("PAYOUT_ACCOUNT_CHANGED"));
+  await assert.rejects(decidePayout(finance, payout.id, { decision: "send" }), code("PAYOUT_ACCOUNT_CHANGED"));
+  await decidePayout(finance, payout.id, { decision: "paid-by-transfer", reference: "FT-1234", accountChecked: true });
+});
+
+test("only the company's owner or administrators change the bank account, and only after confirming it's them", async () => {
+  const colleague = { ...owner, role: "Publisher Administrator", profile: "Operator" as const };
+  const account = { accountName: "Somebody Else", bankName: "Synthetic Bank", iban: TEST_IBAN_SA };
+  await assert.rejects(setMyPayoutAccount(colleague, account), code("OWNER_ADMIN_ONLY"));
+  assert.equal((await myPayoutAccount(colleague)).canChange, false);
+  // An administrator whose sign-in is old, and who gives no password, is asked to sign in again.
+  const old = { ...(await justSignedIn(owner)), authTime: Math.floor(Date.now() / 1000) - 3_600 };
+  await assert.rejects(setMyPayoutAccount(old, account), code("SIGN_IN_AGAIN"));
 });
 
 test("with no sealing key on the live site nothing is stored, and payouts say they can't be set up yet", async () => {
   await live(async () => {
-    assert.deepEqual(await myPayoutAccount(owner), { ready: false, account: null });
+    assert.deepEqual(await myPayoutAccount(owner), { ready: false, account: null, canChange: true });
     await assert.rejects(givePayoutAccount(owner), code("PAYOUTS_NOT_READY"));
     assert.equal(await recordStore().get("setting", `payout-account:${owner.organizationId}`), null);
   }, { ORKIVA_TOTP_KEY: undefined });

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { logger } from "../lib/logger";
+import { mediaFacts } from "../marketplace/brand-safety";
 
 /**
  * Reads the words on a permit or company document, on the platform itself.
@@ -101,19 +102,33 @@ async function recognize(image: Buffer): Promise<string> {
 export function scannedPages(bytes: Buffer): Buffer[] {
   const raw = bytes.toString("latin1");
   const pages: Buffer[] = [];
-  const dicts = /<<((?:(?!>>)[\s\S]){0,600}?\/DCTDecode[\s\S]{0,600}?)>>\s*stream\r?\n/g;
-  let match: RegExpExecArray | null;
-  let budget = 20;
-  while ((match = dicts.exec(raw)) && budget-- > 0) {
-    const start = match.index + match[0].length;
+  let from = 0;
+  // One pass: from each mention of the JPEG filter to the data that follows it. Its picture starts within a short dictionary.
+  for (let budget = 20; budget > 0; budget--) {
+    const mark = raw.indexOf("/DCTDecode", from);
+    if (mark < 0) break;
+    from = mark + 10;
+    const head = raw.slice(mark, mark + 1_200);
+    const open = /stream\r?\n/.exec(head);
+    if (!open) continue;
+    const start = mark + open.index + open[0].length;
     const end = raw.indexOf("endstream", start);
     if (end < 0) break;
     let page = bytes.subarray(start, end);
     while (page.length && (page[page.length - 1] === 0x0a || page[page.length - 1] === 0x0d)) page = page.subarray(0, page.length - 1);
     if (page.length > 2_000 && page[0] === 0xff && page[1] === 0xd8) pages.push(page);
-    dicts.lastIndex = end;
+    from = end;
   }
   return pages.sort((a, b) => b.length - a.length).slice(0, MAX_PAGES);
+}
+
+/** The most a picture may hold to be read. A phone's 24-megapixel photo fits; a small file that opens into gigabytes doesn't. */
+const MAX_PIXELS = 30_000_000;
+/** True when a picture says how big it is and that is small enough to open. */
+function sizeIsSafe(image: Buffer): boolean {
+  const mime = image[0] === 0xff ? "image/jpeg" : image[0] === 0x89 ? "image/png" : "image/webp";
+  const { width, height } = mediaFacts(image, mime);
+  return Boolean(width && height && width * height <= MAX_PIXELS && width <= 12_000 && height <= 12_000);
 }
 
 /** Arabic-Indic and Persian digits as 0-9, so numbers and dates read the same in either script. */
@@ -146,9 +161,11 @@ export async function documentText(file: { mime: string; bytes: Buffer }, pdfTex
   if (own.trim() && (!images.length || !ocrEnabled())) return remember(key, { text: own, source: "pdf" });
   if (!images.length) return { text: "", source: "none", note: "This PDF has no text to read, so it may be a scan saved in a form that can't be read." };
   if (!ocrEnabled()) return { text: "", source: "none", note: "Reading photos and scans is switched off here." };
+  const safe = images.filter(sizeIsSafe);
+  if (!safe.length) return { text: "", source: "none", note: "This picture is too large to be read automatically. Send a photo under 30 megapixels." };
   try {
     const parts: string[] = [];
-    for (const image of images) parts.push(await recognize(image));
+    for (const image of safe) parts.push(await recognize(image));
     const text = westernDigits(parts.join("\n")).replace(/[ \t]+/g, " ").slice(0, 20_000);
     return remember(key, text.trim() ? { text, source: "ocr" } : { text: "", source: "none", note: "No words could be read in this file. A sharper, straight photo usually works." });
   } catch (error) {

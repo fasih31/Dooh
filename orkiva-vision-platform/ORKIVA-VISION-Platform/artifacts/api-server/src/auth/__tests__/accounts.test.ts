@@ -1,13 +1,13 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AccountError, bootstrapAdministrator, changePassword, exportAccountData, finishCodeSignIn, privacySettings, requestAccountDeletion, setSignInCode, TERMS_VERSION, finishPasswordLink, finishSignup, inviteMember, resendSignup,
+  AccountError, removeColleague, teamOf, signInWithPassword, bootstrapAdministrator, changePassword, exportAccountData, finishCodeSignIn, privacySettings, requestAccountDeletion, setSignInCode, TERMS_VERSION, finishPasswordLink, finishSignup, inviteMember, resendSignup,
   resetAccountsForTests, signInWithPassword, startPasswordReset, startSignup, teamOf,
 } from "../accounts";
 import { createSession, rememberIdentity, perspectiveFor, switchSessionPerspective, verifySessionToken, revokeOtherSessionsFor, type DemoIdentity, type SessionClaims } from "../session";
 import { redactPersonalDetails } from "../../ai/gateway";
 import { clearMemoryOutboxForTests, memoryOutboxForTests, useTestTransport } from "../../email/mailer";
-import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
+import { createMemoryStore, governanceStore, setGovernanceStoreForTests } from "../../governance/store";
 import { registerScreen, reviewPermit } from "../../governance/service";
 import { setRecordStoreForTests } from "../../marketplace/records";
 import { setListing, markInvoicePaid } from "../../marketplace/commerce";
@@ -223,11 +223,11 @@ test("a new ad is emailed only to the reviewers of its country", async () => {
   const owner = (await signUp("owner@screens.ae", "publisher", "Gulf Screens")).session;
   const brand = (await signUp("brand@games.sa", "advertiser", "Pixel Quest")).session;
   const dubai = (await registerScreen(owner, { name: "Marina Walk", area: "Dubai Marina", venue: "Mall", permitRef: "P-1", permitExpiresOn: inDays(300).slice(0, 10) }, false)).screen;
-  const riyadh = (await registerScreen(owner, { name: "Riyadh Park", area: "Riyadh", venue: "Mall", permitRef: "P-2", permitExpiresOn: inDays(300).slice(0, 10) }, false)).screen;
+  const riyadh = (await registerScreen(owner, { name: "Riyadh Park", area: "Riyadh", venue: "Mall", country: "SA", permitRef: "P-2", permitExpiresOn: inDays(300).slice(0, 10) }, false)).screen;
   await setListing(owner, dubai.id, { dailyAed: 500, slots: 2 });
   await setListing(owner, riyadh.id, { dailyAed: 500, slots: 2, country: "SA", latitude: 24.756, longitude: 46.63 });
   await reviewPermit(uae, dubai.id, { decision: "accept" });
-  await reviewPermit(ksa, riyadh.id, { decision: "accept" });
+  await governanceStore().reviewPermit(riyadh.id, { permitReview: "accepted", permitReviewedAt: new Date().toISOString(), permitReviewedBy: ksa.sub, permitReviewNote: null });
   const png = `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("png")]).toString("base64")}`;
   const waiting = (to: string) => mailsTo(to).filter((m) => /New ad to review/.test(m.subject)).map((m) => m.subject);
   await submitAd(brand, { title: "Saudi launch", dataUrl: png, screens: [riyadh.id], validFrom: inDays(1), validTo: inDays(3) });
@@ -261,6 +261,25 @@ test("ORKIVA staff and reviewers confirm each sign-in with an emailed code", asy
   const brand = await signUp("brand@coffee.ae", "advertiser", "Harbor Coffee");
   assert.ok(brand.session);
   assert.equal((await signInWithPassword("brand@coffee.ae", GOOD)).ok, true, "customers sign in with a password alone");
+});
+
+test("a company owner removes a colleague who left: signed out at once, no way back in, and only the owner can", async () => {
+  const owner = (await signUp("owner@screens.ae", "publisher", "Marina Screens")).session;
+  await inviteMember(owner, { email: "ops@screens.ae", name: "Omar Ops", kind: "colleague" });
+  const colleague = await finished(await finishPasswordLink({ token: linkToken("ops@screens.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "ops@screens.ae");
+  const other = (await signUp("owner@desert.ae", "publisher", "Desert Screens")).session;
+  const refused = (wanted: string) => (error: AccountError) => error.code === wanted;
+  await assert.rejects(removeColleague(colleague.session, owner.sub), refused("ROLE_FORBIDDEN"));
+  await assert.rejects(removeColleague(other, colleague.session.sub), refused("ACCOUNT_NOT_FOUND"));
+  await assert.rejects(removeColleague(owner, owner.sub), refused("OWN_ACCOUNT"));
+  assert.ok(verifySessionToken(colleague.token), "signed in before");
+  await removeColleague(owner, colleague.session.sub);
+  assert.equal(verifySessionToken(colleague.token), null, "signed out at once");
+  assert.equal((await teamOf(owner)).some((member) => member.email === "ops@screens.ae"), false);
+  await assert.rejects(signInWithPassword("ops@screens.ae", GOOD), refused("NO_ACCESS"));
+  // Removed by mistake: inviting them again lets them back in with the password they had.
+  await inviteMember(owner, { email: "ops@screens.ae", name: "Omar Ops", kind: "colleague" });
+  assert.equal((await signInWithPassword("ops@screens.ae", GOOD)).ok, true);
 });
 
 test("a company owner invites colleagues, and nobody can lock an address out by inviting it", async () => {

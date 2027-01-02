@@ -481,9 +481,9 @@ export type Payout = {
 /** availableAed is ready to ask for; onTheWayAed gets ready as the booked days run; paidAheadAed comes off the next bookings. */
 export type EarningsTotals = { grossAed: number; feeAed: number; earnedAed: number; paidOutAed: number; availableAed: number; onTheWayAed: number; paidAheadAed: number };
 /** The owner's bank account for payouts, with the IBAN masked. ready is false while ORKIVA can't store accounts safely. */
-export type PayoutAccountView = { ready: boolean; account: { accountName: string; bankName: string; iban: string; updatedBy: string; updatedAt: string } | null };
+export type PayoutAccountView = { ready: boolean; /** Only the company's owner and administrators change it. */ canChange?: boolean; account: { accountName: string; bankName: string; iban: string; updatedBy: string; updatedAt: string } | null };
 export const getPayoutAccount = () => request<PayoutAccountView>('/api/market/payout-account');
-export const savePayoutAccount = (input: { accountName: string; bankName: string; iban: string }) => put<PayoutAccountView>('/api/market/payout-account', input);
+export const savePayoutAccount = (input: { accountName: string; bankName: string; iban: string; password?: string }) => put<PayoutAccountView>('/api/market/payout-account', input);
 /** Finance only, in full, and logged on the server each time. */
 export type FullPayoutAccount = { accountName: string; bankName: string; iban: string; updatedBy: string; updatedAt: string; changedSinceAsked: boolean };
 export const payoutAccountFor = (payoutId: string) => request<FullPayoutAccount>(`/api/market/payouts/${encodeURIComponent(payoutId)}/account`);
@@ -497,8 +497,8 @@ export type Earnings = {
 };
 export const ownerEarnings = () => request<Earnings>('/api/market/earnings');
 export const requestPayout = (amountAed?: number, currency?: string) => post<Stored<Payout>>('/api/market/payouts', { ...(amountAed === undefined ? {} : { amountAed }), ...(currency ? { currency } : {}) });
-export const decidePayout = (id: string, decision: 'send' | 'reject' | 'paid-by-transfer', note = '', reference = '') =>
-  post<Stored<Payout>>(`/api/market/payouts/${encodeURIComponent(id)}/decision`, { decision, note, ...(reference ? { reference } : {}) });
+export const decidePayout = (id: string, decision: 'send' | 'reject' | 'paid-by-transfer', note = '', reference = '', accountChecked = false) =>
+  post<Stored<Payout>>(`/api/market/payouts/${encodeURIComponent(id)}/decision`, { decision, note, ...(reference ? { reference } : {}), ...(accountChecked ? { accountChecked } : {}) });
 
 export type MapScreen = PlaceArabic & {
   id: string; name: string; area: string; venue: string; owner: string; mine: boolean; sample?: boolean; dailyAed: number | null; slots: number | null; freeSlots: number | null;

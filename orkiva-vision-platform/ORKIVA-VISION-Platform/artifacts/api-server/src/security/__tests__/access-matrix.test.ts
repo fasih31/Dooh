@@ -123,7 +123,7 @@ const rows: Row[] = [
   { why: "another owner's permit", method: "POST", path: () => `/api/governance/screens/${ids.screenAE}/permit`, body: () => ({ permitRef: "P-NEW", permitExpiresOn: inDays(310).slice(0, 10) }), allow: ["ownerA", "uae"], prove: "ownerA" },
   { why: "payouts for non-owners", method: "POST", path: () => "/api/market/payouts", body: () => ({ amountAed: 1 }), allow: ["ownerA", "ownerB"], prove: undefined },
   { why: "an owner's bank account for payouts", method: "GET", path: () => "/api/market/payout-account", allow: ["ownerA", "ownerB"] },
-  { why: "changing an owner's bank account", method: "PUT", path: () => "/api/market/payout-account", body: () => ({ accountName: "Synthetic Screens", bankName: "Synthetic Bank", iban: "AE070331234567890123456" }), allow: ["ownerA", "ownerB"] },
+  { why: "changing an owner's bank account", method: "PUT", path: () => "/api/market/payout-account", body: () => ({ accountName: "Synthetic Screens", bankName: "Synthetic Bank", iban: "AE070331234567890123456" }), allow: ["ownerA", "ownerB"], prove: undefined },
   { why: "the full bank account behind a payout", method: "GET", path: () => "/api/market/payouts/pay-synthetic/account", allow: ["finance", "superAdmin"], prove: undefined },
   { why: "deciding a payout", method: "POST", path: () => "/api/market/payouts/pay-synthetic/decision", body: () => ({ decision: "approve" }), allow: ["finance", "superAdmin"], prove: undefined },
   { why: "another company's support ticket", method: "GET", path: () => `/api/market/tickets/${ids.ticketB}`, allow: ["brandB", "support", "finance", "superAdmin"] },
@@ -143,6 +143,8 @@ const rows: Row[] = [
   { why: "the security record", method: "GET", path: () => "/api/security/events", allow: ["superAdmin"] },
   { why: "the admin overview", method: "GET", path: () => "/api/market/admin", allow: ["support", "finance", "superAdmin"] },
   { why: "the e-invoice chain", method: "GET", path: () => "/api/market/einvoice/chain/AE", allow: ["support", "finance", "superAdmin"] },
+  { why: "live readings that change what every screen plays", method: "POST", path: () => "/api/ai/signals", body: () => ({ signal: "rain", value: true }), allow: ["support", "superAdmin"] },
+  { why: "taking a colleague out of a company", method: "POST", path: () => "/api/auth/team/remove", body: () => ({ id: "usr-mx-owner-a" }), allow: [], prove: undefined },
   { why: "AI rules for the whole product", method: "PUT", path: () => "/api/ai/guardrails/product", body: () => ({ values: {} }), allow: ["superAdmin"], prove: undefined },
 ];
 
@@ -160,6 +162,19 @@ for (const row of rows) {
     }
   });
 }
+
+test("a screen's listing stays in the country that checked its permit", async () => {
+  const moved = await send("ownerA", "PUT", `/api/market/listings/${ids.screenSA}`, { dailyAed: 500, country: "AE" });
+  assert.equal(moved.status, 422, moved.text.slice(0, 160));
+  assert.match(moved.text, /COUNTRY_FIXED/);
+});
+
+test("many wrong sign-ins sent at once can't get past the limit", async () => {
+  const tries = await Promise.all(Array.from({ length: 40 }, () => send("anon", "POST", "/api/auth/login", { email: "burst@synthetic.example", password: "not the password" })));
+  const checked = tries.filter((answer) => answer.status === 401).length;
+  assert.ok(checked <= 6, `${checked} of 40 were checked`);
+  assert.equal(tries.filter((answer) => answer.status === 429).length, 40 - checked);
+});
 
 // The web shows these team settings read-only to anyone the server would refuse; it reads the flag from the
 // same read, so each flag must match the write rule above for every team role.

@@ -126,7 +126,9 @@ test("other companies, brands, regulators and an owner's non-admin staff are ref
   assert.equal((await call(`Bearer ${other.token}`, "POST", path, { password: GOOD })).status, 404, "another owner's company");
   assert.equal((await call(`Bearer ${brand.token}`, "POST", path, { password: GOOD })).status, 403, "a brand");
   await assert.rejects(replacePlayerKey(regulator(), screen.id, { password: GOOD }), (e: { status?: number }) => e.status === 403, "a regulator");
-  const staff: SessionClaims = { ...owner.session, role: "Publisher Operations User", profile: "Operator" };
+  const staff: SessionClaims = { ...owner.session, role: "Publisher Operations User", profile: "Operator", perspectives: [] };
+  // An invited colleague carries the company's role name; only their place in the company counts.
+  await assert.rejects(replacePlayerKey({ ...staff, role: "Publisher Administrator" }, screen.id, { password: GOOD }), (e: { code?: string }) => e.code === "OWNER_ADMIN_ONLY", "an invited colleague");
   await assert.rejects(replacePlayerKey(staff, screen.id, { password: GOOD }), (e: { status?: number; code?: string }) => e.status === 403 && e.code === "OWNER_ADMIN_ONLY", "an operations user of the same company");
   assert.ok(await authenticateDevice(`Device ${deviceKey}`), "nothing changed");
   assert.equal((await governanceStore().listActions(10)).filter((a) => a.action === PLAYER_KEY_ACTION).length, 0);

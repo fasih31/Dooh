@@ -465,7 +465,7 @@ const referenceBuild = process.env["ORKIVA_REFERENCE_BUILD"] === "true";
  * Brands send ads from the marketplace instead, so these writes only run in
  * the reference build. Reading still works.
  */
-const RETIRED_GRID_WRITES = [/^\/grid\/campaigns(\/|$)/, /^\/grid\/recommendations\/[^/]+\/apply$/];
+const RETIRED_GRID_WRITES = [/^\/grid\/campaigns(\/|$)/i, /^\/grid\/recommendations\/[^/]+\/apply\/?$/i];
 router.use((req, res, next) => {
   if (referenceBuild || req.method === "GET" || req.method === "HEAD") return next();
   if (!RETIRED_GRID_WRITES.some((pattern) => pattern.test(req.path))) return next();

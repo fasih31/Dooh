@@ -59,7 +59,7 @@ export const invitePerson = (input: { email: string; name: string; kind: 'regula
   call<{ email: string; kind: string; /** False when email isn't set up: link is then the one-time link to pass on. */ emailSent?: boolean; link?: string }>('/api/auth/invitations', input, true);
 
 /** Where to land after an account is created: owners add screens, brands pick screens. */
-export type TeamMember = { name: string; email: string; role: 'Owner' | 'Member'; status: 'active' | 'invited' };
+export type TeamMember = { id: string; name: string; email: string; role: 'Owner' | 'Member'; status: 'active' | 'invited' };
 export async function listTeam(): Promise<TeamMember[]> {
   const token = getStoredSessionToken();
   const response = await fetch(apiUrl('/api/auth/team'), { headers: token ? { authorization: `Bearer ${token}` } : {} });
@@ -67,6 +67,9 @@ export async function listTeam(): Promise<TeamMember[]> {
   if (!response.ok) throw new Error(data.error ?? 'Your team could not be loaded.');
   return data.members ?? [];
 }
+
+/** The owner takes a colleague out of the company: signed out at once. */
+export const removeTeamMember = (id: string) => call<{ removed: { id: string; name: string } }>('/api/auth/team/remove', { id }, true);
 
 export function landingFor(session: SessionIdentity): string {
   if (session.portal === 'publisher') return '/listings';

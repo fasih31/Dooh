@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { getPrivacy } from '@/lib/account-client';
 import { getPayoutAccount, payoutAccountFor, savePayoutAccount, when, type FullPayoutAccount } from '@/lib/market-client';
 import { card, field, label, primary, Problem, quiet, useLoad } from '@/pages/market';
 import { t, tf } from '@/lib/site-lang';
@@ -13,16 +14,27 @@ export function PayoutAccountCard({ account }: { account: ReturnType<typeof useP
   const view = account.data;
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ accountName: '', bankName: '', iban: '' });
+  const [password, setPassword] = useState('');
+  // The demo's sample people have no password, and an account that signs in with Microsoft or UAE PASS has none either.
+  const [signIn, setSignIn] = useState<'password' | 'sample' | 'other'>('password');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [saved, setSaved] = useState(false);
+  const canChange = view?.canChange !== false;
+  const open = Boolean(view) && canChange && (editing || !view?.account);
+  useEffect(() => {
+    if (!open) return;
+    let here = true;
+    void getPrivacy().then((r) => { if (here) setSignIn(r.sample === true ? 'sample' : r.settings?.hasPassword === false ? 'other' : 'password'); }).catch(() => undefined);
+    return () => { here = false; };
+  }, [open]);
   if (!view) return account.error ? <Problem text={account.error} onRetry={account.refresh} /> : null;
-  const open = editing || !view.account;
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true); setProblem(''); setSaved(false);
     try {
-      await savePayoutAccount(form);
+      await savePayoutAccount({ ...form, ...(signIn === 'password' ? { password } : {}) });
+      setPassword('');
       // The full number leaves the page as soon as it is stored.
       setForm({ accountName: '', bankName: '', iban: '' });
       setEditing(false); setSaved(true);
@@ -43,8 +55,9 @@ export function PayoutAccountCard({ account }: { account: ReturnType<typeof useP
           <div className="text-muted-foreground">{view.account.bankName} · <bdi dir="ltr" data-testid="payout-iban-masked">{view.account.iban}</bdi></div>
           <div className="text-[13px] text-muted-foreground">{tf('Saved by {name}, {when}', { name: view.account.updatedBy, when: when(view.account.updatedAt) })}</div>
         </div>
-        <button type="button" className={`${quiet} min-h-[44px]`} onClick={() => { setEditing(true); setSaved(false); }} data-testid="button-change-payout-account">{t('Change account')}</button>
+        {canChange && <button type="button" className={`${quiet} min-h-[44px]`} onClick={() => { setEditing(true); setSaved(false); }} data-testid="button-change-payout-account">{t('Change account')}</button>}
       </div>}
+      {!canChange && <p className="mt-2 text-[14px] text-muted-foreground" data-testid="payout-account-owner-only">{t("Only your company's owner or administrators can change the bank account.")}</p>}
       {saved && !editing && <p className="mt-2 text-[14px] text-emerald-700 dark:text-emerald-400" role="status">{t('Saved. Your payouts go to this account.')}</p>}
       {open && <form className="mt-2 space-y-3" onSubmit={(event) => void save(event)}>
         <p className="text-[14px] text-muted-foreground">{t('ORKIVA sends your payouts here. It is stored encrypted, and only the ORKIVA finance team can open it in full.')}</p>
@@ -53,10 +66,16 @@ export function PayoutAccountCard({ account }: { account: ReturnType<typeof useP
           {input('bankName', t('Bank'))}
         </div>
         {input('iban', 'IBAN', { placeholder: 'AE00 0000 0000 0000 0000 000', hint: t('It is on your bank statement and in your banking app.'), ltr: true })}
+        {signIn === 'password' && <label className="block">
+          <span className={label}>{t('Your password')}</span>
+          <input className={field} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} data-testid="input-payout-password" />
+          <span className="mt-1 block text-[13px] text-muted-foreground">{t('This is where your money goes, so enter your password again.')}</span>
+        </label>}
+        {signIn === 'other' && <p className="text-[14px] text-muted-foreground">{t('This is where your money goes, so it can be changed only within 10 minutes of signing in.')}</p>}
         <Problem text={problem} />
         <div className="flex flex-wrap gap-2">
-          <button className={`${primary} min-h-[44px]`} disabled={busy || !form.accountName.trim() || !form.bankName.trim() || form.iban.trim().length < 10} data-testid="button-save-payout-account">{busy ? t('Saving…') : t('Save account')}</button>
-          {view.account && <button type="button" className={`${quiet} min-h-[44px]`} disabled={busy} onClick={() => { setEditing(false); setProblem(''); setForm({ accountName: '', bankName: '', iban: '' }); }}>{t('Cancel')}</button>}
+          <button className={`${primary} min-h-[44px]`} disabled={busy || !form.accountName.trim() || !form.bankName.trim() || form.iban.trim().length < 10 || (signIn === 'password' && !password)} data-testid="button-save-payout-account">{busy ? t('Saving…') : t('Save account')}</button>
+          {view.account && <button type="button" className={`${quiet} min-h-[44px]`} disabled={busy} onClick={() => { setEditing(false); setProblem(''); setForm({ accountName: '', bankName: '', iban: '' }); setPassword(''); }}>{t('Cancel')}</button>}
         </div>
       </form>}
     </>}
@@ -64,7 +83,7 @@ export function PayoutAccountCard({ account }: { account: ReturnType<typeof useP
 }
 
 /** Finance: the full bank account behind one payout, opened on a press. Each look is written to the activity log. */
-export function PayoutBankDetails({ payoutId, changed }: { payoutId: string; changed?: boolean }) {
+export function PayoutBankDetails({ payoutId, changed, checked, onChecked }: { payoutId: string; changed?: boolean; checked?: boolean; onChecked?: (checked: boolean) => void }) {
   const [full, setFull] = useState<FullPayoutAccount | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
@@ -73,7 +92,10 @@ export function PayoutBankDetails({ payoutId, changed }: { payoutId: string; cha
     try { setFull(await payoutAccountFor(payoutId)); } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
   return <div className="mt-3 text-[14px]" data-testid={`payout-bank-${payoutId}`}>
-    {(changed || full?.changedSinceAsked) && <p className="mb-2 rounded-lg bg-amber-500/10 px-3 py-2 text-amber-700 dark:text-amber-400" data-testid={`payout-bank-changed-${payoutId}`}>{t('The bank account was changed after this payout was asked for. Check with the owner by phone before you send it.')}</p>}
+    {(changed || full?.changedSinceAsked) && <div className="mb-2 rounded-lg bg-amber-500/10 px-3 py-2 text-amber-700 dark:text-amber-400" data-testid={`payout-bank-changed-${payoutId}`}>
+      <p>{t('The bank account was changed lately. Call the owner on a number you already have, and check the account with them before you send the money.')}</p>
+      {onChecked && <label className="flex min-h-[44px] cursor-pointer items-center gap-2 font-medium text-foreground"><input type="checkbox" className="h-5 w-5 shrink-0" checked={checked === true} onChange={(e) => onChecked(e.target.checked)} data-testid={`payout-checked-${payoutId}`} />{t('I checked the account with the owner by phone')}</label>}
+    </div>}
     {full ? <dl className="rounded-lg border border-border px-3 py-2">
       <div className="flex flex-wrap justify-between gap-x-3"><dt className="text-muted-foreground">{t('Account name')}</dt><dd className="break-words font-medium">{full.accountName}</dd></div>
       <div className="flex flex-wrap justify-between gap-x-3"><dt className="text-muted-foreground">{t('Bank')}</dt><dd className="break-words font-medium">{full.bankName}</dd></div>

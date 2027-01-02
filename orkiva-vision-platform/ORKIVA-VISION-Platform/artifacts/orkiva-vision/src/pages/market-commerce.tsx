@@ -11,7 +11,7 @@ import {
 } from '@/lib/market-client';
 import { card, counted, field, label, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
 import { openPermitFile, readPermit, readPermitUpload, registerScreen, updatePermit, type PermitUpload } from '@/lib/governance-client';
-import { authOptions, invitePerson, listTeam, type TeamMember } from '@/lib/account-client';
+import { authOptions, invitePerson, listTeam, removeTeamMember, type TeamMember } from '@/lib/account-client';
 import { useWorkspace } from '@/lib/workspace-context';
 import { PayoutAccountCard, PayoutBankDetails, usePayoutAccount } from '@/components/payout-account';
 import { useReviewRights } from '@/lib/approval-authority';
@@ -252,7 +252,8 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
   const [cpm, setCpm] = useState(current?.audience?.cpmAed != null ? String(current.audience.cpmAed) : '');
   const [dailyViews, setViews] = useState(current?.audience?.dailyViews != null ? String(current.audience.dailyViews) : '');
   const [slots, setSlots] = useState(String(current?.slots ?? 6));
-  const [country, setCountry] = useState<Country>(current?.country ?? row.country ?? 'AE');
+  // The country that checked the screen's permit: a listing can't move to another one.
+  const country: Country = row.country ?? current?.country ?? 'AE';
   const money = currencyOf(country);
   const [pin, setPin] = useState<Pin | null>(current?.latitude != null && current.longitude != null ? { latitude: current.latitude, longitude: current.longitude } : null);
   const [arabic, setArabic] = useState<ArabicNamesValue>({ nameAr: row.ownArabic?.nameAr ?? '', areaAr: row.ownArabic?.areaAr ?? '', venueAr: row.ownArabic?.venueAr ?? '' });
@@ -279,7 +280,7 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
     const fd = from.details;
     setCopiedFrom(id);
     if (from.audience?.cpmAed != null) { setPriceBy('views'); setCpm(String(from.audience.cpmAed)); } else { setPriceBy('day'); setDaily(String(from.dailyAed)); }
-    setSlots(String(from.slots)); setCountry(from.country ?? country);
+    setSlots(String(from.slots));
     setFormat(fd?.format ?? 'digital');
     setDetails((now) => ({ ...now,
       widthM: fd?.widthM != null ? String(fd.widthM) : now.widthM, heightM: fd?.heightM != null ? String(fd.heightM) : now.heightM,
@@ -394,7 +395,7 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
     </div>}
     {printed && <p className="mt-1 text-[13px] text-muted-foreground">{t('One brand at a time, all day. The charge is added once per booking. Brands must pay before the print date.')}</p>}
     <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_2fr]">
-      <label><span className={label}>{t('Country')}</span><select className={field} value={country} onChange={(e) => setCountry(e.target.value as Country)} data-testid={`select-country-${row.screenId}`}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}{!COUNTRIES.some((c) => c.code === country) && <option value={country}>{t(countryName(country))}</option>}</select></label>
+      <div><span className={label}>{t('Country')}</span><p className="text-[15px] font-medium leading-[44px]" data-testid={`listing-country-${row.screenId}`}>{t(countryName(country))}</p><p className="text-[13px] text-muted-foreground">{t("Set by the screen's permit.")}</p></div>
       <PinField value={pin} onChange={setPin} needed={country !== 'AE'} testId={`pin-${row.screenId}`} />
     </div>
     {country !== 'AE' && <p className="mt-1 text-[13px] text-muted-foreground">{country === 'SA' ? tf('Priced in {currency}, 15% VAT.', { currency: money }) : tf('Priced in {currency}, no VAT.', { currency: money })}</p>}
@@ -974,6 +975,9 @@ export function TeamPage() {
   const [message, setMessage] = useState('');
   const [link, setLink] = useState<{ url: string; name: string } | null>(null);
   const emailOn = useEmailOn();
+  const [removing, setRemoving] = useState('');
+  const [removeProblem, setRemoveProblem] = useState('');
+  const [removed, setRemoved] = useState('');
   const owner = (team.data ?? []).some((m: TeamMember) => m.role === 'Owner' && m.email === session?.email);
   const invite = async (event: FormEvent) => {
     event.preventDefault();
@@ -985,10 +989,16 @@ export function TeamPage() {
       setName(''); setEmail(''); await team.refresh();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
+  const remove = async (member: TeamMember) => {
+    setRemoving(member.id); setRemoveProblem(''); setRemoved('');
+    try { await removeTeamMember(member.id); setRemoved(tf('{name} was removed and signed out.', { name: member.name })); await team.refresh(); } catch (error) { setRemoveProblem(errorText(error)); } finally { setRemoving(''); }
+  };
   return <Page testId="team" title={t('Your team')} intro={t('People who can sign in. Only the owner invites.')}>
-    <Problem text={team.error} onRetry={team.refresh} />
-    {!team.data ? (team.error ? null : <Loading />) : <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[480px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Name')}</th><th className="p-3">{t('Email')}</th><th className="p-3">{t('Role')}</th><th className="p-3">{t('State')}</th></tr></thead><tbody>
-      {team.data.map((m) => <tr key={m.email} className="border-t border-border"><td className="p-3 font-semibold">{m.name}</td><td data-label={t('Email')} className="break-all p-3">{m.email}</td><td data-label={t('Role')} className="p-3">{t(m.role)}</td><td data-label={t('State')} className="p-3">{m.status === 'active' ? t('Can sign in') : t('Invited, not joined yet')}</td></tr>)}
+    <Problem text={team.error || removeProblem} onRetry={team.error ? team.refresh : undefined} />
+    {removed && <p role="status" className="text-[14px] text-emerald-600" data-testid="team-removed">{removed}</p>}
+    {!team.data ? (team.error ? null : <Loading />) : <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[480px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Name')}</th><th className="p-3">{t('Email')}</th><th className="p-3">{t('Role')}</th><th className="p-3">{t('State')}</th>{owner && <th className="p-3"><span className="sr-only">{t('Remove')}</span></th>}</tr></thead><tbody>
+      {team.data.map((m) => <tr key={m.email} className="border-t border-border"><td className="p-3 font-semibold">{m.name}</td><td data-label={t('Email')} className="break-all p-3">{m.email}</td><td data-label={t('Role')} className="p-3">{t(m.role)}</td><td data-label={t('State')} className="p-3">{m.status === 'active' ? t('Can sign in') : t('Invited, not joined yet')}</td>{owner && <td className="p-3 text-end max-lg:text-start">{m.role !== 'Owner' && <ConfirmStep tone="danger" label={t('Remove')} busy={removing === m.id} testId={`team-remove-${m.id}`}
+        question={tf("Remove {name}? They are signed out at once and can't come back unless you invite them again. Their work stays.", { name: m.name })} yes={t('Yes, remove')} onYes={() => remove(m)} />}</td>}</tr>)}
       {team.data.length === 0 && session && <tr className="border-t border-border"><td className="p-3 font-semibold">{session.name}</td><td data-label={t('Email')} className="break-all p-3">{session.email}</td><td data-label={t('Role')} className="p-3">{t('You')}</td><td data-label={t('State')} className="p-3">{t('Can sign in')}</td></tr>}
     </tbody></table></div>}
     {team.data && !owner && <p className="text-[14px] text-muted-foreground">{t('To add someone, ask the owner of your company\'s account.')}</p>}
@@ -1173,6 +1183,8 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
   };
   const note = (id: string) => notes[id] ?? '';
   const setNoteFor = (id: string, value: string) => setNotes((all) => ({ ...all, [id]: value }));
+  // Payouts whose bank account finance has checked with the owner, when it changed lately.
+  const [checkedAccounts, setChecked] = useState<Record<string, boolean>>({});
   const [picked, setPicked] = useState<string | null>(null);
   const shown = ADMIN_PARTS[part];
   // The dashboard's tiles: company checks waiting and the customer list's own counts.
@@ -1217,18 +1229,18 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-4"><h2 className="text-[17px] font-semibold tracking-[-.02em]">{t('Payouts to send')}</h2>{waiting.length > 0 && <CopyPayouts rows={waiting} />}</div>
         {waiting.length === 0 ? <div className={card}>{t('No payouts waiting.')}</div> : <div className="space-y-3">{waiting.map((p) => <div key={p.id} className={card}>
           <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{p.data.ownerName}</b><div className="text-[14px] text-muted-foreground">{tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })}</div></div><b className="text-[16px]">{aed(p.data.amountAed, p.data.currency)}</b></div>
-          <PayoutBankDetails payoutId={p.id} changed={p.accountChanged} />
+          <PayoutBankDetails payoutId={p.id} changed={p.accountChanged} checked={checkedAccounts[p.id]} onChecked={(checked) => setChecked((all) => ({ ...all, [p.id]: checked }))} />
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <input aria-label={t('Note (needed to reject)')} className={field} placeholder={t('Note (needed to reject)')} value={note(p.id)} onChange={(e) => setNoteFor(p.id, e.target.value)} />
             <input aria-label={t('Bank transfer reference, if you paid by transfer')} className={field} placeholder={t('Bank transfer reference, if you paid by transfer')} value={note(`ref-${p.id}`)} onChange={(e) => setNoteFor(`ref-${p.id}`, e.target.value)} />
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <ConfirmStep tone="main" label={t('Send with payment provider')} busy={busy === p.id} testId={`payout-send-${p.id}`}
+            <ConfirmStep tone="main" label={t('Send with payment provider')} busy={busy === p.id} disabled={p.accountChanged && !checkedAccounts[p.id]} testId={`payout-send-${p.id}`}
               question={tf("Send {amount} to {name} now? Once it's sent you can't take it back here.", { amount: aed(p.data.amountAed, p.data.currency), name: p.data.ownerName })} yes={tf('Yes, send {amount}', { amount: aed(p.data.amountAed, p.data.currency) })}
-              onYes={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id)), (result) => { const live = (result as { data?: { decision?: { live?: boolean } } }).data?.decision?.live; return tf(live ? '{amount} was sent to {name}. They were told by email.' : '{amount} to {name} is recorded as sent on the test ledger. No real money moved.', { amount: aed(p.data.amountAed, p.data.currency), name: p.data.ownerName }); })} />
-            <ConfirmStep label={t('Mark paid by bank transfer')} busy={busy === p.id} disabled={note(`ref-${p.id}`).trim().length < 4} testId={`payout-paid-${p.id}`}
+              onYes={() => run(p.id, () => decidePayout(p.id, 'send', note(p.id), '', checkedAccounts[p.id]), (result) => { const live = (result as { data?: { decision?: { live?: boolean } } }).data?.decision?.live; return tf(live ? '{amount} was sent to {name}. They were told by email.' : '{amount} to {name} is recorded as sent on the test ledger. No real money moved.', { amount: aed(p.data.amountAed, p.data.currency), name: p.data.ownerName }); })} />
+            <ConfirmStep label={t('Mark paid by bank transfer')} busy={busy === p.id} disabled={note(`ref-${p.id}`).trim().length < 4 || (p.accountChanged && !checkedAccounts[p.id])} testId={`payout-paid-${p.id}`}
               question={tf('Mark {amount} to {name} as paid, with reference {ref}? Do this only after the bank shows the transfer.', { amount: aed(p.data.amountAed, p.data.currency), name: p.data.ownerName, ref: note(`ref-${p.id}`).trim() })} yes={t('Yes, mark it paid')}
-              onYes={() => run(p.id, () => decidePayout(p.id, 'paid-by-transfer', note(p.id), note(`ref-${p.id}`).trim()), tf('{amount} to {name} is marked as paid.', { amount: aed(p.data.amountAed, p.data.currency), name: p.data.ownerName }))} />
+              onYes={() => run(p.id, () => decidePayout(p.id, 'paid-by-transfer', note(p.id), note(`ref-${p.id}`).trim(), checkedAccounts[p.id]), tf('{amount} to {name} is marked as paid.', { amount: aed(p.data.amountAed, p.data.currency), name: p.data.ownerName }))} />
             <ConfirmStep tone="danger" label={t('Reject')} busy={busy === p.id} disabled={note(p.id).trim().length < 5} testId={`payout-reject-${p.id}`}
               question={tf('Reject the payout of {amount} to {name}? They get your note, and the money stays ready for them to ask again.', { amount: aed(p.data.amountAed, p.data.currency), name: p.data.ownerName })} yes={t('Yes, reject it')}
               onYes={() => run(p.id, () => decidePayout(p.id, 'reject', note(p.id)), tf('The payout to {name} was rejected. They have your note.', { name: p.data.ownerName }))} />

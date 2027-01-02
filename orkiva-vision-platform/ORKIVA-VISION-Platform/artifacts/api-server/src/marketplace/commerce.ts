@@ -9,7 +9,7 @@ import { validDailyHours, type DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { shownStamp, stampInvoice, type BuyerAddress, type EInvoiceStamp } from "./einvoice";
 import { creditedOf } from "./credit-notes";
-import { payoutAccountTail, requirePayoutAccount } from "./payout-account";
+import { accountNeedsCheck, payoutAccountTail, requirePayoutAccount } from "./payout-account";
 import { buyerFieldsFor } from "./tax-details";
 import { notifyPayment, notifyPayout } from "./notify";
 import { installsPaid } from "./installs";
@@ -275,7 +275,9 @@ export async function setListing(session: SessionClaims, screenId: string, input
   let slots = input.slots === undefined ? existing?.data.slots ?? 6 : Math.round(Number(input.slots));
   if (!Number.isFinite(slots) || slots < 1 || slots > 20) throw new GovernanceError(422, "SLOTS_INVALID", "A screen can rotate between 1 and 20 ads");
   if (input.country !== undefined && !isCountry(input.country)) throw new GovernanceError(422, "COUNTRY_INVALID", "ORKIVA sells screens in the UAE, Saudi Arabia and Qatar");
-  const country = isCountry(input.country) ? input.country : countryOr(existing?.data.country ?? screen.country);
+  // The permit is checked by the country the screen is registered in, and its ads are reviewed there too: a listing can't say another.
+  const country = countryOr(screen.country);
+  if (isCountry(input.country) && input.country !== country) throw new GovernanceError(422, "COUNTRY_FIXED", `This screen is registered in ${COUNTRY_IN_TEXT[country]}, where its permit is checked. For a screen in another country, add it as a new screen.`);
   // A screen already listed keeps running in its country; a new listing, or a move, needs a country that takes screens.
   const before = existing ? countryOr(existing.data.country ?? screen.country) : null;
   if (before !== country && !takesNewScreens(country, spaceOf(session) === "team")) throw new GovernanceError(422, "COUNTRY_CLOSED", CLOSED_COUNTRY);
@@ -1035,6 +1037,11 @@ async function decidePayoutNow(session: SessionClaims, id: string, input: Record
     await notifyPayout(rejected);
     return rejected;
   }
+  // Money never goes to an account that just changed on one press: whoever sends it says that they checked with the owner.
+  const accountNow = await payoutAccountTail(found.data.ownerOrganizationId);
+  const changed = accountNeedsCheck(accountNow, found.data.account);
+  if (changed && input.accountChecked !== true) throw new GovernanceError(409, "PAYOUT_ACCOUNT_CHANGED", "The owner's bank account changed lately. Check it with the owner by phone, tick that you did, then send.");
+  if (changed) await logAction(session, "payout.account_checked", found.id, { ending: accountNow!.tail.slice(-4) });
   if (decision === "paid-by-transfer") {
     // The team paid the owner by bank transfer outside ORKIVA and records it here.
     const reference = clean(input.reference, 80);
@@ -1130,14 +1137,15 @@ export async function publicMarketScreens() {
       const printed = isPrinted(detailsOf(listing));
       return {
         id: screen.id, name: screen.name, venue: screen.venue, location: screen.area, category: screen.venue || "Screen",
-        ...(({ nameAr, areaAr, venueAr }) => ({ nameAr, locationAr: areaAr, venueAr }))(arabicOf(screen)), addressAr: detailsOf(listing).addressAr ?? null,
+        ...(({ nameAr, areaAr, venueAr }) => ({ nameAr, locationAr: areaAr, venueAr }))(arabicOf(screen)), addressAr: null,
         ...(({ photos, videoUrl }) => ({ imageUrl: photos[0] ?? "/images/orkiva-grid-city-network-v1.jpg", photos, videoUrl }))(mediaView(media.get(screen.id))), status: printed ? "Printed" : online ? "Live" : "Available", score: 0, format: printed ? "printed" : "digital",
         orientation: printed ? "Printed billboard" : shapeOf(detailsOf(listing)) === "portrait" ? "Portrait" : shapeOf(detailsOf(listing)) === "landscape" ? "Landscape" : "Digital screen",
-        resolution: printed ? screen.ownerOrganizationName : detailsOf(listing).resolution || screen.ownerOrganizationName,
+        resolution: printed ? "" : detailsOf(listing).resolution,
         // A sample screen shows how booking works. It has no real permit, so it is never called checked.
         sample: samples.has(screen.ownerOrganizationId), verified: !samples.has(screen.ownerOrganizationId),
         ...(printed ? { minDays: detailsOf(listing).minDays ?? 7 } : {}),
-        building: detailsOf(listing).building, street: detailsOf(listing).street,
+        // The exact spot, like the exact point on the map, shows after signing in.
+        building: "", street: "",
         size: detailsOf(listing).widthM && detailsOf(listing).heightM ? `${detailsOf(listing).widthM} m x ${detailsOf(listing).heightM} m` : "",
         capabilities: samples.has(screen.ownerOrganizationId) ? ["Signed ad approvals"] : printed ? ["Permit checked by government", "Signed ad approvals", "Photo proof when the poster goes up"] : ["Permit checked by government", "Signed ad approvals", "Proof of play"],
         availability: free > 0 ? "Free to book" : "Fully booked", nextWindow: free > 0 ? `${free} of ${listing.slots} ${listing.slots === 1 ? "slot" : "slots"} free` : "Check availability",
@@ -1232,7 +1240,7 @@ export async function adminOverview(session: SessionClaims) {
     payouts: await Promise.all(payouts.slice(0, 50).map(async (row) => {
       if (row.status !== "requested") return row;
       const current = await payoutAccountTail(row.data.ownerOrganizationId);
-      return { ...row, accountNow: current, accountChanged: Boolean(current && row.data.account && current.savedAt !== row.data.account.savedAt) };
+      return { ...row, accountNow: current, accountChanged: accountNeedsCheck(current, row.data.account) };
     })),
     invoices: invoices.slice(0, 50).map(withState),
     organizations: [...organizations.entries()].map(([id, org]) => ({ id, ...org })).sort((a, b) => a.name.localeCompare(b.name)),

@@ -586,6 +586,12 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
   if (!found || found.status === "signoff") throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That submission was not found");
   if (!(await reviewCountriesFor(session)).includes(countryOr(found.data.country)))
     throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That submission was not found");
+  // Each screen's own country counts as well, so an office never decides for a screen another office looks after.
+  const offices = await reviewCountriesFor(session);
+  for (const id of found.data.screens) {
+    const screen = await governanceStore().getScreen(id);
+    if (screen && !offices.includes(countryOr(screen.country))) throw new GovernanceError(403, "COUNTRY_FORBIDDEN", `${screen.name} is registered in a country your office doesn't review`);
+  }
   if (found.status !== "waiting") throw new GovernanceError(409, "ALREADY_DECIDED", found.status === "changes" ? "Changes were already asked for. The brand is fixing the ad." : `This ad was already ${found.status}`);
   const at = new Date().toISOString();
   if (decision === "changes") return askForChanges(session, found, note, at);

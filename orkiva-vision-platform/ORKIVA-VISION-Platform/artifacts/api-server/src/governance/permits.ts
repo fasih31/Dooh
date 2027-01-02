@@ -21,20 +21,54 @@ const isRegulator = (session: SessionClaims) => isRegulatorSession(session);
 /** Text a simple PDF holds: its plain and zipped streams, with the strings inside text blocks. Empty when it can't be read. */
 export function pdfText(bytes: Buffer): string {
   const raw = bytes.toString("latin1");
-  const parts: string[] = [];
-  const streams = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
-  let match: RegExpExecArray | null;
-  let budget = 40;
-  while ((match = streams.exec(raw)) && budget-- > 0) {
-    const body = Buffer.from(match[1]!, "latin1");
-    try { parts.push(inflateSync(body, { maxOutputLength: 2_000_000 }).toString("latin1")); } catch { parts.push(match[1]!); }
-  }
   const text: string[] = [];
-  for (const part of parts) {
-    const strings = part.match(/\((?:\\.|[^\\)])*\)/g) ?? [];
-    for (const value of strings) text.push(value.slice(1, -1).replace(/\\([()\\])/g, "$1"));
+  let kept = 0;
+  let unzipped = 0;
+  let from = 0;
+  // The file comes from anyone with an account, so every step moves forward through it once: no pattern here
+  // may look at the same bytes again and again, and what is unzipped has a limit for the file as a whole.
+  for (let streams = 0; streams < 40 && kept < 60_000; streams++) {
+    const mark = raw.indexOf("stream", from);
+    if (mark < 0) break;
+    let start = mark + 6;
+    if (raw[start] === "\r") start += 1;
+    if (raw[start] !== "\n") { from = mark + 6; streams -= 1; continue; }
+    start += 1;
+    const end = raw.indexOf("endstream", start);
+    if (end < 0) break;
+    from = end + 9;
+    let stop = end;
+    if (raw[stop - 1] === "\n") stop -= 1;
+    if (raw[stop - 1] === "\r") stop -= 1;
+    if (stop <= start) continue;
+    let part = raw.slice(start, stop);
+    if (unzipped < MAX_PDF_UNZIPPED) {
+      try {
+        const out = inflateSync(bytes.subarray(start, stop), { maxOutputLength: 2_000_000 });
+        unzipped += out.length;
+        part = out.toString("latin1");
+      } catch { /* not a zipped stream, or one too big to be a permit's text */ }
+    }
+    for (const value of pdfStrings(part)) {
+      text.push(value);
+      kept += value.length + 1;
+      if (kept > 60_000) break;
+    }
   }
   return text.join(" ").replace(/\s+/g, " ").slice(0, 20_000);
+}
+const MAX_PDF_UNZIPPED = 12_000_000;
+
+/** The (strings) in a PDF's text, each from its first bracket to the next closing one that isn't escaped. */
+function* pdfStrings(part: string): Generator<string> {
+  let at = part.indexOf("(");
+  while (at >= 0) {
+    let end = at + 1;
+    while (end < part.length && part[end] !== ")") end += part[end] === "\\" ? 2 : 1;
+    if (end >= part.length) return;
+    yield part.slice(at + 1, end).replace(/\\([()\\])/g, "$1");
+    at = part.indexOf("(", end + 1);
+  }
 }
 
 function daysUntil(date: string, today: string): number {

@@ -191,7 +191,8 @@ export function createSession(identity: DemoIdentity, perspectiveId?: string, in
     sessionId: randomUUID(),
     authTime: inheritedAuthTime ?? now,
     issuedAt: now,
-    exp: now + SESSION_TTL_SECONDS,
+    // Counted from the sign-in itself, so switching role never makes a session last longer.
+    exp: (inheritedAuthTime ?? now) + SESSION_TTL_SECONDS,
   };
   activeSessions.set(session.sessionId, { sub: session.sub, authTime: session.authTime, lastSeenAt: now, expiresAt: session.exp });
   const payload = encode(session);

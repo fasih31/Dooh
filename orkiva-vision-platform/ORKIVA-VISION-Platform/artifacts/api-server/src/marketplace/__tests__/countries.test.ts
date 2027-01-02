@@ -1,4 +1,5 @@
 import { test, beforeEach } from "node:test";
+import { acceptPermit } from "./support/permits";
 import assert from "node:assert/strict";
 import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, governanceStore, setGovernanceStoreForTests } from "../../governance/store";
@@ -48,8 +49,8 @@ beforeEach(async () => {
 });
 
 async function listedScreen(country: "AE" | "SA" | "QA", area: string, place: [number, number]) {
-  const { screen } = await registerScreen(owner, { name: `Screen ${area}`, area, venue: "Mall", permitRef: `P-${area}`, permitExpiresOn: inDays(300).slice(0, 10) }, false);
-  await reviewPermit(uaeReviewer, screen.id, { decision: "accept" });
+  const { screen } = await registerScreen(owner, { name: `Screen ${area}`, area, venue: "Mall", country, permitRef: `P-${area}`, permitExpiresOn: inDays(300).slice(0, 10) }, false);
+  await acceptPermit(screen.id);
   await setListing(owner, screen.id, { dailyAed: 1000, country, latitude: place[0], longitude: place[1] });
   return screen;
 }
@@ -95,10 +96,11 @@ test("a new country is checked field by field, then follows its own currency, VA
   // A pilot country isn't offered to the public, and owners can't put screens there yet.
   assert.ok(!publicCountries().some((c) => c.code === "OM"));
   assert.ok(publicCountries(true).some((c) => c.code === "OM"));
-  const { screen } = await registerScreen(owner, { name: "Muscat screen", area: "Qurum", venue: "Mall", permitRef: "P-OM", permitExpiresOn: inDays(300).slice(0, 10) }, false);
-  await reviewPermit(uaeReviewer, screen.id, { decision: "accept" });
-  await assert.rejects(setListing(owner, screen.id, { dailyAed: 300, country: "OM", latitude: 23.6, longitude: 58.4 }), code("COUNTRY_CLOSED"));
+  const muscat = { name: "Muscat screen", area: "Qurum", venue: "Mall", country: "OM", permitRef: "P-OM", permitExpiresOn: inDays(300).slice(0, 10) };
+  await assert.rejects(registerScreen(owner, muscat, false), code("COUNTRY_CLOSED"));
   await updateCountry(superAdmin, "OM", { status: "live" });
+  const { screen } = await registerScreen(owner, muscat, false);
+  await acceptPermit(screen.id);
   const listed = await setListing(owner, screen.id, { dailyAed: 300, country: "OM", latitude: 23.6, longitude: 58.4 });
   assert.equal(listed.data.country, "OM");
   const quote = await quoteFor(brand, { screens: [screen.id], validFrom: inDays(2), validTo: inDays(4) });

@@ -111,7 +111,7 @@ test("reports, results and health add up the same plays", async () => {
   const device = (await governanceStore().getScreen(deviceKey.split(".")[0]!))!;
   await recordPlays(device, [
     { tid: approval.tid, creativeSha256: approval.claims.creativeSha256, startedAt: new Date(Date.now() + 1_000).toISOString(), durationMs: 10_000 },
-    { tid: approval.tid, creativeSha256: approval.claims.creativeSha256, startedAt: new Date(Date.now() + 2_000).toISOString(), durationMs: 10_000 },
+    { tid: approval.tid, creativeSha256: approval.claims.creativeSha256, startedAt: new Date(Date.now() + 12_000).toISOString(), durationMs: 10_000 },
     { tid: null, creativeSha256: "b".repeat(64), startedAt: new Date(Date.now() - 20_000).toISOString(), durationMs: 5_000 },
   ]);
   const report = await governmentReport(regulator, { days: 7 });

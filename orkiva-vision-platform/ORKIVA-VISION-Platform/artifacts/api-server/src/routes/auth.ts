@@ -77,6 +77,14 @@ function recordFailure(
   return next;
 }
 
+/** Takes one counted try back: it was counted before the check, and the password turned out to be right. */
+function forgive(buckets: Map<string, LoginFailure>, key: string) {
+  const found = buckets.get(key);
+  if (!found) return;
+  if (found.count <= 1) buckets.delete(key);
+  else buckets.set(key, { ...found, count: found.count - 1 });
+}
+
 function blocked(
   record: LoginFailure | undefined,
   limit: number,
@@ -143,6 +151,10 @@ router.post("/auth/login", async (req, res, next) => {
     const problem = humanCheckProblem(req.body?.humanCheck, "login");
     if (problem) return res.status(problem.status).json({ error: problem.error, code: problem.code });
   }
+  // Each try counts before the password is checked, which takes a moment: many sent at once can't all get in under the limit.
+  const attempt = recordFailure(accountFailures, account, now);
+  recordFailure(ipFailures, ip, now);
+  const rightPassword = () => { forgive(accountFailures, account); forgive(ipFailures, ip); };
   try {
     // Reference builds keep their demo personas; everyone else signs in with
     // the password account they created and confirmed.
@@ -157,6 +169,7 @@ router.post("/auth/login", async (req, res, next) => {
       else if (result.code === "CODE_REQUIRED") {
         // The password was right, but earlier wrong tries for this account still count until the
         // sign-in is finished with the code; resetting them here would let a guesser start over.
+        rightPassword();
         return res.status(202).json({
           code: "CODE_REQUIRED", challenge: result.challenge, method: result.method,
           message: result.method === "app"
@@ -168,14 +181,13 @@ router.post("/auth/login", async (req, res, next) => {
           EMAIL_NOT_VERIFIED: "Confirm your email first. Open the link we sent you, or ask for a new one.",
           ACCOUNT_SUSPENDED: "This account is suspended. Contact ORKIVA support.",
         }[result.code];
+        rightPassword();
         return res.status(403).json({ error: message, code: result.code });
       }
     }
     if (!issued) {
-      const accountFailure = recordFailure(accountFailures, account, now);
-      recordFailure(ipFailures, ip, now);
       logger.warn(
-        { event: "auth.login.failed", requestId: req.id, sourceIp: req.ip, attempt: accountFailure.count },
+        { event: "auth.login.failed", requestId: req.id, sourceIp: req.ip, attempt: attempt.count },
         "Login rejected",
       );
       return res.status(401).json({
@@ -183,6 +195,7 @@ router.post("/auth/login", async (req, res, next) => {
         code: "INVALID_CREDENTIALS",
       });
     }
+    forgive(ipFailures, ip);
     accountFailures.delete(account);
     logger.info(
       {
@@ -197,6 +210,8 @@ router.post("/auth/login", async (req, res, next) => {
     );
     return res.json(issued);
   } catch (error) {
+    // Our own fault, or a full mailbox: not a wrong try.
+    rightPassword();
     if (error instanceof AccountError) return res.status(error.status).json({ error: error.message, code: error.code });
     return next(error);
   }
@@ -210,16 +225,19 @@ router.post("/auth/login/code", async (req, res, next) => {
     res.setHeader("Retry-After", "900");
     return res.status(429).json({ error: "Too many unsuccessful attempts. Try again in 15 minutes.", code: "LOGIN_RATE_LIMITED" });
   }
+  recordFailure(ipFailures, ip, now);
   try {
     const issued = await finishCodeSignIn(req.body ?? {});
+    forgive(ipFailures, ip);
     accountFailures.delete(accountKey(issued.session.email));
     logger.info({ event: "auth.login.succeeded", requestId: req.id, actorId: issued.session.sub, role: issued.session.role, secondStep: "code" }, "Session issued");
     return res.json(issued);
   } catch (error) {
     if (error instanceof AccountError) {
-      if (error.status === 401) recordFailure(ipFailures, ip, now);
+      if (error.status !== 401) forgive(ipFailures, ip);
       return res.status(error.status).json({ error: error.message, code: error.code });
     }
+    forgive(ipFailures, ip);
     return next(error);
   }
 });

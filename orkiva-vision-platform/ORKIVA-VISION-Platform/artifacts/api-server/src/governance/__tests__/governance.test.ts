@@ -123,8 +123,15 @@ test("the whole path: approve, play, pull, and catch plays after the pull", asyn
   assert.equal(after.violations, 1);
   assert.match(after.recorded[0]!.reason ?? "", /taken off the screens/);
   // A play from before the pull still counts as played.
-  const late = await recordPlays(device, [{ tid: approval.tid, creativeSha256: creative.sha256, startedAt: before, durationMs: 10_000 }]);
+  const earlier = new Date(Date.parse(before) - 30_000).toISOString();
+  const late = await recordPlays(device, [{ tid: approval.tid, creativeSha256: creative.sha256, startedAt: earlier, durationMs: 10_000 }]);
   assert.equal(late.violations, 0);
+  // Sent again after a lost answer, or made up on top of a play that ran: never counted twice, and never hides a violation.
+  const again = await recordPlays(device, [
+    { tid: approval.tid, creativeSha256: creative.sha256, startedAt: earlier, durationMs: 10_000 },
+    { tid: approval.tid, creativeSha256: creative.sha256, startedAt: new Date(Date.parse(earlier) + 2_000).toISOString(), durationMs: 10_000 },
+  ]);
+  assert.deepEqual([again.recorded.length, again.skipped], [0, 2]);
 
   const check = await verifyWholeLedger();
   assert.equal(check.ok, true);

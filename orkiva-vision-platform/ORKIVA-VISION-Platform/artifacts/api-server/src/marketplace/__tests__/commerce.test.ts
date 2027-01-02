@@ -11,6 +11,7 @@ import { listRegulators, recordRegulator, setRegulatorCountries } from "../regul
 import { partnerInventory } from "../partners";
 import { governanceStore } from "../../governance/store";
 import { localDate } from "../availability";
+import { acceptPermit } from "./support/permits";
 import { daysPass, givePayoutAccount } from "./support/money";
 import { einvoiceXml, readZatcaQr } from "../einvoice";
 import {
@@ -43,9 +44,9 @@ beforeEach(() => {
   setRecordStoreForTests(null);
 });
 
-async function screen(by = owner, area = "Dubai Marina") {
-  const { screen: s } = await registerScreen(by, { name: `Screen ${area}`, area, venue: "Mall", permitRef: "P-1", permitExpiresOn: inDays(300).slice(0, 10) }, false);
-  await reviewPermit(regulator, s.id, { decision: "accept" });
+async function screen(by = owner, area = "Dubai Marina", country = "AE") {
+  const { screen: s } = await registerScreen(by, { name: `Screen ${area}`, area, venue: "Mall", country, permitRef: "P-1", permitExpiresOn: inDays(300).slice(0, 10) }, false);
+  await acceptPermit(s.id);
   return s;
 }
 
@@ -496,8 +497,8 @@ test("exposure logs and footfall studies stay with the brand that ran the ad", a
 });
 
 test("screens in Saudi Arabia and Qatar are priced in their own currency and VAT, and go to their own regulator", async () => {
-  const riyadh = await screen(owner, "Riyadh Olaya");
-  const doha = await screen(otherOwner, "Doha West Bay");
+  const riyadh = await screen(owner, "Riyadh Olaya", "SA");
+  const doha = await screen(otherOwner, "Doha West Bay", "QA");
   const dubai = await screen(owner, "Dubai Marina");
   await assert.rejects(setListing(owner, riyadh.id, { dailyAed: 1000, country: "EG" }), /UAE, Saudi Arabia and Qatar/);
   await assert.rejects(setListing(owner, riyadh.id, { dailyAed: 1000, country: "SA" }), /Put a pin/);
@@ -569,8 +570,8 @@ test("screens in Saudi Arabia and Qatar are priced in their own currency and VAT
 test("the AI planner reads a brief and picks screens across the country where that audience goes, within budget", async () => {
   const { planCampaign, readBriefWithRules } = await import("../planner");
   const place = async (name: string, area: string, venue: string, country: string, lat: number, lng: number, daily: number, extra: Record<string, unknown> = {}) => {
-    const { screen: s } = await registerScreen(owner, { name, area, venue, permitRef: "P-7", permitExpiresOn: inDays(300).slice(0, 10) }, false);
-    await reviewPermit(regulator, s.id, { decision: "accept" });
+    const { screen: s } = await registerScreen(owner, { name, area, venue, country, permitRef: "P-7", permitExpiresOn: inDays(300).slice(0, 10) }, false);
+    await acceptPermit(s.id);
     await setListing(owner, s.id, { dailyAed: daily, country, latitude: lat, longitude: lng, ...extra });
     return s;
   };

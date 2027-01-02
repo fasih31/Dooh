@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import {
   AccountError, CODE_EMAIL_OFF, finishPasswordLink, finishSignup, inviteMember, normalizeEmail,
   acceptCurrentTerms, exportAccountData, privacySettings, setMarketingEmails, requestAccountDeletion, changePassword, resendSignup, setSignInCode, startPasswordReset, startSignup,
-  teamOf, setAccountSuspended, setSignInPolicy, signInPolicy, type CodeChallenge,
+  removeColleague, teamOf, setAccountSuspended, setSignInPolicy, signInPolicy, type CodeChallenge,
   listAccounts, startTotpSetup, confirmTotpSetup, disableTotp, renewRecoveryCodes,
 } from "../auth/accounts";
 import { isCompanyOwner, spaceOf } from "../marketplace/spaces";
@@ -162,6 +162,18 @@ router.get("/auth/team", async (req, res) => {
   const session = requireSession(req, res);
   if (!session) return;
   try { return res.json({ members: await teamOf(session) }); } catch (error) { return fail(res, error); }
+});
+
+/** The company's owner removes a colleague who left: signed out at once, with no way back in. */
+router.post("/auth/team/remove", async (req, res) => {
+  const session = requireSession(req, res);
+  if (!session) return;
+  if (overLimit(`team-remove:${session.sub}`, 30, HOUR)) return limited(res, 60);
+  try {
+    const removed = await removeColleague(session, req.body?.id);
+    await logAction(session, "colleague.removed", removed.id, { name: removed.name });
+    return res.json({ removed });
+  } catch (error) { return fail(res, error); }
 });
 
 // ------------------------------------------------------------------ ORKIVA's sign-in rule and suspending accounts (team only)

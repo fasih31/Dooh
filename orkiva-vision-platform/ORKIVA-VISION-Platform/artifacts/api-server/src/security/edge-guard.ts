@@ -91,6 +91,9 @@ export function edgeGuard(configuration: EdgeConfiguration = readEdgeConfigurati
       "ORKIVA_EDGE_SECRET_PREVIOUS is set without ORKIVA_EDGE_SECRET, so the website-only check is off.",
     );
 
+  if (!configuration.active && Number.parseInt(process.env["ORKIVA_TRUST_PROXY"] ?? "", 10) > 1)
+    log.warn({ event: "security.edge.off" }, "ORKIVA_EDGE_SECRET isn't set, so people can call the API directly and the limits per network address are weaker. Set it on the websites first, then here.");
+
   if (!configuration.active) {
     // Off: the header means nothing, but it is still dropped so it can't be logged or passed on.
     return (req, _res, next) => {

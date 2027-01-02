@@ -23,6 +23,7 @@ import { isCountry } from "../marketplace/countries";
 import { aiBudgetLeft } from "../ai/budget";
 import { GovernanceError } from "../governance/service";
 import { learningFor } from "../marketplace/learning";
+import { logAction } from "../governance/service";
 
 /**
  * AI features 1 to 5. Every route follows the platform rule: the model reads
@@ -37,7 +38,7 @@ const router: IRouter = Router();
 const BUYER_ROLES = ["Campaign Manager", "Agency Manager", "AI Administrator", "ORKIVA Admin"] as const;
 const CREATIVE_ROLES = [...BUYER_ROLES, "Creative / Designer", "Client Approver", "Compliance Reviewer", "Publisher Operations"] as const;
 const PUBLISHER_ROLES = ["Publisher Operations", "AI Administrator", "ORKIVA Admin"] as const;
-const SIGNAL_ROLES = ["Operations / NOC", "Publisher Operations", "ORKIVA Admin"] as const;
+const SIGNAL_ROLES = ["Operations / NOC", "ORKIVA Admin"] as const;
 
 // ---------------------------------------------------------------- helpers
 
@@ -505,15 +506,18 @@ router.get("/ai/signals", async (req, res, next) => {
 router.post("/ai/signals", async (req, res, next) => {
   const session = requireRoles(req, res, SIGNAL_ROLES);
   if (!session) return;
+  // A reading set by hand changes what plays on every screen, whoever owns it: only ORKIVA's own people set one.
+  if (session.organizationId !== "org-orkiva") return res.status(403).json({ error: "Only the ORKIVA team sets live readings", code: "ROLE_FORBIDDEN" });
   const signal = String(req.body?.signal ?? "") as SignalName;
   const definition = SIGNALS[signal];
   if (!definition || signal === "local_time" || signal === "weekday") return res.status(400).json({ error: "Choose a signal that can be set by hand", code: "AI_SIGNAL_INVALID" });
-  if (req.body?.clear === true) { clearManualSignal(signal); return res.json({ snapshot: await currentSignals() }); }
+  if (req.body?.clear === true) { clearManualSignal(signal); await logAction(session, "signal.cleared", signal, {}); return res.json({ snapshot: await currentSignals() }); }
   const raw = req.body?.value;
   const value = definition.kind === "number" ? Number(raw) : definition.kind === "boolean" ? raw === true || raw === "true" : String(raw ?? "").trim().toLowerCase().slice(0, 80);
   if ((definition.kind === "number" && !Number.isFinite(value)) || (definition.kind === "text" && !value)) return res.status(400).json({ error: "Give a value for this signal", code: "AI_SIGNAL_INVALID" });
   try {
-    setManualSignal(signal, value, session.role, Number(req.body?.minutes) || 120);
+    const reading = setManualSignal(signal, value, session.role, Number(req.body?.minutes) || 120);
+    await logAction(session, "signal.set", signal, { value: String(value), until: reading.expiresAt });
     return res.json({ snapshot: await currentSignals() });
   } catch (error) { return next(error); }
 });

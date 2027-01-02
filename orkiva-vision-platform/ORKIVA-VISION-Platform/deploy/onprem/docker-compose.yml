@@ -35,7 +35,8 @@ services:
       DATABASE_URL: postgres://orkiva:${DB_PASSWORD}@db:5432/orkiva
       DB_SSL: "false"
       ORKIVA_AUTO_MIGRATE: "true"
-      ORKIVA_TRUST_PROXY: "1"
+      # 2 when your own TLS proxy or load balancer stands in front of this one, so each visitor is told apart.
+      ORKIVA_TRUST_PROXY: "${TRUST_PROXY_HOPS:-1}"
       PUBLIC_API_URL: ${PUBLIC_SITE_URL}
       ORKIVA_ALLOWED_ORIGINS: ${PUBLIC_SITE_URL}
     read_only: true

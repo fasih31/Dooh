@@ -1,9 +1,10 @@
 import type { SessionClaims } from "../auth/session";
+import { AccountError, confirmSensitiveAction } from "../auth/accounts";
 import { clean, GovernanceError, logAction } from "../governance/service";
 import { open, seal, secretBoxReady } from "../security/secret-box";
 import { notifyPayoutAccountChanged } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
-import { canConfirmFinancial, spaceOf } from "./spaces";
+import { canConfirmFinancial, managesCompany, spaceOf } from "./spaces";
 
 /**
  * The bank account a screen owner is paid to.
@@ -17,8 +18,8 @@ import { canConfirmFinancial, spaceOf } from "./spaces";
  */
 
 type Account = { accountName: string; bankName: string; iban: string };
-type Stored = { sealed: string; tail: string; updatedBy: { id: string; name: string; at: string } };
-export type PayoutAccountView = { ready: boolean; account: { accountName: string; bankName: string; iban: string; updatedBy: string; updatedAt: string } | null };
+type Stored = { sealed: string; tail: string; updatedBy: { id: string; name: string; at: string }; replacedAt?: string };
+export type PayoutAccountView = { ready: boolean; canChange?: boolean; account: { accountName: string; bankName: string; iban: string; updatedBy: string; updatedAt: string } | null };
 
 const NOT_READY = "Payouts can't be set up yet. ORKIVA has to finish setting up how bank accounts are kept safe.";
 const recordId = (organizationId: string) => `payout-account:${organizationId}`;
@@ -61,11 +62,13 @@ function masked(organizationId: string, row: StoredRecord<Stored> | null): Payou
 /** The owner's own account, with the IBAN masked. */
 export async function myPayoutAccount(session: SessionClaims): Promise<PayoutAccountView> {
   ownersOnly(session);
-  return masked(session.organizationId, await find(session.organizationId));
+  return { ...masked(session.organizationId, await find(session.organizationId)), canChange: managesCompany(session) };
 }
 
 export async function setMyPayoutAccount(session: SessionClaims, input: Record<string, unknown>): Promise<PayoutAccountView> {
   ownersOnly(session);
+  // Whoever changes this decides where the company's money goes, so it takes the owner or an administrator, and their password again.
+  if (!managesCompany(session)) throw new GovernanceError(403, "OWNER_ADMIN_ONLY", "Only your company's owner or administrators can change the bank account");
   if (!secretBoxReady()) throw new GovernanceError(503, "PAYOUTS_NOT_READY", NOT_READY);
   const accountName = clean(input.accountName, 120).replace(/\s+/gu, " ");
   const bankName = clean(input.bankName, 120).replace(/\s+/gu, " ");
@@ -73,6 +76,10 @@ export async function setMyPayoutAccount(session: SessionClaims, input: Record<s
   if (accountName.length < 2) throw new GovernanceError(422, "ACCOUNT_NAME_REQUIRED", "Give the account name, as it is at the bank");
   if (bankName.length < 2) throw new GovernanceError(422, "BANK_NAME_REQUIRED", "Give the name of the bank");
   if (!validIban(iban)) throw new GovernanceError(422, "IBAN_INVALID", "That IBAN isn't right. Check every letter and number against your bank statement.");
+  try { await confirmSensitiveAction(session, input.password); } catch (error) {
+    if (error instanceof AccountError) throw new GovernanceError(error.status, error.code, error.message);
+    throw error;
+  }
   const id = recordId(session.organizationId);
   const view = await withLock(id, async () => {
     const existing = await find(session.organizationId);
@@ -80,12 +87,12 @@ export async function setMyPayoutAccount(session: SessionClaims, input: Record<s
     const account: Account = { accountName, bankName, iban };
     const record: StoredRecord<Stored> = {
       kind: "setting", id, organizationId: session.organizationId, status: "active", createdAt: existing?.createdAt ?? at, updatedAt: at,
-      data: { sealed: seal(Buffer.from(JSON.stringify(account), "utf8"), sealedFor(session.organizationId)), tail: tailOf(iban), updatedBy: { id: session.sub, name: session.name, at } },
+      data: { sealed: seal(Buffer.from(JSON.stringify(account), "utf8"), sealedFor(session.organizationId)), tail: tailOf(iban), updatedBy: { id: session.sub, name: session.name, at }, ...(existing ? { replacedAt: at } : {}) },
     };
     await recordStore().put(record);
     // The log says that it changed and to which ending, never the account itself.
     await logAction(session, existing ? "payout-account.changed" : "payout-account.added", session.organizationId, { ending: iban.slice(-4) });
-    return masked(session.organizationId, record);
+    return { ...masked(session.organizationId, record), canChange: true };
   });
   await notifyPayoutAccountChanged(session.organizationId, session.name, tailOf(iban));
   return view;
@@ -101,9 +108,17 @@ export async function requirePayoutAccount(organizationId: string): Promise<{ ta
 }
 
 /** The end of the account on file now, for the team's payout list. */
-export async function payoutAccountTail(organizationId: string): Promise<{ tail: string; savedAt: string } | null> {
+export async function payoutAccountTail(organizationId: string): Promise<{ tail: string; savedAt: string; replacedAt?: string } | null> {
   const row = await find(organizationId);
-  return row ? { tail: row.data.tail, savedAt: row.data.updatedBy.at } : null;
+  return row ? { tail: row.data.tail, savedAt: row.data.updatedBy.at, ...(row.data.replacedAt ? { replacedAt: row.data.replacedAt } : {}) } : null;
+}
+
+/** A replaced account stays marked for this long, also for a payout asked for after the change. */
+const RECENT_CHANGE_MS = 7 * 86_400_000;
+/** True when finance should check with the owner first: the account changed since the payout was asked for, or was replaced in the last week. */
+export function accountNeedsCheck(current: { savedAt: string; replacedAt?: string } | null, asked: { savedAt: string } | undefined, at = Date.now()): boolean {
+  if (!current) return false;
+  return Boolean(asked && asked.savedAt !== current.savedAt) || Boolean(current.replacedAt && at - Date.parse(current.replacedAt) < RECENT_CHANGE_MS);
 }
 
 /** Used when a person's account is deleted and there is no database (privacy/erasure.ts does the same in SQL). */
@@ -123,5 +138,5 @@ export async function payoutAccountFor(session: SessionClaims, payoutId: string)
   if (!secretBoxReady()) throw new GovernanceError(503, "PAYOUTS_NOT_READY", NOT_READY);
   await logAction(session, "payout-account.viewed", owner, { payoutId: payout.id, ending: row.data.tail.slice(-4) });
   const account = unseal(owner, row.data);
-  return { ...account, updatedBy: row.data.updatedBy.name, updatedAt: row.data.updatedBy.at, changedSinceAsked: Boolean(payout.data.account && payout.data.account.savedAt !== row.data.updatedBy.at) };
+  return { ...account, updatedBy: row.data.updatedBy.name, updatedAt: row.data.updatedBy.at, changedSinceAsked: accountNeedsCheck({ savedAt: row.data.updatedBy.at, replacedAt: row.data.replacedAt }, payout.data.account) };
 }

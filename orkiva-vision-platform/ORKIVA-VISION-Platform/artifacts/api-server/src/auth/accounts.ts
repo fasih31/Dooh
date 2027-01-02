@@ -112,6 +112,10 @@ interface AccountStore {
   membersWithRole(roles: string[]): Promise<Array<{ email: string; organizationId: string }>>;
   emailOf(identityId: string): Promise<string | null>;
   membersOf(organizationId: string): Promise<TeamMember[]>;
+  /** Ends one person's place in an organization. */
+  endMembership(identityId: string, organizationId: string): Promise<void>;
+  /** Gives back a place that was ended there. False when the person never had one in this organization. */
+  returnMembership(identityId: string, organizationId: string): Promise<boolean>;
   /** Active people in one organization, with every role they hold there. For workflows: sign-offs and alerts stay inside the company. */
   peopleOf(organizationId: string): Promise<OrganizationPerson[]>;
   /** Every organization with an account here, for the ORKIVA team's customer list. */
@@ -143,7 +147,7 @@ const KIND_OF_PORTAL: Record<string, string> = { advertiser: "advertiser", agenc
 export type OrganizationPerson = { id: string; name: string; email: string; roles: string[]; manager: boolean };
 const MANAGER_PROFILES = new Set(["Owner", "Administrator"]);
 
-export type TeamMember = { name: string; email: string; role: string; status: "active" | "invited" };
+export type TeamMember = { id: string; name: string; email: string; role: string; status: "active" | "invited" };
 
 class MemoryAccounts implements AccountStore {
   accounts = new Map<string, Account>();
@@ -178,7 +182,7 @@ class MemoryAccounts implements AccountStore {
   }
   async useToken(hash: string) {
     const row = this.tokens.get(hash);
-    if (!row || row.usedAt || row.expiresAt <= Date.now()) return false;
+    if (!row || row.usedAt || row.expiresAt <= Date.now() || row.failedAttempts >= MAX_LINK_ATTEMPTS) return false;
     row.usedAt = Date.now();
     return true;
   }
@@ -233,8 +237,23 @@ class MemoryAccounts implements AccountStore {
     const seen = new Map<string, TeamMember>();
     for (const a of this.everyone()) for (const m of a.memberships)
       if (m.organizationId === organizationId && a.status !== "suspended" && !seen.has(a.email))
-        seen.set(a.email, { name: a.name, email: a.email, role: a.memberships.some((x) => x.organizationId === organizationId && x.role === "Organization Owner") ? "Owner" : "Member", status: a.status === "active" ? "active" : "invited" });
+        seen.set(a.email, { id: a.id, name: a.name, email: a.email, role: a.memberships.some((x) => x.organizationId === organizationId && x.role === "Organization Owner") ? "Owner" : "Member", status: a.status === "active" ? "active" : "invited" });
     return [...seen.values()];
+  }
+  async endMembership(identityId: string, organizationId: string) {
+    const account = this.accounts.get(identityId);
+    if (!account) return;
+    this.ended.set(`${identityId}|${organizationId}`, account.memberships.filter((m) => m.organizationId === organizationId));
+    account.memberships = account.memberships.filter((m) => m.organizationId !== organizationId);
+  }
+  private ended = new Map<string, Membership[]>();
+  async returnMembership(identityId: string, organizationId: string) {
+    const account = this.accounts.get(identityId);
+    const before = this.ended.get(`${identityId}|${organizationId}`);
+    if (!account || !before?.length) return false;
+    account.memberships.push(...before);
+    this.ended.set(`${identityId}|${organizationId}`, []);
+    return true;
   }
   async peopleOf(organizationId: string) {
     return this.everyone().filter((a) => a.status === "active").flatMap((a): OrganizationPerson[] => {
@@ -401,7 +420,7 @@ class PostgresAccounts implements AccountStore {
     return result.rows[0] ? this.map(result.rows[0]) : null;
   }
   async useToken(hash: string) {
-    const result = await getPool().query("update auth_tokens set used_at=now() where token_hash=$1 and used_at is null and expires_at>now()", [hash]);
+    const result = await getPool().query("update auth_tokens set used_at=now() where token_hash=$1 and used_at is null and expires_at>now() and failed_attempts<$2", [hash, MAX_LINK_ATTEMPTS]);
     return result.rowCount === 1;
   }
   async failToken(hash: string) {
@@ -448,12 +467,19 @@ class PostgresAccounts implements AccountStore {
     return result.rows[0]?.email ?? null;
   }
   async membersOf(organizationId: string) {
-    const result = await getPool().query<{ name: string; email: string; owner: boolean; status: string }>(
-      `select i.display_name name, i.email, bool_or(m.role='Organization Owner') owner, i.status
+    const result = await getPool().query<{ id: string; name: string; email: string; owner: boolean; status: string }>(
+      `select i.id, i.display_name name, i.email, bool_or(m.role='Organization Owner') owner, i.status
        from memberships m join identities i on i.id=m.identity_id
        where m.organization_id=$1 and m.status='active' and i.status<>'suspended'
        group by i.id order by min(m.created_at)`, [organizationId]);
-    return result.rows.map((r): TeamMember => ({ name: r.name, email: r.email, role: r.owner ? "Owner" : "Member", status: r.status === "active" ? "active" : "invited" }));
+    return result.rows.map((r): TeamMember => ({ id: r.id, name: r.name, email: r.email, role: r.owner ? "Owner" : "Member", status: r.status === "active" ? "active" : "invited" }));
+  }
+  async endMembership(identityId: string, organizationId: string) {
+    await getPool().query("update memberships set status='removed' where identity_id=$1 and organization_id=$2 and status='active'", [identityId, organizationId]);
+  }
+  async returnMembership(identityId: string, organizationId: string) {
+    const result = await getPool().query("update memberships set status='active' where identity_id=$1 and organization_id=$2 and status='removed'", [identityId, organizationId]);
+    return (result.rowCount ?? 0) > 0;
   }
   async peopleOf(organizationId: string) {
     const result = await getPool().query<{ id: string; name: string; email: string; roles: string[]; manager: boolean }>(
@@ -902,11 +928,23 @@ export async function finishCodeSignIn(input: Record<string, unknown>): Promise<
 
 // ------------------------------------------------------------------ privacy and security choices
 
+const CONFIRM_TRIES = 10;
+const CONFIRM_WINDOW_MS = 15 * 60_000;
+const confirmTries = new Map<string, { count: number; startedAt: number }>();
+
 async function confirmPassword(sub: string, password: unknown): Promise<Account> {
   const account = await store().findById(sub);
   if (!account || account.status !== "active") throw new AccountError(404, "ACCOUNT_NOT_FOUND", "This account can't change these settings. Sign in again.");
+  // Counted before the check, so a stolen session can't be used to guess the password here.
+  if (confirmTries.size > 10_000) for (const [id, row] of confirmTries) if (Date.now() - row.startedAt > CONFIRM_WINDOW_MS) confirmTries.delete(id);
+  const before = confirmTries.get(sub);
+  const tries = before && Date.now() - before.startedAt <= CONFIRM_WINDOW_MS ? before : { count: 0, startedAt: Date.now() };
+  if (tries.count >= CONFIRM_TRIES) throw new AccountError(429, "RATE_LIMITED", "Too many tries. Try again in 15 minutes.");
+  tries.count += 1;
+  confirmTries.set(sub, tries);
   if (typeof password !== "string" || !(await verifyPassword(password, account.passwordHash)))
     throw new AccountError(401, "PASSWORD_WRONG", "That isn't your current password.");
+  confirmTries.delete(sub);
   return account;
 }
 
@@ -1119,11 +1157,17 @@ export async function changePassword(sub: string, input: Record<string, unknown>
   if (problem) throw new AccountError(422, "PASSWORD_WEAK", problem);
   if (await verifyPassword(next, account.passwordHash)) throw new AccountError(422, "PASSWORD_SAME", "Choose a password you don't use here already.");
   await store().update(account.id, { passwordHash: await hashPassword(next) });
+  await dropLinks(account.email);
   await queueEmail(emails.passwordChanged(account.email));
   logger.info({ event: "security.password.changed", actorId: sub }, "Password changed");
 }
 
 // ------------------------------------------------------------------ password reset and invitations
+
+/** Once a password is set, every link and code sent before it stops working. */
+async function dropLinks(email: string): Promise<void> {
+  for (const purpose of ["signin", "reset", "invite"] as const) await store().dropTokens(email, purpose);
+}
 
 export async function startPasswordReset(emailInput: unknown): Promise<void> {
   const email = normalizeEmail(emailInput);
@@ -1156,7 +1200,7 @@ export async function finishPasswordLink(input: Record<string, unknown>, purpose
   if (!(await store().useToken(hash))) throw new AccountError(410, "LINK_EXPIRED", "This link was already used. Ask for a new one.");
   const hadPassword = Boolean(account.passwordHash);
   await store().update(account.id, { passwordHash: await hashPassword(password), status: "active", verified: row.payload?.copied !== true });
-  await store().dropTokens(account.email, purpose);
+  await dropLinks(account.email);
   if (purpose === "invite") {
     await store().updatePrivacy(account.id, { termsVersion: TERMS_VERSION });
     logger.info({ event: "privacy.consent.recorded", actorId: account.id, kind: "terms", target: TERMS_VERSION }, "Terms and privacy notice accepted");
@@ -1191,7 +1235,8 @@ export async function setAccountSuspended(actor: Pick<SessionClaims, "sub">, inp
     }
     return { id: account.id, email: account.email, status: "suspended" };
   }
-  const status: Account["status"] = account.passwordHash ? "active" : "invited";
+  // Someone who signs in only with Microsoft or UAE PASS has no password here, and was never waiting on an invitation.
+  const status: Account["status"] = account.passwordHash || account.emailVerifiedAt ? "active" : "invited";
   if (account.status === "suspended") {
     await store().update(account.id, { status });
     logger.info({ event: "account.reactivated", actorId: actor.sub, target: account.id }, "Account suspension lifted");
@@ -1226,6 +1271,31 @@ export async function provisionOidcAccount(input: { sub: string; email: string; 
 export async function teamOf(session: SessionClaims): Promise<TeamMember[]> {
   if (!["advertiser", "agency", "publisher", "workspace-admin"].includes(session.portal)) throw new AccountError(403, "ROLE_FORBIDDEN", "Only brand, agency and screen owner companies have a team here.");
   return store().membersOf(session.organizationId);
+}
+
+/**
+ * The company's owner takes a colleague out of the company, for someone who left. They are signed out at once and
+ * can't come back in; what they did stays on record under their name. The owner's own place can't be ended here.
+ */
+export async function removeColleague(actor: SessionClaims, idInput: unknown): Promise<{ id: string; name: string }> {
+  if (!["advertiser", "agency", "publisher", "workspace-admin"].includes(actor.portal)) throw new AccountError(403, "ROLE_FORBIDDEN", "Only brand, agency and screen owner companies have a team here.");
+  const self = await store().findById(actor.sub);
+  const own = (self?.memberships ?? (isSampleIdentity(actor.sub) ? actor.perspectives : [])).filter((m) => m.organizationId === actor.organizationId);
+  if (!own.some((m) => m.role === "Organization Owner")) throw new AccountError(403, "ROLE_FORBIDDEN", "Only your company's owner can remove colleagues.");
+  const id = typeof idInput === "string" ? idInput.trim().slice(0, 120) : "";
+  if (id === actor.sub) throw new AccountError(409, "OWN_ACCOUNT", "You can't remove yourself. Ask ORKIVA if the company needs a new owner.");
+  const person = id ? await store().findById(id) : null;
+  const theirs = person?.memberships.filter((m) => m.organizationId === actor.organizationId) ?? [];
+  if (!person || !theirs.length) {
+    if (isSampleIdentity(id)) throw new AccountError(409, "SAMPLE_PERSON", "Sample people stay in the demo. Invite someone to try this.");
+    throw new AccountError(404, "ACCOUNT_NOT_FOUND", "That person isn't in your company.");
+  }
+  if (theirs.some((m) => m.role === "Organization Owner")) throw new AccountError(409, "OWNER_STAYS", "An owner can't be removed here. Ask ORKIVA if the company needs a new owner.");
+  await store().endMembership(person.id, actor.organizationId);
+  await revokeAllSessionsFor(person.id);
+  await dropLinks(person.email);
+  logger.info({ event: "account.removed_from_company", actorId: actor.sub, organizationId: actor.organizationId, target: person.id }, "A colleague was removed from the company and signed out");
+  return { id: person.id, name: person.name };
 }
 
 export type InviteKind = "regulator" | "team" | "colleague";
@@ -1272,6 +1342,12 @@ async function inviteColleague(invitedBy: SessionClaims, email: string, name: st
   const main = own.find((m) => m.portal === "advertiser" || m.portal === "agency" || m.portal === "publisher");
   if (!main) throw new AccountError(403, "ROLE_FORBIDDEN", "Only brand, agency and screen owner companies can invite colleagues here.");
   const existing = await store().findByEmail(email);
+  // Someone who was removed from this same company can be let back in; they sign in with the password they had.
+  if (existing && existing.status === "active" && !existing.memberships.length && await store().returnMembership(existing.id, main.organizationId)) {
+    await queueEmail(emails.securityChanged(existing.email, `${invitedBy.name} added you back to ${main.organizationName}. Sign in with the password you had.`));
+    logInvite(invitedBy, "colleague", existing.id, false);
+    return { email, kind: "colleague", organizationId: main.organizationId, organizationName: main.organizationName };
+  }
   if (existing && !isUnclaimed(existing)) throw new AccountError(409, "ACCOUNT_EXISTS", "This person already has an ORKIVA account. They can't join a second company yet.");
   const account: Account = {
     id: `usr-${randomUUID()}`, email, name, passwordHash: null, status: "invited", emailVerifiedAt: null,

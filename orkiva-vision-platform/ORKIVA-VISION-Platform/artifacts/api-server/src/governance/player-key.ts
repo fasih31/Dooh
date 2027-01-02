@@ -8,6 +8,7 @@ import { notifyScreens } from "./events";
 import { governanceStore } from "./store";
 import { GovernanceError, clean, logAction } from "./service";
 import { sha256Hex } from "./token";
+import { managesCompany } from "../marketplace/spaces";
 
 /**
  * A new player key for one screen, for an owner who lost the first one. Only the new secret's hash is
@@ -37,8 +38,6 @@ export function resetPlayerKeyTriesForTests(): void {
   tries.clear();
 }
 
-const OWNER_ADMIN_ROLES = new Set(["Publisher Administrator", "Publisher / Media Owner", "Organization Owner"]);
-
 /** ORKIVA's own administrators (Super Admin and the platform administrators). */
 function isOrkivaAdmin(session: SessionClaims): boolean {
   return session.organizationId === "org-orkiva" && effectiveRoleOf(session.role) === "ORKIVA Admin";
@@ -46,8 +45,8 @@ function isOrkivaAdmin(session: SessionClaims): boolean {
 
 /** A screen owner's company owner or administrator, as opposed to an operations user. */
 function isOwnerAdmin(session: SessionClaims): boolean {
-  if (OWNER_ADMIN_ROLES.has(session.role)) return true;
-  return effectiveRoleOf(session.role) === "Publisher Operations" && (session.profile === "Owner" || session.profile === "Administrator");
+  // Invited colleagues carry the same role name as the company, so only their place in it decides.
+  return managesCompany(session);
 }
 
 const isScreenOwnerRole = (session: SessionClaims) => effectiveRoleOf(session.role) === "Publisher Operations" || session.role === "Organization Owner";

@@ -2,7 +2,8 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import type { SessionClaims } from "../../auth/session";
 import { createMemoryStore, setGovernanceStoreForTests } from "../../governance/store";
-import { registerScreen, reviewPermit } from "../../governance/service";
+import { registerScreen } from "../../governance/service";
+import { acceptPermit } from "./support/permits";
 import { setRecordStoreForTests } from "../records";
 import { decideSubmission, submitAd } from "../submissions";
 import { listInvoices, payInvoice, setListing } from "../commerce";
@@ -40,8 +41,8 @@ beforeEach(() => {
 });
 
 async function listedScreen(area: string, dailyAed: number, place?: { country: "SA"; latitude: number; longitude: number }) {
-  const { screen } = await registerScreen(owner, { name: `Screen ${area}`, area, venue: "Mall", permitRef: "P-1", permitExpiresOn: inDays(300).slice(0, 10) }, false);
-  await reviewPermit(regulator, screen.id, { decision: "accept" });
+  const { screen } = await registerScreen(owner, { name: `Screen ${area}`, area, venue: "Mall", country: place?.country ?? "AE", permitRef: "P-1", permitExpiresOn: inDays(300).slice(0, 10) }, false);
+  await acceptPermit(screen.id);
   await setListing(owner, screen.id, { dailyAed, ...(place ?? {}) });
   return screen;
 }

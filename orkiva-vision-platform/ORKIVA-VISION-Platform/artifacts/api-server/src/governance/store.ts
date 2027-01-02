@@ -109,6 +109,8 @@ export interface GovernanceStore {
   /** Every permit file's details, without the bytes. */
   listPermitFiles(): Promise<PermitFileInfo[]>;
   insertCreative(creative: CreativeRecord): Promise<void>;
+  /** Bytes of ad files one organization sent since a time, for the daily limit. */
+  creativeBytesSince(organizationId: string, since: string): Promise<number>;
   getCreative(id: string): Promise<CreativeRecord | null>;
   /** Newest first. With an organization, every creative it owns (no global cap pushes them out). */
   listCreatives(organizationId?: string): Promise<Array<Omit<CreativeRecord, "bytes">>>;
@@ -120,7 +122,7 @@ export interface GovernanceStore {
   listApprovalsForScreen(screenId: string): Promise<ApprovalRecord[]>;
   pullApproval(tid: string, by: string, at: string, reason: string): Promise<ApprovalRecord | null>;
   appendLedger(drafts: LedgerFields[]): Promise<LedgerEntry[]>;
-  listLedger(filter: { screenId?: string; tid?: string; afterSeq?: number; limit: number; order: "asc" | "desc" }): Promise<LedgerEntry[]>;
+  listLedger(filter: { screenId?: string; tid?: string; afterSeq?: number; playedFrom?: string; playedTo?: string; limit: number; order: "asc" | "desc" }): Promise<LedgerEntry[]>;
   recordAction(action: GovernanceAction): Promise<void>;
   listActions(limit: number, filter?: ActionFilter): Promise<GovernanceAction[]>;
   /** How many times an action was recorded since a time, for one subject or by one person (for limits). */
@@ -198,6 +200,9 @@ export function createMemoryStore(): GovernanceStore {
     async listPermitFiles() {
       return [...permitFiles.values()].map(({ bytes: _bytes, ...rest }) => rest);
     },
+    async creativeBytesSince(organizationId, since) {
+      return [...creatives.values()].filter((c) => c.organizationId === organizationId && c.uploadedAt >= since).reduce((sum, c) => sum + c.bytes.length, 0);
+    },
     async insertCreative(creative) {
       creatives.set(creative.id, creative);
     },
@@ -236,9 +241,9 @@ export function createMemoryStore(): GovernanceStore {
       ledger.push(...entries);
       return entries;
     },
-    async listLedger({ screenId, tid, afterSeq, limit, order }) {
+    async listLedger({ screenId, tid, afterSeq, playedFrom, playedTo, limit, order }) {
       const filtered = ledger.filter((entry) =>
-        (!screenId || entry.screenId === screenId) && (!tid || entry.tid === tid) && (afterSeq === undefined || entry.seq > afterSeq));
+        (!playedFrom || entry.playedAt >= playedFrom) && (!playedTo || entry.playedAt <= playedTo) && (!screenId || entry.screenId === screenId) && (!tid || entry.tid === tid) && (afterSeq === undefined || entry.seq > afterSeq));
       const sorted = order === "desc" ? [...filtered].reverse() : filtered;
       return sorted.slice(0, limit).map((entry) => ({ ...entry }));
     },
@@ -381,6 +386,10 @@ export function createPostgresStore(): GovernanceStore {
       const result = await pool().query(`select screen_id,file_name,mime,sha256,size,uploaded_at,uploaded_by from governance_permit_files`);
       return result.rows.map(permitFileInfo);
     },
+    async creativeBytesSince(organizationId, since) {
+      const result = await pool().query<{ total: string }>("select coalesce(sum(octet_length(bytes)),0)::bigint total from governance_creatives where organization_id=$1 and uploaded_at>=$2", [organizationId, since]);
+      return Number(result.rows[0]?.total ?? 0);
+    },
     async insertCreative(c) {
       await pool().query(
         `insert into governance_creatives(id,title,mime,sha256,bytes,organization_id,uploaded_by,uploaded_at) values($1,$2,$3,$4,$5,$6,$7,$8)`,
@@ -465,12 +474,14 @@ export function createPostgresStore(): GovernanceStore {
         client.release();
       }
     },
-    async listLedger({ screenId, tid, afterSeq, limit, order }) {
+    async listLedger({ screenId, tid, afterSeq, playedFrom, playedTo, limit, order }) {
       const where: string[] = [];
       const params: unknown[] = [];
       if (screenId) { params.push(screenId); where.push(`screen_id=$${params.length}`); }
       if (tid) { params.push(tid); where.push(`tid=$${params.length}`); }
       if (afterSeq !== undefined) { params.push(afterSeq); where.push(`seq>$${params.length}`); }
+      if (playedFrom) { params.push(playedFrom); where.push(`played_at>=$${params.length}`); }
+      if (playedTo) { params.push(playedTo); where.push(`played_at<=$${params.length}`); }
       params.push(limit);
       const result = await pool().query(
         `select * from governance_ledger ${where.length ? `where ${where.join(" and ")}` : ""} order by seq ${order === "desc" ? "desc" : "asc"} limit $${params.length}`,

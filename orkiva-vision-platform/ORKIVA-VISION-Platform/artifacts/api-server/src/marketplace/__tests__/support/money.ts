@@ -1,3 +1,4 @@
+import { provisionOidcAccount } from "../../../auth/accounts";
 import type { SessionClaims } from "../../../auth/session";
 import type { Booking, Invoice } from "../../commerce";
 import { setMyPayoutAccount } from "../../payout-account";
@@ -8,8 +9,14 @@ export const TEST_IBAN = "AE070331234567890123456";
 export const TEST_IBAN_SA = "SA0380000000608010167519";
 
 /** An owner gives a bank account, so it can ask for a payout. */
-export const givePayoutAccount = (owner: SessionClaims, iban = TEST_IBAN) =>
-  setMyPayoutAccount(owner, { accountName: "Synthetic Screens LLC", bankName: "Synthetic Bank", iban });
+export const givePayoutAccount = async (owner: SessionClaims, iban = TEST_IBAN) =>
+  setMyPayoutAccount(await justSignedIn(owner), { accountName: "Synthetic Screens LLC", bankName: "Synthetic Bank", iban });
+
+/** The same person as their company's administrator, with an account and a sign-in from just now, so a sensitive step is confirmed without a password. */
+export async function justSignedIn(session: SessionClaims): Promise<SessionClaims> {
+  const account = await provisionOidcAccount({ sub: "test-administrator", email: "administrator@synthetic.example", name: session.name });
+  return { ...session, sub: account.id, profile: "Administrator", authTime: Math.floor(Date.now() / 1000) };
+}
 
 /** Moves every booking and bill back in time, as if that many days had passed. An owner's share is ready once its days have run. */
 export async function daysPass(days: number) {

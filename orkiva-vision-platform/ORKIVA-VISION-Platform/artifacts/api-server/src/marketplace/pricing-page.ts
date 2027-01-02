@@ -3,7 +3,7 @@ import type { SessionClaims } from "../auth/session";
 import { GovernanceError, logAction } from "../governance/service";
 import { commissionSettings } from "./commission";
 import { recordStore, type StoredRecord, withLock } from "./records";
-import { spaceOf } from "./spaces";
+import { isOrkivaAdministrator, spaceOf } from "./spaces";
 
 /**
  * The public pricing page (/pricing and /ar/pricing), as the ORKIVA team sets it.
@@ -261,11 +261,12 @@ function teamOnly(session: SessionClaims) {
 export async function pricingPageForTeam(session: SessionClaims) {
   teamOnly(session);
   const [page, rates] = await Promise.all([pricingPage(), standardRates()]);
-  return { page, defaults: defaultPricingPage(), rates, placeholders: PRICING_PLACEHOLDERS, limits: PRICING_LIMITS };
+  return { page, defaults: defaultPricingPage(), rates, placeholders: PRICING_PLACEHOLDERS, limits: PRICING_LIMITS, canEdit: isOrkivaAdministrator(session) };
 }
 
 export async function savePricingPage(session: SessionClaims, input: Record<string, unknown>) {
   teamOnly(session);
+  if (!isOrkivaAdministrator(session)) throw new GovernanceError(403, "ROLE_FORBIDDEN", "Only an ORKIVA administrator changes the public pricing page");
   const next = readPricingPage(input);
   return withLock(`setting:${SETTING_ID}`, async () => {
     const at = new Date().toISOString();

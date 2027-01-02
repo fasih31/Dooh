@@ -1,4 +1,5 @@
 import { test, beforeEach } from "node:test";
+import { acceptPermit } from "./support/permits";
 import assert from "node:assert/strict";
 import { mergeAsk, readBriefWithRules } from "../planner";
 import { deflateRawSync } from "node:zlib";
@@ -52,8 +53,8 @@ beforeEach(() => {
 });
 
 async function listed(name: string, area: string, listing: Record<string, unknown>, country = "AE") {
-  const made = await registerScreen(owner, { name, area, venue: "Mall", permitRef: "P-1", permitExpiresOn: dayIn(300) }, false);
-  await reviewPermit(regulator, made.screen.id, { decision: "accept" });
+  const made = await registerScreen(owner, { name, area, venue: "Mall", country, permitRef: "P-1", permitExpiresOn: dayIn(300) }, false);
+  await acceptPermit(made.screen.id);
   await setListing(owner, made.screen.id, { slots: 1, ...listing, country });
   return made.screen.id;
 }

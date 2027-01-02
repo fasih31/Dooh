@@ -18,7 +18,7 @@ type CachedMutation = {
 const mutationCache = new Map<string, CachedMutation>();
 const pendingMutations = new Map<string, { requestHash: string }>();
 const MAX_PENDING_MUTATIONS = 500;
-const BUSINESS_MUTATION = /^\/api\/(?:screenos|grid)(?:\/|$)/;
+const BUSINESS_MUTATION = /^\/api\/(?:screenos|grid)(?:\/|$)/i;
 
 function cleanup(now: number) {
   if (rateBuckets.size >= MAX_RATE_BUCKETS) {

@@ -1,3 +1,4 @@
+import { withLock } from "../marketplace/records";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { effectiveRoleOf, type SessionClaims } from "../auth/session";
 import { logger } from "../lib/logger";
@@ -310,6 +311,9 @@ export function contentMatchesType(bytes: Buffer, mime: string): boolean {
   }
 }
 
+/** About 30 full-size ad files a day for one company. */
+const UPLOADS_PER_DAY_BYTES = 250 * 1024 * 1024;
+
 export async function uploadCreative(session: SessionClaims, input: Record<string, unknown>) {
   const title = clean(input.title, 120);
   const dataUrl = typeof input.dataUrl === "string" ? input.dataUrl : "";
@@ -326,6 +330,9 @@ export async function uploadCreative(session: SessionClaims, input: Record<strin
     id: `cre-${randomBytes(6).toString("hex")}`, title, mime, sha256: sha256Hex(bytes), bytes,
     organizationId: session.organizationId, uploadedBy: session.sub, uploadedAt: new Date().toISOString(),
   };
+  // Files are kept in the database, so one company can't fill it: what it sends in a day has a limit.
+  const sentToday = await governanceStore().creativeBytesSince(session.organizationId, new Date(Date.now() - 86_400_000).toISOString());
+  if (sentToday + bytes.length > UPLOADS_PER_DAY_BYTES) throw new GovernanceError(429, "UPLOAD_LIMIT", "Your company has sent a lot of files today. Try again tomorrow, or contact ORKIVA support.");
   await governanceStore().insertCreative(creative);
   await logAction(session, "creative.uploaded", creative.id, { title, sha256: creative.sha256, mime, size: bytes.length });
   const { bytes: _bytes, ...summary } = creative;
@@ -589,7 +596,15 @@ type PlayInput = { tid?: unknown; creativeSha256?: unknown; startedAt?: unknown;
  * against the signed approval as it stood at that moment; a play that was not
  * allowed is still recorded, as a violation, so the regulator sees it.
  */
-export async function recordPlays(screen: ScreenRecord, plays: unknown): Promise<{ recorded: LedgerEntry[]; violations: number }> {
+export async function recordPlays(screen: ScreenRecord, plays: unknown): Promise<{ recorded: LedgerEntry[]; violations: number; skipped: number }> {
+  // One post at a time per screen, so the same plays sent twice at once are still counted once.
+  return withLock(`plays:${screen.id}`, () => recordPlaysNow(screen, plays));
+}
+
+/** Two plays may touch by this much: a screen's clock and its fades aren't exact. */
+const PLAY_OVERLAP_MS = 3_000;
+
+async function recordPlaysNow(screen: ScreenRecord, plays: unknown): Promise<{ recorded: LedgerEntry[]; violations: number; skipped: number }> {
   if (!Array.isArray(plays) || !plays.length) throw new GovernanceError(422, "PLAYS_REQUIRED", "Send at least one play");
   if (plays.length > 200) throw new GovernanceError(413, "TOO_MANY_PLAYS", "Send at most 200 plays at a time");
   const store = governanceStore();
@@ -626,9 +641,27 @@ export async function recordPlays(screen: ScreenRecord, plays: unknown): Promise
       outcome: reason ? "violation" : "played", reason, recordedAt,
     });
   }
-  const recorded = await store.appendLedger(drafts);
+  // A screen shows one ad at a time. A play sent again after a lost answer, or one that overlaps a good play already
+  // on record, isn't counted: nobody can add plays to a screen's record by sending them twice. A violation is always
+  // kept, unless it is the very same one again, so a good play can't be used to hide it.
+  const times = drafts.map((draft) => Date.parse(draft.playedAt));
+  const known = (await store.listLedger({
+    screenId: screen.id, limit: 20_000, order: "desc",
+    playedFrom: new Date(Math.min(...times) - 3_600_000).toISOString(), playedTo: new Date(Math.max(...times) + 3_600_000).toISOString(),
+  })).map((entry) => ({ start: Date.parse(entry.playedAt), end: Date.parse(entry.playedAt) + entry.durationMs, outcome: entry.outcome, sha: entry.creativeSha256, tid: entry.tid }));
+  const fresh: LedgerFields[] = [];
+  for (const draft of [...drafts].sort((a, b) => a.playedAt.localeCompare(b.playedAt))) {
+    const start = Date.parse(draft.playedAt);
+    const end = start + draft.durationMs;
+    const again = known.some((play) => play.outcome === draft.outcome && play.start === start && (draft.outcome === "played" || (play.sha === draft.creativeSha256 && play.tid === draft.tid)));
+    const overlaps = draft.outcome === "played" && known.some((play) => play.outcome === "played" && Math.min(play.end, end) - Math.max(play.start, start) > PLAY_OVERLAP_MS);
+    if (again || overlaps) continue;
+    known.push({ start, end, outcome: draft.outcome, sha: draft.creativeSha256, tid: draft.tid });
+    fresh.push(draft);
+  }
+  const recorded = fresh.length ? await store.appendLedger(fresh) : [];
   await store.touchScreen(screen.id, recordedAt, null);
-  return { recorded, violations: recorded.filter((entry) => entry.outcome === "violation").length };
+  return { recorded, violations: recorded.filter((entry) => entry.outcome === "violation").length, skipped: drafts.length - recorded.length };
 }
 
 // ------------------------------------------------------------------ the record

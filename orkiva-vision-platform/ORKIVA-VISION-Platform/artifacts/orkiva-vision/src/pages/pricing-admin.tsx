@@ -193,11 +193,11 @@ export function PricingPageEditor() {
 
       <Preview draft={draft} rates={data.rates} />
 
-      <div className="flex flex-wrap items-center gap-2">
+      {data.canEdit === false ? <p className="rounded-lg bg-muted px-3 py-2 text-[14px] text-muted-foreground" data-testid="pricing-read-only">{t('Only an ORKIVA administrator can save changes to this page.')}</p> : <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={primary} disabled={busy} onClick={() => void save()} data-testid="button-save-pricing-page">{busy ? t('Saving…') : t('Save pricing page')}</button>
         <button type="button" className={quiet} disabled={busy} onClick={() => { setDraft(toDraft(data.page)); setProblem(''); setMessage(''); }}>{t('Undo changes')}</button>
         <button type="button" className={quiet} disabled={busy} onClick={() => change(toDraft(data.defaults))} data-testid="button-pricing-defaults">{t('Start again from the original page')}</button>
-      </div>
+      </div>}
       {data.page.updatedBy && <p className="text-[13px] text-muted-foreground">{tf('Last changed by {name}, {when}', { name: data.page.updatedBy.name, when: when(data.page.updatedBy.at) })}</p>}
     </div>}
   </div>;

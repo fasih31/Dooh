@@ -232,35 +232,68 @@ const columnIndex = (ref: string) => {
   return index - 1;
 };
 
+/**
+ * Each <tag ...>inner</tag> or <tag .../> in order, in one pass. The workbook comes from anyone with an account,
+ * so nothing here may search the same text again for every tag it starts.
+ */
+function* elements(xml: string, tag: string): Generator<{ attrs: string; inner: string }> {
+  const open = `<${tag}`;
+  const close = `</${tag}>`;
+  let at = xml.indexOf(open);
+  while (at >= 0) {
+    const next = xml[at + open.length];
+    if (next !== ">" && next !== "/" && next !== " " && next !== "\t" && next !== "\n" && next !== "\r") { at = xml.indexOf(open, at + open.length); continue; }
+    const gt = xml.indexOf(">", at);
+    if (gt < 0) return;
+    const empty = xml[gt - 1] === "/";
+    const attrs = xml.slice(at + open.length, empty ? gt - 1 : gt);
+    if (empty) { yield { attrs, inner: "" }; at = xml.indexOf(open, gt); continue; }
+    const end = xml.indexOf(close, gt);
+    if (end < 0) return;
+    yield { attrs, inner: xml.slice(gt + 1, end) };
+    at = xml.indexOf(open, end);
+  }
+}
+/** One attribute's value, or undefined. Tags with more than 2,000 characters of attributes aren't a spreadsheet's. */
+function attribute(attrs: string, name: string): string | undefined {
+  const text = ` ${attrs.slice(0, 2_000).replace(/\s/gu, " ")}`;
+  const at = text.indexOf(` ${name}="`);
+  if (at < 0) return undefined;
+  const start = at + name.length + 3;
+  const end = text.indexOf('"', start);
+  return end < 0 ? undefined : text.slice(start, end);
+}
+const wordsIn = (xml: string) => [...elements(xml, "t")].map((part) => unescapeXml(part.inner)).join("");
+
 /** The first sheet of an Excel (.xlsx) workbook as rows of text. */
 export function readXlsx(buffer: Buffer): Table {
   const files = unzip(buffer, (name) => name === "xl/workbook.xml" || name === "xl/_rels/workbook.xml.rels" || name === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/u.test(name));
-  const workbook = files.get("xl/workbook.xml") ?? "";
-  const firstSheet = /<sheet\b[^>]*?name="([^"]*)"[^>]*?r:id="([^"]*)"/u.exec(workbook) ?? /<sheet\b[^>]*?r:id="([^"]*)"[^>]*?name="([^"]*)"/u.exec(workbook);
-  const sheetName = firstSheet ? unescapeXml(/name="([^"]*)"/u.exec(firstSheet[0])![1]!) : "Sheet1";
-  const relId = firstSheet ? /r:id="([^"]*)"/u.exec(firstSheet[0])![1]! : "";
-  const rels = files.get("xl/_rels/workbook.xml.rels") ?? "";
-  const target = new RegExp(`<Relationship\\b[^>]*?Id="${relId.replace(/[^\w]/gu, "")}"[^>]*?Target="([^"]*)"`, "u").exec(rels)?.[1]
-    ?? new RegExp(`<Relationship\\b[^>]*?Target="([^"]*)"[^>]*?Id="${relId.replace(/[^\w]/gu, "")}"`, "u").exec(rels)?.[1];
+  const first = elements(files.get("xl/workbook.xml") ?? "", "sheet").next();
+  const firstSheet = first.done ? null : first.value.attrs;
+  const sheetName = (firstSheet && attribute(firstSheet, "name")) ? unescapeXml(attribute(firstSheet, "name")!) : "Sheet1";
+  const relId = firstSheet ? attribute(firstSheet, "r:id") ?? "" : "";
+  let target: string | undefined;
+  let seen = 0;
+  if (relId) for (const rel of elements(files.get("xl/_rels/workbook.xml.rels") ?? "", "Relationship")) {
+    if (attribute(rel.attrs, "Id") === relId) { target = attribute(rel.attrs, "Target"); break; }
+    if (++seen > 2_000) break;
+  }
   const path = target ? `xl/${target.replace(/^\/?xl\//u, "").replace(/^\//u, "")}` : "xl/worksheets/sheet1.xml";
   const sheet = files.get(path) ?? files.get("xl/worksheets/sheet1.xml");
   if (!sheet) throw new GovernanceError(422, "FILE_UNREADABLE", "This Excel file has no sheet with screens in it.");
   const shared: string[] = [];
-  for (const item of (files.get("xl/sharedStrings.xml") ?? "").matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/gu)) {
-    shared.push([...item[1]!.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/gu)].map((part) => unescapeXml(part[1]!)).join(""));
-  }
+  for (const item of elements(files.get("xl/sharedStrings.xml") ?? "", "si")) shared.push(wordsIn(item.inner));
   const rows: string[][] = [];
-  for (const rowMatch of sheet.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/gu)) {
+  for (const row of elements(sheet, "row")) {
     const cells: string[] = [];
-    for (const cell of rowMatch[1]!.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/gu)) {
-      const attrs = cell[1] ?? "";
-      const inner = cell[2] ?? "";
-      const ref = /\br="([A-Z]+)\d*"/u.exec(attrs)?.[1];
-      const type = /\bt="(\w+)"/u.exec(attrs)?.[1] ?? "n";
-      const value = /<v>([\s\S]*?)<\/v>/u.exec(inner)?.[1];
+    for (const { attrs, inner } of elements(row.inner, "c")) {
+      const ref = /^([A-Z]{1,3})\d*$/u.exec(attribute(attrs, "r") ?? "")?.[1];
+      const type = attribute(attrs, "t") ?? "n";
+      const found = elements(inner, "v").next();
+      const value = found.done ? undefined : found.value.inner;
       let text = "";
       if (type === "s") text = shared[Number(value)] ?? "";
-      else if (type === "inlineStr") text = [...inner.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/gu)].map((part) => unescapeXml(part[1]!)).join("");
+      else if (type === "inlineStr") text = wordsIn(inner);
       else if (type === "b") text = value === "1" ? "TRUE" : "FALSE";
       else text = unescapeXml(value ?? "");
       const index = ref ? columnIndex(ref) : cells.length;

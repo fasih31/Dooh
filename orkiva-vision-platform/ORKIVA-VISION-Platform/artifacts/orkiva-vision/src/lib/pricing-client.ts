@@ -23,7 +23,7 @@ export type PricingLimits = {
   cards: number; points: number; faq: number; audience: number; price: number; note: number; point: number; buttonText: number; buttonLink: number;
   heroTitle: number; heroAccent: number; heroLead: number; question: number; answer: number;
 };
-export type PricingForTeam = { page: PricingPageContent; defaults: PricingPageContent; rates: PricingRates; placeholders: string[]; limits: PricingLimits };
+export type PricingForTeam = { page: PricingPageContent; defaults: PricingPageContent; rates: PricingRates; placeholders: string[]; limits: PricingLimits; /** False for team members who can look but not save. */ canEdit?: boolean };
 
 export const loadPricingPage = () => call<PricingForTeam>('/api/market/pricing-page');
 export const savePricingPage = (page: Omit<PricingPageContent, 'updatedBy'>) => call<PricingForTeam>('/api/market/pricing-page', { method: 'PUT', body: JSON.stringify(page) });
