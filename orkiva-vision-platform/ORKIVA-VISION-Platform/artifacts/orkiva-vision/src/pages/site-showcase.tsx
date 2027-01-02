@@ -8,7 +8,6 @@ import {
   Clock3,
   Eye,
   FileCheck2,
-  MapPin,
   PauseCircle,
   Radio,
   ShieldCheck,
@@ -334,27 +333,5 @@ export function ControlRoom({ country = "AE", pins, compact = false }: { country
         </div>
       </div>
     </Frame>
-  );
-}
-
-/* ---------- small floating cards for the home hero ---------- */
-
-export function HeroCards() {
-  return (
-    <div className="hm-float-stack" aria-hidden>
-      <div className="hm-float hm-float-plan">
-        <div className="hm-float-head"><Sparkles size={14} /> {t("Your plan")} <span>{t("Example")}</span></div>
-        <ul className="hm-rows is-small">
-          {PLAN_ROWS.map(([name, place, match], i) => (
-            <li key={name}>
-              <span className="hm-thumb"><ScreenScene id={`hero-${i}`} venue={place} /></span>
-              <span className="hm-row-main"><b>{t(name)}</b><small><MapPin size={11} /> {t(place)}</small></span>
-              <span className="hm-row-side"><b>{match}%</b><Bar value={match} tone="green" /></span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="hm-float hm-float-toast"><span className="hm-ok"><BadgeCheck size={16} /></span><span><b>{t("Approved")}</b><small>{t("by the reviewing authority")}</small></span></div>
-    </div>
   );
 }

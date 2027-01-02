@@ -44,10 +44,7 @@ import { demoAvailable } from "@/lib/demo-link";
 import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
 import { MotionToggle } from "@/components/motion";
 import { AskForCompany, CompanyBlock, LegalValue, NotGovernment, useLegalDetails } from "@/components/legal-details";
-import { ControlRoom } from "./site-showcase";
-
-// The demo page takes it from here.
-export { SiteClosing } from "./site-closing";
+import { ControlRoom, ProductShowcase } from "./site-showcase";
 
 /**
  * The public website, one design system:
@@ -110,7 +107,6 @@ function Hero({
     <section className="sx-hero is-photo">
       <Photo className="sx-hero-bg" src={image} alt={t(alt)} fetchPriority="high" />
       <div className="sx-hero-shade" aria-hidden />
-      <div className="hm-hero-scan" aria-hidden />
       <div className="sx-wrap sx-hero-grid">
         <div className="sx-hero-copy">
           <span className="sx-eyebrow">{t(eyebrow)}</span>
@@ -275,11 +271,15 @@ function ProductPage() {
           ]}
         />
       </Section>
-      <Section title={t("See it working.")} line={t(demoAvailable ? "Try each role with sample data." : "Our team walks you through each role.")} tint center>
-        <div className="sx-center">
-          <Link className="pg-button sx-btn" href={lh(demoAvailable ? "/demo" : "/contact?topic=demo")}>{t(demoAvailable ? "Open the demo" : "Book a demo")} <ArrowRight size={16} /></Link>
+      <section className="hm-section hm-dark" aria-labelledby="product-example">
+        <div className="sx-wrap">
+          <div className="hm-head"><h2 id="product-example">{t("See it working.")}</h2></div>
+          <ProductShowcase />
+          <div className="hm-hero-actions">
+            <Link className="hm-btn-glass" href={lh(demoAvailable ? "/demo" : "/contact?topic=demo")}>{t(demoAvailable ? "Open the demo" : "Book a demo")}</Link>
+          </div>
         </div>
-      </Section>
+      </section>
     </>
   );
 }
@@ -360,7 +360,7 @@ function PublishersPage() {
         accent="your screens."
         line={t("List a screen, set a daily price, and get paid after each booking.")}
         cta={["List your screens", "/create-account?as=publisher"]}
-        second={["How payouts work", "/pricing"]}
+        second={["How payouts work", "/pricing?for=owners"]}
         image={IMG.owner}
         alt={t("Technicians checking a large digital screen")}
       />

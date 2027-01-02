@@ -36,7 +36,7 @@ export function SiteClosing({ government = false }: { government?: boolean }) {
           <AmbientBackground variant="band" />
           <div>
             <h2>{t("Ready when you are.")}</h2>
-            <p>{t("Your first booking takes about two minutes.")}</p>
+            <p>{t("Look around first. You pay only after your ad is approved.")}</p>
           </div>
           <div className="sx-actions">
             <JoinLink className="pg-button-light sx-btn" to="/create-account" closed={closedJoin()}>

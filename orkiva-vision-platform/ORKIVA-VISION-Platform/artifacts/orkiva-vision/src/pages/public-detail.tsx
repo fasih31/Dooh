@@ -1,6 +1,7 @@
 import { JoinLink } from "@/components/join-link";
 import { basePath, lh, t, tf } from "@/lib/site-lang";
 import {
+  ArrowLeft,
   ArrowRight,
   Building2,
   ChevronRight,
@@ -28,6 +29,7 @@ import { Link, Redirect, useLocation } from "wouter";
 import { CompanyBlock } from "@/components/legal-details";
 import { SITE_COUNTRY } from "@/lib/site-country";
 import { PublicFrame } from "@/pages/premium-public";
+import { mainButton, Row, Rows } from "@/components/rows";
 
 type PublicSurface = {
   category: string;
@@ -519,12 +521,13 @@ export function PublicCatalogueRoute() {
   );
   return (
     <CalmFrame page={path === "/accessibility" ? "accessibility" : undefined} seo={{ title: surface.title, description: surface.description }}>
-      <article className="mx-auto max-w-[720px] px-5 py-16 sm:py-24">
-        <p className="text-[13px] text-muted-foreground">{t(surface.category)}</p>
-        <h1 className="mt-2 text-[32px] font-semibold leading-tight tracking-[-.02em] text-foreground sm:text-[42px]">
+      <article className="mx-auto max-w-[720px] px-5 pb-14 pt-6 sm:pb-20 sm:pt-12">
+        {/* The way back to the list, above the title, where someone who opened the wrong policy looks for it. */}
+        {isLegal && <Link href={lh("/legal")} className="mb-2 inline-flex min-h-11 items-center gap-1.5 text-[15px] font-medium"><ArrowLeft size={17} aria-hidden /> {t("All policies")}</Link>}
+        <h1 className="text-[30px] font-semibold leading-tight tracking-[-.02em] text-foreground sm:text-[42px]">
           {t(surface.title)}
         </h1>
-        <p className="mt-4 text-[16px] leading-7 text-muted-foreground">
+        <p className="mt-3 text-[17px] leading-7 text-muted-foreground">
           {t(surface.description)}
         </p>
         {surface.sections ? (
@@ -532,33 +535,33 @@ export function PublicCatalogueRoute() {
             {surface.sections.map((part) => (
               <section key={part.title}>
                 <h2 className="text-[20px] font-semibold tracking-[-.01em] text-foreground">{t(part.title)}</h2>
-                {part.text?.map((line) => <p key={line} className="mt-2 text-[15px] leading-7 text-muted-foreground">{t(line)}</p>)}
-                {part.items && <ul className="mt-2 list-disc space-y-1.5 ps-5 text-[15px] leading-7 text-muted-foreground">{part.items.map((item) => <li key={item}>{t(item)}</li>)}</ul>}
-                {part.link && <p className="mt-1"><Link href={lh(part.link.href)} className="inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-primary underline underline-offset-4">{t(part.link.label)}</Link></p>}
+                {part.text?.map((line) => <p key={line} className="mt-2 text-[16px] leading-7 text-muted-foreground">{t(line)}</p>)}
+                {part.items && <ul className="mt-2 list-disc space-y-1.5 ps-5 text-[16px] leading-7 text-muted-foreground">{part.items.map((item) => <li key={item}>{t(item)}</li>)}</ul>}
+                {part.link && <p className="mt-1"><Link href={lh(part.link.href)} className="inline-flex min-h-11 items-center gap-1 text-[16px] font-medium text-primary underline underline-offset-4">{t(part.link.label)}</Link></p>}
               </section>
             ))}
-            <p className="text-[14px] text-muted-foreground">{t("Last updated")} {t("January 2027")}</p>
+            <p className="text-[15px] text-muted-foreground">{t("Last updated")} {t("January 2027")}</p>
           </div>
         ) : surface.cards ? (
           <div className="mt-10" data-testid="product-cards">
             <ul className="grid gap-3 sm:grid-cols-2">
               {surface.cards.map(({ icon: Icon, title, text, href }) => (
-                <li key={title} className="rounded-2xl border border-border p-5">
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                    <Icon size={18} aria-hidden />
+                <li key={title} className="rounded-xl border border-border p-4">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                    <Icon size={20} aria-hidden />
                   </span>
                   <h2 className="mt-3 text-[16px] font-semibold tracking-[-.01em] text-foreground">{t(title)}</h2>
-                  <p className="mt-1 text-[14px] leading-6 text-muted-foreground">{t(text)}</p>
+                  <p className="mt-1 text-[15px] leading-6 text-muted-foreground">{t(text)}</p>
                   {href && (
-                    <Link href={lh(href)} className="mt-1 inline-flex min-h-11 items-center gap-1 text-[14px] font-medium text-primary">
-                      {t("Learn more")} <ChevronRight size={14} aria-hidden />
+                    <Link href={lh(href)} className="mt-1 inline-flex min-h-11 items-center gap-1 text-[15px] font-semibold">
+                      {t("Learn more")} <ChevronRight size={17} aria-hidden />
                     </Link>
                   )}
                 </li>
               ))}
             </ul>
             {surface.note && (
-              <p className="mt-6 text-[14px] text-muted-foreground">
+              <p className="mt-6 text-[15px] leading-6 text-muted-foreground">
                 {t(surface.note)}
                 {surface.noteLink && <>{t(" ")}<Link href={lh(surface.noteLink.href)} className="font-medium text-primary">{t(surface.noteLink.label)}</Link></>}
               </p>
@@ -568,22 +571,11 @@ export function PublicCatalogueRoute() {
         <div className="mt-10 flex flex-wrap gap-3">
           <JoinLink
             to={surface.cta?.href ?? (isLegal ? "/contact" : "/create-account")}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[14px] font-medium text-primary-foreground"
+            className={mainButton}
           >
             {t(surface.cta?.label ?? (isLegal ? "Ask a question" : "Get started"))}{t(" ")}
-            <ArrowRight size={15} />
+            <ArrowRight size={17} aria-hidden />
           </JoinLink>
-          <Link
-            href={lh("/")}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-5 py-2.5 text-[14px] font-medium text-foreground"
-          >
-            {t("Back to home")}
-          </Link>
-          {isLegal && (
-            <Link href={lh("/legal")} className="inline-flex min-h-11 items-center px-2 text-[14px] font-medium text-foreground underline underline-offset-4">
-              {t("All policies")}
-            </Link>
-          )}
         </div>
       </article>
     </CalmFrame>
@@ -594,25 +586,16 @@ export function PublicCatalogueRoute() {
 function PoliciesPage() {
   return (
     <CalmFrame page="policies" seo={{ title: "All policies", description: "Every ORKIVA VISION policy in one place." }}>
-      <article className="mx-auto max-w-[820px] px-5 py-16 sm:py-24">
-        <h1 className="text-[32px] font-semibold leading-tight tracking-[-.02em] text-foreground sm:text-[42px]">{t("All policies")}</h1>
-        <p className="mt-4 text-[16px] leading-7 text-muted-foreground">{t("Every policy in one place, in plain words.")}</p>
+      <article className="mx-auto max-w-[760px] px-5 pb-14 pt-6 sm:pb-20 sm:pt-12">
+        <h1 className="text-[30px] font-semibold leading-tight tracking-[-.02em] text-foreground sm:text-[42px]">{t("All policies")}</h1>
+        
         {POLICY_GROUPS.map((group) => (
-          <section key={group.title} className="mt-10">
-            <h2 className="text-[20px] font-semibold tracking-[-.01em] text-foreground">{t(group.title)}</h2>
-            <ul className="mt-3 grid gap-x-8 sm:grid-cols-2">
-              {group.pages.map(([label, href, line]) => (
-                <li key={href} className="border-b border-border">
-                  <Link href={lh(href)} className="flex min-h-[64px] flex-col justify-center py-3">
-                    <span className="text-[16px] font-medium text-foreground underline underline-offset-4">{t(label)}</span>
-                    <span className="mt-1 text-[14px] leading-5 text-muted-foreground">{t(line)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <section key={group.title} className="mt-7">
+            <h2 className="mb-3 text-[20px] font-semibold tracking-[-.01em] text-foreground">{t(group.title)}</h2>
+            <Rows label={t(group.title)}>{group.pages.map(([label, href, line]) => <Row key={href} href={lh(href)} title={t(label)} line={t(line)} />)}</Rows>
           </section>
         ))}
-        <p className="mt-10 text-[14px] leading-6 text-muted-foreground">{t("These policies are published in English and Arabic. If the two differ, the Arabic version applies where the law of the screen's country requires it, and the English version applies otherwise.")}</p>
+        <p className="mt-8 text-[15px] leading-6 text-muted-foreground">{t("These policies are published in English and Arabic. If the two differ, the Arabic version applies where the law of the screen's country requires it, and the English version applies otherwise.")}</p>
         <CompanyBlock className="mt-6" />
       </article>
     </CalmFrame>
@@ -631,9 +614,8 @@ function CalmFrame({ children, seo, page }: { children: React.ReactNode; seo: { 
 function PublicNotFound() {
   return (
     <CalmFrame seo={{ title: "Page not found", description: "The link may be old or mistyped." }}>
-      <div className="mx-auto max-w-[560px] px-5 py-24 text-center sm:py-32">
-        <p className="text-[13px] text-muted-foreground">{t("Page not found")}</p>
-        <h1 className="mt-2 text-[32px] font-semibold tracking-[-.02em] text-foreground">
+      <div className="mx-auto max-w-[560px] px-5 py-16 text-center sm:py-28">
+        <h1 className="text-[28px] font-semibold tracking-[-.02em] text-foreground">
           {t("We couldn't find that page.")}
         </h1>
         <p className="mt-3 text-[16px] leading-7 text-muted-foreground">
@@ -642,15 +624,15 @@ function PublicNotFound() {
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link
             href={lh("/")}
-            className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-[14px] font-medium text-primary-foreground"
+            className={mainButton}
           >
             {t("Go to home")}
           </Link>
           <Link
-            href={lh("/sign-in")}
-            className="inline-flex min-h-11 items-center rounded-full border border-border px-5 text-[14px] font-medium text-foreground"
+            href={lh("/marketplace")}
+            className="inline-flex min-h-11 items-center px-4 text-[16px] font-medium underline underline-offset-4"
           >
-            {t("Sign in")}
+            {t("See the screens")}
           </Link>
         </div>
       </div>

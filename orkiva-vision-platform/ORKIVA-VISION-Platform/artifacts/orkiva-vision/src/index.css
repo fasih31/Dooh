@@ -417,7 +417,7 @@
   .auth-label {
     margin-bottom: 0.4rem;
     display: block;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 500;
     color: hsl(var(--foreground) / 0.8);
   }
@@ -426,8 +426,9 @@
     border-radius: 0.65rem;
     border: 1px solid hsl(var(--input));
     background: hsl(var(--background));
+    min-height: 50px;
     padding: 0.75rem 0.9rem;
-    font-size: 15px;
+    font-size: 16px;
     color: hsl(var(--foreground));
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;

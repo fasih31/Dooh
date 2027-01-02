@@ -13,9 +13,9 @@ export function AppDialog({ title, line, onClose, children, testId, alert }: { t
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 pt-1">
           <h2 id={`${uid}-title`} className="break-words text-[20px] font-semibold leading-7 tracking-[-.02em]">{title}</h2>
-          {line && <p id={`${uid}-line`} className="mt-1 text-[14px] leading-6 text-muted-foreground">{line}</p>}
+          {line && <p id={`${uid}-line`} className="mt-1 text-[15px] leading-6 text-muted-foreground">{line}</p>}
         </div>
-        {onClose && <button type="button" onClick={onClose} className="-me-2 -mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t('Close')}><X size={17} aria-hidden /></button>}
+        {onClose && <button type="button" onClick={onClose} className="-me-2 -mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t('Close')}><X size={20} aria-hidden /></button>}
       </div>
       {children}
     </div>

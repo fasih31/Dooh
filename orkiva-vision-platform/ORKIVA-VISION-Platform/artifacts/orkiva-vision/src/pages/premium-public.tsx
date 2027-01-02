@@ -7,13 +7,22 @@ import { useMotionPaused } from "@/lib/motion-pref";
 import { analyticsEnabled, onConsentSettingsOpen, openConsentSettings, setConsent, storedConsent, type ConsentChoice } from "@/lib/analytics";
 import {
   ArrowRight,
-  ChevronRight,
   Download,
+  Landmark,
+  LifeBuoy,
+  ListOrdered,
+  Mail,
+  Megaphone,
   Menu,
   MessageCircle,
+  MonitorPlay,
+  MonitorUp,
   Moon,
+  Play,
   Sun,
+  Tag,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { Link } from "wouter";
 import publicSeoData from "@/lib/public-seo.json";
@@ -32,12 +41,32 @@ import "@/site-dark.css";
 import "@/site-rtl.css";
 import "@/site-fit.css";
 import "@/site-contrast.css";
+import "@/site-look.css";
 import { useSiteTheme } from "@/lib/site-theme";
 import { useWorkspace } from "@/lib/workspace-context";
 import { SITE_COUNTRY } from "@/lib/site-country";
 
 /** The government page a country site points to first. */
 const GOV_PAGE = SITE_COUNTRY === "SA" ? "/government/saudi" : "/government/uae";
+
+type MenuItem = { label: string; href: string; icon: LucideIcon; page?: PublicExperiencePage };
+/** Most used first: the screens, how it works and the price. Then a page for each kind of visitor, then help. */
+const MENU: { main: MenuItem[]; who: MenuItem[]; help: MenuItem[] } = {
+  main: [
+    { label: "Screens", href: "/marketplace", icon: MonitorPlay, page: "marketplace" },
+    { label: "How it works", href: "/#how-it-works", icon: ListOrdered },
+    { label: "Pricing", href: "/pricing", icon: Tag, page: "pricing" },
+  ],
+  who: [
+    { label: "For brands", href: "/solutions/advertisers", icon: Megaphone, page: "advertisers" },
+    { label: "For screen owners", href: "/solutions/publishers", icon: MonitorUp, page: "publishers" },
+    { label: "For government", href: GOV_PAGE, icon: Landmark, page: SITE_COUNTRY === "SA" ? "government-saudi" : "government-uae" },
+  ],
+  help: [
+    { label: "Help", href: "/guides", icon: LifeBuoy, page: "guides" },
+    { label: "Contact", href: "/contact", icon: Mail, page: "contact" },
+  ],
+};
 
 export type PublicPage =
   | "home"
@@ -240,6 +269,15 @@ function Brand({ dark = false }: { dark?: boolean }) {
   );
 }
 
+/** One link of the menu. The page someone is on is marked, for the eye and for screen readers. */
+function MenuLink({ item, page, icon = false }: { item: MenuItem; page: PublicExperiencePage; icon?: boolean }) {
+  const inside = <>{icon && <item.icon size={20} aria-hidden />} <span>{t(item.label)}</span></>;
+  // A plain link for a part of the home page, so the browser moves there by itself.
+  return item.href.includes("#")
+    ? <a href={lh(item.href)}>{inside}</a>
+    : <Link href={lh(item.href)} aria-current={item.page === page ? "page" : undefined}>{inside}</Link>;
+}
+
 function SiteHeader({
   page,
   light,
@@ -295,12 +333,7 @@ function SiteHeader({
         <Brand dark={light} />
       </Link>
       <nav className="pg-nav-links" aria-label={t("Primary navigation")}>
-        <a href={lh("/#how-it-works")}>{t("How it works")}</a>
-        <Link href={lh("/solutions/advertisers")}>{t("For brands")}</Link>
-        <Link href={lh("/solutions/publishers")}>{t("For screen owners")}</Link>
-        <Link href={lh(GOV_PAGE)}>{t("For government")}</Link>
-        <Link href={lh("/marketplace")}>{t("Screens")}</Link>
-        <Link href={lh("/pricing")}>{t("Pricing")}</Link>
+        {[...MENU.main, ...MENU.who].map((item) => <MenuLink key={item.label} item={item} page={page} />)}
       </nav>
       <div className="pg-nav-actions">
         <button
@@ -340,7 +373,7 @@ function SiteHeader({
             data-testid="button-site-ask"
             onClick={(event) => { setOpen(false); window.dispatchEvent(new CustomEvent("orkiva-open-chat", { detail: event.currentTarget })); }}
           >
-            <MessageCircle size={20} />
+            <MessageCircle size={18} aria-hidden /> <span>{t("Ask")}</span>
           </button>
         )}
         <button
@@ -359,41 +392,30 @@ function SiteHeader({
           id="public-mobile-navigation"
           className="pg-mobile-nav"
           aria-label={t("Mobile navigation")}
+          onClick={(event) => { if ((event.target as HTMLElement).closest("a")) setOpen(false); }}
         >
-          {[
-            { label: "How it works", href: "/#how-it-works" },
-            { label: "For brands", href: "/solutions/advertisers" },
-            { label: "For screen owners", href: "/solutions/publishers" },
-            { label: "For government", href: GOV_PAGE },
-            { label: "Screens", href: "/marketplace" },
-            { label: "Pricing", href: "/pricing" },
-            { label: "Help", href: "/support" },
-            { label: "Contact", href: "/contact" },
-          ].map((item) => (
-            <Link key={`mobile-${item.label}`} href={lh(item.href)}>
-              <span>{t(item.label)}</span>
-              <ChevronRight size={16} />
-            </Link>
-          ))}
           <div className="pg-mobile-actions">
-            <Link className="pg-button-ghost" href={lh(DEMO_PAGE)} data-testid="link-site-demo-mobile">
-              {t(demoAvailable ? "Try the demo" : "Book a demo")}
-            </Link>
             {accountHref ? (
               <Link className="pg-button" href={accountHref}>
                 {t("Your account")}
               </Link>
             ) : (
               <>
-                <Link className="pg-button-ghost" href={lh("/sign-in")}>
-                  {t("Sign in")}
-                </Link>
                 <JoinLink className="pg-button" to="/create-account" closed="hide">
                   {t("Get started")}
                 </JoinLink>
+                <Link className="pg-button-ghost" href={lh("/sign-in")}>
+                  {t("Sign in")}
+                </Link>
               </>
             )}
           </div>
+          {[MENU.main, MENU.who, MENU.help].map((group, i) => (
+            <div key={i} className="pg-mobile-group">
+              {group.map((item) => <MenuLink key={item.label} item={item} page={page} icon />)}
+              {i === 0 && <Link href={lh(DEMO_PAGE)} aria-current={page === "demo" ? "page" : undefined} data-testid="link-site-demo-mobile"><Play size={20} aria-hidden /> <span>{t(demoAvailable ? "Try the demo" : "Book a demo")}</span></Link>}
+            </div>
+          ))}
           <LanguageSwitch className="pg-mobile-lang" />
           <button className="pg-mobile-theme" type="button" onClick={onTheme} data-testid="button-site-theme-mobile">
             {dark ? <Sun size={16} /> : <Moon size={16} />}

@@ -9,7 +9,6 @@
 }
 .sx-wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 var(--sx-3); }
 .sx-eyebrow { display: inline-flex; align-items: center; gap: var(--sx-1); color: var(--pg-violet); font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; }
-.sx-live::before { content: ""; width: 8px; height: 8px; border-radius: 99px; background: #34d399; box-shadow: 0 0 0 4px rgb(52 211 153 / 0.25); }
 .sx-lead { margin: var(--sx-3) 0 0; max-width: 520px; color: var(--sx-body); font-size: 20px; line-height: 1.5; }
 .sx-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sx-3); margin-top: var(--sx-5); }
 .sx-btn { min-height: 52px; padding: 0 var(--sx-3); font-size: 16px; border-radius: 14px; }
@@ -37,7 +36,6 @@
 .sx-section { padding: var(--sx-7) 0; }
 .sx-section.is-tight { padding: var(--sx-5) 0; }
 .sx-section.is-tint { background: var(--sx-tint); }
-.sx-center { display: flex; justify-content: center; margin-top: var(--sx-4); }
 
 /* Features */
 .sx-features { display: grid; gap: var(--sx-3); margin: var(--sx-6) 0 0; padding: 0; list-style: none; }
@@ -164,8 +162,6 @@
 @media (max-width: 760px) { .pg-site .pg-footer-links { grid-template-columns: repeat(2, 1fr); } }
 
 /* Marketplace heading, in line with the rest of the site */
-.pg-site .pm-section-heading { font-size: 16px !important; line-height: 1.5 !important; letter-spacing: 0 !important; align-items: end; }
-.pg-site .pm-section-heading h2 { margin-top: 12px; font-size: clamp(32px, 3.8vw, 48px) !important; font-weight: 780; line-height: 1.05; letter-spacing: -0.035em; }
 .sx-gallery img { position: absolute; inset: 0; }
 
 /* ===================================================================
@@ -323,14 +319,11 @@
 
 /* Marketplace: same calm surfaces */
 .pg-site .pm-marketplace { max-width: 1080px; margin: 0 auto; padding: 64px 24px 24px; }
-.pg-site .pm-section-heading h2 { color: var(--sx-ink); font-size: clamp(26px, 2.6vw, 32px) !important; font-weight: 600; letter-spacing: -0.03em; }
 .pg-site .pm-error { border-color: #f3c5c5; background: #fff5f5; color: #a33; }
 .pg-site .pm-error button { border-radius: 99px; background: var(--sx-ink); color: #fff; font-weight: 500; }
 .pg-site .pm-card { border: 1px solid var(--sx-line); border-radius: 16px; background: #fff; }
 .pg-site .pm-card:hover { transform: none; border-color: #cfcbc6; box-shadow: 0 8px 28px -18px rgb(0 0 0 / 0.25); }
-.pg-site .pm-card-title, .pg-site .pm-card-title * { color: var(--sx-ink); }
 @media (max-width: 640px) { .pg-site .pm-marketplace { padding: 40px 20px 16px; } }
-@media (max-width: 640px) { .pg-site .pm-section-heading { flex-direction: column; align-items: flex-start !important; gap: 16px; } }
 
 /* legal pages: one readable column */
 .sx-doc-head { max-width: 720px; }
@@ -344,21 +337,10 @@
 .pg-site .sx-doc-part a { color: var(--pg-violet); text-decoration: underline; }
 
 /* government pitch: how one booking is shared */
-.sx-money-note { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--sx-line); color: var(--sx-body); font-size: 15px; line-height: 1.55; }
 
 /* Guides and Support (site-help.tsx). Colours come from the --sx vars, so dark mode follows. */
-.sx-guide-grid { margin-top: var(--sx-5); display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
-.sx-guide-grid.is-compact { margin-top: var(--sx-3); }
-.sx-guide-card { display: flex; flex-direction: column; gap: 8px; padding: 22px; border: 1px solid var(--sx-line); border-radius: var(--sx-radius); background: var(--sx-surface, #fff); color: var(--sx-ink); transition: border-color .2s, transform .2s; }
-.sx-guide-card:hover { border-color: var(--pg-violet); transform: translateY(-2px); }
-.sx-guide-card strong { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
-.sx-guide-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--sx-tint); color: var(--pg-violet); }
-.sx-guide-audience { font-size: 13px; font-weight: 600; color: var(--sx-body); }
-.sx-guide-summary { font-size: 15px; line-height: 1.55; color: var(--sx-body); }
-.sx-guide-more { margin-top: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--pg-violet); }
-.pg-site .sx-guide-foot { margin-top: var(--sx-5); color: var(--sx-body); font-size: 16px; }
 .pg-site .sx-guide-next { margin-top: var(--sx-5); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; color: var(--sx-body); font-size: 16px; }
-.pg-site .sx-guide-foot a, .pg-site .sx-guide-next span a { color: var(--pg-violet); font-weight: 600; text-decoration: underline; }
+.pg-site .sx-guide-next span a { color: var(--pg-violet); font-weight: 600; text-decoration: underline; }
 .sx-guide-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; align-items: start; }
 .sx-guide-toc { position: sticky; top: 96px; display: grid; gap: 12px; font-size: 14px; }
 .sx-guide-toc ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; border-left: 2px solid var(--sx-line); }
@@ -380,8 +362,6 @@
 }
 .sx-assist { max-width: 760px; margin-top: var(--sx-4); border: 1px solid var(--sx-line); border-radius: var(--sx-radius); background: var(--sx-surface, #fff); overflow: hidden; }
 .sx-assist-log { max-height: 520px; min-height: 220px; overflow-y: auto; padding: 20px; display: grid; gap: 18px; align-content: start; }
-.sx-assist-empty { display: grid; justify-items: start; gap: 10px; color: var(--sx-body); }
-.sx-assist-empty p { margin: 0; }
 .sx-assist-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .sx-assist-chips button { padding: 8px 14px; border: 1px solid var(--sx-line); border-radius: 999px; background: transparent; color: var(--sx-ink); font-size: 14px; font-weight: 600; cursor: pointer; }
 .sx-assist-chips button:hover { border-color: var(--pg-violet); color: var(--pg-violet); }
@@ -401,16 +381,6 @@
 .pg-site .sx-assist .sx-form-fine { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 18px 14px; }
 
 /* Guides: search box on the index, and "Was this helpful?" under each guide. */
-.sx-help-search { margin: 0 0 var(--sx-5); border: 1px solid var(--sx-line); border-radius: var(--sx-radius); background: var(--sx-tint); overflow: hidden; }
-.sx-help-search .sx-assist-form { border-top: 0; }
-.sx-help-results { padding: 4px 18px 16px; border-top: 1px solid var(--sx-line); color: var(--sx-body); font-size: 15px; }
-.sx-help-results p { margin: 12px 0 0; }
-.sx-help-results ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-.sx-help-results li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--sx-line); line-height: 1.5; }
-.sx-help-results li:last-child { border-bottom: 0; }
-.pg-site .sx-help-results a { color: var(--pg-violet); }
-.pg-site .sx-help-results p a { font-weight: 600; text-decoration: underline; }
-.sx-help-results li span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; }
 .sx-helpful { margin-top: var(--sx-5); padding: 16px 18px; border: 1px solid var(--sx-line); border-radius: var(--sx-radius); color: var(--sx-body); font-size: 15px; display: grid; gap: 10px; }
 .sx-helpful p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .sx-helpful button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--sx-line); border-radius: 10px; background: transparent; color: var(--sx-ink); font-weight: 600; cursor: pointer; }
@@ -418,11 +388,6 @@
 .pg-site .sx-helpful a { color: var(--pg-violet); font-weight: 600; text-decoration: underline; }
 
 /* Help center: popular topics, videos, page buttons and questions under each guide section, and the ways to a person. */
-.sx-help-popular { display: grid; gap: 10px; margin: 0 0 var(--sx-5); }
-.sx-help-popular > span { font-size: 14px; font-weight: 700; color: var(--sx-body); }
-.pg-site .sx-help-popular a { padding: 8px 14px; border: 1px solid var(--sx-line); border-radius: 999px; color: var(--sx-ink); font-size: 14px; font-weight: 600; }
-.pg-site .sx-help-popular a:hover { border-color: var(--pg-violet); color: var(--pg-violet); }
-.pg-site .sx-help-h2 { margin: var(--sx-5) 0 0; font-size: 24px; letter-spacing: -0.01em; }
 .sx-guide-video { margin: 14px 0 6px; }
 .sx-guide-video video { display: block; width: 100%; max-width: 720px; aspect-ratio: 16 / 9; border-radius: 14px; background: #0d0d12; }
 .sx-guide-video figcaption { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--sx-body); font-size: 13px; }
@@ -437,14 +402,6 @@
 .pg-site .sx-guide-faq .sx-qa p { padding: 0 0 14px; font-size: 15px; }
 .sx-help-related { margin-top: var(--sx-5); }
 .pg-site .sx-help-related h2 { font-size: 20px; }
-.sx-help-contact { margin-top: var(--sx-5); padding-top: var(--sx-3); border-top: 1px solid var(--sx-line); }
-.pg-site .sx-help-contact h2 { font-size: 24px; letter-spacing: -0.01em; }
-.sx-help-contact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
-.pg-site .sx-help-contact-card { display: grid; gap: 6px; padding: 18px; border: 1px solid var(--sx-line); border-radius: var(--sx-radius); color: var(--sx-ink); }
-.pg-site .sx-help-contact-card:hover { border-color: var(--pg-violet); }
-.sx-help-contact-card svg { color: var(--pg-violet); }
-.sx-help-contact-card span { color: var(--sx-body); font-size: 14px; line-height: 1.5; }
-.pg-site .sx-help-contact > p { margin-top: 12px; color: var(--sx-body); font-size: 15px; }
 
 /* While the phone menu is open, the chat button and cookie note stay out of its way. */
 .pg-site:has(.pg-mobile-nav) :is(.sc-root, .pg-cookie) { visibility: hidden; }

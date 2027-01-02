@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Search, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { Link } from 'wouter';
 import { useDialog } from '@/lib/use-dialog';
 import type { Kind } from '@/lib/kinds';
@@ -95,11 +96,15 @@ export function ChosenRow({ kind, title, line, onChange, testId, change }: { kin
   </button>;
 }
 
+/** Where a sheet is drawn: over the page, or over the panel that is open, which covers everything else. */
+const sheetHost = (): Element => [...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body;
+
 /** All the choices at once: from the bottom of a phone, in the middle of a computer. Esc, the cross and a press outside close it. */
 export function Sheet({ title, onClose, children, footer, testId }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; testId?: string }) {
   const uid = useId();
+  const [host] = useState(sheetHost);
   const panel = useDialog<HTMLDivElement>(true, onClose);
-  return <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+  return createPortal(<div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={`${uid}-title`} data-testid={testId}
       className="flex max-h-[88dvh] w-full flex-col rounded-t-2xl bg-popover text-popover-foreground shadow-xl outline-none motion-safe:animate-in motion-safe:slide-in-from-bottom-6 motion-safe:fade-in motion-safe:duration-150 sm:max-w-[560px] sm:rounded-2xl">
       <div className="flex shrink-0 items-center justify-between gap-4 px-4 pb-1 pt-4 sm:px-6 sm:pt-5">
@@ -109,7 +114,7 @@ export function Sheet({ title, onClose, children, footer, testId }: { title: str
       <div className={`min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pt-3 sm:px-6 ${footer ? 'pb-4' : 'pb-[max(20px,env(safe-area-inset-bottom))]'}`}>{children}</div>
       {footer && <div className="shrink-0 border-t border-border px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:px-6">{footer}</div>}
     </div>
-  </div>;
+  </div>, host);
 }
 
 /** A group of choices in a sheet, each with its picture and name. One can be chosen, or several with `many`. */

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppDialog } from '@/components/app-dialog';
-import { primary, quiet } from '@/components/app-ui';
+import { quiet } from '@/components/app-ui';
+import { mainButton } from '@/components/rows';
 import { apiUrl } from '@/lib/api-url';
 import { loadDraft } from '@/lib/drafts';
 import { t, tf } from '@/lib/site-lang';
@@ -61,10 +62,10 @@ export function SessionEnd() {
     title={ended ? t('Your session has ended') : t('Your session ends soon')}
     line={ended ? t('Sign in again to carry on from this page.') : t('Finish what you are doing, or sign in again now and come back to this page.')}>
     {/* The time changes every second, so it isn't read out each time: the window says "two minutes" once. */}
-    {!ended && <p className="mt-4 text-[14px]"><span className="sr-only">{t('About two minutes left.')}</span><span aria-hidden="true">{tf('Time left: {time}', { time: clock })}</span></p>}
-    {draft && <p className="mt-4 rounded-lg bg-muted/60 p-3 text-[14px] leading-6">{t('What you typed in the booking form is kept. A chosen file has to be added again.')}</p>}
-    <div className="mt-6 flex flex-wrap gap-2">
-      <button type="button" className={primary} onClick={signInAgain} data-testid="button-sign-in-again">{t('Sign in again')}</button>
+    {!ended && <p className="mt-4 text-[16px]"><span className="sr-only">{t('About two minutes left.')}</span><span aria-hidden="true">{tf('Time left: {time}', { time: clock })}</span></p>}
+    {draft && <p className="mt-4 rounded-lg bg-muted/60 p-3 text-[15px] leading-6">{t('What you typed in the booking form is kept. A chosen file has to be added again.')}</p>}
+    <div className="mt-6 flex flex-wrap items-center gap-2">
+      <button type="button" className={mainButton} onClick={signInAgain} data-testid="button-sign-in-again">{t('Sign in again')}</button>
       {!ended && <button type="button" className={quiet} onClick={() => setLater(true)}>{t('Keep working')}</button>}
     </div>
   </AppDialog>;
