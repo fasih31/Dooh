@@ -1,3 +1,4 @@
+import { JoinLink } from "@/components/join-link";
 import { lh, siteLang, t, tf } from "@/lib/site-lang";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
@@ -267,7 +268,7 @@ export function GuidePage({ guide }: { guide: Guide }) {
             </div>
           </nav>
           <div className="sx-guide-next">
-            <Link className="pg-button sx-btn" href={lh("/create-account")}>{t("Get started")} <ArrowRight size={16} /></Link>
+            <JoinLink className="pg-button sx-btn" to="/create-account">{t("Get started")} <ArrowRight size={16} /></JoinLink>
             <Link className="sx-link" href={lh("/support")}>{t("Still stuck? Ask support")} <ArrowRight size={15} /></Link>
           </div>
         </article>

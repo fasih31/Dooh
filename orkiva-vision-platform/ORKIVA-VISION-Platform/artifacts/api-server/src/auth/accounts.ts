@@ -13,7 +13,7 @@ import { open, seal, secretBoxReady, SecretBoxUnavailable } from "../security/se
 import { erasureDueAt } from "../privacy/erasure-schedule";
 import { newRecoveryCodes, newTotpSecret, normalizeRecoveryCode, otpauthUri, base32Encode, recoveryCodeHash, verifyTotp } from "./totp";
 import {
-  createSession, isSampleIdentity, perspectiveFor, persistSession, rememberIdentity, revokeAllSessionsFor,
+  createSession, demoIdentities, isSampleIdentity, perspectiveFor, persistSession, rememberIdentity, revokeAllSessionsFor,
   type DemoIdentity, type PerspectiveAssignment, type PortalId, type SessionClaims,
 } from "./session";
 
@@ -219,15 +219,25 @@ class MemoryAccounts implements AccountStore {
       .flatMap((a) => a.memberships.filter((m) => roles.includes(m.role)).map((m) => ({ email: a.email, organizationId: m.organizationId })));
   }
   async emailOf(identityId: string) { return this.accounts.get(identityId)?.email ?? null; }
+  /** The demo's sample people sign in without an account row, so the lists of people add them. Empty outside the demo. */
+  private everyone(): Account[] {
+    const real = [...this.accounts.values()];
+    const taken = new Set(real.map((a) => a.email));
+    return [...demoIdentities.filter((person) => !taken.has(person.email)).map((person): Account => ({
+      id: person.sub, email: person.email, name: person.name, passwordHash: null, status: "active", emailVerifiedAt: "2026-12-01T08:00:00.000Z",
+      memberships: (person.perspectives ?? [{ organizationId: person.organizationId, organizationName: person.organizationName, portal: person.portal, role: person.role, profile: "Specialist" as const }])
+        .map(({ organizationId, organizationName, portal, role, profile }) => ({ organizationId, organizationName, portal, role, profile })),
+    })), ...real];
+  }
   async membersOf(organizationId: string) {
     const seen = new Map<string, TeamMember>();
-    for (const a of this.accounts.values()) for (const m of a.memberships)
+    for (const a of this.everyone()) for (const m of a.memberships)
       if (m.organizationId === organizationId && a.status !== "suspended" && !seen.has(a.email))
         seen.set(a.email, { name: a.name, email: a.email, role: a.memberships.some((x) => x.organizationId === organizationId && x.role === "Organization Owner") ? "Owner" : "Member", status: a.status === "active" ? "active" : "invited" });
     return [...seen.values()];
   }
   async peopleOf(organizationId: string) {
-    return [...this.accounts.values()].filter((a) => a.status === "active").flatMap((a): OrganizationPerson[] => {
+    return this.everyone().filter((a) => a.status === "active").flatMap((a): OrganizationPerson[] => {
       const own = a.memberships.filter((m) => m.organizationId === organizationId);
       if (!own.length) return [];
       return [{ id: a.id, name: a.name, email: a.email, roles: [...new Set(own.map((m) => m.role))], manager: own.some((m) => m.role === "Organization Owner" || MANAGER_PROFILES.has(m.profile ?? "")) }];
@@ -235,7 +245,7 @@ class MemoryAccounts implements AccountStore {
   }
   async organizations() {
     const found = new Map<string, OrganizationSummary & { members: Set<string> }>();
-    for (const a of this.accounts.values()) for (const m of a.memberships) {
+    for (const a of this.everyone()) for (const m of a.memberships) {
       const org = found.get(m.organizationId) ?? { id: m.organizationId, name: m.organizationName, kind: "", status: "active", createdAt: null, people: 0, portals: [], members: new Set<string>() };
       if (!org.portals.includes(m.portal)) org.portals.push(m.portal);
       org.kind ||= KIND_OF_PORTAL[m.portal] ?? "";
@@ -247,7 +257,7 @@ class MemoryAccounts implements AccountStore {
   totp = new Map<string, TotpState>();
   async listAccounts(query: AccountListQuery) {
     const q = query.q.toLowerCase();
-    const matched = [...this.accounts.values()].reverse().filter((a) =>
+    const matched = this.everyone().reverse().filter((a) =>
       (!query.status || a.status === query.status)
       && (!q || a.email.includes(q) || a.name.toLowerCase().includes(q) || a.memberships.some((m) => m.organizationName.toLowerCase().includes(q))));
     return {
@@ -1255,7 +1265,8 @@ async function inviteColleague(invitedBy: SessionClaims, email: string, name: st
   if (!isEmailAddress(email)) throw new AccountError(422, "EMAIL_INVALID", "Enter a valid email address.");
   if (name.length < 2) throw new AccountError(422, "NAME_REQUIRED", "Enter the person's full name.");
   const inviter = await store().findById(invitedBy.sub);
-  const own = inviter?.memberships.filter((m) => m.organizationId === invitedBy.organizationId) ?? [];
+  const memberships: Membership[] = inviter?.memberships ?? (isSampleIdentity(invitedBy.sub) ? invitedBy.perspectives : []);
+  const own = memberships.filter((m) => m.organizationId === invitedBy.organizationId);
   if (!own.some((m) => m.role === "Organization Owner"))
     throw new AccountError(403, "ROLE_FORBIDDEN", "Only your company's owner can invite colleagues.");
   const main = own.find((m) => m.portal === "advertiser" || m.portal === "agency" || m.portal === "publisher");

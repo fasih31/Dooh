@@ -95,6 +95,10 @@ async function seed() {
   await send(brand, 'New year collection', 'New year collection. In store now. مجموعة العام الجديد. في المتجر الآن', 'Golden Dune Mall Avenue', 5, 12, 'new-collection.jpg');
   await send(smb, 'Morning coffee', 'Morning coffee. Fresh, near the station. قهوة الصباح. طازجة وقرب المحطة', 'Sample Metro Concourse', 3, 10, 'morning-coffee.jpg');
   await send(smb, 'Harbor Coffee in Riyadh', 'Now open in Riyadh. Come in for a coffee. افتتحنا في الرياض. تفضلوا لتناول القهوة', 'Sand Rose Mall Atrium', 4, 11, 'riyadh-opening.jpg');
+  // A few sample requests, so the team's support inbox shows how help works.
+  await call(owner, 'POST', '/api/market/tickets', { subject: 'Coral Waterfront Screen has not connected yet', message: 'We put the screen up yesterday. How do we connect it, and will it show ads before its permit is checked?', category: 'screens' });
+  await call(brand, 'POST', '/api/market/tickets', { subject: 'Can we move the Winter sale by one week?', message: 'Our stock arrives late. The bill is not paid yet. Is it better to cancel and book again?', category: 'booking' });
+  await call(smb, 'POST', '/api/market/tickets', { subject: 'Company name on our bill', message: 'Where do we add our registered company name so it shows on the next bill?', category: 'payment' });
   console.log('demo seed: screens', Object.keys(ids).length);
   await playSampleScreens(Object.entries(ids).filter(([name]) => name !== 'Silver Tower Lobby' && name !== 'Coral Waterfront Screen').map(([, screen]) => screen));
 }

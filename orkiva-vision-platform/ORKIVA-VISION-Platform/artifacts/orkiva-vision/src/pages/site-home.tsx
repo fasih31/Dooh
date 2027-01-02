@@ -1,3 +1,4 @@
+import { JoinLink } from "@/components/join-link";
 import { lh, siteLang, t } from "@/lib/site-lang";
 import { placeList, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
@@ -152,8 +153,8 @@ function Hero({ sites }: { sites: HomeSite[] }) {
             {IDEAS.map((idea) => <button key={idea} type="button" onClick={() => setText(t(idea))}>{t(idea)}</button>)}
           </div>
           <div className="hm-hero-actions ox-rise" style={{ "--d": "740ms" } as CSSProperties}>
-            <Link className="pg-button sx-btn hm-btn-light" href={lh("/create-account")} data-testid="home-start-advertising">{t("Start advertising")} <ArrowRight size={16} /></Link>
-            <Link className="hm-btn-glass" href={lh("/create-account?as=publisher")} data-testid="home-list-screens">{t("List your screens")}</Link>
+            <JoinLink className="pg-button sx-btn hm-btn-light" to="/create-account" testId="home-start-advertising">{t("Start advertising")} <ArrowRight size={16} /></JoinLink>
+            <JoinLink className="hm-btn-glass" to="/create-account?as=publisher" closed="contact" testId="home-list-screens">{t("List your screens")}</JoinLink>
           </div>
         </div>
         <HeroCards />
@@ -412,7 +413,7 @@ function Sides() {
                 <li><Wallet size={15} /> {t("Pay only after approval")}</li>
                 <li><BarChart3 size={15} /> {t("Results for every screen")}</li>
               </ul>
-              <Link className="pg-button sx-btn" href={lh("/create-account")}>{t("Start advertising")} <ArrowRight size={15} /></Link>
+              <JoinLink className="pg-button sx-btn" to="/create-account">{t("Start advertising")} <ArrowRight size={15} /></JoinLink>
             </div>
           </article>
           <article className="hm-side">
@@ -430,7 +431,7 @@ function Sides() {
                 <li><ShieldCheck size={15} /> {t("Brands pay before ads play")}</li>
                 <li><Wallet size={15} /> {t("Keep 85% at the standard rate")}</li>
               </ul>
-              <Link className="pg-button sx-btn" href={lh("/create-account?as=publisher")}>{t("List your screens")} <ArrowRight size={15} /></Link>
+              <JoinLink className="pg-button sx-btn" to="/create-account?as=publisher" closed="contact">{t("List your screens")} <ArrowRight size={15} /></JoinLink>
             </div>
           </article>
         </div>
@@ -456,7 +457,7 @@ function Government({ sites }: { sites: HomeSite[] }) {
           <ul className="hm-gov-points">
             <li><b>{t("1 tap")}</b><span>{t("to pull an ad or message connected screens")}</span></li>
             <li><b>100%</b><span>{t("of ads approved before they play")}</span></li>
-            <li><b>1</b><span>{t("platform, with its fees shown on the bill")}</span></li>
+            <li><b>1</b><span>{t("platform, with both fees in plain sight")}</span></li>
           </ul>
           <p className="hm-gov-note">{t("Until an authority takes part, ORKIVA's own team reviews ads.")}</p>
           <div className="hm-hero-actions">

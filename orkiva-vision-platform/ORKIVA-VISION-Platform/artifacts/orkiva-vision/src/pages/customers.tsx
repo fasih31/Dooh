@@ -276,7 +276,7 @@ export function CustomersListPage() {
           </select>
         </label>
         <button type="button" className={quiet} onClick={() => set({ dir: filters.dir === 'desc' ? undefined : 'desc' })} data-testid="button-sort-direction">
-          <ArrowDownUp size={14} aria-hidden /> {filters.dir === 'desc' ? t('Highest or newest first') : t('Lowest or oldest first')}
+          <ArrowDownUp size={14} aria-hidden /> {filters.dir === 'desc' ? t('Highest or latest first') : t('Lowest or earliest first')}
         </button>
         {anyFilter && <button type="button" className={`${quiet} max-md:hidden`} onClick={() => navigate(`${base}/list`, { replace: true })}>{t('Clear filters')}</button>}
         <button type="button" className={`${quiet} ms-auto`} disabled={busy} onClick={() => void exportCsv()} data-testid="button-customers-csv">

@@ -892,3 +892,6 @@ html .pg-auth-page .auth-role-door:hover { transform: none; }
 /* English text on an Arabic page (lib/bidi-fix): it reads left to right, and its box stays where the Arabic ones are. */
 html[dir="rtl"] [data-own-direction] { unicode-bidi: plaintext; }
 html[dir="rtl"] [data-own-direction="start"] { text-align: right; }
+
+/* A field the browser asks for stops below the page's top bar, never under it. */
+.orkiva-portal :is(input, select, textarea) { scroll-margin-top: 96px; scroll-margin-bottom: 96px; }

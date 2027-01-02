@@ -764,10 +764,13 @@ export async function listBookings(session: SessionClaims) {
   const space = spaceOf(session);
   const all = await withLineArabic(await recordStore().list<Booking>("booking", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 }));
   if (space === "brands") return all.map((row) => ({ ...row, data: { ...row.data, lines: row.data.lines.map(brandLine) } }));
-  if (space === "team") return all;
+  // Approved isn't paid: the owner and the team see which bookings still wait for the brand's money.
+  const unpaid = new Set((await recordStore().list<Invoice>("invoice", { statuses: ["due"], limit: 500 })).map((row) => row.data.bookingId));
+  const rows = all.map((row) => (row.status === "confirmed" && unpaid.has(row.id) ? { ...row, unpaid: true } : row));
+  if (space === "team") return rows;
   if (space === "owners") {
     // Owners see bookings on their own screens, and only their own lines, once the brand's sign-off is done.
-    return all
+    return rows
       .filter((row) => !row.data.inSignoff)
       .map((row) => ({ ...row, data: { ...row.data, lines: row.data.lines.filter((line) => line.ownerOrganizationId === session.organizationId) } }))
       .filter((row) => row.data.lines.length > 0);
@@ -1206,7 +1209,8 @@ export async function adminOverview(session: SessionClaims) {
     totals: {
       screens: screens.length,
       online: screens.filter((s) => s.lastSeenAt && at.getTime() - Date.parse(s.lastSeenAt) < ONLINE_WINDOW_MS).length,
-      listed: listings.filter((row) => !row.data.paused).length,
+      listed: screens.filter((s) => permitStatus(s, at) === "valid" && listings.some((row) => row.id === s.id && !row.data.paused)).length,
+      waitingPermit: screens.filter((s) => permitStatus(s, at) !== "valid" && listings.some((row) => row.id === s.id && !row.data.paused)).length,
       paused: listings.filter((row) => row.data.paused).length,
       unlisted: screens.filter((s) => !listings.some((row) => row.id === s.id)).length,
       bookingsHeld: bookings.filter((row) => row.status === "held").length,

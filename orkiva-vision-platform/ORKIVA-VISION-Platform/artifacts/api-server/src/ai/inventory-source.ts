@@ -12,10 +12,12 @@ export type InventorySource = { screens: InventoryScreen[]; source: "marketplace
  * screen's own currency, so a caller that compares prices keeps to one country.
  */
 export async function loadInventory(): Promise<InventorySource> {
-  if (!databaseConfigured()) return { screens: referenceInventory() as InventoryScreen[], source: "reference" };
   // Loaded here, not at the top: submissions.ts uses the AI checks itself.
   const { bookableScreens } = await import("../marketplace/submissions");
-  return { screens: (await bookableScreens()).map(asInventory), source: "marketplace" };
+  const listed = await bookableScreens();
+  // The demo lists its own screens too, so its answers name screens a visitor can book. Samples only stand in for an empty one.
+  if (!listed.length && !databaseConfigured()) return { screens: referenceInventory() as InventoryScreen[], source: "reference" };
+  return { screens: listed.map(asInventory), source: "marketplace" };
 }
 
 type Bookable = Awaited<ReturnType<typeof import("../marketplace/submissions").bookableScreens>>[number];

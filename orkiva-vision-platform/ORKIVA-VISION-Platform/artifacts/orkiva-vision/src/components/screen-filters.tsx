@@ -127,12 +127,13 @@ function Panel({ open, onClose, anchor, title, children, footer, narrow, width =
     setHost((anchor.current?.closest(".pg-site") as HTMLElement | null) ?? document.body);
     if (narrow) { setPlace(null); return; }
     const position = () => {
+      const pageWidth = document.documentElement.clientWidth; // without the scrollbar
       const box = anchor.current?.getBoundingClientRect();
       if (!box) return;
-      const w = Math.min(width, window.innerWidth - 24);
+      const w = Math.min(width, pageWidth - 24);
       const rtl = document.documentElement.dir === "rtl";
       let left = rtl ? box.right - w : box.left;
-      left = Math.max(12, Math.min(left, window.innerWidth - w - 12));
+      left = Math.max(12, Math.min(left, pageWidth - w - 12));
       // Under the filter when there is room; otherwise moved up so the whole panel shows.
       const room = Math.min(tall, window.innerHeight - 24);
       const top = window.innerHeight - (box.bottom + 8) - 16 >= room ? box.bottom + 8 : Math.max(12, window.innerHeight - room - 12);

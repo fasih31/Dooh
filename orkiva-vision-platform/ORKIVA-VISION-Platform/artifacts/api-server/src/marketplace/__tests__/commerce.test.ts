@@ -586,6 +586,16 @@ test("the AI planner reads a brief and picks screens across the country where th
   const read = readBriefWithRules("I have a new game for teens between 12-17 in Saudi Arabia, budget 20,000 SAR for 2 weeks", null);
   assert.deepEqual([read.country, read.ageMin, read.ageMax, read.budget, read.days], ["SA", 12, 17, 20_000, 14]);
   assert.equal(read.product, "A new game", "a short product name, not the whole brief");
+  // A small budget is still a budget, and a number that isn't money is not.
+  assert.equal(readBriefWithRules("Bakery opening in Dubai, AED 300", null).budget, 300);
+  assert.equal(readBriefWithRules("Bakery opening in Dubai for 500 dirhams", null).budget, 500);
+  assert.equal(readBriefWithRules("Bakery opening in Dubai, AED 5k for 1 week", null).budget, 5000);
+  assert.equal(readBriefWithRules("Bakery opening near 3 malls in Dubai", null).budget, null);
+  // A request for a plan isn't the product: no name is better than "Plan a".
+  assert.equal(readBriefWithRules("Plan a 10,000 AED campaign in Dubai malls for families", null).product, "");
+  assert.equal(readBriefWithRules("I need 5 screens in Riyadh for two weeks", null).product, "");
+  assert.equal(readBriefWithRules("Plan a campaign for my new bakery in Sharjah, AED 5,000", null).product, "New bakery");
+  assert.equal(readBriefWithRules("Winter sale in Dubai malls", null).product, "Winter sale");
   const comma = readBriefWithRules("I have a new mobile game for teens aged 12 to 17 in Saudi Arabia. Budget 2000,00 SAR for 2 weeks, starting next Sunday.", null);
   assert.deepEqual([comma.country, comma.budget, comma.days], ["SA", 2000, 14], "a comma for decimals and the country named in the brief");
   assert.deepEqual(read.places.slice(0, 4).sort(), ["cinema", "kids", "mall", "school"], "teens with a game: malls, school routes, kids and gaming spots");

@@ -1,7 +1,7 @@
 import { carrySiteLanguageIntoApp, lh, t, tf } from "@/lib/site-lang";
 import { useAppArabic } from "@/lib/use-app-arabic";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Eye, EyeOff, KeyRound, Layers3, LockKeyhole, Mail, MonitorUp, Target } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Eye, EyeOff, KeyRound, Layers3, LockKeyhole, Mail, MonitorUp, Target, Loader2 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   acceptInvite, confirmSignUp, forgotPassword, landingFor, resendConfirmation, resetPassword, signUp, takeTokenFromUrl,
@@ -9,6 +9,7 @@ import {
 } from "@/lib/account-client";
 import { apiUrl } from "@/lib/api-url";
 import { demoAvailable } from "@/lib/demo-link";
+import { useSignupOpen } from "@/lib/signup-open";
 import { useWorkspace } from "@/lib/workspace-context";
 import { primeHumanCheck } from "@/lib/human-check";
 import { track } from "@/lib/analytics";
@@ -17,19 +18,6 @@ import "@/site-fit.css";
 /** Says that the form is protected by ORKIVA's own human check, which runs by itself. */
 function HumanCheckNote() {
   return <p className="mt-3 flex items-center justify-center gap-1.5 text-[14px] leading-[1.45] text-muted-foreground"><ShieldCheck size={13} aria-hidden /> {t("Protected by ORKIVA's own security check. No outside service.")}</p>;
-}
-
-/** True once the server says that it can't send email here, so a page doesn't promise a link that never comes. */
-function useEmailOff(): boolean {
-  const [emailOff, setEmailOff] = useState(false);
-  useEffect(() => {
-    let on = true;
-    fetch(apiUrl("/api/auth/options")).then((r) => (r.ok ? r.json() : null))
-      .then((options: { email?: { configured?: boolean } } | null) => { if (on) setEmailOff(options?.email?.configured === false); })
-      .catch(() => undefined);
-    return () => { on = false; };
-  }, []);
-  return emailOff;
 }
 
 const problemOf = (error: unknown) => (error instanceof Error ? error.message : "That could not be completed.");
@@ -88,7 +76,8 @@ export function PasswordSignup() {
   const set = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
   // A new account opens from a link we email. Without email switched on here that link never arrives,
   // so the page says so instead of taking someone's details and leaving them waiting.
-  const emailOff = useEmailOff();
+  const signup = useSignupOpen();
+  const emailOff = signup.open === false;
   // The human check runs in the background while the form is filled in.
   useEffect(() => { primeHumanCheck("signup"); }, []);
 
@@ -123,6 +112,8 @@ export function PasswordSignup() {
     </section>
   );
 
+  // The form is drawn only once it can be used, so it never shows for a moment and then goes away.
+  if (!signup.known) return <div role="status" aria-label={t("Loading")} className="flex min-h-[320px] items-center justify-center"><Loader2 className="animate-spin text-muted-foreground" size={22} /></div>;
   if (emailOff) return (
     <section className="mx-auto w-full max-w-[520px]" data-testid="signup-closed">
       <h1 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">{t("New accounts open soon")}</h1>
@@ -230,7 +221,8 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
   const [sent, setSent] = useState("");
   const [agreed, setAgreed] = useState(false);
   const copy = COPY[kind];
-  const emailOff = useEmailOff();
+  const signup = useSignupOpen();
+  const emailOff = signup.open === false;
   const Icon = copy.icon;
 
   useEffect(() => { document.documentElement.classList.remove("dark"); }, []);

@@ -1,3 +1,4 @@
+import { JoinLink } from "@/components/join-link";
 import { lh, t, tf } from "@/lib/site-lang";
 import { placeList, placeName, rememberPlacesIn, wherePlace } from "@/lib/place-names";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -295,7 +296,7 @@ export function PublicMarketplace() {
           </p>
           <div className="hm-hero-actions ox-rise" style={{ "--d": "560ms" } as CSSProperties}>
             <a className="pg-button sx-btn hm-btn-light" href="#inventory">{t("See the screens")}</a>
-            <Link className="hm-btn-glass" href={lh("/create-account")}>{t("Create a free account")}</Link>
+            <JoinLink className="hm-btn-glass" to="/create-account">{t("Create a free account")}</JoinLink>
           </div>
         </div>
       </section>

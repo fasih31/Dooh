@@ -85,7 +85,8 @@ function storeSessionToken(token: string | null) {
 setAuthTokenGetter(getStoredSessionToken);
 
 type WorkspaceContextValue = {
-  status: 'loading' | 'anonymous' | 'authenticated';
+  /** 'unreachable': there is a saved session, but the server never answered. The person stays signed in and can try again. */
+  status: 'loading' | 'anonymous' | 'authenticated' | 'unreachable';
   session: SessionIdentity | null;
   role: WorkspaceRole;
   portal: PortalId | null;
@@ -154,11 +155,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         const status = (error as { status?: number }).status;
         const refused = status === 401 || status === 403;
-        if (!refused && attempt < 3) {
+        // No answer at all was already tried for over a minute (lib/wake-retry), so only a busy server is asked again here.
+        if (!refused && status !== undefined && attempt < 3) {
           await new Promise((resolve) => window.setTimeout(resolve, 1500 * (attempt + 1)));
           continue;
         }
-        if (refused) storeSessionToken(null);
+        if (!refused) { setStatus('unreachable'); return; }
+        storeSessionToken(null);
         queryClient.clear();
         setSession(null);
         setStatus('anonymous');
@@ -175,7 +178,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email, password, ...(humanCheck ? { humanCheck } : {}) }),
     });
-    let response = await attempt();
+    // A sleeping server is woken by a harmless request first, which is safe to repeat; a sign-in is sent only once.
+    await fetch(apiUrl('/api/healthz'), { cache: 'no-store' }).catch(() => undefined);
+    let response: Response;
+    try { response = await attempt(); } catch { throw new Error("We couldn't reach ORKIVA. Check your connection and try again."); }
     // After a few wrong passwords the API also asks for the human check.
     if (response.status === 428) response = await attempt(await takeHumanCheck('login'));
     const data = await readJson(response);

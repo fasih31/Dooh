@@ -23,19 +23,29 @@ const PRODUCTS: Record<string, string> = {
 /** One-word products that are everyday nouns, written small inside a sentence. Brand names keep their capital. */
 const NOUNS = new Set(Object.keys(PRODUCTS).flatMap((words) => words.split(" ")));
 
+const EVERYDAY = new Set("new fresh free big best summer winter spring autumn ramadan eid weekend family kids school back home hot cold iced handmade natural organic local luxury used online affordable quality premium special grand early late daily weekly".split(" "));
+
 /** The product in a few words: what comes before a comma or a place, without "our" or "the". */
 function shortName(product: string): string {
   const name = product.replace(/\s+/g, " ").trim().split(/\s*[,،;:|()]\s*|\s+[-–]\s+|\.\s/)[0]!.replace(/^(?:our|the|my|a|an|new:)\s+/i, "").replace(/[.!؟?]+$/, "");
   const words = name.split(" ");
-  return words.length > 5 ? words.slice(0, 5).join(" ") : name;
+  if (words.length <= 7) return name;
+  // Too long for a screen: stop before the place or detail ("… at the mall"), never in the middle of it.
+  const stop = words.findIndex((word, i) => i >= 2 && SMALL_WORDS.test(word));
+  let cut = words.slice(0, stop > 0 && stop <= 7 ? stop : 7);
+  while (cut.length > 1 && SMALL_WORDS.test(cut.at(-1)!)) cut = cut.slice(0, -1);
+  return cut.join(" ");
 }
+/** Words a line can't end on. */
+const SMALL_WORDS = /^(?:at|in|on|of|for|from|to|with|by|near|and|or|the|a|an|our|your|this|that|في|على|من|إلى|مع|و|عند|قرب|لدى)$/i;
 
 /** "Winter coats" reads "winter coats" inside a sentence; "Harbor Coffee" and "Northstar" keep their capitals. */
 function inSentence(name: string): string {
   const words = name.split(" ");
   const first = words[0]!;
   if (!/^[A-Z][a-z]+$/.test(first)) return name;
-  const everyday = words.length === 1 ? NOUNS.has(first.toLowerCase()) : words.slice(1).every((word) => word === word.toLowerCase());
+  // Only a word known to be an everyday one is written small: anything else may be a brand, and keeps its capital.
+  const everyday = (NOUNS.has(first.toLowerCase()) || EVERYDAY.has(first.toLowerCase())) && words.slice(1).every((word) => word === word.toLowerCase());
   return everyday ? first.toLowerCase() + name.slice(first.length) : name;
 }
 const startSentence = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
@@ -101,6 +111,8 @@ export function templateLines(product: string, offer: string, languages: Array<"
       sets.push(english(name, said));
     } else {
       const known = typedArabic ? name : PRODUCTS[name.toLowerCase()];
+      // A brand name can stand in an Arabic line as it is. An English description can't.
+      if (!known && name.split(" ").some((word) => /^[a-z]/.test(word))) { notes.push("Write the product's name in Arabic to get Arabic lines."); continue; }
       const said = offer ? offerInArabic(offer) : null;
       if (offer && !said) notes.push("Write the offer in Arabic to have it in the Arabic lines.");
       sets.push(arabic(known ?? name, said, known ? "A short Arabic template line. Ask an Arabic speaker to read it before you use it." : "The product's name is kept as you wrote it. Write it in Arabic if it has an Arabic name."));

@@ -19,6 +19,20 @@ added to the code. The [user manuals](docs/manuals/README.md) explain how to use
 - **Pause motion** no longer sits under the Ask button on laptop screens.
 - English names and amounts on the Arabic pages line up with the Arabic around them, and table columns no longer touch. A date beside an English company name reads in the right order.
 
+**Phones, tablets and laptops**
+- Tablets use the phone layout, so menus no longer squeeze the pages. Labels, buttons and filters no longer overlap, and tables turn into cards until there is room for every column.
+- The ad you are making stays in view above the words on a phone. Small boxes, calendar days and menu buttons are easier to tap.
+- A page that can't load says so and offers **Try again**, instead of loading forever. When the service is waking up, a note says so.
+- Each page has its own name in the browser tab.
+- Times of bookings are always Dubai time, and say so.
+
+**Features that now do what they say**
+- The Team page lists the people in the account, in the demo too, and a colleague can be invited.
+- Your ads shows a refund that was asked for. A screen owner sees **Approved, waiting for payment** until the brand has paid.
+- Pausing a screen, changing a check rule and asking for a refund each confirm what happened.
+- The ad maker writes whole phrases and keeps brand names as typed. The plan maker no longer guesses a product name, and says why part of a budget is left.
+- Pages that invite people to join say when sign-up is closed.
+
 **Ask ORKIVA**
 - The question box now answers, in English and Arabic, from your own account: which of your ads are playing and what each one waits for, why an ad was refused, what you owe, what you earned, which screens are offline, what a week in an area costs with fees and VAT, and what waits for a reviewer.
 - When it has no figures for a question it uses the help articles and guides, and it says so when it doesn't know. Every answer comes with a button to the right page.

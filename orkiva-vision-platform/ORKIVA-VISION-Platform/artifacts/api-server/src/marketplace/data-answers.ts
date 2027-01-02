@@ -1,6 +1,6 @@
 import type { SessionClaims } from "../auth/session";
 import { plainText } from "../ai/plain-text";
-import { uaeToday } from "../governance/service";
+import { permitStatus, uaeToday } from "../governance/service";
 import { governanceStore } from "../governance/store";
 import { cityOfScreen, placesIn } from "./city-match";
 import { COUNTRIES, countryOr, type Country } from "./countries";
@@ -122,7 +122,7 @@ async function bills({ session, lang, say }: Asked): Promise<DataAnswer> {
 async function cancelOrRefund({ session, say }: Asked): Promise<DataAnswer> {
   const invoices = await listInvoices(session);
   const due = invoices.filter((row) => row.status === "due").length, paid = invoices.filter((row) => row.status === "paid").length;
-  const mine = say(due || paid ? `You have ${due} unpaid and ${paid} paid ${due + paid === 1 ? "booking" : "bookings"}.` : "You have no bookings with a bill right now.", due || paid ? `لديك حجوزات غير مدفوعة: ${due}، ومدفوعة: ${paid}.` : "لا توجد لديك حجوزات بفاتورة حالياً.");
+  const mine = say(due || paid ? `Your bookings with a bill: ${due} not paid yet, ${paid} paid.` : "You have no bookings with a bill right now.", due || paid ? `لديك حجوزات غير مدفوعة: ${due}، ومدفوعة: ${paid}.` : "لا توجد لديك حجوزات بفاتورة حالياً.");
   return plain(`${mine}${list([
     say("Not paid yet: open the ad in Your ads and press Cancel this ad. It costs nothing.", "لم تُدفع بعد: افتح الإعلان في إعلاناتك واضغط «ألغِ هذا الإعلان». لا يكلفك ذلك شيئاً."),
     say("Paid and not started: ask for a refund in Bills and get everything back.", "مدفوعة ولم تبدأ: اطلب الاسترداد من الفواتير وتستعيد المبلغ كاملاً."),
@@ -453,6 +453,36 @@ async function reviewToday({ session, say }: Asked): Promise<DataAnswer> {
   ])}`, "queue");
 }
 
+/** Which permits are in order, waiting, ending soon or expired: an owner's own screens, or every screen for reviewers and the team. */
+async function permits({ session, space, lang, say }: Asked): Promise<DataAnswer> {
+  const now = new Date();
+  const mine = (await governanceStore().listScreens()).filter((screen) => space !== "owners" || screen.ownerOrganizationId === session.organizationId);
+  // A reviewer sees the same totals as the Reports page, which follows the countries of their office.
+  if (space === "government") {
+    const { totals } = await governmentReport(session, { days: 30 });
+    return plain(`${say("Screen permits now:", "تصاريح الشاشات الآن:")}${list([
+      `${say("Expired", "منتهية")}: ${totals.permitsExpired}`, `${say("Ending in the next 30 days", "تنتهي خلال 30 يوماً")}: ${totals.permitsExpiringSoon}`, `${say("Missing or not checked yet", "ناقصة أو لم يُتحقق منها بعد")}: ${totals.permitsMissing}`,
+    ])}`, "reports");
+  }
+  if (!mine.length) return plain(say("There are no screens yet, so there are no permits to show.", "لا توجد شاشات بعد، لذلك لا توجد تصاريح لعرضها."), space === "owners" ? "add-screen" : undefined);
+  const soon = new Date(now.getTime() + 30 * 86_400_000).toISOString().slice(0, 10);
+  const state = mine.map((screen) => ({ screen, status: permitStatus(screen, now) as string, soon: Boolean(screen.permitExpiresOn && screen.permitExpiresOn <= soon) }));
+  const good = state.filter((row) => row.status === "valid");
+  const rows = [
+    ...state.filter((row) => row.status !== "valid").map((row) => `${nameOf(row.screen, lang)}: ${row.status === "expired" ? say("the permit has expired", "انتهى التصريح") : row.status === "unchecked" ? say("waiting for the reviewer to check it", "بانتظار تحقق الجهة المراجِعة") : row.screen.permitRef ? say("the permit needs fixing", "التصريح يحتاج إلى تصحيح") : say("no permit added yet", "لم يُضف تصريح بعد")}`),
+    ...good.filter((row) => row.soon).map((row) => `${nameOf(row.screen, lang)}: ${say("in order, ends on", "ساري، وينتهي في")} ${day(row.screen.permitExpiresOn!, lang)}`),
+  ];
+  return plain(`${say(`${good.length} of ${mine.length} screens have a permit in order.`, `الشاشات ذات التصريح الساري: ${good.length} من ${mine.length}.`)}${list(rows.slice(0, 5))}${more(rows.length, Math.min(5, rows.length), say)}`, space === "owners" ? "listings" : "reports");
+}
+
+/** Who still has to pay, soonest first. */
+async function unpaidBills({ session, lang, say }: Asked): Promise<DataAnswer> {
+  const due = (await listInvoices(session)).filter((row) => row.status === "due").sort((a, b) => a.data.dueOn.localeCompare(b.data.dueOn));
+  if (!due.length) return plain(say("Every bill is paid.", "كل الفواتير مدفوعة."), "money");
+  const rows = due.slice(0, 5).map((row) => `${row.data.brandName}, ${row.data.title}: ${money(row.data.totalAed, row.data.currency ?? "AED", lang)}${say(", due ", "، تستحق ")}${day(row.data.dueOn, lang)}${row.overdue ? say(" (overdue)", " (متأخرة)") : ""}`);
+  return plain(`${say(`${due.length} ${due.length === 1 ? "bill is" : "bills are"} not paid yet.`, `الفواتير غير المدفوعة: ${due.length}.`)}${list(rows)}${more(due.length, rows.length, say)}`, "money");
+}
+
 async function platformMoney({ session, lang, say }: Asked): Promise<DataAnswer> {
   const { totals, otherCurrencies } = await adminOverview(session);
   const rows = [["AED", { paid: totals.paidAed, due: totals.dueAed, net: totals.orkivaNetAed }] as const, ...Object.entries(otherCurrencies)].filter(([, row]) => row.paid || row.due).map(([currency, row]) => say(`${money(row.paid, currency, "en")} paid by brands, ${money(row.due, currency, "en")} still to pay, ${money(row.net, currency, "en")} kept by ORKIVA`, `المدفوع من العلامات ${money(row.paid, currency, "ar")}، والمتبقي ${money(row.due, currency, "ar")}، وما تحتفظ به ORKIVA ${money(row.net, currency, "ar")}`));
@@ -471,12 +501,13 @@ const SCREEN = /\b(screens?|sites?|billboards?|displays?|locations?|places?|wher
 const HOW_TO = /^(how (do|can|should) (i|we)|how to|can i|where (do|can) (i|we)|كيف|هل يمكن)/;
 
 const TOPICS: Topic[] = [
+  { spaces: ["owners", "government", "team"], when: (q) => /\bpermits?\b|تصريح|تصاريح/.test(q) && !HOW_TO.test(q) && !/waiting|pending|to check|بانتظار/.test(q) && !/what happens|^why|renew|تجديد|لماذا/.test(q), answer: permits },
   { spaces: ["brands"], when: (q) => /refus|reject|declin|not approved|changes? (asked|requested)|رفض|مرفوض/.test(q) && !/payment|card|refund|دفع/.test(q), answer: whyRefused },
-  { spaces: ["brands"], when: (q) => /\bcancel|refund|money back|الغاء|الغي|استرداد|استرجاع/.test(q), answer: cancelOrRefund },
+  { spaces: ["brands"], when: (q) => /\bcancel|refund|money back|الغاء|الغي|استرد|استرجاع|ارجاع/.test(q), answer: cancelOrRefund },
   { spaces: ["brands"], when: (q) => (/\b(bills?|invoices?|owe|unpaid)\b|فاتور|فواتير/.test(q) && !/\bvat\b|tax|ضريب/.test(q)) || (/^(how|where) (do|can|to) ?(i|we)? ?pay\b|كيف ادفع/.test(q)), answer: bills },
   { spaces: ["brands"], when: (q) => /best (time|hours?|days?)|when should i|what time|peak (time|hours?)|busiest (time|hours?)|افضل (وقت|ساعه|ساعات|اوقات)|متي (اعلن|انشر)/.test(q), answer: bestTime },
-  { spaces: ["brands"], when: (q) => (MY_ADS.test(q) || /\b(which|what|any) ads\b/.test(q)) && /\b(play(ing)?|live|running|on screens?|on air|status|now|start|showing|where)\b|يعرض|تعرض|يعمل|تعمل|الان|حاله/.test(q) && !/how (are|is|did|well)|perform|result/.test(q), answer: adStatus },
-  { spaces: ["brands"], when: (q) => /\b(results?|perform\w*|plays?|how (are|did|is) my|how many (people|views|times))\b|نتائج|نتايج|اداء|كم مره|مشاهدات/.test(q) && !/how (do|does) .* work/.test(q), answer: results },
+  { spaces: ["brands"], when: (q) => (MY_ADS.test(q) || /\b(which|what|any) ads\b/.test(q)) && /\b(play(ing)?|live|running|on screens?|on air|status|now|start|showing|where)\b|يعرض|تعرض|يعمل|تعمل|يبدا|تبدا|الان|حاله/.test(q) && !/how (are|is|did|well)|perform|result|change|edit/.test(q), answer: adStatus },
+  { spaces: ["brands"], when: (q) => /\b(results?|perform\w*|plays?|how (are|did|is) my|what (did|has|have) my (\w+ )?(ads?|campaigns?)|how many (people|views|times))\b|نتائج|نتايج|اداء|كم مره|مشاهدات/.test(q) && !/how (do|does) .* work/.test(q), answer: results },
   { spaces: ["owners"], when: (q) => /\b(earn(ed|ings?)?|payouts?|revenue|income|made|make this|owed)\b|ارباح|ربح|كسبت|دفعات|دخل/.test(q) && !HOW_TO.test(q) && !/^when\b|^متي/.test(q), answer: earnings },
   { spaces: ["owners", "team", "government"], when: (q) => /offline|disconnect|not (working|playing|connected)|broken|\bdown\b|black screen|problems?\b.*screen|screen.*\bproblem|need (fixing|attention|a look)|health|غير (ال)?متصل|منقطع|متوقف|عطل|معطل|لا تعمل/.test(q) && (SCREEN.test(q) || /health|player|مشغل/.test(q)), answer: faults },
   { spaces: ["owners"], when: (q) => /(what|how much|which).*(price|charge|rate)|(price|charge|rate).*(should|for|my)|suggest\w* price|كم (اطلب|سعر|اضع)|السعر المناسب|سعر/.test(q) && !/cheap|lowest/.test(q), answer: ownPrice },
@@ -484,8 +515,9 @@ const TOPICS: Topic[] = [
   { spaces: ["government", "team"], when: (q) => /government('s)? (share|revenue|money)|share (for|to) the government|regulator('s)? share|how much .*(government|we get|regulator)|حصه الحكوم|ايرادات الحكوم/.test(q), answer: governmentShare },
   { spaces: ["government"], when: (q) => /\brevenue\b|ايرادات/.test(q), answer: governmentShare },
   { spaces: ["government", "team"], when: (q) => AD.test(q) && /refus|reject|declin|approved|رفض|مرفوض|الموافق عليها/.test(q), answer: decided },
-  { spaces: ["government", "team"], when: (q) => AD.test(q) && /waiting|to (review|approve|check|verify|decide)|pending|queue|بانتظار|تنتظر|معلق|للمراجعه|للموافقه/.test(q), answer: waiting },
+  { spaces: ["government", "team"], when: (q) => AD.test(q) && /waiting|to (review|approve|check|verify|decide)|pending|queue|بانتظار|ينتظر|تنتظر|معلق|للمراجعه|للموافقه/.test(q), answer: waiting },
   { spaces: ["government", "team"], when: (q) => /(what|anything).*(waiting|to do|need|today)|my (tasks|work)|ماذا ينتظرني|مهامي/.test(q) || (/permits?|تصريح|تصاريح/.test(q) && /waiting|pending|check|how many|بانتظار|كم/.test(q)), answer: reviewToday },
+  { spaces: ["team"], when: (q) => /\bunpaid\b|(not|n't|hasn.?t|haven.?t) paid|\bowes?\b|overdue|waiting to be paid|لم يدفع|غير مدفوع|متاخر/.test(q), answer: unpaidBills },
   { spaces: ["team"], when: (q) => /\b(tickets?|support (requests?|messages?))\b|تذكره|تذاكر|طلبات الدعم/.test(q), answer: tickets },
   { spaces: ["team"], when: (q) => /revenue|\bfees?\b|payouts?|income|how much (money|did (we|orkiva))|ايرادات|رسوم|دفعات|دخل/.test(q) && !HOW_TO.test(q), answer: platformMoney },
   { spaces: ["owners", "team", "government"], when: (q) => SCREEN.test(q) && /\b(active|online|connected|live|working)\b|نشط|متصل|تعمل/.test(q), answer: activeScreens },

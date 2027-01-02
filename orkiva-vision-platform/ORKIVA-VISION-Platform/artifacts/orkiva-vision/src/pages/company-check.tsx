@@ -174,6 +174,9 @@ export function CompanyChecksPanel() {
   const [confirmRefuse, setConfirmRefuse] = useState('');
   const [preview, setPreview] = useState<{ id: string; url: string; mime: string } | null>(null);
   const [done, setDone] = useState('');
+  // Who needs a check is a rule for every company, so a tap asks first and then says that it was saved.
+  const [askRule, setAskRule] = useState<{ key: 'brandsBeforeAd' | 'ownersBeforePayout'; on: boolean } | null>(null);
+  const [ruleSaved, setRuleSaved] = useState(false);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
   if (!loaded.data) return loaded.error ? <Problem text={loaded.error} onRetry={loaded.refresh} /> : <Loading />;
   const { checks, settings, off } = loaded.data;
@@ -212,8 +215,18 @@ export function CompanyChecksPanel() {
     <p className="mt-1 text-[14px] text-muted-foreground">{t('Trade licences and commercial registrations. Open the document, compare it with what they typed, then decide. The company gets an email.')}</p>
     <div className="mt-3 text-[13px] font-medium text-foreground/75">{t('Who needs a company check')}</div>
     {canChangeSettings ? <div className="mt-1 flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.brandsBeforeAd} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ brandsBeforeAd: e.target.checked }))} data-testid="toggle-brands-check" /> {t('Brands need it before their first ad')}</label>
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.ownersBeforePayout} disabled={busy === 'settings'} onChange={(e) => void act('settings', () => saveCompanyCheckSettings({ ownersBeforePayout: e.target.checked }))} data-testid="toggle-owners-check" /> {t('Owners need it before their first payout')}</label>
+      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.brandsBeforeAd} disabled={busy === 'settings'} onChange={(e) => setAskRule({ key: 'brandsBeforeAd', on: e.target.checked })} data-testid="toggle-brands-check" /> {t('Brands need it before their first ad')}</label>
+      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 sm:min-h-0"><input type="checkbox" className="h-4 w-4 shrink-0" checked={settings.ownersBeforePayout} disabled={busy === 'settings'} onChange={(e) => setAskRule({ key: 'ownersBeforePayout', on: e.target.checked })} data-testid="toggle-owners-check" /> {t('Owners need it before their first payout')}</label>
+      {askRule && <div className="w-full rounded-lg border border-border bg-muted/40 p-3" role="alertdialog" aria-label={t('Change this rule?')} data-testid="check-rule-confirm">
+        <p>{askRule.key === 'brandsBeforeAd'
+          ? (askRule.on ? t('Ask every brand for a company check before its first ad?') : t('Let brands send ads with no company check?'))
+          : (askRule.on ? t('Ask every owner for a company check before the first payout?') : t('Let owners be paid with no company check?'))} {t('It applies to every company at once.')}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={primary} disabled={busy === 'settings'} data-testid="button-check-rule-confirm" onClick={() => { const { key, on } = askRule; setAskRule(null); void act('settings', () => saveCompanyCheckSettings({ [key]: on })).then(() => setRuleSaved(true)); }}>{t('Yes, change it')}</button>
+          <button type="button" className={quiet} onClick={() => setAskRule(null)}>{t('Keep it as it is')}</button>
+        </div>
+      </div>}
+      {ruleSaved && !askRule && !problem && <p role="status" className="w-full text-emerald-700 dark:text-emerald-400">{t('Saved.')}</p>}
     </div> : <div data-testid="check-settings-read-only">
       <ul className="mt-1 space-y-1.5 text-[14px]">
         {([['brandsBeforeAd', 'Brands need it before their first ad'], ['ownersBeforePayout', 'Owners need it before their first payout']] as const).map(([key, text]) => <li key={key} className="flex items-start gap-2">

@@ -1,3 +1,4 @@
+import { JoinLink } from "@/components/join-link";
 import { dirOf, lh, pathIn, siteLang, t, tf } from "@/lib/site-lang";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MotionToggle, useScrollReveal } from "@/components/motion";
@@ -326,9 +327,9 @@ function SiteHeader({
             <Link className="pg-nav-signin" href={lh("/sign-in")}>
               {t("Sign in")}
             </Link>
-            <Link className="pg-button pg-nav-cta" href={lh("/create-account")}>
+            <JoinLink className="pg-button pg-nav-cta" to="/create-account" closed="hide">
               {t("Get started")} <ArrowRight size={14} />
-            </Link>
+            </JoinLink>
           </>
         )}
         {page !== "support" && (
@@ -388,9 +389,9 @@ function SiteHeader({
                 <Link className="pg-button-ghost" href={lh("/sign-in")}>
                   {t("Sign in")}
                 </Link>
-                <Link className="pg-button" href={lh("/create-account")}>
+                <JoinLink className="pg-button" to="/create-account">
                   {t("Get started")}
-                </Link>
+                </JoinLink>
               </>
             )}
           </div>

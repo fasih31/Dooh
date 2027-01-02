@@ -139,7 +139,7 @@ function CustomerTicket({ ticket, onChange }: { ticket: Stored<Ticket>; onChange
     {status === 'closed'
       ? <div className="mt-2"><button className={quiet} disabled={busy} onClick={() => void run(() => updateTicket(ticket.id, { status: 'open' }))}>{t('Reopen')}</button></div>
       : <div className="mt-2 flex flex-wrap gap-2">
-        <input aria-label={t('Write a reply')} className={`${field} flex-1`} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Write a reply')} maxLength={2000} />
+        <input aria-label={t('Write a reply')} className={`${field} basis-full sm:flex-1 sm:basis-0`} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('Write a reply')} maxLength={2000} />
         <button className={primary} disabled={busy || !text.trim()} onClick={() => void run(() => replyTicket(ticket.id, text))}>{t('Reply')}</button>
         {status === 'resolved' && <button className={quiet} disabled={busy} onClick={() => void run(() => updateTicket(ticket.id, { status: 'open' }))}>{t('Reopen')}</button>}
         <button className={quiet} disabled={busy} onClick={() => void run(() => updateTicket(ticket.id, { status: 'closed' }))}>{t(finished ? 'Close' : 'Close, I have what I need')}</button>
@@ -303,7 +303,7 @@ function TeamTicket({ ticket, agents, onChange }: { ticket: Stored<Ticket>; agen
     </details>}
     <Problem text={error} />
     <div className="mt-2 flex flex-wrap gap-2">
-      <input aria-label={guest ? t('Write a note for the team') : t('Write a reply')} className={`${field} flex-1`} value={text} onChange={(e) => setText(e.target.value)} placeholder={guest ? t('Write a note for the team') : t('Write a reply')} maxLength={2000} />
+      <input aria-label={guest ? t('Write a note for the team') : t('Write a reply')} className={`${field} basis-full sm:flex-1 sm:basis-0`} value={text} onChange={(e) => setText(e.target.value)} placeholder={guest ? t('Write a note for the team') : t('Write a reply')} maxLength={2000} />
       <button className={primary} disabled={busy || !text.trim()} onClick={() => void run(() => replyTicket(ticket.id, text), true)}>{guest ? t('Add note') : t('Reply')}</button>
       {status !== 'resolved' && status !== 'closed' && <button className={quiet} disabled={busy} onClick={() => void run(() => updateTicket(ticket.id, { status: 'resolved' }))}>{t('Mark resolved')}</button>}
     </div>
@@ -371,7 +371,7 @@ function ContactCard({ request, onChange, onTicket }: { request: ContactRequest;
     <p className="mt-2 whitespace-pre-wrap rounded-lg bg-muted p-2.5">{request.message}</p>
     {handled && request.handledBy && <p className="mt-1 text-[12px] text-muted-foreground">{tf('Handled by {name}, {date}', { name: request.handledBy, date: when(request.handledAt) })}</p>}
     <div className="mt-2 flex flex-wrap gap-2">
-      <input aria-label={t('Note for the team')} className={`${field} flex-1`} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Note for the team, e.g. Replied by email on Monday')} maxLength={1000} />
+      <input aria-label={t('Note for the team')} className={`${field} basis-full sm:flex-1 sm:basis-0`} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Note for the team, e.g. Replied by email on Monday')} maxLength={1000} />
       <button className={quiet} disabled={busy || note === (request.note ?? '')} onClick={() => void run(() => updateContactRequest(request.id, { note }))}>{t('Save note')}</button>
     </div>
     <Problem text={error} />

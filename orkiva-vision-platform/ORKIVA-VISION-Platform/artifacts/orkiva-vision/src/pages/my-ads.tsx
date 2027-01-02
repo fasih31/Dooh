@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowUp, Check, Map, Monitor, Repeat, Send, Wallet } from 'lucide-react';
 import { Link, useLocation } from 'wouter';
 import {
-  aed, currentBookings, moneyTotal, brandResults, cancelAd, repeatAd, quote, type Quote, downloadExposure, listBookings, listInvoices, listListings, listSubmissions, myCompanyCheck, ownerEarnings, screenHealth, when, pacingFor, pauseScreen, setAutoPause, type ScreenPace,
+  aed, currentBookings, moneyTotal, brandResults, cancelAd, repeatAd, quote, type Quote, downloadExposure, listBookings, listInvoices, listRefunds, listListings, listSubmissions, myCompanyCheck, ownerEarnings, screenHealth, when, pacingFor, pauseScreen, setAutoPause, type ScreenPace,
   type AdResult, type Booking, type InvoiceRow, type Signoff, type Stored, type Submission,
 } from '@/lib/market-client';
 import { card, field, Loading, Page, primary, Problem, quiet, Stat, useLoad } from '@/pages/market';
@@ -89,7 +89,7 @@ function SignoffSteps({ signoff }: { signoff: Signoff }) {
 
 function Pill({ tone, children }: { tone: 'good' | 'bad' | 'wait' | 'plain'; children: ReactNode }) {
   const color = tone === 'good' ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : tone === 'bad' ? 'bg-destructive/10 text-destructive' : tone === 'wait' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-muted text-muted-foreground';
-  return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-medium ${color}`}>{children}</span>;
+  return <span className={`rounded-full px-2.5 sm:whitespace-nowrap py-0.5 text-[13px] font-medium ${color}`}>{children}</span>;
 }
 
 function payWords(invoice?: InvoiceRow) {
@@ -104,10 +104,10 @@ const playingNow = (ad: Ad) => ad.result?.state === 'running' && !unpaid(ad);
 
 function AdRow({ ad }: { ad: Ad }) {
   const s = ad.submission;
-  return <Link href={`/campaigns/${encodeURIComponent(s.id)}`} className="flex flex-col gap-1.5 py-3 text-[14px] hover:bg-muted/40 sm:flex-row sm:items-center sm:gap-3 sm:px-2" data-testid={`row-ad-${s.id}`}>
-    <span className="min-w-0 sm:flex-1"><span className="block break-words text-[15px] font-medium">{s.data.title}</span>
+  return <Link href={`/campaigns/${encodeURIComponent(s.id)}`} className="flex flex-col gap-1.5 py-3 text-[14px] hover:bg-muted/40 lg:flex-row lg:items-center lg:gap-3 lg:px-2" data-testid={`row-ad-${s.id}`}>
+    <span className="min-w-0 lg:flex-1"><span className="block break-words text-[15px] font-medium">{s.data.title}</span>
       <span className="text-muted-foreground">{`${day(s.data.validFrom)} – ${day(s.data.validTo)}`} · {s.data.screens.length === 1 ? t('1 screen') : tf('{n} screens', { n: s.data.screens.length })}{s.data.price ? ` · ${aed(s.data.price.totalAed, s.data.price.currency)}` : ''}</span></span>
-    <span className="flex flex-wrap gap-1.5 sm:justify-end">
+    <span className="flex flex-wrap gap-1.5 lg:justify-end">
       <Pill tone={s.status === 'approved' ? 'good' : s.status === 'refused' || s.data.pulled ? 'bad' : s.status === 'cancelled' ? 'plain' : 'wait'}>{adWords(s)}</Pill>
       {s.status === 'cancelled' && (s.data.signoff?.state === 'declined' || s.data.signoff?.state === 'expired') && <Pill tone="bad">{t(s.data.signoff.state === 'declined' ? 'Not signed off' : 'Sign-off ran out of time')}</Pill>}
       {payWords(ad.invoice)}
@@ -456,7 +456,10 @@ function CancelAd({ ad, onDone }: { ad: Ad; onDone: () => unknown }) {
   const [problem, setProblem] = useState('');
   const s = ad.submission;
   const paid = ad.invoice?.status === 'paid';
+  const refunds = useLoad(() => (paid ? listRefunds() : Promise.resolve([])), [paid]);
+  const asked = (refunds.data ?? []).some((row) => row.status === 'open' && row.data.invoiceId === ad.invoice?.id);
   if (s.status === 'cancelled' || s.status === 'refused') return null;
+  if (s.status === 'approved' && paid && asked) return <p className="rounded-lg bg-amber-500/10 px-3 py-2.5 text-[14px]" data-testid="refund-asked"><b>{t('You asked for a refund.')}</b> {t('The ORKIVA team is checking it. Until they decide, the ad stays booked.')} <Link href={`/billing#invoice-${ad.invoice!.id}`} className="font-semibold text-primary">{t('Open the bill')}</Link></p>;
   if (s.status === 'approved' && paid) return <p className="text-[14px] text-muted-foreground" data-testid="cancel-not-here">{t('It is paid. To cancel it, ask for a refund and our team checks it.')} <Link href={`/billing#invoice-${ad.invoice!.id}`} className="font-semibold text-primary">{t('Open the bill')}</Link></p>;
   const cancel = async () => {
     setBusy(true); setProblem('');

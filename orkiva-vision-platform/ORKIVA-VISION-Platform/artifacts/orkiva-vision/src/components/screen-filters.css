@@ -84,7 +84,8 @@ html.dark .sfl-toggle, .pg-site.is-dark .sfl-toggle { background: #f2f1ee; color
 [dir="rtl"] .sf-pills.is-more { -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(270deg, #000 calc(100% - 32px), transparent); }
 .sf-pills::-webkit-scrollbar { display: none; }
 .sf.is-narrow .sf-pills > :last-child { margin-inline-end: 24px; }
-.sf.is-wide .sf-pill-main { padding: 0 12px; font-size: 14.5px; }
+.sf.is-wide .sf-pill-main { padding: 0 11px; font-size: 14px; gap: 5px; }
+.sf.is-wide .sf-pills { gap: 6px; }
 .sf-pill {
   display: inline-flex; flex: none; align-items: stretch; min-height: 44px; border: 1px solid var(--sf-line); border-radius: 999px; background: var(--sf-surface);
   color: var(--sf-ink); transition: border-color .15s, background-color .15s;
@@ -318,7 +319,7 @@ html.dark body > .sfl-float, .pg-site.is-dark > .sfl-float { background: #f2f1ee
 .sfc-facts > span { display: inline-flex; align-items: center; gap: 4px; }
 .sfc-facts b { font-weight: 650; color: var(--sf-ink); }
 .sfc-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: auto; padding-top: 4px; }
-.sfc-price { font-size: 15px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.sfc-price { font-size: 15px; font-weight: 700; line-height: 1.3; min-width: 0; }
 .sfc-price small { font-size: 13px; font-weight: 500; color: var(--sf-muted); }
 .sfc-actions { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; }
 .sfc-book {

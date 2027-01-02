@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { dubaiInput, fromDubai } from '@/lib/booking-time';
+import { useCallback, useEffect, useId, useMemo, useState, type MouseEvent, type ReactNode, useRef } from 'react';
 import { Link } from 'wouter';
 import { AlertTriangle, CheckCircle2, ChevronRight, ClipboardCheck, FileCheck2, HeartPulse, KeyRound, Loader2, Monitor, ShieldAlert, ShieldCheck, ShieldX, Upload } from 'lucide-react';
 import {
@@ -26,14 +27,18 @@ const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 round
 const when = (iso: string | null) => (iso ? fmtDateTime(iso, { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' }, 'en-GB') : '—');
 /** A permit's last day (yyyy-mm-dd) as people read it: 31 Dec 2027. */
 const ymd = (value?: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? fmtDateTime(`${value}T12:00:00Z`, { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }, 'en-GB') : value ?? '');
-const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+const localInput = dubaiInput;
 
 export function RegulatorConsole() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [error, setError] = useState('');
 
+  const running = useRef(false);
   const refresh = useCallback(async () => {
+    // A slow answer is waited for: rounds never pile up behind a sleeping server.
+    if (running.current) return;
+    running.current = true;
     try {
       const [next, record] = await Promise.all([getOverview(), getLedger()]);
       setOverview(next);
@@ -41,7 +46,7 @@ export function RegulatorConsole() {
       setError('');
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t('The console could not load'));
-    }
+    } finally { running.current = false; }
   }, []);
 
   useEffect(() => {
@@ -290,7 +295,7 @@ function ApprovePanel({ screens, onDone }: { screens: ScreenView[]; onDone: () =
   const approve = async () => {
     setBusy(true); setError(''); setDone('');
     try {
-      const approval = await issueApproval({ creativeId, screens: chosen, validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(), dailyHours: hours.on ? { start: hours.start, end: hours.end } : undefined, permitRef: permitRef || undefined });
+      const approval = await issueApproval({ creativeId, screens: chosen, validFrom: fromDubai(from).toISOString(), validTo: fromDubai(to).toISOString(), dailyHours: hours.on ? { start: hours.start, end: hours.end } : undefined, permitRef: permitRef || undefined });
       setDone(approval.claims.screens.length === 1
         ? tf('Approved "{title}" for 1 screen. Connected screens have been told.', { title: approval.claims.title })
         : tf('Approved "{title}" for {n} screens. Connected screens have been told.', { title: approval.claims.title, n: approval.claims.screens.length }));
@@ -400,6 +405,8 @@ function LedgerPanel({ entries, titles, screenNames, canVerify }: { entries: Led
   const [check, setCheck] = useState<ChainCheck | null>(null);
   const [busy, setBusy] = useState(false);
   const violations = entries.filter((entry) => entry.outcome === 'violation').length;
+  // Phones show ten at a time.
+  const [cards, setCards] = useState(10);
 
   const run = async () => {
     setBusy(true);
@@ -417,11 +424,12 @@ function LedgerPanel({ entries, titles, screenNames, canVerify }: { entries: Led
     </div>}
     <p className="mt-2 text-[13px] text-muted-foreground">{t('Each play is linked to the one before it, so any later change to the record shows.')}</p>
     {entries.length === 0 ? <p className="mt-3 text-[13px] text-muted-foreground">{t('No plays recorded yet.')}</p> : <>
-    <ul className="mt-3 max-h-[28rem] divide-y divide-border overflow-y-auto md:hidden" data-testid="ledger-cards">{entries.map((entry) => <li key={entry.seq} className="py-2.5 text-[14px]">
+    <ul className="mt-3 divide-y divide-border md:hidden" data-testid="ledger-cards">{entries.slice(0, cards).map((entry) => <li key={entry.seq} className="py-2.5 text-[14px]">
       <div className="flex items-baseline justify-between gap-2"><span className="font-semibold">{entry.tid ? titles.get(entry.tid) ?? entry.tid : <span className="text-muted-foreground">{t('no approval')}</span>}</span><span className="shrink-0 text-[13px] text-muted-foreground">#{entry.seq}</span></div>
       <div className="text-[13px] text-muted-foreground">{screenNames.get(entry.screenId) ?? entry.screenId} · {when(entry.playedAt)} · {tf('{n} s', { n: Math.round(entry.durationMs / 1000) })}</div>
       <div className="text-[13px]">{entry.outcome === 'played' ? <span className="text-emerald-700 dark:text-emerald-300">{t('Allowed')}</span> : <span className="font-semibold text-destructive">{tf('Not allowed: {reason}', { reason: entry.reason ?? '' })}</span>}</div>
     </li>)}</ul>
+    {entries.length > cards && <button type="button" className="mt-2 inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary md:hidden" onClick={() => setCards(cards + 20)}>{t('Show more')}</button>}
     <div className="mt-3 hidden max-h-96 overflow-auto md:block">
       <table className="w-full min-w-[560px] text-start text-[13px] [&_th]:text-start">
         <thead className="sticky top-0 bg-card text-[13px] text-muted-foreground"><tr><th className="py-1.5 pe-3">#</th><th className="pe-3">{t('Played')}</th><th className="pe-3">{t('Screen')}</th><th className="pe-3">{t('Ad')}</th><th className="pe-3">{t('Length')}</th><th>{t('Result')}</th></tr></thead>

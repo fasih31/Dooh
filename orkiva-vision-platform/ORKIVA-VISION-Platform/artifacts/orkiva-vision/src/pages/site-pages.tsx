@@ -1,3 +1,4 @@
+import { JoinLink } from "@/components/join-link";
 import { lh, t, tf } from "@/lib/site-lang";
 import { useAppArabic } from "@/lib/use-app-arabic";
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
@@ -113,9 +114,9 @@ function Hero({
           </h1>
           <p className="sx-lead">{t(line)}</p>
           <div className="sx-actions">
-            <Link className="pg-button sx-btn" href={lh(cta[1])} data-testid={cta[2]}>
+            <JoinLink className="pg-button sx-btn" to={cta[1]} testId={cta[2]}>
               {t(cta[0])} <ArrowRight size={16} />
-            </Link>
+            </JoinLink>
             {second && (
               <Link className="sx-link" href={lh(second[1])} data-testid={second[2]}>
                 {t(second[0])} <ArrowRight size={15} />
@@ -882,7 +883,7 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
         <div className="sx-wrap">
           <header className="sx-head is-center">
             <span className="sx-eyebrow">{t("Fair market")}</span>
-            <h2 id="gov-chain">{t("One platform, with its fees shown on the bill.")}</h2>
+            <h2 id="gov-chain">{t("One platform, and both of its fees in plain sight.")}</h2>
           </header>
           <div className="gv-chains">
             <div className="gv-chain is-before">
@@ -899,7 +900,7 @@ function GovernmentPage({ country }: { country: keyof typeof PITCH }) {
               <small>{t("With ORKIVA")}</small>
               <ol>
                 <li><Target size={16} /> {t("Brand")}</li>
-                <li className="is-platform"><Sparkles size={16} /> {t("ORKIVA")} <em><bdi dir="ltr">{RATES.owner}% + {RATES.brand}%</bdi>{t("%, shown on the bill").replace(/^%/, "")}</em></li>
+                <li className="is-platform"><Sparkles size={16} /> {t("ORKIVA")} <em><bdi dir="ltr">{RATES.brand}%</bdi> {t("on the brand's bill")}, <bdi dir="ltr">{RATES.owner}%</bdi> {t("on the owner's statement")}</em></li>
                 <li><Monitor size={16} /> {t("Screen owner")} <em>{t("keeps")} {100 - RATES.owner}%</em></li>
               </ol>
             </div>
@@ -1006,9 +1007,9 @@ export function SiteClosing({ government = false }: { government?: boolean }) {
             <p>{t("Your first booking takes about two minutes.")}</p>
           </div>
           <div className="sx-actions">
-            <Link className="pg-button-light sx-btn" href={lh("/create-account")}>
+            <JoinLink className="pg-button-light sx-btn" to="/create-account">
               {t("Start advertising")} <ArrowRight size={16} />
-            </Link>
+            </JoinLink>
             <Link className="sx-link is-light" href={lh("/contact")}>{t("Talk to us")}</Link>
           </div>
         </div>

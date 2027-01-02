@@ -67,7 +67,13 @@ export function installWakeRetry(): void {
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
-    if ((method !== "GET" && method !== "HEAD") || !isOurApi(url)) return original(input, init);
+    if (!isOurApi(url)) return original(input, init);
+    // Anything that changes something is sent once, never repeated, but the page still says why it is slow.
+    if (method !== "GET" && method !== "HEAD") {
+      const timer = window.setTimeout(markSlow, SLOW_AFTER_MS);
+      pending += 1;
+      try { return await original(input, init); } finally { window.clearTimeout(timer); settle(); }
+    }
 
     const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
     const started = Date.now();

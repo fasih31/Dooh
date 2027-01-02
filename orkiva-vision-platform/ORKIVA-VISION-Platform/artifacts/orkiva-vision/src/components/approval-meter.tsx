@@ -1,3 +1,4 @@
+import { fromDubai } from '@/lib/booking-time';
 import { useEffect, useState } from 'react';
 import { Clock3 } from 'lucide-react';
 import { approvalTimes, type ApprovalTimes } from '@/lib/market-client';
@@ -43,7 +44,7 @@ const withinText = (hours: number) => (hours < 1 ? t('an hour') : hoursText(hour
 export function ApprovalMeter({ country, from, onUseStart }: { country: string | undefined; from: string; onUseStart?: (iso: string) => void }) {
   const times = useApprovalTimes(country);
   if (!times) return null;
-  const start = from ? new Date(from).getTime() : NaN;
+  const start = from ? fromDubai(from).getTime() : NaN;
   const tooSoon = Number.isFinite(start) && start < Date.parse(times.suggestedStart);
   return <div className={`rounded-lg border p-3 text-[14px] ${tooSoon ? 'border-amber-500/40 bg-amber-500/5' : 'border-border'}`} data-testid="approval-meter">
     <div className="flex items-start gap-2.5">

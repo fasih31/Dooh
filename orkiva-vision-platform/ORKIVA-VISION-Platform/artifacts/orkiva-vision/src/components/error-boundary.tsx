@@ -38,7 +38,7 @@ function toError(value: unknown): Error {
 
 function DefaultFallback({ error, resetError }: ErrorFallbackProps) {
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 p-6">
+    <div className="min-h-[100dvh] w-full flex items-center justify-center bg-gray-50 p-6">
       <div className="max-w-lg w-full text-center">
         <h1 className="text-xl font-semibold text-gray-900">
           {t('Something went wrong')}
@@ -55,7 +55,7 @@ function DefaultFallback({ error, resetError }: ErrorFallbackProps) {
         <button
           type="button"
           onClick={resetError}
-          className="mt-4 rounded bg-gray-900 px-4 py-2 text-sm text-foreground hover:bg-gray-700"
+          className="mt-4 min-h-[44px] rounded-lg bg-gray-900 px-5 py-2 text-[15px] font-semibold text-white hover:bg-gray-700"
         >
           {t('Try again')}
         </button>

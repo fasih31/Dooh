@@ -149,7 +149,7 @@ export function PricingPageEditor() {
         <a className={quiet} href="/ar/pricing" target="_blank" rel="noopener">{t('Arabic page')} <ExternalLink size={14} /></a>
       </div>
     </div>
-    <Problem text={loaded.error || problem} />
+    <Problem text={loaded.error || problem} onRetry={loaded.error ? loaded.refresh : undefined} />
     {message && <p className="mt-2 text-[14px] text-emerald-600" role="status">{message}</p>}
     {!data || !draft ? (loaded.error ? null : <Loading />) : <div className="mt-4 space-y-5">
       <p className="text-[13px] text-muted-foreground">

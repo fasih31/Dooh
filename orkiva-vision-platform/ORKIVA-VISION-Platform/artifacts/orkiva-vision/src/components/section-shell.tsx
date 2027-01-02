@@ -12,8 +12,8 @@ import type { PortalId } from '@/lib/workspace-context';
  * customers) beside any page listed in components/admin-sections.ts. Pages
  * that are not listed are drawn as they always were.
  *
- * Wide screens get a menu down the side, grouped by section. Phones and
- * tablets get one button naming the page you are on; it opens a sheet with
+ * Very wide screens get a menu down the side, grouped by section. Everything
+ * narrower, where a second menu would squeeze the page, gets one button naming the page you are on; it opens a sheet with
  * every page, grouped, the open page marked. An area with only a few pages
  * (a screen owner's customers) keeps one short row of links instead.
  * Logical start/end spacing keeps it right in Arabic.
@@ -22,7 +22,7 @@ export function SectionFrame({ space, portal, children }: { space: Space; portal
   const [location] = useLocation();
   const area = areaFor(space, portal, location);
   if (!area) return <>{children}</>;
-  return <div className="mx-auto flex max-w-[1320px] flex-col gap-6 lg:flex-row lg:items-start lg:gap-10" data-testid={`section-shell-${area.id}`}>
+  return <div className="mx-auto flex max-w-[1320px] flex-col gap-6 2xl:flex-row 2xl:items-start 2xl:gap-10" data-testid={`section-shell-${area.id}`}>
     <SectionMenu area={area} location={location} />
     <div className="min-w-0 flex-1">{children}</div>
   </div>;
@@ -41,7 +41,7 @@ function SectionMenu({ area, location }: { area: SectionArea; location: string }
     {items.length > ROW_LIMIT ? <SectionSheet area={area} location={location} /> : <SectionRow name={name} items={items} location={location} />}
     {/* Wide screens: the sections down the side. */}
     {/* Taller than a short window: it scrolls on its own, so the last group stays in reach while the page scrolls. */}
-    <nav aria-label={name} className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] w-[220px] shrink-0 space-y-4 overflow-y-auto overscroll-contain pb-2 [scrollbar-width:thin] lg:block" data-testid="section-menu">
+    <nav aria-label={name} className="sticky top-20 hidden max-h-[calc(100dvh-6rem)] w-[220px] shrink-0 space-y-4 overflow-y-auto overscroll-contain pb-2 [scrollbar-width:thin] 2xl:block" data-testid="section-menu">
       <div className="px-3 text-[12px] font-semibold uppercase tracking-[.08em] text-muted-foreground">{name}</div>
       {area.sections.map((section) => <div key={section.id} className="space-y-0.5" data-testid={`section-${section.id}`}>
         {!section.top && <div className="px-3 pb-0.5 text-[13px] font-semibold text-foreground/80">{ar ? section.labelAr : section.label}</div>}
@@ -71,7 +71,7 @@ function SectionRow({ name, items, location }: { name: string; items: SectionIte
     if (inView.left >= frame.left && inView.right <= frame.right) return;
     box.scrollLeft += inView.left + inView.width / 2 - (frame.left + frame.width / 2);
   }, [location]);
-  return <nav ref={row} aria-label={name} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] lg:hidden" data-testid="section-menu-row">
+  return <nav ref={row} aria-label={name} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] 2xl:hidden" data-testid="section-menu-row">
     {items.map((item) => {
       const active = itemActive(location, item);
       return <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}
@@ -122,7 +122,7 @@ function SectionSheet({ area, location }: { area: SectionArea; location: string 
     };
   }, [open]);
   const Icon = current?.icon;
-  return <div className="lg:hidden" data-testid="section-menu-compact">
+  return <div className="2xl:hidden" data-testid="section-menu-compact">
     <button ref={opener} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}
       className="flex min-h-[56px] w-full items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-2 text-start shadow-sm transition hover:bg-muted/60"
       data-testid="button-section-menu">

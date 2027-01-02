@@ -1705,5 +1705,9 @@
  "Mall · Dubai": "مول · دبي",
  "Office tower · Riyadh": "برج مكاتب · الرياض",
  "Gaming arena": "صالة ألعاب",
- "For screen owners, the bank account your payouts go to. It is stored encrypted, and the pages show only its last digits.": "لمالكي الشاشات: الحساب البنكي الذي تُحوَّل إليه دفعاتك. يُحفظ مشفّرًا، ولا تعرض الصفحات إلا أرقامه الأخيرة."
+ "For screen owners, the bank account your payouts go to. It is stored encrypted, and the pages show only its last digits.": "لمالكي الشاشات: الحساب البنكي الذي تُحوَّل إليه دفعاتك. يُحفظ مشفّرًا، ولا تعرض الصفحات إلا أرقامه الأخيرة.",
+ "platform, with both fees in plain sight": "منصة، ورسومها معلنة للطرفين",
+ "One platform, and both of its fees in plain sight.": "منصة واحدة، ورسومها معلنة للطرفين.",
+ "on the brand's bill": "في فاتورة العلامة التجارية",
+ "on the owner's statement": "في كشف حساب المالك"
 }

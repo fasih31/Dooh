@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Loader2, Sparkles, X } from 'lucide-react';
 import { useLocation } from 'wouter';
-import { aiLabel, askOrkiva, type AskAnswer, type Space } from '@/lib/market-client';
-import { arabicFor, loadAppArabic, t } from '@/lib/site-lang';
+import { aiLabel, type Space } from '@/lib/market-client';
+import { answerFor, askExamples as examples, type Shown } from '@/lib/ask-answer';
+import { t } from '@/lib/site-lang';
 
 /**
  * The one box for any question, in English or Arabic. The server answers from
@@ -11,40 +12,6 @@ import { arabicFor, loadAppArabic, t } from '@/lib/site-lang';
  * Every answer comes with a button that opens the right page. It never acts
  * by itself: the person always does the step on that page.
  */
-
-const examples: Record<Space, { en: string[]; ar: string[] }> = {
-  brands: {
-    en: ['Which of my ads are playing now?', 'What do I need to pay?', 'How much is a week in Dubai Marina?', 'Screens near malls in Dubai'],
-    ar: ['ما إعلاناتي المعروضة الآن؟', 'ما الفواتير التي عليّ؟', 'كم تكلفة أسبوع في دبي مارينا؟', 'شاشات قرب المولات في دبي'],
-  },
-  owners: {
-    en: ['How much did I earn this month?', 'Which of my screens are offline?', 'What should I charge?', 'How many of my screens are free tomorrow?'],
-    ar: ['كم كسبت هذا الشهر؟', 'ما شاشاتي غير المتصلة؟', 'كم أطلب سعراً؟', 'كم شاشة متاحة من شاشاتي غداً؟'],
-  },
-  government: {
-    en: ['Which ads are waiting for approval?', 'Which ads were refused this week?', 'How do I stop an ad?', 'Which screens are offline?'],
-    ar: ['ما الإعلانات بانتظار الموافقة؟', 'ما الإعلانات المرفوضة هذا الأسبوع؟', 'كيف أوقف إعلاناً؟', 'ما الشاشات غير المتصلة؟'],
-  },
-  team: {
-    en: ['How many bookings today?', 'Which screens are offline?', 'Which ads are waiting for review?', 'How much revenue so far?'],
-    ar: ['كم عدد الحجوزات اليوم؟', 'ما الشاشات غير المتصلة؟', 'ما الإعلانات بانتظار المراجعة؟', 'كم الإيرادات حتى الآن؟'],
-  },
-};
-
-/** The server's answer; a help article in its checked Arabic; or, when the server has nothing, the website's guides. */
-async function answerFor(text: string): Promise<Shown> {
-  const reply = await askOrkiva(text);
-  const arabic = /[\u0600-\u06FF]/.test(text);
-  if (reply.found) {
-    if (reply.translate && arabic) await loadAppArabic().catch(() => undefined);
-    return { ...reply, answer: (reply.translate && arabic && arabicFor(reply.answer)) || reply.answer, steps: [], arabic };
-  }
-  const { answerQuestion } = await import('@/lib/support-answer');
-  const guide = answerQuestion(text, arabic ? 'ar' : 'en');
-  if (!guide.found) return { ...reply, steps: [], arabic };
-  return { ...reply, answer: guide.text, steps: guide.steps ?? [], guide: guide.link, arabic };
-}
-type Shown = AskAnswer & { steps: string[]; guide?: { label: string; href: string }; arabic: boolean };
 
 export function AskOrkiva({ open, onClose, space, rtl }: { open: boolean; onClose: () => void; space: Space; rtl: boolean }) {
   const [, navigate] = useLocation();
@@ -91,7 +58,7 @@ export function AskOrkiva({ open, onClose, space, rtl }: { open: boolean; onClos
           onChange={(event) => setQuestion(event.target.value)}
           maxLength={600}
           aria-label={t('Ask ORKIVA')}
-          placeholder={rtl ? 'اسأل عن إعلاناتك أو شاشاتك أو أموالك' : 'Ask about your ads, screens or money'}
+          placeholder={rtl ? 'اسأل سؤالًا' : 'Ask a question'}
           className="min-h-[44px] min-w-0 flex-1 bg-transparent py-2 text-[16px] outline-none placeholder:text-muted-foreground sm:text-[14px]"
           data-testid="input-ask-orkiva"
         />

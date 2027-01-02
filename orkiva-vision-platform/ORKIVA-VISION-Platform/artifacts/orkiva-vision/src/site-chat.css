@@ -5,7 +5,7 @@
 .sc-launcher:focus-visible, .sc-panel button:focus-visible, .sc-panel a:focus-visible { outline: 3px solid #5a3ff0; outline-offset: 2px; }
 /* The button sits over photos and dark sections, so its ring has a white line around it too. */
 .sc-launcher:focus-visible { box-shadow: 0 0 0 7px #fff; }
-.sc-panel { display: flex; flex-direction: column; width: min(380px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 120px)); overflow: hidden; border: 1px solid #e5e5ea; border-radius: 20px; background: #fff; color: #18181b; box-shadow: 0 30px 70px -24px rgb(15 15 30 / 0.4); animation: sc-in .18s ease-out; }
+.sc-panel { display: flex; flex-direction: column; width: min(380px, calc(100vw - 32px)); max-height: min(560px, calc(100dvh - 120px)); overflow: hidden; border: 1px solid #e5e5ea; border-radius: 20px; background: #fff; color: #18181b; box-shadow: 0 30px 70px -24px rgb(15 15 30 / 0.4); animation: sc-in .18s ease-out; }
 @keyframes sc-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .sc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #ececf1; }
 .sc-head strong { display: block; font-size: 15px; }
@@ -57,7 +57,7 @@
   .sc-root { inset-inline-end: 14px; bottom: 14px; }
   .sc-launcher span { display: none; }
   .sc-launcher { min-height: 52px; width: 52px; padding: 0; justify-content: center; }
-  .sc-panel { max-height: calc(100vh - 110px); }
+  .sc-panel { max-height: calc(100dvh - 110px); }
 }
 @media (prefers-reduced-motion: reduce) { .sc-panel, .sc-spin { animation: none; } .sc-launcher { transition: none; } }
 @media print { .sc-root { display: none; } }
@@ -80,9 +80,9 @@
 .dark .sc-root.is-app .sc-handoff input, .dark .sc-root.is-app .sc-handoff textarea, .dark .sc-root.is-app .sc-handoff select, .dark .sc-root.is-app .sc-form input { border-color: #33333f; background: #1c1c25; }
 .dark .sc-root.is-app .sc-send { background: #f4f4f5; color: #18181b; }
 .sc-root.is-app { z-index: 40; }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   .sc-root.is-app { bottom: calc(80px + env(safe-area-inset-bottom)); }
-  .sc-root.is-app .sc-panel { max-height: calc(100vh - 180px); }
+  .sc-root.is-app .sc-panel { max-height: calc(100dvh - 180px); }
 }
 /* Inside the app a floating button would sit over cards and buttons. The chat opens from the top bar
    (wider screens) or the menu (phones) instead; see portal-shell.tsx. */
@@ -92,8 +92,9 @@
 }
 /* A page with its own sticky action bar (Book screens): the button sits above it, so it never covers Next. */
 body:has([data-sticky-actions]) .sc-root.is-app { bottom: 96px; }
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
   body:has([data-sticky-actions]) .sc-root.is-app { bottom: calc(150px + env(safe-area-inset-bottom)); }
+  body:has([data-sticky-actions]) .sc-root.is-app .sc-panel { max-height: calc(100dvh - 250px); }
 }
 
 /* Keyboard focus on the dark panel: a lighter violet, 7:1 on its background. */

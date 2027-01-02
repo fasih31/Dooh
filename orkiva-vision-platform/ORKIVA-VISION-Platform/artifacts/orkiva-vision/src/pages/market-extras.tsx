@@ -1,3 +1,4 @@
+import { fromDubai } from '@/lib/booking-time';
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
@@ -181,14 +182,14 @@ export function ScreenCalendarPanel({ screenId, canClose }: { screenId: string; 
     {!view ? (data.error ? null : <Loading />) : <>
       <MonthHead month={shown} minMonth={view.today.slice(0, 7)} onMove={setMonth} testId={`calendar-${screenId}`} />
       <Weekdays />
-      <div className="mt-1 grid grid-cols-7 gap-1">
+      <div className="mt-1 grid grid-cols-7 gap-0.5 sm:gap-1">
         {Array.from({ length: leadingBlanks(view.month) }, (_, i) => <div key={`b${i}`} />)}
         {view.days.map((day) => {
           const picked = inRange(day.date);
           const tone = day.closed ? 'bg-muted text-muted-foreground line-through' : day.full ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400' : day.booked ? 'bg-primary/10 text-primary' : 'bg-card';
           const words = `${niceDate(day.date)}: ${day.closed ? (day.closed.note ? tf('closed, {note}', { note: day.closed.note }) : t('closed')) : day.full ? t('full') : day.booked ? tf('{booked} of {slots} slots booked', { booked: day.booked, slots: view.slots }) : t('free')}`;
           return <button key={day.date} type="button" disabled={day.past || !canClose || Boolean(day.closed)} onClick={() => pickDay(day.date)} title={words} aria-label={words} aria-pressed={picked}
-            data-tap="small" className={`flex aspect-square min-h-[38px] flex-col items-center justify-center rounded-lg border text-[13px] tabular-nums transition disabled:cursor-default ${day.past ? 'opacity-40' : ''} ${picked ? 'border-foreground ring-2 ring-foreground/30' : 'border-border'} ${tone}`}
+            data-tap="small" className={`flex min-h-[44px] flex-col sm:aspect-square items-center justify-center rounded-lg border text-[13px] tabular-nums transition disabled:cursor-default ${day.past ? 'opacity-40' : ''} ${picked ? 'border-foreground ring-2 ring-foreground/30' : 'border-border'} ${tone}`}
             data-testid={`calendar-day-${day.date}`}>
             <span className="font-medium">{Number(day.date.slice(8))}</span>
             {!day.closed && day.booked > 0 && <span className="text-[10px] leading-none">{day.booked}/{view.slots}</span>}
@@ -254,7 +255,7 @@ export function SwapSuggestions({ screens, from, to, dailyHours, problem, onDate
     let live = true;
     setLoading(true);
     const timer = window.setTimeout(() => {
-      swapsFor({ screens, validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(), dailyHours })
+      swapsFor({ screens, validFrom: fromDubai(from).toISOString(), validTo: fromDubai(to).toISOString(), dailyHours })
         .then((next) => { if (live) setFound(next); })
         .catch(() => { if (live) setFound(null); })
         .finally(() => { if (live) setLoading(false); });
@@ -339,6 +340,8 @@ export function RefundBox({ row, requests, onChanged }: { row: InvoiceRow; reque
   const mine = requests.filter((request) => request.data.invoiceId === row.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const open = mine.find((request) => request.status === 'open');
   const [shown, setShown] = useState(false);
+  const [sent, setSent] = useState(false);
+  useEffect(() => { if (open) setSent(false); }, [open]);
   const [reason, setReason] = useState<RefundReason>('cancel');
   const [note, setNote] = useState('');
   const [estimate, setEstimate] = useState<RefundEstimate | null>(null);
@@ -352,7 +355,7 @@ export function RefundBox({ row, requests, onChanged }: { row: InvoiceRow; reque
   }, [shown, row.id]);
   const send = async () => {
     setBusy(true); setProblem('');
-    try { await requestRefund(row.id, { reason, note: note.trim() || undefined }); setShown(false); setNote(''); onChanged(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+    try { await requestRefund(row.id, { reason, note: note.trim() || undefined }); setShown(false); setNote(''); setSent(true); onChanged(); } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
   const money = row.data.currency;
   const fullyCredited = (row.data.credits ?? []).reduce((sum, credit) => sum + credit.totalAed, 0) >= row.data.totalAed - 0.005;
@@ -364,7 +367,8 @@ export function RefundBox({ row, requests, onChanged }: { row: InvoiceRow; reque
       <div className="text-muted-foreground">{t(refundReasonWords[request.data.reason])}{request.data.suggestedAed !== null && request.status === 'open' ? ` · ${tf('about {amount}', { amount: aed(request.data.suggestedAed, money) })}` : ''}{request.data.decision?.amountAed ? ` · ${tf('{amount} on credit note {number}', { amount: aed(request.data.decision.amountAed, money), number: request.data.decision.creditNoteNumber ?? '' })}` : ''}</div>
       {request.data.decision?.note && <div className="mt-1">{request.status === 'refused' ? `${t('Why:')} ` : ''}{request.data.decision.note}</div>}
     </div>)}
-    {!open && !shown && !fullyCredited && <button type="button" className={quiet} onClick={() => setShown(true)} data-testid={`refund-open-${row.id}`}>{t('Ask for a refund')}</button>}
+    {!open && !shown && !sent && !fullyCredited && <button type="button" className={quiet} onClick={() => setShown(true)} data-testid={`refund-open-${row.id}`}>{t('Ask for a refund')}</button>}
+    {sent && !open && <p role="status" className="text-[14px] text-muted-foreground">{t('Your request was sent.')}</p>}
     {shown && <div className="rounded-xl border border-border p-3" data-testid={`refund-form-${row.id}`}>
       <b className="text-[14px]">{t('Ask for a refund')}</b>
       {!estimate ? (problem ? null : <div className="mt-2"><Loading /></div>) : nothingLeft ? <p className="mt-1 text-[14px] text-muted-foreground">{t('Everything on this bill has already been given back.')}</p> : <>

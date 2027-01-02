@@ -7,14 +7,16 @@ import { apiUrl } from "@/lib/api-url";
 import { track } from "@/lib/analytics";
 import { primeHumanCheck, takeHumanCheck } from "@/lib/human-check";
 import { getWorkspaceRequestHeaders, useWorkspace } from "@/lib/workspace-context";
+import { spaceOf } from "@/lib/market-client";
+import { answerFor, askExamples } from "@/lib/ask-answer";
 import "@/site-chat.css";
 
 /**
  * The help chat: a button on every public page and inside the app. It answers
  * from the website's own guides first (the same answers as the Support page),
- * in the person's browser. Signed in, a question the guides can't answer is
- * checked against ORKIVA's help articles on the server, which may use AI
- * grounded only on those articles.
+ * in the person's browser. Signed in, the question goes to the same place as
+ * the top bar's box (lib/ask-answer): the person's own account first, then the
+ * help articles and the guides, so the two never disagree.
  *
  * "Talk to a person" is always there, and is offered when nothing answers or
  * when someone asks for a human. Signed in, the chat goes to the ORKIVA team
@@ -27,7 +29,6 @@ type Turn = { question: string; answer: SupportAnswer; person?: boolean };
 type Handoff = "closed" | "open" | "sending" | "sent";
 
 const suggestions = ["How much does it cost?", "How do I book screens?", "How do I list my screen?", "Who approves ads?"];
-const appSuggestions = ["How do I pay a bill?", "Why is my ad not playing?", "How do I connect my screen?", "Talk to a person"];
 const topics: Array<[string, string]> = [
   ["booking", "Booking screens"], ["approval", "Ad approval"], ["payment", "Bills and payment"], ["screens", "My screens and player"],
   ["payout", "Earnings and payouts"], ["account", "Account and sign-in"], ["other", "Something else"],
@@ -146,10 +147,16 @@ export function SiteChat({ variant = "site" }: { variant?: "site" | "app" }) {
     }
     setHandoff("closed");
     const local = answerQuestion(clean, siteLang());
-    if (local.found || !signedIn) { push({ question: clean, answer: local }); return; }
-    // Signed in and the guides have nothing: check ORKIVA's help articles (AI only grounded on them, where it's on).
+    if (!signedIn) { push({ question: clean, answer: local }); return; }
+    // Signed in: the person's own account first. Only when it has nothing are the help articles asked as well.
     setThinking(true);
     try {
+      const own = await answerFor(clean);
+      if (own.found || own.steps.length || own.guide) {
+        const action = own.actions[0];
+        push({ question: clean, answer: { found: true, text: own.answer, related: [], ...(own.steps.length ? { steps: own.steps } : {}), ...(action ? { link: { label: action.label, href: action.path } } : own.guide ? { link: own.guide } : {}) } });
+        return;
+      }
       const reply = await postJson<{ answer?: unknown; answered?: unknown }>("/api/market/support/ask", { question: clean }, getWorkspaceRequestHeaders());
       push(reply.answered === true && typeof reply.answer === "string" && reply.answer.trim()
         ? { question: clean, answer: { found: true, text: reply.answer.slice(0, 700), related: [], link: { label: "Help", href: "/help" } } }
@@ -210,16 +217,17 @@ export function SiteChat({ variant = "site" }: { variant?: "site" | "app" }) {
   // The Support and Help pages have the same assistant on the page itself, and the team works in its own inbox.
   if (NO_CHAT.includes(bare)) return null;
 
-  const shownSuggestions = variant === "app" ? appSuggestions : suggestions;
+  const own = variant === "app" && session ? askExamples[spaceOf(session)] : null;
+  const shownSuggestions = own ? (siteLang() === "ar" ? own.ar : own.en) : suggestions;
   const handingOff = handoff === "open" || handoff === "sending";
   return (
     <div className={`sc-root${variant === "app" ? " is-app" : ""}`} data-testid="site-chat" style={lift ? { bottom: lift } : undefined}>
       {open && (
-        <section className="sc-panel" style={lift ? { maxHeight: `calc(100vh - ${lift + 90}px)` } : undefined} role="dialog" aria-modal="false" aria-label={t("Ask ORKIVA")} data-testid="site-chat-panel">
+        <section className="sc-panel" style={lift ? { maxHeight: `calc(100dvh - ${lift + 90}px)` } : undefined} role="dialog" aria-modal="false" aria-label={t("Ask ORKIVA")} data-testid="site-chat-panel">
           <header className="sc-head">
             <div>
               <strong>{t("Ask ORKIVA")}</strong>
-              <span>{t("Answers from our own guides")}</span>
+              <span>{t(signedIn ? "Answers from your account and our guides" : "Answers from our own guides")}</span>
             </div>
             <div className="sc-head-actions">
               {!handingOff && handoff !== "sent" && (
@@ -241,10 +249,10 @@ export function SiteChat({ variant = "site" }: { variant?: "site" | "app" }) {
               <div key={`${index}-${turn.question}`} className="sc-turn">
                 <p className="sc-q">{turn.question}</p>
                 <div className="sc-a" data-testid="site-chat-answer">
-                  <p>{t(turn.answer.text)}</p>
+                  <p dir="auto" className="whitespace-pre-line">{t(turn.answer.text)}</p>
                   {turn.answer.steps && <ol>{turn.answer.steps.map((step) => <li key={step}>{t(step)}</li>)}</ol>}
                   {turn.answer.link && isOwnPage(turn.answer.link.href) && (
-                    <Link className="sc-link" href={lh(turn.answer.link.href)} onClick={() => setOpen(false)}>{t(turn.answer.found ? "Read more: " : "")}{t(turn.answer.link.label)} <ArrowRight size={12} /></Link>
+                    <Link className="sc-link" href={lh(turn.answer.link.href)} onClick={() => setOpen(false)}>{turn.answer.found && turn.answer.link.href.startsWith("/guides") ? t("Read more: ") : ""}{t(turn.answer.link.label)} <ArrowRight size={12} /></Link>
                   )}
                   {!turn.answer.found && !turn.person && index === turns.length - 1 && handoff === "closed" && (
                     <button type="button" className="sc-link" onClick={startHandoff} data-testid="site-chat-person">{t("Talk to a person")} <ArrowRight size={12} /></button>
@@ -252,7 +260,7 @@ export function SiteChat({ variant = "site" }: { variant?: "site" | "app" }) {
                 </div>
               </div>
             ))}
-            {thinking && <p className="sc-note is-quiet" role="status"><Loader2 size={13} className="sc-spin" aria-hidden /> {t("Checking the help articles…")}</p>}
+            {thinking && <p className="sc-note is-quiet" role="status"><Loader2 size={13} className="sc-spin" aria-hidden /> {t("Looking it up…")}</p>}
             {handoff === "sent" && (ticketId
               ? <p className="sc-note" data-testid="site-chat-ticket-sent">{tf("Sent. Your ticket number is {id}. A person replies in Help, and you get an email.", { id: ticketId })} <Link className="sc-link" href="/help" onClick={() => setOpen(false)}>{t("Open Help")} <ArrowRight size={12} /></Link></p>
               : <p className="sc-note" data-testid="site-chat-sent">{t("Thanks. Our team will reply by email.")}</p>)}
@@ -303,7 +311,7 @@ export function SiteChat({ variant = "site" }: { variant?: "site" | "app" }) {
             <button type="submit" className="sc-send" disabled={!question.trim() || thinking} aria-label={t("Ask")} data-testid="site-chat-ask"><Send size={15} /></button>
           </form>
           <p className="sc-fine"><ShieldCheck size={12} aria-hidden /> {signedIn
-            ? t("Answers come from our guides first. If they don't have it, your question is checked against ORKIVA's help articles, with AI where it's switched on. Nothing goes to a person until you choose.")
+            ? t("Answers come from your own account first, then our guides and help articles. Nothing goes to a person until you choose.")
             : t("Your question stays in your browser. It isn't sent or stored.")}</p>
         </section>
       )}

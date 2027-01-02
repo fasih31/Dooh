@@ -147,7 +147,7 @@ export function WorkflowsPage() {
           {data.canEdit && data.workflows.length >= data.catalogue.limits.workflows && <p className="text-[14px] text-muted-foreground" data-testid="workflow-limit-note">{tf('You have the most workflows a company can have ({n}). Delete one to add another.', { n: data.catalogue.limits.workflows })}</p>}
           <Problem text={problem} />
           <div className="divide-y divide-border">
-            {data.workflows.length === 0 && <p className="py-3 text-[14px] text-muted-foreground" data-testid="no-workflows">{t('No workflows yet. Start from a ready-made one below.')}</p>}
+            {data.workflows.length === 0 && <p className="py-3 text-[14px] text-muted-foreground" data-testid="no-workflows">{data.canEdit ? t('No workflows yet. Start from a ready-made one below.') : t('Your company has no workflows yet.')}</p>}
             {data.workflows.map((wf) => <div key={wf.id} className="flex items-start gap-3 py-3" data-testid={`row-workflow-${wf.id}`}>
               <Switch on={wf.enabled} disabled={!data.canEdit} name={tf('Switch {name} on or off', { name: t(wf.name) })} onChange={(on) => void act(() => setWorkflowOn(wf.id, on))} />
               {/* Words and buttons share one column beside the switch, so on a phone the buttons sit under the words, not under the switch. */}
@@ -313,8 +313,8 @@ function RecipientPicker({ value, onChange, view, withEveryone, name }: { value:
 }
 
 function Checks<T extends string>({ options, value, onChange }: { options: Array<{ id: T; label: string }>; value: T[]; onChange: (next: T[]) => void }) {
-  return <div className="flex flex-wrap gap-x-4 gap-y-2">{options.map((o) => <label key={o.id} className="flex items-center gap-2 text-[14px]">
-    <input type="checkbox" className="h-4 w-4" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((v) => v !== o.id))} />{o.label}
+  return <div className="flex flex-wrap gap-x-4 gap-y-2">{options.map((o) => <label key={o.id} className="flex min-h-[44px] items-center gap-2 text-[14px] lg:min-h-0">
+    <input type="checkbox" className="h-5 w-5 lg:h-4 lg:w-4" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((v) => v !== o.id))} />{o.label}
   </label>)}</div>;
 }
 

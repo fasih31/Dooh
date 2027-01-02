@@ -70,7 +70,7 @@ test("a brand hears about its own ads, bills and refusals, and never another bra
 
   await payInvoice(brand, due.id);
   assert.match((await ask(brand, "ما إعلاناتي المعروضة الآن؟")).answer, /Winter sale: تمت الموافقة ويبدأ لاحقاً/);
-  assert.match((await ask(brand, "can I cancel my booking and get a refund?")).answer, /0 unpaid and 1 paid/);
+  assert.match((await ask(brand, "can I cancel my booking and get a refund?")).answer, /0 not paid yet, 1 paid/);
 });
 
 test("prices for a place and a length are the booking's own price, in both languages", async () => {
@@ -101,6 +101,17 @@ test("an owner hears about earnings and screens, in both languages", async () =>
   assert.match((await ask(owner, "what price should I charge for Walk?")).answer, /Walk: your price is AED 400 a day/);
   const key = await ask(owner, "كيف أربط شاشتي؟");
   assert.ok(key.found && key.translate, "a how-to question gets a help article");
+});
+
+test("everyday questions about money, permits, pausing and changes are answered, in both languages", async () => {
+  const found = async (who: SessionClaims, question: string) => { const reply = await askOrkiva(who, question); assert.ok(reply.found, question); return reply.answer; };
+  assert.match(await found(owner, "متى يصل المال إلى حسابي البنكي؟"), /payout|bank/i);
+  await screen("Walk", "Dubai Marina", 400);
+  assert.match(await found(owner, "Are my permits in order?"), /1 of 1 screens have a permit in order/);
+  assert.match(await found(owner, "How do I pause a screen?"), /Stop taking new bookings/);
+  assert.match(await found(brand, "Can I change my ad after sending it?"), /send it again/);
+  assert.match(await found(regulator, "Which permits are expired?"), /Expired: \d/);
+  assert.match(await found(team, "Who has not paid?"), /paid/);
 });
 
 test("a reviewer and the team hear what waits, what was refused and what was booked", async () => {

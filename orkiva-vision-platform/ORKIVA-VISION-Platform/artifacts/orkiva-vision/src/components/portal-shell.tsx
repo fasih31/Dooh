@@ -122,7 +122,7 @@ function NavLink({ item, active, onPick, small }: { item: NavItem; active: boole
       href={item.href}
       onClick={onPick}
       aria-current={active ? "page" : undefined}
-      className={`flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium transition md:min-h-[36px] md:py-1.5 ${active ? "bg-sidebar-accent text-sidebar-foreground": "text-sidebar-foreground/72 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"}`}
+      className={`flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium transition lg:min-h-[36px] lg:py-1.5 ${active ? "bg-sidebar-accent text-sidebar-foreground": "text-sidebar-foreground/72 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"}`}
       data-testid={`portal-nav-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
     >
       <item.icon size={small ? 15 : 16} strokeWidth={1.6} className="opacity-80" />
@@ -269,19 +269,19 @@ export function PortalShell({ children }: { children: ReactNode }) {
   return (
     <div className="orkiva-portal min-h-[100dvh] bg-background text-foreground">
       <aside
-        className={`fixed inset-y-0 z-50 flex w-[236px] max-w-[85vw] flex-col bg-sidebar px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] transition-[transform,visibility] md:visible md:translate-x-0 ${mobileOpen ? "visible" : "invisible"} ${rtl ? "right-0 border-l border-sidebar-border": "left-0 border-r border-sidebar-border"} ${mobileOpen ? "translate-x-0": rtl ? "translate-x-full": "-translate-x-full"}`}
+        className={`fixed inset-y-0 z-50 flex w-[236px] max-w-[85vw] flex-col bg-sidebar px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] transition-[transform,visibility] lg:visible lg:translate-x-0 ${mobileOpen ? "visible" : "invisible"} ${rtl ? "right-0 border-l border-sidebar-border": "left-0 border-r border-sidebar-border"} ${mobileOpen ? "translate-x-0": rtl ? "translate-x-full": "-translate-x-full"}`}
       >
         <div className="flex items-center justify-between px-2">
           <Logo href={session.homePath} />
           <button
             onClick={() => setMobileOpen(false)}
-            className="grid h-11 w-11 place-items-center rounded-lg text-sidebar-foreground/72 md:hidden"
+            className="grid h-11 w-11 place-items-center rounded-lg text-sidebar-foreground/72 lg:hidden"
             aria-label={t("Close navigation drawer")}
           >
             <X size={17} />
           </button>
         </div>
-        <div className="mx-2 mt-5 flex items-center justify-between gap-2 px-1 md:mt-4" data-testid="workspace-label">
+        <div className="mx-2 mt-5 flex items-center justify-between gap-2 px-1 lg:mt-4" data-testid="workspace-label">
           <div className="min-w-0">
             <div className="break-words text-[13px] font-semibold leading-5 text-sidebar-foreground">
               {session.organizationName}
@@ -302,7 +302,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           )}
         </div>
         <nav
-          className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto pe-1 md:mt-3 md:space-y-0.5"
+          className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto pe-1 lg:mt-3 lg:space-y-0.5"
           aria-label={tf("{space} navigation", { space: spaceLabel })}
         >
           {mainNav.map((item) => (
@@ -314,7 +314,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setMoreOpen(!showMore)}
                 aria-expanded={showMore}
-                className="mt-3 flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium text-sidebar-foreground/72 hover:text-sidebar-foreground md:mt-2 md:min-h-[36px] md:py-1.5"
+                className="mt-3 flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-[14px] font-medium text-sidebar-foreground/72 hover:text-sidebar-foreground lg:mt-2 lg:min-h-[36px] lg:py-1.5"
                 data-testid="button-nav-more"
               >
                 <ChevronRight size={15} className={`transition ${showMore ? "rotate-90": rtl ? "rotate-180": ""}`} />
@@ -331,14 +331,14 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => { setMobileOpen(false); openChat(); }}
-              className="mx-2 mb-2 flex min-h-[44px] w-[calc(100%-1rem)] items-center gap-3 rounded-lg bg-sidebar-accent/70 px-3 text-[14px] font-semibold text-sidebar-foreground md:hidden"
+              className="mx-2 mb-2 flex min-h-[44px] w-[calc(100%-1rem)] items-center gap-3 rounded-lg bg-sidebar-accent/70 px-3 text-[14px] font-semibold text-sidebar-foreground lg:hidden"
               data-testid="button-drawer-chat"
             >
               <MessageCircle size={16} strokeWidth={1.8} />
               {t("Ask ORKIVA")}
             </button>
           )}
-          <div className="mx-2 mb-1 grid grid-cols-2 gap-2 md:hidden">
+          <div className="mx-2 mb-1 grid grid-cols-2 gap-2 lg:hidden">
             <button
               onClick={toggleTheme}
               className="min-h-[44px] rounded-lg border border-sidebar-border px-2 py-2 text-[13px] font-semibold text-sidebar-foreground/72"
@@ -362,22 +362,22 @@ export function PortalShell({ children }: { children: ReactNode }) {
               aria-label={t("Open profile and access details")}
               data-testid="button-profile-menu"
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[12px] font-semibold text-sidebar-foreground md:h-8 md:w-8">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-[12px] font-semibold text-sidebar-foreground lg:h-8 lg:w-8">
                 {identity.initials}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block break-words text-[13px] font-semibold leading-5 text-sidebar-foreground">
                   {identity.name}
                 </span>
-                <span className="block break-words text-[13px] leading-5 text-sidebar-foreground/72 md:text-[12px] md:leading-4">
+                <span className="block break-words text-[13px] leading-5 text-sidebar-foreground/72 lg:text-[12px] lg:leading-4">
                   {roleName(session.role, rtl)}
                 </span>
               </span>
-              <ChevronRight size={13} className="text-sidebar-foreground/55 rtl:rotate-180 md:hidden" />
+              <ChevronRight size={13} className="text-sidebar-foreground/55 rtl:rotate-180 lg:hidden" />
             </button>
             <button
               onClick={signOut}
-              className="grid h-11 w-11 shrink-0 md:h-9 md:w-9 place-items-center rounded-lg text-sidebar-foreground/72 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              className="grid h-11 w-11 shrink-0 lg:h-9 lg:w-9 place-items-center rounded-lg text-sidebar-foreground/72 hover:bg-sidebar-accent hover:text-sidebar-foreground"
               aria-label={t("Sign out")}
               data-testid="button-sign-out"
             >
@@ -390,16 +390,16 @@ export function PortalShell({ children }: { children: ReactNode }) {
         <button
           aria-label={t("Close navigation")}
           onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-40 bg-black/25 md:hidden"
+          className="fixed inset-0 z-40 bg-black/25 lg:hidden"
         />
       )}
       <div
-        className={`min-h-screen ${rtl ? "md:pr-[236px]": "md:pl-[236px]"}`}
+        className={`min-h-screen ${rtl ? "lg:pr-[236px]": "lg:pl-[236px]"}`}
       >
         <header className="sticky top-0 z-30 flex h-[calc(56px+env(safe-area-inset-top))] items-center gap-1.5 bg-background/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:gap-3 md:px-6">
           <button
             onClick={() => setMobileOpen(true)}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted md:hidden"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted lg:hidden"
             aria-label={t("Open navigation")}
           >
             <Menu size={17} />
@@ -415,8 +415,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
                 ? "ماذا تريد أن تفعل؟"
                 : "What do you want to do?"}
             </span>
-            <kbd className="hidden rounded border border-border px-1.5 py-0.5 text-[12px] md:inline">
-              ⌘K
+            <kbd className="hidden rounded border border-border px-1.5 py-0.5 text-[12px] lg:inline">
+              {/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K"}
             </kbd>
           </button>
           <Link
@@ -438,17 +438,17 @@ export function PortalShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={openChat}
-              className="hidden min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-3 text-[14px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground md:inline-flex"
+              className="hidden min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-3 text-[14px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:inline-flex"
               data-testid="button-header-chat"
             >
               <MessageCircle size={15} />
-              <span className="hidden lg:inline">{t("Ask ORKIVA")}</span>
-              <span className="sr-only lg:hidden">{t("Ask ORKIVA")}</span>
+              <span className="hidden xl:inline">{t("Ask ORKIVA")}</span>
+              <span className="sr-only xl:hidden">{t("Ask ORKIVA")}</span>
             </button>
           )}
           <button
             onClick={toggleLanguage}
-            className="hidden min-h-[44px] rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground md:block"
+            className="hidden min-h-[44px] rounded-lg px-2.5 py-2 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:block"
             aria-label={t("Toggle interface language")}
           >
             {rtl ? "EN" : "AR"}
@@ -461,7 +461,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             {dark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
         </header>
-        <main className="grid-shell min-h-[calc(100dvh-56px)] px-5 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-10 md:py-10 md:pb-12">
+        <main className="grid-shell min-h-[calc(100dvh-56px)] px-5 py-6 pb-[calc(96px+env(safe-area-inset-bottom))] md:px-10 md:pt-10 lg:pb-12">
           <TermsUpdateBanner />
           <DemoRoleBar />
           {/* Keyed by language, so the page redraws in the new language when it's switched. */}
@@ -469,7 +469,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <Fragment key={language}><BidiFix on={language === "ar"}><SectionFrame space={space} portal={portal}>{reviewSwitchedOff ? <ReviewSwitchedOff onSignOut={signOut} /> : children}</SectionFrame></BidiFix></Fragment>
         </main>
       </div>
-      <nav aria-label={t("Main")} className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-5 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+      <nav aria-label={t("Main")} className="fixed inset-x-0 bottom-0 z-30 grid h-[calc(68px+env(safe-area-inset-bottom))] grid-cols-5 border-t border-border bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
         {mobileNav.map((item) => (
           <Link
             href={item.href}

@@ -512,7 +512,7 @@ export type AdminOverview = {
   totals: {
     screens: number; online: number; listed: number; paused: number; unlisted: number; bookingsHeld: number; bookingsConfirmed: number; adsWaiting: number;
     invoicesDue: number; dueAed: number; invoicesOverdue: number; paidAed: number; feesAed: number; ownerFeesAed: number; brandFeesAed: number;
-    payoutsRequested: number; payoutsRequestedAed: number; payoutsPaidAed: number; openTickets: number; feePercent: number; ownerPercent: number; brandPercent: number;
+    waitingPermit?: number; payoutsRequested: number; payoutsRequestedAed: number; payoutsPaidAed: number; openTickets: number; feePercent: number; ownerPercent: number; brandPercent: number;
     governmentShareAed?: number; orkivaNetAed?: number; refundedAed?: number; governmentPercent?: Record<string, number>;
   };
   otherCurrencies?: Record<string, { paid: number; due: number; fees: number; government?: number; net?: number; refunded?: number }>;

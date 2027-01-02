@@ -246,7 +246,7 @@ export function SecurityRecord() {
           {events.map((event) => (
             <li key={event.id} className="flex items-center justify-between gap-4 py-2.5 text-[13px]">
               <span>{t(EVENT_WORDS[event.event] ?? "A change was saved")}</span>
-              <time className="shrink-0 text-muted-foreground" dateTime={event.at}>{fmtDateTime(event.at, { dateStyle: "medium", timeStyle: "short" }, "en-GB")}</time>
+              <time className="shrink-0 text-muted-foreground" dateTime={event.at}>{fmtDateTime(event.at, { timeZone: "Asia/Dubai", dateStyle: "medium", timeStyle: "short" }, "en-GB")}</time>
             </li>
           ))}
         </ul>

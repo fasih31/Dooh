@@ -36,7 +36,7 @@ const day = (iso: string) => fmtDate(iso, { timeZone: 'Asia/Dubai', day: 'numeri
 /** A yyyy-mm-dd day (a permit's last day) as people read it: 31 Dec 2027. */
 const ymd = (value?: string | null) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? day(`${value}T12:00:00Z`) : value ?? '');
 /** A booking's state in words. A confirmed booking whose last day has passed reads as finished, not booked. */
-const bookingState = (b: { status: string; data: { to: string; pulled?: { reason: string } } }) => (b.data.pulled ? tf('Taken off by the reviewer: {reason}', { reason: b.data.pulled.reason }) : b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' ? (Date.parse(b.data.to) < Date.now() ? t('Finished') : t('Booked')) : t('Released, not running'));
+const bookingState = (b: { status: string; unpaid?: boolean; data: { to: string; pulled?: { reason: string } } }) => (b.data.pulled ? tf('Taken off by the reviewer: {reason}', { reason: b.data.pulled.reason }) : b.status === 'held' ? t('Waiting for approval') : b.status === 'confirmed' && b.unpaid ? t('Approved, waiting for payment') : b.status === 'confirmed' ? (Date.parse(b.data.to) < Date.now() ? t('Finished') : t('Booked')) : t('Released, not running'));
 /**
  * Current and coming bookings first; finished and released ones after, folded away so the list stays short.
  * "Current" is the same rule as the Bookings figure on the home page (currentBookings), so the two always agree.
@@ -297,16 +297,18 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
   // "Use on this screen" in Suggested prices opens this screen with the price filled in; only Save changes it.
   const [suggested] = useState(() => {
     const params = new URLSearchParams(window.location.search);
-    const price = Number(params.get('views-price'));
-    return params.get('screen') === row.screenId && Number.isFinite(price) && price > 0 ? String(price) : '';
+    const price = Number(params.get('views-price') ?? params.get('day-price'));
+    return params.get('screen') === row.screenId && Number.isFinite(price) && price > 0 ? { by: params.has('day-price') ? 'day' as const : 'views' as const, price: String(price) } : null;
   });
   useEffect(() => {
     if (!suggested) return;
-    setPriceBy('views'); setCpm(suggested);
+    setPriceBy(suggested.by); if (suggested.by === 'day') setDaily(suggested.price); else setCpm(suggested.price);
     window.history.replaceState(null, '', window.location.pathname);
     window.setTimeout(() => document.getElementById(`listing-${row.screenId}`)?.scrollIntoView({ block: 'start' }), 60);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [open, setOpen] = useState(needsWork || Boolean(suggested));
+  const [wanted] = useState(() => new URLSearchParams(window.location.search).get('edit') === row.screenId);
+  const [open, setOpen] = useState(!current || Boolean(suggested) || wanted);
+  useEffect(() => { if (wanted) window.setTimeout(() => document.getElementById(`listing-${row.screenId}`)?.scrollIntoView({ block: 'start' }), 60); }, [wanted, row.screenId]);
 
   const save = async () => {
     // A permit already waiting to be checked isn't sent again.
@@ -332,7 +334,11 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
         try { await updatePermit(row.screenId, sendPermit); }
         catch (error) { onSaved(); setProblem(tf("The price is saved, but the permit wasn't sent: {reason}", { reason: t(errorText(error)) })); return; }
       }
-      setMessage(row.permitStatus === 'valid' ? t('Saved. Brands see the new price straight away.') : sendPermit || row.permitStatus === 'unchecked' ? t("Saved. Brands can book this screen once its permit is accepted.") : t('Saved. Add the permit so brands can book this screen.'));
+      const wasPaused = current?.paused ?? false;
+      setMessage(paused && !wasPaused ? t('Saved. Brands can\'t book this screen until you open it again. Bookings already made still run.')
+        : paused ? t('Saved. The screen is still closed to new bookings.')
+        : wasPaused && row.permitStatus === 'valid' ? t('Saved. Brands can book this screen again.')
+        : row.permitStatus === 'valid' ? t('Saved. Brands see the new price straight away.') : sendPermit || row.permitStatus === 'unchecked' ? t("Saved. Brands can book this screen once its permit is accepted.") : t('Saved. Add the permit so brands can book this screen.'));
       onSaved();
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   };
@@ -426,7 +432,7 @@ function ListingEditor({ row, onSaved, others = [] }: { row: ListingRow; onSaved
     {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
     <div className="mt-3 flex flex-wrap gap-2">
       <button className={primary} disabled={busy || (priceBy === 'day' ? !dailyAed : !cpm)} onClick={save}>{busy ? t('Saving…') : current ? t('Save') : t('List this screen')}</button>
-      <Link href="/pricing-ai" className={quiet}>{t('Suggest a price')}</Link>
+      <Link href={current ? `/pricing-ai?screen=${encodeURIComponent(row.screenId)}` : "/pricing-ai"} className={quiet}>{t('Suggest a price')}</Link>
     </div>
     <CalendarDetails screenId={row.screenId} />
     <ScreenPhotos row={row} onSaved={onSaved} />
@@ -782,7 +788,7 @@ export function BillingPage() {
   const billCurrency = (invoices.data ?? []).find((i) => i.data.currency)?.data.currency;
 
   return <Page testId="billing" title={t('Bills')} intro={t('Pay each invoice before the ad starts.')}>
-    <Problem text={invoices.error || bookings.error} />
+    <Problem text={invoices.error || bookings.error} onRetry={() => Promise.all([invoices.refresh(), bookings.refresh()])} />
     {/* A bill to pay comes first; the company's own papers wait under the bills. */}
     {loaded && !invoices.data?.length && <><CompanyCheckCard /><TaxDetailsForm /></>}
     {justPaid && <DemoNextStep role="publisher" text={t('Paid. Next in this demo: open the screen owner, go to Screen health and get a player key to see the ad play.')} action={t('Open the screen owner')} />}
@@ -889,7 +895,7 @@ export function EarningsPage() {
   };
 
   return <Page testId="earnings" title={t('Bookings and earnings')} intro={t('Bookings, earnings and payouts.')}>
-    <Problem text={data.error || bookings.error} />
+    <Problem text={data.error || bookings.error} onRetry={() => { void data.refresh(); void bookings.refresh(); }} />
     <GetHelpLink topic="payout" label="Questions about earnings or a payout? Get help" />
     {!data.data || !totals ? (data.error ? null : <Loading />) : <>
       {currencies.length > 1 && <div className="flex flex-wrap gap-1.5" data-testid="earnings-currency">{currencies.map((c) => <button key={c} type="button" onClick={() => setPicked(c)}
@@ -983,7 +989,9 @@ export function TeamPage() {
     <Problem text={team.error} onRetry={team.refresh} />
     {!team.data ? (team.error ? null : <Loading />) : <div className={`${card} overflow-x-auto p-0 max-md:px-4`}><table className="stack-table stack-until-lg w-full min-w-[480px] text-[14px]"><thead><tr className="text-start text-muted-foreground"><th className="p-3">{t('Name')}</th><th className="p-3">{t('Email')}</th><th className="p-3">{t('Role')}</th><th className="p-3">{t('State')}</th></tr></thead><tbody>
       {team.data.map((m) => <tr key={m.email} className="border-t border-border"><td className="p-3 font-semibold">{m.name}</td><td data-label={t('Email')} className="break-all p-3">{m.email}</td><td data-label={t('Role')} className="p-3">{t(m.role)}</td><td data-label={t('State')} className="p-3">{m.status === 'active' ? t('Can sign in') : t('Invited, not joined yet')}</td></tr>)}
+      {team.data.length === 0 && session && <tr className="border-t border-border"><td className="p-3 font-semibold">{session.name}</td><td data-label={t('Email')} className="break-all p-3">{session.email}</td><td data-label={t('Role')} className="p-3">{t('You')}</td><td data-label={t('State')} className="p-3">{t('Can sign in')}</td></tr>}
     </tbody></table></div>}
+    {team.data && !owner && <p className="text-[14px] text-muted-foreground">{t('To add someone, ask the owner of your company\'s account.')}</p>}
     {owner && <form className={card} onSubmit={invite}>
       <b className="text-[14px]">{t('Invite a colleague')}</b>
       <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -1018,7 +1026,7 @@ function RegulatorCountriesPanel() {
     <b className="text-[14px]">{t('Countries and regulators')}</b>
     <p className="mt-1 text-[14px] text-muted-foreground">{t('Each office reviews only its own countries.')}</p>
     {offices.data && <p className="mt-2 text-[14px]">{offices.data.countries.map((c) => tf('{country}: {currency}, VAT {n}%', { country: t(c.name), currency: c.currency, n: c.vatPercent })).join(' · ')}</p>}
-    <Problem text={offices.error || problem} />
+    <Problem text={offices.error || problem} onRetry={offices.error ? offices.refresh : undefined} />
     {offices.data && (offices.data.offices.length === 0
       ? <p className="mt-2 text-[14px] text-muted-foreground">{canChangeOffices ? t('No office yet. Invite its first reviewer under People.') : t('No office yet.')}</p>
       : <div className="mt-3 space-y-2">{offices.data.offices.map((o) => <div key={o.organizationId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-[14px]" data-testid={`office-${o.organizationId}`}>
@@ -1190,7 +1198,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
   </Page>;
 
   return <Page testId={shown.testId} title={t(shown.title)} intro={t(shown.intro)}>
-    <Problem text={data.error || problem} />
+    <Problem text={data.error || problem} onRetry={data.error ? data.refresh : undefined} />
     {!data.data ? (data.error ? null : <Loading />) : (() => {
       const tot = data.data.totals;
       const waiting = data.data.payouts.filter((p) => p.status === 'requested');
@@ -1247,7 +1255,7 @@ export function AdminOverviewPage({ part = 'dashboard' }: { part?: AdminPart }) 
       return <>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Stat name={t('Screens online')} value={tf('{online} of {screens}', { online: tot.online, screens: tot.screens })} tone={tot.online < tot.screens ? 'warn' : 'good'} />
-          <Stat name={t('Listed for booking')} value={`${tot.listed}${tot.paused ? tf(' ({n} paused)', { n: tot.paused }) : ''}`} />
+          <Stat name={t('Listed for booking')} value={`${tot.listed}${tot.paused ? tf(' ({n} paused)', { n: tot.paused }) : ''}`} hint={tot.waitingPermit ? (tot.waitingPermit === 1 ? t('1 more once its permit is checked') : tf('{n} more once their permits are checked', { n: tot.waitingPermit })) : undefined} />
           <Stat name={t('Bookings')} value={tf('{booked} booked, {held} waiting', { booked: tot.bookingsConfirmed, held: tot.bookingsHeld })} />
           <Stat name={t('Ads waiting for approval')} value={tot.adsWaiting} tone={tot.adsWaiting ? 'warn' : undefined} />
         </div>
@@ -1351,7 +1359,7 @@ function CreditNotesPanel() {
   };
   return <section className="space-y-3" data-testid="credit-notes">
     <h2 className="pt-4 text-[17px] font-semibold tracking-[-.02em]">{t('Money back to brands')}</h2>
-    <Problem text={invoices.error || notes.error || problem} />
+    <Problem text={invoices.error || notes.error || problem} onRetry={invoices.error || notes.error ? () => { void invoices.refresh(); void notes.refresh(); } : undefined} />
     {done && <p className="text-[14px] text-emerald-700 dark:text-emerald-400" role="status">{done}</p>}
     {waiting.length > 0 && <div className="space-y-3">{waiting.map(({ row, screenId, pause, screen }) => <div key={`${row.id}-${screenId}`} className={card}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1436,7 +1444,7 @@ function CommissionPanel({ organizations, onSaved, prefill }: { organizations: A
   return <div className={card} data-testid="commission-panel">
     <b className="text-[14px]">{t('Commission')}</b>
     <p className="mt-1 text-[14px] text-muted-foreground">{t('Each booking keeps the rates it was made with.')}</p>
-    <Problem text={settings.error || problem} />
+    <Problem text={settings.error || problem} onRetry={settings.error ? settings.refresh : undefined} />
     {message && <p className="mt-2 text-[14px] text-emerald-600">{message}</p>}
     {!current ? (settings.error ? null : <Loading />) : <>
       {!canChange && <div data-testid="commission-read-only">

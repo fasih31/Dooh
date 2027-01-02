@@ -23,7 +23,8 @@ import { AuthPage } from "@/pages/auth";
 import { isCataloguePath, PublicCatalogueRoute } from "@/pages/public-detail";
 import { AccountLinkPage } from "@/pages/account-pages";
 
-const queryClient = new QueryClient();
+// Reads are already repeated while the server starts (lib/wake-retry), so a second round of retries would only add minutes.
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 // Pages load when first opened, so the website and sign-in stay light.
 const ApprovalsQueuePage = lazy(() => import("@/pages/market").then((m) => ({ default: m.ApprovalsQueuePage })));
 const AreaReportsPage = lazy(() => import("@/pages/market").then((m) => ({ default: m.AreaReportsPage })));
@@ -141,19 +142,29 @@ function ProtectedArea({
   allowedRoles?: string[];
 }) {
   const [location, navigate] = useLocation();
-  const { status, portal, session } = useWorkspace();
+  const { status, portal, session, refreshSession } = useWorkspace();
   useEffect(() => {
     // Sign-in in the language the person picked, and back to this page afterwards where sign-in allows it.
     if (status === "anonymous") navigate(`${appLang() === "ar" ? "/ar" : ""}/sign-in?returnTo=${encodeURIComponent(`${location}${window.location.search}${window.location.hash}`)}`);
   }, [status, navigate, location]);
   if (status === "loading")
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-background text-foreground">
         <div className="text-center">
           <Loader2 className="mx-auto animate-spin text-muted-foreground" size={24} />
           <div className="mt-3 text-[13px] text-muted-foreground">
             {t("Opening your page…")}
           </div>
+        </div>
+      </div>
+    );
+  if (status === "unreachable")
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center bg-background p-6 text-foreground" data-testid="server-unreachable">
+        <div className="max-w-sm text-center" role="alert">
+          <h1 className="text-[20px] font-semibold tracking-[-.02em]">{t("We couldn't reach ORKIVA")}</h1>
+          <p className="mt-2 text-[15px] leading-6 text-muted-foreground">{t("You're still signed in. Check your connection and try again.")}</p>
+          <button type="button" onClick={() => void refreshSession()} className="mt-5 inline-flex min-h-[44px] items-center rounded-lg bg-primary px-5 text-[15px] font-semibold text-primary-foreground">{t("Try again")}</button>
         </div>
       </div>
     );
@@ -183,14 +194,15 @@ function ProtectedArea({
         </div>
       </PortalShell>
     );
-  return <PortalShell>{children}</PortalShell>;
+  // The menu stays while a page loads for the first time.
+  return <PortalShell><Suspense fallback={<PageLoading />}>{children}</Suspense></PortalShell>;
 }
 
 function MarketplaceExperience({ allowed }: { allowed: PortalId[] }) {
   const { status } = useWorkspace();
   if (status === "loading")
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-background text-foreground">
         <div className="text-center">
           <Loader2 className="mx-auto animate-spin text-muted-foreground" size={24} />
           <div className="mt-3 text-[13px] text-muted-foreground">
@@ -199,7 +211,7 @@ function MarketplaceExperience({ allowed }: { allowed: PortalId[] }) {
         </div>
       </div>
     );
-  if (status === "anonymous") return <PublicMarketplace />;
+  if (status === "anonymous" || status === "unreachable") return <PublicMarketplace />;
   // Signed-in brands browse and book screens in one place.
   return (
     <ProtectedArea allowed={allowed}><Moved to={{ brands: "/send-ad" }} /></ProtectedArea>
@@ -253,9 +265,26 @@ function Router() {
       ? "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
       : "noindex, nofollow, noarchive";
     if (!isPublic) {
-      document.title = "ORKIVA VISION | Secure Workspace";
       document.head.querySelector('link[rel="canonical"]')?.remove();
     }
+  }, [location]);
+  // Signed-in pages are named after their heading, so tabs, history and screen readers tell them apart.
+  useEffect(() => {
+    if (document.head.querySelector('meta[name="robots"]')?.getAttribute("content")?.startsWith("index")) return;
+    let last = "";
+    const name = () => {
+      const heading = document.querySelector("main h1, h1")?.textContent?.trim().slice(0, 80) ?? "";
+      const next = heading ? `${heading} | ORKIVA VISION` : "ORKIVA VISION";
+      if (next !== last) { last = next; document.title = next; }
+    };
+    name();
+    let waiting = 0;
+    const watcher = new MutationObserver(() => {
+      if (waiting) return;
+      waiting = window.setTimeout(() => { waiting = 0; name(); }, 150);
+    });
+    watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
+    return () => { watcher.disconnect(); window.clearTimeout(waiting); };
   }, [location]);
   // One page view per address, once the page has set its title. Does nothing unless analytics is on.
   // The cleaned address is set at once, so anything sent before the page view uses it too, and pages

@@ -20,9 +20,9 @@ export function WakeNotice() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-0 bottom-4 z-[100] flex justify-center px-4 pointer-events-none"
+      className="fixed inset-x-0 top-[calc(64px+env(safe-area-inset-top))] z-[100] flex justify-center px-4 pointer-events-none"
     >
-      <div className="pointer-events-auto flex items-center gap-3 rounded-full border bg-background/95 px-4 py-2 text-sm shadow-lg backdrop-blur">
+      <div className="flex items-center gap-3 rounded-2xl border bg-background/95 px-4 py-2 text-sm shadow-lg backdrop-blur">
         <span className="h-2 w-2 animate-pulse rounded-full bg-primary" aria-hidden />
         <span>{t("Getting things ready. This can take up to a minute after a quiet spell.")}</span>
       </div>

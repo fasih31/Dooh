@@ -1,3 +1,4 @@
+import { fromDubai } from '@/lib/booking-time';
 import { useEffect, useState } from 'react';
 import { CalendarClock, Clock3, Image as ImageIcon, Maximize2, MonitorUp, Radio, ShieldAlert, ShieldCheck, Sparkles, Store, Users } from 'lucide-react';
 import { aed, aiLearning, audienceWords, isPrinted, percentText, quote, vatLabel, views, countryName, type AudienceSource, type Country, type Quote, type ScreenDetails } from '@/lib/market-client';
@@ -27,7 +28,7 @@ export type SheetDates = { from: string; to: string; kind: 'day' | 'local'; hour
 
 const OFFSET: Record<string, string> = { AE: '+04:00', SA: '+03:00' };
 const isoOf = (value: string, kind: SheetDates['kind'], end: boolean, country = 'AE') =>
-  kind === 'local' ? new Date(value).toISOString() : new Date(`${value}T${end ? '23:59:00' : '00:00:00'}${OFFSET[country] ?? '+04:00'}`).toISOString();
+  kind === 'local' ? fromDubai(value).toISOString() : new Date(`${value}T${end ? '23:59:00' : '00:00:00'}${OFFSET[country] ?? '+04:00'}`).toISOString();
 const dayOf = (value: string) => value.slice(0, 10);
 
 /** Brand-facing lines on what past bookings said about a screen, loaded once and shared by every sheet. */

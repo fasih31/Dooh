@@ -147,7 +147,9 @@ function readBudget(text: string, country: Country): { amount: number | null; no
   else if (/\baed\b|dirhams?|\bdhs?\b|درهم|دراهم/.test(text)) stated = "AED";
   else if (/riyals?|ريال/.test(text)) stated = country === "QA" ? "QAR" : "SAR";
   const asAed = text.replace(/\b(sar|qar)\b|(saudi |qatari )?riyals?|ريالا?( سعودي| قطري)?/g, "aed");
-  const amount = parseBudgetAed(asAed);
+  // A small sum beside its currency is a budget too: missing it would bring back a plan many times its size.
+  const small = asAed.match(/\b(?:aed|dhs?|dirhams?)\.?\s*(\d{1,3})(?![\d,.٫٬]*\d|\s*(?:k|m|thousand|million|ألف|الف|مليون))|(?<![\d,.])(\d{1,3})\s*(?:aed|dhs?|dirhams?|درهم)(?![\p{L}])/u);
+  const amount = parseBudgetAed(asAed) ?? (small ? Number(small[1] ?? small[2]) || null : null);
   if (amount === null) return { amount: null, note: null };
   const from = stated || currency;
   if (from === currency) return { amount, note: null };
@@ -185,8 +187,22 @@ const AFTER_PRODUCT = /\s+(?:for|aimed|targeting|targeted|to|in|at|on|near|aroun
 /** What people write before the product: "I want to advertise", "We are launching", "أريد الإعلان عن". */
 const BEFORE_PRODUCT = /^\s*(?:(?:hi|hello|hey|please|مرحبا|السلام عليكم)[\s,،.!]*)*(?:(?:i|we)\s+(?:want|would like|need|plan)\s+to\s+(?:advertise|promote|launch|sell|run\s+an?\s+(?:ad|campaign)\s+for|show)|(?:i|we)(?:'d| would) like to (?:advertise|promote|launch)|(?:i|we)(?:'ve| have)(?: got)?|(?:i'?m|we'?re|i am|we are)\s+(?:launching|promoting|selling|opening|advertising)|(?:an?\s+)?(?:ad|advert|campaign|ads)\s+for|(?:advertis(?:e|ing)|promot(?:e|ing)|launch(?:ing)?|sell(?:ing)?|open(?:ing)?)(?=\s+(?!(?:for|in|at|on|to|next|this|with|campaign|party|event|sale)\b))|(?:أريد|اريد|نريد|أرغب في|نرغب في|نود)\s+(?:أن\s+)?(?:الإعلان|الاعلان|إعلان|اعلان|الترويج|نعلن|أعلن|اعلن)\s*(?:عن|ل)?|(?:لدي|لدينا|عندي|عندنا|نبيع|أبيع|نطلق|أطلق|سنفتتح|نفتتح)|(?:حملة|إعلان|اعلان|دعاية)(?:\s+(?:إعلانية|اعلانية))?\s+(?:عن|لـ?)|(?:إطلاق|اطلاق|افتتاح))\s+/iu;
 
+/** A request for a plan rather than a product: "Plan a 10,000 AED campaign in Dubai malls", "I need 5 screens in Riyadh". */
+const PLAN_REQUEST = /^\s*(?:(?:hi|hello|hey|please)[\s,.!]*)*(?:(?:can|could) you\s+)?(?:(?:i|we)\s+(?:want|need|would like)\s+(?:to\s+)?|help (?:me|us)\s+)?(?:(?:plan|make|create|build|run|book|prepare|start|get|find|give|suggest|show)\s+(?:me\s+|us\s+)?)?(?:an?\s+|the\s+|some\s+)?(?:[\d.,]+\s*k?\s*|aed\s*|sar\s*|qar\s*|dirhams?\s*|riyals?\s*|week(?:end)?(?:-long)?\s*|month(?:-long)?\s*|small\s*|big\s*|cheap\s*|short\s*|digital\s*|outdoor\s*|billboard\s*)*(?:campaigns?|plans?|ads?|adverts?|advertising|screens?|billboards?)(?![\p{L}])/iu;
+/** Who an ad is for, which isn't what it advertises. */
+const AUDIENCE = /^(?:everyone|anyone|people|famil(?:y|ies)|kids?|children|teens?|teenagers?|students?|men|women|mothers?|fathers?|parents|tourists?|shoppers?|drivers?|commuters?|office workers?|professionals?|residents|youth|adults|ages?|aged|the|a|an|one|two|three|\d)(?![\p{L}])/iu;
+
 /** A short name for what's advertised, e.g. "A new game" from "I have a new game for teens…", "Gym launch" from "Gym launch in Dubai Marina". */
 function productOf(text: string): string {
+  const request = PLAN_REQUEST.exec(text);
+  if (request) {
+    // The product follows "for", "about" or "to promote"; a place or an audience isn't one, and no name is better than a wrong one.
+    for (const said of text.slice(request[0].length).matchAll(/(?<![\p{L}])(?:for|about|to promote|promoting|to advertise|advertising|to launch|launching)\s+(?:(?:my|our|the|a|an)\s+)?([^,.;!?\n]{2,80})/giu)) {
+      const name = said[1]!.split(AFTER_PRODUCT)[0]!.trim();
+      if (name.length > 1 && !AUDIENCE.test(name)) return name.charAt(0).toUpperCase() + name.slice(1, 80);
+    }
+    return "";
+  }
   const opened = text.trim().replace(/^(حملة|إعلان|اعلان|دعاية)\s+ل(?=\p{L}{3})/u, "$1 ل ");
   const rest = opened.replace(BEFORE_PRODUCT, "");
   let name = rest.split(AFTER_PRODUCT)[0]!.trim();
@@ -458,6 +474,16 @@ export async function planCampaign(session: SessionClaims, input: Record<string,
     const starter = await fill(ready.map((row) => row.planned), round2(ask.budget / 2), ask, brand, rates, 40);
     if (starter && starter.screens.length < best.screens.length) plans.push({ id: "starter", name: "Smaller start", summary: `About half the budget on the strongest matches, to test before spending the rest.`, ...starter });
   }
+  // Money left over is said, with the reason, so a small plan for a big budget doesn't look like a mistake.
+  const most = Math.max(0, ...plans.map((plan) => plan.quote.totalAed));
+  if (ask.budget && plans.length && most < ask.budget * 0.7) {
+    const used = `These plans use ${most.toLocaleString("en-US")} of your ${ask.budget.toLocaleString("en-US")} ${currency}.`;
+    const widest = Math.max(...plans.map((plan) => plan.screens.length));
+    ask.notes.push(pool.length <= widest ? `${used} Every screen that fits is already in the plan. For more, add another area or more days.`
+      : `${used} The other matching screens cost more than what is left. Fewer days or another area can bring in more.`);
+  }
+  // Nothing is shown below, so no note may speak of it.
+  if (!plans.length) ask.notes = ask.notes.map((note) => note.replace(/ The screens below are in other cities in .*$/, ""));
   const message = plans.length ? null
     : ask.budget ? `Even one matching screen costs more than ${ask.budget.toLocaleString("en-US")} ${currency} for ${ask.days} ${ask.days === 1 ? "day" : "days"}. Try a bigger budget or fewer days.`
     : "Those screens are fully booked for those dates. Try other dates.";

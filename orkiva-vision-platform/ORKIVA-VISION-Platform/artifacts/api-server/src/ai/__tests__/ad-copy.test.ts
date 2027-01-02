@@ -39,3 +39,14 @@ test("Arabic lines say the product and the offer in Arabic where that is known",
   assert.ok(unknown.lines.every((line) => !/Gift/.test(line.headline + line.supportingText)));
   assert.match(unknown.note!, /offer in Arabic/);
 });
+
+test("a line never ends on a small word, a brand keeps its capital, and an English description stays out of Arabic lines", () => {
+  const heads = (product: string) => templateLines(product, "20% off kids shoes", ["en"], 6).lines.map((line) => line.headline);
+  for (const product of ["Northstar family day at the mall", "Grand opening of our second showroom in the new business district of Dubai"]) {
+    for (const head of heads(product)) assert.doesNotMatch(head, /\b(at|the|of|in|our|a)([.?,]|$)/i, head);
+  }
+  assert.ok(heads("Northstar family day at the mall").includes("Say hello to Northstar family day at the mall"));
+  const arabic = templateLines("Northstar family day at the mall", "", ["en", "ar"], 6);
+  assert.ok(arabic.lines.every((line) => line.language === "en"));
+  assert.match(arabic.note ?? "", /in Arabic/);
+});

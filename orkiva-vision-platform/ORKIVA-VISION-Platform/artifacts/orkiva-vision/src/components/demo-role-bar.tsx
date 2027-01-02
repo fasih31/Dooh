@@ -36,7 +36,7 @@ export function DemoRoleBar() {
   if (!isSandboxBuild || !session) return null;
   const now = ROLES.find((role) => role.home === session.homePath)?.id ?? '';
   return <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-muted/70 px-3 py-2 text-[14px]" data-testid="demo-role-bar">
-    <label className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+    <label className="flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-1 xl:flex-1 xl:basis-0">
       <span className="text-muted-foreground">{t('Demo. You are the')}</span>
       <select value={now} disabled={busy} onChange={(event) => open(event.target.value as DemoRole)} data-testid="demo-role-select"
         className="min-h-[44px] rounded-lg border border-border bg-card px-3 text-[15px] font-semibold text-foreground">

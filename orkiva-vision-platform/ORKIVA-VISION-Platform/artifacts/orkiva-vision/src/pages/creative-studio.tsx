@@ -90,16 +90,19 @@ export function AdMakerPage() {
         <label className="block"><span className={label}>{t('Small line (if you want one)')}</span><input className={field} dir="auto" maxLength={100} value={small} onChange={(event) => setSmall(event.target.value)} data-testid="input-ad-small" /></label>
         <p className="text-[13px] leading-5 text-muted-foreground">{t('People pass a screen in a few seconds. Seven words or fewer read best.')}</p>
       </div>
-      <div className={`${card} h-fit space-y-4 lg:sticky lg:top-20`}>
-        <div className="flex justify-center rounded-lg bg-muted/60 p-3">
-          <canvas ref={canvas} role="img" aria-label={words.length ? tf('Your ad: {words}', { words: words.join(', ') }) : t('Your ad, with no words yet')} className="max-h-[420px] max-w-full rounded-md" style={{ aspectRatio: `${size.width} / ${size.height}` }} data-testid="ad-preview" />
+      {/* On a phone the ad stays in view above the words, and the buttons come after them. */}
+      <div className="contents h-fit lg:sticky lg:top-20 lg:block lg:space-y-4 lg:rounded-xl lg:border lg:border-card-border lg:bg-card lg:p-6">
+        <div className="order-first flex justify-center rounded-lg border border-border bg-muted p-3 max-lg:sticky max-lg:top-[calc(60px+env(safe-area-inset-top))] max-lg:z-10 lg:border-0">
+          <canvas ref={canvas} role="img" aria-label={words.length ? tf('Your ad: {words}', { words: words.join(', ') }) : t('Your ad, with no words yet')} className="max-h-[26dvh] max-w-full rounded-md lg:max-h-[420px]" style={{ aspectRatio: `${size.width} / ${size.height}` }} data-testid="ad-preview" />
         </div>
+        <div className="space-y-4">
         <Problem text={problem} />
         <div className="flex flex-wrap gap-2">
           <button type="button" className={primary} disabled={!ready} onClick={book} data-testid="button-ad-book"><Send size={15} /> {t('Use in a booking')}</button>
           <button type="button" className={quiet} disabled={!ready} onClick={download} data-testid="button-ad-download"><Download size={15} /> {t('Download')}</button>
         </div>
         <p className="text-[13px] leading-5 text-muted-foreground">{ready ? t('Every ad is checked and approved before it plays on a screen.') : t('Add some words or a picture first.')}</p>
+        </div>
       </div>
     </section>}
     {tab === 'write' && <AdWords onUse={(variant) => { if (variant.language === 'ar') setArabic(variant.headline.slice(0, 80)); else setEnglish(variant.headline.slice(0, 80)); if (variant.supportingText) setSmall(variant.supportingText.slice(0, 100)); setTab('make'); }} />}

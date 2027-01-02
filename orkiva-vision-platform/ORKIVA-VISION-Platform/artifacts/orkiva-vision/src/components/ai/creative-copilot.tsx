@@ -61,6 +61,9 @@ export function AdReadability({ headline: startHeadline, supporting: startSuppor
   const [results, setResults] = useState<LegibilityResult[]>([]);
   // Said out loud when there is no screen to check against, so an empty answer isn't taken for a pass.
   const [nothing, setNothing] = useState('');
+  // The hardest screens to read come first; the rest wait behind a button.
+  const [all, setAll] = useState(false);
+  const ranked = [...results].sort((a, b) => a.score - b.score);
   const run = async () => {
     setBusy(true); setError('');
     try { const answer = await checkLegibility({ headline, supportingText: supporting, headlineSizePercent: size, textColour, backgroundColour }); setResults(answer.results); setNothing(answer.results.length ? '' : answer.message ?? t('No screens are listed yet, so there is nothing to check against.')); }
@@ -90,11 +93,13 @@ export function AdReadability({ headline: startHeadline, supporting: startSuppor
       </div>
     </div>
     {nothing && <p className="mt-5 rounded-lg border border-border p-3 text-[14px] text-muted-foreground" role="status" data-testid="legibility-none">{nothing}</p>}
-    {results.length > 0 && <div className="mt-5 space-y-2">{results.map((result) => <div key={result.screenId} className="rounded-lg border border-border p-3">
+    {results.length > 0 && <div className="mt-5 space-y-2">{(all ? ranked : ranked.slice(0, 3)).map((result) => <div key={result.screenId} className="rounded-lg border border-border p-3">
       <div className="flex items-center justify-between"><div className="text-[13px] font-semibold">{placeName(result.screenName)}</div><div className={cn(' text-[13px] font-semibold', result.score >= 80 ? 'text-emerald-600' : result.score >= 60 ? 'text-amber-600' : 'text-destructive')}>{result.score}/100</div></div>
       <div className="mt-2 grid gap-1 md:grid-cols-2">{result.checks.map((check) => <div key={check.id} className="flex gap-1.5 text-[13px]">{check.status === 'pass' ? <CheckCircle2 size={12} className="mt-0.5 shrink-0 text-emerald-600" /> : check.status === 'warn' ? <CircleAlert size={12} className="mt-0.5 shrink-0 text-amber-600" /> : <XCircle size={12} className="mt-0.5 shrink-0 text-destructive" />}<span><b>{check.label}:</b> {check.detail}</span></div>)}</div>
       <div className="mt-2 text-[13px] text-muted-foreground">{tf("Assumes people read from about {distance} m for about {seconds} seconds. Your ad's own screens may differ.", { distance: result.assumptions.viewingDistanceM, seconds: result.assumptions.dwellSeconds })}</div>
-    </div>)}</div>}
+    </div>)}
+      {ranked.length > 3 && !all && <button type="button" onClick={() => setAll(true)} className="min-h-[44px] rounded-lg border border-border bg-card px-4 text-[14px] font-medium hover:bg-muted" data-testid="button-legibility-all">{tf('Show all {n} screens', { n: ranked.length })}</button>}
+    </div>}
   </section>;
 }
 

@@ -168,13 +168,16 @@ export function AuthPage({
     accountType: "advertiser" as "advertiser" | "agency" | "publisher",
   });
 
+  const [accountsFailed, setAccountsFailed] = useState(false);
+  const [accountsTry, setAccountsTry] = useState(0);
   useEffect(() => {
     document.documentElement.classList.remove("dark");
     if (!isReferenceSandbox) return;
+    setAccountsFailed(false);
     fetch(apiUrl("/api/auth/demo-accounts"))
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
-        if (!data?.accounts) return;
+        if (!data?.accounts) { setAccountsFailed(true); return; }
         setAccounts(data.accounts);
         if (typeof data.password === "string") {
           setReferencePassword(data.password);
@@ -185,8 +188,8 @@ export function AuthPage({
         );
         if (requestedDemo) setEmail(requestedDemo.email);
       })
-      .catch(() => undefined);
-  }, [authEntry.demoPortal]);
+      .catch(() => setAccountsFailed(true));
+  }, [authEntry.demoPortal, accountsTry]);
   useEffect(() => {
     // Sessions are never taken from the address bar: an old link with #orkiva_token= is dropped
     // unread, so nobody can be signed in to someone else's account by a crafted link.
@@ -450,7 +453,7 @@ export function AuthPage({
               <div className={isReferenceSandbox ? "grid w-full gap-10 lg:grid-cols-[1.2fr_.8fr] lg:items-start" : "mx-auto w-full max-w-[420px]"}>
                 {isReferenceSandbox ? (
                   <div className="order-first min-w-0">
-                    <DemoRolePicker accounts={accounts} busyEmail={demoBusy} onPick={(accountEmail) => void pickDemoAccount(accountEmail)} />
+                    <DemoRolePicker accounts={accounts} failed={accountsFailed} onRetry={() => setAccountsTry((n) => n + 1)} busyEmail={demoBusy} onPick={(accountEmail) => void pickDemoAccount(accountEmail)} />
                     {demoError && (
                       <div role="alert" className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[14px] text-destructive">{t(demoError)}</div>
                     )}

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { dubaiInput, fromDubai } from '@/lib/booking-time';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Download, Info, Loader2, PencilLine, Play, Plus, Send, Siren, Sparkles, Upload, XCircle } from 'lucide-react';
 import { apiUrl } from '@/lib/api-url';
 import { Link } from 'wouter';
@@ -66,8 +67,16 @@ export function Page({ title, intro, children, testId, bare }: { title: string; 
 export function Problem({ text, onRetry }: { text: string; onRetry?: () => unknown }) {
   return text ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[14px] text-destructive">
     <span>{text}</span>
-    {onRetry && <button type="button" className="rounded-md border border-destructive/30 px-3 py-1.5 font-semibold hover:bg-destructive/10" onClick={() => void onRetry()}>{t('Try again')}</button>}
+    {onRetry && <RetryButton onRetry={onRetry} />}
   </div> : null;
+}
+
+function RetryButton({ onRetry }: { onRetry: () => unknown }) {
+  const [busy, setBusy] = useState(false);
+  const live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  return <button type="button" disabled={busy} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-destructive/30 px-3 py-1.5 font-semibold hover:bg-destructive/10 disabled:opacity-60"
+    onClick={() => { setBusy(true); void Promise.resolve(onRetry()).finally(() => { if (live.current) setBusy(false); }); }}>{busy && <Loader2 size={14} className="animate-spin" aria-hidden />}{busy ? t('Trying…') : t('Try again')}</button>;
 }
 
 export function Loading() {
@@ -88,21 +97,25 @@ export function Stat({ name, value, tone, hint }: { name: string; value: ReactNo
   return <div className="min-w-0 border-t border-border pt-4"><div className="text-[13px] text-muted-foreground">{name}</div><div className={`mt-1 break-words text-[22px] font-semibold leading-tight tracking-[-.025em] tabular-nums sm:text-[24px] ${color}`}>{value}</div>{hint && <div className="mt-1 text-[13px] text-muted-foreground">{hint}</div>}</div>;
 }
 
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], { clear = false }: { /** Another period or list: show a loading line, never the old figures under the new choice. */ clear?: boolean } = {}) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
+  const turn = useRef(0);
   const refresh = useCallback(async () => {
-    try { setData(await load()); setError(''); } catch (problem) { setError(problem instanceof Error ? problem.message : t('Could not load')); }
+    // Only the newest request counts, so a slow older answer never replaces a newer one.
+    const mine = ++turn.current;
+    try { const next = await load(); if (mine === turn.current) { setData(next); setError(''); } }
+    catch (problem) { if (mine === turn.current) setError(problem instanceof Error ? problem.message : t('Could not load')); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { if (clear) { setData(null); setError(''); } void refresh(); }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps
   return { data, error, refresh, setError };
 }
 
 const verdictText = { clear: 'Looks fine', needs_changes: 'Needs changes', likely_refused: 'Likely to be refused' } as const;
 const verdictTone = { clear: 'text-emerald-700 dark:text-emerald-400', needs_changes: 'text-amber-700 dark:text-amber-400', likely_refused: 'text-destructive' } as const;
-const fmtDay = (local: string) => { const d = new Date(local); return Number.isNaN(d.getTime()) ? local.replace('T', ' ') : fmtDateTime(d, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, 'en-GB'); };
-const localInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+const fmtDay = (local: string) => { const d = fromDubai(local); return Number.isNaN(d.getTime()) ? local.replace('T', ' ') : fmtDateTime(d, { timeZone: 'Asia/Dubai', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, 'en-GB'); };
+const localInput = dubaiInput;
 /** Ad files are sent as base64 and stored whole, so the API takes up to 8 MB (see the API's MAX_MEDIA_BYTES). */
 const MAX_FILE = 8 * 1024 * 1024;
 const megabytes = (bytes: number) => (Math.ceil((bytes / (1024 * 1024)) * 10) / 10).toFixed(1);
@@ -361,7 +374,7 @@ export function SendAdPage() {
     const open = new Set((screens.data ?? []).map((s) => s.id));
     const keep = saved.picked.filter((id) => !screens.data || open.has(id));
     setPicked([...new Set([...picked, ...keep])]);
-    if (Date.parse(saved.from) > Date.now() && saved.to > saved.from) { setFrom(saved.from); setTo(saved.to); }
+    if (fromDubai(saved.from).getTime() > Date.now() && saved.to > saved.from) { setFrom(saved.from); setTo(saved.to); }
     setHours(saved.hours); setTitle(saved.title); setCopy(saved.copy); setLandingUrl(saved.landingUrl); setQrOnScreen(saved.qrOnScreen);
     setMomentAction(saved.momentAction); setMomentText(saved.momentText); setLiveText(saved.liveText); setLivePosition(saved.livePosition);
     setAdPermit(saved.adPermit ?? ''); setTargetAge(saved.targetAge ?? null);
@@ -391,11 +404,11 @@ export function SendAdPage() {
   useEffect(() => {
     if (!picked.length || !from || !to) { setPrice(null); setPriceProblem(''); setOutlook(null); return; }
     const timer = window.setTimeout(() => {
-      quote({ screens: picked, validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(), dailyHours })
+      quote({ screens: picked, validFrom: fromDubai(from).toISOString(), validTo: fromDubai(to).toISOString(), dailyHours })
         .then((next) => { setPrice(next); setPriceProblem(''); })
         .catch((problem) => { setPrice(null); setPriceProblem(problem instanceof Error ? problem.message : t('Could not price this booking')); });
       // The forecast is extra: if it fails the booking still works, so it never shows an error.
-      forecast({ screens: picked, validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(), dailyHours })
+      forecast({ screens: picked, validFrom: fromDubai(from).toISOString(), validTo: fromDubai(to).toISOString(), dailyHours })
         .then(setOutlook).catch(() => setOutlook(null));
     }, 350);
     return () => window.clearTimeout(timer);
@@ -450,9 +463,9 @@ export function SendAdPage() {
   // Dates picked in the filter become the booking's dates, so the screens shown are free when the ad plays.
   useEffect(() => {
     if (!filters.from || !filters.to || filters.to < filters.from) return;
-    const start = new Date(`${filters.from}T00:00`);
+    const start = fromDubai(`${filters.from}T00:00`);
     setFrom(localInput(new Date(Math.max(start.getTime(), Date.now() + 3_600_000))));
-    setTo(localInput(new Date(`${filters.to}T23:59`)));
+    setTo(localInput(fromDubai(`${filters.to}T23:59`)));
   }, [filters.from, filters.to]);
   // Until the person sets dates, the booking starts once approval is likely: an ad approved after its start
   // loses days that were paid for.
@@ -460,7 +473,7 @@ export function SendAdPage() {
   useEffect(() => {
     if (!approvalTimes || from !== firstDates.from || to !== firstDates.to) return;
     const start = Date.parse(approvalTimes.suggestedStart);
-    if (!Number.isFinite(start) || start <= new Date(from).getTime()) return;
+    if (!Number.isFinite(start) || start <= fromDubai(from).getTime()) return;
     setFrom(localInput(new Date(start))); setTo(localInput(new Date(start + 14 * 86_400_000)));
   }, [approvalTimes]); // eslint-disable-line react-hooks/exhaustive-deps
   const screenCountry = new Map((screens.data ?? []).map((s) => [s.id, s.country ?? 'AE']));
@@ -550,7 +563,7 @@ export function SendAdPage() {
       const result = await sendAd({
         title, copy, dataUrl: file?.dataUrl, screens: picked,
         ...(fixing ? { fixes: fixing.id, fixNote: fixNote.trim() || undefined } : {}),
-        validFrom: new Date(from).toISOString(), validTo: new Date(to).toISOString(),
+        validFrom: fromDubai(from).toISOString(), validTo: fromDubai(to).toISOString(),
         dailyHours,
         moment: !anyPrinted && momentAction !== 'always' && momentText.trim() ? { action: momentAction, text: momentText.trim(), ...(savedMoment?.conditions?.length && savedMoment.text === momentText ? { conditions: savedMoment.conditions } : {}) } : undefined,
         adPermit: adPermit.trim() || (fixing ? '' : undefined), targetAge: targetAge ?? undefined,
@@ -644,9 +657,9 @@ export function SendAdPage() {
   const meter = isSandboxBuild
     ? <p className="rounded-lg border border-border p-3 text-[14px] text-muted-foreground" data-testid="demo-approval-note">{t('In this demo you approve it yourself: send it, then open the reviewer.')}</p>
     : <ApprovalMeter country={bookingCountry} from={from} onUseStart={(iso) => {
-      const length = new Date(to).getTime() - new Date(from).getTime();
+      const length = fromDubai(to).getTime() - fromDubai(from).getTime();
       setFrom(localInput(new Date(iso)));
-      if (Number.isFinite(length) && length > 0 && new Date(to).getTime() <= Date.parse(iso)) setTo(localInput(new Date(Date.parse(iso) + length)));
+      if (Number.isFinite(length) && length > 0 && fromDubai(to).getTime() <= Date.parse(iso)) setTo(localInput(new Date(Date.parse(iso) + length)));
     }} />;
   return <Page testId="send-ad" title={fixing ? t('Fix and send again') : t('Book screens')}>
     {draft && (draft.value.picked.length > 0 || draft.value.title.trim()) && <div className="ox-fade flex flex-col gap-3 rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 text-[14px] sm:flex-row sm:items-center sm:justify-between" role="region" aria-label={t('Continue where you left off')} data-testid="booking-draft">
@@ -783,6 +796,7 @@ export function SendAdPage() {
           <div><span id={`${uid}-from`} className={label}>{t('From')}</span><input aria-labelledby={`${uid}-from`} type="datetime-local" className={field} value={from} onChange={(e) => setFrom(e.target.value)} /></div>
           <div><span id={`${uid}-to`} className={label}>{t('To')}</span><input aria-labelledby={`${uid}-to`} type="datetime-local" className={field} value={to} onChange={(e) => setTo(e.target.value)} /></div>
         </div>
+        <p className="text-[13px] text-muted-foreground">{t('Dates and times are in Dubai time.')}</p>
         <FreeDaysCalendar screens={picked} start={from} />
         {meter}
         {anyPrinted && <p className="text-[14px] text-muted-foreground" data-testid="printed-dates-note">{tf('You picked a printed billboard. It shows your poster all day, for at least {days} days, and the owner needs {lead} days to print and put it up.', { days: Math.max(...pickedPrinted.map((s) => s.details.minDays ?? 7)), lead: Math.max(...pickedPrinted.map((s) => s.details.leadDays ?? 3)) })}</p>}
@@ -898,7 +912,7 @@ export function SendAdPage() {
     {step < 3 && (() => {
       const docked = step > 0 || picked.length > 0;
       const count = picked.length === 1 ? t('1 screen picked') : tf('{n} screens picked', { n: picked.length });
-      return <div className={`${docked ? 'sticky bottom-[calc(76px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-12px_rgba(0,0,0,.25)] md:bottom-4' : ''} z-20 flex items-center gap-3 rounded-xl border border-border bg-background/95 p-3 backdrop-blur`}
+      return <div className={`${docked ? 'sticky bottom-[calc(76px+env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-12px_rgba(0,0,0,.25)] lg:bottom-4' : ''} z-20 flex items-center gap-3 rounded-xl border border-border bg-background/95 p-3 backdrop-blur`}
         data-testid="send-ad-footer" data-sticky-actions={docked ? '' : undefined}>
         {step > 0 && <button type="button" className={quiet} onClick={() => goTo(step - 1)}>{t('Back')}</button>}
         <span className="min-w-0 flex-1 text-[14px] leading-5" data-testid="send-ad-footer-text" aria-live="polite">
@@ -1093,7 +1107,7 @@ function ReviewerNotice({ testId, what }: { testId: string; what: 'ads' | 'messa
 export function ApprovalsQueuePage() {
   const { mode, canAct } = useReviewRights();
   const [tab, setTab] = useState<'waiting' | 'approved,refused,changes'>('waiting');
-  const queue = useLoad(() => listSubmissions(tab).then((r) => r.submissions), [tab]);
+  const queue = useLoad(() => listSubmissions(tab).then((r) => r.submissions), [tab], { clear: true });
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState('');
   // Which files are really on the reviewer's screen: Approve stays off until every one of an ad's files is.
@@ -1209,6 +1223,9 @@ export function ApprovalsQueuePage() {
 /** Owners' screen permits waiting for a government check. A screen can't be booked until its permit is accepted. */
 const checkTone = (ok: boolean | null) => (ok === true ? 'text-emerald-600' : ok === false ? 'text-destructive' : 'text-amber-600');
 
+/** False on phones whose browser has no PDF viewer of its own, where the box would stay empty. */
+const canShowPdf = () => (navigator as Navigator & { pdfViewerEnabled?: boolean }).pdfViewerEnabled !== false && !/Android|iPhone|iPad/i.test(navigator.userAgent);
+
 /** The permit document, shown inside the portal. It's fetched with the reviewer's own session and never leaves the page. */
 function PermitViewer({ screenId, name, onClose, onSeen }: { screenId: string; name: string; onClose: () => void; /** The document is really on the page. */ onSeen: () => void }) {
   const [file, setFile] = useState<{ url: string; mime: string } | null>(null);
@@ -1230,7 +1247,8 @@ function PermitViewer({ screenId, name, onClose, onSeen }: { screenId: string; n
     </div>
     {error ? <div className="p-3"><Problem text={t(error)} onRetry={() => setTries(tries + 1)} /></div>
       : !file ? <div className="grid h-40 place-items-center text-muted-foreground"><Loader2 className="animate-spin" size={18} /></div>
-      : file.mime === 'application/pdf' ? <iframe title={tf('Permit document {name}', { name })} src={file.url} onLoad={onSeen} className="h-[420px] w-full bg-white" />
+      : file.mime === 'application/pdf' ? (canShowPdf() ? <iframe title={tf('Permit document {name}', { name })} src={file.url} onLoad={onSeen} className="h-[420px] w-full bg-white" />
+        : <div className="p-4 text-center"><p className="mb-3 text-[14px] text-muted-foreground">{t('This phone opens the document in its own page.')}</p><a href={file.url} target="_blank" rel="noreferrer" onClick={onSeen} className={primary}>{t('Open the document')}</a></div>)
       : <img src={file.url} alt={tf('Permit document {name}', { name })} onLoad={onSeen} onError={() => setError('The file could not be opened')} className="max-h-[420px] w-full bg-white object-contain" />}
   </div>;
 }
@@ -1429,7 +1447,7 @@ const amount = (value: number) => value.toLocaleString("en-US", { minimumFractio
 
 export function AreaReportsPage() {
   const [days, setDays] = useState(30);
-  const report = useLoad<GovernmentReport>(() => governmentReport(days), [days]);
+  const report = useLoad<GovernmentReport>(() => governmentReport(days), [days], { clear: true });
   const download = () => {
     if (!report.data) return;
     const rows = [['Area', 'Screens', 'Online', 'Permits valid', 'Ending in 30 days', 'Expired', 'Missing', 'Approved', 'Pulled', 'Plays', 'Plays without approval', 'Play hours', 'Emergency messages'],
@@ -1449,7 +1467,7 @@ export function AreaReportsPage() {
       <button className={quiet} onClick={download} disabled={!report.data} data-testid="button-report-csv"><Download size={14} aria-hidden /> {t('Download CSV')}</button>
     </div>
     <Problem text={report.error} onRetry={report.refresh} />
-    {!report.data || !totals ? <Loading /> : <>
+    {!report.data || !totals ? (report.error ? null : <Loading />) : <>
       <Summary written={report.data} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat name={t('Screens')} value={tf('{online} of {total} online', { online: totals.online, total: totals.screens })} />
@@ -1487,19 +1505,19 @@ const stateText = { running: 'Running', scheduled: 'Starts soon', finished: 'Fin
 
 export function ResultsPage() {
   const [days, setDays] = useState(7);
-  const results = useLoad<BrandResults>(() => brandResults(days), [days]);
+  const results = useLoad<BrandResults>(() => brandResults(days), [days], { clear: true });
   const totals = results.data?.totals;
   return <Page testId="results" title={t('Results')} intro={t('Plays counted by the screens, not estimated.')}>
     {/* The period only matters once there is something to count. */}
-    {totals?.ads !== 0 && <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap" role="group" aria-label={t('Period')}>{[7, 30, 90].map((d) => <button key={d} aria-pressed={days === d} className={`${days === d ? primary : quiet} px-2 sm:px-4`} onClick={() => setDays(d)}>{tf('Last {n} days', { n: d })}</button>)}</div>}
+    {totals?.ads !== 0 && <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap" role="group" aria-label={t('Period')}>{[7, 30, 90].map((d) => <button key={d} aria-pressed={days === d} className={`${days === d ? primary : quiet} px-1 sm:px-4`} onClick={() => setDays(d)}>{tf('Last {n} days', { n: d })}</button>)}</div>}
     <Problem text={results.error} onRetry={results.refresh} />
-    {!results.data || !totals ? <Loading /> : <>
+    {!results.data || !totals ? (results.error ? null : <Loading />) : <>
       {/* Before the first approved ad there is nothing to count: one clear next step instead of a row of zeros. */}
       {totals.ads > 0 && <Summary written={results.data} />}
       {totals.ads > 0 && <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
         <Stat name={t('Ads running')} value={tf('{running} of {ads} running', { running: totals.running, ads: totals.ads })} />
         <Stat name={t('Plays')} value={totals.plays.toLocaleString()} />
-        <Stat name={t('Views (estimated)')} value={views(totals.views)} hint={tf('{n} hours on screen', { n: totals.hours })} />
+        <Stat name={t('Views (estimated)')} value={views(totals.views)} hint={totals.hours < 1 ? t('Under an hour on screen') : tf('{n} hours on screen', { n: Math.round(totals.hours) })} />
       </div>}
       {results.data.ads.length === 0 ? <div className={card} data-testid="results-empty"><p className="text-[15px] font-semibold">{t('No approved ads yet.')}</p><p className="mt-1 text-[14px] text-muted-foreground">{t('Once an ad is approved and starts playing, its plays and estimated views show here.')}</p><Link href="/send-ad" className={`${primary} mt-3`}><Send size={14} /> {t('Book screens')}</Link></div>
         : results.data.ads.map((ad) => <section key={ad.tid} className={card}>
@@ -1525,14 +1543,15 @@ export function ResultsPage() {
 // ------------------------------------------------------------------ owners: suggested prices
 
 function HourBars({ title, hours, currency }: { title: string; hours: HourPrice[]; currency: string }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const shown = hours.find((h) => h.hour === picked);
   const max = Math.max(...hours.map((h) => h.cpm), 1);
   const tone = { peak: 'bg-primary', normal: 'bg-primary/55', quiet: 'bg-primary/25' } as const;
   return <div>
-    <div className="mb-2 text-[14px] font-semibold">{title}</div>
-    <div className="flex h-32 items-end gap-[3px]">{hours.map((h) => <div key={h.hour} className="group relative flex-1">
-      <div className={`${tone[h.band]} rounded-t`} style={{ height: `${Math.max(6, (h.cpm / max) * 120)}px` }} />
-      <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded bg-foreground px-2 py-1 text-[12px] text-background group-hover:block">{String(h.hour).padStart(2, '0')}:00 · {currency} {h.cpm.toFixed(2)}</div>
-    </div>)}</div>
+    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-[14px]"><span className="font-semibold">{title}</span><span className="text-muted-foreground" role="status">{shown ? <bdi dir="ltr">{`${String(shown.hour).padStart(2, '0')}:00 · ${currency} ${shown.cpm.toFixed(2)}`}</bdi> : t('Tap a bar for its price')}</span></div>
+    <div className="flex h-32 items-end gap-[3px]">{hours.map((h) => <button key={h.hour} type="button" data-tap="small" aria-pressed={picked === h.hour} aria-label={`${String(h.hour).padStart(2, '0')}:00, ${currency} ${h.cpm.toFixed(2)}`} onClick={() => setPicked(h.hour)} onMouseEnter={() => setPicked(h.hour)} className="flex h-full min-w-0 flex-1 items-end">
+      <span className={`${tone[h.band]} block w-full rounded-t ${picked === h.hour ? 'ring-2 ring-foreground' : ''}`} style={{ height: `${Math.max(6, (h.cpm / max) * 120)}px` }} />
+    </button>)}</div>
     <div className="mt-1 flex justify-between text-[12px] text-muted-foreground"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>
   </div>;
 }
@@ -1548,14 +1567,15 @@ export function PricingAiPage() {
     const category = /airport/.test(venue) ? 'Airport' : /metro|transit/.test(venue) ? 'Transit / Metro' : /mall/.test(venue) ? 'Mall' : /office/.test(venue) ? 'Office / Business' : /road|outdoor|plaza/.test(venue) ? 'Outdoor / Roadside' : 'Retail / Indoor';
     setForm((f) => (onlyIfEmpty && f.location ? f : { ...f, category, location: row.area, footfall: row.reach?.dailyViews ?? f.footfall }));
   };
-  // Start from the owner's newest screen, so the area and audience are theirs.
+  // "Suggest a price" on a screen opens with that screen; otherwise start from the owner's newest one.
+  const [asked] = useState(() => new URLSearchParams(window.location.search).get('screen') ?? '');
   useEffect(() => {
     let live = true;
     listListings().then(({ screens: rows }) => {
       if (!live) return;
       const mine = rows.filter((row) => row.listing);
       setScreens(mine);
-      const last = mine[mine.length - 1];
+      const last = mine.find((row) => row.screenId === asked) ?? mine[mine.length - 1];
       if (last) setScreenId((id) => id || last.screenId);
       const start = last ?? rows[rows.length - 1];
       if (start) fill(start, true);
@@ -1576,6 +1596,10 @@ export function PricingAiPage() {
     return picked.length ? `${result?.currency ?? 'AED'} ${Math.min(...picked.map((h) => h.cpm)).toFixed(2)}–${Math.max(...picked.map((h) => h.cpm)).toFixed(2)}` : '—';
   };
   const fridayOff = result?.weekendDays?.includes(5) ?? false;
+  // The same sum the server does when a screen is priced by views: one ad's share of the day's audience.
+  const listing = screens.find((s) => s.screenId === screenId)?.listing ?? null;
+  const perDay = result?.floor.suggestedCpm ? Math.max(10, Math.round((result.floor.suggestedCpm * form.footfall) / Math.max(1, listing?.slots ?? 1) / 1000)) : 0;
+  const byViews = listing?.audience?.cpmAed != null;
   return <Page testId="pricing-ai" title={t('Suggested prices')} intro={t('Get a fair price for every hour. You set the final price.')}>
     <section className={`${card} grid gap-3 sm:grid-cols-2 sm:items-end xl:grid-cols-[1fr_1fr_140px_140px_auto]`}>
       {screens.length > 0 && <div className="sm:col-span-full"><label className={label} htmlFor="pricing-screen">{t('Screen')}</label><select id="pricing-screen" className={field} value={screenId} onChange={(e) => { setScreenId(e.target.value); setResult(null); const row = screens.find((s) => s.screenId === e.target.value); if (row) fill(row); }} data-testid="select-pricing-screen">
@@ -1591,14 +1615,15 @@ export function PricingAiPage() {
     </section>
     <Problem text={error} />
     {result && <>
-      <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
-        <Stat name={t('Floor price per 1,000 views')} value={result.floor.suggestedCpm ? `${result.currency ?? 'AED'} ${result.floor.suggestedCpm.toFixed(2)}` : t('Set by hand')} />
+      <div className={`grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 ${perDay > 0 && listing ? 'xl:grid-cols-4' : 'lg:grid-cols-3'}`}>
+        {perDay > 0 && listing && <Stat name={t('About this much a day, for each ad')} value={`${result.currency ?? 'AED'} ${perDay.toLocaleString('en-US')}`} hint={!byViews ? tf('Your price now: {amount} a day', { amount: aed(listing.dailyAed, result.currency ?? 'AED') }) : undefined} />}
+        <Stat name={t('Lowest fair price per 1,000 views')} value={result.floor.suggestedCpm ? `${result.currency ?? 'AED'} ${result.floor.suggestedCpm.toFixed(2)}` : t('Set by hand')} />
         {result.floor.suggestedCpm > 0 && <Stat name={t('Busy hours (weekdays)')} value={<span className="text-[18px]">{bands(result.weekday, 'peak')}</span>} />}
         {result.floor.suggestedCpm > 0 && <Stat name={t('Quiet hours (weekdays)')} value={<span className="text-[18px]">{bands(result.weekday, 'quiet')}</span>} />}
       </div>
       {screenId && result.floor.suggestedCpm > 0 ? result.floor.basis !== 'own price' && <section className={`${card} flex flex-wrap items-center justify-between gap-3`} data-testid="pricing-use">
-        <p className="min-w-0 flex-1 basis-[240px] text-[14px]">{tf('Use {price} per 1,000 views for this screen? You see it in the form first, and it changes only when you save.', { price: `${result.currency ?? 'AED'} ${result.floor.suggestedCpm.toFixed(2)}` })}</p>
-        <Link href={`/listings?screen=${encodeURIComponent(screenId)}&views-price=${result.floor.suggestedCpm}`} className={primary} data-testid="button-use-price">{t('Use on this screen')}</Link>
+        <p className="min-w-0 flex-1 basis-[240px] text-[14px]">{byViews || !perDay ? tf('Use {price} per 1,000 views for this screen? You see it in the form first, and it changes only when you save.', { price: `${result.currency ?? 'AED'} ${result.floor.suggestedCpm.toFixed(2)}` }) : tf('Use {price} a day for this screen? You see it in the form first, and it changes only when you save.', { price: `${result.currency ?? 'AED'} ${perDay.toLocaleString('en-US')}` })}</p>
+        <Link href={`/listings?screen=${encodeURIComponent(screenId)}${byViews || !perDay ? `&views-price=${result.floor.suggestedCpm}` : `&day-price=${perDay}`}`} className={primary} data-testid="button-use-price">{t('Use on this screen')}</Link>
       </section> : !screenId && <p className="text-[14px] text-muted-foreground">{t('Add the screen in My screens first, then come back to use this price.')} <Link href="/listings" className="inline-flex min-h-[44px] items-center font-medium text-primary hover:underline">{t('My screens')}</Link></p>}
       {result.floor.suggestedCpm > 0 && <section className={`${card} space-y-5`}>
         <HourBars title={fridayOff ? t('Sunday to Thursday') : t('Monday to Friday')} hours={result.weekday} currency={result.currency ?? 'AED'} />

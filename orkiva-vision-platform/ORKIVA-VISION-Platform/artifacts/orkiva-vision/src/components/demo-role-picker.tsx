@@ -25,12 +25,18 @@ const ROLE_ACCOUNTS: Record<string, string> = {
 };
 export const demoAccountFor = (role: string): string => (Object.prototype.hasOwnProperty.call(ROLE_ACCOUNTS, role) ? ROLE_ACCOUNTS[role]! : "");
 
-export function DemoRolePicker({ accounts, busyEmail, onPick }: { accounts: DemoPickAccount[]; busyEmail: string; onPick: (email: string) => void }) {
+export function DemoRolePicker({ accounts, busyEmail, failed, onRetry, onPick }: { accounts: DemoPickAccount[]; busyEmail: string; failed?: boolean; onRetry?: () => void; onPick: (email: string) => void }) {
   const [more, setMore] = useState(false);
   const byEmail = new Map(accounts.map((account) => [account.email, account]));
   const main = MAIN_ROLES.filter((role) => byEmail.has(role.email));
   const others = accounts.filter((account) => !MAIN_ROLES.some((role) => role.email === account.email));
   const busy = Boolean(busyEmail);
+  if (!accounts.length && failed) return (
+    <section className="space-y-3 text-[15px]" data-testid="demo-role-picker" role="alert">
+      <p>{t("The sample accounts didn't load. Check your connection and try again.")}</p>
+      <button type="button" onClick={onRetry} className="min-h-[44px] rounded-lg border border-border bg-card px-4 font-medium hover:bg-muted">{t("Try again")}</button>
+    </section>
+  );
   if (!accounts.length) return (
     <section className="flex items-center gap-2 text-[14px] text-muted-foreground" data-testid="demo-role-picker" aria-busy="true">
       <Loader2 size={15} className="animate-spin" aria-hidden /> {t("Loading the sample accounts…")}

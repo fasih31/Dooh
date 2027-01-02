@@ -107,7 +107,7 @@ export function MarketMapPage() {
   const media = (s: MapScreen) => s.photo ? <img src={apiUrl(s.photo)} alt="" loading="lazy" decoding="async" /> : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={false} />;
   const actionsFor = (s: MapScreen) => <>
     {brand && s.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(s.id)}`} className="sfc-book" data-testid={`map-book-${s.id}`}>{t('Book')}</Link>}
-    {s.mine && <Link href="/listings" className="sfc-book is-quiet">{t('Edit')}</Link>}
+    {s.mine && <Link href={`/listings?edit=${encodeURIComponent(s.id)}`} className="sfc-book is-quiet">{t('Edit')}</Link>}
   </>;
 
   const list = (
@@ -156,7 +156,7 @@ export function MarketMapPage() {
   </>;
 
   return <Page testId="market-map" title={t('Screen map')} intro={brand ? t('Every screen you can book today, with its price per day and free slots. Pick one to send an ad to it.') : t('Every screen, where it is and how it is doing. Green is open for bookings, amber is offline, red has a permit or booking problem.')}>
-    <Problem text={data.error} />
+    <Problem text={data.error} onRetry={data.refresh} />
     {!data.data && !data.error && <Loading />}
     {data.data && all.length > 0 && <div>
       <ScreenFilters items={items} state={filters} onChange={(next) => { setFilters(next); setSelectedId(''); }} resultCount={screens.length}
@@ -173,7 +173,7 @@ export function MarketMapPage() {
         <button type="button" className={brand && detail.bookable ? 'sf-quiet is-icon' : 'sf-quiet'} onClick={() => { setDetailId(''); setSelectedId(detail.id); if (!split) setMode('map'); }}
           aria-label={t('Show on the map')} data-testid="button-detail-map"><MapPin size={18} aria-hidden />{brand && detail.bookable ? null : <span className="ms-1.5">{t('Show on the map')}</span>}</button>
         {brand && detail.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(detail.id)}`} className="sf-primary" data-testid={`detail-book-${detail.id}`}>{t('Book this screen')}</Link>}
-        {detail.mine && <Link href="/listings" className={brand ? 'sf-quiet' : 'sf-primary'}>{t('Edit price and slots')}</Link>}
+        {detail.mine && <Link href={`/listings?edit=${encodeURIComponent(detail.id)}`} className={brand ? 'sf-quiet' : 'sf-primary'}>{t('Edit price and slots')}</Link>}
       </div></div> : undefined}>
       {detail && <BrandScreenSheet screen={{ ...detail, ...(media2.get(detail.id) ?? {}) }} all={all} showPrice={brand} showFreeDays={brand && detail.bookable}
         dates={brand && filters.from && filters.to ? { from: filters.from, to: filters.to, kind: 'day' } : null} />}
