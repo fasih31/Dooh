@@ -1,8 +1,8 @@
 import { useId, useState } from 'react';
 import { ChevronDown, Upload } from 'lucide-react';
 import { Link } from 'wouter';
-import { card, field, h2Class, label, Problem, quiet, Segmented } from '@/components/app-ui';
-import { flatOnPhone, listSep } from '@/components/booking/words';
+import { field, h2Class, label, Problem, quiet, Segmented } from '@/components/app-ui';
+import { listSep } from '@/components/booking/words';
 import type { FitMode, MadeVersion, ShapeGroup } from '@/lib/ad-resize';
 import { shapeWord } from '@/lib/ad-resize';
 import { isSandboxBuild } from '@/lib/demo-link';
@@ -61,9 +61,10 @@ export function AdStep({ file, media, onFile, onSample, draftFile, keepsFile, ti
 }) {
   const uid = useId();
   const [over, setOver] = useState(false);
+  const [more, setMore] = useState(Boolean(copy.trim() || landingUrl.trim()));
   const shortest = slots.length ? Math.min(...slots) : null;
   const differ = slots.some((n) => n !== shortest);
-  return <section className={`${card} ${flatOnPhone} space-y-6`}>
+  return <section className="max-w-[680px] space-y-6">
     <h2 className={h2Class}>{t('Add your ad')}</h2>
     <div className="space-y-3">
       {/* The picked file shows as itself, so it's clear the right one was added. */}
@@ -71,14 +72,14 @@ export function AdStep({ file, media, onFile, onSample, draftFile, keepsFile, ti
         {file.dataUrl.startsWith('data:video/')
           ? <video src={file.dataUrl} muted playsInline controls className="h-44 w-full rounded-lg bg-black object-contain sm:w-72" />
           : <img src={file.dataUrl} alt={t('Your ad')} className="h-44 w-full rounded-lg bg-black object-contain sm:w-72" />}
-        <div className="min-w-0 flex-1 text-[14px]">
+        <div className="min-w-0 flex-1 text-[15px]">
           <div className="break-words font-semibold"><bdi>{file.name}</bdi></div>
           {media && <div className="text-muted-foreground"><bdi>{`${media.width}×${media.height}`}</bdi>{media.seconds ? `, ${tf('{n} sec', { n: media.seconds })}` : ''}</div>}
         </div>
       </div>}
-      <label className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed text-center text-[14px] text-muted-foreground transition-colors focus-within:border-solid focus-within:border-ring focus-within:ring-2 focus-within:ring-ring hover:border-primary hover:bg-muted/50 ${problems.file ? 'border-destructive' : over ? 'border-solid border-primary bg-muted' : 'border-foreground/40'} ${file ? 'p-3' : 'p-6'}`}
+      <label className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed text-center text-[15px] text-muted-foreground transition-colors focus-within:border-solid focus-within:border-ring focus-within:ring-2 focus-within:ring-ring hover:border-primary hover:bg-muted/50 ${problems.file ? 'border-destructive' : over ? 'border-solid border-primary bg-muted' : 'border-foreground/40'} ${file ? 'p-3' : 'px-4 py-8'}`}
         onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(event) => { event.preventDefault(); setOver(false); onFile(event.dataTransfer.files?.[0]); }}>
-        <span className="inline-flex items-center gap-2 text-[15px] font-semibold text-foreground"><Upload size={18} aria-hidden="true" />{file ? t('Choose a different file') : anyPrinted ? t('Choose a picture') : t('Choose a picture or video')}</span>
+        <span className="inline-flex items-center gap-2 text-[16px] font-semibold text-foreground"><Upload size={20} aria-hidden="true" />{file ? t('Choose a different file') : anyPrinted ? t('Choose a picture') : t('Choose a picture or video')}</span>
         {file ? null : draftFile && !keepsFile ? <span data-testid="draft-file-again">{tf('Add the file again: {name}. Files aren\'t kept while you book.', { name: draftFile })}</span> : keepsFile ? <span data-testid="fix-keeps-file">{t("Keeping the refused ad's file. Add a new file to replace it.")}</span> : <span>{anyPrinted ? t('PNG, JPEG or WebP picture, up to 8 MB. Printed billboards need a picture.') : t('PNG, JPEG or WebP picture, or MP4 or WebM video, up to 8 MB')}</span>}
         <input type="file" id={`${uid}-file`} accept={(anyPrinted ? PICTURES : [...PICTURES, ...VIDEOS]).join(',')} className="sr-only" aria-invalid={problems.file ? true : undefined} aria-describedby={problems.file ? `${uid}-file-problem` : undefined}
           onChange={(event) => { onFile(event.target.files?.[0]); event.target.value = ''; }} data-testid="input-ad-file" />
@@ -86,10 +87,10 @@ export function AdStep({ file, media, onFile, onSample, draftFile, keepsFile, ti
       <Problem id={`${uid}-file-problem`} text={problems.file ?? ''} />
       {!file && !keepsFile && <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {isSandboxBuild && <button type="button" className={quiet} onClick={onSample} data-testid="button-sample-ad">{t('No file ready? Use a sample ad')}</button>}
-        <Link href="/studio" className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary underline-offset-4 hover:underline" data-testid="link-ad-maker">{t('Make one in the Ad maker')}</Link>
+        <Link href="/studio" className="inline-flex min-h-[44px] items-center text-[15px] font-semibold text-accent underline-offset-4 hover:underline" data-testid="link-ad-maker">{t('Make one in the Ad maker')}</Link>
       </div>}
-      {anyDigital && !anyPrinted && <details className="group text-[13px] text-muted-foreground" data-testid="video-requirements">
-        <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 text-[14px] font-medium text-foreground [&::-webkit-details-marker]:hidden">{t('What videos can I use?')} <ChevronDown size={16} className="transition-transform group-open:rotate-180" aria-hidden /></summary>
+      {anyDigital && !anyPrinted && <details className="group text-[14px] text-muted-foreground" data-testid="video-requirements">
+        <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 text-[15px] font-medium text-foreground [&::-webkit-details-marker]:hidden">{t('What videos can I use?')} <ChevronDown size={16} className="transition-transform group-open:rotate-180" aria-hidden /></summary>
         <div className="space-y-1">
           <p>{shortest === null
             ? t("Videos: H.264, VP8, VP9 or AV1, up to 60 frames a second, and no longer than each screen's slot. Screens play them without sound.")
@@ -101,21 +102,30 @@ export function AdStep({ file, media, onFile, onSample, draftFile, keepsFile, ti
       </details>}
     </div>
     {fit.groups.length > 0 && <FitToScreens {...fit} />}
-    {media?.kind === 'video' && anyDigital && <p className="text-[13px] text-muted-foreground" data-testid="resize-video-note">{t('Videos are sent as they are. Automatic resizing works on pictures.')}</p>}
+    {media?.kind === 'video' && anyDigital && <p className="text-[14px] text-muted-foreground" data-testid="resize-video-note">{t('Videos are sent as they are. Automatic resizing works on pictures.')}</p>}
     <div className="grid gap-4">
       <div><label htmlFor={`${uid}-name`} className={label}>{t('Name')}</label>
         <input id={`${uid}-name`} className={`${field} ${problems.title ? 'border-destructive' : ''}`} value={title} onChange={(e) => onTitle(e.target.value)} maxLength={120} aria-invalid={problems.title ? true : undefined} aria-describedby={problems.title ? `${uid}-name-problem` : undefined} data-testid="input-ad-title" />
-        {problems.title && <p id={`${uid}-name-problem`} role="alert" className="mt-1.5 text-[14px] text-destructive">{problems.title}</p>}</div>
+        {problems.title && <p id={`${uid}-name-problem`} role="alert" className="mt-1.5 text-[15px] text-destructive">{problems.title}</p>}</div>
+    </div>
+    {/* Neither is needed to go on, so they wait behind one row that says what they bring. */}
+    <details className="group border-y border-border" open={more} onToggle={(event) => setMore(event.currentTarget.open)} data-testid="ad-extras">
+      <summary className="flex min-h-[68px] cursor-pointer list-none items-center justify-between gap-3 py-3 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0"><span className="block text-[16px] font-semibold">{t('Words and website (optional)')}</span><span className="block text-[15px] leading-6 text-muted-foreground">{t('The words help the check. A website gives each screen its own QR code.')}</span></span>
+        <ChevronDown size={18} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="grid gap-4 pb-4 pt-1">
       <div><label htmlFor={`${uid}-words`} className={label}>{t('Words on the ad (helps the check)')}</label>
         <textarea id={`${uid}-words`} className={field} rows={2} value={copy} onChange={(e) => onCopy(e.target.value)} maxLength={600} placeholder={t('e.g. Winter sale, 30% off at Northstar')} aria-describedby={`${uid}-words-hint`} />
-        <p id={`${uid}-words-hint`} className="mt-1 text-[13px] text-muted-foreground">{t('Ads here usually need Arabic text too.')}</p></div>
+        <p id={`${uid}-words-hint`} className="mt-1 text-[14px] text-muted-foreground">{t('Ads here usually need Arabic text too.')}</p></div>
       <div data-testid="landing-url">
         <label htmlFor={`${uid}-landing-url`} className={label}>{t('Your website (optional)')}</label>
         <input id={`${uid}-landing-url`} className={field} inputMode="url" value={landingUrl} onChange={(e) => onLandingUrl(e.target.value)} maxLength={500} placeholder={t('e.g. https://northstar.example/winter')} aria-describedby={`${uid}-landing-hint`} data-testid="input-landing-url" />
-        <p id={`${uid}-landing-hint`} className="mt-1 text-[13px] text-muted-foreground">{t('Each screen gets its own QR code and short link to this page, so you can see which screens bring visits.')}{anyPrinted ? ` ${t('Owners print it on your poster.')}` : ''}</p>
-        {landingUrl.trim() && anyDigital && <label className="mt-2 flex min-h-[44px] items-center gap-2 text-[14px]"><input type="checkbox" className="h-5 w-5 shrink-0" checked={qrOnScreen} onChange={(e) => onQrOnScreen(e.target.checked)} data-testid="check-qr-on-screen" /> {t('Show the QR code in the corner of digital screens')}</label>}
+        <p id={`${uid}-landing-hint`} className="mt-1 text-[14px] text-muted-foreground">{t('Each screen gets its own QR code and short link to this page, so you can see which screens bring visits.')}{anyPrinted ? ` ${t('Owners print it on your poster.')}` : ''}</p>
+        {landingUrl.trim() && anyDigital && <label className="mt-2 flex min-h-[44px] items-center gap-2 text-[15px]"><input type="checkbox" className="h-5 w-5 shrink-0" checked={qrOnScreen} onChange={(e) => onQrOnScreen(e.target.checked)} data-testid="check-qr-on-screen" /> {t('Show the QR code in the corner of digital screens')}</label>}
       </div>
-    </div>
+      </div>
+    </details>
   </section>;
 }
 
@@ -126,7 +136,7 @@ function FitToScreens({ groups, made, fits, onChange, problem }: { groups: Shape
   return <div className="space-y-3 border-t border-border pt-4" data-testid="fit-to-screens">
     <div>
       <h3 className="text-[15px] font-semibold">{t('Fit to each screen')}</h3>
-      <p className="mt-0.5 text-[14px] text-muted-foreground">{t('Some screens have another shape. Fit keeps your whole ad on a soft background, Crop fills the screen and trims the edges.')}</p>
+      <p className="mt-0.5 text-[15px] text-muted-foreground">{t('Some screens have another shape. Fit keeps your whole ad on a soft background, Crop fills the screen and trims the edges.')}</p>
     </div>
     <ul className="divide-y divide-border">
       {groups.map((group) => {
@@ -136,9 +146,9 @@ function FitToScreens({ groups, made, fits, onChange, problem }: { groups: Shape
         const shape = t(shapeWord(group));
         return <li key={group.key} className="flex flex-col items-start gap-3 py-3 sm:flex-row sm:items-center sm:gap-4" data-testid={`fit-group-${group.key}`}>
           <div className="flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted" style={{ width: box.width, height: box.height }}>
-            {mode !== 'off' && version ? <img src={version.dataUrl} alt={tf('Your ad shaped for {shape} screens', { shape: shape.toLowerCase() })} className="h-full w-full object-contain" /> : <span className="px-2 text-center text-[13px] text-muted-foreground">{mode === 'off' ? t('Sent as it is') : '…'}</span>}
+            {mode !== 'off' && version ? <img src={version.dataUrl} alt={tf('Your ad shaped for {shape} screens', { shape: shape.toLowerCase() })} className="h-full w-full object-contain" /> : <span className="px-2 text-center text-[14px] text-muted-foreground">{mode === 'off' ? t('Sent as it is') : '…'}</span>}
           </div>
-          <div className="w-full min-w-0 flex-1 text-[14px]">
+          <div className="w-full min-w-0 flex-1 text-[15px]">
             <div className="font-semibold">{shape}{listSep()}<bdi>{version && mode !== 'off' ? `${version.width}×${version.height}` : `${group.width}×${group.height}`}</bdi></div>
             <div className="text-muted-foreground">{placeList(group.screens.slice(0, 3).map((s) => placeName(s.name, (s as { nameAr?: string | null }).nameAr)))}{group.screens.length > 3 ? ` ${tf('and {n} more', { n: group.screens.length - 3 })}` : ''}</div>
             <div className="mt-2"><Segmented wide name={tf('How to fit {shape} screens', { shape: shape.toLowerCase() })} value={mode} options={FIT_MODES.map(([value, text]) => [value, t(text)] as const)} onChange={(next) => onChange(group.key, next)} testId={`fit-${group.key}`} /></div>

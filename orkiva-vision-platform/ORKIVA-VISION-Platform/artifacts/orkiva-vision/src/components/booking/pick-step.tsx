@@ -1,12 +1,13 @@
 import { lazy, memo, Suspense, useEffect, useId, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
-import { Check, Info, Play, Plus, X } from 'lucide-react';
-import { card, primary, Problem, quiet, Segmented } from '@/components/app-ui';
+import { Check, Plus, X } from 'lucide-react';
+import { primary, Problem, quiet, Segmented } from '@/components/app-ui';
+import { Empty } from '@/components/rows';
+import { PlacePhoto } from '@/components/booking/place-photo';
 import { SavedToggle, SaveScreen } from '@/components/booking/save-screen';
-import { flatOnPhone, keepTogether, screensCounted } from '@/components/booking/words';
-import { ScreenScene } from '@/components/motion';
+import { keepTogether, screensCounted } from '@/components/booking/words';
 import { NoResults, ScreenFilters } from '@/components/screen-filters';
-import { CompactCard, CompactSkeleton, DetailDialog } from '@/components/screen-results';
-import { apiUrl } from '@/lib/api-url';
+import { CompactCard, DetailDialog } from '@/components/screen-results';
+import { THINGS } from '@/lib/kinds';
 import { aed, countryName, freeDays, isPrinted, NEARBY, views, type AudiencePackage, type BookableScreen, type Country } from '@/lib/market-client';
 import { placeList, placeName } from '@/lib/place-names';
 import { useSavedScreens } from '@/lib/saved-screens';
@@ -22,35 +23,40 @@ const FIRST_SHOWN = 12;
 
 type Free = Map<string, number | null> | null;
 
-/** One screen in the list. The whole card picks it; its picture opens the details and its bookmark keeps it for later. */
-const PickCard = memo(function PickCard({ screen: s, on, free, onToggle, onDetails }: { screen: BookableScreen; on: boolean; free: number | null | undefined; onToggle: (id: string) => void; onDetails: (id: string) => void }) {
+const rowList = 'm-0 list-none overflow-hidden rounded-xl border border-card-border bg-card p-0 max-lg:divide-y max-lg:divide-border lg:grid lg:grid-cols-2 lg:gap-3 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent';
+const rowBox = 'lg:overflow-hidden lg:rounded-xl lg:border lg:border-card-border lg:bg-card';
+const mark = 'rounded-full bg-muted px-2 py-px text-[13px] font-medium text-foreground';
+
+/** One screen in the list: its photo, name, place and price. A tap anywhere picks it; Details opens everything else about it. */
+const PickRow = memo(function PickRow({ screen: s, on, free, onToggle, onDetails }: { screen: BookableScreen; on: boolean; free: number | null | undefined; onToggle: (id: string) => void; onDetails: (id: string) => void }) {
   const uid = useId();
   const name = placeName(s.name, s.nameAr);
-  return <label className={`sfc${on ? ' is-picked' : ''}`} htmlFor={uid} data-testid={`pick-${s.id}`} data-screen-id={s.id}>
-    <button type="button" className="sfc-media" onClick={(event) => { event.preventDefault(); onDetails(s.id); }} aria-label={tf('See details of {name}', { name })} data-testid={`details-${s.id}`}>
-      {s.photos?.[0] ? <img src={apiUrl(s.photos[0])} alt="" loading="lazy" decoding="async" />
-        : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={on} />}
-      {s.sample ? <span className="sfc-flag" data-testid={`sample-badge-${s.id}`}>{t('Sample')}</span> : isPrinted(s.details) ? <span className="sfc-flag" data-testid={`printed-badge-${s.id}`}>{t('Printed billboard')}</span> : s.videoUrl ? <span className="sfc-flag"><Play size={10} fill="currentColor" className="inline" aria-hidden /> {t('Video')}</span> : null}
-      <span className="sfc-info" aria-hidden><Info size={13} /> {t('Details')}</span>
-    </button>
-    {/* The label names its checkbox, so a tap on the card picks it while the picture's button opens the details. */}
+  const printed = isPrinted(s.details);
+  return <label htmlFor={uid} data-testid={`pick-${s.id}`} data-screen-id={s.id}
+    className={`relative flex h-full min-h-[92px] cursor-pointer items-start gap-3 p-3 transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring sm:p-4 ${on ? 'bg-accent/10' : 'hover:bg-muted/60'}`}>
+    <PlacePhoto src={s.photos?.[0]} venue={s.venue} name={s.name} />
+    {/* The label names its checkbox, so a tap on the row picks it while Details opens the rest. */}
     <input id={uid} type="checkbox" className="sr-only" checked={on} onChange={() => onToggle(s.id)} aria-label={tf('Pick the screen {name}', { name })} />
-    <span className="sfc-body">
-      <span className="sfc-name">{name}</span>
-      <span className="sfc-place">{placeList([placeName(s.area, s.areaAr), t(s.venue)])}</span>
-      <span className="sfc-facts">
-        <span className="[text-wrap:pretty]">{keepTogether(tf('About {n} people a day (estimate)', { n: views(s.dailyViews) }))}</span>
-        {s.details?.widthM && s.details?.heightM ? <span>{tf('{w} × {h} m', { w: `\u2066${s.details.widthM}`, h: `${s.details.heightM}\u2069` })}</span> : null}
-        {typeof free === 'number' && <b>{free ? tf('{free} of {total} slots free', { free, total: String(s.slots) }) : t('Full today')}</b>}
-      </span>
-      <span className="sfc-foot">
-        <span className="sfc-price">{aed(s.dailyAed, s.currency)} <small>{t('a day')}{isPrinted(s.details) && s.details.printAed ? ` + ${tf('{amount} for printing', { amount: aed(s.details.printAed, s.currency) })}` : ''}</small></span>
-        <span className={`sfc-book sfc-pickword${on ? '' : ' is-quiet'}`} aria-hidden>{on ? <><Check size={16} /> {t('Picked')}</> : <><Plus size={16} /> {t('Pick')}</>}</span>
+    <span className="min-w-0 flex-1">
+      <span className="block text-[16px] font-semibold leading-[1.35] tracking-[-.01em] [overflow-wrap:anywhere]">{name}</span>
+      <span className="mt-0.5 block text-[14px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{placeList([placeName(s.area, s.areaAr), t(s.venue)])}</span>
+      <span className="hidden text-[14px] leading-5 text-muted-foreground sm:block">{keepTogether(tf('About {n} people a day (estimate)', { n: views(s.dailyViews) }))}</span>
+      <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] leading-5">
+        <span><b className="whitespace-nowrap font-semibold">{aed(s.dailyAed, s.currency)}</b> {t('a day')}{printed && s.details.printAed ? ` + ${tf('{amount} for printing', { amount: aed(s.details.printAed, s.currency) })}` : ''}</span>
+        {s.sample && <span className={mark} data-testid={`sample-badge-${s.id}`}>{t('Sample')}</span>}
+        {printed && <span className={mark} data-testid={`printed-badge-${s.id}`}>{t('Printed')}</span>}
+        {typeof free === 'number' && <span className="text-[14px] text-muted-foreground">{free ? tf('{free} of {total} slots free', { free, total: String(s.slots) }) : t('Full today')}</span>}
+        <button type="button" className="-my-3 -ms-1 inline-flex min-h-[44px] items-center px-1 text-[15px] font-semibold text-accent hover:underline" onClick={(event) => { event.preventDefault(); onDetails(s.id); }} aria-label={tf('See details of {name}', { name })} data-testid={`details-${s.id}`}>{t('Details')}</button>
       </span>
     </span>
-    <SaveScreen id={s.id} name={name} />
+    <span aria-hidden className={`flex w-[52px] shrink-0 flex-col items-center gap-1 pt-1 text-center text-[13px] font-semibold leading-4 ${on ? 'text-accent' : 'text-foreground'}`}>
+      <span className={`grid h-9 w-9 place-items-center rounded-full border ${on ? 'border-accent bg-accent text-accent-foreground' : 'border-input bg-background'}`}>{on ? <Check size={20} strokeWidth={2.6} /> : <Plus size={20} />}</span>{on ? t('Picked') : t('Pick')}
+    </span>
   </label>;
 });
+
+/** A grey row in the place of each screen while they load. */
+const RowBones = () => <div className={rowList} role="status" aria-label={t('Loading…')}>{[0, 1, 2, 3].map((i) => <div key={i} className={`flex min-h-[92px] items-start gap-3 p-4 ${rowBox}`} aria-hidden><span className="h-16 w-16 shrink-0 rounded-xl bg-muted motion-safe:animate-pulse" /><span className="flex-1 space-y-2 pt-1"><span className="block h-4 w-3/4 rounded bg-muted motion-safe:animate-pulse" /><span className="block h-4 w-1/2 rounded bg-muted motion-safe:animate-pulse" /></span></div>)}</div>;
 
 /**
  * Step 1, picking screens yourself: filters, then the same screens as a list or on a map.
@@ -106,7 +112,7 @@ export function PickStep({ screens, error, onRetry, picked, onToggle, onAdd, onC
     onFilters(next);
   };
 
-  return <section className={`${card} ${flatOnPhone} sf-in-card bk-pick space-y-3`} data-testid="pick-yourself" data-mode={mode}>
+  return <section className="bk-pick space-y-3" data-testid="pick-yourself" data-mode={mode}>
     {all.length > 0 && <ScreenFilters items={items} state={filters} onChange={change} resultCount={shown.length}
       features={{ price: true, free: 'today', dates: 'check' }} packages={packageList} nearWords={NEAR_WORDS} datesNote={freeOn.note}
       freeDays={{ load: freeDays, scope: 'brand', screens: calendarIds }} onPanel={(panel) => { if (panel === 'more') onNeedMore(); }}
@@ -115,20 +121,20 @@ export function PickStep({ screens, error, onRetry, picked, onToggle, onAdd, onC
         <SavedToggle count={savedCount} on={savedOnly} onChange={setSavedOnly} />
         <Segmented<'list' | 'map'> name={t('Show screens as')} value={mode} options={[['list', t('List')], ['map', t('Map')]] as const} onChange={setMode} testId="pick-view" />
       </>} />}
-    {pendingCountry !== null && fixedCountry && <div role="alert" className="ox-fade rounded-lg bg-amber-500/10 p-3 text-[14px]" data-testid="country-change">
+    {pendingCountry !== null && fixedCountry && <div role="alert" className="ox-fade rounded-xl bg-amber-500/10 p-4 text-[15px] leading-6" data-testid="country-change">
       <p><b className="font-semibold">{tf('You picked {screens} in {country}.', { screens: screensCounted(picked.length), country: t(countryName(fixedCountry as Country)) })}</b>{' '}
         {pendingCountry ? tf('A booking is for one country, so showing {other} clears your picks.', { other: t(countryName(pendingCountry as Country)) }) : t('A booking is for one country, so only its screens show while they are picked.')}</p>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={primary} onClick={() => onSwitchCountry(pendingCountry)} data-testid="button-country-switch">
           {pendingCountry ? tf('Clear picks and show {other}', { other: t(countryName(pendingCountry as Country)) }) : t('Clear picks and show every country')}</button>
         <button type="button" className={quiet} onClick={() => onPendingCountry(null)} data-testid="button-country-keep">{tf('Keep {country}', { country: t(countryName(fixedCountry as Country)) })}</button>
       </div>
     </div>}
     <Problem text={error} onRetry={onRetry} />
-    {!screens ? (error ? null : <div className="sfl-picks" role="status" aria-label={t('Loading…')}>{[0, 1, 2].map((i) => <CompactSkeleton key={i} />)}</div>)
-      : !all.length ? <p className="text-[14px] text-muted-foreground">{t('No screens open yet.')}</p>
+    {!screens ? (error ? null : <RowBones />)
+      : !all.length ? <Empty kind={THINGS.screen} title={t('No screens open yet')} line={t('New screens show here as soon as their owners open them for booking.')} />
       : !shown.length ? (savedOnly && matching.length
-        ? <div className="py-6 text-center text-[14px]" role="status"><p className="text-muted-foreground">{t('None of your saved screens match these filters.')}</p><button type="button" className="sf-link" onClick={() => setSavedOnly(false)}>{t('Show every screen')}</button></div>
+        ? <div role="status"><Empty kind={THINGS.screen} title={t('None of your saved screens match')}><button type="button" className={quiet} onClick={() => setSavedOnly(false)}>{t('Show every screen')}</button></Empty></div>
         : <NoResults items={items} state={filters} onChange={change} ctx={ctx} total={all.length} />)
       : mode === 'map' ? <div className="sfl is-phone-map is-docked" data-testid="pick-map">
         <div className="sfl-map">
@@ -139,7 +145,7 @@ export function PickStep({ screens, error, onRetry, picked, onToggle, onAdd, onC
           </Suspense>
           {pin && <div className="sfl-mapcard" key={pin.id}>
             <CompactCard screenId={pin.id} name={placeName(pin.name, pin.nameAr)} active picked={picked.includes(pin.id)} flag={pin.sample ? t('Sample') : undefined}
-              media={pin.photos?.[0] ? <img src={apiUrl(pin.photos[0])} alt="" decoding="async" /> : <ScreenScene id={pin.id} venue={pin.venue} resolution={pin.details?.resolution} orientation={pin.details?.orientation ?? undefined} playing={false} />}
+              media={<PlacePhoto src={pin.photos?.[0]} venue={pin.venue} name={pin.name} className="" />}
               onDetails={() => setDetailId(pin.id)} detailsLabel={tf('See details of {name}', { name: placeName(pin.name, pin.nameAr) })}
               place={placeList([placeName(pin.area, pin.areaAr), t(pin.venue)])} facts={[]}
               price={<>{aed(pin.dailyAed, pin.currency)} <small>{t('a day')}</small></>}
@@ -150,18 +156,19 @@ export function PickStep({ screens, error, onRetry, picked, onToggle, onAdd, onC
           </div>}
         </div>
       </div>
-      : <ul className="sfl-picks" key={filterKey} data-testid="screen-picker">
-        {shown.slice(0, showAll ? shown.length : FIRST_SHOWN).map((s) => <li key={s.id} className="grid"><PickCard screen={s} on={picked.includes(s.id)} free={freeToday?.get(s.id)} onToggle={onToggle} onDetails={setDetailId} /></li>)}
+      : <ul className={rowList} key={filterKey} data-testid="screen-picker">
+        {shown.slice(0, showAll ? shown.length : FIRST_SHOWN).map((s) => <li key={s.id} className={`${rowBox} ${picked.includes(s.id) ? 'lg:!border-accent lg:ring-1 lg:ring-accent' : ''}`}><PickRow screen={s} on={picked.includes(s.id)} free={freeToday?.get(s.id)} onToggle={onToggle} onDetails={setDetailId} /></li>)}
       </ul>}
     {shown.length > 0 && <div className="flex flex-wrap items-center gap-x-4">
       {mode === 'list' && shown.length > FIRST_SHOWN && !showAll && <button type="button" className={`${quiet} max-sm:w-full`} onClick={() => setShowAll(true)}>{tf('Show all {n} screens', { n: shown.length })}</button>}
-      {shown.length > 1 && countries.size === 1 && shown.some((s) => !picked.includes(s.id)) && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-primary" onClick={() => onAdd(shown.map((s) => s.id), packageList.find((p) => p.id === filters.pkg))} data-testid="button-pick-all">{tf('Pick all {n} shown', { n: shown.length })}</button>}
-      {picked.length > 0 && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] text-muted-foreground hover:text-foreground" onClick={onClear} data-testid="button-clear-picks">{t('Clear picks')}</button>}
+      {shown.length > 1 && countries.size === 1 && shown.some((s) => !picked.includes(s.id)) && <button type="button" className="inline-flex min-h-[44px] items-center text-[15px] font-semibold text-accent" onClick={() => onAdd(shown.map((s) => s.id), packageList.find((p) => p.id === filters.pkg))} data-testid="button-pick-all">{tf('Pick all {n} shown', { n: shown.length })}</button>}
+      {picked.length > 0 && <button type="button" className="inline-flex min-h-[44px] items-center text-[15px] text-muted-foreground hover:text-foreground" onClick={onClear} data-testid="button-clear-picks">{t('Clear picks')}</button>}
     </div>}
     {open && <DetailDialog open onClose={() => setDetailId('')} title={placeName(open.name, open.nameAr)} testId="screen-detail"
       foot={<div className="ssh-foot-wrap">
         {isOfflineScreen(open) && <OfflineFootNote />}
         <div className="ssh-foot">
+          <SaveScreen id={open.id} name={placeName(open.name, open.nameAr)} />
           {picked.includes(open.id) ? <>
             <button type="button" className="sf-quiet" onClick={() => onToggle(open.id)} data-testid="detail-unpick">{t('Remove from picks')}</button>
             <button type="button" className="sf-primary" onClick={() => setDetailId('')} data-testid="detail-done"><Check size={18} aria-hidden className="me-1.5" />{t('Picked, back to the list')}</button>

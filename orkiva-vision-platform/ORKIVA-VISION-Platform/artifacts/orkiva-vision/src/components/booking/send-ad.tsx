@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loading, Page, primary, Problem, quiet, Segmented, useLoad } from '@/components/app-ui';
+import { mainButton } from '@/components/rows';
 import { AdStep, fileProblem, measureMedia, type AdFile, type AdProblems, type Media } from '@/components/booking/ad-step';
 import { CompanyCheckNotice } from '@/components/booking/company-notice';
 import { DatesStep, PickedScreens, type DailyHours, type LiveText, type Moment, type MomentAction } from '@/components/booking/dates-step';
@@ -39,6 +40,8 @@ type BookingDraft = {
   adPermit?: string; targetAge?: TargetAge | null;
 };
 const STEPS = ['Screens', 'Dates', 'Ad', 'Review'] as const;
+/** What the button at the bottom leads to, so it never just says Next. */
+const NEXT = ['Pick dates', 'Add your ad', 'Check and send'] as const;
 const NO_HOURS: DailyHours = { start: '', end: '' };
 const NO_MOMENT: Moment = { action: 'always', text: '' };
 const shortDate = (day: string) => fmtDate(`${day}T12:00:00Z`, { day: 'numeric', month: 'short', timeZone: 'UTC' }, 'en-GB');
@@ -462,23 +465,21 @@ export function SendAdPage() {
   const currency = pickedScreens[0]?.currency;
   const first = dayOf(from);
 
-  return <Page testId="send-ad" title={fixing ? t('Fix and send again') : t('Book screens')}
-    actions={okScreens && picked.length <= LINK_SCREENS && !fixing ? <CopyPlanLink screens={picked} from={dated ? first : ''} to={dated ? dayOf(to) : ''} /> : undefined}>
-    {draft && (draft.value.picked.length > 0 || draft.value.title.trim()) && <div className="ox-fade flex flex-col gap-3 rounded-xl bg-muted/60 px-4 py-3 text-[14px] sm:flex-row sm:items-center sm:justify-between" role="region" aria-label={t('Continue where you left off')} data-testid="booking-draft">
-      <p className="min-w-0"><b className="block font-semibold">{t('Continue where you left off?')}</b>
+  return <Page testId="send-ad" title={fixing ? t('Fix and send again') : t('Book screens')}>
+    {draft && (draft.value.picked.length > 0 || draft.value.title.trim()) && <div className="ox-fade space-y-3 rounded-xl bg-muted/60 p-4 text-[15px] sm:flex sm:items-center sm:justify-between sm:gap-4 sm:space-y-0" role="region" aria-label={t('Continue where you left off')} data-testid="booking-draft">
+      <p className="min-w-0 [overflow-wrap:anywhere]"><b className="block text-[16px] font-semibold">{t('Continue where you left off?')}</b>
         <span className="text-muted-foreground">{[draft.value.picked.length ? screensCounted(draft.value.picked.length) : '', draft.value.title.trim() ? `“${draft.value.title.trim()}”` : '', tf('saved {when}', { when: when(new Date(draft.savedAt).toISOString()) })].filter(Boolean).join(' · ')}</span></p>
       <div className="flex shrink-0 gap-2">
         <button type="button" className={`${primary} flex-1 sm:flex-none`} onClick={() => resume(draft.value)} data-testid="button-draft-continue">{t('Continue')}</button>
         <button type="button" className={`${quiet} flex-1 sm:flex-none`} onClick={() => { clearDraft('booking', owner); setDraft(null); }} data-testid="button-draft-start-over">{t('Start over')}</button>
       </div>
     </div>}
-    {fromMaker && file?.dataUrl === fromMaker.dataUrl && step < 2 && <p role="status" className="rounded-xl bg-muted/60 px-4 py-3 text-[14px]" data-testid="ad-from-maker"><b className="font-semibold">{t('Your ad is ready.')}</b> {t('Pick the screens and dates.')}</p>}
-    {(leftOut.gone > 0 || leftOut.abroad > 0) && <p role="status" className="rounded-xl bg-amber-500/10 px-4 py-3 text-[14px]" data-testid="screens-gone">{[
+    {fromMaker && file?.dataUrl === fromMaker.dataUrl && step < 2 && <p role="status" className="rounded-xl bg-muted/60 p-4 text-[15px]" data-testid="ad-from-maker"><b className="font-semibold">{t('Your ad is ready.')}</b> {t('Pick the screens and dates.')}</p>}
+    {(leftOut.gone > 0 || leftOut.abroad > 0) && <p role="status" className="rounded-xl bg-amber-500/10 p-4 text-[15px]" data-testid="screens-gone">{[
       leftOut.gone === 1 ? t("One screen can't be booked any more, so it was left out.") : leftOut.gone ? tf("{n} screens can't be booked any more, so they were left out.", { n: leftOut.gone }) : '',
       leftOut.abroad ? t('A booking is for one country, so screens in other countries were left out.') : '',
     ].filter(Boolean).join(' ')}</p>}
-    <CompanyCheckNotice />
-    {fixing && <div className="ox-fade space-y-1 rounded-xl bg-amber-500/10 px-4 py-3 text-[14px]" data-testid="fixing-banner">
+    {fixing && <div className="ox-fade space-y-1 rounded-xl bg-amber-500/10 p-4 text-[15px] leading-6" data-testid="fixing-banner">
       <div><b className="font-semibold">{tf('Fixing “{title}”.', { title: fixing.data.title })}</b> {t('The reviewer said:')}</div>
       <div className="font-medium" dir="auto">“{fixing.data.decision?.note}”</div>
       <div className="text-muted-foreground">{t('Everything else is filled in from the refused ad.')}</div>
@@ -493,6 +494,7 @@ export function SendAdPage() {
     </ol>
     <p className="sr-only" aria-live="polite">{tf('Step {n} of 4: {name}', { n: step + 1, name: t(STEPS[step]!) })}</p>
 
+    {step > 0 && <CompanyCheckNotice />}
     {step === 0 && <div className="space-y-4">
       <Segmented<'pick' | 'plan'> wide name={t('How to choose screens')} value={view} options={[['pick', t('Pick screens')], ['plan', t('Plan it for me')]] as const} onChange={setView} testId="book-mode" />
       {view === 'plan' ? <AiPlanner state={planner} onState={setPlanner} onUse={takePlan}
@@ -502,15 +504,17 @@ export function SendAdPage() {
           onSwitchCountry={(code) => { clearPicks(); setFilters((now) => ({ ...now, country: code, city: '', area: '', min: null, max: null })); }}
           packages={packages} freeToday={freeToday} onNeedMore={() => setNeedMore(true)}
           dates={dated ? { from, to, kind: 'local', hours: dailyHours } : null} />}
+      <CompanyCheckNotice />
     </div>}
     {step > 0 && !list && (screens.error ? <Problem text={screens.error} onRetry={screens.refresh} /> : <Loading />)}
-    {step === 1 && list && <div className="ox-fade space-y-6">
+    {step === 1 && list && <div className="space-y-6">
       <PickedScreens screens={pickedScreens} onRemove={removeScreen} onAdd={() => { setView('pick'); goTo(0); }} />
       <DatesStep screens={pickedScreens} from={from} to={to} onDates={(a, b) => (/Z$/.test(a) ? setDates(dubaiInput(new Date(a)), dubaiInput(new Date(b))) : setDates(a, b))}
         earliest={earliest} earliestWhy={earliestWhy} moved={moved} soon={soon} onUseEarliest={startEarliest}
         hours={hours} onHours={setHours} moment={moment} onMoment={setMoment} live={live} onLive={setLive} problem={priceProblem}
         onSwap={(oldId, newId) => setPicked((now) => [...new Set(now.map((id) => (id === oldId ? newId : id)))])} />
       {outlook && <ForecastPanel outlook={outlook} />}
+      {picked.length <= LINK_SCREENS && !fixing && <CopyPlanLink screens={picked} from={dated ? first : ''} to={dated ? dayOf(to) : ''} />}
     </div>}
     {step === 2 && list && <div className="ox-fade"><AdStep file={file} media={media} onFile={choose} onSample={sampleAd} draftFile={draftFile} keepsFile={Boolean(fixing)}
       title={title} onTitle={(text) => { setTitle(text); if (text.trim()) setAdProblems((now) => ({ ...now, title: undefined })); }} copy={copy} onCopy={setCopy}
@@ -525,20 +529,20 @@ export function SendAdPage() {
         : approval?.mostHours ? tf('Most ads are decided within {most}.', { most: approval.mostHours < 1 ? t('an hour') : hoursText(approval.mostHours) }) : null}
       price={price} outlook={outlook} priceProblem={priceProblem} error={error} busy={busy} onSend={() => void submit()} change={change} onAgree={() => void submit(change!.to)} onDecline={() => setChange(null)} />}
 
-    <div className="text-[14px]"><GetHelpLink topic={fixing ? 'approval' : 'booking'} refId={fixing?.id} label="Stuck booking? Get help" className="inline-flex min-h-[44px] items-center gap-1.5 text-[14px] text-muted-foreground hover:text-foreground" /></div>
+    <div><GetHelpLink topic={fixing ? 'approval' : 'booking'} refId={fixing?.id} label="Stuck booking? Get help" className="inline-flex min-h-[44px] items-center gap-1.5 text-[15px] text-muted-foreground hover:text-foreground" /></div>
 
-    {/* Once a screen is picked the bar stays at the bottom: how many, what it costs, and Next. Before dates it says the price a day, never a total. */}
+    {/* Once a screen is picked the bar stays at the bottom: what is picked, what it costs, and the next step by name. Before dates it says the price a day, never a total. */}
     {step < 3 && docked && <div className="bk-bar is-docked" data-testid="send-ad-footer" data-sticky-actions="">
       {step > 0 && <button type="button" className={`${quiet} max-sm:hidden`} onClick={() => goTo(step - 1)}>{t('Back')}</button>}
-      <div className="min-w-0 flex-1 text-[14px] leading-5" data-testid="send-ad-footer-text" aria-live="polite">
+      <div className="min-w-0 flex-1 text-[16px] leading-5" data-testid="send-ad-footer-text" aria-live="polite">
         {pickedScreens.length > 0 && <>
           <div className="truncate font-semibold tabular-nums" data-testid="send-ad-footer-total">
-            {price ? <><span className="sm:hidden">{aed(price.totalAed, price.currency)}</span><span className="max-sm:hidden">{tf('{days} from {date}: {amount}, fee and VAT included', { days: daysCounted(price.days), date: shortDate(first), amount: aed(price.totalAed, price.currency) })}</span></> : tf('{amount} a day', { amount: aed(perDay, currency) })}</div>
-          <div className="truncate text-[13px] text-muted-foreground"><span data-testid="send-ad-footer-count">{screensCounted(pickedScreens.length)}</span>
-            {price ? <span className="sm:hidden"> · {tf('{days}, all in', { days: daysCounted(price.days) })}</span> : priceProblem ? null : <> · {dated ? t('Working out the price…') : step === 1 ? t('pick the dates') : t('before fee and VAT')}</>}</div>
+            {price ? <><span className="sm:hidden">{aed(price.totalAed, price.currency)}</span><span className="max-sm:hidden">{tf('{days} from {date}: {amount}, fee and VAT included', { days: daysCounted(price.days), date: shortDate(first), amount: aed(price.totalAed, price.currency) })}</span></> : <span data-testid="send-ad-footer-count">{screensCounted(pickedScreens.length)}</span>}</div>
+          <div className="truncate text-[14px] text-muted-foreground">
+            {price ? <><span data-testid="send-ad-footer-count">{screensCounted(pickedScreens.length)}</span><span className="sm:hidden"> · {tf('{days}, all in', { days: daysCounted(price.days) })}</span></> : dated && !priceProblem ? t('Working out the price…') : tf('{amount} a day', { amount: aed(perDay, currency) })}</div>
         </>}
       </div>
-      <button type="button" className={`${primary} shrink-0 px-6`} disabled={!canNext} onClick={next} data-testid="button-next-step">{editing && okAd ? t('Back to review') : t('Next')}</button>
+      <button type="button" className={`${mainButton} !w-auto !min-w-0 shrink-0 !px-5`} disabled={!canNext} onClick={next} data-testid="button-next-step">{editing && okAd ? t('Back to review') : t(NEXT[step] ?? 'Next')}</button>
     </div>}
   </Page>;
 }

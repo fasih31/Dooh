@@ -1734,5 +1734,17 @@
  "Every permit checked.": "كل تصريح يُتحقق منه.",
  "Every ad approved.": "وكل إعلان بعد الموافقة.",
   "Clear search": "مسح البحث",
-  "Change": "تغيير"
+  "Change": "تغيير",
+  "More places": "أماكن أكثر",
+  "{kind} in {place}": "{kind} في {place}",
+  "{kind}, any area": "{kind}، أي منطقة",
+  "Any place in {place}": "أي مكان في {place}",
+  "Any place, any area": "أي مكان، أي منطقة",
+  "Any day": "أي يوم",
+  "Any price": "أي سعر",
+  "1 more choice": "خيار إضافي واحد",
+  "{n} more choices": "خيارات إضافية: {n}",
+  "Which screens?": "أي شاشات تريد؟",
+  "Price, size and order": "السعر والمقاس والترتيب",
+  "Size and order": "المقاس والترتيب"
 }

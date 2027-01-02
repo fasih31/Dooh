@@ -1,7 +1,9 @@
 import { useEffect, type Dispatch, type SetStateAction } from 'react';
-import { Check, Loader2, Sparkles } from 'lucide-react';
-import { card, field, h2Class, primary, Problem, quiet } from '@/components/app-ui';
-import { ageWords, daysCounted, flatOnPhone, keepTogether, listSep, screensCounted } from '@/components/booking/words';
+import { Check, ChevronDown, Loader2, Sparkles } from 'lucide-react';
+import { card, field, h2Class, Problem, quiet } from '@/components/app-ui';
+import { mainButton } from '@/components/rows';
+import { PlacePhoto } from '@/components/booking/place-photo';
+import { ageWords, daysCounted, keepTogether, listSep, screensCounted } from '@/components/booking/words';
 import { aed, aiLabel, COUNTRIES, countryName, planCampaign, views, type CampaignPlan, type Country, type PlanResult } from '@/lib/market-client';
 import { fmtDate } from '@/lib/dates';
 import { placeList, placeName } from '@/lib/place-names';
@@ -43,10 +45,10 @@ export function AiPlanner({ state, onState, onUse, onPlanned }: { state: Planner
   const ask = result?.ask;
   const currency = ask ? COUNTRIES.find((c) => c.code === ask.country)?.currency ?? 'AED' : 'AED';
   return <div className="space-y-4" data-testid="ai-planner">
-    <section className={`${card} ${flatOnPhone} space-y-3`}>
+    <section className="max-w-[680px] space-y-3">
       <label className="block">
-        <span className="mb-2 block text-[14px] text-muted-foreground">{t("Say what it is, who it's for and your budget. We suggest the screens.")}</span>
-        <textarea className={field} rows={3} maxLength={2000} value={brief} onChange={(e) => set({ brief: e.target.value })} placeholder={t(PLANNER_EXAMPLE)} data-testid="input-plan-brief" aria-label={t("What you're advertising")}
+        <span className="mb-2 block text-[16px] leading-6">{t("Say what it is, who it's for and your budget. We suggest the screens.")}</span>
+        <textarea className={field} rows={4} maxLength={2000} value={brief} onChange={(e) => set({ brief: e.target.value })} placeholder={t(PLANNER_EXAMPLE)} data-testid="input-plan-brief" aria-label={t("What you're advertising")}
           aria-invalid={error ? true : undefined} aria-describedby={error ? 'plan-problem' : undefined} />
       </label>
       <div className="flex flex-wrap items-center gap-2">
@@ -54,16 +56,21 @@ export function AiPlanner({ state, onState, onUse, onPlanned }: { state: Planner
           <option value="">{t('Country: we pick')}</option>
           {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}
         </select>
-        <button type="button" className={`${result ? quiet : primary} max-sm:w-full`} onClick={() => void run()} disabled={busy} data-testid="button-plan">
+        <button type="button" className={result ? `${quiet} max-sm:w-full` : mainButton} onClick={() => void run()} disabled={busy} data-testid="button-plan">
           {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Sparkles size={16} aria-hidden />} {busy ? t('Planning…') : t('Plan it')}
         </button>
-        {!brief && <button type="button" className="inline-flex min-h-[44px] items-center text-[14px] text-muted-foreground hover:text-foreground" onClick={() => set({ brief: t(PLANNER_EXAMPLE) })}>{t('Try the example')}</button>}
+        {!brief && <button type="button" className="inline-flex min-h-[44px] items-center text-[15px] text-muted-foreground hover:text-foreground" onClick={() => set({ brief: t(PLANNER_EXAMPLE) })}>{t('Try the example')}</button>}
       </div>
       <Problem id="plan-problem" text={error} />
     </section>
     {result && ask && <div className="space-y-4" data-testid="plan-result">
-      <div className="rounded-xl bg-muted/50 p-4 text-[14px]" data-testid="plan-understood">
-        <h2 className="mb-2 font-semibold">{t('What I understood')}</h2>
+      {/* One line says what was understood, so the plans come first; a mistake is one tap away from being seen. */}
+      <details className="group rounded-xl bg-muted/60 px-4 text-[15px]" data-testid="plan-understood">
+        <summary className="flex min-h-[64px] cursor-pointer list-none items-center justify-between gap-3 py-3 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0"><span className="block text-[16px] font-semibold">{t('What I understood')}</span><span className="block text-muted-foreground [overflow-wrap:anywhere]">{[ask.product, ask.cities.length ? ask.cities.map((city) => t(city)).join(listSep()) : t(countryName(ask.country)), ask.budget !== null ? aed(ask.budget, currency) : '', daysCounted(ask.days)].filter(Boolean).join(' · ')}</span></span>
+          <ChevronDown size={18} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="pb-4">
         <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
           {ask.product && <div><span className="text-muted-foreground">{t('Advertising:')} </span>{ask.product}</div>}
           <div><span className="text-muted-foreground">{t('Ages:')} </span><span data-testid="plan-ages">{ageWords(ask.ageMin, ask.ageMax)}</span></div>
@@ -72,11 +79,12 @@ export function AiPlanner({ state, onState, onUse, onPlanned }: { state: Planner
           <div><span className="text-muted-foreground">{t('Dates:')} </span>{ask.days === 1 ? tf('1 day from {date}', { date: fmtDate(ask.startOn, { dateStyle: 'medium' }, 'en-GB') }) : tf('{n} days from {date}', { n: ask.days, date: fmtDate(ask.startOn, { dateStyle: 'medium' }, 'en-GB') })}</div>
           <div><span className="text-muted-foreground">{t('Hours:')} </span>{ask.hours ? tf('{start} to {end} daily', { start: ask.hours.start, end: ask.hours.end }) : t('All day')}</div>
         </div>
-        {ask.places.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="plan-places">{ask.places.map((p) => <span key={p} className="rounded-full bg-background px-2.5 py-0.5 text-[13px] font-medium text-foreground">{result.placeLabels[p] ?? p}</span>)}</div>}
-        {ask.notes.map((note) => <p key={note} className="mt-1 text-[13px] text-muted-foreground">{note}</p>)}
-        <div className="mt-2 text-[13px] text-muted-foreground">{t(aiLabel(result.trace))} · {tf('Screens looked at in {country}: {n}', { n: result.considered, country: t(countryName(ask.country)) })}</div>
-      </div>
-      {result.message && <p className={`text-[14px] ${ask.blocked ? 'font-semibold text-destructive' : 'text-muted-foreground'}`} data-testid="plan-message">{result.message}</p>}
+        {ask.places.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="plan-places">{ask.places.map((p) => <span key={p} className="rounded-full bg-background px-2.5 py-0.5 text-[14px] font-medium text-foreground">{result.placeLabels[p] ?? p}</span>)}</div>}
+        {ask.notes.map((note) => <p key={note} className="mt-1 text-[14px] text-muted-foreground">{note}</p>)}
+        <div className="mt-2 text-[14px] text-muted-foreground">{t(aiLabel(result.trace))} · {tf('Screens looked at in {country}: {n}', { n: result.considered, country: t(countryName(ask.country)) })}</div>
+        </div>
+      </details>
+      {result.message && <p className={`text-[16px] leading-6 ${ask.blocked ? 'font-semibold text-destructive' : 'text-muted-foreground'}`} data-testid="plan-message">{result.message}</p>}
       {result.plans.map((plan, index) => {
         const q = plan.quote;
         const inUse = used === plan.id;
@@ -88,29 +96,32 @@ export function AiPlanner({ state, onState, onUse, onPlanned }: { state: Planner
           return keepTogether(near && people ? tf('Near {places} · about {people} people a day (estimate)', { places: near, people })
             : near ? tf('Near {places}', { places: near }) : people ? tf('About {n} people a day (estimate)', { n: people }) : s.why);
         };
-        return <section key={plan.id} className={`${card} text-[14px] ${inUse ? 'border-primary ring-1 ring-primary' : ''}`} data-testid={`plan-${plan.id}`}>
+        return <section key={plan.id} className={`${card} text-[15px] ${inUse ? 'border-accent ring-1 ring-accent' : ''}`} data-testid={`plan-${plan.id}`}>
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div className="min-w-0 flex-1 basis-60">
               <h2 className={h2Class}>{t(plan.name)}</h2>
               <p className="mt-0.5 text-muted-foreground [text-wrap:pretty]">{planSummary(plan, ask.budget !== null)}</p>
             </div>
             <div className="sm:text-end" data-testid={`plan-${plan.id}-price`}>
-              <div><span className="text-[22px] font-semibold tracking-[-.02em]" data-testid={`plan-${plan.id}-total`}>{aed(q.totalAed, q.currency)}</span></div>
+              <div><span className="text-[24px] font-semibold tracking-[-.02em]" data-testid={`plan-${plan.id}-total`}>{aed(q.totalAed, q.currency)}</span></div>
               <div className="text-muted-foreground">{t('all in, with fee and VAT')}</div>
             </div>
           </div>
           <p className="mt-2 text-muted-foreground" data-testid={`plan-${plan.id}-views`}>
             {tf('About {n} views', { n: views(q.views) })}{perThousand !== null ? <> · <span className="whitespace-nowrap">{tf('{amount} per 1000 views, all in', { amount: aed(perThousand, q.currency) })}</span></> : null}
           </p>
-          <ul className="mt-3 divide-y divide-border border-y border-border" aria-label={t('Screens in this plan')}>{plan.screens.map((s) => <li key={s.id} className="py-3">
-            <div className="font-semibold [overflow-wrap:anywhere]">{placeName(s.name, s.nameAr)} <span className="font-normal text-muted-foreground">· {placeName(s.area, s.areaAr)}</span></div>
-            <div className="mt-0.5 text-muted-foreground [text-wrap:pretty]">{why(s)}</div>
-            {s.learned && <div className="mt-1 flex items-start gap-1.5 text-foreground/80" data-testid={`plan-learned-${s.id}`}><Sparkles className="mt-1 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" /><span>{s.learned}</span></div>}
-          </li>)}</ul>
           {/* The first plan is the suggestion, so only its button is the page's main one. */}
-          <button type="button" className={`${index === 0 ? primary : quiet} mt-4 max-sm:w-full`} onClick={() => { set({ used: plan.id }); onUse(plan, result); }} aria-pressed={inUse} data-testid={`button-use-${plan.id}`}>
-            {inUse ? <><Check size={16} aria-hidden /> {t('Plan in use')}</> : t('Use this plan')}
+          <button type="button" className={`${index === 0 ? mainButton : `${quiet} max-sm:w-full`} mt-4`} onClick={() => { set({ used: plan.id }); onUse(plan, result); }} aria-pressed={inUse} data-testid={`button-use-${plan.id}`}>
+            {inUse ? <><Check size={18} aria-hidden /> {t('Plan in use')}</> : t('Use this plan')}
           </button>
+          <ul className="m-0 mt-4 list-none divide-y divide-border border-t border-border p-0" aria-label={t('Screens in this plan')}>{plan.screens.map((s) => <li key={s.id} className="flex items-start gap-3 py-3 last:pb-0">
+            <PlacePhoto venue={s.venue} name={s.name} className="h-11 w-11 rounded-xl" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[16px] font-semibold [overflow-wrap:anywhere]">{placeName(s.name, s.nameAr)}</div>
+              <div className="text-[14px] leading-5 text-muted-foreground [text-wrap:pretty]">{placeName(s.area, s.areaAr)} · {why(s)}</div>
+              {s.learned && <div className="mt-1 flex items-start gap-1.5 text-[14px] leading-5" data-testid={`plan-learned-${s.id}`}><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" /><span>{s.learned}</span></div>}
+            </div>
+          </li>)}</ul>
         </section>;
       })}
     </div>}

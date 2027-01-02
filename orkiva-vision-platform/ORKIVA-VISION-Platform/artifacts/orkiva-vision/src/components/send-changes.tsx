@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
-import { PencilLine, Send, Upload } from 'lucide-react';
+import { Send, Upload } from 'lucide-react';
 import { sendChanges, when, type Stored, type Submission } from '@/lib/market-client';
-import { field, label, primary, Problem } from '@/components/app-ui';
+import { field, label, Problem } from '@/components/app-ui';
+import { mainButton } from '@/components/rows';
 import { t, tf } from '@/lib/site-lang';
 
 const MAX_FILE = 8 * 1024 * 1024;
@@ -55,20 +56,20 @@ export function SendChanges({ ad, onDone }: { ad: Stored<Submission>; onDone: ()
     } catch (error) { setProblem(error instanceof Error ? error.message : t('That did not work')); } finally { setBusy(false); }
   };
 
-  if (sent) return <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-[14px]" role="status" data-testid="changes-sent">
+  if (sent) return <div className="rounded-xl bg-emerald-500/10 p-4 text-[16px] leading-6" role="status" data-testid="changes-sent">
     <b>{t('Sent back for review.')}</b> <span className="text-muted-foreground">{t('It went straight back to the same review, with your screens and dates still held.')}</span>
   </div>;
   if (!asked) return null;
-  return <section className="space-y-4 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 sm:p-5" data-testid="send-changes">
-    <div className="space-y-1 text-[14px]">
-      <p className="flex items-center gap-2 text-[16px] font-semibold"><PencilLine size={16} className="shrink-0 text-amber-600" aria-hidden /> {t('Changes asked')}</p>
+  return <section className="space-y-4" data-testid="send-changes">
+    {/* What the reviewer said comes first and large: it is what the person needs to answer. */}
+    <div className="space-y-1 rounded-xl bg-amber-500/10 p-4 text-[15px] leading-6 sm:p-5">
       <p className="text-muted-foreground">{tf('{name} asked on {date}:', { name: asked.name, date: when(asked.at) })}</p>
-      <p className="rounded-lg bg-background px-3 py-2 font-medium" dir="auto" data-testid="changes-note">“{asked.note}”</p>
-      <p className="text-muted-foreground">{t('Your screens and dates stay held and nothing is charged. Change the ad below and send it back to the same review.')}</p>
+      <p className="text-[17px] font-semibold leading-7 [overflow-wrap:anywhere]" dir="auto" data-testid="changes-note">“{asked.note}”</p>
+      <p>{t('Your screens and dates stay held and nothing is charged.')}</p>
     </div>
-    <label className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl border border-dashed border-border bg-background p-3 text-[14px] focus-within:ring-2 focus-within:ring-primary/30">
+    <label className="flex min-h-[68px] cursor-pointer items-center gap-3 rounded-xl border border-dashed border-input bg-card p-4 text-[15px] leading-5 focus-within:ring-2 focus-within:ring-ring hover:bg-muted/60">
       <Upload size={18} className="shrink-0 text-muted-foreground" aria-hidden />
-      <span className="min-w-0">{file ? <b className="break-all">{file.name}</b> : <><b className="block">{t('New file (optional)')}</b><span className="text-muted-foreground">{t('Keeps the current picture or video unless you add a new one.')}</span></>}</span>
+      <span className="min-w-0">{file ? <b className="break-all">{file.name}</b> : <><b className="block text-[16px] font-semibold">{t('New file (optional)')}</b><span className="text-muted-foreground">{t('Keeps the current picture or video unless you add a new one.')}</span></>}</span>
       <input type="file" accept={KINDS.join(',')} className="sr-only" onChange={(event) => choose(event.target.files?.[0])} data-testid="changes-file" />
     </label>
     <div className="grid gap-3 sm:grid-cols-2">
@@ -81,8 +82,8 @@ export function SendChanges({ ad, onDone }: { ad: Stored<Submission>; onDone: ()
     </div>
     <Problem text={problem} />
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-      <button type="button" className={`${primary} w-full sm:w-auto`} disabled={busy || !changed || !title.trim()} onClick={() => void send()} data-testid="button-send-changes"><Send size={14} aria-hidden /> {busy ? t('Sending…') : t('Send the changes')}</button>
-      {!changed && <span className="text-[13px] text-muted-foreground" data-testid="changes-why-disabled">{t('Change the file or the words first.')}</span>}
+      <button type="button" className={mainButton} disabled={busy || !changed || !title.trim()} onClick={() => void send()} data-testid="button-send-changes"><Send size={18} aria-hidden /> {busy ? t('Sending…') : t('Send the changes')}</button>
+      {!changed && <span className="text-[15px] text-muted-foreground" data-testid="changes-why-disabled">{t('Change the file or the words first.')}</span>}
     </div>
   </section>;
 }

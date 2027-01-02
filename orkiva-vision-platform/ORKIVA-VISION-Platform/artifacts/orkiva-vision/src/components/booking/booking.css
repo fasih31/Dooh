@@ -1,6 +1,6 @@
 /* Booking: one bar at the bottom with what was picked, the price and Next. */
 .bk-bar {
-  z-index: 20; display: flex; min-height: 56px; align-items: center; gap: 12px; padding: 6px 12px;
+  z-index: 20; display: flex; min-height: 66px; align-items: center; gap: 12px; padding: 7px 14px;
   border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--background) / .96); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
 }
 .bk-bar.is-docked { position: sticky; bottom: 16px; box-shadow: 0 -6px 20px -12px rgb(0 0 0 / .25); }
@@ -9,13 +9,11 @@
   body[data-booking] .orkiva-portal nav.fixed.bottom-0 { display: none; }
   .bk-bar.is-docked {
     position: fixed; inset-inline: 0; bottom: 0; z-index: 30; border-width: 1px 0 0; border-radius: 0;
-    padding: 0 max(16px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px, env(safe-area-inset-left)); box-sizing: content-box; height: 56px; min-height: 0;
+    padding: 0 max(16px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px, env(safe-area-inset-left)); box-sizing: content-box; height: 66px; min-height: 0;
   }
-  body[data-booking]:has([data-sticky-actions]) .sc-root.is-app { bottom: calc(68px + env(safe-area-inset-bottom)); }
+  body[data-booking]:has([data-sticky-actions]) .sc-root.is-app { bottom: calc(78px + env(safe-area-inset-bottom)); }
 }
 /* A phone on its side is about 360px tall, so the bar ends the page instead of covering it. */
 @media (max-height: 500px) { .bk-bar.is-docked { position: static; } }
-/* The smallest phones: sorting is inside More filters too, so the list and map switch keeps its place beside the count. */
-@media (max-width: 479px) { .bk-pick .sf-sort { display: none; } }
-.bk-pick .sfl-map { --sf-below: 56px; }
+.bk-pick .sfl-map { --sf-below: 66px; }
 @media (min-width: 1024px) { .bk-pick .sfl.is-phone-map .sfl-map { height: min(620px, calc(100vh - 260px)); min-height: 420px; } }

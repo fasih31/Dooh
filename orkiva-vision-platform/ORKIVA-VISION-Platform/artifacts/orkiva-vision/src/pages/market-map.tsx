@@ -3,21 +3,24 @@ import { MapPin, X } from 'lucide-react';
 import { Link } from 'wouter';
 import { aed, audiencePackages, bookableScreens, freeDays, marketMap, NEARBY, views, type MapScreen } from '@/lib/market-client';
 import { BrandScreenSheet, isOfflineScreen, OfflineFootNote } from '@/pages/screen-details';
-import { Loading, Page, Problem, useLoad } from '@/components/app-ui';
+import { Loading, Page, Problem, quiet, useLoad } from '@/components/app-ui';
 import { t, tf } from '@/lib/site-lang';
 import { placeList, placeName } from '@/lib/place-names';
 import { NoResults, ScreenFilters, useScreenFilters } from '@/components/screen-filters';
 import { CompactCard, CompactSkeleton, DetailDialog, ScreenResults, useSplit } from '@/components/screen-results';
 import { SavedToggle, SaveScreen } from '@/components/booking/save-screen';
 import { useSavedScreens } from '@/lib/saved-screens';
-import { ScreenScene } from '@/components/motion';
-import { apiUrl } from '@/lib/api-url';
+import { PlacePhoto } from '@/components/booking/place-photo';
+import { Empty, mainButton } from '@/components/rows';
+import { THINGS } from '@/lib/kinds';
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from '@/lib/screen-filters';
 
 import { useBusyOnDates } from '@/lib/screen-filter-dates';
 
 const ScreenResultsMap = lazy(() => import('@/components/screen-results-map'));
 
+/** Map or list, as last used on this device. */
+const VIEW_KEY = 'orkiva.map-view';
 const NEAR_WORDS: Record<string, string> = Object.fromEntries(NEARBY);
 
 /** One screen as the shared filters see it. */
@@ -73,7 +76,9 @@ export function MarketMapPage() {
   useEffect(() => { if (filters.pkg) setNeedGroups(true); }, [filters.pkg]);
   const saved = useSavedScreens();
   const [savedOnly, setSavedOnly] = useState(false);
-  const [mode, setMode] = useState<'list' | 'map'>('list');
+  // The page is the map, so a phone opens on it; someone who last used the list gets the list.
+  const [mode, pickMode] = useState<'list' | 'map'>(() => { try { return window.localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'map'; } catch { return 'map'; } });
+  const setMode = (next: 'list' | 'map') => { pickMode(next); try { window.localStorage.setItem(VIEW_KEY, next); } catch { /* private mode */ } };
   const split = useSplit();
   const listRef = useRef<HTMLDivElement | null>(null);
   const all = useMemo(() => data.data?.screens ?? [], [data.data]);
@@ -113,8 +118,8 @@ export function MarketMapPage() {
     const box = row.getBoundingClientRect();
     if (box.top < stick + 8 || box.bottom > window.innerHeight - 8) window.scrollTo({ top: window.scrollY + box.top - stick - 16, behavior: 'smooth' });
   };
-  // The owner's own photo when there is one; a drawn picture of the screen only when there is none.
-  const media = (s: MapScreen) => s.photo ? <img src={apiUrl(s.photo)} alt="" loading="lazy" decoding="async" /> : <ScreenScene id={s.id} venue={s.venue} resolution={s.details?.resolution} orientation={s.details?.orientation ?? undefined} playing={false} />;
+  // The owner's own photo, or the picture of the kind of place when there is none.
+  const media = (s: MapScreen) => <PlacePhoto src={s.photo} venue={s.venue} name={s.name} className="" />;
   const actionsFor = (s: MapScreen) => <>
     {brand && s.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(s.id)}`} className="sfc-book" data-testid={`map-book-${s.id}`}>{t('Book')}</Link>}
     {s.mine && <Link href={`/listings?edit=${encodeURIComponent(s.id)}`} className="sfc-book is-quiet">{t('Edit')}</Link>}
@@ -123,15 +128,15 @@ export function MarketMapPage() {
   const list = (
     <div ref={listRef}>
       {!data.data && !data.error && <div className="sfl-list" aria-hidden>{[0, 1, 2].map((i) => <CompactSkeleton key={i} />)}</div>}
-      {data.data && all.length === 0 && <p className="text-[14px] text-muted-foreground">{brand ? t('No screens are open for booking yet.') : t('No screens here yet.')}</p>}
-      {all.length > 0 && screens.length === 0 && savedOnly && <div className="py-6 text-center text-[14px]" role="status"><p className="text-muted-foreground">{t('None of your saved screens match these filters.')}</p><button type="button" className="sf-link" onClick={() => setSavedOnly(false)}>{t('Show every screen')}</button></div>}
+      {data.data && all.length === 0 && <Empty kind={THINGS.screen} title={brand ? t('No screens open yet') : t('No screens here yet')} line={brand ? t('New screens show here as soon as their owners open them for booking.') : undefined}>{data.data.space === 'owners' && <Link href="/listings" className={mainButton}>{t('Add a screen')}</Link>}</Empty>}
+      {all.length > 0 && screens.length === 0 && savedOnly && <div role="status"><Empty kind={THINGS.screen} title={t('None of your saved screens match')}><button type="button" className={quiet} onClick={() => setSavedOnly(false)}>{t('Show every screen')}</button></Empty></div>}
       {all.length > 0 && screens.length === 0 && !savedOnly && <NoResults items={items} state={filters} onChange={setFilters} ctx={ctx} total={all.length} />}
       {screens.length > 0 && <ul className="sfl-list" aria-label={t('Screens on the map')} data-testid="market-map-list">
         {screens.map((s) => {
           const name = placeName(s.name, s.nameAr);
           return <li key={s.id}>
             <CompactCard screenId={s.id} testId={`map-screen-${s.id}`} name={name} active={s.id === selectedId || s.id === hoverId} onHover={(on) => setHoverId(on ? s.id : '')} onSelect={split ? () => setSelectedId(s.id) : undefined}
-              onDetails={() => setDetailId(s.id)} detailsLabel={tf('See details of {name}', { name })} media={media(s)} save={brand ? <SaveScreen id={s.id} name={name} /> : undefined}
+              onDetails={() => setDetailId(s.id)} detailsLabel={tf('See details of {name}', { name })} media={media(s)}
               flag={brand && s.bookable ? (s.sample ? t('Sample') : undefined) : <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: colour(s) }} aria-hidden />{s.mine ? t('yours') : stateShort(s)}</span>}
               place={placeList([placeName(s.area, s.areaAr), t(s.venue)])}
               facts={[
@@ -164,7 +169,7 @@ export function MarketMapPage() {
     </div>}
   </>;
 
-  return <Page testId="market-map" title={t('Screen map')} intro={brand ? t('Every screen you can book, with its price a day.') : t('Every screen, where it is and how it is doing. Green is open for bookings, amber is offline, red has a permit or booking problem.')}>
+  return <Page testId="market-map" title={t('Screen map')} intro={brand ? undefined : t('Green takes bookings, amber is offline, red has a permit or booking problem.')}>
     <Problem text={data.error} onRetry={data.refresh} />
     {!data.data && !data.error && <Loading />}
     {data.data && all.length > 0 && <div>
@@ -180,6 +185,7 @@ export function MarketMapPage() {
       foot={detail ? <div className="ssh-foot-wrap">
         {brand && detail.bookable && isOfflineScreen(detail) && <OfflineFootNote />}
         <div className="ssh-foot">
+        {brand && <SaveScreen id={detail.id} name={placeName(detail.name, detail.nameAr)} />}
         <button type="button" className={brand && detail.bookable ? 'sf-quiet is-icon' : 'sf-quiet'} onClick={() => { setDetailId(''); setSelectedId(detail.id); if (!split) setMode('map'); }}
           aria-label={t('Show on the map')} data-testid="button-detail-map"><MapPin size={18} aria-hidden />{brand && detail.bookable ? null : <span className="ms-1.5">{t('Show on the map')}</span>}</button>
         {brand && detail.bookable && <Link href={`/send-ad?screen=${encodeURIComponent(detail.id)}`} className="sf-primary" data-testid={`detail-book-${detail.id}`}>{t('Book this screen')}</Link>}

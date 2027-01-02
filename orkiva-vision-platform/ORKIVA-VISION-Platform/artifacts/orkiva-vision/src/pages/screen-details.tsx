@@ -1,6 +1,6 @@
 import { fromDubai } from '@/lib/booking-time';
 import { useEffect, useState } from 'react';
-import { CalendarClock, Clock3, Image as ImageIcon, Maximize2, MonitorUp, Radio, ShieldAlert, ShieldCheck, Sparkles, Store, Users } from 'lucide-react';
+import { CalendarClock, ChevronDown, Clock3, Image as ImageIcon, Maximize2, MonitorUp, Radio, ShieldAlert, ShieldCheck, Sparkles, Store, Users } from 'lucide-react';
 import { aed, aiLearning, audienceWords, isPrinted, percentText, quote, vatLabel, views, countryName, type AudienceSource, type Country, type Quote, type ScreenDetails } from '@/lib/market-client';
 import { siteLang, t, tf } from '@/lib/site-lang';
 import { placeList, placeName } from '@/lib/place-names';
@@ -127,7 +127,9 @@ export function BrandScreenSheet({ screen, all, dates, showPrice, showFreeDays }
       <p className="ssh-note">{!permitOk ? t('Not bookable until the permit is fixed.') : s.paused ? t('The owner has paused bookings.') : printed ? tf('Shows your poster all day, for at least {days}.', { days: daysCounted(d?.minDays ?? 7) }) : typeof s.freeSlots === 'number' && s.slots ? (s.freeSlots ? tf('{free} of {total} slots free today.', { free: s.freeSlots, total: String(s.slots) }) : t('Full today. Other days may be free.')) : t('See the days below.')}</p>
       {showFreeDays && permitOk && !s.paused ? <FreeDaysCalendar screens={[s.id]} start={dates ? dayOf(isoLocalDay(dates.from)) : undefined} /> : null}
     </SheetSection>,
-    <SheetSection key="owner" title={t('Screen owner')} testId="sheet-owner">
+    <details key="rest" className="ssh-section ssh-rest" data-testid="sheet-rest">
+      <summary>{t('Owner and more about this screen')}<ChevronDown size={18} aria-hidden /></summary>
+    <SheetSection title={t('Screen owner')} testId="sheet-owner">
       <div className="ssh-owner">
         <span className="ssh-avatar" aria-hidden>{(s.owner.trim()[0] ?? '?').toUpperCase()}</span>
         <div className="min-w-0">
@@ -139,13 +141,14 @@ export function BrandScreenSheet({ screen, all, dates, showPrice, showFreeDays }
         {track ? <li data-testid="sheet-track"><Sparkles size={14} aria-hidden /> <span>{t(track)}</span></li>
           : <li><Store size={14} aria-hidden /> <span>{t('No past results to show yet for this screen.')}</span></li>}
       </ul>
-    </SheetSection>,
-    <SheetSection key="more" title={t('Details')} testId="sheet-more">
+    </SheetSection>
+    <SheetSection title={t('Details')} testId="sheet-more">
       <ul className="ssh-list">
         <li><Users size={14} aria-hidden /> <span>{s.cpmAed !== null ? tf('Estimated {n} views a day ({source}), so {price} per 1000 estimated views for one ad slot.', { n: views(s.dailyViews), source, price: aed(s.cpmAed, currency) }) : tf('Estimated {n} views a day ({source}).', { n: views(s.dailyViews), source })}</span></li>
         {s.pinned === false && <li><Store size={14} aria-hidden /> <span>{tf("Shown at the centre of {area}; the owner hasn't pinned the exact spot.", { area: placeName(s.area, s.areaAr) })}</span></li>}
       </ul>
-    </SheetSection>,
+    </SheetSection>
+    </details>,
   ];
   return <ScreenSheet testId="brand-screen-sheet"
     media={<ScreenMediaView photos={s.photos ?? (s.photo ? [s.photo] : [])} videoUrl={s.videoUrl} name={name}
