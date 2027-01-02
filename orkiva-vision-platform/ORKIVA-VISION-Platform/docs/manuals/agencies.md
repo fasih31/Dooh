@@ -65,7 +65,7 @@ Questions:
 <a id="reports"></a>
 ## 4. Report to clients
 
-1. Open Results for each ad's plays, air time and estimated views. Open Details on an ad for its best screens.
+1. Open Results for each ad's plays, air time and estimated views. Press an ad to see where it played most.
 2. Plays and air time come from the screens' own play records, kept so that any change shows, so you can share them with clients as proof. Views are estimates.
 
 Go to: [Results](https://vision.orkiva.io/results)

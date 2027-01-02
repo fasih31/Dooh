@@ -49,10 +49,10 @@ Questions:
 
 You can look at every screen before you have an account.
 
-1. On the website, open Screens. Search a city, place or screen, and filter by city, dates and more.
+1. On the website, open Screens. Search a city, place or screen, and filter by city, dates and more. On a phone, press Change to set the filters.
 2. Each screen shows an estimate of how many people pass it a day, its size and its free slots. Open one to see more, such as whether its permit is checked.
 3. Press Book this screen. Once you sign in or create your account, Book screens opens with that screen already picked.
-4. Signed in, open Screen map under More. It shows every screen you can book, with its price a day. Open a screen and press Book this screen.
+4. Signed in, open Screen map under More. It shows every screen you can book, with its price a day. Open a screen to see the days it's free, then press Book this screen. To keep it for later, press Save: Saved screens then shows only the ones you kept.
 
 Good to know:
 
@@ -70,7 +70,7 @@ Questions:
 
 Describe your campaign in one line and ORKIVA suggests where your audience is.
 
-1. On Home, type what you're advertising, who for, your budget and your dates. For example: "A new family restaurant in Riyadh, SAR 20,000 for 2 weeks from next Sunday." In Book screens, the same box is under Plan it for me.
+1. On Home, type what you're advertising, who for, your budget and your dates, then press Plan it. For example: "A new family restaurant in Riyadh, SAR 20,000 for 2 weeks from next Sunday." In Book screens, the same box is under Plan it for me.
 2. ORKIVA shows what it understood and the plans that fit, each with its screens, price and estimated views.
 3. Press Use this plan on the one you want. It fills in the screens and dates, and you carry on from there. Nothing is booked until you send it.
 
@@ -89,9 +89,9 @@ Questions:
 
 Book screens has four steps: Screens, Dates, Ad and Review.
 
-1. Screens: pick screens from the list or the map. Filter by city, dates, price and more; under More filters you can also choose an audience. Each screen shows its price a day. Then press Next.
-2. Dates: pick the first and the last day in the calendar. It marks the days when a screen you picked is taken, and starts at the first day that leaves time for approval. For set hours or moments, such as evenings or after iftar, open Exact times, daily hours and moments.
-3. Ad: add your picture or video, give the ad a name and type the words that are on it.
+1. Screens: pick screens from the list or the map. Set the city, dates, price, audience and more above them; on a phone, press Change. Each screen shows its price a day. Press Details to see the days it's free, or to save it for later. Then press Pick dates.
+2. Dates: pick the first and the last day in the calendar. It marks the days when a screen you picked is taken, and starts at the first day that leaves time for approval. For set hours or moments, such as evenings or after iftar, open Exact times, daily hours and moments. Then press Add your ad.
+3. Ad: add your picture or video and give the ad a name. The words on it and your website go under Words and website (optional). Then press Check and send.
 4. Review: see your ad, its dates, its screens and the total with the ORKIVA service fee and VAT. Press Edit beside anything you want to change. ORKIVA checks the ad against the content rules and against each screen. If a screen can't take your ad, the reason shows: press Remove this screen to go on.
 5. Press Send for approval. Your screens are held while the reviewing authority decides.
 
@@ -118,13 +118,13 @@ What to add in the Ad step of Book screens.
 
 1. Press Choose a picture or video and add a picture (PNG, JPEG or WebP) or a video (MP4 or WebM), up to 8 MB. A video can't be longer than each screen's slot, and plays without sound. Printed billboards need a picture.
 2. If some screens you picked are a different shape, ORKIVA makes a version of your picture for each shape, in your browser. Under Fit to each screen choose Fit, which keeps your whole ad on a soft background, Crop, which fills the screen and trims the edges, or Off, which sends it as it is. Videos are sent as they are.
-3. Give the ad a name and type the words that are on it, which helps the content check. Reviewers in the UAE, Saudi Arabia and Qatar usually ask for Arabic text too.
-4. Fill in Your website if you want a QR code and short link for each screen. It's optional.
+3. Give the ad a name. Open Words and website (optional) and type the words that are on the ad, which helps the content check. Reviewers in the UAE, Saudi Arabia and Qatar usually ask for Arabic text too.
+4. In the same place, add your website if you want a QR code and short link for each screen. It's optional.
 
 Good to know:
 
 - The reviewer approves each resized version, and each screen plays only the version made for it.
-- No picture yet? Press Make one in the Ad maker. Pick a size, a colour or your own picture, and type the words. Then press Use in a booking.
+- No picture yet? Press Make one in the Ad maker and type the words. Press Change beside Size and background to pick a size, a colour or your own picture. Then press Use in a booking.
 
 Go to: [Book screens](https://vision.orkiva.io/send-ad), [Ad maker](https://vision.orkiva.io/studio)
 
@@ -136,7 +136,7 @@ Questions:
 <a id="printed"></a>
 ## 6. Book printed billboards
 
-1. Printed billboards carry a Printed billboard tag when you pick screens. To see only these, open More filters and use Digital or printed.
+1. Printed billboards carry a Printed tag when you pick screens. To see only these, open More filters and use Digital or printed. On a phone, press Change and open Price, size and order to find it.
 2. They show one poster all day. Each has a shortest booking and a few days to print and put up, and the Dates step leaves time for both.
 3. Send a picture, not a video. Daily hours, moments and live text are for digital screens only.
 4. The price adds the owner's one-off print and put-up charge. Pay the bill by its due date so the owner has time to print.
@@ -170,9 +170,9 @@ Questions:
 <a id="my-ads"></a>
 ## 8. Follow your ads
 
-1. Open Your ads. Each ad shows where it stands. If it waits on you, it has a button such as Pay now, Change it or Fix and send again.
-2. Open an ad to follow it from Ad sent to Finished. Open Details on that page for the content check, the approval, the booking and the invoice.
-3. Once the ad has run for a day, Budget pacing shows what you've spent, and the air time each screen has played against the air time booked so far. Press Pause beside a screen to stop it for the rest of the run, or tick the box to let ORKIVA pause screens that play under half their booked air time. It checks every 6 hours, never before day 2, and always keeps one screen playing.
+1. Open Your ads. The ads that wait on you come first, under Needs you. Then come Playing now, Coming up and Ended ads. Each ad says where it stands.
+2. Press an ad to open it. Anything it needs from you is at the top, such as paying the bill, or Fix and send again. Below that, follow it from Ad sent to Finished, and open Details for the content check, the approval, the booking and the invoice.
+3. Once the ad has run for a day, Budget pacing shows what you've spent, and the air time each screen has played against the air time booked so far. To stop a screen, press it, then press Pause for the rest of the run. Or tick the box to let ORKIVA pause screens that play under half their booked air time. It checks every 6 hours, never before day 2, and always keeps one screen playing.
 4. To run an approved or finished ad again, open it, press Book again and choose new dates. You see the price, then press Send for review. It goes to the reviewing authority like any ad.
 
 Good to know:
@@ -222,9 +222,9 @@ Questions:
 <a id="results"></a>
 ## 11. See results
 
-1. Open Results to see each ad's plays, air time and estimated views. At the top, choose the last 7, 30 or 90 days.
+1. Open Results and choose the last 7, 30 or 90 days at the top. Plays come first, with the estimated views and the time on screen.
 2. Plays are counted by the screens themselves and kept in a tamper-evident record, so those numbers are proof. Views are estimates.
-3. Press Show plays by day for a chart. Open Details for the best screens, the ad's share of the play time on its screens, and an estimated footprint.
+3. Press an ad under Each ad to see its own plays, where it played most, its share of the play time on its screens, and an estimated footprint. Press Show plays by day for a chart. With only one ad, all this is already open.
 4. For proof of play by screen and hour, open the ad in Your ads, open Details and press Download as CSV beside Play log. It holds where and when the ad played, with no personal data.
 
 Go to: [Results](https://vision.orkiva.io/results), [Your ads](https://vision.orkiva.io/campaigns)
@@ -232,12 +232,12 @@ Go to: [Results](https://vision.orkiva.io/results), [Your ads](https://vision.or
 Questions:
 
 - **Can I prove where my ad played?** Yes. Plays are reported by the screens and kept in a tamper-evident record. Open the ad in Your ads, open Details and press Download as CSV for each screen and hour.
-- **How do I know my ad played?** Results shows plays and air time for each ad, and its best screens under Details. Plays are counted by the screens themselves and kept in a tamper-evident record.
+- **How do I know my ad played?** Results shows plays and air time for each ad. Open an ad there to see where it played most. Plays are counted by the screens themselves and kept in a tamper-evident record.
 
 <a id="qr"></a>
 ## 12. Track visits with QR codes
 
-1. In the Ad step of Book screens, fill in Your website. Each screen gets its own QR code and short link to it.
+1. In the Ad step of Book screens, open Words and website (optional) and add your website. Each screen gets its own QR code and short link to it.
 2. Tick Show the QR code in the corner of digital screens if you want it there. Owners of printed billboards print it on your poster.
 3. The links work only once the reviewing authority approves the ad, and stop if the ad is cancelled or pulled.
 4. Open the ad in Your ads to see scans per screen. Press QR code beside a screen to download its code, or Scans as CSV for a file.
@@ -254,7 +254,7 @@ Questions:
 ## 13. Add or invite your team
 
 1. Open Your team under More.
-2. Under Invite a colleague, enter their full name and work email and press Send invitation. They get an email with a link to set their password. It works for 7 days.
+2. Press Invite a colleague, enter their full name and work email, then press Send invitation. They get an email with a link to set their password. It works for 7 days.
 3. Only the account owner can invite people.
 
 Go to: [Your team](https://vision.orkiva.io/team)
@@ -263,7 +263,7 @@ Questions:
 
 - **Who can invite people?** Only the account owner can invite colleagues, from Your team under More.
 - **Can my colleagues see our ads and bills?** Yes. Everyone in your company's account sees its ads, bills and support requests.
-- **How do I remove someone who left?** The account owner presses Remove beside their name in Your team, then Yes, remove. They are signed out at once, and their work stays.
+- **How do I remove someone who left?** The account owner opens Your team, presses the person, then Remove and Yes, remove. They are signed out at once, and their work stays.
 
 ## Need help?
 

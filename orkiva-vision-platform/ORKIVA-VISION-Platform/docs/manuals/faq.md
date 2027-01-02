@@ -76,13 +76,13 @@ More: https://vision.orkiva.io/guides/brands#cancel
 
 ## How do I know my ad played?
 
-Results shows plays and air time for each ad, and its best screens under Details. Plays are counted by the screens themselves and kept in a tamper-evident record.
+Results shows plays and air time for each ad. Open an ad there to see where it played most. Plays are counted by the screens themselves and kept in a tamper-evident record.
 
 More: https://vision.orkiva.io/guides/brands#results
 
 ## How do I list my screen?
 
-Create a screen owner account. In Your screens, press Add a screen and enter its place, price and permit. Brands can book it once the reviewing authority has checked the permit.
+Create a screen owner account. In Your screens, press Add a screen and follow three short steps: where it is, its name and price, and its permit. Brands can book it once the reviewing authority has checked the permit.
 
 More: https://vision.orkiva.io/guides/screen-owners#add
 
@@ -166,7 +166,7 @@ More: https://vision.orkiva.io/guides/help-and-account#bills
 
 ## Can I download or delete my data?
 
-Yes. Open Settings, then Privacy and security. Download gives you what we keep about your account. Delete account removes your account and personal data within 30 days; invoices are kept as long as the law asks.
+Yes. Open Settings. Your data gives you a file with what we keep about your account. Delete your account removes your account and personal data within 30 days; invoices are kept as long as the law asks.
 
 More: https://vision.orkiva.io/guides/help-and-account#privacy
 

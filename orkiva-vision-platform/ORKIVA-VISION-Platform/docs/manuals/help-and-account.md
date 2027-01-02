@@ -52,12 +52,12 @@ Brands, agencies and screen owners create their own account. Government and ORKI
 
 1. To join, press Get started on the website, choose Brand, Agency or Screen owner, and confirm your email from the link we send.
 2. If a colleague invited you, open the invitation email and set your password. You join their company's account.
-3. To make signing in safer, open Settings, then Privacy and security, and turn on Sign-in codes. Each sign-in then also needs a code we email you.
+3. To make signing in safer, open Settings and press Sign-in codes. Enter your password and press Turn on. Each sign-in then also needs a code we email you.
 4. To switch language, press العربية at the top of the page, and English to switch back.
 
 Good to know:
 
-- Prefer an app to email? In the same place, press Set up under Authenticator app and use its code each time you sign in. Save the recovery codes it gives you, in case you lose your phone.
+- Prefer an app to email? In Settings, press Authenticator app, then Set up, and use its code each time you sign in. Save the recovery codes it gives you, in case you lose your phone.
 - ORKIVA staff always confirm each sign-in with a code, by email or from an authenticator app.
 - If a page says your session has ended, sign in again to carry on.
 
@@ -65,7 +65,7 @@ Go to: [Sign in](https://vision.orkiva.io/sign-in), [Settings](https://vision.or
 
 Questions:
 
-- **Can I add a code to my sign-in?** Yes. Open Settings, then Privacy and security, and turn on Sign-in codes.
+- **Can I add a code to my sign-in?** Yes. Open Settings and press Sign-in codes. Enter your password and press Turn on.
 - **Can I use ORKIVA in Arabic?** Yes. Press العربية at the top of the page, and English to switch back.
 
 <a id="cant-sign-in"></a>
@@ -99,7 +99,7 @@ Questions:
 
 Good to know:
 
-- Know your password and only want to change it? Open Settings, then Privacy and security, and press Change password.
+- Know your password and only want to change it? Open Settings and press Password.
 - We never ask for your password by email or phone.
 
 Go to: [Reset your password](https://vision.orkiva.io/auth/forgot-password)
@@ -139,8 +139,8 @@ Questions:
 Before a brand sends its first ad, or an owner takes its first payout, the ORKIVA team checks the company once.
 
 1. Brands find Verify your company in Bills, under Your company; Book screens also offers it before your first ad. Screen owners find it in Bookings and earnings, under Payouts.
-2. Choose the country it was issued in and add a copy as a PDF or a photo, up to 8 MB. ORKIVA reads it on its own servers and fills in what it can.
-3. Check the registered company name, the number, who issued it and the date it's valid until, and fill in anything missing.
+2. Choose the country it was issued in, then add a copy as a PDF or a photo, up to 8 MB. ORKIVA reads it on its own servers and fills in what it can.
+3. The other boxes then show. Check the registered company name, the number, who issued it and the date it's valid until, and fill in anything missing.
 4. Press Send for checking. The ORKIVA team checks it and emails you. If it isn't accepted, the note says why: press Send it again.
 
 Good to know:
@@ -177,7 +177,7 @@ For screen owners.
 
 1. Before your first payout, send your trade licence or commercial registration in Bookings and earnings. The ORKIVA team checks it once and emails you when it's done.
 2. When a brand pays, what you earn after the ORKIVA commission shows as On the way. It moves to Ready to pay out as each booked day runs.
-3. Add your bank account, then press Ask for payout. The ORKIVA team sends it to your bank, and the page shows when it went and its reference.
+3. Add your bank account, then press Ask for payout. To ask for less than everything that is ready, press Ask for a part of it. The ORKIVA team sends it to your bank, and the page shows when it went and its reference.
 4. Screens in more than one country are paid out in each currency on its own.
 
 Good to know:
@@ -217,8 +217,8 @@ For screen owners.
 
 1. Open Screen health. Screens with a problem are at the top, under Needs you, with when each was last seen and what is wrong.
 2. Check the screen has power and internet, then reload the player page on it.
-3. If the player page asks you to pair the screen again, paste its player key. If you no longer have it, press Connect on the screen in Screen health, then Get a new player key. The old key stops working at once.
-4. If the screen's permit has expired, no new ads can be approved for it. Press Update the permit and add the new one.
+3. If the player page asks you to pair the screen again, paste its player key. If you no longer have it, press the screen in Screen health, then Get a new player key. The old key stops working at once.
+4. If the screen's permit has expired, no new ads can be approved for it. Press the screen in Screen health, then open the Details tab and add the new permit.
 5. Still not playing? Press Get help at the top of Screen health.
 
 Go to: [Screen health](https://vision.orkiva.io/screen-health)
@@ -232,9 +232,9 @@ Questions:
 ## 11. Your privacy and security
 
 1. Each company sees only its own ads, bills and screens, and every action is recorded.
-2. Open Settings, then Privacy and security, to change your password, turn on sign-in codes, sign out other devices, or stop news and offers by email.
-3. Press Download under Your data to get what we keep about your account: your details, your roles and your sign-in history.
-4. To delete your account, press Delete account, enter your password and press Delete and sign out. We remove your account and personal data within 30 days and email you. Invoices are kept as long as the law asks.
+2. Open Settings. Under Signing in, change your password, turn on sign-in codes or sign out other devices. Under Privacy, stop news and offers by email.
+3. To get what we keep about your account, press Your data, then Download. The file has your details, your roles and your sign-in history.
+4. To delete your account, press Delete your account, enter your password and press Delete and sign out. We remove your account and personal data within 30 days and email you. Invoices are kept as long as the law asks.
 
 Good to know:
 
@@ -245,18 +245,18 @@ Go to: [Settings](https://vision.orkiva.io/settings), [Security](https://vision.
 Questions:
 
 - **Who can see my company's data?** Each company sees only its own ads, bills and screens, and every action is recorded.
-- **Can I download or delete my data?** Yes. Open Settings, then Privacy and security. Download gives you what we keep about your account. Delete account removes your account and personal data within 30 days; invoices are kept as long as the law asks.
+- **Can I download or delete my data?** Yes. Open Settings. Your data gives you a file with what we keep about your account. Delete your account removes your account and personal data within 30 days; invoices are kept as long as the law asks.
 
 <a id="get-help"></a>
 ## 12. Getting help from a person
 
-1. On any page, press Ask in the bottom corner to chat with the help assistant. It answers from these guides first. Signed in, you can also ask on the Help page, under More.
+1. On the website, press Ask to chat with the help assistant. It answers from these guides. Signed in, press Help chat in the menu instead, or ask on the Help page, under More.
 2. If it can't answer, or you'd rather talk to someone, press Talk to a person in the chat. Signed in, it sends your chat to the ORKIVA team as a ticket once you confirm. Not signed in, it fills in a message with your chat for you to send, and a person replies by email.
 3. Many pages have a Get help link. It opens Help with the page, and the bill, ad or screen, already filled in.
 4. A person from the ORKIVA team replies in Help, and you get an email when they do. You also get an email when they start on it or mark it resolved.
 5. Reply in the same request to add more. Close it when you have what you need, or reopen it if the problem comes back.
 6. No account yet? Send a message from the Contact page and a person replies by email.
-7. You can also write under Write to us on the Help page yourself: pick what it's about, write what you need and press Send.
+7. You can also press Write to us on the Help page: pick what it's about, write what you need and press Send.
 
 Good to know:
 
