@@ -19,6 +19,8 @@
   --sf-field: var(--pg-surface); --sf-soft: var(--pg-surface-2); --sf-accent: var(--pg-strong); --sf-on-accent: var(--pg-surface); --sf-ring: var(--pg-violet); --sf-pick: var(--pg-violet);
   --sf-field-line: var(--sx-field, #8c8a87);
 }
+/* The light site is plain white, so the bar is too. */
+.pg-site:not(.is-dark) .sf { --sf-page: #fff; }
 .pg-site.is-dark .sf, .pg-site.is-dark .sf-layer, .pg-site.is-dark .sf-panel, .pg-site.is-dark .sfl, .pg-site.is-dark .sfc { --sf-accent: #f2f1ee; --sf-on-accent: #0b0c10; }
 
 /* No box of its own, so the bar sticks for as long as the page section holding the list is on screen. */
