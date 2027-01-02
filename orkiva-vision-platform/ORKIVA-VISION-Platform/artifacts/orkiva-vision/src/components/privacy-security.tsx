@@ -102,7 +102,7 @@ export function PrivacySecurity() {
     <Section title={t("Signing in")} hint={minutes ? tf("You're signed out after {idle} minutes without use, and after {hours} hours at most.", { idle: minutes.idle, hours: minutes.longest / 60 }) : undefined}>
       <Rows label={t("Signing in")}>
         {row("password", noPassword ? t("You sign in with Microsoft or UAE PASS") : t("Change your password"))}
-        {app && row("app", app.enabled ? t("On") : app.available ? t("Off") : t("Not available yet"))}
+        {app && row("app", app.enabled ? t("Switched on") : app.available ? t("Switched off") : t("Not available yet"))}
         {row("codes", !settings ? undefined : app?.enabled ? t("Your app is used instead") : settings.signinCodeRequiredByRole ? t("Always on") : onOff(settings.signinCode))}
         {row("others", t("Sign out everywhere else"))}
       </Rows>
