@@ -77,7 +77,7 @@ export function PlayerKeyButton({ screenId, screenName, testId }: { screenId: st
           <p id={`${uid}-text`} className="text-[15px] leading-6 text-muted-foreground">{t('The old key no longer works. This new key is shown once, so copy it now.')}</p>
           <code dir="ltr" className="block select-all break-all rounded-lg bg-muted px-3 py-2 text-start font-mono text-[15px]" data-testid={`${id}-value`}>{issued}</code>
           <PlayElsewhereNote />
-          <p className="text-[15px] leading-6 text-muted-foreground">{t('If the screen still uses the old key, choose Unpair on it first, then paste the new key.')}</p>
+          <p className="text-[15px] leading-6 text-muted-foreground">{t('On the screen, press Enter the new key, then paste this one.')}</p>
           <div className="flex flex-wrap gap-2">
             <PlayHereButton deviceKey={issued} testId={`${id}-play-here`} />
             <button ref={copyButton} type="button" className={quiet} onClick={copy} data-testid={`${id}-copy`}>{copied ? t('Copied') : t('Copy key')}</button>

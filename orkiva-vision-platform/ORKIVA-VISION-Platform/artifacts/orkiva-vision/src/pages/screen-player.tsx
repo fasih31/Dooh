@@ -63,6 +63,11 @@ function QrCorner({ qr }: { qr: NonNullable<Playable['qr']> }) {
 }
 /** How long the state line stays once nobody touches the screen. */
 const STATUS_STAYS_MS = 15_000;
+/** Someone who tries the player while signed in has this long to go back. Then the sign-in leaves this device, which may hang in public. */
+const SIGNED_IN_STAYS_MS = 5 * 60_000;
+/** The screen this device belongs to, kept when its key was replaced: only a new key of that same screen is taken. */
+const SCREEN_STORE = 'orkiva.player.screen';
+const readText = (key: string) => { try { return localStorage.getItem(key) ?? ''; } catch { return ''; } };
 type PlayReport = { tid: string; creativeSha256: string; startedAt: string; durationMs: number };
 
 const readJson = <T,>(key: string, fallback: T): T => {
@@ -81,10 +86,13 @@ export function ScreenPlayer() {
     const key = (handed ?? pairInput).trim();
     setPairError('');
     if (!/^scr-[a-f0-9]{10}\.[A-Za-z0-9_-]{20,}$/.test(key)) return setPairError(t('That does not look like a player key. It starts with scr- and was shown when the screen was added.'));
+    const belongs = readText(SCREEN_STORE);
+    if (!handed && belongs && key.split('.')[0] !== belongs) return setPairError(t('This key is for another screen. Use the new key of this screen, or sign in on this device and press Play on this device.'));
     setPairing(true);
     try {
       const manifest = await deviceJson<Manifest>(key, '/api/player/manifest');
       localStorage.setItem(KEY_STORE, key);
+      localStorage.removeItem(SCREEN_STORE);
       localStorage.setItem(PIN_STORE, JSON.stringify({ kid: manifest.signingKey.kid, x: manifest.signingKey.x } satisfies Pin));
       setDeviceKey(key);
     } catch (problem) {
@@ -119,10 +127,15 @@ export function ScreenPlayer() {
       </div>
     </div>;
   }
-  return <PairedPlayer key={deviceKey} deviceKey={deviceKey} onUnpair={() => { localStorage.removeItem(KEY_STORE); localStorage.removeItem(PIN_STORE); setDeviceKey(null); }} />;
+  return <PairedPlayer key={deviceKey} deviceKey={deviceKey} onUnpair={(replaced) => {
+    localStorage.removeItem(KEY_STORE);
+    localStorage.removeItem(PIN_STORE);
+    if (replaced) localStorage.setItem(SCREEN_STORE, deviceKey.split('.')[0]!);
+    setDeviceKey(null);
+  }} />;
 }
 
-function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: () => void }) {
+function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: (replaced?: boolean) => void }) {
   const [screenName, setScreenName] = useState('');
   const [screenId, setScreenId] = useState(deviceKey.split('.')[0]!);
   const [verifier, setVerifier] = useState<'checking' | 'ok' | 'unsupported'>('checking');
@@ -138,6 +151,8 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
   // The key was replaced or removed: only a new one helps.
   const [keyRefused, setKeyRefused] = useState(false);
   const [unpairing, setUnpairing] = useState(false);
+  const [typedKey, setTypedKey] = useState('');
+  const [wrongKey, setWrongKey] = useState(false);
   const [alerts, setAlerts] = useState<ScreenAlert[]>([]);
   const [clock, setClock] = useState(() => Date.now());
   const [liveValues, setLiveValues] = useState<LiveValues | undefined>(undefined);
@@ -382,10 +397,25 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
     return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', onKey); };
   }, []);
   useEffect(() => {
-    if (!showStatus || unpairing) return;
-    const timer = window.setTimeout(() => setShowStatus(false), STATUS_STAYS_MS);
+    if (!showStatus) return;
+    // An open question waits a little longer, then it leaves too, with anything typed in it.
+    const timer = window.setTimeout(() => { setShowStatus(false); setUnpairing(false); setTypedKey(''); setWrongKey(false); }, unpairing ? 4 * STATUS_STAYS_MS : STATUS_STAYS_MS);
     return () => window.clearTimeout(timer);
   }, [showStatus, touched, unpairing]);
+  // Screens stand in public. A sign-in used to start one doesn't stay on it: the page opens again without it and plays on.
+  useEffect(() => {
+    try { if (!window.sessionStorage.getItem('orkiva-session-token')) return; } catch { return; }
+    const timer = window.setTimeout(() => {
+      try { window.sessionStorage.removeItem('orkiva-session-token'); } catch { return; }
+      window.location.replace(window.location.pathname);
+    }, SIGNED_IN_STAYS_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  // Anyone can touch a screen in the street, so taking it off air needs its key, or the owner's sign-in on this device.
+  const unpair = () => {
+    if (signedInHere() || typedKey.trim() === deviceKey) onUnpair();
+    else setWrongKey(true);
+  };
 
   useEffect(() => {
     if (!notice) return;
@@ -411,7 +441,7 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
 
   return <div className={`relative h-[100dvh] w-screen overflow-hidden bg-black text-white ${showStatus ? '' : 'cursor-none'}`} data-testid="screen-player">
     {verifier === 'unsupported' ? <SafeScreen title={t('This device cannot check approvals')} detail={t("Its browser cannot check the signatures on approvals, so it will not play any ads. Use a current version of Chrome, Edge, Firefox or Safari.")} />
-      : problem ? <SafeScreen title={t('Nothing is playing')} detail={problem} action={keyRefused ? <button type="button" onClick={onUnpair} className="mt-3 min-h-[50px] rounded-lg bg-white px-6 text-[16px] font-bold text-black" data-testid="player-new-key">{t('Enter the new key')}</button> : undefined} />
+      : problem ? <SafeScreen title={t('Nothing is playing')} detail={problem} action={keyRefused ? <button type="button" onClick={() => onUnpair(true)} className="mt-3 min-h-[50px] rounded-lg bg-white px-6 text-[16px] font-bold text-black" data-testid="player-new-key">{t('Enter the new key')}</button> : undefined} />
       : current ? (current.item.mime.startsWith('video/')
         ? <video key={`${current.item.tid}-${current.run}`} src={current.item.url} autoPlay muted playsInline onEnded={() => playNext()} className="h-full w-full object-contain" data-testid="player-video" />
         : <img key={`${current.item.tid}-${current.run}`} src={current.item.url} alt={current.item.title} className="h-full w-full object-contain" data-testid="player-image" />)
@@ -441,11 +471,16 @@ function PairedPlayer({ deviceKey, onUnpair }: { deviceKey: string; onUnpair: ()
       <button onClick={() => setShowStatus(false)} className="ms-auto min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white" data-testid="player-hide">{t('Hide')}</button>
       {signedInHere() && <button onClick={() => window.history.back()} className="min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white" data-testid="player-back">{t('Back to my screens')}</button>}
       {keyRefused ? null : !unpairing ? <button onClick={() => setUnpairing(true)} className="min-h-[44px] rounded border border-white/20 px-3 text-white/70 hover:text-white" data-testid="player-unpair">{t('Unpair')}</button>
-        : <div role="alertdialog" aria-labelledby="unpair-question" className="flex basis-full flex-wrap items-center gap-2 border-t border-white/20 pt-3 text-[14px] text-white" data-testid="player-unpair-confirm">
+        : <form role="alertdialog" aria-labelledby="unpair-question" onSubmit={(event) => { event.preventDefault(); unpair(); }} className="flex basis-full flex-wrap items-center gap-2 border-t border-white/20 pt-3 text-[14px] text-white" data-testid="player-unpair-confirm">
           <span id="unpair-question" className="basis-full">{t('Unpair this screen? Ads stop here at once, and you need the player key to start again.')}</span>
-          <button onClick={onUnpair} className="min-h-[44px] rounded bg-red-700 px-3 font-semibold text-white" data-testid="player-unpair-yes">{t('Yes, unpair')}</button>
-          <button autoFocus onClick={() => setUnpairing(false)} className="min-h-[44px] rounded border border-white/40 px-3 text-white">{t('Keep it playing')}</button>
-        </div>}
+          {!signedInHere() && <>
+            <label className="basis-full"><span className="mb-1 block">{t("This screen's player key")}</span><input type="password" value={typedKey} onChange={(event) => { setTypedKey(event.target.value); setWrongKey(false); }} dir="ltr" autoComplete="off" spellCheck={false} className="min-h-[44px] w-full max-w-md rounded border border-white/40 bg-black px-3 text-[16px] text-white" aria-invalid={wrongKey || undefined} data-testid="player-unpair-key" /></label>
+            <span className="basis-full text-white/75">{t('No key? Get a new one on Your screens, and this screen asks for it.')}</span>
+            {wrongKey && <span role="alert" className="basis-full text-red-300">{t("That isn't this screen's key.")}</span>}
+          </>}
+          <button type="submit" className="min-h-[44px] rounded bg-red-700 px-3 font-semibold text-white" data-testid="player-unpair-yes">{t('Yes, unpair')}</button>
+          <button type="button" autoFocus onClick={() => { setUnpairing(false); setTypedKey(''); setWrongKey(false); }} className="min-h-[44px] rounded border border-white/40 px-3 text-white">{t('Keep it playing')}</button>
+        </form>}
     </div>}
   </div>;
 }

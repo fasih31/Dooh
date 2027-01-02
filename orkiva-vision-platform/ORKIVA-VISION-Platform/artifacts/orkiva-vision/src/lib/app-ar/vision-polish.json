@@ -34,5 +34,10 @@
   "On the screen's own browser, open this address:": "في متصفح الشاشة نفسها، افتح هذا العنوان:",
   "This player key no longer works. Get a new one on Your screens, then enter it here.": "لم يعد مفتاح المشغّل هذا يعمل. احصل على مفتاح جديد من شاشاتك، ثم أدخله هنا.",
   "Enter the new key": "أدخل المفتاح الجديد",
-  "Connected": "متصل"
+  "Connected": "متصل",
+  "This key is for another screen. Use the new key of this screen, or sign in on this device and press Play on this device.": "هذا المفتاح لشاشة أخرى. استخدم المفتاح الجديد لهذه الشاشة، أو سجّل الدخول على هذا الجهاز واضغط «اعرض على هذا الجهاز».",
+  "This screen's player key": "مفتاح مشغّل هذه الشاشة",
+  "No key? Get a new one on Your screens, and this screen asks for it.": "ليس لديك المفتاح؟ احصل على مفتاح جديد من شاشاتك، وستطلبه هذه الشاشة.",
+  "That isn't this screen's key.": "هذا ليس مفتاح هذه الشاشة.",
+  "On the screen, press Enter the new key, then paste this one.": "على الشاشة، اضغط «أدخل المفتاح الجديد»، ثم ألصق هذا المفتاح."
 }
