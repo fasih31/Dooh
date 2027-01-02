@@ -31,7 +31,17 @@ export type SpaceNavItem = {
   managers?: boolean;
   /** Shown under "More" so the main menu keeps only the few things the role does every day. */
   more?: boolean;
+  /** Which short list under "More" it belongs to. Left out means the tools. */
+  group?: MoreGroup;
 };
+
+/** The short lists under "More", in this order, each with its own small heading. */
+export type MoreGroup = 'tools' | 'company' | 'you';
+export const moreGroups: Array<{ id: MoreGroup; label: string; labelAr: string }> = [
+  { id: 'tools', label: 'Tools', labelAr: 'الأدوات' },
+  { id: 'company', label: 'Company', labelAr: 'الشركة' },
+  { id: 'you', label: 'Help and settings', labelAr: 'المساعدة والإعدادات' },
+];
 
 const GOVERNMENT_NAME = { en: 'Government', ar: 'الجهة الحكومية', short: 'Government' };
 const VERIFICATION_NAME = { en: 'ORKIVA Verification', ar: 'التحقق من ORKIVA', short: 'Verification' };
@@ -57,7 +67,7 @@ const verificationNavigation: SpaceNavItem[] = [
 
 const HOME = '__home__';
 /** The company's own record of what happened. */
-const ACTIVITY: SpaceNavItem = { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity, managers: true, more: true };
+const ACTIVITY: SpaceNavItem = { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity, managers: true, more: true, group: 'company' };
 
 export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
   brands: [
@@ -68,9 +78,9 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/billing', label: 'Bills', labelAr: 'الفواتير', icon: CircleDollarSign },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
     { href: '/studio', label: 'Ad maker', labelAr: 'صانع الإعلانات', icon: Palette, more: true },
-    { href: '/team', label: 'Your team', labelAr: 'فريقك', short: 'Team', shortAr: 'الفريق', testId: 'team', icon: Users, allowed: ['advertiser', 'agency', 'workspace-admin'], more: true },
+    { href: '/team', label: 'Your team', labelAr: 'فريقك', short: 'Team', shortAr: 'الفريق', testId: 'team', icon: Users, allowed: ['advertiser', 'agency', 'workspace-admin'], more: true, group: 'company' },
     ACTIVITY,
-    { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true },
+    { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true, group: 'company' },
   ],
   owners: [
     { href: HOME, label: 'Home', labelAr: 'الرئيسية', icon: Home, exact: true },
@@ -83,16 +93,16 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/pricing-ai', label: 'Suggested prices', labelAr: 'أسعار مقترحة', icon: Tags, more: true },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
     { href: '/app/regulator', label: 'Play record', labelAr: 'سجل العرض', icon: History, allowed: ['compliance', 'publisher', 'operations', 'admin'], more: true },
-    { href: '/team', label: 'Your team', labelAr: 'فريقك', short: 'Team', shortAr: 'الفريق', testId: 'team', icon: Users, allowed: ['publisher', 'workspace-admin'], more: true },
+    { href: '/team', label: 'Your team', labelAr: 'فريقك', short: 'Team', shortAr: 'الفريق', testId: 'team', icon: Users, allowed: ['publisher', 'workspace-admin'], more: true, group: 'company' },
     ACTIVITY,
-    { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true },
+    { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true, group: 'company' },
   ],
   government: [
     { href: '/app/regulator', label: 'Live view', labelAr: 'العرض المباشر', short: 'Live', shortAr: 'مباشر', icon: Radio, exact: true },
     { href: '/approvals-queue', label: 'Ads to approve', labelAr: 'إعلانات بانتظار الموافقة', short: 'Approve', shortAr: 'للموافقة', icon: ClipboardCheck },
     { href: '/emergency', label: 'Emergency messages', labelAr: 'رسائل الطوارئ', short: 'Alerts', shortAr: 'الطوارئ', icon: Siren },
     { href: '/area-reports', label: 'Reports', labelAr: 'التقارير', icon: BarChart3 },
-    { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity, more: true },
+    { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity, more: true, group: 'company' },
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
   ],
   team: [
@@ -107,14 +117,14 @@ export const spaceNavigation: Record<Space, SpaceNavItem[]> = {
     { href: '/market-map', label: 'Screen map', labelAr: 'خريطة الشاشات', shortAr: 'الخريطة', icon: Map, more: true },
     { href: '/listings', label: 'Listings', labelAr: 'القوائم', icon: Compass, more: true },
     { href: '/admin/ai-guardrails', label: 'AI guardrails', labelAr: 'ضوابط الذكاء الاصطناعي', icon: Bot, more: true },
-    { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity, more: true },
-    { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true },
+    { href: '/activity', label: 'Activity', labelAr: 'النشاط', icon: Activity, more: true, group: 'company' },
+    { href: '/workflows', label: 'Workflows', labelAr: 'سير العمل', icon: Workflow, more: true, group: 'company' },
   ],
 };
 
 export const sharedNavigation: SpaceNavItem[] = [
-  { href: '/help', label: 'Help', labelAr: 'المساعدة', icon: Headphones, more: true },
-  { href: '/settings', label: 'Settings', labelAr: 'الإعدادات', icon: Settings2, more: true },
+  { href: '/help', label: 'Help', labelAr: 'المساعدة', icon: Headphones, more: true, group: 'you' },
+  { href: '/settings', label: 'Settings', labelAr: 'الإعدادات', icon: Settings2, more: true, group: 'you' },
 ];
 
 export function navigationFor(space: Space, portal: PortalId, role: string, homePath: string, mode: ApprovalMode = currentApprovalMode(), manager = false): SpaceNavItem[] {

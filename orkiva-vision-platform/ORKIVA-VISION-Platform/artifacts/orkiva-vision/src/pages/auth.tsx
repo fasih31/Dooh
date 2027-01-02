@@ -121,12 +121,12 @@ function UaePassButton() {
   const [artwork, setArtwork] = useState(true);
   return (
     <div className="mt-5" data-testid="uaepass">
-      <div className="mb-4 flex items-center gap-3 text-[13px] text-muted-foreground">
+      <div className="mb-4 flex items-center gap-3 text-[14px] text-muted-foreground">
         <span className="h-px flex-1 bg-border" />{t("or")}<span className="h-px flex-1 bg-border" />
       </div>
       <a
         href={apiUrl(`/api/auth/uaepass/start?lang=${siteLang()}`)}
-        className="flex min-h-12 w-full items-center justify-center rounded-xl border border-foreground/80 bg-background px-4 py-2 text-[14px] font-semibold text-foreground hover:bg-muted"
+        className="flex min-h-[50px] w-full items-center justify-center rounded-xl border border-foreground/80 bg-background px-4 py-2 text-[16px] font-semibold text-foreground hover:bg-muted"
         aria-label={t("Sign in with UAE PASS")}
         data-testid="button-uaepass"
       >
@@ -429,7 +429,7 @@ export function AuthPage({
             <div className="flex items-center gap-2 sm:gap-5">
             <Link
               href={lh("/")}
-              className="hidden min-h-11 items-center gap-2 whitespace-nowrap text-[14px] font-semibold text-foreground/80 hover:text-foreground min-[480px]:inline-flex"
+              className="hidden min-h-11 items-center gap-2 whitespace-nowrap text-[15px] font-semibold text-foreground/80 hover:text-foreground min-[480px]:inline-flex"
             >
               {/* On small phones the logo is the way back, so the header stays on one line. */}
               <ArrowLeft size={14} /> {t("Back to website")}
@@ -461,7 +461,7 @@ export function AuthPage({
             </span>
             </div>
           </div>
-          <div className="mx-auto flex w-full max-w-[860px] flex-1 items-start px-5 py-10 sm:items-center sm:px-8 sm:py-12">
+          <div className="mx-auto flex w-full max-w-[860px] flex-1 items-start px-5 pb-12 pt-6 sm:items-center sm:px-8 sm:py-12">
             {mode === "sign-in" ? (
               <div className={isReferenceSandbox ? "grid w-full gap-10 lg:grid-cols-[1.2fr_.8fr] lg:items-start" : "mx-auto w-full max-w-[420px]"}>
                 {isReferenceSandbox ? (
@@ -481,21 +481,18 @@ export function AuthPage({
                   {isReferenceSandbox ? (
                     <>
                       <h2 className="text-[20px] font-semibold leading-tight tracking-[-.02em]">{t("Or sign in with an email")}</h2>
-                      <p className="mt-2 text-[14px] leading-6 text-foreground/80">{t("Any sample account's email works here, with the password already filled in.")}</p>
+                      <p className="mt-2 text-[16px] leading-6 text-foreground/80">{t("Any sample account's email works here, with the password already filled in.")}</p>
                     </>
                   ) : (
                     <>
                       <h1 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">
                         {t("Welcome back")}
                       </h1>
-                      <p className="mt-3 text-[16px] leading-6 text-foreground/80">
-                        {t("Sign in with your email.")}
-                      </p>
                     </>
                   )}
                   {challenge ? (
                     <div className="mt-7">
-                      <p className="text-[13px] leading-5 text-foreground/80" data-testid="sign-in-code-intro">
+                      <p className="text-[14px] leading-5 text-foreground/80" data-testid="sign-in-code-intro">
                         {codeMethod === "app" ? (
                           useRecovery
                             ? t("Enter one of the recovery codes you saved when you turned on your authenticator app. Each code works once.")
@@ -559,16 +556,16 @@ export function AuthPage({
                       <button
                         data-testid="button-sign-in-code"
                         disabled={pending}
-                        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 py-3.5 text-[14px] font-semibold disabled:opacity-60"
+                        className="mt-5 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground hover:opacity-90 px-4 text-[16px] font-semibold disabled:opacity-60"
                       >
-                        {t(pending ? "Checking…" : "Finish signing in")} <ArrowRight size={14} />
+                        {t(pending ? "Checking…" : "Finish signing in")} <ArrowRight size={17} />
                       </button>
                       {codeMethod === "app" ? (
                         <button
                           type="button"
                           data-testid="button-use-recovery-code"
                           onClick={() => { setUseRecovery(!useRecovery); setSignInCode(""); setError(""); }}
-                          className="mt-1 min-h-11 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline"
+                          className="mt-1 min-h-11 w-full text-center text-[15px] text-muted-foreground underline-offset-4 hover:underline"
                         >
                           {useRecovery ? t("Use the code from my app") : t("Use a recovery code")}
                         </button>
@@ -578,7 +575,7 @@ export function AuthPage({
                           data-testid="button-resend-sign-in-code"
                           disabled={resending}
                           onClick={() => void resendCode()}
-                          className="mt-1 min-h-11 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline disabled:opacity-60"
+                          className="mt-1 min-h-11 w-full text-center text-[15px] text-muted-foreground underline-offset-4 hover:underline disabled:opacity-60"
                         >
                           {t(resending ? "Sending…" : "Send a new code")}
                         </button>
@@ -586,14 +583,14 @@ export function AuthPage({
                       <button
                         type="button"
                         onClick={() => { setChallenge(""); setSignInCode(""); setError(""); setCodeNote(""); setCodeMethod("email"); setUseRecovery(false); window.sessionStorage.removeItem("orkiva-signed-in-via"); }}
-                        className="mt-1 min-h-11 w-full text-center text-[14px] text-muted-foreground underline-offset-4 hover:underline"
+                        className="mt-1 min-h-11 w-full text-center text-[15px] text-muted-foreground underline-offset-4 hover:underline"
                       >
                         {t("Start again")}
                       </button>
                     </div>
                   ) : (
                   <>
-                      <label className="mt-7 block">
+                      <label className="mt-5 block">
                         <span className="auth-label">{t("Email")}</span>
                         <input
                           data-testid="input-sign-in-email"
@@ -643,14 +640,14 @@ export function AuthPage({
                         <div className="mt-4 rounded-xl border border-foreground/25 bg-muted p-3">
                           <div className="flex items-center justify-between gap-3">
                             <div>
-                              <div className="text-[13px] font-semibold">
+                              <div className="text-[14px] font-semibold">
                                 {t(selected.organizationName)}
                               </div>
-                              <div className="mt-1 text-[13px] text-muted-foreground">
+                              <div className="mt-1 text-[14px] text-muted-foreground">
                                 {t(selected.role)}
                               </div>
                             </div>
-                            <span className="rounded-md bg-muted px-2 py-1 text-[13px] text-muted-foreground">
+                            <span className="rounded-md bg-muted px-2 py-1 text-[14px] text-muted-foreground">
                               {t(portalLabels[selected.portal])}
                             </span>
                           </div>
@@ -671,10 +668,10 @@ export function AuthPage({
                       <button
                         data-testid="button-sign-in"
                         disabled={pending}
-                        className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 py-3.5 text-[14px] font-semibold disabled:opacity-60"
+                        className="mt-5 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground hover:opacity-90 px-4 text-[16px] font-semibold disabled:opacity-60"
                       >
                         {t(pending ? "Verifying…" : "Sign in")}{t(" ")}
-                        <ArrowRight size={14} />
+                        <ArrowRight size={17} />
                       </button>
                       <div className="mt-4 flex items-center justify-between gap-3 text-[14px] text-muted-foreground">
                         <Link
@@ -688,7 +685,7 @@ export function AuthPage({
                       {isReferenceSandbox ? null : (
                         <a
                           href={lh(apiUrl("/api/auth/oidc/start"))}
-                          className="mt-4 inline-flex min-h-11 items-center gap-2 text-[14px] font-semibold text-muted-foreground hover:text-foreground"
+                          className="mt-4 inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-muted-foreground hover:text-foreground"
                         >
                           <LockKeyhole size={13} /> {t("ORKIVA team? Sign in with Microsoft")}
                         </a>
@@ -801,24 +798,24 @@ export function AuthPage({
                   />
                   <FieldError form={form} name="company" />
                 </label>
-                <div className="mt-5 rounded-xl border border-border bg-muted/50 p-4 text-[12px] leading-5 text-muted-foreground">
+                <div className="mt-5 rounded-xl border border-border bg-muted/50 p-4 text-[14px] leading-5 text-muted-foreground">
                   <LockKeyhole size={15} className="mb-2 text-accent" />
                   {t("Sample workspace for testing. Live accounts confirm their email first.")}
                 </div>
                 {error && (
                   <div
                     role="alert"
-                    className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[12px] text-destructive"
+                    className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-[14px] text-destructive"
                   >
                     {t(error)}
                   </div>
                 )}
                 <button
                   disabled={pending}
-                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 py-3.5 text-[14px] font-semibold disabled:opacity-60"
+                  className="mt-5 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground hover:opacity-90 px-4 text-[16px] font-semibold disabled:opacity-60"
                 >
                   {t(pending ? "Creating workspace…" : "Create workspace")}{t(" ")}
-                  <ArrowRight size={14} />
+                  <ArrowRight size={17} />
                 </button>
               </form>
             ) : (

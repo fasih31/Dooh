@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Building2, ChevronRight, Landmark, Loader2, Megaphone, MonitorUp, ShieldCheck, Users } from "lucide-react";
+import { Building2, ChevronRight, Landmark, Loader2, Megaphone, MonitorPlay, Users } from "lucide-react";
+import { Tile } from "@/components/rows";
+import type { Kind } from "@/lib/kinds";
 import { t } from "@/lib/site-lang";
 
 /**
@@ -9,13 +11,13 @@ import { t } from "@/lib/site-lang";
 export type DemoPickAccount = { email: string; name: string; role: string; organizationName: string };
 
 /** The roles most visitors want, in plain words, each opened by one sample account. */
-const MAIN_ROLES: Array<{ email: string; title: string; detail: string; icon: typeof Users }> = [
-  { email: "brand@northstar.demo", title: "Advertiser", detail: "Book screens, send an ad and see results.", icon: Megaphone },
-  { email: "agency-admin@atlas.demo", title: "Agency", detail: "Book screens for your clients.", icon: Users },
-  { email: "owner@marinamedia.demo", title: "Screen owner", detail: "List screens, see bookings and earnings.", icon: MonitorUp },
-  { email: "regulator@authority.demo", title: "Government reviewer, UAE", detail: "Approve or refuse ads, pull an ad, send emergency messages.", icon: Landmark },
-  { email: "reviewer-sa@authority.demo", title: "Government reviewer, Saudi Arabia", detail: "Check permits and approve ads for Saudi screens.", icon: Landmark },
-  { email: "super-admin@orkiva.demo", title: "ORKIVA team", detail: "Admin, payouts, company checks and support.", icon: ShieldCheck },
+const MAIN_ROLES: Array<{ email: string; title: string; detail: string; kind: Kind }> = [
+  { email: "brand@northstar.demo", title: "Advertiser", detail: "Book screens, send an ad and see results.", kind: { icon: Megaphone, color: "#6941d9" } },
+  { email: "agency-admin@atlas.demo", title: "Agency", detail: "Book screens for your clients.", kind: { icon: Users, color: "#1d4ed8" } },
+  { email: "owner@marinamedia.demo", title: "Screen owner", detail: "List screens, see bookings and earnings.", kind: { icon: MonitorPlay, color: "#475569" } },
+  { email: "regulator@authority.demo", title: "Government reviewer, UAE", detail: "Approve or refuse ads, pull an ad, send emergency messages.", kind: { icon: Landmark, color: "#3730a3" } },
+  { email: "reviewer-sa@authority.demo", title: "Government reviewer, Saudi Arabia", detail: "Check permits and approve ads for Saudi screens.", kind: { icon: Landmark, color: "#3730a3" } },
+  { email: "super-admin@orkiva.demo", title: "ORKIVA team", detail: "Admin, payouts, company checks and support.", kind: { icon: Building2, color: "#0f766e" } },
 ];
 
 /** The sample account behind each role on the website's demo page, so that choosing there is enough. */
@@ -44,26 +46,24 @@ export function DemoRolePicker({ accounts, busyEmail, failed, onRetry, onPick }:
   );
   return (
     <section data-testid="demo-role-picker" aria-labelledby="demo-role-title">
-      <h1 id="demo-role-title" className="text-[30px] font-semibold leading-[1.1] tracking-[-.02em]">{t("Try the demo")}</h1>
-      <p className="mt-3 text-[16px] leading-6 text-foreground/80">{t("Pick a role to open it. No password needed. Everything here is sample data.")}</p>
-      <ul className="mt-6 grid gap-2.5 sm:grid-cols-2">
-        {main.map(({ email, title, detail, icon: Icon }) => (
+      <h1 id="demo-role-title" className="text-[30px] font-semibold leading-[1.1] tracking-[-.02em]">{t("Who do you want to be?")}</h1>
+      <p className="mt-2 text-[16px] leading-6 text-foreground/80">{t("One tap opens it. Everything here is sample data.")}</p>
+      <ul className="mt-5 grid gap-2 sm:grid-cols-2">
+        {main.map(({ email, title, detail, kind }) => (
           <li key={email} className="min-w-0">
             <button
               type="button"
               disabled={busy}
               onClick={() => onPick(email)}
               data-testid={`demo-role-${email.split("@")[0]}`}
-              className="group flex h-full min-h-[72px] w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-start transition hover:border-foreground/30 hover:bg-muted disabled:cursor-wait disabled:opacity-70"
+              className="flex h-full min-h-[72px] w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-start transition-colors hover:border-accent disabled:cursor-wait disabled:opacity-70"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground" aria-hidden>
-                {busyEmail === email ? <Loader2 size={18} className="animate-spin" /> : <Icon size={18} strokeWidth={1.7} />}
-              </span>
+              {busyEmail === email ? <span className="grid h-11 w-11 shrink-0 place-items-center" aria-hidden><Loader2 size={20} className="animate-spin" /></span> : <Tile kind={kind} />}
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold leading-5">{t(title)}</span>
+                <span className="block text-[16px] font-semibold leading-[1.35]">{t(title)}</span>
                 <span className="mt-0.5 block text-[14px] leading-5 text-muted-foreground">{t(detail)}</span>
               </span>
-              <ChevronRight size={16} className="shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
+              <ChevronRight size={18} className="shrink-0 text-muted-foreground rtl:-scale-x-100" aria-hidden />
             </button>
           </li>
         ))}
@@ -75,9 +75,9 @@ export function DemoRolePicker({ accounts, busyEmail, failed, onRetry, onPick }:
             aria-expanded={more}
             onClick={() => setMore(!more)}
             data-testid="demo-more-roles"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-1 text-[14px] font-semibold text-foreground/80 hover:text-foreground"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-1 text-[15px] font-semibold text-accent"
           >
-            <Building2 size={15} aria-hidden /> {more ? t("Hide the other sample accounts") : t("More sample accounts")}
+            {more ? t("Hide the other sample accounts") : t("More sample accounts")}
             <ChevronRight size={14} className={`transition ${more ? "rotate-90" : "rtl:rotate-180"}`} aria-hidden />
           </button>
           {more && (
@@ -91,8 +91,8 @@ export function DemoRolePicker({ accounts, busyEmail, failed, onRetry, onPick }:
                     className="flex min-h-[56px] w-full items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-start transition hover:bg-muted disabled:cursor-wait disabled:opacity-70"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[14px] font-semibold leading-5" data-no-translate>{account.name}</span>
-                      <span className="block text-[13px] leading-5 text-muted-foreground">{t(account.role)} · {t(account.organizationName)}</span>
+                      <span className="block text-[16px] font-semibold leading-[1.35]" data-no-translate>{account.name}</span>
+                      <span className="block text-[14px] leading-5 text-muted-foreground">{t(account.role)} · {t(account.organizationName)}</span>
                     </span>
                     {busyEmail === account.email ? <Loader2 size={15} className="shrink-0 animate-spin" aria-hidden /> : <ChevronRight size={15} className="shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />}
                   </button>

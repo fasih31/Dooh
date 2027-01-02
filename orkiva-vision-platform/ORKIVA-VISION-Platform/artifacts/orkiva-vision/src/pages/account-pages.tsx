@@ -1,7 +1,9 @@
 import { carrySiteLanguageIntoApp, lh, t, tf } from "@/lib/site-lang";
 import { useAppArabic } from "@/lib/use-app-arabic";
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Eye, EyeOff, KeyRound, Layers3, LockKeyhole, Mail, MonitorUp, Target, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck, Eye, EyeOff, KeyRound, LockKeyhole, Mail, Megaphone, MonitorPlay, Users, Loader2 } from "lucide-react";
+import { Tile } from "@/components/rows";
+import type { Kind } from "@/lib/kinds";
 import { Link, useLocation } from "wouter";
 import {
   acceptInvite, confirmSignUp, forgotPassword, landingFor, resendConfirmation, resetPassword, signUp, takeTokenFromUrl,
@@ -65,10 +67,11 @@ const FIELD_OF: Record<string, string> = {
   PASSWORD_WEAK: "password", PASSWORD_SAME: "password", PASSWORD_MISMATCH: "password", TERMS_REQUIRED: "terms",
 };
 
-const ACCOUNT_TYPES: Array<{ type: AccountType; label: string; detail: string; icon: typeof Target }> = [
-  { type: "advertiser", label: "Brand", detail: "Run your ads.", icon: Target },
-  { type: "agency", label: "Agency", detail: "Book for clients.", icon: Layers3 },
-  { type: "publisher", label: "Screen owner", detail: "List screens, earn.", icon: MonitorUp },
+/** The same pictures and colours as the demo's roles and the help topics. */
+const ACCOUNT_TYPES: Array<{ type: AccountType; label: string; detail: string; kind: Kind }> = [
+  { type: "advertiser", label: "Brand", detail: "Run your ads.", kind: { icon: Megaphone, color: "#6941d9" } },
+  { type: "agency", label: "Agency", detail: "Book for clients.", kind: { icon: Users, color: "#1d4ed8" } },
+  { type: "publisher", label: "Screen owner", detail: "List screens, earn.", kind: { icon: MonitorPlay, color: "#475569" } },
 ];
 
 /** Create an account with email and password. Nothing is created until the email is confirmed. */
@@ -115,13 +118,13 @@ export function PasswordSignup() {
     <section className="mx-auto w-full max-w-[520px]" data-testid="signup-check-email">
       <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600"><Mail size={22} /></span>
       <h1 className="mt-5 text-[30px] font-semibold tracking-[-.02em]">{t("Check your email")}</h1>
-      <p className="mt-3 text-[15px] leading-6 text-foreground/80">
+      <p className="mt-3 text-[16px] leading-6 text-foreground/80">
         {t("We sent a link to")} <b className="text-foreground">{t(sentTo)}</b>{t(". Open it to finish.")}
       </p>
-      <p className="mt-3 text-[13px] leading-5 text-muted-foreground">{t("Not there? Check spam.")}</p>
+      <p className="mt-3 text-[14px] leading-5 text-muted-foreground">{t("Not there? Check spam.")}</p>
       <div className="mt-5 flex flex-wrap gap-2">
-        <button type="button" onClick={resend} className="min-h-11 rounded-xl border border-border px-4 text-[13px] font-semibold hover:bg-muted">{t("Send the link again")}</button>
-        <button type="button" onClick={() => { setSentTo(""); setResent(""); }} className="min-h-11 rounded-xl px-4 text-[13px] font-semibold text-foreground/80 hover:text-foreground">{t("Use a different email")}</button>
+        <button type="button" onClick={resend} className="min-h-11 rounded-xl border border-border px-4 text-[15px] font-semibold hover:bg-muted">{t("Send the link again")}</button>
+        <button type="button" onClick={() => { setSentTo(""); setResent(""); }} className="min-h-11 rounded-xl px-4 text-[15px] font-semibold text-foreground/80 hover:text-foreground">{t("Use a different email")}</button>
       </div>
       {resent && <Note>{t(resent)}</Note>}
       <Problem text={t(problem)} />
@@ -135,8 +138,8 @@ export function PasswordSignup() {
       <h1 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">{t("New accounts open soon")}</h1>
       <p className="mt-3 text-[16px] leading-6 text-foreground/80">{t("A new account is confirmed by email, and our emails aren't switched on yet. Send us a message and we'll set yours up, or try everything now with sample data.")}</p>
       <div className="mt-5 flex flex-wrap gap-2">
-        {demoAvailable && <Link href={lh("/demo")} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-foreground px-5 text-[14px] font-semibold text-background hover:opacity-90" data-testid="signup-closed-demo">{t("Try the demo")} <ArrowRight size={15} className="rtl-flip" /></Link>}
-        <Link href={lh("/contact")} className="inline-flex min-h-12 items-center justify-center rounded-xl border border-border px-5 text-[14px] font-semibold hover:bg-muted" data-testid="signup-closed-contact">{t("Contact us")}</Link>
+        {demoAvailable && <Link href={lh("/demo")} className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-xl bg-foreground px-5 text-[16px] font-semibold text-background hover:opacity-90" data-testid="signup-closed-demo">{t("Try the demo")} <ArrowRight size={17} className="rtl-flip" /></Link>}
+        <Link href={lh("/contact")} className="inline-flex min-h-[50px] items-center justify-center rounded-xl border border-border px-5 text-[16px] font-semibold hover:bg-muted" data-testid="signup-closed-contact">{t("Contact us")}</Link>
       </div>
     </section>
   );
@@ -144,22 +147,23 @@ export function PasswordSignup() {
   return (
     <form noValidate onInput={fields.onInput} onSubmit={submit} className="mx-auto w-full max-w-[560px]" data-testid="signup-form">
       <h1 className="text-[30px] font-semibold leading-[1.05] tracking-[-.02em]">{t("Create your account")}</h1>
-      <p className="mt-3 text-[16px] leading-6 text-foreground/80">{t("Free to join. Pick what fits you.")}</p>
-      <div className="mt-6 grid grid-cols-1 gap-2 min-[480px]:grid-cols-3" role="radiogroup" aria-label={t("Account type")}>
-        {ACCOUNT_TYPES.map(({ type, label, detail, icon: Icon }) => (
-          <button
-            type="button" key={type} role="radio" aria-checked={form.accountType === type}
-            onClick={() => set({ accountType: type })}
-            className={`flex min-h-[76px] items-start gap-3 rounded-xl border px-3 py-3 text-start transition ${form.accountType === type ? "border-foreground bg-background text-foreground ring-1 ring-foreground" : "border-border bg-muted/50 text-foreground/80 hover:border-foreground/40"}`}
-          >
-            <Icon size={20} className="mt-0.5 shrink-0" />
-            <span className="min-w-0 flex-1"><strong className="block text-[14px]">{t(label)}</strong><small className="block text-[14px] leading-5 text-muted-foreground">{t(detail)}</small></span>
-            {/* A radio dot, so the picked type shows by shape as well as by border. */}
-            <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${form.accountType === type ? "border-foreground" : "border-muted-foreground/50"}`}>
-              {form.accountType === type && <span className="h-2.5 w-2.5 rounded-full bg-foreground" />}
-            </span>
-          </button>
-        ))}
+      <p className="mt-2 text-[16px] leading-6 text-foreground/80">{t("Free to join. Pick what fits you.")}</p>
+      {/* Three side by side on a phone too, so the form itself is on the first screen. */}
+      <div className="mt-5 grid grid-cols-3 gap-2" role="radiogroup" aria-label={t("Account type")}>
+        {ACCOUNT_TYPES.map(({ type, label, detail, kind }) => {
+          const on = form.accountType === type;
+          return (
+            <button
+              type="button" key={type} role="radio" aria-checked={on} onClick={() => set({ accountType: type })}
+              className={`relative flex min-h-[96px] min-w-0 flex-col items-center gap-2 rounded-xl border px-2 py-3 text-center transition-colors sm:items-start sm:px-3 sm:text-start ${on ? "border-accent bg-accent/10 ring-1 ring-accent" : "border-border hover:bg-muted/60"}`}
+            >
+              <Tile kind={kind} size={36} />
+              <span className="min-w-0"><strong className="block text-[15px] font-semibold leading-5">{t(label)}</strong><small className="hidden text-[14px] leading-5 text-muted-foreground sm:block">{t(detail)}</small></span>
+              {/* A tick, so the picked type shows by shape as well as by colour. */}
+              {on && <CheckCircle2 size={18} aria-hidden className="absolute end-1.5 top-1.5 text-accent" />}
+            </button>
+          );
+        })}
       </div>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <label><span className="auth-label">{t("Full name")}</span><input required {...fields.field("name")} minLength={2} autoComplete="name" value={form.name} onChange={(e) => set({ name: e.target.value })} className="auth-field" placeholder={t("Your name")} /><FieldError form={fields} name="name" /></label>
@@ -180,8 +184,8 @@ export function PasswordSignup() {
         {t("Send me news and offers by email. You can stop them any time in Settings.")}
       </ConsentBox>
       <Problem text={t(problem)} />
-      <button disabled={pending} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[14px] font-semibold disabled:opacity-60">
-        {t(pending ? "Creating your account…" : "Create account")} <ArrowRight size={15} className="rtl-flip" />
+      <button disabled={pending} className="mt-5 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground hover:opacity-90 px-4 text-[16px] font-semibold disabled:opacity-60">
+        {t(pending ? "Creating your account…" : "Create account")} <ArrowRight size={17} className="rtl-flip" />
       </button>
       <HumanCheckNote />
     </form>
@@ -210,7 +214,7 @@ export function ResendConfirmation({ email }: { email: string }) {
       <button type="button" disabled={busy || !email} onClick={async () => {
         setBusy(true);
         try { setMessage((await resendConfirmation(email)).message); } catch (error) { setMessage(problemOf(error)); } finally { setBusy(false); }
-      }} className="min-h-11 rounded-xl border border-border px-4 text-[13px] font-semibold hover:bg-muted disabled:opacity-60">
+      }} className="min-h-11 rounded-xl border border-border px-4 text-[15px] font-semibold hover:bg-muted disabled:opacity-60">
         {t(busy ? "Sending…" : "Send a new confirmation link")}
       </button>
       {message && <Note>{t(message)}</Note>}
@@ -282,34 +286,34 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
         </Link>
         {/* No language link here: these pages have one address, and a reload would lose the link from the email. */}
       </div>
-      <main id="app-main" tabIndex={-1} className="flex flex-1 items-center justify-center px-5 py-10 outline-none">
+      <main id="app-main" tabIndex={-1} className="flex flex-1 items-center justify-center px-5 pb-12 pt-4 outline-none max-sm:items-start">
         <div className="w-full max-w-[480px]">
-        <Link href={lh("/sign-in")} className="mb-6 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={14} className="rtl-flip" /> {t("Back to sign in")}</Link>
-        <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
+        <Link href={lh("/sign-in")} className="mb-2 inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-muted-foreground hover:text-foreground"><ArrowLeft size={17} className="rtl-flip" /> {t("Back to sign in")}</Link>
+        <div className="rounded-2xl border border-border bg-card p-5 sm:p-8">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-foreground"><Icon size={20} /></span>
           <h1 className="mt-5 text-[30px] font-semibold leading-[1.1] tracking-[-.02em]">{t(copy.title)}</h1>
           {missingToken ? (
             <>
-              <p className="mt-3 text-[14px] leading-6 text-foreground/80">{t("This page needs the link from your email. Open the newest email from ORKIVA VISION and tap its button again.")}</p>
+              <p className="mt-3 text-[16px] leading-6 text-foreground/80">{t("This page needs the link from your email. Open the newest email from ORKIVA VISION and tap its button again.")}</p>
               <div className="mt-5 flex flex-wrap gap-2">
-                <Link href={lh("/sign-in")} className="inline-flex min-h-11 items-center rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[13px] font-semibold">{t("Go to sign in")}</Link>
-                <Link href={lh("/auth/forgot-password")} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[13px] font-semibold">{t("Reset my password")}</Link>
+                <Link href={lh("/sign-in")} className="inline-flex min-h-11 items-center rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[15px] font-semibold">{t("Go to sign in")}</Link>
+                <Link href={lh("/auth/forgot-password")} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[15px] font-semibold">{t("Reset my password")}</Link>
               </div>
             </>
           ) : kind === "forgot" && emailOff ? (
             <div data-testid="forgot-email-off">
-              <p className="mt-3 text-[15px] leading-6 text-foreground/80">{t("We can't send a reset link yet, because our emails aren't switched on. Send us a message from your work address, with your name and company, and we'll help you get back in.")}</p>
-              <Link href={lh("/contact")} className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-foreground px-5 text-[14px] font-semibold text-background hover:opacity-90">{t("Contact us")} <ArrowRight size={15} className="rtl-flip" /></Link>
+              <p className="mt-3 text-[16px] leading-6 text-foreground/80">{t("We can't send a reset link yet, because our emails aren't switched on. Send us a message from your work address, with your name and company, and we'll help you get back in.")}</p>
+              <Link href={lh("/contact")} className="mt-5 inline-flex min-h-[50px] items-center justify-center gap-2 rounded-xl bg-foreground px-5 text-[16px] font-semibold text-background hover:opacity-90">{t("Contact us")} <ArrowRight size={17} className="rtl-flip" /></Link>
             </div>
           ) : sent ? (
             <div className="mt-5">
               <CheckCircle2 size={20} className="text-emerald-600" />
-              <p className="mt-3 text-[14px] leading-6 text-foreground/80">{t(sent)} {t("The link works for 1 hour.")}</p>
-              <Link href={lh("/sign-in")} className="mt-5 inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold text-accent">{t("Back to sign in")} <ArrowRight size={13} className="rtl-flip" /></Link>
+              <p className="mt-3 text-[16px] leading-6 text-foreground/80">{t(sent)} {t("The link works for 1 hour.")}</p>
+              <Link href={lh("/sign-in")} className="mt-5 inline-flex min-h-11 items-center gap-2 text-[15px] font-semibold text-accent">{t("Back to sign in")} <ArrowRight size={17} className="rtl-flip" /></Link>
             </div>
           ) : (
             <form noValidate onInput={fields.onInput} onSubmit={submit}>
-              <p className="mt-3 text-[14px] leading-6 text-foreground/80">{t(copy.intro)}</p>
+              <p className="mt-3 text-[16px] leading-6 text-foreground/80">{t(copy.intro)}</p>
               {kind === "forgot" ? (
                 <label className="mt-5 block"><span className="auth-label">{t("Email")}</span><input required {...fields.field("email")} type="email" autoComplete="email" value={value} onChange={(e) => setValue(e.target.value)} className="auth-field" /><FieldError form={fields} name="email" /></label>
               ) : (
@@ -328,12 +332,12 @@ export function AccountLinkPage({ kind }: { kind: LinkKind }) {
               <Problem text={t(problem)} />
               {expired ? (
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Link href={lh(kind === "verify" ? "/create-account" : "/auth/forgot-password")} className="inline-flex min-h-11 items-center rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[13px] font-semibold">{t(kind === "verify" ? "Sign up again" : "Get a new link")}</Link>
-                  <Link href={lh("/sign-in")} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[13px] font-semibold">{t("Sign in")}</Link>
+                  <Link href={lh(kind === "verify" ? "/create-account" : "/auth/forgot-password")} className="inline-flex min-h-11 items-center rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[15px] font-semibold">{t(kind === "verify" ? "Sign up again" : "Get a new link")}</Link>
+                  <Link href={lh("/sign-in")} className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-[15px] font-semibold">{t("Sign in")}</Link>
                 </div>
               ) : (
-                <button disabled={pending} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-background hover:opacity-90 px-4 text-[14px] font-semibold disabled:opacity-60">
-                  {t(pending ? "One moment…" : copy.action)} <ArrowRight size={15} className="rtl-flip" />
+                <button disabled={pending} className="mt-5 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground hover:opacity-90 px-4 text-[16px] font-semibold disabled:opacity-60">
+                  {t(pending ? "One moment…" : copy.action)} <ArrowRight size={17} className="rtl-flip" />
                 </button>
               )}
               {kind === "forgot" && !sent && <HumanCheckNote />}

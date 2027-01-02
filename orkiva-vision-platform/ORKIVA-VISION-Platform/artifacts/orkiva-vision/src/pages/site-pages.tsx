@@ -46,9 +46,6 @@ import { MotionToggle } from "@/components/motion";
 import { AskForCompany, CompanyBlock, LegalValue, NotGovernment, useLegalDetails } from "@/components/legal-details";
 import { ControlRoom, ProductShowcase } from "./site-showcase";
 
-// The demo page takes it from here.
-export { SiteClosing } from "./site-closing";
-
 /**
  * The public website, one design system:
  * - one headline (six words or so) and one line under it per block

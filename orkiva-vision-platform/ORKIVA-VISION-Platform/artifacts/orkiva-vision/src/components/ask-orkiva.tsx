@@ -123,7 +123,7 @@ export function AskOrkiva({ open, onClose, space, rtl, pages, onChat }: { open: 
     <div ref={panel} role="dialog" aria-modal="true" aria-label={t('Search or ask')} className="max-h-[calc(100dvh-10vh)] w-full max-w-[560px] overflow-y-auto rounded-2xl border border-border bg-popover p-3 text-popover-foreground shadow-2xl outline-none" data-testid="ask-orkiva">
       <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (answer) void ask(question); else pick(rows[current]); }}>
         <div className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-lg px-2 focus-within:ring-2 focus-within:ring-ring">
-          <Search size={16} className="shrink-0 text-muted-foreground" aria-hidden />
+          <Search size={20} className="shrink-0 text-muted-foreground" aria-hidden />
           <input
             ref={input}
             value={question}
@@ -138,20 +138,20 @@ export function AskOrkiva({ open, onClose, space, rtl, pages, onChat }: { open: 
             aria-label={t('Search or ask')}
             placeholder={t('A page, an ad, a screen or a question')}
             autoComplete="off"
-            className="min-h-[44px] min-w-0 flex-1 bg-transparent py-2 text-[16px] outline-none placeholder:text-muted-foreground sm:text-[15px]"
+            className="min-h-[44px] min-w-0 flex-1 bg-transparent py-2 text-[16px] outline-none placeholder:text-muted-foreground"
             data-testid="input-ask-orkiva"
           />
           {busy && <Loader2 size={16} className="shrink-0 animate-spin text-muted-foreground" aria-label={t('Loading')} />}
         </div>
-        <button type="button" onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t('Close')}><X size={16} aria-hidden /></button>
+        <button type="button" onClick={onClose} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t('Close')}><X size={20} aria-hidden /></button>
       </form>
 
       <div id={`${uid}-list`} role="listbox" aria-label={t('Results')} hidden={!rows.length} className="mt-2 border-t border-border pt-2">
         {rows.map((row, index) => <div key={row.id}>
-          {row.group !== rows[index - 1]?.group && <div aria-hidden className="px-3 pb-1 pt-2 text-[13px] text-muted-foreground">{row.group}</div>}
+          {row.group !== rows[index - 1]?.group && <div aria-hidden className="px-3 pb-1 pt-2 text-[14px] text-muted-foreground">{row.group}</div>}
           <div id={optionId(index)} role="option" aria-selected={index === current} onMouseMove={() => { if (index !== current) setAt(index); }} onClick={() => pick(row)}
-            className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-[14px] ${index === current ? 'bg-muted' : ''}`} data-testid={row.href ? `search-result-${row.href}` : 'search-ask'}>
-            <row.icon size={16} strokeWidth={1.7} className="shrink-0 text-muted-foreground" aria-hidden />
+            className={`flex min-h-[48px] cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-[16px] ${index === current ? 'bg-muted' : ''}`} data-testid={row.href ? `search-result-${row.href}` : 'search-ask'}>
+            <row.icon size={20} strokeWidth={1.75} className="shrink-0 text-muted-foreground" aria-hidden />
             <span className="min-w-0 flex-1 break-words">{row.label}</span>
             {index === current && <CornerDownLeft size={14} className="hidden shrink-0 text-muted-foreground rtl:-scale-x-100 sm:block" aria-hidden />}
           </div>
@@ -159,27 +159,27 @@ export function AskOrkiva({ open, onClose, space, rtl, pages, onChat }: { open: 
       </div>
 
       {!searching && !answer && !busy && <div className="mt-2 border-t border-border pt-3">
-        <p className="px-3 text-[13px] text-muted-foreground">{t('You can ask')}</p>
-        <ul className="mt-1">{(rtl ? examples[space].ar : examples[space].en).map((example) => <li key={example}><button type="button" onClick={() => void ask(example)} className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-[14px] hover:bg-muted"><Sparkles size={15} className="shrink-0 text-muted-foreground" aria-hidden />{example}</button></li>)}</ul>
+        <p className="px-3 text-[14px] text-muted-foreground">{t('You can ask')}</p>
+        <ul className="mt-1">{(rtl ? examples[space].ar : examples[space].en).map((example) => <li key={example}><button type="button" onClick={() => void ask(example)} className="flex min-h-[48px] w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-[16px] hover:bg-muted"><Sparkles size={18} className="shrink-0 text-muted-foreground" aria-hidden />{example}</button></li>)}</ul>
       </div>}
-      {error && <div role="alert" className="mt-3 rounded-lg bg-destructive/10 p-3 text-[14px] text-destructive">{t(error)}</div>}
+      {error && <div role="alert" className="mt-3 rounded-lg bg-destructive/10 p-3 text-[15px] text-destructive">{t(error)}</div>}
       <div aria-live="polite">
         {answer && <div className="mt-2 space-y-3 border-t border-border px-3 pb-1 pt-3">
           <div dir={answer.arabic ? 'rtl' : 'ltr'} lang={answer.arabic ? 'ar' : 'en'}>
-            <p className="whitespace-pre-line text-[15px] leading-7" data-testid="ask-answer">{answer.answer}</p>
-            {answer.steps.length > 0 && <ol className="mt-2 list-decimal space-y-1.5 ps-5 text-[15px] leading-7">{answer.steps.map((step) => <li key={step}>{step}</li>)}</ol>}
+            <p className="whitespace-pre-line text-[16px] leading-7" data-testid="ask-answer">{answer.answer}</p>
+            {answer.steps.length > 0 && <ol className="mt-2 list-decimal space-y-1.5 ps-5 text-[16px] leading-7">{answer.steps.map((step) => <li key={step}>{step}</li>)}</ol>}
           </div>
           <div className="flex flex-wrap gap-2">
-            {answer.actions.map((action, index) => <button key={action.id} type="button" onClick={() => go(action.path)} className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium ${index === 0 ? 'bg-primary text-primary-foreground hover:opacity-90' : 'border border-border hover:bg-muted'}`} data-testid={`ask-action-${action.id}`}>
+            {answer.actions.map((action, index) => <button key={action.id} type="button" onClick={() => go(action.path)} className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-[15px] font-medium ${index === 0 ? 'bg-primary text-primary-foreground hover:opacity-90' : 'border border-border hover:bg-muted'}`} data-testid={`ask-action-${action.id}`}>
               {t(action.label)} <ArrowRight size={14} className="rtl:rotate-180" aria-hidden />
             </button>)}
-            {answer.guide && <button type="button" onClick={() => go(answer.guide!.href)} className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border px-4 py-2 text-[14px] font-medium hover:bg-muted" data-testid="ask-guide">{t('Read the guide')}</button>}
+            {answer.guide && <button type="button" onClick={() => go(answer.guide!.href)} className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border px-4 py-2 text-[15px] font-medium hover:bg-muted" data-testid="ask-guide">{t('Read the guide')}</button>}
           </div>
           <div className="text-[13px] text-muted-foreground">{t(aiLabel(answer.ai))}</div>
         </div>}
       </div>
       {onChat && <div className="mt-2 border-t border-border pt-2">
-        <button type="button" onClick={() => { onClose(); onChat(); }} className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-[14px] text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="button-search-chat"><MessageCircle size={16} strokeWidth={1.7} aria-hidden />{t('Open the help chat, or talk to a person')}</button>
+        <button type="button" onClick={() => { onClose(); onChat(); }} className="flex min-h-[48px] w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-[16px] text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="button-search-chat"><MessageCircle size={20} strokeWidth={1.75} className="shrink-0" aria-hidden />{t('Open the help chat, or talk to a person')}</button>
       </div>}
     </div>
   </div>;
