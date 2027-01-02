@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { SessionClaims } from "../auth/session";
 import { governanceStore, type ScreenRecord } from "../governance/store";
-import { clean, GovernanceError, logAction, permitStatus } from "../governance/service";
+import { clean, GovernanceError, logAction, permitCover, permitStatus } from "../governance/service";
 import { countryOr, utcOffsetMinutesOf, type Country } from "./countries";
 import { areasIn, citiesIn, countrySettings } from "./country-registry";
 import { recordStore, type StoredRecord, withLock } from "./records";
@@ -186,7 +186,8 @@ export async function availabilityFor(session: SessionClaims, input: Record<stri
       for (const { screen, listing, country: here } of screens) {
         const start = dayStart(date, here);
         const closed = blocks.some((row) => row.data.screenId === screen.id && row.data.from <= date && row.data.to >= date);
-        if (closed || bookedThatDay(bookings, screen.id, start) >= listing.slots) { busy.push(screen.name); busyIds.push(screen.id); }
+        const cover = permitCover(screen);
+        if (closed || (cover && start >= cover.until) || bookedThatDay(bookings, screen.id, start) >= listing.slots) { busy.push(screen.name); busyIds.push(screen.id); }
       }
       const state = date < today ? "past" : busy.length === 0 ? "free" : busy.length === screens.length ? "full" : "some";
       return { date, state, notFree: busy, notFreeIds: busyIds };
@@ -201,7 +202,7 @@ export const MAX_FREE_RANGE_DAYS = 62;
 /** How many screens one count may name. */
 const MAX_FREE_SCREENS = 400;
 
-type Bookable = { id: string; area: string; slots: number; country: Country };
+type Bookable = { id: string; area: string; slots: number; country: Country; /** The screen's permit ends then, so no later day can be booked. */ until?: number };
 
 /** Screens anyone may book: listed, not paused, with an accepted permit, in a country that is not switched off. */
 async function bookableScreens(): Promise<Bookable[]> {
@@ -217,13 +218,13 @@ async function bookableScreens(): Promise<Bookable[]> {
     if (!listing || listing.paused || permitStatus(screen, at) !== "valid") continue;
     const country = countryOr(listing.country ?? screen.country);
     if (countrySettings(country)?.status === "off") continue;
-    out.push({ id: screen.id, area: screen.area, slots: listing.slots, country });
+    out.push({ id: screen.id, area: screen.area, slots: listing.slots, country, until: permitCover(screen)?.until });
   }
   return out;
 }
 
 /** For each day from `from` to `to`, the screens with at least one free slot: not closed, and fewer ads booked than slots. One read of bookings and one of closed days, however many screens and days. */
-export async function freeSetsByDay(screens: Array<Pick<Bookable, "id" | "slots" | "country">>, from: string, to: string): Promise<Array<{ date: string; free: Set<string> }>> {
+export async function freeSetsByDay(screens: Array<Pick<Bookable, "id" | "slots" | "country" | "until">>, from: string, to: string): Promise<Array<{ date: string; free: Set<string> }>> {
   const ids = new Set(screens.map((s) => s.id));
   const [bookings, blocks] = await Promise.all([bookingsOn([...ids]), activeBlocks()]);
   const booked = new Map<string, Array<[number, number]>>();
@@ -240,6 +241,7 @@ export async function freeSetsByDay(screens: Array<Pick<Bookable, "id" | "slots"
       if (screen.slots <= 0) continue;
       if (closed.get(screen.id)?.some(([a, b]) => a <= date && b >= date)) continue;
       const start = dayStart(date, screen.country);
+      if (screen.until !== undefined && start >= screen.until) continue;
       const taken = (booked.get(screen.id) ?? []).filter(([a, b]) => a < start + DAY && b > start).length;
       if (taken < screen.slots) free.add(screen.id);
     }

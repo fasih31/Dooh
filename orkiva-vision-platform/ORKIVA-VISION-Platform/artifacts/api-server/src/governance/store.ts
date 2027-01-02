@@ -94,6 +94,8 @@ export interface GovernanceStore {
   mode: "postgresql" | "memory";
   insertScreen(screen: ScreenRecord): Promise<void>;
   getScreen(id: string): Promise<ScreenRecord | null>;
+  /** Several screens in one read, by id. Ids that aren't registered are left out. */
+  getScreens(ids: string[]): Promise<Map<string, ScreenRecord>>;
   listScreens(): Promise<ScreenRecord[]>;
   touchScreen(id: string, at: string, report: ScreenRecord["lastReport"]): Promise<void>;
   /** A new player key: only its hash is kept, and the old key stops working at once. */
@@ -164,6 +166,9 @@ export function createMemoryStore(): GovernanceStore {
     async getScreen(id) {
       const found = screens.get(id);
       return found ? { ...found } : null;
+    },
+    async getScreens(ids) {
+      return new Map([...new Set(ids)].flatMap((id) => { const found = screens.get(id); return found ? [[id, { ...found }] as const] : []; }));
     },
     async listScreens() {
       return [...screens.values()].map((screen) => ({ ...screen }));
@@ -321,15 +326,20 @@ export function createPostgresStore(): GovernanceStore {
     async insertScreen(s) {
       await pool().query(
         `insert into governance_screens(id,name,area,venue,owner_organization_id,owner_organization_name,permit_ref,permit_expires_on,device_secret_hash,registered_at,registered_by,
-           permit_review,permit_reviewed_at,permit_reviewed_by,permit_review_note,country,name_ar,area_ar,venue_ar)
-         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+           permit_review,permit_reviewed_at,permit_reviewed_by,permit_review_note,country,name_ar,area_ar,venue_ar,accepted_until)
+         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
         [s.id, s.name, s.area, s.venue, s.ownerOrganizationId, s.ownerOrganizationName, s.permitRef, s.permitExpiresOn, s.deviceSecretHash, s.registeredAt, s.registeredBy,
-          s.permitReview, s.permitReviewedAt, s.permitReviewedBy, s.permitReviewNote, s.country, s.nameAr ?? null, s.areaAr ?? null, s.venueAr ?? null],
+          s.permitReview, s.permitReviewedAt, s.permitReviewedBy, s.permitReviewNote, s.country, s.nameAr ?? null, s.areaAr ?? null, s.venueAr ?? null, s.acceptedUntil ?? null],
       );
     },
     async getScreen(id) {
       const result = await pool().query(`select * from governance_screens where id=$1`, [id]);
       return result.rows[0] ? screenFromRow(result.rows[0]) : null;
+    },
+    async getScreens(ids) {
+      if (!ids.length) return new Map();
+      const result = await pool().query(`select * from governance_screens where id = any($1::text[])`, [[...new Set(ids)]]);
+      return new Map(result.rows.map((row) => [String(row.id), screenFromRow(row)]));
     },
     async listScreens() {
       const result = await pool().query(`select * from governance_screens order by registered_at`);

@@ -89,7 +89,7 @@ export function notifyPulled(submission: StoredRecord<Submission>, lines: Bookin
   });
 }
 
-/** The ad's last day passed with its bill unpaid: it never played, and the slots are free. */
+/** The bill wasn't paid in time: the ad never played, and the slots are free. */
 export function notifyNotPaidInTime(submission: StoredRecord<Submission>, lines: BookingLine[]) {
   return send(async () => {
     const out: OutgoingEmail[] = (await brandRecipients(submission.organizationId, submission.data.submittedBy.id)).map((to) => emails.adNotPaid(to, submission.data.title));
@@ -98,6 +98,12 @@ export function notifyNotPaidInTime(submission: StoredRecord<Submission>, lines:
         out.push(emails.bookingCancelled(to, submission.data.title, ownerLines.map((line) => line.screenName), submission.data.validFrom, submission.data.validTo, true));
     return out;
   });
+}
+
+/** A screen's permit ended during a paid ad: the brand hears which screens stopped and that the team checks the refund. */
+export function notifyPermitEnded(invoice: StoredRecord<Invoice>, lines: BookingLine[]) {
+  return send(async () => (await emailsForOrganization(invoice.organizationId, [...BRAND_PORTALS]))
+    .map((to) => emails.permitEnded(to, invoice.data.title, lines.map((line) => line.screenName))));
 }
 
 /** Everyone who runs the owner's account hears when its payout bank account changes, in case it wasn't them. */

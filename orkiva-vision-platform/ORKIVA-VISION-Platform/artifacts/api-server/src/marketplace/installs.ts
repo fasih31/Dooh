@@ -136,11 +136,11 @@ export async function installsPaid(submissionId: string | null | undefined) {
   if (ready.length) await tellOwners(ready);
 }
 
-/** The ad was cancelled before it started: jobs that weren't put up stop. */
-export async function cancelInstalls(session: SessionClaims, submissionId: string) {
+/** The ad was cancelled before it started: jobs that weren't put up stop. With screen ids, only the jobs on those boards. */
+export async function cancelInstalls(session: SessionClaims, submissionId: string, screenIds?: ReadonlySet<string>) {
   const at = new Date().toISOString();
   for (const job of await installsOf(submissionId)) {
-    if (job.status === "cancelled" || job.status === "down") continue;
+    if (job.status === "cancelled" || job.status === "down" || (screenIds && !screenIds.has(job.data.screenId))) continue;
     await recordStore().put({ ...job, status: "cancelled", updatedAt: at, data: { ...job.data, steps: [...job.data.steps, { step: "cancelled", at, by: { id: session.sub, name: session.name } }] } });
   }
 }

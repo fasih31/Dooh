@@ -88,6 +88,11 @@ export function statusOf(record: StoredRecord<CompanyCheck> | null, now = new Da
   return record.status as CheckStatus;
 }
 
+/** Whether the ORKIVA team has verified this company, and its document hasn't expired. In local testing with checks off, every company counts. */
+export async function companyIsChecked(organizationId: string): Promise<boolean> {
+  return checksOff() || statusOf(await recordStore().get<CompanyCheck>("company_check", organizationId)) === "verified";
+}
+
 const normalizedNumber = (value: string) => value.replace(/[\s-]/gu, "").toUpperCase();
 const simpleName = (value: string) => value.toLowerCase().replace(/\b(llc|l\.l\.c|fze|fzco|fz-llc|fzc|co|company|ltd|limited|est|establishment|trading)\b/gu, "").replace(/[^\p{L}\p{N}]+/gu, "");
 

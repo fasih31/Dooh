@@ -10,8 +10,8 @@ import { aiBudgetLeft } from "../ai/budget";
 import { runContentCheck } from "../ai/content-check";
 import { shownSummary, verdictFor, type ContentFinding } from "../ai/content-rules";
 import type { AiTrace } from "../ai/types";
-import { governanceStore } from "../governance/store";
-import { clean, GovernanceError, issueApproval, logAction, oldPermitRuns, permitStatus, pullApproval, refuseAdFileSize, uploadCreative } from "../governance/service";
+import { governanceStore, type ScreenRecord } from "../governance/store";
+import { clean, GovernanceError, issueApproval, logAction, permitCover, permitStatus, pullApproval, refuseAdFileSize, refusePastPermit, uploadCreative } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { readLiveLine, readMoment, refuseMomentWithoutData, type LiveLine, type MomentRule } from "../governance/moments";
 import { notifyAdWaiting, notifyCancelled, notifyDecision, notifyReviewExpired } from "./notify";
@@ -27,7 +27,7 @@ import { createLinks, readLandingUrl, type ShortLink } from "./links";
 import { checkAd, bytesOfDataUrl, mediaFacts, refuseBanned, refuseFileProblems, slotSecondsOf, targetOf, type AdCheckFinding, type MediaFacts } from "./brand-safety";
 import { arabicOf, matchesPlace } from "./place-names";
 import { applyWaivers, closeSignoff, enteredReview, fireDecision, ownerWaivers, setBookingSignoff, signoffForBrand, signoffForTeam, startSignoff, willWaitForSignoff, type Signoff } from "./workflows";
-import { audienceView, bookingStart, cancelBooking, confirmBooking, detailsOf, holdBooking, quoteBooking, releaseBooking, voidInvoice, type Booking, type Listing, type Quote } from "./commerce";
+import { audienceView, bookingStart, cancelBooking, confirmBooking, detailsOf, holdBooking, priceOf, quoteBooking, refuseTooLate, releaseBooking, voidInvoice, type Booking, type Listing, type Quote } from "./commerce";
 
 /**
  * A brand sends an ad to the regulator in one step. ORKIVA checks it against
@@ -171,13 +171,14 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const screens = Array.isArray(input.screens) ? [...new Set(input.screens.map((id) => clean(id, 20)).filter(Boolean))] : [];
   if (!screens.length || screens.length > 500) throw new GovernanceError(422, "SCREENS_REQUIRED", "Pick at least one screen, and at most 500");
   const now = new Date();
+  const booked: ScreenRecord[] = [];
+  const registered = await store.getScreens(screens);
   for (const id of screens) {
-    const screen = await store.getScreen(id);
+    const screen = registered.get(id);
     if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", "That screen is not registered");
     if (permitStatus(screen, now) !== "valid") throw new GovernanceError(422, "SCREEN_PERMIT", `${screen.name} has no valid permit, so ads can't be approved for it`);
+    booked.push(screen);
   }
-  const renewing = [];
-  for (const id of screens) { const screen = (await store.getScreen(id))!; if (oldPermitRuns(screen, now)) renewing.push(screen); }
   const wantedFrom = new Date(clean(input.validFrom, 40) || now.toISOString());
   const validTo = new Date(clean(input.validTo, 40));
   if (Number.isNaN(wantedFrom.getTime()) || Number.isNaN(validTo.getTime())) throw new GovernanceError(422, "WINDOW_INVALID", "Give the start and end dates");
@@ -185,13 +186,8 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const validFrom = await bookingStart(screens, wantedFrom, now);
   if (validTo <= validFrom || validTo <= now) throw new GovernanceError(422, "WINDOW_INVALID", "The end must be after the start and in the future");
   if (validTo.getTime() - validFrom.getTime() > MAX_DAYS * 86_400_000) throw new GovernanceError(422, "WINDOW_TOO_LONG", "An ad can run for at most one year per approval");
-  // While a renewed permit waits for the reviewer, a screen can be booked only until its current permit ends.
-  for (const screen of renewing) {
-    const lastMoment = Date.parse(`${screen.acceptedUntil}T20:00:00Z`); // midnight UAE time at the end of that day
-    if (validTo.getTime() > lastMoment) throw new GovernanceError(422, "SCREEN_PERMIT_RENEWING", screen.permitReview === "refused"
-      ? `${screen.name}'s new permit wasn't accepted, so it can be booked only up to ${screen.acceptedUntil}, when its current permit ends`
-      : `${screen.name}'s new permit is still being checked, so it can be booked up to ${screen.acceptedUntil} for now`);
-  }
+  // No day past the end of a screen's permit. quoteBooking checks it again under the lock.
+  for (const screen of booked) refusePastPermit(screen, validTo, now);
   const rawHours = input.dailyHours as Partial<DailyHours> | undefined;
   const dailyHours = rawHours?.start && rawHours.end ? { start: clean(rawHours.start, 5), end: clean(rawHours.end, 5) } : undefined;
   if (!validDailyHours(dailyHours)) throw new GovernanceError(422, "HOURS_INVALID", "Hours must look like 07:00 and 23:00, and differ");
@@ -339,10 +335,8 @@ async function refusedAdToFix(session: SessionClaims, raw: unknown): Promise<Sto
 }
 
 async function screenNames(ids: string[]) {
-  const store = governanceStore();
-  const out: Array<{ id: string; name: string }> = [];
-  for (const id of ids) out.push({ id, name: (await store.getScreen(id))?.name ?? id });
-  return out;
+  const screens = await governanceStore().getScreens(ids);
+  return ids.map((id) => ({ id, name: screens.get(id)?.name ?? id }));
 }
 
 async function fixDetails(refused: StoredRecord<Submission>, after: AdSnapshot, brandNote: string): Promise<FixOf> {
@@ -588,15 +582,22 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
     throw new GovernanceError(404, "SUBMISSION_NOT_FOUND", "That submission was not found");
   // Each screen's own country counts as well, so an office never decides for a screen another office looks after.
   const offices = await reviewCountriesFor(session);
-  for (const id of found.data.screens) {
-    const screen = await governanceStore().getScreen(id);
-    if (screen && !offices.includes(countryOr(screen.country))) throw new GovernanceError(403, "COUNTRY_FORBIDDEN", `${screen.name} is registered in a country your office doesn't review`);
+  const screens = await governanceStore().getScreens(found.data.screens);
+  for (const screen of screens.values()) {
+    if (!offices.includes(countryOr(screen.country))) throw new GovernanceError(403, "COUNTRY_FORBIDDEN", `${screen.name} is registered in a country your office doesn't review`);
   }
   if (found.status !== "waiting") throw new GovernanceError(409, "ALREADY_DECIDED", found.status === "changes" ? "Changes were already asked for. The brand is fixing the ad." : `This ad was already ${found.status}`);
   const at = new Date().toISOString();
   if (decision === "changes") return askForChanges(session, found, note, at);
   let tid: string | undefined;
   if (decision === "approve") {
+    // Nothing is signed or billed for dates that are over, or that a screen's permit no longer covers.
+    await refuseTooLate(found.data.bookingId);
+    for (const screen of screens.values()) {
+      const cover = permitStatus(screen) === "valid" ? permitCover(screen) : null;
+      if (cover && Date.parse(found.data.validTo) > cover.until + 60_000)
+        throw new GovernanceError(409, "SCREEN_PERMIT_ENDS", `${screen.name}'s permit ends on ${cover.lastDay}, before this ad does. Refuse the ad and say so, and the brand can book other dates.`);
+    }
     const approval = await issueApproval(session, {
       creativeId: found.data.creativeId, screens: found.data.screens,
       // An approval cannot start in the past; a late decision starts now.
@@ -616,7 +617,12 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
     ...found,
     status: decision === "approve" ? "approved" : "refused",
     updatedAt: at,
-    data: { ...found.data, invoiceId, decision: { by: session.sub, name: session.name, at, note, tid, ...(isRegulatorSession(session) ? {} : { reviewer: "orkiva" as const }) } },
+    data: {
+      ...found.data, invoiceId,
+      // Approved after its start: it runs from now, and only those days are billed.
+      ...(invoice && invoice.data.from > found.data.validFrom ? { validFrom: invoice.data.from, price: priceOf(invoice.data, Math.max(...invoice.data.lines.map((line) => line.days))) } : {}),
+      decision: { by: session.sub, name: session.name, at, note, tid, ...(isRegulatorSession(session) ? {} : { reviewer: "orkiva" as const }) },
+    },
   };
   await records.put(updated);
   if (decision === "approve") await createInstalls(session, updated, invoice);

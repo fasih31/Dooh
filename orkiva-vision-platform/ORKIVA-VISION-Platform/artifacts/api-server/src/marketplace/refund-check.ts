@@ -6,7 +6,7 @@ import type { Invoice } from "./commerce";
 import { countryOr } from "./countries";
 import { creditedOf } from "./credit-notes";
 import { recordStore } from "./records";
-import type { RefundRequest } from "./refunds";
+import { refundAmountNow, type RefundRequest } from "./refunds";
 import { spaceOf } from "./spaces";
 
 /**
@@ -48,6 +48,8 @@ export type RefundCheck = {
   requestId: string; invoiceId: string; currency: string; checkedAt: string; checkedThrough: string | null;
   totalAed: number; creditedAed: number; remainingAed: number;
   suggestedAed: number; summary: string; screens: ScreenCheck[];
+  /** What the unused days are worth right now (see refundAmountNow): the default when the team approves. Null when they set the amount. */
+  amountNowAed: number | null;
 };
 
 function median(values: number[]) {
@@ -84,7 +86,7 @@ async function playsByDay(submissionId: string, country: ReturnType<typeof count
 }
 
 /** The check for one bill, judged as of `at`. Exported for tests. */
-export async function checkInvoicePlays(invoice: Invoice, at = new Date()): Promise<Omit<RefundCheck, "requestId" | "invoiceId">> {
+export async function checkInvoicePlays(invoice: Invoice, at = new Date()): Promise<Omit<RefundCheck, "requestId" | "invoiceId" | "amountNowAed">> {
   const country = countryOr(invoice.country);
   const currency = invoice.currency ?? "AED";
   const start = Date.parse(invoice.from);
@@ -162,5 +164,5 @@ export async function refundCheck(session: SessionClaims, requestId: string): Pr
   if (!request) throw new GovernanceError(404, "REFUND_NOT_FOUND", "That refund request was not found");
   const invoice = await recordStore().get<Invoice>("invoice", request.data.invoiceId);
   if (!invoice) throw new GovernanceError(404, "INVOICE_NOT_FOUND", "The bill for this request was not found");
-  return { requestId: request.id, invoiceId: invoice.id, ...(await checkInvoicePlays(invoice.data)) };
+  return { requestId: request.id, invoiceId: invoice.id, amountNowAed: request.status === "open" ? refundAmountNow(request, invoice.data) : null, ...(await checkInvoicePlays(invoice.data)) };
 }

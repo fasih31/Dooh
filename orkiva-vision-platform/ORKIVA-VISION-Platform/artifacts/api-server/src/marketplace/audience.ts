@@ -87,10 +87,14 @@ export function dailyFromCpm(cpmAed: number, dailyViews: number, slots: number):
 /** Counted days per screen, loaded once for a page that shows many screens. */
 export type CountedDays = Map<string, number[]>;
 
-export async function loadCounts(now = new Date()): Promise<CountedDays> {
+/** With screen ids, only theirs are read. */
+export async function loadCounts(now = new Date(), screenIds?: string[]): Promise<CountedDays> {
   const since = new Date(now.getTime() - COUNTER_DAYS * 86_400_000).toISOString().slice(0, 10);
   const counts: CountedDays = new Map();
-  for (const row of await recordStore().list<AudienceCount>("audience", { limit: "all" })) {
+  for (const row of await recordStore().list<AudienceCount>("audience", {
+    // A day is never counted before it happens, so a count from the last days was also saved in them.
+    createdFrom: `${since}T00:00:00.000Z`, organizationIds: screenIds, limit: "all",
+  })) {
     if (row.data.date < since) continue;
     counts.set(row.data.screenId, [...(counts.get(row.data.screenId) ?? []), row.data.views]);
   }

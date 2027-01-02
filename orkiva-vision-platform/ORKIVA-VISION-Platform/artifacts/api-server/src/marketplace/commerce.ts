@@ -4,7 +4,7 @@ import { readNearby, type NearbyTag } from "./places";
 import type { SessionClaims } from "../auth/session";
 import { authorizePayment, transferSettlement } from "../integrations/payment-provider";
 import { governanceStore, type ScreenRecord } from "../governance/store";
-import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitStatus, renewalRefused, renewalWaiting, seesScreen } from "../governance/service";
+import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitCover, permitStatus, refusePastPermit, renewalRefused, renewalWaiting, seesScreen } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import { shownStamp, stampInvoice, type BuyerAddress, type EInvoiceStamp } from "./einvoice";
@@ -12,11 +12,12 @@ import { creditedOf } from "./credit-notes";
 import { accountNeedsCheck, payoutAccountTail, requirePayoutAccount } from "./payout-account";
 import { buyerFieldsFor } from "./tax-details";
 import { notifyPayment, notifyPayout } from "./notify";
-import { installsPaid } from "./installs";
+import { cancelInstalls, installsPaid } from "./installs";
+import { afterSave } from "./after-save";
 import { canConfirmFinancial, spaceOf } from "./spaces";
 import { mediaView, screenMediaMap } from "./screen-media";
 import { sampleOwners } from "./sample-screens";
-import { requireCompanyCheck } from "./company-checks";
+import { companyIsChecked, requireCompanyCheck } from "./company-checks";
 import { activeBlocks, blockOverlapping, dayStart, localDate } from "./availability";
 import { COUNTRIES, COUNTRY_IN_TEXT, countryOr, currencyOf, insideCountry, isCountry, vatOf, type Country } from "./countries";
 import { countrySettings } from "./country-registry";
@@ -26,7 +27,7 @@ import { arabicOf, readArabicName, readArabicNames } from "./place-names";
 import { firePaid } from "./workflows";
 import { approvalModeFor } from "./approval-authority";
 import { transferDetailsFor } from "./bank-details";
-import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type ListingAudience, type Reach } from "./audience";
+import { cpmOf, dailyFromCpm, loadCounts, reachFor, readAudience, viewsFor, type CountedDays, type ListingAudience, type Reach } from "./audience";
 
 /**
  * The money side of the simple marketplace, on real screens:
@@ -479,13 +480,30 @@ export function billFor(subtotalAed: number, brandFeeRate: number, vatRate = VAT
   return { serviceFeeAed, vatAed, totalAed: round2(subtotalAed + serviceFeeAed + vatAed) };
 }
 
-async function activeBookings() {
-  return recordStore().list<Booking>("booking", { statuses: ["held", "confirmed"], limit: "all" });
+/** Bookings that hold a screen after a moment: a day back by default, so nothing that still counts is missed. */
+async function activeBookings(after = new Date(Date.now() - DAY)) {
+  return recordStore().list<Booking>("booking", { statuses: ["held", "confirmed"], endsAfter: after.toISOString(), limit: "all" });
+}
+
+/** What a price needs, read once: for one quote, or shared by many quotes worked out together (see swaps.ts). */
+export type QuoteData = {
+  screens: Map<string, ScreenRecord>;
+  listings: Map<string, StoredRecord<Listing>>;
+  active: Array<StoredRecord<Booking>>;
+  blocks: Awaited<ReturnType<typeof activeBlocks>>;
+  commission: Awaited<ReturnType<typeof commissionSettings>>;
+  counts: CountedDays;
+};
+export async function quoteData(screenIds: string[]): Promise<QuoteData> {
+  const [screens, listings, active, blocks, commission, counts] = await Promise.all([
+    governanceStore().getScreens(screenIds), recordStore().getMany<Listing>("listing", screenIds), activeBookings(), activeBlocks(), commissionSettings(), loadCounts(now(), screenIds),
+  ]);
+  return { screens, listings, active, blocks, commission, counts };
 }
 
 /** How many ads are already booked on each screen for those dates. */
 export async function adsBookedOn(screenIds: string[], from: Date, to: Date): Promise<Map<string, number>> {
-  const active = await activeBookings();
+  const active = await activeBookings(from);
   return new Map(screenIds.map((id) => [id, slotsTaken(active, id, from, to)]));
 }
 
@@ -549,20 +567,19 @@ export async function bookingStart(screenIds: string[], wanted: Date, at = now()
 }
 
 /** Prices the booking and checks every screen is listed, open and has a free slot for those dates. */
-export async function quoteBooking(screenIds: string[], from: Date, to: Date, dailyHours?: DailyHours, brandOrganizationId?: string): Promise<Quote> {
-  const store = governanceStore();
-  const commission = await commissionSettings();
+export async function quoteBooking(screenIds: string[], from: Date, to: Date, dailyHours?: DailyHours, brandOrganizationId?: string, data?: QuoteData): Promise<Quote> {
+  const { screens, listings, active, blocks, commission, counts } = data ?? await quoteData(screenIds);
   // A part day counts as a whole day, but a few seconds over (clock drift between the two dates) doesn't.
   const days = Math.max(1, Math.ceil((to.getTime() - from.getTime() - 60_000) / DAY));
   const dayShare = Math.max(0.25, Math.min(1, hoursOf(dailyHours) / 24));
-  const active = await activeBookings();
-  const blocks = await activeBlocks();
   const lines: BookingLine[] = [];
   let country: Country | null = null;
   for (const id of screenIds) {
-    const screen = await store.getScreen(id);
+    const screen = screens.get(id);
     if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", "That screen is not registered");
-    const listing = (await getListing(id))?.data;
+    // Never a day after the permit the screen has now.
+    refusePastPermit(screen, to);
+    const listing = listings.get(id)?.data;
     if (!listing) throw new GovernanceError(422, "SCREEN_NOT_LISTED", `${screen.name} has no price yet, so it can't be booked`);
     if (listing.paused) throw new GovernanceError(422, "SCREEN_PAUSED", `${screen.name} is not taking bookings right now`);
     const here = countryOr(listing.country);
@@ -585,7 +602,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
           : `${screen.name} can't start in the past, so start on ${earliest} or later`);
       }
       if (slotsTaken(active, id, from, to) >= 1) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is booked for some of those dates. Pick other dates or another board.`);
-      const reach = await reachFor(screen, listing.audience, null);
+      const reach = await reachFor(screen, listing.audience, null, now(), counts);
       const printAed = details.printAed ?? 0;
       lines.push({
         screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
@@ -598,7 +615,7 @@ export async function quoteBooking(screenIds: string[], from: Date, to: Date, da
       continue;
     }
     if (!hoursFit(open, dailyHours)) throw new GovernanceError(422, "OUTSIDE_SCREEN_HOURS", `${screen.name} is on from ${open!.start} to ${open!.end} each day. Pick daily hours inside that, or leave them empty.`);
-    const reach = await reachFor(screen, listing.audience, open);
+    const reach = await reachFor(screen, listing.audience, open, now(), counts);
     if (slotsTaken(active, id, from, to) >= listing.slots) throw new GovernanceError(409, "SCREEN_FULL", `${screen.name} is fully booked for some of those dates. Pick other dates or another screen.`);
     lines.push({
       screenId: id, screenName: screen.name, area: screen.area, ownerOrganizationId: screen.ownerOrganizationId, ownerName: screen.ownerOrganizationName,
@@ -633,7 +650,27 @@ export async function quoteFor(session: SessionClaims, input: Record<string, unk
   return quoteBooking(screens, from, to, raw?.start && raw.end ? { start: clean(raw.start, 5), end: clean(raw.end, 5) } : undefined, session.organizationId);
 }
 
-/** Holds the slots while the regulator decides. */
+/**
+ * How many screens one company may hold without having paid. A checked company can have one booking of the largest
+ * size (500 screens) approved and unpaid, and can always pay or cancel it to go on. A company nobody has checked yet
+ * (only possible while the team has company checks switched off) gets 20, and its ads in review count too.
+ */
+export const UNPAID_SCREENS = { checked: 500, unchecked: 20 } as const;
+
+async function refuseTooManyUnpaid(organizationId: string, wanted: number) {
+  const checked = await companyIsChecked(organizationId);
+  const records = recordStore();
+  const open = await records.list<Booking>("booking", { organizationId, statuses: ["held", "confirmed"], endsAfter: now().toISOString(), limit: "all" });
+  const bills = await records.getMany<Invoice>("invoice", open.flatMap((row) => (row.status === "confirmed" && row.data.invoiceId ? [row.data.invoiceId] : [])));
+  const unpaid = open.filter((row) => (row.status === "held" ? !checked : bills.get(row.data.invoiceId ?? "")?.status === "due")).reduce((sum, row) => sum + row.data.lines.length, 0);
+  const most = checked ? UNPAID_SCREENS.checked : UNPAID_SCREENS.unchecked;
+  // A checked company's single big booking is never refused for its own size.
+  if (unpaid + wanted <= most || (checked && unpaid === 0)) return;
+  throw new GovernanceError(409, "UNPAID_LIMIT", checked
+    ? `Your company already holds ${unpaid} ${unpaid === 1 ? "screen" : "screens"} it hasn't paid for. Pay or cancel one of those ads, then book this one.`
+    : `Until ORKIVA has checked your company, it can hold up to ${most} screens before paying. Pay or cancel an ad, or book fewer screens.`);
+}
+
 /**
  * Holds the slots. The price and the free slots are checked again inside one
  * lock, so two brands can't both take the last slot on a screen.
@@ -645,6 +682,7 @@ export async function holdBooking(
 ): Promise<{ booking: StoredRecord<Booking>; quote: Quote }> {
   return withLock("bookings", async () => {
     const quote = await quoteBooking(request.screens, request.from, request.to, request.dailyHours, session.organizationId);
+    await refuseTooManyUnpaid(session.organizationId, quote.lines.length);
     const booking = await holdBookingNow(session, submissionId, title, quote, options.inSignoff === true);
     return { booking, quote };
   });
@@ -711,7 +749,78 @@ export async function voidInvoice(session: SessionClaims, id: string | undefined
   });
 }
 
-/** On approval: the booking is confirmed and the brand gets its invoice. */
+/** A booking with less than this left is over: nobody is asked to pay for it. */
+const WORTH_RUNNING_MS = 3_600_000;
+
+/**
+ * The booking as it can still run from a moment: days already gone aren't charged. Days are counted and rounded as
+ * when it was priced (a part day is a day), at the same price a day. A poster that could go up only after its lead
+ * time is charged from then. `without` leaves out screens that can't show it any more. Null when nothing useful is left.
+ */
+export function startingFrom(data: Booking, at: number, without: ReadonlySet<string> = new Set()): Booking | null {
+  const start = Date.parse(data.from);
+  const end = Date.parse(data.to);
+  const late = at > start;
+  if (!late && !without.size) return data;
+  const from = late ? at : start;
+  const daysFrom = (moment: number) => Math.max(1, Math.ceil((end - moment - 60_000) / DAY));
+  const lines = data.lines.flatMap((line): BookingLine[] => {
+    if (without.has(line.screenId)) return [];
+    if (!late) return [line];
+    const first = from + (line.format === "printed" ? (line.leadDays ?? 0) * DAY : 0);
+    if (end - first < WORTH_RUNNING_MS) return [];
+    const days = Math.min(line.days, daysFrom(first));
+    if (days === line.days) return [line];
+    const printAed = line.printAed ?? 0;
+    return [{
+      ...line, days, amountAed: round2(((line.amountAed - printAed) / Math.max(1, line.days)) * days + printAed),
+      ...(line.views !== undefined ? { views: Math.round((line.views / Math.max(1, line.days)) * days) } : {}),
+    }];
+  });
+  if (!lines.length) return null;
+  const subtotalAed = round2(lines.reduce((sum, line) => sum + line.amountAed, 0));
+  return {
+    ...data, from: new Date(from).toISOString(), days: late ? Math.min(data.days, daysFrom(from)) : data.days, lines, subtotalAed,
+    ...(data.serviceFeeAed !== undefined ? { serviceFeeAed: billFor(subtotalAed, data.brandFeeRate ?? 0).serviceFeeAed } : {}),
+  };
+}
+
+/** Refuses an approval that comes when the ad's dates are all but over, before anything is signed or billed. */
+export async function refuseTooLate(bookingId: string | undefined) {
+  const found = bookingId ? await recordStore().get<Booking>("booking", bookingId) : null;
+  if (found?.status === "held" && !startingFrom(found.data, Date.now()))
+    throw new GovernanceError(409, "TOO_LATE", "This ad's dates are nearly over, so there's nothing left to approve. Refuse it and say so, and the brand can book new dates.");
+}
+
+/** The bill for a booking as it stands. */
+async function billOf(booking: StoredRecord<Booking>, data: Booking, issued: Date, id = `inv-${issued.getUTCFullYear()}-${randomBytes(8).toString("hex")}`): Promise<StoredRecord<Invoice>> {
+  const brandFeeRate = data.brandFeeRate ?? 0;
+  const vatRate = data.vatRate ?? VAT_RATE;
+  const bill = billFor(data.subtotalAed, brandFeeRate, vatRate);
+  const start = Date.parse(data.from);
+  // Paid before it starts: the ad doesn't play until the invoice is paid.
+  // A printed board also needs its lead time to print and put the poster up.
+  const lead = Math.max(0, ...data.lines.map((line) => line.leadDays ?? 0));
+  // A day in the screens' own country; an ad that starts at midnight is due the day before.
+  const dueMs = Math.max(issued.getTime(), Math.min(start - lead * DAY - 1, issued.getTime() + 7 * DAY));
+  return {
+    kind: "invoice", id, organizationId: booking.organizationId, status: "due",
+    createdAt: issued.toISOString(), updatedAt: issued.toISOString(),
+    data: {
+      bookingId: booking.id, submissionId: data.submissionId, title: data.title, brandName: data.brandName,
+      from: data.from, to: data.to, lines: data.lines,
+      subtotalAed: data.subtotalAed, serviceFeeAed: bill.serviceFeeAed, brandFeeRate, vatAed: bill.vatAed, totalAed: bill.totalAed,
+      country: countryOr(data.country), currency: data.currency ?? "AED", vatRate,
+      feeRate: (await commissionSettings()).ownerPercent / 100, issuedAt: issued.toISOString(), dueOn: localDate(dueMs, countryOr(data.country)),
+      // While ORKIVA Verification reviews, no government reviews the ad, so no government share is charged.
+      ...await governmentShareOf(countryOr(data.country)),
+      // A business brand that saved its VAT number gets a full tax invoice.
+      ...await buyerFieldsFor(booking.organizationId, countryOr(data.country)),
+    },
+  };
+}
+
+/** On approval: the booking is confirmed and the brand gets its invoice, for the days that can still run. */
 export async function confirmBooking(session: SessionClaims, bookingId: string | undefined): Promise<StoredRecord<Invoice> | null> {
   if (!bookingId) return null;
   const records = recordStore();
@@ -720,36 +829,75 @@ export async function confirmBooking(session: SessionClaims, bookingId: string |
   if (found?.status === "confirmed" && found.data.invoiceId) return records.get<Invoice>("invoice", found.data.invoiceId);
   if (!found || found.status !== "held") return null;
   const issued = now();
-  const brandFeeRate = found.data.brandFeeRate ?? 0;
-  const vatRate = found.data.vatRate ?? VAT_RATE;
-  const bill = billFor(found.data.subtotalAed, brandFeeRate, vatRate);
-  const start = Date.parse(found.data.from);
-  // Paid before it starts: the ad doesn't play until the invoice is paid.
-  // A printed board also needs its lead time to print and put the poster up.
-  const lead = Math.max(0, ...found.data.lines.map((line) => line.leadDays ?? 0));
-  // A day in the screens' own country; an ad that starts at midnight is due the day before.
-  const dueMs = Math.max(issued.getTime(), Math.min(start - lead * DAY - 1, issued.getTime() + 7 * DAY));
-  const dueOn = localDate(dueMs, countryOr(found.data.country));
-  const invoice: StoredRecord<Invoice> = {
-    kind: "invoice", id: `inv-${issued.getUTCFullYear()}-${randomBytes(8).toString("hex")}`, organizationId: found.organizationId, status: "due",
-    createdAt: issued.toISOString(), updatedAt: issued.toISOString(),
-    data: {
-      bookingId: found.id, submissionId: found.data.submissionId, title: found.data.title, brandName: found.data.brandName,
-      from: found.data.from, to: found.data.to, lines: found.data.lines,
-      subtotalAed: found.data.subtotalAed, serviceFeeAed: bill.serviceFeeAed, brandFeeRate, vatAed: bill.vatAed, totalAed: bill.totalAed,
-      country: countryOr(found.data.country), currency: found.data.currency ?? "AED", vatRate,
-      feeRate: (await commissionSettings()).ownerPercent / 100, issuedAt: issued.toISOString(), dueOn,
-      // While ORKIVA Verification reviews, no government reviews the ad, so no government share is charged.
-      ...await governmentShareOf(countryOr(found.data.country)),
-      // A business brand that saved its VAT number gets a full tax invoice.
-      ...await buyerFieldsFor(found.organizationId, countryOr(found.data.country)),
-    },
-  };
+  const data = startingFrom(found.data, issued.getTime());
+  if (!data) throw new GovernanceError(409, "TOO_LATE", "This ad's dates are nearly over, so there's nothing left to approve. Refuse it and say so, and the brand can book new dates.");
+  const invoice = await billOf(found, data, issued);
   invoice.data.einvoice = await stampInvoice(invoice);
   if (!(await records.create(invoice))) throw new GovernanceError(409, "INVOICE_CLASH", "Something went wrong saving the invoice. Nothing was changed; try again.");
-  await records.put({ ...found, status: "confirmed", updatedAt: issued.toISOString(), data: { ...found.data, invoiceId: invoice.id } });
+  await records.put({ ...found, status: "confirmed", updatedAt: issued.toISOString(), data: { ...data, invoiceId: invoice.id } });
   await logAction(session, "invoice.issued", invoice.id, { bookingId: found.id, totalAed: invoice.data.totalAed });
   return invoice;
+}
+
+/** What an ad's page shows as its price, from its bill. */
+export const priceOf = (invoice: Invoice, days: number) => ({
+  subtotalAed: invoice.subtotalAed, serviceFeeAed: invoice.serviceFeeAed ?? 0, vatAed: invoice.vatAed, totalAed: invoice.totalAed, days, currency: invoice.currency, vatRate: invoice.vatRate,
+});
+
+/**
+ * A bill still unpaid when its ad has started, or when one of its screens lost its permit, would charge for what can
+ * no longer run. An issued bill never changes, so it is cancelled and a new one, with the next number, takes its
+ * place. Whoever was paying is told the new amount instead of being charged it unseen. Does nothing when the amount
+ * is still right. Takes the ad's lock, then the bill's, like every other change to both.
+ */
+async function replaceOutdatedBill(session: SessionClaims, first: StoredRecord<Invoice>): Promise<void> {
+  const team = spaceOf(session) === "team";
+  const told = (bill: StoredRecord<Invoice>) => new GovernanceError(409, "BILL_UPDATED",
+    `Part of this ad can't run any more, so its bill was replaced. The new bill is ${bill.data.einvoice?.number ?? bill.id}: ${bill.data.currency ?? "AED"} ${bill.data.totalAed.toFixed(2)}. ${team ? "Record the payment there, and send back anything paid above it." : "Check it, then pay it."}`);
+  const replace = () => withLock(`invoice:${first.id}`, async () => {
+    const records = recordStore();
+    const old = await records.get<Invoice>("invoice", first.id);
+    if (!old || old.status !== "due") return null;
+    const booking = await records.get<Booking>("booking", old.data.bookingId);
+    if (!booking || booking.status !== "confirmed") return null;
+    const at = now();
+    const retire = (by: StoredRecord<Invoice>) => records.put({ ...old, status: "void", updatedAt: at.toISOString(), data: { ...old.data, replacedBy: { id: by.id, number: by.data.einvoice?.number ?? by.id } } });
+    // Replaced by a try that stopped half way: only the old bill is left to cancel.
+    if (booking.data.invoiceId && booking.data.invoiceId !== old.id) {
+      const current = await records.get<Invoice>("invoice", booking.data.invoiceId);
+      if (!current) return null;
+      await retire(current);
+      return current;
+    }
+    const screens = await governanceStore().getScreens(old.data.lines.map((line) => line.screenId));
+    const lost = new Set(old.data.lines.map((line) => line.screenId).filter((id) => {
+      const cover = screens.has(id) ? permitCover(screens.get(id)!) : null;
+      return cover !== null && cover.until <= at.getTime();
+    }));
+    const data = startingFrom(booking.data, at.getTime(), lost);
+    if (!data) throw new GovernanceError(409, "TOO_LATE_TO_PAY", "This ad can't run any more on the dates it was booked for, so there's nothing to pay. Cancel it and book new dates.");
+    if (data.subtotalAed === old.data.subtotalAed) return null;
+    const draft = await billOf(booking, data, at, `inv-${at.getUTCFullYear()}-${createHash("sha256").update(old.id).digest("hex").slice(0, 16)}`);
+    draft.data.replaces = { id: old.id, number: old.data.einvoice?.number ?? old.id };
+    if (old.data.autoPause) draft.data.autoPause = true;
+    // A screen left out isn't paid for, so the ad doesn't play there even if a new permit comes.
+    if (lost.size) draft.data.paused = Object.fromEntries([...lost].map((id) => [id, { at: at.toISOString(), by: "ORKIVA", auto: true, unusedDays: 0, unusedAed: 0, refundAed: 0, reason: "The screen's permit ended before the ad was paid", kept: true }]));
+    let fresh = await records.get<Invoice>("invoice", draft.id);
+    if (!fresh) {
+      draft.data.einvoice = await stampInvoice(draft);
+      if (!(await records.create(draft))) throw new GovernanceError(409, "INVOICE_CLASH", "Something went wrong saving the invoice. Nothing was changed; try again.");
+      fresh = draft;
+    }
+    await records.put({ ...booking, updatedAt: at.toISOString(), data: { ...data, invoiceId: fresh.id } });
+    const ad = old.data.submissionId ? await records.get<{ invoiceId?: string; price?: unknown }>("submission", old.data.submissionId) : null;
+    if (ad) await records.put({ ...ad, updatedAt: at.toISOString(), data: { ...ad.data, invoiceId: fresh.id, price: priceOf(fresh.data, data.days) } });
+    await retire(fresh);
+    if (lost.size && old.data.submissionId) await cancelInstalls(session, old.data.submissionId, lost);
+    await afterSave("replaced bill log", () => logAction(session, "invoice.replaced", old.id, { by: fresh!.id, wasAed: old.data.totalAed, totalAed: fresh!.data.totalAed, screensLost: lost.size }));
+    return fresh;
+  });
+  const bill = first.data.submissionId ? await withLock(`submission:${first.data.submissionId}`, replace) : await replace();
+  if (bill) throw told(bill);
 }
 
 /** The government's share on a new invoice, and who reviewed: none while ORKIVA Verification reviews. */
@@ -764,20 +912,26 @@ const brandLine = <L extends BookingLine>({ ownerFeeRate: _fee, ...line }: L) =>
 
 export async function listBookings(session: SessionClaims) {
   const space = spaceOf(session);
-  const all = await withLineArabic(await recordStore().list<Booking>("booking", { organizationId: space === "brands" ? session.organizationId : undefined, limit: 500 }));
+  if (space === "government") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Bookings are for brands, screen owners and the ORKIVA team");
+  const records = recordStore();
+  const all = await withLineArabic(await records.list<Booking>("booking", {
+    organizationId: space === "brands" ? session.organizationId : undefined,
+    // An owner's own bookings are picked out before the limit, so a busy marketplace never pushes them off the list.
+    lineOwner: space === "owners" ? session.organizationId : undefined,
+    limit: 500,
+  }));
   // Approved isn't paid: everyone sees which bookings still wait for the brand's money.
-  const unpaid = new Set((await recordStore().list<Invoice>("invoice", { statuses: ["due"], limit: 500 })).map((row) => row.data.bookingId));
-  const rows = all.map((row) => (row.status === "confirmed" && unpaid.has(row.id) ? { ...row, unpaid: true } : row));
+  const bills = await records.getMany<Invoice>("invoice", all.flatMap((row) => (row.status === "confirmed" && row.data.invoiceId ? [row.data.invoiceId] : [])));
+  const rows = all.map((row) => (row.status === "confirmed" && bills.get(row.data.invoiceId ?? "")?.status === "due" ? { ...row, unpaid: true } : row));
   if (space === "brands") return rows.map((row) => ({ ...row, data: { ...row.data, lines: row.data.lines.map(brandLine) } }));
   if (space === "team") return rows;
-  if (space === "owners") {
-    // Owners see bookings on their own screens, and only their own lines, once the brand's sign-off is done.
-    return rows
-      .filter((row) => !row.data.inSignoff)
-      .map((row) => ({ ...row, data: { ...row.data, lines: row.data.lines.filter((line) => line.ownerOrganizationId === session.organizationId) } }))
-      .filter((row) => row.data.lines.length > 0);
-  }
-  throw new GovernanceError(403, "ROLE_FORBIDDEN", "Bookings are for brands, screen owners and the ORKIVA team");
+  // Owners see bookings on their own screens once the brand's sign-off is done: only their own lines and what those
+  // come to. The rest of the order, and the fee between the brand and ORKIVA, are not theirs.
+  return rows.filter((row) => !row.data.inSignoff).map((row) => {
+    const { serviceFeeAed: _fee, brandFeeRate: _rate, ...data } = row.data;
+    const lines = data.lines.filter((line) => line.ownerOrganizationId === session.organizationId);
+    return { ...row, data: { ...data, lines, subtotalAed: round2(lines.reduce((sum, line) => sum + line.amountAed, 0)) } };
+  });
 }
 
 // ------------------------------------------------------------------ invoices and payment
@@ -807,6 +961,9 @@ export type Invoice = {
   paused?: Record<string, { at: string; by: string; auto: boolean; unusedDays: number; unusedAed: number; refundAed: number; reason: string; ticketId?: string; refunded?: boolean; refundRequestId?: string; kept?: boolean }>;
   /** The brand asked for weak screens to be paused automatically. */
   autoPause?: boolean;
+  /** The unpaid bill this one took the place of, when part of the ad could no longer run; and, on that one, the bill that did. */
+  replaces?: { id: string; number: string };
+  replacedBy?: { id: string; number: string };
   payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
 };
 
@@ -852,6 +1009,8 @@ async function refusePulledAd(invoice: StoredRecord<Invoice>) {
 }
 
 export async function payInvoice(session: SessionClaims, id: string) {
+  const first = await recordStore().get<Invoice>("invoice", clean(id, 40));
+  if (spaceOf(session) === "brands" && first?.organizationId === session.organizationId) { await refusePulledAd(first); await replaceOutdatedBill(session, first); }
   return withLock(`invoice:${clean(id, 40)}`, () => payInvoiceNow(session, id));
 }
 
@@ -877,12 +1036,17 @@ async function payInvoiceNow(session: SessionClaims, id: string) {
     data: { ...found.data, payment: { provider: result.provider, reference: result.reference, live: result.live, at, by: session.name } },
   };
   await records.put(paid);
-  await logAction(session, "invoice.paid", found.id, { totalAed: found.data.totalAed, live: result.live });
-  startPlaying(paid);
-  await installsPaid(paid.data.submissionId);
-  await notifyPayment(paid);
-  await firePaid(paid);
+  await afterSave("payment log", () => logAction(session, "invoice.paid", found.id, { totalAed: found.data.totalAed, live: result.live }));
+  await afterPayment(paid);
   return invoiceForBrand(withState(paid));
+}
+
+/** The money is in and saved: screens start, print jobs open, the brand gets its receipt and workflows run. One of these failing never undoes the payment. */
+async function afterPayment(paid: StoredRecord<Invoice>) {
+  startPlaying(paid);
+  await afterSave("print jobs after a payment", () => installsPaid(paid.data.submissionId));
+  await afterSave("payment receipt", () => notifyPayment(paid));
+  await afterSave("workflows after a payment", () => firePaid(paid));
 }
 
 /** Paid: tell the booked screens to fetch their playlist again, so the ad starts now. */
@@ -892,6 +1056,8 @@ function startPlaying(invoice: StoredRecord<Invoice>) {
 
 /** The ORKIVA team records a bank transfer it received outside the card flow. */
 export async function markInvoicePaid(session: SessionClaims, id: string, input: Record<string, unknown>) {
+  const first = await recordStore().get<Invoice>("invoice", clean(id, 40));
+  if (first && canConfirmFinancial(session) && clean(input.reference, 80).length >= 4) { await refusePulledAd(first); await replaceOutdatedBill(session, first); }
   return withLock(`invoice:${clean(id, 40)}`, () => markInvoicePaidNow(session, id, input));
 }
 
@@ -907,11 +1073,8 @@ async function markInvoicePaidNow(session: SessionClaims, id: string, input: Rec
   const at = now().toISOString();
   const paid: StoredRecord<Invoice> = { ...found, status: "paid", updatedAt: at, data: { ...found.data, payment: { provider: "Bank transfer", reference, live: true, at, by: session.name } } };
   await records.put(paid);
-  await logAction(session, "invoice.marked_paid", found.id, { reference });
-  startPlaying(paid);
-  await installsPaid(paid.data.submissionId);
-  await notifyPayment(paid);
-  await firePaid(paid);
+  await afterSave("payment log", () => logAction(session, "invoice.marked_paid", found.id, { reference }));
+  await afterPayment(paid);
   return withState(paid);
 }
 
@@ -956,7 +1119,9 @@ async function earningsOf(organizationId: string, wanted?: string, at = Date.now
       const gross = round2(line.amountAed - (stopped?.unusedAed ?? 0));
       const fee = round2(gross * (line.ownerFeeRate ?? invoice.data.feeRate));
       const net = round2(gross - fee);
-      const ready = round2(net * shareRun(line, invoice.data.from, invoice.data.to, stopped?.unusedDays ?? 0, at));
+      // An ad plays only once it is paid, so its days count from the later of its start and the payment.
+      const from = invoice.data.payment && invoice.data.payment.at > invoice.data.from ? invoice.data.payment.at : invoice.data.from;
+      const ready = round2(net * shareRun(line, from, invoice.data.to, stopped?.unusedDays ?? 0, at));
       return { invoiceId: invoice.id, title: invoice.data.title, brandName: invoice.data.brandName, screenName: line.screenName, screenNameAr: line.screenNameAr ?? null, from: invoice.data.from, to: invoice.data.to, paidAt: invoice.data.payment?.at ?? invoice.updatedAt, currency: invoice.data.currency ?? "AED", grossAed: gross, feeAed: fee, netAed: net, readyAed: ready, onTheWayAed: round2(net - ready) };
     }));
   const payouts = await recordStore().list<Payout>("payout", { organizationId, limit: "all" });

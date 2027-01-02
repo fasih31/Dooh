@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import type { SessionClaims } from "../auth/session";
 import { GovernanceError } from "../governance/service";
+import { logger } from "../lib/logger";
+import { afterSave } from "./after-save";
 import { recordStore, withLock, type StoredRecord } from "./records";
 
 /**
@@ -64,7 +66,23 @@ export async function runOnce(
       await records.put({ ...base, status: "failed", updatedAt: new Date().toISOString() }).catch(() => undefined);
       throw error;
     }
-    await records.put({ ...base, status: "done", updatedAt: new Date().toISOString(), data: { ...base.data, status, body } });
+    // The action is done. If its answer can't be kept, the person still gets it, and the "pending" record
+    // keeps a copy from running the action again.
+    const kept: StoredRecord<Outcome> = { ...base, status: "done", updatedAt: new Date().toISOString(), data: { ...base.data, status, body } };
+    await records.put(kept).catch(() => afterSave("the answer of a money action", () => records.put(kept)));
     return { status, body, replayed: false };
   });
+}
+
+/** How long the record of an action that ran is kept. Long past any retry, and a pending one leaves time for a person to check it. */
+export const KEEP_DONE_DAYS = 7;
+export const KEEP_PENDING_DAYS = 30;
+
+/** Removes old records of actions that ran once. They are only there to catch copies, and copies come within minutes. Runs daily. */
+export async function purgeOldOnce(at = new Date()): Promise<number> {
+  const records = recordStore();
+  const before = (days: number) => new Date(at.getTime() - days * 86_400_000).toISOString();
+  const removed = (await records.removeOlder("idempotency", before(KEEP_DONE_DAYS), ["done", "failed"])) + (await records.removeOlder("idempotency", before(KEEP_PENDING_DAYS), ["pending"]));
+  if (removed) logger.info({ event: "once.purged", count: removed }, "Old records of finished actions removed");
+  return removed;
 }

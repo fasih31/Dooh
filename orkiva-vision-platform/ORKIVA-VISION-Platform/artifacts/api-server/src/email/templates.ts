@@ -277,9 +277,17 @@ export const emails = {
       { button: "See your bookings", href: `${siteUrl()}/earnings` },
     ]);
   },
+  permitEnded(to: string, title: string, screens: string[]) {
+    return render(to, `Stopped on ${screens.length === 1 ? "one screen" : `${screens.length} screens`}: ${oneLine(title, 80)}`, [
+      { text: `"${oneLine(title, 80)}" stopped on the ${screens.length === 1 ? "screen" : "screens"} below because the screen's permit is no longer valid. It keeps playing on your other screens.` },
+      { rows: [["Screens", screens.join(", ").slice(0, 300)]] },
+      { text: "We asked the ORKIVA team to refund the days that don't play. They check it and email you." },
+      { button: "See your bills", href: `${siteUrl()}/billing` },
+    ]);
+  },
   adNotPaid(to: string, title: string) {
     return render(to, `Not paid, so cancelled: ${oneLine(title, 80)}`, [
-      { text: `The bill for "${oneLine(title, 80)}" wasn't paid by its last day, so the ad never played. The bill is cancelled and there is nothing to pay.` },
+      { text: `The bill for "${oneLine(title, 80)}" wasn't paid in time, so the ad never played and its screens are open for others. The bill is cancelled and there is nothing to pay.` },
       { text: "If you already sent the money, tell us from Help and the ORKIVA team sends it back." },
       { text: "You can book it again with new dates." },
       { button: "See your ads", href: `${siteUrl()}/campaigns` },

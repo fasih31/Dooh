@@ -8,7 +8,7 @@ import { verifyChain, type ChainCheck, type LedgerEntry, type LedgerFields } fro
 import { governanceStore, type ApprovalRecord, type CreativeRecord, type PermitFile, type ScreenRecord } from "./store";
 import { notifyPermitDecision, notifyPermitWaiting } from "./permit-notices";
 import { liveValues, momentWeight, readLiveLine, readMoment, signalsIfNeeded } from "./moments";
-import { isCountry, signalPlaceOf, type Country } from "../marketplace/countries";
+import { isCountry, signalPlaceOf, utcOffsetMinutesOf, type Country } from "../marketplace/countries";
 import { countrySettings } from "../marketplace/country-registry";
 import { recordStore } from "../marketplace/records";
 import { qrRows, shortLinkFor } from "../marketplace/links";
@@ -176,9 +176,38 @@ export type ScreenView = Omit<ScreenRecord, "deviceSecretHash"> & {
   activeApprovals: number;
 };
 
+/** Today where the screen stands. A permit runs to the end of its last day there. */
+const todayAt = (screen: Pick<ScreenRecord, "country">, now: Date) => new Date(now.getTime() + utcOffsetMinutesOf(screen.country) * 60_000).toISOString().slice(0, 10);
+
+/**
+ * Until when the last accepted permit covers the screen: the end of its last day, or the moment the reviewer
+ * took it back. A renewal counts only once it is accepted. Null when no permit was ever accepted. Every permit has
+ * a last day: one without a date is treated as missing, so it covers nothing.
+ */
+export function permitCover(screen: Pick<ScreenRecord, "country" | "permitRef" | "permitExpiresOn" | "permitReview" | "permitReviewedAt" | "acceptedUntil">): { until: number; lastDay: string; withdrawn: boolean } | null {
+  const lastDay = screen.permitReview === "accepted" ? screen.permitExpiresOn : screen.acceptedUntil;
+  if (!screen.permitRef || !lastDay) return null;
+  const end = Date.parse(`${lastDay}T00:00:00Z`) + 86_400_000 - utcOffsetMinutesOf(screen.country) * 60_000;
+  // Refused with the same last day as the accepted one: it is the accepted permit itself that was taken back.
+  const withdrawn = screen.permitReview === "refused" && screen.acceptedUntil === screen.permitExpiresOn && Boolean(screen.permitReviewedAt);
+  return { until: withdrawn ? Math.min(end, Date.parse(screen.permitReviewedAt!)) : end, lastDay, withdrawn };
+}
+
+/** Refuses dates that run past the permit the screen has now, naming the last day it can be booked. */
+export function refusePastPermit(screen: ScreenRecord, to: Date, now = new Date()): void {
+  if (permitStatus(screen, now) !== "valid") throw new GovernanceError(422, "SCREEN_PERMIT", `${screen.name} has no valid permit, so ads can't be approved for it`);
+  const cover = permitCover(screen);
+  // A few seconds over, from clock drift between the two dates, don't count.
+  if (!cover || to.getTime() <= cover.until + 60_000) return;
+  if (oldPermitRuns(screen, now)) throw new GovernanceError(422, "SCREEN_PERMIT_RENEWING", screen.permitReview === "refused"
+    ? `${screen.name}'s new permit wasn't accepted, so it can be booked only up to ${cover.lastDay}, when its current permit ends`
+    : `${screen.name}'s new permit is still being checked, so it can be booked up to ${cover.lastDay} for now`);
+  throw new GovernanceError(422, "SCREEN_PERMIT_ENDS", `${screen.name}'s permit ends on ${cover.lastDay}, so it can be booked up to that day. Pick an earlier end date or another screen.`);
+}
+
 export function permitStatus(screen: ScreenRecord, now = new Date()): ScreenView["permitStatus"] {
   if (!screen.permitRef || !screen.permitExpiresOn) return "missing";
-  if (screen.permitExpiresOn < uaeToday(now)) return "expired";
+  if (screen.permitExpiresOn < todayAt(screen, now)) return "expired";
   // While a renewal is checked, or after one is refused, the last accepted permit still counts until it ends.
   if (oldPermitRuns(screen, now)) return "valid";
   if (screen.permitReview === "refused") return "refused";
@@ -188,7 +217,7 @@ export function permitStatus(screen: ScreenRecord, now = new Date()): ScreenView
 /** True when a new permit was sent after an accepted one, and the accepted one hasn't ended. Bookings stop at its end. */
 export function oldPermitRuns(screen: ScreenRecord, now = new Date()): boolean {
   return (screen.permitReview === "pending" || screen.permitReview === "refused") && Boolean(screen.acceptedUntil)
-    && screen.acceptedUntil! >= uaeToday(now) && screen.acceptedUntil !== screen.permitExpiresOn;
+    && screen.acceptedUntil! >= todayAt(screen, now) && screen.acceptedUntil !== screen.permitExpiresOn;
 }
 
 /** True when a renewed permit waits for the reviewer while the last accepted one still runs. */
@@ -269,7 +298,7 @@ export async function registerScreen(session: SessionClaims, input: Record<strin
     lastReport: null,
     // A reviewer who registers a screen has checked its permit; an owner's waits for a reviewer.
     ...(asRegulator && permitRef
-      ? { permitReview: "accepted" as const, permitReviewedAt: new Date().toISOString(), permitReviewedBy: session.sub, permitReviewNote: null }
+      ? { permitReview: "accepted" as const, permitReviewedAt: new Date().toISOString(), permitReviewedBy: session.sub, permitReviewNote: null, acceptedUntil: permitExpiresOn }
       : { permitReview: "pending" as const, permitReviewedAt: null, permitReviewedBy: null, permitReviewNote: null }),
     country,
     nameAr: arabic.nameAr ?? null, areaAr: arabic.areaAr ?? null, venueAr: arabic.venueAr ?? null,
@@ -348,14 +377,20 @@ export async function issueApproval(session: SessionClaims, input: Record<string
   const screenIds = Array.isArray(input.screens) ? [...new Set(input.screens.map((id) => clean(id, 20)).filter(Boolean))] : [];
   if (!screenIds.length || screenIds.length > 5_000) throw new GovernanceError(422, "SCREENS_REQUIRED", "Name at least one screen");
   const now = new Date();
+  // An approval never outlives the last permit behind it. A screen whose own permit ends sooner stops by itself:
+  // it gets no playlist without a valid permit, and a play after that is recorded as a violation.
+  let covered = 0;
+  const registered = await store.getScreens(screenIds);
   for (const id of screenIds) {
-    const screen = await store.getScreen(id);
+    const screen = registered.get(id);
     if (!screen) throw new GovernanceError(422, "SCREEN_NOT_FOUND", "That screen is not registered");
     const permit = permitStatus(screen, now);
     if (permit !== "valid") throw new GovernanceError(422, "SCREEN_PERMIT", `Screen ${screen.name} has ${permit === "expired" ? "an expired" : "no"} permit`);
+    covered = Math.max(covered, permitCover(screen)?.until ?? 0);
   }
   const validFrom = new Date(typeof input.validFrom === "string" && input.validFrom ? input.validFrom : now.toISOString());
-  const validTo = new Date(typeof input.validTo === "string" ? input.validTo : "");
+  const wantedTo = new Date(typeof input.validTo === "string" ? input.validTo : "");
+  const validTo = covered && wantedTo.getTime() > covered ? new Date(covered) : wantedTo;
   if (Number.isNaN(validFrom.getTime()) || Number.isNaN(validTo.getTime())) throw new GovernanceError(422, "WINDOW_INVALID", "Give the start and end as dates and times");
   if (validTo <= validFrom) throw new GovernanceError(422, "WINDOW_INVALID", "The end must be after the start");
   if (validTo.getTime() <= now.getTime()) throw new GovernanceError(422, "WINDOW_INVALID", "The end is already in the past");
@@ -612,6 +647,7 @@ async function recordPlaysNow(screen: ScreenRecord, plays: unknown): Promise<{ r
   const now = Date.now();
   const recordedAt = new Date(now).toISOString();
   const cache = new Map<string, ApprovalRecord | null>();
+  const cover = permitCover(screen);
   const drafts: LedgerFields[] = [];
   for (const raw of plays as PlayInput[]) {
     const started = new Date(typeof raw.startedAt === "string" ? raw.startedAt : "");
@@ -633,7 +669,7 @@ async function recordPlaysNow(screen: ScreenRecord, plays: unknown): Promise<{ r
         if (!verified.ok) reason = `approval did not verify: ${verified.reason}`;
         else if (fileFor(verified.claims, screen.id).sha256 !== sha) reason = "the file played is not the approved file";
         else if (approval.pulledAt && Date.parse(approval.pulledAt) <= started.getTime()) reason = "played after it was taken off the screens";
-        else reason = playBlockedReason(verified.claims, screen.id, started);
+        else reason = playBlockedReason(verified.claims, screen.id, started) ?? (cover && started.getTime() < cover.until ? null : "the screen had no valid permit at that time");
       }
     }
     drafts.push({

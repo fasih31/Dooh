@@ -22,7 +22,7 @@ export async function justSignedIn(session: SessionClaims): Promise<SessionClaim
 export async function daysPass(days: number) {
   const back = (iso: string) => new Date(Date.parse(iso) - days * 86_400_000).toISOString();
   const records = recordStore();
-  for (const row of await records.list<Invoice>("invoice", { limit: "all" })) await records.put({ ...row, data: { ...row.data, from: back(row.data.from), to: back(row.data.to) } });
+  for (const row of await records.list<Invoice>("invoice", { limit: "all" })) await records.put({ ...row, data: { ...row.data, from: back(row.data.from), to: back(row.data.to), ...(row.data.payment ? { payment: { ...row.data.payment, at: back(row.data.payment.at) } } : {}) } });
   for (const row of await records.list<Booking>("booking", { limit: "all" })) await records.put({ ...row, data: { ...row.data, from: back(row.data.from), to: back(row.data.to) } });
   for (const row of await records.list<{ validFrom: string; validTo: string }>("submission", { limit: "all" }))
     await records.put({ ...row, data: { ...row.data, validFrom: back(row.data.validFrom), validTo: back(row.data.validTo) } });

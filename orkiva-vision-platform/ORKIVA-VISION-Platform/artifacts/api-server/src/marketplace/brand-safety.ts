@@ -190,12 +190,12 @@ export type AdCheck = {
 type ScreenInfo = { id: string; name: string; nameAr: string | null; owner: string; ownerId: string; venue: string; details: ScreenDetails; country: Country };
 
 async function screenInfo(ids: string[]): Promise<ScreenInfo[]> {
-  const store = governanceStore();
+  const [screens, listings] = await Promise.all([governanceStore().getScreens(ids), recordStore().getMany<Listing>("listing", ids)]);
   const out: ScreenInfo[] = [];
   for (const id of ids) {
-    const screen = await store.getScreen(id);
+    const screen = screens.get(id);
     if (!screen) continue;
-    const listing = await recordStore().get<Listing>("listing", id);
+    const listing = listings.get(id);
     out.push({
       id, name: screen.name, nameAr: screen.nameAr ?? null, owner: listing?.data.ownerName ?? screen.ownerOrganizationName, ownerId: listing?.data.ownerOrganizationId ?? screen.ownerOrganizationId,
       venue: `${screen.venue} ${listing?.data.venue ?? ""}`, details: detailsOf(listing?.data), country: countryOr(listing?.data.country ?? screen.country),
@@ -306,9 +306,9 @@ export function refuseFileProblems(check: Pick<AdCheck, "findings">): void {
 /** Each digital screen's slot length now, in seconds: what the ad is booked for and what its approval lets it play. */
 export async function slotSecondsOf(screenIds: string[]): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
+  const listings = await recordStore().getMany<Listing>("listing", screenIds);
   for (const id of screenIds) {
-    const listing = await recordStore().get<Listing>("listing", id);
-    const details = detailsOf(listing?.data);
+    const details = detailsOf(listings.get(id)?.data);
     if (!isPrinted(details) && Number.isFinite(details.spotSeconds) && details.spotSeconds > 0) out[id] = details.spotSeconds;
   }
   return out;

@@ -181,13 +181,13 @@ test("an approved, unpaid ad can be cancelled after its start by the brand or by
   await assert.rejects(cancelSubmission(finance, paid.id), code("INVOICE_PAID"));
 });
 
-test("a bill still unpaid after the ad's last day is cancelled by itself, once, and a paid one is left alone", async () => {
+test("a bill still unpaid when the ad starts is cancelled by itself, once, and a paid one is left alone", async () => {
   const lobby = await listed(1000, 2);
   const unpaid = await approvedAd([lobby]);
   const paid = await approvedAd([lobby]);
   await payInvoice(brand, paid.invoiceId);
-  assert.deepEqual(await runAdEndSweep(new Date(startedAt + 5 * DAY)), { unpaid: 0, pulled: 0 }, "still running: it can still be paid");
-  assert.equal((await runAdEndSweep(new Date(startedAt + 7 * DAY))).unpaid, 1);
+  assert.deepEqual(await runAdEndSweep(new Date(startedAt + 1.9 * DAY)), { unpaid: 0, pulled: 0 }, "before the start it can still be paid");
+  assert.equal((await runAdEndSweep(new Date(startedAt + 2.1 * DAY))).unpaid, 1);
   assert.equal((await bill(unpaid.invoiceId)).status, "void");
   assert.deepEqual([(await ad(unpaid.id)).status, (await ad(unpaid.id)).data.cancelled?.who, (await ad(unpaid.id)).data.cancelled?.unpaid], ["cancelled", "system", true]);
   assert.deepEqual((await recordStore().list<Booking>("booking")).map((row) => row.status).sort(), ["confirmed", "released"]);

@@ -8,7 +8,8 @@ import { stopOcr } from "./ocr/document-text";
 import { bootstrapAdministrator } from "./auth/accounts";
 import { purgeOldSecurityEvents, securityRecordDays } from "./security/events";
 import { runPacingSweep } from "./marketplace/pacing";
-import { runAdEndSweep } from "./marketplace/ad-ends";
+import { runAdEndSweep, runPermitEndSweep } from "./marketplace/ad-ends";
+import { purgeOldOnce } from "./marketplace/once";
 import { runPermitReminders } from "./marketplace/permit-reminders";
 import { runWorkflowSweep } from "./marketplace/workflows";
 import { runErasureSweep } from "./privacy/erasure";
@@ -49,6 +50,12 @@ const purgeContacts = () => purgeOldContactMessages()
 void purgeContacts();
 timers.push(setInterval(() => void purgeContacts(), 24 * 3_600_000).unref());
 
+// "This action already ran" records catch a double press or a retry. After a week they have nothing left to catch.
+const purgeOnce = () => purgeOldOnce()
+  .catch((error) => logger.error({ err: error, event: "once.purge_failed" }, "Old records of finished actions could not be removed"));
+void purgeOnce();
+timers.push(setInterval(() => void purgeOnce(), 24 * 3_600_000).unref());
+
 // Budget pacing: every 6 hours, pause weak screens on ads whose brand turned automatic pausing on.
 const pace = () => runPacingSweep()
   .then((paused) => { if (paused.length) logger.info({ event: "pacing.sweep", paused: paused.length }, "Weak screens paused"); })
@@ -69,11 +76,18 @@ const sweepWorkflows = () => runWorkflowSweep()
 void sweepWorkflows();
 timers.push(setInterval(() => void sweepWorkflows(), 3_600_000).unref());
 
-// Ads that ended: every hour, bills never paid by the ad's last day are cancelled and their screens released.
+// Ads that ended: every hour, bills not paid in time are cancelled and their screens released.
 const endAds = () => runAdEndSweep()
   .then((done) => { if (done.unpaid || done.pulled) logger.info({ event: "ads.end_sweep", ...done }, "Ended ads settled"); })
   .catch((error) => logger.error({ err: error, event: "ads.end_sweep_failed" }, "Ended ads could not be settled"));
 void endAds();
+
+// Permits that ended: every hour, paid ads stop on those screens and a refund request opens for the days left.
+const endPermits = () => runPermitEndSweep()
+  .then((done) => { if (done.stopped) logger.info({ event: "ads.permit_sweep", ...done }, "Ads stopped on screens whose permit ended"); })
+  .catch((error) => logger.error({ err: error, event: "ads.permit_sweep_failed" }, "Ads on screens whose permit ended could not be settled"));
+void endPermits();
+timers.push(setInterval(() => void endPermits(), 3_600_000).unref());
 timers.push(setInterval(() => void endAds(), 3_600_000).unref());
 
 // Deletion requests: every hour, approved requests and requests that fell due are carried out.

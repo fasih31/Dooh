@@ -1,11 +1,15 @@
 import type { SessionClaims } from "../auth/session";
-import { clean, logAction } from "../governance/service";
+import { clean, logAction, permitCover } from "../governance/service";
+import { notifyScreens } from "../governance/events";
 import { governanceStore, type ApprovalRecord } from "../governance/store";
 import { logger } from "../lib/logger";
 import { isRegulatorSession, reviewerRoleName } from "./approval-authority";
+import { afterSave } from "./after-save";
+import { dayStart } from "./availability";
 import { cancelBooking, endBookingEarly, type Invoice } from "./commerce";
+import { countryOr } from "./countries";
 import { cancelInstalls } from "./installs";
-import { notifyNotPaidInTime, notifyPulled } from "./notify";
+import { notifyNotPaidInTime, notifyPermitEnded, notifyPulled } from "./notify";
 import { openPulledRefund } from "./refunds";
 import { recordStore, type StoredRecord, withLock } from "./records";
 import type { Submission } from "./submissions";
@@ -17,7 +21,9 @@ import type { Submission } from "./submissions";
  * - the reviewer takes an approved ad off the screens: an unpaid bill is cancelled, a paid one gets a
  *   refund request for the part that didn't play (the ORKIVA team decides it), the slots go back on sale
  *   from that moment, and the brand and the screen owners are told why;
- * - an approved ad is never paid and its last day passes: the bill is cancelled and the slots released.
+ * - an approved ad isn't paid in time (see unpaidUntil): the bill is cancelled and the slots released;
+ * - a screen's permit ends, or the reviewer takes it back, while a paid ad still has days booked there: the ad stops
+ *   on that screen, those days leave the owner's earnings and a refund request opens for them.
  */
 
 type Reviewer = { by: string; name: string; at: string; reason: string; team: boolean };
@@ -86,14 +92,29 @@ const SWEEP: SessionClaims = {
   organizationId: "", organizationName: "ORKIVA", homePath: "/", activePerspectiveId: "system", profile: "Operator", perspectives: [], sessionId: "system", authTime: 0, issuedAt: 0, exp: 0,
 };
 
-/** Runs every hour: bills never paid by the ad's last day are cancelled and their slots released, and a pull that was cut short is finished. */
+/** Days after the due date that an unpaid ad keeps its screens. */
+export const UNPAID_GRACE_DAYS = 3;
+/** However late it was approved, the brand gets this long to pay. */
+const TIME_TO_PAY_MS = DAY;
+
+/**
+ * Until when an unpaid bill keeps its screens: three days after the day it was due, or the ad's start if that comes
+ * first, since an unpaid ad can't play and others could book the slots. A bill issued just before the start, or after
+ * it, still gets a full day, but never past the ad's own end.
+ */
+export function unpaidUntil(bill: Pick<Invoice, "dueOn" | "from" | "to" | "issuedAt" | "country">): number {
+  const afterDue = dayStart(bill.dueOn, countryOr(bill.country)) + (1 + UNPAID_GRACE_DAYS) * DAY;
+  return Math.min(Date.parse(bill.to), Math.max(Date.parse(bill.issuedAt) + TIME_TO_PAY_MS, Math.min(afterDue, Date.parse(bill.from))));
+}
+
+/** Runs every hour: bills not paid in time are cancelled and their slots released, and a pull that was cut short is finished. */
 export async function runAdEndSweep(at = new Date()): Promise<{ unpaid: number; pulled: number }> {
   const records = recordStore();
   const done = { unpaid: 0, pulled: 0 };
   for (const bill of await records.list<Invoice>("invoice", { statuses: ["due"], limit: "all" })) {
-    if (Date.parse(bill.data.to) > at.getTime()) continue;
+    if (unpaidUntil(bill.data) > at.getTime()) continue;
     try { if (await endUnpaid(bill.id, bill.data.submissionId, at)) done.unpaid += 1; }
-    catch (error) { logger.warn({ event: "ads.unpaid_end_failed", err: error }, "An unpaid bill past its last day could not be cancelled"); }
+    catch (error) { logger.warn({ event: "ads.unpaid_end_failed", err: error }, "A bill not paid in time could not be cancelled"); }
   }
   const ads = new Set((await records.list<Submission>("submission", { statuses: ["approved"], limit: "all" })).map((row) => row.id));
   for (const approval of ads.size ? await governanceStore().listApprovals() : []) {
@@ -116,7 +137,7 @@ async function endUnpaid(invoiceId: string, submissionId: string | null, at: Dat
       if (!invoice || invoice.status !== "due") return null;
       const next: StoredRecord<Invoice> = { ...invoice, status: "void", updatedAt: at.toISOString() };
       await records.put(next);
-      await logAction(SWEEP, "invoice.voided", invoice.id, { totalAed: invoice.data.totalAed, reason: "not paid by the ad's last day" });
+      await logAction(SWEEP, "invoice.voided", invoice.id, { totalAed: invoice.data.totalAed, reason: "not paid in time" });
       return next;
     });
     if (!voided) return false;
@@ -129,10 +150,50 @@ async function endUnpaid(invoiceId: string, submissionId: string | null, at: Dat
         data: { ...ad.data, cancelled: { by: SWEEP.sub, name: "ORKIVA", at: at.toISOString(), who: "system", unpaid: true } },
       };
       await records.put(updated);
-      await logAction(SWEEP, "submission.cancelled", ad.id, { automatic: true, reason: "not_paid_by_last_day" });
+      await logAction(SWEEP, "submission.cancelled", ad.id, { automatic: true, reason: "not_paid_in_time" });
       // A bill from long ago is tidied up quietly.
       if (at.getTime() - Date.parse(voided.data.to) < 7 * DAY) await notifyNotPaidInTime(updated, lines);
     }
     return true;
   });
+}
+
+/** A permit taken back by mistake and accepted again within the hour changes nothing for the ads on the screen. */
+const TAKEN_BACK_WAIT_MS = 3_600_000;
+
+/**
+ * Runs every hour: for each paid ad still booked on a screen whose permit has ended or was taken back, the days after
+ * that moment stop earning and a refund request opens for them, the way it does for an ad the reviewer takes off.
+ * A renewal counts once it is accepted; until then the last accepted permit decides. Running it again changes nothing.
+ */
+export async function runPermitEndSweep(at = new Date()): Promise<{ stopped: number }> {
+  const records = recordStore();
+  let stopped = 0;
+  const bills = await records.list<Invoice>("invoice", { statuses: ["paid"], endsAfter: new Date(at.getTime() - 7 * DAY).toISOString(), limit: "all" });
+  if (!bills.length) return { stopped };
+  const screens = await governanceStore().getScreens(bills.flatMap((bill) => bill.data.lines.map((line) => line.screenId)));
+  for (const bill of bills) {
+    const ends = new Map<string, { until: number; withdrawn: boolean; lines: Invoice["lines"] }>();
+    for (const line of bill.data.lines) {
+      const screen = screens.get(line.screenId);
+      const cover = screen && !bill.data.paused?.[line.screenId] ? permitCover(screen) : null;
+      if (!cover || cover.until >= Date.parse(bill.data.to) || cover.until > at.getTime() - (cover.withdrawn ? TAKEN_BACK_WAIT_MS : 0)) continue;
+      const key = `${cover.until}:${cover.withdrawn}`;
+      const group = ends.get(key) ?? { until: cover.until, withdrawn: cover.withdrawn, lines: [] };
+      group.lines.push(line);
+      ends.set(key, group);
+    }
+    for (const { until, withdrawn, lines } of ends.values()) {
+      const names = lines.map((line) => line.screenName).join(", ");
+      const reason = withdrawn ? `The permit was taken back for ${names}` : `The permit ended for ${names}`;
+      try {
+        const request = await openPulledRefund(SWEEP, bill.id, { at: new Date(until).toISOString(), reason: reason.slice(0, 300), screenIds: lines.map((line) => line.screenId), why: "permit" });
+        if (!request) continue;
+        stopped += lines.length;
+        notifyScreens(lines.map((line) => line.screenId), { type: "manifest", at: at.toISOString() });
+        await afterSave("permit ended email", () => notifyPermitEnded(bill, lines));
+      } catch (error) { logger.warn({ event: "ads.permit_end_failed", err: error }, "An ad on a screen whose permit ended could not be settled"); }
+    }
+  }
+  return { stopped };
 }
