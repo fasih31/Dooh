@@ -9,7 +9,6 @@
 }
 .sx-wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 var(--sx-3); }
 .sx-eyebrow { display: inline-flex; align-items: center; gap: var(--sx-1); color: var(--pg-violet); font-size: 14px; font-weight: 700; letter-spacing: 0; text-transform: none; }
-.sx-live::before { content: ""; width: 8px; height: 8px; border-radius: 99px; background: #34d399; box-shadow: 0 0 0 4px rgb(52 211 153 / 0.25); }
 .sx-lead { margin: var(--sx-3) 0 0; max-width: 520px; color: var(--sx-body); font-size: 20px; line-height: 1.5; }
 .sx-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sx-3); margin-top: var(--sx-5); }
 .sx-btn { min-height: 52px; padding: 0 var(--sx-3); font-size: 16px; border-radius: 14px; }
@@ -37,7 +36,6 @@
 .sx-section { padding: var(--sx-7) 0; }
 .sx-section.is-tight { padding: var(--sx-5) 0; }
 .sx-section.is-tint { background: var(--sx-tint); }
-.sx-center { display: flex; justify-content: center; margin-top: var(--sx-4); }
 
 /* Features */
 .sx-features { display: grid; gap: var(--sx-3); margin: var(--sx-6) 0 0; padding: 0; list-style: none; }
@@ -328,7 +326,6 @@
 .pg-site .pm-error button { border-radius: 99px; background: var(--sx-ink); color: #fff; font-weight: 500; }
 .pg-site .pm-card { border: 1px solid var(--sx-line); border-radius: 16px; background: #fff; }
 .pg-site .pm-card:hover { transform: none; border-color: #cfcbc6; box-shadow: 0 8px 28px -18px rgb(0 0 0 / 0.25); }
-.pg-site .pm-card-title, .pg-site .pm-card-title * { color: var(--sx-ink); }
 @media (max-width: 640px) { .pg-site .pm-marketplace { padding: 40px 20px 16px; } }
 @media (max-width: 640px) { .pg-site .pm-section-heading { flex-direction: column; align-items: flex-start !important; gap: 16px; } }
 
@@ -344,7 +341,6 @@
 .pg-site .sx-doc-part a { color: var(--pg-violet); text-decoration: underline; }
 
 /* government pitch: how one booking is shared */
-.sx-money-note { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--sx-line); color: var(--sx-body); font-size: 15px; line-height: 1.55; }
 
 /* Guides and Support (site-help.tsx). Colours come from the --sx vars, so dark mode follows. */
 .sx-guide-grid { margin-top: var(--sx-5); display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }

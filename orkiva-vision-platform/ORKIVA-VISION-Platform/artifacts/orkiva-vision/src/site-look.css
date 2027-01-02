@@ -1,0 +1,82 @@
+/* ===================================================================
+   The public website's colours for the shared rows, sheets and tiles (components/rows.tsx), the header's menu, and
+   a few pieces used on several pages. Loaded last of the site's styles.
+   =================================================================== */
+.pg-site {
+  --background: 0 0% 100%; --foreground: 0 0% 10%; --card: 0 0% 100%; --card-foreground: 0 0% 10%; --popover: 0 0% 100%; --popover-foreground: 0 0% 10%;
+  --border: 37 10% 85%; --card-border: 37 10% 85%; --popover-border: 37 10% 85%; --input: 33 2% 54%; --muted: 40 11% 97%; --muted-foreground: 0 0% 37%;
+  --primary: 0 0% 10%; --primary-foreground: 0 0% 100%; --accent: 247 63% 56%; --accent-foreground: 0 0% 100%; --ring: 246 83% 65%; --destructive: 0 64% 47%; --destructive-foreground: 0 0% 100%;
+}
+.pg-site.is-dark {
+  --background: 228 18% 5%; --foreground: 45 13% 94%; --card: 223 16% 8%; --card-foreground: 45 13% 94%; --popover: 222 17% 11%; --popover-foreground: 45 13% 94%;
+  --border: 226 14% 24%; --card-border: 226 14% 24%; --popover-border: 226 14% 24%; --input: 225 7% 46%; --muted: 222 17% 11%; --muted-foreground: 228 6% 68%;
+  --primary: 45 13% 94%; --primary-foreground: 228 18% 5%; --accent: 246 100% 79%; --accent-foreground: 228 18% 5%; --ring: 246 100% 79%; --destructive: 0 80% 69%; --destructive-foreground: 0 60% 6%;
+}
+/* The site's own rules for links and buttons would win over these words' colour and weight. */
+.pg-site :is(a, button).bg-primary { color: hsl(var(--primary-foreground)); font-size: 16px; font-weight: 600; }
+.pg-site a.border-border { color: hsl(var(--foreground)); }
+.pg-site [role="dialog"] h2 { letter-spacing: -0.02em; }
+
+/* ---------- header ---------- */
+.pg-site .pg-nav-links a { display: inline-flex; min-height: 44px; align-items: center; font-size: 15px !important; }
+.pg-site .pg-nav-links a[aria-current="page"] { color: var(--sx-ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--sx-accent); }
+.pg-site .pg-nav-links a:hover { transform: none; }
+.pg-site .pg-nav .pg-nav-signin, .pg-site .pg-nav .pg-nav-cta { font-size: 15px !important; }
+.pg-site .pg-menu { border-radius: 12px; }
+.pg-site .pg-menu.pg-ask { width: auto; grid-auto-flow: column; gap: 6px; padding: 0 12px; font-size: 15px; font-weight: 600; }
+@media (max-width: 1400px) { .pg-site .pg-nav-links a { font-size: 14px !important; } }
+/* The links need this much room in both languages; below it the menu button takes over. */
+@media (min-width: 1261px) and (max-width: 1320px) {
+  .pg-site .pg-nav-links, .pg-site .pg-nav-demo { display: none; }
+  .pg-site .pg-nav .pg-menu:not(.pg-ask), .pg-site .pg-mobile-nav { display: grid; }
+}
+@media (max-width: 359px) { .pg-site .pg-nav .pg-brand-sub { display: none; } }
+
+/* ---------- the menu on phones and tablets ---------- */
+.pg-site .pg-mobile-nav { gap: 0; padding-top: 16px; align-content: start; }
+.pg-site .pg-mobile-actions { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; padding: 0 0 8px; }
+.pg-site .pg-mobile-actions > a { min-height: 50px; border-radius: 12px; font-size: 16px !important; font-weight: 600; }
+.pg-mobile-group { display: grid; padding: 8px 0; border-bottom: 1px solid var(--sx-line); }
+.pg-site .pg-mobile-group > a { display: flex; min-height: 48px; align-items: center; gap: 14px; margin-inline: -12px; padding: 4px 12px; border-radius: 12px; color: var(--sx-ink); font-size: 16px; font-weight: 500; }
+.pg-site .pg-mobile-group > a:hover { background: var(--sx-tint); }
+.pg-site .pg-mobile-group > a[aria-current="page"] { background: var(--sx-tint); font-weight: 650; }
+.pg-site .pg-mobile-group > a > svg { flex: none; color: var(--sx-muted); transform: none !important; }
+.pg-site .pg-mobile-group > a[aria-current="page"] > svg { color: var(--sx-accent-text); }
+.pg-site .pg-mobile-lang, .pg-site .pg-mobile-theme { min-height: 48px; font-size: 16px; }
+.pg-site .pg-mobile-nav > .pg-mobile-lang { margin-top: 8px; border: 0; justify-content: flex-start; color: var(--sx-body); font-weight: 500; }
+@media (min-width: 821px) {
+  .pg-site .pg-mobile-nav { inset: calc(100% + 8px) auto auto; inset-inline-end: 24px; width: 380px; padding-inline: 20px; border: 1px solid var(--sx-line); border-radius: 16px; }
+}
+
+/* ---------- footer ---------- */
+.pg-site .pg-footer-links a { font-size: 15px; }
+.pg-site .pg-footer-main > div:first-child p { font-size: 15px; }
+
+/* ---------- shared pieces of the inner pages ---------- */
+.pg-site .sx-qa summary { font-size: 17px; min-height: 56px; align-items: center; }
+.pg-site .sx-qa p { font-size: 16px; line-height: 1.55; }
+/* One shape for every button: the same corners and height as the app's. */
+.pg-site :is(.pg-button, .pg-button-light, .pg-button-ghost, .sx-btn, .sx-btn-quiet, .hm-btn-glass) { border-radius: 12px; }
+.pg-site :is(.sx-btn, .sx-btn-quiet, .hm-btn-glass) { min-height: 50px; font-size: 16px !important; font-weight: 600; }
+.pg-site :is(.sx-features, .sx-steps) :is(h3) { font-size: 17px; }
+.pg-site :is(.sx-features, .sx-steps) p { font-size: 15px; }
+.pg-site .sx-link { min-height: 44px; font-size: 16px; }
+@media (max-width: 640px) {
+  .pg-site .sx-hero.is-photo { padding: 40px 0 76px; }
+  .pg-site .sx-section, .pg-site .hm-section { padding: 40px 0; }
+  .pg-site .sx-features, .pg-site .sx-steps { margin-top: 20px; }
+  .pg-site .sx-features li { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 14px; padding: 16px; }
+  .pg-site .sx-features li .sx-icon { grid-row: span 2; }
+  .pg-site .sx-features h3, .pg-site .sx-steps h3 { margin: 0; }
+  .pg-site .sx-features p { margin: 2px 0 0; }
+  .pg-site .sx-steps li { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 14px; padding: 16px; }
+  .pg-site .sx-steps p { margin: 2px 0 0; }
+}
+/* Contact on a phone: the form comes right after the title, and the company's details after the form. */
+@media (max-width: 960px) {
+  .pg-site .sx-hero.is-contact .sx-hero-grid { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .sx-hero.is-contact .sx-hero-copy { display: contents; }
+  .sx-hero.is-contact .sx-form { order: 1; margin-top: 20px; }
+  .sx-hero.is-contact .sx-contact-company { order: 2; margin-top: 28px; }
+  .sx-hero.is-contact .sx-contact-photo { display: none; }
+}
