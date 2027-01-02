@@ -389,7 +389,7 @@ function SiteHeader({
                 <Link className="pg-button-ghost" href={lh("/sign-in")}>
                   {t("Sign in")}
                 </Link>
-                <JoinLink className="pg-button" to="/create-account">
+                <JoinLink className="pg-button" to="/create-account" closed="hide">
                   {t("Get started")}
                 </JoinLink>
               </>
