@@ -18,7 +18,7 @@ function useAdFile(creativeId: string, wanted: boolean): { url: string; failed: 
   return state;
 }
 
-/** 56 by 40 in a list. The title beside it says what it is, so it is hidden from screen readers. */
+/** 64 by 48 in a list, like every row's picture. The title beside it says what it is, so it is hidden from screen readers. */
 export function AdThumb({ creativeId, mime }: { creativeId: string; mime: string }) {
   const box = useRef<HTMLSpanElement | null>(null);
   const [near, setNear] = useState(false);
@@ -31,7 +31,7 @@ export function AdThumb({ creativeId, mime }: { creativeId: string; mime: string
     return () => watch.disconnect();
   }, [video, near]);
   const { url, failed } = useAdFile(creativeId, near && !video);
-  return <span ref={box} aria-hidden className="grid h-10 w-14 shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+  return <span ref={box} aria-hidden className="grid h-12 w-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
     {video ? <Play size={16} fill="currentColor" /> : url ? <img src={url} alt="" decoding="async" className="h-full w-full object-cover" /> : failed ? <ImageOff size={16} /> : null}
   </span>;
 }
@@ -39,8 +39,8 @@ export function AdThumb({ creativeId, mime }: { creativeId: string; mime: string
 /** The whole ad, on its own page. */
 export function AdPicture({ creativeId, mime, title }: { creativeId: string; mime: string; title: string }) {
   const { url, failed } = useAdFile(creativeId, true);
-  const shape = 'max-h-[46vh] w-full object-contain sm:max-h-[420px]';
-  return <div className="grid min-h-40 place-items-center overflow-hidden rounded-xl bg-black text-[14px] text-white/80" data-testid="ad-picture">
+  const shape = 'max-h-[40vh] w-full object-contain sm:max-h-[420px]';
+  return <div className="grid min-h-40 place-items-center overflow-hidden rounded-xl bg-black text-[15px] text-white/80" data-testid="ad-picture">
     {failed ? <span className="p-6 text-center">{t("The ad's file didn't load.")}</span> : !url ? <span role="status" className="p-6">{t('Loading the file…')}</span>
       : mime.startsWith('video/') ? <video src={url} controls muted playsInline className={shape} aria-label={title} /> : <img src={url} alt={title} className={shape} />}
   </div>;

@@ -1,19 +1,23 @@
-import { useState } from 'react';
-import { BarChart3, ChevronDown, Loader2, Send } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { BarChart3, Loader2, Monitor } from 'lucide-react';
 import { Link } from 'wouter';
-import { card, h2Class, Loading, Page, primary, Problem, Segmented, Stat, useLoad } from '@/components/app-ui';
+import { h2Class, Loading, Page, Problem, quiet, Segmented, useLoad } from '@/components/app-ui';
+import { Empty, mainButton, Row, Rows, Sheet, Tile } from '@/components/rows';
+import { AdThumb } from '@/components/booking/ad-picture';
+import { Over } from '@/components/booking/over';
 import { hoursText } from '@/components/approval-meter';
 import { DayBars } from '@/components/booking/forecast';
 import { daysCounted, grams, kg, kwh, pct } from '@/components/booking/words';
 import { addDays } from '@/lib/booking-dates';
 import { dubaiInput } from '@/lib/booking-time';
 import { brandResults, exposureLog, listSubmissions, views, when, type AdResult, type BrandResults } from '@/lib/market-client';
+import { THINGS } from '@/lib/kinds';
 import { placeName } from '@/lib/place-names';
 import { t, tf } from '@/lib/site-lang';
 
 /**
- * Results for a brand: how each ad has played, counted by the screens themselves. One line of advice when there is
- * some, a few figures, then each ad with its plays by day; shares, footprint and the best screens are one tap away.
+ * Results for a brand. The question people come with is "did it play, and how much?", so the plays the screens counted
+ * come first and large. Then each ad as a row; its days, best screens, share and footprint open on a tap.
  */
 const stateText = { running: 'Running', scheduled: 'Starts soon', finished: 'Finished', pulled: 'Taken off the screens', cancelled: 'Cancelled' } as const;
 type Period = BrandResults['period'];
@@ -47,7 +51,7 @@ function PlaysByDay({ ad, period }: { ad: AdResult; period: Period }) {
       } catch (error) { setProblem(error instanceof Error ? error.message : t('Could not load the plays by day')); } finally { setBusy(false); }
     };
     return <div className="mt-2 space-y-2">
-      <button type="button" className="inline-flex min-h-[44px] items-center gap-2 text-[14px] font-semibold text-primary" disabled={busy} onClick={() => void load()} data-testid={`button-days-${ad.tid}`}>{busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <BarChart3 size={16} aria-hidden />} {t('Show plays by day')}</button>
+      <button type="button" className="inline-flex min-h-[44px] items-center gap-2 text-[15px] font-semibold text-accent" disabled={busy} onClick={() => void load()} data-testid={`button-days-${ad.tid}`}>{busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <BarChart3 size={16} aria-hidden />} {t('Show plays by day')}</button>
       <Problem text={problem} />
     </div>;
   }
@@ -57,53 +61,72 @@ function PlaysByDay({ ad, period }: { ad: AdResult; period: Period }) {
     foot={tf('Busiest day: {n}', { n: views(Math.max(...days.map((d) => d.value))) })} /></div>;
 }
 
-function AdBlock({ ad, period }: { ad: AdResult; period: Period }) {
-  const status = ad.awaitingPayment ? t('Starts once paid') : ad.waitingForMoment ? t('Waiting for its moment') : t(stateText[ad.state]);
-  const tone = ad.state === 'pulled' ? 'bg-destructive/10 text-destructive' : ad.awaitingPayment ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400' : ad.state === 'running' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-muted text-muted-foreground';
-  const more = typeof ad.shareOfScreenTime === 'number' || (ad.carbon && ad.carbon.kWh > 0) || ad.topScreens.length > 0;
-  return <article className="p-4 text-[14px] sm:p-5" data-testid={`result-${ad.tid}`}>
-    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1"><h2 className={`${h2Class} min-w-0 [overflow-wrap:anywhere]`}>{ad.title}</h2><span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-medium ${tone}`}>{status}</span></div>
-    {/* Before the first play, one plain line instead of a row of zeros. */}
-    <p className="mt-1 text-muted-foreground">{!ad.plays && !ad.lastPlayedAt ? (ad.awaitingPayment ? <>{t('Nothing has played yet. Plays start once the bill is paid.')} <Link href="/billing" className="font-semibold text-primary">{t('Open bills')}</Link></> : ad.waitingForMoment ? t('Nothing has played yet. It plays by itself when its moment comes.') : t('Nothing has played yet.')) : [
-      ad.plays === 1 ? t('1 play') : tf('{n} plays', { n: ad.plays.toLocaleString() }),
-      tf('about {views} views', { views: views(ad.views) }),
-      hoursText(ad.hours),
-      ad.screensBooked === 1 ? tf('on {played} of 1 screen', { played: ad.screensPlayed }) : tf('on {played} of {booked} screens', { played: ad.screensPlayed, booked: ad.screensBooked }),
-      ad.lastPlayedAt ? tf('last played {date}', { date: when(ad.lastPlayedAt) }) : t('not played yet'),
-    ].join(' · ')}</p>
-    {ad.posters && <p className="mt-1 text-muted-foreground" data-testid={`posters-${ad.tid}`}>{tf('Printed billboards: {up} of {boards} up now · {days} poster-days so far, with photos under Your ads', { up: ad.posters.up, boards: ad.posters.boards, days: ad.posters.daysOnDisplay })}</p>}
-    {ad.pullReason && <p className="mt-1 text-destructive">{tf('Reason: {reason}', { reason: ad.pullReason })}</p>}
-    <PlaysByDay ad={ad} period={period} />
-    {more && ad.plays > 0 && <details className="group mt-1" data-testid={`result-more-${ad.tid}`}>
-      <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">{t('Details')} <ChevronDown size={16} className="transition-transform group-open:rotate-180" aria-hidden /></summary>
-      <div className="space-y-3 pt-1 text-muted-foreground">
-        {ad.topScreens.length > 0 && <dl className="m-0 divide-y divide-border border-y border-border">{ad.topScreens.map((s) => <div key={s.screenId} className="flex items-baseline justify-between gap-3 py-2"><dt className="min-w-0"><span className="text-foreground">{placeName(s.name, s.nameAr)}</span> · {placeName(s.area, s.areaAr)}</dt><dd className="m-0 shrink-0 tabular-nums">{s.plays === 1 ? t('1 play') : tf('{n} plays', { n: s.plays.toLocaleString() })}</dd></div>)}</dl>}
-        {typeof ad.shareOfScreenTime === 'number' && <p data-testid={`share-of-time-${ad.tid}`}>{tf('{pct} of the play time on your screens', { pct: pct(ad.shareOfScreenTime) })}</p>}
-        {ad.carbon && ad.carbon.kWh > 0 && <p data-testid={`carbon-${ad.tid}`}>{tf('Estimated footprint: {kg} CO₂e from {kwh}', { kg: kg(ad.carbon.kgCo2e), kwh: kwh(ad.carbon.kWh) })}{ad.carbon.gramsPerThousandViews !== null ? `, ${tf('{amount} per 1000 views', { amount: grams(ad.carbon.gramsPerThousandViews) })}` : ''}</p>}
-      </div>
-    </details>}
-  </article>;
+function stateOf(ad: AdResult): { text: string; tone: string } {
+  if (ad.awaitingPayment) return { text: t('Starts once paid'), tone: 'text-amber-700 dark:text-amber-400' };
+  if (ad.waitingForMoment) return { text: t('Waiting for its moment'), tone: '' };
+  return { text: t(stateText[ad.state]), tone: ad.state === 'pulled' ? 'text-destructive' : ad.state === 'running' ? 'text-emerald-700 dark:text-emerald-400' : '' };
+}
+const playsText = (n: number) => (n === 1 ? t('1 play') : tf('{n} plays', { n: n.toLocaleString() }));
+type Known = { id: string; creativeId: string; mime: string };
+
+/** Everything counted for one ad. Before the first play it is one plain line instead of a row of zeros. */
+function AdResultBody({ ad, period, known }: { ad: AdResult; period: Period; known?: Known }) {
+  const state = stateOf(ad);
+  const facts: Array<[string, string, string?]> = !ad.plays ? [] : [
+    [t('Views (estimated)'), views(ad.views)],
+    [t('Time on screen'), hoursText(ad.hours)],
+    [t('Screens'), ad.screensBooked === 1 ? tf('on {played} of 1 screen', { played: ad.screensPlayed }) : tf('on {played} of {booked} screens', { played: ad.screensPlayed, booked: ad.screensBooked })],
+    ...(ad.lastPlayedAt ? [[t('Last played'), when(ad.lastPlayedAt)] as [string, string]] : []),
+    ...(typeof ad.shareOfScreenTime === 'number' ? [[t('Share of play time'), tf('{pct} of the play time on your screens', { pct: pct(ad.shareOfScreenTime) }), `share-of-time-${ad.tid}`] as [string, string, string]] : []),
+    ...(ad.carbon && ad.carbon.kWh > 0 ? [[t('Estimated footprint'), `${tf('{kg} CO₂e from {kwh}', { kg: kg(ad.carbon.kgCo2e), kwh: kwh(ad.carbon.kWh) })}${ad.carbon.gramsPerThousandViews !== null ? `, ${tf('{amount} per 1000 views', { amount: grams(ad.carbon.gramsPerThousandViews) })}` : ''}`, `carbon-${ad.tid}`] as [string, string, string]] : []),
+  ];
+  return <div className="space-y-6 text-[16px]">
+    <div>
+      {ad.plays > 0 && <p className="text-[32px] font-semibold leading-tight tracking-[-.03em] tabular-nums">{playsText(ad.plays)}</p>}
+      <p className={`text-[15px] font-medium ${state.tone}`}>{state.text}</p>
+      {!ad.plays && <p className="mt-1 leading-6 text-muted-foreground">{ad.awaitingPayment ? t('Nothing has played yet. Plays start once the bill is paid.') : ad.waitingForMoment ? t('Nothing has played yet. It plays by itself when its moment comes.') : t('Nothing has played yet.')}</p>}
+      {ad.awaitingPayment && <Link href="/billing" className={`${mainButton} mt-4`}>{t('Open bills')}</Link>}
+      {ad.pullReason && <p className="mt-1 text-destructive">{tf('Reason: {reason}', { reason: ad.pullReason })}</p>}
+      {ad.posters && <p className="mt-2 text-[15px] leading-6 text-muted-foreground" data-testid={`posters-${ad.tid}`}>{tf('Printed billboards: {up} of {boards} up now · {days} poster-days so far, with photos under Your ads', { up: ad.posters.up, boards: ad.posters.boards, days: ad.posters.daysOnDisplay })}</p>}
+      <PlaysByDay ad={ad} period={period} />
+    </div>
+    {facts.length > 0 && <dl className="m-0 divide-y divide-border border-y border-border">{facts.map(([name, value, testId]) => <div key={name} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-3" data-testid={testId}><dt className="text-[15px] text-muted-foreground">{name}</dt><dd className="m-0 min-w-0 font-medium [overflow-wrap:anywhere]">{value}</dd></div>)}</dl>}
+    {ad.plays > 0 && ad.topScreens.length > 0 && <div className="space-y-2"><h3 className={h2Class}>{t('Where it played most')}</h3>
+      <ul className="m-0 list-none divide-y divide-border border-y border-border p-0">{ad.topScreens.map((s) => <li key={s.screenId} className="flex items-baseline justify-between gap-3 py-3"><span className="min-w-0 [overflow-wrap:anywhere]"><span className="block font-medium">{placeName(s.name, s.nameAr)}</span><span className="block text-[14px] text-muted-foreground">{placeName(s.area, s.areaAr)}</span></span><span className="shrink-0 tabular-nums">{playsText(s.plays)}</span></li>)}</ul></div>}
+    {known && <Link href={`/campaigns/${encodeURIComponent(known.id)}`} className={`${quiet} max-sm:w-full`}>{t('See your ad')}</Link>}
+  </div>;
 }
 
 export function ResultsPage() {
   const [days, setDays] = useState(7);
+  const [open, setOpen] = useState('');
   const results = useLoad<BrandResults>(() => brandResults(days), [days], { clear: true });
+  // The results name an ad by its permit, so its picture and its own page are looked up beside them. Without them the rows still work.
+  const sent = useLoad(() => listSubmissions('approved,cancelled').then((r) => r.submissions).catch(() => []));
+  const known = useMemo(() => new Map((sent.data ?? []).flatMap((row) => (row.data.decision?.tid ? [[row.data.decision.tid, { id: row.id, creativeId: row.data.creativeId, mime: row.data.mime }] as const] : []))), [sent.data]);
   const totals = results.data?.totals;
   const advice = results.data?.tips[0];
-  return <Page testId="results" title={t('Results')} intro={t('Plays counted by the screens, not estimated.')}
-    actions={totals?.ads !== 0 ? <Segmented<number> name={t('Period')} value={days} options={[7, 30, 90].map((d) => [d, daysCounted(d)] as const)} onChange={setDays} testId="results-period" /> : undefined}>
+  const ads = results.data?.ads ?? [];
+  const shown = ads.find((ad) => ad.tid === open);
+  return <Page testId="results" title={t('Results')}>
     <Problem text={results.error} onRetry={results.refresh} />
-    {!results.data || !totals ? (results.error ? null : <Loading />) : results.data.ads.length === 0
+    {totals?.ads !== 0 && <Segmented<number> name={t('Period')} value={days} options={[7, 30, 90].map((d) => [d, daysCounted(d)] as const)} onChange={setDays} testId="results-period" />}
+    {!results.data || !totals ? (results.error ? null : <Loading />) : ads.length === 0
       // Before the first approved ad there is nothing to count: one clear next step instead of a row of zeros.
-      ? <div className={card} data-testid="results-empty"><p className="text-[15px] font-semibold">{t('No approved ads yet.')}</p><p className="mt-1 text-[14px] text-muted-foreground">{t('Once an ad is approved and starts playing, its plays and estimated views show here.')}</p><Link href="/send-ad" className={`${primary} mt-4`}><Send size={16} aria-hidden /> {t('Book screens')}</Link></div>
+      ? <Empty testId="results-empty" kind={THINGS.ad} title={t('No results yet')} line={t('Once an ad is approved and starts playing, its plays and estimated views show here.')}><Link href="/send-ad" className={mainButton}><Monitor size={18} aria-hidden /> {t('Book screens')}</Link></Empty>
       : <>
-        <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-3">
-          <Stat name={t('Ads running')} value={tf('{n} of {total}', { n: totals.running, total: totals.ads })} />
-          <Stat name={t('Plays')} value={totals.plays.toLocaleString()} hint={totals.plays ? tf('{time} on screen', { time: hoursText(totals.hours) }) : undefined} />
-          <Stat name={t('Views (estimated)')} value={views(totals.views)} />
-        </div>
-        {advice && <p className="text-[14px]" data-testid="results-advice">{advice}</p>}
-        <div className="divide-y divide-border rounded-xl border border-card-border bg-card">{results.data.ads.map((ad) => <AdBlock key={ad.tid} ad={ad} period={results.data!.period} />)}</div>
+        <section data-testid="results-plays">
+          <h2 className="text-[15px] text-muted-foreground">{t('Plays')}</h2>
+          <p className="mt-1 text-[44px] font-semibold leading-none tracking-[-.035em] tabular-nums">{totals.plays.toLocaleString()}</p>
+          <p className="mt-3 text-[16px] leading-6">{[totals.plays ? tf('about {views} views (estimated)', { views: views(totals.views) }) : '', totals.plays ? tf('{time} on screen', { time: hoursText(totals.hours) }) : '', tf('{n} of {total} ads playing', { n: totals.running, total: totals.ads })].filter(Boolean).join(' · ')}</p>
+          <p className="mt-1 text-[14px] text-muted-foreground">{t('The screens count the plays. Views are an estimate.')}</p>
+        </section>
+        {advice && <p className="rounded-xl bg-muted/60 p-4 text-[16px] leading-6" data-testid="results-advice">{advice}</p>}
+        {ads.length === 1 ? <section className="space-y-3" data-testid={`result-${ads[0]!.tid}`}><h2 className={`${h2Class} [overflow-wrap:anywhere]`}>{ads[0]!.title}</h2><AdResultBody ad={ads[0]!} period={results.data.period} known={known.get(ads[0]!.tid)} /></section>
+          : <section className="space-y-3"><h2 className={h2Class}>{t('Each ad')}</h2>
+            <Rows>{ads.map((ad) => { const file = known.get(ad.tid); const state = stateOf(ad); return <Row key={ad.tid} testId={`result-${ad.tid}`} opens="dialog" onClick={() => setOpen(ad.tid)} lead={file ? <AdThumb creativeId={file.creativeId} mime={file.mime} /> : <Tile kind={THINGS.ad} />} title={ad.title}
+              line={<><span className={state.tone}>{state.text}</span>{ad.plays ? <> · {playsText(ad.plays)}</> : null}</>} />; })}</Rows></section>}
       </>}
+    {shown && results.data && <Over><Sheet title={shown.title} onClose={() => setOpen('')} testId="result-sheet"><AdResultBody ad={shown} period={results.data.period} known={known.get(shown.tid)} /></Sheet></Over>}
   </Page>;
 }
