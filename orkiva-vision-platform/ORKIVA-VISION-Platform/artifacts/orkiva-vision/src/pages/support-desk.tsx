@@ -11,6 +11,7 @@ import { Fold } from '@/components/fold';
 import { ChoiceGrid, ChosenRow, Empty, MainAction, mainButton, Row, Rows, SearchBox, Sheet, Tile } from '@/components/rows';
 import { THINGS, type Kind } from '@/lib/kinds';
 import { siteLang, t, tf } from '@/lib/site-lang';
+import { useSettled } from '@/lib/use-settled';
 import { sharedNavigation, spaceNavigation } from '@/components/space-nav';
 
 /**
@@ -280,13 +281,6 @@ const STATUS_FILTERS: Array<[string, string]> = [
   ['closed', 'Closed'],
   ['', 'All'],
 ];
-
-/** What is typed in a search, once the person stops typing for a moment: each search asks the server. */
-function useSettled(value: string) {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => { const timer = window.setTimeout(() => setSettled(value.trim()), 350); return () => window.clearTimeout(timer); }, [value]);
-  return settled;
-}
 
 /** One request open: what was said, then who has it and how urgent it is, with the reply in reach at the bottom. */
 function TeamTicket({ ticket, agents, onChange, onClose }: { ticket: Stored<Ticket>; agents: Array<{ id: string; name: string }>; /** Says what was done, since the request may leave the list with it. */ onChange: (said: string) => Promise<unknown>; onClose: () => void }) {

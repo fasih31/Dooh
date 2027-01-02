@@ -112,5 +112,9 @@
   "Question": "السؤال",
   "Spend or screens": "الإنفاق أو الشاشات",
   "No requests here": "لا طلبات هنا",
-  "They come from the pricing page.": "تأتي الطلبات من صفحة الأسعار."
+  "They come from the pricing page.": "تأتي الطلبات من صفحة الأسعار.",
+  "Find a city or an area": "ابحث عن مدينة أو منطقة",
+  "Cities found: {n}": "المدن التي وُجدت: {n}",
+  "No cities yet": "لا مدن بعد",
+  "Screens can be listed here once a city is added.": "يمكن إدراج الشاشات هنا بعد إضافة مدينة."
 }
