@@ -56,8 +56,8 @@ export function ScreenMediaView({ photos, videoUrl, name, fallback, compact = fa
       )}
       {list.length > 1 && !compact && (
         <>
-          <button type="button" className="ox-media-arrow is-left" onClick={() => step(-1)} aria-label={t("Previous photo")}><ChevronLeft size={16} /></button>
-          <button type="button" className="ox-media-arrow is-right" onClick={() => step(1)} aria-label={t("Next photo")}><ChevronRight size={16} /></button>
+          <button type="button" className="ox-media-arrow is-left" onClick={() => step(-1)} aria-label={t("Previous photo")}><ChevronLeft size={16} className="rtl:-scale-x-100" /></button>
+          <button type="button" className="ox-media-arrow is-right" onClick={() => step(1)} aria-label={t("Next photo")}><ChevronRight size={16} className="rtl:-scale-x-100" /></button>
           <span className="ox-media-dots" aria-hidden>{list.map((_, i) => <i key={i} className={i === index ? "is-on" : ""} />)}</span>
         </>
       )}

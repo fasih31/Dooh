@@ -569,10 +569,24 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-/** In Arabic, keeps English text from the server reading left to right. */
+/** In Arabic, keeps English text from the server reading left to right, on the page and in the sheets drawn over it. */
 function BidiFix({ on, children }: { on: boolean; children: ReactNode }) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
-  useEffect(() => (on && box ? startBidiFix(box) : undefined), [on, box]);
+  useEffect(() => {
+    if (!on || !box) return undefined;
+    const stop = startBidiFix(box);
+    // A sheet sits at the end of the document, outside the page's own box, so each one is watched while it is open.
+    const sheets = new Map<HTMLElement, () => void>();
+    const look = () => {
+      for (const [sheet, end] of sheets) if (!sheet.isConnected) { end(); sheets.delete(sheet); }
+      for (const child of document.body.children)
+        if (child instanceof HTMLElement && !sheets.has(child) && !child.contains(box) && !/^(SCRIPT|STYLE)$/.test(child.tagName)) sheets.set(child, startBidiFix(child));
+    };
+    look();
+    const watch = new MutationObserver(look);
+    watch.observe(document.body, { childList: true });
+    return () => { stop(); watch.disconnect(); for (const end of sheets.values()) end(); };
+  }, [on, box]);
   return <div ref={setBox} className="contents">{children}</div>;
 }
 
