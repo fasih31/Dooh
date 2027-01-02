@@ -1,0 +1,19 @@
+{
+  "sent {when}": "أُرسل في {when}",
+  "Permits": "التصاريح",
+  "New ads appear here as brands send them.": "تظهر الإعلانات الجديدة هنا حين ترسلها العلامات التجارية.",
+  "See decided ads": "عرض الإعلانات التي بُتّ فيها",
+  "No decisions yet": "لا قرارات بعد",
+  "Ads you approve or refuse are kept here.": "تُحفظ هنا الإعلانات التي توافق عليها أو ترفضها.",
+  "See waiting ads": "عرض الإعلانات المنتظرة",
+  "Also waiting": "في الانتظار أيضًا",
+  "Find an ad or a brand": "ابحث عن إعلان أو علامة تجارية",
+  "Ads found: {n}": "الإعلانات التي وُجدت: {n}",
+  "No permits waiting": "لا تصاريح في الانتظار",
+  "Permits appear here when owners send them.": "تظهر التصاريح هنا حين يرسلها المالكون.",
+  "No ads waiting": "لا إعلانات في الانتظار",
+  "All decisions": "كل القرارات",
+  "Ad {n} of {total}": "الإعلان {n} من {total}",
+  "Permit {n} of {total}": "التصريح {n} من {total}",
+  "Try the name of the brand, or fewer letters.": "جرّب اسم العلامة التجارية أو حروفًا أقل."
+}

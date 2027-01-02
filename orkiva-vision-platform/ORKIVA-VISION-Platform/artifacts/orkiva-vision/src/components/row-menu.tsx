@@ -35,7 +35,7 @@ export function RowMenu({ label, items, testId }: { label: string; items: RowMen
       onClick={() => setOpen(!open)} onKeyDown={(event) => { if (!open && event.key === 'ArrowDown') { event.preventDefault(); setOpen(true); } }}><MoreHorizontal size={18} aria-hidden /></button>
     {open && <div id={uid} role="menu" aria-label={label} onKeyDown={keys} className="absolute end-0 top-full z-20 mt-1 w-max min-w-[200px] max-w-[min(280px,calc(100vw-48px))] rounded-xl border border-border bg-card p-1 shadow-lg">
       {items.map((item) => <button key={item.id} type="button" role="menuitem" tabIndex={-1} data-testid={item.testId}
-        className={`flex min-h-[44px] w-full items-center rounded-lg px-3 py-2 text-start text-[14px] hover:bg-muted focus:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${item.danger ? 'text-destructive' : ''}`}
+        className={`flex min-h-[44px] w-full items-center rounded-lg px-3 py-2 text-start text-[15px] hover:bg-muted focus:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${item.danger ? 'text-destructive' : ''}`}
         onClick={() => { close(); item.onPick(); }}>{item.text}</button>)}
     </div>}
   </div>;

@@ -8,5 +8,5 @@ export function ReviewerNotice({ testId, what }: { testId: string; what: 'ads' |
   const text = mode === 'orkiva'
     ? (canAct ? t('ORKIVA Verification is on. You review ads, permits and emergency messages for every country.') : t('ORKIVA Verification is on. ORKIVA administrators and compliance staff review here.'))
     : what === 'ads' ? t('Read only. The government reviewer approves or refuses ads and checks permits.') : t('Read only. The government reviewer sends and ends emergency messages.');
-  return <p className="rounded-lg bg-muted/50 p-3 text-[14px] text-muted-foreground" data-testid={testId}>{text}</p>;
+  return <p className="rounded-lg bg-muted/50 p-3 text-[15px] leading-6 text-muted-foreground" data-testid={testId}>{text}</p>;
 }
