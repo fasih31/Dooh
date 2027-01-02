@@ -48,5 +48,20 @@
   "{free} of {n} slots free today": "الفترات المتاحة اليوم: {free} من {n}",
   "Find a company": "ابحث عن شركة",
   "Companies found: {n}": "الشركات التي وُجدت: {n}",
-  "Add a screen to see its health here.": "أضف شاشة لترى حالتها هنا."
+  "Add a screen to see its health here.": "أضف شاشة لترى حالتها هنا.",
+  "In hand": "قيد العمل",
+  "Finished or stopped": "منتهية أو متوقفة",
+  "No print jobs yet": "لا أعمال طباعة بعد",
+  "When a brand books one of your printed billboards and the ad is approved, the job appears here.": "عندما تحجز علامة تجارية إحدى لوحاتك المطبوعة ويُوافق على الإعلان، يظهر العمل هنا.",
+  "Nothing to print or put up now.": "لا شيء للطباعة أو التركيب الآن.",
+  "Add the screen in Your screens first, then come back to use this price.": "أضف الشاشة في شاشاتك أولاً، ثم عد لاستخدام هذا السعر.",
+  "Which screen?": "أي شاشة؟",
+  "suggested": "مقترح",
+  "Show {n}": "اعرض {n}",
+  "Show the list": "اعرض القائمة",
+  "The amount is what was paid so far.": "المبلغ هو ما دُفع حتى الآن.",
+  "The amount is the value of confirmed bookings.": "المبلغ هو قيمة الحجوزات المؤكدة.",
+  "Bookings: {n}": "الحجوزات: {n}",
+  "last activity {date}": "آخر نشاط {date}",
+  "Screens: {n}": "الشاشات: {n}"
 }

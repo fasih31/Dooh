@@ -6,6 +6,7 @@ import {
 } from '@/lib/market-client';
 import { button, card, danger, field, label, Loading, Page, primary, Problem, quiet, Section, Segmented, Stat, useLoad } from '@/components/app-ui';
 import { Empty, mainButton, Row, Rows, SearchBox, Tile } from '@/components/rows';
+import { Lead } from '@/components/row-lead';
 import { THINGS, type Kind } from '@/lib/kinds';
 import { counted } from '@/lib/counted';
 import { authOptions, invitePerson, listTeam, removeTeamMember, type TeamMember } from '@/lib/account-client';
@@ -196,7 +197,7 @@ export function BillingPage() {
     {answered && answered.status !== 'due' && <div id="pay-answer"><PayAnswer row={answered} result={result} /></div>}
     {!invoices.data ? (invoices.error ? null : <Loading />) : <>
       {ordered.length === 0 ? <Empty kind={THINGS.bill} title={t('No bills yet')} line={t('One is made when an ad is approved.')}><Link href="/send-ad" className={quiet}>{t('Book screens')}</Link></Empty>
-        : !first ? <Rows><Row lead={<Tile kind={THINGS.bill} />} title={t('Nothing to pay.')} /></Rows>
+        : !first ? <Rows><Row lead={<Lead kind={THINGS.bill} />} title={t('Nothing to pay.')} /></Rows>
         : <Section title={t('To pay')} action={later.length > 0 ? <span className="text-[15px] text-muted-foreground">{t('In all')} <b className="text-[17px] font-semibold tabular-nums text-foreground">{total(due)}</b></span> : undefined}>
           {/* The bill to pay first stands alone, with the page's one button. The others open from their row. */}
           <div id={`invoice-${first.id}`} className={`${card} scroll-mt-24 space-y-4`} data-testid={`invoice-${first.id}`}>
@@ -211,16 +212,16 @@ export function BillingPage() {
             </div>
             <PayAnswer row={first} result={open ? null : result} />
           </div>
-          {later.length > 0 && <Rows label={t('Other bills to pay')}>{later.map((row) => <Row key={row.id} id={`invoice-${row.id}`} lead={<Tile kind={THINGS.bill} />} title={row.data.title} line={<InvoiceState row={row} />} end={<b className={amountClass}>{aed(row.data.totalAed, row.data.currency)}</b>}
+          {later.length > 0 && <Rows label={t('Other bills to pay')}>{later.map((row) => <Row key={row.id} id={`invoice-${row.id}`} lead={<Lead kind={THINGS.bill} />} title={row.data.title} line={<InvoiceState row={row} />} end={<b className={amountClass}>{aed(row.data.totalAed, row.data.currency)}</b>}
             onClick={() => setOpenId(row.id)} opens="dialog" testId={`bill-open-${row.id}`} below={!open && result?.id === row.id ? <PayAnswer row={row} result={result} /> : undefined} />)}</Rows>}
         </Section>}
       {checking.length > 0 && <Section title={t('Payments being checked')} hint={t("Please don't pay again. We'll show the answer here.")}>
-        <Rows>{checking.map((row) => <Row key={row.id} id={`invoice-${row.id}`} lead={<Tile kind={THINGS.bill} />} title={row.data.title} line={line(row)} end={<b className={amountClass}>{aed(row.data.totalAed, row.data.currency)}</b>} onClick={() => setOpenId(row.id)} opens="dialog" testId={`bill-open-${row.id}`} />)}</Rows>
+        <Rows>{checking.map((row) => <Row key={row.id} id={`invoice-${row.id}`} lead={<Lead kind={THINGS.bill} />} title={row.data.title} line={line(row)} end={<b className={amountClass}>{aed(row.data.totalAed, row.data.currency)}</b>} onClick={() => setOpenId(row.id)} opens="dialog" testId={`bill-open-${row.id}`} />)}</Rows>
       </Section>}
       {past.length > 0 && <Section title={t('Paid')}>
         {past.length > SEARCH_FROM && <SearchBox label={t('Find a bill')} value={search} onChange={setSearch} found={tf('Bills found: {n}', { n: found.length })} testId="bills-search" />}
         {found.length === 0 ? <p className={quietLine}>{t("No bill matches. Try the ad's name, a screen or the bill's number.")}</p>
-          : <Rows>{shownPast.map((row) => <Row key={row.id} id={`invoice-${row.id}`} lead={<Tile kind={THINGS.bill} />} title={row.data.title} line={day(row.data.payment?.at ?? row.data.issuedAt)}
+          : <Rows>{shownPast.map((row) => <Row key={row.id} id={`invoice-${row.id}`} lead={<Lead kind={THINGS.bill} />} title={row.data.title} line={day(row.data.payment?.at ?? row.data.issuedAt)}
             end={<><span className={amountClass}>{aed(row.data.totalAed, row.data.currency)}</span>{row.status !== 'paid' && <InvoiceState row={row} />}</>} onClick={() => setOpenId(row.id)} opens="dialog" testId={`bill-open-${row.id}`} />)}</Rows>}
         {!wanted && past.length > FIRST_PAID && <button type="button" className={quiet} aria-expanded={all} onClick={() => setAll(!all)} data-testid="button-more-bills">{all ? t('Show fewer') : tf('Show all {n}', { n: past.length })}</button>}
       </Section>}
@@ -303,14 +304,14 @@ export function EarningsPage() {
     {!payoutBlocked && <PayoutAccountCard account={account} urgent={ready && noAccount} />}
     <CompanyCheckCard onChanged={companyCheck.refresh} />
     {payoutBlocked && <PayoutAccountCard account={account} />}
-    {payouts.length > 0 && <Rows testId="payout-list" label={t('Payouts')}>{(allPayouts ? payouts : payouts.slice(0, FIRST_PAYOUTS)).map((p) => <Row key={p.id} lead={<Tile kind={THINGS.payout} />} title={<span className="tabular-nums">{aed(p.data.amountAed, p.data.currency)}</span>}
+    {payouts.length > 0 && <Rows testId="payout-list" label={t('Payouts')}>{(allPayouts ? payouts : payouts.slice(0, FIRST_PAYOUTS)).map((p) => <Row key={p.id} lead={<Lead kind={THINGS.payout} />} title={<span className="tabular-nums">{aed(p.data.amountAed, p.data.currency)}</span>}
       line={<>{tf('Asked {when}', { when: when(p.data.requestedAt) })}{p.data.decision?.note || p.data.decision?.reference ? <span className="block">{p.data.decision.note || tf('Payment reference {ref}', { ref: p.data.decision.reference ?? '' })}</span> : null}</>}
       end={<span className={`rounded-full px-2 py-0.5 text-[13px] font-medium ${p.status === 'paid' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : p.status === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'}`}>{payoutState(p.status)}</span>} />)}</Rows>}
     {payouts.length > FIRST_PAYOUTS && <button type="button" className={quiet} aria-expanded={allPayouts} onClick={() => setAllPayouts(!allPayouts)} data-testid="button-more-payouts">{allPayouts ? t('Show fewer') : tf('Show all {n}', { n: payouts.length })}</button>}
   </Section>;
   const bookingPart = <Section key="bookings" title={t('Bookings on your screens')}>
     {!bookings.data ? (bookings.error ? null : <Loading />) : bookings.data.length === 0 ? <Empty kind={THINGS.ad} title={t('No bookings yet')} line={t('They show here as soon as a brand books one of your screens.')}><Link href="/listings" className={quiet}>{t('Check your prices and slots')}</Link></Empty>
-      : <BookingGroups list={bookings.data} render={(rows) => <Rows>{rows.map((b) => <Row key={b.id} lead={<Tile kind={THINGS.ad} />} title={b.data.title}
+      : <BookingGroups list={bookings.data} render={(rows) => <Rows>{rows.map((b) => <Row key={b.id} lead={<Lead kind={THINGS.ad} />} title={b.data.title}
         line={<>{b.data.brandName} · {placeList(b.data.lines.map((l) => placeName(l.screenName, l.screenNameAr)))}<span className="mt-0.5 block"><span className="font-medium text-foreground">{bookingState(b)}</span> · {tf('{from} to {to}', { from: day(b.data.from), to: day(b.data.to) })}</span></>} />)}</Rows>} />}
   </Section>;
 
@@ -354,7 +355,7 @@ export function EarningsPage() {
       {earned.length > 0 && <Section title={t('Earned from paid invoices')}>
         {earned.length > SEARCH_FROM && <SearchBox label={t('Find an ad, a brand or a screen')} value={search} onChange={setSearch} found={tf('Found: {n}', { n: foundEarned.length })} testId="earned-search" />}
         {foundEarned.length === 0 ? <p className={quietLine}>{t('Nothing matches. Try a shorter word.')}</p>
-          : <Rows>{shownEarned.map((e) => <Row key={`${e.invoiceId}-${e.screenName}`} lead={<Tile kind={THINGS.payout} />} title={e.title} line={`${e.brandName} · ${placeName(e.screenName, e.screenNameAr)} · ${day(e.paidAt)}`}
+          : <Rows>{shownEarned.map((e) => <Row key={`${e.invoiceId}-${e.screenName}`} lead={<Lead kind={THINGS.payout} />} title={e.title} line={`${e.brandName} · ${placeName(e.screenName, e.screenNameAr)} · ${day(e.paidAt)}`}
             end={<><b className={amountClass}>{aed(e.netAed, e.currency)}</b><span className="text-muted-foreground">{e.onTheWayAed <= 0 ? tf('of {amount}', { amount: aed(e.grossAed, e.currency) }) : e.onTheWayAed >= e.netAed ? t('On the way') : tf('{amount} on the way', { amount: aed(e.onTheWayAed, e.currency) })}</span></>} />)}</Rows>}
         {!wanted && earned.length > FIRST_EARNED && <button type="button" className={quiet} aria-expanded={all} onClick={() => setAll(!all)} data-testid="button-more-earned">{all ? t('Show fewer') : tf('Show all {n}', { n: earned.length })}</button>}
       </Section>}
@@ -432,9 +433,9 @@ export function TeamPage() {
     {!team.data ? (team.error ? null : <Loading />) : <div className="space-y-3">
       {people.length > SEARCH_FROM && <SearchBox label={t('Find a person')} value={search} onChange={setSearch} found={tf('People found: {n}', { n: shown.length })} testId="team-search" />}
       {wanted && shown.length === 0 ? <p className={quietLine}>{t('Nobody matches. Try a name or part of an email.')}</p> : <Rows label={t('Your team')}>
-        {shown.map((m) => <Row key={m.email} lead={<Tile kind={THINGS.person} />} title={m.name} line={<><bdi>{m.email}</bdi>{m.status !== 'active' && <span className="block text-amber-700 dark:text-amber-400">{state(m)}</span>}</>} end={<span className="text-muted-foreground">{m.email === session?.email ? t('You') : t(m.role)}</span>}
+        {shown.map((m) => <Row key={m.email} lead={<Lead kind={THINGS.person} />} title={m.name} line={<><bdi>{m.email}</bdi>{m.status !== 'active' && <span className="block text-amber-700 dark:text-amber-400">{state(m)}</span>}</>} end={<span className="text-muted-foreground">{m.email === session?.email ? t('You') : t(m.role)}</span>}
           {...(owner && m.role !== 'Owner' ? { onClick: () => { setRemoveProblem(''); setOpenId(m.id); }, opens: 'dialog' as const, testId: `team-open-${m.id}` } : {})} />)}
-        {people.length === 0 && session && <Row lead={<Tile kind={THINGS.person} />} title={session.name} line={<bdi>{session.email}</bdi>} end={<span className="text-muted-foreground">{t('You')}</span>} />}
+        {people.length === 0 && session && <Row lead={<Lead kind={THINGS.person} />} title={session.name} line={<bdi>{session.email}</bdi>} end={<span className="text-muted-foreground">{t('You')}</span>} />}
       </Rows>}
       {!owner && <p className={quietLine}>{t('To add someone, ask the owner of your company\'s account.')}</p>}
     </div>}
@@ -478,7 +479,7 @@ function RegulatorCountriesPanel() {
     {!offices.data ? (offices.error ? null : <Loading />) : <>
       {offices.data.offices.length === 0
         ? <p className={quietLine}>{canChangeOffices ? t('No office yet. Invite its first reviewer under People.') : t('No office yet.')}</p>
-        : <Rows>{offices.data.offices.map((o) => <Row key={o.organizationId} testId={`office-${o.organizationId}`} lead={<Tile kind={THINGS.government} />} title={o.name}
+        : <Rows>{offices.data.offices.map((o) => <Row key={o.organizationId} testId={`office-${o.organizationId}`} lead={<Lead kind={THINGS.government} />} title={o.name}
           line={canChangeOffices ? undefined : <span data-testid={`office-countries-${o.organizationId}`}>{placeList(COUNTRIES.filter((c) => o.countries.includes(c.code)).map((c) => t(c.name)))}</span>}
           below={canChangeOffices ? <div role="group" aria-label={o.name} className="flex flex-wrap gap-x-5 text-[15px]">{COUNTRIES.map((c) => <label key={c.code} className="flex min-h-[44px] cursor-pointer items-center gap-2"><input type="checkbox" className="h-5 w-5" disabled={busy === o.organizationId} checked={o.countries.includes(c.code)} onChange={() => void toggle(o.organizationId, o.countries, c.code)} />{t(c.name)}</label>)}</div> : undefined} />)}</Rows>}
       <p className="text-[13px] text-muted-foreground">{offices.data.countries.map((c) => tf('{country}: {currency}, VAT {n}%', { country: t(c.name), currency: c.currency, n: c.vatPercent })).join(' · ')}</p>
@@ -515,7 +516,7 @@ function PartnersPanel() {
   const rows = partners.data ?? [];
   return <Section title={t('Programmatic partners')} hint={t('Partners book through the API. Their ads still get checked.')} testId="partners-panel">
     <Problem text={partners.error} onRetry={partners.refresh} />
-    {!loaded.data ? (loaded.error ? null : <Loading />) : rows.length === 0 ? <p className={quietLine}>{t('No partners yet.')}</p> : <Rows>{rows.map((p) => <Row key={p.id} lead={<Tile kind={THINGS.company} />} title={p.name}
+    {!loaded.data ? (loaded.error ? null : <Loading />) : rows.length === 0 ? <p className={quietLine}>{t('No partners yet.')}</p> : <Rows>{rows.map((p) => <Row key={p.id} lead={<Lead kind={THINGS.company} />} title={p.name}
       line={<><bdi>{p.contactEmail}</bdi><span className="block">{t('Key starts')} <bdi dir="ltr">{p.keyPrefix}…</bdi> · {t('Last used')} {p.lastUsedAt ? when(p.lastUsedAt) : t('Not yet')}</span></>} end={p.status === 'active' ? undefined : <span className="text-muted-foreground">{t('Turned off')}</span>}
       below={p.status === 'active' ? <div className="flex flex-wrap"><ConfirmStep tone="danger" label={t('Turn off key')} question={tf("Turn off {name}'s key? It stops working at once and can't be turned on again. They would need a new key.", { name: p.name })} yes={t('Yes, turn it off')} busy={busy} onYes={() => revoke(p.id, p.name)} testId={`partner-off-${p.id}`} /></div> : undefined} />)}</Rows>}
     {done && <p role="status" className="text-[15px] text-emerald-600 dark:text-emerald-400">{done}</p>}
@@ -753,10 +754,10 @@ function MoneyPanels({ data, onChanged }: { data: AdminOverview; onChanged: () =
   const accountTold = (p: AdminOverview['payouts'][number]) => p.accountChanged && !checkedAccounts[p.id];
   return <>
     {checking.length > 0 && <Section title={t('Payments to check')} hint={t("The payment company didn't say whether these went through.")}>
-      <Rows>{checking.map((row) => <Row key={row.id} lead={<Tile kind={row.kind === 'payouts' ? THINGS.payout : THINGS.bill} />} title={row.name} line={`${row.what} · ${when(row.at)}`} end={<b className={amountClass}>{row.amount}</b>} onClick={() => show('check', row.id)} opens="dialog" testId={`pending-${row.id}`} />)}</Rows>
+      <Rows>{checking.map((row) => <Row key={row.id} lead={<Lead kind={row.kind === 'payouts' ? THINGS.payout : THINGS.bill} />} title={row.name} line={`${row.what} · ${when(row.at)}`} end={<b className={amountClass}>{row.amount}</b>} onClick={() => show('check', row.id)} opens="dialog" testId={`pending-${row.id}`} />)}</Rows>
     </Section>}
     <Section title={t('Payouts to send')} action={waiting.length > 0 ? <CopyPayouts rows={waiting} /> : undefined}>
-      {waiting.length === 0 ? <p className={quietLine}>{t('No payouts waiting.')}</p> : <Rows>{waiting.map((p) => <Row key={p.id} lead={<Tile kind={THINGS.payout} />} title={p.data.ownerName}
+      {waiting.length === 0 ? <p className={quietLine}>{t('No payouts waiting.')}</p> : <Rows>{waiting.map((p) => <Row key={p.id} lead={<Lead kind={THINGS.payout} />} title={p.data.ownerName}
         line={<>{tf('Asked by {name} · {when}', { name: p.data.requestedBy, when: when(p.data.requestedAt) })}{accountTold(p) && <span className="block text-amber-700 dark:text-amber-400">{t('Bank account changed, check it first')}</span>}</>}
         end={<b className={amountClass}>{aed(p.data.amountAed, p.data.currency)}</b>} onClick={() => show('payout', p.id)} opens="dialog" testId={`payout-${p.id}`} />)}</Rows>}
     </Section>
@@ -765,7 +766,7 @@ function MoneyPanels({ data, onChanged }: { data: AdminOverview; onChanged: () =
       {unpaid.length === 0 ? <p className={quietLine}>{t('Every invoice is paid.')}</p> : <>
         {unpaid.length > SEARCH_FROM && <SearchBox label={t('Find a brand, an ad or an invoice')} value={search} onChange={setSearch} found={tf('Invoices found: {n}', { n: foundUnpaid.length })} testId="unpaid-search" />}
         {foundUnpaid.length === 0 ? <p className={quietLine}>{t('Nothing matches. Try a shorter word.')}</p>
-          : <Rows>{shownUnpaid.map((row) => <Row key={row.id} lead={<Tile kind={THINGS.bill} />} title={row.data.brandName} line={<>{row.data.title}<span className="mt-1 block"><InvoiceState row={row} /></span></>} end={<b className={amountClass}>{aed(row.data.totalAed, row.data.currency)}</b>} onClick={() => show('invoice', row.id)} opens="dialog" testId={`unpaid-${row.id}`} />)}</Rows>}
+          : <Rows>{shownUnpaid.map((row) => <Row key={row.id} lead={<Lead kind={THINGS.bill} />} title={row.data.brandName} line={<>{row.data.title}<span className="mt-1 block"><InvoiceState row={row} /></span></>} end={<b className={amountClass}>{aed(row.data.totalAed, row.data.currency)}</b>} onClick={() => show('invoice', row.id)} opens="dialog" testId={`unpaid-${row.id}`} />)}</Rows>}
         {!wanted && unpaid.length > FIRST_UNPAID && <button type="button" className={quiet} aria-expanded={allUnpaid} onClick={() => setAllUnpaid(!allUnpaid)} data-testid="button-more-unpaid">{allUnpaid ? t('Show fewer') : tf('Show all {n}', { n: unpaid.length })}</button>}
       </>}
     </Section>
@@ -945,7 +946,7 @@ function CreditNotesPanel() {
     <Problem text={invoices.error || notes.error || problem} onRetry={invoices.error || notes.error ? () => Promise.all([invoices.refresh(), notes.refresh()]) : undefined} />
     {done && <p className="text-[15px] text-emerald-700 dark:text-emerald-400" role="status">{done}</p>}
     {!ready ? (invoices.error || notes.error ? null : <Loading />) : <>
-      {waiting.length > 0 && <Rows>{waiting.map(({ row, screenId, pause, screen }) => <Row key={`${row.id}-${screenId}`} lead={<Tile kind={THINGS.refund} />} title={row.data.brandName}
+      {waiting.length > 0 && <Rows>{waiting.map(({ row, screenId, pause, screen }) => <Row key={`${row.id}-${screenId}`} lead={<Lead kind={THINGS.refund} />} title={row.data.brandName}
         line={<>{row.data.title}<span className="block">{tf('{screen} paused {date} · {n} unused days · invoice {number}', { screen, date: day(pause.at), n: pause.unusedDays, number: row.data.einvoice?.number ?? '' })}</span></>} end={<b className={amountClass}>{aed(pause.refundAed, row.data.currency)}</b>}
         below={<div className="flex flex-wrap"><ConfirmStep label={t('Issue credit note')} busy={busy !== ''} testId={`button-credit-paused-${row.id}-${screenId}`}
           question={tf("Issue a credit note of {amount} to {name}? It's a tax document, so it can't be deleted afterwards.", { amount: aed(pause.refundAed, row.data.currency), name: row.data.brandName })} yes={t('Yes, issue it')}
@@ -968,7 +969,7 @@ function CreditNotesPanel() {
             onYes={() => (picked ? issue('other', picked.id, { totalAed: Number(amount), reason }) : undefined)} /></div>
         </div>
       </details>}
-      {notes.data!.length > 0 && <Rows testId="credit-notes-list" label={t('Money back to brands')}>{notes.data!.slice(0, 20).map((note) => <Row key={note.id} lead={<Tile kind={THINGS.refund} />} title={note.data.brandName}
+      {notes.data!.length > 0 && <Rows testId="credit-notes-list" label={t('Money back to brands')}>{notes.data!.slice(0, 20).map((note) => <Row key={note.id} lead={<Lead kind={THINGS.refund} />} title={note.data.brandName}
         line={<>{note.data.einvoice?.number} · {tf('For invoice {number}', { number: note.data.credit.invoiceNumber })}<span className="block">{note.data.credit.reason}</span></>} end={<b className={amountClass}>{aed(note.data.totalAed, note.data.currency)}</b>} />)}</Rows>}
     </>}
   </Section>;
@@ -1061,7 +1062,7 @@ function CommissionPanel({ organizations, onSaved, prefill }: { organizations: A
     </Section>
 
     <Section title={t('Companies with their own rate')}>
-      {current.deals.length === 0 ? <p className={quietLine}>{t('None yet. Everyone pays the rates above.')}</p> : <Rows>{current.deals.map((d) => <Row key={`${d.kind}-${d.organizationId}`} lead={<Tile kind={d.kind === 'owner' ? THINGS.screen : THINGS.company} />} title={d.name} line={`${d.kind === 'owner' ? t('Screen owner') : t('Brand')}${d.note ? ` · ${d.note}` : ''}`} end={<b className={amountClass}>{d.percent}%</b>}
+      {current.deals.length === 0 ? <p className={quietLine}>{t('None yet. Everyone pays the rates above.')}</p> : <Rows>{current.deals.map((d) => <Row key={`${d.kind}-${d.organizationId}`} lead={<Lead kind={d.kind === 'owner' ? THINGS.screen : THINGS.company} />} title={d.name} line={`${d.kind === 'owner' ? t('Screen owner') : t('Brand')}${d.note ? ` · ${d.note}` : ''}`} end={<b className={amountClass}>{d.percent}%</b>}
         below={canChange ? <div className="flex flex-wrap"><ConfirmStep label={t('Use standard rate')} question={tf('Put {name} back on the standard rate? New bookings use it from now on.', { name: d.name })} yes={t('Yes, change it')} busy={busy === d.organizationId} onYes={() => run('deal', d.organizationId, () => removeCommissionDeal(d.kind, d.organizationId), tf('{name} is back on the standard rate.', { name: d.name }))} testId={`deal-remove-${d.organizationId}`} /></div> : undefined} />)}</Rows>}
       {canChange && <form id="commission-deal-form" className={`${card} scroll-mt-24 space-y-4`} onSubmit={saveDeal}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_minmax(10rem,1fr)_2fr]">
