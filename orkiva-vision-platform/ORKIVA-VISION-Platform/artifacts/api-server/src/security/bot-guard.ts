@@ -37,10 +37,16 @@ export function crawlerGuard(req: Request, res: Response, next: NextFunction) {
   return next();
 }
 
+/**
+ * Paths under /api that a payment company calls by itself, each written out whole. There are none yet: add one here
+ * together with its route, which must check the sender's signature. A part of a path is never enough.
+ */
+const CALLBACK_PATHS: ReadonlySet<string> = new Set();
+
 /** On the live site the signed-in API answers web browsers only. */
 export function browserGuard(req: Request, res: Response, next: NextFunction) {
   // Health checks from the hosting company and payment-provider callbacks stay open.
-  if (req.path === "/healthz" || req.path === "/readyz" || req.path.includes("/webhook")) return next();
+  if (req.path === "/healthz" || req.path === "/readyz" || CALLBACK_PATHS.has(req.path)) return next();
   if (browserOnly() && !looksLikeBrowser(req)) return res.status(403).json({ error: "Open ORKIVA in a web browser", code: "BROWSER_REQUIRED" });
   return next();
 }

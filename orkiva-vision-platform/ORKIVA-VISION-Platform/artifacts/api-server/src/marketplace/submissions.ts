@@ -74,7 +74,7 @@ export type Submission = {
   /** The reviewer took the approved ad off the screens: when, why, and what happened to its bill. */
   pulled?: {
     at: string; name: string; reason: string; reviewer?: "orkiva";
-    bill: "none" | "cancelled" | "refund_requested" | "nothing_left";
+    bill: "none" | "cancelled" | "refund_requested" | "nothing_left" | "payment_pending";
     refundRequestId?: string;
   };
   /** The brand's website: each screen gets its own short link and QR code to it. Approved with the ad. */

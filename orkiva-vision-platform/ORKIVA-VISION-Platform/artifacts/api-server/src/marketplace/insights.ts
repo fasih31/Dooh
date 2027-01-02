@@ -244,7 +244,7 @@ export async function brandResults(session: SessionClaims, input: Record<string,
   const counts = await loadCounts(new Date(), bookedOn);
   const jobs = await listInstalls(session);
   // Approved ads whose bill is still to pay don't play yet: they are shown as waiting for payment, not as running.
-  const unpaid = new Set((await recordStore().list<Invoice>("invoice", { organizationId: session.organizationId, statuses: ["due"], limit: 500 }))
+  const unpaid = new Set((await recordStore().list<Invoice>("invoice", { organizationId: session.organizationId, statuses: ["due", "pending"], limit: 500 }))
     .map((row) => row.data.submissionId).filter((id): id is string => Boolean(id)));
   const sent = new Map((await recordStore().list<Submission>("submission", { organizationId: session.organizationId, limit: "all" })).map((row) => [row.id, row]));
   // People who saw each play: the screen's audience while the spot shows. An estimate, said so on the page.

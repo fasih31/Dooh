@@ -177,6 +177,8 @@ test("from sign-up to a paid booking: everyone gets the right emails", async () 
   const admin = (await finished(await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "boss@orkiva.io")).session;
   await inviteMember(admin, { email: "reviewer@authority.ae", name: "Khalid Reviewer", kind: "regulator", organizationName: "Dubai Municipality" });
   const regulator = (await finished(await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "reviewer@authority.ae")).session;
+  // As the invite form does: the office gets its country with the invitation.
+  await recordRegulator(regulator.organizationId, "Dubai Municipality", ["AE"], admin.name);
   const owner: SessionClaims = (await signUp("owner@screens.ae", "publisher", "Marina Screens")).session;
   const brand: SessionClaims = (await signUp("brand@coffee.ae", "advertiser", "Harbor Coffee")).session;
 
@@ -217,6 +219,8 @@ test("a new ad is emailed only to the reviewers of its country", async () => {
   const admin = (await finished(await finishPasswordLink({ token: linkToken("boss@orkiva.io", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "boss@orkiva.io")).session;
   await inviteMember(admin, { email: "reviewer@authority.ae", name: "Khalid Reviewer", kind: "regulator", organizationName: "Dubai Municipality" });
   const uae = (await finished(await finishPasswordLink({ token: linkToken("reviewer@authority.ae", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "reviewer@authority.ae")).session;
+  // As the invite form does: the office gets its country with the invitation.
+  await recordRegulator(uae.organizationId, "Dubai Municipality", ["AE"], admin.name);
   await inviteMember(admin, { email: "reviewer@gcam.sa", name: "Noura Reviewer", kind: "regulator", organizationName: "GCAM" });
   const ksa = (await finished(await finishPasswordLink({ token: linkToken("reviewer@gcam.sa", "/auth/accept-invite"), password: GOOD, acceptTerms: true }, "invite"), "reviewer@gcam.sa")).session;
   await recordRegulator(ksa.organizationId, "GCAM", ["SA"], admin.name);

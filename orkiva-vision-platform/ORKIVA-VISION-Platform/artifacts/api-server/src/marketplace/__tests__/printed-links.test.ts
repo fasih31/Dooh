@@ -218,6 +218,11 @@ test("each screen gets its own short link, live only after approval, counting ea
   assert.ok(manifest.items[0]!.qr?.link.endsWith(`/go/${first!.code}`));
   assert.equal(manifest.items[0]!.qr!.rows.length, manifest.items[0]!.qr!.rows[0]!.length, "a square QR code");
 
+  // The website was approved for the ad's own dates: after its last day the code stops there too.
+  const lastMoment = new Date(Date.parse(sent.data.validTo) - 60_000);
+  assert.ok(await follow(first!.code, { ...phone, method: "HEAD" }, lastMoment), "still forwards on the last day");
+  assert.equal(await follow(first!.code, phone, new Date(Date.parse(sent.data.validTo) + 1_000)), null, "an ended ad's code goes nowhere");
+
   // Once the regulator pulls the ad, its codes stop working.
   const tid = (await decisionTid(sent.id))!;
   await pullApproval(regulator, tid, "Breaks the content rules");

@@ -256,9 +256,10 @@ export const emails = {
     ]);
   },
   /** The reviewer took an approved ad off the screens. bill: what happened to what the brand pays. */
-  adPulled(to: string, title: string, reason: string, bill: "none" | "cancelled" | "refund_requested" | "nothing_left", submissionId: string, refund?: { amount: number; currency: string }) {
+  adPulled(to: string, title: string, reason: string, bill: "none" | "cancelled" | "refund_requested" | "nothing_left" | "payment_pending", submissionId: string, refund?: { amount: number; currency: string }) {
     const money = bill === "cancelled" ? "Its bill is cancelled, so there is nothing to pay."
       : bill === "refund_requested" ? `You already paid, so we asked the ORKIVA team to refund the days that didn't play${refund ? `: about ${aed(refund.amount, refund.currency)}, with fee and VAT` : ""}. They check it and email you.`
+      : bill === "payment_pending" ? "We are checking with the payment company whether your last payment went through. If it did, we refund the days that didn't play. If not, the bill is cancelled and you pay nothing."
       : bill === "nothing_left" ? "No whole day was left to play, so there is nothing to refund. If you think that's wrong, ask from Bills."
       : "You haven't been charged.";
     return render(to, `Taken off the screens: ${oneLine(title, 80)}`, [

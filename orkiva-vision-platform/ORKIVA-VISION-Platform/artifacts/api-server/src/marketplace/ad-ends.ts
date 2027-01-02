@@ -23,6 +23,7 @@ import type { Submission } from "./submissions";
  *   refund request for the part that didn't play (the ORKIVA team decides it), the slots go back on sale
  *   from that moment, and the brand and the screen owners are told why;
  * - an approved ad isn't paid in time (see unpaidUntil): the bill is cancelled and the slots released;
+ *   A bill whose online payment has no known outcome waits for the finance team first (payment-outcome.ts);
  * - a screen's permit ends, or the reviewer takes it back, while a paid ad still has days booked there: the ad stops
  *   on that screen, those days leave the owner's earnings and a refund request opens for them.
  */
@@ -57,7 +58,7 @@ export async function settleReviewerPull(session: SessionClaims, submissionId: s
         cancelled: { by: reviewer.by, name: reviewer.name, at: reviewer.at, who: "reviewer" },
         pulled: {
           at: reviewer.at, name: reviewer.name, reason: reviewer.reason, ...(reviewer.team ? { reviewer: "orkiva" as const } : {}),
-          bill: !bill ? "none" : paid ? (refund ? "refund_requested" : "nothing_left") : "cancelled",
+          bill: !bill ? "none" : paid ? (refund ? "refund_requested" : "nothing_left") : bill.status === "pending" ? "payment_pending" : "cancelled",
           ...(refund ? { refundRequestId: refund.id } : {}),
         },
       },

@@ -21,6 +21,21 @@ export type PaymentResult = {
   live: boolean;
 };
 
+/** The provider said no in words this code knows: no money moved. */
+const SAID_NO = new Set(["declined", "rejected", "refused", "failed", "canceled", "cancelled"]);
+/** Answers that leave it open whether the request was carried out: too slow, asked before, asked too often. */
+const UNSURE_STATUS = new Set([408, 409, 425, 429]);
+/** The connection was never made, so nothing was asked. */
+const NEVER_SENT = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
+
+/**
+ * PAYMENT_PROVIDER_REJECTED and PAYMENT_PROVIDER_UNREACHABLE: no money moved.
+ * PAYMENT_PROVIDER_OUTCOME_UNKNOWN: it may have. Nothing may be cancelled or tried again until someone has looked.
+ */
+function providerError(code: "PAYMENT_PROVIDER_REJECTED" | "PAYMENT_PROVIDER_UNREACHABLE" | "PAYMENT_PROVIDER_OUTCOME_UNKNOWN", message: string) {
+  return Object.assign(new Error(message), { code });
+}
+
 const isReferenceBuild = () => process.env.ORKIVA_REFERENCE_BUILD === "true";
 
 function providerConfiguration() {
@@ -48,8 +63,11 @@ async function transact(
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12_000);
+  const what = operation.slice(0, -1);
+  const unknown = () => providerError("PAYMENT_PROVIDER_OUTCOME_UNKNOWN", `Payment provider gave no clear answer to the ${what}`);
   try {
-    const response = await fetch(`${configuration.url}/${operation}`, {
+    let response: Response;
+    try { response = await fetch(`${configuration.url}/${operation}`, {
       method: "POST",
       signal: controller.signal,
       headers: {
@@ -58,13 +76,15 @@ async function transact(
         "idempotency-key": operation === "authorizations" ? (payload as AuthorizationInput).orderId : (payload as SettlementInput).settlementId,
       },
       body: JSON.stringify(payload),
-    });
-    const body = await response.json().catch(() => null) as { id?: unknown; reference?: unknown; status?: unknown } | null;
-    if (!response.ok || body?.status !== expectedStatus || (typeof body.id !== "string" && typeof body.reference !== "string")) {
-      const error = new Error(`Payment provider rejected ${operation.slice(0, -1)}`) as Error & { code?: string };
-      error.code = "PAYMENT_PROVIDER_REJECTED";
-      throw error;
+    }); } catch (error) {
+      if (NEVER_SENT.has((error as { cause?: { code?: string } }).cause?.code ?? "")) throw providerError("PAYMENT_PROVIDER_UNREACHABLE", "Payment provider could not be reached");
+      throw unknown();
     }
+    const body = await response.json().catch(() => null) as { id?: unknown; reference?: unknown; status?: unknown } | null;
+    const saidNo = typeof body?.status === "string" && SAID_NO.has(body.status.toLowerCase());
+    if (saidNo || (response.status >= 400 && response.status < 500 && !UNSURE_STATUS.has(response.status)))
+      throw providerError("PAYMENT_PROVIDER_REJECTED", `Payment provider rejected ${what}`);
+    if (!response.ok || body?.status !== expectedStatus || (typeof body.id !== "string" && typeof body.reference !== "string")) throw unknown();
     return {
       provider: configuration.provider,
       reference: String(body.reference ?? body.id),

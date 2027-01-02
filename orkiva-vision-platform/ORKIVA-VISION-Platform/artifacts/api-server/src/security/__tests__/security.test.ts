@@ -83,6 +83,9 @@ test("on the live site, only browsers reach the signed-in API", () => {
     assert.equal(run(browserGuard, fakeRequest({})), 403);
     // The hosting company's health check stays open.
     assert.equal(run(browserGuard, fakeRequest({ "user-agent": "curl/8.4.0" }, "/healthz")), "next");
+    // A path that only has a callback's name somewhere in it is an ordinary path.
+    for (const path of ["/webhook", "/market/webhook", "/market/screens/webhook-1", "/auth/webhooks"])
+      assert.equal(run(browserGuard, fakeRequest({ "user-agent": "curl/8.4.0" }, path)), 403, path);
   } finally {
     if (before === undefined) delete process.env["ORKIVA_BROWSER_ONLY"]; else process.env["ORKIVA_BROWSER_ONLY"] = before;
   }

@@ -13,7 +13,7 @@ import { registerScreen, reviewPermit } from "../../governance/service";
 import { recordStore, setRecordStoreForTests } from "../records";
 import { decideSubmission, submitAd } from "../submissions";
 import { listInvoices, payInvoice, setListing } from "../commerce";
-import { runOnce } from "../once";
+import { KEEP_DONE_DAYS, KEEP_PENDING_DAYS, purgeOldOnce, runOnce } from "../once";
 import { daysPass, givePayoutAccount } from "./support/money";
 
 process.env["ORKIVA_AI_DISABLED"] = "true";
@@ -137,4 +137,19 @@ test("another person's or company's identical request is never answered from som
   assert.deepEqual(other.body, { id: "po-2" });
 });
 
-
+test("old records of finished actions are removed, and one that never finished stays longer", async () => {
+  const brand = claims(brandId);
+  const act = (key: string, work: () => Promise<unknown>) => runOnce(brand, { method: "POST", path: "/x", body: {}, idempotencyKey: key }, 200, work);
+  await act("finished-action-key-1", async () => ({ n: 1 }));
+  await assert.rejects(act("failed-action-key-001", async () => { throw new Error("no"); }));
+  const at = new Date().toISOString();
+  await recordStore().put({ kind: "idempotency", id: "idem-stuck", organizationId: brand.organizationId, status: "pending", createdAt: at, updatedAt: at, data: {} });
+  const left = async () => (await recordStore().list("idempotency", { limit: "all" })).map((row) => row.status).sort();
+  const later = (days: number) => new Date(Date.now() + days * 86_400_000);
+  assert.equal(await purgeOldOnce(later(KEEP_DONE_DAYS - 1)), 0);
+  assert.equal((await act("finished-action-key-1", async () => ({ n: 2 }))).replayed, true, "a copy still gets the first answer");
+  assert.equal(await purgeOldOnce(later(KEEP_DONE_DAYS + 1)), 2);
+  assert.deepEqual(await left(), ["pending"]);
+  assert.equal(await purgeOldOnce(later(KEEP_PENDING_DAYS + 1)), 1);
+  assert.deepEqual(await left(), []);
+});

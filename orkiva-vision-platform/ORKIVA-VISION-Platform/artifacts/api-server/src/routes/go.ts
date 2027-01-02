@@ -26,14 +26,24 @@ function allowed(key: string): boolean {
   return entry.count <= MAX_PER_WINDOW;
 }
 
-const notLive = "This link isn't active. The ad it belongs to may have ended or not started yet.";
+/**
+ * What someone sees who scans a code with nothing behind it any more: a plain page that says so, in both
+ * languages, with a way to ORKIVA's own website. It never names the brand or its website.
+ */
+const home = (process.env["PUBLIC_SITE_URL"]?.trim() || "https://digital.orkiva.io").replace(/\/+$/, "");
+const notLive = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ORKIVA</title></head>
+<body>
+<h1>This link isn't active</h1><p>The ad it belongs to may have ended or not started yet.</p>
+<div lang="ar" dir="rtl"><h1>هذا الرابط غير نشط</h1><p>ربما انتهى الإعلان المرتبط به أو لم يبدأ بعد.</p></div>
+<p><a href="${/^https?:\/\/[^\s"<>]+$/.test(home) ? home : "https://digital.orkiva.io"}">ORKIVA</a></p>
+</body></html>`;
 
 router.get("/:code", async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   res.setHeader("Referrer-Policy", "no-referrer");
   const code = String(req.params.code ?? "");
-  if (!validCode(code)) return res.status(404).type("text/plain").send(notLive);
+  if (!validCode(code)) return res.status(404).type("text/html").send(notLive);
   if (!allowed(`ip:${req.ip}`)) return res.status(429).type("text/plain").send("Too many requests. Try again in a minute.");
   if (isAiCrawler(req.header("user-agent"))) return res.status(403).type("text/plain").send("Automated AI crawlers are not allowed");
   try {
@@ -41,7 +51,7 @@ router.get("/:code", async (req, res) => {
       address: req.ip ?? "", userAgent: req.header("user-agent") ?? "", method: req.method,
       purpose: req.header("sec-purpose") ?? req.header("purpose") ?? req.header("x-purpose") ?? undefined,
     });
-    if (!to) return res.status(404).type("text/plain").send(notLive);
+    if (!to) return res.status(404).type("text/html").send(notLive);
     return res.redirect(302, to);
   } catch (error) {
     logger.error({ event: "link.follow_failed", message: error instanceof Error ? error.message : String(error) }, "A short link could not be followed");

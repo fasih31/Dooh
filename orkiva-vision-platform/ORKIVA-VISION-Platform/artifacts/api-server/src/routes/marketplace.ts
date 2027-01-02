@@ -31,6 +31,7 @@ import { companyCheckFile, decideCompanyCheck, listCompanyChecks, myCompanyCheck
 import { availabilityFor, closeDays, freeDaysFor, freeScreensByDay, openDays, screenCalendar } from "../marketplace/availability";
 import { myPayoutAccount, payoutAccountFor, setMyPayoutAccount } from "../marketplace/payout-account";
 import { bulkScreens } from "../marketplace/bulk-screens";
+import { settleInvoicePayment, settlePayout } from "../marketplace/payment-outcome";
 import { decideRefund, listRefunds, refundEstimate, requestRefund } from "../marketplace/refunds";
 import { refundCheck } from "../marketplace/refund-check";
 import { swapsFor } from "../marketplace/swaps";
@@ -334,6 +335,9 @@ router.get("/market/invoices", handle(async (_req, _res, session) => {
 }));
 router.post("/market/invoices/:id/pay", handleOnce(async (req, _res, session) => payInvoice(session, String(req.params.id))));
 router.post("/market/invoices/:id/mark-paid", handleOnce(async (req, _res, session) => markInvoicePaid(session, String(req.params.id), body(req))));
+// The provider never said whether the money moved: the finance team looks it up and records { moved, reason, reference }.
+router.post("/market/invoices/:id/payment-outcome", handleOnce(async (req, _res, session) => settleInvoicePayment(session, String(req.params.id), body(req))));
+router.post("/market/payouts/:id/payment-outcome", handleOnce(async (req, _res, session) => settlePayout(session, String(req.params.id), body(req))));
 // E-invoices: the UBL XML file, the ZATCA QR, sending to the tax authority, and the chain check.
 // Credit notes have the same three, from the same chain.
 for (const [path, kind] of [["invoices", "invoice"], ["credit-notes", "credit_note"]] as const) {

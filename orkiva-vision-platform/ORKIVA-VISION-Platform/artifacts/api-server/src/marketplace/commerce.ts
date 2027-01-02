@@ -4,6 +4,7 @@ import { readNearby, type NearbyTag } from "./places";
 import { organizationSuspended, suspendedOrganizations } from "../auth/organizations";
 import type { SessionClaims } from "../auth/session";
 import { authorizePayment, transferSettlement } from "../integrations/payment-provider";
+import { logger } from "../lib/logger";
 import { governanceStore, type ScreenRecord } from "../governance/store";
 import { clean, GovernanceError, logAction, ONLINE_WINDOW_MS, permitCover, permitStatus, refusePastPermit, renewalRefused, renewalWaiting, seesScreen } from "../governance/service";
 import { validDailyHours, type DailyHours } from "../governance/token";
@@ -687,7 +688,7 @@ async function refuseTooManyUnpaid(organizationId: string, wanted: number) {
   const records = recordStore();
   const open = await records.list<Booking>("booking", { organizationId, statuses: ["held", "confirmed"], endsAfter: now().toISOString(), limit: "all" });
   const bills = await records.getMany<Invoice>("invoice", open.flatMap((row) => (row.status === "confirmed" && row.data.invoiceId ? [row.data.invoiceId] : [])));
-  const unpaid = open.filter((row) => (row.status === "held" ? !checked : bills.get(row.data.invoiceId ?? "")?.status === "due")).reduce((sum, row) => sum + row.data.lines.length, 0);
+  const unpaid = open.filter((row) => (row.status === "held" ? !checked : waitsForMoney(bills.get(row.data.invoiceId ?? "")))).reduce((sum, row) => sum + row.data.lines.length, 0);
   const most = checked ? UNPAID_SCREENS.checked : UNPAID_SCREENS.unchecked;
   // A checked company's single big booking is never refused for its own size.
   if (unpaid + wanted <= most || (checked && unpaid === 0)) return;
@@ -766,6 +767,7 @@ export async function voidInvoice(session: SessionClaims, id: string | undefined
   if (!id) return;
   await withLock(`invoice:${clean(id, 40)}`, async () => {
     const found = await recordStore().get<Invoice>("invoice", id);
+    if (found?.status === "pending") throw PAYMENT_PENDING();
     if (found?.status === "paid") throw new GovernanceError(409, "INVOICE_PAID", "This ad is paid, so ask for a refund from Bills. The ORKIVA team checks it and cancels the ad.");
     if (found && found.status === "due") {
       const at = now().toISOString();
@@ -949,7 +951,7 @@ export async function listBookings(session: SessionClaims) {
   }));
   // Approved isn't paid: everyone sees which bookings still wait for the brand's money.
   const bills = await records.getMany<Invoice>("invoice", all.flatMap((row) => (row.status === "confirmed" && row.data.invoiceId ? [row.data.invoiceId] : [])));
-  const rows = all.map((row) => (row.status === "confirmed" && bills.get(row.data.invoiceId ?? "")?.status === "due" ? { ...row, unpaid: true } : row));
+  const rows = all.map((row) => (row.status === "confirmed" && waitsForMoney(bills.get(row.data.invoiceId ?? "")) ? { ...row, unpaid: true } : row));
   if (space === "brands") return rows.map((row) => ({ ...row, data: { ...row.data, lines: row.data.lines.map(brandLine) } }));
   if (space === "team") return rows;
   // Owners see bookings on their own screens once the brand's sign-off is done: only their own lines and what those
@@ -992,11 +994,41 @@ export type Invoice = {
   replaces?: { id: string; number: string };
   replacedBy?: { id: string; number: string };
   payment?: { provider: string; reference: string; live: boolean; at: string; by: string };
+  /** An online payment whose outcome isn't known (status "pending"), and how the finance team settled it. See payment-outcome.ts. */
+  paymentTry?: PaymentTry;
 };
+
+/**
+ * A payment that was sent to the provider. It is saved before the provider is asked, so a lost answer or a server that
+ * stops in between leaves a mark: nothing is cancelled, charged or sent again until someone has looked.
+ */
+export type PaymentTry = { at: string; by: string; outcome?: { moved: boolean; reason: string; by: string; at: string } };
+
+const waitsForMoney = (bill: StoredRecord<Invoice> | undefined) => bill?.status === "due" || bill?.status === "pending";
+const PAYMENT_PENDING = () => new GovernanceError(409, "PAYMENT_PENDING", "We don't know yet whether the last online payment for this bill went through. The ORKIVA team is checking with the payment company. Please don't pay again or cancel until it's settled.");
+const PAYOUT_PENDING = () => new GovernanceError(409, "PAYOUT_PENDING", "We don't know yet whether this payout was sent. Check with the payment company, then record what happened.");
+
+/** What the provider's answer means for the person who pressed the button. `back` undoes the mark when no money moved. */
+async function movedOrNot<T>(ask: () => Promise<T>, back: () => Promise<unknown>, words: { off: string; refused: string; unreachable: string; unknown: () => GovernanceError }, log: { id: string; event: string }): Promise<T> {
+  try { return await ask(); }
+  catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "PAYMENT_PROVIDER_OUTCOME_UNKNOWN") {
+      logger.error({ event: log.event, id: log.id }, "The payment provider gave no clear answer. The finance team has to settle it.");
+      throw words.unknown();
+    }
+    // Anything else happened before money could move.
+    await back();
+    if (code === "PAYMENT_PROVIDER_NOT_CONFIGURED") throw new GovernanceError(503, code, words.off);
+    if (code === "PAYMENT_PROVIDER_REJECTED") throw new GovernanceError(402, code, words.refused);
+    if (code === "PAYMENT_PROVIDER_UNREACHABLE") throw new GovernanceError(503, code, words.unreachable);
+    throw error;
+  }
+}
 
 /** Past due by the date in the bill's own country. The one rule every page and the customer list use. */
 export const invoiceOverdue = (row: Pick<StoredRecord<Invoice>, "status" | "data">, at = now()) => row.status === "due" && localDate(at.getTime(), countryOr(row.data.country)) > row.data.dueOn;
-const withState = (row: StoredRecord<Invoice>) => ({ ...row, data: { ...row.data, einvoice: shownStamp(row.data.einvoice) }, overdue: invoiceOverdue(row) });
+export const withState = (row: StoredRecord<Invoice>) => ({ ...row, data: { ...row.data, einvoice: shownStamp(row.data.einvoice) }, overdue: invoiceOverdue(row) });
 
 /**
  * An invoice as a brand sees it. The government's share and ORKIVA's commission from the
@@ -1047,16 +1079,21 @@ async function payInvoiceNow(session: SessionClaims, id: string) {
   const found = await records.get<Invoice>("invoice", clean(id, 40));
   if (!found || found.organizationId !== session.organizationId) throw new GovernanceError(404, "INVOICE_NOT_FOUND", "That invoice was not found");
   await refusePulledAd(found);
+  if (found.status === "pending") throw PAYMENT_PENDING();
   if (found.status !== "due") throw new GovernanceError(409, "INVOICE_NOT_DUE", `This invoice is already ${found.status}`);
-  let result;
-  try {
-    result = await authorizePayment({ orderId: found.id, amount: found.data.totalAed, currency: found.data.currency ?? "AED", organizationId: session.organizationId });
-  } catch (error) {
-    const code = (error as { code?: string }).code;
-    if (code === "PAYMENT_PROVIDER_NOT_CONFIGURED") throw new GovernanceError(503, code, "Online payment isn't switched on yet. The ORKIVA team can take a bank transfer for this invoice.");
-    if (code === "PAYMENT_PROVIDER_REJECTED") throw new GovernanceError(402, code, "The payment was declined. Nothing was charged.");
-    throw error;
-  }
+  const tried = now().toISOString();
+  await records.put({ ...found, status: "pending", updatedAt: tried, data: { ...found.data, paymentTry: { at: tried, by: session.name } } });
+  const result = await movedOrNot(
+    () => authorizePayment({ orderId: found.id, amount: found.data.totalAed, currency: found.data.currency ?? "AED", organizationId: session.organizationId }),
+    () => records.put(found),
+    {
+      off: "Online payment isn't switched on yet. The ORKIVA team can take a bank transfer for this invoice.",
+      refused: "The payment was declined. Nothing was charged.",
+      unreachable: "The payment company can't be reached right now. Nothing was charged. Try again in a few minutes.",
+      unknown: PAYMENT_PENDING,
+    },
+    { id: found.id, event: "invoice.payment_unknown" },
+  );
   const at = now().toISOString();
   const paid: StoredRecord<Invoice> = {
     ...found, status: "paid", updatedAt: at,
@@ -1069,7 +1106,7 @@ async function payInvoiceNow(session: SessionClaims, id: string) {
 }
 
 /** The money is in and saved: screens start, print jobs open, the brand gets its receipt and workflows run. One of these failing never undoes the payment. */
-async function afterPayment(paid: StoredRecord<Invoice>) {
+export async function afterPayment(paid: StoredRecord<Invoice>) {
   startPlaying(paid);
   await afterSave("print jobs after a payment", () => installsPaid(paid.data.submissionId));
   await afterSave("payment receipt", () => notifyPayment(paid));
@@ -1096,6 +1133,7 @@ async function markInvoicePaidNow(session: SessionClaims, id: string, input: Rec
   const found = await records.get<Invoice>("invoice", clean(id, 40));
   if (!found) throw new GovernanceError(404, "INVOICE_NOT_FOUND", "That invoice was not found");
   await refusePulledAd(found);
+  if (found.status === "pending") throw PAYMENT_PENDING();
   if (found.status !== "due") throw new GovernanceError(409, "INVOICE_NOT_DUE", `This invoice is already ${found.status}`);
   const at = now().toISOString();
   const paid: StoredRecord<Invoice> = { ...found, status: "paid", updatedAt: at, data: { ...found.data, payment: { provider: "Bank transfer", reference, live: true, at, by: session.name } } };
@@ -1114,6 +1152,8 @@ export type Payout = {
   /** The end of the bank account on file when it was asked for, and when that account was saved. Older payouts have none. */
   account?: { tail: string; savedAt: string };
   decision?: { by: string; at: string; note: string; provider?: string; reference?: string; live?: boolean };
+  /** A transfer whose outcome isn't known (status "pending"), and how the finance team settled it. See payment-outcome.ts. */
+  paymentTry?: PaymentTry;
 };
 
 /** How much of a line the owner has earned so far: its booked days that have fully run, or all of them once the booking ends. */
@@ -1159,7 +1199,7 @@ async function earningsOf(organizationId: string, wanted?: string, at = Date.now
     const theirs = payouts.filter((row) => (row.data.currency ?? "AED") === currency);
     const earned = round2(own.reduce((sum, row) => sum + row.netAed, 0));
     const ready = round2(own.reduce((sum, row) => sum + row.readyAed, 0));
-    const committed = round2(theirs.filter((row) => row.status === "requested" || row.status === "paid").reduce((sum, row) => sum + row.data.amountAed, 0));
+    const committed = round2(theirs.filter((row) => row.status === "requested" || row.status === "pending" || row.status === "paid").reduce((sum, row) => sum + row.data.amountAed, 0));
     const paidOut = round2(theirs.filter((row) => row.status === "paid").reduce((sum, row) => sum + row.data.amountAed, 0));
     const totals: EarningsTotals = {
       grossAed: round2(own.reduce((s, r) => s + r.grossAed, 0)), feeAed: round2(own.reduce((s, r) => s + r.feeAed, 0)), earnedAed: earned, paidOutAed: paidOut,
@@ -1223,6 +1263,7 @@ async function decidePayoutNow(session: SessionClaims, id: string, input: Record
   const records = recordStore();
   const found = await records.get<Payout>("payout", clean(id, 40));
   if (!found) throw new GovernanceError(404, "PAYOUT_NOT_FOUND", "That payout was not found");
+  if (found.status === "pending") throw PAYOUT_PENDING();
   if (found.status !== "requested") throw new GovernanceError(409, "PAYOUT_DECIDED", `This payout is already ${found.status}`);
   const at = now().toISOString();
   if (decision === "reject") {
@@ -1248,19 +1289,22 @@ async function decidePayoutNow(session: SessionClaims, id: string, input: Record
     await notifyPayout(paid);
     return paid;
   }
-  let result;
-  try {
-    result = await transferSettlement({ settlementId: found.id, amount: found.data.amountAed, currency: found.data.currency ?? "AED", organizationId: found.data.ownerOrganizationId });
-  } catch (error) {
-    const code = (error as { code?: string }).code;
-    if (code === "PAYMENT_PROVIDER_NOT_CONFIGURED") throw new GovernanceError(503, code, "Payouts aren't connected to a bank yet, so nothing was sent");
-    if (code === "PAYMENT_PROVIDER_REJECTED") throw new GovernanceError(402, code, "The bank transfer was refused. Nothing was sent.");
-    throw error;
-  }
+  await records.put({ ...found, status: "pending", updatedAt: at, data: { ...found.data, paymentTry: { at, by: session.name } } });
+  const result = await movedOrNot(
+    () => transferSettlement({ settlementId: found.id, amount: found.data.amountAed, currency: found.data.currency ?? "AED", organizationId: found.data.ownerOrganizationId }),
+    () => records.put(found),
+    {
+      off: "Payouts aren't connected to a bank yet, so nothing was sent",
+      refused: "The bank transfer was refused. Nothing was sent.",
+      unreachable: "The payment company can't be reached right now. Nothing was sent. Try again in a few minutes.",
+      unknown: PAYOUT_PENDING,
+    },
+    { id: found.id, event: "payout.transfer_unknown" },
+  );
   const sent = { ...found, status: "paid", updatedAt: at, data: { ...found.data, decision: { by: session.name, at, note, provider: result.provider, reference: result.reference, live: result.live } } };
   await records.put(sent);
-  await logAction(session, "payout.sent", found.id, { amountAed: found.data.amountAed, live: result.live });
-  await notifyPayout(sent);
+  await afterSave("payout log", () => logAction(session, "payout.sent", found.id, { amountAed: found.data.amountAed, live: result.live }));
+  await afterSave("payout email", () => notifyPayout(sent));
   return sent;
 }
 
@@ -1430,6 +1474,8 @@ export async function adminOverview(session: SessionClaims) {
       invoicesOverdue: due.filter((row) => invoiceOverdue(row, at)).length,
       paidAed: round2(paid.reduce((s, row) => s + keptOf(row), 0)), refundedAed: round2(paid.reduce((s, row) => s + creditedOf(row.data), 0)), feesAed: round2(ownerFees + brandFees), ownerFeesAed: ownerFees, brandFeesAed: brandFees,
       governmentShareAed: governmentShare, orkivaNetAed: add((row) => row.orkivaNetAed),
+      // Payments and payouts whose outcome isn't known: the finance team settles each one.
+      paymentsPending: invoices.filter((row) => row.status === "pending").length, payoutsPending: payouts.filter((row) => row.status === "pending").length,
       payoutsRequested: payouts.filter((row) => row.status === "requested").length,
       payoutsRequestedAed: round2(payoutsAed.filter((row) => row.status === "requested").reduce((s, r) => s + r.data.amountAed, 0)),
       payoutsPaidAed: round2(payoutsAed.filter((row) => row.status === "paid").reduce((s, r) => s + r.data.amountAed, 0)),

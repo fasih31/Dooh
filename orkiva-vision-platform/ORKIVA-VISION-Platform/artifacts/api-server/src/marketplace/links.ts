@@ -109,7 +109,7 @@ export function countsAsPerson(visit: Visit): boolean {
 
 /**
  * The address a scan should go to, or null when the link isn't live (unknown,
- * the ad wasn't approved, or the regulator pulled it). A person's first scan
+ * the ad wasn't approved, its dates are over, or the regulator pulled it). A person's first scan
  * within half an hour counts.
  */
 export async function follow(code: string, visit: Visit, at = new Date()): Promise<string | null> {
@@ -119,7 +119,7 @@ export async function follow(code: string, visit: Visit, at = new Date()): Promi
   if (!link || link.status !== "active") return null;
   const submission = await records.get<Submission>("submission", link.data.submissionId);
   if (!submission || submission.status !== "approved") return null;
-  if (!(await approvalActive(submission))) return null;
+  if (!(await approvalActive(submission, at))) return null;
   if (countsAsPerson(visit)) {
     const visitor = visitorOf(visit.address, visit.userAgent, at);
     const store = proofStore();
@@ -130,8 +130,9 @@ export async function follow(code: string, visit: Visit, at = new Date()): Promi
   return destinationFor(link.data, area);
 }
 
-/** An approved ad stays live until the regulator pulls its approval. */
-async function approvalActive(submission: StoredRecord<Submission>): Promise<boolean> {
+/** An approved ad stays live until its last day is over or the regulator pulls its approval: the website was approved for those dates only. */
+async function approvalActive(submission: StoredRecord<Submission>, at = new Date()): Promise<boolean> {
+  if (Date.parse(submission.data.validTo) <= at.getTime()) return false;
   const tid = submission.data.decision?.tid;
   if (!tid) return true;
   return (await governanceStore().getApproval(tid))?.status === "active";

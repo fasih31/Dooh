@@ -9,16 +9,16 @@ import { countryOr } from "./countries";
 
 /**
  * Which country each government office reviews ads for. A Saudi reviewer sees
- * and decides only ads booked on Saudi screens. Offices invited before
- * countries existed review the UAE.
+ * and decides only ads booked on Saudi screens. An office with no country on
+ * record reviews nothing until the team gives it one.
  */
 type Office = { name: string; countries: Country[] };
 type RegulatorSettings = { offices: Record<string, Office>; updatedBy?: { name: string; at: string } };
 
 const SETTING_ID = "regulator-countries";
 
-/** The self-serve demo's two sample offices (auth/session.ts demoIdentities): one reviews the UAE, the other Saudi Arabia. */
-const DEMO_OFFICES: Record<string, Office> = process.env["ORKIVA_REFERENCE_BUILD"] === "true"
+/** The self-serve demo's two sample offices (auth/session.ts demoIdentities): one reviews the UAE, the other Saudi Arabia. The tests use the same two. */
+const DEMO_OFFICES: Record<string, Office> = process.env["ORKIVA_REFERENCE_BUILD"] === "true" || process.env["NODE_ENV"] === "test"
   ? { "org-demo-authority": { name: "Demo Advertising Authority", countries: ["AE"] }, "org-demo-authority-sa": { name: "Demo Saudi Advertising Authority", countries: ["SA"] } }
   : {};
 
@@ -46,7 +46,7 @@ export function readCountries(input: unknown): Country[] {
 }
 
 export async function regulatorCountries(organizationId: string): Promise<Country[]> {
-  return (await load()).offices[organizationId]?.countries ?? ["AE"];
+  return (await load()).offices[organizationId]?.countries ?? [];
 }
 
 /**
@@ -86,12 +86,15 @@ export async function officeSeesCreative(session: Pick<SessionClaims, "role" | "
     && approval.claims.screens.some((id) => countries.includes(screens.get(id) ?? "AE")));
 }
 
-/** Called when the team invites a reviewer, and the first time a reviewer opens the queue. */
+/**
+ * Called when the team invites a reviewer, and the first time a reviewer opens the queue. An office that wasn't on
+ * record then is added with no country, so the team sees it in the list and can choose.
+ */
 export async function recordRegulator(organizationId: string, name: string, countries: Country[] | null, by: string) {
   await withLock(`setting:${SETTING_ID}`, async () => {
     const current = await load();
     if (!countries && current.offices[organizationId]) return;
-    current.offices[organizationId] = { name: clean(name, 120) || current.offices[organizationId]?.name || "Government office", countries: countries ?? current.offices[organizationId]?.countries ?? ["AE"] };
+    current.offices[organizationId] = { name: clean(name, 120) || current.offices[organizationId]?.name || "Government office", countries: countries ?? current.offices[organizationId]?.countries ?? [] };
     await save(current, by);
   });
 }

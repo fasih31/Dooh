@@ -121,7 +121,8 @@ export async function regulatorDisabled(session: Pick<SessionClaims, "role"> & {
   if (!government.length) return true;
   if (!officeCountries || !session.organizationId) return false;
   const mine = await officeCountries(session.organizationId);
-  return !mine.some((code) => government.includes(code));
+  // No country on record yet isn't the same as switched off: that office just has nothing to review.
+  return mine.length > 0 && !mine.some((code) => government.includes(code));
 }
 
 export const ROLE_DISABLED_MESSAGE = "Government review is switched off. ORKIVA Verification reviews ads for now.";
