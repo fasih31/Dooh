@@ -27,7 +27,7 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 function MonthHead({ month, onMove, minMonth, testId }: { month: string; onMove: (month: string) => void; minMonth?: string; testId: string }) {
   return <div className="flex items-center justify-between gap-2">
-    <button type="button" className="grid h-10 w-10 place-items-center rounded-lg border border-border hover:bg-muted disabled:opacity-40" aria-label={t('Previous month')} disabled={Boolean(minMonth && month <= minMonth)} onClick={() => onMove(shiftMonth(month, -1))} data-testid={`${testId}-prev`}><ChevronLeft size={16} className="rtl:rotate-180" aria-hidden /></button>
+    <button type="button" className="grid h-11 w-11 place-items-center rounded-lg border border-border hover:bg-muted disabled:opacity-40" aria-label={t('Previous month')} disabled={Boolean(minMonth && month <= minMonth)} onClick={() => onMove(shiftMonth(month, -1))} data-testid={`${testId}-prev`}><ChevronLeft size={16} className="rtl:rotate-180" aria-hidden /></button>
     <b className="text-[15px]" aria-live="polite">{monthTitle(month)}</b>
     <button type="button" className="grid h-11 w-11 place-items-center rounded-lg border border-border hover:bg-muted" aria-label={t('Next month')} onClick={() => onMove(shiftMonth(month, 1))} data-testid={`${testId}-next`}><ChevronRight size={16} className="rtl:rotate-180" aria-hidden /></button>
   </div>;

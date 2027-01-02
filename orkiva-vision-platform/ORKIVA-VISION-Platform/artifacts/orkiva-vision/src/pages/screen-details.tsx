@@ -10,7 +10,7 @@ import { ScreenMediaView } from '@/components/screen-media';
 import { ScreenScene } from '@/components/motion';
 import { apiUrl } from '@/lib/api-url';
 import { FreeDaysCalendar } from '@/pages/market-extras';
-import { daysCounted, screensCounted } from '@/pages/market';
+import { daysCounted, screensCounted } from '@/components/booking/words';
 
 /** What the signed-in details need about a screen; the Screen map and Book screens each fill it from their own list. */
 export type SheetScreen = {

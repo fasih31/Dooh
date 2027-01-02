@@ -102,11 +102,13 @@ export function ScreenResults({ list, map, mode, onMode, floatBottom = 20, below
 }
 
 /** One screen in the results: a small photo beside the key facts, a Book button, and a details button on the photo. */
-export function CompactCard({ testId, screenId, media, flag, name, place, facts, price, actions, active, picked, onHover, onDetails, detailsLabel, tick, onSelect }: {
+export function CompactCard({ testId, screenId, media, flag, name, place, facts, price, actions, active, picked, onHover, onDetails, detailsLabel, tick, onSelect, save }: {
   testId?: string; screenId: string; media: ReactNode; flag?: ReactNode; name: string; place: ReactNode; facts: ReactNode[]; price?: ReactNode; actions?: ReactNode;
   active?: boolean; picked?: boolean; onHover?: (on: boolean) => void; onDetails?: () => void; detailsLabel?: string; tick?: ReactNode;
   /** A click on the card itself (not its buttons): picks it on the map beside the list. */
   onSelect?: () => void;
+  /** The bookmark at the card's corner. */
+  save?: ReactNode;
 }) {
   return (
     <article className={`sfc${active ? " is-active" : ""}${picked ? " is-picked" : ""}${onSelect ? " is-pickable" : ""}`} data-testid={testId} data-screen-id={screenId}
@@ -121,6 +123,7 @@ export function CompactCard({ testId, screenId, media, flag, name, place, facts,
         {facts.length > 0 && <div className="sfc-facts">{facts.map((fact, i) => <span key={i}>{fact}</span>)}</div>}
         {(price || actions) && <div className="sfc-foot">{price ? <span className="sfc-price">{price}</span> : null}{actions && <span className="sfc-actions">{actions}</span>}</div>}
       </div>
+      {save}
     </article>
   );
 }

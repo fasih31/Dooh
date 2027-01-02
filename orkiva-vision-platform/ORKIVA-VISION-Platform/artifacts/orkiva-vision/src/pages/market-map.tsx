@@ -8,12 +8,15 @@ import { t, tf } from '@/lib/site-lang';
 import { placeList, placeName } from '@/lib/place-names';
 import { NoResults, ScreenFilters, useScreenFilters } from '@/components/screen-filters';
 import { CompactCard, CompactSkeleton, DetailDialog, ScreenResults, useSplit } from '@/components/screen-results';
+import { SavedToggle, SaveScreen } from '@/components/booking/save-screen';
+import { useSavedScreens } from '@/lib/saved-screens';
 import { ScreenScene } from '@/components/motion';
 import { apiUrl } from '@/lib/api-url';
 import { applyFilters, cityFor, cityWords, faceArea, type FilterItem } from '@/lib/screen-filters';
 
-const ScreenResultsMap = lazy(() => import('@/components/screen-results-map'));
 import { useBusyOnDates } from '@/lib/screen-filter-dates';
+
+const ScreenResultsMap = lazy(() => import('@/components/screen-results-map'));
 
 const NEAR_WORDS: Record<string, string> = Object.fromEntries(NEARBY);
 
@@ -54,15 +57,22 @@ function stateText(screen: MapScreen) {
 export function MarketMapPage() {
   const data = useLoad(() => marketMap());
   const brand = data.data?.space === 'brands';
-  const packages = useLoad(() => (brand ? audiencePackages() : Promise.resolve([])), [brand]);
-  // The owner's photos and video for the details: the map sends one photo per screen, Book screens' list has them all.
-  const bookable = useLoad(() => (brand ? bookableScreens().then((r) => r.screens).catch(() => []) : Promise.resolve([])), [brand]);
+  // Audience groups sit inside More filters, and the owner's other photos and video inside a screen's details
+  // (the map sends one photo a screen), so each loads the first time it is opened.
+  const [needGroups, setNeedGroups] = useState(false);
+  const [needPhotos, setNeedPhotos] = useState(false);
+  const packages = useLoad(() => (brand && needGroups ? audiencePackages() : Promise.resolve([])), [brand && needGroups]);
+  const bookable = useLoad(() => (brand && needPhotos ? bookableScreens().then((r) => r.screens).catch(() => []) : Promise.resolve([])), [brand && needPhotos]);
   const media2 = useMemo(() => new Map((bookable.data ?? []).map((b) => [b.id, { photos: b.photos, videoUrl: b.videoUrl }] as const)), [bookable.data]);
   // Filters picked on the public marketplace or Book screens come along here.
   const [filters, setFilters] = useScreenFilters({ carry: true });
   const [selectedId, setSelectedId] = useState('');
   const [hoverId, setHoverId] = useState('');
   const [detailId, setDetailId] = useState('');
+  useEffect(() => { if (detailId) setNeedPhotos(true); }, [detailId]);
+  useEffect(() => { if (filters.pkg) setNeedGroups(true); }, [filters.pkg]);
+  const saved = useSavedScreens();
+  const [savedOnly, setSavedOnly] = useState(false);
   const [mode, setMode] = useState<'list' | 'map'>('list');
   const split = useSplit();
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -75,14 +85,14 @@ export function MarketMapPage() {
   }, [all, brand]);
   const dates = useBusyOnDates(freeDays, 'brand', useMemo(() => all.map((s) => s.id), [all]), filters.from, filters.to, brand);
   const packageList = useMemo(() => (packages.data ?? []).filter((p) => p.screens.some((id) => all.some((s) => s.id === id))), [packages.data, all]);
-  const packageMap = useMemo(() => new Map(packageList.map((p) => [p.id, p.screens])), [packageList]);
+  const packageMap = useMemo(() => (packages.data?.length ? new Map(packageList.map((p) => [p.id, p.screens])) : undefined), [packages.data, packageList]);
   const ctx = useMemo(() => ({ busy: dates.busy, packages: packageMap }), [dates.busy, packageMap]);
   // The screens every filter but the dates leaves, for the free days the date picker shades.
   const calendarIds = useMemo(() => applyFilters(items, { ...filters, from: '', to: '' }, { packages: packageMap }).map((item) => item.id), [items, filters, packageMap]);
   const screens = useMemo(() => {
     const byId = new Map(all.map((s) => [s.id, s]));
-    return applyFilters(items, filters, ctx).map((item) => byId.get(item.id)!);
-  }, [all, items, filters, ctx]);
+    return applyFilters(items, filters, ctx).map((item) => byId.get(item.id)!).filter((s) => !savedOnly || saved.includes(s.id));
+  }, [all, items, filters, ctx, savedOnly, saved]);
   const selected = screens.find((s) => s.id === selectedId) ?? null;
   const detail = all.find((s) => s.id === detailId) ?? null;
   const fitKey = JSON.stringify({ ...filters, box: '', sort: '' }) + (dates.busy ? dates.busy.size : '');
@@ -114,13 +124,14 @@ export function MarketMapPage() {
     <div ref={listRef}>
       {!data.data && !data.error && <div className="sfl-list" aria-hidden>{[0, 1, 2].map((i) => <CompactSkeleton key={i} />)}</div>}
       {data.data && all.length === 0 && <p className="text-[14px] text-muted-foreground">{brand ? t('No screens are open for booking yet.') : t('No screens here yet.')}</p>}
-      {all.length > 0 && screens.length === 0 && <NoResults items={items} state={filters} onChange={setFilters} ctx={ctx} total={all.length} />}
+      {all.length > 0 && screens.length === 0 && savedOnly && <div className="py-6 text-center text-[14px]" role="status"><p className="text-muted-foreground">{t('None of your saved screens match these filters.')}</p><button type="button" className="sf-link" onClick={() => setSavedOnly(false)}>{t('Show every screen')}</button></div>}
+      {all.length > 0 && screens.length === 0 && !savedOnly && <NoResults items={items} state={filters} onChange={setFilters} ctx={ctx} total={all.length} />}
       {screens.length > 0 && <ul className="sfl-list" aria-label={t('Screens on the map')} data-testid="market-map-list">
         {screens.map((s) => {
           const name = placeName(s.name, s.nameAr);
           return <li key={s.id}>
             <CompactCard screenId={s.id} testId={`map-screen-${s.id}`} name={name} active={s.id === selectedId || s.id === hoverId} onHover={(on) => setHoverId(on ? s.id : '')} onSelect={split ? () => setSelectedId(s.id) : undefined}
-              onDetails={() => setDetailId(s.id)} detailsLabel={tf('See details of {name}', { name })} media={media(s)}
+              onDetails={() => setDetailId(s.id)} detailsLabel={tf('See details of {name}', { name })} media={media(s)} save={brand ? <SaveScreen id={s.id} name={name} /> : undefined}
               flag={brand && s.bookable ? (s.sample ? t('Sample') : undefined) : <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: colour(s) }} aria-hidden />{s.mine ? t('yours') : stateShort(s)}</span>}
               place={placeList([placeName(s.area, s.areaAr), t(s.venue)])}
               facts={[
@@ -128,9 +139,7 @@ export function MarketMapPage() {
                 <b>{stateText(s)}</b>,
               ]}
               price={s.dailyAed !== null ? <>{aed(s.dailyAed, s.currency)} <small>{t('a day')}</small></> : undefined}
-              actions={<>
-                                {actionsFor(s)}
-              </>} />
+              actions={actionsFor(s)} />
           </li>;
         })}
       </ul>}
@@ -155,14 +164,15 @@ export function MarketMapPage() {
     </div>}
   </>;
 
-  return <Page testId="market-map" title={t('Screen map')} intro={brand ? t('Every screen you can book today, with its price per day and free slots. Pick one to send an ad to it.') : t('Every screen, where it is and how it is doing. Green is open for bookings, amber is offline, red has a permit or booking problem.')}>
+  return <Page testId="market-map" title={t('Screen map')} intro={brand ? t('Every screen you can book, with its price a day.') : t('Every screen, where it is and how it is doing. Green is open for bookings, amber is offline, red has a permit or booking problem.')}>
     <Problem text={data.error} onRetry={data.refresh} />
     {!data.data && !data.error && <Loading />}
     {data.data && all.length > 0 && <div>
       <ScreenFilters items={items} state={filters} onChange={(next) => { setFilters(next); setSelectedId(''); }} resultCount={screens.length}
         features={{ price: true, free: 'today', dates: brand ? 'check' : false }} packages={packageList} nearWords={NEAR_WORDS} datesNote={dates.note}
         freeDays={brand ? { load: freeDays, scope: 'brand', screens: calendarIds } : undefined}
-        onPickScreen={(id) => { setSelectedId(id); setDetailId(id); }} testIds={{ root: 'market-map-filters' }} />
+        onPickScreen={(id) => { setSelectedId(id); setDetailId(id); }} testIds={{ root: 'market-map-filters' }} onPanel={(panel) => { if (panel === 'more') setNeedGroups(true); }}
+        actions={brand ? <SavedToggle count={all.filter((s) => saved.includes(s.id)).length} on={savedOnly} onChange={setSavedOnly} /> : undefined} />
       <ScreenResults mode={mode} onMode={setMode} list={list} map={map} floatBottom={84} below={68} empty={screens.length === 0} testId="market-map-results" />
     </div>}
     {data.data && all.length === 0 && list}

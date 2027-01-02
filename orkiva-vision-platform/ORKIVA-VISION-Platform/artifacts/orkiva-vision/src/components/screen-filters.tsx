@@ -75,8 +75,13 @@ type Props = {
   actions?: ReactNode;
   /** Free screens by day for the date picker: how to ask, and the screens the other filters leave (dates aside). */
   freeDays?: { load: FreeDaysLoad; scope: string; screens: string[] };
+  /** Hears which panel opens, so a page can wait with what only that panel needs (audience groups, today's free slots). */
+  onPanel?: (panel: PillKey) => void;
 };
 const NO_SCREENS: string[] = [];
+const CHIP_KEYS = new Set(["shape", "format", "size", "free", "pkg", "box"]);
+/** True when any filter is on, whichever control it sits in. */
+const hasFilters = (s: FilterState) => Boolean(s.q.trim() || s.country || s.city || s.area || s.types.length || s.near.length || s.min !== null || s.max !== null || s.shape || s.format || s.size || s.free || (s.from && s.to) || s.pkg || s.box);
 
 /** A phone or narrow window gets sheets from the bottom; wider ones get small panels under each filter. */
 export function useNarrow(max = 767) {
@@ -356,7 +361,7 @@ export function NoResults({ items, state, onChange, ctx, total, testId = "filter
   );
 }
 
-export function ScreenFilters({ items, state, onChange, resultCount, features = {}, packages, nearWords, datesNote, searchPlaceholder, testIds = {}, onPickScreen, actions, freeDays }: Props) {
+export function ScreenFilters({ items, state, onChange, resultCount, features = {}, packages, nearWords, datesNote, searchPlaceholder, testIds = {}, onPickScreen, actions, freeDays, onPanel }: Props) {
   const uid = useId().replace(/:/g, "");
   const narrow = useNarrow();
   const top = useHeaderBottom();
@@ -372,7 +377,10 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
   const [shownMonths, setShownMonths] = useState<string[]>([]);
   const dayCounts = useDayCounts(freeDays?.load, freeDays?.scope ?? "", freeDays?.screens ?? NO_SCREENS, shownMonths, open === "dates" && Boolean(features.dates));
   const f = useMemo(() => facets(items, state, nearWords), [items, state, nearWords]);
-  const chips = useMemo(() => activeChips(state, items, { packages, nearWords, freeNow: features.free === "now" }), [state, items, packages, nearWords, features.free]);
+  // Country, city, type of place, dates, price and the search each show their own value with a clear button, so only
+  // what sits inside More filters (and a map area) needs a chip here.
+  const chips = useMemo(() => activeChips(state, items, { packages, nearWords, freeNow: features.free === "now" }).filter((chip) => CHIP_KEYS.has(chip.key)), [state, items, packages, nearWords, features.free]);
+  const filtered = hasFilters(state);
   const set = (patch: Partial<FilterState>) => onChange({ ...state, ...patch });
   const currency = priceCurrency(items, state);
   const sorts = (features.sorts ?? ["recommended", "price-asc", "price-desc", "people", "free"]).filter((s) =>
@@ -387,6 +395,7 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
       const box = node.getBoundingClientRect();
       if (box.bottom > window.innerHeight * 0.45) window.scrollTo({ top: window.scrollY + box.top - top, behavior: "instant" });
     }
+    onPanel?.(key);
     setOpen(key);
   };
 
@@ -516,7 +525,7 @@ export function ScreenFilters({ items, state, onChange, resultCount, features = 
           )}
           {actions}
         </div>
-        {chips.length > 0 && (
+        {(chips.length > 0 || filtered) && (
           <ul className="sf-active" aria-label={t("Filters on")}>
             {chips.map((chip) => (
               <li key={chip.key}>
