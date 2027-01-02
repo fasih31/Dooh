@@ -12,7 +12,7 @@ import { shownSummary, verdictFor, type ContentFinding } from "../ai/content-rul
 import type { AiTrace } from "../ai/types";
 import { governanceStore, type ScreenRecord } from "../governance/store";
 import { clean, GovernanceError, issueApproval, logAction, permitCover, permitStatus, pullApproval, refuseAdFileSize, refusePastPermit, uploadCreative } from "../governance/service";
-import { validDailyHours, type DailyHours } from "../governance/token";
+import { canonicalJson, sha256Hex, validDailyHours, type DailyHours } from "../governance/token";
 import { readLiveLine, readMoment, refuseMomentWithoutData, type LiveLine, type MomentRule } from "../governance/moments";
 import { notifyAdWaiting, notifyCancelled, notifyDecision, notifyReviewExpired } from "./notify";
 import { recordStore, type StoredRecord, withLock } from "./records";
@@ -27,7 +27,7 @@ import { createLinks, readLandingUrl, type ShortLink } from "./links";
 import { checkAd, bytesOfDataUrl, mediaFacts, refuseBanned, refuseFileProblems, slotSecondsOf, targetOf, type AdCheckFinding, type MediaFacts } from "./brand-safety";
 import { arabicOf, matchesPlace } from "./place-names";
 import { applyWaivers, closeSignoff, enteredReview, fireDecision, ownerWaivers, setBookingSignoff, signoffForBrand, signoffForTeam, startSignoff, willWaitForSignoff, type Signoff } from "./workflows";
-import { audienceView, bookingStart, cancelBooking, confirmBooking, detailsOf, holdBooking, priceOf, quoteBooking, refuseTooLate, releaseBooking, voidInvoice, type Booking, type Listing, type Quote } from "./commerce";
+import { audienceView, bookingStart, cancelBooking, confirmBooking, detailsOf, holdBooking, priceOf, quoteBooking, readSeenPrice, refuseHigherPrice, refuseTooLate, releaseBooking, voidInvoice, type Booking, type Listing, type Quote } from "./commerce";
 
 /**
  * A brand sends an ad to the regulator in one step. ORKIVA checks it against
@@ -210,7 +210,9 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
   const oldMoment = fixing?.data.moment;
   if (moment && oldMoment && moment.action === oldMoment.action && JSON.stringify(moment.conditions) === JSON.stringify(oldMoment.conditions)) moment.description = oldMoment.description;
   // Price it and check every screen has room before anything is uploaded.
+  const seen = readSeenPrice(input);
   const quote: Quote = await quoteBooking(screens, validFrom, validTo, dailyHours, session.organizationId);
+  refuseHigherPrice(quote, seen);
   const printed = quote.lines.filter((line) => line.format === "printed");
   if (printed.length) {
     const names = printed.map((line) => line.screenName).join(", ");
@@ -305,7 +307,7 @@ export async function submitAd(session: SessionClaims, input: Record<string, unk
     },
   };
   // The early quote fails fast before the upload; the hold checks again under a lock.
-  const { booking, quote: held } = await holdBooking(session, record.id, creative.title, { screens, from: validFrom, to: validTo, dailyHours }, { inSignoff: waits });
+  const { booking, quote: held } = await holdBooking(session, record.id, creative.title, { screens, from: validFrom, to: validTo, dailyHours }, { inSignoff: waits, seen });
   record.data.bookingId = booking.id;
   record.data.price = { subtotalAed: held.subtotalAed, serviceFeeAed: held.serviceFeeAed, vatAed: held.vatAed, totalAed: held.totalAed, days: held.days, currency: held.currency, vatRate: held.vatRate };
   if (landingUrl) record.data.links = await createLinks(record.id, session.organizationId, screens, landingUrl);
@@ -403,7 +405,30 @@ function refuseBlocked(blocked: Array<{ name: string; reasons: string[] }>) {
   throw new GovernanceError(422, "OWNER_RULES", `${blocked.length === 1 ? "One screen doesn't" : `${blocked.length} screens don't`} accept this ad. ${lines}${more}. Remove ${blocked.length === 1 ? "it" : "them"} and send again.`);
 }
 
+/**
+ * A short mark of exactly what the reviewer looks at: the files, the words, the website, the moment, the screens and
+ * the dates. Two readings with the same mark show the same ad.
+ */
+export function versionOf(data: Submission): string {
+  return sha256Hex(canonicalJson([data.sha256, data.title, data.copy, data.landingUrl ?? null, data.liveLine ?? null, data.moment ?? null, data.adPermit ?? null,
+    (data.versions ?? []).map((version) => [version.sha256, version.screens]), data.screens, data.validFrom, data.validTo, data.dailyHours ?? null])).slice(0, 16);
+}
+
+/** The ad a reviewer decides on must be the one they were looking at. Sent as `version`, or as `seen: { sha256, updatedAt }`; neither means no check. */
+function refuseOtherVersion(found: StoredRecord<Submission>, input: Record<string, unknown>) {
+  const seen = (input.seen && typeof input.seen === "object" ? input.seen : {}) as Record<string, unknown>;
+  const differs = (value: unknown, now: string) => typeof value === "string" && value !== "" && value !== now;
+  if (differs(input.version, versionOf(found.data)) || differs(seen.sha256, found.data.sha256)
+    || (typeof seen.updatedAt === "string" && seen.updatedAt && Date.parse(seen.updatedAt) !== Date.parse(found.updatedAt)))
+    throw new GovernanceError(409, "VERSION_CHANGED", "This ad changed while you were looking at it. Check the new version, then decide.");
+}
+
+/** Newest first, each with its version mark (see versionOf). */
 export async function listSubmissions(session: SessionClaims, statuses?: SubmissionStatus[]) {
+  return (await submissionsFor(session, statuses)).map((row) => ({ ...row, version: versionOf(row.data as Submission) }));
+}
+
+async function submissionsFor(session: SessionClaims, statuses?: SubmissionStatus[]) {
   const space = spaceOf(session);
   if (space === "owners") throw new GovernanceError(403, "ROLE_FORBIDDEN", "Screen owners see approved ads on their screens, not the queue");
   const rows = await recordStore().list<Submission>("submission", {
@@ -480,6 +505,7 @@ export async function repeatAd(session: SessionClaims, id: string, input: Record
     qrOnScreen: found.data.qrOnScreen,
     adPermit: found.data.adPermit,
     targetAge: found.data.targetAge,
+    seenTotalAed: input.seenTotalAed, seenCurrency: input.seenCurrency,
     ...(versions.length ? { versions } : {}),
   }, { repeatOf: { id: found.id, title: found.data.title } });
   const names = new Map((await governanceStore().listScreens()).map((screen) => [screen.id, screen]));
@@ -587,6 +613,7 @@ async function decideSubmissionNow(session: SessionClaims, id: string, input: Re
     if (!offices.includes(countryOr(screen.country))) throw new GovernanceError(403, "COUNTRY_FORBIDDEN", `${screen.name} is registered in a country your office doesn't review`);
   }
   if (found.status !== "waiting") throw new GovernanceError(409, "ALREADY_DECIDED", found.status === "changes" ? "Changes were already asked for. The brand is fixing the ad." : `This ad was already ${found.status}`);
+  refuseOtherVersion(found, input);
   const at = new Date().toISOString();
   if (decision === "changes") return askForChanges(session, found, note, at);
   let tid: string | undefined;
@@ -747,7 +774,7 @@ async function sendChangesNow(session: SessionClaims, id: string, input: Record<
       }
     } else links = await createLinks(found.id, session.organizationId, old.screens, landingUrl);
   }
-  const { changesAsked: _asked, versions: _versions, ownerWaivers: _waived, liveLine: _live, landingUrl: _landing, qrOnScreen: _qr, adPermit: _permit, ...kept } = old;
+  const { changesAsked: _asked, versions: _versions, ownerWaivers: _waived, liveLine: _live, landingUrl: _landing, qrOnScreen: _qr, adPermit: _permit, signoff: _signed, ...kept } = old;
   const updated: StoredRecord<Submission> = {
     ...found, status: "waiting", updatedAt: at,
     data: {
@@ -765,11 +792,21 @@ async function sendChangesNow(session: SessionClaims, id: string, input: Record<
       },
       changeRounds: (old.changeRounds ?? []).map((round, index, all) => (index === all.length - 1 ? { ...round, sentAt: at } : round)),
       reviewFrom: at,
+      ...(old.signoff ? { signoff: old.signoff } : {}),
     },
   };
+  // What a manager or the ORKIVA team signed was the ad before these changes. New words or a new file are signed off
+  // again before the reviewer sees them, by someone other than whoever sends them now.
+  if (!sameFile || title !== old.title || copy !== old.copy || (liveLine?.template ?? "") !== (old.liveLine?.template ?? "") || (landingUrl ?? "") !== (old.landingUrl ?? "")) {
+    const draft: StoredRecord<Submission> = { ...updated, data: { ...updated.data, submittedBy: { id: session.sub, name: session.name, organization: session.organizationName } } };
+    await startSignoff(session, draft, lines);
+    updated.status = draft.status;
+    updated.data.signoff = draft.data.signoff;
+    if (draft.status === "signoff") await setBookingSignoff(old.bookingId, true);
+  }
   await records.put(updated);
-  await logAction(session, "submission.changes_sent", found.id, { changes: changes.map((c) => c.what), sameFile, round: (old.changeRounds ?? []).length });
-  await notifyAdWaiting(updated);
+  await logAction(session, "submission.changes_sent", found.id, { changes: changes.map((c) => c.what), sameFile, round: (old.changeRounds ?? []).length, signoff: updated.status === "signoff" });
+  if (updated.status === "waiting") await notifyAdWaiting(updated);
   return updated;
 }
 

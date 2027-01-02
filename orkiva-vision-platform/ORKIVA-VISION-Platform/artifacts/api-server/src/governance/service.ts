@@ -25,7 +25,8 @@ import { fileFor, playBlockedReason, sha256Hex, signApproval, slotClaim, validDa
  */
 
 export class GovernanceError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string) {
+  /** `details`: facts a page needs to go on, sent beside the message, like a new total. */
+  constructor(readonly status: number, readonly code: string, message: string, readonly details: Record<string, string | number> = {}) {
     super(message);
   }
 }

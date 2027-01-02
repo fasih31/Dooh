@@ -650,6 +650,21 @@ export async function quoteFor(session: SessionClaims, input: Record<string, unk
   return quoteBooking(screens, from, to, raw?.start && raw.end ? { start: clean(raw.start, 5), end: clean(raw.end, 5) } : undefined, session.organizationId);
 }
 
+/** The total on the brand's screen when they pressed send. */
+export type SeenPrice = { totalAed: number; currency: string | null } | null;
+export function readSeenPrice(input: Record<string, unknown>): SeenPrice {
+  if (input.seenTotalAed === undefined || input.seenTotalAed === null || input.seenTotalAed === "") return null;
+  const totalAed = Number(input.seenTotalAed);
+  if (!Number.isFinite(totalAed) || totalAed < 0) throw new GovernanceError(422, "SEEN_TOTAL_INVALID", "Check the price again, then send the ad");
+  return { totalAed, currency: clean(input.seenCurrency, 3).toUpperCase() || null };
+}
+
+/** Nobody is booked at more than they agreed to. A lower price goes through, and a request that doesn't say what was seen is taken as it is. */
+export function refuseHigherPrice(quote: Pick<Quote, "totalAed" | "currency">, seen: SeenPrice | undefined) {
+  if (!seen || (quote.totalAed <= seen.totalAed + 0.005 && (!seen.currency || seen.currency === quote.currency))) return;
+  throw new GovernanceError(409, "PRICE_CHANGED", `The price is now ${quote.currency} ${quote.totalAed.toFixed(2)}. Check it, then send the ad again.`, { totalAed: quote.totalAed, currency: quote.currency });
+}
+
 /**
  * How many screens one company may hold without having paid. A checked company can have one booking of the largest
  * size (500 screens) approved and unpaid, and can always pay or cancel it to go on. A company nobody has checked yet
@@ -678,10 +693,11 @@ async function refuseTooManyUnpaid(organizationId: string, wanted: number) {
 export async function holdBooking(
   session: SessionClaims, submissionId: string, title: string,
   request: { screens: string[]; from: Date; to: Date; dailyHours?: DailyHours },
-  options: { inSignoff?: boolean } = {},
+  options: { inSignoff?: boolean; seen?: SeenPrice } = {},
 ): Promise<{ booking: StoredRecord<Booking>; quote: Quote }> {
   return withLock("bookings", async () => {
     const quote = await quoteBooking(request.screens, request.from, request.to, request.dailyHours, session.organizationId);
+    refuseHigherPrice(quote, options.seen);
     await refuseTooManyUnpaid(session.organizationId, quote.lines.length);
     const booking = await holdBookingNow(session, submissionId, title, quote, options.inSignoff === true);
     return { booking, quote };
@@ -853,7 +869,8 @@ export const priceOf = (invoice: Invoice, days: number) => ({
 async function replaceOutdatedBill(session: SessionClaims, first: StoredRecord<Invoice>): Promise<void> {
   const team = spaceOf(session) === "team";
   const told = (bill: StoredRecord<Invoice>) => new GovernanceError(409, "BILL_UPDATED",
-    `Part of this ad can't run any more, so its bill was replaced. The new bill is ${bill.data.einvoice?.number ?? bill.id}: ${bill.data.currency ?? "AED"} ${bill.data.totalAed.toFixed(2)}. ${team ? "Record the payment there, and send back anything paid above it." : "Check it, then pay it."}`);
+    `Part of this ad can't run any more, so its bill was replaced. The new bill is ${bill.data.einvoice?.number ?? bill.id}: ${bill.data.currency ?? "AED"} ${bill.data.totalAed.toFixed(2)}. ${team ? "Record the payment there, and send back anything paid above it." : "Check it, then pay it."}`,
+    { invoiceId: bill.id, totalAed: bill.data.totalAed, currency: bill.data.currency ?? "AED" });
   const replace = () => withLock(`invoice:${first.id}`, async () => {
     const records = recordStore();
     const old = await records.get<Invoice>("invoice", first.id);

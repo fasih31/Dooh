@@ -50,7 +50,7 @@ router.use("/market", refuseDisabledReviewer);
 
 function fail(res: Response, error: unknown) {
   // A change that needs confirming (switching a country off, changing its VAT) says what it reaches.
-  if (error instanceof GovernanceError) return res.status(error.status).json({ error: error.message, code: error.code, ...("impact" in error ? { impact: (error as { impact: unknown }).impact } : {}) });
+  if (error instanceof GovernanceError) return res.status(error.status).json({ ...error.details, error: error.message, code: error.code, ...("impact" in error ? { impact: (error as { impact: unknown }).impact } : {}) });
   logger.error({ event: "market.error", err: error, requestId: res.req?.id }, "Marketplace request failed");
   return res.status(500).json({ error: "The request could not be completed", code: "INTERNAL_ERROR" });
 }
