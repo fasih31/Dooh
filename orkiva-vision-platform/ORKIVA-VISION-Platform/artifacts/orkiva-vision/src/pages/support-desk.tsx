@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'wouter';
-import { BookOpen, Inbox, Loader2, Mail, Search } from 'lucide-react';
+import { Loader2, Mail, Search } from 'lucide-react';
 import {
   aiLabel, askSupport, contactRequestToTicket, helpArticles, listContactRequests, listTickets, openTicket, replyTicket, supportAgents, updateContactRequest, updateTicket, when,
   type ContactRequest, type HelpArticle, type Stored, type SupportAnswer, type Ticket, type TicketCategory, type TicketContext, type TicketPriority, type TicketStatus,
 } from '@/lib/market-client';
-import { Loading, Page, Problem, card, field, label, primary, quiet, useLoad } from '@/components/app-ui';
+import { card, field, h2Class, label, Loading, Page, primary, Problem, quiet, Section, Segmented, useLoad } from '@/components/app-ui';
+import { Fold } from '@/components/fold';
 import { siteLang, t, tf } from '@/lib/site-lang';
 import { sharedNavigation, spaceNavigation } from '@/components/space-nav';
 
@@ -58,7 +59,7 @@ const errorText = (problem: unknown, fallback: string) => t(problem instanceof E
 const ownPage = (page?: string) => (page && /^\/(?!\/)[\w\-/]*$/.test(page) ? page : null);
 
 function StatusBadge({ status, customer }: { status: TicketStatus; customer?: boolean }) {
-  return <span className={`rounded-full px-2 py-0.5 text-[12px] font-semibold ${STATUS_TONE[status]}`} data-testid="ticket-status">{t((customer ? STATUS_NAMES_CUSTOMER : STATUS_NAMES)[status])}</span>;
+  return <span className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${STATUS_TONE[status]}`} data-testid="ticket-status">{t((customer ? STATUS_NAMES_CUSTOMER : STATUS_NAMES)[status])}</span>;
 }
 
 /** The menu name of a page in the app ("Book screens"), or its address when it has none. */
@@ -74,7 +75,7 @@ function pageName(path: string) {
 function ContextLine({ context }: { context?: TicketContext }) {
   if (!context?.page && !context?.ref) return null;
   const page = ownPage(context.page);
-  return <div className="text-[12px] text-muted-foreground">
+  return <div className="text-[13px] text-muted-foreground">
     {page && <>{t('Asked from')} <Link href={page} className="-my-[14px] inline-block py-[14px] font-medium text-primary">{pageName(page)}</Link></>}
     {page && context.ref && ' · '}
     {context.ref && <>{t('About')} <span className="font-mono">{context.ref}</span></>}
@@ -85,16 +86,15 @@ function ContextLine({ context }: { context?: TicketContext }) {
 function ChatBefore({ ticket }: { ticket: Stored<Ticket> }) {
   const chat = ticket.data.chat ?? [];
   if (!chat.length) return null;
-  return <details className="mt-2 rounded-lg border border-border px-3 py-2 text-[13px]" data-testid="ticket-chat">
-    <summary className="cursor-pointer py-3 font-semibold text-muted-foreground sm:py-0">{tf('Chat before this ticket ({n})', { n: chat.length })}</summary>
-    <ul className="mt-2 space-y-1.5">{chat.map((line, index) => <li key={index} className="whitespace-pre-wrap"><span className="font-semibold">{line.from === 'person' ? ticket.data.createdBy.name : t('Help assistant')}:</span> {line.text}</li>)}</ul>
-  </details>;
+  return <Fold testId="ticket-chat" title={tf('Chat before this ticket ({n})', { n: chat.length })}>
+    <ul className="space-y-1.5 text-[14px]">{chat.map((line, index) => <li key={index} className="whitespace-pre-wrap"><span className="font-semibold">{line.from === 'person' ? ticket.data.createdBy.name : t('Help assistant')}:</span> {line.text}</li>)}</ul>
+  </Fold>;
 }
 
 function Messages({ ticket }: { ticket: Stored<Ticket> }) {
   return <div className="mt-3 space-y-2">{ticket.data.messages.map((m, index) => (
     <div key={index} className={`rounded-lg p-2.5 ${m.from === 'team' ? 'bg-primary/8' : 'bg-muted'}`}>
-      <div className="text-[12px] font-semibold text-muted-foreground">{m.from === 'team' ? `ORKIVA · ${m.name}` : m.name} · {when(m.at)}</div>
+      <div className="text-[13px] font-semibold text-muted-foreground">{m.from === 'team' ? `ORKIVA · ${m.name}` : m.name} · {when(m.at)}</div>
       <div className="mt-1 whitespace-pre-wrap">{m.text}</div>
     </div>
   ))}</div>;
@@ -126,12 +126,12 @@ function CustomerTicket({ ticket, onChange }: { ticket: Stored<Ticket>; onChange
     setBusy(true); setError('');
     try { await work(); setText(''); await onChange(); } catch (problem) { setError(errorText(problem, 'That did not work. Try again.')); } finally { setBusy(false); }
   };
-  return <div className="rounded-lg border border-border p-3 text-[14px]" data-testid={`ticket-${ticket.id}`}>
+  return <li className="py-4 text-[14px]" data-testid={`ticket-${ticket.id}`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <b>{ticket.data.subject}</b>
-      <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground"><StatusBadge status={status} customer /> {when(ticket.updatedAt)}</span>
+      <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground"><StatusBadge status={status} customer /> {when(ticket.updatedAt)}</span>
     </div>
-    <div className="mt-1 text-[12px] text-muted-foreground">{t('Ticket')} <span className="font-mono">{ticket.id}</span>{ticket.data.category ? ` · ${t(CATEGORY_NAMES[ticket.data.category])}` : ''}</div>
+    <div className="mt-1 text-[13px] text-muted-foreground">{t('Ticket')} <span className="font-mono">{ticket.id}</span>{ticket.data.category ? ` · ${t(CATEGORY_NAMES[ticket.data.category])}` : ''}</div>
     <ContextLine context={ticket.data.context} />
     <ChatBefore ticket={ticket} />
     <Messages ticket={ticket} />
@@ -144,7 +144,7 @@ function CustomerTicket({ ticket, onChange }: { ticket: Stored<Ticket>; onChange
         {status === 'resolved' && <button className={quiet} disabled={busy} onClick={() => void run(() => updateTicket(ticket.id, { status: 'open' }))}>{t('Reopen')}</button>}
         <button className={quiet} disabled={busy} onClick={() => void run(() => updateTicket(ticket.id, { status: 'closed' }))}>{t(finished ? 'Close' : 'Close, I have what I need')}</button>
       </div>}
-  </div>;
+  </li>;
 }
 
 export function HelpPage() {
@@ -155,6 +155,8 @@ export function HelpPage() {
   const [answer, setAnswer] = useState<SupportAnswer | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [askError, setAskError] = useState('');
+  const [allQuestions, setAllQuestions] = useState(false);
   const [sent, setSent] = useState('');
   const [sending, setSending] = useState(false);
   const sendingNow = useRef(false);
@@ -166,12 +168,12 @@ export function HelpPage() {
     if (prefill.category || prefill.context) ticketBox.current?.scrollIntoView({ block: 'start' });
   }, [prefill]);
   const ask = async () => {
-    setBusy(true); setError('');
+    setBusy(true); setAskError('');
     try {
       const next = await askSupport(question);
       setAnswer(next);
       if (!next.answered) setTicket((current) => ({ ...current, subject: current.subject || question.slice(0, 120), message: current.message || question }));
-    } catch (problem) { setError(errorText(problem, 'Support could not answer')); } finally { setBusy(false); }
+    } catch (problem) { setAskError(errorText(problem, 'Support could not answer')); } finally { setBusy(false); }
   };
   const open = async (event: FormEvent) => {
     event.preventDefault();
@@ -191,33 +193,38 @@ export function HelpPage() {
   const mine = tickets.data ?? [];
   const active = mine.filter((row) => statusOf(row) !== 'closed');
   const closed = mine.filter((row) => statusOf(row) === 'closed');
-  // Open requests come first, above the questions, so a reply is the first thing seen; with none, the empty note sits at the end.
-  const requests = (
-    <section className={`${card} space-y-3`} data-testid="my-tickets">
-        <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Your support requests')}</div>
-        <Problem text={tickets.error} onRetry={tickets.refresh} />
-        {!tickets.data ? (tickets.error ? null : <Loading />) : mine.length === 0 ? <p className="text-[13px] text-muted-foreground">{t('No requests yet.')}</p> : <>
-          <p className="text-[13px] text-muted-foreground">{t('Everyone in your company can see and answer these.')}</p>
-          <div className="space-y-2">{active.map((row) => <CustomerTicket key={row.id} ticket={row} onChange={tickets.refresh} />)}</div>
-          {closed.length > 0 && <details><summary className="cursor-pointer py-3 text-[14px] font-semibold text-muted-foreground sm:py-0 sm:text-[13px]">{tf('Closed ({count})', { count: closed.length })}</summary><div className="mt-2 space-y-2">{closed.map((row) => <CustomerTicket key={row.id} ticket={row} onChange={tickets.refresh} />)}</div></details>}
-        </>}
-      </section>
-  );
-  return <Page testId="help" title={t('Help')} intro={t("Ask in English or Arabic. A person replies if the answer isn't here.")}>
+  const questions = articles.data ?? [];
+  return <Page testId="help" title={t('Help')} actions={<Link href="/guides" className="inline-flex min-h-[44px] items-center text-[14px] text-muted-foreground hover:text-foreground">{t('Step-by-step guides')}</Link>}>
     <section className={`${card} space-y-3`}>
-      <form className="flex flex-col gap-2 min-[480px]:flex-row" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
-        <input aria-label={t('e.g. How long does approval take?')} className={field} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t('e.g. How long does approval take?')} maxLength={600} data-testid="input-support-question" />
-        <button className={primary} disabled={busy || question.trim().length < 2}>{busy ? <Loader2 size={14} className="animate-spin" /> : t('Ask')}</button>
+      <form onSubmit={(e) => { e.preventDefault(); void ask(); }}>
+        <label className={label} htmlFor="help-question">{t('Ask in English or Arabic')}</label>
+        <div className="flex flex-col gap-2 min-[480px]:flex-row">
+          <input id="help-question" className={field} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t('e.g. How long does approval take?')} maxLength={600} data-testid="input-support-question" />
+          <button className={primary} disabled={busy || question.trim().length < 2}>{busy ? <Loader2 size={14} className="animate-spin" aria-label={t('One moment…')} /> : t('Ask')}</button>
+        </div>
       </form>
-      {answer && <div className="rounded-lg bg-muted p-3 text-[14px] leading-6">{t(answer.answer)}<div className="mt-2 text-[12px] text-muted-foreground">{t(aiLabel(answer.ai))}</div></div>}
-      <p className="text-[14px] leading-6 text-muted-foreground"><BookOpen size={14} aria-hidden className="me-1.5 inline-block align-[-2px]" />{t('Step-by-step guides for every role are in')} <Link href="/guides" className="font-semibold text-primary underline-offset-2 hover:underline">{t('Guides')}</Link>.</p>
+      {answer && <div role="status" className="rounded-lg bg-muted/50 p-3 text-[14px] leading-6">{t(answer.answer)}<div className="mt-1 text-[13px] text-muted-foreground">{t(aiLabel(answer.ai))}</div></div>}
+      <Problem text={askError} />
     </section>
-    {mine.length > 0 && requests}
-    <div className="grid gap-5 lg:grid-cols-2">
-      <section ref={ticketBox} id="send-ticket" className={`${card} space-y-3`}>
-        <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Send a ticket to the team')}</div>
-        <p className="text-[13px] text-muted-foreground">{t('A person from the ORKIVA team replies here, and you get an email when they do.')}</p>
-        <form className="space-y-3" onSubmit={(e) => void open(e)}>
+    {/* Open requests come before the questions, so a reply is seen first. With none, nothing stands here. */}
+    <Problem text={tickets.error} onRetry={tickets.refresh} />
+    {mine.length > 0 && <Section title={t('Your support requests')} hint={t('Everyone in your company can see and answer these.')} testId="my-tickets">
+      <div className={`${card} divide-y divide-border !py-0`}>
+        {active.length > 0 && <ul className="divide-y divide-border">{active.map((row) => <CustomerTicket key={row.id} ticket={row} onChange={tickets.refresh} />)}</ul>}
+        {closed.length > 0 && <Fold className="py-1" title={tf('Closed ({count})', { count: closed.length })}><ul className="divide-y divide-border">{closed.map((row) => <CustomerTicket key={row.id} ticket={row} onChange={tickets.refresh} />)}</ul></Fold>}
+      </div>
+    </Section>}
+    <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+      <Section title={t('Common questions')} testId="help-questions">
+        <Problem text={articles.error} onRetry={articles.refresh} />
+        {!articles.data ? (articles.error ? null : <Loading />) : <div className={`${card} divide-y divide-border !py-1`}>
+          {(allQuestions ? questions : questions.slice(0, 6)).map((a) => <Fold key={a.id} title={t(a.question)}><p className="text-[14px] leading-6 text-muted-foreground">{t(a.answer)}</p></Fold>)}
+          {questions.length > 6 && !allQuestions && <button type="button" className="flex min-h-[44px] w-full items-center text-[14px] font-medium text-primary hover:underline" onClick={() => setAllQuestions(true)} data-testid="button-all-questions">{t('Show all')}</button>}
+        </div>}
+      </Section>
+      <section ref={ticketBox} id="send-ticket" className="scroll-mt-20 space-y-3">
+        <div><h2 className={h2Class}>{t('Write to us')}</h2><p className="mt-0.5 text-[14px] text-muted-foreground">{t('A person replies here and by email.')}</p></div>
+        <form className={`${card} space-y-3`} onSubmit={(e) => void open(e)}>
           <div>
             <label className={label} htmlFor="ticket-category">{t('What is it about?')}</label>
             <select id="ticket-category" className={field} value={ticket.category} onChange={(e) => setTicket({ ...ticket, category: e.target.value as TicketCategory | '' })} data-testid="select-ticket-category">
@@ -225,20 +232,17 @@ export function HelpPage() {
               {CATEGORIES.map((value) => <option key={value} value={value}>{t(CATEGORY_NAMES[value])}</option>)}
             </select>
           </div>
-          {context && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2"><ContextLine context={context} /><button type="button" className="text-[12px] font-semibold text-primary" onClick={() => setContext(undefined)}>{t('Remove')}</button></div>}
-          <input aria-label={t('Subject')} className={field} value={ticket.subject} onChange={(e) => setTicket({ ...ticket, subject: e.target.value })} placeholder={t('Subject')} maxLength={120} data-testid="input-ticket-subject" />
-          <textarea aria-label={t('What do you need?')} className={field} rows={4} value={ticket.message} onChange={(e) => setTicket({ ...ticket, message: e.target.value })} placeholder={t('What do you need?')} maxLength={2000} data-testid="input-ticket-message" />
-          <button className={primary} disabled={sending || !ticket.subject.trim() || ticket.message.trim().length < 5} data-testid="button-send-ticket">{sending ? t('Sending…') : t('Send ticket')}</button>
+          {context && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3"><ContextLine context={context} /><button type="button" className="min-h-[44px] text-[13px] font-medium text-primary" onClick={() => setContext(undefined)}>{t('Remove')}</button></div>}
+          <div><label className={label} htmlFor="ticket-subject">{t('Subject')}</label>
+            <input id="ticket-subject" className={field} value={ticket.subject} onChange={(e) => setTicket({ ...ticket, subject: e.target.value })} maxLength={120} data-testid="input-ticket-subject" /></div>
+          <div><label className={label} htmlFor="ticket-message">{t('What do you need?')}</label>
+            <textarea id="ticket-message" className={field} rows={4} value={ticket.message} onChange={(e) => setTicket({ ...ticket, message: e.target.value })} maxLength={2000} data-testid="input-ticket-message" /></div>
+          <Problem text={error} />
+          {sent && <p role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2 text-[14px]">{tf('Sent. Your ticket number is {id}.', { id: sent })}</p>}
+          <button className={quiet} disabled={sending || !ticket.subject.trim() || ticket.message.trim().length < 5} data-testid="button-send-ticket">{sending ? t('Sending…') : t('Send')}</button>
         </form>
-        <Problem text={error} />
-        {sent && <p role="status" className="rounded-lg bg-emerald-500/10 px-3 py-2 text-[13px]">{tf('Sent. Your ticket number is {id}.', { id: sent })}</p>}
-      </section>
-      <section className={card}>
-        <div className="text-[17px] font-semibold tracking-[-.02em]">{t('Common questions')}</div>
-        <div className="mt-2 divide-y divide-border">{(articles.data ?? []).map((a) => <details key={a.id} className="py-1 text-[14px]"><summary className="cursor-pointer py-3 font-semibold">{t(a.question)}</summary><p className="mt-1.5 leading-5 text-muted-foreground">{t(a.answer)}</p></details>)}</div>
       </section>
     </div>
-    {mine.length === 0 && requests}
   </Page>;
 }
 
@@ -263,32 +267,32 @@ function TeamTicket({ ticket, agents, onChange }: { ticket: Stored<Ticket>; agen
     try { await work(); if (clear) setText(''); await onChange(); } catch (problem) { setError(errorText(problem, 'That did not work. Try again.')); } finally { setBusy(false); }
   };
   const people = ticket.data.assignee && !agents.some((agent) => agent.id === ticket.data.assignee!.id) ? [...agents, ticket.data.assignee] : agents;
-  return <div className="rounded-lg border border-border p-3 text-[14px]" data-testid={`inbox-ticket-${ticket.id}`}>
+  return <li className="py-4 text-[14px]" data-testid={`inbox-ticket-${ticket.id}`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <b>{ticket.data.subject}</b>
-      <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+      <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
         {ticket.data.priority && ticket.data.priority !== 'normal' && <span className={`rounded-full px-2 py-0.5 font-semibold ${ticket.data.priority === 'urgent' || ticket.data.priority === 'high' ? 'bg-destructive/10 text-destructive' : 'bg-muted'}`}>{t(PRIORITY_NAMES[ticket.data.priority])}</span>}
         <StatusBadge status={status} /> {when(ticket.updatedAt)}
       </span>
     </div>
-    <div className="mt-1 text-[12px] text-muted-foreground">
+    <div className="mt-1 text-[13px] text-muted-foreground">
       <span className="font-mono">{ticket.id}</span> · {ticket.data.organizationName || t('No company given')} · {ticket.data.createdBy.name}
       {ticket.data.category ? ` · ${t(CATEGORY_NAMES[ticket.data.category])}` : ''} · {tf('Opened {date}', { date: when(ticket.createdAt) })}
     </div>
     <ContextLine context={ticket.data.context} />
     {guest && <p className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg bg-amber-500/10 px-3 py-2 text-[13px]"><Mail size={14} aria-hidden /> {t('From the website contact form. This person has no account and sees nothing here: reply to them by email from your own mailbox.')} <a className="font-semibold text-primary" href={`mailto:${guest.email}`}>{guest.email}</a></p>}
     <div className="mt-3 grid gap-2 sm:grid-cols-3">
-      <label className="text-[12px] font-medium text-muted-foreground">{t('Status')}
+      <label className="text-[13px] font-medium text-muted-foreground">{t('Status')}
         <select className={field} value={status} disabled={busy} onChange={(e) => void run(() => updateTicket(ticket.id, { status: e.target.value as TicketStatus }))} data-testid="select-ticket-status">
           {STATUSES.map((value) => <option key={value} value={value}>{t(STATUS_NAMES[value])}</option>)}
         </select>
       </label>
-      <label className="text-[12px] font-medium text-muted-foreground">{t('Priority')}
+      <label className="text-[13px] font-medium text-muted-foreground">{t('Priority')}
         <select className={field} value={ticket.data.priority ?? 'normal'} disabled={busy} onChange={(e) => void run(() => updateTicket(ticket.id, { priority: e.target.value as TicketPriority }))} data-testid="select-ticket-priority">
           {PRIORITIES.map((value) => <option key={value} value={value}>{t(PRIORITY_NAMES[value])}</option>)}
         </select>
       </label>
-      <label className="text-[12px] font-medium text-muted-foreground">{t('Who has it')}
+      <label className="text-[13px] font-medium text-muted-foreground">{t('Who has it')}
         <select className={field} value={ticket.data.assignee?.id ?? 'none'} disabled={busy} onChange={(e) => void run(() => updateTicket(ticket.id, { assignee: e.target.value }))} data-testid="select-ticket-assignee">
           <option value="none">{t('Nobody yet')}</option>
           {people.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
@@ -297,18 +301,17 @@ function TeamTicket({ ticket, agents, onChange }: { ticket: Stored<Ticket>; agen
     </div>
     <ChatBefore ticket={ticket} />
     <Messages ticket={ticket} />
-    {(ticket.data.history?.length ?? 0) > 0 && <details className="mt-2 text-[12px] text-muted-foreground">
-      <summary className="cursor-pointer">{t('Changes')}</summary>
-      <ul className="mt-1 space-y-0.5">{ticket.data.history!.map((change, index) => <li key={index}>{when(change.at)} · {change.by}: {t(change.field === 'status' ? 'Status' : change.field === 'priority' ? 'Priority' : 'Who has it')} → {change.field === 'status' ? t(STATUS_NAMES[change.to as TicketStatus] ?? change.to) : change.field === 'priority' ? t(PRIORITY_NAMES[change.to as TicketPriority] ?? change.to) : change.to === 'nobody' ? t('Nobody yet') : change.to}</li>)}</ul>
-    </details>}
+    {(ticket.data.history?.length ?? 0) > 0 && <Fold title={t('Changes')}>
+      <ul className="space-y-0.5 text-[13px] text-muted-foreground">{ticket.data.history!.map((change, index) => <li key={index}>{when(change.at)} · {change.by}: {t(change.field === 'status' ? 'Status' : change.field === 'priority' ? 'Priority' : 'Who has it')} → {change.field === 'status' ? t(STATUS_NAMES[change.to as TicketStatus] ?? change.to) : change.field === 'priority' ? t(PRIORITY_NAMES[change.to as TicketPriority] ?? change.to) : change.to === 'nobody' ? t('Nobody yet') : change.to}</li>)}</ul>
+    </Fold>}
     <Problem text={error} />
     <div className="mt-2 flex flex-wrap gap-2">
       <input aria-label={guest ? t('Write a note for the team') : t('Write a reply')} className={`${field} basis-full sm:flex-1 sm:basis-0`} value={text} onChange={(e) => setText(e.target.value)} placeholder={guest ? t('Write a note for the team') : t('Write a reply')} maxLength={2000} />
       <button className={primary} disabled={busy || !text.trim()} onClick={() => void run(() => replyTicket(ticket.id, text), true)}>{guest ? t('Add note') : t('Reply')}</button>
       {status !== 'resolved' && status !== 'closed' && <button className={quiet} disabled={busy} onClick={() => void run(() => updateTicket(ticket.id, { status: 'resolved' }))}>{t('Mark resolved')}</button>}
     </div>
-    {!guest && <p className="mt-1.5 text-[12px] text-muted-foreground">{t('A reply is emailed to the person who asked, and the ticket then waits on them.')}</p>}
-  </div>;
+    {!guest && <p className="mt-1.5 text-[13px] text-muted-foreground">{t('A reply is emailed to the person who asked, and the ticket then waits on them.')}</p>}
+  </li>;
 }
 
 function TicketsTab() {
@@ -321,7 +324,7 @@ function TicketsTab() {
   const tickets = useLoad(() => listTickets(status, { q, priority, assignee, category }).then((r) => r.tickets), [status, q, priority, assignee, category]);
   const agents = useLoad(() => supportAgents().then((r) => r.agents).catch(() => []));
   return <div className="space-y-4">
-    <div className="flex flex-wrap gap-2">{STATUS_FILTERS.map(([value, name]) => <button key={value || 'all'} className={status === value ? primary : quiet} onClick={() => setStatus(value)}>{t(name)}</button>)}</div>
+    <Segmented<string> name={t('Status')} value={status} options={STATUS_FILTERS.map(([value, name]) => [value, t(name)] as const)} onChange={setStatus} />
     <div className="grid gap-2 md:grid-cols-[1fr_auto_auto_auto]">
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setQ(typed.trim()); }} role="search">
         <input aria-label={t('Search tickets')} className={field} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('Search by words, company, person or ticket number')} maxLength={100} data-testid="input-ticket-search" />
@@ -343,7 +346,7 @@ function TicketsTab() {
     </div>
     <Problem text={tickets.error} onRetry={tickets.refresh} />
     {!tickets.data ? (tickets.error ? null : <Loading />) : tickets.data.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{t('Nothing here.')}</p></div>
-      : <div className="space-y-3">{tickets.data.map((row) => <TeamTicket key={row.id} ticket={row} agents={agents.data ?? []} onChange={tickets.refresh} />)}</div>}
+      : <ul className={`${card} divide-y divide-border !py-0`}>{tickets.data.map((row) => <TeamTicket key={row.id} ticket={row} agents={agents.data ?? []} onChange={tickets.refresh} />)}</ul>}
   </div>;
 }
 
@@ -356,10 +359,10 @@ function ContactCard({ request, onChange, onTicket }: { request: ContactRequest;
     try { await work(); await onChange(); } catch (problem) { setError(errorText(problem, 'That did not work. Try again.')); } finally { setBusy(false); }
   };
   const handled = request.status === 'handled';
-  return <div className="rounded-lg border border-border p-3 text-[14px]" data-testid={`contact-request-${request.id}`}>
+  return <li className="py-4 text-[14px]" data-testid={`contact-request-${request.id}`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <b>{request.organization || request.name}</b>
-      <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+      <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
         <span className={`rounded-full px-2 py-0.5 font-semibold ${handled ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'}`}>{t(handled ? 'Handled' : 'New')}</span>
         {request.source === 'government-briefing' ? t('Government briefing request') : request.source === 'book-demo' ? t('Demo request') : t('Contact form')} · {when(request.createdAt)}
       </span>
@@ -369,7 +372,7 @@ function ContactCard({ request, onChange, onTicket }: { request: ContactRequest;
       {request.role ? ` · ${request.role}` : ''}{request.market ? ` · ${request.market}` : ''}
     </div>
     <p className="mt-2 whitespace-pre-wrap rounded-lg bg-muted p-2.5">{request.message}</p>
-    {handled && request.handledBy && <p className="mt-1 text-[12px] text-muted-foreground">{tf('Handled by {name}, {date}', { name: request.handledBy, date: when(request.handledAt) })}</p>}
+    {handled && request.handledBy && <p className="mt-1 text-[13px] text-muted-foreground">{tf('Handled by {name}, {date}', { name: request.handledBy, date: when(request.handledAt) })}</p>}
     <div className="mt-2 flex flex-wrap gap-2">
       <input aria-label={t('Note for the team')} className={`${field} basis-full sm:flex-1 sm:basis-0`} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Note for the team, e.g. Replied by email on Monday')} maxLength={1000} />
       <button className={quiet} disabled={busy || note === (request.note ?? '')} onClick={() => void run(() => updateContactRequest(request.id, { note }))}>{t('Save note')}</button>
@@ -381,7 +384,7 @@ function ContactCard({ request, onChange, onTicket }: { request: ContactRequest;
         ? <button className={quiet} onClick={onTicket}>{tf('In the inbox as {id}', { id: request.ticketId })}</button>
         : <button className={quiet} disabled={busy} onClick={() => void run(async () => { await contactRequestToTicket(request.id); onTicket(); })}>{t('Track it in the support inbox')}</button>}
     </div>
-  </div>;
+  </li>;
 }
 
 function ContactTab({ onTicket }: { onTicket: () => void }) {
@@ -390,9 +393,9 @@ function ContactTab({ onTicket }: { onTicket: () => void }) {
   const [q, setQ] = useState('');
   const requests = useLoad(() => listContactRequests(status, q), [status, q]);
   return <div className="space-y-4">
-    <p className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2.5 text-[14px]"><Mail size={16} className="mt-0.5 shrink-0" aria-hidden /> {t("Messages sent from the website's Contact and Book a demo forms. These people don't have an account, so nothing you do here reaches them: reply by email from your own mailbox, then mark the message handled.")}</p>
+    <p className="text-[14px] text-muted-foreground">{t("These people have no account. Reply from your own mailbox, then mark the message handled.")}</p>
     <div className="flex flex-wrap items-center gap-2">
-      {[['new', 'New'], ['handled', 'Handled'], ['', 'All']].map(([value, name]) => <button key={value || 'all'} className={status === value ? primary : quiet} onClick={() => setStatus(value!)}>{t(name!)}</button>)}
+      <Segmented<string> name={t('Status')} value={status} options={[['new', t('New')], ['handled', t('Handled')], ['', t('All')]] as const} onChange={setStatus} />
       <form className="flex min-w-[240px] flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); setQ(typed.trim()); }} role="search">
         <input aria-label={t('Search messages')} className={field} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('Search by name, email, company or words')} maxLength={100} />
         <button className={quiet} aria-label={t('Search')}><Search size={15} /></button>
@@ -402,17 +405,13 @@ function ContactTab({ onTicket }: { onTicket: () => void }) {
     {!requests.data ? (requests.error ? null : <Loading />)
       : !requests.data.available ? <div className={card}><p className="text-[13px] text-muted-foreground">{t("Website messages are kept only when the site has a database. On this one they're emailed to the ORKIVA address instead.")}</p></div>
       : requests.data.requests.length === 0 ? <div className={card}><p className="text-[13px] text-muted-foreground">{t('Nothing here.')}</p></div>
-      : <div className="space-y-3">{requests.data.requests.map((row) => <ContactCard key={row.id} request={row} onChange={requests.refresh} onTicket={onTicket} />)}</div>}
+      : <ul className={`${card} divide-y divide-border !py-0`}>{requests.data.requests.map((row) => <ContactCard key={row.id} request={row} onChange={requests.refresh} onTicket={onTicket} />)}</ul>}
   </div>;
 }
 
 export function SupportInboxPage() {
   const [tab, setTab] = useState<'tickets' | 'website'>('tickets');
-  return <Page testId="support-inbox" title={t('Support inbox')} intro={t('Tickets from people using ORKIVA, and messages sent from the website.')}>
-    <div className="flex flex-wrap gap-2 border-b border-border pb-3" role="tablist">
-      <button role="tab" aria-selected={tab === 'tickets'} className={tab === 'tickets' ? primary : quiet} onClick={() => setTab('tickets')}><Inbox size={15} aria-hidden /> {t('Tickets')}</button>
-      <button role="tab" aria-selected={tab === 'website'} className={tab === 'website' ? primary : quiet} onClick={() => setTab('website')} data-testid="tab-website-messages"><Mail size={15} aria-hidden /> {t('Website messages')}</button>
-    </div>
+  return <Page testId="support-inbox" title={t('Support inbox')} actions={<Segmented<'tickets' | 'website'> name={t('Show')} value={tab} options={[['tickets', t('Tickets')], ['website', t('Website messages')]] as const} onChange={setTab} testId="inbox-tab" />}>
     {tab === 'tickets' ? <TicketsTab /> : <ContactTab onTicket={() => setTab('tickets')} />}
   </Page>;
 }

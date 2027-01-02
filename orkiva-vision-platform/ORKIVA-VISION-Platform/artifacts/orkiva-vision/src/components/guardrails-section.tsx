@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Loader2, Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Loader2, Lock } from 'lucide-react';
+import { card, field as baseField, h2Class, Loading, primary, Problem, quiet } from '@/components/app-ui';
+import { Fold } from '@/components/fold';
 import { siteLang, t, tf } from '@/lib/site-lang';
 import { formatDateTime } from '@/lib/date-text';
 import {
@@ -20,22 +22,18 @@ import {
  * The server checks every save again and refuses anything looser than the layers above.
  */
 
-const card = 'rounded-xl border border-card-border bg-card p-5 sm:p-6';
-const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-[14px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50';
-const field = 'w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-[14px] outline-none focus:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
+const field = `${baseField} disabled:opacity-60`;
 
 const RANK: Record<Level, number> = { off: 0, warn: 1, block: 2 };
 
 const WHO: Record<LayerName, string> = {
-  orkiva: "Set by ORKIVA, can't be switched off",
+  orkiva: 'Set by ORKIVA',
   product: 'Set by the ORKIVA Vision team',
   company: "Set by your organisation's admin",
   user: 'Set by you',
 };
 
 const LEVEL_LABEL: Record<Level, string> = { off: 'Allow', warn: 'Allow and record', block: 'Block' };
-/** The same, read as a state where the setting is fixed above. */
-const LEVEL_STATE: Record<Level, string> = { off: 'Allowed', warn: 'Allowed and recorded', block: 'Blocked' };
 
 type FieldDef = { path: string; label: string; help?: string };
 
@@ -159,7 +157,7 @@ function lockedAbove(view: LayerView, path: string): boolean {
 const whoSet = (view: LayerView, path: string) => t(WHO[view.parentSources[path] ?? 'orkiva']);
 
 function LockNote({ view, path }: { view: LayerView; path: string }) {
-  return <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground" data-testid={`guardrail-locked-${path}`}>
+  return <span className="inline-flex items-center gap-1 text-[13px] text-muted-foreground" data-testid={`guardrail-locked-${path}`}>
     <Lock size={12} aria-hidden="true" /> {whoSet(view, path)}
   </span>;
 }
@@ -174,7 +172,6 @@ function Toggle({ on, disabled, label, onChange, testId }: { on: boolean; disabl
 function BooleanRow({ view, draft, def, onChange }: { view: LayerView; draft: LayerValues; def: FieldDef; onChange: (values: LayerValues) => void }) {
   const kind = kindOf(view, def.path);
   const value = Boolean(shown(view, draft, def.path));
-  const locked = lockedAbove(view, def.path);
   const set = (next: boolean) => {
     // Only a stricter value is kept on this layer; going back to the parent's value removes it.
     const stricter = kind === 'protect' ? next : !next;
@@ -184,27 +181,23 @@ function BooleanRow({ view, draft, def, onChange }: { view: LayerView; draft: La
     <div className="min-w-0">
       <div className="text-[14px] font-medium">{t(def.label)}</div>
       {def.help && <div className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{t(def.help)}</div>}
-      {locked && <LockNote view={view} path={def.path} />}
     </div>
-    <Toggle on={value} disabled={locked} label={t(def.label)} onChange={set} testId={`guardrail-toggle-${def.path}`} />
+    <Toggle on={value} label={t(def.label)} onChange={set} testId={`guardrail-toggle-${def.path}`} />
   </div>;
 }
 
 function LevelRow({ view, draft, def, onChange }: { view: LayerView; draft: LayerValues; def: FieldDef; onChange: (values: LayerValues) => void }) {
   const parent = read(view.parent, def.path) as Level;
   const value = shown(view, draft, def.path) as Level;
-  const locked = lockedAbove(view, def.path);
-  return <div className={`flex items-center justify-between gap-x-4 gap-y-1 py-2.5 ${locked ? '' : 'flex-wrap'}`}>
+  return <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
     <div className="min-w-0">
       <div className="text-[14px]">{t(def.label)}</div>
-      {(locked || parent !== 'off') && <LockNote view={view} path={def.path} />}
+      {parent !== 'off' && <LockNote view={view} path={def.path} />}
     </div>
-    {/* Fixed above: the setting is read, not picked, so it shows as a short label instead of a greyed-out list. */}
-    {locked ? <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[13px] font-medium text-muted-foreground" data-testid={`guardrail-level-${def.path}`}>{t(LEVEL_STATE[value])}</span>
-      : <select className={`${field} w-auto min-w-[170px]`} value={value} aria-label={t(def.label)} data-testid={`guardrail-level-${def.path}`}
+    <select className={`${field} w-auto min-w-[170px]`} value={value} aria-label={t(def.label)} data-testid={`guardrail-level-${def.path}`}
       onChange={(event) => { const next = event.target.value as Level; onChange(write(draft, def.path, next === parent ? undefined : next)); }}>
       {(['off', 'warn', 'block'] as Level[]).map((level) => <option key={level} value={level} disabled={RANK[level] < RANK[parent]}>{t(LEVEL_LABEL[level])}</option>)}
-    </select>}
+    </select>
   </div>;
 }
 
@@ -215,8 +208,8 @@ function LimitRow({ view, draft, def, onChange }: { view: LayerView; draft: Laye
   return <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
     <div className="min-w-0">
       <div className="text-[14px]">{t(def.label)}</div>
-      <div className="text-[12px] text-muted-foreground">{tf('At most {n}.', { n: parent.toLocaleString('en-US') })} {whoSet(view, def.path)}</div>
-      {tooHigh && <div className="text-[12px] text-destructive" role="alert">{tf('Use {n} or less.', { n: parent })}</div>}
+      <div className="text-[13px] text-muted-foreground">{tf('At most {n}.', { n: parent.toLocaleString('en-US') })} {whoSet(view, def.path)}</div>
+      {tooHigh && <div className="text-[13px] text-destructive" role="alert">{tf('Use {n} or less.', { n: parent })}</div>}
     </div>
     <input type="number" min={0} max={parent} inputMode="numeric" className={`${field} w-[140px]`} aria-label={t(def.label)} data-testid={`guardrail-limit-${def.path}`}
       value={own ?? ''} placeholder={String(parent)}
@@ -232,18 +225,31 @@ function ListRow({ view, draft, path, label, help, onChange }: { view: LayerView
   return <div className="py-2.5">
     <label className="block text-[14px] font-medium" htmlFor={`guardrail-list-${path}`}>{t(label)}</label>
     <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">{t(help)}</p>
-    {above.length > 0 && <p className="mt-1 text-[12px] text-muted-foreground"><Lock size={11} className="me-1 inline" aria-hidden="true" />{t('Already blocked above:')} {above.join(', ')}</p>}
+    {above.length > 0 && <p className="mt-1 text-[13px] text-muted-foreground"><Lock size={11} className="me-1 inline" aria-hidden="true" />{t('Already blocked above:')} {above.join(', ')}</p>}
     <textarea id={`guardrail-list-${path}`} rows={3} className={`${field} mt-2`} value={text} data-testid={`guardrail-list-${path}`}
       onChange={(event) => setText(event.target.value)}
       onBlur={() => { const items = [...new Set(text.split('\n').map((line) => line.trim().toLowerCase()).filter((line) => line.length >= 2))]; onChange(write(draft, path, items.length ? items : undefined)); }} />
   </div>;
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+function Group({ title, children }: { title: string; children: ReactNode[] | ReactNode }) {
+  // Every setting of the group may be fixed above: then it has nothing to offer here.
+  if (Array.isArray(children) && !children.some(Boolean)) return null;
   return <section className="border-t border-border pt-4">
-    <h4 className="text-[13px] font-semibold uppercase tracking-[.04em] text-muted-foreground">{t(title)}</h4>
+    <h4 className="text-[14px] font-semibold">{t(title)}</h4>
     <div className="divide-y divide-border">{children}</div>
   </section>;
+}
+
+/** The rules nobody here can change, as one closed line with their number. Inside, one line each with who set it. */
+function AlwaysOn({ view, defs }: { view: LayerView; defs: FieldDef[] }) {
+  if (!defs.length) return null;
+  return <Fold className="border-t border-border" testId="guardrails-always-on" title={<span className="flex items-center gap-2"><Lock size={14} className="shrink-0 text-muted-foreground" aria-hidden /> {tf('Always on ({n})', { n: defs.length })}</span>}>
+    <ul className="divide-y divide-border">{defs.map((def) => <li key={def.path} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2 text-[14px]" data-testid={`guardrail-locked-${def.path}`}>
+      <span>{t(def.label)}{kindOf(view, def.path) === 'permit' && <span className="text-muted-foreground"> ({t('off for everyone')})</span>}</span>
+      <span className="text-[13px] text-muted-foreground">{whoSet(view, def.path)}</span>
+    </li>)}</ul>
+  </Fold>;
 }
 
 function LayerEditor({ layer }: { layer: EditableLayer }) {
@@ -277,47 +283,38 @@ function LayerEditor({ layer }: { layer: EditableLayer }) {
     return def ? t(def.label) : path;
   };
   const rowProps = { view, draft, onChange: setDraft };
+  // What this layer can still set stands open; what is fixed above it goes to one closed line.
+  const topics = view.fields.categories.map((category) => ({ path: `categories.${category}`, label: CATEGORY_LABEL[category] ?? category }));
+  const personal = view.fields.pii.map((type) => ({ path: `pii.${type}`, label: PII_LABEL[type] ?? type }));
+  const open = (def: FieldDef) => !lockedAbove(view, def.path);
+  const fixed = [...SWITCHES, ...CHECKS, ...topics, ...personal].filter((def) => !open(def));
   return <div className="space-y-4" data-testid={`guardrails-${layer}`}>
-    <div className="flex flex-wrap items-start justify-between gap-2">
-      <div>
-        <h3 className="text-[16px] font-semibold">{layer === 'product' ? t('ORKIVA Vision settings') : tf('Settings for {name}', { name: view.organizationName ?? t('your organisation') })}</h3>
-        <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{layer === 'product'
-          ? t('These apply to every organisation and person on ORKIVA Vision. Organisations and people can make them stricter, never looser.')
-          : t('These apply to everyone in your organisation. You can make the ORKIVA settings stricter, never looser. Each person can make them stricter for themselves.')}</p>
-      </div>
-      {view.updatedBy && view.updatedAt && <span className="text-[12px] text-muted-foreground">{tf('Last changed by {name}, {when}', { name: view.updatedBy.name, when: formatDateTime(siteLang(), view.updatedAt, { dateStyle: 'medium', timeStyle: 'short' }) })}</span>}
+    <div>
+      <h3 className="text-[14px] font-semibold">{layer === 'product' ? t('ORKIVA Vision settings') : tf('Settings for {name}', { name: view.organizationName ?? t('your organisation') })}</h3>
+      <p className="mt-0.5 text-[14px] text-muted-foreground">{layer === 'product' ? t('For everyone on ORKIVA Vision. Companies and people can only make them stricter.') : t('For everyone in your company. You can only make them stricter.')}</p>
+      {view.updatedBy && view.updatedAt && <p className="mt-0.5 text-[13px] text-muted-foreground">{tf('Last changed by {name}, {when}', { name: view.updatedBy.name, when: formatDateTime(siteLang(), view.updatedAt, { dateStyle: 'medium', timeStyle: 'short' }) })}</p>}
     </div>
-    <Group title="AI use">{SWITCHES.map((def) => <BooleanRow key={def.path} def={def} {...rowProps} />)}</Group>
-    <Group title="What people type">{CHECKS.map((def) => <LevelRow key={def.path} def={def} {...rowProps} />)}</Group>
-    <Group title="Topics">{view.fields.categories.map((category) => <LevelRow key={category} def={{ path: `categories.${category}`, label: CATEGORY_LABEL[category] ?? category }} {...rowProps} />)}</Group>
-    <Group title="Personal details removed before the AI sees them">{view.fields.pii.map((type) => <BooleanRow key={type} def={{ path: `pii.${type}`, label: PII_LABEL[type] ?? type }} {...rowProps} />)}</Group>
+    <Group title="AI use">{SWITCHES.filter(open).map((def) => <BooleanRow key={def.path} def={def} {...rowProps} />)}</Group>
+    <Group title="What people type">{CHECKS.filter(open).map((def) => <LevelRow key={def.path} def={def} {...rowProps} />)}</Group>
+    <Group title="Topics">{topics.filter(open).map((def) => <LevelRow key={def.path} def={def} {...rowProps} />)}</Group>
+    <Group title="Personal details removed before the AI sees them">{personal.filter(open).map((def) => <BooleanRow key={def.path} def={def} {...rowProps} />)}</Group>
     <Group title="Limits">{LIMITS.map((def) => <LimitRow key={def.path} def={def} {...rowProps} />)}</Group>
     <Group title="Your own blocked topics and words">
       <ListRow {...rowProps} path="blockedTopics" label="Blocked topics" help="One per line, such as a competitor's name. A request that mentions one is blocked." />
       <ListRow {...rowProps} path="blockedTerms" label="Blocked words" help="One per line. A request or answer with one of these words is blocked." />
     </Group>
+    <AlwaysOn view={view} defs={fixed} />
     {error && <div role="alert" className="rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[14px] text-destructive" data-testid={`guardrails-${layer}-error`}>
       <div>{error}</div>
       {loosened.length > 0 && <ul className="mt-1 list-disc ps-5 text-[13px]">{loosened.map((path) => <li key={path}>{labelOf(path)}</li>)}</ul>}
     </div>}
     <div className="flex flex-wrap items-center gap-3">
-      <button type="button" className={`${button} bg-primary text-primary-foreground hover:opacity-90`} disabled={saving || invalid} onClick={() => void save()} data-testid={`guardrails-${layer}-save`}>
+      <button type="button" className={primary} disabled={saving || invalid} onClick={() => void save()} data-testid={`guardrails-${layer}-save`}>
         {saving ? <><Loader2 size={14} className="animate-spin" aria-hidden="true" /> {t('Saving…')}</> : t('Save safety settings')}
       </button>
-      <button type="button" className={`${button} border border-border bg-card hover:bg-muted`} disabled={saving} onClick={() => { setDraft(view.values); setError(''); setLoosened([]); }}>{t('Undo changes')}</button>
+      <button type="button" className={quiet} disabled={saving} onClick={() => { setDraft(view.values); setError(''); setLoosened([]); }}>{t('Undo changes')}</button>
       {saved && <span className="text-[13px] font-medium text-emerald-700 dark:text-emerald-300" role="status">{t('Saved')}</span>}
     </div>
-  </div>;
-}
-
-function Loading() {
-  return <div role="status" aria-live="polite" className="flex items-center gap-2 text-[14px] text-muted-foreground"><Loader2 size={14} className="animate-spin" aria-hidden="true" /> {t('Loading…')}</div>;
-}
-
-function Problem({ text, onRetry }: { text: string; onRetry?: () => unknown }) {
-  return <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/25 bg-destructive/10 p-3 text-[14px] text-destructive">
-    <span>{text}</span>
-    {onRetry && <button type="button" className="rounded-md border border-destructive/30 px-3 py-1.5 font-semibold hover:bg-destructive/10" onClick={() => void onRetry()}>{t('Try again')}</button>}
   </div>;
 }
 
@@ -339,12 +336,8 @@ export function BlockedRequests({ testId = 'guardrails-blocked' }: { testId?: st
   }, []);
   useEffect(() => { void load(); }, [load]);
   const lang = siteLang();
-  return <section className="space-y-3" data-testid={testId} aria-labelledby={`${testId}-title`}>
-    <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h3 id={`${testId}-title`} className="flex items-center gap-2 text-[16px] font-semibold"><ShieldAlert size={15} aria-hidden="true" /> {t('Blocked requests')}</h3>
-      <button type="button" className="min-h-[44px] px-1 text-[14px] font-medium text-primary hover:underline sm:min-h-0 sm:text-[13px]" onClick={() => void load()}>{t('Refresh')}</button>
-    </div>
-    <p className="text-[13px] leading-5 text-muted-foreground">{t('What kind of thing was found, never what was written.')}</p>
+  return <div className="space-y-3" data-testid={testId}>
+    <p className="text-[14px] text-muted-foreground">{t('What kind of thing was found, never what was written.')}</p>
     {error ? <Problem text={error} onRetry={load} /> : !entries ? <Loading /> : !entries.length ? <p className="text-[14px] text-muted-foreground">{t('Nothing blocked yet.')}</p> :
       <div className="overflow-x-auto">
         <table className="stack-table w-full min-w-[520px] text-start text-[14px]">
@@ -358,11 +351,11 @@ export function BlockedRequests({ testId = 'guardrails-blocked' }: { testId?: st
             <td className="py-2 pe-3 font-medium tabular-nums md:whitespace-nowrap md:font-normal">{formatDateTime(lang, entry.at, { dateStyle: 'medium', timeStyle: 'short' })}</td>
             <td data-label={t('Feature')} className="py-2 pe-3">{entry.feature ? t(FEATURE_LABEL[entry.feature] ?? 'AI feature') : t('AI feature')}{entry.direction === 'output' ? ` · ${t("AI's answer")}` : ''}</td>
             <td data-label={t('What kind of thing')} className="py-2 pe-3">{kindOfEntry(entry)}</td>
-            <td data-label={t('Action')} className="py-2"><span className={`inline-flex rounded-full border px-2 py-0.5 text-[12px] font-medium ${entry.action === 'block' ? 'border-destructive/30 bg-destructive/10 text-destructive' : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>{entry.action === 'block' ? t('Blocked') : t('Recorded')}</span></td>
+            <td data-label={t('Action')} className="py-2"><span className={`inline-flex rounded-full border px-2 py-0.5 text-[13px] font-medium ${entry.action === 'block' ? 'border-destructive/30 bg-destructive/10 text-destructive' : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>{entry.action === 'block' ? t('Blocked') : t('Recorded')}</span></td>
           </tr>)}</tbody>
         </table>
       </div>}
-  </section>;
+  </div>;
 }
 
 // ---------------------------------------------------------------- the section
@@ -371,7 +364,7 @@ export function BlockedRequests({ testId = 'guardrails-blocked' }: { testId?: st
  * The admin part: shows only what the signed-in person may change, and nothing
  * at all for someone who is neither on the ORKIVA Vision team nor an organisation admin.
  */
-export function GuardrailsSection({ testId = 'guardrails-section' }: { testId?: string }) {
+export function GuardrailsSection({ testId = 'guardrails-section', onShown }: { testId?: string; /** The section is on the page for this person, so a page's own menu can name it. */ onShown?: () => void }) {
   const [me, setMe] = useState<LayerView | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
@@ -379,21 +372,27 @@ export function GuardrailsSection({ testId = 'guardrails-section' }: { testId?: 
   }, []);
   useEffect(() => { void load(); }, [load]);
   const access = me?.access;
-  if (!error && me && !access?.product && !access?.company) return null;
-  return <section id="safety" className={`${card} space-y-5`} data-testid={testId} aria-labelledby={`${testId}-title`}>
-    <div>
-      <h2 id={`${testId}-title`} className="flex items-center gap-2 text-[17px] font-semibold tracking-[-.02em]"><ShieldCheck size={16} className="text-accent" aria-hidden="true" /> {t('Safety and guardrails')}</h2>
-      <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{t('Rules every AI request passes before it reaches a model, and again before anyone sees the answer. ORKIVA sets the floor; each layer below can only make it stricter.')}</p>
-    </div>
-    {error ? <Problem text={error} onRetry={load} /> : !me ? <Loading /> : <>
+  const mine = Boolean(access?.product || access?.company);
+  useEffect(() => { if (mine) onShown?.(); }, [mine]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Most people set nothing here. In Settings nothing shows until it is known to be theirs; on its own page it says it is loading.
+  if (!me && !error) return onShown ? null : <Loading />;
+  if (!error && !mine) return null;
+  return <section id="safety" className={`${card} scroll-mt-20 space-y-4`} data-testid={testId} aria-labelledby={`${testId}-title`}>
+    <h2 id={`${testId}-title`} className={h2Class}>{t('AI rules')}</h2>
+    {error ? <Problem text={error} onRetry={load} /> : <>
       {access?.product && <LayerEditor layer="product" />}
       {access?.company && <LayerEditor layer="company" />}
-      {access?.log && <div className="border-t border-border pt-5"><BlockedRequests /></div>}
+      {access?.log && <Fold className="border-t border-border" title={t('Blocked requests')}><BlockedRequests /></Fold>}
     </>}
   </section>;
 }
 
-/** The four switches each person sets for themselves. They only ever make things stricter. */
+/** What each switch turns on. A switch whose rules are already fixed for everyone changes nothing, so it isn't offered. */
+const SWITCH_SETS: Record<string, string[]> = {
+  aiOff: ['aiAllowed'], noOutsideAi: ['externalModels'], cleanLanguage: ['categories.profanity', 'categories.harassment'], safeMode: ['categories.sexual', 'categories.drugs', 'categories.gambling'],
+};
+
+/** The switches each person sets for themselves. They only ever make things stricter. */
 export function GuardrailSwitches({ testId = 'guardrail-switches' }: { testId?: string }) {
   const [view, setView] = useState<LayerView | null>(null);
   const [error, setError] = useState('');
@@ -411,19 +410,22 @@ export function GuardrailSwitches({ testId = 'guardrail-switches' }: { testId?: 
     catch (problem) { setError(problem instanceof Error ? problem.message : t('Could not save')); }
     finally { setBusy(''); }
   };
-  return <section id="ai-safety" className={card} data-testid={testId} aria-labelledby={`${testId}-title`}>
-    <h2 id={`${testId}-title`} className="text-[16px] font-semibold">{t('AI safety for you')}</h2>
-    <p className="mt-1 text-[13px] text-muted-foreground">{t('These only make things stricter for you. Your organisation and ORKIVA may already have some of them on.')}</p>
+  const nameOf = (item: { label: { en: string; ar: string } }) => (lang === 'ar' ? item.label.ar : item.label.en);
+  const all = view?.switchDefinitions ?? [];
+  const settled = (id: string) => Boolean(view && SWITCH_SETS[id]?.every((path) => lockedAbove(view, path)));
+  const already = all.filter((item) => settled(item.id));
+  const offered = all.filter((item) => !settled(item.id));
+  return <section id="ai-safety" className={`${card} scroll-mt-20`} data-testid={testId} aria-labelledby={`${testId}-title`}>
+    <h2 id={`${testId}-title`} className={h2Class}>{t('AI safety for you')}</h2>
     {error && <div className="mt-3"><Problem text={error} onRetry={load} /></div>}
-    {!view ? (error ? null : <div className="mt-4"><Loading /></div>) : <div className="mt-4 divide-y divide-border">
-      {(view.switchDefinitions ?? []).map((item) => {
-        const on = view.switches?.[item.id] === true;
-        const label = lang === 'ar' ? item.label.ar : item.label.en;
-        return <div key={item.id} className="flex items-center justify-between gap-4 py-3">
-          <span className="text-[14px]">{label}</span>
-          <span className="flex shrink-0 items-center gap-3">{saved === item.id && <span role="status" className="text-[13px] font-medium text-emerald-700 dark:text-emerald-300">{t('Saved')}</span>}<Toggle on={on} disabled={busy !== ''} label={label} onChange={(next) => void flip(item.id, next)} testId={`guardrail-switch-${item.id}`} /></span>
-        </div>;
-      })}
-    </div>}
+    {!view ? (error ? null : <div className="mt-3"><Loading /></div>) : <>
+      <div className="mt-2 divide-y divide-border">{offered.map((item) => <div key={item.id} className="flex min-h-[44px] items-center justify-between gap-4 py-3">
+        <span className="text-[14px]">{nameOf(item)}</span>
+        <span className="flex shrink-0 items-center gap-3">{saved === item.id && <span role="status" className="text-[13px] font-medium text-emerald-700 dark:text-emerald-300">{t('Saved')}</span>}<Toggle on={view.switches?.[item.id] === true} disabled={busy !== ''} label={nameOf(item)} onChange={(next) => void flip(item.id, next)} testId={`guardrail-switch-${item.id}`} /></span>
+      </div>)}</div>
+      {already.length > 0 && <Fold className="border-t border-border" testId="switches-always-on" title={<span className="flex items-center gap-2"><Lock size={14} className="shrink-0 text-muted-foreground" aria-hidden /> {tf('Always on ({n})', { n: already.length })}</span>}>
+        <ul className="divide-y divide-border">{already.map((item) => <li key={item.id} className="py-2 text-[14px]">{nameOf(item)}</li>)}</ul>
+      </Fold>}
+    </>}
   </section>;
 }
