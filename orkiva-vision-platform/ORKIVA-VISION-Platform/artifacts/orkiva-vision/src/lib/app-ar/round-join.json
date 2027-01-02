@@ -23,5 +23,6 @@
   "Your payment is still being checked. If it went through, we ask for a refund of the days that did not play.": "ما زالت دفعتك قيد التحقق. إن كانت قد تمت، فسنطلب استرداد مبلغ الأيام التي لم يُعرض فيها الإعلان.",
   "Only the ORKIVA team's authorized finance or platform administrators may issue credit notes": "لا يُصدر إشعارات الدائن إلا المسؤولون الماليون أو مسؤولو المنصة المخوّلون في فريق ORKIVA",
   "This request is already being processed. Check its result before trying again.": "هذا الطلب قيد التنفيذ بالفعل. تحقق من نتيجته قبل المحاولة مرة أخرى.",
-  "Only the reviewer sees this summary": "لا يرى هذا الملخص إلا المراجع"
+  "Only the reviewer sees this summary": "لا يرى هذا الملخص إلا المراجع",
+  "Clear search": "مسح البحث"
 }
